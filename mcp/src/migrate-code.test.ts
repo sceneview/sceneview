@@ -45,6 +45,84 @@ describe("migrateCode", () => {
     );
   });
 
+  it("declares the models of a childNodes list in the block", () => {
+    const { migratedCode, changes } = migrateCode(`import io.github.sceneview.Scene
+import io.github.sceneview.node.ModelNode
+import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberNodes
+
+Scene(
+    modelLoader = modelLoader,
+    childNodes = rememberNodes {
+        add(
+            ModelNode(
+                modelInstance = modelLoader.createModelInstance("models/chair.glb"),
+                scaleToUnits = 1f // meters
+            )
+        )
+    },
+    onFrame = { tick() }
+)`);
+    expect(migratedCode).toBe(`import io.github.sceneview.SceneView
+import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberModelInstance
+
+SceneView(
+    modelLoader = modelLoader,
+    onFrame = { tick() }
+) {
+    rememberModelInstance(modelLoader, "models/chair.glb")?.let {
+        ModelNode(
+            modelInstance = it,
+            scaleToUnits = 1f // meters
+        )
+    }
+}`);
+    expect(changes.map(({ rule }) => rule)).toEqual(["declare-child-nodes", "rename-scene-import"]);
+  });
+
+  it("accepts listOf, a positional instance and an instance created above", () => {
+    const code = `Scene(childNodes = listOf(rememberNode { ModelNode(loader.createModelInstance(assetPath)) }, ModelNode(modelInstance = chair)))`;
+    expect(migrateCode(code).migratedCode).toBe(`SceneView() {
+    rememberModelInstance(loader, assetPath)?.let {
+        ModelNode(modelInstance = it)
+    }
+    ModelNode(modelInstance = chair)
+}`);
+  });
+
+  it("keeps the 2.x name of a call whose nodes it cannot translate", () => {
+    const code = `import io.github.sceneview.ar.ARScene
+val childNodes = rememberNodes()
+ARScene(childNodes = childNodes, onSessionUpdated = { _, frame ->
+    val hit = frame.hitTest(0f, 0f).firstOrNull() ?: return@ARScene
+    childNodes += AnchorNode(engine, hit.createAnchor()).apply { addChildNode(model) }
+})`;
+    const { migratedCode, changes, warnings } = migrateCode(code);
+    // \`ARSceneView\` has no \`childNodes\`: the new name would not compile.
+    expect(migratedCode).toBe(code);
+    expect(changes).toEqual([]);
+    expect(warnings.join("\n")).toContain("ARSceneView(…) { anchor?.let { AnchorNode(anchor = it)");
+    // A resource id is an Int, which \`rememberModelInstance\` does not take.
+    const raw = "Scene(childNodes = listOf(ModelNode(loader.createModelInstance(R.raw.chair))))";
+    expect(migrateCode(raw).migratedCode).toBe(raw);
+  });
+
+  it("renames the label with the function", () => {
+    const code = `ARScene(onSessionUpdated = { _, frame -> if (done) return@ARScene; place(frame) })`;
+    expect(migrateCode(code).migratedCode).toContain("return@ARSceneView;");
+  });
+
+  it("does not delete a call that still works", () => {
+    const code = `ARSceneView { } // AR
+anchorNode.addChildNode(modelNode)
+node.worldPosition = Position(y = 1f)
+view.setBackground(drawable)`;
+    const { migratedCode, warnings } = migrateCode(code);
+    expect(migratedCode).toBe(code);
+    expect(warnings).toHaveLength(2);
+  });
+
   it("uses the suspend loader in a coroutine", () => {
     const result = migrateCode(`scope.launch { val m = modelLoader.loadModel("models/a.glb") }`);
     expect(result.migratedCode).toContain(`modelLoader.loadModelInstance("models/a.glb")`);

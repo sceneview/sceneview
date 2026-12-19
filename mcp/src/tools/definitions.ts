@@ -110,7 +110,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "validate_code",
     description:
-      "Checks a Kotlin or Swift SceneView snippet for common mistakes. For Kotlin: imports, nodes, loader methods and parameters that the published API does not have (with did-you-mean suggestions), threading violations, wrong destroy order, missing null-checks, light settings in the trailing lambda of `LightNode`, deprecated 2.x and 3.x APIs. For Swift: missing @MainActor, async/await patterns, missing imports, RealityKit mistakes. Language is auto-detected. It is a pattern check, not a compiler: build the project as well. Always call this before presenting generated SceneView code to the user.",
+      "Checks a Kotlin or Swift SceneView snippet for common mistakes. For Kotlin: imports, nodes, loader methods and parameters that the published API does not have (with did-you-mean suggestions), required arguments left out, threading violations, wrong destroy order, missing null-checks, light settings in the trailing lambda of `LightNode`, deprecated 2.x and 3.x APIs. For Swift: missing @MainActor, async/await patterns, missing imports, RealityKit mistakes. Language is auto-detected. It is a pattern check, not a compiler: build the project as well. Always call this before presenting generated SceneView code to the user.",
     inputSchema: {
       type: "object",
       properties: {
@@ -488,7 +488,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "migrate_code",
     description:
-      "Rewrites Kotlin code written for Sceneform, SceneView 2.x or 3.x to 4.x. Applies the renames (`Scene` → `SceneView`, `ARScene` and `ArSceneView` → `ARSceneView`), replaces old calls (`loadModelAsync` → `rememberModelInstance`, `Engine.create` → `rememberEngine`), moves light settings out of the trailing lambda of `LightNode`, and replaces Sceneform imports. What it cannot translate becomes a block comment. Returns the code with a detailed changelog; run `validate_code` on the result. Use this when a user has older code that needs updating.",
+      "Rewrites Kotlin code written for Sceneform, SceneView 2.x or 3.x to 4.x. Applies the renames (`Scene` → `SceneView`, `ARScene` and `ArSceneView` → `ARSceneView`), moves the models of a `childNodes` list into the block, replaces old calls (`loadModelAsync` → `rememberModelInstance`, `Engine.create` → `rememberEngine`), moves light settings out of the trailing lambda of `LightNode`, and replaces Sceneform imports. What it cannot translate becomes a block comment. Returns the code with a detailed changelog; run `validate_code` on the result. Use this when a user has older code that needs updating.",
     inputSchema: {
       type: "object",
       properties: {

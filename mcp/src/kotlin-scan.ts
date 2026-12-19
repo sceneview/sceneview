@@ -5,15 +5,28 @@
 
 const CLOSING: Record<string, string> = { "(": ")", "{": "}", "[": "]" };
 
+/** Strings first: a `"https://…"` literal is not a line comment. */
+const COMMENT_OR_STRING =
+  /"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])+'|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+
+const blank = (text: string) => text.replace(/[^\n]/g, " ");
+
+/** Replaces comments with spaces. Offsets and line numbers are unchanged. */
+export function blankComments(code: string): string {
+  return code.replace(COMMENT_OR_STRING, (text) => (text.startsWith("/") ? blank(text) : text));
+}
+
 /**
- * Replaces the content of comments and string literals with spaces, so that brackets and names
- * inside them are not read as code. Offsets and line numbers are unchanged.
+ * Replaces comments and the content of string literals with spaces, so that brackets and names
+ * inside them are not read as code. The quotes stay: `ImageNode("a.png")` still has an argument.
+ * Offsets and line numbers are unchanged.
  */
 export function blankCommentsAndStrings(code: string): string {
-  return code.replace(
-    /"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])+'|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
-    (literal) => literal.replace(/[^\n]/g, " ")
-  );
+  return code.replace(COMMENT_OR_STRING, (text) => {
+    if (text.startsWith("/")) return blank(text);
+    const quote = text.startsWith('"""') ? 3 : 1;
+    return text.slice(0, quote) + blank(text.slice(quote, -quote)) + text.slice(-quote);
+  });
 }
 
 /**
@@ -32,6 +45,16 @@ export function closingBracket(blanked: string, open: number): number {
     }
   }
   return -1;
+}
+
+/** Offset of the bracket that closes the block around `offset`, or the end of the snippet. */
+export function enclosingBlockEnd(blanked: string, offset: number): number {
+  let depth = 0;
+  for (let i = offset; i < blanked.length; i++) {
+    if (CLOSING[blanked[i]]) depth++;
+    else if (")}]".includes(blanked[i]) && --depth < 0) return i;
+  }
+  return blanked.length;
 }
 
 export interface KotlinCall {

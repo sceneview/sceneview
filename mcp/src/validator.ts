@@ -1,9 +1,11 @@
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
 import {
   argumentOf,
+  blankComments,
   blankCommentsAndStrings,
   closingBracket,
   composeStates,
+  enclosingBlockEnd,
   findCalls,
   headersAround,
   LIGHT_BUILDER_CALL,
@@ -11,7 +13,7 @@ import {
   splitArguments,
 } from "./kotlin-scan.js";
 import { readOnceParameters } from "./read-once.js";
-import { composableParameters } from "./signatures.js";
+import { composableOverloads, DEPRECATED_SCENES, type Parameter } from "./signatures.js";
 import {
   didYouMean,
   importsOf,
@@ -35,12 +37,134 @@ export interface ValidationIssue {
 interface Rule {
   id: string;
   severity: ValidationIssue["severity"];
-  check: (code: string, lines: string[]) => ValidationIssue[];
+  /** `code` comes without its comments when it is Kotlin, `source` is what was sent. */
+  check: (code: string, lines: string[], source: string) => ValidationIssue[];
 }
 
 function findLines(lines: string[], pattern: RegExp): number[] {
   return lines.map((l, i) => (pattern.test(l) ? i + 1 : -1)).filter((n) => n !== -1);
 }
+
+interface ComposableCall {
+  name: string;
+  overloads: Parameter[][];
+  /** How many arguments come without a name, then the names of the others. */
+  positional: number;
+  names: string[];
+  /** The trailing lambda, braces included. */
+  lambda?: string;
+  passesEngine: boolean;
+  /** Offsets of the name and of the closing parenthesis, or of the name's end without one. */
+  start: number;
+  end: number;
+  line: number;
+}
+
+/** The calls of SceneView's composables, without those of the node class of the same name. */
+function composableCalls(code: string): ComposableCall[] {
+  const blanked = blankCommentsAndStrings(code);
+  const otherNames = namesFromElsewhere(code);
+  const inside = (blocks: Array<{ open: number; close: number }>, offset: number) =>
+    blocks.some((block) => offset > block.open && offset < block.close);
+  // `ViewNode { … }`, without parentheses.
+  const bare = [...blanked.matchAll(/(?<![\w.@]|:\s{0,4})([A-Za-z]\w*)\s*\{/g)].flatMap((match) => {
+    const start = match.index ?? 0;
+    if (/\b(?:class|object|interface)\s+$/.test(blanked.slice(Math.max(0, start - 16), start))) {
+      return [];
+    }
+    const open = start + match[0].length - 1;
+    return [{ name: match[1], start, lambda: { open, close: closingBracket(blanked, open) } }];
+  });
+  const lambdasOf = (name: string) => [
+    ...findCalls(blanked, name).flatMap((call) => (call.lambda ? [call.lambda] : [])),
+    ...bare.flatMap((call) => (new RegExp(`^(?:${name})$`).test(call.name) ? [call.lambda] : [])),
+  ];
+  const sceneBlocks = lambdasOf("(?:AR)?Scene(?:View)?|AutoPlacementScene");
+  const rememberBlocks = lambdasOf("remember\\w*");
+
+  const calls: ComposableCall[] = [];
+  for (const call of [...findCalls(blanked, "[A-Za-z]\\w*"), ...bare]) {
+    const overloads = composableOverloads(call.name);
+    if (!overloads || otherNames.has(call.name)) continue;
+    // `fun create(): Scene {` returns Filament's own.
+    if (DEPRECATED_SCENES[call.name] && /:\s*$/.test(blanked.slice(0, call.start))) continue;
+    const inScene = inside(sceneBlocks, call.start) && !inside(rememberBlocks, call.start);
+    // `Node` is too common a name to judge outside a scene.
+    if (call.name === "Node" && !inScene) continue;
+    const args =
+      "open" in call
+        ? splitArguments(blanked, call.open, call.close).map(({ start, end }) =>
+            blanked.slice(start, end).trim()
+          )
+        : [];
+    const names = args.flatMap((arg) => /^(\w+)\s*=(?!=)/.exec(arg)?.[1] ?? []);
+    // `Scene(id = 3)` can be a type of the app.
+    if (
+      call.name === "Scene" &&
+      "open" in call &&
+      !/^\s*import\s+io\.github\.sceneview\.(?:Scene|\*)\s*$/m.test(code) &&
+      !overloads.flat().some(({ name }) => names.includes(name))
+    ) {
+      continue;
+    }
+    const passesEngine = args.some((arg) => /^(?:engine\s*=(?!=)|(?:\w+\.)*engine$)/.test(arg));
+    // `remember(engine) { SphereNode(engine, …) }` is the node class, not the composable. So is
+    // `ImageNode(materialLoader, …)`.
+    const isClass =
+      passesEngine || args.some((arg) => /^(?:\w+\.)*materialLoader(?:$|\s*=(?!=))/.test(arg));
+    if (call.name.endsWith("Node") && isClass && !inScene) continue;
+    calls.push({
+      name: call.name,
+      overloads,
+      positional: args.length - names.length,
+      names,
+      lambda: call.lambda && blanked.slice(call.lambda.open, call.lambda.close + 1),
+      passesEngine,
+      start: call.start,
+      end: "close" in call ? call.close : call.start + call.name.length,
+      line: lineOf(code, call.start),
+    });
+  }
+  return calls;
+}
+
+/** What the closest overload still requires, `undefined` when one takes the call as it is. */
+function missingArguments(call: ComposableCall): Parameter[] | undefined {
+  let fewest: Parameter[] | undefined;
+  for (const parameters of call.overloads) {
+    if (call.positional > parameters.length) continue;
+    if (call.names.some((name) => !parameters.some((parameter) => parameter.name === name))) {
+      continue;
+    }
+    const missing = parameters.filter(
+      ({ name, optional }, i) =>
+        !optional &&
+        i >= call.positional &&
+        !call.names.includes(name) &&
+        !(call.lambda !== undefined && i === parameters.length - 1)
+    );
+    if (!missing.length) return undefined;
+    if (!fewest || missing.length < fewest.length) fewest = missing;
+  }
+  return fewest;
+}
+
+const DECLARE_NODES =
+  "Declare each node in the block instead of a `childNodes` list: `SceneView { rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) } }`.";
+
+/** Composables whose missing argument has a rule of its own, with a longer answer. */
+const MISSING_ELSEWHERE = new Set(["AnchorNode", "rememberModelInstance"]);
+
+/** Where the argument comes from, when its name and its type do not say it. */
+const ARGUMENT_SOURCE: Record<string, string> = {
+  assetReady: "Pass `instance != null`, with `instance` the result of `rememberModelInstance(…)`.",
+  engine: "Pass `rememberEngine()`, hoisted at screen level and shared.",
+  environmentLoader: "Pass `rememberEnvironmentLoader(engine)`.",
+  materialLoader: "Pass `rememberMaterialLoader(engine)`.",
+  modelInstance: "Load it with `rememberModelInstance(modelLoader, …)?.let { … }`.",
+  modelLoader: "Pass `rememberModelLoader(engine)`.",
+  windowManager: "Pass `rememberViewNodeManager()`, kept in a `val` outside the scene.",
+};
 
 /** Vector types of `io.github.sceneview.math` that a scene writes as calls: `Position(y = 1f)`. */
 const VECTORS = new Set(["Direction", "Position", "Rotation", "Scale", "Size"]);
@@ -60,11 +184,20 @@ const READ_ONCE_FIXES: Record<string, string> = {
 // Symbols the snippet declares itself (`fun MyShowcaseScene(…)`, `class ShelfNode(…) :
 // Node(engine)`) exist by definition — they are the caller's own wrappers, not calls into
 // SceneView, and the SDK's naming idiom (`WallPlacementScene`, `PhysicsNode`) makes such
-// suffixes natural. The optional `<…>` skips a generic parameter list before the name.
+// suffixes natural. The optional parts skip a generic parameter list and a receiver type.
 function locallyDeclaredNames(code: string): Set<string> {
-  const names = new Set<string>();
-  for (const m of code.matchAll(/\b(?:fun|class|interface|object)\s+(?:<[^>]*>\s+)?(\w+)/g)) {
-    names.add(m[1]);
+  const declaration =
+    /\bfun\s+(?:<[^>]*>\s+)?(?:[^(=\n]*\.)?(\w+)\s*\(|\b(?:class|interface|object|typealias)\s+(\w+)/g;
+  return new Set([...code.matchAll(declaration)].map(([, fun, type]) => fun ?? type));
+}
+
+/** The names above and those that an import takes from another package than SceneView's. */
+function namesFromElsewhere(code: string): Set<string> {
+  const names = locallyDeclaredNames(code);
+  for (const [, path, alias] of code.matchAll(
+    /^\s*import\s+(?!io\.github\.sceneview\.|com\.google\.ar\.sceneform\.)([\w.]+)(?:\s+as\s+(\w+))?\s*$/gm
+  )) {
+    names.add(alias ?? path.slice(path.lastIndexOf(".") + 1));
   }
   return names;
 }
@@ -73,8 +206,20 @@ function outdatedSceneViewVersionIssue(
   artifact: string,
   version: string,
   line: number
-): ValidationIssue {
+): ValidationIssue | undefined {
   const coordinate = `io.github.sceneview:${artifact}`;
+  const [major, minor, patch] = version.split(/[.-]/).map(Number);
+  const [latestMajor, latestMinor, latestPatch] = LATEST_SCENEVIEW_RELEASE.split(".").map(Number);
+  if (major >= 4) {
+    const behind = major - latestMajor || (minor || 0) - latestMinor || (patch || 0) - latestPatch;
+    if (behind >= 0) return undefined;
+    return {
+      severity: "info",
+      rule: "setup/outdated-sceneview-version",
+      message: `\`${coordinate}:${version}\` is older than ${LATEST_SCENEVIEW_RELEASE}, the version that this check and \`llms.txt\` describe: what was added since does not compile there. Use \`${coordinate}:${LATEST_SCENEVIEW_RELEASE}\`.`,
+      line,
+    };
+  }
   return {
     severity: "error",
     rule: "setup/outdated-sceneview-version",
@@ -95,9 +240,8 @@ const RULES: Rule[] = [
       const directDependencies = new RegExp(directDependency.source, "g");
       findLines(lines, directDependency).forEach((lineNumber) => {
         for (const match of lines[lineNumber - 1].matchAll(directDependencies)) {
-          if (Number.parseInt(match[2], 10) < 4) {
-            issues.push(outdatedSceneViewVersionIssue(match[1], match[2], lineNumber));
-          }
+          const issue = outdatedSceneViewVersionIssue(match[1], match[2], lineNumber);
+          if (issue) issues.push(issue);
         }
       });
 
@@ -141,9 +285,11 @@ const RULES: Rule[] = [
           const ref = line.match(/\bversion\.ref\s*=\s*["']([^"']+)["']/);
           if (ref) found = catalogVersions.get(ref[1]);
         }
-        if (!found || Number.parseInt(found.version, 10) >= 4 || reported.has(found.line)) return;
+        if (!found || reported.has(found.line)) return;
+        const issue = outdatedSceneViewVersionIssue(artifactMatch[1], found.version, found.line);
+        if (!issue) return;
         reported.add(found.line);
-        issues.push(outdatedSceneViewVersionIssue(artifactMatch[1], found.version, found.line));
+        issues.push(issue);
       });
 
       return issues;
@@ -161,12 +307,8 @@ const RULES: Rule[] = [
       // artifact for androidMain: the Android API is then on the classpath.
       if (/io\.github\.sceneview:(?:sceneview|arsceneview)(?::|["'\s)]|$)/m.test(code)) return [];
 
-      // Comments and string literals are not API usage.
-      // Strings first, so a "https://…" literal is not read as a line comment.
-      const codeOnly = code
-        .replace(/"(?:\\.|[^"\\\n])*"/g, '""')
-        .replace(/\/\*[\s\S]*?\*\//g, " ")
-        .replace(/\/\/[^\n]*/g, " ");
+      // A string literal is not API usage.
+      const codeOnly = blankCommentsAndStrings(code);
       const localNames = locallyDeclaredNames(codeOnly);
       const androidImport = /\bimport\s+io\.github\.sceneview\.(?!compose(?:\.|\b))/;
       const androidNames = [
@@ -422,19 +564,17 @@ const RULES: Rule[] = [
   {
     id: "api/light-node-trailing-lambda",
     severity: "error",
-    check(code, lines) {
+    check(code) {
       const issues: ValidationIssue[] = [];
-      const blanked = blankCommentsAndStrings(code);
-      // A trailing lambda that only declares child nodes is correct.
-      for (const call of findCalls(blanked, "LightNode")) {
-        if (!call.lambda) continue;
-        if (!LIGHT_BUILDER_CALL.test(blanked.slice(call.lambda.open, call.lambda.close))) continue;
+      for (const call of composableCalls(code)) {
+        // A trailing lambda that only declares child nodes is correct.
+        if (call.name !== "LightNode" || !LIGHT_BUILDER_CALL.test(call.lambda ?? "")) continue;
         issues.push({
           severity: "error",
           rule: "api/light-node-trailing-lambda",
           message:
             "The trailing lambda of `LightNode` declares child nodes: light settings do not resolve there. Use the parameters, `LightNode(type = LightManager.Type.DIRECTIONAL, intensity = 10_000f, direction = Direction(y = -1f))`, or the named one, `apply = { castShadows(true) }`. Inside `SceneView { }` there is no `engine` parameter.",
-          line: lineOf(code, call.start),
+          line: call.line,
         });
       }
       return issues;
@@ -516,19 +656,21 @@ const RULES: Rule[] = [
   {
     id: "lifecycle/texture-destroy-order",
     severity: "error",
-    check(code, lines) {
+    check(code) {
       const issues: ValidationIssue[] = [];
-      const texIdx = code.indexOf("safeDestroyTexture");
-      const matIdx = code.indexOf("destroyMaterialInstance");
-      if (texIdx !== -1 && matIdx !== -1 && texIdx < matIdx) {
-        findLines(lines, /safeDestroyTexture|engine\.destroyTexture/).forEach((line) => {
-          issues.push({
-            severity: "error",
-            rule: "lifecycle/texture-destroy-order",
-            message:
-              'Texture destroyed **before** the MaterialInstance that references it → SIGABRT ("Invalid texture still bound to MaterialInstance"). Destroy the MaterialInstance first: `materialLoader.destroyMaterialInstance(instance)`, then `engine.safeDestroyTexture(texture)`.',
-            line,
-          });
+      const blanked = blankCommentsAndStrings(code);
+      for (const match of blanked.matchAll(
+        /(\bfun\s+\w+)?\.(?:safeDestroy|destroy)Texture\s*\(/g
+      )) {
+        const start = match.index ?? 0;
+        const rest = blanked.slice(start, enclosingBlockEnd(blanked, start));
+        if (match[1] || !/\bdestroyMaterialInstance\s*\(/.test(rest)) continue;
+        issues.push({
+          severity: "error",
+          rule: "lifecycle/texture-destroy-order",
+          message:
+            'Texture destroyed **before** the MaterialInstance that references it → SIGABRT ("Invalid texture still bound to MaterialInstance"). Destroy the MaterialInstance first: `materialLoader.destroyMaterialInstance(instance)`, then `engine.safeDestroyTexture(texture)`.',
+          line: lineOf(code, start),
         });
       }
       return issues;
@@ -539,17 +681,21 @@ const RULES: Rule[] = [
   {
     id: "composable/prefer-remember-model-instance",
     severity: "warning",
-    check(code, lines) {
+    check(code) {
       const issues: ValidationIssue[] = [];
-      findLines(lines, /modelLoader\.createModelInstance\(/).forEach((line) => {
+      const blanked = blankCommentsAndStrings(code);
+      for (const { index } of blanked.matchAll(/\bmodelLoader\.createModelInstance\s*\(/g)) {
+        // A suspend function that already holds the bytes of the model is no composable.
+        if (headersAround(blanked, index).some((header) => /\bsuspend\s+fun\b/.test(header)))
+          continue;
         issues.push({
           severity: "warning",
           rule: "composable/prefer-remember-model-instance",
           message:
             "`modelLoader.createModelInstance()` blocks the main thread. In composables, use `rememberModelInstance(modelLoader, path)` — it loads asynchronously, returns `null` while loading, and recomposes when ready.",
-          line,
+          line: lineOf(code, index),
         });
-      });
+      }
       return issues;
     },
   },
@@ -558,9 +704,7 @@ const RULES: Rule[] = [
     id: "ar/deprecated-manual-placement",
     severity: "warning",
     check(code) {
-      const codeOnly = code
-        .replace(/"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"/g, (match) => match.replace(/[^\n]/g, " "))
-        .replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (match) => match.replace(/[^\n]/g, " "));
+      const codeOnly = blankCommentsAndStrings(code);
       const localNames = locallyDeclaredNames(codeOnly);
       const issues: ValidationIssue[] = [];
       codeOnly.split("\n").forEach((line, index) => {
@@ -586,12 +730,12 @@ const RULES: Rule[] = [
     severity: "error",
     check(code, lines) {
       const issues: ValidationIssue[] = [];
-      findLines(lines, /AnchorNode\s*\(\s*\)/).forEach((line) => {
+      findLines(lines, /(?<![\w.]|:\s{0,4})AnchorNode\s*(?:\(\s*\)|\{)/).forEach((line) => {
         issues.push({
           severity: "error",
           rule: "ar/anchor-node-missing-anchor",
           message:
-            "`AnchorNode()` requires an `anchor`. For model placement, use `AutoPlacementScene` with `AutoPlacementModel` to manage the anchor. For an explicit tap-to-place flow, create the anchor on a confirmed tap — `onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, node -> if (node == null) latestFrame?.hitTest(event)?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }?.createAnchorOrNull()?.let { anchor = it } })` — then declare `anchor?.let { AnchorNode(anchor = it) { … } }`.",
+            "`AnchorNode` requires an `anchor`. For model placement, use `AutoPlacementScene` with `AutoPlacementModel` to manage the anchor. For an explicit tap-to-place flow, create the anchor on a confirmed tap — `onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, node -> if (node == null) latestFrame?.hitTest(event)?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }?.createAnchorOrNull()?.let { anchor = it } })` — then declare `anchor?.let { AnchorNode(anchor = it) { … } }`.",
           line,
         });
       });
@@ -606,16 +750,11 @@ const RULES: Rule[] = [
     check(code, lines) {
       const issues: ValidationIssue[] = [];
       const renames: Array<[RegExp, string]> = [
-        // Not `fun create(): Scene {`, which returns Filament's own `Scene`.
-        [
-          /(?<![\w.]|:\s{0,4})Scene\s*\{/,
-          "`Scene { }` is now `SceneView { }`. The old name only compiles with a deprecation warning",
-        ],
-        [
-          /(?<![\w.]|:\s{0,4})ARScene\s*\{/,
-          "`ARScene { }` is now `ARSceneView { }`. The old name only compiles with a deprecation warning",
-        ],
         [/\bArSceneView\s*\(/, "`ArSceneView(…)` is now the `ARSceneView(…)` composable"],
+        [
+          /(?<![\w.])(?:AR)?SceneView\s*\(\s*(?:\w*[cC]ontext(?:\(\))?|this)\s*[,)]/,
+          "`SceneView` is no Android `View` in 4.x: it is a composable. In a View, show it with `ComposeView(context).apply { setContent { SceneView { } } }`",
+        ],
         [
           /\bPlacementNode\b/,
           "`PlacementNode` removed → use `AutoPlacementScene` with `AutoPlacementModel`, or `AnchorNode`",
@@ -629,12 +768,25 @@ const RULES: Rule[] = [
           "`ViewRenderable` removed → use `ViewNode` with a `@Composable` content lambda",
         ],
       ];
+      const localNames = locallyDeclaredNames(code);
       for (const [pat, msg] of renames) {
+        // `enum class Scene { … }` is the app's own.
+        if (localNames.has(/[A-Z]\w+/.exec(msg)?.[0] ?? "")) continue;
         if (pat.test(code)) {
           findLines(lines, pat).forEach((line) => {
             issues.push({ severity: "error", rule: "migration/old-api", message: msg, line });
           });
         }
+      }
+      for (const call of composableCalls(code)) {
+        const replacement = DEPRECATED_SCENES[call.name];
+        if (!replacement) continue;
+        issues.push({
+          severity: "warning",
+          rule: "migration/old-api",
+          message: `\`${call.name}\` is the 2.x name of \`${replacement}\` and only compiles with a deprecation warning.${call.names.includes("childNodes") ? ` ${DECLARE_NODES}` : ""}`,
+          line: call.line,
+        });
       }
       return issues;
     },
@@ -672,20 +824,19 @@ const RULES: Rule[] = [
     severity: "warning",
     check(code, lines) {
       const issues: ValidationIssue[] = [];
-      if (!code.includes("ReflectionProbeNode")) return issues;
-      const probeLines = findLines(lines, /ReflectionProbeNode\s*\(/);
-      probeLines.forEach((line) => {
-        const block = lines.slice(line - 1, line + 8).join("\n");
-        if (!block.includes("cameraPosition")) {
-          issues.push({
-            severity: "warning",
-            rule: "api/reflection-probe-missing-camera",
-            message:
-              "`ReflectionProbeNode` needs `cameraPosition` to detect when the camera enters its zone. Track it in `onFrame`: `onFrame = { cameraPosition = cameraNode.worldPosition }` and pass it to the probe.",
-            line,
-          });
-        }
-      });
+      const blanked = blankCommentsAndStrings(code);
+      for (const call of findCalls(blanked, "ReflectionProbeNode")) {
+        // Without a `radius`, the probe lights the whole scene wherever the camera is.
+        if (argumentOf(blanked, call, "radius") === undefined) continue;
+        if (argumentOf(blanked, call, "cameraPosition") !== undefined) continue;
+        issues.push({
+          severity: "warning",
+          rule: "api/reflection-probe-missing-camera",
+          message:
+            "`ReflectionProbeNode` with a `radius` needs `cameraPosition` to detect when the camera enters its zone: the default is the origin, not the camera. Track it in `onFrame`: `onFrame = { cameraPosition = cameraNode.worldPosition }` and pass it to the probe.",
+          line: lineOf(code, call.start),
+        });
+      }
       return issues;
     },
   },
@@ -722,7 +873,7 @@ const RULES: Rule[] = [
       const issues: ValidationIssue[] = [];
       if (!code.includes("DynamicSkyNode")) return issues;
       // If DynamicSkyNode appears but SceneView { } doesn't, it's likely wrong
-      if (!code.includes("SceneView(") && !code.includes("SceneView {")) {
+      if (!/\bSceneView\s*[({]|\bSceneScope\b/.test(code)) {
         findLines(lines, /DynamicSkyNode\s*\(/).forEach((line) => {
           issues.push({
             severity: "warning",
@@ -763,17 +914,19 @@ const RULES: Rule[] = [
     check(code, lines) {
       const issues: ValidationIssue[] = [];
       if (!code.includes("SceneView(") && !code.includes("SceneView {")) return issues;
-      findLines(lines, /\bnode\w*\.destroy\(\)|\.\bdestroy\(\)/).forEach((line) => {
-        const lineContent = lines[line - 1];
-        if (lineContent && !lineContent.includes("engine") && !lineContent.includes("Engine")) {
-          issues.push({
-            severity: "warning",
-            rule: "lifecycle/manual-node-destroy",
-            message:
-              "Manual `destroy()` on a node inside a composable Scene. Compose manages node lifecycle automatically — nodes are destroyed when they leave composition. Remove the manual call to avoid double-destroy crashes.",
-            line,
-          });
-        }
+      lines.forEach((content, i) => {
+        // A texture, a collider or a recognizer also has a `destroy()`, and it is the app's to call.
+        const name = /\b(\w*[nN]ode\w*)(?:\?|!!)?\.destroy\(\)/.exec(content)?.[1];
+        if (!name) return;
+        // So is a node that the app built itself: `val ball = remember(engine) { SphereNode(engine) }`.
+        if (new RegExp(`\\bval\\s+${name}\\s*=\\s*remember\\s*[({]`).test(code)) return;
+        issues.push({
+          severity: "warning",
+          rule: "lifecycle/manual-node-destroy",
+          message:
+            "Manual `destroy()` on a node inside a composable Scene. Compose manages node lifecycle automatically — nodes are destroyed when they leave composition. Remove the manual call to avoid double-destroy crashes.",
+          line: i + 1,
+        });
       });
       return issues;
     },
@@ -783,21 +936,25 @@ const RULES: Rule[] = [
   {
     id: "api/remember-model-missing-loader",
     severity: "error",
-    check(code, lines) {
+    check(code) {
       const issues: ValidationIssue[] = [];
-      if (
-        code.includes("rememberModelInstance") &&
-        !code.includes("modelLoader") &&
-        !code.includes("rememberModelLoader")
-      ) {
-        findLines(lines, /rememberModelInstance\(/).forEach((line) => {
-          issues.push({
-            severity: "error",
-            rule: "api/remember-model-missing-loader",
-            message:
-              "`rememberModelInstance` requires a `ModelLoader`. Add `val modelLoader = rememberModelLoader(engine)` and pass it as the first parameter.",
-            line,
-          });
+      const blanked = blankCommentsAndStrings(code);
+      if (namesFromElsewhere(code).has("rememberModelInstance")) return issues;
+      for (const call of findCalls(blanked, "rememberModelInstance")) {
+        const args = splitArguments(blanked, call.open, call.close).map(({ start, end }) =>
+          blanked.slice(start, end).trim()
+        );
+        // A first argument that is a path leaves no place for the loader.
+        const hasLoader =
+          args.some((arg) => /^modelLoader\s*=(?!=)/.test(arg)) ||
+          (args.length > 1 && !/^(?:"|\w+\s*=(?!=))/.test(args[0]));
+        if (hasLoader) continue;
+        issues.push({
+          severity: "error",
+          rule: "api/remember-model-missing-loader",
+          message:
+            "`rememberModelInstance` requires a `ModelLoader`. Add `val modelLoader = rememberModelLoader(engine)` and pass it as the first parameter.",
+          line: lineOf(code, call.start),
         });
       }
       return issues;
@@ -921,8 +1078,12 @@ const RULES: Rule[] = [
       const blanked = blankCommentsAndStrings(code);
       // An excerpt leaves imports out. A file with a composable cannot leave this one out.
       if (!/^\s*import androidx\.compose\.runtime\.(?:Composable|\*)\s*$/m.test(blanked)) return [];
-      const imports = [...blanked.matchAll(/^\s*import\s+([\w.]+?)(\.\*)?(?:\s+as\s+\w+)?\s*$/gm)];
-      const named = new Set(imports.map(([, path]) => path.slice(path.lastIndexOf(".") + 1)));
+      const imports = [
+        ...blanked.matchAll(/^\s*import\s+([\w.]+?)(\.\*)?(?:\s+as\s+(\w+))?\s*$/gm),
+      ];
+      const named = new Set(
+        imports.map(([, path, , alias]) => alias ?? path.slice(path.lastIndexOf(".") + 1))
+      );
       const packages = new Set(imports.flatMap(([, path, all]) => (all ? [path] : [])));
       packages.add(/^\s*package\s+([\w.]+)/m.exec(blanked)?.[1] ?? "");
       const localNames = locallyDeclaredNames(blanked);
@@ -968,21 +1129,21 @@ const RULES: Rule[] = [
         "TransformableNode",
       ]);
       const callRe = /\b([A-Z]\w*(?:Node|Scene))\s*[({]/g;
-      const localNames = locallyDeclaredNames(code);
+      const otherNames = namesFromElsewhere(code);
       const seen = new Set<string>();
-      for (const match of code.matchAll(callRe)) {
+      for (const match of blankCommentsAndStrings(code).matchAll(callRe)) {
         const name = match[1];
         if (seen.has(name)) continue;
         seen.add(name);
         if (migrationCovered.has(name)) continue;
-        if (localNames.has(name)) continue;
+        if (otherNames.has(name)) continue;
         if (isKnownTypeName(name)) continue;
         const suggestion = didYouMean(name, knownTypeNames());
         findLines(lines, new RegExp(`\\b${name}\\s*[({]`)).forEach((line) => {
           issues.push({
             severity: "error",
             rule: "symbols/unknown-type",
-            message: `\`${name}\` does not exist in the SceneView public API.${suggestion} Node types and declarative factories are listed in \`llms.txt\`.`,
+            message: `\`${name}\` does not exist in the SceneView public API.${suggestion} Node types and declarative factories are listed in \`llms.txt\`. Ignore this if another file of the project declares it.`,
             line,
           });
         });
@@ -1040,6 +1201,7 @@ const RULES: Rule[] = [
         if (!looksReal) rebound.add(receiver);
       }
       const callRe = /\b(modelLoader|materialLoader|environmentLoader)\.(\w+)\s*\(/g;
+      const otherNames = namesFromElsewhere(code);
       const reported = new Set<string>();
       for (const match of code.matchAll(callRe)) {
         const [, receiver, member] = match;
@@ -1047,7 +1209,8 @@ const RULES: Rule[] = [
         if (reported.has(key)) continue;
         reported.add(key);
         if (rebound.has(receiver)) continue;
-        if (stdlib.has(member)) continue;
+        // `fun ModelLoader.loadHero()` is an extension of the app.
+        if (stdlib.has(member) || otherNames.has(member)) continue;
         const members = membersOfClass(receivers[receiver]);
         if (!members || members.has(member)) continue;
         const suggestion = didYouMean(member, members);
@@ -1076,14 +1239,18 @@ const RULES: Rule[] = [
       const sceneViewish =
         /^(Engine|Model|Material|Environment|Scene|Node|Collision|Render|Skybox|View|AR|Camera|Splat)/;
       const callRe = /\bremember([A-Z]\w*)\s*\(/g;
-      const localNames = locallyDeclaredNames(code);
+      const otherNames = namesFromElsewhere(code);
+      // `sceneview-compose`, the multiplatform artifact, is not in the Android index.
+      if (/\bSceneViewer\s*\(|\bio\.github\.sceneview\.compose\b/.test(code)) {
+        otherNames.add("rememberCameraState").add("rememberUnsavedCameraState");
+      }
       const seen = new Set<string>();
       for (const match of code.matchAll(callRe)) {
         const fullName = `remember${match[1]}`;
         if (seen.has(fullName)) continue;
         seen.add(fullName);
         if (!sceneViewish.test(match[1])) continue;
-        if (localNames.has(fullName)) continue;
+        if (otherNames.has(fullName)) continue;
         if (isKnownTopLevelFunction(fullName)) continue;
         const suggestion = didYouMean(fullName, rememberHelperNames());
         findLines(lines, new RegExp(`\\b${fullName}\\s*\\(`)).forEach((line) => {
@@ -1107,53 +1274,53 @@ const RULES: Rule[] = [
     severity: "error",
     check(code) {
       const issues: ValidationIssue[] = [];
-      const blanked = blankCommentsAndStrings(code);
-      const localNames = locallyDeclaredNames(code);
-      const inside = (blocks: Array<{ open: number; close: number }>, offset: number) =>
-        blocks.some((block) => offset > block.open && offset < block.close);
-      const lambdasOf = (name: string) =>
-        findCalls(blanked, name).flatMap((call) => (call.lambda ? [call.lambda] : []));
-      const sceneBlocks = [
-        ...lambdasOf("(?:AR)?SceneView|AutoPlacementScene"),
-        ...[...blanked.matchAll(/\b(?:AR)?SceneView\s*\{/g)].map((match) => {
-          const open = (match.index ?? 0) + match[0].length - 1;
-          return { open, close: closingBracket(blanked, open) };
-        }),
-      ];
-      const rememberBlocks = lambdasOf("remember\\w*");
-
-      for (const call of findCalls(blanked, "[A-Za-z]\\w*")) {
-        const parameters = composableParameters(call.name);
-        if (!parameters || localNames.has(call.name)) continue;
-        const inScene = inside(sceneBlocks, call.start) && !inside(rememberBlocks, call.start);
-        // `Node` is too common a name to judge outside a scene.
-        if (call.name === "Node" && !inScene) continue;
-        const args = splitArguments(blanked, call.open, call.close).map(({ start, end }) =>
-          blanked.slice(start, end).trim()
-        );
+      for (const call of composableCalls(code)) {
+        const parameters = new Set(call.overloads.flat().map(({ name }) => name));
+        const list = `Parameters: ${[...parameters].join(", ")}.`;
+        const report = (message: string) =>
+          issues.push({
+            severity: "error",
+            rule: "symbols/unknown-parameter",
+            message: `${message} ${list}`,
+            line: call.line,
+          });
         const isNode = call.name.endsWith("Node");
-        const passesEngine = args.some((arg) => /^(?:engine\s*=(?!=)|engine$)/.test(arg));
-        // `remember(engine) { SphereNode(engine, …) }` is the node class, not the composable.
-        if (isNode && passesEngine && !inScene) continue;
-        const line = lineOf(code, call.start);
-        if (isNode && passesEngine && !parameters.has("engine")) {
-          issues.push({
-            severity: "error",
-            rule: "symbols/unknown-parameter",
-            message: `The \`${call.name}\` composable takes no \`engine\`: \`SceneView { }\` provides it. Parameters: ${[...parameters].join(", ")}.`,
-            line,
-          });
+        if (isNode && call.passesEngine && !parameters.has("engine")) {
+          report(
+            `The \`${call.name}\` composable takes no \`engine\`: \`SceneView { }\` provides it.`
+          );
         }
-        for (const arg of args) {
-          const name = /^(\w+)\s*=(?!=)/.exec(arg)?.[1];
-          if (!name || parameters.has(name) || (isNode && name === "engine")) continue;
-          issues.push({
-            severity: "error",
-            rule: "symbols/unknown-parameter",
-            message: `\`${call.name}\` has no parameter \`${name}\`.${didYouMean(name, parameters)} Parameters: ${[...parameters].join(", ")}.`,
-            line,
-          });
+        for (const name of call.names) {
+          if (parameters.has(name) || (isNode && name === "engine")) continue;
+          const hint = name === "childNodes" ? ` ${DECLARE_NODES}` : didYouMean(name, parameters);
+          report(`\`${call.name}\` has no parameter \`${name}\`.${hint}`);
         }
+      }
+      return issues;
+    },
+  },
+
+  {
+    // `ViewNode { … }`, `rememberModelLoader()`: an argument without a default is left out, and no
+    // overload takes the call.
+    id: "symbols/missing-argument",
+    severity: "error",
+    check(code, _lines, source) {
+      const issues: ValidationIssue[] = [];
+      for (const call of composableCalls(code)) {
+        if (MISSING_ELSEWHERE.has(call.name)) continue;
+        // `ModelNode(…)`, `ModelNode(/* ... */)`: arguments were cut on purpose.
+        if (/\.\.\.|…/.test(source.slice(call.start, call.end))) continue;
+        const missing = missingArguments(call);
+        if (!missing?.length) continue;
+        const list = missing.map(({ name, type }) => `\`${name}: ${type.replace("Impl.", ".")}\``);
+        const hint = missing.map(({ name }) => ARGUMENT_SOURCE[name]).find(Boolean);
+        issues.push({
+          severity: "error",
+          rule: "symbols/missing-argument",
+          message: `\`${call.name}\` needs ${list.join(", ")}: the call does not compile without.${hint ? ` ${hint}` : ""}`,
+          line: call.line,
+        });
       }
       return issues;
     },
@@ -1355,11 +1522,17 @@ const SWIFT_RULES: Rule[] = [
   },
 ];
 
-function detectLanguage(code: string): "kotlin" | "swift" | "kotlin-js" {
+function detectLanguage(source: string): "kotlin" | "swift" | "kotlin-js" {
+  const code = blankComments(source);
+  if (code.includes("io.github.sceneview.web") || code.includes("kotlinx.browser")) {
+    return "kotlin-js";
+  }
+  // An Android import settles it: `document.id` and `construct` are ordinary words there.
+  if (/^\s*import\s+(?:androidx?|com\.google\.ar|io\.github\.sceneview)\./m.test(code)) {
+    return "kotlin";
+  }
   // Heuristic: detect web/Kotlin-JS code
   if (
-    code.includes("io.github.sceneview.web") ||
-    code.includes("kotlinx.browser") ||
     code.includes("HTMLCanvasElement") ||
     code.includes("SceneView.create(") ||
     /["']sceneview-web["']|<script\b|\bdocument\.\w+|\bSceneView\.\w+Viewer\(|\bconst\s+\w+\s*=/.test(
@@ -1373,7 +1546,7 @@ function detectLanguage(code: string): "kotlin" | "swift" | "kotlin-js" {
     code.includes("import SwiftUI") ||
     code.includes("import RealityKit") ||
     code.includes("import SceneViewSwift") ||
-    (code.includes("struct ") && code.includes(": View")) ||
+    /\bstruct\s+\w+[^{]*:[^{]*\bView\b/.test(code) ||
     code.includes("@State private var") ||
     /SceneView\s*\{\s*\w+\s+in\b/.test(code)
   ) {
@@ -1466,21 +1639,20 @@ const WEB_RULES: Rule[] = [
   },
 ];
 
-export function validateCode(code: string): ValidationIssue[] {
-  const lines = code.split("\n");
-  const lang = detectLanguage(code);
-  if (lang === "swift") {
-    return SWIFT_RULES.flatMap((rule) => rule.check(code, lines));
+export function validateCode(source: string): ValidationIssue[] {
+  const lang = detectLanguage(source);
+  if (lang !== "kotlin") {
+    const rules = lang === "swift" ? SWIFT_RULES : WEB_RULES;
+    return rules.flatMap((rule) => rule.check(source, source.split("\n"), source));
   }
-  if (lang === "kotlin-js") {
-    return WEB_RULES.flatMap((rule) => rule.check(code, lines));
-  }
-  return RULES.flatMap((rule) => rule.check(code, lines));
+  // An old name in a comment is not used.
+  const code = blankComments(source);
+  return RULES.flatMap((rule) => rule.check(code, code.split("\n"), source));
 }
 
 /** What a clean report does and does not prove: a pattern check is easily read as a compiler. */
 const CHECKED_SCOPE: Record<ReturnType<typeof detectLanguage>, string> = {
-  kotlin: `This is a pattern check, not a compiler: SceneView ${LATEST_SCENEVIEW_RELEASE} names, imports and the named arguments of its composables are checked, other arguments and types are not. The proof is a build of your project: \`./gradlew :app:compileDebugKotlin\`, with the name of your module.`,
+  kotlin: `This is a pattern check, not a compiler: SceneView ${LATEST_SCENEVIEW_RELEASE} names, imports, and which arguments its composables take and require are checked, types are not. The proof is a build of your project: \`./gradlew :app:compileDebugKotlin\`, with the name of your module.`,
   swift:
     "This is a pattern check, not a compiler: SceneViewSwift names and signatures are not checked.",
   "kotlin-js":

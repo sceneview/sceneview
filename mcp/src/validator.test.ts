@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
 import { formatValidationReport, validateCode } from "./validator.js";
@@ -83,7 +84,7 @@ b = { group = "io.github.sceneview", name = "sceneview-compose", version = "3.6.
 sceneviewSamplesPlugin = "1.2.0"
 
 [libraries]
-sceneview = { module = "io.github.sceneview:sceneview", version = "4.72.0" }
+sceneview = { module = "io.github.sceneview:sceneview", version = "${LATEST_SCENEVIEW_RELEASE}" }
 `;
     expect(hasRule(code, RULE)).toBe(false);
   });
@@ -94,12 +95,14 @@ sceneview = { module = "io.github.sceneview:sceneview", version = "4.72.0" }
     expect(issue.message).toContain("io.github.sceneview:sceneview:4.18.0");
   });
 
-  it("does NOT fire for SceneView 4.x dependencies", () => {
-    const code = `
-implementation("io.github.sceneview:sceneview:4.72.0")
-implementation("io.github.sceneview:sceneview:4.0.0")
-`;
-    expect(hasRule(code, RULE)).toBe(false);
+  it("only informs about an older 4.x, and says nothing of the latest", () => {
+    const at = (version: string) =>
+      validateCode(`implementation("io.github.sceneview:sceneview:${version}")`).map(
+        ({ severity, message }) => `${severity} ${message}`
+      );
+    expect(at("4.0.0")).toEqual([expect.stringMatching(/^info .*4\.0\.0.* is older than/)]);
+    expect(at(LATEST_SCENEVIEW_RELEASE)).toEqual([]);
+    expect(at("5.0.0")).toEqual([]);
   });
 
   it("does NOT fire for interpolated or dynamic versions", () => {
@@ -478,8 +481,15 @@ describe("api/light-node-trailing-lambda", () => {
   const RULE = "api/light-node-trailing-lambda";
 
   it("fires on trailing lambda syntax", () => {
-    const code = `LightNode(engine = engine, type = LightManager.Type.SUN) { intensity(100_000f) }`;
+    const code = `SceneView { LightNode(type = LightManager.Type.SUN) { intensity(100_000f) } }`;
     expect(hasRule(code, RULE)).toBe(true);
+  });
+
+  it("does NOT fire on the node class, whose trailing lambda is the light builder", () => {
+    const code = `val light = rememberNode {
+      LightNode(engine, LightManager.Type.SUN) { intensity(100_000f) }
+    }`;
+    expect(hasRule(code, RULE)).toBe(false);
   });
 
   it("does NOT fire on a block that declares child nodes", () => {
@@ -555,6 +565,18 @@ describe("lifecycle/texture-destroy-order", () => {
     expect(hasRule(code, RULE)).toBe(false);
   });
 
+  it("does NOT take the import for a call, nor one function for another", () => {
+    const code = `
+      import io.github.sceneview.safeDestroyTexture
+      fun release() {
+        materialLoader.destroyMaterialInstance(instance)
+        engine.safeDestroyTexture(texture)
+      }
+      fun swap() { materialLoader.destroyMaterialInstance(old) }
+    `;
+    expect(hasRule(code, RULE)).toBe(false);
+  });
+
   it("does NOT fire when only one of the two is present", () => {
     expect(hasRule(`engine.safeDestroyTexture(texture)`, RULE)).toBe(false);
     expect(hasRule(`materialLoader.destroyMaterialInstance(instance)`, RULE)).toBe(false);
@@ -597,6 +619,29 @@ describe("ar/anchor-node-missing-anchor", () => {
 
 describe("migration/old-api", () => {
   const RULE = "migration/old-api";
+
+  it("names the 2.x composables and their list of nodes, as warnings: they still compile", () => {
+    const code = `ARScene(engine = engine, childNodes = childNodes)`;
+    const [issue] = validateCode(code);
+    expect(issue).toMatchObject({ rule: RULE, severity: "warning" });
+    expect(issue.message).toContain("`ARScene` is the 2.x name of `ARSceneView`");
+    expect(issue.message).toContain("Declare each node in the block");
+    expect(hasRule(`Scene(modifier = Modifier.fillMaxSize()) { }`, RULE)).toBe(true);
+  });
+
+  it("says that the new names take no list of nodes, and that there is no View", () => {
+    const [issue] = validateCode(`SceneView(childNodes = rememberNodes { add(node) })`);
+    expect(issue).toMatchObject({ rule: "symbols/unknown-parameter", severity: "error" });
+    expect(issue.message).toContain("Declare each node in the block");
+    expect(hasRule(`val view = ARSceneView(context)`, RULE)).toBe(true);
+    expect(hasRule(`val view = SceneView(requireContext())`, RULE)).toBe(true);
+  });
+
+  it("does NOT fire on a type of the app, nor on a comment", () => {
+    expect(hasRule(`Scene(id = 3)`, RULE)).toBe(false);
+    expect(hasRule(`enum class Scene { HOME, SHOP }`, RULE)).toBe(false);
+    expect(hasRule(`// was: ARScene { }\nARSceneView { }`, RULE)).toBe(false);
+  });
 
   it("does NOT fire on SceneView composable (correct 3.0 name)", () => {
     expect(hasRule(`SceneView(modifier = Modifier.fillMaxSize())`, RULE)).toBe(false);
@@ -704,9 +749,14 @@ describe("api/fog-node-missing-view", () => {
 describe("api/reflection-probe-missing-camera", () => {
   const RULE = "api/reflection-probe-missing-camera";
 
-  it("fires when ReflectionProbeNode has no cameraPosition", () => {
-    const code = `ReflectionProbeNode(filamentScene = scene, environment = env)`;
+  it("fires when a zone has no cameraPosition", () => {
+    const code = `ReflectionProbeNode(filamentScene = scene, environment = env, radius = 3f)`;
     expect(hasRule(code, RULE)).toBe(true);
+  });
+
+  it("does NOT fire on a probe without a radius, active wherever the camera is", () => {
+    const code = `ReflectionProbeNode(filamentScene = scene, environment = env)`;
+    expect(hasRule(code, RULE)).toBe(false);
   });
 
   it("does NOT fire when cameraPosition is provided", () => {
@@ -854,10 +904,14 @@ describe("api/scene-zero-size", () => {
 describe("api/remember-model-missing-loader", () => {
   const RULE = "api/remember-model-missing-loader";
 
-  it("fires when rememberModelInstance used without modelLoader", () => {
+  it("fires when the path comes first", () => {
+    expect(hasRule(`val m = rememberModelInstance("models/chair.glb")`, RULE)).toBe(true);
+    expect(hasRule(`val m = rememberModelInstance(fileLocation = path)`, RULE)).toBe(true);
+  });
+
+  it("does NOT care how the loader is called", () => {
     const code = `val m = rememberModelInstance(loader, "models/chair.glb")`;
-    // 'loader' not 'modelLoader' — but the rule checks for the string "modelLoader"
-    expect(hasRule(code, RULE)).toBe(true);
+    expect(hasRule(code, RULE)).toBe(false);
   });
 
   it("does NOT fire when modelLoader is present", () => {
@@ -1105,6 +1159,49 @@ describe("symbols/unknown-type", () => {
     const issues = validateCode(code).filter((i) => i.rule === RULE);
     expect(issues).toHaveLength(1);
     expect(issues[0].message).toContain("`HologramNode`");
+  });
+});
+
+describe("symbols/missing-argument", () => {
+  const RULE = "symbols/missing-argument";
+  const messages = (code: string) =>
+    validateCode(code)
+      .filter(({ rule }) => rule === RULE)
+      .map(({ message }) => message);
+
+  it("names the argument and where it comes from", () => {
+    const [message] = messages("SceneView { ViewNode { Text(label) } }");
+    expect(message).toContain("`ViewNode` needs `windowManager: ViewNode.WindowManager`");
+    expect(message).toContain("rememberViewNodeManager()");
+    expect(messages("val modelLoader = rememberModelLoader()")).toHaveLength(1);
+    expect(messages("SceneView { ModelNode(scaleToUnits = 1f) }")[0]).toContain("`modelInstance:");
+  });
+
+  it("accepts positional, named and trailing arguments, strings included", () => {
+    expect(
+      messages(`
+        val loader = rememberModelLoader(engine)
+        SceneView {
+          ImageNode("images/poster.png")
+          LightNode(LightManager.Type.POINT) { CubeNode() }
+          ViewNode(windowManager = manager) { Text("Hi") }
+        }
+      `)
+    ).toEqual([]);
+  });
+
+  it("accepts any overload, and the node class", () => {
+    const code = `
+      val camera = rememberNode { CameraNode(engine) }
+      val root = rememberNode(engine)
+      val poster = remember { ImageNode(materialLoader = loader, bitmap = image) }
+    `;
+    expect(validateCode(code)).toEqual([]);
+  });
+
+  it("ignores an argument that the author left out on purpose", () => {
+    expect(messages("SceneView { ModelNode(/* ... */) }")).toEqual([]);
+    expect(messages("SceneView { ModelNode(…) }")).toEqual([]);
   });
 });
 
@@ -1419,5 +1516,63 @@ fun Viewer() {
       (i) => i.rule === "symbols/unknown-remember-helper"
     );
     expect(helperIssues).toEqual([]);
+  });
+});
+
+// ─── Code that is right ──────────────────────────────────────────────────────
+
+describe("code that is right gives no report", () => {
+  it("on words that Swift and JavaScript also use", () => {
+    const code = `
+      import androidx.lifecycle.ViewModel
+      // Reconstruct the list of parts, then document.parts shows it.
+      class PartsViewModel(val document: Document) : ViewModel() {
+        val count = document.parts.size
+      }
+    `;
+    expect(validateCode(code)).toEqual([]);
+    expect(formatValidationReport([], code)).toContain("compileDebugKotlin");
+  });
+
+  it("on what the app owns", () => {
+    const code = `
+      import com.example.shop.PriceTagNode
+      import com.example.shop.glowMaterial
+      import com.google.maps.android.compose.rememberCameraPositionState
+      fun ModelLoader.loadHero() = createModelInstance("models/hero.glb")
+      @Composable
+      fun Shop(modelLoader: ModelLoader, materialLoader: MaterialLoader) {
+        val map = rememberCameraPositionState()
+        val hero = remember { modelLoader.loadHero() }
+        val glow = remember { materialLoader.glowMaterial() }
+        val ballNode = remember(engine) { SphereNode(engine, radius = 0.1f) }
+        DisposableEffect(Unit) { onDispose { ballNode.destroy(); recognizer.destroy() } }
+        SceneView { PriceTagNode(hero, glow, ballNode) }
+      }
+    `;
+    const reports = validateCode(code).filter(
+      ({ rule }) => rule !== "composable/prefer-remember-model-instance"
+    );
+    expect(reports).toEqual([]);
+  });
+
+  it("on the answers of AI agents that :sceneview and :arsceneview compile as tests", () => {
+    const files = ["sceneview", "arsceneview"].flatMap((module) => {
+      const folder = new URL(
+        `../../${module}/src/test/java/io/github/sceneview/agentcompat/`,
+        import.meta.url
+      );
+      return readdirSync(folder, { recursive: true })
+        .map(String)
+        .filter((file) => file.endsWith(".kt"))
+        .map((file) => ({ file, code: readFileSync(new URL(file, folder), "utf8") }));
+    });
+    const errors = files.flatMap(({ file, code }) =>
+      validateCode(code)
+        .filter(({ severity }) => severity === "error")
+        .map(({ rule, line, message }) => `${file}:${line} ${rule}: ${message}`)
+    );
+    expect(errors).toEqual([]);
+    expect(files.length).toBeGreaterThan(70);
   });
 });

@@ -12,13 +12,36 @@
  * llms.txt, which `:snippets-check` already compiles.
  */
 
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { dispatchTool } from "../../src/tools/handler.js";
+import { migrateCode } from "../../src/migrate-code.js";
 import { TOOL_DEFINITIONS } from "../../src/tools/definitions.js";
 import { argumentVariants, type InputSchema } from "./kotlin-templates.js";
 
 const SKIPPED = new Set(["get_node_reference", "validate_code"]);
+
+/**
+ * SceneView 2.x files that AI agents wrote and that `:sceneview` and `:arsceneview` compile as
+ * tests. What `migrate_code` makes of them must compile too.
+ */
+function agentAnswersToMigrate(): string[] {
+  return ["sceneview", "arsceneview"]
+    .flatMap((module) => {
+      const folder = new URL(
+        `../../../${module}/src/test/java/io/github/sceneview/agentcompat/`,
+        import.meta.url
+      );
+      return readdirSync(folder, { recursive: true })
+        .map(String)
+        .filter((file) => file.endsWith(".kt"))
+        .sort()
+        .map((file) => readFileSync(new URL(file, folder), "utf8"));
+    })
+    // A block that starts with its package compiles with its own imports only.
+    .map((code) => code.slice(code.search(/^package /m)))
+    .filter((code) => migrateCode(code).changes.length > 0);
+}
 
 /** Free-form arguments: one call per value. */
 const FREE_FORM: Readonly<Record<string, Record<string, unknown>[]>> = {
@@ -50,6 +73,7 @@ const FREE_FORM: Readonly<Record<string, Record<string, unknown>[]>> = {
         "}",
       ].join("\n"),
     },
+    ...agentAnswersToMigrate().map((code) => ({ code })),
   ],
 };
 

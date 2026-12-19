@@ -14,6 +14,7 @@ import {
   LIGHT_BUILDER_CALL,
   lineOf,
 } from "./kotlin-scan.js";
+import { declareChildNodes } from "./migrate-child-nodes.js";
 
 export interface MigrationChange {
   line: number;
@@ -57,13 +58,13 @@ const MIGRATION_RULES: MigrationRule[] = [
   {
     id: "rename-scene",
     // Not `: Scene {` (a function that returns Filament's Scene) nor `class Scene(`.
-    pattern: /(?<![\w.]|:\s{0,4}|\bclass\s|\bfun\s)Scene(?=\s*[({])/g,
+    pattern: /(?<![\w.]|:\s{0,4}|\bclass\s|\bfun\s)Scene(?=\s*[({])|(?<=\breturn@)Scene\b/g,
     replacement: "SceneView",
     explanation: "`Scene` is now `SceneView`. The old name is deprecated.",
   },
   {
     id: "rename-arscene",
-    pattern: /(?<![\w.]|:\s{0,4}|\bclass\s|\bfun\s)ARScene(?=\s*[({])/g,
+    pattern: /(?<![\w.]|:\s{0,4}|\bclass\s|\bfun\s)ARScene(?=\s*[({])|(?<=\breturn@)ARScene\b/g,
     replacement: "ARSceneView",
     explanation: "`ARScene` is now `ARSceneView`. The old name is deprecated.",
   },
@@ -163,24 +164,6 @@ const MIGRATION_RULES: MigrationRule[] = [
       "Sceneform is gone and SceneView has no class with the same import. Most nodes need no import inside `SceneView { }`. The entry points and their `remember…` helpers are in `io.github.sceneview` or `io.github.sceneview.ar`; `validate_code` names the imports that miss.",
   },
 
-  // ── addChildNode → composable DSL ──────────────────────────────────────
-  {
-    id: "replace-addChildNode",
-    pattern: /(\w+)\.addChildNode\((\w+)\)/g,
-    replacement: "/* $1.addChildNode($2) — declare the node inside SceneView { } instead */",
-    explanation: "Nodes are declared as composables in the `SceneView { }` content block.",
-  },
-
-  // ── AR worldPosition → AnchorNode ──────────────────────────────────────
-  {
-    id: "replace-worldPosition-ar",
-    pattern: /(\w+)\.worldPosition\s*=\s*([^\n;}]+)/g,
-    replacement: "/* $1.worldPosition = $2 — use AnchorNode(anchor = anchor) */",
-    explanation:
-      "Manual `worldPosition` in AR causes drift. Use `AnchorNode(anchor = anchor)` instead, with `anchor` from `createAnchorOrNull()` on an in-polygon ARCore plane hit (`latestFrame?.hitTest(event)`).",
-    onlyIf: usesAr,
-  },
-
   // ── Camera manipulator ─────────────────────────────────────────────────
   {
     id: "replace-camera-manipulator",
@@ -204,7 +187,8 @@ const MIGRATION_RULES: MigrationRule[] = [
   // ── Scene background ──────────────────────────────────────────────────
   {
     id: "replace-setBackground",
-    pattern: /(?:\w+\.)?\bsetBackground\s*\(\s*([^)]+)\s*\)/g,
+    // Not `view.setBackground(…)`, which is Android's.
+    pattern: /\b\w*[sS]cene\w*\.setBackground\s*\(\s*([^)]+)\s*\)/g,
     replacement: "/* setBackground($1) removed — use SceneView(environment = ...) */",
     explanation: "Use the `environment` parameter of `SceneView` for backgrounds and skyboxes.",
   },
@@ -300,10 +284,13 @@ function removeOnTapArPlane(code: string, changes: MigrationChange[]): string {
 export function migrateCode(code: string): MigrationResult {
   const changes: MigrationChange[] = [];
   const warnings: string[] = [];
-  let result = removeOnTapArPlane(moveLightNodeBlocks(code, changes), changes);
+  const declared = declareChildNodes(code, changes, warnings);
+  let result = removeOnTapArPlane(moveLightNodeBlocks(declared.code, changes), changes);
 
   for (const rule of MIGRATION_RULES) {
     if (rule.onlyIf && !rule.onlyIf(code)) continue;
+    if (declared.kept.has("Scene") && rule.id.startsWith("rename-scene")) continue;
+    if (declared.kept.has("ARScene") && rule.id.startsWith("rename-arscene")) continue;
     const current = result;
     const single = new RegExp(rule.pattern.source, rule.pattern.flags);
     result = current.replace(single, (...args) => {
@@ -334,6 +321,17 @@ export function migrateCode(code: string): MigrationResult {
   if (/(?<![\w.])LightNode\s*\(\s*engine\s*=/.test(code)) {
     warnings.push(
       "Inside `SceneView { }`, the `LightNode` composable takes no `engine`: remove that argument. Only the `io.github.sceneview.node.LightNode` class has it."
+    );
+  }
+  // These two still compile, so the code keeps them.
+  if (/\.addChildNode\(/.test(code)) {
+    warnings.push(
+      "`parent.addChildNode(child)` still works between nodes that you create and attach yourself. In the declared form, nest the child instead: `AnchorNode(anchor = anchor) { ModelNode(modelInstance = instance) }`."
+    );
+  }
+  if (usesAr(code) && /\.worldPosition\s*=(?!=)/.test(code)) {
+    warnings.push(
+      "A `worldPosition` set by hand drifts in AR. Use `AnchorNode(anchor = anchor)` instead, with `anchor` from `createAnchorOrNull()` on an in-polygon ARCore plane hit (`latestFrame?.hitTest(event)`)."
     );
   }
   if (/node\w*\.destroy\(\)/i.test(code)) {

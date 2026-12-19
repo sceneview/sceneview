@@ -1,35 +1,59 @@
 import { API_SURFACE } from "./generated/api-surface.js";
 import { closingBracket, splitArguments } from "./kotlin-scan.js";
 
-let composables: Map<string, Set<string>> | undefined;
-
-/**
- * Parameter names of the composable `name`, over all its overloads, or `undefined` when the
- * generated API surface does not hold it. Read from the surface `get_api_surface` serves, so the
- * list cannot drift from the source.
- */
-export function composableParameters(name: string): Set<string> | undefined {
-  composables ??= readComposables(API_SURFACE);
-  return composables.get(name);
+export interface Parameter {
+  name: string;
+  type: string;
+  /** A call may leave it out: it has a default value, or is a `vararg`. */
+  optional: boolean;
 }
 
-function readComposables(surface: string): Map<string, Set<string>> {
-  const result = new Map<string, Set<string>>();
+let composables: Map<string, Parameter[][]> | undefined;
+
+/**
+ * The parameters of the composable `name`, one list for each overload, or `undefined` when the
+ * generated API surface does not hold it. Read from the surface `get_api_surface` serves, so the
+ * lists cannot drift from the source.
+ */
+export function composableOverloads(name: string): Parameter[][] | undefined {
+  composables ??= readComposables(API_SURFACE);
+  if (!DEPRECATED_SCENES[name]) return composables.get(name);
+  const childNodes = { name: "childNodes", type: "List<Node>", optional: true };
+  return composables.get(DEPRECATED_SCENES[name])?.map((overload) => [childNodes, ...overload]);
+}
+
+/**
+ * The 2.x names. The surface leaves deprecated calls out, and these take the parameters of their
+ * replacement, plus the list of nodes.
+ */
+export const DEPRECATED_SCENES: Record<string, string> = {
+  Scene: "SceneView",
+  ARScene: "ARSceneView",
+};
+
+function readComposables(surface: string): Map<string, Parameter[][]> {
+  const result = new Map<string, Parameter[][]>();
   for (const line of surface.split("\n")) {
-    const match = /@Composable\s+fun\s+(?:<[^>]+>\s+)?(?:[\w.]+\.)?(\w+)\(/.exec(line);
+    const match = /@Composable\s+(?:inline\s+)?fun\s+(?:<[^>]+>\s+)?(?:[\w.]+\.)?(\w+)\(/.exec(
+      line
+    );
     if (!match) continue;
     const open = match.index + match[0].length - 1;
     const close = closingBracket(line, open);
     if (close < 0) continue;
-    const names = result.get(match[1]) ?? new Set<string>();
+    const parameters: string[] = [];
     for (const { start, end } of splitArguments(line, open, close)) {
-      // `Map<String,Int>` is split at its comma: the second half has no `name:` and is skipped.
-      const name = /^(?:@\w+(?:\([^)]*\))?\s*)*(?:vararg\s+)?(\w+)\s*:/.exec(
-        line.slice(start, end)
-      );
-      if (name) names.add(name[1]);
+      const text = line.slice(start, end).replace(/^(?:@\w+(?:\([^)]*\))?\s*)*/, "");
+      // `Map<String,Int>` is split at its comma: the second half has no `name:`.
+      if (/^(?:(?:vararg|crossinline|noinline)\s+)?\w+\s*:/.test(text)) parameters.push(text);
+      else if (parameters.length) parameters[parameters.length - 1] += `,${text}`;
     }
-    result.set(match[1], names);
+    const overload = parameters.map((text) => {
+      const [, modifier, name, rest] = /^(?:(\w+)\s+)?(\w+)\s*:\s*([\s\S]*)$/.exec(text) ?? [];
+      const [type, value] = rest.split(/(?<![<>!=])=(?![=>])/, 2);
+      return { name, type: type.trim(), optional: modifier === "vararg" || value !== undefined };
+    });
+    result.set(match[1], [...(result.get(match[1]) ?? []), overload]);
   }
   return result;
 }

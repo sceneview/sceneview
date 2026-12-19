@@ -18,7 +18,7 @@ implementation("io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}") //
 |--------|-----|
 | \`Scene(…)\` (2.x, 3.x) | \`SceneView(…)\`. \`Scene\` still compiles, with a deprecation warning |
 | \`ARScene(…)\`, \`ArSceneView\` | \`ARSceneView(…)\`. \`ARScene\` still compiles, with a warning |
-| \`childNodes = rememberNodes { add(…) }\` | Nodes declared in the \`SceneView { }\` block. The list still compiles, with a warning |
+| \`childNodes = rememberNodes { add(…) }\` | Nodes declared in the \`SceneView { }\` block. Only \`Scene\` and \`ARScene\` still take the list: rename the call and move its nodes together |
 | \`CameraNode(…)\` composable | \`SecondaryCamera(…)\` |
 | \`isRendering = true\` | \`frameRatePolicy = FrameRatePolicy.Continuous()\`. The default draws on demand |
 | \`rememberMediaPlayer(context, …)\` | \`rememberMediaPlayer("videos/promo.mp4")\`, returns a \`MediaPlayerState\` |

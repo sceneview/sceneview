@@ -108,6 +108,7 @@ test("committed snapshot includes the Android quick start and common loader call
     "enum class PlacementSurface { SURFACE, WALL }",
     "data object RealWorld : PlacementSize",
     "data class FitInto(val meters:Float) : PlacementSize",
+    "fun <reified T :Node> rememberNode(crossinline creator:()->T):T",
     "fun rememberHDREnvironment(",
     "fun rememberKTXEnvironment(",
     "fun HitResult.createAnchorOrNull():Anchor?",
@@ -154,6 +155,10 @@ function checkCoverage(t, ref) {
     assert.ok(!x.hidden, x.signature);
     assert.ok(text.includes(x.signature), "Not printed: " + x.signature);
     if (x.kind === "typealias") continue; // erased by Kotlin
+    if (x.signature.includes("<reified T :Node> rememberNode(")) {
+      functions++; // no JVM entry
+      continue;
+    }
     if (x.kind === "fun") {
       const i = remaining.findIndex((m) => key(m) === key(x) && !m.synthetic);
       assert.notEqual(i, -1, key(x));

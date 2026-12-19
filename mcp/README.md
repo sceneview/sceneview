@@ -274,7 +274,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 
 | Tool | What it does | Ask your assistant |
 |---|---|---|
-| `validate_code` | Compile-checks generated Kotlin or Swift against the real public API — symbol existence, 30+ rules, did-you-mean suggestions — before it reaches you | *"Check that this SceneView code actually compiles"* |
+| `validate_code` | Checks generated Kotlin against the real public API: names, imports, the arguments a composable takes and requires, did-you-mean suggestions. Swift and web code get pattern checks. It is not a compiler: the proof is a build | *"Check this SceneView code for mistakes"* |
 | `get_api_surface` | Published Android Kotlin signatures, defaults and imports | *"Show the AutoPlacementModel overloads"* |
 | `get_node_reference` | The exact signature, defaults and example for any node or composable, instead of an invented one | *"What are the parameters of ModelNode?"* |
 | `list_samples` | Browse 46 scenarios (including CI-compiled Android recipes) by tag (`recipe`, `ar`, `3d`, `ios`, `animation`, `geometry`, …) | *"What SceneView samples involve AR planes?"* |
@@ -301,7 +301,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 |---|---|
 | `get_sample` | Returns a complete, compilable code sample for any of 46 scenarios (CI-compiled Android recipes + Kotlin/Swift/Web samples) |
 | `list_samples` | Browse all samples, filter by tag (`recipe`, `ar`, `3d`, `ios`, `animation`, `geometry`, ...) |
-| `validate_code` | Checks generated code against 30+ rules — including symbol existence against the real public API, with did-you-mean suggestions — before presenting it to the user |
+| `validate_code` | Checks generated code against 30+ rules before presenting it to the user. For Kotlin, the names and arguments come from the real public API, with did-you-mean suggestions |
 | `migrate_code` | Automatically migrates SceneView 2.x / 3.x code with detailed changelog |
 | `get_migration_guide` | Every breaking change with before/after code |
 | `generate_scene` | Turns a scene description into a compilable `SceneView { }` or `ARSceneView { }` Kotlin composable |
@@ -473,7 +473,7 @@ The assistant calls `get_node_reference("LightNode")` and returns the exact func
 
 ### "Validate this code before I use it"
 
-The assistant calls `validate_code` with the generated snippet and checks it against 30+ rules: symbol existence against the real public API (unknown imports, made-up node types, nonexistent loader methods — each with did-you-mean suggestions), threading violations, null safety, API correctness, lifecycle issues, deprecated APIs. Problems are flagged with explanations before the code reaches the user.
+The assistant calls `validate_code` with the generated snippet and checks it against 30+ rules: for Kotlin, names against the real public API (unknown imports, made-up node types, nonexistent loader methods or parameters — each with did-you-mean suggestions) and required arguments left out, then threading violations, null safety, API correctness, lifecycle issues, deprecated APIs. Problems are flagged with explanations before the code reaches the user.
 
 ---
 
