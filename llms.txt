@@ -3242,7 +3242,7 @@ val Plane.polygon: FloatBuffer            // [x1, z1, x2, z2, ...] — owned by 
 val Plane.subsumedBy: Plane?              // null if this plane is still alive
 
 // Frame — public depth-image accessors (caller-owned — close in use { }).
-// Requires Config.DepthMode set; return null if depth not yet available.
+// Requires Config.DepthMode set; return null until the camera tracks and ARCore has depth.
 fun Frame.depthImage(): Image?                 // smoothed full-res 16-bit depth, AUTOMATIC only (else null)
 fun Frame.rawDepthImage(): Image?              // unsmoothed 16-bit depth
 fun Frame.rawDepthConfidenceImage(): Image?    // Y8 confidence map matching rawDepthImage()
