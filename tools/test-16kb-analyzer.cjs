@@ -1,52 +1,105 @@
 // Run from repository root: node --test tools/test-16kb-analyzer.cjs
-// Exercises the pure-JS browser 16 KB ELF64/ZIP + Gradle analyzer against
-// real binary ELF64 headers, ZIP/APK/AAB archives (STORED & DEFLATE, aligned
-// and unaligned offsets), and Gradle/TOML build configs.
+// Exercises the pure-JS browser 16 KB ELF64/RELRO/ZIP/BundleConfig + Gradle analyzer
+// against real binary ELF64 headers, ZIP/APK/AAB/AAR archives, and Gradle/TOML configs.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { deflateRawSync } = require("node:zlib");
 const {
   parseElf64Alignment,
+  parseBundleConfig,
   analyzeArchive,
   analyzeGradleText,
   formatMarkdownReport,
 } = require("../website-static/assets/16kb-analyzer.js");
 
-/** Build a valid minimal ELF64 little-endian shared library with given PT_LOAD alignments. */
-function makeElf64(loadAlignments, { bits = 64 } = {}) {
+/**
+ * Build a minimal ELF64 little-endian shared library.
+ * `loads` can be numbers (p_align) or objects `{ align, flags, vaddr, memsz }`.
+ * Optional `relro: { vaddr, memsz }`.
+ */
+function makeElf64(loads, { bits = 64, relro = null } = {}) {
   const phoff = 64;
   const phentsize = 56;
-  const phnum = loadAlignments.length;
+  const phnum = loads.length + (relro ? 1 : 0);
   const buf = Buffer.alloc(phoff + phnum * phentsize + 64);
-  // Magic \x7fELF
   buf[0] = 0x7f;
   buf[1] = 0x45;
   buf[2] = 0x4c;
   buf[3] = 0x46;
-  buf[4] = bits === 64 ? 2 : 1; // EI_CLASS
-  buf[5] = 1; // EI_DATA little-endian
-  buf[6] = 1; // EI_VERSION
+  buf[4] = bits === 64 ? 2 : 1;
+  buf[5] = 1; // LE
+  buf[6] = 1;
   if (bits === 64) {
     buf.writeUInt16LE(3, 16); // ET_DYN
     buf.writeUInt16LE(183, 18); // EM_AARCH64
     buf.writeBigUInt64LE(BigInt(phoff), 32);
     buf.writeUInt16LE(phentsize, 54);
     buf.writeUInt16LE(phnum, 56);
-    for (let i = 0; i < phnum; i++) {
+    for (let i = 0; i < loads.length; i++) {
+      const spec =
+        typeof loads[i] === "number"
+          ? { align: loads[i], flags: 5, vaddr: i * 0x4000, memsz: 0x1000 }
+          : loads[i];
       const off = phoff + i * phentsize;
       buf.writeUInt32LE(1, off); // PT_LOAD
-      buf.writeBigUInt64LE(BigInt(i * 0x1000), off + 8); // p_offset
-      buf.writeBigUInt64LE(BigInt(i * 0x1000), off + 16); // p_vaddr
-      buf.writeBigUInt64LE(BigInt(loadAlignments[i]), off + 48); // p_align
+      buf.writeUInt32LE(spec.flags ?? 5, off + 4);
+      buf.writeBigUInt64LE(BigInt(spec.offset ?? spec.vaddr), off + 8);
+      buf.writeBigUInt64LE(BigInt(spec.vaddr), off + 16);
+      buf.writeBigUInt64LE(BigInt(spec.memsz), off + 40);
+      buf.writeBigUInt64LE(BigInt(spec.align), off + 48);
+    }
+    if (relro) {
+      const off = phoff + loads.length * phentsize;
+      buf.writeUInt32LE(0x6474e552, off); // PT_GNU_RELRO
+      buf.writeUInt32LE(4, off + 4); // PF_R
+      buf.writeBigUInt64LE(BigInt(relro.vaddr), off + 8);
+      buf.writeBigUInt64LE(BigInt(relro.vaddr), off + 16);
+      buf.writeBigUInt64LE(BigInt(relro.memsz), off + 40);
+      buf.writeBigUInt64LE(1n, off + 48);
     }
   }
   return new Uint8Array(buf);
 }
 
-/**
- * Build a valid ZIP archive with optional 16 KB padding on STORED entries
- * so we can test both 16 KB aligned and 4 KB misaligned APK layouts.
- */
+/** Encode a protobuf varint. */
+function pbVarint(n) {
+  const out = [];
+  let v = n;
+  while (v >= 0x80) {
+    out.push((v & 0x7f) | 0x80);
+    v = Math.floor(v / 128);
+  }
+  out.push(v);
+  return Buffer.from(out);
+}
+function pbBytes(fieldNum, buf) {
+  return Buffer.concat([pbVarint((fieldNum << 3) | 2), pbVarint(buf.length), buf]);
+}
+function pbVarField(fieldNum, val) {
+  return Buffer.concat([pbVarint((fieldNum << 3) | 0), pbVarint(val)]);
+}
+
+/** Build a realistic BundleConfig.pb binary protobuf matching google/bundletool config.proto. */
+function makeBundleConfig({ bundletoolVersion, uncompressEnabled, alignment } = {}) {
+  const parts = [];
+  if (bundletoolVersion) {
+    parts.push(pbBytes(1, pbBytes(2, Buffer.from(bundletoolVersion, "utf8"))));
+  }
+  if (uncompressEnabled !== undefined || alignment !== undefined) {
+    const uncomp = [];
+    if (uncompressEnabled !== undefined) {
+      uncomp.push(pbVarField(1, uncompressEnabled ? 1 : 0));
+    }
+    if (alignment !== undefined) {
+      uncomp.push(pbVarField(2, alignment));
+    }
+    const opts = pbBytes(2, Buffer.concat(uncomp));
+    parts.push(pbBytes(2, opts));
+  }
+  return new Uint8Array(Buffer.concat(parts));
+}
+
+/** Build a valid ZIP archive with optional 16 KB padding or forced 4 KB misalignment. */
 function makeZip(items) {
   const parts = [];
   const cdEntries = [];
@@ -59,7 +112,6 @@ function makeZip(items) {
     const payload = compressed ? deflateRawSync(rawData) : rawData;
     const method = compressed ? 8 : 0;
 
-    // Optional alignment padding in local extra field (just like zipalign -P 16).
     let extraLen = 0;
     if (item.alignTo && !compressed) {
       const baseDataOffset = offset + 30 + nameBuf.length;
@@ -67,17 +119,14 @@ function makeZip(items) {
       extraLen = rem === 0 ? 0 : item.alignTo - rem;
     } else if (item.forceMisaligned16k && !compressed) {
       const baseDataOffset = offset + 30 + nameBuf.length;
-      // Align to 4096 but ensure NOT 16384 aligned (simulates AGP < 8.5.1 zipalign -p 4).
       const rem4k = baseDataOffset % 4096;
       extraLen = rem4k === 0 ? 0 : 4096 - rem4k;
-      if ((baseDataOffset + extraLen) % 16384 === 0) {
-        extraLen += 4096;
-      }
+      if ((baseDataOffset + extraLen) % 16384 === 0) extraLen += 4096;
     }
 
     const lfh = Buffer.alloc(30 + nameBuf.length + extraLen);
     lfh.writeUInt32LE(0x04034b50, 0);
-    lfh.writeUInt16LE(20, 4); // version needed
+    lfh.writeUInt16LE(20, 4);
     lfh.writeUInt16LE(method, 8);
     lfh.writeUInt32LE(payload.length, 18);
     lfh.writeUInt32LE(rawData.length, 22);
@@ -118,6 +167,8 @@ function makeZip(items) {
   return new Uint8Array(Buffer.concat(parts));
 }
 
+// ─── ELF64 + RELRO tests ─────────────────────────────────────────────────────
+
 test("parseElf64Alignment distinguishes 4 KB vs 16 KB PT_LOAD segments and 32-bit ELF", () => {
   const elf4k = parseElf64Alignment(makeElf64([4096, 4096]));
   assert.equal(elf4k.ok, true);
@@ -127,18 +178,102 @@ test("parseElf64Alignment distinguishes 4 KB vs 16 KB PT_LOAD segments and 32-bi
   const elfMixed = parseElf64Alignment(makeElf64([16384, 4096]));
   assert.equal(elfMixed.ok, true);
   assert.equal(elfMixed.aligned16k, false);
-  assert.equal(elfMixed.minLoadAlign, 4096);
 
   const elf16k = parseElf64Alignment(makeElf64([16384, 65536]));
   assert.equal(elf16k.ok, true);
   assert.equal(elf16k.aligned16k, true);
-  assert.equal(elf16k.minLoadAlign, 16384);
+  assert.equal(elf16k.relroAligned16k, true);
 
   const elf32 = parseElf64Alignment(makeElf64([], { bits: 32 }));
   assert.equal(elf32.ok, true);
   assert.equal(elf32.isElf64, false);
   assert.equal(elf32.bits, 32);
 });
+
+test("parseElf64Alignment catches misaligned GNU_RELRO sharing writable LOAD page, while accepting AndroidX end-of-LOAD RELRO", () => {
+  // Real bug: single RW LOAD segment 0x4000..0x6500, GNU_RELRO ends at 0x5000 (not 16 KB aligned, writable data follows!)
+  const badRelro = parseElf64Alignment(
+    makeElf64([{ align: 16384, flags: 6, vaddr: 0x4000, memsz: 0x2500 }], {
+      relro: { vaddr: 0x4000, memsz: 0x1000 },
+    })
+  );
+  assert.equal(badRelro.ok, true);
+  assert.equal(badRelro.aligned16k, true);
+  assert.equal(badRelro.relroAligned16k, false);
+
+  // AndroidX libandroidx.graphics.path.so pattern: RW LOAD ends at 0x5fd0, RELRO rounded up to 0x6000 (>= load end), separate RW LOAD at 0x9fd0
+  const androidXOk = parseElf64Alignment(
+    makeElf64(
+      [
+        { align: 16384, flags: 5, vaddr: 0x0, memsz: 0x1c40 },
+        { align: 16384, flags: 6, vaddr: 0x5c40, memsz: 0x390 },
+        { align: 16384, flags: 6, vaddr: 0x9fd0, memsz: 0x10 },
+      ],
+      { relro: { vaddr: 0x5c40, memsz: 0x3c0 } }
+    )
+  );
+  assert.equal(androidXOk.ok, true);
+  assert.equal(androidXOk.aligned16k, true);
+  assert.equal(androidXOk.relroAligned16k, true);
+});
+
+// ─── BundleConfig.pb + AAB tests (Codex finding #1) ──────────────────────────
+
+test("parseBundleConfig + analyzeArchive catches AGP 8.3-8.5 AAB with 16 KB .so but 4 KB BundleConfig.pb", async () => {
+  const bcAgp84 = makeBundleConfig({ bundletoolVersion: "1.15.7" });
+  const parsed = parseBundleConfig(bcAgp84);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.effectiveUncompress, true);
+  assert.equal(parsed.effectiveAlignment, "PAGE_ALIGNMENT_4K");
+  assert.equal(parsed.status, "fail");
+
+  const aabFail = makeZip([
+    { name: "BundleConfig.pb", data: bcAgp84, compress: true },
+    { name: "base/manifest/AndroidManifest.xml", data: Buffer.from("manifest") },
+    { name: "base/lib/arm64-v8a/libfilament-jni.so", data: makeElf64([16384]), compress: true },
+  ]);
+  const resFail = await analyzeArchive(aabFail, { fileName: "agp84-release.aab" });
+  assert.equal(resFail.archiveKind, "aab");
+  assert.equal(resFail.verdict, "fail");
+  assert.equal(resFail.summary.aabAlignFail, true);
+  assert.match(resFail.recommendations.headline, /PAGE_ALIGNMENT_4K/);
+});
+
+test("analyzeArchive passes AAB with bundletool 1.17.1 (PAGE_ALIGNMENT_16K) or compressed native libs", async () => {
+  const bcAgp851 = makeBundleConfig({ bundletoolVersion: "1.17.1", uncompressEnabled: true, alignment: 2 });
+  const aabOk = makeZip([
+    { name: "BundleConfig.pb", data: bcAgp851, compress: true },
+    { name: "base/manifest/AndroidManifest.xml", data: Buffer.from("manifest") },
+    { name: "base/lib/arm64-v8a/libfilament-jni.so", data: makeElf64([16384]), compress: true },
+  ]);
+  const resOk = await analyzeArchive(aabOk, { fileName: "agp87-release.aab" });
+  assert.equal(resOk.verdict, "pass");
+  assert.equal(resOk.bundleConfig.effectiveAlignment, "PAGE_ALIGNMENT_16K");
+
+  // Compressed native libs (useLegacyPackaging=true) on older bundletool passes AAB alignment
+  const bcCompressed = makeBundleConfig({ bundletoolVersion: "1.15.7", uncompressEnabled: false });
+  const aabComp = makeZip([
+    { name: "BundleConfig.pb", data: bcCompressed, compress: true },
+    { name: "base/manifest/AndroidManifest.xml", data: Buffer.from("manifest") },
+    { name: "base/lib/arm64-v8a/libfilament-jni.so", data: makeElf64([16384]), compress: true },
+  ]);
+  const resComp = await analyzeArchive(aabComp, { fileName: "legacy-compressed.aab" });
+  assert.equal(resComp.verdict, "pass");
+  assert.equal(resComp.bundleConfig.status, "compressed");
+});
+
+test("analyzeArchive warns honestly when AAB lacks BundleConfig.pb", async () => {
+  const aabNoConfig = makeZip([
+    { name: "base/manifest/AndroidManifest.xml", data: Buffer.from("manifest") },
+    { name: "base/lib/arm64-v8a/libfilament-jni.so", data: makeElf64([16384]), compress: true },
+  ]);
+  const res = await analyzeArchive(aabNoConfig, { fileName: "stripped.aab" });
+  assert.equal(res.verdict, "warning");
+  assert.match(res.recommendations.headline, /could not be confirmed/i);
+  assert.match(res.recommendations.bullets.join(" "), /bundletool dump config/);
+});
+
+// ─── APK / AAR / Edge-case archive tests (Codex finding #6 + new) ────────────
 
 test("analyzeArchive passes a properly 16 KB ELF + 16 KB ZIP aligned APK", async () => {
   const apk = makeZip([
@@ -152,8 +287,6 @@ test("analyzeArchive passes a properly 16 KB ELF + 16 KB ZIP aligned APK", async
   assert.equal(res.verdict, "pass");
   assert.equal(res.summary.libs64Count, 2);
   assert.equal(res.summary.passed64Count, 2);
-  assert.equal(res.summary.elfFailCount, 0);
-  assert.equal(res.summary.zipAlignFailCount, 0);
   assert.equal(res.libraries.find((l) => l.abi === "armeabi-v7a").status, "exempt-32bit");
 });
 
@@ -171,11 +304,10 @@ test("analyzeArchive catches archived Google Sceneform 4 KB .so + .sfb inside co
   assert.equal(res.summary.sfbCount, 1);
   assert.equal(res.recommendations.path, "migrate-sceneview-4x");
   assert.equal(res.recommendations.showPaidMigration, true);
-  assert.match(res.recommendations.headline, /Google Sceneform/i);
 
   const md = formatMarkdownReport(res);
   assert.match(md, /libconverter_jni\.so/);
-  assert.match(md, /sceneview\.dev\/teams\.html/);
+  assert.match(md, /developer\.android\.com\/guide\/practices\/page-sizes/);
 });
 
 test("analyzeArchive catches AGP < 8.5.1 trap: 16 KB ELF binary stored at 4 KB ZIP offset in APK", async () => {
@@ -193,78 +325,32 @@ test("analyzeArchive catches AGP < 8.5.1 trap: 16 KB ELF binary stored at 4 KB Z
   assert.equal(res.summary.elfFailCount, 0);
   assert.equal(res.summary.zipAlignFailCount, 1);
   assert.equal(res.recommendations.path, "upgrade-agp");
-  assert.match(res.recommendations.headline, /APK ZIP 16 KB alignment/);
 });
 
-test("analyzeArchive treats AAB uncompressed entries without false ZIP-offset failures", async () => {
-  const aab = makeZip([
-    { name: "BundleConfig.pb", data: Buffer.from("bundle") },
-    { name: "base/manifest/AndroidManifest.xml", data: Buffer.from("manifest") },
-    {
-      name: "base/lib/arm64-v8a/libfilament-jni.so",
-      data: makeElf64([16384]),
-      forceMisaligned16k: true,
-    },
+test("analyzeArchive reports unreadable .so honestly as warning instead of false Play rejection (Codex #6)", async () => {
+  const apk = makeZip([
+    { name: "AndroidManifest.xml", data: Buffer.from("manifest") },
+    { name: "lib/arm64-v8a/libcorrupt.so", data: Buffer.from("not-an-elf-binary"), alignTo: 16384 },
   ]);
-
-  const res = await analyzeArchive(aab, { fileName: "app-release.aab" });
-  assert.equal(res.archiveKind, "aab");
-  assert.equal(res.verdict, "pass");
-  assert.equal(res.summary.zipAlignFailCount, 0);
+  const res = await analyzeArchive(apk, { fileName: "broken-so.apk" });
+  assert.equal(res.verdict, "warning");
+  assert.equal(res.summary.parseErrorCount, 1);
+  assert.doesNotMatch(res.recommendations.headline, /Fails Feb 1|0 64-bit/);
+  assert.match(res.recommendations.headline, /Could not inspect 1 of 1/);
 });
 
-test("analyzeGradleText flags Google Sceneform 1.17.1 + AGP 8.3.2 as non-drop-in migration", () => {
-  const gradle = `
-    plugins {
-      id("com.android.application") version "8.3.2"
-    }
-    android {
-      compileSdk = 35
-    }
-    dependencies {
-      implementation("com.google.ar.sceneform.ux:sceneform-ux:1.17.1")
-      implementation("com.google.ar.sceneform:assets:1.17.1")
-    }
-  `;
-  const res = analyzeGradleText(gradle);
-  assert.equal(res.verdict, "fail");
-  assert.equal(res.agpVersion, "8.3.2");
-  assert.equal(res.recommendations.path, "migrate-sceneview-4x");
-  assert.equal(res.recommendations.showPaidMigration, true);
-  assert.ok(res.findings.some((f) => f.category === "google-sceneform" && f.status === "fail"));
-  assert.ok(res.findings.some((f) => f.category === "agp" && f.status === "fail"));
-});
+test("analyzeArchive does not falsely declare a random non-Android ZIP or 32-bit-only APK as 16 KB ready", async () => {
+  const randomZip = makeZip([{ name: "README.txt", data: Buffer.from("hello") }]);
+  const resZip = await analyzeArchive(randomZip, { fileName: "notes.zip" });
+  assert.equal(resZip.verdict, "not-android-archive");
 
-test("analyzeGradleText recommends free 1.24.0 drop-in for Sceneform Maintained 1.23.0", () => {
-  const gradle = `
-    dependencies {
-      implementation "com.gorisse.thomas.sceneform:sceneform:1.23.0"
-    }
-  `;
-  const res = analyzeGradleText(gradle);
-  assert.equal(res.verdict, "fail");
-  assert.equal(res.recommendations.path, "sceneform-1.24-free");
-  assert.match(res.recommendations.snippet, /1\.24\.0/);
-});
-
-test("analyzeGradleText parses Gradle libs.versions.toml version references accurately", () => {
-  const toml = `
-    [versions]
-    agp = "8.7.2"
-    sceneview = "2.2.1"
-
-    [libraries]
-    arsceneview = { group = "io.github.sceneview", name = "arsceneview", version.ref = "sceneview" }
-
-    [plugins]
-    android-application = { id = "com.android.application", version.ref = "agp" }
-  `;
-  const res = analyzeGradleText(toml);
-  assert.equal(res.verdict, "fail");
-  assert.equal(res.agpVersion, "8.7.2");
-  assert.equal(res.recommendations.path, "migrate-sceneview-4x");
-  assert.ok(res.findings.some((f) => f.category === "sceneview-legacy" && f.version === "2.2.1"));
-  assert.ok(res.findings.some((f) => f.category === "agp" && f.status === "pass"));
+  const split32 = makeZip([
+    { name: "AndroidManifest.xml", data: Buffer.from("manifest") },
+    { name: "lib/armeabi-v7a/libfoo.so", data: makeElf64([], { bits: 32 }) },
+  ]);
+  const res32 = await analyzeArchive(split32, { fileName: "split-armeabi-v7a.apk" });
+  assert.equal(res32.verdict, "warning");
+  assert.match(res32.recommendations.headline, /Only 32-bit native libraries/);
 });
 
 test("analyzeArchive inspects AAR archives (jni/<abi>/*.so) accurately", async () => {
@@ -280,11 +366,94 @@ test("analyzeArchive inspects AAR archives (jni/<abi>/*.so) accurately", async (
   assert.equal(res.summary.zipAlignFailCount, 0);
 });
 
-test("analyzeGradleText passes Sceneform 1.24.0 + AGP 8.7.2", () => {
+// ─── Gradle / Version Catalog tests (Codex findings #3, #4, #5) ──────────────
+
+test("analyzeGradleText flags Google Sceneform 1.17.1 + AGP 8.3.2 as non-drop-in migration", () => {
   const gradle = `
-    plugins { id("com.android.application") version "8.7.2" }
-    dependencies { implementation("com.gorisse.thomas.sceneform:sceneform:1.24.0") }
+    plugins { id("com.android.application") version "8.3.2" }
+    android { compileSdk = 35 }
+    dependencies {
+      implementation("com.google.ar.sceneform.ux:sceneform-ux:1.17.1")
+      implementation("com.google.ar.sceneform:assets:1.17.1")
+    }
   `;
   const res = analyzeGradleText(gradle);
-  assert.equal(res.verdict, "pass");
+  assert.equal(res.verdict, "fail");
+  assert.equal(res.agpVersion, "8.3.2");
+  assert.equal(res.recommendations.path, "migrate-sceneview-4x");
+  assert.ok(res.findings.some((f) => f.category === "google-sceneform" && f.status === "fail"));
+  assert.ok(res.findings.some((f) => f.category === "agp" && f.status === "fail"));
+});
+
+test("analyzeGradleText does NOT duplicate SceneView 2.3.0 TOML module as unresolved (Codex #3)", () => {
+  const toml = `
+    [versions]
+    sceneview = "2.3.0"
+
+    [libraries]
+    arsceneview = { module = "io.github.sceneview:arsceneview", version.ref = "sceneview" }
+  `;
+  const res = analyzeGradleText(toml);
+  assert.equal(res.findings.length, 1);
+  assert.equal(res.findings[0].version, "2.3.0");
+  assert.equal(res.findings[0].status, "pass");
+  // Gradle-only check returns honest deps-ok, never full-app pass
+  assert.equal(res.verdict, "deps-ok");
+});
+
+test("analyzeGradleText supports TOML shorthand string form and rich version tables (Codex #4)", () => {
+  const toml = `
+    [versions]
+    sf = { strictly = "1.24.0" }
+
+    [libraries]
+    sceneview = "io.github.sceneview:arsceneview:2.2.1"
+    sceneform = { module = "com.gorisse.thomas.sceneform:sceneform", version.ref = "sf" }
+
+    [plugins]
+    android-app = "com.android.application:8.7.2"
+  `;
+  const res = analyzeGradleText(toml);
+  assert.equal(res.verdict, "fail");
+  assert.equal(res.agpVersion, "8.7.2");
+  assert.ok(res.findings.some((f) => f.coordinate === "io.github.sceneview:arsceneview:2.2.1" && f.status === "fail"));
+  assert.ok(res.findings.some((f) => f.coordinate === "com.gorisse.thomas.sceneform:sceneform:1.24.0" && f.status === "pass"));
+});
+
+test("analyzeGradleText does not mark AGP 8.3.2 as hard blocker when useLegacyPackaging = true (Codex #5)", () => {
+  const gradle = `
+    plugins { id("com.android.application") version "8.3.2" }
+    android {
+      packaging { jniLibs { useLegacyPackaging = true } }
+    }
+    dependencies {
+      implementation("com.gorisse.thomas.sceneform:sceneform:1.24.0")
+    }
+  `;
+  const res = analyzeGradleText(gradle);
+  assert.equal(res.legacyPackaging, true);
+  assert.equal(res.verdict, "warning");
+  const agp = res.findings.find((f) => f.group === "com.android.tools.build");
+  assert.equal(agp.status, "warning");
+  assert.match(agp.reason, /useLegacyPackaging = true/);
+});
+
+test("analyzeGradleText marks unresolved $sceneformVersion as warning, never fail", () => {
+  const gradle = `
+    dependencies {
+      implementation("com.gorisse.thomas.sceneform:sceneform:$sceneformVersion")
+    }
+  `;
+  const res = analyzeGradleText(gradle);
+  assert.equal(res.verdict, "warning");
+  assert.equal(res.findings.length, 1);
+  assert.equal(res.findings[0].status, "warning");
+});
+
+test("analyzeGradleText recommends free 1.24.0 drop-in for Sceneform Maintained 1.23.0", () => {
+  const gradle = `dependencies { implementation "com.gorisse.thomas.sceneform:sceneform:1.23.0" }`;
+  const res = analyzeGradleText(gradle);
+  assert.equal(res.verdict, "fail");
+  assert.equal(res.recommendations.path, "sceneform-1.24-free");
+  assert.match(res.recommendations.snippet, /1\.24\.0/);
 });

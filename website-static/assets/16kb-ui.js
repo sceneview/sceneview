@@ -80,13 +80,19 @@
   }
 
   function verdictBadge(verdict) {
-    if (verdict === "pass" || verdict === "no-native-64") {
-      return '<span class="kb16-badge kb16-badge--pass">16 KB ready</span>';
+    if (verdict === "pass") {
+      return '<span class="kb16-badge kb16-badge--pass">16 KB binary checks passed</span>';
+    }
+    if (verdict === "no-native-64") {
+      return '<span class="kb16-badge kb16-badge--pass">No native code (16 KB compatible)</span>';
+    }
+    if (verdict === "deps-ok") {
+      return '<span class="kb16-badge kb16-badge--warn">Checked deps OK — verify APK/AAB</span>';
     }
     if (verdict === "fail") {
-      return '<span class="kb16-badge kb16-badge--fail">Blocked from Feb 1, 2027</span>';
+      return '<span class="kb16-badge kb16-badge--fail">Not 16 KB ready</span>';
     }
-    return '<span class="kb16-badge kb16-badge--warn">Needs review</span>';
+    return '<span class="kb16-badge kb16-badge--warn">Needs manual check</span>';
   }
 
   function statusBadge(status) {
@@ -94,13 +100,35 @@
     if (status === "fail" || status === "fail-elf") {
       return '<span class="kb16-pill kb16-pill--fail">FAIL (4 KB ELF)</span>';
     }
+    if (status === "fail-relro") {
+      return '<span class="kb16-pill kb16-pill--fail">FAIL (RELRO)</span>';
+    }
     if (status === "fail-zip-align") {
       return '<span class="kb16-pill kb16-pill--fail">FAIL (ZIP align)</span>';
     }
     if (status === "exempt-32bit") {
       return '<span class="kb16-pill kb16-pill--muted">32-bit (exempt)</span>';
     }
+    if (status === "parse-error") {
+      return '<span class="kb16-pill kb16-pill--warn">UNREADABLE</span>';
+    }
     return '<span class="kb16-pill kb16-pill--warn">' + escapeHtml(status.toUpperCase()) + "</span>";
+  }
+
+  function renderBundleConfigMeta(bc) {
+    if (!bc) return "";
+    if (!bc.ok) {
+      return " · BundleConfig.pb: unreadable (" + escapeHtml(bc.error) + ")";
+    }
+    var detail =
+      bc.status === "compressed"
+        ? "compressed .so (extractNativeLibs=true)"
+        : bc.effectiveAlignment;
+    return (
+      " · BundleConfig.pb: " +
+      escapeHtml(detail) +
+      (bc.bundletoolVersion ? " (bundletool " + escapeHtml(bc.bundletoolVersion) + ")" : "")
+    );
   }
 
   function renderResult(res) {
@@ -126,6 +154,7 @@
           "/" +
           res.summary.libs64Count +
           " 64-bit native libraries passed" +
+          (res.archiveKind === "aab" ? renderBundleConfigMeta(res.bundleConfig) : "") +
           (res.summary.sfbCount > 0 ? " · " + res.summary.sfbCount + " legacy .sfb asset(s)" : "") +
           "</p>"
       );
@@ -154,11 +183,18 @@
     // Table of libraries or dependencies
     if (res.mode === "archive" && res.libraries.length > 0) {
       var sorted = res.libraries.slice().sort(function (a, b) {
-        var rank = { "fail-elf": 0, "fail-zip-align": 1, "parse-error": 2, pass: 3, "exempt-32bit": 4 };
-        return (rank[a.status] ?? 5) - (rank[b.status] ?? 5) || a.filename.localeCompare(b.filename);
+        var rank = {
+          "fail-elf": 0,
+          "fail-relro": 1,
+          "fail-zip-align": 2,
+          "parse-error": 3,
+          pass: 4,
+          "exempt-32bit": 5,
+        };
+        return (rank[a.status] ?? 6) - (rank[b.status] ?? 6) || a.filename.localeCompare(b.filename);
       });
-      parts.push('<div class="kb16-table-wrap"><table class="kb16-table"><thead><tr>');
-      parts.push("<th>Library</th><th>ABI</th><th>ELF PT_LOAD</th><th>APK ZIP offset</th><th>Attribution</th><th>Status</th>");
+      parts.push('<div class="kb16-table-wrap"><table class="kb16-table kb16-table--libs"><thead><tr>');
+      parts.push("<th>Library</th><th>ABI</th><th>ELF PT_LOAD</th><th>RELRO</th><th>Packaging</th><th>Attribution</th><th>Status</th>");
       parts.push("</tr></thead><tbody>");
       for (var j = 0; j < sorted.length; j++) {
         var lib = sorted[j];
@@ -167,22 +203,34 @@
           : lib.is64Bit
             ? escapeHtml(lib.error || "n/a")
             : "32-bit";
-        var zipCell = !lib.is64Bit
+        var relroCell = !lib.is64Bit
+          ? "—"
+          : lib.relroAligned16k === null
+            ? "n/a"
+            : lib.relroAligned16k
+              ? "OK"
+              : "FAIL (0x" + lib.relroEnd.toString(16) + ")";
+        var packCell = !lib.is64Bit
           ? "—"
           : lib.zipCheckApplies
             ? lib.zipAligned16k
-              ? "16 KB aligned"
-              : "Misaligned (%" + (lib.zipOffset % 16384) + ")"
+              ? "16 KB ZIP OK"
+              : "FAIL (%" + (lib.zipOffset % 16384) + ")"
             : lib.compressed
               ? "Compressed"
-              : "Repacked by Play";
+              : res.archiveKind === "aab"
+                ? res.bundleConfig && res.bundleConfig.ok
+                  ? res.bundleConfig.effectiveAlignment
+                  : "Unknown (AAB)"
+                : "AAR";
         var attrCell = lib.fingerprint ? lib.fingerprint.label : "App / third-party SDK";
         parts.push(
           "<tr>" +
             "<td><code>" + escapeHtml(lib.filename) + "</code></td>" +
             "<td><code>" + escapeHtml(lib.abi) + "</code></td>" +
             "<td>" + escapeHtml(elfCell) + "</td>" +
-            "<td>" + escapeHtml(zipCell) + "</td>" +
+            "<td>" + escapeHtml(relroCell) + "</td>" +
+            "<td>" + escapeHtml(packCell) + "</td>" +
             "<td>" + escapeHtml(attrCell) + "</td>" +
             "<td>" + statusBadge(lib.status) + "</td>" +
             "</tr>"
@@ -206,7 +254,6 @@
       parts.push("</tbody></table></div>");
     }
 
-    // Contextual next-step CTA block (honest DIY free path + optional paid fixed-scope path)
     if (res.recommendations.showPaidMigration) {
       parts.push('<div class="kb16-next-grid">');
       parts.push(
@@ -273,19 +320,34 @@
 
   async function handleFile(file) {
     if (!file) return;
-    if (statusEl) statusEl.textContent = "Inspecting " + file.name + " locally in your browser…";
+    if (statusEl) {
+      statusEl.textContent =
+        "Inspecting " + file.name + " (" + formatBytes(file.size) + ") locally in your browser…";
+    }
+    var started = Date.now();
+    // Yield one frame so the status text renders before parsing large archives.
+    await new Promise(function (r) {
+      setTimeout(r, 0);
+    });
     try {
       var res = await api.analyzeArchive(file, { fileName: file.name });
+      var elapsed = Date.now() - started;
       if (statusEl) {
         statusEl.textContent =
-          "Finished locally (" + res.summary.libs64Count + " 64-bit native libraries inspected, 0 bytes uploaded).";
+          "Finished locally in " +
+          elapsed +
+          " ms (" +
+          res.summary.libs64Count +
+          " 64-bit native libraries inspected, 0 bytes uploaded).";
       }
       renderResult(res);
       track("kb16_archive_checked", {
         kind: res.archiveKind,
         verdict: res.verdict,
         elf_fails: res.summary.elfFailCount,
+        relro_fails: res.summary.relroFailCount,
         zip_fails: res.summary.zipAlignFailCount,
+        aab_fail: res.summary.aabAlignFail ? 1 : 0,
         sdks: res.detectedSdks.join(","),
       });
     } catch (err) {
@@ -298,7 +360,9 @@
     if (!gradleInput) return;
     var text = gradleInput.value.trim();
     if (!text) {
-      if (statusEl) statusEl.textContent = "Paste a build.gradle, build.gradle.kts, or libs.versions.toml snippet first.";
+      if (statusEl) {
+        statusEl.textContent = "Paste a build.gradle, build.gradle.kts, or libs.versions.toml snippet first.";
+      }
       return;
     }
     var res = api.analyzeGradleText(text);
@@ -353,6 +417,5 @@
     });
   }
 
-  // Expose OC links for any secondary click handlers
   window.__sceneview16kbLinks = { diagnostic: OC_DIAGNOSTIC, migrationPr: OC_MIGRATION_PR };
 })();

@@ -609,6 +609,52 @@ android-application = { id = "com.android.application", version.ref = "agp" }
     expect(scan.pageSize16kb.blockers.some((b) => b.includes("8.5.1"))).toBe(true);
     expect(scan.pageSize16kb.blockers.some((b) => b.includes("2.2.1"))).toBe(true);
   });
+
+  it("never classifies unresolved $sceneformVersion as incompatible and resolves gradle.properties vars (Codex #2)", async () => {
+    await write(
+      "app/build.gradle",
+      'dependencies { implementation "com.gorisse.thomas.sceneform:sceneform:$sceneformVersion" }'
+    );
+    const unresolved = await analyzeProject({ path: root });
+    expect(unresolved.pageSize16kb.status).toBe("needs-check");
+    expect(unresolved.pageSize16kb.blockers).toHaveLength(0);
+    expect(unresolved.pageSize16kb.unresolved).toHaveLength(1);
+
+    await write("gradle.properties", "sceneformVersion=1.24.0\n");
+    const resolved = await analyzeProject({ path: root });
+    expect(resolved.pageSize16kb.status).toBe("compatible");
+    expect(resolved.pageSize16kb.blockers).toHaveLength(0);
+    expect(resolved.pageSize16kb.unresolved).toHaveLength(0);
+  });
+
+  it("detects libs.versions.toml shorthand library form (Codex #4) and respects useLegacyPackaging (Codex #5)", async () => {
+    await write(
+      "gradle/libs.versions.toml",
+      `[libraries]
+sceneview = "io.github.sceneview:arsceneview:2.2.1"
+`
+    );
+    const shorthand = await analyzeProject({ path: root });
+    expect(shorthand.projectType).toBe("android");
+    expect(shorthand.sceneViewVersion).toBe("2.2.1");
+    expect(shorthand.pageSize16kb.status).toBe("incompatible");
+    expect(shorthand.pageSize16kb.blockers.some((b) => b.includes("2.2.1"))).toBe(true);
+
+    await fs.rm(path.join(root, "gradle/libs.versions.toml"));
+    await write(
+      "app/build.gradle.kts",
+      `plugins { id("com.android.application") version "8.3.2" }
+android { packaging { jniLibs { useLegacyPackaging = true } } }
+dependencies { implementation("io.github.sceneview:sceneview:${LATEST_SCENEVIEW_VERSION}") }
+`
+    );
+    const legacyPkg = await analyzeProject({ path: root });
+    expect(legacyPkg.pageSize16kb.status).toBe("needs-check");
+    expect(legacyPkg.pageSize16kb.blockers).toHaveLength(0);
+    expect(legacyPkg.pageSize16kb.unresolved.some((u) => u.includes("useLegacyPackaging"))).toBe(
+      true
+    );
+  });
 });
 
 describe("analyze_project — local stdio server", () => {

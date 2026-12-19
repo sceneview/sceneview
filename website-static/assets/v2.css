@@ -1705,8 +1705,10 @@ body[data-sheet-scene-lab] .row dd{min-width:0;}
 .kb16-presets{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-8);}
 .kb16-preset{padding:4px 10px;border:1px solid var(--hairline);border-radius:999px;background:var(--page);color:var(--text);font:var(--web-small);cursor:pointer;}
 .kb16-preset:hover{border-color:var(--primary);color:var(--primary-ink);}
-.kb16-textarea{width:100%;font:var(--web-code);font-variant-ligatures:none;resize:vertical;min-height:150px;}
+.kb16-textarea{width:100%;box-sizing:border-box;padding:var(--space-12) var(--space-16);border:1px solid var(--outline);border-radius:var(--radius-card);background:var(--page);color:var(--text);font:var(--web-code);font-variant-ligatures:none;line-height:1.5;resize:vertical;min-height:160px;}
+.kb16-textarea:focus{outline:2px solid var(--primary);outline-offset:2px;}
 .kb16-status{margin-top:var(--space-16);min-height:1.4em;}
+#kb16-results{scroll-margin-top:88px;}
 .kb16-result-panel{margin-top:var(--space-16);display:grid;gap:var(--space-16);}
 .kb16-result-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:var(--space-16);}
 .kb16-result-head h3{margin:var(--space-8) 0 var(--space-4);}
@@ -1731,6 +1733,7 @@ body[data-sheet-scene-lab] .row dd{min-width:0;}
 .kb16-table{width:100%;border-collapse:collapse;font:var(--web-small);}
 .kb16-table th,.kb16-table td{padding:var(--space-12);text-align:left;vertical-align:top;border-bottom:1px solid var(--hairline);}
 .kb16-table thead th{color:var(--text);font-weight:600;border-bottom-color:var(--outline);white-space:nowrap;}
+.kb16-table--libs td:nth-child(2),.kb16-table--libs td:nth-child(3),.kb16-table--libs td:nth-child(4),.kb16-table--libs td:nth-child(5){white-space:nowrap;}
 .kb16-next-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-16);margin-top:var(--space-8);}
 .kb16-next-box{padding:var(--space-20);border:1px solid var(--hairline);border-radius:var(--radius-card);background:var(--page);display:flex;flex-direction:column;gap:var(--space-12);}
 .kb16-next-box--accent{border-color:var(--primary);}
