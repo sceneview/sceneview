@@ -158,8 +158,9 @@ In a custom \`ARSceneView\`, visible marks request supported depth when you omit
 The implicit request only hides marks. For model occlusion, set
 \`depthMode = Config.DepthMode.AUTOMATIC\` and \`sceneUnderstanding = SceneUnderstanding(occlusion = true)\`.
 
-The \`Config\` parameters follow state. With \`depthMode\` back to \`DISABLED\`, SceneView stops using
-depth at once, but ARCore computes it until the session pauses for a second or closes. To stop it at
+The \`Config\` parameters follow state, except a depth mode that already runs: ARCore keeps it until
+the session resumes from a pause of at least a second, or closes. Meanwhile \`DISABLED\` only stops
+SceneView from using depth, and \`AUTOMATIC\` after \`RAW_DEPTH_ONLY\` still gives raw depth. To switch at
 once, start a new session: \`key(depthMode) { ARSceneView(depthMode = depthMode) { … } }\`.
 \`sessionConfiguration\` and \`sessionCameraConfig\` are read once, when the session is created.
 

@@ -246,7 +246,7 @@ Two more parameters need \`import io.github.sceneview.node.PhysicsNode\`: \`grav
 
 \`\`\`kotlin
 ModelNode(
-    modelInstance = instance,
+    modelInstance = modelInstance,
     apply = {
         println("Size in meters: $size")
         println("Center: $center, half extent: $halfExtent")

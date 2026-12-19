@@ -113,7 +113,7 @@ val scale by animateFloatAsState(
 )
 
 Node(scale = Scale(scale)) {
-    ModelNode(modelInstance = instance, scaleToUnits = 0.5f)
+    ModelNode(modelInstance = modelInstance, scaleToUnits = 0.5f)
 }
 \`\`\`
 
@@ -128,8 +128,8 @@ import io.github.sceneview.node.Node
 val nodeRef = remember { arrayOfNulls<Node>(1) }
 var target by remember { mutableStateOf(Position(y = 1f)) }
 
-ModelNode(modelInstance = instance, scaleToUnits = 0.3f, apply = { nodeRef[0] = this })
-LaunchedEffect(instance, target) {
+ModelNode(modelInstance = modelInstance, scaleToUnits = 0.3f, apply = { nodeRef[0] = this })
+LaunchedEffect(modelInstance, target) {
     nodeRef[0]?.transform(position = target, smooth = true, smoothSpeed = 5.0f)
 }
 \`\`\`

@@ -3,8 +3,9 @@
  * Compares the API listings of the AI-first docs with the source.
  *
  * A listing is a `fun` without a body in a ```kotlin block, like the signature of `ModelNode` in
- * llms.txt. `:snippets-check` stubs them with TODO(), so the compiler never sees that a parameter
- * was renamed, that a default changed, or that the listing misses half of the parameters.
+ * llms.txt, or a class with the name of one of ours. `:snippets-check` stubs the first with TODO()
+ * and lets the second hide the real class, so the compiler never sees that a parameter was renamed,
+ * that a default changed, or that the listing misses half of the parameters.
  *
  *   node tools/check-doc-signatures.mjs [file…]
  *
@@ -13,16 +14,21 @@
  * parameter, or start a comment line of the parameter list with it: missing optional parameters are
  * then accepted. A default written `{ … }` matches any lambda.
  *
+ * A signature quoted in a sentence, such as `stopAnimation(animationIndex: Int)`, must match too,
+ * and a type named in a sentence must not be internal.
+ *
  * Types and defaults are compared as text, after removing qualifiers and resolving constants.
- * Blocks under a Swift or Web heading, and ```kotlin notest blocks, are not read.
+ * Blocks under an iOS, Swift or Web heading are not read, nor ```kotlin notest blocks, unless the
+ * reason says that they are a listing.
  *
  * Under a listing, it wants one line that names the parameters the composable reads only when it
  * creates its node. A slider wired to one of them compiles, runs, and does nothing.
  *
- * In llms.txt it also wants a listing for every composable of the scene DSL, and the import line of
- * every public composable that is not in one of the two packages where the file says to look: an
- * agent invents the parameters and the package it does not read. `:snippets-check` cannot see this,
- * because it imports every package itself.
+ * In llms.txt it also wants a listing for every composable of the scene DSL, the import line of
+ * every public composable that is not in one of the two packages where the file says to look, and
+ * the package of every other name of ours that an example uses: an agent invents the parameters and
+ * the package it does not read. `:snippets-check` cannot see this, because it imports every package
+ * itself.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
@@ -41,7 +47,21 @@ const SOURCE_DIRS = [
   "sceneview-compose/src/commonMain/kotlin",
   "sceneview-compose/src/androidMain/kotlin",
 ];
-const DOCS = ["llms.txt", "docs/docs/nodes.md"]; // The other docs hold no listing.
+/** The pages an agent reads first. `:snippets-check` compiles them all. */
+const DOCS = [
+  "llms.txt",
+  "docs/docs/llms-full.txt",
+  "docs/docs/nodes.md",
+  "docs/docs/quickstart.md",
+  "docs/docs/recipes.md",
+  "README.md",
+  "agents/sceneview/SKILL.md",
+  "agents/sceneview/references/cheatsheet.md",
+  "agents/sceneview/references/migration.md",
+  "agents/sceneview/references/recipes.md",
+  "agents/cursor/sceneview.mdc",
+  "agents/AGENTS-snippet.md",
+];
 /** Parameters that only keep old calls compiling: the docs leave them out. */
 const IGNORED = new Set(["ARSceneView.planeRendererVersion"]);
 /** Read when the ARCore session is created, through references that `readOnce` cannot follow. */
@@ -52,7 +72,11 @@ const SESSION_SETUP = new Set([
   "sessionCameraConfig",
   "sessionConfiguration",
 ]);
-const OTHER_PLATFORM = /Swift|SceneView Web|\bWeb\b|Kotlin\/JS|Flutter|React Native/;
+/** Kotlin, Compose, kotlin-math, ARCore or Filament has one too, and the examples mean that one. */
+const NOT_OURS = new Set(
+  "Box HitResult Path Plane Quaternion Ray Shape .build .toByteArray .use".split(" ")
+);
+const OTHER_PLATFORM = /Swift|\biOS\b|\bWeb\b|Kotlin\/JS|Flutter|React Native/;
 
 const kotlinFiles = (dir) =>
   readdirSync(dir, { withFileTypes: true, recursive: true })
@@ -61,24 +85,42 @@ const kotlinFiles = (dir) =>
 
 // ── Source ───────────────────────────────────────────────────────────────────
 
-/** name → functions; CONSTANT → [{ file, value }]. */
+/** name → functions, classes; CONSTANT → [{ file, value }]. */
 const functions = new Map();
+const classes = new Map();
 const constants = new Map();
 const internal = new Set();
+const types = { shown: new Set(), hidden: new Set() };
+/** What an app imports: `Easing`, `animate`, or `.cameraImage` for an extension → packages. */
+const importable = new Map();
+/** The properties of our classes: `node.position` needs no import. */
+const properties = new Set();
+const EXTENSION_PROPERTY = /^(?:public |inline )*va[lr] (?:<[^>]+> )?[A-Z][\w.<>?]*\.(\w+)/gm;
+const MEMBER_PROPERTY = /^ +(?:(?:override|open|final|public|abstract|lateinit) )*va[lr] (\w+)/gm;
 const push = (map, key, value) => map.set(key, [...(map.get(key) ?? []), value]);
 
 for (const file of SOURCE_DIRS.flatMap((dir) => kotlinFiles(join(root, dir)))) {
   const source = readFileSync(file, "utf8");
   for (const item of declarations(source, file, { every: true })) {
+    const shown = !item.hidden?.match(/private|protected|internal/);
+    if (item.fields && shown) push(classes, item.name, { ...item, args: item.fields });
+    if (item.member === false) types[shown ? "shown" : "hidden"].add(item.name);
+    if (item.member !== true && shown) {
+      const extension = item.kind === "fun" && item.arity > item.args?.length;
+      push(importable, (extension ? "." : "") + item.name, item.pkg);
+    }
     if (!item.args) continue;
-    if (item.hidden?.match(/private|protected|internal/)) internal.add(item.name);
-    else push(functions, item.name, item);
+    if (shown) push(functions, item.name, item);
+    else internal.add(item.name);
   }
   for (const [, name, value] of source.matchAll(
     /^\s*(?:public |internal |private )?(?:const )?val (k[A-Z]\w+|[A-Z][A-Z0-9_]+)(?:\s*:\s*[\w.<>?]+)?\s*=\s*(.+?)\s*(?:\/\/.*)?$/gm
   )) {
     push(constants, name, { file: basename(file, ".kt"), value });
   }
+  const [, pkg] = /^package ([\w.]+)/m.exec(source) ?? [];
+  for (const [, name] of source.matchAll(EXTENSION_PROPERTY)) push(importable, `.${name}`, pkg);
+  for (const [, name] of source.matchAll(MEMBER_PROPERTY)) properties.add(`.${name}`);
 }
 
 // ── Text comparison ──────────────────────────────────────────────────────────
@@ -90,6 +132,7 @@ const simplify = (text) =>
     .replace(/\b([A-Z]\w*?)Impl\b/g, "$1")
     .replace(/\bFilament(Scene|View|Box)\b/g, "$1")
     .replace(/(?<=\d)_(?=\d)/g, "")
+    .replace(/(?<=\d)F\b/g, "f")
     .replace(/\b(\d+)\.(\d*?)0+(?=f\b|\b)/g, (_, whole, rest) => (rest ? `${whole}.${rest}` : whole))
     .replace(/,\)/g, ")")
     .replace(/\s+/g, "");
@@ -131,7 +174,7 @@ function sameDefault(doc, source, depth = 0) {
 
 function parameter(text) {
   const [, name, rest] =
-    /^(?:@[\w.]+(?:\([^)]*\))?\s*|vararg |noinline |crossinline |private |override |va[lr] )*(\w+)\s*:([\s\S]*)$/.exec(
+    /^(?:@[\w.]+(?:\([^)]*\))?\s*|vararg |noinline |crossinline |(?:private|internal|public|protected|override|open) |va[lr] )*(\w+)\s*:([\s\S]*)$/.exec(
       text
     ) ?? [];
   if (!name) return null;
@@ -193,6 +236,9 @@ const readOnceLine = (name, names) =>
 
 // ── Docs ─────────────────────────────────────────────────────────────────────
 
+/** `name(parameter: Type)`. In Swift, what follows the colon is a value: `true`, `.any`, `point`. */
+const QUOTED = /`(?:\w+\.)?(\w+)\((\w+: ?[A-Z(][^`]*)\)`/g;
+
 function* kotlinBlocks(text) {
   let h2 = "";
   let h3 = "";
@@ -208,7 +254,7 @@ function* kotlinBlocks(text) {
     } else if (fence) {
       const read =
         fence[1] === "kotlin" &&
-        !fence[2].includes("notest") &&
+        (!fence[2].includes("notest") || /\blisting\b/.test(fence[2])) &&
         !OTHER_PLATFORM.test(h2) &&
         !OTHER_PLATFORM.test(h3);
       block = { read, start: i + 2, lines: [], section };
@@ -216,6 +262,10 @@ function* kotlinBlocks(text) {
       if (/^##? /.test(line)) [h2, h3] = [line, ""];
       else h3 = line;
       section = i;
+    } else if (!OTHER_PLATFORM.test(h2) && !OTHER_PLATFORM.test(h3)) {
+      for (const [, name, args] of line.matchAll(QUOTED)) {
+        yield { quoted: true, start: i + 1, lines: [`fun ${name}(${args})`], section };
+      }
     }
   }
 }
@@ -230,7 +280,7 @@ for (const file of process.argv.length > 2 ? process.argv.slice(2) : DOCS) {
   const text = readFileSync(join(root, file), "utf8");
   /** `section name` → the line its listings need. Overloads of one section share it. */
   const once = new Map();
-  for (const { start, lines, section } of kotlinBlocks(text)) {
+  for (const { start, lines, section, quoted } of kotlinBlocks(text)) {
     const code = lines.join("\n");
     let listings;
     try {
@@ -240,30 +290,34 @@ for (const file of process.argv.length > 2 ? process.argv.slice(2) : DOCS) {
     }
     const read = new Map(); // name → offset after its last listing, for the overloads
     for (const listing of listings) {
+      // The class of an example, like `AnswerPanel`, has no counterpart.
+      const ofClass = listing.fields && classes.has(listing.name);
+      if (ofClass) listing.args = listing.fields;
       if (!listing.args || listing.name === "<init>") continue;
       const from = read.get(listing.name) ?? 0;
-      const match = new RegExp(`\\bfun\\s[^(\\n]*\\b${listing.name}\\s*\\(`).exec(code.slice(from));
+      const match = new RegExp(`\\b(?:fun|class)\\s[^(\\n]*\\b${listing.name}\\s*\\(`).exec(code.slice(from));
       const at = from + (match?.index ?? 0);
       read.set(listing.name, at + (match?.[0].length ?? 0));
       if (listing.body) continue;
       const where = `${relative(root, join(root, file))}:${start + lineOf(code, at) - 1}`;
-      const candidates = functions.get(listing.name);
+      const candidates = (ofClass ? classes : functions).get(listing.name);
       if (!candidates) {
-        problems.push(`${where} \`${listing.name}\` is not in the source`);
+        if (!quoted) problems.push(`${where} \`${listing.name}\` is not in the source`);
         continue;
       }
       checked++;
       parameters += listing.args.length;
-      if (file === "llms.txt") listed.add(listing.name);
+      if (file === "llms.txt" && !quoted) listed.add(listing.name);
       const end = code.indexOf("\n)", at);
       const partial =
+        quoted ||
         listing.args.some((arg) => /^(?:…|\.\.\.)/.test(arg)) ||
         /^\s*(?:\/\/|\/\*)\s*(?:…|\.\.\.)/m.test(code.slice(at, end < 0 ? undefined : end));
       const [best] = candidates
         .map((source) => ({ source, found: differences(listing, source, partial) }))
         .sort((a, b) => sum(a.found) - sum(b.found));
       problems.push(...best.found.map(({ text }) => `${where} \`${listing.name}\`: ${text}`));
-      const names = readOnceBy(listing, best.source);
+      const names = quoted ? [] : readOnceBy(listing, best.source);
       if (!names.length) continue;
       const id = `${section} ${listing.name}`;
       once.set(id, { where, names: new Set([...(once.get(id)?.names ?? []), ...names]) });
@@ -276,6 +330,11 @@ for (const file of process.argv.length > 2 ? process.argv.slice(2) : DOCS) {
   for (const [i, line] of text.split("\n").entries()) {
     if (/^\s*```/.test(line)) fenced = !fenced;
     if (!fenced && /^#+ /.test(line)) section = i;
+    for (const [, type] of fenced ? [] : line.matchAll(/`([A-Z]\w+)(?=[`.(])/g)) {
+      if (types.hidden.has(type) && !types.shown.has(type) && !functions.has(type)) {
+        problems.push(`${file}:${i + 1} \`${type}\` is internal: an app cannot use it`);
+      }
+    }
     const [, name, list] = /^Read once by `(\w+)`: (.*)\.$/.exec(line) ?? [];
     if (!name) continue;
     const id = `${section} ${name}`;
@@ -331,6 +390,62 @@ if (process.argv.length === 2) {
       imported.add(path); // Once for all the overloads.
       problems.push(`llms.txt "Imports" misses \`import ${path}\``);
     }
+  }
+}
+
+// ── Packages ─────────────────────────────────────────────────────────────────
+
+const PACKAGE_LINE = /^- `(io\.github\.sceneview[\w.]*)`[^:]*: (.+)$/gm;
+if (process.argv.length === 2) {
+  const text = readFileSync(join(root, "llms.txt"), "utf8");
+  const stated = new Set(text.match(/(?<=^import )io\.github\.sceneview[\w.]+/gm));
+  for (const [, pkg, names] of text.matchAll(PACKAGE_LINE)) {
+    for (const [, name] of names.matchAll(/`(\w+)`/g)) {
+      stated.add(`${pkg}.${name}`);
+      const there = [name, `.${name}`].some((key) => importable.get(key)?.includes(pkg));
+      if (!there) problems.push(`llms.txt "Imports" puts \`${name}\` in \`${pkg}\`: it is not there`);
+    }
+  }
+  const members = new Set();
+  const inScene = new Set();
+  for (const [name, overloads] of functions) {
+    if (overloads.some(({ owner }) => owner.endsWith("Scope"))) inScene.add(name);
+    // `lookAt(…)` inside `apply { }` is a member too.
+    if (overloads.some(({ member }) => member)) members.add(`.${name}`).add(name);
+  }
+  const missing = new Map(); // package → names
+  for (const { lines, quoted } of kotlinBlocks(text)) {
+    if (quoted) continue;
+    const code = lines.join("\n").replace(/"(?:\\.|[^"\\\n])*"|\/\*[\s\S]*?\*\/|\/\/.*/g, " ");
+    const own = new Set();
+    let listing = false;
+    try {
+      for (const item of declarations(`package doc\n${code}`, "Doc.kt", { every: true })) {
+        own.add(item.name);
+        if (item.args ? !item.body : classes.has(item.name)) listing = true;
+      }
+    } catch {
+      continue;
+    }
+    if (listing) continue;
+    const used = [
+      ...code.matchAll(/(?<![.\w@])([A-Z]\w+)/g),
+      ...code.matchAll(/(?<![.\w@])([a-z]\w+)(?=\s*[({])/g),
+      ...code.matchAll(/(?<=\w\)?\s*\??)(\.[a-z]\w+)/g),
+    ].map(([, name]) => name);
+    for (const name of new Set(used)) {
+      const packages = [...new Set(importable.get(name))];
+      if (!packages.length || NOT_OURS.has(name) || own.has(name) || inScene.has(name)) continue;
+      if (members.has(name) || properties.has(name)) continue;
+      if (packages.some((pkg) => ROOT_PACKAGE.test(pkg))) continue;
+      const bare = name.replace(/^\./, "");
+      const known = (pkg) => stated.has(`${pkg}.${bare}`) || code.includes(`import ${pkg}.*`);
+      if (!packages.some(known)) push(missing, packages[0], bare);
+    }
+  }
+  for (const [pkg, names] of missing) {
+    const list = [...new Set(names)].sort().map((name) => `\`${name}\``);
+    problems.push(`llms.txt "Imports" misses, in \`${pkg}\`: ${list.join(", ")}`);
   }
 }
 

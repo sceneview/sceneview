@@ -231,7 +231,8 @@ Do not fall back to 2.x. Its API (`Scene`, `ARScene`, class-based nodes) is a di
 Most nodes (`ModelNode`, `AnchorNode`, `CubeNode`, `LightNode`…) are members of the `SceneView { }` /
 `ARSceneView { }` content scope. They need **no import**.
 `io.github.sceneview.node.ModelNode` and `io.github.sceneview.ar.node.AnchorNode` are the
-underlying classes. Do not import them for these composables. There are no top-level
+underlying classes. Do not import them for these composables: import one only to name its type, as in
+`var chair by remember { mutableStateOf<ModelNode?>(null) }`. There are no top-level
 `io.github.sceneview.ModelNode` or `io.github.sceneview.ar.AnchorNode` functions.
 
 The entry points and the `remember…` helpers of their parameters are in `io.github.sceneview` (3D)
@@ -296,6 +297,26 @@ import io.github.sceneview.ar.rerun.rememberRerunBridge
 import io.github.sceneview.ar.xr.XrFaceNode
 import io.github.sceneview.ar.xr.XrHandNode
 ```
+
+**Classes, functions and extensions, by package.** An extension needs its import like any function,
+such as `import io.github.sceneview.ar.arcore.cameraImage` for `frame.cameraImage()`. A name of ours
+that is in none of these lists is in `io.github.sceneview` or `io.github.sceneview.ar`.
+- `io.github.sceneview.math`: `Transform`, `Position2`, `colorOf`, `toQuaternion`, `toRotation`, `lookAt`, `lerp`, `slerp`, `catmullRomSpline`
+- `io.github.sceneview.model`: `Model`, `ModelInstance`, `AnimationEnvelope`, `animationEnvelope`, `restPoseBoundingBox`
+- `io.github.sceneview.loaders`: `ModelLoader`, `MaterialLoader`, `EnvironmentLoader`, `ModelLoadProgress`, `UnsupportedGltfExtensionException`
+- `io.github.sceneview.node` (the class behind each node, to name a type): `Node`, `ModelNode`, `CameraNode`, `GeometryNode`, `NodeState`, `toState`, `applyState`, `PhysicsBody`, `ContactShadowContext`, `ContactShadowFootprint`
+- `io.github.sceneview.ar.node` (the same for AR): `ARCameraNode`, `AnchorNode`, `CloudAnchorNode`, `MeshClassification`, `toMeshClassification`
+- `io.github.sceneview.ar.arcore` (extensions of the ARCore types): `cameraImage`, `depthImage`, `rawDepthImage`, `rawDepthConfidenceImage`, `semanticImage`, `toArgbBitmap`, `captureCameraBitmap`, `hitTestDepth`, `hasUpdatedTrackable`, `isTracking`, `intrinsics`, `awaitAvailability`, `awaitVpsAvailability`, `AddImageResult`
+- `io.github.sceneview.material`: `setParameter`, `setColor`, `setExternalTexture`, `setSemanticsOpacity`, `setEmissiveStrength`
+- `io.github.sceneview.geometries`: `Geometry`, `Cube`, `Sphere`, `Cylinder`, `Tube`, `UvScale`
+- `io.github.sceneview.gesture`: `CameraGestureDetector`, `Inertia`
+- `io.github.sceneview.animation`: `Easing`, `AnimationState`, `PlaybackMode`, `animate`, `SpringAnimator`, `SpringConfig`, `LightCues`
+- `io.github.sceneview.audio`: `AudioFalloff`, `setSpatialAudioListenerPose`
+- `io.github.sceneview.utils`: `SurfaceMirrorer`
+- `io.github.sceneview.ar.postprocessing`: `ARDepthOfFieldOptions`, `depthFocusDistance`
+- `io.github.sceneview.ar.recording`: `ARRecorder`
+- `io.github.sceneview.ar.collaborative`: `CollaborativeSession`, `LoopbackCollaborativeTransport`, `NearbyCollaborativeTransport`
+- `io.github.sceneview.ar.rerun`: `RerunBridge`
 
 ### AndroidManifest.xml (AR apps)
 `arsceneview` already declares the `CAMERA` permission and `com.google.ar.core` = `optional`.

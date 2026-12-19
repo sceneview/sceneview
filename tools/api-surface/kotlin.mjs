@@ -266,10 +266,12 @@ export function declarations(source, file, { every = false } = {}) {
       if (t[i] === "constructor") i++;
       else i = beforeCtor;
       let arity,
+        fields,
         properties = [];
       if (t[i] === "(") {
         const args = params(i);
         if (!ctorFlags.some((x) => hidden.test(x)) && !attrs.includes("enum")) {
+          fields = args;
           arity = args.length;
           signature += "(" + args.join(",") + ")";
         }
@@ -311,6 +313,7 @@ export function declarations(source, file, { every = false } = {}) {
         member: !!parent,
         signature,
         arity,
+        fields,
         properties,
       });
     }

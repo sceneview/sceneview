@@ -14,22 +14,29 @@ doubt **read the demo, do not improvise**.
 ## `SceneView` parameters (most common)
 
 ```kotlin
+val engine = rememberEngine()
+val modelLoader = rememberModelLoader(engine)
+val materialLoader = rememberMaterialLoader(engine)
+val environmentLoader = rememberEnvironmentLoader(engine)
+
 SceneView(
     modifier = Modifier.fillMaxSize(),
-    engine = rememberEngine(),
-    modelLoader = rememberModelLoader(engine),
-    materialLoader = rememberMaterialLoader(engine),
-    environmentLoader = rememberEnvironmentLoader(engine),
+    engine = engine,
+    modelLoader = modelLoader,
+    materialLoader = materialLoader,
+    environmentLoader = environmentLoader,
     cameraNode = rememberCameraNode(engine),
     cameraManipulator = rememberCameraManipulator(),   // null to disable orbit
-    environment = rememberEnvironment(environmentLoader) { /* HDR */ },
+    environment = rememberEnvironment(environmentLoader),   // the built-in studio light; or rememberHDREnvironment(…)
     mainLightNode = rememberMainLightNode(engine),     // null to disable
     fillLightNode = rememberFillLightNode(engine),     // null to disable
     isOpaque = true,
     frameRatePolicy = FrameRatePolicy.OnDemand(),       // default: draw on change, then park. Continuous(); maxFps caps either
     renderQuality = RenderQuality.Default,              // Cinematic / Default / Performance
-    onGestureListener = rememberOnGestureListener(/* … */),
-    onFrame = { frameTimeNanos -> /* … */ },
+    onGestureListener = rememberOnGestureListener(
+        onSingleTapConfirmed = { event, node -> /* node is null on the background */ }
+    ),
+    onFrame = { frameTimeNanos -> /* after each drawn frame; it does not keep the scene drawing */ },
     surfaceMirrorer = rememberSurfaceMirrorer(),        // optional: photo / MP4 of the rendered scene in-app — pass rememberSceneRecorder().surfaceMirrorer. Also on ARSceneView
 ) { /* SceneScope content */ }
 ```
@@ -38,20 +45,23 @@ Full signature is in `llms.txt § Core Composables`.
 
 ## `ARSceneView` extras
 
+It takes the loaders, lights, `environment`, `view`, gestures and `surfaceMirrorer` of `SceneView`. It
+has **no** `cameraManipulator`, `onFrame`, `onAnimationFrame`, `frameRatePolicy`, `autoCenterContent`
+or `autoFitContent`: the phone is the camera. It adds:
+
 ```kotlin
 ARSceneView(
-    /* same as SceneView, plus: */
     planeRenderer = true,
     cameraExposure = null,                              // null = default (recommended). ABSOLUTE exposure scale (1.0 ≈ ISO 100), NOT EV stops — negative clamps to a black frame (#1179)
-    sessionFeatures = setOf(/* Session.Feature.* */),
-    sessionCameraConfig = ::frontCameraConfig,          // (Session) -> CameraConfig; default = ::highestResolutionCameraConfig
-    sessionConfiguration = { session, config ->
-        config.planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
+    planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL,
+    sessionCameraConfig = ::highestResolutionCameraConfig,   // the default, back camera. Faces: ::frontCameraConfig
+    sessionFeatures = setOf(),                          // Faces: setOf(Session.Feature.FRONT_CAMERA)
+    sessionConfiguration = { session, config ->         // runs once, when the session is created
         config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
     },
-    playbackDataset = File("arcore-session.mp4"),        // ARRecorder replay
-    onSessionUpdated = { session, frame -> /* hit-test, etc. */ },
-    onTrackingFailureChanged = { reason -> /* … */ },
+    playbackDataset = null,                             // an MP4 from ARRecorder, to replay it instead of the camera
+    onSessionUpdated = { session, frame -> /* hit tests, trackables */ },
+    onTrackingFailureChanged = { reason -> /* null = tracking */ },
 )
 ```
 
@@ -79,13 +89,50 @@ See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migra
 **Custom AR.** Use these building blocks for a manual cursor, shadows and onboarding.
 
 ```kotlin
-Box {
-    ARSceneView(...) {
-        PlacementReticle(xPx = viewWidth/2f, yPx = viewHeight/2f,
-            onHitResultChanged = { reticleHit = it })      // smoothed cursor (slerp 0.75)
-        detectedPlanes.forEach { key(it) { ShadowReceiverPlane(plane = it) } }  // grounded shadows
+import io.github.sceneview.ar.arcore.createAnchorOrNull
+import io.github.sceneview.ar.arcore.rememberDetectedPlanes
+
+var arSession by remember { mutableStateOf<Session?>(null) }
+var cameraReady by remember { mutableStateOf(false) }
+var isTracking by remember { mutableStateOf(false) }
+var failure by remember { mutableStateOf<TrackingFailureReason?>(null) }
+var reticleHit by remember { mutableStateOf<HitResult?>(null) }
+var anchor by remember { mutableStateOf<Anchor?>(null) }
+val planes by rememberDetectedPlanes(arSession)
+
+BoxWithConstraints(Modifier.fillMaxSize()) {
+    val centerX = constraints.maxWidth / 2f // in pixels, like xPx and yPx
+    val centerY = constraints.maxHeight / 2f
+
+    ARSceneView(
+        modifier = Modifier.fillMaxSize(),
+        onSessionCreated = { arSession = it },
+        onSessionUpdated = { _, frame ->
+            cameraReady = true
+            isTracking = frame.camera.trackingState == TrackingState.TRACKING
+        },
+        onTrackingFailureChanged = { failure = it },
+        onGestureListener = rememberOnGestureListener(
+            onSingleTapConfirmed = { _, _ ->
+                if (anchor == null) anchor = reticleHit?.createAnchorOrNull()
+            }
+        ),
+    ) {
+        // A smoothed cursor, then a soft shadow on each plane.
+        if (anchor == null) {
+            PlacementReticle(xPx = centerX, yPx = centerY, onHitResultChanged = { reticleHit = it })
+        }
+        planes.forEach { plane -> key(plane) { ShadowReceiverPlane(plane = plane) } }
+        anchor?.let { AnchorNode(anchor = it) { CubeNode(size = Size(0.1f)) } }
     }
-    PlaneDiscoveryGuide(cameraReady, isTracking, anyPlaneTracked, failure)  // onboarding overlay
+
+    // The onboarding overlay: "move your phone", then help after 8 s.
+    PlaneDiscoveryGuide(
+        cameraReady = cameraReady,
+        isTracking = isTracking,
+        anyPlaneTracked = planes.isNotEmpty(),
+        trackingFailureReason = failure,
+    )
 }
 ```
 
@@ -107,7 +154,7 @@ iOS: coaching overlay = `ARSceneView(showCoachingOverlay: true)` (native); retic
 
 | Helper | Returns | Notes |
 | --- | --- | --- |
-| `rememberEngine()` | `Engine` | One per SceneView |
+| `rememberEngine()` | `Engine` | Default calls share one engine. Pass it to the loaders and to the scene |
 | `rememberModelLoader(engine)` | `ModelLoader` | Async GLB/GLTF **and `.3mf`** loader — 3MF is detected by ZIP magic and converted in memory, so there is no separate call (#3482) |
 | `rememberMaterialLoader(engine)` | `MaterialLoader` | `.filamat` loader |
 | `rememberEnvironmentLoader(engine)` | `EnvironmentLoader` | IBL loader |
@@ -151,7 +198,7 @@ plumbed by default in `SceneView`'s param list above) — not a node type. See
 | `HitResultNode(xPx, yPx) { … }` | `llms.txt § HitResultNode` | Continuous screen-coordinate surface cursor; for one-shot taps prefer `frame.hitTest(event)` + `AnchorNode` |
 
 There are NO `AnchorNode.image() / .face() / .plane() / .body()` factory
-functions on Android in v4.2. Those are iOS-only via SceneViewSwift.
+functions on Android. Those are iOS-only via SceneViewSwift.
 
 ## Threading rule
 

@@ -829,8 +829,8 @@ fun ARSceneView(
      *
      * **Runs once, when the session is created:** a state read inside it has no effect later. The
      * typed params above do follow state, on the live session; most reconfigure cheaply, but
-     * changing [depthMode] can drop frames and tracking for a moment, and depth turned off keeps
-     * its compute cost for a while (see [depthMode]). For any other [Config] property, or when in
+     * turning depth on can drop frames and tracking for a moment, and a depth mode that already
+     * runs does not change at once (see [depthMode]). For any other [Config] property, or when in
      * doubt, wrap the `ARSceneView` in `key(...) { … }` keyed on the changing value so Compose
      * rebuilds the session cleanly.
      */

@@ -117,6 +117,9 @@ dependencies {
     // samples/recipes/point-and-ask.md uses the demo's on-device Gemini Nano client.
     compileOnly libs.mlkit.genai.prompt
 
+    // llms.txt shows how to hand ARCore's camera image to ML Kit's object detector.
+    compileOnly libs.mlkit.object.detection
+
     // The Compose Multiplatform façade documents `SceneViewer` from commonMain,
     // and its Android variant is exactly what a documented reader compiles
     // against. Without it on this classpath the llms.txt CMP snippets would have

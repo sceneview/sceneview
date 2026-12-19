@@ -60,13 +60,27 @@ The content is auto-centered. No gestures on the 3D (the list keeps every touch)
 ### Capture the scene — photo and MP4 (in-app, no MediaProjection)
 
 ```kotlin
-val recorder = rememberSceneRecorder()
-ARSceneView(surfaceMirrorer = recorder.surfaceMirrorer, ...)  // or SceneView — camera feed + virtual content
+import io.github.sceneview.capture.*
 
-scope.launch { recorder.savePhoto() }                                  // full-res JPEG, File?
-recorder.startRecording(settings = VideoSettings(maxDurationMillis = 60_000))  // 1080p30 MP4
-recorder.stopRecording()                                              // SceneRecording?
-recorder.overlay = CaptureOverlay { canvas, w, h -> /* watermark */ }
+val scope = rememberCoroutineScope()
+val recorder = rememberSceneRecorder()
+// A watermark on the photos and videos, never on the screen. `bitmap` is yours.
+LaunchedEffect(recorder) {
+    recorder.overlay = CaptureOverlay { canvas, width, height -> canvas.drawBitmap(bitmap, 24f, 24f, null) }
+}
+
+ARSceneView(surfaceMirrorer = recorder.surfaceMirrorer)   // or SceneView: camera feed + virtual content
+
+Button(onClick = { scope.launch { recorder.savePhoto() } }) { Text("Photo") }   // full-resolution JPEG, File?
+Button(
+    onClick = {
+        if (recorder.isRecording) {
+            recorder.stopRecording()   // SceneRecording?
+        } else {
+            recorder.startRecording(settings = VideoSettings(maxDurationMillis = 60_000))   // 1080p30 MP4
+        }
+    },
+) { Text(if (recorder.isRecording) "Stop" else "Record") }
 ```
 
 No consent dialog, no foreground service, no UI in the frame. Full guide: "Capture the scene — photo and MP4".
@@ -99,24 +113,29 @@ See [AR model placement](#ar-model-placement) for the starter screen and
 ### Point & Ask — AI explains the AR scene (on-device, offline)
 
 Tap → capture the AR frame → **Gemini Nano on-device** (ML Kit GenAI
-Prompt API, `com.google.mlkit:genai-prompt:1.0.0-beta3`, minSdk 26) → answer.
+Prompt API, `com.google.mlkit:genai-prompt:1.0.0-beta5`, minSdk 26) → answer.
 Camera-only capture below is the simpler baseline; the reference demo defaults
 to the composited capture (camera + placed virtual objects — see the
 "Composited variant" paragraph).
 No cloud; frames never leave the device. AICore devices only (Pixel 8+,
 recent flagships) — gate with `checkStatus()` and degrade honestly.
 
-```kotlin notest external AICore / Gemini Nano dependency (Generation, FeatureStatus, ImagePart) — not on the SDK classpath
+```kotlin
+import com.google.mlkit.genai.common.FeatureStatus
+import com.google.mlkit.genai.prompt.*
+
+val scope = rememberCoroutineScope()
 val generativeModel = remember { Generation.getClient() }   // Gemini Nano via AICore
+DisposableEffect(generativeModel) { onDispose { generativeModel.close() } }
 var ready by remember { mutableStateOf(false) }
 LaunchedEffect(Unit) { ready = generativeModel.checkStatus() == FeatureStatus.AVAILABLE }
 // DOWNLOADABLE -> generativeModel.download() (Flow of progress); UNAVAILABLE -> explain, don't hide.
 
+var answer by remember { mutableStateOf<String?>(null) }
 var captureRequested by remember { mutableStateOf(false) }
 ARSceneView(
-    engine = engine, modelLoader = modelLoader,
     onSessionUpdated = { _, frame ->
-        // Must use THIS frame's CPU image — acquiring from a stored older frame throws.
+        // Must use THIS frame's CPU image — a stored older frame has none.
         if (captureRequested && frame.camera.trackingState == TrackingState.TRACKING) {
             frame.cameraImage()?.let { image ->            // null while warming up
                 captureRequested = false
@@ -141,6 +160,7 @@ ARSceneView(
         onSingleTapConfirmed = { _, _ -> if (ready) captureRequested = true }
     ),
 )
+answer?.let { Text(it) }
 ```
 
 Gotchas: a leaked CPU `Image` stalls ARCore within a few frames (`use { }` closes
@@ -637,15 +657,18 @@ fun ARImageTracking(coverBitmap: Bitmap) {
                 db.addImage("cover", coverBitmap)
             }
         },
-        onSessionUpdated = { _, frame ->
-            detectedImages = frame.getUpdatedTrackables(AugmentedImage::class.java)
+        onSessionUpdated = { session, _ ->
+            // All of them: frame.getUpdatedTrackables() has only those that changed in this frame.
+            detectedImages = session.getAllTrackables(AugmentedImage::class.java)
                 .filter { it.trackingState == TrackingState.TRACKING }
         }
     ) {
         detectedImages.forEach { image ->
-            AugmentedImageNode(augmentedImage = image) {
-                rememberModelInstance(modelLoader, "models/drone.glb")?.let {
-                    ModelNode(modelInstance = it, scaleToUnits = 0.2f)
+            key(image) {
+                AugmentedImageNode(augmentedImage = image) {
+                    rememberModelInstance(modelLoader, "models/drone.glb")?.let {
+                        ModelNode(modelInstance = it, scaleToUnits = 0.2f)
+                    }
                 }
             }
         }

@@ -27,20 +27,19 @@ In AR (`createARView` / `rememberARView`), every preset keeps SSAO and bloom off
 feed (#657) and keeps the luminance-scaled Filmic tone mapper (#1434, #5435); the rest of the preset applies.
 
 ```kotlin
-SceneView(renderQuality = RenderQuality.Cinematic) { /* … */ }
+import io.github.sceneview.applyRenderQuality
+
+SceneView(renderQuality = RenderQuality.Cinematic) { /* your nodes */ }
 
 // AR: renderQuality is NULLABLE (#2524). Omit it (null) to keep the camera-feed-tuned defaults;
 // pass a preset to opt in (e.g. Performance for battery-sensitive overlays):
-ARSceneView(renderQuality = RenderQuality.Performance) { /* … */ }
+ARSceneView(renderQuality = RenderQuality.Performance) { /* your nodes */ }
 
-// Equivalent imperative path on a shared AR view (also still supported):
-import io.github.sceneview.applyRenderQuality
+// The imperative form, on an AR view of yours. ARSceneView writes no preset while renderQuality
+// is null; a SceneView always applies its own (Default if you pass none).
 val arView = rememberARView(engine)
-arView.applyRenderQuality(RenderQuality.Performance)
-ARSceneView(view = arView) { /* … */ }
-
-// Imperative — applies to any Filament View directly:
-view.applyRenderQuality(RenderQuality.Cinematic)
+LaunchedEffect(arView) { arView.applyRenderQuality(RenderQuality.Performance) }
+ARSceneView(engine = engine, view = arView) { /* your nodes */ }
 ```
 
 **The preset overwrites options set when the view is created.** `SceneView` applies `renderQuality`
@@ -248,20 +247,27 @@ when that happened — hide a UI affordance, warn the user, or report to analyti
 public sealed class ARConfigDowngrade {
     // Requested DepthMode unsupported — effective is always DISABLED.
     data class DepthMode(val requested: Config.DepthMode, val effective: Config.DepthMode) : ARConfigDowngrade()
-    // sessionCameraConfig selector not honoured — ARCore kept its stock config.
+    // sessionCameraConfig selector not honored — ARCore kept its stock config.
     data class CameraConfig(val requested: com.google.ar.core.CameraConfig,
                             val effective: com.google.ar.core.CameraConfig) : ARConfigDowngrade()
 }
+```
+
+```kotlin
+import android.util.Log
+
+var occlusionAvailable by remember { mutableStateOf(true) }
 
 ARSceneView(
     depthMode = Config.DepthMode.AUTOMATIC,
     onConfigDowngraded = { downgrade ->
         when (downgrade) {
             is ARConfigDowngrade.DepthMode -> occlusionAvailable = false  // no depth on this device
-            is ARConfigDowngrade.CameraConfig -> log("running at ${downgrade.effective.imageSize}")
+            is ARConfigDowngrade.CameraConfig ->
+                Log.w("AR", "The camera runs at ${downgrade.effective.imageSize}")
         }
     },
-) { /* … */ }
+) { /* your nodes */ }
 ```
 
 **Per-node error states** that already ship:
@@ -352,11 +358,11 @@ fun ARDebugScreen() {
 **Tier-S "wow" events** (call from your own code, not auto-emitted by `logFrame`):
 
 ```kotlin
-// Polyline through every accumulated camera position — flat [x,y,z,…] buffer.
-bridge.logCameraTrail(positions = trailFloats, timestampNanos = frame.timestamp)
+// Polyline through the camera positions you accumulated — a flat buffer, 3 floats per position.
+bridge.logCameraTrail(positions = floatArrayOf(0f, 0f, 0f, 0.1f, 0f, -0.2f), timestampNanos = frame.timestamp)
 
-// Generic scalar timeseries — graphs in the Rerun timeline panel.
-bridge.logScalar(value = trackingQuality, entity = "world/camera/tracking_quality",
+// Any number over time — graphs in the Rerun timeline panel.
+bridge.logScalar(value = if (frame.camera.isTracking) 1f else 0f, entity = "world/camera/tracking",
                  timestampNanos = frame.timestamp)
 ```
 
@@ -481,23 +487,26 @@ fun ARRecord() {
     val context = LocalContext.current
     val outputDir = remember { context.getExternalFilesDir("ar-recordings")!! }
 
-    Column {
-        Button(onClick = {
-            val name = "ar-${SimpleDateFormat("yyyyMMdd-HHmmss").format(Date())}.mp4"
-            recorder.start(File(outputDir, name))
-        }) { Text("Record") }
-        Button(onClick = { recorder.stop() }) { Text("Stop") }
-        Text("State: ${recorder.state}")
-    }
+    Box(Modifier.fillMaxSize()) {
+        ARSceneView(
+            modifier = Modifier.fillMaxSize(),
+            // Stateless side-channel — pass the session per frame, exactly like
+            // RerunBridge.logFrame. The recorder publishes the latest reference
+            // through an AtomicReference (cheap), and the same Session instance
+            // survives Activity pause/resume.
+            onSessionUpdated = { session, _ -> recorder.recordFrame(session) }
+        )
 
-    ARSceneView(
-        modifier = Modifier.fillMaxSize(),
-        // Stateless side-channel — pass the session per frame, exactly like
-        // RerunBridge.logFrame. The recorder publishes the latest reference
-        // through an AtomicReference (cheap), and the same Session instance
-        // survives Activity pause/resume.
-        onSessionUpdated = { session, _ -> recorder.recordFrame(session) }
-    )
+        // After the scene, or the scene covers it.
+        Column(Modifier.safeDrawingPadding()) {
+            Button(onClick = {
+                val name = "ar-${SimpleDateFormat("yyyyMMdd-HHmmss").format(Date())}.mp4"
+                recorder.start(File(outputDir, name))
+            }) { Text("Record") }
+            Button(onClick = { recorder.stop() }) { Text("Stop") }
+            Text("State: ${recorder.state}")
+        }
+    }
 }
 ```
 
@@ -571,43 +580,59 @@ Returns a content `Uri` on success, or `null` if the copy fails. Throws `FileNot
 
 ### Recording/playback completeness (#1770)
 
-Beyond `start` / `stop`, ARCore exposes four more state signals SceneView wires through:
+Beyond `start` / `stop`, ARCore exposes four more state signals SceneView wires through
+(`ARRecorder` and `rememberARPlaybackStatus` are in `io.github.sceneview.ar.recording`):
 
 ```kotlin
-// 1. PlaybackStatus as Compose State — observe NONE / OK / FINISHED / IO_ERROR.
-//    The FINISHED transition is the only public end-of-replay signal — use it to loop,
-//    rewind, or advance to the next dataset.
+// 1. The playback status as Compose state: NONE / OK / FINISHED / IO_ERROR. FINISHED is the only
+//    public end-of-replay signal: use it to loop, to rewind, or to move to the next dataset.
+var arSession by remember { mutableStateOf<Session?>(null) }
+var lap by remember { mutableIntStateOf(0) }
 val playback by rememberARPlaybackStatus(arSession)
 LaunchedEffect(playback) {
-    if (playback == PlaybackStatus.FINISHED) loopCount++
+    if (playback == PlaybackStatus.FINISHED) lap++   // a new session replays from the start
 }
+key(lap) { ARSceneView(playbackDataset = file, onSessionCreated = { arSession = it }) }
+```
 
-// 2. RecordingStatus.IO_ERROR — disk-full / storage-detached / permission-revoked
-//    mid-recording. ARRecorder.State.IO_ERROR is distinct from State.ERROR so apps
-//    can offer a "clear cache and retry" CTA without overloading the generic error.
+```kotlin
+// 2. State.IO_ERROR: the disk filled up, the storage was detached or the permission revoked while
+//    recording. It is distinct from State.ERROR, so you can offer "free up space and retry".
 when (recorder.state) {
+    ARRecorder.State.IDLE -> Unit
+    ARRecorder.State.RECORDING -> Text("Recording")
     ARRecorder.State.IO_ERROR -> Text("Storage full — free up space and retry")
-    ARRecorder.State.ERROR    -> Text("Recording failed: ${recorder.errorMessage}")
-    else                      -> /* … */
+    ARRecorder.State.ERROR -> Text("Recording failed: ${recorder.errorMessage}")
 }
+```
 
-// 3. Custom data tracks — annotate the MP4 with ML detections, ground truth boxes,
-//    or any side-channel data. Wraps RecordingConfig.addTrack + Frame.recordTrackData.
-val detectionsTrack = remember {
-    recorder.addTrack(UUID.fromString("…"), "application/text") // BEFORE start()
+```kotlin
+// 3. Custom data tracks: ML detections, ground truth boxes or any side-channel data in the MP4.
+//    Wraps RecordingConfig.addTrack + Frame.recordTrackData.
+val trackId = remember { UUID.nameUUIDFromBytes("detections".toByteArray()) }   // the replay reads it by id
+val detections = remember(recorder) { recorder.addTrack(trackId, "application/text") }   // BEFORE start()
+
+ARSceneView(
+    onSessionUpdated = { session, frame ->
+        recorder.recordFrame(session)
+        // Writes nothing, and returns false, unless the recorder is recording.
+        recorder.recordTrack(detections, frame, ByteBuffer.wrap("""[{"label":"chair"}]""".toByteArray()))
+    },
+)
+Button(onClick = { recorder.start(file) }) { Text("Record") }
+
+// On replay, in the scene that has `playbackDataset = file`:
+fun detectionsOf(frame: Frame): List<String> = frame.getUpdatedTrackData(trackId).map { packet ->
+    Charsets.UTF_8.decode(packet.data).toString()
 }
-recorder.start(file)
-// In onSessionUpdated:
-val payload = ByteBuffer.wrap(detectionJson.toByteArray(Charsets.UTF_8))
-recorder.recordTrack(detectionsTrack, frame, payload)
-// On playback (replay side):
-val tracks = frame.getUpdatedTrackData(detectionsTrack.uuid)
+```
 
-// 4. Scoped-storage playback Uri — Android 10+ apps can replay an MP4 picked via the
-//    Storage Access Framework without copying it into app-private storage first.
-ARSceneView(playbackDatasetUri = pickedUri) { /* … */ }
-//    Mutually exclusive with playbackDataset: File? — setting both throws
-//    IllegalArgumentException at session creation.
+```kotlin
+// 4. A scoped-storage Uri (Android 10+): replay an MP4 picked with the Storage Access Framework
+//    without copying it first. Read when the session is created, hence the key().
+//    Pass this or `playbackDataset`, not both: that throws IllegalArgumentException.
+var picked by remember { mutableStateOf<Uri?>(null) }
+key(picked) { ARSceneView(playbackDatasetUri = picked) }
 ```
 
 See [`ARRecorder.kt`](https://github.com/sceneview/sceneview/blob/main/arsceneview/src/main/java/io/github/sceneview/ar/recording/ARRecorder.kt).
@@ -622,22 +647,29 @@ counterpart to on-device QA: record a hard tracking stress-case once, then repla
 interpret it on every CI run and assert the metrics never regress.
 
 ```kotlin
+import io.github.sceneview.ar.recording.rememberARPlaybackStatus
 import io.github.sceneview.ar.recording.rememberARRecordInterpreter
 
 val interpreter = rememberARRecordInterpreter()
+var arSession by remember { mutableStateOf<Session?>(null) }
+val playback by rememberARPlaybackStatus(arSession)
+
 ARSceneView(
-    playbackDataset = recordedDataset,
+    playbackDataset = file,   // the recording to judge
+    onSessionCreated = { arSession = it },
     onSessionUpdated = { session, frame -> interpreter.ingest(session, frame) },
-    content = { /* … */ }
 )
-// When rememberARPlaybackStatus(arSession) reports PlaybackStatus.FINISHED:
-val report = interpreter.interpretation
-// report.frameCount / trackedFrameCount / trackedFrameRatio (0.0..1.0)
-// report.durationSeconds
-// report.trajectoryLengthMeters   — total camera path length over tracked frames
-// report.trajectoryExtentMeters   — diagonal of the bounding box of the path
-// report.failureReasonFrameCounts — Map<TrackingFailureReason, Int> of lost frames
-// report.horizontalPlaneCount / verticalPlaneCount / planeCount / planeAreaMeters2
+
+if (playback == PlaybackStatus.FINISHED) {
+    val report = interpreter.interpretation
+    Text("Tracked ${(report.trackedFrameRatio * 100).toInt()}% of ${report.frameCount} frames")
+}
+// Also in the report:
+// trackedFrameCount, durationSeconds
+// trajectoryLengthMeters   — total camera path length over tracked frames
+// trajectoryExtentMeters   — diagonal of the bounding box of the path
+// failureReasonFrameCounts — Map<TrackingFailureReason, Int> of lost frames
+// horizontalPlaneCount / verticalPlaneCount / planeCount / planeAreaMeters2
 ```
 
 - `ingest(session, frame)` is the stateless side-channel shape used by `ARRecorder.recordFrame`

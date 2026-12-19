@@ -1017,7 +1017,7 @@ AR composables are driven by `Frame` updates that fire **60 times per second**. 
 // ✅ Good — only appends, rare recompositions
 var anchors by remember { mutableStateOf(listOf<Anchor>()) }
 
-// ❌ Bad — triggers recomposition on every frame
+// ❌ Bad — once the composition reads it, it recomposes on every frame
 var frame by remember { mutableStateOf<Frame?>(null) }
 ARSceneView(onSessionUpdated = { _, updatedFrame -> frame = updatedFrame })
 ```
@@ -1029,11 +1029,14 @@ ARSceneView(onSessionUpdated = { _, updatedFrame -> frame = updatedFrame })
 Like `AnchorNode` but follows a raw `Pose` instead of an ARCore-persisted anchor. Cheaper (no anchor allocation), but the pose is **not drift-corrected** across loop closures.
 
 ```kotlin
-PoseNode(
-    pose = hitResult.hitPose,
-    onPoseChanged = { newPose -> /* the pose changed */ }
-) {
-    CubeNode(size = Float3(0.05f))
+var pose by remember { mutableStateOf<Pose?>(null) } // e.g. the hitPose of a HitResult
+
+ARSceneView {
+    pose?.let {
+        PoseNode(pose = it, onPoseChanged = { newPose -> /* the pose changed */ }) {
+            CubeNode(size = Float3(0.05f))
+        }
+    }
 }
 ```
 
@@ -1046,23 +1049,33 @@ Use for ephemeral indicators (hit test cursor, preview) — upgrade to `AnchorNo
 Raycasts each frame at the given view coordinates and moves to the intersection. Perfect for "placement cursors" in the center of the screen.
 
 ```kotlin
-HitResultNode(
-    xPx = viewWidth / 2f,
-    yPx = viewHeight / 2f,
-    planeTypes = setOf(Plane.Type.HORIZONTAL_UPWARD_FACING),
-    point = false,
-    depthPoint = true
-) {
-    CubeNode(size = Float3(0.05f))
+BoxWithConstraints(Modifier.fillMaxSize()) {
+    val centerX = constraints.maxWidth / 2f // in pixels, like xPx and yPx
+    val centerY = constraints.maxHeight / 2f
+
+    ARSceneView(modifier = Modifier.fillMaxSize()) {
+        HitResultNode(
+            xPx = centerX,
+            yPx = centerY,
+            planeTypes = setOf(Plane.Type.HORIZONTAL_UPWARD_FACING),
+            point = false,
+            depthPoint = true
+        ) {
+            CubeNode(size = Float3(0.05f))
+        }
+    }
 }
 ```
 
 ### Custom hit test
 
 ```kotlin
+// Straight ahead of the camera, whatever the size of the view:
 HitResultNode(
     hitTest = { frame ->
-        frame.hitTest(viewWidth / 2f, viewHeight / 2f).firstOrNull {
+        val camera = frame.camera.pose
+        val forward = camera.zAxis.map { -it }.toFloatArray() // it looks along -Z
+        frame.hitTest(camera.translation, 0, forward, 0).firstOrNull {
             (it.trackable as? Plane)?.type == Plane.Type.HORIZONTAL_UPWARD_FACING
         }
     }
@@ -1085,10 +1098,9 @@ ARSceneView(
         }
     },
     onSessionUpdated = { session, _ ->
-        val imgs = session.getAllTrackables(AugmentedImage::class.java)
+        // All of them: frame.getUpdatedTrackables() has only those that changed in this frame.
+        detected = session.getAllTrackables(AugmentedImage::class.java)
             .filter { it.trackingState == TrackingState.TRACKING }
-            .toList()
-        if (imgs != detected) detected = imgs
     }
 ) {
     detected.forEach { image ->
@@ -1105,8 +1117,6 @@ ARSceneView(
 }
 ```
 
-**Gotcha:** update `detected` only when the list **actually changed** (the `if (imgs != detected)` guard). Frames may re-emit the same image on every update — assigning the same value still notifies `State` observers.
-
 ---
 
 ## AugmentedFaceNode
@@ -1115,6 +1125,9 @@ Front-camera face tracking for face-mesh effects such as masks and make-up. Rend
 
 ```kotlin
 var faces by remember { mutableStateOf<List<AugmentedFace>>(emptyList()) }
+val faceMaterial = remember(materialLoader) {
+    materialLoader.createColorInstance(Color.White.copy(alpha = 0.5f))
+}
 
 ARSceneView(
     // Both are needed: without the camera config the session stays on the back camera.
@@ -1131,8 +1144,8 @@ ARSceneView(
     faces.forEach { face ->
         AugmentedFaceNode(
             augmentedFace = face,
-            meshMaterialInstance = materialInstance, // optional; e.g. a textured overlay material
-            computeTangents = true                   // set false for an unlit material
+            meshMaterialInstance = faceMaterial, // optional; e.g. a textured overlay material
+            computeTangents = true               // set false for an unlit material
         )
     }
 }
@@ -1142,7 +1155,7 @@ ARSceneView(
 
 ## CloudAnchorNode
 
-Hosts an anchor to the ARCore Cloud (returns a cloud anchor ID) or resolves a previously hosted one. Requires an ARCore Cloud Anchor API key. The composable always takes a local `anchor`; hosting is an explicit `host(session, ttlDays)` call (`ttlDays` in `1..365`), and `onHosted` receives the ID **and** the `CloudAnchorState`.
+Hosts an anchor to the ARCore Cloud (returns a cloud anchor ID) or resolves a previously hosted one. Requires the ARCore API: with an API key, Google keeps an anchor 24 hours at most (`ttlDays = 1`); up to 365 days needs [keyless authorization](https://developers.google.com/ar/develop/authorization?platform=android). The composable always takes a local `anchor`; hosting is an explicit `host(session, ttlDays)` call, and `onHosted` receives the ID **and** the `CloudAnchorState`.
 
 ```kotlin
 import com.google.ar.core.Frame
@@ -1188,7 +1201,7 @@ Button(onClick = {
         hostStatus = "Move around to capture more of the scene"
     } else {
         hostStatus = "Hosting"
-        cloudNode.get()?.host(session, ttlDays = 7)
+        cloudNode.get()?.host(session, ttlDays = 1)
     }
 }) { Text("Host anchor") }
 hostStatus?.let { Text(it) }
@@ -1202,6 +1215,7 @@ Or on the resolving side — resolve the ID to an `Anchor` first, then declare t
 
 ```kotlin
 val savedCloudId = "ua-1234" // the ID that the hosting device sent
+var arSession by remember { mutableStateOf<Session?>(null) } // from onSessionCreated
 var resolved by remember { mutableStateOf<Anchor?>(null) }
 DisposableEffect(arSession, savedCloudId) {
     val future = arSession?.resolveCloudAnchorAsync(savedCloudId) { anchor, state ->
@@ -1225,6 +1239,9 @@ Geospatial building and terrain meshes from ARCore's Streetscape Geometry API. E
 
 ```kotlin
 var geometries by remember { mutableStateOf<List<StreetscapeGeometry>>(emptyList()) }
+val cityMaterial = remember(materialLoader) {
+    materialLoader.createColorInstance(Color.Cyan.copy(alpha = 0.3f))
+}
 
 ARSceneView(
     sessionConfiguration = { _, config ->
@@ -1239,7 +1256,7 @@ ARSceneView(
     geometries.forEach { geometry ->
         StreetscapeGeometryNode(
             streetscapeGeometry = geometry,
-            meshMaterialInstance = materialInstance
+            meshMaterialInstance = cityMaterial
         )
     }
 }

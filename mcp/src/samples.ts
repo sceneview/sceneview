@@ -327,7 +327,8 @@ fun CloudAnchorScreen() {
                     onClick = {
                         start("Hosting…") {
                             session?.let { arSession ->
-                                cloudNode?.host(arSession, ttlDays = 7) { id, state -> // 1 to 365 days
+                                // 1 day is the most an API key allows; up to 365 with keyless authorization.
+                                cloudNode?.host(arSession, ttlDays = 1) { id, state ->
                                     finish(state) {
                                         code = id.orEmpty()
                                         message = "Hosted. Enter this code on the other device."

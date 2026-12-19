@@ -190,12 +190,13 @@ Use \`onSessionFailure = { failure -> … }\` on \`ARSceneView\` (a typed \`ARSe
 
 ### Native Crash in AR, Outside Filament
 
-The backtrace names \`libarcore_c.so\`, often on the thread \`ms_depth\`: depth was switched off while
-the ARCore session ran. Update to SceneView 4.82.1 or later: it keeps ARCore's depth running until
-it is safe to stop. Before that version:
+The backtrace names \`libarcore_c.so\`, often on the thread \`ms_depth\`: the depth mode changed while
+the camera ran. Update to SceneView 4.82.1 or later: it leaves ARCore in its depth mode until it is
+safe to change it. Before that version:
 - Hiding the plane marks switches depth off in 4.81.0 and 4.82.0, for example with
   \`planeRenderer = anchor == null\`. Pass \`planeDepthOcclusion = false\` from the start.
-- Never change \`depthMode\` to \`DISABLED\` from state: wrap the scene in \`key(depthMode) { … }\`.
+- Never change a \`depthMode\` that runs, to \`DISABLED\` or between \`AUTOMATIC\` and
+  \`RAW_DEPTH_ONLY\`: wrap the scene in \`key(depthMode) { … }\`.
   Pausing the session around \`configure()\` does not prevent the crash.
 
 ### NullPointerException
@@ -398,7 +399,7 @@ SceneView(
 1. **\`isEditable\` not set:**
    \`\`\`kotlin
    ModelNode(
-       modelInstance = instance,
+       modelInstance = modelInstance,
        isEditable = true, // pinch to scale + two-finger twist to rotate
        apply = { isPositionEditable = true }, // one-finger drag to move
    )
@@ -552,7 +553,7 @@ SceneView(
 
 \`\`\`kotlin
 ModelNode(
-    modelInstance = instance,
+    modelInstance = modelInstance,
     animationName = "Walk",
     animationLoop = true,
     animationSpeed = 1f,
@@ -580,8 +581,8 @@ import io.github.sceneview.node.Node
 val shipNode = remember { arrayOfNulls<Node>(1) }
 var target by remember { mutableStateOf(Position()) } // set it to move the ship
 
-ModelNode(modelInstance = instance, apply = { shipNode[0] = this })
-LaunchedEffect(instance, target) {
+ModelNode(modelInstance = modelInstance, apply = { shipNode[0] = this })
+LaunchedEffect(modelInstance, target) {
     shipNode[0]?.transform(position = target, smooth = true, smoothSpeed = 5.0f)
 }
 \`\`\``,

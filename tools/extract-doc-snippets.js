@@ -46,9 +46,11 @@
  *                  (for intentionally non-standalone fragments). Every
  *                  `notest` MUST carry a reason: ```kotlin notest <reason>.
  *                  In MkDocs, put <!-- notest reason --> above the fence.
- *   - `ellipsis` — contains a `...` or `…` placeholder outside `//` comments:
- *                  structural pseudo-code by convention, never compilable.
- *                  Skipped automatically so docs keep the freedom to elide.
+ *   - `ellipsis` — contains a `...` or `…` placeholder outside comments and
+ *                  strings: structural pseudo-code by convention, never
+ *                  compilable. Skipped automatically so docs keep the freedom to
+ *                  elide. Prefer a comment ("your nodes") where the reader's code
+ *                  goes: it compiles, so the rest of the block stays checked.
  *   - `nonkotlin`— Gradle/Groovy blocks mistagged as kotlin (heuristic:
  *                  dependency/plugins DSL in the first lines).
  *   - `otherplatform` — blocks under the "SceneView Web" / "SceneViewSwift"
@@ -148,14 +150,9 @@ const PREAMBLE_IMPORTS = [
   "androidx.lifecycle.compose.LocalLifecycleOwner",
   "androidx.lifecycle.repeatOnLifecycle",
   "com.google.android.filament.*",
-  // llms.txt's ground-shadow snippets use the doc-established `FilamentBox`
-  // alias to disambiguate from io.github.sceneview.collision.Box.
-  "com.google.android.filament.Box as FilamentBox",
-  // Same repo-established alias SceneScope.kt itself uses for ReflectionProbeNode.
-  "com.google.android.filament.Scene as FilamentScene",
-  // Aliasing a FQN hides its original simple name from the wildcard — re-import
-  // the bare names the signature listings still use (MeshNode's boundingBox: Box,
-  // SceneView's scene: Scene).
+  // The bare names the signature listings use (MeshNode's boundingBox: Box,
+  // SceneView's scene: Scene), ahead of every other wildcard. No `as` alias here:
+  // the reader does not have it.
   "com.google.android.filament.Box",
   "com.google.android.filament.Scene",
   "com.google.ar.core.*",
@@ -326,12 +323,14 @@ function classify(block) {
     const reason = block.info.replace(/^notest\s*/, "").trim();
     return { category: "notest", reason: reason || "(MISSING REASON)" };
   }
-  // Placeholder test ignores `//` comments: an ellipsis in prose commentary
-  // doesn't make the code un-compilable. Both ASCII `...` and U+2026 `…` count.
-  const codeOnly = block.code
-    .split("\n")
-    .map((l) => l.replace(/\/\/.*$/, ""))
-    .join("\n");
+  // Placeholder test ignores comments and strings: an ellipsis in prose commentary
+  // or in `Text("Loading…")` doesn't make the code un-compilable. One pass, so a
+  // `//` inside a string and a quote inside a comment each stay where they belong.
+  // Both ASCII `...` and U+2026 `…` count.
+  const codeOnly = block.code.replace(
+    /"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\/\*[\s\S]*?\*\/|\/\/.*/g,
+    ""
+  );
   if (codeOnly.includes("...") || codeOnly.includes("…")) {
     return { category: "ellipsis", reason: "contains ellipsis placeholder" };
   }
@@ -427,59 +426,36 @@ function stubUninitializedProps(lines) {
   });
 }
 
-// The canonical composition context llms.txt itself establishes everywhere
-// ("val engine = rememberEngine()" …). Fragments routinely reference these
-// four names without re-declaring them — inject the missing ones into the
-// wrapper, in dependency order, never shadowing a declaration the fragment
-// already makes. Anything beyond this quartet stays the doc's problem: the
-// fix is a clearer snippet (or a reasoned `notest`), not more harness magic.
+// The names a fragment may use without declaring them: the loaders of every page
+// ("val engine = rememberEngine()" …), a node or a model the reader already holds,
+// and the reader's own input. The wrapper gets the missing ones, in dependency
+// order, and never shadows a declaration the fragment makes.
+//
+// Do not add a name to make a snippet pass: the reader does not have it. That list
+// once held 40 of them, and the documented code read a `viewWidth` that exists
+// nowhere, an `arSession` that no example declared as state, an `instance!!`. The
+// fix is a clearer snippet (or a reasoned `notest`).
 const CONTEXT_PRELUDE = [
   ["engine", "val engine = rememberEngine()"],
   ["modelLoader", "val modelLoader = rememberModelLoader(engine)"],
   ["materialLoader", "val materialLoader = rememberMaterialLoader(engine)"],
   ["environmentLoader", "val environmentLoader = rememberEnvironmentLoader(engine)"],
   ["node", "val node = Node(engine)"],
-  // Screen-space dimensions the AR hit-test snippets take as given.
-  ["viewWidth", "val viewWidth = 1080f"],
-  ["viewHeight", "val viewHeight = 1920f"],
-  ["xPx", "val xPx = 540f"],
-  ["yPx", "val yPx = 960f"],
-  ["deltaSeconds", "val deltaSeconds = 0.016f"],
   // Type-pinned placeholders (TODO() is never executed — compile-only module).
-  // These are the names llms.txt's surrounding prose establishes before the
-  // fragment: the camera/model handles, a touch event, the collision system.
-  ["motionEvent", "val motionEvent: MotionEvent = TODO()"],
   ["cameraNode", "val cameraNode: CameraNode = TODO()"],
   ["modelNode", "val modelNode: ModelNode = TODO()"],
   ["modelInstance", "val modelInstance: ModelInstance = TODO()"],
-  ["instance", "val instance: ModelInstance = TODO()"],
-  ["shadowMaterial", "val shadowMaterial: MaterialInstance = TODO()"],
-  ["materialInstance", "val materialInstance: MaterialInstance = TODO()"],
-  ["bitmap", "val bitmap: Bitmap = TODO()"],
-  ["collisionSystem", "val collisionSystem: io.github.sceneview.collision.CollisionSystem = TODO()"],
-  ["arSession", "var arSession: com.google.ar.core.Session? = null"],
-  ["session", "val session: com.google.ar.core.Session = TODO()"],
-  ["camera", "val camera: com.google.ar.core.Camera = TODO()"],
-  ["hitResult", "val hitResult: com.google.ar.core.HitResult = TODO()"],
-  ["scope", "val scope = rememberCoroutineScope()"],
-  ["frame", "val frame: com.google.ar.core.Frame = TODO()"],
-  ["view", "val view = rememberView(engine)"],
-  ["renderer", "val renderer = rememberRenderer(engine)"],
-  ["bridge", "val bridge = rememberRerunBridge()"],
-  ["trailFloats", "val trailFloats = floatArrayOf()"],
-  ["trackingQuality", "val trackingQuality = 1f"],
-  ["cameraStream", "val cameraStream: ARCameraStream = TODO()"],
-  ["cloud", "val cloud: SplatCloud = TODO()"],
-  ["depthCollider", "val depthCollider: DepthCollider = TODO()"],
-  ["file", 'val file = File("session-recording.mp4")'],
-  ["semanticTexture", "val semanticTexture: Texture = TODO()"],
-  ["blendSlider", "val blendSlider = 0.5f"],
-  ["targetTransform", "val targetTransform = Transform(position = Position(x = 1f))"],
-  ["recorder", "val recorder = rememberARRecorder()"],
-  ["occlusionAvailable", "var occlusionAvailable = true"],
   ["context", "val context = LocalContext.current"],
-  ["contentRoot", "val contentRoot = Node(engine)"],
-  // The open-topped hull of "Occluder meshes": the caller's own geometry.
+  ["view", "val view = rememberView(engine)"],
+  // The parameter of `onSessionUpdated`.
+  ["frame", "val frame: com.google.ar.core.Frame = TODO()"],
+  // Declared by the block just above, in the same section.
+  ["bridge", "val bridge = rememberRerunBridge()"],
+  ["recorder", "val recorder = rememberARRecorder()"],
+  ["depthCollider", "val depthCollider: DepthCollider = TODO()"],
+  // The reader's own picture, recording and geometry.
+  ["bitmap", "val bitmap: Bitmap = TODO()"],
+  ["file", 'val file = File("session-recording.mp4")'],
   ["hull", "val hull: io.github.sceneview.geometries.Geometry = TODO()"],
 ];
 
@@ -490,7 +466,8 @@ function contextPrelude(bodyText) {
   const picked = CONTEXT_PRELUDE.filter(
     ([name]) => uses(name) && !declares(name)
   );
-  if (picked.some(([name]) => name !== "engine") && !picked.some(([n]) => n === "engine") && !declares("engine")) {
+  // Also when the fragment has its own: that one is declared after these lines.
+  if (picked.some(([name]) => name !== "engine") && !picked.some(([n]) => n === "engine")) {
     picked.unshift(CONTEXT_PRELUDE[0]);
   }
   return picked.map(([, decl]) => decl);

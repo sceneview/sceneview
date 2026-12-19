@@ -81,7 +81,7 @@ LightNode(
 
 \`\`\`kotlin
 ModelNode(
-    modelInstance = instance,
+    modelInstance = modelInstance,
     scaleToUnits = 1f,
     isEditable = true,
     apply = { isPositionEditable = true },

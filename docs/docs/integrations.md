@@ -235,7 +235,8 @@ ARCore Cloud backend. You need:
 
 1. **ARCore API enabled** at <https://console.cloud.google.com/apis/library/arcore.googleapis.com>
 2. **Billing on** for the project (Geospatial endpoints are paid; free tier is generous for dev)
-3. **A restricted API key** (Android apps → your package + signing SHA-1)
+3. **A restricted API key** (Android apps → your package + signing SHA-1), or
+   [keyless authorization](https://developers.google.com/ar/develop/authorization?platform=android): the only way to keep a Cloud Anchor longer than 24 hours
 4. **`ACCESS_FINE_LOCATION` runtime permission** before enabling `Config.GeospatialMode.ENABLED` (via `ARSceneView(geospatialMode = Config.GeospatialMode.ENABLED)` or `Session.configure(config)`)
    (it throws `FineLocationPermissionNotGrantedException` otherwise)
 

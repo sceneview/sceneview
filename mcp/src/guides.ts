@@ -56,7 +56,7 @@ No new releases. These examples are retained for existing users.
 ## KMP Core (\`sceneview-core\`)
 
 Shared Kotlin Multiplatform module providing:
-- Collision system (Ray, Box, Sphere, Intersections)
+- Collision system (Ray, Box, Sphere, Capsule, MeshCollider)
 - Triangulation (Earcut, Delaunator)
 - Geometry generation (Cube, Sphere, Cylinder, Plane, Path, Line, Shape)
 - Animation (Spring, Property, Interpolation, SmoothTransform)
@@ -408,6 +408,11 @@ Setup once on a Google Cloud project:
 2. Activate billing (Geospatial endpoints are paid; free tier is generous for dev/test).
 3. Create an API key restricted to your Android package + signing SHA-1.
 
+With an API key, Google keeps a Cloud Anchor 24 hours at most. Longer, up to 365 days, needs keyless
+authorization, which replaces the key: an OAuth client ID for each signing key, and
+\`com.google.android.gms:play-services-auth\` in the dependencies
+(<https://developers.google.com/ar/develop/authorization?platform=android>).
+
 Inject the key at build time via \`app/build.gradle\` (key never committed):
 
 \`\`\`groovy
@@ -581,9 +586,14 @@ ARSceneView(
         }
     }
 ) {
-    for ((_, image) in images) {
-        AugmentedImageNode(augmentedImage = image) {
-            modelInstance?.let { ModelNode(modelInstance = it, scaleToUnits = 0.1f) }
+    for ((name, image) in images) {
+        key(name) {
+            AugmentedImageNode(augmentedImage = image) {
+                // One instance for each image: two nodes cannot share one.
+                rememberModelInstance(modelLoader, "models/character.glb")?.let {
+                    ModelNode(modelInstance = it, scaleToUnits = 0.1f)
+                }
+            }
         }
     }
 }

@@ -340,9 +340,13 @@ class ARSceneScope internal constructor(
      * interactive positioning UIs.
      *
      * ```kotlin
-     * ARSceneView {
-     *     HitResultNode(xPx = viewWidth / 2f, yPx = viewHeight / 2f) {
-     *         CubeNode(size = Float3(0.05f))
+     * BoxWithConstraints {
+     *     val centerX = constraints.maxWidth / 2f
+     *     val centerY = constraints.maxHeight / 2f
+     *     ARSceneView {
+     *         HitResultNode(xPx = centerX, yPx = centerY) {
+     *             CubeNode(size = Float3(0.05f))
+     *         }
      *     }
      * }
      * ```
@@ -483,8 +487,8 @@ class ARSceneScope internal constructor(
      *     )
      * ) {
      *     ReticleNode(
-     *         xPx = viewWidth / 2f,
-     *         yPx = viewHeight / 2f,
+     *         xPx = centerX, // constraints.maxWidth / 2f, in a BoxWithConstraints
+     *         yPx = centerY,
      *         onHitResultChanged = { reticleHit = it }
      *     ) {
      *         CylinderNode(radius = 0.04f, height = 0.002f, materialInstance = reticleMaterial)
@@ -593,8 +597,8 @@ class ARSceneScope internal constructor(
      * ```kotlin
      * var reticleHit by remember { mutableStateOf<HitResult?>(null) }
      * PlacementReticle(
-     *     xPx = viewWidth / 2f,
-     *     yPx = viewHeight / 2f,
+     *     xPx = centerX, // constraints.maxWidth / 2f, in a BoxWithConstraints
+     *     yPx = centerY,
      *     onHitResultChanged = { reticleHit = it },
      * )
      * // on tap: reticleHit?.createAnchor()
@@ -710,7 +714,8 @@ class ARSceneScope internal constructor(
      *         config.depthMode = Config.DepthMode.AUTOMATIC
      *     }
      * ) {
-     *     DepthHitResultNode(xPx = viewWidth / 2f, yPx = viewHeight / 2f) {
+     *     // centerX = constraints.maxWidth / 2f, in a BoxWithConstraints
+     *     DepthHitResultNode(xPx = centerX, yPx = centerY) {
      *         CubeNode(size = Float3(0.05f))
      *     }
      * }
@@ -790,10 +795,9 @@ class ARSceneScope internal constructor(
      *             db.addImage("cover", coverBitmap)
      *         }
      *     },
-     *     onSessionUpdated = { _, frame ->
-     *         frame.getUpdatedTrackables(AugmentedImage::class.java).forEach { image ->
-     *             if (image.trackingState == TrackingState.TRACKING) detectedImages += image
-     *         }
+     *     onSessionUpdated = { session, _ ->
+     *         detectedImages = session.getAllTrackables(AugmentedImage::class.java)
+     *             .filter { it.trackingState == TrackingState.TRACKING }
      *     }
      * ) {
      *     detectedImages.forEach { image ->
@@ -928,19 +932,18 @@ class ARSceneScope internal constructor(
      * To resolve a previously hosted anchor by ID, use [CloudAnchorNodeImpl.resolve] companion.
      *
      * ```kotlin
-     * var cloudNode: CloudAnchorNode? by remember { mutableStateOf(null) }
+     * var resolved: Anchor? by remember { mutableStateOf(null) }
      *
-     * ARSceneView {
-     *     cloudNode?.let { node ->
-     *         // The node is already created; just add children
-     *     }
+     * ARSceneView(cloudAnchorMode = Config.CloudAnchorMode.ENABLED) {
+     *     resolved?.let { CloudAnchorNode(anchor = it) { CubeNode(size = Float3(0.1f)) } }
      * }
      *
      * // Resolve a previously hosted anchor
-     * LaunchedEffect(session) {
-     *     CloudAnchorNode.resolve(engine, session, "ua-...") { state, node ->
-     *         cloudNode = node
+     * DisposableEffect(session) {
+     *     val request = session?.resolveCloudAnchorAsync("ua-...") { anchor, state ->
+     *         if (!state.isError) resolved = anchor
      *     }
+     *     onDispose { request?.cancel() }
      * }
      * ```
      *
@@ -1183,8 +1186,9 @@ class ARSceneScope internal constructor(
      *         config.geospatialMode = Config.GeospatialMode.ENABLED
      *         config.streetscapeGeometryMode = Config.StreetscapeGeometryMode.ENABLED
      *     },
-     *     onSessionUpdated = { _, frame ->
-     *         geometries = frame.getUpdatedTrackables(StreetscapeGeometry::class.java).toList()
+     *     onSessionUpdated = { session, _ ->
+     *         geometries = session.getAllTrackables(StreetscapeGeometry::class.java)
+     *             .filter { it.trackingState == TrackingState.TRACKING }
      *     }
      * ) {
      *     geometries.forEach { geo ->
@@ -1270,8 +1274,9 @@ class ARSceneScope internal constructor(
      *         config.geospatialMode = Config.GeospatialMode.ENABLED
      *         config.streetscapeGeometryMode = Config.StreetscapeGeometryMode.ENABLED
      *     },
-     *     onSessionUpdated = { _, frame ->
-     *         geometries = frame.getUpdatedTrackables(StreetscapeGeometry::class.java).toList()
+     *     onSessionUpdated = { session, _ ->
+     *         geometries = session.getAllTrackables(StreetscapeGeometry::class.java)
+     *             .filter { it.trackingState == TrackingState.TRACKING }
      *     }
      * ) {
      *     geometries.forEach { geo ->
