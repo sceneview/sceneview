@@ -56,13 +56,13 @@ class ArDebugSession(initial: ArDebugTrace = ArDebugTrace()) {
      * [points] is what is drawn as points ([ArDebugStats.of]); a replay gives its [floorY], and
      * the room its planes outline over it is named.
      */
-    fun count(frame: ArDebugFrame, points: Int = frame.mapPointCount, floorY: Float? = null) {
+    fun count(frame: ArDebugFrame, points: Int = frame.mapPointCount, floorY: Float? = null, locale: Locale) {
         val counted = ArDebugStats.of(frame, trace.duration, points)
         // No room's area before two walls are seen (#4540): one wall and the floor named a room
         // that was only the floor in front of it.
         stats = if (floorY == null) counted else counted.copy(room = RoomMeasure.of(frame.planes, floorY)
             ?.takeIf { PlaneWallSource.wallCount(livePlanesOf(frame), floorY) >= MIN_ROOM_WALLS }
-            ?.scanSummary(Locale.getDefault()))
+            ?.scanSummary(locale))
     }
 
     /**
@@ -265,10 +265,10 @@ object ArDebugFormat {
     private const val AREA_WHOLE_FROM_M2 = 9.95f
 
     /** `3812` → `3,812` (`3 812` in French). */
-    fun count(value: Int, locale: Locale = Locale.getDefault()): String = String.format(locale, "%,d", value)
+    fun count(value: Number, locale: Locale): String = String.format(locale, "%,d", value)
 
     /** For a narrow figure: `812` → `812`, `4_812` → `4.8k` (`4,8k` in French), `12_400` → `12k`. */
-    fun compactCount(value: Int, locale: Locale = Locale.getDefault()): String = when {
+    fun compactCount(value: Int, locale: Locale): String = when {
         value < 1_000 -> value.coerceAtLeast(0).toString()
         value < 10_000 -> String.format(locale, "%.1fk", (value / 100) / 10f)
         else -> "${value / 1_000}k"

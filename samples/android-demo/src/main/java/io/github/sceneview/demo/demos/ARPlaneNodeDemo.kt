@@ -201,7 +201,7 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                 val trackingLost = trackingFailureReason != null
                 DemoStatusBanner(
                     text = if (trackingLost) {
-                        "Move the device slowly to scan a surface…"
+                        stringResource(R.string.ar_plane_move_slowly)
                     } else {
                         stringResource(R.string.ar_status_scanning)
                     },
@@ -253,6 +253,9 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                         CubeNode(
                             size = Size(0.08f, 0.08f, 0.08f),
                             materialInstance = markerMaterial,
+                            // Detection markers are overlays. They should never darken any
+                            // of the overlapping plane guides with their cast shadows.
+                            apply = { isShadowCaster = false },
                         )
                     }
                 }

@@ -30,7 +30,7 @@ name: Preview build
 # or captured at all.
 #
 # KEYLESS BY DESIGN. Artifacts of a public repository can be downloaded by any
-# signed-in GitHub user, so no store secret (ARCORE_API_KEY, SKETCHFAB_API_KEY)
+# signed-in GitHub user, so no store secret (such as ARCORE_API_KEY)
 # is baked into these builds. Key-gated screens fall back the way they do on a
 # fork. Use a local build, or the internal Play track, to see them keyed.
 #

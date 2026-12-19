@@ -208,9 +208,7 @@ fun RollingBallsTableDemo(onBack: () -> Unit) {
                 // stride 4 → ~900 quads after edge-cull). Tune refreshIntervalMs lower for a
                 // "live" surface, higher for cheaper.
                 val depthMeshNode = rememberDepthMesh(refreshIntervalMs = 200L)
-                // Hide the mesh's renderable by default (#1875). The body of the demo only
-                // needs the mesh's COLLIDER role — the cream dotted grid that the default
-                // material renders is distracting. Reactive on the dev toggle.
+                // Keep the collider active and show its grey surface only for debugging (#1875).
                 // TODO(#1875): switch to a fully transparent occlusion material instance once
                 // MaterialLoader.createOcclusionInstance() lands (#1776 / #1832) so the depth
                 // mesh can still depth-write (occluding virtual balls behind real geometry)

@@ -135,7 +135,7 @@ import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.rememberModelLoader
 import java.util.Collections
 import java.util.IdentityHashMap
-import java.util.Locale
+import androidx.compose.ui.platform.LocalLocale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -512,18 +512,15 @@ private fun DownloadingContent(
                     val streamingFrom = stringResource(R.string.gallery_streaming_from, source.id.displayName)
                     val progressText = progress?.let { (read, total) ->
                         when {
-                            total > 0L -> {
-                                val readMb = "%.1f".format(Locale.US, read / 1_000_000.0)
-                                val totalMb = "%.1f".format(Locale.US, total / 1_000_000.0)
-                                "$readMb / $totalMb MB"
-                            }
+                            total > 0L -> stringResource(
+                                R.string.gallery_download_progress, read / 1_000_000.0, total / 1_000_000.0,
+                            )
                             // No reliable Content-Length: still surface the cumulative
                             // bytes downloaded so the counter animates instead of freezing
                             // on a static label next to the spinner.
-                            read > 0L -> {
-                                val readMb = "%.1f".format(Locale.US, read / 1_000_000.0)
-                                "$readMb MB · $streamingFrom"
-                            }
+                            read > 0L -> stringResource(
+                                R.string.gallery_download_received, read / 1_000_000.0, streamingFrom,
+                            )
                             else -> streamingFrom
                         }
                     } ?: streamingFrom
@@ -538,7 +535,7 @@ private fun DownloadingContent(
                         Text(
                             text = stringResource(
                                 R.string.sketchfab_heavy_model_warning,
-                                model.faceCount / 1_000,
+                                model.formattedFaceCount(LocalLocale.current.platformLocale),
                             ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -910,7 +907,7 @@ private fun RenderContent(
             // Hide the "· N polys" suffix rather than show a misleading "0 polys" when the
             // source exposes no face count (e.g. Poly Haven). Mirrors the StatsRow poly
             // chip, which is likewise gated on faceCount > 0.
-            text = "Drag to orbit · Pinch to zoom",
+            text = stringResource(R.string.home_scene_gesture_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),

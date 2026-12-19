@@ -7,7 +7,7 @@
 // so the job captured nothing despite its name.
 //
 // The suite launches the app in a simulator and captures a screenshot of:
-//   1. the launch screen (Explore tab) and every tab in the tab bar, and
+//   1. the launch screen (Showcase tab) and every tab in the tab bar, and
 //   2. a representative subset of WORKING 3D demos, each reached headlessly via
 //      the app's `-demo <id>` launch argument — the same deep-link path the App
 //      Store screenshot pipeline uses (see
@@ -23,9 +23,7 @@
 //     demos never reach a rendered frame.
 //   * The tab-bar pass is anchored on the tab bar itself (not a demo id), so it
 //     always yields ≥4 PNGs even if every demo id were later renamed.
-//   * The demo-id pass is TOLERANT: it asserts only that the app stays alive,
-//     so a single renamed id degrades coverage but never red-fails this
-//     advisory job.
+//   * The demo-id pass asserts only that the app stays alive.
 
 import Foundation
 import XCTest
@@ -51,6 +49,7 @@ final class SceneViewDemoUITests: XCTestCase {
     /// only ever enters the window under this pin: tests read the chips, never
     /// a named demo (#4272).
     private static let freshnessBuild = ["-demo_freshness_build", "4.52.0"]
+    private static let tabTitles = ["Showcase", "AR View", "About"]
 
     private static func makeApp() -> XCUIApplication {
         let app = XCUIApplication()
@@ -59,7 +58,11 @@ final class SceneViewDemoUITests: XCTestCase {
     }
 
     private func snapshot(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attach(app.screenshot(), name)
+    }
+
+    private func attach(_ screenshot: XCUIScreenshot, _ name: String) {
+        let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
@@ -74,41 +77,56 @@ final class SceneViewDemoUITests: XCTestCase {
         return String(mapped)
     }
 
+    @MainActor
+    private func selectTab(_ title: String, in tabBar: XCUIElement) -> Bool {
+        let button = tabBar.buttons[title]
+        // Tap even the default Showcase tab. A launch overlay may consume
+        // the first tap, so check readiness again before retrying.
+        for _ in 0..<2 {
+            guard button.waitForExistence(timeout: 30) else {
+                XCTFail("the \(title) tab is missing")
+                return false
+            }
+            guard waitUntilHittable(button, timeout: 30) else {
+                XCTFail("the \(title) tab never became hittable")
+                return false
+            }
+            button.tap()
+            if wait(for: button, "selected == true", timeout: 30) { return true }
+        }
+        XCTFail("the \(title) tab did not become selected after two taps")
+        return false
+    }
+
     /// Launch, then walk the tab bar. Anchored on the tab bar (not any demo
     /// id), so it always produces launch + one PNG per tab (≥4 total on iOS).
+    @MainActor
     func testLaunchAndTabScreenshots() {
         let app = Self.makeApp()
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30),
                       "app never reached the foreground")
-        snapshot(app, "01-launch")
-
         let tabBar = app.tabBars.firstMatch
-        guard tabBar.waitForExistence(timeout: 15) else {
+        guard tabBar.waitForExistence(timeout: 30) else {
             XCTFail("no tab bar found after launch")
             return
         }
-        // Iterate by index so the pass never depends on a tab's title/label —
-        // the tab set (Explore, AR View, Samples, About) can change without
-        // breaking the smoke. The button's `label` still names the PNG.
-        let count = tabBar.buttons.count
-        for i in 0..<count {
-            let button = tabBar.buttons.element(boundBy: i)
-            guard button.exists else { continue }
-            let name = String(format: "%02d-tab-%@", i + 2, slug(button.label))
-            button.tap()
-            _ = app.wait(for: .runningForeground, timeout: 3)
+        // An app screenshot queries the entire accessibility tree, which can
+        // time out while the tab's main thread is busy (#5510).
+        attach(XCUIScreen.main.screenshot(), "01-launch")
+        // Avoid repeatedly enumerating the accessibility tree by index while
+        // the 3D stage starts up.
+        for (i, title) in Self.tabTitles.enumerated() {
+            guard selectTab(title, in: tabBar) else { continue }
+            if title == "About" {
+                // The in-app tips must stay reachable under About's identity block.
+                XCTAssertTrue(app.descendants(matching: .any)["about-support"].waitForExistence(timeout: 10),
+                              "the About tab has no Support SceneView card")
+            }
             Thread.sleep(forTimeInterval: 1.5)
-            capture(app, name)
+            let name = String(format: "%02d-tab-%@", i + 2, slug(title))
+            capture(app, name, screenshot: XCUIScreen.main.screenshot())
         }
-
-        // The support card sits right under About's identity block, as on
-        // Android: its tips are In-App Purchases, kept reachable for good.
-        let about = tabBar.buttons["About"]
-        XCTAssertTrue(about.exists, "the About tab is missing")
-        about.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["about-support"].waitForExistence(timeout: 10),
-                      "the About tab has no Support SceneView card")
     }
 
     /// A representative subset of WORKING 3D demos, each launched headlessly
@@ -179,8 +197,10 @@ final class SceneViewDemoUITests: XCTestCase {
         XCTAssertGreaterThan(surveyMotion, 0.1, "Survey must animate on first open")
 
         for clip in ["Walk", "Run"] {
-            app.buttons[clip].tap()
-            XCTAssertTrue(app.buttons[clip].isSelected)
+            let button = app.buttons[clip]
+            button.tap()
+            XCTAssertTrue(wait(for: button, "selected == true"),
+                          "\(clip) did not become selected")
             Thread.sleep(forTimeInterval: 0.5)
             let first = try stagePixels()
             Thread.sleep(forTimeInterval: 0.3)
@@ -205,8 +225,13 @@ final class SceneViewDemoUITests: XCTestCase {
 
         let speed = app.sliders["animation-speed"]
         XCTAssertTrue(speed.exists)
-        speed.adjust(toNormalizedSliderPosition: 1)
-        XCTAssertTrue(app.staticTexts["2×"].exists)
+        // XCTest's slider adjustment is best effort. A stepped slider can
+        // stop one tick short, and the SwiftUI label updates separately.
+        for _ in 0..<2 where speed.normalizedSliderPosition < 1 {
+            speed.adjust(toNormalizedSliderPosition: 1)
+        }
+        XCTAssertTrue(app.staticTexts["2×"].waitForExistence(timeout: 5),
+                      "Playback speed did not reach 2× (slider: \(speed.normalizedSliderPosition))")
         app.buttons["Survey"].tap()
         XCTAssertTrue(pause.exists, "Selecting a clip from pause starts playback")
         app.buttons["Loop"].tap()
@@ -446,7 +471,7 @@ final class SceneViewDemoUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 2)
         capture(app, "featured-01-home")
 
-        let tabs = ["Showcase", "AR View", "About"].map { app.tabBars.buttons[$0] }
+        let tabs = Self.tabTitles.map { app.tabBars.buttons[$0] }
         func assertTabsOnScreen(_ moment: String) {
             for tab in tabs {
                 XCTAssertTrue(tab.exists && tab.isHittable, "a tab is folded away \(moment)")
@@ -463,10 +488,14 @@ final class SceneViewDemoUITests: XCTestCase {
             let before = card.frame
             capture(app, "featured-\(step + 2)a-\(id)-before")
             assertTabsOnScreen("after scrolling to \(id)")
-            card.tap()
-
             let close = app.descendants(matching: .any)["demo-close"]
-            XCTAssertTrue(close.waitForExistence(timeout: 20), "\(id) never opened")
+            // As in Explore, scroll momentum can consume the first tap.
+            card.tap()
+            if !close.waitForExistence(timeout: 10), card.exists, card.isHittable { card.tap() }
+            guard close.waitForExistence(timeout: 10) else {
+                XCTFail("\(id) never opened")
+                return
+            }
             Thread.sleep(forTimeInterval: 4)
             capture(app, "featured-\(step + 2)b-\(id)-open")
             close.tap()
@@ -565,6 +594,16 @@ final class SceneViewDemoUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.5)
         capture(app, "whats-new-03-filtered")
         XCTAssertTrue(chip.isSelected, "the What's new chip did not select")
+        // Exercise the off switch before scrolling the chip off screen. A
+        // return swipe can still be decelerating when the chip is hittable.
+        XCTAssertTrue(showAll.waitForExistence(timeout: 5), "a filtered list has no \"Show all\"")
+        chip.tap()
+        XCTAssertTrue(waitForDisappearance(of: showAll, timeout: 5), "\"Show all\" outlived the filter")
+        XCTAssertFalse(chip.isSelected, "a second tap did not clear the What's new chip")
+
+        chip.tap()
+        XCTAssertTrue(showAll.waitForExistence(timeout: 5), "a filtered list has no \"Show all\"")
+        XCTAssertTrue(chip.isSelected, "the What's new chip did not reselect")
         // Every demo row left carries a "New" or "Updated" chip. Read from the
         // rows themselves (their label leads with the chip), never from a demo
         // named here (#4272). The grid is lazy: check what is on screen, then
@@ -579,20 +618,8 @@ final class SceneViewDemoUITests: XCTestCase {
         app.swipeUp()
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(staleRows.count, 0, "a demo with nothing new is still listed further down")
-        for _ in 0..<3 where !(chip.exists && chip.isHittable) {
-            app.swipeDown()
-        }
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertTrue(chip.isHittable, "the What's new chip did not come back on screen")
-        XCTAssertTrue(showAll.waitForExistence(timeout: 5), "a filtered list has no \"Show all\"")
-        chip.tap()
-        Thread.sleep(forTimeInterval: 1.5)
-        XCTAssertFalse(chip.isSelected, "a second tap did not clear the What's new chip")
-        XCTAssertFalse(showAll.exists, "\"Show all\" outlived the filter")
 
         // "Show all N samples" ends the filtered list and clears it.
-        chip.tap()
-        XCTAssertTrue(showAll.waitForExistence(timeout: 5), "a filtered list has no \"Show all\"")
         scroll(app, to: showAll)
         capture(app, "whats-new-04-show-all")
         XCTAssertTrue(showAll.label.hasPrefix("Show all ") && showAll.label.hasSuffix(" samples"),
@@ -657,10 +684,11 @@ final class SceneViewDemoUITests: XCTestCase {
         return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
     }
 
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        snapshot(app, name)
+    private func capture(_ app: XCUIApplication, _ name: String, screenshot: XCUIScreenshot? = nil) {
+        let frame = screenshot ?? app.screenshot()
+        attach(frame, name)
         guard let dir = ProcessInfo.processInfo.environment["SV_CAPTURE_DIR"] else { return }
-        let png = app.screenshot().pngRepresentation
+        let png = frame.pngRepresentation
         try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
         let about = app.tabBars.buttons["About"]
         let line = "\(name)\tAbout tab hittable=\(about.exists && about.isHittable)\n"
@@ -674,21 +702,31 @@ final class SceneViewDemoUITests: XCTestCase {
 
     /// Take photo and Record video in Model Viewer's settings sheet (`SceneRecorder`): each
     /// writes a file of the scene alone and offers it in a toast (Share / Play).
+    @MainActor
     func testSceneCaptureFlow() {
         let app = Self.makeApp()
         app.launchArguments += ["-demo", "model-viewer", "-qa_mode", "1"]
-        app.launch()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "app never reached the foreground")
+        func openViewerSettings() -> Bool {
+            app.launch()
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "app never reached the foreground")
+            let fab = app.buttons["demo-settings-fab"]
+            XCTAssertTrue(fab.waitForExistence(timeout: 20), "settings FAB never appeared")
+            XCTAssertTrue(waitForDisappearance(of: app.progressIndicators.firstMatch, timeout: 20),
+                          "Model Viewer did not finish loading")
+            guard waitUntilHittable(fab, timeout: 10) else {
+                XCTFail("settings FAB is covered")
+                return false
+            }
+            fab.tap()
+            return true
+        }
 
-        let fab = app.buttons["demo-settings-fab"]
-        XCTAssertTrue(fab.waitForExistence(timeout: 20), "settings FAB never appeared")
-        Thread.sleep(forTimeInterval: 6)
-
-        fab.tap()
+        guard openViewerSettings() else { return }
         let photo = app.buttons["demo-photo"]
         XCTAssertTrue(photo.waitForExistence(timeout: 10), "Take photo row missing")
         XCTAssertTrue(app.buttons["demo-record"].exists, "Record video row missing")
         snapshot(app, "capture-01-sheet")
+        guard waitUntilHittable(photo, timeout: 10) else { return XCTFail("Take photo is not tappable") }
         photo.tap()
         let photoSaved = app.staticTexts["Photo saved on this device"]
         XCTAssertTrue(photoSaved.waitForExistence(timeout: 10),
@@ -696,31 +734,37 @@ final class SceneViewDemoUITests: XCTestCase {
         snapshot(app, "capture-02-photo-toast")
 
         let share = app.buttons["demo-capture-share"]
-        if share.exists {
+        if waitUntilHittable(share, timeout: 10) {
             share.tap()
             Thread.sleep(forTimeInterval: 3)
             snapshot(app, "capture-03-share-sheet")
-            let close = app.buttons["Close"]
-            if close.exists { close.tap() } else { app.swipeDown(velocity: .fast) }
-            Thread.sleep(forTimeInterval: 1.5)
         } else {
-            XCTFail("Share action missing")
+            XCTFail("Share action missing or covered after the photo screenshot")
         }
 
-        fab.tap()
+        // Start recording in a fresh viewer. The system share sheet can
+        // outlive a dismissal gesture, and the viewer has its own Close button.
+        guard openViewerSettings() else { return }
         let record = app.buttons["demo-record"]
-        XCTAssertTrue(record.waitForExistence(timeout: 10), "Record video row missing")
+        guard waitUntilHittable(record, timeout: 10) else { return XCTFail("Record video is not tappable") }
         record.tap()
         let stop = app.buttons["demo-record-stop"]
-        XCTAssertTrue(stop.waitForExistence(timeout: 10), "Stop pill never appeared")
+        guard stop.waitForExistence(timeout: 10) else { return XCTFail("Stop pill never appeared") }
         Thread.sleep(forTimeInterval: 3)
-        snapshot(app, "capture-04-recording")
+        // The recorder stops at 60 seconds. Avoid a full app tree query during recording.
+        attach(XCUIScreen.main.screenshot(), "capture-04-recording")
+        guard waitUntilHittable(stop, timeout: 10) else { return XCTFail("Stop pill is no longer tappable") }
         stop.tap()
         let videoSaved = app.staticTexts["Video saved on this device"]
         XCTAssertTrue(videoSaved.waitForExistence(timeout: 15),
                       "no video toast; failure shown: \(app.staticTexts["Could not record or open the video on this device"].exists)")
-        XCTAssertTrue(app.buttons["demo-capture-play"].exists, "Play action missing")
+        let play = app.buttons["demo-capture-play"]
+        XCTAssertTrue(waitUntilHittable(play, timeout: 10), "Play action missing or covered")
         snapshot(app, "capture-05-video-toast")
+        let dismiss = app.buttons["demo-capture-dismiss"]
+        guard waitUntilHittable(dismiss, timeout: 10) else { return XCTFail("Cannot dismiss the capture result") }
+        dismiss.tap()
+        XCTAssertTrue(waitForDisappearance(of: play, timeout: 5), "Play stayed on screen after dismissal")
     }
 
     /// AR Placement's size read-out on the Simulator: `-ar-state-preview live` keeps the screen
@@ -740,9 +784,10 @@ final class SceneViewDemoUITests: XCTestCase {
         XCTAssertTrue(label.waitForExistence(timeout: 10), "the scale label never appeared")
         let reset = app.descendants(matching: .any)["ar-scale-reset"]
         XCTAssertTrue(reset.waitForExistence(timeout: 5), "no Reset to 100% button")
-        // The sheet has settled once its controls take taps.
-        XCTAssertTrue(waitUntilHittable(reset, timeout: 10), "the controls sheet never settled")
-        XCTAssertEqual(label.label, "Preview size · 100%")
+        // Reset is intentionally disabled at 100%. Wait for the scale
+        // readout instead of requiring a hit point on a disabled button.
+        XCTAssertTrue(wait(for: label, "label == %@", "Preview size · 100%"),
+                      "Unexpected scale label: \(label.label)")
         XCTAssertFalse(reset.isEnabled, "Reset to 100% is enabled at 100%")
         capture(app, "placement-controls")
     }

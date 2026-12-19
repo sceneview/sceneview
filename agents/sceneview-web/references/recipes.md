@@ -129,7 +129,7 @@ Verified against `xr/ARSceneView.kt` (`VRSceneView`).
 ## CDN models
 
 `https://sceneview.dev/models/platforms/` hosts a catalog of GLBs
-(ToyCar.glb, Fox.glb, Avocado.glb, SheenChair.glb, …) — see `llms.txt` for
+(ToyCar.glb, Fox.glb, Duck.glb, SheenChair.glb, …) — see `llms.txt` for
 the full list. Use absolute URLs for models.
 
 ## Cross-platform parity

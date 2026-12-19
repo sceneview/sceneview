@@ -1,5 +1,6 @@
 package io.github.sceneview.leak
 
+import android.opengl.EGLContext
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.filament.Engine
@@ -10,16 +11,31 @@ import com.google.android.filament.Texture
 import com.google.android.filament.gltfio.Gltfio
 import com.google.android.filament.utils.Utils
 import io.github.sceneview.EngineDestroyQueue
+import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.createEglContext
 import io.github.sceneview.createEngine
+import io.github.sceneview.geometries.geometry
+import io.github.sceneview.isValid
+import io.github.sceneview.loaders.MaterialLoader
+import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.material.materialOrNull
+import io.github.sceneview.material.materialRegistry
 import io.github.sceneview.math.Position
 import io.github.sceneview.node.CubeNode
+import io.github.sceneview.node.GeometryNode
 import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.Node
+import io.github.sceneview.node.RenderableNode
+import io.github.sceneview.node.SplatNode
+import io.github.sceneview.renderableGeneration
 import io.github.sceneview.safeDestroy
+import io.github.sceneview.safeDestroyModel
+import io.github.sceneview.utils.readBuffer
+import io.github.sceneview.utils.destroy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -97,13 +113,15 @@ class LeakChurnTest {
         const val NODES_PER_CYCLE = 5
     }
 
+    private lateinit var eglContext: EGLContext
     private lateinit var engine: Engine
 
     @Before
     fun setup() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             Gltfio.init(); Filament.init(); Utils.init()
-            engine = createEngine(createEglContext())
+            eglContext = createEglContext()
+            engine = createEngine(eglContext)
         }
     }
 
@@ -115,6 +133,7 @@ class LeakChurnTest {
         if (!::engine.isInitialized) return
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             engine.safeDestroy()
+            eglContext.destroy()
         }
     }
 
@@ -274,11 +293,136 @@ class LeakChurnTest {
         }
     }
 
+    // #5805: a native destroy or replacement swaps the last renderable into the old slot.
+    private fun assertCachedCubeMoves(removeOlder: () -> Unit) {
+        val cube = CubeNode(engine)
+        try {
+            val before = cube.renderableInstance
+            val material = cube.materialInstance.nativeObject
+            removeOlder()
+            val actual = engine.renderableManager.getInstance(cube.entity)
+            assertNotEquals(0, actual)
+            assertNotEquals(before, actual)
+            assertEquals(actual, cube.renderableInstance)
+            assertEquals(material, cube.materialInstance.nativeObject)
+        } finally {
+            cube.destroy()
+        }
+    }
+
+    @Test
+    fun directAssetRelease_invalidatesCachedRenderable() = onMain {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        val loader = ModelLoader(engine, context)
+        try {
+            val assets = loader.assetLoader
+            val model = checkNotNull(assets.createAsset(context.assets.readBuffer("unit_cube_1m.glb")))
+            assertCachedCubeMoves { assets.safeDestroyModel(model) }
+        } finally {
+            loader.destroy()
+        }
+    }
+
+    @Test
+    fun resizingSplatBatch_invalidatesCachedRenderableOnce() = onMain {
+        val loader = MaterialLoader(engine, InstrumentationRegistry.getInstrumentation().context)
+        val cloud = SplatCloud(
+            count = 2,
+            positions = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0f),
+            scales = FloatArray(6) { 1f },
+            rotations = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f),
+            colors = FloatArray(6) { 1f },
+            opacities = FloatArray(2) { 1f },
+        )
+        val splats = SplatNode(loader, cloud)
+        try {
+            assertCachedCubeMoves {
+                val generation = engine.renderableGeneration()
+                splats.splatCount = 1
+                assertEquals(generation + 1, engine.renderableGeneration())
+            }
+        } finally {
+            splats.destroy()
+            loader.destroy()
+        }
+    }
+
+    @Test
+    fun rebuildingOnBorrowedEntity_invalidatesCachedRenderable() = onMain {
+        val owner = CubeNode(engine)
+        try {
+            assertCachedCubeMoves {
+                RenderableNode(
+                    engine = engine,
+                    entity = owner.entity,
+                    primitiveCount = 1,
+                    boundingBox = owner.geometry.boundingBox,
+                ) {
+                    geometry(owner.geometry, listOf(owner.geometry.primitivesOffsets.first()))
+                }
+            }
+        } finally {
+            owner.destroy()
+        }
+    }
+
+    @Test
+    fun engineTeardown_releasesFallbackWithLiveNode() = onMain {
+        val baseline = materialRegistry.size
+        val cube = CubeNode(engine)
+        try {
+            val instance = cube.materialInstance
+            assertEquals(instance.nativeObject, instance.materialOrNull?.defaultInstance?.nativeObject)
+            assertEquals(baseline + 1, materialRegistry.size)
+        } finally {
+            // Deliberately skip cube.destroy(). A separate live instance aborts FMaterial::terminate.
+            engine.safeDestroy().getOrThrow()
+            // Engine teardown frees components, but the process-wide entity ID is still ours.
+            EntityManager.get().destroy(cube.entity)
+        }
+        assertFalse(engine.isValid)
+        assertEquals(baseline, materialRegistry.size)
+    }
+
+    @Test
+    fun sharedFallback_survivesDestroyingTheFirstNode() = onMain {
+        val first = CubeNode(engine)
+        val second = CubeNode(engine)
+        try {
+            val fallback = first.materialInstance
+            assertEquals(fallback.nativeObject, second.materialInstance.nativeObject)
+            second.materialInstance = fallback
+            first.destroy()
+            val remaining = second.materialInstance
+            assertEquals(fallback.nativeObject, remaining.nativeObject)
+            assertEquals("Opaque Unlit Colored", remaining.name)
+            assertTrue(remaining.materialOrNull?.hasParameter("color") == true)
+        } finally {
+            second.destroy()
+            first.destroy()
+        }
+    }
+
+    @Test
+    fun destroyMaterialsOnDispose_keepsExplicitlyBorrowedFallback() = onMain {
+        val cube = CubeNode(engine)
+        try {
+            val fallback = cube.materialInstance
+            GeometryNode(
+                engine = engine,
+                geometry = cube.geometry,
+                materialInstance = fallback,
+                destroyMaterialsOnDispose = true,
+            ).destroy()
+            val retained = cube.materialInstance.materialOrNull?.defaultInstance
+            assertEquals(fallback.nativeObject, retained?.nativeObject)
+        } finally {
+            cube.destroy()
+        }
+    }
+
     /**
-     * Geometry churn — the only path that creates a **renderable** component.
-     *
-     * Without this, `assertComponentsReleased`'s `RenderableManager` probe would never be
-     * fed anything and would read `false` vacuously in every test. `CubeNode` also
+     * Geometry churn feeds real renderables to `assertComponentsReleased`. `CubeNode` also
      * exercises `GeometryNode.destroy()` → `safeDestroyGeometry`, i.e. the vertex/index
      * buffer release path.
      */

@@ -121,13 +121,10 @@
       "size": "1320x2868"
     },
     {
-      "caption": "A few lines of SwiftUI",
-      "src": "tools/store-screenshots/raw/ios/iphone-reflection-probes.png",
+      "caption": "Scan a room in 3D",
+      "src": "tools/store-screenshots/raw/ios/iphone-3d-scan.png",
       "out": "samples/ios-demo/appstore-screenshots/iphone-6.9/05-swiftui.png",
-      "size": "1320x2868",
-      "kind": "split",
-      "zoom": 1.9,
-      "focus": 0.42
+      "size": "1320x2868"
     },
     {
       "caption": "Open any 3D file",
@@ -170,15 +167,12 @@
       "margin": 110
     },
     {
-      "caption": "A few lines of SwiftUI",
-      "src": "tools/store-screenshots/raw/ios/ipad-reflection-probes.png",
+      "caption": "Scan a room in 3D",
+      "src": "tools/store-screenshots/raw/ios/ipad-3d-scan.png",
       "out": "samples/ios-demo/appstore-screenshots/ipad-13/05-swiftui.png",
       "size": "2064x2752",
       "band": 380,
-      "margin": 110,
-      "kind": "split",
-      "zoom": 1.9,
-      "focus": 0.42
+      "margin": 110
     }
   ]
 }

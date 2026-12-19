@@ -68,6 +68,17 @@ class ModelNodeAnimationIndexTest {
         }
     }
 
+    @Suppress("DEPRECATION")
+    @Test
+    fun `the no-argument stopAnimation clears every playing clip`() {
+        val node = model()
+        node.playAnimation(0, speed = 1f)
+        node.playAnimation(clipCount - 1, speed = 2f)
+        assertTrue(node.playingAnimations.isNotEmpty())
+        node.stopAnimation()
+        assertTrue(node.playingAnimations.isEmpty())
+    }
+
     @Test
     fun `first and last valid clips still play change speed and stop`() {
         val node = model()

@@ -78,6 +78,7 @@ on:
     paths:
       - 'mcp/src/**'
       - 'mcp/scripts/**'
+      - 'samples/recipes/**'
       - 'mcp/package.json'
       - 'mcp/package-lock.json'
       - 'mcp/tsconfig.json'
@@ -88,6 +89,7 @@ on:
     paths:
       - 'mcp/src/**'
       - 'mcp/scripts/**'
+      - 'samples/recipes/**'
       - 'mcp/package.json'
       - 'mcp/package-lock.json'
       - 'mcp/tsconfig.json'

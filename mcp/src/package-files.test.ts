@@ -175,9 +175,10 @@ describe("npm tarball includes every runtime module imported by src/index.ts", (
     expect(tarballSet.has("llms.txt")).toBe(false);
   });
 
-  it("ships the generated llms-txt module used by the tools library", () => {
+  it("ships the generated reference and Kotlin surface used by the tools library", () => {
     // Not directly imported by src/index.ts but imported by src/tools/handler.ts,
     // so the transitive walk should pick it up.
+    expect(tarballSet.has("dist/generated/api-surface.js")).toBe(true);
     expect(tarballSet.has("dist/generated/llms-txt.js")).toBe(true);
   });
 
@@ -187,5 +188,10 @@ describe("npm tarball includes every runtime module imported by src/index.ts", (
     // `validate_code` crashes at require time.
     expect(tarballSet.has("dist/symbols.js")).toBe(true);
     expect(tarballSet.has("dist/generated/symbols.js")).toBe(true);
+  });
+
+  it("ships the generated compiled recipes used by get_sample and list_samples", () => {
+    expect(tarballSet.has("dist/samples.js")).toBe(true);
+    expect(tarballSet.has("dist/generated/recipes.js")).toBe(true);
   });
 });
