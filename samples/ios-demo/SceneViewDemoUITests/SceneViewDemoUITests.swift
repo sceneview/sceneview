@@ -192,10 +192,21 @@ final class SceneViewDemoUITests: XCTestCase {
                 / Double(first.count)
         }
 
-        let surveyStart = try stagePixels()
-        Thread.sleep(forTimeInterval: 0.7)
-        let surveyMotion = difference(surveyStart, try stagePixels())
-        XCTAssertGreaterThan(surveyMotion, 0.1, "Survey must animate on first open")
+        // A clip loops, so two captures one or two loops apart show the same pose:
+        // Run lasts 1.158 s, a capture takes about 2 s on CI, and a fox at full
+        // gallop once differed by 0.05 (#5328). Compare the first capture with
+        // several, unevenly spaced: they cannot all fall on a whole loop.
+        func assertMoves(_ message: String) throws {
+            let first = try stagePixels()
+            var largest = 0.0
+            for pause in [0.3, 0.7, 0.5, 0.9] where largest <= 1 {
+                Thread.sleep(forTimeInterval: pause)
+                largest = max(largest, difference(first, try stagePixels()))
+            }
+            XCTAssertGreaterThan(largest, 1, message)
+        }
+
+        try assertMoves("Survey must animate on first open")
 
         for clip in ["Walk", "Run"] {
             let button = app.buttons[clip]
@@ -203,10 +214,7 @@ final class SceneViewDemoUITests: XCTestCase {
             XCTAssertTrue(wait(for: button, "selected == true"),
                           "\(clip) did not become selected")
             Thread.sleep(forTimeInterval: 0.5)
-            let first = try stagePixels()
-            Thread.sleep(forTimeInterval: 0.3)
-            XCTAssertGreaterThan(difference(first, try stagePixels()), 0.1,
-                                 "\(clip) must visibly animate")
+            try assertMoves("\(clip) must visibly animate")
         }
         pause.tap()
         XCTAssertTrue(app.buttons["Play"].exists)
