@@ -205,7 +205,8 @@ import io.github.sceneview.node.setEnvironmentLight
  * @param cameraManipulator     Orbit/pan/zoom camera controller. Use [rememberCameraManipulator].
  *                              A camera pose written from [onFrame] is overwritten while a
  *                              manipulator is installed — see [onFrame].
- * @param viewNodeWindowManager Off-screen window manager required for [SceneScope.ViewNode].
+ * @param viewNodeWindowManager The window manager given to each [SceneScope.ViewNode], from
+ *                              [rememberViewNodeManager]. Its window then follows [lifecycle].
  * @param surfaceMirrorer       Mirrors every rendered frame to additional [android.view.Surface]s
  *                              — attach a `MediaRecorder` input surface for clean in-app video
  *                              recording (no MediaProjection). Use [rememberSurfaceMirrorer].

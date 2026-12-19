@@ -1837,7 +1837,7 @@ both parse the file on the main thread, during composition. A streamed URL needs
 `android.permission.INTERNET` permission.
 
 ### ViewNode — Compose UI in 3D
-**Requires `viewNodeWindowManager` on the parent `SceneView`.**
+**Needs a window manager.** Give the one from `rememberViewNodeManager()` to the node and, in 3D, to `SceneView(viewNodeWindowManager = …)`.
 ```kotlin
 @Composable fun ViewNode(
     windowManager: ViewNode.WindowManager,
@@ -4407,7 +4407,7 @@ Read once by `CloudAnchorNode`: `cloudAnchorId`.
 
 **Privacy disclosure (required).** ARCore Cloud Anchors upload feature points from the user's surroundings to Google. Surface a clear in-app disclosure and link to the ARCore data policy (https://developers.google.com/ar/data-privacy) before hosting.
 
-**Cross-platform:** iOS ships the **Future + cancel-on-dispose lifecycle** as `SceneViewSwift.CloudAnchorNode.host(ttlDays:completion:operation:)` / `.resolve(cloudAnchorId:completion:operation:)`, each returning a cancelable `CloudAnchorFuture` — cancel it from SwiftUI `.onDisappear` (the analog of Android's `DisposableEffect { onDispose { future.cancel() } }`), #1859. To keep the core library dependency-free, the actual `GARSession.hostCloudAnchor` round-trip (Google's `arcore-ios-sdk` Swift Package) is supplied by the app through the `operation` closure; `CloudAnchorFuture` owns only the portable, single-fire cancellation gate (never fires after `cancel()`/dealloc). See [cheatsheet-ios.md "AR Depth & Cloud Anchors"](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md) (#1813). Web has no Cloud Anchor runtime.
+**Cross-platform:** iOS ships the **Future + cancel-on-dispose lifecycle** as `SceneViewSwift.CloudAnchorNode.host(ttlDays:completion:operation:)` / `.resolve(cloudAnchorId:completion:operation:)`, each returning a cancelable `CloudAnchorFuture` — cancel it from SwiftUI `.onDisappear` (the analog of Android's `DisposableEffect(future) { onDispose { future.cancel() } }`), #1859. To keep the core library dependency-free, the actual `GARSession.hostCloudAnchor` round-trip (Google's `arcore-ios-sdk` Swift Package) is supplied by the app through the `operation` closure; `CloudAnchorFuture` owns only the portable, single-fire cancellation gate (never fires after `cancel()`/dealloc). See [cheatsheet-ios.md "AR Depth & Cloud Anchors"](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md) (#1813). Web has no Cloud Anchor runtime.
 
 ### CloudAnchorRegistry — local persistence helper for hosted Cloud Anchor IDs
 
@@ -7503,7 +7503,6 @@ Not in the published `sceneview-web` package: use the browser's Web Audio API.
 |---|---|---|
 | Android | Phase 1: per-node `MediaPlayer` + manual L/R pan (works on API 24+, no asset preprocessing). Phase 2: `AudioTrack` + `android.media.Spatializer` HRTF on API 33+ devices. | Caller-driven via `setSpatialAudioListenerPose` from `onFrame` |
 | iOS / macOS / visionOS | RealityKit spatial audio (`SpatialAudioComponent` + `Entity.playAudio`) | Active camera (RealityKit default) |
-| Web | Web Audio `PannerNode` (`panningModel = "HRTF"`, `distanceModel = "inverse"` / `"linear"`) | Caller-driven via `setSpatialAudioListenerPose` |
 
 **Phases.** Phase 1 (this release) ships positional playback with inverse / linear falloff. The listener is **caller-driven** in phase 1 — call `setSpatialAudioListenerPose` from your render loop. Automatic camera-tracked listening and anchor-attached listeners are phase 2. Occlusion and reverb zones are phase 3. See [#1900](https://github.com/sceneview/sceneview/issues/1900).
 
@@ -7699,8 +7698,7 @@ var nextId by remember { mutableIntStateOf(0) }
 DisposableEffect(Unit) { onDispose { panels.forEach { it.anchor.detach() } } }
 
 ARSceneView(
-    planeRenderer = true,                     // show where a tap will pin
-    viewNodeWindowManager = viewNodeManager,  // required by ViewNode
+    planeRenderer = true,  // show where a tap will pin
     onSessionUpdated = { _, frame ->
         latestFrame = frame
         // Feed the gate below — without this, isTracking stays false and
@@ -8609,7 +8607,7 @@ DemoScaffold(
 
 `settingsFabReservedSpace` resolves to the **measured** width of the Settings cluster, floored at `SETTINGS_FAB_RESERVED_SPACE` (104 dp), when the demo passes `controls`, and to `0.dp` when it does not. It is measured rather than assumed because the widest thing in that corner is the peek chip, and a chip is text — its width follows the font scale, the locale and the demo's own `peekHeader` — computed once, scaffold-side, from the same condition that composes the FAB. A demo whose `controls` is itself conditional (`controls = if (DemoSettings.qaMode) { … } else null`) therefore gets the correct inset with no duplicated condition to drift.
 
-**Picker pattern.** The horizontal-scroll FilterChip row in the controls sheet picks between bundled / streamed assets. Used in `OrbitalARDemo`, `ModelViewerDemo`, `AnimationPhysicsDemo`, `MaterialsDemo`:
+**Picker pattern.** The horizontal-scroll FilterChip row in the controls sheet picks between bundled / streamed assets. Used in `OrbitalARDemo`, `ModelViewerDemo`, `AnimationPhysicsDemo`:
 
 ```kotlin notest demo-app pattern — SampleAssets/selectedSlug live in the demo app (samples/android-demo), not the SDK
 controls = {
@@ -9795,10 +9793,10 @@ These symbols do not exist on iOS: they have no Swift declaration at all.
 | `SurfaceMirrorer` / `rememberSurfaceMirrorer()` (+ `SceneView`/`ARSceneView(surfaceMirrorer:)`) | Mirroring renders the scene a second time into an encoder surface through Filament; RealityKit has no per-frame surface-copy equivalent | `SceneRecorder` exists on iOS (section "SceneRecorder on iOS"): it taps the RealityKit post-process pass instead; `rememberSceneRecorder()` and the `surfaceMirrorer` parameter stay Android-only |
 | `ARSceneView(renderQuality:)` | The one-line `renderQuality` preset is on the AR composable on Android only; the iOS `.renderQuality(_:)` modifier is 3D-`SceneView`-only (#2524) | Tune AR on iOS via `ARSceneView(cameraExposure:)` + IBL; use `.renderQuality(_:)` on the 3D `SceneView` path |
 | `SceneView(frameRatePolicy:)` / `FrameRatePolicy` / `RenderInvalidator` | Render-on-demand is Filament-loop-specific: RealityKit owns its own render loop and exposes nothing to park or to vote a cadence with. **Android's `ARSceneView` does NOT take this parameter either** — a live camera feed is never idle, so its loop never parks; it only skips the GPU submit on a duplicate ARCore `Frame.timestamp` with no scene change | N/A — on the web, `sceneview.js` exposes the same capability as imperative `startRendering()` / `stopRendering()` |
-| `SurfaceType.texture` | RealityKit always renders to `MTKView` | N/A — no port needed |
+| `SurfaceType.TextureSurface` | RealityKit always renders to `MTKView` | N/A — no port needed |
 | `EngineWarmUp` / `EngineWarmUpInitializer` | Prepares Filament's native libraries, the shared EGL context and gltfio's texture-transcoder tables off the main thread; RealityKit has no EGL context and builds its renderer itself | N/A — nothing to warm up on iOS or the web |
 | `StreetscapeGeometry` | ARGeoTrackingConfiguration exists but no mesh equivalent | iOS-skip with doc warning |
-| `TerrainAnchor / RooftopAnchor` | `ARGeoAnchor` only does ground; rooftop has no ARKit equivalent | iOS-skip with doc warning |
+| `TerrainAnchorNode` / `RooftopAnchorNode` | `ARGeoAnchor` only does ground; rooftop has no ARKit equivalent | iOS-skip with doc warning |
 | `SplatNode` / `SplatCloud` / `rememberSplatCloud` — 3D Gaussian Splatting (`splat-preview` demo, #2646) | No first-party RealityKit Gaussian-splat primitive; would need a custom Metal render path or a mesh-impostor approximation | iOS-skip — Android-only today, absent from every SceneViewSwift surface. Needs-decision on a future custom-Metal or impostor-mesh port (#2768). |
 
 ### Approximated — iOS implements via different mechanism
@@ -9915,7 +9913,7 @@ if let image = await SceneSnapshot.capture(from: arView) {
 | Scale to fit | `ModelNode(scaleToUnits = 1f)` | `.scaleToUnits(1.0)` |
 | Play animations | `autoAnimate = true` / `animationName = "Walk"` | `.playAllAnimations()` / `.playAnimation(named:)` |
 | Orbit camera | `rememberCameraManipulator()` | `.cameraControls(.orbit)` |
-| Environment | `rememberEnvironment(loader) { }` | `.environment(.studio)` |
+| Environment | `SceneView(environment = rememberEnvironment(environmentLoader))` | `.environment(.studio)` |
 | Cube | `CubeNode(size)` | `GeometryNode.cube(size:color:)` |
 | Sphere | `SphereNode(radius)` | `GeometryNode.sphere(radius:)` |
 | Cylinder | `CylinderNode(radius, height)` | `GeometryNode.cylinder(radius:height:)` |
@@ -9931,11 +9929,11 @@ if let image = await SceneSnapshot.capture(from: arView) {
 | Anchor | `AnchorNode(anchor) { }` | `AnchorNode.world(position:)` |
 | Material (PBR) | `materialLoader.createColorInstance(Color.Red)` | `.pbr(color:metallic:roughness:)` |
 | Material (unlit) | `materialLoader.createUnlitColorInstance(Color.Red)` | `CustomMaterial.unlit(color: .red)` |
-| Tap | `onGestureListener(onSingleTapConfirmed = ...)` | `.onEntityTapped { }` / `NodeGesture.onTap(entity)` |
-| Drag | `onGestureListener(onMoveBegin = ...)` | `NodeGesture.onDrag(entity) { translation in }` |
+| Tap | `rememberOnGestureListener(onSingleTapConfirmed = { event, node -> … })` | `.onEntityTapped { }` / `NodeGesture.onTap(entity)` |
+| Drag | `ModelNode(isEditable = true)`, or `rememberOnGestureListener(onMove = { detector, event, node -> … })` | `NodeGesture.onDrag(entity) { translation in }` |
 | Second view | a second `SceneView` | a second `SceneView` |
-| Billboard | `BillboardNode(text)` | `BillboardNode.text(_:fontSize:color:)` |
-| Reflection probe | `ReflectionProbeNode(scene, env)` | `ReflectionProbeNode.box(size:)` |
+| Billboard | `BillboardNode(bitmap, cameraPositionProvider = { cameraNode.worldPosition })`, or `TextNode(text = "...", cameraPositionProvider = …)` | `BillboardNode.text(_:fontSize:color:)` |
+| Reflection probe | `ReflectionProbeNode(filamentScene, environment)` | `ReflectionProbeNode.box(size:)` |
 | Renderer | Filament | RealityKit |
 | AR framework | ARCore | ARKit |
 | Model format | glTF/GLB | USDZ / Reality, glTF/GLB (4.65.0+) |
@@ -10037,7 +10035,7 @@ Marketplace repo: [github.com/sceneview/claude-marketplace](https://github.com/s
 
 For the most-used node composables — copy-paste examples, gotchas, lifecycle behavior, nesting & coordinate spaces, and common mistakes — see **[docs/docs/nodes.md](https://github.com/sceneview/sceneview/blob/main/docs/docs/nodes.md)**. It covers:
 
-- **Standard nodes:** ModelNode (animations, `scaleToUnits`), LightNode (intensity units by type, the `apply` trap), ViewNode (Compose UI on a plane, why `viewNodeWindowManager` is mandatory)
+- **Standard nodes:** ModelNode (animations, `scaleToUnits`), LightNode (intensity units by type, the `apply` trap), ViewNode (Compose UI on a plane, and the window manager it needs)
 - **Procedural geometry:** CubeNode / SphereNode / CylinderNode / PlaneNode / LineNode / PathNode / MeshNode — with the recomposition model for reactive geometry updates
 - **Content nodes:** TextNode, ImageNode, VideoNode, BillboardNode, ReflectionProbeNode
 - **AR-only nodes:** AnchorNode (the correct pattern for pinning state without 60 FPS recomposition), PoseNode, HitResultNode, AugmentedImageNode, AugmentedFaceNode, CloudAnchorNode, StreetscapeGeometryNode

@@ -554,7 +554,8 @@ internal fun planeDepthConfigurationKey(
  *                                 `KHR_materials_emissive_strength`, down to a fifth in a dark room.
  *                                 Pass `false` when the app sets `emissiveStrength` itself.
  * @param collisionSystem          Hit-testing and collision system. Use [rememberCollisionSystem].
- * @param viewNodeWindowManager    Off-screen window manager required for [SceneScope.ViewNode].
+ * @param viewNodeWindowManager    Not used. Give the manager to each [SceneScope.ViewNode]: the one from
+ *                                 [io.github.sceneview.rememberViewNodeManager] attaches its window itself.
  * @param onSessionCreated         Called once when the ARCore [Session] is ready.
  * @param onSessionResumed         Called each time the session is resumed.
  * @param onSessionPaused          Called each time the session is paused.

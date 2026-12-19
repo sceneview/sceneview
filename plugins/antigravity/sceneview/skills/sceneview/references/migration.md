@@ -11,7 +11,7 @@ often need to rewrite.
 | Old | New |
 | --- | --- |
 | `Scene { … }` | `SceneView { … }` |
-| `ArScene { … }` | `ARSceneView { … }` |
+| `ARScene { … }` | `ARSceneView { … }` |
 
 Artifacts unchanged: `io.github.sceneview:sceneview:4.82.0` for 3D-only,
 `io.github.sceneview:arsceneview:4.82.0` for AR.
@@ -111,10 +111,10 @@ APIs are `@ExperimentalSceneViewApi`.
 
 ## Common compile errors and fixes
 
-1. `Type mismatch: expected Direction, got Position` — `LightNode.direction`
-   takes a `Direction`, not a `Position`.
-2. `null cannot be a value of a non-null type ModelInstance` — wrap with
-   `?.let { … }` (`rememberModelInstance` is nullable while loading).
+1. `Argument type mismatch: actual type is 'ModelInstance?'` — wrap with
+   `?.let { … }` (`rememberModelInstance` is `null` while loading).
+2. `Unresolved label` on `return@onSessionUpdated` — the label is the function
+   that receives the lambda: `return@ARSceneView`.
 3. `Unresolved reference: rememberARSession` — no such helper exists; pass
    `sessionConfiguration = { session, config -> … }` directly to
    `ARSceneView`.
@@ -122,6 +122,10 @@ APIs are `@ExperimentalSceneViewApi`.
    functions are iOS-only via SceneViewSwift. On Android use
    `AugmentedImageNode`, `AugmentedFaceNode`, or
    `AnchorNode(anchor = hit.createAnchor())` from a plane hit-test.
+
+The compiler does not catch this one: `Position`, `Rotation`, `Scale`, `Size`
+and `Direction` are all `Float3`. Name the arguments, so that a rotation never
+lands in `position`.
 
 ## Apple parity — end of life at 4.68.0
 

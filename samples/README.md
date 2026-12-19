@@ -12,7 +12,7 @@ The sample names below (except `android-starter` and `android-demo`) are `scenev
 |---|---|---|
 | Start from the smallest runnable app | [`android-starter`](android-starter/) | One `SceneView { }` screen, one model |
 | Show a 3D model with orbit camera | `model-viewer` | `SceneView { ModelNode(modelInstance) }` |
-| Place a model in AR on a surface | `ar-model-viewer` | `ARSceneView { AnchorNode { ModelNode() } }` |
+| Place a model in AR on a surface | `ar-model-viewer` | `AutoPlacementScene(assetReady = …) { AutoPlacementModel(…) }` |
 | Control camera orbit/pan/zoom | `camera-manipulator` | `rememberCameraManipulator()` |
 | Draw lines and curves | `line-path` | `LineNode(start, end)`, `PathNode(points)` |
 | Add text labels in 3D | `text-labels` | `TextNode(text = "Label")` |

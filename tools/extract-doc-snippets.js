@@ -101,6 +101,7 @@ const SOURCES = [
   { slug: "readme", path: "README.md" },
   { slug: "quickstart", path: "docs/docs/quickstart.md" },
   { slug: "nodes", path: "docs/docs/nodes.md" },
+  { slug: "reference", path: "docs/docs/cheatsheet.md" },
   { slug: "cookbook", path: "docs/docs/recipes.md" },
   ...recipeSources("docs/docs/recipes", "recipe_", { sharedPackage: true }),
   ...recipeSources("samples/recipes", "sample_", { sampleRecipe: true }),

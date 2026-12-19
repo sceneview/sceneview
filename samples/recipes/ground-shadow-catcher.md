@@ -111,7 +111,7 @@ struct GroundShadowViewer: View {
 | Concept | Android (Filament) | iOS (RealityKit) |
 |---|---|---|
 | Shadow surface | Invisible `PlaneNode` + shadow-only material | Automatic `GroundingShadowComponent` |
-| Casting light | `LightNode(DIRECTIONAL) { castShadows(true) }` | Scene environment light |
+| Casting light | `LightNode(type = LightManager.Type.DIRECTIONAL, apply = { castShadows(true) })` | Scene environment light |
 | Flat-quad hardening | `isShadowCaster=false` · `isShadowReceiver=true` · `setCulling(false)` · non-degenerate AABB | N/A (no catcher geometry) |
 | Visible-through backdrop | `isOpaque = false` | Native compositing |
 

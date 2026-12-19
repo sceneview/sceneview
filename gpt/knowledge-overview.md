@@ -976,10 +976,10 @@ These symbols do not exist on iOS: they have no Swift declaration at all.
 | `SurfaceMirrorer` / `rememberSurfaceMirrorer()` (+ `SceneView`/`ARSceneView(surfaceMirrorer:)`) | Mirroring renders the scene a second time into an encoder surface through Filament; RealityKit has no per-frame surface-copy equivalent | `SceneRecorder` exists on iOS (section "SceneRecorder on iOS"): it taps the RealityKit post-process pass instead; `rememberSceneRecorder()` and the `surfaceMirrorer` parameter stay Android-only |
 | `ARSceneView(renderQuality:)` | The one-line `renderQuality` preset is on the AR composable on Android only; the iOS `.renderQuality(_:)` modifier is 3D-`SceneView`-only (#2524) | Tune AR on iOS via `ARSceneView(cameraExposure:)` + IBL; use `.renderQuality(_:)` on the 3D `SceneView` path |
 | `SceneView(frameRatePolicy:)` / `FrameRatePolicy` / `RenderInvalidator` | Render-on-demand is Filament-loop-specific: RealityKit owns its own render loop and exposes nothing to park or to vote a cadence with. **Android's `ARSceneView` does NOT take this parameter either** — a live camera feed is never idle, so its loop never parks; it only skips the GPU submit on a duplicate ARCore `Frame.timestamp` with no scene change | N/A — on the web, `sceneview.js` exposes the same capability as imperative `startRendering()` / `stopRendering()` |
-| `SurfaceType.texture` | RealityKit always renders to `MTKView` | N/A — no port needed |
+| `SurfaceType.TextureSurface` | RealityKit always renders to `MTKView` | N/A — no port needed |
 | `EngineWarmUp` / `EngineWarmUpInitializer` | Prepares Filament's native libraries, the shared EGL context and gltfio's texture-transcoder tables off the main thread; RealityKit has no EGL context and builds its renderer itself | N/A — nothing to warm up on iOS or the web |
 | `StreetscapeGeometry` | ARGeoTrackingConfiguration exists but no mesh equivalent | iOS-skip with doc warning |
-| `TerrainAnchor / RooftopAnchor` | `ARGeoAnchor` only does ground; rooftop has no ARKit equivalent | iOS-skip with doc warning |
+| `TerrainAnchorNode` / `RooftopAnchorNode` | `ARGeoAnchor` only does ground; rooftop has no ARKit equivalent | iOS-skip with doc warning |
 | `SplatNode` / `SplatCloud` / `rememberSplatCloud` — 3D Gaussian Splatting (`splat-preview` demo, #2646) | No first-party RealityKit Gaussian-splat primitive; would need a custom Metal render path or a mesh-impostor approximation | iOS-skip — Android-only today, absent from every SceneViewSwift surface. Needs-decision on a future custom-Metal or impostor-mesh port (#2768). |
 
 ### Approximated — iOS implements via different mechanism
@@ -1096,7 +1096,7 @@ if let image = await SceneSnapshot.capture(from: arView) {
 | Scale to fit | `ModelNode(scaleToUnits = 1f)` | `.scaleToUnits(1.0)` |
 | Play animations | `autoAnimate = true` / `animationName = "Walk"` | `.playAllAnimations()` / `.playAnimation(named:)` |
 | Orbit camera | `rememberCameraManipulator()` | `.cameraControls(.orbit)` |
-| Environment | `rememberEnvironment(loader) { }` | `.environment(.studio)` |
+| Environment | `SceneView(environment = rememberEnvironment(environmentLoader))` | `.environment(.studio)` |
 | Cube | `CubeNode(size)` | `GeometryNode.cube(size:color:)` |
 | Sphere | `SphereNode(radius)` | `GeometryNode.sphere(radius:)` |
 | Cylinder | `CylinderNode(radius, height)` | `GeometryNode.cylinder(radius:height:)` |
@@ -1112,11 +1112,11 @@ if let image = await SceneSnapshot.capture(from: arView) {
 | Anchor | `AnchorNode(anchor) { }` | `AnchorNode.world(position:)` |
 | Material (PBR) | `materialLoader.createColorInstance(Color.Red)` | `.pbr(color:metallic:roughness:)` |
 | Material (unlit) | `materialLoader.createUnlitColorInstance(Color.Red)` | `CustomMaterial.unlit(color: .red)` |
-| Tap | `onGestureListener(onSingleTapConfirmed = ...)` | `.onEntityTapped { }` / `NodeGesture.onTap(entity)` |
-| Drag | `onGestureListener(onMoveBegin = ...)` | `NodeGesture.onDrag(entity) { translation in }` |
+| Tap | `rememberOnGestureListener(onSingleTapConfirmed = { event, node -> … })` | `.onEntityTapped { }` / `NodeGesture.onTap(entity)` |
+| Drag | `ModelNode(isEditable = true)`, or `rememberOnGestureListener(onMove = { detector, event, node -> … })` | `NodeGesture.onDrag(entity) { translation in }` |
 | Second view | a second `SceneView` | a second `SceneView` |
-| Billboard | `BillboardNode(text)` | `BillboardNode.text(_:fontSize:color:)` |
-| Reflection probe | `ReflectionProbeNode(scene, env)` | `ReflectionProbeNode.box(size:)` |
+| Billboard | `BillboardNode(bitmap, cameraPositionProvider = { cameraNode.worldPosition })`, or `TextNode(text = "...", cameraPositionProvider = …)` | `BillboardNode.text(_:fontSize:color:)` |
+| Reflection probe | `ReflectionProbeNode(filamentScene, environment)` | `ReflectionProbeNode.box(size:)` |
 | Renderer | Filament | RealityKit |
 | AR framework | ARCore | ARKit |
 | Model format | glTF/GLB | USDZ / Reality, glTF/GLB (4.65.0+) |
@@ -1218,7 +1218,7 @@ Marketplace repo: [github.com/sceneview/claude-marketplace](https://github.com/s
 
 For the most-used node composables — copy-paste examples, gotchas, lifecycle behavior, nesting & coordinate spaces, and common mistakes — see **[docs/docs/nodes.md](https://github.com/sceneview/sceneview/blob/main/docs/docs/nodes.md)**. It covers:
 
-- **Standard nodes:** ModelNode (animations, `scaleToUnits`), LightNode (intensity units by type, the `apply` trap), ViewNode (Compose UI on a plane, why `viewNodeWindowManager` is mandatory)
+- **Standard nodes:** ModelNode (animations, `scaleToUnits`), LightNode (intensity units by type, the `apply` trap), ViewNode (Compose UI on a plane, and the window manager it needs)
 - **Procedural geometry:** CubeNode / SphereNode / CylinderNode / PlaneNode / LineNode / PathNode / MeshNode — with the recomposition model for reactive geometry updates
 - **Content nodes:** TextNode, ImageNode, VideoNode, BillboardNode, ReflectionProbeNode
 - **AR-only nodes:** AnchorNode (the correct pattern for pinning state without 60 FPS recomposition), PoseNode, HitResultNode, AugmentedImageNode, AugmentedFaceNode, CloudAnchorNode, StreetscapeGeometryNode

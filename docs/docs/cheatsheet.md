@@ -56,14 +56,16 @@ An `isEditable = true` node absorbs touches instead of moving the camera, includ
 double-tap zoom. Keep a display-only subject non-editable if dragging it should orbit the camera.
 
 ```kotlin
+val viewNodeManager = rememberViewNodeManager()
+
 SceneView(
     modifier = Modifier.fillMaxSize(),
     engine = engine,
     modelLoader = modelLoader,
-    cameraManipulator = cameraManipulator,    // optional, orbit/pan/zoom by default; null turns gestures off
-    cameraNode = cameraNode,                  // OR fixed camera
-    environment = env,
-    mainLightNode = mainLight,
+    cameraNode = rememberCameraNode(engine) { position = Position(0f, 2f, 5f) },  // the orbit starts there
+    // cameraManipulator = null,              // orbit, pan and zoom by default; null turns them off
+    environment = rememberEnvironment(environmentLoader),
+    mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f },
     surfaceType = SurfaceType.Surface,        // or TextureSurface
     isOpaque = true,
     viewNodeWindowManager = viewNodeManager,  // for ViewNode
@@ -85,7 +87,11 @@ Keep `SceneView` full size and animate `contentPadding`; never resize the compos
 full-screen toggle or an animated bar (surface/swap-chain resizing can flash a black band).
 
 ```kotlin
-val covered by animateDpAsState(if (panelOpen) panelHeight else 0.dp)
+import androidx.compose.animation.core.animateDpAsState
+
+var panelOpen by remember { mutableStateOf(false) }
+val covered by animateDpAsState(if (panelOpen) 320.dp else 0.dp)
+
 SceneView(
     modifier = Modifier.fillMaxSize(),
     contentPadding = PaddingValues(bottom = covered),
@@ -338,14 +344,22 @@ under a full-screen `dialog()`): with the host lifecycle the camera would stay o
 ### Recording / playback
 
 ```kotlin
-val recorder = rememberARRecorder()
-val status by rememberARPlaybackStatus(arSession)   // v4.11+: PlaybackStatus as State
+val recorder = rememberARRecorder()   // recorder.start(file), then recorder.stop()
+ARSceneView(onSessionUpdated = { session, _ -> recorder.recordFrame(session) }) { /* nodes */ }
+```
 
-ARSceneView(
-    playbackDatasetUri = pickedUri,                 // scoped-storage Uri
-    onSessionUpdated = { s, _ -> recorder.recordFrame(s) },
-    onPlaybackFailed = { e -> /* MP4 unreadable */ },
-) { /* DSL */ }
+```kotlin
+@Composable
+fun ARReplay(recording: Uri) {
+    var session by remember { mutableStateOf<Session?>(null) }
+    val status by rememberARPlaybackStatus(session)     // PlaybackStatus as State
+
+    ARSceneView(
+        playbackDatasetUri = recording,                 // or playbackDataset = a File
+        onSessionCreated = { session = it },
+        onPlaybackFailed = { e -> /* MP4 unreadable */ },
+    ) { /* nodes */ }
+}
 ```
 
 **Two different "recordings" — pick by what you capture:**
@@ -357,18 +371,28 @@ ARSceneView(
   streams) for **replay** through `playbackDataset` — a debugging tool, not a video.
 
 ```kotlin
-val recorder = rememberSceneRecorder()                  // io.github.sceneview.capture
-ARSceneView(surfaceMirrorer = recorder.surfaceMirrorer) { /* DSL */ }   // or SceneView(…)
+import io.github.sceneview.capture.VideoSettings
+import io.github.sceneview.capture.rememberSceneRecorder
 
-scope.launch { recorder.savePhoto() }                   // full-res PixelCopy → JPEG (or PNG), File?
-recorder.startRecording(                                 // H.264 MP4, 1080p30 by default, main thread
-    settings = VideoSettings(recordAudio = true, maxDurationMillis = 30_000),  // mic needs RECORD_AUDIO
-)
-recorder.stopRecording()                                 // SceneRecording? (file, size, duration)
-recorder.overlay = CaptureOverlay { canvas, width, height -> /* watermark, photo + video (API 29+) */ }
+val recorder = rememberSceneRecorder()
+val scope = rememberCoroutineScope()
+
+Column {
+    ARSceneView(Modifier.weight(1f), surfaceMirrorer = recorder.surfaceMirrorer) { /* nodes */ }  // or SceneView
+    Button(onClick = { scope.launch { recorder.savePhoto() } }) { Text("Photo") }  // full size, JPEG or PNG
+    Button(onClick = {
+        recorder.startRecording(  // H.264 MP4, 1080p30 by default; the mic needs RECORD_AUDIO
+            settings = VideoSettings(recordAudio = true, maxDurationMillis = 30_000),
+        )
+    }) { Text("Record") }
+    Button(onClick = { recorder.stopRecording() }) { Text("Stop") }  // SceneRecording? (file, size, duration)
+}
 ```
 
-Lower level: `rememberSurfaceMirrorer()` + `startMirroring(surface, width, height)` (any thread) /
+`recorder.overlay = CaptureOverlay { canvas, width, height -> … }` draws a watermark on photos and
+videos (API 29+).
+
+Lower level: `rememberSurfaceMirrorer()` + `startMirroring(surface, width = …, height = …)` (any thread) /
 `stopMirroring(surface)` (main thread) mirrors the frames to your own encoder surface.
 
 ### Camera exposure override
@@ -437,9 +461,11 @@ different mechanism (EV-stop post-process via CIColorControls) — do not copy v
 ## Common node properties
 
 ```kotlin
-node.position = Position(x, y, z)      // meters
-node.rotation = Rotation(x, y, z)      // degrees
-node.scale = Scale(x, y, z)            // multiplier
+import android.animation.ValueAnimator
+
+node.position = Position(y = 1f)       // meters
+node.rotation = Rotation(y = 90f)      // degrees
+node.scale = Scale(2f)                 // multiplier
 node.isVisible = true
 node.isEditable = true                 // pinch-scale, drag-move, rotate
 node.editingInertia = Inertia.None     // stop dead on release (default: a flick coasts)
@@ -449,7 +475,7 @@ node.onFrame = { frameTimeNanos -> }
 
 // Smooth movement
 node.transform(position = Position(2f, 0f, 0f), smooth = true, smoothSpeed = 5f)
-node.lookAt(targetNode)
+node.lookAt(Position(0f, 1f, 0f))       // or another node
 
 // Animation
 node.animateRotations(Rotation(0f), Rotation(y = 360f)).also {
@@ -481,11 +507,15 @@ Size(x = 1f, y = 0.5f, z = 0f)        // Float3 — dimensions in meters
 // Composable (preferred)
 val model = rememberModelInstance(modelLoader, "models/file.glb")
 
-// Imperative
-val model = modelLoader.loadModelInstance("models/file.glb")   // suspend — call from a coroutine
+// In a coroutine
+LaunchedEffect(modelLoader) {
+    val instance = modelLoader.loadModelInstance("models/file.glb")
+}
+
+// With a callback
 modelLoader.loadModelInstanceAsync("models/file.glb") { instance -> }
 
-// Environment
+// Environment, on the main thread
 environmentLoader.createHDREnvironment("environments/sky.hdr")
 environmentLoader.createKTX1Environment(iblAssetFile = "environments/studio_ibl.ktx")
 
@@ -501,13 +531,22 @@ export `.glb` from Blender and load it on Android, Android TV, web or desktop.
 ### Thumbnails (off screen, no view)
 
 ```kotlin
+import io.github.sceneview.snapshot.ModelSnapshotOptions
+import io.github.sceneview.snapshot.rememberModelSnapshot
+import io.github.sceneview.snapshot.rememberModelThumbnail
+
 // @OptIn(ExperimentalSceneViewApi::class)
 val snapshot = rememberModelSnapshot(engine)                  // one per screen: queue + cache
-val thumb: ModelThumbnailState = rememberModelThumbnail(snapshot, "models/file.glb", size = 96.dp)
+val thumb = rememberModelThumbnail(snapshot, "models/file.glb", size = 96.dp)
 thumb.bitmapOrNull()?.let { Image(it, contentDescription = null) }   // Loading / Ready / Failed
 
-val bitmap: Bitmap? = snapshot.snapshot("models/file.glb", width = 512)   // suspend
-snapshot.snapshot("models/file.glb", 512, options = ModelSnapshotOptions(yawDegrees = 210f))
+LaunchedEffect(snapshot) {
+    val bitmap: Bitmap? = snapshot.snapshot(
+        "models/file.glb",
+        width = 512,
+        options = ModelSnapshotOptions(yawDegrees = 210f),
+    )
+}
 ```
 
 Framed whole on its bounding box, three-quarter view from slightly above, transparent
@@ -574,19 +613,12 @@ allows `https://sceneview.dev`.
 
 ---
 
-## Spatial audio & haptic — cross-platform availability
+## Spatial audio and haptics
 
-v4.12.0 shipped Spatial Audio and Haptic Feedback. Both have
-real implementations on **Android and the web** — they are *not* Android-only —
-each using the platform-native audio / vibration backend. The iOS column describes the
-end-of-life SwiftUI package:
-
-| Feature | Android | Web (`sceneview-web`) | iOS (end of life) |
-|---|---|---|---|
-| **Spatial Audio** | `SpatialAudioNode(source = …)` composable | `io.github.sceneview.web.audio.SpatialAudioNode` — a real Kotlin/JS class backed by the Web Audio `PannerNode` (HRTF panning + distance falloff). Load assets with `loadAudioSource(url)` / `loadAudioSourcePromise(url)`; drive the listener with `setSpatialAudioListenerPose(...)`. **Exposed to Kotlin/JS consumers** — it is *not* `@JsExport`-ed to a plain-JavaScript `sceneview.js` global (the module uses `suspend`, `external` Web Audio declarations and a `sealed interface`, none `@JsExport`-compatible). | `SpatialAudioNode.spatial(...)` |
-| **Haptic Feedback** | `rememberHapticFeedback()` → `SceneViewHaptic` | `io.github.sceneview.web.haptic.SceneViewHaptic` — semantic presets via the [Web Vibration API](https://developer.mozilla.org/docs/Web/API/Navigator/vibrate) (`navigator.vibrate`). **`@JsExport`-ed** — callable from plain JavaScript as `sceneview.haptic.light()` / `.success()` / `.continuous(intensity, durationMs)` etc. Durations only — `intensity` is accepted for cross-platform parity but ignored at runtime (the Vibration API has no amplitude control). Silent no-op on browsers without `navigator.vibrate` (most desktop, Safari iOS). | `SceneViewHaptic()` (Core Haptics) |
-
-See the [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) for the status of the iOS column.
+| Feature | Android | Web (`sceneview-web`) |
+|---|---|---|
+| **Spatial audio** | `SpatialAudioNode(source = …)`. You move the listener: `setSpatialAudioListenerPose(…)` from `onFrame` | Not in the npm package: use the browser's Web Audio API |
+| **Haptics** | `rememberHapticFeedback()` returns a `SceneViewHaptic` | `sceneview.haptic.light()`, `.success()`, `.continuous(intensity, durationMs)`. No effect in a browser without the [Vibration API](https://developer.mozilla.org/docs/Web/API/Navigator/vibrate), and the intensity is ignored |
 
 ---
 

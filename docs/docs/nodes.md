@@ -96,7 +96,6 @@ SceneView(
     modelLoader = modelLoader,
     materialLoader = materialLoader,
     environmentLoader = environmentLoader,
-    viewNodeWindowManager = rememberViewNodeManager(), // only needed if you use ViewNode
     cameraNode = rememberCameraNode(engine) {
         position = Position(0f, 0f, 4f)
     },
@@ -118,7 +117,7 @@ SceneView(
 - All heavy resources (`Engine`, `ModelLoader`, `MaterialLoader`) are **expensive** and must be `remember`'d across recompositions. Always use the `rememberXxx` helpers.
 - `cameraNode` defaults to `rememberCameraNode(engine)`, positioned at `Position(0f, 0.4f, 2.75f)` looking at the origin. Pass your own `rememberCameraNode(engine) { position = … }` only when you want a different start viewpoint.
 - `mainLightNode` defaults to a shadow-casting directional light; `SceneView` also adds a default `fillLightNode` and a neutral IBL `environment`. PBR materials only render black if all lights (`mainLightNode = null`, `fillLightNode = null`) and indirect lighting (`environment`) are removed.
-- `viewNodeWindowManager` is **required** if and only if you use [`ViewNode`](#viewnode). Without it, `ViewNode` renders a black rectangle.
+- Pass `viewNodeWindowManager` only if you use [`ViewNode`](#viewnode).
 
 ---
 
@@ -127,28 +126,28 @@ SceneView(
 Same idea as `SceneView`, but backed by ARCore. Adds camera feed, trackables, session lifecycle, and the AR-only node composables. (`ARScene { }` is the pre-4.0 name and still works as a `@Deprecated` alias.)
 
 ```kotlin
-import androidx.compose.ui.platform.LocalView
+BoxWithConstraints(Modifier.fillMaxSize()) {
+    val centerX = constraints.maxWidth / 2f // in pixels, like xPx and yPx
+    val centerY = constraints.maxHeight / 2f
 
-val view = LocalView.current
-
-ARSceneView(
-    modifier = Modifier.fillMaxSize(),
-    viewNodeWindowManager = rememberViewNodeManager(),
-    sessionConfiguration = { session, config ->
-        config.depthMode =
-            if (session.isDepthModeSupported(Config.DepthMode.AUTOMATIC))
-                Config.DepthMode.AUTOMATIC
-            else
-                Config.DepthMode.DISABLED
-        config.instantPlacementMode = Config.InstantPlacementMode.DISABLED
-        config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
-    },
-    onSessionUpdated = { session, frame ->
-        // fires every frame with the latest Frame
-    }
-) {
-    HitResultNode(xPx = view.width / 2f, yPx = view.height / 2f) {
-        CubeNode(size = Float3(0.1f))
+    ARSceneView(
+        modifier = Modifier.fillMaxSize(),
+        sessionConfiguration = { session, config ->
+            config.depthMode =
+                if (session.isDepthModeSupported(Config.DepthMode.AUTOMATIC))
+                    Config.DepthMode.AUTOMATIC
+                else
+                    Config.DepthMode.DISABLED
+            config.instantPlacementMode = Config.InstantPlacementMode.DISABLED
+            config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
+        },
+        onSessionUpdated = { session, frame ->
+            // fires every frame with the latest Frame
+        }
+    ) {
+        HitResultNode(xPx = centerX, yPx = centerY) {
+            CubeNode(size = Size(0.1f))
+        }
     }
 }
 ```
@@ -505,7 +504,7 @@ val windowManager = rememberViewNodeManager()
 
 SceneView(
     modifier = Modifier.fillMaxSize(),
-    viewNodeWindowManager = windowManager, // ⚠️ required
+    viewNodeWindowManager = windowManager,
     // …
 ) {
     ViewNode(
@@ -526,7 +525,7 @@ SceneView(
 
 ### Gotchas
 
-- **You MUST pass `viewNodeWindowManager = rememberViewNodeManager()` to `SceneView` / `ARSceneView`.** Without it, the off-screen window is never attached → `Layout.onLayout` never fires → surface stays at 0×0 → Filament renders a black rectangle. Fixed in v4.0.0 by wiring the manager into the lifecycle observer, but the parameter is still required.
+- **`ViewNode` takes a `windowManager`, and it must come from `rememberViewNodeManager()`.** That helper attaches the off-screen window that lays out your Compose UI. With a manager that nothing attaches, the content stays at 0×0 and the node is a black rectangle. Pass the same manager to `SceneView(viewNodeWindowManager = …)`, so the window follows the lifecycle of the scene. `ARSceneView` does not read that parameter.
 - **Use `unlit = true` for readable text.** Under PBR lighting, Compose UI gets shaded by scene lights and may look dim or color-shifted.
 - **ViewNode is relatively expensive.** Each instance allocates a `SurfaceTexture`, a `FrameLayout`, and a ComposeView. Reuse or pool them if you need many.
 - **One contact point is forwarded, not several.** The off-screen window keeps
@@ -1419,7 +1418,7 @@ LightNode(
 | Mistake | Symptom | Fix |
 |---|---|---|
 | `LightNode { intensity(…) }` using trailing lambda | Won't compile | Use `apply = { intensity(…) }` |
-| Forgetting `viewNodeWindowManager` on `SceneView` | ViewNode renders a black rectangle | Pass `viewNodeWindowManager = rememberViewNodeManager()` |
+| `ViewNode { … }` without a window manager | Won't compile | `val windowManager = rememberViewNodeManager()`, then `ViewNode(windowManager) { … }` |
 | No light and no environment + PBR material | Everything renders black | Add a `LightNode`, or an `Environment`, or switch to `createUnlitColorInstance(...)` |
 | Creating material instances inline | Leaks, slow recomposition | `remember(materialLoader) { materialLoader.create*(…) }` |
 | Calling `modelLoader.createModel*` from `Dispatchers.IO` | Native crash | Use `rememberModelInstance(...)` or `withContext(Dispatchers.Main)` |

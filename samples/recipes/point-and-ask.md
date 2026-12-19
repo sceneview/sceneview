@@ -147,8 +147,7 @@ var nextId by remember { mutableIntStateOf(0) }
 DisposableEffect(Unit) { onDispose { panels.forEach { it.anchor.detach() } } }
 
 ARSceneView(
-    planeRenderer = true,                    // show planes: where a tap will pin
-    viewNodeWindowManager = viewNodeManager, // required by ViewNode
+    planeRenderer = true, // show planes: where a tap will pin
     onSessionUpdated = { _, frame ->
         latestFrame = frame
         // Feed the gate below — without this, isTracking stays false and
@@ -228,7 +227,7 @@ feature). Tracked on [#2648](https://github.com/sceneview/sceneview/issues/2648)
 | YUV → Bitmap | `Image.toArgbBitmap(rotationDegrees)` — off main thread, close the Image |
 | Multimodal ask | `generateContent(generateContentRequest(ImagePart, TextPart) {})` |
 | Streamed answers | `generateContentStream(request)` — a `Flow` of text deltas to concatenate |
-| World-anchored answers | `frame.hitTest(e)` → `hit.createAnchor()` → `AnchorNode { ViewNode { … } }` — detach anchors on dispose |
+| World-anchored answers | `frame.hitTest(e)` → `hit.createAnchor()` → `AnchorNode(anchor) { ViewNode(viewNodeManager) { … } }` — detach anchors on dispose |
 | Rotation | 90° at portrait `ROTATION_0` (map from display rotation for other orientations) |
 | Emulator QA | AICore is never available on emulators — inject a canned engine under QA mode (see `PointAndAskDemo.kt` / `AskEngine.kt`) |
 
