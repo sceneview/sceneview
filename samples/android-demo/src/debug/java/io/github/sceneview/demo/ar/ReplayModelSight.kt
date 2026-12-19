@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.ar
 
+import android.media.Image
 import com.google.ar.core.Coordinates2d
 import com.google.ar.core.Frame
 import com.google.ar.core.SemanticLabel
@@ -25,7 +26,8 @@ import kotlin.math.min
  * @property farMeters farthest corner.
  * @property realMeters ARCore depth sampled on a grid over [rect]; 0 where it has none. Empty
  *   when the session has no depth image.
- * @property personFraction share of the camera image ARCore labels a person, 0 without semantics.
+ * @property person for each sample of [realMeters], whether ARCore labels it a person. Empty
+ *   without semantics.
  */
 internal class ReplayModelSight(
     val model: ModelNode?,
@@ -33,16 +35,21 @@ internal class ReplayModelSight(
     val nearMeters: Float,
     val farMeters: Float,
     val realMeters: FloatArray,
-    val personFraction: Float,
+    val person: BooleanArray,
 ) {
     /**
      * Share of [rect] where the occlusion shader must let the front half of the model through:
-     * no depth, or a real surface behind the model's centre.
+     * nobody there, and no depth or a real surface behind the model's centre.
      */
     val clearShare: Float
-        get() = if (realMeters.isEmpty()) 1f else {
+        get() {
+            val samples = maxOf(realMeters.size, person.size)
+            if (samples == 0) return 1f
             val centre = (nearMeters + farMeters) / 2
-            realMeters.count { it <= 0f || occluderMeters(it) >= centre }.toFloat() / realMeters.size
+            return (0 until samples).count { i ->
+                val real = realMeters.getOrElse(i) { 0f }
+                !person.getOrElse(i) { false } && (real <= 0f || occluderMeters(real) >= centre)
+            }.toFloat() / samples
         }
 
     /**
@@ -53,11 +60,11 @@ internal class ReplayModelSight(
     fun excuse(occludes: Boolean): String? = when {
         rect == null -> "the model is not in the clear part of the screen"
         !occludes -> null
-        personFraction > 0f -> "ARCore sees a person"
-        clearShare < MIN_CLEAR_SHARE ->
+        clearShare >= MIN_CLEAR_SHARE -> null
+        person.any { it } -> "ARCore sees a person in front of the model"
+        else ->
             "ARCore's depth puts the room at ${medianRealMeters?.let(::decimals)} m, " +
                 "in front of the model at ${decimals(nearMeters)} m"
-        else -> null
     }
 
     val medianRealMeters: Float?
@@ -65,7 +72,7 @@ internal class ReplayModelSight(
 
     companion object {
         /** The part of the screen no bar or card covers, as in [ReplayBackgroundTexture]. */
-        private val CLEAR_OF_BARS = ScreenRect(0.02f, 0.21f, 0.98f, 0.69f)
+        val CLEAR_OF_BARS = ScreenRect(0.02f, 0.21f, 0.98f, 0.69f)
         private const val GRID = 8
         private const val MODEL_MIN_VISIBLE_SHARE = 0.5f
         private const val MIN_CLEAR_SHARE = 0.6f
@@ -74,8 +81,9 @@ internal class ReplayModelSight(
         fun occluderMeters(meters: Float): Float =
             if (meters >= 8f) Float.MAX_VALUE else meters + 0.03f + meters * (0.02f + 0.01f * meters)
 
-        /** [bounds] clear of the bars, or `null` when less than half of it is. */
+        /** [bounds] clear of the bars, or `null` when less than half of it is or a side is cut. */
         fun clearOfBars(bounds: ScreenRect): ScreenRect? {
+            if (bounds.left <= 0f || bounds.right >= 1f) return null
             val cut = ScreenRect(
                 max(bounds.left, CLEAR_OF_BARS.left), max(bounds.top, CLEAR_OF_BARS.top),
                 min(bounds.right, CLEAR_OF_BARS.right), min(bounds.bottom, CLEAR_OF_BARS.bottom),
@@ -97,10 +105,12 @@ internal class ReplayModelSight(
             }
             val rect = ARReplayMetrics.projectCoverage(corners, ARReplayMetrics.multiply(projection, view))
                 .rect?.let(::clearOfBars)
+            val uv = rect?.let { gridOver(frame, it) }
             return ReplayModelSight(
                 model, rect, distances.min(), distances.max(),
-                realMeters = rect?.let { runCatching { depthOver(frame, it) }.getOrNull() } ?: FloatArray(0),
-                personFraction = runCatching { frame.getSemanticLabelFraction(SemanticLabel.PERSON) }.getOrDefault(0f),
+                // Both images throw while ARCore has none, or when the session did not ask for them.
+                realMeters = uv?.let { runCatching { depthAt(frame, it) }.getOrNull() } ?: FloatArray(0),
+                person = uv?.let { runCatching { personAt(frame, it) }.getOrNull() } ?: BooleanArray(0),
             )
         }
 
@@ -108,7 +118,8 @@ internal class ReplayModelSight(
             (node as? ModelNode)?.takeIf { it.isVisible && !it.isModelDestroyed }
                 ?: node.childNodes.firstNotNullOfOrNull(::visibleModel)
 
-        private fun depthOver(frame: Frame, rect: ScreenRect): FloatArray {
+        /** Camera texture coordinates of a [GRID] × [GRID] grid over [rect]. */
+        private fun gridOver(frame: Frame, rect: ScreenRect): FloatArray {
             val points = FloatArray(GRID * GRID * 2) { i ->
                 val cell = i / 2
                 if (i % 2 == 0) rect.left + rect.width * (cell % GRID + 0.5f) / GRID
@@ -116,16 +127,30 @@ internal class ReplayModelSight(
             }
             val uv = FloatArray(points.size)
             frame.transformCoordinates2d(Coordinates2d.VIEW_NORMALIZED, points, Coordinates2d.TEXTURE_NORMALIZED, uv)
-            return frame.acquireDepthImage16Bits().use { image ->
-                val plane = image.planes[0]
-                val depth = plane.buffer.order(ByteOrder.nativeOrder()).asShortBuffer()
-                FloatArray(GRID * GRID) { i ->
-                    val x = (uv[i * 2] * image.width).toInt().coerceIn(0, image.width - 1)
-                    val y = (uv[i * 2 + 1] * image.height).toInt().coerceIn(0, image.height - 1)
-                    (depth.get(y * plane.rowStride / 2 + x).toInt() and 0xFFFF) / 1000f
-                }
+            return uv
+        }
+
+        private fun depthAt(frame: Frame, uv: FloatArray) = frame.acquireDepthImage16Bits().use { image ->
+            val plane = image.planes[0]
+            val depth = plane.buffer.order(ByteOrder.nativeOrder()).asShortBuffer()
+            FloatArray(GRID * GRID) { i ->
+                (depth.get(row(uv, i, image) * plane.rowStride / 2 + column(uv, i, image)).toInt() and 0xFFFF) / 1000f
             }
         }
+
+        private fun personAt(frame: Frame, uv: FloatArray) = frame.acquireSemanticImage().use { image ->
+            val plane = image.planes[0]
+            BooleanArray(GRID * GRID) { i ->
+                plane.buffer.get(row(uv, i, image) * plane.rowStride + column(uv, i, image)).toInt() ==
+                    SemanticLabel.PERSON.ordinal
+            }
+        }
+
+        private fun column(uv: FloatArray, i: Int, image: Image) =
+            (uv[i * 2] * image.width).toInt().coerceIn(0, image.width - 1)
+
+        private fun row(uv: FloatArray, i: Int, image: Image) =
+            (uv[i * 2 + 1] * image.height).toInt().coerceIn(0, image.height - 1)
     }
 }
 
@@ -149,17 +174,22 @@ internal data class ReplayModelDrawn(
         private const val MIN_CHANGED_SHARE = 0.03f
         private const val MIN_MODEL_LUMINANCE = 0.05f
         private const val BOUNDS_MARGIN = 0.04f
+        /** The room is the same in both pictures: beyond this share, the camera image moved. */
+        private const val MAX_MOVED_SHARE = 0.02f
         /** Above screenshot rescaling noise, per colour channel. */
         private const val CHANNEL_DIFFERENCE = 16
 
         /**
          * @param with the screen with the model, row-major `0xAARRGGBB`.
          * @param without the same screen once the model is hidden.
+         * @return `null` when the room around the model differs too: the camera image moved, and
+         *   the difference proves nothing about the model.
          */
         fun grade(
             sight: ReplayModelSight, with: IntArray, without: IntArray, width: Int, height: Int,
-        ): ReplayModelDrawn {
+        ): ReplayModelDrawn? {
             val rect = requireNotNull(sight.rect) { "nothing to compare" }
+            if (movedShare(rect, with, without, width, height) > MAX_MOVED_SHARE) return null
             val (share, luminance) = changed(rect, with, without, width, height)
             val drawn = share >= MIN_CHANGED_SHARE
             val pixels = "${percent(share)} of the model's bounds is drawn" +
@@ -186,7 +216,7 @@ internal data class ReplayModelDrawn(
                 for (x in edge(rect.left - BOUNDS_MARGIN, width) until edge(rect.right + BOUNDS_MARGIN, width)) {
                     val a = with[y * width + x]
                     val b = without[y * width + x]
-                    if ((0..16 step 8).any { abs((a shr it and 0xFF) - (b shr it and 0xFF)) >= CHANNEL_DIFFERENCE }) {
+                    if (differs(a, b)) {
                         changed++
                         luma += ARReplayMetrics.luma(a)
                     }
@@ -194,6 +224,28 @@ internal data class ReplayModelDrawn(
             }
             return changed / (rect.area * width * height) to (if (changed == 0) null else luma / changed)
         }
+
+        /** Share of the room, clear of the bars and of the model, that differs. */
+        private fun movedShare(
+            model: ScreenRect, with: IntArray, without: IntArray, width: Int, height: Int,
+        ): Float {
+            var total = 0
+            var moved = 0
+            val room = ReplayModelSight.CLEAR_OF_BARS
+            val modelX = edge(model.left - BOUNDS_MARGIN, width) until edge(model.right + BOUNDS_MARGIN, width)
+            val modelY = edge(model.top - BOUNDS_MARGIN, height) until edge(model.bottom + BOUNDS_MARGIN, height)
+            for (y in edge(room.top, height) until edge(room.bottom, height)) {
+                for (x in edge(room.left, width) until edge(room.right, width)) {
+                    if (x in modelX && y in modelY) continue
+                    total++
+                    if (differs(with[y * width + x], without[y * width + x])) moved++
+                }
+            }
+            return if (total == 0) 0f else moved.toFloat() / total
+        }
+
+        private fun differs(a: Int, b: Int) =
+            (0..16 step 8).any { abs((a shr it and 0xFF) - (b shr it and 0xFF)) >= CHANNEL_DIFFERENCE }
 
         private fun edge(share: Float, size: Int) = (share * size).toInt().coerceIn(0, size)
 

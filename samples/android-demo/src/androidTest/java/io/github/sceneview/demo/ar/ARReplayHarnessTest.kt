@@ -471,23 +471,23 @@ class ARReplayHarnessTest {
         }
         val sight = probe.modelSight
         val model = sight?.model ?: return ReplayModelDrawn.ungraded("no tracked model")
-        SystemClock.sleep(HELD_SETTLE_MILLIS)
-        val with = takeScreenshot() ?: return ReplayModelDrawn.ungraded("no screenshot", sight)
-        val without = try {
-            onMain { model.isVisible = false }
+        // Both pictures follow a change of the scene, so both show the held image: the frame that
+        // started the hold can be refused by the renderer and stay off screen.
+        fun picture(visible: Boolean): ReplayScreenshot? {
+            onMain { if (!model.isModelDestroyed) model.isVisible = visible }
             SystemClock.sleep(HELD_SETTLE_MILLIS)
-            takeScreenshot()
-        } finally {
-            onMain { if (!model.isModelDestroyed) model.isVisible = true }
+            return takeScreenshot()
         }
-        val drawn = if (without == null) {
-            ReplayModelDrawn.ungraded("no screenshot", sight)
-        } else {
-            ReplayModelDrawn.grade(sight, with.pixels, without.pixels, with.width, with.height)
+        repeat(HELD_PICTURE_ATTEMPTS) {
+            val without = picture(visible = false)
+            val with = picture(visible = true)
+            if (with == null || without == null) return ReplayModelDrawn.ungraded("no screenshot", sight)
+            val drawn = ReplayModelDrawn.grade(sight, with.pixels, without.pixels, with.width, with.height)
+            saveScreenshot("${item.captureKey}-with-model", with.bitmap)
+            saveScreenshot("${item.captureKey}-without-model", without.bitmap)
+            if (drawn != null) return drawn
         }
-        saveScreenshot("${item.captureKey}-with-model", with.bitmap)
-        without?.let { saveScreenshot("${item.captureKey}-without-model", it.bitmap) }
-        return drawn
+        return ReplayModelDrawn.ungraded("the camera image moved between the pictures", sight)
     }
 
     private fun onMain(action: () -> Unit) =
@@ -705,7 +705,7 @@ class ARReplayHarnessTest {
                         .put("modelFarMeters", sight.farMeters.toDouble())
                         .put("roomMeters", sight.medianRealMeters?.toDouble() ?: JSONObject.NULL)
                         .put("clearShare", sight.clearShare.toDouble())
-                        .put("personFraction", sight.personFraction.toDouble())
+                        .put("personSamples", sight.person.count { it })
                 }
                 obj.put("modelDrawn", drawn)
                 if (it.graded) checks.put(
@@ -857,6 +857,7 @@ class ARReplayHarnessTest {
         private const val MODEL_IN_SIGHT_WAIT_MILLIS = 40_000L
         /** Two frames at the 1 fps a loaded CI emulator can drop to. */
         private const val HELD_SETTLE_MILLIS = 2_000L
+        private const val HELD_PICTURE_ATTEMPTS = 3
 
         /**
          * Grade plane detection independently of automatic placement. AutoPlacementScene
