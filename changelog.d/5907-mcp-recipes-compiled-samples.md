@@ -1,2 +1,0 @@
-<!-- category: Changed -->
-- **MCP `get_sample` and `list_samples` serve CI-compiled recipes from `samples/recipes/*.md`.** `mcp/scripts/generate-recipes.js` generates `mcp/src/generated/recipes.ts` during `prebuild`/`prepare`/`test` (guarded by `--check` in CI), replacing 8 overlapping hand-written samples with their CI-compiled Kotlin code while preserving every existing sample ID and adding the remaining 8 recipes with their demo IDs, GitHub links, and CI compilation status.
