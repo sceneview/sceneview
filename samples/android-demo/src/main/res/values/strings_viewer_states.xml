@@ -1,0 +1,6 @@
+<resources>
+    <string name="viewer_file_failed">Couldn’t open this model file.</string>
+    <string name="viewer_file_failed_body">Check that the file is complete and uses a supported format.</string>
+    <string name="viewer_choose_bundled">Choose a built-in model</string>
+    <string name="viewer_home_failed">Couldn’t display the 3D scene.</string>
+</resources>

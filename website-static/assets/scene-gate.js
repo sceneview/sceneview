@@ -160,5 +160,15 @@
     return queue;
   }
   window.addEventListener?.('pagehide', event => { if (!event.persisted) { active?.viewer.dispose(); active = null; } });
+  // The page owns scrolling. A plain wheel turn over a 3D view inside a scrolling page scrolls the page;
+  // Ctrl or ⌘ + wheel, and a trackpad pinch (which arrives with ctrlKey), still zoom. Without this, the
+  // SDK's wheel zoom traps the page under a view that fills the screen (/web.html, /view). A page with
+  // nothing to scroll (embeds, full-frame viewers) keeps the wheel for zoom. The Playground does the same.
+  document.addEventListener?.('wheel', event => {
+    if (event.ctrlKey || event.metaKey || !(event.target instanceof HTMLCanvasElement)) return;
+    const root = document.scrollingElement || document.documentElement;
+    if (root.scrollHeight <= innerHeight + 1) return;
+    event.stopPropagation();
+  }, {capture: true, passive: true});
   window.SVSceneGate = {still, wait, visible, load, run, modelViewer};
 })();

@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -69,7 +71,6 @@ import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberView
 import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.ui.LabeledSlider
-import java.util.Locale
 import kotlin.math.atan2
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -226,7 +227,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 value = length1,
                 onValueChange = { length1 = it },
                 valueRange = PENDULUM_LENGTH_1_RANGE,
-                valueText = "${"%.2f".format(Locale.US, length1)} m",
+                valueText = formatMeasureLength(length1, LocalLocale.current.platformLocale),
             )
 
             LabeledSlider(
@@ -234,7 +235,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 value = length2,
                 onValueChange = { length2 = it },
                 valueRange = PENDULUM_LENGTH_2_RANGE,
-                valueText = "${"%.2f".format(Locale.US, length2)} m",
+                valueText = formatMeasureLength(length2, LocalLocale.current.platformLocale),
             )
 
             LabeledSlider(
@@ -242,7 +243,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 value = gravity,
                 onValueChange = { gravity = it },
                 valueRange = PENDULUM_GRAVITY_RANGE,
-                valueText = "${"%.1f".format(Locale.US, gravity)} m/s²",
+                valueText = "${"%.1f".format(LocalLocale.current.platformLocale, gravity)} m/s²",
             )
 
             // Toggleable on the whole row so the label is part of the target — the same

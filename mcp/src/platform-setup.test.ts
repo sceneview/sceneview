@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SYMBOLS } from "./generated/symbols.js";
 import {
   IOS_NODE_TYPE_COUNT,
   IOS_NODE_TYPES,
@@ -12,6 +13,7 @@ import {
   type Platform,
   type SetupType,
 } from "./platform-setup.js";
+import { SAMPLES } from "./samples.js";
 
 describe("PLATFORM_IDS", () => {
   it("contains all 7 platforms", () => {
@@ -47,29 +49,46 @@ describe("getPlatformSetup", () => {
     expect(result).toContain("SceneView(");
   });
 
-  it("returns Android AR setup with manifest and permissions", () => {
+  it("keeps the merged manifest AR Optional unless the app requires AR", () => {
     const result = getPlatformSetup("android", "ar");
-    expect(result).toContain("arsceneview");
-    expect(result).toContain("CAMERA");
-    expect(result).toContain("com.google.ar.core");
-    expect(result).toContain("ARScene");
+    expect(result).toContain("already declares `android.permission.CAMERA`");
+    expect(result).toContain("`com.google.ar.core` to `optional`");
+    expect(result).toContain('android:name="android.hardware.camera" android:required="false"');
+    expect(result).toContain('android:name="android.hardware.camera.ar" android:required="false"');
+    expect(result).toContain('android:value="required" tools:replace="android:value"');
+    expect(result).toContain("ComponentActivity");
   });
 
-  it("places on a confirmed tap on an in-polygon ARCore plane, not on ACTION_UP", () => {
+  it("uses placement APIs exported by the advertised Android AR dependency", () => {
     const result = getPlatformSetup("android", "ar");
-    expect(result).toContain("onSessionUpdated = { _, frame -> latestFrame = frame }");
-    expect(result).toContain("onGestureListener = rememberOnGestureListener(");
-    expect(result).toContain("onSingleTapConfirmed = { event, node ->");
-    expect(result).toContain("if (node == null)");
-    expect(result).toContain("(it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true");
-    expect(result).toContain("createAnchorOrNull()");
-    expect(result).not.toContain("anchorCreated");
-    expect(result).not.toContain("MotionEvent.ACTION_UP)");
-    expect(result).not.toContain("onTouchEvent = {");
-    expect(result).not.toContain("hitResult.createAnchor()");
-    expect(result).toContain("import com.google.ar.core.Plane\n");
-    expect(result).toContain("import io.github.sceneview.ar.arcore.createAnchorOrNull\n");
-    expect(result).toContain("import io.github.sceneview.rememberOnGestureListener\n");
+    expect(result).toContain(
+      `implementation("io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}")`
+    );
+    expect(result).not.toContain('implementation("io.github.sceneview:sceneview:');
+    for (const name of ["AutoPlacementScene", "AutoPlacementModel", "rememberAutoPlacementState"]) {
+      expect(result).toContain(`import io.github.sceneview.ar.${name}`);
+      expect(SYMBOLS.topLevel[name]).toContain("arsceneview");
+    }
+    for (const [type, members] of Object.entries({
+      AutoPlacementState: ["recenter", "estimatedFallbackMillis", "showsContactShadow"],
+      AutoPlacementResult: ["planeOrNull"],
+    })) {
+      const api = SYMBOLS.classes[`io.github.sceneview.ar.${type}`];
+      expect(api.module).toBe("arsceneview");
+      for (const member of members) {
+        expect(result).toContain(`.${member}`);
+        expect(api.members).toContain(member);
+      }
+    }
+  });
+
+  it("shares the automatic AR model placement sample", () => {
+    const result = getPlatformSetup("android", "ar");
+    expect(result).toContain(SAMPLES["ar-model-viewer"].code);
+    expect(result).not.toContain("onSingleTapConfirmed");
+    expect(result).toContain("planeDepthOcclusion = false");
+    expect(result).toContain("depthMode = Config.DepthMode.AUTOMATIC");
+    expect(result).toContain("SceneUnderstanding(occlusion = true)");
   });
 
   it("returns iOS 3D setup with SPM dependency", () => {
@@ -79,6 +98,8 @@ describe("getPlatformSetup", () => {
     expect(result).toContain("Exact Version 4.68.0");
     expect(result).toContain('exact: "4.68.0"');
     expect(result).toContain("RealityKit");
+    expect(result).toContain("SceneViewSwift 4.65.0");
+    expect(result).toContain('try await ModelNode.load("models/fox.glb")');
   });
 
   it("returns iOS AR setup with Info.plist", () => {
@@ -166,7 +187,7 @@ describe("getPlatformSetup", () => {
   // Same bug class as the Desktop guide, in the two bridges: props that read
   // plausibly and exist nowhere. `modelUrl`, `onModelLoaded`, `tapToPlace`,
   // `onAnchorCreated` and `PlaneDetection.horizontal` were never part of either
-  // bridge — the real surface is `initialModels`/`ModelNode(modelPath:)` in Dart
+  // bridge — use `controller.loadModel(ModelNode(modelPath: …))` in Dart
   // and `modelNodes={[{ src }]}` in TSX. A guide that invents props produces code
   // that fails at the first build, which is worse than no guide at all.
   it.each([
@@ -190,6 +211,20 @@ describe("getPlatformSetup", () => {
     }
   );
 
+  it("loads a shared GLB through the Flutter 3D controller and flags the iOS AR restriction", () => {
+    const viewer = getPlatformSetup("flutter", "3d");
+    expect(viewer).toContain("controller.loadModel(");
+    expect(viewer).toContain("models/chair.glb");
+    expect(viewer).not.toContain("initialModels:");
+    expect(getPlatformSetup("flutter", "ar")).toContain("UNSUPPORTED_FORMAT");
+  });
+
+  it.each(["3d", "ar"] as const)("avoids dart:io in the Flutter %s guide", (type: SetupType) => {
+    const result = getPlatformSetup("flutter", type);
+    expect(result).not.toContain("import 'dart:io'");
+    expect(result).not.toContain("Platform.isIOS");
+  });
+
   // A third bug class, and the nastiest of the three: props that DO exist and
   // DO compile, but are inert. `depthOcclusion` is declared on the RN bridge and
   // configured nowhere native (#909), so the invented-props test above cannot see
@@ -197,20 +232,6 @@ describe("getPlatformSetup", () => {
   // LiDAR occlusion that never happens, and the RN README says the opposite in
   // the same repo. Enabling an unbridged prop in an example is the assertion;
   // `false` plus the comment is the truthful form.
-  // The per-platform asset branch must use `defaultTargetPlatform`, not
-  // `dart:io`'s `Platform`. Importing dart:io makes the file uncompilable on
-  // Flutter web — which is why viewer_page.dart was moved off it in this very
-  // repo. A setup guide teaching the pattern the codebase just abandoned is
-  // drift with extra steps.
-  it.each(["3d", "ar"] as const)(
-    "branches on defaultTargetPlatform, never dart:io, in the Flutter %s guide",
-    (type: SetupType) => {
-      const result = getPlatformSetup("flutter", type);
-      expect(result).not.toContain("import 'dart:io'");
-      expect(result).not.toContain("Platform.isIOS");
-    }
-  );
-
   it.each(["3d", "ar"] as const)(
     "never enables the unbridged depthOcclusion prop in the RN %s guide",
     (type: SetupType) => {

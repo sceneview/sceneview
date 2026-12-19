@@ -798,9 +798,12 @@ body .masthead .nav-toggle{display:none;}
 .app-context{max-width:var(--grid);margin:var(--space-24) auto;padding-inline:var(--gutter);font:var(--web-small);color:var(--text-dim);}
 .app-context a,.app-destinations a{color:var(--text);text-decoration:underline;text-underline-offset:.18em;}
 .sdk-home .app-grid:not([data-apps]),[data-built-apps].app-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
-#commercial-support>.work-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:var(--space-12);}
-#commercial-support .work-list .card{align-content:start;}
-#commercial-support .card p{max-width:none;}
+#commercial-support>.work-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:var(--space-16);}
+#for-teams>.work-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:var(--space-16);}
+#commercial-support .work-list .card,#for-teams .work-list .card{display:flex;flex-direction:column;align-content:start;}
+#commercial-support .work-list .card>.btn,#for-teams .work-list .card>.btn{margin-top:auto;align-self:flex-start;}
+#commercial-support .card p,#for-teams .card p{max-width:none;}
+@media(max-width:900px){#for-teams>.work-list{grid-template-columns:minmax(0,1fr);}}
 [data-oc-tiers] .btn{width:fit-content;justify-self:start;align-self:start;}
 .faq-item,.faq-list details{background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-card);padding:var(--space-16);margin-block:var(--space-12);}
 .faq-item summary,.faq-list summary{cursor:pointer;font:var(--web-headline);}

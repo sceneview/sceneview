@@ -18,6 +18,6 @@
     <string name="recording_share_chooser">Partager l’enregistrement AR</string>
     <string name="measure_share_dimensions">Partager les dimensions de l’objet</string>
     <string name="measure_share_failed">Impossible de partager le fichier JSON. Réessayez.</string>
-    <string name="measure_depth_unavailable">Profondeur indisponible. Saisissez la dimension avec Modifier mm.</string>
+    <string name="measure_depth_unavailable">Profondeur indisponible. Saisissez la dimension avec Modifier.</string>
     <string name="measure_capture_failed">Impossible de mesurer ce point. Restez immobile et réessayez.</string>
 </resources>

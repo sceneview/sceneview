@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -92,9 +94,8 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.toAabb
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
-private val productSubject = DemoSubjects.materialVariants.first()
+private val productSubject = DemoSubjects.productPage
 internal val ProductPageProfile = CinematicCameraProfile.HeroProduct
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -118,10 +119,10 @@ fun ProductPageDemo(onBack: () -> Unit) {
         if (motion) ProductPageProfile
         else ProductPageProfile.copy(secondsPerRevolution = Float.POSITIVE_INFINITY, elevationBobDegrees = 0f)
     }
-    val cmFormat = stringResource(R.string.product_page_cm)
+    val locale = LocalLocale.current.platformLocale
     val productName = stringResource(R.string.product_page_name)
-    val centimetres: (Float) -> String = remember(cmFormat) {
-        { metres -> String.format(java.util.Locale.getDefault(), cmFormat, (metres * 100).roundToInt()) }
+    val length: (Float) -> String = remember(locale) {
+        { metres -> formatMeasureLength(metres, locale) }
     }
     Scaffold(topBar = {
         TopAppBar(
@@ -153,12 +154,12 @@ fun ProductPageDemo(onBack: () -> Unit) {
                 // CinematicHero has no initial azimuth/target API. A demo-owned SceneView uses
                 // its public camera API to park at three quarters and centre above the fade.
                 ProductPageDimensionsHero(listState, heroHeight, ground, dimensions) {
-                    ProductPageHero(variant, true, centimetres, dimensions.labelScale) { modelState = it }
+                    ProductPageHero(variant, true, length, dimensions.labelScale) { modelState = it }
                 }
             } else {
                 CinematicHero(listState = listState, height = heroHeight, profile = profile, contentRadius = radius,
                     backdrop = Brush.verticalGradient(listOf(ground, ground))) {
-                    ProductPageHero(variant, false, centimetres, 1.25f) { modelState = it }
+                    ProductPageHero(variant, false, length, 1.25f) { modelState = it }
                 }
             }
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
@@ -177,7 +178,7 @@ fun ProductPageDemo(onBack: () -> Unit) {
                         },
                         measurements = size?.let {
                             stringResource(R.string.product_page_measurements,
-                                centimetres(it.x), centimetres(it.y), centimetres(it.z))
+                                length(it.x), length(it.y), length(it.z))
                         },
                         ready = instance != null,
                         loadFailed = modelState is ModelLoadState.Failed,
@@ -320,7 +321,8 @@ internal fun ProductPageDetails(
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(SceneViewTokens.Space.md), verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
                 Text(stringResource(R.string.product_page_size), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.product_page_size_note), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.product_page_size_note,
+                    formatMeasureLength(productSubject.realSizeMetres, LocalLocale.current.platformLocale)), style = MaterialTheme.typography.bodyMedium)
                 measurements?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween) {

@@ -11,8 +11,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import com.google.ar.core.Plane
 import com.google.ar.core.Pose
 import com.google.ar.core.TrackingState
+import io.github.sceneview.NodeScope
 import io.github.sceneview.SceneScope
 import io.github.sceneview.ar.AutoPlacementModel
+import io.github.sceneview.ar.AutoPlacementResult
 import io.github.sceneview.ar.PlacementSize
 import io.github.sceneview.ar.ARSceneScope
 import io.github.sceneview.demo.demos.internal.ArPlacement
@@ -30,7 +32,8 @@ import io.github.sceneview.node.Node as NodeImpl
 /** Canonical app adapter for the SDK's grounded, surface-constrained model hierarchy. */
 @Composable
 internal fun ARSceneScope.PlacedModelNode(
-    placed: PlacedModel,
+    placement: AutoPlacementResult,
+    spec: PlacementSpec,
     modelInstance: ModelInstance?,
     controller: io.github.sceneview.ar.AutoPlacementState,
     onScaleChanged: (Int, Boolean, Boolean) -> Unit,
@@ -38,17 +41,17 @@ internal fun ARSceneScope.PlacedModelNode(
 ) {
     modelInstance?.let {
         AutoPlacementModel(
-            placement = placed.placement,
+            placement = placement,
             state = controller,
             modelInstance = it,
             // A measured file arrives at its authored size, untouched; a catalogue row is a
             // preview fitted into its nominal size.
-            size = if (placed.spec.sizeIsMeasured) {
+            size = if (spec.sizeIsMeasured) {
                 PlacementSize.RealWorld
             } else {
-                PlacementSize.FitInto(placed.spec.realWorldSizeMeters)
+                PlacementSize.FitInto(spec.realWorldSizeMeters)
             },
-            assetRotation = DemoMath.placementRotationFor(placed.spec.assetLocation),
+            assetRotation = DemoMath.placementRotationFor(spec.assetLocation),
             onInvalidMove = onDragOffSurface,
             onScaleChanged = onScaleChanged,
         )
@@ -98,6 +101,7 @@ internal fun ARSceneScope.PlacedModelNode(
  * @param applyContent imperative configuration for the **model** node, applied after its
  *   role's flags so a caller can add a custom `onScale` or capture the node, but late
  *   enough that overriding `isRotationEditable` here would be visible as exactly that.
+ * @param content children that follow the model's fit and pinch scale in its authored frame.
  */
 @Composable
 internal fun SceneScope.PivotedModelNode(
@@ -113,6 +117,7 @@ internal fun SceneScope.PivotedModelNode(
     isVisible: Boolean = true,
     applyPivot: NodeImpl.() -> Unit = {},
     applyContent: ModelNodeImpl.() -> Unit = {},
+    content: (@Composable NodeScope.() -> Unit)? = null,
 ) {
     val pivotRole = PlacementHierarchy.pivot()
     val contentRole = PlacementHierarchy.content(assetRotation)
@@ -143,6 +148,7 @@ internal fun SceneScope.PivotedModelNode(
                 isScaleEditable = contentRole.isScaleEditable
                 applyContent()
             },
+            content = content,
         )
     }
 }

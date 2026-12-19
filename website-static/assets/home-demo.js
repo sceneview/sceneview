@@ -49,11 +49,17 @@
     if (!viewer || !(canvas.clientWidth > 0) || !(canvas.clientHeight > 0)) return;
     const aspect = canvas.clientWidth / canvas.clientHeight;
     const radius = 2.4 / Math.min(1, aspect);
+    // Keep the eye between a little under the model and about 37° above it. Without a ceiling a quick
+    // upward drag (plus its inertia) lifts the camera several radii up: the view looks straight down
+    // from far away, and the next model inherits that pose (a fox seen as a thin stripe).
+    viewer.setOrbitLimits({minHeight: -0.25 * radius, maxHeight: 0.75 * radius});
     viewer.setCameraOrbit({target: [0, 0, 0], radius, height: 0.6});
   }
   async function load() {
     const request = ++generation, selected = choice.value;
     model?.remove(); model = undefined; baseBox = undefined;
+    // Each model opens on the same framing, whatever the visitor did to the previous one.
+    fit();
     slot.classList.remove('scene-live');
     status.textContent = 'Loading the selected model…';
     try {

@@ -40,6 +40,16 @@ body:
     validations:
       required: true
 
+  - type: dropdown
+    id: production
+    attributes:
+      label: Does this block an app that is in production?
+      options:
+        - "No"
+        - "Yes"
+    validations:
+      required: false
+
   - type: input
     id: version
     attributes:

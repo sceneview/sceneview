@@ -322,6 +322,12 @@ else
   echo "[ar-replay-qa] corpus: none — replaying the bundled recording"
 fi
 EXTRA_ARGS=()
+if [[ "${AR_OVERLAY_PAUSE:-0}" == 1 ]]; then
+  # The shell cannot write Android/data on API 30. Instrumentation streams the
+  # staged file into the app's replay directory on the ar-image shard only.
+  "$ADB" -s "$SERIAL" push overlay-fixture/overlay.mp4 /data/local/tmp/ar-overlay.mp4
+  EXTRA_ARGS+=(-e ar_overlay_pause true)
+fi
 [[ -n "$DEMOS" ]] && EXTRA_ARGS+=(-e ar_demos "$DEMOS")
 [[ "$HIDE_MODELS" -eq 1 ]] && EXTRA_ARGS+=(-e ar_hide_models true)
 # AR_FINAL_HOLD_MS: each demo keeps replaying that long after grading, then its last image is
@@ -510,7 +516,7 @@ with open(local_summary, "w") as f:
     json.dump(merged, f, indent=2)
 
 # A shard that produced NO summary leaves its demos entirely unaccounted —
-# neither planned nor verdict'd. That absence must never grade as a pass
+# neither planned nor graded. That absence must never grade as a pass
 # (#2643 review ERROR 1: the #2620 original sin recurring at shard level).
 if missing_shards:
     print("shardloss")

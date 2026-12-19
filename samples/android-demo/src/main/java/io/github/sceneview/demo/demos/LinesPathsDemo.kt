@@ -1,6 +1,10 @@
 package io.github.sceneview.demo.demos
 
 
+import kotlin.math.roundToInt
+import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -50,7 +54,6 @@ import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.ui.LabeledSlider
-import kotlin.math.roundToInt
 
 /** One full lap of the marker around the route, in nanoseconds. */
 private const val LAP_DURATION_NANOS = 9_000_000_000.0
@@ -164,6 +167,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
 
     val route = remember(curve) { LinesPathsScene.route(curve) }
     val routeLength = remember(route) { LinesPathsScene.totalLength(route, closed = true) }
+    val locale = LocalLocale.current.platformLocale
     val strokeRadius = LinesPathsScene.strokeRadius(strokeMillimetres)
 
     // Marker position and the trail behind it, both by arc length so the speed is constant.
@@ -216,7 +220,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
             ),
             DockItem(
                 icon = if (animating) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                label = stringResource(R.string.demo_materials_animate),
+                label = stringResource(R.string.demo_geometry_animate),
                 onClick = { animating = !animating },
                 selected = animating,
             ),
@@ -245,8 +249,12 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                 value = strokeMillimetres,
                 onValueChange = { strokeMillimetres = it },
                 valueRange = LinesPathsScene.MIN_STROKE_MM..LinesPathsScene.MAX_STROKE_MM,
-                decimals = 0,
-                unit = "mm",
+                valueText = when (MeasureUnitSystem.forLocale(locale)) {
+                    MeasureUnitSystem.Metric -> "${strokeMillimetres.roundToInt()} mm"
+                    MeasureUnitSystem.Imperial -> formatMeasureLength(
+                        strokeMillimetres / 1000f, MeasureUnitSystem.Imperial, locale, millimeterPrecision = true,
+                    )
+                },
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -273,7 +281,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.demo_materials_animate), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.demo_geometry_animate), style = MaterialTheme.typography.bodyLarge)
                 Switch(checked = animating, onCheckedChange = null)
             }
         },

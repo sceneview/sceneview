@@ -107,18 +107,13 @@ fun PlaneDiscoveryHandHint(
 }
 
 /**
- * The phone-with-thumb glyph shared by [PlaneDiscoveryHandHint] and [ARCoachingOverlay], so
- * both onboarding surfaces draw the same device. Height is `1.9 × width`, centred on [center].
- *
- * @param fill optional body fill, drawn under the outline — lets the glyph occlude what it
- *   passes in front of (the coaching overlay's wall).
+ * Draws the phone-with-thumb glyph for [PlaneDiscoveryHandHint], centred on [center].
  */
-internal fun DrawScope.drawCoachPhone(
+private fun DrawScope.drawCoachPhone(
     center: Offset,
     width: Float,
     color: Color,
     stroke: Float,
-    fill: Color? = null,
 ) {
     val height = width * 1.9f
     val phoneRect = Rect(
@@ -126,9 +121,6 @@ internal fun DrawScope.drawCoachPhone(
         size = Size(width, height),
     )
     val corner = CornerRadius(width * 0.13f)
-    if (fill != null) {
-        drawRoundRect(color = fill, topLeft = phoneRect.topLeft, size = phoneRect.size, cornerRadius = corner)
-    }
     // Body.
     drawRoundRect(
         color = color,
