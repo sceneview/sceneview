@@ -68,10 +68,10 @@ import java.util.regex.Pattern
  * - [ARReplayCheck.MODEL_COVERAGE]: the visible models' projected bounds cover a sane share of
  *   the screen — neither nothing (hidden, culled, off screen) nor everything (the camera inside
  *   a model scaled far too large: the "giant invisible model" defect);
- * - `MODEL_DRAWN`: once the recording is over and the camera image is still, hiding the model
- *   changes the picture inside the model's bounds, and those pixels are not black. Reported but
- *   not graded when the model is off screen, or when ARCore's own depth puts the room in front
- *   of it in an occlusion demo ([ReplayModelDrawn]).
+ * - `MODEL_DRAWN`: on a held camera image, hiding the model changes the picture inside the
+ *   model's bounds, and those pixels are not black. Reported but not graded when no frame must
+ *   show the model: it stays off screen, or ARCore's own depth puts the room in front of it in
+ *   an occlusion demo ([ReplayModelSight.excuse]).
  * - `OVERLAY_PAUSE` (#4493): an additional AR Image replay counts black surface samples under
  *   ten translucent activities and for three seconds after each return. AR Fog now routes to
  *   Lighting. AR Image has no plane overlay and shows no model without its reference marker.
@@ -367,13 +367,16 @@ class ARReplayHarnessTest {
         val overlay = if (item.overlay && verdict == VERDICT_REPLAYED && cameraProbe != null) {
             ReplayOverlayCheck(cameraProbe).run()
         } else null
-        val final = if (!item.overlay && finalHoldMillis > 0 && shot != null && verdict != VERDICT_SKIPPED) {
-            captureFinalImage(item.key, item.captureKey, probe)
+        // While the recording still plays: the model was just in view.
+        val drawn = if (verdict == VERDICT_REPLAYED && ARReplayCheck.MODEL_COVERAGE in checks &&
+            !hideModels && cameraProbe != null
+        ) {
+            proveModelDrawn(item, cameraProbe)
         } else {
             null
         }
-        val drawn = if (final != null && ARReplayCheck.MODEL_COVERAGE in checks && !hideModels && cameraProbe != null) {
-            proveModelDrawn(item, cameraProbe)
+        val final = if (!item.overlay && finalHoldMillis > 0 && shot != null && verdict != VERDICT_SKIPPED) {
+            captureFinalImage(item.key, item.captureKey, probe)
         } else {
             null
         }
@@ -446,41 +449,48 @@ class ARReplayHarnessTest {
         return final
     }
 
-    /** Hides the model once the recording is over, and compares the pictures before and after. */
+    /**
+     * Freezes the camera image on a frame that must show the model, and compares the screen with
+     * the model and without it. Leaves the demo as it was.
+     */
     private fun proveModelDrawn(item: ReplayItem, probe: ReplayCameraProbe): ReplayModelDrawn {
-        fun waitFor(millis: Long, condition: () -> Boolean): Boolean {
-            val deadline = SystemClock.uptimeMillis() + millis
-            while (!condition()) {
-                if (SystemClock.uptimeMillis() >= deadline || !isDemoProcessAlive()) return false
+        val occludes = item.demoId in OCCLUSION_DEMOS
+        probe.holdWhen = { it.excuse(occludes) == null }
+        try {
+            val deadline = SystemClock.uptimeMillis() + MODEL_IN_SIGHT_WAIT_MILLIS
+            while (!probe.held) {
+                if (SystemClock.uptimeMillis() >= deadline || !isDemoProcessAlive()) {
+                    val sight = probe.modelSight
+                    return ReplayModelDrawn.ungraded(sight?.excuse(occludes) ?: "no tracked model", sight)
+                }
                 SystemClock.sleep(POLL_MILLIS)
             }
-            return true
+            val sight = probe.modelSight
+            val model = sight?.model ?: return ReplayModelDrawn.ungraded("no tracked model")
+            SystemClock.sleep(HELD_SETTLE_MILLIS)
+            val with = takeScreenshot() ?: return ReplayModelDrawn.ungraded("no screenshot", sight)
+            val without = try {
+                onMain { model.isVisible = false }
+                SystemClock.sleep(HELD_SETTLE_MILLIS)
+                takeScreenshot()
+            } finally {
+                onMain { if (!model.isModelDestroyed) model.isVisible = true }
+            }
+            val drawn = if (without == null) {
+                ReplayModelDrawn.ungraded("no screenshot", sight)
+            } else {
+                ReplayModelDrawn.grade(sight, with.pixels, without.pixels, with.width, with.height)
+            }
+            saveScreenshot("${item.captureKey}-with-model", with.bitmap)
+            without?.let { saveScreenshot("${item.captureKey}-without-model", it.bitmap) }
+            return drawn
+        } finally {
+            probe.holdWhen = null
         }
-        if (!waitFor(PLAYBACK_END_WAIT_MILLIS) { probe.playbackFinished }) {
-            return ReplayModelDrawn.ungraded("the recording did not end")
-        }
-        SystemClock.sleep(STILL_SETTLE_MILLIS)
-        probe.modelSightRequested = true
-        if (!waitFor(STILL_WAIT_MILLIS) { !probe.modelSightRequested }) {
-            return ReplayModelDrawn.ungraded("no frame after the recording ended")
-        }
-        val sight = probe.modelSight ?: return ReplayModelDrawn.ungraded("no tracked model when the recording ended")
-        val with = takeScreenshot() ?: return ReplayModelDrawn.ungraded("no screenshot")
-        probe.replay.hideModels = true
-        val hidden = waitFor(STILL_WAIT_MILLIS) { probe.replay.observe().visibleModels == 0 }
-        SystemClock.sleep(STILL_SETTLE_MILLIS)
-        val without = takeScreenshot().takeIf { hidden }
-        val drawn = if (without == null) {
-            ReplayModelDrawn.ungraded("the model could not be hidden")
-        } else {
-            ReplayModelDrawn.grade(
-                sight, item.demoId in OCCLUSION_DEMOS, with.pixels, without.pixels, with.width, with.height,
-            )
-        }
-        saveScreenshot("${item.captureKey}-with-model", with.bitmap)
-        without?.let { saveScreenshot("${item.captureKey}-without-model", it.bitmap) }
-        return drawn.copy(sight = sight)
     }
+
+    private fun onMain(action: () -> Unit) =
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(action)
 
     /**
      * The probe the new launch installed — the app's own marker that it took the intent — or
@@ -842,10 +852,10 @@ class ARReplayHarnessTest {
 
         /** The demos that hide their model behind real surfaces (and people). */
         private val OCCLUSION_DEMOS = setOf("ar-depth-occlusion", "ar-people-occlusion")
-        private const val PLAYBACK_END_WAIT_MILLIS = 90_000L
-        private const val STILL_WAIT_MILLIS = 15_000L
+        /** Long enough for the rest of the 18 s recording, which ends on its last image. */
+        private const val MODEL_IN_SIGHT_WAIT_MILLIS = 40_000L
         /** Two frames at the 1 fps a loaded CI emulator can drop to. */
-        private const val STILL_SETTLE_MILLIS = 2_000L
+        private const val HELD_SETTLE_MILLIS = 2_000L
 
         /**
          * Grade plane detection independently of automatic placement. AutoPlacementScene

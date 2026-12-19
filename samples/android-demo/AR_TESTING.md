@@ -66,7 +66,7 @@ The probe measures, per frame. The harness then takes a screenshot and grades.
 | `PLANE` | frame of the first tracked plane | ≤ 300 | plane detection broken |
 | `ANCHOR` | anchors in `TRACKING`, including estimated placements | ≥ 1 | placement broken |
 | `MODEL_COVERAGE` | screen share of the visible models' projected bounds | 0.2 % – 85 % | model hidden, culled or off screen; model giant (camera inside it) |
-| `MODEL_DRAWN` | share of the model's bounds that changes when the model is hidden, on the still image the recording ends on, and the luma of those pixels | ≥ 3 %, luma ≥ 0.05 | model tracked but not drawn; black model |
+| `MODEL_DRAWN` | on a held camera image: share of the model's bounds that changes when the model is hidden, and the luma of those pixels | ≥ 3 %, luma ≥ 0.05 | model tracked but not drawn; black model |
 
 Each demo gets the checks it can pass (`ARReplayHarnessTest.CHECKS`):
 
@@ -93,11 +93,13 @@ reusable by any app that provides its own probe.
 Coverage is the projected **bounding box**, an upper bound and not a pixel mask. A model
 inside its box but transparent still counts as covering. `MODEL_DRAWN` is the pixel proof.
 
-`MODEL_DRAWN` is reported as `modelDrawn` and not graded when it cannot say anything: the
-model is off screen or under a card when the recording ends, or, in the two occlusion demos,
-ARCore's own depth puts the room in front of the model. The last case is usual on the CI
-emulator: ARCore's depth image there can put a whole room at about 1 m, where a phone
-replaying the same clip measures 1 to 4 m, so occlusion rightly hides a model placed at 2 m.
+The harness freezes the camera image on the first frame that must show the model, takes one
+picture, hides the model and takes another (`<demo>-attempt1-with-model.png` and
+`-without-model.png`). If no such frame comes, `modelDrawn` says why and is not graded: the
+model stayed off screen or under a card, or, in the two occlusion demos, ARCore's own depth
+put the room in front of the model. ARCore estimates depth from motion, so the CI emulator,
+which replays a few frames a second, can measure a whole room at about 1 m and hide a model
+placed at 2 m. A phone replaying the same clip shows it.
 
 ### Verdicts
 

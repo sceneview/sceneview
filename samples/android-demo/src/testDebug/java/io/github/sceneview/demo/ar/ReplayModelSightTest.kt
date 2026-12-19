@@ -19,48 +19,40 @@ class ReplayModelSightTest {
     }
 
     private fun sight(realMeters: Float? = null, rect: ScreenRect? = bounds, person: Float = 0f) = ReplayModelSight(
-        rect, nearMeters = 2.2f, farMeters = 2.5f,
+        model = null, rect = rect, nearMeters = 2.2f, farMeters = 2.5f,
         realMeters = realMeters?.let { d -> FloatArray(64) { d } } ?: FloatArray(0),
         personFraction = person,
     )
 
-    private fun grade(sight: ReplayModelSight, with: IntArray, occludes: Boolean = true) =
-        ReplayModelDrawn.grade(sight, occludes, with, floor, width, height)
+    private fun grade(with: IntArray) = ReplayModelDrawn.grade(sight(), with, floor, width, height)
 
     @Test
     fun aModelOnScreenPasses() {
-        val drawn = grade(sight(realMeters = 2.6f), picture(0xFF707070.toInt()))
+        val drawn = grade(picture(0xFF707070.toInt()))
         assertTrue(drawn.graded)
         assertFalse(drawn.measured, drawn.failed)
-        // Drawn is drawn, whatever the depth says.
-        assertFalse(grade(sight(realMeters = 1f), picture(0xFF707070.toInt())).failed)
     }
 
     @Test
-    fun aMissingModelFailsWhenNothingHidesIt() {
-        assertTrue(grade(sight(realMeters = 2.6f), floor).failed)
-        assertTrue("no depth hides nothing", grade(sight(realMeters = 0f), floor).failed)
-        assertTrue(grade(sight(), floor).failed)
+    fun aMissingOrBlackModelFails() {
+        assertTrue(grade(floor).failed)
+        assertTrue(grade(picture(0xFF000000.toInt())).failed)
     }
 
     @Test
-    fun aBlackModelFails() {
-        assertTrue(grade(sight(), picture(0xFF000000.toInt())).failed)
+    fun aRoomInFrontOfTheModelExcusesItInAnOcclusionDemoOnly() {
+        val excuse = sight(realMeters = 1.1f).excuse(occludes = true)!!
+        assertTrue(excuse, "1.10 m" in excuse && "2.20 m" in excuse)
+        assertNull(sight(realMeters = 1.1f).excuse(occludes = false))
+        assertNull("the room is behind the model", sight(realMeters = 2.6f).excuse(occludes = true))
+        assertNull("no depth hides nothing", sight(realMeters = 0f).excuse(occludes = true))
+        assertNull("no depth image", sight().excuse(occludes = true))
+        assertTrue(sight(realMeters = 2.6f, person = 0.1f).excuse(occludes = true) != null)
     }
 
     @Test
-    fun aModelTheDepthPutsBehindTheRoomIsNotGradedInAnOcclusionDemoOnly() {
-        val hidden = grade(sight(realMeters = 1.1f), floor)
-        assertFalse(hidden.graded)
-        assertFalse(hidden.failed)
-        assertTrue(hidden.measured, "1.10 m" in hidden.measured && "2.20 m" in hidden.measured)
-        assertTrue(grade(sight(realMeters = 1.1f), floor, occludes = false).failed)
-        assertFalse(grade(sight(realMeters = 2.6f, person = 0.1f), floor).graded)
-    }
-
-    @Test
-    fun aModelOffScreenOrUnderTheBarsIsNotGraded() {
-        assertFalse(grade(sight(rect = null), floor).graded)
+    fun aModelOffScreenOrUnderTheBarsIsExcused() {
+        assertTrue(sight(rect = null).excuse(occludes = false) != null)
         assertNull(ReplayModelSight.clearOfBars(ScreenRect(0.4f, 0.1f, 0.6f, 0.25f)))
         assertEquals(bounds, ReplayModelSight.clearOfBars(bounds))
     }

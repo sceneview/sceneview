@@ -198,13 +198,13 @@ class ARCore(
     /** Releases SDK-owned session objects on the main thread, before native close begins. */
     internal var onSessionClosing: ((ARSession) -> Unit)? = null
 
-    /** Updates only the native session, outside the host's per-frame callbacks. */
+    /**
+     * Updates only the native session, outside the host's per-frame callbacks. No update and no
+     * frame when [beforeUpdate] returns `false`.
+     */
     @MainThread
-    internal fun updateSessionOrNull(beforeUpdate: () -> Unit = {}): Frame? = try {
-        session?.let {
-            beforeUpdate()
-            it.updateOrNull()
-        }
+    internal fun updateSessionOrNull(beforeUpdate: () -> Boolean = { true }): Frame? = try {
+        session?.takeIf { beforeUpdate() }?.updateOrNull()
     } catch (exception: FatalException) {
         // A fatal native session cannot recover on the next frame (#4501). Close it before
         // notifying the host, so even a throwing callback cannot leave the retry loop running.
