@@ -85,8 +85,7 @@ export interface ScaleReport {
 }
 
 export type NormalizeResult =
-  | { ok: true; glb: Uint8Array; scale: ScaleReport }
-  | { ok: false; message: string };
+  { ok: true; glb: Uint8Array; scale: ScaleReport } | { ok: false; message: string };
 
 function round(v: number): number {
   return Math.round(v * 1e6) / 1e6;
