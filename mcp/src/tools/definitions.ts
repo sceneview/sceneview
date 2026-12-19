@@ -869,7 +869,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "analyze_project",
     description:
-      "Scans a local SceneView or Sceneform project for its platform, SceneView version, available updates and known anti-patterns. Estimates migration size to SceneView 4.x from legacy Gradle dependencies, Sceneform imports, deprecated 2.x APIs and .sfa/.sfb assets. Reads up to 30 files and 500 KB locally. Never writes to disk or uploads project data.",
+      "Scans a local SceneView or Sceneform project for its platform, SceneView version, available updates and known anti-patterns. Reads build scripts and version catalogs. Says which SceneView, Sceneform and Android Gradle Plugin versions break Google Play's 16 KB page rule, with the free upgrade when there is one. Estimates migration size to SceneView 4.x from legacy Gradle dependencies, Sceneform imports, deprecated 2.x APIs and .sfa/.sfb assets. Reads up to 30 files and 500 KB locally. Never writes to disk or uploads project data.",
     inputSchema: {
       type: "object",
       properties: {
