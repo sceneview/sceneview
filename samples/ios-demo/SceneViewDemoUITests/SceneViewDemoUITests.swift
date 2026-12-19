@@ -78,11 +78,9 @@ final class SceneViewDemoUITests: XCTestCase {
     }
 
     @MainActor
-    private func selectTab(_ title: String, in tabBar: XCUIElement) -> Bool {
+    private func selectTab(_ title: String, in tabBar: XCUIElement, taps: Int) -> Bool {
         let button = tabBar.buttons[title]
-        // Tap even the default Showcase tab. A launch overlay may consume
-        // the first tap, so check readiness again before retrying.
-        for _ in 0..<2 {
+        for _ in 0..<taps {
             guard button.waitForExistence(timeout: 30) else {
                 XCTFail("the \(title) tab is missing")
                 return false
@@ -94,7 +92,7 @@ final class SceneViewDemoUITests: XCTestCase {
             button.tap()
             if wait(for: button, "selected == true", timeout: 30) { return true }
         }
-        XCTFail("the \(title) tab did not become selected after two taps")
+        XCTFail("the \(title) tab did not become selected after \(taps) tap(s)")
         return false
     }
 
@@ -117,7 +115,10 @@ final class SceneViewDemoUITests: XCTestCase {
         // Avoid repeatedly enumerating the accessibility tree by index while
         // the 3D stage starts up.
         for (i, title) in Self.tabTitles.enumerated() {
-            guard selectTab(title, in: tabBar) else { continue }
+            // Tap even the default Showcase tab. A launch overlay may consume that
+            // first tap, so it gets a second one. No other tab does: needing two
+            // means the app froze, which a second tap hid on AR View (#5328).
+            guard selectTab(title, in: tabBar, taps: i == 0 ? 2 : 1) else { continue }
             if title == "About" {
                 // The in-app tips must stay reachable under About's identity block.
                 XCTAssertTrue(app.descendants(matching: .any)["about-support"].waitForExistence(timeout: 10),
