@@ -63,6 +63,14 @@ jetpackXrCompose = "1.0.0-rc01"
 # (it fixes the 1.77 Java ShadowOptions regression, google/filament#10565, and
 # 1.78 changes TransformManager instance stability — audit Node's cached
 # transform instances then).
+# Before moving to 1.81.0 or later, change how SceneView releases swap chains. From 1.81.0
+# on (still true in 1.82.0, on Maven Central since 2026-12-15), Filament's
+# Engine.destroySwapChain() waits for the driver thread with no time limit
+# (google/filament#10812). SceneView calls it on the main thread at every screen
+# exit, so the bump alone would bring the #3799 ANR back. The same change fixes the
+# native window leak of #5307, so the bump is wanted: google/filament#10948 (open)
+# adds a release that does not wait. SwapChainDestroyContractTest fails on 1.81.0
+# and later; replace it in the change that handles this.
 # Session #800 / #961 track future Filament bumps with the same paired-update
 # guarantee.
 filament = "1.77.3"
