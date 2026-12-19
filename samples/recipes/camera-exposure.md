@@ -10,11 +10,11 @@ On some devices the AR camera preview looks overexposed (white / blown-out) or u
 compared to the device's native camera app. `ARSceneView(cameraExposure = ...)` overrides the
 renderer-side exposure of the whole AR frame.
 
-> ⚠️ **Semantics (Android, #1179):** `cameraExposure` is Filament's **absolute exposure
+> ⚠️ **Semantics:** `cameraExposure` is Filament's **absolute exposure
 > scale** (the single-`Float` `setExposure` overload — `1.0 ≈ ISO 100 ≈ EV 0`). It is **NOT a
 > signed EV-stop bias**: a negative value clamps to zero and renders a **fully black frame**.
-> Realistic range is roughly `0.05`–`16`. The iOS `ARSceneView(cameraExposure:)` is a
-> different mechanism (EV-stop post-process) — never copy values across platforms.
+> Realistic range is roughly `0.05`–`16`
+> ([#1179](https://github.com/sceneview/sceneview/issues/1179)).
 
 ## Android (Kotlin + Jetpack Compose)
 
@@ -70,6 +70,11 @@ fun ARWithAdjustableExposure() {
 For a fixed override without a slider, pass a constant such as `cameraExposure = 2.0f`
 (brighten) or `cameraExposure = 0.5f` (darken) directly to `ARSceneView`.
 
+## iOS (Swift + SwiftUI)
+
+`ARSceneView(cameraExposure:)` is a different mechanism: an EV-stop post-process. Never copy
+values across platforms.
+
 ## Key concepts
 
 | Concept | Detail |
@@ -80,7 +85,7 @@ For a fixed override without a slider, pass a constant such as `cameraExposure =
 | `1.0f` | Reference exposure |
 | Values `> 1.0` | Brighter preview (e.g. `2.0f`, `4.0f`) |
 | Values in `(0, 1)` | Darker preview (e.g. `0.5f`, `0.25f`) |
-| Negative values | ⛔ Clamp to zero → fully black framebuffer (#1179) — never use |
+| Negative values | ⛔ Clamp to zero → fully black framebuffer — never use |
 | Realistic range | ~`0.05`–`16` |
 
 ## When to use this

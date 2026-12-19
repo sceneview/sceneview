@@ -4,9 +4,10 @@
  * (the single source of truth) and inject it between markers in:
  *   - agents/sceneview/references/recipes.md
  *   - llms.txt
+ * and the recipe pages of the site (see tools/recipe-pages.mjs).
  *
  * Usage:
- *   node tools/generate-recipes-index.mjs          # update both files in place
+ *   node tools/generate-recipes-index.mjs          # update the index and the pages
  *   node tools/generate-recipes-index.mjs --check  # exit non-zero on drift (CI)
  *
  * Pure Node, zero dependencies.
@@ -15,6 +16,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { syncRecipePages } from './recipe-pages.mjs';
 
 export const START_MARKER = '<!-- recipes-index:start -->';
 export const END_MARKER = '<!-- recipes-index:end -->';
@@ -161,12 +163,15 @@ function main(argv) {
   const scriptDir = dirname(fileURLToPath(import.meta.url));
   const repoRoot = resolve(scriptDir, '..');
   const { recipes, drifted, updated } = syncRecipesIndex({ repoRoot, check });
+  const site = syncRecipePages({ repoRoot, recipes, check });
+  drifted.push(...site.drifted);
+  if (!check) updated.push(...site.drifted);
 
   if (check) {
     if (drifted.length > 0) {
       for (const file of drifted) {
         console.error(
-          `::error::${file} recipes index is out of date with samples/recipes/*.md`,
+          `::error::${file} is out of date with samples/recipes/*.md`,
         );
       }
       console.error(
@@ -175,7 +180,7 @@ function main(argv) {
       process.exit(1);
     }
     console.log(
-      `Recipes index up to date (${recipes.length} recipes across ${DEFAULT_TARGETS.length} files).`,
+      `Recipes index up to date (${recipes.length} recipes across ${DEFAULT_TARGETS.length} files), and ${site.pages} pages of the site.`,
     );
     return;
   }

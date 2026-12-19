@@ -47,6 +47,9 @@ def on_page_context(context, page, config, **kwargs):
     # theme's "Edit this page" link would open docs/docs/contributing.md, which is not in the repo.
     if page.file.src_uri == "contributing.md":
         page.edit_url = "https://github.com/sceneview/sceneview/edit/main/CONTRIBUTING.md"
+    # A page generated from samples/recipes/ (tools/recipe-pages.mjs) is edited there.
+    if page.meta.get("recipe"):
+        page.edit_url = f'https://github.com/sceneview/sceneview/edit/main/{page.meta["recipe"]}'
     return context
 
 
