@@ -44,8 +44,8 @@ class SwapChainDestroyContractTest {
     }
 
     /** The native method as Filament 1.81.0 to 1.82.0 declare it. */
-    @Suppress("unused", "UNUSED_PARAMETER")
+    @Suppress("unused")
     private class WaitingEngine {
-        fun nDestroySwapChain(engine: Long, swapChain: Long, releaseNativeWindow: Boolean) = true
+        external fun nDestroySwapChain(engine: Long, swapChain: Long, releaseNativeWindow: Boolean): Boolean
     }
 }
