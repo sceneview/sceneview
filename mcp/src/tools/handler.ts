@@ -48,6 +48,7 @@ import {
 } from "../extra-guides.js";
 import { runGenerate3dModel } from "../generate-model-tool.js";
 import { formatGeneratedScene, generateScene } from "../generate-scene.js";
+import { API_SURFACE } from "../generated/api-surface.js";
 import { LLMS_TXT } from "../generated/llms-txt.js";
 import { IOS_NODE_TYPE_COUNT, LATEST_SCENEVIEW_RELEASE } from "../generated/version.js";
 import {
@@ -59,6 +60,7 @@ import {
 import { formatMigrationResult, migrateCode } from "../migrate-code.js";
 import { MIGRATION_GUIDE } from "../migration.js";
 import {
+  androidSections,
   currentName,
   findMentions,
   findNodeSection,
@@ -76,11 +78,13 @@ import { getSample, SAMPLE_IDS, SAMPLES } from "../samples.js";
 import { formatSearchResults, searchModels } from "../search-models.js";
 import { buildSpatialAnswerSpec, spatialAnswerUrl } from "../spatial-answer-link.js";
 import {
-  classesWithMember,
   didYouMean,
   importsOf,
   isScopeMember,
   knownTypeNames,
+  namesWith,
+  publicNames,
+  signaturesOf,
 } from "../symbols.js";
 import { formatValidationReport, validateCode } from "../validator.js";
 import { WEB_SETUP } from "../web-setup.js";
@@ -102,6 +106,8 @@ function withDisclaimer<T extends ToolTextContent>(content: T[]): T[] {
 
 /** Raw API docs markdown — exported for the `sceneview://api` resource. */
 export const API_DOCS = LLMS_TXT;
+
+const ANDROID_DOCS = androidSections(API_DOCS);
 
 /** Parsed node-reference sections, shared across `get_node_reference` calls. */
 const NODE_SECTIONS = parseNodeSections(API_DOCS);
@@ -126,25 +132,51 @@ function referenceOf(asked: string): string | undefined {
   if (name !== asked) lines.push(`\`${asked}\` is now \`${name}\`.`, ``);
   const imports = isScopeMember(section?.name ?? name) ? [] : importsOf(section?.name ?? name);
   if (imports.length === 1) lines.push(`Import: \`import ${imports[0]}\``, ``);
+
+  const surface = getApiSurface({ name });
+  const signature = surface.isError ? signaturesOf(name) : surface.content[0].text;
+  const declared = new RegExp(`\\b(?:fun|class|interface|object)\\s[^(\\n]*\\b${name}\\b`);
+  if (signature && !declared.test(section?.content ?? "")) {
+    lines.push("```kotlin", signature, "```", ``);
+  }
   if (section) return [...lines, section.content].join("\n");
 
-  const signature = getApiSurface({ name });
-  const mentions = findMentions(API_DOCS, name);
-  const owners = classesWithMember(name);
-  if (signature.isError && !mentions.length && !imports.length && !owners.length) return undefined;
-  if (!signature.isError) lines.push("```kotlin", signature.content[0].text, "```", ``);
-  else if (!imports.length && owners.length && owners.length <= 5) {
-    lines.push(`Member of ${owners.map((owner) => `\`${owner}\``).join(", ")}.`, ``);
-  }
-  return [...lines, mentions.join("\n\n")].join("\n");
+  const android = findMentions(ANDROID_DOCS, name);
+  const mentions = android.length || signature ? android : findMentions(API_DOCS, name);
+  if (!signature && !mentions.length && !imports.length) return undefined;
+  lines.push(mentions.join("\n\n"));
+  // "record" is a topic, not a declaration.
+  const related = /^[a-z]+$/.test(name) ? relatedNames(name) : "";
+  return [...lines, ...(related ? [``, related] : [])].join("\n");
+}
+
+function relatedNames(word: string): string {
+  const names = namesWith(word).filter((name) => name !== word);
+  return names.length ? `Names with "${word}": ${names.map((n) => `\`${n}\``).join(", ")}.` : "";
 }
 
 /** An agent that asks for a missing name and gets no clear answer writes it anyway. */
 function unknownName(name: string): string {
+  const related = relatedNames(name);
   return [
-    `No reference found for \`${name}\`: SceneView ${LATEST_SCENEVIEW_RELEASE} has no such declaration on Android.${didYouMean(name, knownTypeNames())}`,
-    `If it is not from ARCore, Filament, Compose or your own code, do not write it: it would not compile. Read \`sceneview://api\` for what exists.`,
+    `No reference found for \`${name}\`: SceneView ${LATEST_SCENEVIEW_RELEASE} has no such declaration on Android.${related ? ` ${related}` : didYouMean(name, knownTypeNames())}`,
+    `If it is not from ARCore, Filament, Compose or your own code, do not write it: it would not compile. Call \`get_api_surface\` without a name for what exists.`,
   ].join("\n\n");
+}
+
+/** The types the compact surface leaves out: an agent cannot ask for a name it has never seen. */
+function otherNames(): string {
+  const lines = publicNames()
+    .map(([pkg, names]) => [
+      pkg,
+      names.filter((name) => !new RegExp(`\\b${name}\\b`).test(API_SURFACE)),
+    ])
+    .filter(([, names]) => names.length)
+    .map(([pkg, names]) => `// ${pkg}: ${(names as string[]).join(", ")}`);
+  return [
+    "// Other types, composables and remember functions, by package. Call get_api_surface with one of these names for its signature and members.",
+    ...lines,
+  ].join("\n");
 }
 
 /** The compact surface holds about half of the composables. The reference answers for the others. */
@@ -313,6 +345,9 @@ export async function dispatchTool(
     case "get_api_surface": {
       const surface = getApiSurface(args);
       const name = typeof args?.name === "string" ? args.name.trim() : "";
+      if (!name && !surface.isError && !args?.package) {
+        return { content: [{ type: "text", text: `${surface.content[0].text}\n${otherNames()}` }] };
+      }
       if (!name) return surface;
       if (surface.isError) return outsideSurface(name, args?.package);
       // A signature alone cannot say it.

@@ -167,9 +167,54 @@ describe("get_api_surface", () => {
     expect(content[0].text).toContain("\npackage io.github.sceneview\n");
   });
 
-  it("names the classes of a member", async () => {
+  it("gives the signature of a member, under its class", async () => {
     const { content } = await ask({ name: "playAnimation" });
-    expect(content[0].text).toContain("Member of `io.github.sceneview.node.ModelNode`.");
+    expect(content[0].text).toContain(
+      "// io.github.sceneview.node.ModelNode\nfun playAnimation(animationIndex:Int,"
+    );
+  });
+
+  it("gives the signature of everything public, parameters included", async () => {
+    const text = async (name: string) => (await ask({ name })).content[0].text;
+    expect(await text("addAugmentedImage")).toContain("widthInMeters:Float?=null)");
+    expect(await text("PhotoFormat")).toContain("enum class PhotoFormat { JPEG, PNG }");
+    expect(await text("JPEG")).toContain("enum class PhotoFormat { JPEG, PNG }");
+    expect(await text("updateAnchorPose")).toContain("var updateAnchorPose=true");
+    // A class comes with its members, and a companion says so: it is called on the class.
+    const recorder = await text("ARRecorder");
+    expect(recorder).toContain("  fun start(file:File,");
+    expect(recorder).toContain("  companion fun exportToDownloads(");
+    const bare: string[] = [];
+    for (const name of [...Object.keys(SYMBOLS.topLevel), ...Object.keys(SYMBOLS.classes)]) {
+      const simple = name.slice(name.lastIndexOf(".") + 1);
+      if (!/^[A-Z][a-z]/.test(simple)) continue;
+      const result = await ask({ name: simple });
+      if (
+        !result.isError &&
+        !/\b(?:fun|class|interface|object|typealias|val)\b/.test(result.content[0].text)
+      )
+        bare.push(simple);
+    }
+    expect(bare).toEqual(["Version"]); // Nested in the deprecated PlaneRendererBase.
+  });
+
+  it("does not answer an Android question with the text of another platform", async () => {
+    for (const name of ["ARRecorder", "SceneRecorder", "lastRecording", "takePhoto"]) {
+      const { content } = await ask({ name });
+      expect(content[0].text).not.toMatch(/ReplayKit;|@Published|UIImage|```(?:swift|js|dart)/);
+    }
+  });
+
+  it("answers a topic with the names that hold it", async () => {
+    const { content } = await ask({ name: "record" });
+    expect(content[0].text).toContain('Names with "record": `ARRecorder`, `SceneRecorder`');
+  });
+
+  it("names what the compact surface leaves out when no name is given", async () => {
+    const { content } = await ask({});
+    expect(content[0].text.startsWith(API_SURFACE.trimEnd())).toBe(true);
+    expect(content[0].text).toMatch(/^\/\/ io\.github\.sceneview\.capture: .*\bSceneRecorder\b/m);
+    expect(content[0].text).not.toMatch(/^\/\/ io\.github\.sceneview: .*\bModelNode\b/m);
   });
 
   it("lists the packages when one is wrong", async () => {

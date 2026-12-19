@@ -281,7 +281,9 @@ describe("published Kotlin API surface", () => {
     expect(contents[0].mimeType).toBe("text/x-kotlin");
     if (!("text" in contents[0])) throw new Error("Missing Kotlin text");
     expect(contents[0].text).toMatch(/^\/\/ SceneView v\d+\.\d+\.\d+/);
-    expect(result.content).toEqual([{ type: "text", text: contents[0].text }]);
+    // The tool adds the names that the snapshot leaves out.
+    const [{ text }] = result.content as { text: string }[];
+    expect(text.startsWith(contents[0].text)).toBe(true);
     await client.close();
   });
 });

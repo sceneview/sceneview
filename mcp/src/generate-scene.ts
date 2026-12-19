@@ -111,7 +111,7 @@ const OBJECT_MAPPINGS: ObjectMapping[] = [
     comment: "Box",
   },
   {
-    keywords: ["sphere", "ball", "globe", "orb"],
+    keywords: ["sphere", "ball", "globe", "orb", "planet", "moon"],
     nodeType: "SphereNode",
     geometryType: "sphere",
     defaultScale: 0.5,
@@ -423,9 +423,24 @@ const TEXT_KEYWORDS = ["label", "text", "sign", "title", "name", "caption", "ann
 const LIGHT_KEYWORDS = ["sun", "sunlight", "daylight", "bright", "lit", "sunny", "well-lit"];
 const INDOOR_KEYWORDS = ["room", "indoor", "inside", "interior"];
 const OUTDOOR_KEYWORDS = ["outdoor", "outside", "garden", "park", "street"];
-const AR_KEYWORDS = ["ar", "augmented", "real world", "camera", "place in room", "place on"];
+const AR_KEYWORDS = [
+  "ar",
+  "arcore",
+  "augmented",
+  "real world",
+  "real room",
+  "camera feed",
+  "phone camera",
+  "place in room",
+  "place on",
+];
 const DARK_KEYWORDS = ["night", "dark", "dim", "mood", "candlelight"];
 const ANIMATED_KEYWORDS = ["animated", "spinning", "rotating", "orbiting", "moving", "bouncing"];
+
+/** Whole words only: "ar" is not in "car", nor "text" in "texture". */
+function mentions(text: string, keywords: string[]): boolean {
+  return keywords.some((keyword) => new RegExp(`\\b${keyword}s?\\b`).test(text));
+}
 
 /** One word between the number and the object, "three red cubes", but not the unit of "a 2 m cube". */
 const ADJECTIVE = "(?:(?!(?:[cm]?m|met(?:er|re)s?|x|of|and)\\b)\\w+\\s+)?";
@@ -443,7 +458,7 @@ function parseDescription(description: string): {
   scaleToUnits: number | undefined;
 } {
   const lower = description.toLowerCase();
-  const isAR = AR_KEYWORDS.some((k) => lower.includes(k));
+  const isAR = mentions(lower, AR_KEYWORDS);
   const objects: { mapping: ObjectMapping; count: number }[] = [];
   const requestedScale =
     lower.match(/\bscaletounits\s*=\s*(\d*\.?\d+)f?\b(?!\.\d)/) ??
@@ -508,13 +523,13 @@ function parseDescription(description: string): {
   return {
     objects: unique,
     isAR,
-    isIndoor: INDOOR_KEYWORDS.some((k) => lower.includes(k)),
-    isOutdoor: OUTDOOR_KEYWORDS.some((k) => lower.includes(k)),
-    needsSky: OUTDOOR_KEYWORDS.some((k) => lower.includes(k)) || lower.includes("sky"),
-    isDark: DARK_KEYWORDS.some((k) => lower.includes(k)),
-    hasText: TEXT_KEYWORDS.some((k) => lower.includes(k)),
-    isAnimated: ANIMATED_KEYWORDS.some((k) => lower.includes(k)),
-    hasCustomLight: LIGHT_KEYWORDS.some((k) => new RegExp(`\\b${k}\\b`).test(lower)),
+    isIndoor: mentions(lower, INDOOR_KEYWORDS),
+    isOutdoor: mentions(lower, OUTDOOR_KEYWORDS),
+    needsSky: mentions(lower, [...OUTDOOR_KEYWORDS, "sky"]),
+    isDark: mentions(lower, DARK_KEYWORDS),
+    hasText: mentions(lower, TEXT_KEYWORDS),
+    isAnimated: mentions(lower, ANIMATED_KEYWORDS),
+    hasCustomLight: mentions(lower, LIGHT_KEYWORDS),
     scaleToUnits: Number.isFinite(scaleToUnits) && scaleToUnits > 0 ? scaleToUnits : undefined,
   };
 }

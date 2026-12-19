@@ -420,9 +420,13 @@ const RULES: Rule[] = [
     severity: "error",
     check(code, lines) {
       const issues: ValidationIssue[] = [];
-      const assignMatch = code.match(/val\s+(\w+)\s*=\s*rememberModelInstance\(/);
+      const blanked = blankCommentsAndStrings(code);
+      const assignMatch = /val\s+(\w+)\s*=\s*rememberModelInstance\(/.exec(blanked);
       if (!assignMatch) return issues;
       const varName = assignMatch[1];
+      // `?: return` and `!!` on the call itself leave a non-null value.
+      const end = closingBracket(blanked, assignMatch.index + assignMatch[0].length - 1);
+      if (end > 0 && /^\s*(?:\?:|!!)/.test(blanked.slice(end + 1))) return issues;
       // A smart cast or a shadowing lambda parameter makes the same name non-null.
       const guarded = new RegExp(
         `\\b${varName}\\s*!=\\s*null|\\b${varName}\\s*==\\s*null|\\b${varName}\\s*\\?:|\\b${varName}\\s*\\?\\.(?:let|also|run|apply)\\b`

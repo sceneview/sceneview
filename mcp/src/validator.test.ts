@@ -433,6 +433,16 @@ describe("composable/model-instance-null-check", () => {
     expect(hasRule(code, RULE)).toBe(false);
   });
 
+  it("does NOT fire when the call itself returns early on null", () => {
+    for (const early of ["?: return", "?: return@SceneView", '?: error("missing")', "!!"]) {
+      const code = `
+        val instance = rememberModelInstance(modelLoader, "models/chair.glb") ${early}
+        ModelNode(modelInstance = instance, scaleToUnits = 1f)
+      `;
+      expect(hasRule(code, RULE)).toBe(false);
+    }
+  });
+
   it("does NOT fire when rememberModelInstance is not assigned to a var", () => {
     const code = `ModelNode(modelInstance = someOtherInstance, scaleToUnits = 1f)`;
     expect(hasRule(code, RULE)).toBe(false);

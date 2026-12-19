@@ -129,6 +129,41 @@ test("committed snapshot includes the Android quick start and common loader call
   assert.doesNotMatch(text, /^import io\.github\.sceneview\.(ar\.)?node\.\w*Node( as .*Impl)?$/m);
 });
 
+test("deep adds properties, nested classes and companions", () => {
+  const fixture = `
+package sample
+class Recorder(private val context: Context) {
+  var state: State = State.IDLE
+    private set
+  var onEnd: ((File?) -> Unit)? = null
+  val limit = 60
+  private val hidden = 1
+  val <T> List<T>.last2: T get() = this[0]
+  enum class State { IDLE, BUSY }
+  fun stop(): File? { val local = 1; return null }
+  companion object {
+    const val MAX: Int = 3
+    fun of(context: Context): Recorder = Recorder(context)
+  }
+}
+`;
+  const plain = declarations(fixture, "Recorder.kt", { every: true });
+  assert.deepEqual(plain.map((x) => x.name).sort(), ["Recorder", "stop"]);
+  const items = declarations(fixture, "Recorder.kt", { every: true, deep: true });
+  const shown = items.filter((x) => !x.hidden).map((x) => (x.companion ? "companion " : "") + x.signature);
+  assert.deepEqual(shown.sort(), [
+    "class Recorder(private val context:Context)",
+    "companion fun of(context:Context):Recorder",
+    "companion val MAX:Int",
+    "enum class State { IDLE, BUSY }",
+    "fun stop():File?",
+    "val <T> List<T>.last2:T",
+    "val limit=60",
+    "val state:State",
+    "var onEnd:((File?)->Unit)?",
+  ]);
+});
+
 // The snapshot stays pinned to the release on ordinary PRs. Verify SDK
 // additions immediately, even when the new signatures aren't published yet.
 for (const ref of new Set([snapshot, "HEAD"])) {

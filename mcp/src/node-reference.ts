@@ -99,6 +99,25 @@ export function currentName(nodeType: string): string | undefined {
   return RENAMED[nodeType.toLowerCase()];
 }
 
+const OTHER_PLATFORM =
+  /\b(?:iOS|Swift\w*|Apple|macOS|visionOS|Web|JavaScript|plain JS|Flutter|React Native)\b/;
+
+/** llms.txt without the sections of the other platforms: `ARRecorder` exists on iOS too. */
+export function androidSections(llmsTxt: string): string {
+  const kept: string[] = [];
+  let skipped = 0; // The level of the heading that started the part to leave out.
+  let fenced = false;
+  for (const line of llmsTxt.split("\n")) {
+    if (line.startsWith("```")) fenced = !fenced;
+    const heading = fenced ? null : /^(#{2,6}) (.*)/.exec(line);
+    if (heading && (!skipped || heading[1].length <= skipped)) {
+      skipped = OTHER_PLATFORM.test(heading[2]) ? heading[1].length : 0;
+    }
+    if (!skipped) kept.push(line);
+  }
+  return kept.join("\n");
+}
+
 /**
  * The paragraphs, table rows and code blocks of llms.txt that show `name`, for a name without a
  * section of its own. Its declaration comes first, then its table rows, calls, plain mentions, and
@@ -113,11 +132,18 @@ export function findMentions(llmsTxt: string, name: string, limit = 3): string[]
     new RegExp(`\`${name}\``),
   ];
   const found: { rank: number; text: string }[] = [];
-  // A fenced block is one piece, empty lines included.
+  // A fenced block is one piece, empty lines included, with the sentence that introduces it.
+  const pieces: string[] = [];
   for (const [piece] of llmsTxt.matchAll(/^```[^\n]*\n[\s\S]*?^```$|^\S(?:.+\n?)*/gm)) {
+    const lead = pieces.at(-1)?.trimEnd();
+    if (piece.startsWith("```") && lead?.endsWith(":") && !lead.startsWith("```")) {
+      pieces[pieces.length - 1] = `${lead}\n\n${piece}`;
+    } else pieces.push(piece);
+  }
+  for (const piece of pieces) {
     let rank = ranks.findIndex((pattern) => pattern.test(piece));
     if (rank < 0) continue;
-    if (/^```(?:swift|html|jsx?|tsx?|dart)\b/.test(piece)) rank += ranks.length;
+    if (/^```(?:swift|html|jsx?|tsx?|dart)\b/m.test(piece)) rank += ranks.length;
     const rows = piece.split("\n").filter((row) => new RegExp(`\\b${name}\\b`).test(row));
     found.push({ rank, text: piece.startsWith("|") ? rows.join("\n") : piece.trimEnd() });
   }

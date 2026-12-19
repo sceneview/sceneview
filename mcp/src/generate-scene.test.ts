@@ -25,6 +25,21 @@ describe("generateScene", () => {
     expect(result.notes.join("\n")).toContain('get_sample("ar-model-viewer")');
   });
 
+  it.each([
+    "a red car",
+    "a dark garden",
+    "a solar system with three planets",
+    "a star on a marble floor",
+  ])("does not read AR inside another word: %s", (description) => {
+    expect(generateScene(description).isAR).toBe(false);
+  });
+
+  it("does not read text or a light inside another word", () => {
+    const { code } = generateScene("a textured cube with a nice design");
+    expect(code).not.toContain("TextNode(");
+    expect(generateScene("three planets").code.match(/SphereNode\(/g)).toHaveLength(3);
+  });
+
   it.each(["a chair", "AR with a chair", "AR with two chairs"])(
     "explains authored size when no fit is requested for %s",
     (description) => {
