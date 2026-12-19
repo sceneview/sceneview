@@ -566,7 +566,9 @@ ARSceneView(
 
 !!! tip "Disable planes after placement"
     Once the user has placed an object, disable `planeRenderer`. This removes
-    overdraw from plane visualization and the cost of drawing the planes.
+    overdraw from plane visualization and the cost of drawing the planes. The depth that
+    hides the marks behind real objects stays on until the session closes. If your app does
+    not need it, pass `planeDepthOcclusion = false` as well.
 
 ---
 

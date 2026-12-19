@@ -78,13 +78,16 @@ battery. Changing the mode can briefly interrupt tracking.
 
 - To keep visible marks without requesting depth, pass `planeDepthOcclusion = false`.
   This also skips the marks' depth test if you explicitly enable depth for another feature.
-  Turning off `planeRenderer` or `SceneUnderstanding.planeVisualization` releases only
-  the implicit request.
+  Once requested, the implicit depth stays on until the session closes: turning off
+  `planeRenderer` or `SceneUnderstanding.planeVisualization` later only hides the marks.
+  From 4.81.0 to 4.82.0 it also switched depth off on the running session, which could
+  crash ARCore ([#5931](https://github.com/sceneview/sceneview/issues/5931)): update, or pass
+  `planeDepthOcclusion = false`.
 - In `PlacementScene` and horizontal `AutoPlacementScene`, the implicit request lasts
   for the session while `planeRenderer` or `state.showsPlaneGuide`, respectively, is true.
   The marks fade after placement and return during adjustment. Sampling stops once they
   fade, but gestures leave ARCore's depth mode unchanged. Set the corresponding flag to
-  `false` to disable the guide and its request. Wall placement explicitly requests depth
+  `false` from the start to skip the guide and its request. Wall placement explicitly requests depth
   for wall hits.
 - A `sessionConfiguration` callback starts with the requested mode or `DISABLED`.
   Even if you only change an unrelated option, set `config.depthMode` in the callback
