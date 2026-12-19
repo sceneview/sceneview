@@ -124,7 +124,9 @@ final class SceneViewDemoUITests: XCTestCase {
                 XCTAssertTrue(app.descendants(matching: .any)["about-support"].waitForExistence(timeout: 10),
                               "the About tab has no Support SceneView card")
             }
-            Thread.sleep(forTimeInterval: 1.5)
+            // The AR cards open without their frosted band, which is drawn in the
+            // background: up to 14 s for the visible ones on CI. Capture them done.
+            Thread.sleep(forTimeInterval: title == "AR View" ? 20 : 1.5)
             let name = String(format: "%02d-tab-%@", i + 2, slug(title))
             capture(app, name, screenshot: XCUIScreen.main.screenshot())
         }
