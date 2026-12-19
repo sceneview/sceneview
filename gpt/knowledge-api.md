@@ -526,7 +526,7 @@ fun ARSceneView(
     arCoreAvailabilityOverlay: (@Composable BoxScope.(ARCoreAvailabilityState) -> Unit)? = { ARCoreAvailabilityOverlay(it) },  // Built-in "ARCore missing / couldn't start AR" card; null draws nothing.
     onARCoreAvailability: ((availability: ARCoreAvailability?) -> Unit)? = null,   // Non-null = ARCore cannot serve the session; null = it can again.
     onCameraPermissionStateChanged: ((state: ARCameraPermissionState?) -> Unit)? = null,  // Non-null = session held back until the camera is granted (same instance the overlay gets: recovery, permanentlyDenied, request(), openSettings()); null = granted, AR starting. Hide your own loading chrome while non-null, or it covers the card (#4452). Not called once the scene leaves composition.
-    planeDepthOcclusion: Boolean = true,  // Hide marks behind real objects. false also disables implicit depth.
+    planeDepthOcclusion: Boolean = true,  // Hide marks behind real objects. false from the start also keeps implicit depth off.
     content: (@Composable ARSceneScope.() -> Unit)? = null
 )
 ```
@@ -824,13 +824,21 @@ and `planeDepthOcclusion` allow marks, and keep it until the session closes: hid
 later only stops drawing them. Depth costs compute and battery. Pass `planeDepthOcclusion = false`
 from the start to keep it off.
 
-**Never switch depth off on a running session.** Going from `AUTOMATIC` back to `DISABLED`, with
-`depthMode` or inside `sessionConfiguration`, can kill the process inside ARCore (a signal in
-`libarcore_c.so`, thread `ms_depth`). To stop occluding models, turn off
-`cameraStream.isDepthOcclusionEnabled` or `SceneUnderstanding.occlusion` instead. To change the
-mode itself, give it a new session: `key(depthMode) { ARSceneView(depthMode = depthMode) { … } }`.
-From 4.81.0 to 4.82.0, hiding the marks made that switch on its own: update, or pass
-`planeDepthOcclusion = false`.
+**A depth mode that runs stays in ARCore while the camera runs.** Depth turns on at once, but changing
+it or turning it off live can kill the process (a signal in `libarcore_c.so`, thread `ms_depth`). So
+SceneView leaves ARCore in its mode until the session resumes from a pause of at least a second, or
+closes. Meanwhile `session.config.depthMode` reads what you asked for, with `depthMode` or in
+`sessionConfiguration`:
+- `DISABLED`: SceneView and its nodes stop using depth at once. ARCore still computes it, and your
+  own `frame.hitTest` can still return a `DepthPoint`: keep the `Plane` hits.
+- `AUTOMATIC` after `RAW_DEPTH_ONLY`: SceneView uses raw depth. Your own
+  `frame.acquireDepthImage16Bits()` throws `IllegalStateException`; `frame.depthImage()` returns
+  `null`, and `frame.rawDepthImage()` works.
+
+To switch for good at once, give the view a new session:
+`key(depthMode) { ARSceneView(depthMode = depthMode) { … } }`. Older versions can crash on any of
+these switches, and 4.81.0 and 4.82.0 made one on their own when the marks were hidden: update, or
+pass `planeDepthOcclusion = false`.
 
 A `sessionConfiguration` callback starts with the typed mode or `DISABLED` and has the final
 say. If the callback only configures unrelated features, pass `depthMode = Config.DepthMode.AUTOMATIC`
@@ -2971,7 +2979,7 @@ or no valid depth at that pixel). Cheap enough for tap-driven placement — do n
 
 **Threading:** call from the AR frame / GL-main thread — typically from
 `onSessionUpdated`, `onFrame` or a UI gesture callback that already runs there.
-The extension calls `Frame.acquireDepthImage16Bits()` and **must not** be invoked
+The extension reads the depth image of the frame and **must not** be invoked
 from a background coroutine. See also: `DepthMeshNode` (depth → renderable mesh)
 and `rememberDepthCollider` (depth → physics collider).
 
@@ -3045,7 +3053,7 @@ var centerMeters by remember { mutableStateOf<Float?>(null) }
 ARSceneView(
     depthMode = Config.DepthMode.AUTOMATIC,
     onSessionUpdated = { _, frame ->
-        // Null until ARCore has a map. It throws without tracking, or on a device without depth.
+        // Null until ARCore has a map, and on a device without depth. It throws without tracking.
         // `use` closes the image: ARCore lends only a few.
         runCatching { frame.depthImage() }.getOrNull()?.use { image ->
             val plane = image.planes[0]
@@ -3211,7 +3219,7 @@ val Plane.subsumedBy: Plane?              // null if this plane is still alive
 
 // Frame — public depth-image accessors (caller-owned — close in use { }).
 // Requires Config.DepthMode set; return null if depth not yet available.
-fun Frame.depthImage(): Image?                 // smoothed full-res 16-bit depth
+fun Frame.depthImage(): Image?                 // smoothed full-res 16-bit depth, AUTOMATIC only (else null)
 fun Frame.rawDepthImage(): Image?              // unsmoothed 16-bit depth
 fun Frame.rawDepthConfidenceImage(): Image?    // Y8 confidence map matching rawDepthImage()
 
@@ -3488,7 +3496,7 @@ Requires the session depth mode set to `Config.DepthMode.AUTOMATIC` or `RAW_DEPT
 stays empty until depth is available and the camera is tracking. The rebuild is costly — it runs
 on an interval (default 200 ms / 5 Hz), not every frame.
 
-**Threading:** the rebuild reads `Frame.acquireDepthImage16Bits()` and updates Filament — both
+**Threading:** the rebuild reads the depth image of the frame and updates Filament — both
 must run on the AR frame / GL-main thread. The composable handles this for you (the internal
 `LaunchedEffect` posts the work to the right thread); **do not** call `node.rebuild()` or
 `node.latestSnapshot` consumers from a background coroutine. See also: `Frame.hitTestDepth`

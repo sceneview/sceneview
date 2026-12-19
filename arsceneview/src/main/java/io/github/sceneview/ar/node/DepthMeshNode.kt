@@ -19,6 +19,7 @@ import io.github.sceneview.ar.ArMeshUploads
 import io.github.sceneview.ar.arcore.DEFAULT_DEPTH_EDGE_THRESHOLD_METERS
 import io.github.sceneview.ar.arcore.DEFAULT_DEPTH_MESH_STRIDE
 import io.github.sceneview.ar.arcore.DepthMeshGeometry
+import io.github.sceneview.ar.arcore.acquireRequestedDepthImage
 import io.github.sceneview.ar.arcore.buildDepthMeshGeometry
 import io.github.sceneview.ar.arcore.transform
 import io.github.sceneview.isValid
@@ -192,8 +193,8 @@ open class DepthMeshNode(
      * Called by the AR scene each frame for every [DepthMeshNode] child — same protocol as
      * [PoseNode.update].
      *
-     * No-ops when the camera is not tracking, when depth is not supported / not yet computed, or
-     * when the refresh interval has not yet elapsed.
+     * No-ops when the camera is not tracking, when depth is off, not supported or not yet
+     * computed, or when the refresh interval has not yet elapsed.
      *
      * Threading: must be called on the render / AR-frame thread (#1811). Calling it from a
      * background coroutine is **unsupported** — Filament JNI calls require the main / render
@@ -207,9 +208,7 @@ open class DepthMeshNode(
         val now = nowMs()
         if (now - lastRebuildTimestampMs < refreshIntervalMs) return
 
-        val depthImage = runCatching { frame.acquireDepthImage16Bits() }.getOrNull()
-            ?: runCatching { frame.acquireRawDepthImage16Bits() }.getOrNull()
-            ?: return
+        val depthImage = frame.acquireRequestedDepthImage(session) ?: return
 
         try {
             val depthWidth = depthImage.width

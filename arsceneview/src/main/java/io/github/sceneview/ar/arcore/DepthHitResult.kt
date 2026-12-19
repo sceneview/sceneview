@@ -2,6 +2,7 @@ package io.github.sceneview.ar.arcore
 
 import com.google.ar.core.Coordinates2d
 import com.google.ar.core.Frame
+import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.distance
@@ -68,13 +69,15 @@ private const val NORMAL_SAMPLE_RADIUS = 2
  *         increasing distances. A list return would always have at most one element here, so
  *         the API is flattened to `DepthHitResult?` for ergonomics.
  */
-fun Frame.hitTestDepth(xPx: Float, yPx: Float): DepthHitResult? {
+fun Frame.hitTestDepth(xPx: Float, yPx: Float): DepthHitResult? =
+    hitTestDepth(xPx, yPx, session = null)
+
+/** The public [hitTestDepth], on the depth that the app asked [session] for. */
+internal fun Frame.hitTestDepth(xPx: Float, yPx: Float, session: Session?): DepthHitResult? {
     val camera = camera
     if (camera.trackingState != TrackingState.TRACKING) return null
 
-    val depthImage = runCatching { acquireDepthImage16Bits() }.getOrNull()
-        ?: runCatching { acquireRawDepthImage16Bits() }.getOrNull()
-        ?: return null
+    val depthImage = acquireRequestedDepthImage(session) ?: return null
 
     try {
         val depthWidth = depthImage.width

@@ -9,6 +9,7 @@ import com.google.ar.core.Coordinates2d
 import com.google.ar.core.Coordinates3d
 import com.google.ar.core.Frame
 import com.google.ar.core.Session
+import io.github.sceneview.ar.arcore.readableDepthMode
 import io.github.sceneview.ar.camera.CameraStreamCoordinates
 import io.github.sceneview.ar.depth.DepthOcclusionFilter
 import io.github.sceneview.material.setTexture
@@ -74,7 +75,7 @@ internal class PlaneDepthOcclusion(private val engine: Engine) {
             return
         }
         val config = session.config
-        val nextMode = config.depthMode.takeIf { shouldOccludePlanes(it, enabled) }
+        val nextMode = session.readableDepthMode(config).takeIf { shouldOccludePlanes(it, enabled) }
             ?: Config.DepthMode.DISABLED
         if (mode != nextMode) {
             reset()
