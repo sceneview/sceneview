@@ -1715,6 +1715,13 @@
     "context": "| `.sfb` model format (1.15 and earlier, 1.17.1) | `.glb` / `.gltf` (standard glTF) |"
   },
   {
+    "file": "docs/docs/recipes/point-and-ask.md",
+    "line": 25,
+    "version": "1.0.0",
+    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
+    "context": "implementation(\"com.google.mlkit:genai-prompt:1.0.0\")"
+  },
+  {
     "file": "docs/docs/recipes/tap-to-place-ar-compose.md",
     "line": 12,
     "version": "2.2.1",

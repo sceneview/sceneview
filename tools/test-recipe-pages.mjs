@@ -1,0 +1,114 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+
+import { readRecipes } from './generate-recipes-index.mjs';
+import {
+  dropRetiredColumns,
+  dropRetiredSections,
+  HANDWRITTEN,
+  navLabel,
+  renderRecipePage,
+  syncRecipePages,
+  tableCells,
+} from './recipe-pages.mjs';
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const recipes = readRecipes(join(repoRoot, 'samples/recipes'));
+const firstKotlin = (text) => text.match(/^```kotlin\n[\s\S]*?^```/m)?.[0];
+
+/** A copy of what the generator reads and writes. */
+function sandbox(run) {
+  const root = mkdtempSync(join(tmpdir(), 'recipe-pages-'));
+  try {
+    for (const path of ['samples/recipes', 'docs/docs/recipes', 'docs/docs/recipes.md', 'docs/mkdocs.yml', 'website-static/open/index.html', 'gradle.properties', 'gradle/libs.versions.toml']) {
+      cpSync(join(repoRoot, path), join(root, path), { recursive: true });
+    }
+    const sync = (check) => syncRecipePages({ repoRoot: root, recipes: readRecipes(join(root, 'samples/recipes')), check });
+    sync(false);
+    run(root, sync);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+const edit = (file, change) => writeFileSync(file, change(readFileSync(file, 'utf8')));
+
+test('each recipe has a page with the very code that CI compiles, or a hand-written page', () => {
+  for (const { id } of recipes) {
+    const page = readFileSync(join(repoRoot, `docs/docs/recipes/${HANDWRITTEN[id] ?? id}.md`), 'utf8');
+    if (HANDWRITTEN[id]) continue;
+    assert.equal(firstKotlin(page), firstKotlin(readFileSync(join(repoRoot, `samples/recipes/${id}.md`), 'utf8')), id);
+  }
+});
+
+test('an edited page, an edited recipe, a missing page and a page without a recipe all count as drift', () => {
+  sandbox((root, sync) => {
+    const page = 'docs/docs/recipes/model-viewer.md';
+    assert.deepEqual(sync(true).drifted, []);
+
+    edit(join(root, page), (s) => s.replace('scaleToUnits = 1f', 'scaleToUnits = 2f'));
+    assert.deepEqual(sync(true).drifted, [page]);
+    sync(false);
+
+    edit(join(root, 'samples/recipes/model-viewer.md'), (s) => s.replace('scaleToUnits = 1f', 'scaleToUnits = 3f'));
+    assert.deepEqual(sync(true).drifted, [page]);
+    sync(false);
+    assert.match(readFileSync(join(root, page), 'utf8'), /scaleToUnits = 3f/);
+
+    rmSync(join(root, page));
+    assert.deepEqual(sync(true).drifted, [page]);
+    sync(false);
+
+    rmSync(join(root, 'samples/recipes/model-viewer.md'));
+    assert.deepEqual(sync(true).drifted, ['docs/docs/recipes.md', 'docs/mkdocs.yml', page]);
+    assert.ok(existsSync(join(root, page)));
+    sync(false);
+    assert.ok(!existsSync(join(root, page)));
+    assert.deepEqual(sync(true).drifted, []);
+  });
+});
+
+test('a hand-written page is never overwritten', () => {
+  sandbox((root, sync) => {
+    cpSync(join(root, 'samples/recipes/model-viewer.md'), join(root, 'samples/recipes/measure-ar-funnel.md'));
+    assert.throws(() => sync(false), /measure-ar-funnel\.md is written by hand/);
+  });
+});
+
+test('a release does not change the pages', () => {
+  sandbox((root, sync) => {
+    const version = readFileSync(join(root, 'gradle.properties'), 'utf8').match(/^VERSION_NAME=(\S+)/m)[1];
+    edit(join(root, 'gradle.properties'), (s) => s.replace(`VERSION_NAME=${version}`, 'VERSION_NAME=4.999.0'));
+    edit(join(root, 'samples/recipes/multi-model.md'), (s) => s.replaceAll(`sceneview-web@${version}`, 'sceneview-web@4.999.0'));
+    assert.deepEqual(sync(true).drifted, []);
+  });
+});
+
+test('retired platforms: sections go with their sub-sections, columns go, anything else is an error', () => {
+  const markdown = '## Android\na\n## iOS (SwiftUI)\n```swift\n## not a heading\n```\n### More\nb\n## Key Points\nc';
+  assert.equal(dropRetiredSections(markdown), '## Android\na\n## Key Points\nc');
+  assert.equal(
+    dropRetiredColumns('| Need | Android | iOS |\n|---|---|---|\n| A | `a || b` | c |\n\n| x | y |\n|---|---|'),
+    '| Need | Android |\n| --- | --- |\n| A | `a || b` |\n\n| x | y |\n|---|---|',
+  );
+  assert.deepEqual(tableCells('| `a | b` | c \\| d |'), ['`a | b`', 'c \\| d']);
+
+  const recipe = { id: 'x', title: 'X', intent: 'Do x', prompt: 'Do x.', demo: null, url: 'u' };
+  const context = { ids: ['x', 'y'], versions: { sceneview: '4.1.0', filamentWeb: '1.0.0' }, demoTitles: {} };
+  const render = (body) => renderRecipePage(recipe, `# Recipe: X\n\n**Demo:** \`none\`\n\n${body}\n`, context);
+  assert.throws(() => render('On iOS, do y.'), /names a retired platform/);
+  assert.match(render('[y](y.md) [k](../android-demo/K.kt) [w](https://a.b/c.md)'),
+    /\[y\]\(y\.md\) \[k\]\(https:\/\/github\.com\/sceneview\/sceneview\/blob\/main\/samples\/android-demo\/K\.kt\) \[w\]\(https:\/\/a\.b\/c\.md\)/);
+  assert.match(render('```kotlin\nimport io.github.sceneview.ar.ARSceneView\n```'), /sceneview:arsceneview:\{\{/);
+  assert.match(render('```kotlin\nimport io.github.sceneview.SceneView\n```'), /sceneview:sceneview:\{\{/);
+  assert.throws(() => renderRecipePage({ ...recipe, demo: 'nope' }, '**Demo:** `nope`\n', context), /missing from DEMO_TITLES/);
+});
+
+test('sidebar labels leave out what follows a dash or sits in parentheses', () => {
+  assert.equal(navLabel('Contact Shadow (procedural, works on walls)'), 'Contact Shadow');
+  assert.equal(navLabel('Point & Ask — explain what the camera sees (on-device AI)'), 'Point & Ask');
+});

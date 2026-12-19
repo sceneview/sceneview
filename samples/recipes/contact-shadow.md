@@ -63,7 +63,7 @@ each situation — you rarely tune anything by hand:
 
 | Context | Shape | When |
 |---|---|---|
-| `Floor` | centred, dense, round | object resting on the floor (light faces the surface) |
+| `Floor` | centered, dense, round | object resting on the floor (light faces the surface) |
 | `Wall` | fainter, wider-than-tall, pushed *below* | flat-mounted TV / framed art / mirror (light grazes the surface) |
 | `TableTop` | tight, crisp | small object close to a table or shelf |
 
@@ -98,7 +98,7 @@ lighting — **not** this procedural, light-independent, per-context pool. So th
 
 | Need | Use |
 |---|---|
-| A **real** shadow with correct light-driven shape on a **floor** | `ShadowReceiverPlane` — see `samples/recipes/ground-shadow-catcher.md` |
+| A **real** shadow with correct light-driven shape on a **floor** | `ShadowReceiverPlane` — see [Ground Shadow Catcher](ground-shadow-catcher.md) |
 | Grounding that survives **any** light direction — always on a **wall**, cheap deterministic fallback elsewhere | `ContactShadow` |
 
 They compose: nothing stops a floor from catching a real shadow while a wall gets a procedural
@@ -107,5 +107,4 @@ visible: two boxes side by side with deliberately different motion — one bounc
 grounded by a height-responsive contact pool, while its twin hovers high and never touches down,
 shadowless — plus a wall-mounted TV with switchable per-surface presets.
 
-> **Platform status.** Android: available now. iOS: has `GroundingShadowComponent` (a different,
-> projected mechanism); this procedural per-context pool is not mirrored yet. Web: coming soon.
+> **Platform status.** `ContactShadow` is an Android API.

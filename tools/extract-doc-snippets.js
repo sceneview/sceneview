@@ -19,6 +19,8 @@
  * ------------
  * For samples/recipes, compile the first Kotlin block under ## Android as a
  * standalone file with its own imports. Later blocks illustrate variations.
+ * The site pages generated from them (`recipe:` in the front matter) are the same
+ * code, held to it by generate-recipes-index.mjs --check: they are left out.
  * On the pages of docs/docs that SOURCES does not name, compile the blocks that are
  * a complete file: a `package` line, or an import of `Composable`.
  * For other sources, classify every Kotlin block:
@@ -88,6 +90,7 @@ const repoRoot = resolve(toolsDir, "..");
 function markdownPages(dir, prefix, options) {
   return readdirSync(join(repoRoot, dir), { recursive: !options.sampleRecipe })
     .filter((name) => name.endsWith(".md"))
+    .filter((name) => !/^---\n(?:(?!---\n).*\n)*?recipe: /.test(readFileSync(join(repoRoot, dir, name), "utf8")))
     .sort()
     .map((name) => ({
       slug: prefix + name.slice(0, -3).replace(/[^a-zA-Z0-9]/g, "_"),
