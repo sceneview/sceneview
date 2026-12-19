@@ -340,6 +340,28 @@ class GeometryTest {
     }
 
     @Test
+    fun shapePolygonAndDelaunayTrianglesAllFaceFront() {
+        val polygon = listOf(Float2(0f, 0f), Float2(4f, 0f), Float2(4f, 4f), Float2(0f, 4f))
+        val delaunay = listOf(
+            Float2(1f, 1f), Float2(3f, 1f), Float2(3f, 3f), Float2(1f, 3f), Float2(2f, 2.1f)
+        )
+        val shape = generateShape(polygonPath = polygon, delaunayPoints = delaunay)
+
+        // 2 polygon triangles on vertices 0..3, then 4 Delaunay triangles on 4..8.
+        assertEquals(18, shape.indices.size)
+        assertEquals((0..3).toSet(), shape.indices.take(6).toSet())
+        assertEquals((4..8).toSet(), shape.indices.drop(6).toSet())
+        // Counter-clockwise seen from +Z is the front face.
+        shape.indices.chunked(3).forEach { (a, b, c) ->
+            val pa = shape.vertices[a].position
+            val pb = shape.vertices[b].position
+            val pc = shape.vertices[c].position
+            val area = (pb.x - pa.x) * (pc.y - pa.y) - (pb.y - pa.y) * (pc.x - pa.x)
+            assertTrue(area > 0f, "Triangle $a $b $c is clockwise")
+        }
+    }
+
+    @Test
     fun shapeIndicesInBounds() {
         val pentagon = listOf(
             Float2(0f, 0f),

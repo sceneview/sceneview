@@ -2195,7 +2195,9 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *
      * @param polygonPath      Ordered 2D vertices of the polygon outline (at least 3).
      * @param polygonHoles     Indices into [polygonPath] marking the start of each hole.
-     * @param delaunayPoints   Extra interior points for better triangulation quality.
+     * @param delaunayPoints   Points triangulated on their own (Delaunay, over their convex hull;
+     *                         at least 3, or none), in the same plane as the polygon. They do not
+     *                         refine the polygon's own triangles.
      * @param normal           Shading normal assigned to every vertex. Default +Z. It does not rotate
      *                         the mesh, which always lies in the local XY plane: use [rotation].
      * @param uvScale          UV texture coordinate scale.
