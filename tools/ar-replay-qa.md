@@ -41,6 +41,10 @@ Each launch uses a fresh activity/task, new probe and session, including a retry
 demo. The harness confirms the package is in the foreground and performs any entry CTA
 before observing. It exits early after 7 seconds when its spatial checks pass, otherwise
 allows the existing 300-frame plane deadline plus 30 frames to commit/render placement.
+For a demo that places a model, the camera image freezes on the first frame that must show it
+(plane and anchor tracked, model on screen, nothing real in front), so every check grades that
+image whatever the recording films next. Without such a frame, the last coverage seen while the
+model was on screen counts. The recording goes on once the checks are done.
 A 360-second wall limit bounds stalled/very slow playback. `observationEnd` and
 `observationMillis` expose which limit ended each attempt. The 25-second final-image hold
 remains separate from grading. All SDK grading thresholds are unchanged.

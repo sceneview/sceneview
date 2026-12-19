@@ -277,6 +277,14 @@ class ARReplayHarnessTest {
         }
         val checks = checksFor(item.demoId)
         val requiresCamera = item.demoId !in NO_SESSION_ON_ENTRY
+        // The recording moves on: freeze it on the first frame that must show the placed model,
+        // and grade that one. Without such a frame the observation goes on as for other demos.
+        val provesModel = ARReplayCheck.MODEL_COVERAGE in checks && !hideModels && entryFailure == null
+        if (provesModel) cameraProbe?.holdWhen = { sight ->
+            val placed = cameraProbe.replay.observe()
+            placed.firstPlaneFrame != null && placed.trackedAnchors > 0 &&
+                sight.excuse(item.demoId in OCCLUSION_DEMOS) == null
+        }
 
         // Poll until the demo shows what it is graded on, or the window closes.
         val start = SystemClock.uptimeMillis()
@@ -326,7 +334,7 @@ class ARReplayHarnessTest {
                 }
             }
             SystemClock.sleep(POLL_MILLIS)
-            observation = probe?.observe() ?: observation
+            observation = probe?.observe()?.let { ReplayHarnessPolicy.withLastSeenModel(it, observation) } ?: observation
         }
 
         if (!isDemoProcessAlive()) {
@@ -367,14 +375,12 @@ class ARReplayHarnessTest {
         val overlay = if (item.overlay && verdict == VERDICT_REPLAYED && cameraProbe != null) {
             ReplayOverlayCheck(cameraProbe).run()
         } else null
-        // While the recording still plays: the model was just in view.
-        val drawn = if (verdict == VERDICT_REPLAYED && ARReplayCheck.MODEL_COVERAGE in checks &&
-            !hideModels && cameraProbe != null
-        ) {
+        val drawn = if (verdict == VERDICT_REPLAYED && provesModel && cameraProbe != null) {
             proveModelDrawn(item, cameraProbe)
         } else {
             null
         }
+        cameraProbe?.holdWhen = null
         val final = if (!item.overlay && finalHoldMillis > 0 && shot != null && verdict != VERDICT_SKIPPED) {
             captureFinalImage(item.key, item.captureKey, probe)
         } else {
@@ -450,43 +456,38 @@ class ARReplayHarnessTest {
     }
 
     /**
-     * Freezes the camera image on a frame that must show the model, and compares the screen with
-     * the model and without it. Leaves the demo as it was.
+     * On the held camera image, compares the screen with the model and without it. Waits for the
+     * image when no frame had to show the model so far. Leaves the demo as it was.
      */
     private fun proveModelDrawn(item: ReplayItem, probe: ReplayCameraProbe): ReplayModelDrawn {
-        val occludes = item.demoId in OCCLUSION_DEMOS
-        probe.holdWhen = { it.excuse(occludes) == null }
-        try {
-            val deadline = SystemClock.uptimeMillis() + MODEL_IN_SIGHT_WAIT_MILLIS
-            while (!probe.held) {
-                if (SystemClock.uptimeMillis() >= deadline || !isDemoProcessAlive()) {
-                    val sight = probe.modelSight
-                    return ReplayModelDrawn.ungraded(sight?.excuse(occludes) ?: "no tracked model", sight)
-                }
-                SystemClock.sleep(POLL_MILLIS)
+        val deadline = SystemClock.uptimeMillis() + MODEL_IN_SIGHT_WAIT_MILLIS
+        while (!probe.held) {
+            if (SystemClock.uptimeMillis() >= deadline || !isDemoProcessAlive()) {
+                val sight = probe.modelSight
+                val excuse = sight?.excuse(item.demoId in OCCLUSION_DEMOS) ?: "no tracked model"
+                return ReplayModelDrawn.ungraded(excuse, sight)
             }
-            val sight = probe.modelSight
-            val model = sight?.model ?: return ReplayModelDrawn.ungraded("no tracked model")
-            SystemClock.sleep(HELD_SETTLE_MILLIS)
-            val with = takeScreenshot() ?: return ReplayModelDrawn.ungraded("no screenshot", sight)
-            val without = try {
-                onMain { model.isVisible = false }
-                SystemClock.sleep(HELD_SETTLE_MILLIS)
-                takeScreenshot()
-            } finally {
-                onMain { if (!model.isModelDestroyed) model.isVisible = true }
-            }
-            val drawn = if (without == null) {
-                ReplayModelDrawn.ungraded("no screenshot", sight)
-            } else {
-                ReplayModelDrawn.grade(sight, with.pixels, without.pixels, with.width, with.height)
-            }
-            saveScreenshot("${item.captureKey}-with-model", with.bitmap)
-            without?.let { saveScreenshot("${item.captureKey}-without-model", it.bitmap) }
-            return drawn
-        } finally {
-            probe.holdWhen = null
+            SystemClock.sleep(POLL_MILLIS)
         }
+        val sight = probe.modelSight
+        val model = sight?.model ?: return ReplayModelDrawn.ungraded("no tracked model")
+        SystemClock.sleep(HELD_SETTLE_MILLIS)
+        val with = takeScreenshot() ?: return ReplayModelDrawn.ungraded("no screenshot", sight)
+        val without = try {
+            onMain { model.isVisible = false }
+            SystemClock.sleep(HELD_SETTLE_MILLIS)
+            takeScreenshot()
+        } finally {
+            onMain { if (!model.isModelDestroyed) model.isVisible = true }
+        }
+        val drawn = if (without == null) {
+            ReplayModelDrawn.ungraded("no screenshot", sight)
+        } else {
+            ReplayModelDrawn.grade(sight, with.pixels, without.pixels, with.width, with.height)
+        }
+        saveScreenshot("${item.captureKey}-with-model", with.bitmap)
+        without?.let { saveScreenshot("${item.captureKey}-without-model", it.bitmap) }
+        return drawn
     }
 
     private fun onMain(action: () -> Unit) =
