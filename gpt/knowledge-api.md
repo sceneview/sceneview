@@ -813,15 +813,16 @@ and `planeDepthOcclusion` allow marks, and keep it until the session closes: hid
 later only stops drawing them. Depth costs compute and battery. Pass `planeDepthOcclusion = false`
 from the start to keep it off.
 
-**ARCore's depth mode does not change while the camera runs.** Changing it live can kill the process
-(a signal in `libarcore_c.so`, thread `ms_depth`). So once depth runs, SceneView leaves ARCore in its
-mode until the session resumes from a pause of at least a second, or closes. Meanwhile
-`session.config.depthMode` reads what you asked for, with `depthMode` or in `sessionConfiguration`:
-- `DISABLED`: SceneView and its nodes (`DepthMeshNode`, `DepthHitResultNode`) stop using depth at
-  once. ARCore still computes it, and your own `frame.hitTest` can still return a `DepthPoint`: keep
-  the `Plane` hits.
-- `AUTOMATIC` after `RAW_DEPTH_ONLY`: SceneView uses raw depth, and your own
-  `frame.acquireDepthImage16Bits()` throws `IllegalStateException`.
+**A depth mode that runs stays in ARCore while the camera runs.** Depth turns on at once, but changing
+it or turning it off live can kill the process (a signal in `libarcore_c.so`, thread `ms_depth`). So
+SceneView leaves ARCore in its mode until the session resumes from a pause of at least a second, or
+closes. Meanwhile `session.config.depthMode` reads what you asked for, with `depthMode` or in
+`sessionConfiguration`:
+- `DISABLED`: SceneView and its nodes stop using depth at once. ARCore still computes it, and your
+  own `frame.hitTest` can still return a `DepthPoint`: keep the `Plane` hits.
+- `AUTOMATIC` after `RAW_DEPTH_ONLY`: SceneView uses raw depth. Your own
+  `frame.acquireDepthImage16Bits()` throws `IllegalStateException`; `frame.depthImage()` returns
+  `null`, and `frame.rawDepthImage()` works.
 
 To switch for good at once, give the view a new session:
 `key(depthMode) { ARSceneView(depthMode = depthMode) { … } }`. Older versions can crash on any of
@@ -2992,7 +2993,7 @@ val Plane.subsumedBy: Plane?              // null if this plane is still alive
 
 // Frame — public depth-image accessors (caller-owned — close in use { }).
 // Requires Config.DepthMode set; return null if depth not yet available.
-fun Frame.depthImage(): Image?                 // smoothed full-res 16-bit depth
+fun Frame.depthImage(): Image?                 // smoothed full-res 16-bit depth, AUTOMATIC only (else null)
 fun Frame.rawDepthImage(): Image?              // unsmoothed 16-bit depth
 fun Frame.rawDepthConfidenceImage(): Image?    // Y8 confidence map matching rawDepthImage()
 

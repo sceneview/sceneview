@@ -26,10 +26,12 @@ import com.google.ar.core.exceptions.NotYetAvailableException
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.arcore.configure
+import io.github.sceneview.ar.arcore.depthImage
 import io.github.sceneview.demo.demoPackage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -138,11 +140,18 @@ class ARDepthSwitchTest {
         )
     }
 
-    /** From one depth mode to the other: raw depth comes with both, whichever ARCore runs. */
+    /**
+     * From one depth mode to the other: raw depth comes with both, whichever ARCore runs. A session
+     * that started with raw depth has no smoothed image, and says so with `null`.
+     */
     @Test
     fun rawDepthMode_switchesOnTheRunningSession() {
-        val mode = mutableStateOf(Config.DepthMode.AUTOMATIC)
+        val mode = mutableStateOf(Config.DepthMode.RAW_DEPTH_ONLY)
+        var automaticWithoutSmoothedDepth = false
         replay(
+            start = { index ->
+                mode.value = if (index % 2 == 0) Config.DepthMode.RAW_DEPTH_ONLY else Config.DepthMode.AUTOMATIC
+            },
             content = { clip, onSession ->
                 ARSceneView(
                     modifier = Modifier.fillMaxSize(),
@@ -159,8 +168,13 @@ class ARDepthSwitchTest {
                 val expected = if (on) Config.DepthMode.AUTOMATIC else Config.DepthMode.RAW_DEPTH_ONLY
                 assertEquals("depthMode", expected, session.config.depthMode)
                 assertNotEquals("ARCore's raw depth, on = $on", false, session.computesDepth(raw = true))
+                if (on && session.computesDepth() == false) {
+                    automaticWithoutSmoothedDepth = true
+                    assertNull(session.frame?.depthImage())
+                }
             },
         )
+        assertTrue("ARCore left raw depth for AUTOMATIC", automaticWithoutSmoothedDepth)
     }
 
     /** With the camera off long enough, depth really goes off in ARCore, and back on. */
@@ -212,6 +226,7 @@ class ARDepthSwitchTest {
         content: @Composable (clip: File, onSession: (Session) -> Unit) -> Unit,
         switch: (on: Boolean, session: ARSession) -> Session,
         check: (on: Boolean, session: ARSession) -> Unit,
+        start: (index: Int) -> Unit = {},
     ) {
         val clip = deployClip()
         val session = mutableStateOf<Session?>(null)
@@ -221,6 +236,7 @@ class ARDepthSwitchTest {
         ) as ComponentActivity
         try {
             onMain {
+                start(0)
                 activity.setContent {
                     key(generation.intValue) { content(clip) { session.value = it } }
                 }
@@ -244,6 +260,7 @@ class ARDepthSwitchTest {
                 assertTrue("The recording ended before a single switch", done > 0)
                 onMain {
                     session.value = null
+                    start(index + 1)
                     generation.intValue++
                 }
             }

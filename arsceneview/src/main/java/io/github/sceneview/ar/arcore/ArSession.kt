@@ -3,6 +3,7 @@ package io.github.sceneview.ar.arcore
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Rect
+import android.media.Image
 import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
@@ -56,6 +57,12 @@ class ARSession(
     }
 
     var isResumed = false
+        set(value) {
+            if (field && !value) pausedAtMillis = SystemClock.uptimeMillis()
+            field = value
+        }
+    private var pausedAtMillis = 0L
+    private val cameraOffMillis: Long get() = if (isResumed) 0 else SystemClock.uptimeMillis() - pausedAtMillis
 
     private val closeListeners = mutableListOf<() -> Unit>()
 
@@ -113,7 +120,6 @@ class ARSession(
     /** ARCore runs another depth mode than the one the app asked for: see [configure]. */
     internal var keptDepth: KeptDepth? = null
         private set
-    private var pausedAtMillis = 0L
 
     /** Off for the app, although ARCore can still be computing it. */
     internal val isDepthTurnedOff get() = keptDepth?.requested == Config.DepthMode.DISABLED
@@ -121,8 +127,8 @@ class ARSession(
     /**
      * Applies [config] to the session.
      *
-     * Once depth runs, ARCore keeps its [Config.DepthMode] until the session resumes from a pause
-     * of at least a second, or closes. Changing it frees the depth state at once, while ARCore's
+     * Depth turns on at once, but a [Config.DepthMode] that runs stays until the session resumes
+     * from a pause of at least a second, or closes. Changing it frees the depth state while ARCore's
      * `ms_depth` thread may still be working on the last image, even paused, and that can kill the
      * process (a signal in `libarcore_c.so`, #5931). [getConfig] returns the mode asked for, and
      * until then:
@@ -130,8 +136,11 @@ class ARSession(
      *   it, and the [Frame] can still give the app a depth image, or a `DepthPoint` in
      *   [Frame.hitTest].
      * - [Config.DepthMode.RAW_DEPTH_ONLY] after `AUTOMATIC`: raw depth is there at once.
-     * - [Config.DepthMode.AUTOMATIC] after `RAW_DEPTH_ONLY`: SceneView uses raw depth, and
-     *   [Frame.acquireDepthImage16Bits] throws `IllegalStateException`.
+     * - [Config.DepthMode.AUTOMATIC] after `RAW_DEPTH_ONLY`: SceneView uses raw depth.
+     *   [Frame.acquireDepthImage16Bits] throws `IllegalStateException`, [depthImage] returns `null`.
+     *
+     * One change is still immediate: with a [cameraConfig] that has no depth, ARCore refuses the
+     * running mode. Leave a second between the pause and that `configure`.
      */
     override fun configure(config: Config) {
         // Every fallback below MUST run before `super.configure(config)` hands the config to
@@ -169,7 +178,6 @@ class ARSession(
         // Not `super.getConfig()`: ARCore's own calls the override below, which hides a kept depth.
         val running = Config(this)
         super.getConfig(running)
-        val cameraOffMillis = if (isResumed) 0 else SystemClock.uptimeMillis() - pausedAtMillis
         // A camera without depth can have been chosen meanwhile: ARCore would refuse the kept mode.
         val kept = KeptDepth(running.depthMode, requested = config.depthMode)
             .takeIf { it.isNeeded(cameraOffMillis) && isDepthModeSupported(it.running) }
@@ -204,9 +212,13 @@ class ARSession(
     /** Only native resume failures are returned; geometry and host callbacks may throw. */
     internal fun resumeReportingFailure(): Exception? {
         check(!isClosed) { "Cannot resume a closed ARCore session (#4026)" }
+        // The pause was long enough for ARCore to change its depth mode. If it refuses, the session
+        // still resumes, in the mode that ran.
+        if (keptDepth?.isNeeded(cameraOffMillis) == false) {
+            runCatching { configure(getConfig()) }
+                .onFailure { android.util.Log.w("ARCore", "Could not change the depth mode", it) }
+        }
         try {
-            // The pause may have been long enough to change ARCore's depth for good.
-            if (keptDepth != null) configure(getConfig())
             super.resume()
         } catch (exception: Exception) {
             isResumed = false
@@ -231,7 +243,6 @@ class ARSession(
         synchronized(closeGate) {
             if (isClosed) return
             super.pause()
-            pausedAtMillis = SystemClock.uptimeMillis()
             isResumed = false
         }
 
@@ -329,8 +340,9 @@ class ARSession(
 }
 
 /**
- * How long after a pause ARCore's depth thread can still be working on the last image. The longest
- * measured is 139 ms, on an emulator; a Pixel 4a takes up to 48 ms (#5931).
+ * How long the camera must have been off before ARCore's depth mode changes. Its depth thread
+ * outlives the pause: a change made right after one crashed 8 ms later. On a running session, the
+ * crash came up to 139 ms after the change. A second after the pause, it never came (#5931).
  */
 internal const val DEPTH_DRAIN_MILLIS = 1_000L
 
@@ -349,6 +361,17 @@ internal data class KeptDepth(val running: Config.DepthMode, val requested: Conf
 /** The depth that SceneView can read from this session's frames, [config] being its current one. */
 internal fun Session.readableDepthMode(config: Config): Config.DepthMode =
     (this as? ARSession)?.keptDepth?.readable ?: config.depthMode
+
+/**
+ * The depth image that the app asked [session] for, smooth or else raw, or `null`. The caller
+ * closes it. Without the session, it is the image of the mode that ARCore runs.
+ */
+internal fun Frame.acquireRequestedDepthImage(session: Session?): Image? {
+    val kept = (session as? ARSession)?.keptDepth?.readable
+    if (kept == Config.DepthMode.DISABLED) return null
+    val smooth = if (kept == null) runCatching { acquireDepthImage16Bits() }.getOrNull() else null
+    return smooth ?: runCatching { acquireRawDepthImage16Bits() }.getOrNull()
+}
 
 /**
  * Pure-Kotlin support-gate for [Config.SemanticMode] used by [ARSession.configure] (#1730).

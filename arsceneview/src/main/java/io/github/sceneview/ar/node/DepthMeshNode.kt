@@ -16,10 +16,10 @@ import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.ArMeshUpload
 import io.github.sceneview.ar.ArMeshUploads
-import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.arcore.DEFAULT_DEPTH_EDGE_THRESHOLD_METERS
 import io.github.sceneview.ar.arcore.DEFAULT_DEPTH_MESH_STRIDE
 import io.github.sceneview.ar.arcore.DepthMeshGeometry
+import io.github.sceneview.ar.arcore.acquireRequestedDepthImage
 import io.github.sceneview.ar.arcore.buildDepthMeshGeometry
 import io.github.sceneview.ar.arcore.transform
 import io.github.sceneview.isValid
@@ -204,15 +204,11 @@ open class DepthMeshNode(
     open fun update(session: Session, frame: Frame) {
         val camera = frame.camera
         if (camera.trackingState != TrackingState.TRACKING) return
-        // Off for the app, although ARCore can still be computing it.
-        if ((session as? ARSession)?.isDepthTurnedOff == true) return
 
         val now = nowMs()
         if (now - lastRebuildTimestampMs < refreshIntervalMs) return
 
-        val depthImage = runCatching { frame.acquireDepthImage16Bits() }.getOrNull()
-            ?: runCatching { frame.acquireRawDepthImage16Bits() }.getOrNull()
-            ?: return
+        val depthImage = frame.acquireRequestedDepthImage(session) ?: return
 
         try {
             val depthWidth = depthImage.width

@@ -55,7 +55,7 @@ open class DepthHitResultNode(
         yPx: Float,
     ) : this(
         engine = engine,
-        hitTest = { frame -> frame.hitTestDepth(xPx, yPx) },
+        hitTest = { frame -> frame.hitTestDepth(xPx, yPx, session) },
     )
 
     /**
@@ -80,6 +80,7 @@ open class DepthHitResultNode(
     }
 
     override fun update(session: Session, frame: Frame) {
+        this.session = session // Read by [hitTest].
         // Off for the app, although ARCore can still be computing it.
         val depthOff = (session as? ARSession)?.isDepthTurnedOff == true
         if (update && !depthOff && frame.camera.trackingState == TrackingState.TRACKING) {
