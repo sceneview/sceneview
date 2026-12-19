@@ -471,11 +471,15 @@ class ARReplayHarnessTest {
         }
         val sight = probe.modelSight
         val model = sight?.model ?: return ReplayModelDrawn.ungraded("no tracked model")
-        // Both pictures follow a change of the scene, so both show the held image: the frame that
-        // started the hold can be refused by the renderer and stay off screen.
+        // The screen of the CI emulator runs up to 12 s behind the AR loop: compiling the model's
+        // shaders stalls Filament's render thread while the loop keeps queueing frames. Draw the
+        // queue dry, let the loop submit the changed scene, then wait for that frame too.
         fun picture(visible: Boolean): ReplayScreenshot? {
             onMain { if (!model.isModelDestroyed) model.isVisible = visible }
-            SystemClock.sleep(HELD_SETTLE_MILLIS)
+            repeat(2) {
+                onMain { if (!model.isModelDestroyed) model.engine.flushAndWait() }
+                SystemClock.sleep(HELD_SETTLE_MILLIS)
+            }
             return takeScreenshot()
         }
         repeat(HELD_PICTURE_ATTEMPTS) {
@@ -855,7 +859,7 @@ class ARReplayHarnessTest {
         private val OCCLUSION_DEMOS = setOf("ar-depth-occlusion", "ar-people-occlusion")
         /** Long enough for the rest of the 18 s recording, which ends on its last image. */
         private const val MODEL_IN_SIGHT_WAIT_MILLIS = 40_000L
-        /** Two frames at the 1 fps a loaded CI emulator can drop to. */
+        /** Two ticks of the AR loop at the 1 fps a loaded CI emulator can drop to. */
         private const val HELD_SETTLE_MILLIS = 2_000L
         private const val HELD_PICTURE_ATTEMPTS = 3
 
