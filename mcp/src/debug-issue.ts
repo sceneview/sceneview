@@ -465,13 +465,13 @@ SceneView(
 - Require Xcode 26.0+ (iOS 18 / visionOS 2 targets, Swift 6).
 - Clean: Xcode > Product > Clean Build Folder.
 - Reset packages: File > Packages > Reset Package Caches.
-- URL must be exactly: \`https://github.com/sceneview/sceneview\`
+- URL: \`https://github.com/sceneview/sceneview.git\`, exact version \`4.68.0\`
 
 ### Swift Concurrency Warnings
 
 - RealityKit entities are main-actor-bound.
 - Always load models in \`.task { }\` (inherits @MainActor) or annotate functions with \`@MainActor\`.
-- SceneViewSwift nodes are \`@unchecked Sendable\` — the warning is expected.`,
+- "Non-sendable type" on a node means it crosses an actor boundary: create and change it on the main actor.`,
   },
 
   material: {

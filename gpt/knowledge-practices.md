@@ -362,6 +362,7 @@ The Python sidecar maps `camera_trail` to `rr.LineStrips3D` and `scalar` to `rr.
 ### iOS — `RerunBridge` + new `ARSceneView.onFrame`
 
 ```swift
+import SwiftUI
 import SceneViewSwift
 import ARKit
 
@@ -663,8 +664,8 @@ struct MyARScreen: View {
                     Task {
                         if recorder.isRecording {
                             let url = try await recorder.stopRecording()
-                            // url is an MP4 in NSTemporaryDirectory();
-                            // pass to ShareLink / PHPhotoLibrary to keep.
+                            // url is a .mov under <caches>/ARRecorder/, which the OS may
+                            // reclaim: pass it to ShareLink / PHPhotoLibrary to keep it.
                         } else {
                             try await recorder.startRecording()
                         }
@@ -684,7 +685,7 @@ struct MyARScreen: View {
 - **No deterministic replay.** ARKit's `ARSession` cannot consume the recorded MP4 as input. If you need replay-driven testing on iOS, use the Rerun integration (`RerunBridge` — section above) to log frames + scrub-and-replay in the Rerun viewer.
 - **Simulator support is limited.** `RPScreenRecorder.shared().isAvailable` returns false on Xcode simulator < 17.4 for the non-microphone code paths. Test on a real iPhone or iPad.
 - **App-foreground constraint.** Recording is bound to the recording app. Backgrounding the app or letting the OS show a recording-blocking system view (e.g. a system alert) will end the recording.
-- **No permission needed at start time** — the user gets a one-time consent sheet on `startRecording()` the first time the app uses the API; subsequent calls go straight through. If the user dismisses the sheet, the call throws `ARRecorderError.permissionDenied` (mapped from `RPRecordingErrorCode.userDeclined`, code -5803).
+- **No permission needed at start time** — the user gets a one-time consent sheet on `startRecording()` the first time the app uses the API; subsequent calls go straight through. If the user dismisses the sheet, the call throws `ARRecorderError.disabled`, not `.permissionDenied` (ReplayKit's `userDeclined` is -5801, which 4.68.0 maps to `.disabled`): handle both the same way.
 - **Auto-stop at ~15 min** — Apple's docs note that long recordings may auto-stop around the 15-minute mark on some iOS versions to bound memory pressure. There is no API to extend this cap; restart the recording if needed.
 
 - **No `recordingRotation` parameter** — Android takes a `recordingRotation: Int` so the MP4 plays back upright when recorded in landscape. `RPScreenRecorder` always captures at the current screen orientation, so no per-call rotation knob is needed — the resulting clip already orients correctly for the way the user held the device.
@@ -785,6 +786,7 @@ line on the first call. The API never throws.
 ### iOS (SwiftUI)
 
 ```swift
+import SwiftUI
 import SceneViewSwift
 
 struct PlaceAnchorButton: View {

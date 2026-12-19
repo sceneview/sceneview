@@ -94,6 +94,8 @@ function recipeSources(dir, prefix, options) {
 
 const SOURCES = [
   { slug: "llms", path: "llms.txt" },
+  // Served as https://sceneview.dev/llms.txt, the first page an agent fetches.
+  { slug: "index", path: "docs/docs/llms-full.txt" },
   { slug: "readme", path: "README.md" },
   { slug: "quickstart", path: "docs/docs/quickstart.md" },
   ...recipeSources("docs/docs/recipes", "recipe_", { sharedPackage: true }),

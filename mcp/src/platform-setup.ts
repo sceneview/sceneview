@@ -271,9 +271,9 @@ SceneViewSwift provides ${IOS_NODE_TYPE_COUNT} node types:
 | \`SpatialAudioNode\` | Positional 3D audio source |
 | \`PhysicsNode\` | Rigid-body physics (dynamic, static, kinematic) |
 | \`DynamicSkyNode\` | Time-of-day sun simulation |
-| \`FogNode\` | Atmospheric fog effects |
+| \`FogNode\` | Deprecated: one translucent sphere, not fog. Do not use it |
 | \`ReflectionProbeNode\` | Local environment reflection captures |
-| \`CameraNode\` | Programmatic camera control |
+| \`CameraNode\` | A camera entity to read a transform from. It does not move the view: use \`.cameraOrbit(…)\` or \`.cameraControls(_:)\` |
 | \`AnchorNode\` | AR world / plane anchor for placing content |
 | \`AugmentedImageNode\` | AR image detection and tracking (iOS only) |`;
 

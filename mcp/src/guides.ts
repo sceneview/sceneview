@@ -327,7 +327,7 @@ ${ANDROID_TOOLCHAIN}
 
 ### Swift Concurrency Warnings
 **Fix:**
-- If you get "Non-sendable type" warnings, note that SceneViewSwift node types are marked \`@unchecked Sendable\` — RealityKit entities are main-actor-bound.
+- "Non-sendable type" on a node means it crosses an actor boundary: RealityKit entities are main-actor-bound. Create and change nodes on the main actor.
 - Always load models inside \`.task { }\` (which is \`@MainActor\`) or annotate functions with \`@MainActor\`.
 
 ### SPM Package Resolution Fails

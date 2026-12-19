@@ -786,7 +786,8 @@ export function generateScene(description: string): GeneratedScene {
 
         if (nodeType === "PlaneNode") {
           lines.push(`${indent}${nodeType}(`);
-          lines.push(`${indent}    size = Size(${size.toFixed(1)}f, ${size.toFixed(1)}f),`);
+          // x and z: a quad in x and y stands upright, whatever its normal.
+          lines.push(`${indent}    size = Size(x = ${size.toFixed(1)}f, z = ${size.toFixed(1)}f),`);
           lines.push(`${indent}    materialInstance = ${matVar}`);
           lines.push(`${indent})`);
         } else if (nodeType === "SphereNode") {

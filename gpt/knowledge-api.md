@@ -1050,7 +1050,7 @@ Check `isModelDestroyed` first when the model's lifetime is not yours.
 ```kotlin
 @Composable fun LightNode(
     type: LightManager.Type,
-    intensity: Float? = null,              // lux (directional/sun) or candela (point/spot)
+    intensity: Float? = null,              // lux (directional/sun) or lumens (point/spot)
     direction: Direction? = null,          // for directional/spot/sun
     position: Position = Position(x = 0f),
     color: Color? = null,                  // linear RGB light colour (null = white)
@@ -1197,6 +1197,9 @@ import io.github.sceneview.node.PlaneNode   // the 3D quad node, not io.github.s
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
+**`size` orients the quad, `normal` does not.** `Size(x = 5f, z = 5f)` lies flat: a floor.
+`Size(x = 5f, y = 3f)` stands upright: a wall, which also needs `normal = Direction(z = 1f)` to be
+lit like one. `Size(1f)` sets the three axes and tilts the quad by 45 degrees.
 
 ### Geometry nodes — material creation
 Geometry nodes accept `materialInstance: MaterialInstance?`. Create materials via `materialLoader`:
@@ -1216,7 +1219,7 @@ SceneView(...) {
     ConeNode(radius = 0.3f, height = 0.8f, materialInstance = yellowMaterial)
     TorusNode(majorRadius = 0.5f, minorRadius = 0.15f, materialInstance = purpleMaterial)
     CapsuleNode(radius = 0.2f, height = 0.6f, materialInstance = orangeMaterial)
-    PlaneNode(size = Size(5f, 5f), materialInstance = greyMaterial)
+    PlaneNode(size = Size(x = 5f, z = 5f), materialInstance = greyMaterial) // a floor
 }
 ```
 
@@ -6134,9 +6137,10 @@ the host factory — it draws a visible "not available yet" notice until registe
 **iOS requires one registration call.** A KMP module cannot depend on a Swift Package, so
 the app supplies the renderer:
 
-**Do NOT hand-roll the `UIView`.** `SceneViewSwift` ships it: `SVSceneViewerHostView`
-(`SceneViewerHostView` in Swift), configured through the primitives on
-`SVSceneViewerConfiguration`. The factory is a field-by-field copy plus two callbacks.
+**Do NOT hand-roll the `UIView`.** `SceneViewSwift` ships it: `SVSceneViewerHostView`,
+configured through the primitives on `SVSceneViewerConfiguration`. The factory is a
+field-by-field copy plus two callbacks. The `SV` prefix is the name seen from Kotlin; Swift
+code writes `SceneViewerHostView`, `SceneViewerConfiguration` and `SceneViewerModel`.
 
 ```kotlin notest iosMain-only — platform.UIKit.UIView has no Android counterpart
 // iosMain, before the first SceneViewer composes
@@ -6497,9 +6501,8 @@ SPM dependency (Package.swift or Xcode):
 
 Import: `import SceneViewSwift`
 
-Architecture: RealityKit is the rendering backend on all Apple platforms. Logic shared
-with Android uses the `sceneview-core` KMP XCFramework (collision, math, geometry,
-animations). There is NO Filament dependency on Apple.
+Architecture: RealityKit is the rendering backend on all Apple platforms. The package is
+Swift only: no Filament, no Kotlin Multiplatform framework to add.
 
 ---
 
@@ -7302,16 +7305,21 @@ public struct SceneEnvironment: Sendable {
     public static func custom(name: String, hdrFile: String, intensity: Float = 1.0, showSkybox: Bool = true) -> SceneEnvironment
 
     // Built-in presets
-    public static let studio: SceneEnvironment    // neutral studio (default)
-    public static let outdoor: SceneEnvironment   // warm daylight
-    public static let sunset: SceneEnvironment    // golden hour
-    public static let night: SceneEnvironment     // dark, moody
-    public static let warm: SceneEnvironment      // slightly orange tone
-    public static let autumn: SceneEnvironment    // soft natural outdoor
+    public static let studio: SceneEnvironment    // studio.hdr — neutral studio
+    public static let outdoor: SceneEnvironment   // outdoor_cloudy.hdr — warm daylight
+    public static let sunset: SceneEnvironment    // sunset.hdr — golden hour
+    public static let night: SceneEnvironment     // rooftop_night.hdr — dark, moody
+    public static let warm: SceneEnvironment      // studio_warm.hdr — slightly orange tone
+    public static let autumn: SceneEnvironment    // autumn_field.hdr — soft natural outdoor
+    public static let nightSky: SceneEnvironment  // night_sky.hdr — Milky Way
 
     public static let allPresets: [SceneEnvironment]
 }
 ```
+
+**The package contains no HDR file.** A preset only names one: add the file above to your app
+target, under that exact name, or the preset loads nothing. A `SceneView` without
+`.environment(_:)` has no environment at all.
 
 `SceneEnvironment.intensity` is a **linear multiplier** — `1.0` leaves the HDR's
 own radiance untouched, `0.5` halves it. RealityKit's underlying

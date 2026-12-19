@@ -547,7 +547,7 @@ fun AutopilotScreen() {
             val roadMat = remember(materialLoader) {
                 materialLoader.createColorInstance(Color.DarkGray, roughness = 0.95f)
             }
-            PlaneNode(size = Size(6f, 50f), materialInstance = roadMat, position = Position(y = -0.01f))
+            PlaneNode(size = Size(x = 6f, z = 50f), materialInstance = roadMat, position = Position(y = -0.01f))
 
             // Lane markings (white lines)
             val whiteMat = remember(materialLoader) {
@@ -680,7 +680,7 @@ fun DynamicSkyScreen() {
             val floorMat = remember(materialLoader) {
                 materialLoader.createColorInstance(Color(0.3f, 0.5f, 0.2f), roughness = 0.9f)
             }
-            PlaneNode(size = Size(20f, 20f), materialInstance = floorMat)
+            PlaneNode(size = Size(x = 20f, z = 20f), materialInstance = floorMat)
 
             // Scene model
             rememberModelInstance(modelLoader, "models/scene.glb")?.let { instance ->
@@ -2024,7 +2024,7 @@ fun SpringAnimationScreen() {
             val floorMat = remember(materialLoader) {
                 materialLoader.createColorInstance(Color.DarkGray, roughness = 0.9f)
             }
-            PlaneNode(size = Size(8f, 8f), materialInstance = floorMat)
+            PlaneNode(size = Size(x = 8f, z = 8f), materialInstance = floorMat)
 
             // Spring-animated cube
             val redMat = remember(materialLoader) {

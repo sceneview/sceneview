@@ -1316,7 +1316,7 @@ sv.setFog({ color: [0.05, 0.075, 0.13], density: 0.016, distance: 14, heightFall
             maximumOpacity: 0.82, cutOffDistance: 620 });                              // or true / false
 sv.setVignette({ midPoint: 0.62, roundness: 0.5, feather: 0.8 });                      // or true / false
 
-sv.setPixelRatio(1.25);              // cap on devicePixelRatio (0.5-3, default 2): softer picture, faster frame
+sv.setPixelRatio(1.25);              // cap on devicePixelRatio (0.5-3, default 1.5): softer picture, faster frame
 sv.setOrbitLimits({ minHeight: 0.22, maxHeight: 4.5, minRadius: 3.6, maxRadius: 16 }); // the drag stays above the floor
 await sv.whenReady();                // every texture decoded and the creation-time environment applied
 ```
@@ -1324,7 +1324,7 @@ await sv.whenReady();                // every texture decoded and the creation-t
 - `loadModel()` resolves when the geometry is in; textures decode after it. Await `sv.whenReady()` before revealing the canvas or capturing a still. It never rejects.
 - `loadModel()` covers what Filament.js does not: embedded `EXT_texture_webp` images are re-encoded to PNG in the browser, a skin over 256 joints is split per mesh, quantized positions (`KHR_mesh_quantization`, usually with meshopt) are framed on their real size, and a skinned model at rest shows its bind pose, not its raw mesh. Draco and meshopt decode natively, except Draco files from the Smithsonian "MeshSmith" encoder, whose index and vertex counts Filament.js 1.72.1 decodes wrong: decode those offline (glTF-Transform) before shipping (#4566).
 - One viewer shows one model, and the newest `loadModel()` call wins: a call made before the previous one is shown replaces it, and the older promise rejects with an `AbortError` whichever file finishes downloading first. Ignore that error in a model picker; never `Promise.all` several `loadModel()` calls on one viewer.
-- `addLight({ castShadows: true })` works on `directional` and `spot` lights. Spot cones (`innerCone`, `outerCone`) are half-angles in radians. `intensity` is lux for a directional light, candela-scale for `point` / `spot` (the values above are for a night scene at the default exposure).
+- `addLight({ castShadows: true })` works on `directional` and `spot` lights. Spot cones (`innerCone`, `outerCone`) are half-angles in radians. `intensity` is lux for a directional light, lumens for `point` / `spot` (the values above are for a night scene at the default exposure).
 - `clearLights()` removes every light, the image-based one included; `clearLights({ keepEnvironment: true })` keeps the environment's reflections and its diffuse light.
 - `setScreenSpaceReflections` mirrors what is on screen in glossy **opaque or alpha-masked** surfaces; a blended (transparent) material receives none. It costs about one extra pass: on a slow GPU turn it off before lowering anything else.
 - `setFog` stops at `cutOffDistance`, so a sky dome placed farther than that keeps its own colors. `color` is linear RGB.

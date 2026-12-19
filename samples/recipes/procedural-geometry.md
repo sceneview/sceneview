@@ -77,6 +77,6 @@ struct ProceduralScene: View {
 | Cube | `CubeNode(size = Size(0.5f))` | `GeometryNode.cube(size: 0.5)` |
 | Sphere | `SphereNode(radius = 0.3f)` | `GeometryNode.sphere(radius: 0.3)` |
 | Cylinder | `CylinderNode(radius, height)` | `GeometryNode.cylinder(radius, height)` |
-| Plane | `PlaneNode(size = Size(1f))` | `GeometryNode.plane(width, depth)` |
+| Plane | `PlaneNode(size = Size(x = 1f, z = 1f))` | `GeometryNode.plane(width, depth)` |
 | Material | `materialLoader.createColorInstance(color)` | `SimpleMaterial(color:)` |
 | Mesh generation | Filament VertexBuffer | RealityKit MeshResource |
