@@ -1,2 +1,2 @@
 <!-- category: Fixed -->
-- **`ShapeNode` with both a polygon and Delaunay points draws the Delaunay triangles on their own vertices ([#5682](https://github.com/sceneview/sceneview/pull/5682)).** Their indices were not shifted past the polygon's vertices, so they reused the polygon's points instead.
+- **`ShapeNode`'s `delaunayPoints` are drawn, on their own vertices and facing the front ([#5682](https://github.com/sceneview/sceneview/pull/5682)).** Next to a polygon, their triangles reused the polygon's points; and they always faced away from +Z, so the default single-sided material culled them from the front. `generateShape` in `sceneview-core` had the second problem too.

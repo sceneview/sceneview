@@ -239,6 +239,26 @@ class ShapeGeometryTest {
     }
 
     @Test
+    fun `every triangle is counter-clockwise, so the whole shape faces +Z`() {
+        // Filament's front face is counter-clockwise: a clockwise triangle is culled from the
+        // front by the default single-sided material.
+        val polygon = listOf(Float2(0f, 0f), Float2(4f, 0f), Float2(4f, 4f), Float2(0f, 4f))
+        val delaunay = listOf(
+            Float2(1f, 1f), Float2(3f, 1f), Float2(3f, 3f), Float2(1f, 3f), Float2(2f, 2.1f)
+        )
+        for (outline in listOf(polygon, polygon.reversed(), emptyList())) {
+            val points = outline + delaunay
+            val areas = Shape.getShapeIndices(outline, emptyList(), delaunay).flatten()
+                .chunked(3) { (a, b, c) ->
+                    val (pa, pb, pc) = listOf(points[a], points[b], points[c])
+                    (pb.x - pa.x) * (pc.y - pa.y) - (pb.y - pa.y) * (pc.x - pa.x)
+                }
+            assertEquals(if (outline.isEmpty()) 4 else 6, areas.size)
+            assertTrue("Clockwise triangle in $areas", areas.all { it > 0f })
+        }
+    }
+
+    @Test
     fun `getShapeIndices without Delaunay points is the polygon triangulation`() {
         val polygon = listOf(Float2(0f, 0f), Float2(1f, 0f), Float2(0f, 1f))
         assertEquals(

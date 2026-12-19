@@ -166,10 +166,16 @@ class Shape private constructor(
                 listOf()
             }
 
+        /**
+         * Triangulates [positions] on their own, over their convex hull. The triangles are
+         * counter-clockwise seen from +Z, like those of [getPolygonIndices], so both show their
+         * front face on the same side.
+         */
         fun getDelaunayIndices(positions: List<Position2>) = if (positions.isNotEmpty()) {
+            // Delaunator winds its triangles clockwise in a Y-up plane: reverse them.
             listOf(Delaunator(positions.map {
                 Delaunator.Point(it.x.toDouble(), it.y.toDouble())
-            }).triangles.toList())
+            }).triangles.reversed())
         } else {
             listOf()
         }
