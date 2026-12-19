@@ -558,6 +558,131 @@ describe("analyze_project — migration size", () => {
     expect(scan.truncated).toBe(true);
     expect(scan.migration).toMatchObject({ sfb: 1, importLines: 1, deprecatedApiFiles: 0 });
   });
+
+  it("detects Sceneform Maintained 1.23.0 vs 1.24.0 and always reports 16 KB readiness on Android", async () => {
+    await write(
+      "app/build.gradle",
+      "dependencies { implementation 'com.gorisse.thomas.sceneform:sceneform:1.23.0' }"
+    );
+    const scan123 = await analyzeProject({ path: root });
+    expect(scan123.projectType).toBe("android");
+    expect(scan123.pageSize16kb.status).toBe("incompatible");
+    expect(scan123.pageSize16kb.recommendedPath).toBe("sceneform-1.24-free");
+    const text123 = await report();
+    expect(text123).toContain("16 KB page-size readiness");
+    expect(text123).toContain("com.gorisse.thomas.sceneform:sceneform:1.24.0");
+    expect(text123).toContain("https://sceneview.dev/16kb/");
+
+    await write(
+      "app/build.gradle",
+      "dependencies { implementation 'com.gorisse.thomas.sceneform:sceneform:1.24.0' }"
+    );
+    const scan124 = await analyzeProject({ path: root });
+    expect(scan124.pageSize16kb.status).toBe("needs-check");
+    expect(scan124.pageSize16kb.blockers).toHaveLength(0);
+    const text124 = await report();
+    expect(text124).toContain("16 KB page-size readiness");
+    expect(text124).toContain("https://sceneview.dev/16kb/");
+  });
+
+  it("only counts referenced libs.versions.toml entries and ignores unused legacy catalog entries", async () => {
+    await write(
+      "gradle/libs.versions.toml",
+      `[versions]
+agp = "8.7.2"
+sceneview = "${LATEST_SCENEVIEW_VERSION}"
+
+[libraries]
+sceneview = { module = "io.github.sceneview:sceneview", version.ref = "sceneview" }
+unused-sceneform = "com.google.ar.sceneform:core:1.17.1"
+unused-old-sceneview = "io.github.sceneview:arsceneview:2.2.1"
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+`
+    );
+    await write(
+      "app/build.gradle.kts",
+      `plugins { alias(libs.plugins.android.application) }
+dependencies { implementation(libs.sceneview) }
+`
+    );
+    const scan = await analyzeProject({ path: root });
+    expect(scan.projectType).toBe("android");
+    expect(scan.sceneViewVersion).toBe(LATEST_SCENEVIEW_VERSION);
+    expect(scan.migration.size).toBe("none");
+    expect(scan.migration.sceneformDependencies).toHaveLength(0);
+    expect(scan.migration.legacySceneViewDependencies).toHaveLength(0);
+    expect(scan.pageSize16kb.status).toBe("needs-check");
+    expect(scan.pageSize16kb.blockers).toHaveLength(0);
+  });
+
+  it("flags referenced catalog shorthand 2.2.1, SceneView 0.x, and alias(libs.plugins.android.application) without useLegacyPackaging", async () => {
+    await write(
+      "gradle/libs.versions.toml",
+      `[versions]
+agp = "8.3.2"
+
+[libraries]
+ar-sceneview = "io.github.sceneview:arsceneview:2.2.1"
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+`
+    );
+    await write(
+      "build.gradle.kts",
+      "plugins { alias(libs.plugins.android.application) apply false }"
+    );
+    await write(
+      "app/build.gradle.kts",
+      `plugins { alias(libs.plugins.android.application) }
+dependencies { implementation(libs.ar.sceneview) }
+`
+    );
+    await write(
+      "sample/build.gradle.kts",
+      `plugins { alias(libs.plugins.android.application) }
+android { packaging { jniLibs { useLegacyPackaging = true } } }
+`
+    );
+    const scan = await analyzeProject({ path: root });
+    expect(scan.sceneViewVersion).toBe("2.2.1");
+    expect(scan.pageSize16kb.status).toBe("incompatible");
+    expect(scan.pageSize16kb.agpVersion).toBe("8.3.2");
+    expect(scan.pageSize16kb.blockers.some((b) => b.includes("2.2.1"))).toBe(true);
+    expect(scan.pageSize16kb.blockers.some((b) => b.includes("app/build.gradle.kts"))).toBe(true);
+
+    // SceneView 0.x literal dependency
+    await write(
+      "app/build.gradle.kts",
+      'dependencies { implementation("io.github.sceneview:arsceneview:0.10.2") }'
+    );
+    const scan0x = await analyzeProject({ path: root });
+    expect(scan0x.pageSize16kb.status).toBe("incompatible");
+    expect(scan0x.pageSize16kb.blockers.some((b) => b.includes("0.10.2"))).toBe(true);
+  });
+
+  it("never resolves variables across modules and treats $var and version ranges as needs-check", async () => {
+    await write("other/build.gradle.kts", 'val sceneformVersion = "1.23.0"');
+    await write(
+      "app/build.gradle.kts",
+      'dependencies { implementation("com.gorisse.thomas.sceneform:sceneform:$sceneformVersion") }'
+    );
+    const scanVar = await analyzeProject({ path: root });
+    expect(scanVar.pageSize16kb.status).toBe("needs-check");
+    expect(scanVar.pageSize16kb.blockers).toHaveLength(0);
+    expect(scanVar.pageSize16kb.unresolved).toHaveLength(1);
+
+    await write(
+      "app/build.gradle.kts",
+      'dependencies { implementation("io.github.sceneview:arsceneview:[2.2,2.3[") }'
+    );
+    const scanRange = await analyzeProject({ path: root });
+    expect(scanRange.pageSize16kb.status).toBe("needs-check");
+    expect(scanRange.pageSize16kb.blockers).toHaveLength(0);
+    expect(scanRange.pageSize16kb.unresolved.some((u) => u.includes("[2.2,2.3["))).toBe(true);
+  });
 });
 
 describe("analyze_project — local stdio server", () => {
