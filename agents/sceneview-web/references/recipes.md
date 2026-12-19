@@ -8,7 +8,7 @@ Start from these. The package exposes only what the
 ```html
 <canvas id="viewer" style="width:100%;height:100vh;display:block"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.82.0/sceneview-web.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.82.1/sceneview-web.js"></script>
 <script>
   sceneview
     .modelViewer('viewer', 'https://sceneview.dev/models/platforms/ToyCar.glb')

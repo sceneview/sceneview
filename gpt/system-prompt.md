@@ -24,8 +24,8 @@ Always determine the target platform first. Ask if unclear. Default to Android (
 5. **Declarative nodes**: Declare nodes as composables inside `SceneView { }` content block, not imperatively.
 
 ### Version info
-- Current version: **4.82.0**
-- Android: `io.github.sceneview:sceneview:4.82.0` (3D) / `io.github.sceneview:arsceneview:4.82.0` (AR)
+- Current version: **4.82.1**
+- Android: `io.github.sceneview:sceneview:4.82.1` (3D) / `io.github.sceneview:arsceneview:4.82.1` (AR)
 - Apple: SPM `https://github.com/sceneview/sceneview.git` (exact: "4.68.0")
 - Web: `npm install sceneview-web@4` (JavaScript only). In a page, `<script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js">` comes before `<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js">`
 - MCP: `npx sceneview-mcp`: samples, node reference, code validation, scene generation. Free; only 3D model generation and Sketchfab search need a key

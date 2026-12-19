@@ -26,7 +26,7 @@ metadata:
 A JavaScript viewer that draws with **Filament.js**, the engine of SceneView
 Android compiled to WebAssembly (WebGL2).
 
-- **npm package** — `sceneview-web` (currently `4.82.0`), with TypeScript
+- **npm package** — `sceneview-web` (currently `4.82.1`), with TypeScript
   declarations. The same functions are on `window.sceneview` after a `<script>` tag.
 - **Browsers** — Chrome 79+, Edge 79+, Firefox 78+, Safari 15+.
 - **No Kotlin, no AR, no VR.** The Kotlin/JS classes behind the package (a builder
@@ -45,7 +45,7 @@ Filament comes first, at the version the package was built against:
 ```html
 <canvas id="viewer" style="width:100%;height:100vh;display:block"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.82.0/sceneview-web.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.82.1/sceneview-web.js"></script>
 <script>
   sceneview
     .modelViewer('viewer', 'https://sceneview.dev/models/platforms/ToyCar.glb')

@@ -78,11 +78,9 @@ final class SceneViewDemoUITests: XCTestCase {
     }
 
     @MainActor
-    private func selectTab(_ title: String, in tabBar: XCUIElement) -> Bool {
+    private func selectTab(_ title: String, in tabBar: XCUIElement, taps: Int) -> Bool {
         let button = tabBar.buttons[title]
-        // Tap even the default Showcase tab. A launch overlay may consume
-        // the first tap, so check readiness again before retrying.
-        for _ in 0..<2 {
+        for _ in 0..<taps {
             guard button.waitForExistence(timeout: 30) else {
                 XCTFail("the \(title) tab is missing")
                 return false
@@ -94,7 +92,7 @@ final class SceneViewDemoUITests: XCTestCase {
             button.tap()
             if wait(for: button, "selected == true", timeout: 30) { return true }
         }
-        XCTFail("the \(title) tab did not become selected after two taps")
+        XCTFail("the \(title) tab did not become selected after \(taps) tap(s)")
         return false
     }
 
@@ -117,13 +115,18 @@ final class SceneViewDemoUITests: XCTestCase {
         // Avoid repeatedly enumerating the accessibility tree by index while
         // the 3D stage starts up.
         for (i, title) in Self.tabTitles.enumerated() {
-            guard selectTab(title, in: tabBar) else { continue }
+            // Tap even the default Showcase tab. A launch overlay may consume that
+            // first tap, so it gets a second one. No other tab does: needing two
+            // means the app froze, which a second tap hid on AR View (#5328).
+            guard selectTab(title, in: tabBar, taps: i == 0 ? 2 : 1) else { continue }
             if title == "About" {
                 // The in-app tips must stay reachable under About's identity block.
                 XCTAssertTrue(app.descendants(matching: .any)["about-support"].waitForExistence(timeout: 10),
                               "the About tab has no Support SceneView card")
             }
-            Thread.sleep(forTimeInterval: 1.5)
+            // The AR cards open without their frosted band, which is drawn in the
+            // background: up to 14 s for the visible ones on CI. Capture them done.
+            Thread.sleep(forTimeInterval: title == "AR View" ? 20 : 1.5)
             let name = String(format: "%02d-tab-%@", i + 2, slug(title))
             capture(app, name, screenshot: XCUIScreen.main.screenshot())
         }
@@ -220,10 +223,21 @@ final class SceneViewDemoUITests: XCTestCase {
                 / Double(first.count)
         }
 
-        let surveyStart = try stagePixels()
-        Thread.sleep(forTimeInterval: 0.7)
-        let surveyMotion = difference(surveyStart, try stagePixels())
-        XCTAssertGreaterThan(surveyMotion, 0.1, "Survey must animate on first open")
+        // A clip loops, so two captures one or two loops apart show the same pose:
+        // Run lasts 1.158 s, a capture takes about 2 s on CI, and a fox at full
+        // gallop once differed by 0.05 (#5328). Compare the first capture with
+        // several, unevenly spaced: they cannot all fall on a whole loop.
+        func assertMoves(_ message: String) throws {
+            let first = try stagePixels()
+            var largest = 0.0
+            for pause in [0.3, 0.7, 0.5, 0.9] where largest <= 1 {
+                Thread.sleep(forTimeInterval: pause)
+                largest = max(largest, difference(first, try stagePixels()))
+            }
+            XCTAssertGreaterThan(largest, 1, message)
+        }
+
+        try assertMoves("Survey must animate on first open")
 
         for clip in ["Walk", "Run"] {
             let button = app.buttons[clip]
@@ -231,10 +245,7 @@ final class SceneViewDemoUITests: XCTestCase {
             XCTAssertTrue(wait(for: button, "selected == true"),
                           "\(clip) did not become selected")
             Thread.sleep(forTimeInterval: 0.5)
-            let first = try stagePixels()
-            Thread.sleep(forTimeInterval: 0.3)
-            XCTAssertGreaterThan(difference(first, try stagePixels()), 0.1,
-                                 "\(clip) must visibly animate")
+            try assertMoves("\(clip) must visibly animate")
         }
         pause.tap()
         XCTAssertTrue(app.buttons["Play"].exists)

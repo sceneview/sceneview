@@ -1,1 +1,0 @@
-- Promote **For teams** (`/teams.html`) into the top navigation bar, add a commercial packages section on the website home page, wire one-click Open Collective checkout links ($500 Migration diagnostic, $1,900 Migration PR) with GA4 click tracking, add a `/pricing/` redirect, and surface fixed-price migration callouts in the migration docs and `README.md`.
