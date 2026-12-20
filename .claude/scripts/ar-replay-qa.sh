@@ -335,10 +335,8 @@ fi
 [[ -n "${AR_FINAL_HOLD_MS:-}" ]] && EXTRA_ARGS+=(-e ar_final_hold_ms "$AR_FINAL_HOLD_MS")
 
 echo "[ar-replay-qa] running ARReplayHarnessTest in $SHARD_COUNT shard(s)…"
-shard=0
-while [[ "$shard" -lt "$SHARD_COUNT" ]]; do
-  echo "" | tee -a "$INSTR_FILE" >/dev/null
-  echo "[ar-replay-qa] ── shard $shard of $SHARD_COUNT ──" | tee -a "$INSTR_FILE"
+# One `am instrument` of $shard, and its summary pulled to $shard_json. Returns 1 without one.
+run_shard() {
   # Fresh process for this shard — nothing lingers from the previous one.
   "$ADB" -s "$SERIAL" shell am force-stop "$PKG" >/dev/null 2>&1 || true
   # Drop the previous shard's on-device summary so a failed pull cannot recover
@@ -356,7 +354,7 @@ while [[ "$shard" -lt "$SHARD_COUNT" ]]; do
     -e ar_shard_count "$SHARD_COUNT" \
     ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} \
     "$PKG.test/androidx.test.runner.AndroidJUnitRunner" \
-    2>&1 | tee -a "$INSTR_FILE"
+    2>&1 | tee "$SHARD_INSTR" | tee -a "$INSTR_FILE"
   shard_status=${PIPESTATUS[0]}
   set -e
   [[ "$shard_status" -ne 0 ]] && ANY_SHARD_NONZERO=1
@@ -367,21 +365,43 @@ while [[ "$shard" -lt "$SHARD_COUNT" ]]; do
   # (the mid-thrash pull is exactly why #2620's summary was never recovered).
   "$ADB" -s "$SERIAL" shell am force-stop "$PKG" >/dev/null 2>&1 || true
 
-  shard_json="$OUT_DIR/ar-shard-$shard.json"
+  local attempt
   for attempt in 1 2 3; do
     if "$ADB" -s "$SERIAL" pull "$DEVICE_SUMMARY" "$shard_json" >/dev/null 2>&1; then
-      SHARDS_PULLED=$((SHARDS_PULLED + 1))
       echo "[ar-replay-qa] shard $shard verdict pulled (am instrument rc=$shard_status)"
-      break
-    fi
-    if [[ "$attempt" -eq 3 ]]; then
-      echo "[ar-replay-qa] shard $shard: no summary pulled (am instrument rc=$shard_status)" >&2
-      MISSING_SHARDS="${MISSING_SHARDS:+$MISSING_SHARDS,}$shard"
+      return 0
     fi
     sleep 1
   done
+  return 1
+}
+
+SHARD_INSTR="$(mktemp)"
+rm -f "$OUT_DIR"/ar-stall*.json
+shard=0
+while [[ "$shard" -lt "$SHARD_COUNT" ]]; do
+  echo "" | tee -a "$INSTR_FILE" >/dev/null
+  echo "[ar-replay-qa] ── shard $shard of $SHARD_COUNT ──" | tee -a "$INSTR_FILE"
+  shard_json="$OUT_DIR/ar-shard-$shard.json"
+  if run_shard; then
+    SHARDS_PULLED=$((SHARDS_PULLED + 1))
+    # Android kills the instrumented app at its first 5 s input timeout. When the main
+    # thread was inside ARCore's native pause, and only then, the shard runs once more; the
+    # first attempt stays in the summary (tools/ar-replay-qa.md). A second timeout is final.
+    if python3 "$SCRIPT_DIR/ar-replay-stall.py" "$LOGCAT_FILE" "$SHARD_INSTR" "$shard_json" \
+      "$OUT_DIR/ar-stall-$shard.json"; then
+      echo "[ar-replay-qa] shard $shard: replaying once after the stall" | tee -a "$INSTR_FILE"
+      mv "$shard_json" "$OUT_DIR/ar-stalled-shard-$shard.json"
+      # Without a second summary the first one stands: its demo has no verdict.
+      run_shard || cp "$OUT_DIR/ar-stalled-shard-$shard.json" "$shard_json"
+    fi
+  else
+    echo "[ar-replay-qa] shard $shard: no summary pulled (am instrument rc=$shard_status)" >&2
+    MISSING_SHARDS="${MISSING_SHARDS:+$MISSING_SHARDS,}$shard"
+  fi
   shard=$((shard + 1))
 done
+rm -f "$SHARD_INSTR"
 
 # Stop the logcat stream now every shard is done so the file is complete.
 stop_logcat
@@ -441,7 +461,17 @@ ENV_REASON = ("instrumentation host severed under emulator memory/CPU pressure �
 IN_FLIGHT_REASON = ("was in-flight when its shard's instrumentation was severed — "
                     "prime suspect for the kill, see ar-logcat.txt (#2620/#2643)")
 
+
+def stalled(stall, attempt):
+    """The attempt Android ended because the app stopped answering (ar-replay-stall.py)."""
+    frames = stall.get("stuckAt") or ["stack not captured"]
+    return {"id": stall["key"].split("@")[0], "key": stall["key"], "attempt": attempt,
+            "verdict": "not-responding", "replayedFrames": 0,
+            "reason": "the app stopped answering for 5 s at " + " < ".join(frames[:4])}
+
+
 by_id = {}       # demoId -> demo verdict object
+stalls = {}      # demoId -> the attempt that stopped answering
 planned = set()  # every demo any shard set out to replay
 in_flight = []   # inProgress demos from severed shards (final summary non-null)
 recording = None
@@ -465,11 +495,27 @@ for path in sorted(glob.glob(os.path.join(out_dir, "ar-shard-*.json"))):
     if prog:
         in_flight.append(prog)
 
+for path in sorted(glob.glob(os.path.join(out_dir, "ar-stall-*.json"))):
+    with open(path) as f:
+        stall = json.load(f)
+    key = stall.get("key")
+    if not key:
+        continue
+    stalls[key] = stalled(stall, 1)
+    second = by_id.get(key)
+    # A replay that passed after the stall is amber, with both attempts. A red one stays red.
+    if stall.get("retried") and not second:
+        stalls[key]["reason"] += "; the replay after it gave no verdict either"
+    elif stall.get("retried"):
+        second["attempts"] = [stalls[key]] + (second.get("attempts") or [dict(second, attempt=2)])
+        if second.get("verdict") == "replayed":
+            second["verdict"] = "flaky-retried"
+
 # A planned demo with no verdict → its shard was severed before reaching it.
 # The one that was in-flight at severance keeps the sharper suspect reason.
 for pid in planned:
     if pid not in by_id:
-        reason = IN_FLIGHT_REASON if pid in in_flight else ENV_REASON
+        reason = stalls[pid]["reason"] if pid in stalls else IN_FLIGHT_REASON if pid in in_flight else ENV_REASON
         by_id[pid] = {"id": pid, "verdict": "skipped", "replayedFrames": 0,
                       "reason": reason}
 
@@ -495,7 +541,7 @@ failed = sum(1 for d in demos if d.get("verdict") in ("crashed", "failed"))
 replayed = sum(1 for d in demos if d.get("verdict") in ("replayed", "flaky-retried"))
 env_skips = sum(1 for d in demos
                 if d.get("verdict") == "skipped"
-                and d.get("reason") in (ENV_REASON, IN_FLIGHT_REASON))
+                and (d.get("reason") in (ENV_REASON, IN_FLIGHT_REASON) or d.get("id") in stalls))
 
 merged = {
     "harness": "ar-replay",

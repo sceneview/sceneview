@@ -143,6 +143,9 @@ for e in d.get("demos", []):
         am = attempt.get("metrics") or {}
         ac = " ".join(("✅" if c.get("passed") else "❌") + str(c.get("check", "")).lower()
                       for c in attempt.get("checks", []))
+        if attempt.get("verdict") == "not-responding":
+            ac = attempt.get("reason", "")
+            print(f"::warning::AR replay {e.get('key')}: {ac}. Replayed once.")
         cov = am.get("coverage")
         rows.append(f"| ↳ attempt {attempt.get('attempt')} | {attempt.get('verdict')} | {ac} | "
                     f"{attempt.get('replayedFrames')} | {am.get('firstPlaneFrame')} | {am.get('trackedAnchors')} | "

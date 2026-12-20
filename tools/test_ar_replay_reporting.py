@@ -29,7 +29,7 @@ class ReplayWorkflowTest(unittest.TestCase):
         self.assertIn("""github.event_name == 'schedule' && '["swiftshader_indirect","guest"]'""", matrix)
 
 
-class ReplayReportingTest(unittest.TestCase):
+class ReplaySummaryCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -69,6 +69,19 @@ class ReplayReportingTest(unittest.TestCase):
                         "visibleModels": 0, "coverage": 0},
         }
 
+    def overlay_demo(self):
+        demo = self.demo()
+        demo.update(id="ar-image", key="ar-image@overlay.mp4", overlayPause={
+            "blackBelow": 0.02, "minUnder": 2, "minAfter": 4,
+            "cameraMs": 6000,
+            "rows": [dict(overlay=i, under=40, after=120, blackUnder=0, blackAfter=0, blackLate=0,
+                          firstAfterMs=15, maxGapMs=40, firstFreshMs=35,
+                          skipped=0, freshAfter=3, cameraRecovered=True, pausedMs=1050) for i in range(1, 11)],
+        })
+        return demo
+
+
+class ReplayReportingTest(ReplaySummaryCase):
     def test_successful_retry_keeps_both_attempts_and_reports_flakiness(self):
         first = self.demo("failed", frames=330, passed=False)
         second = self.demo()
@@ -124,17 +137,6 @@ class ReplayReportingTest(unittest.TestCase):
         self.assertEqual((1, "fail"), self.verdict()[:2])
         self.assertEqual("shardloss", self.merge([self.demo()], missing="1")[0])
         self.assertEqual((1, "infra"), self.verdict()[:2])
-
-    def overlay_demo(self):
-        demo = self.demo()
-        demo.update(id="ar-image", key="ar-image@overlay.mp4", overlayPause={
-            "blackBelow": 0.02, "minUnder": 2, "minAfter": 4,
-            "cameraMs": 6000,
-            "rows": [dict(overlay=i, under=40, after=120, blackUnder=0, blackAfter=0, blackLate=0,
-                          firstAfterMs=15, maxGapMs=40, firstFreshMs=35,
-                          skipped=0, freshAfter=3, cameraRecovered=True, pausedMs=1050) for i in range(1, 11)],
-        })
-        return demo
 
     def test_overlay_counts_and_totals_survive_merge_and_fail_on_either_phase(self):
         for field in [None, "blackUnder", "blackAfter"]:
@@ -243,6 +245,86 @@ class ReplayReportingTest(unittest.TestCase):
                 demo["overlayPause"]["rows"][0][field] = int(field.startswith("black"))
                 self.merge([self.demo(), demo])
                 self.assertEqual((1, "fail"), self.verdict(overlay=True)[:2])
+
+
+class ReplayStallTest(ReplaySummaryCase):
+    """The input timeout of run 50609847611: one replay, only for ARCore's own native pause."""
+    PAUSE = ("com.google.ar.core.Session.nativePause < com.google.ar.core.Session.pause < "
+             "io.github.sceneview.ar.arcore.ARSession.pause")
+    ELSEWHERE = "com.google.android.filament.Fence.nWait < io.github.sceneview.SceneRenderer.destroy"
+    TIMEOUT = "INSTRUMENTATION_RESULT: shortMsg=keyDispatchingTimedOut\n"
+    KEY = "ar-image@overlay.mp4"
+
+    def line(self, text, pid=5597, tag="ARReplayStall"):
+        return f"12-20 10:00:51.400  {pid}  5640 W {tag}: {text}\n"
+
+    def stall(self, logcat, instrumentation=TIMEOUT, demos=(), in_progress=KEY):
+        paths = [self.out / n for n in ("log.txt", "instr.txt", "first.json", "ar-stall-0.json")]
+        paths[0].write_text(self.line("run started: 1 tests", tag="TestRunner") + logcat)
+        paths[1].write_text(instrumentation)
+        paths[2].write_text(json.dumps({"demos": list(demos), "inProgress": in_progress}))
+        paths[3].unlink(missing_ok=True)
+        result = subprocess.run([sys.executable, str(ROOT / ".claude/scripts/ar-replay-stall.py"),
+                                 *map(str, paths)], text=True, capture_output=True)
+        self.assertEqual("", result.stderr)
+        return result.returncode
+
+    def blocked(self, frames, **kwargs):
+        return self.line(f"main thread blocked 3500 ms at {frames}", **kwargs)
+
+    def test_only_a_block_in_arcore_native_pause_is_replayed(self):
+        self.assertEqual(0, self.stall(self.blocked(self.PAUSE)))
+        for name, logcat, kwargs in [
+            ("blocked elsewhere", self.blocked(self.ELSEWHERE), {}),
+            ("no stack", "", {}),
+            ("pause over, then elsewhere", self.blocked(self.PAUSE) + self.blocked(self.ELSEWHERE), {}),
+            ("pause over", self.blocked(self.PAUSE) + self.line("main thread back after 3900 ms"), {}),
+            ("another process", self.blocked(self.PAUSE, pid=1), {}),
+            ("an earlier shard", self.blocked(self.PAUSE)
+             + self.line("run started: 1 tests", pid=6898, tag="TestRunner"), {}),
+            ("a crash", self.blocked(self.PAUSE),
+             {"instrumentation": "INSTRUMENTATION_RESULT: shortMsg=Process crashed."}),
+            ("already red", self.blocked(self.PAUSE), {"demos": [self.demo("failed", passed=False)]}),
+            ("finished", self.blocked(self.PAUSE), {"in_progress": None}),
+        ]:
+            with self.subTest(name):
+                self.assertEqual(1, self.stall(logcat, **kwargs))
+
+    def test_a_good_replay_after_the_stall_is_amber_with_both_attempts(self):
+        self.stall(self.blocked(self.PAUSE))
+        status, merged = self.merge([self.demo(), self.overlay_demo()])
+        overlay = next(d for d in merged["demos"] if d["key"] == self.KEY)
+        self.assertEqual(("pass", "flaky-retried", 1), (status, overlay["verdict"], merged["flakyRetried"]))
+        self.assertEqual(["not-responding", "replayed"], [a["verdict"] for a in overlay["attempts"]])
+        result, kind, table = self.verdict(overlay=True)
+        self.assertEqual((0, "pass"), (result, kind))
+        self.assertIn("attempt 1 | not-responding | the app stopped answering for 5 s at "
+                      "com.google.ar.core.Session.nativePause", table)
+
+    def test_a_bad_or_missing_replay_after_the_stall_stays_red(self):
+        self.stall(self.blocked(self.PAUSE))
+        black = self.overlay_demo()
+        black["overlayPause"]["rows"][3]["blackAfter"] = 1
+        black["verdict"] = "failed"
+        self.assertEqual("fail", self.merge([self.demo(), black])[0])
+        self.assertEqual((1, "fail"), self.verdict(overlay=True)[:2])
+        self.assert_no_verdict_is_red("the replay after it gave no verdict either")
+
+    def test_a_block_elsewhere_names_the_call_and_stays_red(self):
+        self.stall(self.blocked(self.ELSEWHERE))
+        self.assert_no_verdict_is_red("the app stopped answering for 5 s at com.google.android.filament.Fence.nWait")
+
+    def assert_no_verdict_is_red(self, reason):
+        (self.out / "ar-shard-0.json").write_text(json.dumps({
+            "demos": [self.demo()], "plannedDemos": ["ar-splat-room", self.KEY], "inProgress": self.KEY}))
+        env = dict(os.environ, OUT_DIR=str(self.out), LOCAL_SUMMARY=str(self.summary),
+                   SHARD_COUNT="1", MISSING_SHARDS="", AR_MODEL_CHECKS_ADVISORY="0")
+        result = subprocess.run([sys.executable, "-c", embedded_python("ar-replay-qa.sh")],
+                                env=env, text=True, capture_output=True, check=True)
+        self.assertEqual("skip", result.stdout.strip())
+        code, kind, table = self.verdict(overlay=True)
+        self.assertEqual((1, "fail"), (code, kind))
+        self.assertIn(reason, table)
 
 
 if __name__ == "__main__":
