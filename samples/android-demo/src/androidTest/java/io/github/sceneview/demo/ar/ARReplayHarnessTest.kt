@@ -3,9 +3,12 @@ package io.github.sceneview.demo.ar
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.provider.MediaStore
+import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -99,7 +102,8 @@ import java.util.regex.Pattern
  * ## Verdicts (`ar-qa-summary.json`, `Download/SceneView/`)
  *
  * - `replayed`: frames advanced and every check of the demo passed;
- * - `flaky-retried`: one tracking-only failure followed by a successful fresh replay; both attempts kept;
+ * - `flaky-retried`: one tracking-only failure followed by a successful fresh replay; both attempts kept
+ *   (also written by `ar-replay-qa.sh` after a stall inside ARCore's native pause, see [ReplayMainThreadWatch]);
  * - `failed`: a check or entry transition failed, including a session that never showed a camera image;
  * - `skipped`: the entry transition failed before a replay could advance five frames;
  * - `alive`: the phone-only reference poses (`ar-xr`, [NO_SESSION_ON_ENTRY]) open no AR session;
@@ -189,6 +193,11 @@ class ARReplayHarnessTest {
         // down with it, and the partial summary (with `inProgress`) is all that is left
         // to name the culprit (#2620).
         val results = ArrayList<DemoResult>(items.size)
+        val mainThreadWatch = Looper.getMainLooper().let { looper ->
+            // Asynchronous: a message held back by a pending layout is not a blocked thread.
+            val handler = Handler.createAsync(looper)
+            ReplayMainThreadWatch(looper.thread, { handler.post(it) }, { Log.w(ReplayMainThreadWatch.TAG, it) })
+        }.start()
         try {
             for (item in items) {
                 writeSummary(results, inProgress = item.key, plannedDemos = planned, recordings)
@@ -216,6 +225,7 @@ class ARReplayHarnessTest {
                 device.pressHome()
             }
         } finally {
+            mainThreadWatch.close()
             recordings.filter { it.deployed }.forEach { it.file.delete() }
         }
 

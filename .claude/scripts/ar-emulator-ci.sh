@@ -88,8 +88,9 @@ guest_memory() {
 guest_memory before
 # The sweep budget follows the harness window (ReplayHarnessPolicy.MAX_WINDOW_MILLIS = 360 s per
 # attempt): 420 s per demo plus 300 s of launch and pull overhead. A flat 1500 s let a few stalled
-# demos kill ar-replay-qa.sh before it merged and wrote the shard summary.
-SWEEP_TIMEOUT=$(( $(echo "$DEMOS" | tr ',' '\n' | grep -c .) * 420 + 300 ))
+# demos kill ar-replay-qa.sh before it merged and wrote the shard summary. One more demo covers
+# the single replay after a stall.
+SWEEP_TIMEOUT=$(( $(echo "$DEMOS" | tr ',' '\n' | grep -c .) * 420 + 420 + 300 ))
 if [[ "${AR_OVERLAY_PAUSE:-0}" == 1 ]]; then
   SWEEP_TIMEOUT=$((SWEEP_TIMEOUT + 480))
   cp overlay-fixture/LICENSE "$OUT/AR-Auto-Test-LICENSE"
@@ -143,6 +144,8 @@ for e in d.get("demos", []):
         am = attempt.get("metrics") or {}
         ac = " ".join(("✅" if c.get("passed") else "❌") + str(c.get("check", "")).lower()
                       for c in attempt.get("checks", []))
+        if attempt.get("verdict") == "not-responding":
+            ac = attempt.get("reason", "")
         cov = am.get("coverage")
         rows.append(f"| ↳ attempt {attempt.get('attempt')} | {attempt.get('verdict')} | {ac} | "
                     f"{attempt.get('replayedFrames')} | {am.get('firstPlaneFrame')} | {am.get('trackedAnchors')} | "
@@ -151,6 +154,8 @@ for e in d.get("demos", []):
         good += 1
         if m.get("firstPlaneFrame") is not None and (m.get("trackedAnchors") or 0) >= 1:
             anchored += 1
+for stall in d.get("stalls", []):
+    print(f"::warning::AR replay {stall['key']}: {stall['reason']}" + (". Replayed once." if stall["retried"] else ""))
 overlay = next((e["overlayPause"] for e in d.get("demos", []) if "overlayPause" in e), None)
 overlay_failed = False
 if overlay is not None:
