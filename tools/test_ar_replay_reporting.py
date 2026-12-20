@@ -331,13 +331,16 @@ class ReplayStallTest(ReplaySummaryCase):
         overlay = next(d for d in merged["demos"] if d["key"] == self.KEY)
         self.assertEqual(("fail", [1, 2, 3]), (status, [a["attempt"] for a in overlay["attempts"]]))
 
-    def test_a_timeout_after_the_last_demo_is_reported_and_red_outside_the_pause(self):
+    def test_a_timeout_outside_a_demo_is_reported_and_red_outside_the_pause(self):
         for frames, expected in [(self.PAUSE, "pass"), (self.ELSEWHERE, "fail")]:
             with self.subTest(frames):
                 self.assertEqual(1, self.stall(self.blocked(frames), in_progress=None))
                 status, merged = self.merge([self.demo(), self.overlay_demo()])
-                self.assertEqual((expected, "after the last demo"), (status, merged["stalls"][0]["key"]))
+                self.assertEqual((expected, "outside a demo"), (status, merged["stalls"][0]["key"]))
                 self.assertEqual(expected, self.verdict(overlay=True)[1])
+        self.stall(self.blocked(self.PAUSE))
+        self.stall(self.blocked(self.PAUSE), in_progress=None, attempt=2)
+        self.assertEqual("fail", self.merge([self.demo(), self.overlay_demo()])[0])
 
     def test_a_block_elsewhere_names_the_call_and_stays_red(self):
         self.stall(self.blocked(self.ELSEWHERE))

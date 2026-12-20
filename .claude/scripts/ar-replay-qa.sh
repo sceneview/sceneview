@@ -507,13 +507,14 @@ for path in sorted(glob.glob(os.path.join(out_dir, "ar-stall-*.json"))):
         stall = json.load(f)
     key = stall.get("key")
     reason = "the app stopped answering for 5 s at " + stall["where"]
-    stall_list.append({"key": key or "after the last demo", "reason": reason,
+    stall_list.append({"key": key or "outside a demo", "reason": reason,
                        "retried": stall["retried"] and path.endswith("-1.json")})
     if not key:
-        # Every demo has its verdict. A slow ARCore pause is only reported, any other block is red.
-        if not stall["arcorePause"]:
-            by_id["after the last demo"] = {
-                "id": "harness", "key": "after the last demo", "verdict": "failed",
+        # After a demo got its verdict. A slow ARCore pause is only reported, once; any other
+        # block and a second timeout are red. Demos never reached are red on their own.
+        if not stall["arcorePause"] or path.endswith("-2.json"):
+            by_id["outside a demo"] = {
+                "id": "harness", "key": "outside a demo", "verdict": "failed",
                 "replayedFrames": 0, "reason": reason}
         continue
     if not stall_list[-1]["retried"]:
