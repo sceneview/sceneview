@@ -38,24 +38,19 @@ internal object ReplayHarnessPolicy {
     }
 
     /**
-     * Whether the models kept their place on screen from [before] a screenshot to [after] it.
+     * [current], graded on the last good coverage [before] it once the model leaves the screen.
      *
-     * The recording moves the camera while the picture is taken. Without this, the model
-     * brightness was read beside the model: 0.83 on a wall, 0.01 on a black chair.
+     * The recording decides where the camera looks. A model placed and shown, then left behind
+     * before the observation window opened, failed as "never on screen" (#5328). A giant model
+     * is never excused: it covers the screen, it does not leave it.
      */
-    fun modelHeldStill(before: ARReplayObservation, after: ARReplayObservation): Boolean {
-        val a = before.coverage?.rect
-        val b = after.coverage?.rect
-        if (a == null || b == null) return a == null && b == null
-        val width = minOf(a.right, b.right) - maxOf(a.left, b.left)
-        val height = minOf(a.bottom, b.bottom) - maxOf(a.top, b.top)
-        if (width <= 0f || height <= 0f) return false
-        val shared = width * height
-        return shared / (a.area + b.area - shared) >= MIN_MODEL_OVERLAP
+    fun withLastSeenModel(current: ARReplayObservation, before: ARReplayObservation): ARReplayObservation {
+        val minCoverage = ARReplayThresholds().minCoverage
+        val leaving = current.visibleModels > 0 &&
+            current.coverage?.let { !it.cameraInside && it.fraction < minCoverage } == true
+        val seen = before.coverage?.let { !it.cameraInside && it.fraction >= minCoverage } == true
+        return if (leaving && seen) current.copy(coverage = before.coverage) else current
     }
-
-    /** Shared area over total area of the two model rectangles. */
-    const val MIN_MODEL_OVERLAP = 0.6f
 
     fun canRetry(
         verdict: String,

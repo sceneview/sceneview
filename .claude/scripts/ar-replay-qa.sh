@@ -481,7 +481,7 @@ demos = [by_id[k] for k in sorted(by_id)]
 # model checks is reported `skipped` with that reason; ARCore failures (frames,
 # plane, anchor) and crashes stay what they are. Set by the CI legs that run in
 # that mode (device-qa.yml `ar`, ar-emulator.yml swiftshader leg), never on a phone.
-MODEL_CHECKS = {"MODEL_COVERAGE", "MODEL_BRIGHTNESS"}
+MODEL_CHECKS = {"MODEL_COVERAGE", "MODEL_DRAWN"}
 if os.environ.get("AR_MODEL_CHECKS_ADVISORY") == "1":
     for d in demos:
         failing = {c.get("check") for c in d.get("checks", []) if not c.get("passed")}

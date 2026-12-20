@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -143,20 +144,26 @@ class SamplesRootNavigationTest {
         rule.onNodeWithText(resources.getQuantityString(R.plurals.samples_demo_count, count, count)).assertIsDisplayed()
         rule.onNodeWithTag(HomeTestTags.GRID).performScrollToNode(hasTestTag(HomeTestTags.ONLINE))
         rule.onNodeWithTag(HomeTestTags.ONLINE).performClick()
-        rule.onNodeWithContentDescription("Navigate back").assertIsDisplayed()
+        waitForDisplayed(hasContentDescription("Navigate back"))
         // Both the toolbar and system Back return to the same Samples tab.
         rule.onNodeWithContentDescription("Navigate back").performClick()
         rule.onNodeWithTag("root-tab-Samples").assertIsSelected()
-        rule.onNodeWithTag(HomeTestTags.GRID).assertIsDisplayed()
-        rule.onNodeWithTag(HomeTestTags.ONLINE).assertIsDisplayed().performClick()
+        waitForDisplayed(hasTestTag(HomeTestTags.GRID))
+        waitForDisplayed(hasTestTag(HomeTestTags.ONLINE))
+        rule.onNodeWithTag(HomeTestTags.ONLINE).performClick()
         rule.runOnIdle { back.onBackPressed() }
         rule.onNodeWithTag("root-tab-Samples").assertIsSelected()
-        rule.onNodeWithTag(HomeTestTags.GRID).assertIsDisplayed()
-        rule.onNodeWithTag(HomeTestTags.ONLINE).assertIsDisplayed()
+        waitForDisplayed(hasTestTag(HomeTestTags.GRID))
+        waitForDisplayed(hasTestTag(HomeTestTags.ONLINE))
         rule.runOnIdle { back.onBackPressed() }
         rule.onNodeWithTag("root-tab-Home").assertIsSelected()
-        rule.onNodeWithTag("home-demo-rail").assertIsDisplayed()
-        rule.onNodeWithTag("home-model-viewer").assertIsDisplayed()
+        waitForDisplayed(hasTestTag("home-demo-rail"))
+        waitForDisplayed(hasTestTag("home-model-viewer"))
+    }
+
+    /** A NavHost transition is not Compose idling: the page may not be there on the first idle frame. */
+    private fun waitForDisplayed(matcher: SemanticsMatcher) = rule.waitUntil(5_000) {
+        runCatching { rule.onNode(matcher).assertIsDisplayed() }.isSuccess
     }
 
     @Test fun `legacy AR targets select Samples with AR without changing demo routes`() {

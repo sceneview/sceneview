@@ -41,17 +41,18 @@ Each launch uses a fresh activity/task, new probe and session, including a retry
 demo. The harness confirms the package is in the foreground and performs any entry CTA
 before observing. It exits early after 7 seconds when its spatial checks pass, otherwise
 allows the existing 300-frame plane deadline plus 30 frames to commit/render placement.
+For a demo that places a model, the last coverage measured while the model was on screen
+counts: the recording decides where the camera looks next. As soon as several frames in a row must
+show the model, the camera image freezes for the two `MODEL_DRAWN` pictures, then goes on. See
+[AR_TESTING.md](../samples/android-demo/AR_TESTING.md).
 A 360-second wall limit bounds stalled/very slow playback. `observationEnd` and
 `observationMillis` expose which limit ended each attempt. The 25-second final-image hold
 remains separate from grading. All SDK grading thresholds are unchanged.
 
 One fresh retry is allowed for **only the failed demo/recording**, with at least 30 observed
 frames, a live process, no entry failure, no app exception/fatal log, and failing checks
-limited to `PLANE`, `ANCHOR`, or missing `MODEL_COVERAGE`. An unmeasured `MODEL_BRIGHTNESS`
-may accompany missing placement only when there are zero visible models: no rectangle exists
-to sample, so it remains a failed check but does not veto the fresh attempt. Incorrect
-scale/coverage, scene brightness, measured model darkness, missing brightness with a visible
-model, zero/insufficient frames, deliberate hidden-model controls, and crashes never qualify.
+limited to `PLANE`, `ANCHOR`, or missing `MODEL_COVERAGE`. Incorrect
+scale/coverage, scene brightness, a model that is not drawn, zero/insufficient frames, deliberate hidden-model controls, and crashes never qualify.
 The 30-frame floor establishes sustained
 replay; it does not replace the five-frame liveness threshold.
 
