@@ -16,9 +16,10 @@ class ReplayMainThreadWatchTest {
         val release = CountDownLatch(1)
         withWatch { run ->
             run { holdTheMainThread(release) }
-            val blocked = checkNotNull(lines.poll(10, TimeUnit.SECONDS))
+            // A loaded machine can be late to enter the block: the first stack may precede it.
+            val blocked = generateSequence { lines.poll(10, TimeUnit.SECONDS) }
+                .first { "${ReplayMainThreadWatchTest::class.java.name}.holdTheMainThread" in it }
             assertTrue(blocked, blocked.startsWith(ReplayMainThreadWatch.BLOCKED))
-            assertTrue(blocked, "${javaClass.name}.holdTheMainThread" in blocked)
             release.countDown()
             val back = generateSequence { lines.poll(10, TimeUnit.SECONDS) }
                 .first { !it.startsWith(ReplayMainThreadWatch.BLOCKED) }

@@ -258,14 +258,16 @@ class ReplayStallTest(ReplaySummaryCase):
     def line(self, text, pid=5597, tag="ARReplayStall"):
         return f"12-20 10:00:51.400  {pid}  5640 W {tag}: {text}\n"
 
-    def stall(self, logcat, instrumentation=TIMEOUT, demos=(), in_progress=KEY):
-        paths = [self.out / n for n in ("log.txt", "instr.txt", "first.json", "ar-stall-0.json")]
-        paths[0].write_text(self.line("run started: 1 tests", tag="TestRunner") + logcat)
+    def stall(self, logcat, instrumentation=TIMEOUT, demos=(), in_progress=KEY, attempt=1, earlier="",
+              started=True):
+        paths = [self.out / n for n in ("log.txt", "instr.txt", "first.json", f"ar-stall-0-{attempt}.json")]
+        paths[0].write_text(earlier + (self.line("run started: 1 tests", tag="TestRunner") if started else "") + logcat)
         paths[1].write_text(instrumentation)
         paths[2].write_text(json.dumps({"demos": list(demos), "inProgress": in_progress}))
         paths[3].unlink(missing_ok=True)
         result = subprocess.run([sys.executable, str(ROOT / ".claude/scripts/ar-replay-stall.py"),
-                                 *map(str, paths)], text=True, capture_output=True)
+                                 str(paths[0]), str(len(earlier.encode())), *map(str, paths[1:])],
+                                text=True, capture_output=True)
         self.assertEqual("", result.stderr)
         return result.returncode
 
@@ -274,10 +276,19 @@ class ReplayStallTest(ReplaySummaryCase):
 
     def test_only_a_block_in_arcore_native_pause_is_replayed(self):
         self.assertEqual(0, self.stall(self.blocked(self.PAUSE)))
+        self.assertEqual(0, self.stall(self.blocked(self.PAUSE) * 3, demos=[self.demo(), self.demo("alive")]))
+        self.assertEqual(0, self.stall(self.blocked(self.ELSEWHERE) + self.line("main thread back after 2600 ms")
+                                       + self.blocked(self.PAUSE)))
+        started = self.line("run started: 1 tests", tag="TestRunner")
         for name, logcat, kwargs in [
             ("blocked elsewhere", self.blocked(self.ELSEWHERE), {}),
             ("no stack", "", {}),
             ("pause over, then elsewhere", self.blocked(self.PAUSE) + self.blocked(self.ELSEWHERE), {}),
+            ("elsewhere, then the pause", self.blocked(self.ELSEWHERE) + self.blocked(self.PAUSE), {}),
+            ("a stack left by a severed shard", "",
+             {"earlier": started + self.blocked(self.PAUSE), "started": False}),
+            ("a demo with too few frames", self.blocked(self.PAUSE), {"demos": [self.demo("skipped", frames=0)]}),
+            ("a demo already retried", self.blocked(self.PAUSE), {"demos": [self.demo("flaky-retried")]}),
             ("pause over", self.blocked(self.PAUSE) + self.line("main thread back after 3900 ms"), {}),
             ("another process", self.blocked(self.PAUSE, pid=1), {}),
             ("an earlier shard", self.blocked(self.PAUSE)
@@ -308,7 +319,25 @@ class ReplayStallTest(ReplaySummaryCase):
         black["verdict"] = "failed"
         self.assertEqual("fail", self.merge([self.demo(), black])[0])
         self.assertEqual((1, "fail"), self.verdict(overlay=True)[:2])
-        self.assert_no_verdict_is_red("the replay after it gave no verdict either")
+        self.assert_no_verdict_is_red("ARSession.pause (replayed once)")
+        self.stall(self.blocked(self.ELSEWHERE), attempt=2)
+        self.assert_no_verdict_is_red("(replayed once); then the app stopped answering for 5 s at com.google.android")
+
+    def test_the_two_retries_do_not_add_up(self):
+        self.stall(self.blocked(self.PAUSE))
+        twice = self.overlay_demo()
+        twice.update(verdict="flaky-retried", attempts=[self.demo("failed", passed=False), self.demo()])
+        status, merged = self.merge([self.demo(), twice])
+        overlay = next(d for d in merged["demos"] if d["key"] == self.KEY)
+        self.assertEqual(("fail", [1, 2, 3]), (status, [a["attempt"] for a in overlay["attempts"]]))
+
+    def test_a_timeout_after_the_last_demo_is_reported_and_red_outside_the_pause(self):
+        for frames, expected in [(self.PAUSE, "pass"), (self.ELSEWHERE, "fail")]:
+            with self.subTest(frames):
+                self.assertEqual(1, self.stall(self.blocked(frames), in_progress=None))
+                status, merged = self.merge([self.demo(), self.overlay_demo()])
+                self.assertEqual((expected, "after the last demo"), (status, merged["stalls"][0]["key"]))
+                self.assertEqual(expected, self.verdict(overlay=True)[1])
 
     def test_a_block_elsewhere_names_the_call_and_stays_red(self):
         self.stall(self.blocked(self.ELSEWHERE))

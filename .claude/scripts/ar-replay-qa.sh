@@ -343,6 +343,9 @@ run_shard() {
   # a stale file and mis-attribute it to this shard.
   "$ADB" -s "$SERIAL" shell rm -f "$DEVICE_SUMMARY" >/dev/null 2>&1 || true
 
+  # Where this process's lines start in the one logcat stream of the run.
+  logcat_from="$(wc -c < "$LOGCAT_FILE" 2>/dev/null || echo 0)"
+
   # `tee -a` the instrumentation stream into the artifact bundle. errexit is
   # toggled off around the pipe so PIPESTATUS[0] captures `am instrument`'s own
   # status (not tee's) — a severed/crashed host exits non-zero, a plain JUnit
@@ -376,6 +379,11 @@ run_shard() {
   return 1
 }
 
+# Classifies an input timeout of the attempt that just ended into $1. 0: it may run once more.
+shard_stall() {
+  python3 "$SCRIPT_DIR/ar-replay-stall.py" "$LOGCAT_FILE" "${logcat_from// /}" "$SHARD_INSTR" "$shard_json" "$1"
+}
+
 SHARD_INSTR="$(mktemp)"
 rm -f "$OUT_DIR"/ar-stall*.json
 shard=0
@@ -388,12 +396,17 @@ while [[ "$shard" -lt "$SHARD_COUNT" ]]; do
     # Android kills the instrumented app at its first 5 s input timeout. When the main
     # thread was inside ARCore's native pause, and only then, the shard runs once more; the
     # first attempt stays in the summary (tools/ar-replay-qa.md). A second timeout is final.
-    if python3 "$SCRIPT_DIR/ar-replay-stall.py" "$LOGCAT_FILE" "$SHARD_INSTR" "$shard_json" \
-      "$OUT_DIR/ar-stall-$shard.json"; then
+    if shard_stall "$OUT_DIR/ar-stall-$shard-1.json"; then
       echo "[ar-replay-qa] shard $shard: replaying once after the stall" | tee -a "$INSTR_FILE"
       mv "$shard_json" "$OUT_DIR/ar-stalled-shard-$shard.json"
-      # Without a second summary the first one stands: its demo has no verdict.
-      run_shard || cp "$OUT_DIR/ar-stalled-shard-$shard.json" "$shard_json"
+      # The replay writes the same image names: keep the first attempt's.
+      "$ADB" -s "$SERIAL" pull "$DEVICE_SHOTS" "$OUT_DIR/ar-replay-stalled-$shard" >/dev/null 2>&1 || true
+      if run_shard; then
+        shard_stall "$OUT_DIR/ar-stall-$shard-2.json" || true
+      else
+        # Without a second summary the first one stands: its demo has no verdict.
+        cp "$OUT_DIR/ar-stalled-shard-$shard.json" "$shard_json"
+      fi
     fi
   else
     echo "[ar-replay-qa] shard $shard: no summary pulled (am instrument rc=$shard_status)" >&2
@@ -462,16 +475,9 @@ IN_FLIGHT_REASON = ("was in-flight when its shard's instrumentation was severed 
                     "prime suspect for the kill, see ar-logcat.txt (#2620/#2643)")
 
 
-def stalled(stall, attempt):
-    """The attempt Android ended because the app stopped answering (ar-replay-stall.py)."""
-    frames = stall.get("stuckAt") or ["stack not captured"]
-    return {"id": stall["key"].split("@")[0], "key": stall["key"], "attempt": attempt,
-            "verdict": "not-responding", "replayedFrames": 0,
-            "reason": "the app stopped answering for 5 s at " + " < ".join(frames[:4])}
-
-
 by_id = {}       # demoId -> demo verdict object
-stalls = {}      # demoId -> the attempt that stopped answering
+stalls = {}      # demoId -> why the app stopped answering during it
+stall_list = []  # every input timeout, for the CI table
 planned = set()  # every demo any shard set out to replay
 in_flight = []   # inProgress demos from severed shards (final summary non-null)
 recording = None
@@ -495,27 +501,47 @@ for path in sorted(glob.glob(os.path.join(out_dir, "ar-shard-*.json"))):
     if prog:
         in_flight.append(prog)
 
+# Input timeouts (ar-replay-stall.py): ar-stall-<shard>-1.json, and -2 for the replay of a shard.
 for path in sorted(glob.glob(os.path.join(out_dir, "ar-stall-*.json"))):
     with open(path) as f:
         stall = json.load(f)
     key = stall.get("key")
+    reason = "the app stopped answering for 5 s at " + stall["where"]
+    stall_list.append({"key": key or "after the last demo", "reason": reason,
+                       "retried": stall["retried"] and path.endswith("-1.json")})
     if not key:
+        # Every demo has its verdict. A slow ARCore pause is only reported, any other block is red.
+        if not stall["arcorePause"]:
+            by_id["after the last demo"] = {
+                "id": "harness", "key": "after the last demo", "verdict": "failed",
+                "replayedFrames": 0, "reason": reason}
         continue
-    stalls[key] = stalled(stall, 1)
+    if not stall_list[-1]["retried"]:
+        stalls[key] = f"{stalls[key]}; then {reason}" if key in stalls else reason
+        if key in by_id:
+            by_id[key]["reason"] = f"{by_id[key].get('reason') or by_id[key].get('verdict')}; {reason}"
+        continue
+    stalls[key] = f"{reason} (replayed once)"
     second = by_id.get(key)
-    # A replay that passed after the stall is amber, with both attempts. A red one stays red.
-    if stall.get("retried") and not second:
-        stalls[key]["reason"] += "; the replay after it gave no verdict either"
-    elif stall.get("retried"):
-        second["attempts"] = [stalls[key]] + (second.get("attempts") or [dict(second, attempt=2)])
-        if second.get("verdict") == "replayed":
-            second["verdict"] = "flaky-retried"
+    if second is None:
+        continue
+    # A clean replay after the stall is amber, with both attempts. The tracking retry inside the
+    # harness does not add up with this one: two bad launches out of three stay red.
+    attempts = second.get("attempts") or [dict(second)]
+    second["attempts"] = [{"id": key.split("@")[0], "key": key, "verdict": "not-responding",
+                           "replayedFrames": 0, "reason": reason}] + attempts
+    for number, entry in enumerate(second["attempts"], 1):
+        entry["attempt"] = number
+    if second.get("verdict") == "replayed":
+        second["verdict"] = "flaky-retried"
+    elif second.get("verdict") == "flaky-retried":
+        second.update(verdict="failed", reason="two launches out of three failed")
 
 # A planned demo with no verdict → its shard was severed before reaching it.
 # The one that was in-flight at severance keeps the sharper suspect reason.
 for pid in planned:
     if pid not in by_id:
-        reason = stalls[pid]["reason"] if pid in stalls else IN_FLIGHT_REASON if pid in in_flight else ENV_REASON
+        reason = stalls[pid] if pid in stalls else IN_FLIGHT_REASON if pid in in_flight else ENV_REASON
         by_id[pid] = {"id": pid, "verdict": "skipped", "replayedFrames": 0,
                       "reason": reason}
 
@@ -556,6 +582,7 @@ merged = {
     "shardCount": shard_count,
     "missingShards": missing_shards,
     "inProgress": in_flight or None,
+    "stalls": stall_list,
     "demos": demos,
 }
 with open(local_summary, "w") as f:

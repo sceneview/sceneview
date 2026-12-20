@@ -68,14 +68,17 @@ Android ends an instrumented process at its first 5-second input timeout, withou
 `ReplayMainThreadWatch` therefore logs the main thread's stack (`ARReplayStall` in
 `ar-logcat.txt`) after 2.5 seconds without an answer, then every second.
 
-`ar-replay-stall.py` reads it and allows **one** replay of the shard, only when the main thread
-was inside ARCore's native `Session.pause()` and no result of the shard is red. On a Pixel 4a
-that call returned within 66 ms in 48 replays, with the CPU saturated in 12 of them. The CI
-guest often needs 0.5 to 2 seconds, and needed more than 5 in run 50609847611. A block in
-SceneView, Filament or Compose, a crash, a stack that was not captured and a second timeout all
-stay red. The stalled attempt stays in the table as `not-responding` with the blocked call, and
-raises a workflow warning. If that warning becomes frequent, look at the call: the replay
-contains the problem, it does not fix it.
+`ar-replay-stall.py` reads it and allows **one** replay of the shard, only when every stack of the
+block was inside ARCore's native `Session.pause()` and the demos already graded in that shard
+replayed cleanly. On a Pixel 4a that call returned within 66 ms in 48 replays, with the CPU
+saturated in 12 of them. The CI guest often needs 0.5 to 2 seconds, and needed more than 5 in run
+50609847611.
+
+`ar-emulator-ci.sh` stays red after a block in SceneView, Filament or Compose, a crash, a stack
+that was not captured, a second timeout, or a replay that itself needed the tracking retry. Every
+timeout raises a workflow warning that names the blocked call. The stalled attempt stays in the
+table as `not-responding`, and its images in `ar-replay-stalled-<shard>/`. If the warning becomes
+frequent, look at the call: the replay contains the problem, it does not fix it.
 
 Guest `apexd`/zygote kills alone do not prove an application OOM. PID-scoped app logs gate
 retry eligibility, the existing streamed logcat retains system kill evidence, and

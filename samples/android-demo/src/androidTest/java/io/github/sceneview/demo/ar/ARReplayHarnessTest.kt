@@ -194,7 +194,8 @@ class ARReplayHarnessTest {
         // to name the culprit (#2620).
         val results = ArrayList<DemoResult>(items.size)
         val mainThreadWatch = Looper.getMainLooper().let { looper ->
-            val handler = Handler(looper)
+            // Asynchronous: a message held back by a pending layout is not a blocked thread.
+            val handler = Handler.createAsync(looper)
             ReplayMainThreadWatch(looper.thread, { handler.post(it) }, { Log.w(ReplayMainThreadWatch.TAG, it) })
         }.start()
         try {
