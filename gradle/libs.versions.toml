@@ -5,8 +5,8 @@ kotlin = "2.4.21"
 composeMultiplatform = "1.12.2"
 
 # AndroidX Core
-coreKtx = "1.19.1"
-coreKtxLibrary = "1.18.0"
+coreKtx = "1.20.0"
+coreKtxLibrary = "1.20.0"
 coreSplashscreen = "1.2.0"
 appcompat = "1.8.0"
 fragmentKtx = "1.9.1"
