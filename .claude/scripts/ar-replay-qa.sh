@@ -549,18 +549,20 @@ for pid in planned:
 demos = [by_id[k] for k in sorted(by_id)]
 
 # AR_MODEL_CHECKS_ADVISORY=1: the emulator's GPU mode draws no visible pixels
-# (`-gpu swiftshader_indirect`) and loads models late, so a model check failing
-# there says nothing about the product. A demo whose ONLY failing checks are
-# model checks is reported `skipped` with that reason; ARCore failures (frames,
-# plane, anchor) and crashes stay what they are. Set by the CI legs that run in
-# that mode (device-qa.yml `ar`, ar-emulator.yml swiftshader leg), never on a phone.
-MODEL_CHECKS = {"MODEL_COVERAGE", "MODEL_DRAWN"}
+# (`-gpu swiftshader_indirect`: the camera feed is a flat white or empty image)
+# and loads models late, so a model or camera image check failing there says
+# nothing about the product. A demo whose ONLY failing checks are those is
+# reported `skipped` with that reason; ARCore failures (frames, plane, anchor),
+# a dark scene and crashes stay what they are. Set by the CI legs that run in
+# that mode (device-qa.yml `ar`, ar-emulator.yml swiftshader leg), never on a
+# phone and never under `-gpu guest`, where these same checks are graded (#5956).
+PIXEL_CHECKS = {"MODEL_COVERAGE", "MODEL_DRAWN", "NO_CAMERA_IMAGE", "BACKGROUND_TEXTURE"}
 if os.environ.get("AR_MODEL_CHECKS_ADVISORY") == "1":
     for d in demos:
         failing = {c.get("check") for c in d.get("checks", []) if not c.get("passed")}
-        if d.get("verdict") == "failed" and failing and failing <= MODEL_CHECKS:
+        if d.get("verdict") == "failed" and failing and failing <= PIXEL_CHECKS:
             d["verdict"] = "skipped"
-            d["reason"] = ("model checks need a GPU mode that renders (-gpu guest); "
+            d["reason"] = ("model and camera image checks need a GPU mode that renders (-gpu guest); "
                            "ARCore checks passed (AR_MODEL_CHECKS_ADVISORY)")
 passed = sum(1 for d in demos if d.get("verdict") in ("replayed", "flaky-retried", "alive"))
 skipped = sum(1 for d in demos if d.get("verdict") == "skipped")
