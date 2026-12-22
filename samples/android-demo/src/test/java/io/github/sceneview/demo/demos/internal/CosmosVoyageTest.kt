@@ -209,7 +209,7 @@ class CosmosVoyageTest {
         for (next in CosmosVoyage.SHOTS) {
             camera.evaluate(next, 0f, 0f, 0.45f, CosmosVoyage.arrivesByWarp(next.scene))
             assertEquals(camera.caption, CosmosVoyage.openingCaption(next.scene))
-            assertTrue(camera.caption.isNotEmpty())
+            assertTrue(EnglishDemoStrings.get(camera.caption).isNotEmpty())
         }
     }
 

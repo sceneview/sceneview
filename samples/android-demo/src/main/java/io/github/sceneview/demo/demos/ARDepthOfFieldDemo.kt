@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import android.view.MotionEvent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -20,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -77,7 +78,6 @@ import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.sample.ui.LabeledSlider
-import java.util.Locale
 
 /**
  * Portrait focus (`ar-depth-of-field`, #4649) — a phone camera's portrait mode in AR: the
@@ -116,11 +116,10 @@ fun ARDepthOfFieldDemo(onBack: () -> Unit) {
     var portrait by remember { mutableStateOf(true) }
     var target by remember { mutableStateOf<PortraitFocusTarget>(PortraitFocusTarget.Subject) }
     var subjectDistance by remember { mutableStateOf<Float?>(null) }
+    // Owned by the `AnchorNode` below, which detaches it while the session is still open. Never
+    // detached here: an effect of this screen runs after `ARSceneView` started closing the session,
+    // and a native call into a closing session can crash the app.
     var subjectAnchor by remember { mutableStateOf<Anchor?>(null) }
-    DisposableEffect(subjectAnchor) {
-        val owned = subjectAnchor
-        onDispose { runCatching { owned?.detach() } }
-    }
     // Filament's stock cinematic strength (cocScale identity). 2x crushed out-of-focus regions
     // into black bands (#2480); the slider still goes to 6x for a stronger blur.
     var blurStrength by remember { mutableFloatStateOf(1.0f) }
@@ -178,7 +177,7 @@ fun ARDepthOfFieldDemo(onBack: () -> Unit) {
                 value = blurStrength,
                 onValueChange = { blurStrength = it },
                 valueRange = 0f..MAX_BLUR,
-                valueText = "%.1f×".format(Locale.US, blurStrength),
+                valueText = "%.1f×".format(LocalLocale.current.platformLocale, blurStrength),
                 enabled = portrait && depthSupported != false,
             )
             LabeledSlider(
@@ -186,7 +185,7 @@ fun ARDepthOfFieldDemo(onBack: () -> Unit) {
                 value = appliedFocus,
                 onValueChange = { target = PortraitFocusTarget.Point(it) },
                 valueRange = PortraitFocus.MIN_FOCUS_METRES..PortraitFocus.MAX_FOCUS_METRES,
-                valueText = stringResource(R.string.portrait_distance_metres, appliedFocus),
+                valueText = formatMeasureLength(appliedFocus, LocalLocale.current.platformLocale),
                 enabled = portrait && depthSupported != false,
             )
             OutlinedButton(
@@ -305,7 +304,7 @@ fun ARDepthOfFieldDemo(onBack: () -> Unit) {
 /** The status over the camera: what is sharp right now. */
 @Composable
 private fun PortraitStatusCard(status: PortraitFocusStatus, focus: Float) {
-    val distance = stringResource(R.string.portrait_distance_metres, focus)
+    val distance = formatMeasureLength(focus, LocalLocale.current.platformLocale)
     val (text, tone, icon) = when (status) {
         PortraitFocusStatus.Original ->
             Triple(

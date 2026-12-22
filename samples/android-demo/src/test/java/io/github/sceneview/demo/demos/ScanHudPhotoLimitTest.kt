@@ -1,10 +1,11 @@
 package io.github.sceneview.demo.demos
+import io.github.sceneview.demo.demos.internal.englishScanCopy
+
 
 import io.github.sceneview.demo.demos.internal.ScanCopy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
-import java.lang.reflect.Modifier
 
 /**
  * The photo limit changes nothing of a scan's geometry: once the coaching line has said so
@@ -16,12 +17,13 @@ class ScanHudPhotoLimitTest {
 
     @Test
     fun `the one-time notice is the only copy that names the photos running out`() {
-        val naming = ScanCopy::class.java.declaredFields
-            .filter { Modifier.isStatic(it.modifiers) && it.type == String::class.java }
-            .map { it.isAccessible = true; it.get(null) as String }
+        val copy = englishScanCopy
+        val naming = copy::class.java.declaredMethods
+            .filter { it.name.startsWith("get") && it.parameterCount == 0 && it.returnType == String::class.java }
+            .map { it.isAccessible = true; it.invoke(copy) as String }
             .filter { it.contains(LIMIT_WORDS, ignoreCase = true) }
-        assertEquals(listOf(ScanCopy.FULL), naming)
-        assertFalse(ScanCopy.FULL.contains("limit", ignoreCase = true))
+        assertEquals(listOf(englishScanCopy.FULL), naming)
+        assertFalse(englishScanCopy.FULL.contains("limit", ignoreCase = true))
     }
 
     private companion object {

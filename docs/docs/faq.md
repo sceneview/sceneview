@@ -130,12 +130,12 @@ Use `LightNode` with the **named** `apply` parameter:
 SceneView(engine = engine, modelLoader = modelLoader) {
     LightNode(
         type = LightManager.Type.SUN,
-        apply = { intensity(100_000f); castShadows(true) }
+        apply = { intensity(30_000f); castShadows(true) }
     )
 }
 ```
 
-Or use `rememberMainLightNode(engine) { intensity = 100_000f }` as the `mainLightNode` parameter of `SceneView`.
+Or use `rememberMainLightNode(engine) { intensity = 30_000f }` as the `mainLightNode` parameter of `SceneView`. The default light has 10,000 lux.
 
 ### What is `scaleToUnits`?
 

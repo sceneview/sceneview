@@ -55,6 +55,24 @@ class ReplayHarnessPolicyTest {
         assertFalse(retry(missingAnchor.copy(trackedAnchors = 1)))
     }
 
+    @Test fun aModelTheCameraLeftBehindWasStillOnScreen() {
+        val coverage = setOf(ARReplayCheck.MODEL_COVERAGE)
+        fun passes(current: ARReplayObservation, before: ARReplayObservation) =
+            evaluateReplay(ReplayHarnessPolicy.withLastSeenModel(current, before), coverage).all { it.passed }
+        val seen = missingAnchor.copy(
+            visibleModels = 1, coverage = ProjectedCoverage(0.04f, ScreenRect(0.4f, 0.4f, 0.6f, 0.6f)),
+        )
+        val left = seen.copy(coverage = ProjectedCoverage.NONE)
+        assertTrue(passes(left, seen))
+        val sliver = seen.copy(coverage = ProjectedCoverage(0.001f, ScreenRect(0f, 0.4f, 0.01f, 0.5f)))
+        assertTrue("half out", passes(sliver, seen))
+        assertFalse("never on screen", passes(left, left))
+        assertFalse("removed", passes(left.copy(visibleModels = 0), seen))
+        val giant = seen.copy(coverage = ProjectedCoverage(1f, ScreenRect.FULL, cameraInside = true))
+        assertFalse("giant", passes(giant, seen))
+        assertFalse("still giant once behind the camera", passes(left, giant))
+    }
+
     @Test fun measuredBrightnessFailureNeverRetries() {
         assertFalse(retry(missingAnchor.copy(sceneLuminance = 0.01f)))
         assertFalse(retry(missingAnchor.copy(modelLuminance = 0.01f), checks = checks + ARReplayCheck.MODEL_BRIGHTNESS))

@@ -85,7 +85,7 @@ window.addEventListener("pagehide", () => viewer.dispose(), { once: true });`;
     modelChoice.replaceChildren(...visible);
     modelChoice.value = selected;
     const result = document.getElementById('model-search-status');
-    if (result) result.textContent = `${matches.length} matching samples. The current model stays selected.`;
+    if (result) result.textContent = `${matches.length} matching ${matches.length === 1 ? 'sample' : 'samples'}. The current model stays selected.`;
   });
   // The credit names the selected sample as soon as it is picked: under its poster while the scene loads, and before
   // the first tap on a phone, it never names the previous model (whose shorter line also changed the stage height).
@@ -292,7 +292,7 @@ window.addEventListener("pagehide", () => viewer.dispose(), { once: true });`;
     canvas.addEventListener('touchstart', markUserInteracted, { passive: true });
     canvas.addEventListener('wheel', markUserInteracted, { passive: true });
     motion?.addEventListener('click', () => { userHasInteracted = false; });
-    viewer.setPixelRatio(1.5);
+    viewer.setPixelRatio(2);
     await load(sharedURL || pendingURL || defaultURL);
     stage.dataset.relightLoaded = 'neutral';
     presets.forEach(button => {

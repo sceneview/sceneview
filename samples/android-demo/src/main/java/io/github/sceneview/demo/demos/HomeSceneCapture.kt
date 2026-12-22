@@ -23,26 +23,37 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
     var bounds: Rect? = null
     var key: HomeScenePosterKey? = null
         set(value) {
-            if (field != value) captureNextUpdate = value != null
+            if (field != value) {
+                captureNextUpdate = value != null
+                readFailed = false
+            }
             field = value
         }
     private var captureNextUpdate = false
     var hasPresentedFrame by mutableStateOf(false)
         private set
+    var readFailed by mutableStateOf(false)
+        private set
     private var texture: TextureView? = null
     private var originalListener: TextureView.SurfaceTextureListener? = null
     private var captureListener: TextureView.SurfaceTextureListener? = null
 
-    fun onFrame() {
+    /**
+     * Records the palette of each accepted frame. Returns true while the poster still needs
+     * more submissions before the scene can idle.
+     */
+    fun onFrame(dark: Boolean): Boolean {
         // Resolve once the AndroidView has been attached, after its first presented frame.
         if (texture?.isAttachedToWindow != true) {
             findTexture(root)?.takeIf { it !== texture }?.let(::observeTexture)
         }
+        return state.studioTheme.onFrame(dark)
     }
 
     private fun observeTexture(source: TextureView) {
         restoreListener()
         hasPresentedFrame = false
+        state.studioTheme.clear()
         texture = source
         val delegate = source.surfaceTextureListener
         originalListener = delegate
@@ -56,10 +67,12 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
             }
             override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
                 delegate?.onSurfaceTextureUpdated(surface)
+                state.studioTheme.onTextureUpdated()
                 if (captureNextUpdate) {
                     // A backend fence can complete before TextureView acquires its buffer.
                     // Keep the cover until an update actually supplies usable scene pixels.
-                    if (capture()) {
+                    if (capture { readFailed = true }) {
+                        readFailed = false
                         captureNextUpdate = false
                         hasPresentedFrame = true
                     }
@@ -70,6 +83,7 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
                 // final buffer here, before Filament's original listener releases its surface.
                 capture()
                 hasPresentedFrame = false
+                state.studioTheme.clear()
                 captureNextUpdate = true
                 return delegate?.onSurfaceTextureDestroyed(surface) ?: true
             }
@@ -96,8 +110,14 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
         return null
     }
 
-    fun capture(): Boolean {
+    // Pause, teardown and gesture snapshots are best effort. Only a live texture
+    // update can report or clear a read failure for the current selection.
+    fun capture(): Boolean = capture(onReadFailure = {})
+
+    private fun capture(onReadFailure: () -> Unit): Boolean {
         val capturedKey = key ?: return false
+        // The poster key can change while the texture still contains the previous palette.
+        if (capturedKey.dark != state.studioTheme.bufferDark) return false
         val source = texture?.takeIf { it.isAvailable && it.width > 0 && it.height > 0 } ?: return false
         // At most 960 * 960 * 4 bytes, with the original viewport aspect ratio. TextureView's
         // synchronous read-back also works during disposal, before the surface is detached.
@@ -105,7 +125,11 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
         val bitmap = runCatching {
             source.getBitmap((source.width * scale).roundToInt().coerceAtLeast(1),
                 (source.height * scale).roundToInt().coerceAtLeast(1))
-        }.getOrNull() ?: return false
+        }.getOrNull()
+        if (bitmap == null) {
+            onReadFailure()
+            return false
+        }
         // isAvailable can remain true after Filament releases the swap chain. A successful
         // getBitmap then returns transparent or cleared pixels, overwriting the gesture cover.
         if (!bitmap.isUsableHomeSceneFrame()) {
@@ -125,6 +149,7 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
 
     fun dispose() {
         capture()
+        state.studioTheme.clear()
         restoreListener()
     }
 }

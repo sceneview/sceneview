@@ -5,20 +5,20 @@ description: "The most-used node composables of SceneView and ARSceneView on And
 
 # SceneView nodes — reference
 
-A scannable, AI-first reference for the most-used node types exposed by `SceneView` and `ARSceneView` on Android. Composables without a section here (for example `TubeNode`, `PhysicsNode`, `FogNode` or the AR `ReticleNode`) are documented in [`llms.txt`](https://sceneview.dev/llms.txt), and the `sceneview` module in the [API reference](https://sceneview.dev/api/sceneview/latest/sceneview/). Each section answers four questions:
+A scannable, AI-first reference for the most-used node types exposed by `SceneView` and `ARSceneView` on Android. Composables without a section here (for example `PhysicsNode`, `FogNode` or the AR `ReticleNode`) are documented in [`llms-full.txt`](https://sceneview.dev/llms-full.txt), and the `sceneview` module in the [API reference](https://sceneview.dev/api/sceneview/latest/sceneview/). Each section answers four questions:
 
 1. **What is it?** — one line
 2. **Signature** — the composable parameters (source of truth: `SceneScope.kt` / `ARSceneScope.kt`)
 3. **Copy-paste example** — a complete, runnable snippet
 4. **Gotchas** — lifecycle, recomposition, threading traps
 
-All examples assume you are inside a `SceneView { … }` or `ARSceneView { … }` block (for AR nodes). Import the `io.github.sceneview.*` / `io.github.sceneview.ar.*` packages as needed.
+All examples assume you are inside a `SceneView { … }` or `ARSceneView { … }` block (for AR nodes). The nodes need no import there. Everything else does: the package of each name is in [`llms-full.txt`](https://sceneview.dev/llms-full.txt), under “Imports”.
 
 Artifact versions: `io.github.sceneview:sceneview:{{ sceneview_version }}` and `io.github.sceneview:arsceneview:{{ sceneview_version }}`.
 
 ---
 
-## Table of contents
+## Index
 
 **Scene composables**
 
@@ -48,8 +48,9 @@ Artifact versions: `io.github.sceneview:sceneview:{{ sceneview_version }}` and `
 - [TorusNode](#torusnode) — torus
 - [CapsuleNode](#capsulenode) — capsule
 - [PlaneNode](#planenode) — quad / plane
-- [LineNode](#linenode) — line segment
-- [PathNode](#pathnode) — polyline
+- [TubeNode](#tubenode) — line, route or stroke with a width
+- [LineNode](#linenode) — one-pixel segment, for debugging
+- [PathNode](#pathnode) — one-pixel polyline, for debugging
 - [MeshNode](#meshnode) — custom triangle mesh
 
 **Content nodes**
@@ -96,15 +97,11 @@ SceneView(
     modelLoader = modelLoader,
     materialLoader = materialLoader,
     environmentLoader = environmentLoader,
-    viewNodeWindowManager = rememberViewNodeManager(), // only needed if you use ViewNode
     cameraNode = rememberCameraNode(engine) {
         position = Position(0f, 0f, 4f)
     },
     mainLightNode = rememberMainLightNode(engine),
-    environment = rememberEnvironment(environmentLoader) {
-        environmentLoader.createHDREnvironment("environments/studio_small.hdr")
-            ?: createEnvironment(environmentLoader)
-    }
+    environment = rememberEnvironment(environmentLoader)
 ) {
     // ─ nodes go here ─
     rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
@@ -117,8 +114,8 @@ SceneView(
 
 - All heavy resources (`Engine`, `ModelLoader`, `MaterialLoader`) are **expensive** and must be `remember`'d across recompositions. Always use the `rememberXxx` helpers.
 - `cameraNode` defaults to `rememberCameraNode(engine)`, positioned at `Position(0f, 0.4f, 2.75f)` looking at the origin. Pass your own `rememberCameraNode(engine) { position = … }` only when you want a different start viewpoint.
-- `mainLightNode` defaults to a shadow-casting directional light; `SceneView` also adds a default `fillLightNode` and a neutral IBL `environment`. PBR materials only render black if all lights (`mainLightNode = null`, `fillLightNode = null`) and indirect lighting (`environment`) are removed.
-- `viewNodeWindowManager` is **required** if and only if you use [`ViewNode`](#viewnode). Without it, `ViewNode` renders a black rectangle.
+- `mainLightNode` defaults to a shadow-casting directional light, and `environment` to a neutral IBL. The default `fillLightNode` is directional too: it counts only when `mainLightNode = null` ([one directional light at a time](#lightnode)). PBR materials only render black if all lights (`mainLightNode = null`, `fillLightNode = null`) and indirect lighting (`environment`) are removed.
+- Pass `viewNodeWindowManager` only if you use [`ViewNode`](#viewnode).
 
 ---
 
@@ -127,24 +124,28 @@ SceneView(
 Same idea as `SceneView`, but backed by ARCore. Adds camera feed, trackables, session lifecycle, and the AR-only node composables. (`ARScene { }` is the pre-4.0 name and still works as a `@Deprecated` alias.)
 
 ```kotlin
-ARSceneView(
-    modifier = Modifier.fillMaxSize(),
-    viewNodeWindowManager = rememberViewNodeManager(),
-    sessionConfiguration = { session, config ->
-        config.depthMode =
-            if (session.isDepthModeSupported(Config.DepthMode.AUTOMATIC))
-                Config.DepthMode.AUTOMATIC
-            else
-                Config.DepthMode.DISABLED
-        config.instantPlacementMode = Config.InstantPlacementMode.DISABLED
-        config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
-    },
-    onSessionUpdated = { session, frame ->
-        // fires every frame with the latest Frame
-    }
-) {
-    HitResultNode(xPx = centerX, yPx = centerY) {
-        CubeNode(size = Float3(0.1f))
+BoxWithConstraints(Modifier.fillMaxSize()) {
+    val centerX = constraints.maxWidth / 2f // in pixels, like xPx and yPx
+    val centerY = constraints.maxHeight / 2f
+
+    ARSceneView(
+        modifier = Modifier.fillMaxSize(),
+        sessionConfiguration = { session, config ->
+            config.depthMode =
+                if (session.isDepthModeSupported(Config.DepthMode.AUTOMATIC))
+                    Config.DepthMode.AUTOMATIC
+                else
+                    Config.DepthMode.DISABLED
+            config.instantPlacementMode = Config.InstantPlacementMode.DISABLED
+            config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
+        },
+        onSessionUpdated = { session, frame ->
+            // fires every frame with the latest Frame
+        }
+    ) {
+        HitResultNode(xPx = centerX, yPx = centerY) {
+            CubeNode(size = Size(0.1f))
+        }
     }
 }
 ```
@@ -218,9 +219,10 @@ push declarative params to that runtime node, and `NodeLifecycle` to attach/disp
 to the runtime node **only when its declared value actually changes**:
 
 ```kotlin
-val node = remember(engine, /* stable id */) {
+// Inside the library: `NodeLifecycle` is not for apps. Apps declare the node composables.
+val node = remember(engine, ...) {
     // Constructor — runs ONCE per unique id. Heavy work goes here.
-    NodeImpl(engine = engine, /* initial params */).apply { /* apply block */ }
+    NodeImpl(engine = engine, ...).apply(apply)
 }
 // Keyed on the scalar components: the body re-runs ONLY when a declared component changes.
 DisposableEffect(node, position.x, position.y, position.z) {
@@ -242,15 +244,15 @@ directly on the runtime node **survives** the recomposition. The geometry and me
 position use the same keyed effects. The keys are the
 individual scalar components, not the `Float3` wrapper.
 
-**Non-transform parameters** still flow through an unkeyed `SideEffect`, which is correct for
-them — geometry and material changes are **diffed** against the previous value before doing any
+**Most non-transform parameters** flow through an unkeyed `SideEffect` (a few are
+[read once](#reactive-params)), which is correct for them — geometry and material changes are **diffed** against the previous value before doing any
 work, and text/bitmap props are cheap idempotent setters:
 
 ```kotlin
 SideEffect {
     // Runs every recomposition, but only acts on change: geometry/material diffing.
     if (listOf(size, center) != prevGeometry.value) {
-        node.updateGeometry(center = center, size = size)
+        node.updateGeometry(center = center, size = size, ...)
         prevGeometry.value = listOf(size, center)
     }
     if (materialInstance != null && materialInstance != prevMaterial.value) {
@@ -279,7 +281,7 @@ glTF/GLB models with optional animation playback.
 ### Signature
 
 ```kotlin
-ModelNode(
+fun ModelNode(
     modelInstance: ModelInstance,
     autoAnimate: Boolean = true,
     animationName: String? = null,
@@ -296,6 +298,8 @@ ModelNode(
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
+
+Read once by `ModelNode`: `autoAnimate`, `animationLoop`, `animationSpeed`, `scaleToUnits`, `centerOrigin`.
 
 ### Example
 
@@ -332,17 +336,17 @@ instance?.let {
 
 ## LightNode
 
-Directional, point, spot, or sun lights. PBR materials need a light or an IBL environment; `SceneView` adds a main light, a fill light and a neutral environment by default.
+Directional, point, spot, or sun lights. PBR materials need a light or an IBL environment; `SceneView` adds a main light and a neutral environment by default.
 
 ### Signature
 
 ```kotlin
-LightNode(
+fun LightNode(
     type: LightManager.Type,
     intensity: Float? = null,
     direction: Direction? = null,
     position: Position = Position(0f),
-    color: Color? = null,
+    color: Color? = null,   // io.github.sceneview.math.Color: colorOf(1f, 0.9f, 0.8f) or colorOf(composeColor)
     apply: LightManager.Builder.() -> Unit = {},
     nodeApply: io.github.sceneview.node.LightNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
@@ -351,12 +355,12 @@ LightNode(
 
 ### Examples
 
-**Simple directional fill light:**
+**Sunlight, in place of the default main light:**
 
 ```kotlin
 LightNode(
     type = LightManager.Type.DIRECTIONAL,
-    intensity = 100_000f,          // lux for directional/sun
+    intensity = 30_000f,           // lux for directional/sun; the default light has 10,000
     direction = Direction(0f, -1f, -1f)
 )
 ```
@@ -369,7 +373,7 @@ LightNode(
     position = Position(0f, 3f, 0f),
     direction = Direction(0f, -1f, 0f),
     apply = {
-        intensity(50_000f)         // candela for point/spot
+        intensity(50_000f)         // lumens for point/spot
         color(1f, 0.95f, 0.9f)
         falloff(10f)
         spotLightCone(0.1f, 0.5f)
@@ -381,8 +385,10 @@ LightNode(
 ### Gotchas
 
 - **`apply` is a named parameter, NOT a trailing lambda.** `LightNode { … }` will not compile — the trailing lambda is `content` (child nodes), not `apply`.
-- **Intensity units differ by type:** `DIRECTIONAL` / `SUN` are lux, `POINT` / `SPOT` are candela. A 100 000 candela spot will blow out your scene; a 100 000 lux sun is correct daylight.
+- **Intensity units differ by type:** `DIRECTIONAL` / `SUN` are lux, `POINT` / `SPOT` are lumens (`LightManager.Builder.intensityCandela` takes candela). A 100 000 lux sun is correct daylight.
 - **`direction` only matters for directional-style lights.** Ignored by `POINT`.
+- **A `POINT` or `SPOT` light reaches 1 m** unless `apply` sets `falloff(meters)`: from farther away it lights nothing.
+- **One directional light at a time.** Filament lights a scene with its strongest `DIRECTIONAL` or `SUN` light and ignores the others. The default `mainLightNode` is one, at 10,000 lux: a stronger `LightNode` takes its place, a weaker one does nothing. Add `POINT` or `SPOT` lights for a fill or a rim.
 - **No visible light = black PBR models.** Either add a `LightNode`, an indirect `Environment`, or switch your material to `createUnlitColorInstance(...)`.
 
 ---
@@ -392,6 +398,8 @@ LightNode(
 Secondary cameras inside the scene (e.g. a picture-in-picture CCTV view, a mirror, a portal). The main camera is configured at `SceneView` level via `rememberCameraNode`. The composable takes only `apply` and `content`: set the transform and the projection inside `apply`. `CameraNode(apply, content)` still compiles but is deprecated in favor of `SecondaryCamera` — it never becomes the active rendering camera.
 
 ```kotlin
+import com.google.android.filament.Camera
+
 SecondaryCamera(
     apply = {
         position = Position(0f, 2f, 0f)
@@ -436,7 +444,7 @@ Renders a Jetpack Compose UI onto a flat plane in 3D space. Great for in-world l
 ### Signature
 
 ```kotlin
-ViewNode(
+fun ViewNode(
     windowManager: ViewNode.WindowManager,
     unlit: Boolean = false,
     invertFrontFaceWinding: Boolean = false,
@@ -451,10 +459,10 @@ ViewNode(
 )
 ```
 
-`position`, `rotation`, `scale`, `isVisible`, `cameraPositionProvider` and `viewContent` follow
-recomposition. `unlit` and `invertFrontFaceWinding` are read once, when the node is created, and
-`apply` runs once at the same moment. At `scale = Scale(1f)` the quad measures 1 m per 250 px of
-content, so a card usually wants a `scale` well under 1.
+Read once by `ViewNode`: `unlit`, `invertFrontFaceWinding`.
+
+The other parameters follow recomposition. At `scale = Scale(1f)` the quad measures 1 m per 250 px
+of content, so a card usually wants a `scale` well under 1.
 
 ### Facing the camera
 
@@ -496,7 +504,7 @@ val windowManager = rememberViewNodeManager()
 
 SceneView(
     modifier = Modifier.fillMaxSize(),
-    viewNodeWindowManager = windowManager, // ⚠️ required
+    viewNodeWindowManager = windowManager,
     // …
 ) {
     ViewNode(
@@ -517,7 +525,7 @@ SceneView(
 
 ### Gotchas
 
-- **You MUST pass `viewNodeWindowManager = rememberViewNodeManager()` to `SceneView` / `ARSceneView`.** Without it, the off-screen window is never attached → `Layout.onLayout` never fires → surface stays at 0×0 → Filament renders a black rectangle. Fixed in v4.0.0 by wiring the manager into the lifecycle observer, but the parameter is still required.
+- **`ViewNode` takes a `windowManager`, and it must come from `rememberViewNodeManager()`.** That helper attaches the off-screen window that lays out your Compose UI. With a manager that nothing attaches, the content stays at 0×0 and the node is a black rectangle. Pass the same manager to `SceneView(viewNodeWindowManager = …)`, so the window follows the lifecycle of the scene. `ARSceneView` does not read that parameter.
 - **Use `unlit = true` for readable text.** Under PBR lighting, Compose UI gets shaded by scene lights and may look dim or color-shifted.
 - **ViewNode is relatively expensive.** Each instance allocates a `SurfaceTexture`, a `FrameLayout`, and a ComposeView. Reuse or pool them if you need many.
 - **One contact point is forwarded, not several.** The off-screen window keeps
@@ -536,7 +544,7 @@ A box with independent width × height × depth.
 ### Signature
 
 ```kotlin
-CubeNode(
+fun CubeNode(
     size: Size = Cube.DEFAULT_SIZE,
     center: Position = Cube.DEFAULT_CENTER,
     materialInstance: MaterialInstance? = null,
@@ -576,7 +584,7 @@ Changing `height` triggers `updateGeometry()` — the mesh is rebuilt in-place, 
 ## SphereNode
 
 ```kotlin
-SphereNode(
+fun SphereNode(
     radius: Float = Sphere.DEFAULT_RADIUS,
     center: Position = Sphere.DEFAULT_CENTER,
     stacks: Int = Sphere.DEFAULT_STACKS,   // horizontal subdivisions
@@ -593,7 +601,7 @@ Low-poly: `stacks = 8, slices = 8`. Smooth: `stacks = 32, slices = 32`. Changes 
 ## CylinderNode
 
 ```kotlin
-CylinderNode(
+fun CylinderNode(
     radius: Float = Cylinder.DEFAULT_RADIUS, // 1.0f
     height: Float = Cylinder.DEFAULT_HEIGHT, // 2.0f
     center: Position = Cylinder.DEFAULT_CENTER,
@@ -610,7 +618,7 @@ CylinderNode(
 A cone pointing upward along the Y-axis with a circular base cap.
 
 ```kotlin
-ConeNode(
+fun ConeNode(
     radius: Float = 1.0f,                 // base radius
     height: Float = 2.0f,
     center: Position = Position(0f),
@@ -629,7 +637,7 @@ Useful for arrows, indicators, or procedural trees.
 A donut (torus) shape defined by a major radius (ring center) and minor radius (tube thickness).
 
 ```kotlin
-TorusNode(
+fun TorusNode(
     majorRadius: Float = 1.0f,             // center-to-tube distance
     minorRadius: Float = 0.3f,             // tube thickness
     center: Position = Position(0f),
@@ -648,7 +656,7 @@ A cylinder with hemispherical caps — the canonical physics collision shape.
 Total height = `height + 2 * radius`.
 
 ```kotlin
-CapsuleNode(
+fun CapsuleNode(
     radius: Float = 0.5f,                 // hemisphere + tube radius
     height: Float = 2.0f,                 // cylinder section only
     center: Position = Position(0f),
@@ -666,23 +674,51 @@ CapsuleNode(
 A flat quad. Useful as a ground plane, a billboard surface, or a drop shadow.
 
 ```kotlin
-PlaneNode(
+fun PlaneNode(
     size: Size = Size(x = 1f, y = 1f),
     center: Position = Position(0f),
-    normal: Direction = Direction(y = 1f), // face direction
+    normal: Direction = Direction(y = 1f), // for the lighting: it does not turn the quad
     uvScale: UvScale = UvScale(1.0f),
     materialInstance: MaterialInstance? = null,
     // …transform params…
 )
 ```
 
-`normal = Direction(0f, 1f, 0f)` → horizontal (ground). `Direction(0f, 0f, 1f)` → vertical (wall).
+Read once by `PlaneNode`: `uvScale`.
+
+`size` orients the quad:
+
+- `Size(x = 5f, z = 5f)` lies flat: a floor. The default `normal` is right.
+- `Size(x = 5f, y = 3f)` stands upright: a wall. Add `normal = Direction(z = 1f)`, otherwise it is lit like a floor.
+- `Size(1f)` sets the three axes and gives a quad tilted by 45 degrees.
+
+---
+
+## TubeNode
+
+A line, a route or a drawing with a real width: a tube of `radius` meters swept along `points` (at least 2).
+
+```kotlin
+TubeNode(
+    points = listOf(
+        Position(0f, 0f, 0f),
+        Position(1f, 0f, 0f),
+        Position(1f, 1f, 0f),
+    ),
+    radius = 0.01f,
+    materialInstance = remember(materialLoader) {
+        materialLoader.createColorInstance(Color.Red)
+    }
+)
+```
+
+`closed = true` joins the last point to the first. For a stroke that grows, pass `capacity`.
 
 ---
 
 ## LineNode
 
-A single line segment between two 3D points.
+A single segment between two 3D points, one device pixel wide: almost invisible on a phone. Use it for debugging, and [TubeNode](#tubenode) for a line the user must see.
 
 ```kotlin
 LineNode(
@@ -700,7 +736,7 @@ Use an unlit material — lines have no real surface normals, so PBR shading ren
 
 ## PathNode
 
-A polyline defined by a list of points (at least 2). Open by default (`closed = false`); pass `closed = true` to connect the last point back to the first.
+A polyline through a list of points (at least 2), one device pixel wide like `LineNode`: for debugging. Open by default (`closed = false`); pass `closed = true` to connect the last point back to the first.
 
 ```kotlin
 PathNode(
@@ -710,7 +746,9 @@ PathNode(
         Position(1f, 1f, 0f),
         Position(0f, 1f, 0f),
     ),
-    materialInstance = /* unlit line material */
+    materialInstance = remember(materialLoader) {
+        materialLoader.createUnlitColorInstance(Color.Red)
+    }
 )
 ```
 
@@ -723,8 +761,14 @@ Arbitrary mesh from Filament vertex / index buffers. Use this when none of the p
 ```kotlin
 val geometry = remember(engine) {
     Geometry.Builder(RenderableManager.PrimitiveType.TRIANGLES)
-        .vertices(myVertices)                 // List<Geometry.Vertex>
-        .indices(myIndices)                   // List<Int>, 3 per triangle
+        .vertices(
+            listOf(
+                Geometry.Vertex(position = Position(x = -0.5f), normal = Direction(z = 1f)),
+                Geometry.Vertex(position = Position(x = 0.5f), normal = Direction(z = 1f)),
+                Geometry.Vertex(position = Position(y = 1f), normal = Direction(z = 1f)),
+            )
+        )
+        .indices(listOf(0, 1, 2))             // 3 per triangle, counterclockwise from the front
         .build(engine)
 }
 // MeshNode does NOT own buffers it was handed: free them yourself. Declare this BEFORE the
@@ -736,7 +780,7 @@ MeshNode(
     vertexBuffer = geometry.vertexBuffer,
     indexBuffer = geometry.indexBuffer,
     boundingBox = geometry.boundingBox,       // without it: no culling, no shadows
-    materialInstance = myMaterial
+    materialInstance = remember(materialLoader) { materialLoader.createColorInstance(Color.Red) }
 )
 ```
 
@@ -758,7 +802,7 @@ rounded background — and shown on a flat quad that can turn toward the camera.
 ### Signature
 
 ```kotlin
-TextNode(
+fun TextNode(
     text: String,
     fontSize: Float = 48f,                 // pixels in the label bitmap, not meters
     textColor: Int = android.graphics.Color.WHITE,
@@ -774,9 +818,13 @@ TextNode(
 )
 ```
 
+Read once by `TextNode`: `widthMeters`, `heightMeters`.
+
 ### Example
 
 ```kotlin
+import android.graphics.Typeface
+
 val cameraNode = rememberCameraNode(engine)
 
 SceneView(engine = engine, cameraNode = cameraNode) {
@@ -793,9 +841,6 @@ SceneView(engine = engine, cameraNode = cameraNode) {
 
 - **It faces the camera only when given a `cameraPositionProvider`.** Without one the label
   keeps its parent's orientation. There is no `rotation` parameter.
-- **`text`, `fontSize`, `textColor`, `backgroundColor`, `typeface`, `position`, `scale` and
-  `cameraPositionProvider` follow recomposition.** `widthMeters` and `heightMeters` are read
-  once, when the node is created.
 - **The size of the label is `widthMeters` × `heightMeters`**, not `fontSize`: the bitmap is
   512 × 128 px and is stretched over the quad, so keep the 4:1 ratio or the glyphs deform.
 
@@ -809,7 +854,7 @@ A textured quad. Three overloads exist — `bitmap: Bitmap`, `imageFileLocation:
 
 ```kotlin
 ImageNode(
-    bitmap = myBitmap,
+    imageFileLocation = "images/poster.png",
     size = Size(x = 1f, y = 0.5f),
     position = Position(0f, 1f, -2f)
 )
@@ -822,6 +867,9 @@ ImageNode(
 Plays a video onto a 3D quad. Supports optional chroma keying (green-screen removal).
 
 ```kotlin
+var isPlaying by remember { mutableStateOf(true) }
+var videoError by remember { mutableStateOf<Exception?>(null) }
+
 VideoNode(
     videoPath = "videos/promo.mp4", // under assets/, or an https://, file:// or content:// location
     autoPlay = isPlaying,           // reactive: true plays, false pauses
@@ -839,8 +887,8 @@ if it fails, it emits nothing. To show a placeholder and a fallback, hold the pl
 ```kotlin
 when (val video = rememberMediaPlayer("videos/promo.mp4")) {
     is MediaPlayerState.Ready -> VideoNode(player = video.player, position = Position(0f, 1f, -2f))
-    is MediaPlayerState.Failed -> ImageNode(bitmap = unavailableStill, position = Position(0f, 1f, -2f))
-    MediaPlayerState.Preparing -> ImageNode(bitmap = loadingStill, position = Position(0f, 1f, -2f))
+    is MediaPlayerState.Failed -> ImageNode("images/unavailable.png", position = Position(0f, 1f, -2f))
+    MediaPlayerState.Preparing -> ImageNode("images/loading.png", position = Position(0f, 1f, -2f))
 }
 ```
 
@@ -865,7 +913,7 @@ val cameraNode = rememberCameraNode(engine)
 
 SceneView(engine = engine, cameraNode = cameraNode) {
     BillboardNode(
-        bitmap = markerBitmap,
+        bitmap = bitmap, // an android.graphics.Bitmap
         widthMeters = 0.4f,
         heightMeters = 0.4f,
         position = Position(0f, 2f, 0f),
@@ -884,7 +932,7 @@ The same on `BillboardNode`, `TextNode` and [ViewNode](#viewnode), which all tak
 - **Yaw only**, for an upright sign: report the camera leveled with the node,
   `{ cameraNode.worldPosition.copy(y = signHeight) }`.
 - **Parallel to the screen**, for a card off the view axis that must stay a rectangle (facing the
-  eye shows it as a parallelogram, [#4396](https://github.com/sceneview/sceneview/issues/4396)):
+  eye shows it as a parallelogram, [#4396](https://github.com/sceneview/sceneview/pull/4396)):
   report a point offset from the node the way the camera is offset from what it looks at,
   `{ node.worldPosition + (cameraNode.worldPosition - target) }`, with `target` the camera's
   orbit or look-at target. Facing the eye suits a label near the view center that should turn
@@ -909,10 +957,8 @@ In `ARSceneView`, a probe overrides the entire estimated IBL without blending. E
 
 ```kotlin
 val scene = rememberScene(engine)
-val probeEnv = rememberEnvironment(environmentLoader) {
-    environmentLoader.createHDREnvironment("environments/office.hdr")
-        ?: createEnvironment(environmentLoader)
-}
+val probeEnv = rememberHDREnvironment(environmentLoader, "environments/office.hdr")
+    ?: rememberEnvironment(environmentLoader) // while the file loads, or if it is missing
 val cameraNode = rememberCameraNode(engine)
 var cameraPos by remember { mutableStateOf(Position()) }
 
@@ -942,7 +988,6 @@ Follows a fixed ARCore `Anchor`. Once placed, the node stays pinned to that real
 
 ```kotlin
 var anchors by remember { mutableStateOf(listOf<Anchor>()) }
-val drone = rememberModelInstance(modelLoader, "models/drone.glb")
 // Latest ARCore Frame: a plain holder, not state, so it does not recompose every frame.
 val latestFrame = remember { arrayOfNulls<Frame>(1) }
 
@@ -956,7 +1001,7 @@ ARSceneView(
                     val tr = it.trackable
                     tr is Plane && tr.isPoseInPolygon(it.hitPose)
                 }
-                hit?.createAnchor()?.let { newAnchor ->
+                hit?.createAnchorOrNull()?.let { newAnchor ->
                     anchors = anchors + newAnchor
                 }
             }
@@ -968,7 +1013,10 @@ ARSceneView(
 ) {
     anchors.forEach { anchor ->
         AnchorNode(anchor = anchor) {
-            drone?.let { ModelNode(modelInstance = it, scaleToUnits = 0.3f) }
+            // One ModelInstance per node: two nodes on the same one draw a ghost.
+            rememberModelInstance(modelLoader, "models/drone.glb")?.let {
+                ModelNode(modelInstance = it, scaleToUnits = 0.3f)
+            }
         }
     }
 }
@@ -988,9 +1036,9 @@ AR composables are driven by `Frame` updates that fire **60 times per second**. 
 // ✅ Good — only appends, rare recompositions
 var anchors by remember { mutableStateOf(listOf<Anchor>()) }
 
-// ❌ Bad — triggers recomposition on every frame
+// ❌ Bad — once the composition reads it, it recomposes on every frame
 var frame by remember { mutableStateOf<Frame?>(null) }
-onSessionUpdated = { _, f -> frame = f }
+ARSceneView(onSessionUpdated = { _, updatedFrame -> frame = updatedFrame })
 ```
 
 ---
@@ -1000,11 +1048,14 @@ onSessionUpdated = { _, f -> frame = f }
 Like `AnchorNode` but follows a raw `Pose` instead of an ARCore-persisted anchor. Cheaper (no anchor allocation), but the pose is **not drift-corrected** across loop closures.
 
 ```kotlin
-PoseNode(
-    pose = hitResult.hitPose,
-    onPoseChanged = { newPose -> /* … */ }
-) {
-    CubeNode(size = Float3(0.05f))
+var pose by remember { mutableStateOf<Pose?>(null) } // e.g. the hitPose of a HitResult
+
+ARSceneView {
+    pose?.let {
+        PoseNode(pose = it, onPoseChanged = { newPose -> /* the pose changed */ }) {
+            CubeNode(size = Float3(0.05f))
+        }
+    }
 }
 ```
 
@@ -1017,23 +1068,33 @@ Use for ephemeral indicators (hit test cursor, preview) — upgrade to `AnchorNo
 Raycasts each frame at the given view coordinates and moves to the intersection. Perfect for "placement cursors" in the center of the screen.
 
 ```kotlin
-HitResultNode(
-    xPx = viewWidth / 2f,
-    yPx = viewHeight / 2f,
-    planeTypes = setOf(Plane.Type.HORIZONTAL_UPWARD_FACING),
-    point = false,
-    depthPoint = true
-) {
-    CubeNode(size = Float3(0.05f))
+BoxWithConstraints(Modifier.fillMaxSize()) {
+    val centerX = constraints.maxWidth / 2f // in pixels, like xPx and yPx
+    val centerY = constraints.maxHeight / 2f
+
+    ARSceneView(modifier = Modifier.fillMaxSize()) {
+        HitResultNode(
+            xPx = centerX,
+            yPx = centerY,
+            planeTypes = setOf(Plane.Type.HORIZONTAL_UPWARD_FACING),
+            point = false,
+            depthPoint = true
+        ) {
+            CubeNode(size = Float3(0.05f))
+        }
+    }
 }
 ```
 
 ### Custom hit test
 
 ```kotlin
+// Straight ahead of the camera, whatever the size of the view:
 HitResultNode(
     hitTest = { frame ->
-        frame.hitTest(centerX, centerY).firstOrNull {
+        val camera = frame.camera.pose
+        val forward = camera.zAxis.map { -it }.toFloatArray() // it looks along -Z
+        frame.hitTest(camera.translation, 0, forward, 0).firstOrNull {
             (it.trackable as? Plane)?.type == Plane.Type.HORIZONTAL_UPWARD_FACING
         }
     }
@@ -1052,28 +1113,28 @@ var detected by remember { mutableStateOf<List<AugmentedImage>>(emptyList()) }
 ARSceneView(
     sessionConfiguration = { session, config ->
         config.augmentedImageDatabase = AugmentedImageDatabase(session).apply {
-            addImage("cover", coverBitmap)
+            // An android.graphics.Bitmap, and the printed width in meters when you know it.
+            addImage("cover", bitmap, 0.2f)
         }
     },
     onSessionUpdated = { session, _ ->
-        val imgs = session.getAllTrackables(AugmentedImage::class.java)
+        // All of them: frame.getUpdatedTrackables() has only those that changed in this frame.
+        detected = session.getAllTrackables(AugmentedImage::class.java)
             .filter { it.trackingState == TrackingState.TRACKING }
-            .toList()
-        if (imgs != detected) detected = imgs
     }
 ) {
     detected.forEach { image ->
-        AugmentedImageNode(
-            augmentedImage = image,
-            applyImageScale = true          // scale to match the real image's physical size
-        ) {
-            drone?.let { ModelNode(modelInstance = it, scaleToUnits = 0.3f) }
+        AugmentedImageNode(augmentedImage = image) {
+            // One ModelInstance per node: two nodes on the same one draw a ghost.
+            rememberModelInstance(modelLoader, "models/drone.glb")?.let {
+                ModelNode(modelInstance = it, scaleToUnits = 0.3f)
+            }
         }
     }
 }
 ```
 
-**Gotcha:** update `detected` only when the list **actually changed** (the `if (imgs != detected)` guard). Frames may re-emit the same image on every update — assigning the same value still notifies `State` observers.
+The node sits at the center of the image: +X to its right, +Z to its bottom, +Y out of it. To lay a video or a picture on it, pass `applyImageScale = true`, which stretches the content to the size of the image, and `VideoNode(videoPath = "videos/cover.mp4", size = Size(1f, 1f), rotation = Rotation(x = -90f))`. Leave `applyImageScale` off for a model: it would be squashed.
 
 ---
 
@@ -1082,18 +1143,38 @@ ARSceneView(
 Front-camera face tracking for face-mesh effects such as masks and make-up. Renders the ARCore `AugmentedFace` mesh (vertices, normals, texture coordinates), updated every frame.
 
 ```kotlin
-AugmentedFaceNode(
-    augmentedFace = face,
-    meshMaterialInstance = faceMaterial,  // optional; e.g. a textured overlay material
-    computeTangents = true                // set false for an unlit material
-)
+var faces by remember { mutableStateOf<List<AugmentedFace>>(emptyList()) }
+val faceMaterial = remember(materialLoader) {
+    materialLoader.createColorInstance(Color.White.copy(alpha = 0.5f))
+}
+
+ARSceneView(
+    // Both are needed: without the camera config the session stays on the back camera.
+    sessionFeatures = setOf(Session.Feature.FRONT_CAMERA),
+    sessionCameraConfig = ::frontCameraConfig,
+    augmentedFaceMode = Config.AugmentedFaceMode.MESH3D,
+    onSessionUpdated = { session, _ ->
+        faces = session.getAllTrackables(AugmentedFace::class.java)
+            .filter { it.trackingState == TrackingState.TRACKING }
+    }
+) {
+    faces.forEach { face ->
+        AugmentedFaceNode(
+            augmentedFace = face,
+            meshMaterialInstance = faceMaterial, // optional; e.g. a textured overlay material
+            computeTangents = true               // set false for an unlit material
+        )
+    }
+}
 ```
+
+Its `content` stays at the scene's origin. For glasses or a hat, keep `face.centerPose` from `onSessionUpdated` in a state and place a `Node` there: `Node(position = pose.position, rotation = pose.rotation) { … }`, with `import io.github.sceneview.ar.arcore.position` and `.rotation`. The origin is behind the nose, +Y goes up and +Z out of the nose, in meters.
 
 ---
 
 ## CloudAnchorNode
 
-Hosts an anchor to the ARCore Cloud (returns a cloud anchor ID) or resolves a previously hosted one. Requires an ARCore Cloud Anchor API key. The composable always takes a local `anchor`; hosting is an explicit `host(session, ttlDays)` call (`ttlDays` in `1..365`), and `onHosted` receives the ID **and** the `CloudAnchorState`.
+Hosts an anchor to the ARCore Cloud (returns a cloud anchor ID) or resolves a previously hosted one. Requires the ARCore API: with an API key, Google keeps an anchor 24 hours at most (`ttlDays = 1`); up to 365 days needs [keyless authorization](https://developers.google.com/ar/develop/authorization?platform=android). The composable always takes a local `anchor`; hosting is an explicit `host(session, ttlDays)` call, and `onHosted` receives the ID **and** the `CloudAnchorState`.
 
 ```kotlin
 import com.google.ar.core.Frame
@@ -1101,6 +1182,8 @@ import com.google.ar.core.Session
 
 var arSession by remember { mutableStateOf<Session?>(null) }
 val latestFrame = remember { arrayOfNulls<Frame>(1) }
+var localAnchor by remember { mutableStateOf<Anchor?>(null) } // set it from a tap
+var savedCloudId by remember { mutableStateOf<String?>(null) } // send it to the other devices
 var hostStatus by remember { mutableStateOf<String?>(null) }
 val cloudNode = remember {
     java.util.concurrent.atomic.AtomicReference<
@@ -1112,18 +1195,20 @@ val cloudNode = remember {
 //   onSessionUpdated = { session, frame -> arSession = session; latestFrame[0] = frame }
 
 // Inside ARSceneView { } (ARSceneScope):
-CloudAnchorNode(
-    anchor = localAnchor,
-    onHosted = { cloudAnchorId, state ->
-        hostStatus = if (cloudAnchorId != null && !state.isError) {
-            saveCloudId(cloudAnchorId)
-            "Anchor hosted"
-        } else {
-            "Hosting failed: $state"
-        }
-    },
-    apply = { cloudNode.set(this) }
-)
+localAnchor?.let { anchor ->
+    CloudAnchorNode(
+        anchor = anchor,
+        onHosted = { cloudAnchorId, state ->
+            hostStatus = if (cloudAnchorId != null && !state.isError) {
+                savedCloudId = cloudAnchorId
+                "Anchor hosted"
+            } else {
+                "Hosting failed: $state"
+            }
+        },
+        apply = { cloudNode.set(this) }
+    )
+}
 
 // Regular Compose UI, outside ARSceneView (e.g. a Box overlay on top of it):
 Button(onClick = {
@@ -1134,8 +1219,8 @@ Button(onClick = {
     ) {
         hostStatus = "Move around to capture more of the scene"
     } else {
-        hostStatus = "Hosting…"
-        cloudNode.get()?.host(session, ttlDays = 7)
+        hostStatus = "Hosting"
+        cloudNode.get()?.host(session, ttlDays = 1)
     }
 }) { Text("Host anchor") }
 hostStatus?.let { Text(it) }
@@ -1148,6 +1233,8 @@ the node's previous request, and the node cancels any in-flight request when it 
 Or on the resolving side — resolve the ID to an `Anchor` first, then declare the node:
 
 ```kotlin
+val savedCloudId = "ua-1234" // the ID that the hosting device sent
+var arSession by remember { mutableStateOf<Session?>(null) } // from onSessionCreated
 var resolved by remember { mutableStateOf<Anchor?>(null) }
 DisposableEffect(arSession, savedCloudId) {
     val future = arSession?.resolveCloudAnchorAsync(savedCloudId) { anchor, state ->
@@ -1170,16 +1257,29 @@ resolved?.let { anchor ->
 Geospatial building and terrain meshes from ARCore's Streetscape Geometry API. Each detected building or terrain patch becomes a node with its real-world shape.
 
 ```kotlin
-// Inside ARSceneView with Geospatial mode enabled
-streetscapeGeometries.forEach { geom ->
-    StreetscapeGeometryNode(
-        streetscapeGeometry = geom,
-        meshMaterialInstance = buildingMaterial
-    )
+var geometries by remember { mutableStateOf<List<StreetscapeGeometry>>(emptyList()) }
+val cityMaterial = remember(materialLoader) {
+    materialLoader.createColorInstance(Color.Cyan.copy(alpha = 0.3f))
+}
+
+ARSceneView(
+    geospatialMode = Config.GeospatialMode.ENABLED,
+    streetscapeGeometryMode = Config.StreetscapeGeometryMode.ENABLED,
+    onSessionUpdated = { session, _ ->
+        geometries = session.getAllTrackables(StreetscapeGeometry::class.java)
+            .filter { it.trackingState == TrackingState.TRACKING }
+    }
+) {
+    geometries.forEach { geometry ->
+        StreetscapeGeometryNode(
+            streetscapeGeometry = geometry,
+            meshMaterialInstance = cityMaterial
+        )
+    }
 }
 ```
 
-Requires `config.geospatialMode = Config.GeospatialMode.ENABLED`, `config.streetscapeGeometryMode = Config.StreetscapeGeometryMode.ENABLED`, and VPS coverage.
+Requires VPS coverage, the location permission, and an ARCore Cloud API key.
 
 ---
 
@@ -1195,7 +1295,7 @@ worldTransform(child) = worldTransform(parent) * localTransform(child)
 
 ```kotlin
 ModelNode(
-    modelInstance = ship,
+    modelInstance = modelInstance,
     scaleToUnits = 1f,
     position = Position(0f, 0f, -2f)
 ) {
@@ -1205,7 +1305,7 @@ ModelNode(
     LightNode(
         type = LightManager.Type.POINT,
         position = Position(0f, 2f, 0f),
-        apply = { intensity(30_000f); color(1f, 0.8f, 0.5f) }
+        apply = { intensity(30_000f); color(1f, 0.8f, 0.5f); falloff(5f) }
     )
     // This label follows the ship too, and turns toward the camera.
     TextNode(
@@ -1230,8 +1330,8 @@ val worldPos = node.worldPosition
 val worldRot = node.worldRotation
 val worldTr  = node.worldTransform
 
-// Setting a child to a specific world position, ignoring the parent transform:
-child.worldPosition = Position(5f, 0f, 0f)
+// Moves the node to a specific world position, whatever the transform of its parent:
+node.worldPosition = Position(5f, 0f, 0f)
 ```
 
 ---
@@ -1246,7 +1346,8 @@ var glowing by remember { mutableStateOf(false) }
 LightNode(
     type = LightManager.Type.POINT,
     intensity = if (glowing) 80_000f else 20_000f,
-    position = Position(0f, 2f, 0f)
+    position = Position(0f, 2f, 0f),
+    apply = { falloff(5f) }
 )
 
 Button(onClick = { glowing = !glowing }) { Text("Toggle glow") }
@@ -1260,6 +1361,19 @@ or adding `ShapeNode(color)` rebuilds buffers when their counts or attribute lay
 The library rebinds every node sharing the geometry and updates primitive ranges and bounds.
 Drive these parameters directly from state; no `key` or node recreation is needed.
 
+**A few parameters are read once, when the node is created.** A later value is ignored without an
+error, so a slider wired to one does nothing. The signatures name them: "Read once by `ModelNode`:
+…" here for the main nodes, and in [`llms.txt`](https://sceneview.dev/llms-full.txt) for all of
+them. To change one later, create the node again with `key`, or scale a parent to resize a model:
+
+```kotlin
+var size by remember { mutableFloatStateOf(1f) }
+
+Node(scale = Scale(size)) {
+    ModelNode(modelInstance = modelInstance, scaleToUnits = 1f) // scaleToUnits = size would not follow
+}
+```
+
 ---
 
 ## Auto-destroy
@@ -1267,6 +1381,8 @@ Drive these parameters directly from state; no `key` or node recreation is neede
 Nodes are destroyed automatically when they leave the composition tree. You never need to call `node.destroy()` yourself.
 
 ```kotlin
+var showCube by remember { mutableStateOf(true) }
+
 if (showCube) {
     CubeNode(size = Size(1f))  // when showCube → false, the cube is destroyed
 }
@@ -1289,7 +1405,7 @@ Every node composable has an `apply` parameter — a lambda with the impl class 
 
 ```kotlin
 ModelNode(
-    modelInstance = ship,
+    modelInstance = modelInstance,
     animationName = "Idle",        // declarative: plays and loops one named animation
     apply = {
         // Direct access to io.github.sceneview.node.ModelNode members
@@ -1321,12 +1437,13 @@ LightNode(
 | Mistake | Symptom | Fix |
 |---|---|---|
 | `LightNode { intensity(…) }` using trailing lambda | Won't compile | Use `apply = { intensity(…) }` |
-| Forgetting `viewNodeWindowManager` on `SceneView` | ViewNode renders a black rectangle | Pass `viewNodeWindowManager = rememberViewNodeManager()` |
+| `ViewNode { … }` without a window manager | Won't compile | `val windowManager = rememberViewNodeManager()`, then `ViewNode(windowManager) { … }` |
 | No light and no environment + PBR material | Everything renders black | Add a `LightNode`, or an `Environment`, or switch to `createUnlitColorInstance(...)` |
 | Creating material instances inline | Leaks, slow recomposition | `remember(materialLoader) { materialLoader.create*(…) }` |
 | Calling `modelLoader.createModel*` from `Dispatchers.IO` | Native crash | Use `rememberModelInstance(...)` or `withContext(Dispatchers.Main)` |
 | Storing `Frame` in `mutableStateOf` for AR | 60 FPS recomposition | Store only derived facts (`anchors`, `detectedImages`) and diff before assign |
 | `ModelNode(scaleToUnits = 1f, scale = Scale(2f))` | `scale` is silently ignored | Pick one — they are mutually exclusive |
+| `ModelNode(scaleToUnits = sliderValue)` | The slider does nothing | `scaleToUnits` is [read once](#reactive-params): put the node in a `Node(scale = Scale(sliderValue)) { … }` |
 | Using `MeshNode` for loaded glTF content | No animations, no PBR textures | Use `ModelNode` with `rememberModelInstance` |
 | Not handling `rememberModelInstance` returning `null` | Conditional branches crash at launch | Use `?.let { }` or `if (instance != null)` guards |
 | Showing a loading state on `null` and switching locations | No loading gap — the previous instance is returned until the new one loads  | Wrap the call in `key(location) { rememberModelInstance(...) }` so `null` is observed during the switch |

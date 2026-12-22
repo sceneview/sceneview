@@ -1,35 +1,75 @@
 ---
-title: Upgrading from 2.3.x
-description: "Move an Android app from SceneView 2.x to current 4.x: API changes with before/after code, the Filament and ARCore updates, and the Engine.nDestroyEngine ANR."
+title: Upgrading from SceneView 2.x or 3.x to 4.x
+description: "Move an Android app from SceneView 2.x or 3.x to 4.x: API changes with before/after code, the Filament and ARCore updates, and the Engine.nDestroyEngine ANR."
 ---
 
-# Upgrading from SceneView 2.3.x
+# Upgrading from SceneView 2.x or 3.x to 4.x
 
-If your Android app still ships SceneView 2.3.x, target the current **{{ sceneview_version }}** release.
-The two sections below separate historical patch fixes from the current API migration:
+Target **SceneView 4.82.1**. Replace your old dependency with the 3D or AR artifact.
 
-1. **Historical patch path: 2.3.0 / 2.3.1 → 2.3.4.** Same API family: a dependency bump, newer build floors and a few
-   small edits. It brings the newer Filament and ARCore, fixes a crash on a failed ARCore update,
-   and stops the main thread from waiting on Filament's teardown, the cause of the
-   `Engine.nDestroyEngine` ANR, in views that create their own engine. Coming from 2.3.2 or 2.3.3,
-   only the version number changes: Filament 1.68.2 and ARCore 1.52.0 are already the ones 2.3.4
-   ships, and sections 1.2 to 1.6 do not apply.
-   Coming from 2.3.1, Filament still moves from 1.66.0 to 1.68.2 and ARCore from 1.51.0 to
-   1.52.0: sections 1.3 (your own materials), 1.4 and 1.6 apply, 1.2 and 1.5 are already done.
-2. **2.3.4 → 4.x.** The Compose-only API. More work, covered here in summary and in detail in the
-   [Migration Guide](migration.md#sceneview-2x-to-3x).
+```kotlin
+// app/build.gradle.kts
+dependencies {
+    implementation("io.github.sceneview:sceneview:4.82.1") // 3D
+    // For AR, use this instead. It includes 3D.
+    // implementation("io.github.sceneview:arsceneview:4.82.1")
+}
+```
+
+Use the 4.x Compose API for new code. Do not use 2.x or 3.x APIs such as
+`Scene`, `ARScene`, `rememberNodes` and `childNodes`.
+
+!!! tip "Fixed-price migration by the maintainers"
+    Want the maintainers to map or execute your upgrade from 2.x or 3.x? Check your APK or Gradle file locally with the free [16 KB readiness checker](/16kb/), or buy a fixed-price
+    [$500 Migration diagnostic](https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798) ([sample report](/migration-diagnostic-sample.html))
+    then a [$1,900 Migration PR](https://opencollective.com/sceneview/contribute/migration-pr-after-the-diagnostic-108802) (after the diagnostic)
+    on Open Collective — details and support contracts on [For teams](/teams.html).
+
+For a model at `app/src/main/assets/models/helmet.glb`, the complete viewer is a single composable.
+
+```kotlin
+import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberModelInstance
+
+@Composable
+fun ModelScreen() {
+    SceneView {
+        rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+            ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
+        }
+    }
+}
+```
+
+Inside `SceneView`, the scope provides `modelLoader` and the `ModelNode` composable.
+No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying class.
+
+[Step 2](#step-2-234-to-4x) covers the API changes and build requirements.
+To stay on 2.x, see [Step 1](#step-1-230-231-to-234).
+
+!!! warning "SceneView 2.2.1 and older: Google Play deadline"
+    SceneView 2.2.1 and older pull Filament 1.52 or older, whose native library is aligned on 4 KB
+    pages. From **1 February 2027**, Google Play blocks updates of apps targeting Android 15+ that do
+    not support 16 KB memory pages ([Android guide](https://developer.android.com/guide/practices/page-sizes)).
+    2.3.0 and every later release are 16 KB aligned. Before that date, an app on 2.0.1 to 2.2.1 has two free ways out:
+
+    - change the version to **2.3.4** and keep the 2.x API: [From 2.0, 2.1 or 2.2](#from-20-21-or-22);
+    - move to **SceneView 4.82.1**, the only line that gets new features: [Step 2](#step-2-234-to-4x). See the
+      [Quickstart](quickstart.md#requirements) for older toolchains.
+
+    From 2.0.0 or older, go straight to 4.x.
 
 Go straight from 2.3.4 to the latest 4.x. Do not stop at 3.x: 3.0.0 ships Filament **1.56.0**,
 older than the 1.68.2 of 2.3.2 to 2.3.4.
 
 ## SceneView 2.x to 4.x, name by name
 
-2.x code may still compile, with deprecation warnings, but always write the 4.x form below. Each
-2.x construct and what replaces it; Step 2 below has the before/after code for the main changes.
+Use the right column for new code. [Step 2](#step-2-234-to-4x) shows before and after examples.
 
 | SceneView 2.x | SceneView 4.x |
 |---|---|
-| `sceneview:2.3.0`, `arsceneview:2.3.0` (any 2.x or 3.x) | `io.github.sceneview:sceneview` and `io.github.sceneview:arsceneview` at the latest 4.x: the version is in the [Quickstart](quickstart.md) |
+| `sceneview:2.3.0`, `arsceneview:2.3.0` (any 2.x or 3.x) | `io.github.sceneview:sceneview` and `io.github.sceneview:arsceneview` at **SceneView 4.82.1** (see [older toolchains](quickstart.md#requirements)) |
 | `github.com/SceneView/sceneview-android` | `github.com/sceneview/sceneview` — the same repository, renamed; old links redirect. Docs: `https://sceneview.dev/` |
 | `Scene(…)` (`io.github.sceneview.Scene`) | `SceneView(…) { … }` (`io.github.sceneview.SceneView`); `Scene` is deprecated |
 | `ARScene(…)` (`io.github.sceneview.ar.ARScene`) | `ARSceneView(…) { … }` (`io.github.sceneview.ar.ARSceneView`); `ARScene` is deprecated |
@@ -41,10 +81,10 @@ older than the 1.68.2 of 2.3.2 to 2.3.4.
 | `AnchorNode(engine = engine, anchor = anchor)` + `anchorNode.addChildNode(modelNode)` | `AnchorNode(anchor = anchor) { ModelNode(…) }` — children go in the parent's trailing block |
 | `childNodes -= node; node.destroy()`, `childNodes.clear()` | remove the item from the state the block reads; a node that leaves composition is destroyed |
 | `node.apply { isEditable = true; isScaleEditable = false }` on a constructed node | `ModelNode(…, isEditable = true, apply = { isScaleEditable = false })` |
-| tap to place: `onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { e, _ -> frame.hitTest(e.x, e.y)…createAnchorOrNull() … childNodes += AnchorNode(…) })` | `PlacementScene(onPlaced = { anchor -> AnchorNode(anchor = anchor) { ModelNode(…) } })` (`io.github.sceneview.ar.PlacementScene`). With your own hit test in `ARSceneView`, keep the anchors in state (`mutableStateListOf<Anchor>()`) and declare `AnchorNode(anchor = it) { … }` in the block |
+| tap to place: `onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { e, _ -> frame.hitTest(e.x, e.y)…createAnchorOrNull() … childNodes += AnchorNode(…) })` | `AutoPlacementScene(assetReady = instance != null, state = state) { placement -> instance?.let { AutoPlacementModel(placement, state, it) } }`. See [From PlacementScene to AutoPlacementScene](migration.md#from-placementscene-to-autoplacementscene). |
 | `ARSceneView(view = rememberView(engine))`, `ARScene(view = rememberView(engine))` | omit `view =`, or pass `rememberARView(engine)` (`io.github.sceneview.rememberARView`): `rememberView` gives the 3D look (PBR Neutral, SSAO, bloom) and oversaturates the camera feed |
 | `cameraManipulator = rememberCameraManipulator()` to get orbit and zoom | nothing: `SceneView` orbits on drag, zooms on pinch and pans on two fingers by default |
-| `environment = environmentLoader.createHDREnvironment("environments/x.hdr")!!` | `environment = rememberEnvironment(environmentLoader) { environmentLoader.createHDREnvironment("environments/x.hdr") ?: createEnvironment(environmentLoader) }` |
+| `environment = environmentLoader.createHDREnvironment("environments/x.hdr")!!` | `environment = rememberHDREnvironment(environmentLoader, "environments/x.hdr") ?: rememberEnvironment(environmentLoader)` (`import io.github.sceneview.environment.rememberHDREnvironment`) |
 | depth occlusion, "the property name depends on your version" | `ARSceneView(depthMode = Config.DepthMode.AUTOMATIC, sceneUnderstanding = SceneUnderstanding(occlusion = true))` (`io.github.sceneview.ar.scene.SceneUnderstanding`) |
 | `sessionConfiguration = { session, config -> config.planeFindingMode = …; config.depthMode = … }` | still works; `ARSceneView(planeFindingMode = …, depthMode = …, instantPlacementMode = …, focusMode = …)` is the short form |
 
@@ -70,7 +110,7 @@ Read from each release's published POM on Maven Central.
 | **2.3.4** | 1.68.2 | 1.52.0 | 2.2.21 | ANR and ARCore-update fixes |
 | 3.0.0 | 1.56.0 | 1.53.0 | 2.1.21 | Compose rewrite |
 | 4.0.0 | 1.71.0 | 1.53.0 | 2.3.20 | |
-| {{ sceneview_version }} | 1.77.3 | 1.57.0 | 2.4.21 | Current release |
+| **SceneView 4.82.1** | 1.77.3 | 1.57.0 | 2.4.21 | Current release |
 
 `sceneview` exposes Filament and `arsceneview` exposes ARCore as `api` dependencies: your app gets
 these versions transitively. If your build also declares `com.google.ar:core` or
@@ -80,6 +120,46 @@ what your build file says matches what ships.
 ---
 
 ## Step 1 — 2.3.0 / 2.3.1 to 2.3.4
+
+1. **Historical patch path: 2.3.0 / 2.3.1 → 2.3.4.** Same API family: a dependency bump, newer build floors and a few
+   small edits. It brings the newer Filament and ARCore, fixes a crash on a failed ARCore update,
+   and stops the main thread from waiting on Filament's teardown, the cause of the
+   `Engine.nDestroyEngine` ANR, in views that create their own engine. Coming from 2.3.2 or 2.3.3,
+   only the version number changes: Filament 1.68.2 and ARCore 1.52.0 are already the ones 2.3.4
+   ships, and sections 1.2 to 1.6 do not apply.
+   Coming from 2.3.1, Filament still moves from 1.66.0 to 1.68.2 and ARCore from 1.51.0 to
+   1.52.0: sections 1.3 (your own materials), 1.4 and 1.6 apply, 1.2 and 1.5 are already done.
+2. **2.3.4 → 4.x.** The Compose-only API. More work, covered here in summary and in detail in the
+   [Migration Guide](migration.md#sceneview-2x-to-3x).
+
+### From 2.0, 2.1 or 2.2
+
+This is the shortest way to 16 KB pages. 2.3.4 keeps the 2.x API, Views and Compose: the seven official
+samples of 2.1.0, 2.1.1, 2.2.0 and 2.2.1 build on it without a source change. 2.0.1 to 2.0.4 may need a
+small edit, such as `rememberNodes(a, b)` → `rememberNodes { add(a); add(b) }`. 2.0.0 has an earlier API:
+go to 4.x instead.
+
+Change the version ([1.1](#11-dependency)) and raise the build floors ([1.2](#12-build-requirements)). Then
+check what your app uses:
+
+- **Compose with Kotlin 1.9.** From Kotlin 2.0, the Compose compiler comes with Kotlin: apply the
+  `org.jetbrains.kotlin.plugin.compose` Gradle plugin at your Kotlin version, and delete
+  `composeOptions { kotlinCompilerExtensionVersion = … }`.
+- **Your own `.filamat` materials, `KTX1Loader` or textures.** See [1.3](#13-filament-1560-1682).
+- **Your own camera manipulator.** Since 2.3.0, `SceneView` takes its own interface. Wrap Filament's `Manipulator`:
+
+    ```kotlin
+    import io.github.sceneview.gesture.CameraGestureDetector
+
+    sceneView.cameraManipulator = CameraGestureDetector.DefaultCameraManipulator(manipulator)
+    ```
+
+- **`ViewNode2(imageReaderMaxImages = …)`.** Remove that parameter.
+- **`FileLoader.fuelManager`.** See [1.5](#15-fileloaderfuelmanager-fileloaderhttploader-231).
+- **Screen kept on.** See [1.6](#16-keep-screen-on-232).
+
+Check the release APK or AAB with the [16 KB readiness checker](/16kb/): your other native libraries need
+16 KB builds too.
 
 ### 1.1 Dependency
 
@@ -174,8 +254,8 @@ it. If your build declares `com.google.ar:core` itself, use 1.52.0 or above.
 ### 1.5 `FileLoader.fuelManager` → `FileLoader.httpLoader` (2.3.1)
 
 2.3.1 moved the HTTP client from Fuel 2.3.1 to Fuel 3.0.0-alpha04, and the property that lets you configure
-it changed name and type. Fuel is an `implementation` dependency of SceneView: to configure it,
-declare the same Fuel version in your app.
+it changed name and type. To configure Fuel on those releases, declare the matching Fuel version
+in your app.
 
 ```kotlin
 // Before (2.3.0) — Fuel 2
@@ -203,8 +283,7 @@ Behavior change: when an `http`/`https` load fails, `FileLoader.loadFileBuffer` 
 error and returns `null` instead of throwing. Code that caught the exception to show an error
 should check for `null` instead.
 
-If you are going on to 4.x, skip this section: 4.x is back on Fuel 2 and `fuelManager`
-(section 2.6).
+If you are upgrading directly to 4.x, skip to section 2.6.
 
 ### 1.6 Keep-screen-on (2.3.2)
 
@@ -288,15 +367,16 @@ most 1 s and resize at most 250 ms. That is a reason to take Step 2.
 
 ### 2.1 Build requirements
 
-4.x raises the floor of the app that depends on it. For {{ sceneview_version }}:
+Check these requirements before upgrading to **SceneView 4.82.1**.
 
 | Setting | Value |
 |---|---|
-| `compileSdk` | 37 (the AARs declare `minCompileSdk=37`) |
+| `compileSdk` | 37 for Filament 1.76+ |
 | `minSdk` | 24, unchanged |
-| Android Gradle Plugin | 9.4.0 or newer |
-| Kotlin | 2.3 or newer (compiled with 2.4.21) |
-| JVM target (Java and Kotlin) and JDK | 21 |
+| Android Gradle Plugin | 9.4.1 (tested in CI) |
+| Kotlin | 2.3 or newer for Filament |
+| Gradle JDK | 21 in CI |
+| JVM target (Java and Kotlin) | 21, or 11 from 4.80.0 if you don't use Filament's inline math |
 
 The [Quickstart](quickstart.md#requirements) explains each line and gives the
 `build.gradle.kts` block.
@@ -307,8 +387,8 @@ implementation("io.github.sceneview:sceneview:2.3.4")
 implementation("io.github.sceneview:arsceneview:2.3.4")
 
 // After
-implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
-implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
+implementation("io.github.sceneview:sceneview:4.82.1")
+implementation("io.github.sceneview:arsceneview:4.82.1")
 ```
 
 ### 2.2 Filament 1.68.2 → 1.77.3, ARCore 1.52.0 → 1.57.0
@@ -424,22 +504,35 @@ Use `FrameRatePolicy.Continuous()` only for work driven outside that callback. S
 [SceneView 4.37.x to 4.38.0](migration.md#sceneview-437x-to-4380-android-isrendering-replaced-by-frameratepolicy)
 for what the library tracks and when `Continuous()` is the right choice.
 
-### 2.6 `FileLoader.httpLoader` → `FileLoader.fuelManager`
+### 2.6 Custom HTTP clients
 
-4.x uses Fuel 2.3.1, like 2.3.0. If you moved to `FileLoader.httpLoader` for 2.3.1 to 2.3.4
-(section 1.5), go back to `FileLoader.fuelManager`. A failed `http`/`https` load in
-`FileLoader.loadFileBuffer` throws again, as in 2.3.0: put back the `try`/`catch` if you replaced
-it with a `null` check. (`rememberModelInstance` still returns `null` on failure.)
+Android uses `HttpURLConnection` by default. Remove any `FileLoader.httpLoader` or
+`FileLoader.fuelManager` configuration. If your app needs its own client, set
+`FileLoader.httpFetcher` once during app startup. For example, with an existing OkHttp client:
 
 ```kotlin
-// Before (2.3.1 to 2.3.4)
-FileLoader.httpLoader = FuelBuilder().config(okHttpClient).build()
+import io.github.sceneview.utils.FileLoader
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.IOException
 
-// After (4.x)
-FileLoader.fuelManager = FuelManager().apply {
-    baseHeaders = mapOf("Authorization" to "Bearer $token")
+fun configureDownloads(client: OkHttpClient) {
+    FileLoader.httpFetcher = FileLoader.HttpFetcher { url, _ ->
+        val request = Request.Builder().url(url).build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+            response.body.bytes()
+        }
+    }
 }
 ```
+
+The fetcher runs on `Dispatchers.IO` on cache misses. The second argument is an optional progress
+callback that accepts fractions from 0 to 1. This example skips progress. `FileCache` keys entries
+by URL, so clear the cache when switching accounts if the same URL can return private content.
+
+`FileLoader.loadFileBuffer` throws on HTTP errors. Catch `IOException` for the default client.
+`rememberModelInstance` still returns `null` on failure.
 
 ### 2.7 Keep-screen-on
 
@@ -472,7 +565,7 @@ section 1.8). Nothing to change in your code.
 | 2.3.4 | Views → composables, hosted in `ComposeView` if needed | 2.3 |
 | 2.3.4 | `Scene` / `childNodes` → `SceneView { }` | 2.4 |
 | 2.3.4 | Animation driven from `onFrame` → `onAnimationFrame` | 2.5 |
-| 2.3.4 | `FileLoader.httpLoader` → `FileLoader.fuelManager`; failed URL loads throw again | 2.6 |
+| 2.3.4 | Use `FileLoader.httpFetcher` for custom HTTP clients. Failed URL loads throw again. | 2.6 |
 
 ## Help with the upgrade
 

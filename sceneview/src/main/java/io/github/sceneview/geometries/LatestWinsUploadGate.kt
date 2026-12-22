@@ -1,5 +1,7 @@
 package io.github.sceneview.geometries
 
+import androidx.annotation.RestrictTo
+
 /**
  * Back-pressure for uploads whose consumer runs behind the producer: **at most one upload is in
  * flight**, and everything submitted meanwhile collapses into a single pending value.
@@ -48,8 +50,10 @@ package io.github.sceneview.geometries
  * @param onDeferredUpload called after a pending value was uploaded, i.e. for an upload that did
  * not happen inside the caller's own [submit]. This is where a render-on-demand view is woken:
  * nothing else tells it the picture changed.
+ * @suppress Shared implementation detail for the SceneView library modules.
  */
-internal class LatestWinsUploadGate<T : Any>(
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+class LatestWinsUploadGate<T : Any>(
     private val merge: (pending: T, next: T) -> T,
     private val canUpload: (T) -> Boolean,
     private val upload: (value: T, onReleased: () -> Unit) -> Unit,
@@ -129,8 +133,11 @@ internal class LatestWinsUploadGate<T : Any>(
  *
  * One upload is several Filament calls — a `setBufferAt` per attribute stream, plus the index
  * buffer — and each reports its own release. The gate reopens on the last one.
+ *
+ * @suppress Shared implementation detail for the SceneView library modules.
  */
-internal class ReleaseCountdown(count: Int, private val onAllReleased: () -> Unit) {
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+class ReleaseCountdown(count: Int, private val onAllReleased: () -> Unit) {
 
     init {
         require(count > 0) { "An upload has at least one stream, got $count." }

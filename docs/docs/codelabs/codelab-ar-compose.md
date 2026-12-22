@@ -223,14 +223,13 @@ ARSceneView(
 
         // Light estimation — matches virtual lighting to the real room (default)
         config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
-
-        // Instant placement — model appears immediately, then locks to plane
-        config.instantPlacementMode = Config.InstantPlacementMode.LOCAL_Y_UP
     }
 )
 ```
 
-`sceneUnderstanding = SceneUnderstanding(occlusion = true)` turns on depth occlusion in the camera stream, but it does not enable ARCore's depth mode: keep the `config.depthMode` line above. With `ENVIRONMENTAL_HDR`, `ARSceneView` automatically updates the scene's `IndirectLight` every frame using ARCore's light estimation. The model lights match the room.
+Keep the explicit `config.depthMode` above. A session callback starts with depth disabled unless you pass a typed `depthMode`. The camera stream also needs `isDepthOcclusionEnabled = true`, which you can set with `sceneUnderstanding = SceneUnderstanding(occlusion = true)`. With no callback or typed mode, visible plane marks can request depth on supported devices. That implicit depth hides marks behind real objects and can add `DepthPoint` hits to `frame.hitTest()`. It leaves the model visible.
+
+With `ENVIRONMENTAL_HDR`, `ARSceneView` updates the scene's `IndirectLight` every frame using ARCore's light estimation. The model lights match the room.
 
 ---
 
@@ -254,7 +253,7 @@ ARSceneView(
     onGestureListener = rememberOnGestureListener(
         onSingleTapConfirmed = { event, _ ->
             // Tap to clear the anchor; the next plane update re-anchors the model at the plane center
-            anchor?.detach()
+            // The AnchorNode leaves the scene and detaches its anchor
             anchor = null
         }
     )
@@ -319,6 +318,7 @@ import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.createAnchorOrNull
 import io.github.sceneview.ar.arcore.getUpdatedPlanes
 import io.github.sceneview.ar.rememberARCameraNode
+import io.github.sceneview.ar.scene.SceneUnderstanding
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
@@ -340,6 +340,7 @@ fun ARViewerScreen() {
             modelLoader = modelLoader,
             cameraNode = rememberARCameraNode(engine),
             planeRenderer = true,
+            sceneUnderstanding = SceneUnderstanding(occlusion = true),
             sessionConfiguration = { session, config ->
                 config.depthMode =
                     if (session.isDepthModeSupported(Config.DepthMode.AUTOMATIC))
@@ -355,7 +356,7 @@ fun ARViewerScreen() {
             },
             onGestureListener = rememberOnGestureListener(
                 onSingleTapConfirmed = { _, _ ->
-                    anchor?.detach(); anchor = null
+                    anchor = null
                 }
             )
         ) {

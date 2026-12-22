@@ -222,7 +222,7 @@ private suspend fun copyWindow(activity: Activity, width: Int, height: Int): Bit
  * model's budget, recycling the oversized original. Returns [capture] unchanged when it is
  * already within budget, so the caller's ownership contract holds either way.
  *
- * Why this exists rather than trusting ML Kit's own resize: genai-prompt 1.0.0-beta4 rescales
+ * Why this exists rather than trusting ML Kit's own resize: genai-prompt 1.0.0 rescales
  * only when `min(width, height) > 768`, and only the SHORT edge — a 1080×2424 window capture
  * arrives as 768×1723. See `ASK_IMAGE_MAX_EDGE` (#3343).
  */

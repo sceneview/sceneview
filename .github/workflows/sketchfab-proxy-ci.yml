@@ -1,0 +1,37 @@
+name: Sketchfab Proxy CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/sketchfab-proxy/**'
+      - 'samples/android-demo/**'
+      - 'samples/ios-demo/**'
+      - '.github/workflows/**'
+  pull_request:
+    paths:
+      - 'tools/sketchfab-proxy/**'
+      - 'samples/android-demo/**'
+      - 'samples/ios-demo/**'
+      - '.github/workflows/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Test with simulated Sketchfab, Cache API and per-IP limiter
+        working-directory: tools/sketchfab-proxy
+        run: npm test

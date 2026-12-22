@@ -56,7 +56,7 @@ IO-to-main-thread transition automatically. You never think about it.
 
 ### Gesture handling built in
 
-`ModelNode` supports pinch-to-scale and two-finger-rotate when `isEditable = true` (plus drag-to-move with `apply = { isPositionEditable = true }`).
+`ModelNode` supports pinch-to-scale and two-finger-rotate when `isEditable = true` (plus drag-to-move over the surface of its parent node with `apply = { isPositionEditable = true }`).
 The camera orbits on drag, zooms on pinch and pans with two fingers by default, with no code.
 Pass `cameraManipulator = rememberCameraManipulator(…)` only to change its settings, or `null` to turn it off.
 
@@ -68,8 +68,8 @@ visionOS), Flutter and React Native are end of life at 4.68.0, with no new relea
 
 ### AI-assisted development
 
-SceneView ships with an MCP server (`sceneview-mcp`) and a machine-readable `llms.txt` API
-reference. Assistants that use them work from the current API, and the server's
+SceneView ships with an MCP server (`sceneview-mcp`) and a machine-readable
+[API reference](https://sceneview.dev/llms-full.txt). Assistants that use them work from the current API, and the server's
 `validate_code` tool flags outdated patterns before you run the code.
 
 ---
@@ -84,7 +84,7 @@ reference. Assistants that use them work from the current API, and the server's
 | **Atmosphere** | `FogNode` — distance/height fog driven by Compose state |
 | **Media** | `ImageNode`, `VideoNode` (with chromakey), `ViewNode` (any Composable in 3D) |
 | **Text** | `TextNode`, `BillboardNode` — camera-facing labels and UI callouts |
-| **Drawing** | `LineNode`, `PathNode` — 3D polylines, measurements, animated paths |
+| **Drawing** | `TubeNode` — routes, measurements, finger drawing, animated paths |
 | **Physics** | `PhysicsNode` — rigid body simulation, collision, gravity |
 | **AR** | `AnchorNode`, `HitResultNode`, `AugmentedImageNode`, `AugmentedFaceNode`, `CloudAnchorNode`, `StreetscapeGeometryNode` |
 | **Structure** | `Node` (grouping/pivots), `SecondaryCamera`, `MeshNode` |

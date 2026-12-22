@@ -6,6 +6,7 @@ composeMultiplatform = "1.12.2"
 
 # AndroidX Core
 coreKtx = "1.19.1"
+coreKtxLibrary = "1.18.0"
 coreSplashscreen = "1.2.0"
 appcompat = "1.8.0"
 fragmentKtx = "1.9.1"
@@ -13,6 +14,7 @@ startupRuntime = "1.2.0"
 
 # Compose
 composeBom = "2026.09.00"
+composeBomLibrary = "2026.06.01"
 composeMaterial3Expressive = "1.5.0-rc01"
 activityCompose = "1.13.0"
 navigationCompose = "2.10.2"
@@ -21,6 +23,7 @@ lifecycleRuntimeCompose = "2.10.0"
 # Kotlin Libraries
 coroutines = "1.11.0"
 kotlinMath = "1.8.0"
+kotlinMathLibrary = "1.6.0"
 
 # 3D / AR
 # Jetpack XR ARCore — preview SDK for hand & face tracking on Android XR
@@ -60,6 +63,14 @@ jetpackXrCompose = "1.0.0-rc01"
 # (it fixes the 1.77 Java ShadowOptions regression, google/filament#10565, and
 # 1.78 changes TransformManager instance stability — audit Node's cached
 # transform instances then).
+# Before moving to 1.81.0 or later, change how SceneView releases swap chains. From 1.81.0
+# on (still true in 1.82.0, on Maven Central since 2026-12-15), Filament's
+# Engine.destroySwapChain() waits for the driver thread with no time limit
+# (google/filament#10812). SceneView calls it on the main thread at every screen
+# exit, so the bump alone would bring the #3799 ANR back. The same change fixes the
+# native window leak of #5307, so the bump is wanted: google/filament#10948 (open)
+# adds a release that does not wait. SwapChainDestroyContractTest fails on 1.81.0
+# and later; replace it in the change that handles this.
 # Session #800 / #961 track future Filament bumps with the same paired-update
 # guarantee.
 filament = "1.77.3"
@@ -103,7 +114,6 @@ filamentKmp = "0.11.0"
 arCore = "1.57.0"
 
 # Networking
-fuel = "2.3.1"
 okhttp = "5.5.0"
 kotlinxSerialization = "1.13.0"
 
@@ -130,8 +140,8 @@ playServicesNearby = "19.5.1"
 mlkitObjectDetection = "17.0.2"
 
 # ML Kit GenAI Prompt API (Point & Ask demo — see PointAndAskDemo, #2648).
-# Beta artifact: image+text prompts against Gemini Nano on-device via AICore.
-mlkitGenaiPrompt = "1.0.0-beta5"
+# Image+text prompts against Gemini Nano on-device via AICore.
+mlkitGenaiPrompt = "1.0.0"
 
 # MediaPipe Tasks Vision (body-tracking demo — see ARBodyTrackerDemo, #1763)
 # Bumped 0.20230731 → 0.10.26: pre-0.10.26 MediaPipe .so files have 4 KB ELF
@@ -151,7 +161,7 @@ mediapipeTasksVision = "0.10.26"
 # OpenCL/OpenGL accelerator that 2.1.5 bundled). 2.2.x gave `litert` and `litert-api` the same
 # namespace, which failed AGP 9's app manifest merge; `:samples:android-demo:processDebugMainManifest`
 # is the proof for any bump. `litert-gpu` must stay declared or `Backend.Gpu` loses its accelerator.
-litert = "2.4.1"
+litert = "2.4.2"
 # ONNX Runtime (MIT) — JVM tests only: the desktop artifact runs YOLOX-Tiny's ONNX export, which the
 # demo's LiteRT model was converted from, in the tests that judge the detector on photos and on real
 # scans. Not in any app: the Android artifact started a telemetry provider at every launch.
@@ -159,7 +169,7 @@ onnxruntime = "1.32.0"
 
 # Publishing & Docs
 mavenPublish = "0.37.0"
-dokka = "2.3.0"
+dokka = "2.3.1"
 
 # Public-API surface tracking (#2723)
 # Kotlin binary-compatibility-validator — dumps the public ABI of the
@@ -189,11 +199,12 @@ robolectric = "4.18.1"
 # IMPORTANT: detekt 2.x uses NEW plugin id "dev.detekt" + NEW artifact
 # coordinates "dev.detekt:detekt-gradle-plugin" (renamed from
 # io.gitlab.arturbosch.detekt).
-detekt = "2.0.0-alpha.7"
+detekt = "2.0.0-alpha.8"
 
 [libraries]
 # AndroidX Core
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-core-library-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtxLibrary" }
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "coreSplashscreen" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 androidx-fragment-ktx = { group = "androidx.fragment", name = "fragment-ktx", version.ref = "fragmentKtx" }
@@ -201,6 +212,7 @@ androidx-startup-runtime = { group = "androidx.startup", name = "startup-runtime
 
 # Compose BOM (manages all Compose versions)
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-library-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBomLibrary" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 # JVM Compose layout assertions (Robolectric). Version comes from the BOM.
@@ -223,13 +235,13 @@ kotlin-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coro
 kotlin-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlin-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 kotlin-math = { group = "dev.romainguy", name = "kotlin-math", version.ref = "kotlinMath" }
+kotlin-library-math = { group = "dev.romainguy", name = "kotlin-math", version.ref = "kotlinMathLibrary" }
 
 # Filament
 filament-android = { group = "com.google.android.filament", name = "filament-android", version.ref = "filament" }
 filament-gltfio = { group = "com.google.android.filament", name = "gltfio-android", version.ref = "filament" }
 filament-utils = { group = "com.google.android.filament", name = "filament-utils-android", version.ref = "filament" }
 filament-kmp-compose = { group = "io.github.erkko68.filament", name = "filament-compose", version.ref = "filamentKmp" }
-filament-kmp-gltfio = { group = "io.github.erkko68.filament", name = "gltfio", version.ref = "filamentKmp" }
 
 # AR
 arcore = { group = "com.google.ar", name = "core", version.ref = "arCore" }
@@ -240,10 +252,6 @@ arcore = { group = "com.google.ar", name = "core", version.ref = "arCore" }
 androidx-xr-arcore = { group = "androidx.xr.arcore", name = "arcore", version.ref = "jetpackXrArCore" }
 androidx-xr-scenecore = { group = "androidx.xr.scenecore", name = "scenecore", version.ref = "jetpackXrSceneCore" }
 androidx-xr-compose = { group = "androidx.xr.compose", name = "compose", version.ref = "jetpackXrCompose" }
-
-# Fuel (HTTP client)
-fuel = { group = "com.github.kittinunf.fuel", name = "fuel", version.ref = "fuel" }
-fuel-coroutines = { group = "com.github.kittinunf.fuel", name = "fuel-coroutines", version.ref = "fuel" }
 
 # OkHttp (HTTP client used by Sketchfab service in android-demo)
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }

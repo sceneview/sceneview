@@ -59,9 +59,7 @@ re-captured both classes, so they now carry the same three demos in the same
 order. `model-viewer` is framed at 4.0 m on the tablet classes against 4.5 m on
 phone; see the note below.
 
-Several ids stay out of every class: `materials` was not reproducible launch to
-launch, and its demo side is fixed as of #2874 — eligible again, but nobody has
-captured it and judged the frame yet; `geometry` no
+Several ids stay out of every class: `geometry` no
 longer clips (fixed in #2873) but its 2 × 2 cluster leaves the frame centre
 empty, which the capture script's centre-patch variance guard reads as blank;
 `double-pendulum` renders as a tiny linkage in a mostly-black frame. The
@@ -91,11 +89,11 @@ Tablet screenshots (`tablet7-screenshot-*.png` / `tablet10-screenshot-*.png`)
 `play_listing.py` maps them onto Play's `sevenInchScreenshots` /
 `tenInchScreenshots` image types.
 
-⚠️ Export a **Sketchfab API key** before capturing a set that contains
-`multi-model` (`SKETCHFAB_API_KEY`, or `sketchfab.api.key` in `local.properties`).
-Without one that demo silently renders bundled fallback models instead of the
-streamed `park` scene — a different picture that every automated guard in the
-capture path accepts. The script warns; it cannot detect the swap in the frame.
+Before capturing `multi-model`, verify the public Sketchfab proxy is reachable.
+No API key belongs in an app build. If streaming fails, the resolver uses bundled
+fallback models instead of the streamed `park` scene — a different picture that
+automated image guards may accept. Check the asset-source indicator in the demo.
+See [proxy deployment](../../tools/sketchfab-proxy/README.md).
 That demo also frames itself from the live viewport aspect, so it needs no
 per-class `camera_distance` value (#2913). See the
 [graphics README](distribution/play-store/en-US/graphics/README.md) for both.

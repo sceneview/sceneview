@@ -32,9 +32,22 @@ class ScriptedAnswerProviderTest {
     }
 
     @Test fun `the example questions each land on their own script`() {
-        val ids = ScriptedAnswerProvider.EXAMPLES.map { matched(it) }
+        val ids = ScriptedAnswerProvider.examples(EnglishDemoStrings).map { matched(it) }
         assertFalse("an example falls back: $ids", ids.contains(null))
         assertEquals(ids.size, ids.toSet().size)
+    }
+
+    @Test fun `French examples keep distinct scripts and localized answers`() = runBlocking {
+        val questions = ScriptedAnswerProvider.examples(FrenchDemoStrings)
+        val ids = questions.map { matched(it) }
+        assertFalse("a French example falls back: $ids", ids.contains(null))
+        assertEquals(ids.size, ids.toSet().size)
+        val answer = ScriptedAnswerProvider.answer(questions[1], AskContext(2.4f), FrenchDemoStrings)
+        assertTrue(answer.text, answer.text.contains("environ"))
+        assertEquals(Doodle.Pointer, answer.doodle)
+        val fallback = ScriptedAnswerProvider.fallback(FrenchDemoStrings)
+        assertTrue(fallback.reply, fallback.reply.contains("hors ligne"))
+        for (c in "Ààâéèêëîïôùûç") assertTrue("Missing handwritten glyph: $c", HersheyFont.covers(c))
     }
 
     @Test fun `a transcript slightly off still matches`() {
@@ -54,21 +67,24 @@ class ScriptedAnswerProviderTest {
     @Test fun `an unrelated question gets the fallback`() {
         assertNull(matched("Who won the match last night?"))
         assertNull(matched(""))
-        val answer = runBlocking { ScriptedAnswerProvider.answer("Sing me a song", AskContext()) }
-        assertEquals(ScriptedAnswerProvider.FALLBACK, answer)
+        val answer = runBlocking { ScriptedAnswerProvider.answer("Sing me a song", AskContext(), strings = EnglishDemoStrings) }
+        assertEquals(ScriptedAnswerProvider.fallback(EnglishDemoStrings), answer)
     }
 
-    @Test fun `the wall answer uses the measured distance, to the half metre`() {
-        val measured = runBlocking { ScriptedAnswerProvider.answer("how far is that wall", AskContext(2.37f)) }
-        assertTrue(measured.text, measured.text.contains("*2.5m*"))
+    @Test fun `the wall answer rounds to a foot or half a metre`() {
+        val measured = runBlocking { ScriptedAnswerProvider.answer("how far is that wall", AskContext(2.37f), strings = EnglishDemoStrings) }
+        assertEquals("About *8 ft* away!", measured.text)
+        assertEquals("About *2.5 m* away!", ScriptedAnswerProvider.wallAnswer(2.37f, BritishDemoStrings).text)
+        assertEquals("À environ *2,5 m !*", ScriptedAnswerProvider.wallAnswer(2.37f, FrenchDemoStrings).text)
+        assertEquals("About *3 m* away!", ScriptedAnswerProvider.wallAnswer(3.1f, BritishDemoStrings).text)
         // Measured, it points at the spot it measured.
         assertEquals(Doodle.Pointer, measured.doodle)
-        assertTrue(ScriptedAnswerProvider.wallAnswer(3.1f).text.contains("*3m*"))
+        assertTrue(ScriptedAnswerProvider.wallAnswer(3.1f, strings = EnglishDemoStrings).text.contains("*10 ft*"))
         // Nothing measured, or nonsense: no number at all, it asks to see the wall.
-        val unmeasured = ScriptedAnswerProvider.wallAnswer(null)
+        val unmeasured = ScriptedAnswerProvider.wallAnswer(null, strings = EnglishDemoStrings)
         assertTrue(unmeasured.text, unmeasured.text.none { it.isDigit() })
         assertTrue(unmeasured.reply, unmeasured.reply.none { it.isDigit() })
-        assertEquals(unmeasured, ScriptedAnswerProvider.wallAnswer(120f))
+        assertEquals(unmeasured, ScriptedAnswerProvider.wallAnswer(120f, strings = EnglishDemoStrings))
     }
 
     @Test fun `short words must match exactly, long ones forgive a typo or two`() {
@@ -85,7 +101,7 @@ class ScriptedAnswerProviderTest {
     }
 
     @Test fun `every answer marks what its doodle draws`() {
-        val answers = ScriptedAnswerProvider.SCRIPTS.map { it.answer(AskContext()) } + ScriptedAnswerProvider.FALLBACK
+        val answers = ScriptedAnswerProvider.SCRIPTS.map { it.answer(AskContext(), EnglishDemoStrings) } + ScriptedAnswerProvider.fallback(EnglishDemoStrings)
         for (answer in answers) {
             assertEquals(answer.text, 2, answer.text.count { it == '*' })
             assertTrue(answer.doodle != Doodle.None)

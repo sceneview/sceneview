@@ -5,7 +5,7 @@ import com.google.android.filament.EntityManager
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager
 import io.github.sceneview.Entity
-
+import io.github.sceneview.bumpRenderableGeneration
 
 /**
  * Assigns one [MaterialInstance] per renderable primitive, mapping each list element to the
@@ -29,7 +29,10 @@ fun RenderableManager.Builder.build(engine: Engine) = EntityManager.get().create
 }
 
 /**
- * Destroys the renderable component attached to [entity]. Safe to call even if [entity] has
- * no renderable component. Must be called on the main thread.
+ * Destroys [entity]'s renderable and invalidates cached handles on this manager. Safe to call
+ * even if [entity] has no renderable component. Must be called on the main thread.
  */
-fun RenderableManager.safeDestroy(entity: Entity) = destroy(entity)
+fun RenderableManager.safeDestroy(entity: Entity) {
+    destroy(entity)
+    bumpRenderableGeneration()
+}

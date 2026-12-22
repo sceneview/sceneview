@@ -1,23 +1,37 @@
 ---
-title: SceneView vs. Unity, Sceneform, Raw ARCore
-description: "Side-by-side comparison of SceneView with Google Sceneform, the raw ARCore SDK and Unity for 3D and AR on Android: code, lifecycle and feature parity."
+title: SceneView vs. Sceneform, Filament, ARCore, Unity, and Rajawali
+description: "Compare Android 3D and AR options by repository activity, sample size, runtime memory, and library download size."
 ---
 
 # SceneView vs. the alternatives
 
-An honest comparison for developers evaluating 3D and AR options.
+SceneView provides a Jetpack Compose API for Android. It uses Filament for
+rendering and ARCore for tracking.
 
 ---
 
-## The landscape
+## By the numbers (as of December 2026)
 
-| Library | Approach | Status |
-|---|---|---|
-| **SceneView** | Jetpack Compose composables, Filament + ARCore | Active, releases without a fixed schedule |
-| **Google Sceneform** | View-based, Filament renderer, ARCore | Abandoned (archived 2020) |
-| **Raw ARCore SDK** | Low-level session/frame API, bring your own renderer | Active but no UI layer |
-| **Unity** | Full game engine embedded via `UnityPlayerActivity` | Active, heavy |
-| **Rajawali** | OpenGL ES wrapper, imperative scene graph | Maintenance mode |
+Snapshot taken on December 14, 2026.
+
+| Library | Dated measurements |
+|---|---|
+| **Google Sceneform** | Archived. [Last push July 28, 2020. GitHub reports 564 open issues.](https://api.github.com/repos/google-ar/sceneform-android-sdk) Latest GitHub release [v1.16.0 on March 19, 2020](https://github.com/google-ar/sceneform-android-sdk/releases/tag/v1.16.0). |
+| **Google Filament** | [700 lines in `sample-gltf-viewer`’s `MainActivity.kt`](https://github.com/google/filament/blob/e0f90eb519105fa148c750c0f771fce2404043ed/android/samples/sample-gltf-viewer/src/main/java/com/google/android/filament/gltf/MainActivity.kt). |
+| **Raw ARCore SDK** | [4,677 lines across 26 Kotlin and Java files in `hello_ar_kotlin`](https://github.com/google-ar/arcore-android-sdk/tree/a56a896df693ff71080fb7e27469cdc0569da613/samples/hello_ar_kotlin), including the sample’s OpenGL ES rendering code. |
+| **Unity as a Library** | Unity reports [90 MB of runtime RAM overhead on Android and 110 MB on iOS while unloaded, with a limit of one runtime instance](https://github.com/Unity-Technologies/uaal-example/blob/e185c592300e5b8c79ba1b123767bad210612087/README.md#L18-L25). |
+| **Rajawali** | Latest GitHub release [1.2.1970 on February 2, 2021][rajawali-release]. [Last push April 13, 2023. GitHub reports 190 open issues.](https://api.github.com/repos/Rajawali/Rajawali) |
+| **SceneView examples** | [12 lines for the README’s 3D viewer](https://github.com/sceneview/sceneview/blob/f189fdb4dd3ecf32f38fec1e75c82b2c2cbd268c/README.md#L10-L21) and [17 lines for the tap-to-place composable shown below](https://github.com/sceneview/sceneview/blob/f189fdb4dd3ecf32f38fec1e75c82b2c2cbd268c/docs/docs/comparison.md#L33-L49). |
+| **SceneView 4.79.0 AAR downloads** | [`sceneview`, 4,341,689 bytes][sceneview-aar] and [`arsceneview`, 1,851,561 bytes][arsceneview-aar]. Sizes are Maven Central’s `Content-Length` for each AAR, excluding transitive dependencies. |
+
+Line counts include blank lines and comments within the linked code. The upstream counts cover an
+activity file and a sample directory, respectively. The SceneView counts cover the displayed
+Kotlin snippets and exclude Gradle setup. Open issue counts use GitHub’s repository API, which
+includes open pull requests in that field.
+
+[rajawali-release]: https://github.com/Rajawali/Rajawali/releases/tag/1.2.1970
+[sceneview-aar]: https://repo.maven.apache.org/maven2/io/github/sceneview/sceneview/4.79.0/sceneview-4.79.0.aar
+[arsceneview-aar]: https://repo.maven.apache.org/maven2/io/github/sceneview/arsceneview/4.79.0/arsceneview-4.79.0.aar
 
 ---
 
@@ -25,11 +39,15 @@ An honest comparison for developers evaluating 3D and AR options.
 
 === "SceneView"
 
+    This tap-to-place example uses the legacy `PlacementScene`. For automatic placement,
+    see the [placement migration guide](migration.md#from-placementscene-to-autoplacementscene).
+
     ```kotlin
     // build.gradle
     implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
 
     // One composable
+    @Suppress("DEPRECATION")
     @Composable
     fun TapToPlaceScreen() {
         val engine = rememberEngine()
@@ -131,30 +149,34 @@ An honest comparison for developers evaluating 3D and AR options.
 | Geospatial API | **Yes** | No | Yes | Yes |
 | ViewNode (Compose in 3D) | **Yes** | No | No | No |
 | AI tooling (MCP) | **Yes** | No | No | No |
-| Active maintenance | **Yes** | Abandoned | Google | Yes |
+| Active maintenance | **Yes** | Archived | Google | Yes |
 
 ---
 
 ## Common objections
 
 !!! question "We already use Unity for 3D"
-    Unity is right for 3D-first games. But for adding 3D to an existing Compose app — a product
-    viewer, an AR feature, data visualization — Unity's embedded runtime, separate C# pipeline,
-    and no Compose integration make it overkill. SceneView is a Gradle dependency and works
-    inside your existing Compose screens.
+    Unity as a Library embeds an exported Unity project in an existing Android app. SceneView
+    integrates as a Gradle dependency that you use inside your existing Compose screens.
 
 !!! question "Can't we just use ARCore directly?"
-    ARCore gives you tracking data (planes, anchors, poses) but no rendering. You'd need your
-    own OpenGL/Vulkan renderer — months of work for a team with graphics expertise. SceneView
-    gives you ARCore + Filament rendering, wrapped in Compose composables.
+    ARCore provides tracking data such as planes, anchors, and poses. Its Android sample
+    uses an OpenGL ES renderer. SceneView integrates ARCore tracking with Filament rendering
+    in Compose composables.
 
 !!! question "Sceneform worked fine for us"
     Google archived Sceneform in 2020. Only its open-source 1.16 release reads glTF: 1.15 and
     earlier read `.sfb`, and 1.17.1 is identical to 1.15. No Compose support.
     No new ARCore features (geospatial, streetscape, depth).
-    [Sceneform Maintained](https://github.com/sceneview/sceneform-android) supports 16 KB page
-    sizes since its November 2026 release, but it keeps the View-based API.
-    See the [Migration guide](migration.md) for a step-by-step walkthrough.
+    [Sceneform Maintained](https://github.com/sceneview/sceneform-android) **1.24.1** offers a
+    free 16 KB page-size upgrade for both `com.gorisse.thomas.sceneform` and Google's
+    `com.google.ar.sceneform` 1.15–1.17.1 (see the
+    [upgrade list](https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171);
+    packages keep their names, `.sfb` models convert to `.glb`, and AGP 8.5.1+ and `minSdk` 24
+    are required), while keeping the maintenance-only View-based API.
+    Test your APK locally with the [16 KB readiness checker](/16kb/), or see the
+    [Sceneform replacement guide](sceneform-replacement.md) and [Migration guide](migration.md)
+    when you are ready for Jetpack Compose and SceneView 4.x.
 
 !!! question "Is it production-ready?"
     Yes. SceneView is built on Filament (Google's production rendering engine) and ARCore
@@ -167,7 +189,7 @@ An honest comparison for developers evaluating 3D and AR options.
 
 | Sceneform | SceneView |
 |---|---|
-| `ArFragment` | `ARSceneView { }` composable, or `PlacementScene` for tap-to-place |
+| `ArFragment` | `AutoPlacementScene` places a model at authored size, with a 600 ms estimated-floor fallback. Use `ARSceneView { }` for custom AR |
 | `ModelRenderable.builder()` | `rememberModelInstance(modelLoader, path)` |
 | `AnchorNode(anchor).setParent(scene)` | `AnchorNode(anchor = a) { ... }` |
 | `TransformableNode` | `ModelNode(…, isEditable = true)` |

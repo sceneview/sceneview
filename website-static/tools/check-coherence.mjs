@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Public HTML and every local stylesheet it loads, including recursive @imports.
 // Short refresh redirects and generated docs/api trees are the only exclusions.
-import {readFileSync, readdirSync} from 'node:fs';
+import {existsSync, readFileSync, readdirSync} from 'node:fs';
 import {dirname, resolve, relative, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -123,14 +123,27 @@ function checkPage(file) {
   if (!base) report(file, source, 0, 'missing /assets/v2.css stylesheet');
   for (const m of html.matchAll(/<style\b|<[a-z][^>]*\sstyle\s*=/gi)) report(file, source, m.index, 'move inline CSS into v2.css');
   const visible = html.replace(/<(script|style|template|head)\b[^>]*>[\s\S]*?<\/\1>/gi, blank)
+    // The adoption cards' app checks are written from assets/data/apps.json (tools/test-website.cjs keeps them
+    // equal): they name the checked third-party app build, not a SceneView version.
+    .replace(/<small class="app-check">[^<]*<\/small>/g, blank)
+    // Fixed non-SceneView build/predecessor thresholds (never a SceneView version):
+    // - AGP 8.5.1 (16 KB ZIP/AAB alignment floor; 8.5.0 is non-compliant)
+    // - AGP 8.9.1 (arsceneview 4.x minimum AGP floor)
+    // - Sceneform 1.24.1 (free 16 KB release restoring Google Sceneform 1.15–1.17.1 APIs)
+    // - SceneView 2.3.4 (last 2.x release, the free 16 KB upgrade from 2.0.1–2.2.1; never the current version)
+    .replace(/\b(?:AGP|Android Gradle Plugin)\b[^.\n]{0,25}\b(?:8\.5\.1|8\.9\.1)\+?/g, blank)
+    .replace(/\b(?:Sceneform(?:\s+Maintained)?|com\.gorisse\.thomas\.sceneform(?::sceneform)?|use|to)\b[^.\n]{0,25}\b1\.24\.1\b/gi, blank)
+    .replace(/\b1\.15[–-]1\.17\.1\b/g, blank)
+    .replace(/\b(?:SceneView|to)\b[^.\n]{0,25}\b2\.3\.4\b/g, blank)
+    .replace(/\b2\.0\.(?:0|1[–-]2\.2\.1|1)\b/g, blank)
     .replace(/<[^>]*>/g, blank);
-  // No manual versions are exempt: installation snippets use build placeholders too.
+  // No other manual versions are exempt: installation snippets use build placeholders too.
   for (const m of visible.matchAll(/\b\d+\.\d+\.\d+\b/g)) report(file, source, m.index, 'handwritten version in visible copy');
   const canvases = [...html.matchAll(/<(canvas|model-viewer)\b[^>]*>/gi)]
     .filter(m => m[1].toLowerCase() !== 'canvas' || !/\sdata-hero-canvas(?:\s|=|>)/i.test(m[0]));
   if (canvases.length > 1) report(file, source, canvases[1].index, 'more than one eager viewer');
-  // The documented iframe endpoint deliberately has no site chrome.
-  const iframe = relative(root, file).split(sep).join('/') === 'embed/index.html';
+  // The iframe endpoints deliberately have no site chrome.
+  const iframe = ['embed/index.html', 'preview/embed.html'].includes(relative(root, file).split(sep).join('/'));
   for (const tag of ['header', 'footer']) if ([...html.matchAll(new RegExp('<' + tag + '\\b', 'gi'))].length !== (iframe ? 0 : 1))
     report(file, source, 0, iframe ? `iframe must omit ${tag}` : `public pages require one ${tag}`);
   const nav = html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)?.[1];
@@ -138,7 +151,7 @@ function checkPage(file) {
   const appPage = relative(root, file).split(sep).join('/') === 'shopify/index.html';
   if (appPage && (nav || !/<nav aria-label="App navigation">/.test(html)))
     report(file, source, 0, 'the app page uses its own App navigation, not the SDK one');
-  if (!iframe && !appPage && JSON.stringify([...nav?.matchAll(/href="([^"]+)"/g) || []].map(m => m[1])) !== JSON.stringify(['/', '/demos/', '/docs/', '/production.html', '/sponsors.html']))
+  if (!iframe && !appPage && JSON.stringify([...nav?.matchAll(/href="([^"]+)"/g) || []].map(m => m[1])) !== JSON.stringify(['/', '/demos/', '/docs/', '/production.html', '/teams.html']))
     report(file, source, 0, 'main navigation must contain the five shared links');
   // Mask markup, preserving offsets for exact file:line diagnostics. Include
   // inline declarations as well as CSS in script-generated UI templates.
@@ -163,6 +176,22 @@ function walk(dir) {
   }
 }
 walk(root);
+// A custom property nobody defines voids its whole declaration: the box just loses its padding, and nothing says so.
+const defined = new Set(), used = [];
+function collectTokens(dir) {
+  for (const entry of readdirSync(dir, {withFileTypes: true})) {
+    if (['docs', 'api', 'node_modules', '.git', 'tools'].includes(entry.name) && entry.isDirectory()) continue;
+    const file = resolve(dir, entry.name);
+    if (entry.isDirectory()) { collectTokens(file); continue; }
+    if (!/\.(?:css|html|js)$/.test(entry.name)) continue;
+    const source = readFileSync(file, 'utf8');
+    for (const m of source.matchAll(/(--[a-z][\w-]*)\s*:|setProperty\(\s*['"`](--[\w-]+)/gi)) defined.add(m[1] ?? m[2]);
+    for (const m of source.matchAll(/var\(\s*(--[\w-]+)\s*\)/g)) used.push([m[1], file, source, m.index]);
+  }
+}
+if (existsSync(resolve(root, 'assets/design-tokens.css'))) collectTokens(root);
+for (const [name, file, source, offset] of used)
+  if (!defined.has(name)) report(file, source, offset, `${name} is not defined, so this declaration does nothing`);
 for (const name of ['sitemap.xml', 'robots.txt', 'llms.txt']) {
   try { checkDomain(resolve(root, name), readFileSync(resolve(root, name), 'utf8')); }
   catch (error) { if (name !== 'llms.txt' || error.code !== 'ENOENT') throw error; }

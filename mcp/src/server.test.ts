@@ -12,9 +12,9 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { ClientCapabilities } from "@modelcontextprotocol/sdk/types.js";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildDiscoverResult, SERVER_INSTRUCTIONS } from "./discover.js";
-import { createSceneViewServer } from "./server.js";
+import { createSceneViewServer, maintainerHelpLine, type ServerSurface } from "./server.js";
 import {
   MCP_APP_MIME_TYPE,
   UI_EXTENSION_ID,
@@ -23,8 +23,11 @@ import {
 } from "./widgets.js";
 
 /** A connected client/server pair over in-memory transports. */
-async function connect(capabilities: ClientCapabilities): Promise<Client> {
-  const server = createSceneViewServer({ surface: "stdio" });
+async function connect(
+  capabilities: ClientCapabilities,
+  surface: ServerSurface = "stdio"
+): Promise<Client> {
+  const server = createSceneViewServer({ surface });
   const client = new Client({ name: "test-host", version: "0.0.1" }, { capabilities });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
@@ -40,6 +43,102 @@ type ListedTool = { name: string; _meta?: { ui?: { resourceUri?: string } } };
 type CallResult = { _meta?: { ui?: { resourceUri?: string } }; content?: unknown[] };
 
 const VIEWER_ARGS = { modelUrl: "https://example.com/chair.glb" };
+
+describe("model tools on the anonymous HTTP surface", () => {
+  const name = "generate_3d_model";
+  let remote: Client;
+
+  beforeEach(async () => {
+    vi.stubEnv("SKETCHFAB_API_KEY", undefined);
+    remote = await connect({}, "remote");
+  });
+
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    await remote.close();
+  });
+
+  it("withholds search from listing and dispatch until the server has a binding", async () => {
+    const search = { name: "search_models", arguments: {} };
+    const { tools } = await remote.listTools();
+    expect(tools.map((t) => t.name)).not.toContain(search.name);
+    expect(tools.some((tool) => tool.description?.includes(search.name))).toBe(false);
+    expect(await remote.callTool(search)).toMatchObject({
+      isError: true,
+      content: [{ text: expect.stringContaining("not served by this remote endpoint") }],
+    });
+
+    vi.stubEnv("SKETCHFAB_API_KEY", "test-token");
+    expect((await remote.listTools()).tools.map((t) => t.name)).toContain(search.name);
+    // Missing query reaches the handler without making a Sketchfab request.
+    expect(await remote.callTool(search)).toMatchObject({
+      content: [{ text: expect.stringContaining("Missing required parameter") }],
+    });
+  });
+
+  it("withholds 3D generation on the hosted surface and keeps it over stdio", async () => {
+    const { tools } = await remote.listTools();
+    expect(tools.map((t) => t.name)).not.toContain(name);
+    expect(
+      await remote.callTool({ name, arguments: { parts: [{ shape: "sphere", radius: 1 }] } })
+    ).toMatchObject({
+      isError: true,
+      content: [{ text: expect.stringContaining("not served by this remote endpoint") }],
+    });
+
+    const local = await connect({});
+    try {
+      expect((await local.listTools()).tools.map((t) => t.name)).toContain(name);
+    } finally {
+      await local.close();
+    }
+  });
+});
+
+describe("maintainer help for production teams", () => {
+  const urls = ["https://sceneview.dev/teams.html", "opencollective.com/sceneview"];
+
+  it.each([
+    { name: "migrate_code", arguments: { code: "SceneView()" } },
+    { name: "get_migration_guide", arguments: {} },
+    { name: "debug_issue", arguments: { category: "crash" } },
+  ])("appends one final line to $name only over stdio", async (request) => {
+    const local = await connect({});
+    const remote = await connect({}, "remote");
+    try {
+      const result = await local.callTool(request);
+      const original = await remote.callTool(request);
+      expect(original.isError).toBeFalsy();
+      for (const url of urls) expect(JSON.stringify(original)).not.toContain(url);
+      const [{ text }] = original.content as { text: string }[];
+      const line = maintainerHelpLine(request.name);
+      expect(line).toContain(`utm_campaign=${request.name}`);
+      expect(line).toContain(request.name === "debug_issue" ? urls[0] : urls[1]);
+      expect(result.content).toEqual([{ type: "text", text: `${text}\n\n${line}` }]);
+    } finally {
+      await Promise.all([local.close(), remote.close()]);
+    }
+  });
+
+  it("leaves other tools and argument errors alone", async () => {
+    const client = await connect({});
+    try {
+      const validation = await client.callTool({
+        name: "validate_code",
+        arguments: { code: "SceneView()" },
+      });
+      expect(validation.isError).toBeFalsy();
+      for (const url of urls) expect(JSON.stringify(validation)).not.toContain(url);
+      for (const name of ["migrate_code", "debug_issue"]) {
+        const error = await client.callTool({ name, arguments: {} });
+        expect(error.isError).toBe(true);
+        for (const url of urls) expect(JSON.stringify(error)).not.toContain(url);
+      }
+    } finally {
+      await client.close();
+    }
+  });
+});
 
 describe("stdio server: MCP Apps mime negotiation (#3485)", () => {
   it("withholds the widget pointer from a client whose mime types exclude ours", async () => {
@@ -168,5 +267,23 @@ describe("show_in_space MCP resource delivery", () => {
     } finally {
       await client.close();
     }
+  });
+});
+
+describe("published Kotlin API surface", () => {
+  it("serves the same snapshot through resources and tools", async () => {
+    const client = await connect({});
+    const uri = "sceneview://api-surface";
+    const { resources } = await client.listResources();
+    expect(resources.find((r) => r.uri === "sceneview://api")?.description).toContain(uri);
+    const { contents } = await client.readResource({ uri });
+    const result = await client.callTool({ name: "get_api_surface", arguments: {} });
+    expect(contents[0].mimeType).toBe("text/x-kotlin");
+    if (!("text" in contents[0])) throw new Error("Missing Kotlin text");
+    expect(contents[0].text).toMatch(/^\/\/ SceneView v\d+\.\d+\.\d+/);
+    // The tool adds the names that the snapshot leaves out.
+    const [{ text }] = result.content as { text: string }[];
+    expect(text.startsWith(contents[0].text)).toBe(true);
+    await client.close();
   });
 });

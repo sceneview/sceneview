@@ -8,7 +8,7 @@
   <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH).
        Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
   <script src="/assets/analytics.js"></script>
-  <title>Open in SceneView Demo</title>
+  <title>Open in SceneView Demo — SceneView</title>
   <meta name="description" content="Open this demo in the SceneView Demo app.">
   <meta name="robots" content="noindex">
   <!-- Open Graph / Twitter — shared-link unfurls (#3688) -->
@@ -44,7 +44,7 @@
 <a href="/demos/" aria-current="page">Demos</a>
 <a href="/docs/">Docs</a>
 <a href="/production.html">Production</a>
-<a href="/sponsors.html">Sponsors</a></nav>
+<a href="/teams.html">For teams</a></nav>
 <a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
 <button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
   <main>
@@ -62,6 +62,11 @@
       <p id="spatial-dimensions"></p>
       <p>Opens at real scale in the SceneView app on Android</p>
     </section>
+
+    <figure id="demo-figure" class="demo-figure" hidden>
+      <img id="demo-illustration" class="app-shot demo-illustration" width="800" height="640" decoding="async" alt="">
+      <figcaption>Illustration of what this demo does in the Android app.</figcaption>
+    </figure>
 
     <div id="content-mobile" class="platform-detected">
       <h1 id="mobile-title">Open in SceneView demo</h1>
@@ -82,7 +87,7 @@
         <p class="qr-hint" id="qr-url"></p>
       </div>
       <div class="actions">
-        <a class="btn button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="/open/?demo=ar-rerun">3D Scan demo</a>
+        <a class="btn button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="/demos/#android-app">All Android demos</a>
       </div>
     </div>
 
@@ -97,7 +102,7 @@
       </div>
       <p id="viewer-source" class="file-name"></p>
       <div class="actions">
-        <a class="btn button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="/open/?demo=ar-rerun">3D Scan demo</a>
+        <a class="btn button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">3D Scan demo</a>
       </div>
     </div>
 
@@ -112,7 +117,7 @@
       </div>
       <p id="drop-hint">…or drop a <code class="url">.3mf</code> file anywhere on this page.</p>
       <div class="actions">
-        <a class="btn btn-primary button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="/open/?demo=ar-rerun">3D Scan demo</a>
+        <a class="btn btn-primary button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">3D Scan demo</a>
       </div>
     </div>
   </main>
@@ -166,7 +171,7 @@
       'collision': 'Select objects',
       'view-node': 'Select objects',
       'physics': 'Rolling balls',
-      'materials': 'Materials',
+      'materials': 'Model Viewer',
       'cosmos': 'Cosmos',
       'post-processing': 'Lighting',
       'custom-mesh': 'Custom geometry',
@@ -191,7 +196,7 @@
       // card; the app resolves the old id through DeepLinkRouter.DEMO_ID_ALIASES and
       // pre-selects that mode via ALIAS_INITIAL_TAB.
       'ar-streetscape': 'Location anchors',
-      // Samples step 0 — the Free pose mode of `ar-placement`.
+      // On Android this legacy link opens the AR Placement chooser on Floor.
       'ar-pose': 'Place a model',
       'ar-rerun': '3D Scan',
       // Samples step 0 — the Session MP4 mode of `ar-rerun`.
@@ -203,13 +208,53 @@
       'ar-terrain': 'Location anchors',
       'ar-rooftop': 'Location anchors',
       'ar-image-stabilization': 'Camera stabilization',
+      // Cards with a generated illustration on /demos/ (2026-12-13).
+      'ar-depth-visualization': 'Depth map',
+      'ar-scene-semantics': 'Recognise outdoor surfaces',
+      'ar-body-tracker': 'Squat coach',
+      'ar-xr': 'Reference poses (preview)',
+      'point-and-ask': 'Point & Ask',
+      'ar-people-occlusion': 'People hide objects',
+      'ar-geospatial-anchors': 'Location anchors',
+      'ar-depth-of-field': 'Portrait focus',
+      'ar-plane-node': 'Surface lifecycle',
+      'ar-point-cloud': 'Feature points',
+      'ar-raw-depth-point-cloud': 'Depth points',
+      'ask-ar': 'Ask in AR',
+      'camera-path': 'Camera paths',
+      'custom-geometry': 'Custom geometry',
+      'matter': 'Matter',
+      'rolling-balls': 'Rolling balls',
+      'spatial-audio': 'Spatial audio',
+      'picking-collision': 'Select objects',
+      // Linked from the recipe pages (/docs/recipes/).
+      'animation-physics': 'Animation',
+      'camera-gestures': 'Camera & object controls',
+      'contact-shadow-preview': 'Contact shadows',
+      'product-page': 'Product page',
     };
     const ALLOWED_DEMOS = new Set(Object.keys(DEMO_TITLES));
+    // Generated illustration of what the demo does (/demos/ shows the same pictures).
+    const DEMO_ILLUSTRATIONS = {"ar-image": "Butterflies lifting off a printed photo card", "ar-face": "A selfie wearing a cobalt and gold mask fitted to the face mesh", "ar-placement": "A sneaker pair placed on the floor with its placement ring", "ar-rerun": "A living room, half photo, half the 3D mesh the scan rebuilds", "ar-depth-visualization": "A living room tinted by distance, red near to blue far", "ar-scene-semantics": "A street split into sky, building, tree, road, sidewalk and person", "ar-body-tracker": "A full-body pose skeleton with head and hands", "ar-xr": "An open hand traced by its 21 tracking points", "ar-ml-object-label": "Cup, plant and laptop, each boxed and labeled with its score", "point-and-ask": "A film camera with its on-device answer: Film camera, 1970s", "ar-depth-occlusion": "A design lounge chair half hidden by a table leg and a plant", "ar-people-occlusion": "A passer-by's legs hiding part of an orange armchair", "ar-geospatial-anchors": "A scooter on a rooftop terrace, pinned to a real-world location", "ar-cloud-anchor": "A brass lantern on the floor, its shared anchor ring under it", "ar-image-stabilization": "A robot held steady: anchor ring, floor grid, ghosts of the shake", "ar-depth-of-field": "A bladeless fan sharp against a blurred room", "ar-plane-node": "Floor points and one cube per detected surface", "ar-point-cloud": "Feature points clinging to a living room", "ar-raw-depth-point-cloud": "A room rebuilt as a colored depth point cloud", "ask-ar": "A handwritten answer floating in the room: About 1 m away", "camera-path": "A drone following a glowing camera path through a canyon", "custom-geometry": "A torus knot built vertex by vertex, half surface, half wireframe", "matter": "Lead shot pressed into a memory-foam block", "rolling-balls": "Rubber, glass and steel balls on an oak board", "lines-paths": "A glowing loop through eight control points and its ground track", "spatial-answer": "A desk with real-scale dimension lines and a ceramic vase", "spatial-audio": "A glowing emitter on its orbit, sound waves rippling out", "picking-collision": "Cubes and spheres, the picked cube outlined", "debug-overlay": "A grid of glossy spheres with a few wireframe bounds"};
 
     // ─── Resolve demo id ─────────────────────────────────────────────────
     const params = new URLSearchParams(location.search);
     const demoParam = (params.get('demo') || '').trim().toLowerCase();
     const demoId = ALLOWED_DEMOS.has(demoParam) ? demoParam : null;
+    // Mirrors DeepLinkRouter: tab 3 (also "03"), "variants" or "material-variants".
+    const legacyTab = (params.get('tab') || '').trim().toLowerCase();
+    const legacyVariantsTab = (/^[+-]?\d+$/.test(legacyTab) && Number(legacyTab) === 3) ||
+      legacyTab === 'variants' || legacyTab === 'material-variants';
+    if (demoId && DEMO_ILLUSTRATIONS[demoId] && !params.get('url') && !params.get('model')) {
+      const pic = document.getElementById('demo-illustration');
+      pic.src = '/assets/demos/app/' + demoId + '.webp';
+      pic.alt = DEMO_ILLUSTRATIONS[demoId];
+      document.getElementById('demo-figure').hidden = false;
+    }
+    // A demo's page does not offer a button back to the same demo ("3D Scan demo" on ?demo=ar-rerun).
+    if (demoId) document.querySelectorAll('.actions a[href^="/open/?demo="]').forEach(a => {
+      if (DEMO_TITLES[new URL(a.href).searchParams.get('demo')] === DEMO_TITLES[demoId]) a.hidden = true;
+    });
 
     // ─── Detect platform ─────────────────────────────────────────────────
     const ua = navigator.userAgent || '';
@@ -290,7 +335,9 @@
 
     function appSchemeUrl(id) {
       return APP_SCHEME + encodeURIComponent(id) +
-        (id === 'spatial-answer' && answerParam !== null ? '?answer=' + encodeURIComponent(answerParam) : '');
+        (id === 'spatial-answer' && answerParam !== null ? '?answer=' + encodeURIComponent(answerParam) : '') +
+        // The app's router sends a retired Materials link with its Variants tab to Product page (#5764).
+        (id === 'materials' && legacyVariantsTab ? '?tab=' + encodeURIComponent(legacyTab) : '');
     }
 
     function prepareAppButtons(id, android) {
@@ -360,7 +407,7 @@
     // call — never to create a viewer — so the site's own Filament build
     // (`filamentWebsite`, a different pin from the one the bundle compiles
     // against) is the only renderer on the page, and the two never meet.
-    const VIEWER_SCRIPTS = ['/js/filament/filament.js', '/js/sceneview.js?v=4.79.0'];
+    const VIEWER_SCRIPTS = ['/js/filament/filament.js', '/js/sceneview.js?v=4.82.1'];
     const THREEMF_SCRIPT = '/js/sceneview-web.js?v=4.79.0';
 
     let viewerScriptsPromise = null;
@@ -560,9 +607,8 @@
             if (!viewerCreatePromise) {
               viewerCreatePromise = SceneView.create('viewer-canvas', {
                 autoRotate: true,
-                // DESIGN.md `stage-background` (#0B0F16), as displayed — so the
-                // canvas matches the stage frame around it in both themes.
-                backgroundColor: [0x0B / 255, 0x0F / 255, 0x16 / 255, 1.0],
+                // Let the stage's theme color show through, including later theme switches.
+                transparent: true,
               }).then((viewer) => {
                 activeViewer = viewer;
                 return viewer;
@@ -672,6 +718,7 @@
       // resort, but that path is only hit when the registry is stale —
       // ALLOWED_DEMOS already filters anything we don't know about, so in
       // practice the lookup always wins.
+      if (id === 'materials' && legacyVariantsTab) return 'Product page';
       return DEMO_TITLES[id] || id.split('-').map(w =>
         w.length > 2 ? w[0].toUpperCase() + w.slice(1) : w.toUpperCase()
       ).join(' ');

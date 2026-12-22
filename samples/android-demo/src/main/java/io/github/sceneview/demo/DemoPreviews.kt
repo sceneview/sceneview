@@ -23,8 +23,6 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.imageResource
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.theme.md_theme_dark_surfaceContainer
-import io.github.sceneview.demo.theme.md_theme_light_surfaceContainer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -45,49 +43,50 @@ object DemoPreviews {
 
     internal val previews: Map<String, Preview> = mapOf(
         "animation-physics" to Preview.Image(R.drawable.preview_animation_physics_light, R.drawable.preview_animation_physics_dark),
-        "ar-body-tracker" to Preview.Missing("Capture the live front-camera pose skeleton over a person."),
-        "ar-cloud-anchor" to Preview.Missing("Capture a real hosted Cloud Anchor session: replay leaves the placed model floating without a shadow."),
-        "ar-depth-occlusion" to Preview.Missing("Capture a real surface hiding part of the placed model, with occlusion enabled."),
-        "ar-depth-of-field" to Preview.Image(R.drawable.model_thumb_hd_dyson_hot_cool_fan, cutout = true),
-        "ar-depth-visualization" to Preview.Missing("Capture the real depth overlay on a room with near and far surfaces."),
-        "ar-face" to Preview.Missing("Capture the tracked front-camera face mesh."),
-        "ar-geospatial-anchors" to Preview.Missing("Capture outdoors on a Geospatial-compatible device; Pixel 4a reports that Geospatial anchors are unsupported."),
-        "ar-image" to Preview.Missing("Capture the cobalt butterfly rising from the tracked picture."),
-        "ar-image-stabilization" to Preview.Missing("Capture on a real floor: the ARCore replay leaves the placed model floating without a shadow."),
+        "ar-body-tracker" to Preview.Image(R.drawable.preview_ar_body_tracker_light, R.drawable.preview_ar_body_tracker_dark),
+        "ar-cloud-anchor" to Preview.Image(R.drawable.preview_ar_cloud_anchor_light, R.drawable.preview_ar_cloud_anchor_dark),
+        "ar-depth-occlusion" to Preview.Image(R.drawable.preview_ar_depth_occlusion_light, R.drawable.preview_ar_depth_occlusion_dark),
+        "ar-depth-of-field" to Preview.Image(R.drawable.preview_ar_depth_of_field_light, R.drawable.preview_ar_depth_of_field_dark),
+        "ar-depth-visualization" to Preview.Image(R.drawable.preview_ar_depth_visualization_light, R.drawable.preview_ar_depth_visualization_dark),
+        "ar-face" to Preview.Image(R.drawable.preview_ar_face_light, R.drawable.preview_ar_face_dark),
+        "ar-geospatial-anchors" to Preview.Image(R.drawable.preview_ar_geospatial_anchors_light, R.drawable.preview_ar_geospatial_anchors_dark),
+        "ar-image" to Preview.Image(R.drawable.preview_ar_image_light, R.drawable.preview_ar_image_dark),
+        "ar-image-stabilization" to Preview.Image(R.drawable.preview_ar_image_stabilization_light, R.drawable.preview_ar_image_stabilization_dark),
         "ar-measure" to Preview.Image(R.drawable.preview_ar_measure_light, R.drawable.preview_ar_measure_dark),
-        "ar-ml-object-label" to Preview.Missing("Capture a detected real object with its ML Kit label."),
+        "ar-ml-object-label" to Preview.Image(R.drawable.preview_ar_ml_object_label_light, R.drawable.preview_ar_ml_object_label_dark),
         "ar-orbital" to Preview.Image(R.drawable.preview_ar_orbital_light, R.drawable.preview_ar_orbital_dark),
-        "ar-people-occlusion" to Preview.Missing("Capture a person hiding part of the placed model, with people occlusion enabled."),
+        "ar-people-occlusion" to Preview.Image(R.drawable.preview_ar_people_occlusion_light, R.drawable.preview_ar_people_occlusion_dark),
         "ar-placement" to Preview.Image(R.drawable.preview_ar_placement_light, R.drawable.preview_ar_placement_dark),
-        "ar-plane-node" to Preview.Missing("Capture the cube markers on detected real planes."),
-        "ar-point-cloud" to Preview.Missing("Capture the live feature points over the camera feed."),
+        "ar-plane-node" to Preview.Image(R.drawable.preview_ar_plane_node),
+        "ar-point-cloud" to Preview.Image(R.drawable.preview_ar_point_cloud),
         "ar-pool" to Preview.Image(R.drawable.preview_ar_pool_light, R.drawable.preview_ar_pool_dark),
-        "ar-raw-depth-point-cloud" to Preview.Missing("Capture the reconstructed raw-depth points in a real room."),
+        "ar-raw-depth-point-cloud" to Preview.Image(R.drawable.preview_ar_raw_depth_point_cloud),
         "ar-rerun" to Preview.Image(R.drawable.preview_ar_rerun_light, R.drawable.preview_ar_rerun_dark),
-        "ar-scene-semantics" to Preview.Missing("Capture the semantic overlay and legend in a real outdoor scene."),
+        "ar-scene-semantics" to Preview.Image(R.drawable.preview_ar_scene_semantics_light, R.drawable.preview_ar_scene_semantics_dark),
         "ar-splat-room" to Preview.Image(R.drawable.preview_ar_splat_room_light, R.drawable.preview_ar_splat_room_dark),
         "ar-surfaces" to Preview.Image(R.drawable.preview_ar_surfaces_light, R.drawable.preview_ar_surfaces_dark),
-        "ar-xr" to Preview.Missing("Capture the default static reference hand skeleton on the phone."),
+        "ar-xr" to Preview.Image(R.drawable.preview_ar_hand_tracking_light, R.drawable.preview_ar_hand_tracking_dark),
         "ask-ar" to Preview.Image(R.drawable.preview_ask_ar_light, R.drawable.preview_ask_ar_dark),
         "camera-gestures" to Preview.Image(R.drawable.preview_camera_gestures_light, R.drawable.preview_camera_gestures_dark),
         "camera-path" to Preview.Image(R.drawable.preview_camera_path_light, R.drawable.preview_camera_path_dark),
         "contact-shadow-preview" to Preview.Image(R.drawable.preview_contact_shadow_preview_light, R.drawable.preview_contact_shadow_preview_dark),
+        "meshy-voyage" to Preview.Image(R.drawable.preview_meshy_voyage),
         "cosmos" to Preview.Image(R.drawable.preview_cosmos_light, R.drawable.preview_cosmos_dark),
-        "custom-geometry" to Preview.Image(R.drawable.demo_image_custom_geometry, cutout = true),
+        "custom-geometry" to Preview.Image(R.drawable.preview_custom_geometry_light, R.drawable.preview_custom_geometry_dark),
         "debug-overlay" to Preview.Image(R.drawable.preview_debug_overlay_light, R.drawable.preview_debug_overlay_dark),
         "finger-drawing" to Preview.Image(R.drawable.preview_finger_drawing_light, R.drawable.preview_finger_drawing_dark),
         "geometry" to Preview.Image(R.drawable.preview_geometry_light, R.drawable.preview_geometry_dark),
         "lighting" to Preview.Image(R.drawable.preview_lighting_light, R.drawable.preview_lighting_dark),
-        "lines-paths" to Preview.Image(R.drawable.demo_image_lines_paths, cutout = true),
-        "materials" to Preview.Image(R.drawable.preview_materials_light, R.drawable.preview_materials_dark),
+        "lines-paths" to Preview.Image(R.drawable.preview_lines_paths_light, R.drawable.preview_lines_paths_dark),
         "matter" to Preview.Image(R.drawable.preview_matter_light, R.drawable.preview_matter_dark),
         "model-thumbnails" to Preview.Image(R.drawable.preview_model_thumbnails_light, R.drawable.preview_model_thumbnails_dark),
         "model-viewer" to Preview.Image(R.drawable.preview_model_viewer_light, R.drawable.preview_model_viewer_dark),
-        "picking-collision" to Preview.Image(R.drawable.demo_image_picking_collision, cutout = true),
-        "point-and-ask" to Preview.Missing("Capture a real camera question and its supported on-device answer."),
+        "picking-collision" to Preview.Image(R.drawable.preview_picking_collision_light, R.drawable.preview_picking_collision_dark),
+        "point-and-ask" to Preview.Image(R.drawable.preview_point_and_ask_light, R.drawable.preview_point_and_ask_dark),
+        "product-page" to Preview.Image(R.drawable.preview_product_page_light, R.drawable.preview_product_page_dark),
         "rolling-balls" to Preview.Image(R.drawable.preview_rolling_balls_light, R.drawable.preview_rolling_balls_dark),
-        "spatial-answer" to Preview.Missing("Capture the default 80 by 40 cm desk, 75 cm high, with dimensions."),
-        "spatial-audio" to Preview.Missing("Capture the procedural emitter sphere, orbit and sound-wave shells."),
+        "spatial-answer" to Preview.Image(R.drawable.preview_spatial_answer_light, R.drawable.preview_spatial_answer_dark),
+        "spatial-audio" to Preview.Image(R.drawable.preview_spatial_audio_light, R.drawable.preview_spatial_audio_dark),
         "splat-preview" to Preview.Image(R.drawable.preview_splat_preview_light, R.drawable.preview_splat_preview_dark),
         "two-d-in-three-d" to Preview.Image(R.drawable.preview_two_d_in_three_d_light, R.drawable.preview_two_d_in_three_d_dark),
     )
@@ -143,6 +142,7 @@ object DemoPreviews {
  * Cached pictures are available in the first composition, including on Back.
  *
  * [dark] selects a real light/dark capture of the same subject when one exists.
+ * Keep the current picture visible while its other theme variant decodes.
  * Cutouts are fitted whole with a margin and leave the card background visible.
  */
 @Composable
@@ -152,22 +152,29 @@ fun DemoEntry.previewPainter(dark: Boolean = isSystemInDarkTheme()): Painter? =
 @Composable
 fun previewPainterFor(id: String, dark: Boolean = isSystemInDarkTheme()): Painter? =
     DemoPreviews.resourceFor(id, dark)?.let { res ->
-        val resources = LocalContext.current.resources
-        key(res, resources) {
-            val bitmap by produceState<ImageBitmap?>(initialValue = DemoPreviews.cachedBitmap(res)) {
-                if (value == null) value = DemoPreviews.bitmap(resources, res)
-            }
-            val alpha = animateFloatAsState(
-                targetValue = if (bitmap == null) 0f else 1f,
-                animationSpec = SceneViewTokens.Motion.fade(),
-                label = "previewFade",
-            )
-            val placeholder = if (dark) md_theme_dark_surfaceContainer else md_theme_light_surfaceContainer
-            remember(bitmap, placeholder) {
-                PreviewPainter(bitmap?.let { BitmapPainter(it) }, placeholder, alpha, DemoPreviews.isCutout(id))
-            }
-        }
+        key(id) { previewPainterForResource(res, cutout = DemoPreviews.isCutout(id)) }
     }
+
+@Composable
+internal fun previewPainterForResource(@DrawableRes res: Int, cutout: Boolean = false): Painter {
+    val resources = LocalContext.current.resources
+    // The caller keys the painter by demo ID. A theme change restarts only the producer,
+    // keeping the previous bitmap and its opacity until the replacement is ready.
+    val cached = remember(res, resources) { DemoPreviews.cachedBitmap(res) }
+    val loaded by produceState(initialValue = cached, key1 = res, key2 = resources) {
+        value = cached ?: DemoPreviews.bitmap(resources, res)
+    }
+    val bitmap = cached ?: loaded
+    val alpha = animateFloatAsState(
+        targetValue = if (bitmap == null) 0f else 1f,
+        animationSpec = SceneViewTokens.Motion.fade(),
+        label = "previewFade",
+    )
+    val placeholder = MaterialTheme.colorScheme.surfaceContainer
+    return remember(bitmap, placeholder, cutout) {
+        PreviewPainter(bitmap?.let { BitmapPainter(it) }, placeholder, alpha, cutout)
+    }
+}
 
 /** The same loading treatment for grid, carousel and pager, without changing their layout. */
 private class PreviewPainter(

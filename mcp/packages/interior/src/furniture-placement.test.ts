@@ -63,14 +63,12 @@ describe("generateFurniturePlacement", () => {
 
   it("includes rotation slider when rotatable=true", () => {
     const code = generateFurniturePlacement({ category: "table", rotatable: true });
-    expect(code).toContain("rotationY");
-    expect(code).toContain("Rotation");
+    expect(code).toContain("rotation = Rotation(y = rotationY)");
   });
 
   it("includes scale slider when scalable=true", () => {
     const code = generateFurniturePlacement({ category: "table", scalable: true });
-    expect(code).toContain("scaleFactor");
-    expect(code).toContain("Size");
+    expect(code).toContain("scale = Scale(scaleFactor)");
   });
 
   it("handles null modelInstance", () => {

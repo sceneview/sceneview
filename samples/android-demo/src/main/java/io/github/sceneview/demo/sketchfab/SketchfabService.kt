@@ -26,7 +26,7 @@ import kotlin.coroutines.coroutineContext
  * Thread-safe client for the Sketchfab Data API v3.
  *
  * Responsibilities:
- *  - Build authenticated requests against [SketchfabConfig.BASE_URL].
+ *  - Build credential-free proxy requests against [SketchfabConfig.BASE_URL].
  *  - Decode JSON via the data classes in `SketchfabModels.kt`.
  *  - Stream binary downloads to an on-disk LRU cache under
  *    `Context.cacheDir/sketchfab/`.
@@ -45,13 +45,10 @@ import kotlin.coroutines.coroutineContext
  *
  * @param baseUrl API root; overridable so tests can point at a local
  *   MockWebServer. Production code always uses [SketchfabConfig.BASE_URL].
- * @param apiKeyProvider resolves the API token per request; overridable so
- *   tests can inject a fake without mutating global [SketchfabConfig] state.
  */
 class SketchfabService @VisibleForTesting internal constructor(
     private val context: Context,
     private val baseUrl: String = SketchfabConfig.BASE_URL,
-    private val apiKeyProvider: () -> String? = { SketchfabConfig.apiKey },
 ) {
     companion object {
         @Volatile private var INSTANCE: SketchfabService? = null
@@ -167,7 +164,7 @@ class SketchfabService @VisibleForTesting internal constructor(
                 addQueryParameter("categories", categories.joinToString(","))
             }
         }
-        val body = authenticatedGet(url)
+        val body = proxyGet(url)
         json.decodeFromString(SketchfabSearchResponse.serializer(), body).results
     }
 
@@ -246,7 +243,7 @@ class SketchfabService @VisibleForTesting internal constructor(
             if (animated != null) addQueryParameter("animated", animated.toString())
             if (!category.isNullOrBlank()) addQueryParameter("categories", category)
         }
-        val body = authenticatedGet(url)
+        val body = proxyGet(url)
         json.decodeFromString(SketchfabSearchResponse.serializer(), body).results
     }
 
@@ -256,7 +253,7 @@ class SketchfabService @VisibleForTesting internal constructor(
      * (#3987).
      */
     suspend fun model(uid: String): SketchfabModel = withContext(Dispatchers.IO) {
-        val body = authenticatedGet(buildUrl("models/$uid") {})
+        val body = proxyGet(buildUrl("models/$uid") {})
         json.decodeFromString(SketchfabModel.serializer(), body)
     }
 
@@ -269,7 +266,7 @@ class SketchfabService @VisibleForTesting internal constructor(
      */
     suspend fun downloadUrl(uid: String): String = withContext(Dispatchers.IO) {
         val url = buildUrl("models/$uid/download") {}
-        val body = authenticatedGet(url)
+        val body = proxyGet(url)
         val response = json.decodeFromString(SketchfabDownloadResponse.serializer(), body)
         response.preferred?.url ?: throw SketchfabError.ModelNotFound
     }
@@ -327,11 +324,9 @@ class SketchfabService @VisibleForTesting internal constructor(
             .build()
     }
 
-    private suspend fun authenticatedGet(url: HttpUrl): String {
-        val apiKey = apiKeyProvider() ?: throw SketchfabError.MissingApiKey
+    private suspend fun proxyGet(url: HttpUrl): String {
         val request = Request.Builder()
             .url(url)
-            .header("Authorization", "Token $apiKey")
             .header("Accept", "application/json")
             .header("Accept-Charset", "utf-8")
             .header("User-Agent", SketchfabConfig.USER_AGENT)
@@ -577,12 +572,6 @@ class SketchfabService @VisibleForTesting internal constructor(
 
     /** Errors surfaced by [SketchfabService]. */
     sealed class SketchfabError : Exception() {
-        /** [SketchfabConfig.apiKey] returned `null` — no key was injected. */
-        object MissingApiKey : SketchfabError() {
-            private fun readResolve(): Any = MissingApiKey
-            override val message: String get() = "SKETCHFAB_API_KEY is not configured."
-        }
-
         /** The Sketchfab API returned a non-2xx status. */
         class RequestFailed(val statusCode: Int) : SketchfabError() {
             override val message: String get() = "Sketchfab request failed with HTTP $statusCode."

@@ -166,7 +166,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param rotation  Local rotation in Euler angles (degrees).
      * @param scale     Local scale.
      * @param isVisible Whether the node (and all its children) should be rendered.
-     * @param isEditable Whether the node can be interactively moved/rotated/scaled.
+     * @param isEditable Turns on pinch to scale and two-finger twist to rotate. A one-finger drag
+     *                  also needs [NodeImpl.isPositionEditable], which is `false` by default.
      * @param apply     Additional imperative configuration applied once on creation.
      * @param content   Optional child nodes declared in a [NodeScope].
      */
@@ -238,16 +239,20 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * )
      * ```
      * When [animationName] changes the previous animation is stopped and the new one starts.
-     * When [animationName] is `null` the [autoAnimate] behaviour applies instead.
+     * When it becomes `null` the animation stops: [autoAnimate] does not start the others then.
      *
      * @param modelInstance  The loaded model instance to render.
      * @param autoAnimate    Automatically play all animations in the model when [animationName]
-     *                       is `null`. Default `true`.
+     *                       is `null`. Default `true`. Read once, when the node is created.
      * @param animationName  Name of the glTF animation to play. `null` defers to [autoAnimate].
      *                       Changing this value from Compose state switches animations reactively.
-     * @param animationLoop  Whether [animationName] loops. Default `true`.
-     * @param animationSpeed Playback speed multiplier for [animationName]. Default `1f`.
+     * @param animationLoop  Whether [animationName] loops. Default `true`. Read when
+     *                       [animationName] changes.
+     * @param animationSpeed Playback speed multiplier for [animationName]. Default `1f`. Read when
+     *                       [animationName] changes.
      * @param scaleToUnits   Uniformly scales the model to fit within a cube of this size (meters).
+     *                       Read once, when the node is created: to resize a model from Compose
+     *                       state, change the scale of a parent [Node].
      *                       **Note:** when set, the [scale] parameter is ignored — the model's scale
      *                       is computed from its bounding box. Use `null` to control scale manually.
      * @param centerOrigin   Origin alignment relative to the model's bounding box, applied once on
@@ -267,7 +272,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param rotation       Local rotation in Euler angles (degrees).
      * @param scale          Local scale.
      * @param isVisible      Whether to render the node.
-     * @param isEditable     Whether the node can be interactively transformed.
+     * @param isEditable     Turns on pinch to scale and two-finger twist to rotate. A one-finger
+     *                       drag also needs [NodeImpl.isPositionEditable], `false` by default.
      * @param apply          Additional imperative configuration applied once on creation.
      * @param content        Optional child nodes declared in a [NodeScope].
      */
@@ -394,7 +400,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * ```
      *
      * @param type       The [LightManager.Type] of light (DIRECTIONAL, POINT, SPOT, SUN, etc.).
-     * @param intensity  Luminous intensity in candela (point/spot) or lux (directional/sun).
+     * @param intensity  Lumens (point/spot) or lux (directional/sun).
      * @param direction  Direction vector for directional/spot/sun lights.
      * @param position   World-space position of the light node.
      * @param color      Linear RGB light colour (defaults to white when null).
@@ -909,9 +915,10 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     /**
      * A flat quad/plane geometry node.
      *
-     * @param size             Width × height of the plane in meters.
+     * @param size             Extent in meters. It orients the quad: `Size(x, z = …)` lies flat,
+     *                         `Size(x, y)` stands upright.
      * @param center           Center of the plane in local space.
-     * @param normal           Facing direction of the plane.
+     * @param normal           Normal used for lighting. It does not turn the quad.
      * @param uvScale          UV texture coordinate scale.
      * @param materialInstance The material instance to apply.
      * @param position         World-space position.
@@ -2171,7 +2178,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     // ── ShapeNode ──────────────────────────────────────────────────────────────────────────────────
 
     /**
-     * A node that renders a 2D polygon extruded into 3D space using triangulated geometry.
+     * A node that renders a 2D polygon as a flat, triangulated mesh placed in 3D space. The mesh
+     * has no thickness: the outline is not extruded into a solid.
      *
      * Useful for rendering custom shapes like floor plans, map overlays, or UI elements generated
      * from 2D polygon paths.
@@ -2194,8 +2202,11 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *
      * @param polygonPath      Ordered 2D vertices of the polygon outline (at least 3).
      * @param polygonHoles     Indices into [polygonPath] marking the start of each hole.
-     * @param delaunayPoints   Extra interior points for better triangulation quality.
-     * @param normal           Facing direction of the shape. Default up (+Y).
+     * @param delaunayPoints   Points triangulated on their own (Delaunay, over their convex hull;
+     *                         at least 3, or none), in the same plane as the polygon. They do not
+     *                         refine the polygon's own triangles.
+     * @param normal           Shading normal assigned to every vertex. Default +Z. It does not rotate
+     *                         the mesh, which always lies in the local XY plane: use [rotation].
      * @param uvScale          UV texture coordinate scale.
      * @param color            Optional vertex colour.
      * @param materialInstance The material instance to apply.

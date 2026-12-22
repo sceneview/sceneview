@@ -29,9 +29,10 @@
  * published tarball ships only the compiled `dist/generated/symbols.js`.
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { writeIfChanged } from "./write-if-changed.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const mcpRoot = resolve(__dirname, "..");
@@ -132,7 +133,7 @@ function propertyNameOf(funName) {
  */
 function parseDump(text, module) {
   const classes = new Map(); // dotted FQCN -> { module, members: Set }
-  const topLevel = new Map(); // function name -> Set(module)
+  const topLevel = new Map(); // function name -> Set(package)
   const facadePackages = new Set(); // packages that declare top-level functions
 
   let current = null; // { fqcn, isKtFacade, members }
@@ -164,10 +165,11 @@ function parseDump(text, module) {
           // a Kotlin user ever names. Its package IS importable, though —
           // record it so wildcard/package imports resolve even when the
           // package holds no plain class.
-          facadePackages.add(current.fqcn.slice(0, current.fqcn.lastIndexOf(".")));
+          const pkg = current.fqcn.slice(0, current.fqcn.lastIndexOf("."));
+          facadePackages.add(pkg);
           for (const member of current.members) {
             if (!topLevel.has(member)) topLevel.set(member, new Set());
-            topLevel.get(member).add(module);
+            topLevel.get(member).add(pkg);
           }
         } else {
           const prev = classes.get(current.fqcn);
@@ -217,6 +219,49 @@ function parseDump(text, module) {
   return { classes, topLevel, facadePackages };
 }
 
+/**
+ * The Kotlin signature of every public declaration of a module, by owner (a package or a class) and
+ * name. The dumps have no parameter names and the compact API surface holds a selection: without
+ * this, `get_api_surface("addAugmentedImage")` could only answer with an import.
+ *
+ * Read by the parser behind the API surface, which is in the repository only. A standalone build
+ * has no signatures and no sources either.
+ */
+async function collectSignatures(module, signatures, visible) {
+  const parser = resolve(mcpRoot, "..", "tools", "api-surface", "kotlin.mjs");
+  const files = ["main", "commonMain", "androidMain"].flatMap((sourceSet) =>
+    ktFilesUnder(resolve(mcpRoot, "..", module, "src", sourceSet))
+  );
+  if (!existsSync(parser) || !files.length) return;
+  const { declarations } = await import(pathToFileURL(parser).href);
+  const items = files
+    .sort()
+    .flatMap((file) =>
+      declarations(readFileSync(file, "utf-8"), file, { every: true, deep: true })
+    );
+  const isHidden = (item) => /^(?:private|protected|internal)$/.test(item.hidden ?? "");
+  const isClass = ({ kind }) => /^(?:class|interface|object|typealias)$/.test(kind);
+  const hiddenClasses = new Set(
+    items.filter((item) => isHidden(item) && isClass(item)).map((item) => item.owner)
+  );
+  for (const item of items) {
+    if (!item.member) {
+      const path = `${item.pkg}.${item.name}`;
+      visible.set(path, visible.get(path) || !isHidden(item));
+    }
+    if (isHidden(item) || item.attrs.includes("override") || hiddenClasses.has(item.owner))
+      continue;
+    const holder = isClass(item) ? item.owner.replace(/[.$]\w+$/, "") : item.owner;
+    const owner = (item.member ? holder : item.pkg).replaceAll("$", ".");
+    const name = item.name === "<init>" ? owner.split(".").pop() : item.name;
+    signatures[owner] ??= {};
+    // What is left of `hidden`: `@Deprecated`, or `@RestrictTo` for the SDK's own modules.
+    const marks = [item.hidden, item.companion && "companion"].filter(Boolean).map((m) => `${m} `);
+    const signature = marks.join("") + item.signature.replaceAll("\n", " ");
+    signatures[owner][name] = [...new Set([...(signatures[owner][name] ?? []), signature])];
+  }
+}
+
 // ─── Read + parse every module ────────────────────────────────────────────────
 
 const sources = [];
@@ -242,9 +287,9 @@ for (const module of MODULES) {
       allClasses.set(fqcn, entry);
     }
   }
-  for (const [name, modules] of topLevel) {
+  for (const [name, packages] of topLevel) {
     if (!allTopLevel.has(name)) allTopLevel.set(name, new Set());
-    for (const m of modules) allTopLevel.get(name).add(m);
+    for (const pkg of packages) allTopLevel.get(name).add(pkg);
   }
 }
 
@@ -316,11 +361,42 @@ const packagesOut = [
   ]),
 ].sort();
 
+const signatures = {};
+const visible = new Map();
+for (const module of MODULES) await collectSignatures(module, signatures, visible);
+// The dumps keep `@PublishedApi internal`: an app cannot name it.
+for (const [path] of [...visible].filter(([, isVisible]) => !isVisible)) {
+  for (const fqcn of Object.keys(classesOut)) {
+    if (fqcn === path || fqcn.startsWith(`${path}.`)) delete classesOut[fqcn];
+  }
+  const dot = path.lastIndexOf(".");
+  const name = path.slice(dot + 1);
+  const packages = (topLevelOut[name] ?? []).filter((pkg) => pkg !== path.slice(0, dot));
+  if (packages.length) topLevelOut[name] = packages;
+  else delete topLevelOut[name];
+}
+for (const [owner, declared] of Object.entries(signatures)) {
+  // A class that the dumps leave out is not public.
+  if (!classesOut[owner] && !packagesOut.includes(owner)) delete signatures[owner];
+  for (const name of Object.keys(declared)) {
+    // The dump only has the accessor of a property: `getNone` is `none` or `None`.
+    const accessor = name[0].toLowerCase() + name.slice(1);
+    const isPublic =
+      classesOut[owner]?.members.some((member) => member === name || member === accessor) ||
+      topLevelOut[name]?.includes(owner) ||
+      classesOut[`${owner}.${name}`] ||
+      owner.endsWith(`.${name}`);
+    if (!isPublic) delete declared[name];
+  }
+  if (!Object.keys(declared).length) delete signatures[owner];
+}
+
 const index = {
   generatedFrom: sources,
   packages: packagesOut,
   classes: classesOut,
   topLevel: topLevelOut,
+  signatures,
 };
 
 const outDir = resolve(mcpRoot, "src", "generated");
@@ -344,15 +420,17 @@ const header = [
   "  packages: string[];",
   "  /** Dotted FQCN → owning module + callable member/property names. */",
   "  classes: Record<string, { module: string; members: string[] }>;",
-  "  /** Top-level function name → modules that declare it. */",
+  "  /** Top-level function name → packages that declare it. */",
   "  topLevel: Record<string, string[]>;",
+  "  /** Package or class → declaration name → its Kotlin signatures. Empty without the sources. */",
+  "  signatures: Record<string, Record<string, string[]>>;",
   "}",
   "",
 ].join("\n");
 
 const body = `export const SYMBOLS: SymbolsIndex = ${JSON.stringify(index, null, 2)};\n`;
 
-writeFileSync(outFile, `${header}\n${body}`);
+writeIfChanged(outFile, `${header}\n${body}`);
 
 // stderr only — a stdout banner interleaves with `npm pack --json` (#1113).
 console.error(

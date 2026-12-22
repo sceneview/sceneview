@@ -205,24 +205,23 @@ fun readFaceRegions(face: Face): Map<XrFaceRegion, Position> = runCatching {
     // CENTER comes from `meshCenterPose`, not the region map.
     runCatching {
         val centerPose = state.javaClass.getMethod("getMeshCenterPose").invoke(state)
-        centerPose?.toPosition()?.let { result[XrFaceRegion.CENTER] = it }
+        centerPose?.readPosePosition()?.let { result[XrFaceRegion.CENTER] = it }
     }
 
     // Named regions — `regionPoseMap: Map<FaceMeshRegion, Pose>`.
     runCatching {
-        @Suppress("UNCHECKED_CAST")
         val regionMap = state.javaClass.getMethod("getRegionPoseMap").invoke(state)
-            as? Map<Any, Any> ?: return@runCatching
+            as? Map<*, *> ?: return@runCatching
         val byName = XrFaceRegion.entries
             .filter { it.upstreamName != null }
             .associateBy { it.upstreamName }
         for ((regionType, pose) in regionMap) {
+            // A null key ends the region read, preserving CENTER and any regions read so far.
+            if (regionType == null) break
             // FaceMeshRegion exposes its constant name via toString().
-            val sceneRegion = byName[regionType.toString()]
-            val position = sceneRegion?.let { pose.toPosition() }
-            if (sceneRegion != null && position != null) {
-                result[sceneRegion] = position
-            }
+            val sceneRegion = byName[regionType.toString()] ?: continue
+            val position = pose?.readPosePosition() ?: continue
+            result[sceneRegion] = position
         }
     }
     result
@@ -272,19 +271,6 @@ private fun ShortBuffer.toIntArray(): IntArray {
     val dup = duplicate()
     return IntArray(dup.remaining()) { dup.get().toInt() and 0xFFFF }
 }
-
-/**
- * Converts an upstream `androidx.xr.runtime.math.Pose` to a SceneView
- * [Position] by reading its `translation` ( `Vector3` ) reflectively. Returns
- * `null` if the pose shape is not what this preview integration expects.
- */
-private fun Any.toPosition(): Position? = runCatching {
-    val translation = javaClass.getMethod("getTranslation").invoke(this)
-    val x = translation.javaClass.getMethod("getX").invoke(translation) as Float
-    val y = translation.javaClass.getMethod("getY").invoke(translation) as Float
-    val z = translation.javaClass.getMethod("getZ").invoke(translation) as Float
-    Position(x = x, y = y, z = z)
-}.getOrNull()
 
 /**
  * Declarative [XrFaceNode] for use inside a `SceneView { }` / `ARSceneView { }`

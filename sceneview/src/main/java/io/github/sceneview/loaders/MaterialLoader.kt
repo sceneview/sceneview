@@ -616,20 +616,9 @@ class MaterialLoader(
 
     fun destroyMaterial(material: Material) {
         if (material in materials) {
-            // Filament's `Engine.destroyMaterial` implicitly destroys the material's own
-            // `defaultInstance`. Destroying it explicitly here would be a double-destroy; the
-            // previous `safeDestroyMaterialInstance` call was a runCatching-silenced hotfix that
-            // hid the double-free. Rely on Engine.destroyMaterial to do the right thing.
-            //
-            // A `runCatching` wrapper remains around the native call because a Material can
-            // still be reclaimed out of band by the Engine itself (e.g. in the AR teardown
-            // path where `engine.safeDestroy()` runs before the parent MaterialLoader's
-            // DisposableEffect fires). In that case the Kotlin wrapper's `nativeObject` is 0
-            // and `Engine.destroyMaterial` throws `IllegalStateException: Calling method on
-            // destroyed Material`. Swallow — we already lost native ownership, so there is
-            // nothing left for us to reclaim.
+            // Filament destroys the material's default instance along with the material.
             materialRegistry.forgetMaterial(material)
-            runCatching { engine.safeDestroyMaterial(material) }
+            engine.safeDestroyMaterial(material)
             materials -= material
         }
     }
@@ -658,10 +647,7 @@ class MaterialLoader(
         materialRegistry.forget(tracked)
         // Destroy the tracked wrapper, not the caller's: Filament clears the native pointer of
         // the wrapper it is given, and the tracked one is the wrapper this loader hands out.
-        // Same tolerance as destroyMaterial — a MaterialInstance can be orphaned by a prior
-        // Material.destroy (which cascades to its defaultInstance and, during Engine teardown,
-        // effectively to all instances tied to destroyed materials).
-        runCatching { engine.safeDestroyMaterialInstance(tracked) }
+        engine.safeDestroyMaterialInstance(tracked)
     }
 
     /**

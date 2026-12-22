@@ -7,11 +7,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import io.github.sceneview.demo.fragments.TwoDInThreeDFragment
-import io.github.sceneview.demo.ui.home.CHIP_CATEGORY_KEYS
 import io.github.sceneview.demo.ui.home.FEATURED_IDS
 import io.github.sceneview.demo.ui.home.LEGACY_FEATURED_DEMO_IDS
 import io.github.sceneview.demo.ui.home.HERO_DEMO_ID
-import io.github.sceneview.demo.ui.home.homeTopSections
+import io.github.sceneview.demo.ui.home.samplesSections
 
 /**
  * Pure-JVM integrity tests for the demo registry ([ALL_DEMOS]).
@@ -212,96 +211,33 @@ class DemoRegistryIntegrityTest {
     }
 
     @Test
-    fun `every category has a filter chip`() {
-        // A category with no chip is unreachable by filter; a chip for a category
-        // with no demos filters to an empty grid. Both are #2239 regressions the
-        // 9-category split made easy to introduce.
-        assertEquals(
-            "CHIP_CATEGORIES must cover exactly DEMO_CATEGORIES, in the same order",
-            DEMO_CATEGORIES,
-            CHIP_CATEGORY_KEYS,
-        )
-    }
-
-    @Test
-    fun `the featured lists name registered demos, once each, in the common Featured order`() {
-        // The pager and the shelf under it are the home's priority lists. A renamed id
-        // would drop a page or a card silently (both skip what they cannot resolve) and
-        // a repeat would collide on its key.
+    fun `the unified catalogue lists every demo once and keeps the discovery section order`() {
+        for (xr in listOf(false, true)) {
+            val listed = listedDemos(ALL_DEMOS, xrDevice = xr)
+            val sections = samplesSections(listed)
+            val rows = sections.featured + sections.categories.flatMap { it.second } + sections.labs
+            assertEquals(listed.map { it.id }.sorted(), rows.map { it.id }.sorted())
+            assertEquals(rows.size, rows.map { it.id }.toSet().size)
+            assertEquals(DEMO_CATEGORIES.filter { category -> sections.categories.any { it.first == category } },
+                sections.categories.map { it.first })
+            assertTrue((sections.featured + sections.categories.flatMap { it.second }).all { it.status == DemoStatus.Working })
+            assertEquals(listed.filter { it.status != DemoStatus.Working }.map { it.id }.toSet(), sections.labs.map { it.id }.toSet())
+        }
         val ids = ALL_DEMOS.map { it.id }.toSet()
-        val unknown = (FEATURED_IDS + LEGACY_FEATURED_DEMO_IDS).filterNot { it in ids }
-        assertTrue("Featured lists name unregistered ids: $unknown", unknown.isEmpty())
-        assertEquals(
-            "The legacy page coverage contract lists a demo twice",
-            LEGACY_FEATURED_DEMO_IDS.size,
-            LEGACY_FEATURED_DEMO_IDS.toSet().size,
-        )
-        assertEquals("The former first page is the home scene", HERO_DEMO_ID, LEGACY_FEATURED_DEMO_IDS.first())
-        // The common Featured list of the samples audit (§ 5), the same five ids as iOS.
-        assertEquals(
-            "The Featured list drifted from the one iOS shows",
-            listOf("ar-rerun", "cosmos", "ar-placement", "model-viewer", "materials"),
-            FEATURED_IDS,
-        )
-        // What the pager pages through never comes back as a banner (#4304), the hero
-        // first of all.
-        val shelf = homeTopSections(FEATURED_IDS).featured
-        assertTrue("Model Viewer remains a Featured catalogue shortcut", HERO_DEMO_ID in shelf)
-        assertTrue(
-            "Every Featured shortcut survives removal of the pager",
-            shelf.containsAll(FEATURED_IDS),
-        )
-        // The banners are the card the Home is liked for: the pager stays short enough to
-        // leave some.
-        assertEquals(
-            "The Featured catalogue shortcuts",
-            listOf("ar-rerun", "cosmos", "ar-placement", "model-viewer", "materials"),
-            shelf,
-        )
-    }
-
-    @Test
-    fun `every listed demo appears in exactly one category of the unfiltered catalogue`() {
-        for (xrDevice in listOf(false, true)) {
-            val listed = listedDemos(ALL_DEMOS, xrDevice)
-            val top = homeTopSections(FEATURED_IDS)
-            val catalogue = top.catalogue(listed.map { it.id }, filtered = false)
-            val categories = DEMO_CATEGORIES.associateWith { category ->
-                catalogue.filter { id -> listed.single { it.id == id }.category == category }
-            }
-            assertEquals(listed.map { it.id }, categories.values.flatten())
-            assertEquals(
-                listed.associate { it.id to 1 },
-                categories.values.flatten().groupingBy { it }.eachCount(),
-            )
-        }
-    }
-
-    @Test
-    fun `a featured demo is also in its permanent catalogue category`() {
-        val listed = listedDemos(ALL_DEMOS, xrDevice = false)
-        val top = homeTopSections(FEATURED_IDS)
-        val catalogue = top.catalogue(listed.map { it.id }, filtered = false)
-        for (id in top.featured) {
-            val demo = listed.single { it.id == id }
-            val categoryIds = catalogue.filter { entry -> listed.single { it.id == entry }.category == demo.category }
-            assertEquals("$id must still appear once under ${demo.category}", 1, categoryIds.count { it == id })
-        }
-        assertEquals(DemoCategory.CREATE, listed.single { it.id == "materials" }.category)
-        assertEquals(DemoCategory.PLAY, listed.single { it.id == "cosmos" }.category)
+        assertTrue((FEATURED_IDS + LEGACY_FEATURED_DEMO_IDS).all { it in ids })
     }
 
     @Test
     fun `the catalogue follows the six-section discovery tree`() {
         val expected = linkedMapOf(
             DemoCategory.VIEW_3D to listOf(
-                "model-viewer", "animation-physics", "camera-path", "camera-gestures", "picking-collision", "splat-preview",
+                "product-page", "model-viewer", "animation-physics", "camera-path", "camera-gestures", "picking-collision", "splat-preview",
             ),
             DemoCategory.CREATE to listOf(
-                "materials", "lighting", "contact-shadow-preview", "custom-geometry", "geometry",
+                "lighting", "contact-shadow-preview", "custom-geometry", "geometry",
                 "lines-paths", "spatial-audio", "two-d-in-three-d",
             ),
-            DemoCategory.PLAY to listOf("matter", "cosmos", "rolling-balls", "finger-drawing"),
+            DemoCategory.PLAY to listOf("matter", "cosmos", "meshy-voyage", "rolling-balls", "finger-drawing"),
             DemoCategory.PLACE_AR to listOf(
                 "ar-placement", "ar-orbital", "ar-pool", "ar-image", "spatial-answer", "ask-ar",
             ),
@@ -393,10 +329,10 @@ class DemoRegistryIntegrityTest {
      * permission it never uses; a new AR demo is gated unless it is added here on purpose.
      */
     @Test
-    fun `every AR demo asks for the camera on entry, except the four that open without one`() {
+    fun `every AR demo asks for the camera on entry, except the demos that open without one`() {
         val arDemos = ALL_DEMOS.filter { it.isArDemo }
         assertEquals(
-            setOf("ar-placement", "ar-rerun", "ar-splat-room", "ar-xr"),
+            setOf("ar-placement", "ar-rerun", "ar-splat-room", "ar-xr", "meshy-voyage"),
             arDemos.filterNot { it.opensCameraOnEntry }.map { it.id }.toSet(),
         )
         assertTrue("the AR demos behind the route gate", arDemos.count { it.opensCameraOnEntry } > 0)

@@ -205,7 +205,18 @@ open class Node protected constructor(
      * its [isTouchable] value to `true`.
      */
     open var isTouchable: Boolean = true
+
+    /** Master switch of the editing gestures. Alone, it turns on the twist and the pinch. */
     open var isEditable: Boolean = false
+
+    /**
+     * Whether a one-finger drag moves the node. Default `false`; also needs [isEditable].
+     *
+     * The drag slides the node over the collision shape of its [parent] and puts the node's origin
+     * under the finger: give the node a parent with a surface, such as a [PlaneNode]. Without one
+     * (at the root of the scene), the node takes the drag and does not move. In AR, leave this
+     * `false` on a model and set [isEditable] on its `AnchorNode`, which follows the planes.
+     */
     open var isPositionEditable: Boolean = false
         get() = isEditable && field
     open var isRotationEditable: Boolean = true
@@ -762,7 +773,11 @@ open class Node protected constructor(
                 field = value
                 // Skip a write that would leave the set as it is: each one copies it, and a
                 // parent that set this node through `childNodes` already holds it.
-                oldParent?.let { if (this in it.childNodes) it.childNodes = it.childNodes - this }
+                oldParent?.let {
+                    if (this in it.childNodes) {
+                        if (it.isDestroyed) it.releaseChild(this) else it.childNodes = it.childNodes - this
+                    }
+                }
                 value?.let { if (this !in it.childNodes) it.childNodes = it.childNodes + this }
                 parentEntity = value?.entity
                 // `isVisible` is a COMPUTED property that walks up the parent chain, but the
@@ -777,39 +792,66 @@ open class Node protected constructor(
             }
         }
 
-    var childNodes = setOf<Node>()
+    var childNodes: Set<Node>
+        get() = currentChildNodes
         set(value) {
-            if (field != value) {
-                val removedNodes = field - value
-                val addedNodes = value - field
-                field = value
-                // First, and before any hook below can throw: the trackers mirror this field
-                // (#3724), so they hear about every write to it, whatever happens afterwards.
-                // Same for the per-frame plan (#4451): it was built by walking this field.
-                FrameDispatchEpoch.bump()
-                frameActivityTrackers.forEach {
-                    it.onChildrenChanged(this, removedNodes, addedNodes)
-                }
-                removedNodes.forEach { child ->
-                    if (child.parent == this@Node) {
-                        child.parent = null
-                    }
-                    onChildRemoved.forEach { it(child) }
-                }
-                addedNodes.forEach { child ->
-                    if (child.parent != this@Node) {
-                        child.parent = this@Node
-                    }
-                    onChildAdded.forEach { it(child) }
-                }
-                // A node being destroyed loses its children one by one (each child's destroy()
-                // detaches it). Its own transform did not change, and re-walking the children it
-                // still holds after every detach made a destroy quadratic in the subtree size: an
-                // ANR when a model with many nodes left the composition. A frame request is all
-                // the picture needs.
-                if (isDestroyed) requestRender() else onTransformChanged()
+            val current = currentChildNodes
+            if (current != value) {
+                currentChildNodes = value
+                onChildNodesChanged(removedNodes = current - value, addedNodes = value - current)
             }
         }
+
+    private var currentChildNodes = setOf<Node>()
+
+    /** The set [releaseChild] removes from, once this node is being destroyed. */
+    private var releasingChildNodes: MutableSet<Node>? = null
+
+    /**
+     * Drops [child] while this node is being destroyed, in constant time.
+     *
+     * Each child's destroy() detaches it, and a write to [childNodes] copies the whole set: for a
+     * node with thousands of children, that alone held the main thread long enough for an ANR. The
+     * set is copied once here, then edited in place.
+     */
+    private fun releaseChild(child: Node) {
+        val remaining = releasingChildNodes?.takeIf { it === currentChildNodes }
+            ?: LinkedHashSet(currentChildNodes).also {
+                releasingChildNodes = it
+                currentChildNodes = it
+            }
+        if (remaining.remove(child)) {
+            onChildNodesChanged(removedNodes = setOf(child), addedNodes = emptySet())
+        }
+    }
+
+    private fun onChildNodesChanged(removedNodes: Set<Node>, addedNodes: Set<Node>) {
+        // First, and before any hook below can throw: the trackers mirror this field
+        // (#3724), so they hear about every write to it, whatever happens afterwards.
+        // Same for the per-frame plan (#4451): it was built by walking this field.
+        FrameDispatchEpoch.bump()
+        frameActivityTrackers.forEach {
+            it.onChildrenChanged(this, removedNodes, addedNodes)
+        }
+        removedNodes.forEach { child ->
+            if (child.parent == this@Node) {
+                child.parent = null
+            }
+            onChildRemoved.forEach { it(child) }
+        }
+        addedNodes.forEach { child ->
+            if (child.parent != this@Node) {
+                child.parent = this@Node
+            }
+            onChildAdded.forEach { it(child) }
+        }
+        // A node being destroyed loses its children one by one (each child's destroy()
+        // detaches it). Its own transform did not change, and re-walking the children it
+        // still holds after every detach made a destroy quadratic in the subtree size: an
+        // ANR when a model with many nodes left the composition. A frame request is all
+        // the picture needs.
+        if (isDestroyed) requestRender() else onTransformChanged()
+    }
 
     // ---- Collision ----
 

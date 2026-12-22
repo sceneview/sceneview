@@ -198,13 +198,13 @@ class ARCore(
     /** Releases SDK-owned session objects on the main thread, before native close begins. */
     internal var onSessionClosing: ((ARSession) -> Unit)? = null
 
-    /** Updates only the native session, outside the host's per-frame callbacks. */
+    /**
+     * Updates only the native session, outside the host's per-frame callbacks. No update and no
+     * frame when [beforeUpdate] returns `false`.
+     */
     @MainThread
-    internal fun updateSessionOrNull(beforeUpdate: () -> Unit = {}): Frame? = try {
-        session?.let {
-            beforeUpdate()
-            it.updateOrNull()
-        }
+    internal fun updateSessionOrNull(beforeUpdate: () -> Boolean = { true }): Frame? = try {
+        session?.takeIf { beforeUpdate() }?.updateOrNull()
     } catch (exception: FatalException) {
         // A fatal native session cannot recover on the next frame (#4501). Close it before
         // notifying the host, so even a throwing callback cannot leave the retry loop running.
@@ -248,6 +248,9 @@ class ARCore(
      */
     @MainThread
     fun resume(context: Context, handler: ARPermissionHandler?) {
+        // Cancel before reclaiming the camera. The arbiter skips start for a still-running
+        // session, but can reacquire it if another scene took over during the overlay.
+        session?.pendingHostPause?.cancelForResume()
         isHostResumed = true
         resumeContext = context
         if (session == null) {
@@ -256,6 +259,22 @@ class ARCore(
             }
         }
         resumeSession()
+    }
+
+    /**
+     * Park permission/retry handling now. Even with no draw to drain, a running session's
+     * native pause can take hundreds of milliseconds, so post it outside onPause (#4493).
+     */
+    @MainThread
+    internal fun pauseForHost(drain: CameraDrawDrain?) {
+        val running = session ?: return pause()
+        if (running.pendingHostPause != null) return
+        if (!running.isResumed) return pause()
+        isHostResumed = false
+        cameraRequest?.hostPausedSince = true
+        DeferredCameraPause(running, drain) {
+            if (session === running) pause()
+        }.start()
     }
 
     /**
@@ -296,7 +315,10 @@ class ARCore(
     /** This session as [CameraArbiter] sees it. */
     private val cameraClient = object : CameraClient {
         override val isRunning: Boolean get() = session?.isResumed == true
-        override val canRun: Boolean get() = session?.isClosed == false
+        // A hand-back from another scene must not restart a camera whose host pause is still
+        // deferred (#4493). A session started outside a host resume can still run.
+        override val canRun: Boolean
+            get() = session?.let { !it.isClosed && it.pendingHostPause == null } == true
         override var isWaitingForCamera: Boolean
             get() = isCameraInUseByAnotherSession
             set(value) { isCameraInUseByAnotherSession = value }
@@ -691,7 +713,8 @@ class ARCore(
      * gallery, a screen dropping its AR view — closes a session no lifecycle `ON_PAUSE` ever
      * reached, and ARCore's documented order is `pause()` then `close()`.
      *
-     * The call returns at once (#4771). [onSessionPaused] runs here, on the main thread, while
+     * A pending host pause is completed synchronously before closing (#4493).
+     * Otherwise the call returns at once (#4771). [onSessionPaused] runs on the main thread while
      * the session is still valid; then the session counts as closed ([ARSession.isClosed]) and
      * ARCore's pause and close — about 350 ms of camera teardown on a Pixel 4a — run on a
      * background thread, so the screen a navigation lands on keeps animating. A session that
@@ -712,6 +735,8 @@ class ARCore(
      */
     @MainThread
     fun destroy() {
+        // Force while the arbiter still sees this session, before clearing the reference.
+        session?.pendingHostPause?.forceBeforeClose(if (isHostDetached) "dispose" else "session close")
         sessionNeedsRecreation = false
         cameraArbiter.destroy(cameraClient) { onClosed ->
             val closing = session
@@ -726,7 +751,7 @@ class ARCore(
             }
             // A session still recording finalizes its file when it pauses, and a recorder
             // stopped by the same disposal returns that file at once: that one closes inline.
-            val recording = closing != null && runCatching {
+            val recording = closing != null && !closing.isClosed && runCatching {
                 closing.recordingStatus == RecordingStatus.OK
             }.getOrDefault(false)
             runSessionClose(

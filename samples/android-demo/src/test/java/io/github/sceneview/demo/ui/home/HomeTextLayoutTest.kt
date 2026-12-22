@@ -1,0 +1,264 @@
+package io.github.sceneview.demo.ui.home
+
+import android.content.Context
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ViewInAr
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.filter
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onChildren
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import io.github.sceneview.demo.ALL_DEMOS
+import io.github.sceneview.demo.DockItem
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.listedDemos
+import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "fr-w393dp-h851dp-notnight-440dpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class HomeTextLayoutTest {
+    @get:Rule val rule = createComposeRule()
+
+    @Test
+    @Config(qualifiers = "fr-w360dp-h780dp-notnight-440dpi")
+    fun frenchDockAt360dp() = checkDock(1f, "Voir en AR")
+
+    @Test fun frenchDockAtIncreasedText() = checkDock(1.15f, "Voir en AR")
+
+    @Test fun frenchDockAtLargeText() = checkDock(1.3f, "AR")
+
+    @Test fun frenchDockOnTwoRows() = checkDock(1.5f, "Voir en AR", rows = 2)
+
+    @Test
+    @Config(qualifiers = "fr-w393dp-h851dp-night-440dpi")
+    fun frenchDockAtMaximumText() = checkDock(2f, "AR", rows = 2)
+
+    @Test
+    @Config(qualifiers = "en-w411dp-h891dp-notnight-440dpi")
+    fun englishDockAt411dp() = checkDock(1.15f, "View in AR")
+
+    @Test
+    @Config(qualifiers = "en-w851dp-h393dp-land-notnight-440dpi")
+    fun englishDockInLandscape() = checkDock(1.5f, "View in AR")
+
+    private fun checkDock(fontScale: Float, expectedAction: String, rows: Int = 1) {
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                SceneViewDemoTheme(dynamicColor = false) {
+                    HomeViewerDock(
+                        items = listOf(
+                            DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), {}),
+                            DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {}),
+                            DockItem(Icons.Outlined.PlayCircle, stringResource(R.string.viewer_dock_animate), {},
+                                caption = homeAnimateCaption()),
+                            DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.viewer_dock_recenter), {}),
+                        ),
+                        accent = DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {}),
+                    )
+                }
+            }
+        }
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val tools = listOf(
+            R.string.demo_model_picker_title,
+            R.string.home_scene_light,
+            R.string.viewer_dock_animate,
+            R.string.viewer_dock_recenter,
+        )
+        val accent = rule.onNodeWithContentDescription(context.getString(R.string.scan_result_view_ar))
+            .assertIsDisplayed().fetchSemanticsNode()
+        val compact = compactHomeDock(context.resources.configuration.screenWidthDp)
+        val captions = tools.map { id ->
+            val tool = context.getString(id)
+            val button = rule.onNodeWithContentDescription(tool).assertIsDisplayed().fetchSemanticsNode()
+            assertTrue("AR must be at least as wide as $tool", accent.size.width >= button.size.width)
+            val caption = if (id == R.string.viewer_dock_animate && compact) {
+                context.getString(R.string.home_dock_anim)
+            } else tool
+            rule.onNodeWithText(caption, useUnmergedTree = true).assertTextFits().getUnclippedBoundsInRoot()
+        }
+        assertEquals(rows, captions.map { it.top }.distinct().size)
+        val bounds = captions + rule.onNodeWithText(expectedAction, useUnmergedTree = true)
+            .assertTextFits().getUnclippedBoundsInRoot()
+        bounds.forEachIndexed { index, a ->
+            for (b in bounds.drop(index + 1)) {
+                assertTrue("Dock labels need 3 dp at $fontScale: $a and $b",
+                    b.left - a.right >= 3.dp || a.left - b.right >= 3.dp ||
+                        b.top - a.bottom >= 3.dp || a.top - b.bottom >= 3.dp)
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "fr-w393dp-h851dp-night-440dpi")
+    fun railWaitsForTheStudioThemeEvenWhenAndroidIsAlreadyDark() {
+        val catalogue = homeDemoCatalogue(listedDemos(ALL_DEMOS, xrDevice = false))
+        var presentedDark by mutableStateOf(false)
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) {
+                SceneViewDemoTheme(darkTheme = presentedDark) {
+                    HomeDemoRail(catalogue, onDemoClick = {}, onSamples = {})
+                }
+            }
+        }
+        // Sample the empty left inset, away from previews, labels and the divider.
+        fun railLuminance(): Float {
+            val pixels = rule.onNodeWithTag("home-demo-rail").captureToImage().toPixelMap()
+            return pixels[2, pixels.height / 2].luminance()
+        }
+        assertTrue(railLuminance() > 0.5f)
+        rule.runOnIdle { presentedDark = true }
+        assertTrue(railLuminance() < 0.5f)
+    }
+
+    @Test fun frenchRailLabelsFitInPortrait() = checkRail()
+
+    @Test
+    @Config(qualifiers = "en-w851dp-h393dp-land-notnight-440dpi")
+    fun englishRailLabelsFitInLandscape() = checkRail()
+
+    @Test
+    fun frenchRailGradientStartsAboveTwoLineTitle() {
+        setRail { 1.3f }
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("rolling-balls")
+        val gradient = railGradient("rolling-balls")
+        val title = gradient.onChildren().filter(hasLayout)[0].assertTextEquals("Balles en mouvement")
+        assertEquals(2, title.textLayout().lineCount)
+        assertTrue("The fade must start above the first line",
+            gradient.getUnclippedBoundsInRoot().top < title.getUnclippedBoundsInRoot().top)
+    }
+
+    @Test
+    fun frenchRailEllipsizesAtMaximumText() {
+        val catalogue = setRail { 2f }
+        val resources = ApplicationProvider.getApplicationContext<Context>().resources
+        val explore = resources.getQuantityString(R.plurals.home_rail_explore, catalogue.totalCount, catalogue.totalCount)
+        for (text in listOf(explore, resources.getString(R.string.home_rail_browse))) {
+            val layout = rule.onNodeWithText(text, useUnmergedTree = true).textLayout()
+            assertEquals(1, layout.lineCount)
+            assertTrue("$text must fit vertically", layout.getLineBottom(0) <= layout.size.height)
+        }
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("rolling-balls")
+        val card = rule.onNodeWithTag("home-rail-rolling-balls", useUnmergedTree = true)
+        assertEquals(with(rule.density) { 84.dp.roundToPx() }, card.fetchSemanticsNode().size.height)
+        val labels = railGradient("rolling-balls").onChildren().filter(hasLayout).assertCountEquals(2)
+        for (index in 0..1) {
+            val layout = labels[index].textLayout()
+            assertEquals(1, layout.lineCount)
+            assertTrue("${layout.layoutInput.text} must end in an ellipsis", layout.isLineEllipsized(0))
+            assertTrue("The line must fit vertically", layout.getLineBottom(0) <= layout.size.height)
+        }
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("more")
+        val more = rule.onNodeWithTag("home-rail-more", useUnmergedTree = true)
+            .onChildren().filter(hasLayout).assertCountEquals(1)[0].textLayout()
+        assertEquals(2, more.layoutInput.maxLines)
+        assertEquals(TextOverflow.Ellipsis, more.layoutInput.overflow)
+        assertEquals(2, more.lineCount)
+        assertTrue("The second line must fit vertically", more.getLineBottom(1) <= more.size.height)
+    }
+
+    private val hasLayout = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
+
+    private fun railGradient(id: String) =
+        rule.onNodeWithTag("home-rail-$id-gradient", useUnmergedTree = true)
+
+    private fun setRail(scale: () -> Float): HomeDemoCatalogue {
+        val catalogue = homeDemoCatalogue(listedDemos(ALL_DEMOS, xrDevice = false))
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale())) {
+                SceneViewDemoTheme(dynamicColor = false) {
+                    HomeDemoRail(catalogue, onDemoClick = {}, onSamples = {})
+                }
+            }
+        }
+        return catalogue
+    }
+
+    private fun checkRail() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        var fontScale by mutableFloatStateOf(1f)
+        val catalogue = setRail { fontScale }
+        val rail = rule.onNodeWithTag("home-demo-rail").fetchSemanticsNode()
+        assertEquals(with(rule.density) { 114.dp.roundToPx() }, rail.size.height)
+        for (scale in listOf(1f, 1.3f)) {
+            rule.runOnIdle { fontScale = scale }
+            rule.onNode(hasScrollToIndexAction()).performScrollToKey(catalogue.demos.first().id)
+            val third = rule.onNodeWithTag("home-rail-${catalogue.demos[2].id}", useUnmergedTree = true)
+                .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertTrue("At least 24 dp of the third card must be visible at $scale: $third",
+                third.width >= with(rule.density) { 24.dp.toPx() })
+            val widths = catalogue.demos.map { demo ->
+                rule.onNode(hasScrollToIndexAction()).performScrollToKey(demo.id)
+                val card = rule.onNodeWithTag("home-rail-${demo.id}", useUnmergedTree = true)
+                val labels = railGradient(demo.id).onChildren().filter(hasLayout).assertCountEquals(2)
+                labels[0].assertTextEquals(context.getString(demo.titleRes)).assertTextFits(maxLines = 2)
+                labels[1].assertTextFits()
+                card.fetchSemanticsNode().size.width
+            }
+            rule.onNode(hasScrollToIndexAction()).performScrollToKey("more")
+            val more = rule.onNodeWithTag("home-rail-more", useUnmergedTree = true)
+            more.onChildren().filter(hasLayout).assertCountEquals(1)[0].assertTextFits()
+            val moreWidth = more.fetchSemanticsNode().size.width
+            assertTrue("All rail cards must have the same width at $scale", widths.all { it == moreWidth })
+        }
+    }
+
+    private fun SemanticsNodeInteraction.textLayout(): TextLayoutResult {
+        val layouts = mutableListOf<TextLayoutResult>()
+        assertIsDisplayed().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        return layouts.single()
+    }
+
+    private fun SemanticsNodeInteraction.assertTextFits(maxLines: Int = Int.MAX_VALUE) = apply {
+        val layout = textLayout()
+        assertTrue(layout.lineCount in 1..maxLines)
+        val text = layout.layoutInput.text.text
+        // The semantics paragraph can span the whole slot even for a shorter text node.
+        repeat(layout.lineCount) { line ->
+            assertFalse("$text is ellipsized", layout.isLineEllipsized(line))
+            assertTrue("$text overflows horizontally",
+                layout.getLineLeft(line) >= 0f && layout.getLineRight(line) <= layout.size.width)
+        }
+        assertFalse("$text overflows vertically", layout.didOverflowHeight)
+    }
+}

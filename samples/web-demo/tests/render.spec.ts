@@ -119,39 +119,35 @@ test.describe('SceneView Web Demo Rendering', () => {
   });
 
   test('every tab activates its matching panel', async ({ page }) => {
+    // 66 s on the slowest of 29 nightly runners, 26 s on the fastest (#5328).
+    // A hung page still fails: 10 s per assertion, 180 s for the whole test.
+    test.slow();
     await page.goto('/?studio=false');
 
     const overlay = page.locator('#loading-overlay');
     await expect(overlay).toHaveClass(/hidden/, { timeout: 45_000 });
 
     // Regression guard for issue #1503: switchTab() must toggle every
-    // `panel-*` div, not just `panel-models`/`panel-geometry`. A blank side
-    // panel on Models / Physics / Settings shipped because the panel-ID list
-    // drifted out of sync with the `data-tab` attributes.
-    //
-    // Issue #1362: the catalog gained Lighting / Animation / Text /
-    // Environment tabs — every one must activate its matching panel.
-    const tabs = [
-      'models', 'geometry', 'lighting', 'animation',
-      'text', 'environment', 'physics', 'settings',
-    ];
+    // `panel-*` section, not just some of them. A blank side panel on Models /
+    // Physics / Settings shipped because a hand-written list of panels drifted
+    // from the `data-tab` attributes, so the tabs are read from the page here.
+    const tabs = await page.locator('.tab-btn').evaluateAll((buttons) =>
+      buttons.map((button) => button.getAttribute('data-tab') ?? ''));
+    expect(tabs).toEqual(expect.arrayContaining(['models', 'audio', 'settings', 'credits']));
 
     for (const tab of tabs) {
       await page.locator(`.tab-btn[data-tab="${tab}"]`).click();
 
-      // The clicked tab button is active.
-      await expect(page.locator(`.tab-btn[data-tab="${tab}"]`)).toHaveClass(/active/);
-
-      // Its matching panel is active and visible.
-      const panel = page.locator(`#panel-${tab}`);
-      await expect(panel).toHaveClass(/active/);
-      await expect(panel).toBeVisible();
-
-      // No other panel is left active.
-      for (const other of tabs) {
-        if (other === tab) continue;
-        await expect(page.locator(`#panel-${other}`)).not.toHaveClass(/active/);
-      }
+      // The clicked tab and its panel are active, and nothing else is. One
+      // read covers them all: asking about each panel in turn cost 80 round
+      // trips to a page whose main thread is busy rasterising in software.
+      await expect.poll(() => page.evaluate(() => ({
+        tabs: Array.from(document.querySelectorAll('.tab-btn.active'),
+          (button) => button.getAttribute('data-tab')),
+        panels: Array.from(document.querySelectorAll('.panel.active'), (panel) => panel.id),
+      })), { message: `the ${tab} tab and only its panel are active` })
+        .toEqual({ tabs: [tab], panels: [`panel-${tab}`] });
+      await expect(page.locator(`#panel-${tab}`)).toBeVisible();
     }
 
     await page.screenshot({
@@ -161,6 +157,7 @@ test.describe('SceneView Web Demo Rendering', () => {
   });
 
   test('catalog tabs expose working controls (issue #1362)', async ({ page }) => {
+    test.slow(); // up to 46 s on the slowest nightly runner (#5328)
     await page.goto('/?studio=false');
 
     const overlay = page.locator('#loading-overlay');

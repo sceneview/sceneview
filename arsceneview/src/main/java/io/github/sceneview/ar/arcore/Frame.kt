@@ -15,6 +15,7 @@ import com.google.ar.core.Trackable
 import com.google.ar.core.TrackingState
 import com.google.ar.core.exceptions.DeadlineExceededException
 import com.google.ar.core.exceptions.FatalException
+import com.google.ar.core.exceptions.NotTrackingException
 import com.google.ar.core.exceptions.NotYetAvailableException
 import com.google.ar.core.exceptions.ResourceExhaustedException
 import dev.romainguy.kotlin.math.Ray
@@ -181,8 +182,10 @@ internal const val CPU_IMAGE_LOG_TAG = "SceneView.CpuImage"
  * Wraps [Frame.acquireDepthImage16Bits] — exposed publicly (#1771) so apps can drive
  * custom occlusion, physics raycasts, AR overlays gated on depth confidence, etc.
  *
- * Returns `null` if depth is not yet available (`NotYetAvailableException` from ARCore).
- * Requires [com.google.ar.core.Config.DepthMode.AUTOMATIC] enabled on the session.
+ * Returns `null` when ARCore has no smoothed depth: the camera does not track yet, depth is not
+ * computed yet, or the session runs another mode than
+ * [com.google.ar.core.Config.DepthMode.AUTOMATIC]. A running session that switches from
+ * `RAW_DEPTH_ONLY` keeps raw depth alone for a while: see [ARSession.configure].
  *
  * **The returned [Image] is caller-owned** — close it via `use { }` or an explicit
  * `image.close()` in a `finally` block. Failing to close will leak the native handle and
@@ -191,7 +194,16 @@ internal const val CPU_IMAGE_LOG_TAG = "SceneView.CpuImage"
  * @see Frame.acquireDepthImage16Bits
  */
 fun Frame.depthImage(): Image? = try {
-    acquireDepthImage16Bits()
+    depthImageOrNull { acquireDepthImage16Bits() }
+} catch (_: IllegalStateException) {
+    null
+}
+
+/** ARCore has no depth until the camera tracks, nor before it has seen enough of the scene. */
+private inline fun depthImageOrNull(acquire: () -> Image): Image? = try {
+    acquire()
+} catch (_: NotTrackingException) {
+    null
 } catch (_: NotYetAvailableException) {
     null
 }
@@ -203,15 +215,12 @@ fun Frame.depthImage(): Image? = try {
  * preserves sharp edges and is the right input for confidence-filtered overlays or
  * custom temporal filtering.
  *
- * Returns `null` if depth is not yet available. **Caller-owned** — close in `use { }`.
+ * Returns `null` while the camera does not track, or depth is not yet available.
+ * **Caller-owned** — close in `use { }`.
  *
  * @see Frame.acquireRawDepthImage16Bits
  */
-fun Frame.rawDepthImage(): Image? = try {
-    acquireRawDepthImage16Bits()
-} catch (_: NotYetAvailableException) {
-    null
-}
+fun Frame.rawDepthImage(): Image? = depthImageOrNull { acquireRawDepthImage16Bits() }
 
 /**
  * Acquires the **per-pixel confidence** image (`Y8` format, 0..255) matching
@@ -220,15 +229,12 @@ fun Frame.rawDepthImage(): Image? = try {
  * Wraps [Frame.acquireRawDepthConfidenceImage]. Lets apps filter unreliable raw depth
  * samples (typical practice: discard pixels with confidence < 128).
  *
- * Returns `null` if depth is not yet available. **Caller-owned** — close in `use { }`.
+ * Returns `null` while the camera does not track, or depth is not yet available.
+ * **Caller-owned** — close in `use { }`.
  *
  * @see Frame.acquireRawDepthConfidenceImage
  */
-fun Frame.rawDepthConfidenceImage(): Image? = try {
-    acquireRawDepthConfidenceImage()
-} catch (_: NotYetAvailableException) {
-    null
-}
+fun Frame.rawDepthConfidenceImage(): Image? = depthImageOrNull { acquireRawDepthConfidenceImage() }
 
 /**
  * Acquires the **Scene Semantics label image** (`R8` 8-bit per pixel) for this frame — every

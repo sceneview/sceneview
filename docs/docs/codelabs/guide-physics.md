@@ -27,16 +27,10 @@ automatically.
 fun PhysicsScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
-    val environment = rememberEnvironment(environmentLoader) {
-        environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-            ?: createEnvironment(environmentLoader)
-    }
 
     SceneView(
         engine = engine,
         modelLoader = modelLoader,
-        environment = environment,
         autoCenterContent = false
     ) {
         // Declare a sphere node and capture its instance for PhysicsNode

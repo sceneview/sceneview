@@ -1,5 +1,8 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.DemoStrings
+
 import dev.romainguy.kotlin.math.Float3
 import kotlin.math.PI
 import kotlin.math.abs
@@ -420,9 +423,8 @@ internal object HangPicture {
     /** The ink stands this far off the wall, so it never sinks into it. */
     const val WALL_LIFT = 0.02f
 
-    /** Text on the wall for the note: "145 cm" is [EYE_LEVEL], written as a rule, not a measure. */
-    const val HEIGHT_LABEL = "145 cm"
-    const val NOTE = "Centre here. *Eye level.*"
+    fun heightLabel(strings: DemoStrings) = formatMeasureLength(EYE_LEVEL, strings.locale)
+    fun note(strings: DemoStrings): String = strings.get(R.string.ask_hang_note)
 
     private const val NAIL_SIZE = 0.03f
     private const val TICK_X = -0.1f
@@ -481,7 +483,7 @@ internal object HangPicture {
     fun inkScale(distance: Float?): Float =
         ((distance ?: REFERENCE_DISTANCE) / REFERENCE_DISTANCE).coerceIn(MIN_INK_SCALE, MAX_INK_SCALE)
 
-    fun plan(wall: WallSpot, floorY: Float, seed: Int = 145): DrawingPlan {
+    fun plan(wall: WallSpot, floorY: Float, seed: Int = 145, strings: DemoStrings): DrawingPlan {
         val sketch = Sketch(seed)
         val r = sketch.random
         val half = LINE_LENGTH / 2f
@@ -529,9 +531,9 @@ internal object HangPicture {
                 listOf(InkPoint(TICK_X - barb, bottom + barb * 1.6f), InkPoint(TICK_X, bottom), InkPoint(TICK_X + barb, bottom + barb * 1.6f)),
                 ink * 0.9f, 0.45f,
             )
-            text(HEIGHT_LABEL, label) { w -> InkPoint(TICK_X + 0.035f * k - w.textBounds.minX, bottom / 2f - w.textBounds.centerY) }
+            text(heightLabel(strings), label) { w -> InkPoint(TICK_X + 0.035f * k - w.textBounds.minX, bottom / 2f - w.textBounds.centerY) }
             // The note, above the line's centre.
-            text(NOTE, note, Doodle.Underline, pause = 0.25f) { w ->
+            text(HangPicture.note(strings), note, Doodle.Underline, pause = 0.25f) { w ->
                 InkPoint(-w.bounds.centerX, 0.08f * k - w.bounds.minY)
             }
         }
@@ -585,10 +587,12 @@ internal object SofaFit {
     private const val INK = 0.0085f
     private const val RIM = 0.0032f
     private const val DIM_OFFSET = 0.12f
-    const val LENGTH_LABEL = "2 m"
+    fun lengthLabel(strings: DemoStrings) = formatMeasureLength(LENGTH, strings.locale)
+    fun depthLabel(strings: DemoStrings) = formatMeasureLength(DEPTH, strings.locale)
 
-    /** Half the break in the length line, where "2 m" is written: the label's half-width and a margin. */
-    fun lengthGap(): Float = HandwritingLayout.layout(LENGTH_LABEL, Doodle.None, FLOOR_LABEL).textBounds.width / 2f + LABEL_MARGIN
+    /** Reserve enough space for the actual inscription, including both feet and inches. */
+    fun lengthGap(strings: DemoStrings): Float =
+        HandwritingLayout.layout(lengthLabel(strings), Doodle.None, FLOOR_LABEL).textBounds.width / 2f + LABEL_MARGIN
     private const val LABEL_MARGIN = 0.06f
     private const val DIM_TICK = 0.05f
     private const val DEPTH_DIM_INSET = 0.13f
@@ -688,22 +692,22 @@ internal object SofaFit {
      * when both sides were measured (the room's width less the sofa), or to say how far to
      * slide it off the one wall that cuts into it.
      */
-    fun verdict(left: Float?, right: Float?): String {
+    fun verdict(left: Float?, right: Float?, strings: DemoStrings): String {
         val half = LENGTH / 2f
         return when {
             left != null && right != null -> {
                 val spare = left + right - LENGTH
                 when {
-                    spare < 0f -> "Too tight: *${roundUp5(-spare)} cm* short."
-                    round5(spare) == 0 -> "Fits, *only just.*"
-                    else -> "Fits. *${round5(spare)} cm* to spare."
+                    spare < 0f -> strings.get(R.string.ask_sofa_short, formatMeasureLength(roundUp5(-spare) / 100f, strings.locale))
+                    round5(spare) == 0 -> strings.get(R.string.ask_sofa_just)
+                    else -> strings.get(R.string.ask_sofa_spare, formatMeasureLength(round5(spare) / 100f, strings.locale))
                 }
             }
             left != null || right != null -> {
                 val gap = (left ?: right!!) - half
-                if (gap >= 0f) "Fits. *Lots of room.*" else "Fits. Slide it *${roundUp5(-gap)} cm* over."
+                if (gap >= 0f) strings.get(R.string.ask_sofa_room) else strings.get(R.string.ask_sofa_slide, formatMeasureLength(roundUp5(-gap) / 100f, strings.locale))
             }
-            else -> "2 m by 90 cm, *right here.*"
+            else -> strings.get(R.string.ask_sofa_here, lengthLabel(strings), depthLabel(strings))
         }
     }
 
@@ -713,7 +717,7 @@ internal object SofaFit {
     /** Centimetres, up to the next 5, at least 5. */
     internal fun roundUp5(metres: Float): Int = max(1, kotlin.math.ceil(metres * 20f - 1e-4f).toInt()) * 5
 
-    fun plan(spot: SofaSpot, heading: Float3, seed: Int = 200): DrawingPlan {
+    fun plan(spot: SofaSpot, heading: Float3, seed: Int = 200, strings: DemoStrings): DrawingPlan {
         val facing = spot.heading ?: heading
         val sketch = Sketch(seed)
         val r = sketch.random
@@ -733,23 +737,23 @@ internal object SofaFit {
                 }
             }
             // Its length, along the near side and no longer than it: a tick at each end, the
-            // line broken in the middle for "2 m".
+            // line broken in the middle for the length label.
             val y = -hd - DIM_OFFSET
-            val gap = lengthGap()
+            val gap = lengthGap(strings)
             line(listOf(InkPoint(-hl, y + DIM_TICK), InkPoint(-hl, y - DIM_TICK)), INK * 0.85f, 0.8f, pause = 0.12f)
             line(Sketch.handLine(InkPoint(-hl, y), InkPoint(-gap, y), 0.003f, r), INK * 0.85f, 2.4f)
-            text(LENGTH_LABEL, FLOOR_LABEL) { w -> InkPoint(-w.textBounds.centerX, y - w.textBounds.centerY) }
+            text(lengthLabel(strings), FLOOR_LABEL) { w -> InkPoint(-w.textBounds.centerX, y - w.textBounds.centerY) }
             line(Sketch.handLine(InkPoint(gap, y), InkPoint(hl, y), 0.003f, r), INK * 0.85f, 2.4f)
             line(listOf(InkPoint(hl, y + DIM_TICK), InkPoint(hl, y - DIM_TICK)), INK * 0.85f, 0.8f)
-            // Its depth, just inside the right end, "90 cm" beside it.
+            // Its depth, just inside the right end, with its label beside it.
             val x = hl - DEPTH_DIM_INSET
             line(listOf(InkPoint(x - DIM_TICK, -hd + 0.06f), InkPoint(x + DIM_TICK, -hd + 0.06f)), INK * 0.85f, 0.8f, pause = 0.12f)
             line(Sketch.handLine(InkPoint(x, -hd + 0.06f), InkPoint(x, hd - 0.06f), 0.003f, r), INK * 0.85f, 2.4f)
             line(listOf(InkPoint(x - DIM_TICK, hd - 0.06f), InkPoint(x + DIM_TICK, hd - 0.06f)), INK * 0.85f, 0.6f)
-            text("90 cm", FLOOR_LABEL) { w -> InkPoint(x - 0.06f - w.textBounds.maxX, -w.textBounds.centerY) }
+            text(depthLabel(strings), FLOOR_LABEL) { w -> InkPoint(x - 0.06f - w.textBounds.maxX, -w.textBounds.centerY) }
         }
         sketch.sheet(SheetFacing.Billboard, Float3(0f, VERDICT_HEIGHT, 0f), RIM * 0.9f) {
-            text(verdict(spot.left, spot.right), VERDICT, Doodle.Underline, pause = 0.3f) { w ->
+            text(verdict(spot.left, spot.right, strings), VERDICT, Doodle.Underline, pause = 0.3f) { w ->
                 InkPoint(-w.bounds.centerX, -w.bounds.minY)
             }
         }
@@ -794,7 +798,7 @@ internal object RadiatorBleed {
     /** A screw this close to the end of the wall ARCore found has its steps put on the other side. */
     const val EDGE_NEAR = 0.15f
 
-    val STEPS = listOf("1. Heating off", "2. Cloth under", "3. Open till water", "4. Close")
+    fun steps(strings: DemoStrings) = listOf(strings.get(R.string.ask_radiator_step_0), strings.get(R.string.ask_radiator_step_1), strings.get(R.string.ask_radiator_step_2), strings.get(R.string.ask_radiator_step_3))
 
     /** The ink stands this far off the radiator. */
     const val SURFACE_LIFT = 0.01f
@@ -880,7 +884,7 @@ internal object RadiatorBleed {
     /** The steps' style: [WORDS], wrapped so that each fits between [STEPS_GAP] and [HALF_SPAN]. */
     internal val STEPS_STYLE = WORDS.copy(blockWidth = HALF_SPAN - STEPS_GAP)
 
-    fun plan(spot: WallSpot, camera: Float3, seed: Int = 4): DrawingPlan {
+    fun plan(spot: WallSpot, camera: Float3, seed: Int = 4, strings: DemoStrings): DrawingPlan {
         val sketch = Sketch(seed)
         val side = stepsSide(spot, camera)
         val from = arrowFrom(side)
@@ -896,21 +900,22 @@ internal object RadiatorBleed {
         // "¼ turn" centred above the circle, clear of the arrow's head: the fraction drawn by
         // hand, the font has none. Above rather than beside it, so it stays on a narrow screen
         // when the screw is off centre.
-        val turnWidth = HandwritingLayout.layout("turn", Doodle.None, WORDS).textBounds.width
+        val turnWidth = HandwritingLayout.layout(strings.get(R.string.ask_radiator_turn), Doodle.None, WORDS).textBounds.width
         val x0 = -(FRACTION_WIDTH + turnWidth) / 2f
         sketch.sheet(SheetFacing.Billboard, Float3(0f, ARROW_RADIUS + LABEL_ABOVE, WORDS_LIFT), RIM) {
             text("1", SMALL, pause = 0.15f) { w -> InkPoint(x0 - w.textBounds.minX, 0.009f - w.textBounds.minY) }
             line(listOf(InkPoint(x0 + 0.003f, -0.003f), InkPoint(x0 + 0.018f, 0.024f)), WORDS.inkRadius * 0.9f, 0.4f)
             text("4", SMALL, pause = 0.04f) { w -> InkPoint(x0 + 0.015f - w.textBounds.minX, -0.003f - w.textBounds.minY) }
-            text("turn", WORDS, pause = 0.08f) { w -> InkPoint(x0 + FRACTION_WIDTH - w.textBounds.minX, -0.003f - w.textBounds.minY) }
+            text(strings.get(R.string.ask_radiator_turn), WORDS, pause = 0.08f) { w -> InkPoint(x0 + FRACTION_WIDTH - w.textBounds.minX, -0.003f - w.textBounds.minY) }
         }
         // The steps beside the screw, top to bottom, centred on its height; a step too long for
         // the room wraps onto a second line.
+        val steps = steps(strings)
         val gap = STEPS_STYLE.capHeight * STEP_GAP
-        val heights = STEPS.map { HandwritingLayout.layout(it, Doodle.None, STEPS_STYLE).textBounds.height }
-        var top = (heights.sum() + gap * (STEPS.size - 1)) / 2f
+        val heights = steps.map { HandwritingLayout.layout(it, Doodle.None, STEPS_STYLE).textBounds.height }
+        var top = (heights.sum() + gap * (steps.size - 1)) / 2f
         sketch.sheet(SheetFacing.Billboard, Float3(side * STEPS_GAP, 0f, WORDS_LIFT), RIM) {
-            STEPS.forEachIndexed { i, step ->
+            steps.forEachIndexed { i, step ->
                 val y = top
                 text(step, STEPS_STYLE, pause = if (i == 0) 0.25f else 0.15f) { w ->
                     InkPoint(if (side > 0f) -w.textBounds.minX else -w.textBounds.maxX, y - w.textBounds.maxY)
