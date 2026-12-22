@@ -309,15 +309,11 @@ class MaterialLoader(
         }
     }
 
-    /**
-     * Destroys [materialInstance] if this loader created it.
-     *
-     * Any wrapper of it is accepted: Filament builds a new Java object each time an instance is
-     * read back, for example by `node.materialInstance`.
-     */
     fun destroyMaterialInstance(materialInstance: MaterialInstance) {
-        val tracked = materialInstances.removeTracked(materialInstance) { it.nativeObject } ?: return
-        engine.safeDestroyMaterialInstance(tracked)
+        if (materialInstance in materialInstances) {
+            engine.safeDestroyMaterialInstance(materialInstance)
+            materialInstances -= materialInstance
+        }
     }
 
     /**
@@ -331,26 +327,11 @@ class MaterialLoader(
     fun destroy() {
         coroutineScope.cancel()
 
-        engine.destroyRenderablesUsing(materialInstances)
+        // The default instances too: destroyMaterial destroys them.
+        engine.destroyRenderablesUsing(materialInstances + materials.map { it.defaultInstance })
         materialInstances.toList().forEach { destroyMaterialInstance(it) }
         materialInstances.clear()
         materials.toList().forEach { destroyMaterial(it) }
         materials.clear()
     }
-}
-
-/**
- * Removes and returns the entry that stands for the same native object as [target], or `null`.
- *
- * Filament's Java wrappers do not override `equals`, so the match is on identity first, then on
- * the native handle. [nativeHandle] throws for a wrapper whose native object is already destroyed:
- * such a wrapper matches nothing.
- */
-internal fun <T : Any> MutableList<T>.removeTracked(target: T, nativeHandle: (T) -> Long): T? {
-    var index = indexOfFirst { it === target }
-    if (index < 0) {
-        val handle = runCatching { nativeHandle(target) }.getOrNull() ?: return null
-        index = indexOfFirst { runCatching { nativeHandle(it) }.getOrNull() == handle }
-    }
-    return if (index < 0) null else removeAt(index)
 }

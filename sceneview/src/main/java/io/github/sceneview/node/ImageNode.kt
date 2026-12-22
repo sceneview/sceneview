@@ -34,7 +34,8 @@ open class ImageNode private constructor(
     builderApply: RenderableManager.Builder.() -> Unit = {},
     /**
      * The instance [materialLoader] created and tracks, kept so [destroy] hands that very object
-     * back. Never passed by a caller: the default runs once, ahead of the `PlaneNode` call.
+     * back: the one read from the renderable is a new Java object, which the loader does not know.
+     * Never passed by a caller: the default runs once, ahead of the `PlaneNode` call.
      */
     private val imageMaterialInstance: MaterialInstance =
         materialLoader.createImageInstance(texture, textureSampler)
