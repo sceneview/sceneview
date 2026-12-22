@@ -473,6 +473,17 @@ internal fun RootScreen(
                 onSamples = openSamples,
                 chromeState = homeChrome,
             )
+            // Opaque backdrop between the parked Home scene and non-Home tabs (#5810):
+            // Samples ↔ About (and Samples ↔ Gallery) fade-through and scale to 0.96, so
+            // without this layer the frozen Home model shows through mid-transition.
+            if (!homeVisible) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.surface)
+                        .testTag("root-tab-backdrop"),
+                )
+            }
             // AnimatedContent disposes the screen it leaves, and every `rememberSaveable`
             // in it — the home list's scroll position among them: back from "Browse
             // online models" or from another tab, the Home always reopened on its hero.

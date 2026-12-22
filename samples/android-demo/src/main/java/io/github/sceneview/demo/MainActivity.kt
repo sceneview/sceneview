@@ -244,8 +244,14 @@ class MainActivity : ComponentActivity() {
         // NavHost restores the stack. Retry only a link interrupted before navigation.
         // Recents can also return the old intent after Back, even without saved state.
         val linkConsumed = savedInstanceState?.getBoolean(KEY_DEMO_LINK_CONSUMED, true) ?: false
-        if (!linkConsumed && !launchedFromHistory(intent)) {
+        val fromHistory = launchedFromHistory(intent)
+        if (!linkConsumed && !fromHistory) {
             routeLaunch(intent)
+            applyLaunchExtras(intent)
+        } else if (savedInstanceState == null && fromHistory) {
+            // Relaunched from Recents after Back in the same process: clear any stale
+            // one-shot launch extras instead of re-reading the old intent (#5810).
+            applyLaunchExtras(null)
         }
         // "Open with SceneView": a supported model file handed over by another app (#3482).
         // A recreated activity gets the same intent back: a file already handed to the UI is not
@@ -253,36 +259,7 @@ class MainActivity : ComponentActivity() {
         // short is staged again.
         openedDelivery = OpenedFileDelivery.restore(savedInstanceState)
         if (openedDelivery.consumed) redeliverUnreadScan(intent) else stageOpenedModel(intent)
-        // QA mode ingress: `--ez qa_mode true` freezes auto-rotation / orbit / animations
-        // so screenshot tests get a deterministic frame. Same setting reachable via the
-        // long-press gesture on the demo title bar (see DemoScaffold). Off by default.
-        // QA-mode tracks the latest intent, not "stickily true forever" — otherwise any
-        // app on the device could flip it on once via `--ez qa_mode true` and leave the
-        // showcase frozen until process death.
-        DemoSettings.qaMode = intent?.getBooleanExtra("qa_mode", false) ?: false
-        DemoSettings.qaMotion = BuildConfig.DEBUG && intent?.getBooleanExtra("qa_motion", false) == true
-        DemoSettings.qaCleanHomeFrame = resolveQaCleanHomeFrame(
-            intent?.getBooleanExtra("qa_clean_home_frame", false) == true,
-        )
-        DemoSettings.qaBackdrop = resolveQaBackdrop(intent)
-        // Optional id of a visual state a demo should pin itself to (#3421, #3455). One extra
-        // for every demo's vocabulary (Cloud Anchors, Point & Ask). Only honoured by a debug
-        // build in QA mode — a forced state makes a demo show something that never happened.
-        DemoSettings.qaDemoState = resolveQaDemoState(intent)
-        // Optional path to an ARCore playback fixture (.mp4). Confined to the app's own
-        // external-files dir so a malicious deep link can't probe arbitrary device paths
-        // (`/data/data/...`, photos, configs). The path is consumed once by
-        // `ARRecordPlaybackDemo` then nulled.
-        DemoSettings.arPendingPlaybackFile = intent?.getStringExtra("ar_playback_file")
-            ?.takeIf { isWithinAppFilesDir(it) }
         configureReplay(intent)
-        // Optional camera-to-model distance (zoom level). Maestro has no pinch gesture, so
-        // the device-QA flows drive 3D zoom by deep link instead (#1571). Same dual-ingress
-        // policy: the `camera_distance` QA extra (any Bundle type — Float from `adb --ef`,
-        // String from Maestro launchApp arguments, #2652) wins over the URL query parameter.
-        // Both go through the DeepLinkRouter clamp, so a non-finite, unparseable, or
-        // out-of-range value is dropped to null (default framing) rather than crashing.
-        DemoSettings.cameraDistance = resolveCameraDistance(intent)
         setContent {
             SceneViewDemoTheme {
                 // The only writer of the status-bar icon appearance: screens request light
@@ -321,18 +298,47 @@ class MainActivity : ComponentActivity() {
         }
         routeLaunch(intent)
         stageOpenedModel(intent)
-        DemoSettings.qaMode = intent.getBooleanExtra("qa_mode", false)
-        DemoSettings.qaMotion = BuildConfig.DEBUG && intent.getBooleanExtra("qa_motion", false)
+        applyLaunchExtras(intent)
+        configureReplay(intent)
+        if (BuildConfig.DEBUG) Telemetry.applyDebugConsent(this, intent.getStringExtra("telemetry_consent"))
+    }
+
+    /**
+     * Applies one-shot launch extras (`qa_*`, `ar_playback_file`, `camera_distance`) when a
+     * launch link is routed or a fresh intent arrives, and clears them when passed `null`.
+     * Skipping this on activity recreation prevents stale launch extras from re-applying to
+     * whatever demo the user navigated to since (#5810).
+     */
+    internal fun applyLaunchExtras(intent: Intent?) {
+        // QA mode ingress: `--ez qa_mode true` freezes auto-rotation / orbit / animations
+        // so screenshot tests get a deterministic frame. Same setting reachable via the
+        // long-press gesture on the demo title bar (see DemoScaffold). Off by default.
+        // QA-mode tracks the latest intent, not "stickily true forever" — otherwise any
+        // app on the device could flip it on once via `--ez qa_mode true` and leave the
+        // showcase frozen until process death.
+        DemoSettings.qaMode = intent?.getBooleanExtra("qa_mode", false) ?: false
+        DemoSettings.qaMotion = BuildConfig.DEBUG && intent?.getBooleanExtra("qa_motion", false) == true
         DemoSettings.qaCleanHomeFrame = resolveQaCleanHomeFrame(
-            intent.getBooleanExtra("qa_clean_home_frame", false),
+            intent?.getBooleanExtra("qa_clean_home_frame", false) == true,
         )
         DemoSettings.qaBackdrop = resolveQaBackdrop(intent)
+        // Optional id of a visual state a demo should pin itself to (#3421, #3455). One extra
+        // for every demo's vocabulary (Cloud Anchors, Point & Ask). Only honoured by a debug
+        // build in QA mode — a forced state makes a demo show something that never happened.
         DemoSettings.qaDemoState = resolveQaDemoState(intent)
-        DemoSettings.arPendingPlaybackFile = intent.getStringExtra("ar_playback_file")
+        // Optional path to an ARCore playback fixture (.mp4). Confined to the app's own
+        // external-files dir so a malicious deep link can't probe arbitrary device paths
+        // (`/data/data/...`, photos, configs). The path is consumed once by
+        // `ARRecordPlaybackDemo` then nulled.
+        DemoSettings.arPendingPlaybackFile = intent?.getStringExtra("ar_playback_file")
             ?.takeIf { isWithinAppFilesDir(it) }
-        configureReplay(intent)
+        // Optional camera-to-model distance (zoom level). Maestro has no pinch gesture, so
+        // the device-QA flows drive 3D zoom by deep link instead (#1571). Same dual-ingress
+        // policy: the `camera_distance` QA extra (any Bundle type — Float from `adb --ef`,
+        // String from Maestro launchApp arguments, #2652) wins over the URL query parameter.
+        // Both go through the DeepLinkRouter clamp, so a non-finite, unparseable, or
+        // out-of-range value is dropped to null (default framing) rather than crashing.
         DemoSettings.cameraDistance = resolveCameraDistance(intent)
-        if (BuildConfig.DEBUG) Telemetry.applyDebugConsent(this, intent.getStringExtra("telemetry_consent"))
     }
 
     private fun routeLaunch(intent: Intent?) {
