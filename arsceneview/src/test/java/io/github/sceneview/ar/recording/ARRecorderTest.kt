@@ -326,6 +326,25 @@ class ARRecorderTest {
     }
 
     @Test
+    fun `a refused second start does not interrupt the custom data of the running take`() {
+        val recorder = ARRecorder()
+        val session = FakeSession()
+        assertTrue(recorder.start(session, outFile))
+        // ARCore's Track is native: registered after the start, it never reaches the config.
+        val track = recorder.addTrack(java.util.UUID.randomUUID(), "application/octet-stream")
+        assertFalse(recorder.start(outFile))
+
+        val written = mutableListOf<java.util.UUID>()
+        val frame = object : com.google.ar.core.Frame() {
+            override fun recordTrackData(uuid: java.util.UUID, data: java.nio.ByteBuffer) {
+                written += uuid
+            }
+        }
+        assertTrue(recorder.recordTrack(track, frame, java.nio.ByteBuffer.allocate(1)))
+        assertEquals(listOf(track.uuid), written)
+    }
+
+    @Test
     fun `native auto stop permits another take with or without a resumed frame`() {
         for (pollFrame in listOf(false, true)) {
             val recorder = ARRecorder()

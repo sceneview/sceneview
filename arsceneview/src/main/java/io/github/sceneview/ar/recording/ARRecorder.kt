@@ -322,8 +322,8 @@ public class ARRecorder {
      * gets stamped with.
      *
      * No-op (returns `false`) when [handle] was not registered via [addTrack] or the recorder
-     * is not currently in [State.RECORDING] (the track-data write would land in the abyss; we
-     * skip the JNI call to keep the contract clear).
+     * is not recording (the track-data write would land in the abyss; we skip the JNI call to
+     * keep the contract clear). A refused second [start] does not interrupt the packets.
      *
      * @param handle A handle returned by [addTrack].
      * @param frame The current ARCore frame from `onSessionUpdated`.
@@ -337,7 +337,7 @@ public class ARRecorder {
         data: ByteBuffer,
     ): Boolean {
         val recording = lifecycle as? Lifecycle.Recording ?: return false
-        if (failure != null || isClosedSession(recording.session)) return false
+        if (isClosedSession(recording.session)) return false
         // Handle ownership validation (#1845): the docstring promises a no-op when the handle
         // was not registered via [addTrack], but the implementation previously skipped this
         // check and forwarded the call to ARCore. ARCore raises an opaque error for an
