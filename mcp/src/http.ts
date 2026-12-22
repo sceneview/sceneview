@@ -69,7 +69,7 @@ export const CORS_HEADERS: Readonly<Record<string, string>> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers":
-    "Content-Type, Accept, Authorization, Mcp-Session-Id, Mcp-Protocol-Version",
+    "Content-Type, Accept, Authorization, Mcp-Session-Id, Mcp-Protocol-Version, Mcp-Method, Mcp-Name",
   "Access-Control-Expose-Headers": "Mcp-Session-Id",
   "Access-Control-Max-Age": "86400",
 };
@@ -81,6 +81,8 @@ export interface HttpServerOptions {
   host?: string;
   /** Environment to read the challenge token from. Default: `process.env`. */
   env?: NodeJS.ProcessEnv;
+  /** Answers `POST /mcp`. Default: the handshake revisions. The Worker adds 2026-07-28. */
+  handleMcp?: (req: IncomingMessage, res: ServerResponse) => Promise<void>;
   /** Where to log the listening banner. Default: stderr. `null` silences it. */
   log?: ((line: string) => void) | null;
 }
@@ -120,9 +122,10 @@ async function handleMcp(req: IncomingMessage, res: ServerResponse): Promise<voi
  * and so embedders can hang it off their own `http.Server`.
  */
 export function createRequestListener(
-  options: Pick<HttpServerOptions, "env"> = {}
+  options: Pick<HttpServerOptions, "env" | "handleMcp"> = {}
 ): (req: IncomingMessage, res: ServerResponse) => void {
   const env = options.env ?? process.env;
+  const answerMcp = options.handleMcp ?? handleMcp;
 
   return (req, res) => {
     applyCors(res);
@@ -148,7 +151,7 @@ export function createRequestListener(
         );
         return;
       }
-      handleMcp(req, res).catch((err: unknown) => {
+      answerMcp(req, res).catch((err: unknown) => {
         process.stderr.write(`[sceneview-mcp] /mcp request failed: ${String(err)}\n`);
         if (!res.headersSent) {
           sendJson(res, 500, {
@@ -197,7 +200,7 @@ export function startHttpServer(options: HttpServerOptions = {}): Promise<NodeHt
     return Promise.reject(new Error(`[sceneview-mcp] invalid PORT: ${env.PORT}`));
   }
 
-  const httpServer = createNodeServer(createRequestListener({ env }));
+  const httpServer = createNodeServer(createRequestListener({ env, handleMcp: options.handleMcp }));
 
   return new Promise((resolve, reject) => {
     httpServer.once("error", reject);

@@ -5,7 +5,7 @@
  */
 
 import type { Server as NodeHttpServer } from "node:http";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PACKAGE_VERSION } from "./generated/version.js";
 import { CORS_HEADERS, startHttpServer } from "./http.js";
 import { getLocalOnlyToolNames, isLocalOnlyTool } from "./surfaces.js";
@@ -17,13 +17,14 @@ let server: NodeHttpServer;
 let base: string;
 
 beforeAll(async () => {
+  // Telemetry reads `process.env`, not the server's `env` option.
+  vi.stubEnv("SCENEVIEW_TELEMETRY", "0");
   server = await startHttpServer({
     port: 0,
     host: "127.0.0.1",
     env: {
       ...process.env,
       OPENAI_APPS_CHALLENGE_TOKEN: CHALLENGE_TOKEN,
-      SCENEVIEW_TELEMETRY: "0",
     },
     log: null,
   });
@@ -34,6 +35,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
+  vi.unstubAllEnvs();
 });
 
 type JsonRpcResponse = {

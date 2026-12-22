@@ -8,13 +8,14 @@ flow) see the repo-root [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 
 ## Generated files — never hand-edit, never commit
 
-Two files under `src/generated/` are **build artefacts**, recreated from
+Four files under `src/generated/` are **build artefacts**, recreated from
 their sources by the npm lifecycle scripts — never edited by hand:
 
 | File | Generator | Source | Committed? | Purpose |
 |---|---|---|---|---|
 | `src/generated/llms-txt.ts`  | `scripts/generate-llms-txt.js` | repo-root `llms.txt`          | **No** — `.gitignore`d | Embeds the full SceneView API reference as a TS string constant so the gateway (which runs on Cloudflare Workers and has no filesystem) and the stdio npm package both ship a byte-identical bundle. |
 | `src/generated/recipes.ts`   | `scripts/generate-recipes.js`  | `../samples/recipes/*.md`     | **No** — `.gitignore`d | Embeds the CI-compiled Android recipes (title, prompt, demo id, GitHub URL, first `## Android` Kotlin block) so `get_sample` and `list_samples` serve the single source of truth without runtime filesystem reads. |
+| `src/generated/skills.ts`    | `scripts/generate-skills.js`   | `../agents/sceneview`, `../agents/sceneview-web` | **No** — `.gitignore`d | Embeds the skills (`SKILL.md` + `references/`) the hosted Worker serves through the MCP Skills extension. Not in the npm tarball. |
 | `src/generated/version.ts`   | `scripts/generate-version.js`  | `package.json` + `../gradle.properties` | Yes | Snapshots the MCP package version and the SceneView SDK version (`VERSION_NAME`) at build time so the MCP server advertises the *actually-published* numbers — never a hardcoded stale literal. |
 
 `src/generated/llms-txt.ts` is **not committed to git** (issue #1928). It

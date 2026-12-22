@@ -48,10 +48,10 @@ export const MCP_APP_MIME_TYPE = "text/html;profile=mcp-app";
 export const UI_EXTENSION_ID = "io.modelcontextprotocol/ui";
 
 /** Settings object for the MCP Apps extension, as declared by a party. */
-export interface UiExtensionSettings {
+export type UiExtensionSettings = {
   /** Content types this party can serve or render. REQUIRED by the spec. */
   mimeTypes: string[];
-}
+};
 
 /**
  * The settings SceneView advertises under

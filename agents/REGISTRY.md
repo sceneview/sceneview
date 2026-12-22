@@ -94,6 +94,15 @@ this directory on `main`, and `--fix` refreshes them, so an edit here reaches th
 plugin through a marketplace PR. Contributor commands live in a separate plugin
 there, `sceneview-contrib`.
 
+## Hosted MCP server
+
+`https://mcp.sceneview.dev/mcp` serves `sceneview` and `sceneview-web` through the MCP
+[Skills extension](https://modelcontextprotocol.io/extensions/skills/overview).
+`mcp/scripts/generate-skills.js` embeds `SKILL.md` and `references/` from this directory
+at build time, so an edit here goes live with the next deploy of the Worker. Over MCP,
+links resolve from the skill's root folder: write `references/recipes.md`, also inside
+a reference file. `metadata` values must be strings. `mcp/src/hosted.test.ts` checks both.
+
 ## Cursor plugin
 
 [`.cursor-plugin/plugin.json`](../.cursor-plugin/plugin.json) makes the repository
