@@ -62,9 +62,8 @@ val LocalDemoModeSwitch = compositionLocalOf<DemoModeSwitch?> { null }
  * **Launch tab.** A mode can be the target of a deep link (`?tab=pendulum`, or a retired id
  * such as `double-pendulum` through [DeepLinkRouter.ALIAS_INITIAL_TAB]). [tabToMode] names the
  * launch tabs the host owns and the mode each one opens. Any other launch tab is left in
- * [DemoSettings.initialTab] for mode 0's own demo when [defaultModeReadsTab] is set — so
- * `ar-placement?tab=1` still opens the wall inside the Place mode — and is dropped otherwise,
- * so it cannot pre-select a tab of the next demo opened.
+ * [DemoSettings.initialTab] for mode 0's own demo when [defaultModeReadsTab] is set.
+ * Otherwise the host drops it so it cannot pre-select a tab of the next demo opened.
  *
  * **No switch on screen.** [showSwitch] `= false` publishes no [LocalDemoModeSwitch]: the
  * card opens on its first mode and nothing on screen leads to the others, which stay

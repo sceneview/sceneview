@@ -45,6 +45,7 @@ import io.github.sceneview.demo.common.placement.PlacementPhase
 import io.github.sceneview.demo.common.placement.PlacementTestTags
 import io.github.sceneview.demo.common.placement.TapToPlaceState
 import io.github.sceneview.demo.common.placement.TapToPlaceStatusOverlays
+import io.github.sceneview.demo.fragments.CameraAndGesturesFragment
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
 import org.junit.Assert.assertEquals
@@ -578,7 +579,7 @@ class DemoScaffoldBottomBandTest {
         assertLandscapeCardDefersSnackbar(
             fontScale = 1f,
             modeSwitch = DemoModeSwitch(
-                listOf(DemoMode("place", R.string.demo_mode_floor), DemoMode("wall", R.string.demo_mode_wall)),
+                CameraAndGesturesFragment.modes,
                 selected = 0,
                 onSelect = {},
             ),

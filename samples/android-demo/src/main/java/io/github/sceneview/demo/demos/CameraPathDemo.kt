@@ -2,6 +2,7 @@
 
 package io.github.sceneview.demo.demos
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -28,15 +30,22 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.google.android.filament.Engine
+import com.google.android.filament.LightManager
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager.PrimitiveType
+import com.google.android.filament.Texture
+import com.google.android.filament.View
 import dev.romainguy.kotlin.math.Quaternion
+import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.inverse
+import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.FrameRatePolicy
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
@@ -48,12 +57,15 @@ import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.demos.internal.CANYON_GATE_RADIUS
 import io.github.sceneview.demo.demos.internal.CanyonFlight
 import io.github.sceneview.demo.demos.internal.CanyonMesh
+import io.github.sceneview.demo.demos.internal.CanyonPixels
+import io.github.sceneview.demo.demos.internal.CanyonSet
 import io.github.sceneview.demo.demos.internal.CanyonTerrain
 import io.github.sceneview.demo.demos.internal.DemoSubjects
-import io.github.sceneview.demo.demos.internal.buildCanyonMeshes
-import io.github.sceneview.demo.demos.internal.canyonBandColors
+import io.github.sceneview.demo.demos.internal.buildCanyonSet
+import io.github.sceneview.demo.demos.internal.canyonPulse
 import io.github.sceneview.demo.demos.internal.canyonSmoothstep
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalStageChrome
@@ -79,7 +91,10 @@ import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberRenderInvalidator
+import io.github.sceneview.rememberView
 import io.github.sceneview.safeDestroyGeometry
+import io.github.sceneview.safeDestroyTexture
+import io.github.sceneview.texture.ImageTexture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -90,9 +105,14 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * A drone races through a procedural sandstone canyon while a banked chase camera follows.
- * The cobalt guide connects the Catmull–Rom keyframes. [CameraPathPlayer] drives the drone,
- * camera and guide from one playhead, so playback, scrubbing and the paused QA frame agree.
+ * A drone races up a sandstone gorge: it skims the river, dives under stone arches, shoots over the
+ * rim, rolls, and drops back in, on a loop. By day under a blue sky; in dark theme at dusk, on its
+ * own headlight.
+ *
+ * The luminous gates are the keyframes and the line through them is the Catmull–Rom spline
+ * ([CanyonFlight]). One [CameraPathPlayer] drives the drone, the banked chase camera and the route
+ * from one playhead, so playback, scrubbing and the paused QA frame agree. The canyon is built in
+ * code ([buildCanyonSet]).
  */
 @Composable
 fun CameraPathDemo(onBack: () -> Unit) {
@@ -101,36 +121,44 @@ fun CameraPathDemo(onBack: () -> Unit) {
         return
     }
 
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val look = if (dark) DuskLook else DayLook
     val engine = rememberEngine()
+    val view = rememberView(engine)
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
+    val renderInvalidator = rememberRenderInvalidator()
     val instance = rememberModelInstance(modelLoader, CAMERA_PATH_SUBJECT_ASSET)
-    val sunset = rememberHDREnvironment(environmentLoader, DemoSubjects.cameraPath.environmentPath())
+    val sky = rememberHDREnvironment(environmentLoader, DemoSubjects.cameraPath.environmentPath(dark))
     val fallback = rememberEnvironment(environmentLoader)
     val sun = rememberMainLightNode(engine) {
-        lightDirection = Direction(-0.74f, -0.37f, 0.56f)
-        color = colorOf(1f, 0.78f, 0.58f)
-        intensity = 72_000f
+        lightDirection = look.sunDirection
+        color = look.sunColor
+        intensity = look.sunLux
         isShadowCaster = true
     }
     LaunchedEffect(sun) {
         sun.updateShadowOptions {
             mapSize = 1024
             shadowCascades = 1
-            shadowFar = 45f
+            shadowFar = 40f
         }
     }
-
-    val terrain = remember { CanyonTerrain() }
-    val canyon by produceState<List<CanyonMesh>?>(null, terrain) {
-        value = withContext(Dispatchers.Default) { buildCanyonMeshes(terrain) }
+    LaunchedEffect(view, look, sky) {
+        sky?.indirectLight?.intensity = look.skyLux
+        view.applyHaze(look)
+        renderInvalidator.requestRender()
     }
-    val flight = remember(terrain) { CanyonFlight(terrain) }
+
+    val flight = remember { CanyonFlight() }
+    val canyon by produceState<CanyonSet?>(null, flight) {
+        value = withContext(Dispatchers.Default) { buildCanyonSet(CanyonTerrain(), flight) }
+    }
     val opening = remember(flight) { flight.sample(0f) }
     val cameraNode = rememberCameraNode(engine) {
         near = 0.08f
-        far = 125f
+        far = 140f
         focalLength = opening.focalLength
         applyPose(opening.camera)
     }
@@ -139,7 +167,6 @@ fun CameraPathDemo(onBack: () -> Unit) {
     }
     val rig = remember(instance) { FlightRig() }
     val player = rememberCameraPathPlayer(flight, autoPlay = false)
-    val renderInvalidator = rememberRenderInvalidator()
     fun applyFlightTime(seconds: Float, pose: CameraPose) {
         if (seconds == rig.lastTime) return
         rig.lastTime = seconds
@@ -153,7 +180,7 @@ fun CameraPathDemo(onBack: () -> Unit) {
     }
 
     val firstFrame = rememberFirstFrameState(engine)
-    firstFrame.holdUntil(landed = sunset != null)
+    firstFrame.holdUntil(landed = sky != null)
     firstFrame.holdUntil(landed = canyon != null, what = "canyon")
     firstFrame.holdUntilModels(modelLoader, instancesLoaded = instance != null)
     val sceneReady by firstFrame.sceneReady
@@ -192,10 +219,11 @@ fun CameraPathDemo(onBack: () -> Unit) {
         SceneView(
             modifier = Modifier.fillMaxSize(),
             engine = engine,
+            view = view,
             modelLoader = modelLoader,
             materialLoader = materialLoader,
             environmentLoader = environmentLoader,
-            environment = sunset ?: fallback,
+            environment = sky ?: fallback,
             mainLightNode = sun,
             fillLightNode = null,
             renderInvalidator = renderInvalidator,
@@ -215,29 +243,127 @@ fun CameraPathDemo(onBack: () -> Unit) {
                 firstFrame.onFrame(frameTimeNanos)
             },
         ) {
-            canyon?.forEach { mesh ->
-                key(mesh.band) { Sandstone(mesh) }
-            }
+            canyon?.let { Canyon(it) }
             route.Draw(this)
             instance?.let {
-                ModelNode(modelInstance = it, autoAnimate = false, apply = {
-                    rig.attach(this)
-                    transform = opening.drone.transform()
-                    isShadowCaster = true
-                })
+                val tailLight = remember(materialLoader) { materialLoader.createUnlitColorInstance(TAIL_LIGHT) }
+                ModelNode(
+                    modelInstance = it,
+                    autoAnimate = false,
+                    apply = {
+                        rig.attach(this)
+                        transform = opening.drone.transform()
+                        // 127k triangles: drawn once, not again into the shadow map.
+                        isShadowCaster = false
+                    },
+                ) {
+                    for (side in listOf(-1f, 1f)) {
+                        SphereNode(
+                            radius = 0.007f,
+                            stacks = 6,
+                            slices = 8,
+                            materialInstance = tailLight,
+                            position = Position(side * 0.103f, 0.035f, 0.152f),
+                            apply = { isShadowCaster = false },
+                        )
+                    }
+                    if (dark) {
+                        LightNode(
+                            type = LightManager.Type.FOCUSED_SPOT,
+                            direction = Direction(0f, -0.08f, -1f),
+                            position = Position(y = 0.03f, z = -0.2f),
+                            apply = {
+                                color(1f, 0.92f, 0.78f)
+                                intensityCandela(HEADLIGHT_CANDELA)
+                                falloff(45f)
+                                spotLightCone(0.16f, 0.52f)
+                                castShadows(false)
+                            },
+                        )
+                    }
+                }
             }
         }
     }
 }
 
+/** The canyon's light: the sun, the sky and the haze between the walls. Same scene, two hours. */
+private class CanyonLook(
+    val sunDirection: Direction,
+    val sunColor: io.github.sceneview.math.Color,
+    val sunLux: Float,
+    val skyLux: Float,
+    val haze: io.github.sceneview.math.Color,
+    val hazeDensity: Float,
+)
+
+private val DayLook = CanyonLook(
+    sunDirection = Direction(-0.55f, -0.72f, 0.42f),
+    sunColor = colorOf(1f, 0.9f, 0.76f),
+    sunLux = 95_000f,
+    skyLux = 26_000f,
+    haze = colorOf(0.9f, 0.86f, 0.9f),
+    hazeDensity = 0.006f,
+)
+
+private val DuskLook = CanyonLook(
+    sunDirection = Direction(0.5f, -0.7f, -0.5f),
+    sunColor = colorOf(0.55f, 0.62f, 1f),
+    sunLux = 9_000f,
+    skyLux = 20_000f,
+    haze = colorOf(0.24f, 0.12f, 0.2f),
+    hazeDensity = 0.012f,
+)
+
+private fun View.applyHaze(look: CanyonLook) {
+    fogOptions = fogOptions.also { fog ->
+        fog.enabled = true
+        fog.color[0] = look.haze.r
+        fog.color[1] = look.haze.g
+        fog.color[2] = look.haze.b
+        fog.distance = 4f
+        fog.density = look.hazeDensity
+        fog.heightFalloff = 0f
+        fog.maximumOpacity = 0.6f
+        // The sky has its own haze: fog stops short of it.
+        fog.cutOffDistance = 200f
+        fog.fogColorFromIbl = false
+        fog.inScatteringSize = -1f
+    }
+}
+
+private const val HEADLIGHT_CANDELA = 900_000f
+private val TAIL_LIGHT = colorOf(9f, 0.4f, 0.14f)
+
+/** Rock, river and motes: three draw calls, their two textures painted in code. */
 @Composable
-private fun SceneScope.Sandstone(mesh: CanyonMesh) {
+private fun SceneScope.Canyon(canyon: CanyonSet) {
+    val rock = remember(engine, canyon) { canyon.rockPixels.toTexture(engine) }
+    val water = remember(engine, canyon) { canyon.waterPixels.toTexture(engine) }
+    // Declared before the meshes, so it is disposed after them.
+    DisposableEffect(engine, rock, water) {
+        onDispose {
+            engine.safeDestroyTexture(rock)
+            engine.safeDestroyTexture(water)
+        }
+    }
+    CanyonPart(canyon.rock, shadows = true) {
+        materialLoader.createTextureInstance(rock, metallic = 0f, roughness = 0.92f)
+    }
+    CanyonPart(canyon.water, shadows = false) {
+        materialLoader.createTextureInstance(water, metallic = 0f, roughness = 0.12f)
+    }
+    CanyonPart(canyon.dust, shadows = false) {
+        materialLoader.createUnlitColorInstance(colorOf(1f, 0.82f, 0.6f))
+    }
+}
+
+@Composable
+private fun SceneScope.CanyonPart(mesh: CanyonMesh, shadows: Boolean, createMaterial: () -> MaterialInstance) {
     val geometry = remember(engine, mesh) {
         Geometry.Builder().vertices(mesh.vertices).indices(mesh.indices).build(engine)
     }
-    val material = remember(materialLoader, mesh.band) {
-        materialLoader.createColorInstance(Color(canyonBandColors[mesh.band]), metallic = 0f, roughness = 0.94f)
-    }
+    val material = remember(materialLoader, mesh) { createMaterial() }
     DisposableEffect(engine, geometry) { onDispose { engine.safeDestroyGeometry(geometry) } }
     MeshNode(
         primitiveType = PrimitiveType.TRIANGLES,
@@ -245,96 +371,115 @@ private fun SceneScope.Sandstone(mesh: CanyonMesh) {
         indexBuffer = geometry.indexBuffer,
         boundingBox = geometry.boundingBox,
         materialInstance = material,
-        apply = { isShadowCaster = true },
+        apply = { isShadowCaster = shadows },
     )
 }
 
+private fun CanyonPixels.toTexture(engine: Engine): Texture =
+    ImageTexture.Builder()
+        .bitmap(Bitmap.createBitmap(argb, width, height, Bitmap.Config.ARGB_8888))
+        .build(engine)
+
+/** The spline ahead of the drone, and one gate per keyframe that flares as it is flown through. */
 private class CanyonRoute(private val flight: CanyonFlight, createMaterial: () -> MaterialInstance) {
     private val sections = List(SECTION_COUNT) { index ->
         val start = flight.durationSeconds * index / SECTION_COUNT
         val end = flight.durationSeconds * (index + 1) / SECTION_COUNT
         Section(
-            points = List(9) { flight.positionAt(start + (end - start) * it / 8) + GUIDE_OFFSET },
+            points = List(9) { flight.positionAt(start + (end - start) * it / 8) },
             light = RouteLight((start + end) / 2f, createMaterial()),
         )
     }
-    private val markers = flight.keyframes.mapIndexed { index, point ->
-        Marker(point + GUIDE_OFFSET, RouteLight(index * flight.keyframeSeconds, createMaterial()))
+    private val gates = flight.keyframes.mapIndexed { index, point ->
+        val time = index * flight.keyframeSeconds
+        val forward = flight.directionAt(time)
+        val right = normalize(cross(forward, Position(y = 1f)))
+        val up = cross(right, forward)
+        // Raised a little: the drone and the camera above it both fly through.
+        val ring = List(GATE_POINTS) {
+            val turn = 2f * PI.toFloat() * it / GATE_POINTS
+            point + up * GATE_LIFT + (right * cos(turn) + up * sin(turn)) * CANYON_GATE_RADIUS
+        }
+        Section(ring, RouteLight(time, createMaterial()))
     }
 
     init { update(0f) }
 
     fun update(seconds: Float) {
-        sections.forEach { it.light.update(flight.leadTime(seconds, it.light.time), marker = false) }
-        markers.forEach { it.light.update(flight.leadTime(seconds, it.light.time), marker = true) }
+        sections.forEach { it.light.updateLine(flight.leadTime(seconds, it.light.time)) }
+        gates.forEach { it.light.updateGate(flight.leadTime(seconds, it.light.time)) }
     }
 
     @Composable
     fun Draw(scope: SceneScope) = with(scope) {
-        sections.forEach { section ->
-            TubeNode(
-                points = section.points,
-                radius = 0.033f,
-                radialSegments = 6,
-                capStyle = Tube.CapStyle.None,
-                materialInstance = section.light.material,
-                apply = {
-                    isShadowCaster = false
-                    isShadowReceiver = false
-                    section.light.attach(this)
-                },
-            )
-        }
-        markers.forEach { marker ->
-            SphereNode(
-                position = marker.point,
-                radius = 0.105f,
-                stacks = 6,
-                slices = 8,
-                materialInstance = marker.light.material,
-                apply = {
-                    isShadowCaster = false
-                    isShadowReceiver = false
-                    marker.light.attach(this)
-                },
-            )
-        }
+        sections.forEach { Glow(it, radius = 0.018f, closed = false) }
+        gates.forEach { Glow(it, radius = 0.034f, closed = true) }
     }
 
-    private data class Section(val points: List<Position>, val light: RouteLight)
-    private data class Marker(val point: Position, val light: RouteLight)
+    @Composable
+    private fun SceneScope.Glow(section: Section, radius: Float, closed: Boolean) = TubeNode(
+        points = section.points,
+        radius = radius,
+        radialSegments = 6,
+        closed = closed,
+        capStyle = Tube.CapStyle.None,
+        materialInstance = section.light.material,
+        apply = {
+            isShadowCaster = false
+            isShadowReceiver = false
+            section.light.attach(this)
+        },
+    )
 
+    private class Section(val points: List<Position>, val light: RouteLight)
+
+    /** One stretch of the route; [time] is when the drone is there. */
     private class RouteLight(val time: Float, val material: MaterialInstance) {
         private var node: Node? = null
-        private var lastAlpha = -1f
-        private var lastMist = -1f
+        private var lastAlpha = Float.NaN
+        private var lastTint = Float.NaN
 
         fun attach(node: Node) {
             this.node = node
             node.isVisible = lastAlpha > 0f
         }
 
-        fun update(lead: Float, marker: Boolean) {
-            val alpha = canyonSmoothstep(-0.85f, 0.15f, lead) * (1f - canyonSmoothstep(3f, 5f, lead))
-            val mist = canyonSmoothstep(0.35f, 2.8f, lead)
-            if (alpha == lastAlpha && (alpha == 0f || mist == lastMist)) return
+        fun updateLine(lead: Float) = update(
+            alpha = canyonSmoothstep(0.12f, 0.35f, lead) * (1f - canyonSmoothstep(2.2f, 3.6f, lead)),
+            distance = canyonSmoothstep(0.3f, 2.4f, lead),
+            flare = 0f,
+        )
+
+        // Gone before the camera, a tenth of a second behind the drone, reaches it.
+        fun updateGate(lead: Float) = update(
+            alpha = canyonSmoothstep(-0.07f, 0f, lead) * (1f - canyonSmoothstep(3f, 4.2f, lead)),
+            distance = canyonSmoothstep(0.3f, 2.4f, lead) * 0.7f,
+            flare = canyonPulse(lead / 0.12f),
+        )
+
+        private fun update(alpha: Float, distance: Float, flare: Float) {
+            val tint = distance - flare
+            if (alpha == lastAlpha && (alpha == 0f || tint == lastTint)) return
             lastAlpha = alpha
-            lastMist = mist
+            lastTint = tint
             node?.isVisible = alpha > 0f
             if (alpha == 0f) return
-            val radiance = (if (marker) 2.7f else 2f) * (1f - mist * 0.4f)
-            val color = COBALT * (1f - mist) + LIGHT_COBALT * mist
+            val base = COBALT * (1f - distance) + LIGHT_COBALT * distance
+            val color = base * (1f - flare * 0.8f) + WHITE * (flare * 0.8f)
             // Linear, self-lit HDR values feed the existing bloom pass. The transparent
-            // material premultiplies the alpha, so a passed stretch fades into the rock.
+            // material premultiplies the alpha, so a distant stretch fades into the rock.
+            val radiance = 2.4f * (1f + 0.6f * flare)
             material.setParameter("color", color.x * radiance, color.y * radiance, color.z * radiance, alpha)
         }
     }
 
     private companion object {
         const val SECTION_COUNT = 48
-        val GUIDE_OFFSET = Position(y = -0.27f)
+        const val GATE_POINTS = 40
+        const val GATE_LIFT = 0.18f
         val COBALT = colorOf(0xFF1346D1.toInt()).toLinearSpace()
         val LIGHT_COBALT = colorOf(0xFF7D9BFF.toInt()).toLinearSpace()
+        val WHITE = colorOf(1f, 1f, 1f)
     }
 }
 

@@ -1,5 +1,8 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import io.github.sceneview.demo.common.placement.extentScaledTo
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import androidx.compose.foundation.layout.Arrangement
@@ -56,8 +59,11 @@ import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.rememberFitOrbitRadius
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.theme.withAtelierMono
 import io.github.sceneview.demo.ui.overMediaEdge
 import io.github.sceneview.demo.ui.GlassSurface
+import io.github.sceneview.gesture.NodeEditingKind
+import io.github.sceneview.gesture.NodeEditingListener
 import io.github.sceneview.gesture.NodeEditingOverlay
 import io.github.sceneview.gesture.rememberNodeEditingFeedback
 import io.github.sceneview.math.Direction
@@ -76,7 +82,6 @@ import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberView
 import io.github.sceneview.sample.ui.LabeledSlider
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -360,8 +365,7 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                 onValueChange = { rig.setDistance(it) },
                 valueRange = (focusFit * CameraRig.MIN_DISTANCE_SCALE)..
                     (focusFit * CameraRig.MAX_DISTANCE_SCALE),
-                decimals = 2,
-                unit = "m",
+                valueText = formatMeasureLength(readout.distance, LocalLocale.current.platformLocale),
             )
 
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
@@ -465,25 +469,33 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                     size = Size(x = FLOOR_SIZE, y = 0f, z = FLOOR_SIZE),
                     normal = Direction(y = 1f),
                     materialInstance = floorMaterial,
-                )
-
-                RigSubject.entries.forEach { subject ->
-                    instances[subject]?.let { instance ->
-                        ModelNode(
-                            modelInstance = instance,
-                            scaleToUnits = subject.extent,
-                            // Bottom-aligned, so `position` is the spot on the floor the subject
-                            // stands on and the composition is authored in floor coordinates.
-                            centerOrigin = Position(y = -1f),
-                            position = Position(
-                                x = subject.groundX,
-                                y = 0f,
-                                z = subject.groundZ,
-                            ),
-                            rotation = Rotation(y = subject.yawDegrees),
-                            isEditable = moveMode && focus == subject,
-                            apply = { subjectNodes[this] = subject },
-                        )
+                ) {
+                    // Children of the floor: a drag slides a node over its parent's surface, and
+                    // does nothing without one.
+                    RigSubject.entries.forEach { subject ->
+                        instances[subject]?.let { instance ->
+                            ModelNode(
+                                modelInstance = instance,
+                                scaleToUnits = subject.extent,
+                                // Bottom-aligned, so `position` is the spot on the floor the
+                                // subject stands on and the composition is authored in floor
+                                // coordinates.
+                                centerOrigin = Position(y = -1f),
+                                position = Position(
+                                    x = subject.groundX,
+                                    y = 0f,
+                                    z = subject.groundZ,
+                                ),
+                                rotation = Rotation(y = subject.yawDegrees),
+                                isEditable = moveMode && focus == subject,
+                                apply = {
+                                    subjectNodes[this] = subject
+                                    // One-finger drag, off by default; gated by `isEditable`.
+                                    isPositionEditable = true
+                                    addEditingListener(FloorDrag())
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -500,6 +512,29 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                 )
             }
         }
+    }
+}
+
+/**
+ * Keeps a dragged subject under the finger where it was grabbed, and on the stage.
+ *
+ * The SDK's drag puts the node's origin on the floor point under the finger, so a scooter picked up
+ * by its handlebar would jump backwards on the first move, and a finger near the horizon would send
+ * it tens of metres away.
+ */
+private class FloorDrag : NodeEditingListener {
+    private var start = Position()
+    private var grab: Position? = null
+
+    override fun onEditingBegin(node: Node, kind: NodeEditingKind) {
+        if (kind != NodeEditingKind.Move) return
+        start = node.worldPosition
+        grab = null
+    }
+
+    override fun onPositionEdited(node: Node, worldPosition: Position) {
+        val offset = grab ?: (start - worldPosition).also { grab = it }
+        node.worldPosition = CameraRig.onStage(worldPosition + offset)
     }
 }
 
@@ -586,16 +621,20 @@ private fun CameraHud(
                 color = chrome.onGlass,
                 textAlign = TextAlign.Center,
             )
+            // Fixed-width fields keep the HUD from jittering as the camera moves.
+            val locale = LocalLocale.current.platformLocale
+            val distance = when (MeasureUnitSystem.forLocale(locale)) {
+                MeasureUnitSystem.Metric -> String.format(locale, "%5.2f m", readout.distance)
+                MeasureUnitSystem.Imperial -> formatMeasureLength(readout.distance, locale).padStart(11)
+            }
             Text(
-                // Monospaced-by-padding is not worth a font here: the values are formatted with a
-                // sign and a fixed decimal count, so the line does not jitter as the camera moves.
                 text = stringResource(
                     R.string.camera_gestures_hud_pose,
                     readout.azimuthDegrees,
                     readout.elevationDegrees,
-                    String.format(Locale.US, "%.2f", readout.distance),
+                    distance,
                 ),
-                style = SceneViewTokens.Type.caption,
+                style = SceneViewTokens.Type.caption.withAtelierMono(),
                 color = chrome.onGlassMuted,
                 textAlign = TextAlign.Center,
             )

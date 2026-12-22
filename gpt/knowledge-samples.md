@@ -1,6 +1,6 @@
 <!--
   GENERATED FILE — DO NOT EDIT.
-  Source of truth: /llms.txt  (SceneView 4.79.0)
+  Source of truth: /llms.txt  (SceneView 4.82.1)
   Regenerate:      node tools/generate-gpt-knowledge.js
   Drift is caught in CI (ci.yml -> repo-hygiene). Edit llms.txt instead.
   See issue #2724.
@@ -9,7 +9,7 @@
 # SceneView — Recipes & Sample Index
 
 > Copy-paste recipes and the full demo/sample catalog.
-> Auto-generated from `llms.txt` (SceneView 4.79.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
+> Auto-generated from `llms.txt` (SceneView 4.82.1). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
 
 ## Recipes — "I want to..."
 
@@ -39,18 +39,48 @@ Box(Modifier.fillMaxSize()) {
 }
 ```
 
-Parameters: `backdrop: Brush? = null`, `profile: CinematicCameraProfile = Default`, `contentRadius = 0.75f` (frames any model with `scaleToUnits = 1f`; content is auto-centred), `parallax = 0.4f`. No gestures on the 3D (the list keeps every touch); it stops drawing off screen and does not turn by itself with system animations off. Copy-paste prompt for an AI assistant: `docs/prompts/cinematic-hero.md`.
+```kotlin
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.graphics.Brush
+
+@Composable fun CinematicHero(
+    listState: LazyListState,                // or gridState: LazyGridState, or scrollState: ScrollState
+    height: Dp,
+    modifier: Modifier = Modifier,
+    backdrop: Brush? = null,
+    profile: CinematicCameraProfile = CinematicCameraProfile.Default,
+    contentRadius: Float = 0.75f,            // frames any model with scaleToUnits = 1f
+    parallax: Float = 0.4f,
+    content: @Composable SceneScope.() -> Unit,
+)
+```
+
+The content is auto-centered. No gestures on the 3D (the list keeps every touch); it stops drawing off screen and does not turn by itself with system animations off. Copy-paste prompt for an AI assistant: `docs/prompts/cinematic-hero.md`.
 
 ### Capture the scene — photo and MP4 (in-app, no MediaProjection)
 
 ```kotlin
-val recorder = rememberSceneRecorder()
-ARSceneView(surfaceMirrorer = recorder.surfaceMirrorer, ...)  // or SceneView — camera feed + virtual content
+import io.github.sceneview.capture.*
 
-scope.launch { recorder.savePhoto() }                                  // full-res JPEG, File?
-recorder.startRecording(settings = VideoSettings(maxDurationMillis = 60_000))  // 1080p30 MP4
-recorder.stopRecording()                                              // SceneRecording?
-recorder.overlay = CaptureOverlay { canvas, w, h -> /* watermark */ }
+val scope = rememberCoroutineScope()
+val recorder = rememberSceneRecorder()
+// A watermark on the photos and videos, never on the screen. `bitmap` is yours.
+LaunchedEffect(recorder) {
+    recorder.overlay = CaptureOverlay { canvas, width, height -> canvas.drawBitmap(bitmap, 24f, 24f, null) }
+}
+
+ARSceneView(surfaceMirrorer = recorder.surfaceMirrorer)   // or SceneView: camera feed + virtual content
+
+Button(onClick = { scope.launch { recorder.savePhoto() } }) { Text("Photo") }   // full-resolution JPEG, File?
+Button(
+    onClick = {
+        if (recorder.isRecording) {
+            recorder.stopRecording()   // SceneRecording?
+        } else {
+            recorder.startRecording(settings = VideoSettings(maxDurationMillis = 60_000))   // 1080p30 MP4
+        }
+    },
+) { Text(if (recorder.isRecording) "Stop" else "Record") }
 ```
 
 No consent dialog, no foreground service, no UI in the frame. Full guide: "Capture the scene — photo and MP4".
@@ -75,59 +105,37 @@ fun ModelViewer() {
 }
 ```
 
-### AR tap-to-place on a surface
+### Place a model in AR
 
-```kotlin
-@Composable
-fun ARTapToPlace() {
-    var anchor by remember { mutableStateOf<Anchor?>(null) }
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val model = rememberModelInstance(modelLoader, "models/chair.glb")
-
-    ARSceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        planeRenderer = true,
-        onSessionUpdated = { _, frame ->
-            if (anchor == null) {
-                anchor = frame.getUpdatedPlanes()
-                    .firstOrNull { it.type == Plane.Type.HORIZONTAL_UPWARD_FACING }
-                    ?.let { plane -> plane.createAnchorOrNull(plane.centerPose) }
-            }
-        }
-    ) {
-        anchor?.let { a ->
-            AnchorNode(anchor = a) {
-                model?.let { ModelNode(modelInstance = it, scaleToUnits = 0.5f) }
-            }
-        }
-    }
-}
-```
+See [AR model placement](#ar-model-placement) for the starter screen and
+[automatic placement](#automatic-placement-recommended) for session hooks and walls.
 
 ### Point & Ask — AI explains the AR scene (on-device, offline)
 
 Tap → capture the AR frame → **Gemini Nano on-device** (ML Kit GenAI
-Prompt API, `com.google.mlkit:genai-prompt:1.0.0-beta3`, minSdk 26) → answer.
+Prompt API, `com.google.mlkit:genai-prompt:1.0.0`, minSdk 26) → answer.
 Camera-only capture below is the simpler baseline; the reference demo defaults
 to the composited capture (camera + placed virtual objects — see the
 "Composited variant" paragraph).
 No cloud; frames never leave the device. AICore devices only (Pixel 8+,
 recent flagships) — gate with `checkStatus()` and degrade honestly.
 
-```kotlin notest external AICore / Gemini Nano dependency (Generation, FeatureStatus, ImagePart) — not on the SDK classpath
+```kotlin
+import com.google.mlkit.genai.common.FeatureStatus
+import com.google.mlkit.genai.prompt.*
+
+val scope = rememberCoroutineScope()
 val generativeModel = remember { Generation.getClient() }   // Gemini Nano via AICore
+DisposableEffect(generativeModel) { onDispose { generativeModel.close() } }
 var ready by remember { mutableStateOf(false) }
 LaunchedEffect(Unit) { ready = generativeModel.checkStatus() == FeatureStatus.AVAILABLE }
 // DOWNLOADABLE -> generativeModel.download() (Flow of progress); UNAVAILABLE -> explain, don't hide.
 
+var answer by remember { mutableStateOf<String?>(null) }
 var captureRequested by remember { mutableStateOf(false) }
 ARSceneView(
-    engine = engine, modelLoader = modelLoader,
     onSessionUpdated = { _, frame ->
-        // Must use THIS frame's CPU image — acquiring from a stored older frame throws.
+        // Must use THIS frame's CPU image — a stored older frame has none.
         if (captureRequested && frame.camera.trackingState == TrackingState.TRACKING) {
             frame.cameraImage()?.let { image ->            // null while warming up
                 captureRequested = false
@@ -152,6 +160,7 @@ ARSceneView(
         onSingleTapConfirmed = { _, _ -> if (ready) captureRequested = true }
     ),
 )
+answer?.let { Text(it) }
 ```
 
 Gotchas: a leaked CPU `Image` stalls ARCore within a few frames (`use { }` closes
@@ -186,12 +195,9 @@ val panels = remember { mutableStateListOf<AnswerPanel>() }
 var latestFrame by remember { mutableStateOf<Frame?>(null) }
 var isTracking by remember { mutableStateOf(false) }
 var nextId by remember { mutableIntStateOf(0) }
-// ARCore anchors cost per frame while attached — always detach them.
-DisposableEffect(Unit) { onDispose { panels.forEach { it.anchor.detach() } } }
 
 ARSceneView(
-    planeRenderer = true,                     // show where a tap will pin
-    viewNodeWindowManager = viewNodeManager,  // required by ViewNode
+    planeRenderer = true,  // show where a tap will pin
     onSessionUpdated = { _, frame ->
         latestFrame = frame
         // Feed the gate below — without this, isTracking stays false and
@@ -214,7 +220,7 @@ ARSceneView(
                         t.type == Plane.Type.HORIZONTAL_UPWARD_FACING &&
                         t.isPoseInPolygon(result.hitPose)))
             }
-            val panel = hit?.let { AnswerPanel(nextId++, it.createAnchor()) }
+            val panel = hit?.createAnchorOrNull()?.let { AnswerPanel(nextId++, it) }
             if (panel != null) panels += panel
             // …then run the ask, streaming its deltas into `panel` when non-null,
             // and into the screen-space card when the tap hit nothing trackable.
@@ -223,7 +229,7 @@ ARSceneView(
 ) {
     panels.forEach { panel ->
         key(panel.id) {
-            AnchorNode(anchor = panel.anchor) {          // follows ARCore's refined pose
+            AnchorNode(anchor = panel.anchor) {          // follows ARCore's refined pose, and detaches it on leaving
                 ViewNode(
                     windowManager = viewNodeManager,
                     unlit = true,                        // UI card: ignore scene lighting
@@ -247,8 +253,8 @@ plane**: its Y+ is the wall normal and its Z+ lies in the wall surface, so
 reusing the hit pose pins the card edge-on. Either filter the hit to
 `Plane.Type.HORIZONTAL_UPWARD_FACING` (above) and let wall taps fall through to
 the screen-space card, or orient walls explicitly with `wallFacingRotation()`
-from `arsceneview`. Also: `createAnchor()` throws once too many anchors exist,
-so cap the panels and wrap it; a tap that hits nothing trackable must fall back
+from `arsceneview`. Also: `createAnchorOrNull()` returns `null` once too many anchors
+exist, so cap the panels; a tap that hits nothing trackable must fall back
 to the screen-space card; and with the composited capture above, hide the
 anchored cards during the capture (`isVisible = false`) or the model reads
 its own earlier answers back as part of the next question.
@@ -321,7 +327,7 @@ SceneView(
 ```
 
 Yaw only — an upright card that never leans back under a camera looking down: report the camera
-levelled with the card, `cameraPositionProvider = { cameraNode.worldPosition.copy(y = 0.4f) }`.
+leveled with the card, `cameraPositionProvider = { cameraNode.worldPosition.copy(y = 0.4f) }`.
 To stop facing, pass `null`: `rotation` applies again.
 
 Parallel to the screen — a card beside the model, off the view axis, faces the eye at an angle to
@@ -370,22 +376,37 @@ parallel-to-the-screen one, the card sits beside the rocket — or `null`. With 
 keeps the `rotation` it was given when its part was picked, and turns away as you orbit or spin
 the rocket.
 
-### Animated model with play/pause
+### Animated model with play and stop
+
+`autoAnimate` is read once: keep the node, then start and stop its animations. Stopping leaves the
+model in its current pose; `playAnimation` starts the clip from its beginning.
 
 ```kotlin
+import io.github.sceneview.node.ModelNode as ModelNodeImpl
+
 @Composable
 fun AnimatedModel() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val model = rememberModelInstance(modelLoader, "models/character.glb")
+    var modelNode by remember { mutableStateOf<ModelNodeImpl?>(null) }
     var isPlaying by remember { mutableStateOf(true) }
+
+    LaunchedEffect(modelNode, isPlaying) {
+        val node = modelNode?.takeIf { !it.isModelDestroyed } ?: return@LaunchedEffect
+        if (isPlaying) {
+            for (index in 0 until node.animationCount) node.playAnimation(index)
+        } else {
+            node.playingAnimations.clear()
+        }
+    }
 
     Column {
         SceneView(modifier = Modifier.weight(1f).fillMaxWidth(), engine = engine, modelLoader = modelLoader) {
-            model?.let { ModelNode(modelInstance = it, autoAnimate = isPlaying) }
+            model?.let { ModelNode(modelInstance = it, autoAnimate = false, apply = { modelNode = this }) }
         }
         Button(onClick = { isPlaying = !isPlaying }) {
-            Text(if (isPlaying) "Pause" else "Play")
+            Text(if (isPlaying) "Stop" else "Play")
         }
     }
 }
@@ -448,9 +469,9 @@ suspend fun shareImages(snapshot: ModelSnapshot): List<Bitmap?> = listOf(
 - **Framing is automatic**: the model's bounding box is fitted whole into the picture, `padding` (default 8 %) of the frame on each side, seen from `yawDegrees`/`pitchDegrees` (default 30°/20°: three-quarter, slightly from above) through a `focalLength` lens (default 40 mm). Nothing to measure.
 - **Transparent background**: an immutable `ARGB_8888` bitmap, premultiplied alpha — composite it on any card.
 - **Explicit failures**: a model that cannot be loaded, an empty or non-finite bounding box, positions quantized with `KHR_mesh_quantization` (gltfio reports their box un-dequantized, ~32767× too large), a fully transparent image or a timeout (the GPU backend executing nothing for 30 s, or an executed frame never reaching the image — a merely slow backend only delays it) give `Failed(reason)` in Compose and `null` from `snapshot()`, logged under the `ModelSnapshot` tag and never cached. A failed cell is not retried until its file, size or options change.
-- **One at a time, at a model load's cost**: requests queue on the main thread (Filament's JNI calls stay there) and render one model at a time, so twenty requests never load together. Each still costs the main thread what loading that model into a scene costs — creating the asset (~130–150 ms) and finalising its textures (up to ~0.5 s in one frame, measured on an arm64 emulator with 2–5 MB GLBs): a grid of textured models drops frames while it fills. Each step waits, suspended and never blocking, for the GPU backend to execute what the previous one queued, so a slow backend (shader compilation on a cold emulator) delays the thumbnails without ever stalling the main thread on a full command stream. Pass the scene's `modelLoader` to `rememberModelSnapshot` to skip building a second loader (~0.6 s, built by the first request in a main-thread turn of its own). The renderer, view, lights and environment are made once and reused.
+- **One at a time, at a model load's cost**: requests queue on the main thread (Filament's JNI calls stay there) and render one model at a time, so twenty requests never load together. Each still costs the main thread what loading that model into a scene costs — creating the asset (~130–150 ms) and finalizing its textures (up to ~0.5 s in one frame, measured on an arm64 emulator with 2–5 MB GLBs): a grid of textured models drops frames while it fills. Each step waits, suspended and never blocking, for the GPU backend to execute what the previous one queued, so a slow backend (shader compilation on a cold emulator) delays the thumbnails without ever stalling the main thread on a full command stream. Pass the scene's `modelLoader` to `rememberModelSnapshot` to skip building a second loader (~0.6 s, built by the first request in a main-thread turn of its own). The renderer, view, lights and environment are made once and reused.
 - **Cache**: results are kept in an LRU of `maxCacheBytes` (default 32 MB, `0` disables it); `cached(...)` reads it without rendering, `clearCache()` empties it. A cache hit costs nothing. An image captured while its textures were still decoding (after a 10 s timeout), or of a model whose glTF could not be read a second time to check its extensions (an `http(s)` URL with `FileCache.enabled = false` — then no remote thumbnail is ever cached — or whose download could not be written to disk; a file changed in between; a warning is logged), is returned but not cached. The cache is keyed by the `fileLocation` string, size and options, not by the file's content: a model replaced at the same location keeps its old thumbnail until `clearCache()` or a new location.
-- **Lifetime**: `rememberModelSnapshot` destroys it with the screen. Created by hand (`ModelSnapshot(engine, context)`), call `destroy()` on the main thread before the engine goes: a render in flight stops at its next step (its model load is cancelled) and it, like every queued request, gets `null` / `Failed`; Filament objects are freed once that render has let go and the GPU is done with them.
+- **Lifetime**: `rememberModelSnapshot` destroys it with the screen. Created by hand (`ModelSnapshot(engine, context)`), call `destroy()` on the main thread before the engine goes: a render in flight stops at its next step (its model load is canceled) and it, like every queued request, gets `null` / `Failed`; Filament objects are freed once that render has let go and the GPU is done with them.
 - Lighting is the SDK's default key + fill and a neutral IBL, so thumbnails match a default `SceneView`. Skinned models are drawn in their bind pose; the first animation frame is not applied.
 - **Tested on arm64 emulators only**: process death observed once on an x86_64 API 30 SwiftShader emulator, undiagnosed.
 - **A shared `modelLoader` must outlive the snapshot**: destroy the snapshot first (`rememberModelSnapshot` declared after `rememberModelLoader`). `modelLoader.clear()` (or `destroy()`) while a thumbnail renders destroys that thumbnail's model too: the render notices before its next call on the model and the request fails (`null`, `ModelThumbnailState.Failed`), no crash; later requests load again. A request made once the loader is destroyed fails the same way; destroying the loader while a request is still reading its file is not covered.
@@ -485,22 +506,36 @@ fun InteractiveModel() {
 ### HDR environment with custom lighting
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.SceneView
+import io.github.sceneview.environment.rememberHDREnvironment
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironment
+import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberMainLightNode
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
+@OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun CustomEnvironment() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
     val model = rememberModelInstance(modelLoader, "models/helmet.glb")
-    val environment = rememberEnvironment(environmentLoader) {
-        environmentLoader.createHDREnvironment("environments/sunset.hdr")!!
-    }
+    val studioLight = rememberEnvironment(environmentLoader) // built in, no file
+    // null while it loads, or if the file is missing
+    val sunset = rememberHDREnvironment(environmentLoader, "environments/sunset.hdr")
 
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine, modelLoader = modelLoader,
-        environment = environment,
-        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f },
-        cameraManipulator = rememberCameraManipulator()
+        environmentLoader = environmentLoader,
+        environment = sunset ?: studioLight,
+        mainLightNode = rememberMainLightNode(engine) { intensity = 20_000f }
     ) {
         model?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }
     }
@@ -509,26 +544,34 @@ fun CustomEnvironment() {
 
 ### Post-processing effects (bloom, DoF, SSAO)
 
+SSAO and a light bloom (0.1) are on by default. Change the options after `SceneView`, not when you
+create the view: its `renderQuality` preset writes bloom and SSAO again when the scene starts.
+
 ```kotlin
 @Composable
 fun PostProcessingScene() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
+    val view = rememberView(engine)
+    val invalidator = rememberRenderInvalidator()
     val model = rememberModelInstance(modelLoader, "models/helmet.glb")
+    var bloom by remember { mutableFloatStateOf(0.3f) }
 
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine, modelLoader = modelLoader,
-        cameraManipulator = rememberCameraManipulator(),
-        view = rememberView(engine) {
-            engine.createView().apply {
-                bloomOptions = bloomOptions.apply { enabled = true; strength = 0.3f }
-                depthOfFieldOptions = depthOfFieldOptions.apply { enabled = true; cocScale = 4f }
-                ambientOcclusionOptions = ambientOcclusionOptions.apply { enabled = true }
-            }
+    Column {
+        SceneView(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            engine = engine, modelLoader = modelLoader,
+            view = view, renderInvalidator = invalidator
+        ) {
+            model?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }
         }
-    ) {
-        model?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }
+        Slider(value = bloom, onValueChange = { bloom = it })
+    }
+
+    LaunchedEffect(view, bloom) {
+        view.bloomOptions = view.bloomOptions.apply { enabled = true; strength = bloom }
+        view.depthOfFieldOptions = view.depthOfFieldOptions.apply { enabled = true; cocScale = 4f }
+        invalidator.requestRender() // a write on a Filament object does not draw by itself
     }
 }
 ```
@@ -536,7 +579,7 @@ fun PostProcessingScene() {
 ### Lines, paths, and curves
 
 Draw strokes with `TubeNode`, not `LineNode` / `PathNode`: those use `PrimitiveType.LINES`, which
-every mobile backend rasterises at one device pixel with no width control — invisible on a phone.
+every mobile backend rasterizes at one device pixel with no width control — invisible on a phone.
 
 ```kotlin
 import kotlin.math.PI
@@ -575,7 +618,7 @@ fun LinesAndPaths() {
 }
 ```
 
-Sampling a path by **arc length** (for a marker travelling it, or for dashes) rather than by
+Sampling a path by **arc length** (for a marker traveling it, or for dashes) rather than by
 sample index keeps the motion at constant speed: walk the cumulative segment lengths, do not index
 into the sample list — spline samples are evenly spaced in parameter, not in distance.
 
@@ -609,18 +652,22 @@ fun ARImageTracking(coverBitmap: Bitmap) {
         engine = engine, modelLoader = modelLoader,
         sessionConfiguration = { session, config ->
             config.augmentedImageDatabase = AugmentedImageDatabase(session).also { db ->
-                db.addImage("cover", coverBitmap)
+                // The printed width in meters. Without it, ARCore takes longer and estimates the size.
+                db.addImage("cover", coverBitmap, 0.2f)
             }
         },
-        onSessionUpdated = { _, frame ->
-            detectedImages = frame.getUpdatedTrackables(AugmentedImage::class.java)
+        onSessionUpdated = { session, _ ->
+            // All of them: frame.getUpdatedTrackables() has only those that changed in this frame.
+            detectedImages = session.getAllTrackables(AugmentedImage::class.java)
                 .filter { it.trackingState == TrackingState.TRACKING }
         }
     ) {
         detectedImages.forEach { image ->
-            AugmentedImageNode(augmentedImage = image) {
-                rememberModelInstance(modelLoader, "models/drone.glb")?.let {
-                    ModelNode(modelInstance = it, scaleToUnits = 0.2f)
+            key(image) {
+                AugmentedImageNode(augmentedImage = image) {
+                    rememberModelInstance(modelLoader, "models/drone.glb")?.let {
+                        ModelNode(modelInstance = it, scaleToUnits = 0.2f)
+                    }
                 }
             }
         }
@@ -646,9 +693,7 @@ fun ARFaceTracking() {
         // stays on the default BACK camera until sessionCameraConfig selects a FRONT config.
         // Without ::frontCameraConfig, AugmentedFaceMode.MESH3D yields no faces and no mesh.
         sessionCameraConfig = ::frontCameraConfig,
-        sessionConfiguration = { _, config ->
-            config.augmentedFaceMode = Config.AugmentedFaceMode.MESH3D
-        },
+        augmentedFaceMode = Config.AugmentedFaceMode.MESH3D,
         onSessionUpdated = { session, _ ->
             trackedFaces = session.getAllTrackables(AugmentedFace::class.java)
                 .filter { it.trackingState == TrackingState.TRACKING }
@@ -656,6 +701,44 @@ fun ARFaceTracking() {
     ) {
         trackedFaces.forEach { face ->
             AugmentedFaceNode(augmentedFace = face, meshMaterialInstance = faceMaterial)
+        }
+    }
+}
+```
+
+Glasses or a hat: a `Node` at the pose of the face. Its origin is behind the nose, between the cheek
+bones; +Y goes to the top of the head and +Z out of the nose, in meters.
+
+```kotlin
+import com.google.ar.core.Pose
+import io.github.sceneview.ar.arcore.position
+import io.github.sceneview.ar.arcore.rotation
+
+@Composable
+fun ARGlasses() {
+    val engine = rememberEngine()
+    val modelLoader = rememberModelLoader(engine)
+    val glasses = rememberModelInstance(modelLoader, "models/glasses.glb")
+    var face by remember { mutableStateOf<Pose?>(null) }
+
+    ARSceneView(
+        engine = engine,
+        modelLoader = modelLoader,
+        sessionFeatures = setOf(Session.Feature.FRONT_CAMERA),
+        sessionCameraConfig = ::frontCameraConfig,
+        augmentedFaceMode = Config.AugmentedFaceMode.MESH3D,
+        onSessionUpdated = { session, _ ->
+            face = session.getAllTrackables(AugmentedFace::class.java)
+                .firstOrNull { it.trackingState == TrackingState.TRACKING }
+                ?.centerPose // or getRegionPose(AugmentedFace.RegionType.NOSE_TIP)
+        }
+    ) {
+        face?.let { pose ->
+            Node(position = pose.position, rotation = pose.rotation) {
+                glasses?.let {
+                    ModelNode(modelInstance = it, scaleToUnits = 0.15f, position = Position(z = 0.05f))
+                }
+            }
         }
     }
 }
@@ -781,7 +864,7 @@ fun Plane.area(): Float {
 
 @Composable
 fun FloorArea() {
-    var squareMetres by remember { mutableFloatStateOf(0f) }
+    var squareMeters by remember { mutableFloatStateOf(0f) }
 
     Box(Modifier.fillMaxSize()) {
         ARSceneView(
@@ -793,11 +876,11 @@ fun FloorArea() {
                 }
                 // The floor is the lowest level surface; a table or a bed sits higher.
                 val floorY = level.minOfOrNull { it.centerPose.ty() } ?: 0f
-                squareMetres = level.filter { it.centerPose.ty() < floorY + 0.2f }
+                squareMeters = level.filter { it.centerPose.ty() < floorY + 0.2f }
                     .sumOf { it.area().toDouble() }.toFloat()
             }
         )
-        Text("%.1f m² of floor seen".format(squareMetres), Modifier.align(Alignment.BottomCenter))
+        Text("%.1f m² of floor seen".format(squareMeters), Modifier.align(Alignment.BottomCenter))
     }
 }
 ```
@@ -812,7 +895,7 @@ and it over-reads on large or open spaces (#4328).
 ### Draw a room's outline from a scan
 
 The same `Plane.polygon`, moved to the ground with `centerPose`, is the floor's outline in
-metres: draw it, or hand the corners to whatever makes the listing. No plan file (PDF, SVG, DXF)
+meters: draw it, or hand the corners to whatever makes the listing. No plan file (PDF, SVG, DXF)
 is exported by the SDK or the demo — the demo exports `.rrd`, `.glb` and `.ply`.
 
 ```kotlin
@@ -824,7 +907,7 @@ import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.polygon
 
-/** The corners of one floor patch on the ground, in metres: x across, y deep. */
+/** The corners of one floor patch on the ground, in meters: x across, y deep. */
 fun Plane.outline(): List<Offset> {
     val local = polygon
     return List(local.limit() / 2) { i ->
@@ -856,14 +939,14 @@ fun RoomOutline() {
             if (outline.size < 3) return@Canvas
             val left = outline.minOf { it.x }
             val top = outline.minOf { it.y }
-            val pixelsPerMetre = minOf(
+            val pixelsPerMeter = minOf(
                 size.width / (outline.maxOf { it.x } - left),
                 size.height / (outline.maxOf { it.y } - top)
             )
             val path = Path()
             outline.forEachIndexed { i, corner ->
-                val x = (corner.x - left) * pixelsPerMetre
-                val y = (corner.y - top) * pixelsPerMetre
+                val x = (corner.x - left) * pixelsPerMeter
+                val y = (corner.y - top) * pixelsPerMeter
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
             path.close()
@@ -892,16 +975,16 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 
 ### Models & cameras
 
+- `product-page` — Product page. A 3D product that turns as you scroll.
 - `model-viewer` — Model Viewer. Explore a model in 3D or in your room.
-- `animation-physics` — Product animation. Explore a moving product from every angle.
+- `animation-physics` — Animation. Play, pause, scrub and blend two clips on the Phoenix.
 - `camera-path` — Camera paths. Play, pause and scrub a cinematic camera move.
 - `camera-gestures` — Camera & object controls. Orbit with inertia, fly to a subject, named views.
 - `picking-collision` — Select objects. Tap objects to select and inspect them.
 - `splat-preview` — Photographic 3D. Explore a photographic capture made of Gaussian splats.
 
-### Materials & scenes
+### Scenes
 
-- `materials` — Materials. Compare metal, glass, fabric and glow.
 - `lighting` — Lighting. Studio light, daylight, reflections, fog and shading.
 - `contact-shadow-preview` — Contact shadows. Compare objects with and without a contact shadow.
 - `custom-geometry` — Custom geometry. A knot generated vertex by vertex.
@@ -914,6 +997,7 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 
 - `matter` — Matter. Six surfaces. Touch, press and explore their character.
 - `cosmos` — Cosmos. Watch a galaxy, a star and particle storms glow.
+- `meshy-voyage` — Meshy Voyage. From orbit to your floor, with Meshy models at real scale.
 - `rolling-balls` — Rolling balls. Tilt a wooden board and send the balls rolling.
 - `finger-drawing` — Draw in 3D. Paint in the air, then walk around it.
 
@@ -1035,7 +1119,7 @@ fun DemoScaffold(
 
 **Bottom overlays go in the slot, never in `scene` at a bare `Alignment.BottomCenter` ([#2779](https://github.com/sceneview/sceneview/issues/2779)).** The FAB is scaffold chrome and its very existence depends on `controls`, so a demo placing its own bottom-center overlay cannot know whether — or by how much — it must get out of the way. Pixel 9 device QA found demos rendering status text straight under the FAB, words masked. The slot's receiver carries the one number that fixes it:
 
-```kotlin
+```kotlin notest the demo app's own scaffold, not a library API
 DemoScaffold(
     title = stringResource(R.string.demo_my_title),
     onBack = onBack,
@@ -1060,7 +1144,7 @@ DemoScaffold(
 
 `settingsFabReservedSpace` resolves to the **measured** width of the Settings cluster, floored at `SETTINGS_FAB_RESERVED_SPACE` (104 dp), when the demo passes `controls`, and to `0.dp` when it does not. It is measured rather than assumed because the widest thing in that corner is the peek chip, and a chip is text — its width follows the font scale, the locale and the demo's own `peekHeader` — computed once, scaffold-side, from the same condition that composes the FAB. A demo whose `controls` is itself conditional (`controls = if (DemoSettings.qaMode) { … } else null`) therefore gets the correct inset with no duplicated condition to drift.
 
-**Picker pattern.** The horizontal-scroll FilterChip row in the controls sheet picks between bundled / streamed assets. Used in `OrbitalARDemo`, `ModelViewerDemo`, `AnimationPhysicsDemo`, `MaterialsDemo`:
+**Picker pattern.** The horizontal-scroll FilterChip row in the controls sheet picks between bundled / streamed assets. Used in `OrbitalARDemo`, `ModelViewerDemo`, `AnimationPhysicsDemo`:
 
 ```kotlin notest demo-app pattern — SampleAssets/selectedSlug live in the demo app (samples/android-demo), not the SDK
 controls = {

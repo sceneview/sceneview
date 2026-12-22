@@ -360,4 +360,21 @@ class CameraRigTest {
             )
         }
     }
+
+    // ── Move mode ─────────────────────────────────────────────────────────────
+
+    @Test
+    fun `a drag on the stage is left where the finger put it`() {
+        val spot = Position(0.6f, 0.02f, -0.9f)
+        assertEquals(spot, CameraRig.onStage(spot))
+    }
+
+    @Test
+    fun `a drag to the horizon stops at the edge of the stage and keeps its height`() {
+        val spot = CameraRig.onStage(Position(-30f, 0.02f, -40f))
+
+        assertEquals(-0.6f * CameraRig.MAX_MOVE_RADIUS, spot.x, tolerance)
+        assertEquals(0.02f, spot.y, tolerance)
+        assertEquals(-0.8f * CameraRig.MAX_MOVE_RADIUS, spot.z, tolerance)
+    }
 }

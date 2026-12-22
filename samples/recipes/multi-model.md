@@ -2,14 +2,26 @@
 
 **Intent:** "Display multiple 3D models in a single scene with different positions"
 
+**Prompt:** "Create a Jetpack Compose 3D scene that loads three GLB models and arranges them at different positions and scales under studio lighting."
+
+**Demo:** `model-viewer`
+
 ## Android (Kotlin + Jetpack Compose)
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
 @Composable
 fun MultiModelScene() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
 
     val chair = rememberModelInstance(modelLoader, "models/chair.glb")
     val table = rememberModelInstance(modelLoader, "models/table.glb")
@@ -19,32 +31,15 @@ fun MultiModelScene() {
         modifier = Modifier.fillMaxSize(),
         engine = engine,
         modelLoader = modelLoader,
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/studio_2k.hdr")
-                ?: createEnvironment(environmentLoader)
-        },
-        cameraManipulator = rememberCameraManipulator()
     ) {
         chair?.let {
-            ModelNode(
-                modelInstance = it,
-                scaleToUnits = 0.8f,
-                position = Position(x = -0.5f)
-            )
+            ModelNode(modelInstance = it, scaleToUnits = 0.8f, position = Position(x = -0.5f))
         }
         table?.let {
-            ModelNode(
-                modelInstance = it,
-                scaleToUnits = 1.0f,
-                position = Position(x = 0f, y = 0f, z = 0f)
-            )
+            ModelNode(modelInstance = it, scaleToUnits = 1.0f, position = Position(x = 0f))
         }
         lamp?.let {
-            ModelNode(
-                modelInstance = it,
-                scaleToUnits = 0.6f,
-                position = Position(x = 0.5f, y = 0.5f)
-            )
+            ModelNode(modelInstance = it, scaleToUnits = 0.6f, position = Position(x = 0.5f, y = 0.5f))
         }
     }
 }
@@ -76,21 +71,24 @@ SceneView { root in
 }
 ```
 
-## Web (sceneview.js)
+## Web (`sceneview-web`)
 
 ```html
-<canvas id="canvas" style="width:100%;height:100vh"></canvas>
-<script src="https://sceneview.dev/js/filament/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.18.0/sceneview-web.js"></script>
+<canvas id="viewer" style="width:100%;height:100vh;display:block"></canvas>
+<script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.82.1/sceneview-web.js"></script>
 <script>
-  // Load several models into one viewer sequentially
-  sceneview.createViewer("canvas").then(function (sv) {
-    sv.loadModel("models/table.glb")
-      .then(function () { return sv.loadModel("models/chair.glb"); })
-      .then(function () { sv.fitToModels(); });
-  });
+  sceneview.createViewer("viewer").then(async (viewer) => {
+    const table = await viewer.addModelNode("models/table.glb");
+    const chair = await viewer.addModelNode("models/chair.glb");
+    table.setPosition(0.5, 0, 0);
+    chair.setPosition(-0.5, 0, 0);
+    viewer.fitToModels();
+  }).catch(console.error);
 </script>
 ```
+
+`viewer.loadModel(url)` suits a single model: it takes no position, and centers what it loads.
 
 ## Key Points
 

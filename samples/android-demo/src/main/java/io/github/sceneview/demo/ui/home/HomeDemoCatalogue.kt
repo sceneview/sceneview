@@ -16,7 +16,7 @@ internal fun homeDemoCatalogue(listed: List<DemoEntry>): HomeDemoCatalogue {
     val generator = listed.firstOrNull { !it.isArDemo && it.generates3d() }
     return HomeDemoCatalogue(
         totalCount = listed.size,
-        demos = listOfNotNull(byId["cosmos"], byId["materials"], physics, generator, byId["lighting"])
+        demos = listOfNotNull(byId["cosmos"], byId["product-page"], physics, generator, byId["lighting"])
             .distinctBy { it.id },
     )
 }
@@ -24,10 +24,3 @@ internal fun homeDemoCatalogue(listed: List<DemoEntry>): HomeDemoCatalogue {
 internal fun DemoEntry.generates3d(): Boolean = tags.any {
     it in setOf("text-to-3d", "image-to-3d", "photo-to-3d")
 }
-
-/** Both the navigation bar and the rail follow this one sheet rule. */
-internal fun homeBottomChromeVisible(
-    homeVisible: Boolean,
-    viewerSheetOpen: Boolean,
-    settingsSheetOpen: Boolean,
-): Boolean = !homeVisible || (!viewerSheetOpen && !settingsSheetOpen)

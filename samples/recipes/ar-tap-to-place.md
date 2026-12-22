@@ -1,34 +1,48 @@
-# Recipe: AR Tap-to-Place
+# Recipe: AR Placement (automatic)
 
-**Intent:** "Place a 3D model on a real surface when the user taps"
+**Intent:** "Place a 3D model on a real surface at its real size, without a tap"
+
+**Prompt:** "Build an Android AR screen in Jetpack Compose that detects a real surface and places a 3D GLB model at real size so the user can move and rotate it."
+
+**Demo:** `ar-placement`
 
 ## Android (Kotlin + Jetpack Compose)
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.ar.AutoPlacementModel
+import io.github.sceneview.ar.AutoPlacementScene
+import io.github.sceneview.ar.PlacementSize
+import io.github.sceneview.ar.rememberAutoPlacementState
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
 @Composable
-fun ARTapToPlace() {
-    var anchor by remember { mutableStateOf<Anchor?>(null) }
+fun ARPlacement() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val model = rememberModelInstance(modelLoader, "models/chair.glb")
+    val state = rememberAutoPlacementState()
 
-    ARSceneView(
+    // Detects a real surface, shows onboarding coaching, and places the model
+    // at its authored size in meters with drag, twist-rotate, and pinch gestures.
+    AutoPlacementScene(
+        assetReady = model != null,
         modifier = Modifier.fillMaxSize(),
+        state = state,
         engine = engine,
         modelLoader = modelLoader,
-        planeRenderer = true,
-        onSessionUpdated = { _, frame ->
-            if (anchor == null) {
-                anchor = frame.getUpdatedPlanes()
-                    .firstOrNull { it.type == Plane.Type.HORIZONTAL_UPWARD_FACING }
-                    ?.let { plane -> plane.createAnchorOrNull(plane.centerPose) }
-            }
-        }
-    ) {
-        anchor?.let { a ->
-            AnchorNode(anchor = a) {
-                model?.let { ModelNode(modelInstance = it, scaleToUnits = 0.5f) }
-            }
+    ) { placement ->
+        model?.let { instance ->
+            AutoPlacementModel(
+                placement = placement,
+                state = state,
+                modelInstance = instance,
+                size = PlacementSize.RealWorld,
+            )
         }
     }
 }
@@ -62,8 +76,8 @@ struct ARTapToPlace: View {
 
 | Concept | Android | iOS |
 |---|---|---|
-| AR container | `ARSceneView { }` | `ARSceneView { }` |
-| Plane detection | `planeRenderer = true` | `planeDetection: .horizontal` |
-| Anchor | `AnchorNode(anchor = a) { }` | `AnchorNode.world(position:)` |
-| Hit testing | `onSessionUpdated` + frame planes | `onTapOnPlane` callback |
+| Placement container | `AutoPlacementScene`. For one object per tap, `ARSceneView`: see [tap to place](https://sceneview.dev/docs/recipes/tap-to-place-ar-compose/) | `ARSceneView { }` |
+| Real-world sizing | `AutoPlacementModel(..., size = PlacementSize.RealWorld)` | Authored `.usdz` meters |
+| Coaching & gestures | Built into `AutoPlacementScene` / `AutoPlacementModel` | `onTapOnPlane` callback |
+| Custom manual AR | `ARSceneView { }` + `AnchorNode(anchor = a) { }` | `AnchorNode.world(position:)` |
 | AR framework | ARCore | ARKit |

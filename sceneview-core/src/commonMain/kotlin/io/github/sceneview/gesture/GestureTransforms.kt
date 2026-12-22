@@ -21,6 +21,10 @@ import io.github.sceneview.math.Scale
  * @param sensitivity Damping factor in [0..1]. 0 = no effect, 1 = full gesture applied.
  * @param range Allowed range for each scale component.
  * @return New scale if within range, or null if the result would be out of range.
+ *
+ * No `ReplaceWith`: Android's internal `evaluateScaleEdit` is not a public core API and
+ * reports bound rejection as well as a scale. It cannot replace this nullable result across
+ * platforms; callers that need this exact calculation can keep using this function.
  */
 @Deprecated(
     "Unused internally since #3739 — scale clamping now lives in the Android " +

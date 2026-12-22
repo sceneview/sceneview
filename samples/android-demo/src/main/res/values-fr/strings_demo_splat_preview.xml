@@ -9,5 +9,6 @@
     <string name="demo_splat_preview_points_hint">Gagner moins de points est la façon dont une grande capture maintient une fréquence d\'images stable sur un téléphone plus ancien. Le dossier contient toujours chacun d’entre eux.</string>
     <string name="demo_splat_preview_file">raccoon_family.spz · %1$s · ouvert dans %2$d ms. Capture par Niantic Labs (démos SPZ, MIT), recadrée jusqu\'au moignon pour cette démo.</string>
     <string name="demo_splat_preview_file_loading">Ouverture de raccoon_family.spz…</string>
-    <string name="demo_splat_preview_peek">Capture téléphonique · Points %1$s · %2$s</string>
+    <string name="demo_splat_preview_peek">Capture mobile · %1$s points · %2$s</string>
+    <string name="demo_splat_preview_megabytes">%1$.1f Mo</string>
 </resources>

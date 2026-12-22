@@ -10,95 +10,28 @@ import io.github.sceneview.camera.CameraPose
 import io.github.sceneview.camera.CameraTimeline
 import io.github.sceneview.math.Position
 import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.atan2
+import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
-import kotlin.math.sqrt
 
-/** An elliptical river bend around a mesa. World units are metres. */
-internal class CanyonTerrain(private val seed: Int = 1729) {
-    fun height(x: Float, z: Float): Float {
-        val stretchedZ = z / Z_STRETCH
-        val angle = atan2(stretchedZ, x)
-        val radius = sqrt(x * x + stretchedZ * stretchedZ)
-        val erosion = noise(x * 0.24f, z * 0.24f)
-        val grain = noise(x * 0.9f, z * 0.9f)
-        val distance = radius - riverRadius(angle) + erosion * 0.85f
-        val wall = canyonSmoothstep(2.4f, 6.4f, abs(distance))
-        val shelves = 0.55f * canyonSmoothstep(3.1f, 3.8f, abs(distance)) +
-            0.7f * canyonSmoothstep(5f, 5.55f, abs(distance))
-        val rim = if (distance < 0f) 6.7f else 8.3f
-        val relief = 2.4f * noise(x * 0.13f, z * 0.13f) + 1.15f * erosion + 0.48f * grain
-        return 0.23f * erosion + 0.12f * grain + wall * (rim + relief) + shelves
-    }
-
-    /** Height of the actual triangle being drawn, with the same diagonal as the index buffer. */
-    fun surfaceHeight(x: Float, z: Float): Float {
-        val column = floor((x + EXTENT) / STEP).toInt().coerceIn(0, CELLS - 1)
-        val row = floor((z + EXTENT) / STEP).toInt().coerceIn(0, CELLS - 1)
-        val x0 = coordinate(column)
-        val z0 = coordinate(row)
-        val u = ((x - x0) / STEP).coerceIn(0f, 1f)
-        val v = ((z - z0) / STEP).coerceIn(0f, 1f)
-        val b = height(x0 + STEP, z0)
-        val c = height(x0, z0 + STEP)
-        return if (u + v <= 1f) {
-            (1f - u - v) * height(x0, z0) + u * b + v * c
-        } else {
-            (u + v - 1f) * height(x0 + STEP, z0 + STEP) + (1f - v) * b + (1f - u) * c
-        }
-    }
-
-    private fun noise(x: Float, z: Float): Float {
-        val i = floor(x).toInt()
-        val j = floor(z).toInt()
-        val u = canyonSmoothstep(0f, 1f, x - i)
-        val v = canyonSmoothstep(0f, 1f, z - j)
-        return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v)
-    }
-
-    private fun hash(x: Int, z: Int): Float {
-        var bits = seed xor (x * 0x1f123bb5) xor (z * 0x5f356495)
-        bits = (bits xor (bits ushr 16)) * 0x045d9f3b
-        bits = (bits xor (bits ushr 16)) * 0x045d9f3b
-        return ((bits xor (bits ushr 16)) ushr 8) / 8388608f - 1f
-    }
-
-    companion object {
-        const val CELLS = 128
-        const val TRIANGLE_COUNT = CELLS * CELLS * 2
-        private const val EXTENT = 46f
-        private const val STEP = 2f * EXTENT / CELLS
-        private const val Z_STRETCH = 0.76f
-
-        fun coordinate(index: Int) = -EXTENT + index * STEP
-
-        private fun riverRadius(angle: Float) =
-            23f + 3.8f * sin(2f * angle + 0.3f) + 2.15f * sin(3f * angle - 0.4f)
-
-        fun riverPoint(angle: Float, offset: Float): Position {
-            val radius = riverRadius(angle) + offset
-            return Position(radius * cos(angle), 0f, Z_STRETCH * radius * sin(angle))
-        }
-    }
-}
-
-/** A cyclic Catmull–Rom spline shared by the aircraft, the chase camera and the drawn route. */
-internal class CanyonFlight(terrain: CanyonTerrain) : CameraTimeline {
-    override val durationSeconds = 12f
+/**
+ * Twelve keyframes, one a second, joined by a cyclic Catmull–Rom spline: skim the river, dive under
+ * the arches, shoot up over the rim, roll, and drop back in. The drone, the chase camera, the gates
+ * and the drawn route all read this one timeline.
+ */
+internal class CanyonFlight : CameraTimeline {
+    override val durationSeconds = CANYON_KEYFRAMES.toFloat()
     override val loop = true
 
-    // Radial offsets weave across the bed. The high beats crest above the inner rim, then dive.
+    // Metres from the middle of the river, then metres over the water.
     private val beats = listOf(
-        -0.9f to 1.45f, 0.9f to 1.15f, 0.6f to 1.05f, -1.05f to 1.4f,
-        0.85f to 1.2f, 0.9f to 1.1f, -0.95f to 1.65f, -0.45f to 5.5f,
-        -0.8f to 10.8f, 0.5f to 6.2f, 0.8f to 1.5f, -0.6f to 1.15f,
+        -0.5f to 0.95f, 0.5f to 1.0f, 0.6f to 1.6f, -0.6f to 3.2f,
+        0.3f to 1.3f, 0.6f to 1.0f, -0.5f to 4.2f, -0.2f to 11.2f,
+        0.6f to 14.6f, 0.4f to 7.4f, 0.8f to 1.1f, -0.2f to 0.9f,
     )
-    val keyframes = beats.mapIndexed { index, (offset, clearance) ->
-        val point = CanyonTerrain.riverPoint(-0.65f + (2 * PI * index / beats.size).toFloat(), offset)
-        Position(point.x, terrain.height(point.x, point.z) + clearance, point.z)
+    val keyframes = beats.mapIndexed { index, (offset, height) ->
+        CanyonTerrain.riverPoint(CanyonTerrain.turn(index.toFloat()), offset, height)
     }
     val keyframeSeconds = durationSeconds / keyframes.size
 
@@ -115,30 +48,43 @@ internal class CanyonFlight(terrain: CanyonTerrain) : CameraTimeline {
             (b * 3f - c * 3f + d - a) * t) * t) * (0.5f * t)
     }
 
+    /** The unit direction of travel. */
+    fun directionAt(seconds: Float): Position =
+        normalize(positionAt(seconds + TANGENT_WINDOW) - positionAt(seconds - TANGENT_WINDOW))
+
     override fun poseAt(seconds: Float): CameraPose = sample(seconds).camera
 
     fun sample(seconds: Float): CanyonFlightFrame {
         val time = wrap(seconds)
         val position = positionAt(time)
-        // Symmetric time windows smooth the acceleration at each keyframe without any frame history.
-        val before = positionAt(time - 0.18f)
-        val after = positionAt(time + 0.18f)
-        val direction = normalize(after - before)
-        val horizontal = normalize(Position(direction.x, 0f, direction.z))
-        val right = cross(horizontal, UP)
-        val acceleration = dot((after - position) - (position - before), right) / (0.18f * 0.18f)
-        val bank = (acceleration * 0.018f).coerceIn(-0.31f, 0.31f)
-        val eye = position - horizontal * 1.65f + UP * 0.74f
-        val lookAhead = positionAt(time + 0.065f) - position
-        val target = position + lookAhead * 0.45f + UP * 0.13f
-        val camera = CameraPose.lookingAt(eye, target, bankedUp(normalize(target - eye), bank))
+        val direction = directionAt(time)
+        val bank = bankAt(time)
+        // The camera flies the same line a moment later, so it clears whatever the drone clears,
+        // and it falls behind as the drone accelerates.
+        val eye = positionAt(time - CHASE_SECONDS) + UP * CHASE_HEIGHT
+        val target = positionAt(time + 0.16f) + UP * 0.46f
+        val camera = CameraPose.lookingAt(eye, target, bankedUp(normalize(target - eye), bankAt(time - 0.06f, 0.36f) * 0.7f))
         val drone = CameraPose.lookingAt(
-            position, position + direction - UP * 0.10f, bankedUp(direction, bank * 1.65f),
+            position, position + direction - UP * 0.16f, bankedUp(direction, bank + rollAt(time)),
         )
-        val speed = length(after - before) / 0.36f
-        val focalLength = 21.5 - 2.5 * canyonSmoothstep(7f, 16f, speed)
+        val speed = length(positionAt(time + 0.18f) - positionAt(time - 0.18f)) / 0.36f
+        val focalLength = 17.5 - 3.5 * canyonSmoothstep(10f, 19f, speed)
         return CanyonFlightFrame(camera, drone, focalLength, bank)
     }
+
+    /** The lean of a coordinated turn. Symmetric time windows need no frame history. */
+    private fun bankAt(seconds: Float, window: Float = 0.24f): Float {
+        val before = positionAt(seconds - window)
+        val here = positionAt(seconds)
+        val after = positionAt(seconds + window)
+        val travel = after - before
+        val right = cross(normalize(Position(travel.x, 0f, travel.z)), UP)
+        val acceleration = dot((after - here) - (here - before), right) / (window * window)
+        return (atan(acceleration / GRAVITY) * 0.95f).coerceIn(-MAX_BANK, MAX_BANK)
+    }
+
+    /** One full barrel roll as the drone hangs over the rim, before it drops back in. */
+    private fun rollAt(time: Float) = 2f * PI.toFloat() * canyonSmoothstep(ROLL_START, ROLL_END, time)
 
     /** Signed travel time to a point on the route, including across the loop seam. */
     fun leadTime(seconds: Float, routeSeconds: Float): Float =
@@ -152,10 +98,20 @@ internal class CanyonFlight(terrain: CanyonTerrain) : CameraTimeline {
         return cross(right, forward) * cos(roll) + right * sin(roll)
     }
 
-    private companion object {
-        val UP = Position(0f, 1f, 0f)
+    companion object {
+        const val ROLL_START = 7.55f
+        const val ROLL_END = 8.65f
+        const val MAX_BANK = 1.05f
+        private const val CHASE_SECONDS = 0.105f
+        private const val CHASE_HEIGHT = 0.36f
+        private const val TANGENT_WINDOW = 0.12f
+        private const val GRAVITY = 9.81f
+        private val UP = Position(0f, 1f, 0f)
     }
 }
+
+/** Radius of the gate drawn round each keyframe: the drone and the camera pass inside it. */
+internal const val CANYON_GATE_RADIUS = 1.15f
 
 internal data class CanyonFlightFrame(
     val camera: CameraPose,
@@ -163,10 +119,3 @@ internal data class CanyonFlightFrame(
     val focalLength: Double,
     val bank: Float,
 )
-
-internal fun canyonSmoothstep(from: Float, to: Float, value: Float): Float {
-    val t = ((value - from) / (to - from)).coerceIn(0f, 1f)
-    return t * t * (3f - 2f * t)
-}
-
-private fun mix(a: Float, b: Float, fraction: Float) = a + (b - a) * fraction

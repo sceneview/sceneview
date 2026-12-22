@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="demo_camera_path_title">Trajets de caméra</string>
-    <string name="demo_camera_path_subtitle">Un vol de drone en vue FPV dans un canyon, le long d’une spline définie par des images clés.</string>
+    <string name="demo_camera_path_subtitle">Suivre un drone dans un canyon, le long d’une spline à images clés</string>
     <string name="camera_path_play">Lire le chemin de la caméra</string>
     <string name="camera_path_pause">Suspendre le parcours de la caméra</string>
     <string name="camera_path_timeline">Chronologie du trajet de la caméra</string>

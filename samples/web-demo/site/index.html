@@ -7,9 +7,10 @@
          sceneview.dev, the site's address (as website-static/assets/theme.js does for the other pages). -->
     <script>if (location.hostname === 'sceneview.github.io' && window.top === window.self) {
       let from = '';
-      try { const referrer = new URL(document.referrer); if (/^(https?|android-app):$/.test(referrer.protocol) && referrer.host && referrer.hostname !== location.hostname) from = referrer.protocol + '//' + referrer.host + '/'; } catch {}
+      let back = false;
+      try { const referrer = new URL(document.referrer); back = referrer.hostname === location.hostname; if (/^(https?|android-app):$/.test(referrer.protocol) && referrer.host && !back) from = referrer.protocol + '//' + referrer.host + '/'; } catch {}
       location.replace('https://sceneview.dev' + location.pathname +
-        (from ? (location.search ? location.search + '&' : '?') + 'sv_from=' + encodeURIComponent(from) : location.search) + location.hash);
+        (from || back ? (location.search ? location.search + '&' : '?') + 'sv_from=' + encodeURIComponent(from) : location.search) + location.hash);
     }</script>
     <!-- GA4, the site's one loader (website-static/assets/analytics.js). Synchronous on
          purpose: it only defines the gtag() shim, the library itself loads async. It is
@@ -749,7 +750,7 @@
                 <svg class="logo-icon" aria-hidden="true" focusable="false"><use href="#i-logo"/></svg>
                 <span class="logo-text">SceneView</span>
             </a>
-            <h1 class="page-title">Web demo <span class="logo-version">v4.79.0</span></h1>
+            <h1 class="page-title">Web demo <span class="logo-version">v4.82.1</span></h1>
             <div class="top-right">
                 <button id="auto-rotate-toggle" class="icon-btn auto-rotate-btn active state" title="Auto-rotate" aria-label="Auto-rotate" aria-pressed="true">
                     <svg class="icon" aria-hidden="true" focusable="false"><use href="#ms-360"/></svg>
@@ -2978,7 +2979,7 @@
       // No-op if version.json is missing (dev mode, no deploy yet, fetch
       // blocked by an ad-blocker, …) — the snackbar just stays hidden.
 
-      var BUILD_VERSION = '4.79.0';
+      var BUILD_VERSION = '4.82.1';
       var VERSION_URL = '/version.json';
       var UPDATE_THROTTLE_MS = 12 * 60 * 60 * 1000;     // 12 hours
       var UPDATE_LAST_CHECK_KEY = 'sceneview.update.lastCheckAt';

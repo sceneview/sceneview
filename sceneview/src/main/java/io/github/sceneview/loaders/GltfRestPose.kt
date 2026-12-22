@@ -30,7 +30,11 @@ internal object GltfRestPose {
      * @param read accessor `index`'s components as floats, normalised when it says so; `null` when
      * its data is not at hand.
      */
-    fun bounds(json: JSONObject, read: (index: Int) -> FloatArray?): FloatArray? {
+    fun bounds(
+        json: JSONObject,
+        read: (index: Int) -> FloatArray?,
+        tips: MutableMap<Int, JointTip>? = null,
+    ): FloatArray? {
         val nodes = json.optJSONArray("nodes") ?: return null
         val meshes = json.optJSONArray("meshes") ?: return null
         val accessors = json.optJSONArray("accessors") ?: return null
@@ -42,7 +46,7 @@ internal object GltfRestPose {
             val item = nodes.optJSONObject(node) ?: continue
             val mesh = meshes.optJSONObject(item.optInt("mesh", -1)) ?: continue
             val skin = skins?.optJSONObject(item.optInt("skin", -1))
-            val jointMatrices = skin?.let { jointMatrices(it, world, read) ?: return null }
+            val jointMatrices = skin?.let { jointMatrices(it, world, read, tips) ?: return null }
             if (jointMatrices != null && jointMatrices.isNotEmpty()) skinned = true
             val primitives = mesh.optJSONArray("primitives") ?: continue
             for (p in 0 until primitives.length()) {
@@ -61,15 +65,45 @@ internal object GltfRestPose {
         return if (skinned) bounds.result() else null
     }
 
-    /** `world(jointⱼ) · inverseBindMatrixⱼ` for each joint of [skin]; `null` when malformed. */
-    private fun jointMatrices(skin: JSONObject, world: WorldTransforms, read: (Int) -> FloatArray?): List<DoubleArray>? {
+    /**
+     * A rotating wing can carry a feather far beyond the last joint. During the existing
+     * skinning pass keep the furthest singly weighted point in each joint's local space.
+     * Blended vertices cannot reliably follow one joint and still use the rest margins.
+     */
+    class JointTip {
+        private var radiusSquared = 0.0
+        private val coordinates = FloatArray(3)
+        val point: FloatArray? get() = coordinates.takeIf { radiusSquared > 0.0 }
+
+        fun include(inverseBind: DoubleArray, vertices: FloatArray, at: Int) {
+            val x = transform(inverseBind, vertices, at, 0)
+            val y = transform(inverseBind, vertices, at, 1)
+            val z = transform(inverseBind, vertices, at, 2)
+            val squared = x * x + y * y + z * z
+            if (squared > radiusSquared && squared.isFinite()) {
+                radiusSquared = squared
+                coordinates[0] = x.toFloat()
+                coordinates[1] = y.toFloat()
+                coordinates[2] = z.toFloat()
+            }
+        }
+    }
+
+    private class Joint(val matrix: DoubleArray, val inverseBind: DoubleArray, val tip: JointTip?)
+
+    private fun jointMatrices(
+        skin: JSONObject,
+        world: WorldTransforms,
+        read: (Int) -> FloatArray?,
+        tips: MutableMap<Int, JointTip>?,
+    ): List<Joint>? {
         val joints = skin.optJSONArray("joints") ?: return emptyList()
         val inverseBinds = skin.optInt("inverseBindMatrices", -1).takeIf { it >= 0 }?.let { read(it) ?: return null }
         if (inverseBinds != null && inverseBinds.size < joints.length() * 16) return null
         return List(joints.length()) { j ->
             val joint = joints.optInt(j, -1).takeIf { it in 0 until world.count } ?: return null
             val inverseBind = inverseBinds?.let { m -> DoubleArray(16) { m[j * 16 + it].toDouble() } } ?: IDENTITY
-            multiply(world[joint], inverseBind)
+            Joint(multiply(world[joint], inverseBind), inverseBind, tips?.getOrPut(joint) { JointTip() })
         }
     }
 
@@ -81,7 +115,7 @@ internal object GltfRestPose {
     private fun addSkinned(
         attributes: JSONObject,
         position: Int,
-        jointMatrices: List<DoubleArray>,
+        jointMatrices: List<Joint>,
         accessors: JSONArray,
         read: (Int) -> FloatArray?,
         bounds: Bounds,
@@ -98,25 +132,28 @@ internal object GltfRestPose {
         if (!readable) {
             // Every vertex lies in the box, and is moved by a weighted mean of these matrices.
             val box = extent(accessors.optJSONObject(position), position, read) ?: return false
-            jointMatrices.forEach { bounds.addBox(it, box) }
+            jointMatrices.forEach { bounds.addBox(it.matrix, box) }
             return true
         }
         val point = DoubleArray(3)
         for (v in 0 until count) {
             var total = 0.0
+            var singleJoint: Joint? = null
             point.fill(0.0)
             for (influence in influences) {
                 val (joints, weights) = influence!!
                 for (k in 0 until 4) {
                     val weight = weights[v * 4 + k].toDouble()
-                    val matrix = jointMatrices.getOrNull(joints[v * 4 + k].toInt())
-                    if (weight <= 0.0 || matrix == null) continue
+                    val joint = jointMatrices.getOrNull(joints[v * 4 + k].toInt())
+                    if (weight <= 0.0 || joint == null) continue
+                    singleJoint = if (total == 0.0) joint else null
                     total += weight
                     for (axis in 0 until 3) {
-                        point[axis] += weight * transform(matrix, vertices!!, v * 3, axis)
+                        point[axis] += weight * transform(joint.matrix, vertices, v * 3, axis)
                     }
                 }
             }
+            singleJoint?.let { it.tip?.include(it.inverseBind, vertices, v * 3) }
             // Weights are normalised on load; a vertex with none collapses and draws nothing.
             if (total > 0.0) bounds.add(point[0] / total, point[1] / total, point[2] / total)
         }

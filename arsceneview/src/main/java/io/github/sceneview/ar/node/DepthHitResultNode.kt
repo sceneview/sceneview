@@ -5,6 +5,7 @@ import com.google.ar.core.Frame
 import com.google.ar.core.Pose
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
+import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.arcore.DepthHitResult
 import io.github.sceneview.ar.arcore.hitTestDepth
 
@@ -20,7 +21,7 @@ import io.github.sceneview.ar.arcore.hitTestDepth
  * normal — see [DepthHitResult].
  *
  * Requires the [Session] to be configured with a depth mode — [com.google.ar.core.Config.DepthMode.AUTOMATIC]
- * or [com.google.ar.core.Config.DepthMode.RAW_DEPTH_ONLY]. When depth is unavailable (not
+ * or [com.google.ar.core.Config.DepthMode.RAW_DEPTH_ONLY]. When depth is unavailable (off, not
  * supported, not yet computed, camera not tracking, no valid depth at the pixel) the node
  * keeps its last known pose — same fallback contract as [HitResultNode].
  *
@@ -54,7 +55,7 @@ open class DepthHitResultNode(
         yPx: Float,
     ) : this(
         engine = engine,
-        hitTest = { frame -> frame.hitTestDepth(xPx, yPx) },
+        hitTest = { frame -> frame.hitTestDepth(xPx, yPx, session) },
     )
 
     /**
@@ -79,7 +80,10 @@ open class DepthHitResultNode(
     }
 
     override fun update(session: Session, frame: Frame) {
-        if (update && frame.camera.trackingState == TrackingState.TRACKING) {
+        this.session = session // Read by [hitTest].
+        // Off for the app, although ARCore can still be computing it.
+        val depthOff = (session as? ARSession)?.isDepthTurnedOff == true
+        if (update && !depthOff && frame.camera.trackingState == TrackingState.TRACKING) {
             hitTest(frame)?.let { result ->
                 depthHitResult = result
                 // Build a `Pose` whose translation is the depth hit point, orientation is identity

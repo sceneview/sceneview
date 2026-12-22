@@ -20,7 +20,7 @@ code — the demo is the authoritative recipe.
 — `.cameraControls(.orbit)` modifier; native Apple modes (`.none`, `.tilt`, `.dolly`) available on iOS 18+ via `realityViewCameraControls(_:)`, unavailable on visionOS.
 
 ## 4. Auto-rotate turntable
-[`AnimationDemo.swift`](https://github.com/sceneview/sceneview/blob/main/samples/ios-demo/SceneViewDemo/Views/Demos/AnimationDemo.swift)
+[`MultiModelDemo.swift`](https://github.com/sceneview/sceneview/blob/main/samples/ios-demo/SceneViewDemo/Views/Demos/MultiModelDemo.swift)
 — `.autoRotate(speed:)` modifier.
 
 ## 5. Light types
@@ -53,15 +53,15 @@ code — the demo is the authoritative recipe.
 
 ## 12. Lines and paths
 [`LinesPathsDemo.swift`](https://github.com/sceneview/sceneview/blob/main/samples/ios-demo/SceneViewDemo/Views/Demos/LinesPathsDemo.swift)
-— `LineNode` / `PathNode` from `SIMD3<Float>` points.
+— `TubeNode`: solid tubes through `SIMD3<Float>` points, rebuilt in place.
 
 ## 13. Custom mesh
 [`CustomMeshDemo.swift`](https://github.com/sceneview/sceneview/blob/main/samples/ios-demo/SceneViewDemo/Views/Demos/CustomMeshDemo.swift)
-— composing built-in geometry into a custom shape.
+— `MeshNode.fromVertices(positions:normals:uvs:…)`, rebuilt live.
 
 ## 14. Physics
 [`ArDepthColliderScene.swift`](https://github.com/sceneview/sceneview/blob/main/samples/ios-demo/SceneViewDemo/Views/Demos/Scenes/ArDepthColliderScene.swift)
-— `PhysicsNode.dynamic / .static / .kinematic`.
+— `PhysicsNode.dynamic / .static`.
 [`RollingBallsDemo.swift`](https://github.com/sceneview/sceneview/blob/main/samples/ios-demo/SceneViewDemo/Views/Demos/RollingBallsDemo.swift)
 and [`DoublePendulumDemo.swift`](https://github.com/sceneview/sceneview/blob/main/samples/ios-demo/SceneViewDemo/Views/Demos/DoublePendulumDemo.swift)
 — a fixed-step simulation that moves plain entities every frame, for a result that is identical on Android.
@@ -100,7 +100,7 @@ it to `.rrd` ([`RerunShowcaseDemo.swift`](https://github.com/sceneview/sceneview
 
 ## 22. Collision & hit testing
 [`CollisionHitTestDemo.swift`](https://github.com/sceneview/sceneview/blob/main/samples/ios-demo/SceneViewDemo/Views/Demos/CollisionHitTestDemo.swift)
-— ray-casting against geometry shapes, highlight on tap.
+— `.onEntityTapped { entity in }`, highlight on tap.
 
 ## 23. Gesture editing
 [`GestureEditingDemo.swift`](https://github.com/sceneview/sceneview/blob/main/samples/ios-demo/SceneViewDemo/Views/Demos/GestureEditingDemo.swift)
@@ -124,17 +124,17 @@ it to `.rrd` ([`RerunShowcaseDemo.swift`](https://github.com/sceneview/sceneview
 
 ## 28. Debug overlay (live FPS)
 [`DebugOverlayDemo.swift`](https://github.com/sceneview/sceneview/blob/main/samples/ios-demo/SceneViewDemo/Views/Demos/DebugOverlayDemo.swift)
-— RealityKit `Statistics` FPS counter + sphere stress test.
+— a frame counter of its own + sphere stress test.
 
 ## AR recipes (continued)
 
 ## 29. AR image tracking
 [`ARImageTrackingDemo.swift`](https://github.com/sceneview/sceneview/blob/main/samples/ios-demo/SceneViewDemo/Views/Demos/ARImageTrackingDemo.swift)
-— `ARImageTrackingConfiguration` — track printed reference images.
+— `ARSceneView(imageTrackingDatabase:onImageDetected:)` — track printed reference images.
 
 ## 30. Augmented Faces
 [`ARAugmentedFacesDemo.swift`](https://github.com/sceneview/sceneview/blob/main/samples/ios-demo/SceneViewDemo/Views/Demos/ARAugmentedFacesDemo.swift)
-— `AnchorNode.face()` — front-camera face pose tracking.
+— `ARSceneView(faceTracking: true)` — front-camera face tracking.
 
 ## 31. AR depth occlusion
 [`ARDepthOcclusionDemo.swift`](https://github.com/sceneview/sceneview/blob/main/samples/ios-demo/SceneViewDemo/Views/Demos/ARDepthOcclusionDemo.swift)
@@ -142,7 +142,7 @@ it to `.rrd` ([`RerunShowcaseDemo.swift`](https://github.com/sceneview/sceneview
 
 ## 32. AR people occlusion
 [`ARPeopleOcclusionDemo.swift`](https://github.com/sceneview/sceneview/blob/main/samples/ios-demo/SceneViewDemo/Views/Demos/ARPeopleOcclusionDemo.swift)
-— `ARFrameSemantics.personSegmentationWithDepth` — hide AR content behind real people.
+— `ARConfiguration.FrameSemantics.personSegmentationWithDepth` — hide AR content behind real people.
 
 ## 33. AR body tracker
 [`ARBodyTrackerDemo.swift`](https://github.com/sceneview/sceneview/blob/main/samples/ios-demo/SceneViewDemo/Views/Demos/ARBodyTrackerDemo.swift)
@@ -166,4 +166,4 @@ catalog's download method throws `renderNotSupported`.
 Android (`sceneview` skill) and Web (`sceneview-web` skill) expose the same
 node concepts but with platform-idiomatic shapes. **Don't copy-paste between
 platforms.** The Android↔Apple mapping table is in
-[`docs/docs/cheatsheet-ios.md`](https://github.com/sceneview/sceneview/blob/main/docs/docs/cheatsheet-ios.md).
+[`cheatsheet-ios.md` at the last release](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md).

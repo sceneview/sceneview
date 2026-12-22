@@ -64,16 +64,20 @@ The probe measures, per frame. The harness then takes a screenshot and grades.
 | `REPLAYED` | frames the recording advanced | ≥ 5 | playback not consumed |
 | `SCENE_BRIGHTNESS` | mean Rec.709 luma of the screen centre | ≥ 0.08 | dark render |
 | `PLANE` | frame of the first tracked plane | ≤ 300 | plane detection broken |
-| `ANCHOR` | anchors in `TRACKING` | ≥ 1 | placement broken |
+| `ANCHOR` | anchors in `TRACKING`, including estimated placements | ≥ 1 | placement broken |
 | `MODEL_COVERAGE` | screen share of the visible models' projected bounds | 0.2 % – 85 % | model hidden, culled or off screen; model giant (camera inside it) |
-| `MODEL_BRIGHTNESS` | mean luma of the area the models cover | ≥ 0.05 | black model |
+| `MODEL_DRAWN` | on a held camera image: share of the model's bounds that changes when the model is hidden, and the luma of those pixels | ≥ 3 %, luma ≥ 0.05 | model tracked but not drawn; black model |
 
 Each demo gets the checks it can pass (`ARReplayHarnessTest.CHECKS`):
 
-- **placement demos**: every check. They place the model on the first good plane with no
-  tap (`FeaturePlacementScene`): `ar-cloud-anchor`, `ar-depth-occlusion`,
-  `ar-people-occlusion`, `ar-image-stabilization`. `ar-pool` gets every check but the
-  model ones: its pool is procedural geometry, not a `ModelNode`.
+- `ar-placement`, `ar-depth-occlusion`, `ar-people-occlusion` and `ar-image-stabilization`
+  get every check. Both occlusion demos wait for a detected surface. AR Placement and
+  stabilization can use an estimated floor after 600 ms of tracked search.
+- `ar-pool` and `ar-splat-room` get the frame, scene brightness, plane and anchor checks.
+  Both use custom geometry, so they skip the two model checks. Pool waits for a detected
+  horizontal plane before placing.
+- `ar-cloud-anchor` gets the plane, frame and scene brightness checks. CI lacks the Cloud
+  API key, so replay cannot verify hosting. A configured build waits for a detected surface.
 - Labs demos are opened for the sweep (in-memory Labs store, nothing persisted).
 - **plane demos**: frames, brightness and plane. These are `ar-plane-node`,
   `ar-surfaces` and `ar-measure`.
@@ -87,7 +91,16 @@ The arithmetic (projection, coverage, luminance, verdict) is in `ARReplayMetrics
 reusable by any app that provides its own probe.
 
 Coverage is the projected **bounding box**, an upper bound and not a pixel mask. A model
-inside its box but transparent still counts as covering.
+inside its box but transparent still counts as covering. `MODEL_DRAWN` is the pixel proof.
+
+The harness freezes the camera image once several frames in a row must show the model (five with occlusion). It hides
+the model and takes a picture, shows it again and takes another
+(`<demo>-attempt1-without-model.png` and `-with-model.png`), then lets the recording go on. When
+it cannot compare, the summary says `not graded` and why: the model stayed off screen, under a
+card or in sight too briefly; or, in the two occlusion demos, ARCore's own depth or a person is
+in front of it; or the camera image moved. ARCore estimates depth from motion, so the CI emulator,
+which replays a few frames a second, can measure a whole room at about 1 m and hide a model
+placed at 2 m. A phone replaying the same clip shows it.
 
 ### Verdicts
 
@@ -144,7 +157,7 @@ A corpus clip's entry is keyed `<demo>@<clip>`:
       "verdict": "failed", "replayedFrames": 212,
       "metrics": { "firstPlaneFrame": 41, "trackedAnchors": 1, "visibleModels": 0,
                    "coverage": null, "cameraInsideModel": false,
-                   "sceneLuminance": 0.41, "modelLuminance": null },
+                   "sceneLuminance": 0.41 },
       "checks": [
         { "check": "MODEL_COVERAGE", "passed": false,
           "measured": "no visible model", "expected": "0.0020..0.8500 of the screen" }

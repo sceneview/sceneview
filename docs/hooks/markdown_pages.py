@@ -2,7 +2,7 @@
 
 `/docs/nodes/` is also served as `/docs/nodes.md`, and every page's <head> points at it with
 `<link rel="describedby" type="text/markdown">`. An agent can then fetch the one section it
-needs instead of the whole `llms.txt`. The Markdown is the page's source as written (front
+needs instead of the whole `llms-full.txt`. The Markdown is the page's source as written (front
 matter removed): the docs use no include syntax, so nothing is left unresolved.
 """
 
@@ -47,6 +47,9 @@ def on_page_context(context, page, config, **kwargs):
     # theme's "Edit this page" link would open docs/docs/contributing.md, which is not in the repo.
     if page.file.src_uri == "contributing.md":
         page.edit_url = "https://github.com/sceneview/sceneview/edit/main/CONTRIBUTING.md"
+    # A page generated from samples/recipes/ (tools/recipe-pages.mjs) is edited there.
+    if page.meta.get("recipe"):
+        page.edit_url = f'https://github.com/sceneview/sceneview/edit/main/{page.meta["recipe"]}'
     return context
 
 

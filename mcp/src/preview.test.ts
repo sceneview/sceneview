@@ -1,165 +1,75 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildPreviewUrl, formatPreviewResponse, validatePreviewInput } from "./preview.js";
 
-// ─── buildPreviewUrl ──────────────────────────────────────────────────────────
+const MODEL = "https://example.com/model.glb";
 
 describe("buildPreviewUrl", () => {
-  it("builds a URL with a model URL", () => {
-    const result = buildPreviewUrl({
-      modelUrl: "https://example.com/model.glb",
-    });
-    expect(result.previewUrl).toContain("sceneview.dev/preview?");
-    expect(result.previewUrl).toContain("model=https%3A%2F%2Fexample.com%2Fmodel.glb");
-    expect(result.modelUrl).toBe("https://example.com/model.glb");
-    expect(result.hasCode).toBe(false);
-    expect(result.title).toBe("3D Model Preview");
-  });
-
-  it("uses default model when only code snippet is provided", () => {
-    const result = buildPreviewUrl({
-      codeSnippet: "SceneView(engine = engine) { ModelNode(...) }",
-    });
-    expect(result.previewUrl).toContain("model=");
-    expect(result.previewUrl).toContain("moto_helmet_v2.glb");
-    expect(result.previewUrl).toContain("code=");
-    expect(result.hasCode).toBe(true);
-    expect(result.title).toBe("SceneView Code Preview");
-  });
-
-  it("includes both model and code when both are provided", () => {
-    const result = buildPreviewUrl({
-      modelUrl: "https://example.com/car.glb",
-      codeSnippet: "SceneView(engine = engine) { }",
-    });
-    expect(result.previewUrl).toContain("model=https%3A%2F%2Fexample.com%2Fcar.glb");
-    expect(result.previewUrl).toContain("code=");
-    expect(result.modelUrl).toBe("https://example.com/car.glb");
-    expect(result.hasCode).toBe(true);
-  });
-
-  it("disables auto-rotate when autoRotate=false", () => {
-    const result = buildPreviewUrl({
-      modelUrl: "https://example.com/model.glb",
-      autoRotate: false,
-    });
-    expect(result.previewUrl).toContain("rotate=false");
-  });
-
-  it("does not add rotate param when autoRotate=true (default)", () => {
-    const result = buildPreviewUrl({
-      modelUrl: "https://example.com/model.glb",
-      autoRotate: true,
-    });
-    expect(result.previewUrl).not.toContain("rotate=");
-  });
-
-  it("disables AR when ar=false", () => {
-    const result = buildPreviewUrl({
-      modelUrl: "https://example.com/model.glb",
-      ar: false,
-    });
-    expect(result.previewUrl).toContain("ar=false");
-  });
-
-  it("does not add ar param when ar=true (default)", () => {
-    const result = buildPreviewUrl({
-      modelUrl: "https://example.com/model.glb",
-    });
-    expect(result.previewUrl).not.toContain("ar=false");
-  });
-
-  it("includes custom title in URL", () => {
-    const result = buildPreviewUrl({
-      modelUrl: "https://example.com/model.glb",
-      title: "My Custom Scene",
-    });
-    expect(result.previewUrl).toContain("title=My+Custom+Scene");
-    expect(result.title).toBe("My Custom Scene");
-  });
-
-  it("trims whitespace-only code snippets", () => {
-    const result = buildPreviewUrl({
-      modelUrl: "https://example.com/model.glb",
-      codeSnippet: "   ",
-    });
-    expect(result.hasCode).toBe(false);
-    expect(result.previewUrl).not.toContain("code=");
-  });
-});
-
-// ─── validatePreviewInput ─────────────────────────────────────────────────────
-
-describe("validatePreviewInput", () => {
-  it("returns error when both inputs are missing", () => {
-    const err = validatePreviewInput(undefined, undefined);
-    expect(err).toContain("At least one");
-  });
-
-  it("returns error when both inputs are empty strings", () => {
-    const err = validatePreviewInput("", "");
-    expect(err).toContain("At least one");
-  });
-
-  it("returns null for valid model URL", () => {
-    expect(validatePreviewInput("https://example.com/model.glb")).toBeNull();
-  });
-
-  it("returns null for valid code snippet only", () => {
-    expect(validatePreviewInput(undefined, "SceneView(engine) { }")).toBeNull();
-  });
-
-  it("returns error for non-HTTP URL", () => {
-    const err = validatePreviewInput("ftp://example.com/model.glb");
-    expect(err).toContain("HTTP(S)");
-  });
-
-  it("returns error for non-GLB/GLTF URL", () => {
-    const err = validatePreviewInput("https://example.com/model.obj");
-    expect(err).toContain(".glb or .gltf");
-  });
-
-  it("accepts .gltf URLs", () => {
-    expect(validatePreviewInput("https://example.com/scene.gltf")).toBeNull();
-  });
-
-  it("accepts URLs with query parameters after .glb", () => {
-    expect(validatePreviewInput("https://example.com/model.glb?token=abc")).toBeNull();
-  });
-});
-
-// ─── formatPreviewResponse ──────────────────────────────────────────────────
-
-describe("formatPreviewResponse", () => {
-  it("includes the preview URL and model URL", () => {
-    const text = formatPreviewResponse({
-      previewUrl: "https://sceneview.dev/preview?model=x",
-      modelUrl: "https://example.com/model.glb",
-      hasCode: false,
+  it("links to the page that opens a model by URL", () => {
+    expect(buildPreviewUrl({ modelUrl: `${MODEL}?v=1&x=2` })).toEqual({
+      previewUrl:
+        "https://sceneview.dev/view?url=https%3A%2F%2Fexample.com%2Fmodel.glb%3Fv%3D1%26x%3D2",
+      modelUrl: `${MODEL}?v=1&x=2`,
       title: "3D Model Preview",
     });
-    expect(text).toContain("https://sceneview.dev/preview?model=x");
-    expect(text).toContain("https://example.com/model.glb");
-    expect(text).toContain("3D Model Preview");
-    expect(text).not.toContain("companion panel");
   });
 
-  it("mentions companion panel when code is included", () => {
-    const text = formatPreviewResponse({
-      previewUrl: "https://sceneview.dev/preview?model=x&code=y",
-      modelUrl: "https://example.com/model.glb",
-      hasCode: true,
-      title: "SceneView Code Preview",
+  it("adds the .usdz", () => {
+    const { previewUrl } = buildPreviewUrl({
+      modelUrl: MODEL,
+      usdzUrl: "https://example.com/m.usdz",
     });
-    expect(text).toContain("companion panel");
+    expect(previewUrl).toMatch(/&usdz=https%3A%2F%2Fexample\.com%2Fm\.usdz$/);
   });
 
-  it("includes SceneView branding", () => {
-    const text = formatPreviewResponse({
-      previewUrl: "https://sceneview.dev/preview?model=x",
-      modelUrl: "https://example.com/model.glb",
-      hasCode: false,
-      title: "Test",
-    });
-    expect(text).toContain("Powered by SceneView");
+  it("only uses parameters and buttons that the page has", () => {
+    // The tool promised a code panel, a title and an AR switch for nine months: the page read none.
+    const page = readFileSync(new URL("../../website-static/view.html", import.meta.url), "utf8");
+    const answer = formatPreviewResponse(
+      buildPreviewUrl({ modelUrl: MODEL, usdzUrl: "https://example.com/m.usdz" })
+    );
+    const [, query] = answer.match(/sceneview\.dev\/view\?([^)\s]+)/) ?? [];
+    for (const name of new URLSearchParams(query).keys()) {
+      expect(page).toContain(`params.get('${name}')`);
+    }
+    for (const [, button] of answer.matchAll(/"([^"]+)"/g)) expect(page).toContain(button);
+  });
+});
+
+describe("validatePreviewInput", () => {
+  it("accepts what the page opens", () => {
+    for (const file of ["model.glb", "scene.gltf", "print.3mf", "model.glb?token=abc"]) {
+      expect(validatePreviewInput(`https://example.com/${file}`)).toBeNull();
+    }
+    expect(validatePreviewInput(MODEL, "https://example.com/m.usdz")).toBeNull();
+  });
+
+  it("needs a model", () => {
+    expect(validatePreviewInput()).toContain("`modelUrl` is required");
+    expect(validatePreviewInput("")).toContain("`modelUrl` is required");
+  });
+
+  it("refuses what the page refuses", () => {
+    expect(validatePreviewInput("http://example.com/model.glb")).toContain("https://");
+    expect(validatePreviewInput("ftp://example.com/model.glb")).toContain("https://");
+    expect(validatePreviewInput("https://example.com/model.obj")).toContain(".glb, .gltf or .3mf");
+    expect(validatePreviewInput(MODEL, "https://example.com/m.glb")).toContain(".usdz");
+  });
+});
+
+describe("formatPreviewResponse", () => {
+  it("gives the link, the model and the title", () => {
+    const text = formatPreviewResponse(buildPreviewUrl({ modelUrl: MODEL, title: "My chair" }));
+    expect(text).toContain("## My chair");
+    expect(text).toContain("https://sceneview.dev/view?url=https%3A%2F%2Fexample.com%2Fmodel.glb");
+    expect(text).toContain(`**Model:** ${MODEL}`);
+  });
+
+  it("says what AR needs on an iPhone", () => {
+    expect(formatPreviewResponse(buildPreviewUrl({ modelUrl: MODEL }))).toContain("pass `usdzUrl`");
+    const usdzUrl = "https://example.com/m.usdz";
+    expect(formatPreviewResponse(buildPreviewUrl({ modelUrl: MODEL, usdzUrl }))).toContain(
+      '"View in AR" opens the .usdz'
+    );
   });
 });

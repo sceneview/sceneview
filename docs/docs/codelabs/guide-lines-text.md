@@ -24,6 +24,8 @@ Since 3.2.0, SceneView provides three geometry primitives for annotation and vis
 
 ## Lines and paths
 
+`LineNode` and `PathNode` draw lines one device pixel wide, almost invisible on a phone: they are debugging aids. For a line the user must see, use [`TubeNode`](../nodes.md#tubenode), which takes the same `points` and a `radius` in meters.
+
 ### Single line
 
 ```kotlin
@@ -69,8 +71,6 @@ SceneView(engine = engine, modelLoader = modelLoader) {
     PathNode(points = triangle, closed = true)
 }
 ```
-
-`LineNode` and `PathNode` render 1-pixel `LINES` primitives; use `TubeNode` when you need a stroke with a real-world width.
 
 ---
 

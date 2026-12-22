@@ -427,6 +427,7 @@ test.describe('Web Demo — catalog coverage', () => {
   });
 
   test('Spatial Audio tab — orbiting bell scene builds and renders', async ({ page }) => {
+    test.slow(); // up to 57 s on the slowest nightly runner (#5328)
     // The Spatial Audio panel renders a 3D bell that orbits the scene; the
     // Web Audio graph itself (PannerNode/HRTF) has dedicated coverage in
     // `audio.spec.ts` (#1944). Here we only assert the catalog tab switches

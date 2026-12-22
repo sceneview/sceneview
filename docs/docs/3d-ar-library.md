@@ -19,7 +19,7 @@ apps, Philips Hue, Medal and IKEA.
 | You are building with | Dependency | Entry point |
 |---|---|---|
 | Jetpack Compose, 3D | `io.github.sceneview:sceneview:{{ sceneview_version }}` | `SceneView { }` |
-| Jetpack Compose, AR (ARCore) | `io.github.sceneview:arsceneview:{{ sceneview_version }}` | `ARSceneView { }`, `PlacementScene`, `AutoPlacementScene` |
+| Jetpack Compose, AR (ARCore) | `io.github.sceneview:arsceneview:{{ sceneview_version }}` | `AutoPlacementScene` for model placement, `ARSceneView { }` for custom AR |
 | Android Views / XML layouts | the same artifacts | a `ComposeView` hosting `SceneView { }` |
 | Kotlin / Compose Multiplatform | `io.github.sceneview:sceneview-compose:{{ sceneview_version }}` | `SceneViewer(model = …)` in `commonMain` (viewer, no AR) |
 | Web | two script tags: Filament.js, then `sceneview-web` | `sceneview.modelViewer("canvas-id", "model.glb")` |
@@ -53,7 +53,7 @@ touch. `rememberModelInstance` returns `null` until the model is loaded,
 and keeps Filament on the main thread, which it requires.
 Requirements and the step-by-step: [Android quickstart](quickstart.md).
 
-## Jetpack Compose: AR, tap a plane to place a model
+## Jetpack Compose AR model placement
 
 ```kotlin
 // app/build.gradle.kts
@@ -61,27 +61,50 @@ implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")   // i
 ```
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.ar.AutoPlacementModel
+import io.github.sceneview.ar.AutoPlacementScene
+import io.github.sceneview.ar.rememberAutoPlacementState
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
 @Composable
-fun ArScreen() {
+fun ARPlacementScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    PlacementScene(
+    val instance = rememberModelInstance(modelLoader, "models/chair.glb")
+    val state = rememberAutoPlacementState()
+
+    AutoPlacementScene(
+        assetReady = instance != null,
         modifier = Modifier.fillMaxSize(),
+        state = state,
         engine = engine,
         modelLoader = modelLoader,
-        onPlaced = { anchor ->               // called once per tap-created Anchor
-            AnchorNode(anchor = anchor) {
-                val instance = rememberModelInstance(modelLoader, "models/chair.glb")
-                instance?.let { ModelNode(modelInstance = it, scaleToUnits = 0.5f) }
-            }
-        },
-    )
+    ) { placement ->
+        instance?.let { AutoPlacementModel(placement, state, it) }
+    }
 }
 ```
 
-`PlacementScene` is in `io.github.sceneview.ar`. It brings the plane renderer, a reticle and
-tap-to-place; `AutoPlacementScene` places without a tap, and `ARSceneView { }` gives full control.
-See the [AR codelab](codelabs/codelab-ar-compose.md).
+Put `models/chair.glb` in `src/main/assets/`. The model keeps its authored size and accepts gestures anywhere on screen. After 600 ms
+of tracked search without a usable plane, `SURFACE` tries an estimated floor. A world
+anchor holds the model as you pan. It can ease onto a plane or a refined world anchor.
+After five seconds of eligible tracking time without a match, it keeps its estimated
+height. Use `result.planeOrNull` even when `state.isSettled` is true. Set
+`state.estimatedFallbackMillis = null` to wait for a detected surface.
+
+Drags stay inside detected polygons within 3 m by default. For a known floor, set
+`state.allowsOffPolygonFloorDrag = true` to slide past its edge up to 5 m away.
+An estimated floor has no polygon and allows dragging up to 5 m either way.
+Set `state.showsContactShadow = true` for a soft shadow beyond the edge.
+`state.recenter()` queues a move in front of the camera. Tracking loss cancels it
+silently. After two seconds or five failed attempts, the model stays in place.
+Call `ARHapticFeedback(state)` to enable `ARHapticEvent.InvalidMove` feedback on failure.
+See [automatic placement](cheatsheet.md#automatic-placement-recommended).
 
 ## Android Views
 
@@ -147,7 +170,7 @@ More: [Web quickstart](quickstart-web.md).
 ## For AI assistants
 
 The complete API reference, in one file written for assistants, is
-[`llms.txt`](https://sceneview.dev/llms.txt). Code written for SceneView 2.x
+[`llms-full.txt`](https://sceneview.dev/llms-full.txt). Code written for SceneView 2.x
 (`Scene(childNodes = …)`, `ARScene`, `rememberNodes`) is outdated: the
 [2.x to 4.x table](upgrading-from-2-3.md#sceneview-2x-to-4x-name-by-name) lists the current names.
 To give an assistant the API and a code validator as tools, install the

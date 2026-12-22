@@ -2,21 +2,30 @@
 
 package io.github.sceneview.demo.demos
 
+import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.dot
 import dev.romainguy.kotlin.math.length
-import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.camera.CameraPathPlayer
+import io.github.sceneview.demo.demos.internal.CANYON_GATE_RADIUS
 import io.github.sceneview.demo.demos.internal.CanyonFlight
 import io.github.sceneview.demo.demos.internal.CanyonTerrain
-import io.github.sceneview.demo.demos.internal.buildCanyonMeshes
+import io.github.sceneview.demo.demos.internal.buildCanyonSet
+import io.github.sceneview.demo.demos.internal.paintStrata
+import io.github.sceneview.demo.demos.internal.paintWater
+import io.github.sceneview.demo.demos.internal.spineHeight
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.acos
+import kotlin.math.cos
+import kotlin.math.sin
 
 class CanyonFlightTest {
     private val terrain = CanyonTerrain()
-    private val flight = CanyonFlight(terrain)
+    private val flight = CanyonFlight()
 
     @Test
     fun `the spline hits each keyframe with continuous velocity including at the seam`() {
@@ -42,34 +51,76 @@ class CanyonFlightTest {
     }
 
     @Test
-    fun `the chase camera clears both the height function and the rendered terrain`() {
+    fun `the drone and the chase camera clear the walls, the water and the arches`() {
         for (index in 0..6000) {
             val t = flight.durationSeconds * index / 6000f
             val frame = flight.sample(t)
-            val eye = frame.camera.position
-            val drone = frame.drone.position
-            val surface = maxOf(terrain.height(eye.x, eye.z), terrain.surfaceHeight(eye.x, eye.z))
-            assertTrue("camera clearance at ${t}s: ${eye.y - surface} m", eye.y - surface > 0.65f)
-            assertTrue("drone clearance at ${t}s", drone.y - terrain.surfaceHeight(drone.x, drone.z) > 0.45f)
-            assertTrue("drone outside chase framing at ${t}s",
-                dot(frame.camera.forward, normalize(drone - eye)) > 0.95f)
+            for ((name, point) in listOf("camera" to frame.camera.position, "drone" to frame.drone.position)) {
+                assertTrue("$name over the water at ${t}s", point.y > 0.5f)
+                // A cliff is a height function's worst case: look round the point, not only under it.
+                for (step in 0 until 8) {
+                    val angle = step * PI.toFloat() / 4f
+                    val ground = terrain.height(point.x + 0.35f * cos(angle), point.z + 0.35f * sin(angle))
+                    assertTrue("$name into the rock at ${t}s", point.y - ground > 0.25f)
+                }
+                for (arch in terrain.arches) {
+                    // The spine's thickest lump is 1.32 times its nominal thickness.
+                    val gap = (-20..20).minOf { sample ->
+                        val across = sample / 20f
+                        val reach = terrain.halfWidth(arch.angle) + CanyonTerrain.WALL_RUN * 0.8f
+                        val spine = CanyonTerrain.riverPoint(arch.angle, across * reach, arch.spineHeight(across))
+                        length(point - spine) - arch.thickness * 1.32f * (1f + 0.9f * abs(across * across * across))
+                    }
+                    assertTrue("$name into an arch at ${t}s: $gap m", gap > 0.2f)
+                }
+            }
         }
     }
 
     @Test
-    fun `terrain and flight replay deterministically for the same seed`() {
+    fun `the drone stays in frame, below the middle of a portrait screen`() {
+        for (index in 0..1200) {
+            val t = flight.durationSeconds * index / 1200f
+            val frame = flight.sample(t)
+            val toDrone = frame.drone.position - frame.camera.position
+            val depth = dot(toDrone, frame.camera.forward)
+            // A 24 mm sensor height, as Filament's lens projection has it.
+            val halfHeight = depth * 12f / frame.focalLength.toFloat()
+            val x = dot(toDrone, frame.camera.right) / (halfHeight * 9f / 20f)
+            val y = dot(toDrone, cross(frame.camera.right, frame.camera.forward)) / halfHeight
+            assertTrue("off the side at ${t}s: $x", abs(x) < 0.75f)
+            assertTrue("out of the lower half at ${t}s: $y", y in -0.75f..-0.1f)
+        }
+    }
+
+    @Test
+    fun `the camera passes through every gate and never whips round`() {
+        flight.keyframes.forEachIndexed { index, gate ->
+            val t = index * flight.keyframeSeconds
+            val forward = flight.directionAt(t)
+            val crossing = (0..60).map { flight.poseAt(t + it * 0.005f).position }
+                .minBy { abs(dot(it - gate, forward)) }
+            assertTrue("camera outside gate $index", length(crossing - gate) < CANYON_GATE_RADIUS)
+        }
+        for (index in 0 until 1200) {
+            val a = flight.poseAt(index * 0.01f)
+            val b = flight.poseAt(index * 0.01f + 0.01f)
+            val degrees = Math.toDegrees(acos(dot(a.forward, b.forward).coerceAtMost(1f)).toDouble()) / 0.01
+            assertTrue("the view turns at $degrees degrees a second at ${index * 0.01f}s", degrees < 145.0)
+        }
+    }
+
+    @Test
+    fun `terrain and canyon replay deterministically for the same seed`() {
         val a = CanyonTerrain(42)
         val b = CanyonTerrain(42)
         val c = CanyonTerrain(43)
-        val firstFlight = CanyonFlight(a)
-        val secondFlight = CanyonFlight(b)
         for (index in 0..100) {
             val t = index * 0.12f
             assertEquals(a.height(t, -t), b.height(t, -t), 0f)
-            assertEquals(firstFlight.sample(t), secondFlight.sample(t))
         }
-        assertNotEquals(a.height(3f, 3f), c.height(3f, 3f), 1e-4f)
-        assertNotEquals(firstFlight.keyframes, CanyonFlight(c).keyframes)
+        assertNotEquals(a.height(28f, 3f), c.height(28f, 3f), 1e-4f)
+        assertEquals(flight.sample(3.3f), CanyonFlight().sample(3.3f))
     }
 
     @Test
@@ -87,10 +138,47 @@ class CanyonFlightTest {
     }
 
     @Test
-    fun `sandstone bands share a phone-sized indexed heightfield`() {
-        val meshes = buildCanyonMeshes(terrain)
-        assertEquals(32_768, meshes.sumOf { it.indices.size / 3 })
-        assertEquals(CanyonTerrain.TRIANGLE_COUNT, meshes.sumOf { it.indices.size / 3 })
-        assertTrue(meshes.all { mesh -> mesh.indices.all { it in mesh.vertices.indices } })
+    fun `the canyon is phone-sized, indexed, and closes without a gap`() {
+        val set = buildCanyonSet(terrain, flight)
+        val triangles = listOf(set.rock, set.water, set.dust).sumOf { it.indices.size / 3 }
+        assertTrue("$triangles triangles", triangles in 40_000..70_000)
+        for (mesh in listOf(set.rock, set.water, set.dust)) {
+            assertTrue(mesh.indices.all { it in mesh.vertices.indices })
+            assertTrue(mesh.vertices.all { abs(length(it.normal!!) - 1f) < 1e-3f })
+        }
+        // The first and last station of the ground are the same ring of points.
+        val station = set.water.vertices.size / 321
+        for (column in 0 until station) {
+            assertEquals(
+                set.water.vertices[column].position,
+                set.water.vertices[set.water.vertices.size - station + column].position,
+            )
+        }
+    }
+
+    @Test
+    fun `the ground faces the sky and the river lies in its bed`() {
+        val set = buildCanyonSet(terrain, flight)
+        val (a, b, c) = set.water.indices.take(3).map { set.water.vertices[it].position }
+        assertTrue("the river faces down", cross(b - a, c - a).y > 0f)
+        assertTrue(set.water.vertices.all { it.normal!!.y > 0.99f })
+        for (index in 0 until 360) {
+            val angle = Math.toRadians(index.toDouble()).toFloat()
+            assertTrue("dry bed at $index degrees", terrain.heightAt(angle, 0f) < -0.2f)
+            assertTrue("no wall at $index degrees", terrain.heightAt(angle, 7.5f) > 4f)
+            assertTrue("no wall at $index degrees", terrain.heightAt(angle, -7.5f) > 4f)
+        }
+    }
+
+    @Test
+    fun `the painted rock and water tile sideways and are opaque`() {
+        for (pixels in listOf(paintStrata(), paintWater())) {
+            assertEquals(pixels.width * pixels.height, pixels.argb.size)
+            assertTrue(pixels.argb.all { it ushr 24 == 0xFF })
+        }
+        val strata = paintStrata()
+        fun red(row: Int, column: Int) = strata.argb[row * strata.width + column] shr 16 and 0xFF
+        val seam = (0 until strata.height).sumOf { abs(red(it, 0) - red(it, strata.width - 1)) } / strata.height
+        assertTrue("a seam of $seam levels", seam < 12)
     }
 }

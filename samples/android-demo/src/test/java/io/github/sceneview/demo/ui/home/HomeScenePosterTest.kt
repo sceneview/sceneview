@@ -4,23 +4,26 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import io.github.sceneview.demo.ColdCosmosReturn
+import io.github.sceneview.demo.CosmosHomeTransition
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.demos.HomeModelViewerState
 import org.junit.Assert.assertEquals
@@ -36,15 +39,123 @@ import org.robolectric.annotation.Config
 class HomeScenePosterTest {
     @get:Rule val rule = createComposeRule()
 
-    @Test fun `navigation double keeps the dock enabled and ignores taps`() {
-        val state = HomeModelViewerState().apply { animationNames = listOf("Drive") }
+    @Test fun `committing predictive Back keeps the same viewer even after its poster is gone`() {
+        val state = HomeModelViewerState()
+        var phase by mutableStateOf(ColdCosmosReturn.OnCosmos)
+        var settled by mutableStateOf(false)
+        var starts = 0
+        var stops = 0
+        rule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                CosmosHomeTransition(
+                    phase = phase,
+                    targetVisible = true,
+                    settled = settled,
+                    onHomeReady = { phase = phase.homeReady() },
+                ) { sceneActive ->
+                    // Bypass RootScreen's inspection guard. This viewer never draws a poster.
+                    HomeScene(state, active = sceneActive, onSamples = {}) {
+                        DisposableEffect(Unit) {
+                            starts++
+                            onDispose { stops++ }
+                        }
+                    }
+                }
+            }
+        }
+        rule.runOnIdle {
+            assertEquals(1, starts)
+            phase = ColdCosmosReturn.Returning
+        }
+        rule.runOnIdle {
+            assertEquals(ColdCosmosReturn.Returning, phase)
+            assertEquals(0, stops)
+            settled = true
+        }
+        rule.runOnIdle {
+            assertEquals(ColdCosmosReturn.Finished, phase)
+            assertEquals(1, starts)
+            assertEquals(0, stops)
+        }
+    }
+
+    @Test(timeout = 60_000)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `settled Home releases the Cosmos background even when its poster never draws`() {
+        var phase by mutableStateOf(ColdCosmosReturn.Returning)
+        var settled by mutableStateOf(false)
+        rule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                CosmosHomeTransition(
+                    phase = phase,
+                    targetVisible = true,
+                    settled = settled,
+                    onHomeReady = { phase = phase.homeReady() },
+                ) { sceneActive ->
+                    Box(Modifier.size(96.dp, 160.dp).testTag("destination").drawWithContent { }) {
+                        if (!sceneActive) HomeScenePoster(presented = false)
+                    }
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(60_000)
+        rule.onNodeWithTag("destination").captureToImage()
+        rule.onNodeWithTag("home-scene-poster").assertExists()
+        rule.runOnIdle {
+            assertEquals(ColdCosmosReturn.Returning, phase)
+            settled = true
+        }
+        rule.runOnIdle { assertEquals(ColdCosmosReturn.Finished, phase) }
+        rule.onNodeWithTag("home-scene-poster").assertDoesNotExist()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `Home reused during Opening waits for settlement even after drawing the poster`() {
+        var phase by mutableStateOf(ColdCosmosReturn.Opening)
+        var settled by mutableStateOf(false)
+        var starts = 0
+        rule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                CosmosHomeTransition(
+                    phase = phase,
+                    targetVisible = phase != ColdCosmosReturn.Opening,
+                    settled = settled,
+                    onHomeReady = { phase = phase.homeReady() },
+                ) { sceneActive ->
+                    if (sceneActive) {
+                        DisposableEffect(Unit) {
+                            starts++
+                            onDispose { }
+                        }
+                    } else {
+                        HomeScenePoster(presented = false)
+                    }
+                }
+            }
+        }
+        rule.runOnIdle { phase = ColdCosmosReturn.Returning }
+        rule.onNodeWithTag("home-scene-poster").captureToImage()
+        rule.runOnIdle {
+            assertEquals(ColdCosmosReturn.Returning, phase)
+            assertEquals(0, starts)
+            settled = true
+        }
+        rule.runOnIdle {
+            assertEquals(ColdCosmosReturn.Finished, phase)
+            assertEquals(1, starts)
+        }
+    }
+
+    @Test fun `the poster-only transition exposes no actionable dock buttons`() {
+        val state = HomeModelViewerState().apply { animationNames = listOf("Drive"); arSupported = true }
         rule.setContent {
             SceneViewDemoTheme(darkTheme = false) {
                 HomeScene(state, active = false, onSamples = {})
             }
         }
         for (label in listOf("Models", "Light", "Reset", "Animate", "View in AR")) {
-            rule.onNodeWithContentDescription(label).assertIsEnabled().performClick()
+            rule.onNodeWithContentDescription(label).assertIsNotEnabled()
         }
         rule.onNodeWithTag("home-scene-poster").assertIsDisplayed()
         org.junit.Assert.assertEquals(BUNDLED_MODEL, state.selectedModel)

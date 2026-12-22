@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -215,6 +215,44 @@ describe("generate_3d_model — provider output is downloaded, scaled and saved"
     expect(sc.savedPath).toBe(target);
     expect(sc.scaleFactor).toBeCloseTo(0.45, 6);
     expect(r.content[0].text).toContain("Scale factor applied");
+  });
+
+  it("still hands out the model URL when the download is cut halfway", async () => {
+    process.env.TRIPO_API_KEY = "tsk_test";
+    const json = (body: unknown) =>
+      ({ ok: true, status: 200, statusText: "OK", json: async () => body }) as Response;
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(json({ code: 0, data: { task_id: "t1" } }))
+        .mockResolvedValueOnce(
+          json({
+            code: 0,
+            data: {
+              task_id: "t1",
+              status: "success",
+              output: { pbr_model: "https://cdn.example/t1.glb" },
+            },
+          })
+        )
+        // Headers arrive, then the connection drops: what a timeout during the body looks like.
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers(),
+          arrayBuffer: async () => {
+            throw new TypeError("terminated");
+          },
+        } as unknown as Response)
+    );
+
+    const target = path.join(dir, "chair.glb");
+    const r = await runGenerate3dModel({ prompt: "a chair", save_to_path: target });
+    expect(r.isError).toBe(true);
+    expect(r.content[0].text).toContain("https://cdn.example/t1.glb");
+    expect(r.content[0].text).toContain("interrupted (terminated)");
+    expect(existsSync(target)).toBe(false);
   });
 });
 

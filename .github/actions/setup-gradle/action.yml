@@ -27,8 +27,7 @@ runs:
     # job also installed a JDK 22. filament-kmp 0.7+ is JNI and both modules
     # are on `jvmToolchain(21)`, the default below. The jobs that pass 17
     # (Flutter, React Native) build standalone projects through `-p`, which
-    # never configure the root build; if one ever does, settings.gradle's
-    # foojay resolver provisions JDK 21 rather than failing.
+    # never configure the root build. Its settings.gradle requires JDK 21+.
     - name: Set up JDK ${{ inputs.java-version }}
       uses: actions/setup-java@v5
       with:
@@ -65,7 +64,7 @@ runs:
         cache-read-only: ${{ inputs.cache-write != 'true' || github.event_name != 'push' || github.ref != 'refs/heads/main' || runner.environment == 'self-hosted' }}
 
     # Job environment only: no user-home properties file, including on the
-    # shared self-hosted Mac. Defaults and Gradle 9.9.3 source links are in
+    # shared self-hosted Mac. Defaults and Gradle 9.9.4 source links are in
     # .github/DEPENDENCY_RESOLUTION.md. max.retries is NOT the supported key.
     - name: Configure CI repository retries and timeouts
       shell: bash

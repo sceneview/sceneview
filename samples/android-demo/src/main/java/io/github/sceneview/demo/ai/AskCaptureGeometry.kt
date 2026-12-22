@@ -21,8 +21,8 @@ data class AskCaptureRegion(
 /**
  * Longest edge of the image handed to the Prompt API.
  *
- * ML Kit's own preprocessing (genai-prompt 1.0.0-beta4) copies the bitmap and, if
- * `min(width, height) > 768`, rescales so the **short** edge becomes 768 — it never
+ * ML Kit's own preprocessing (genai-prompt 1.0.0) does one thing: if
+ * `min(width, height) > 768`, it rescales so the **short** edge becomes 768 — it never
  * touches the long edge. A phone-shaped 1080×2424 window capture therefore reached
  * Gemini Nano as a 768×1723 strip: ~2.9× the pixels of a 768×768 frame, most of them
  * ceiling and floor rather than the thing the user tapped, and a vision-token bill that

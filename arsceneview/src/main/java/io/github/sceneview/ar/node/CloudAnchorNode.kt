@@ -70,7 +70,9 @@ open class CloudAnchorNode(
      *
      * **Persistence — `ttlDays`.** ARCore lets the host specify how many days the cloud anchor
      * lives on Google's ARCore API before being auto-deleted. The valid range is **1..365** days
-     * (inclusive). For short-lived collaborative sessions, `ttlDays = 1` (the default and ARCore's
+     * (inclusive), but an app that authorizes with an API key gets 1 day at most: more needs keyless
+     * authorization ([developer guide](https://developers.google.com/ar/develop/authorization)).
+     * For short-lived collaborative sessions, `ttlDays = 1` (the default and ARCore's
      * legacy `hostCloudAnchor` behaviour) is enough. For "leave behind" multi-day or multi-session
      * experiences (e.g. a treasure hunt that persists for a week), pass a larger value. Pair this
      * with a [io.github.sceneview.ar.CloudAnchorRegistry] to remember which IDs your app has
@@ -99,6 +101,7 @@ open class CloudAnchorNode(
      *         and free the network request.
      *
      * @throws IllegalArgumentException if [ttlDays] is not in `1..365`.
+     * @throws com.google.ar.core.exceptions.NotTrackingException while the camera is not tracking.
      * @see [Session.hostCloudAnchorAsync] for more details.
      */
     fun host(

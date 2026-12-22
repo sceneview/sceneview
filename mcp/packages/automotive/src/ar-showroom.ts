@@ -120,6 +120,8 @@ ${features.includes("night-lighting") ? `    var nightMode by remember { mutable
             engine = engine,
             modelLoader = modelLoader,
             planeRenderer = anchor == null,
+            // No depth for the marks: hiding them crashed ARCore in SceneView 4.81.0 to 4.82.0.
+            planeDepthOcclusion = false,
             onSessionUpdated = { _, frame ->
                 // AR session active — ${location} tracking
                 latestFrame = frame

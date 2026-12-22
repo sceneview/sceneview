@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.ui
 
+import android.content.Intent
 import android.content.res.Configuration as AndroidConfiguration
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedDispatcher
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
@@ -41,6 +44,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -60,6 +64,31 @@ class SamplesRootNavigationTest {
 
     @Test @Config(qualifiers = "w393dp-h851dp-notnight-440dpi")
     fun `three tabs, Home pill, gallery Back and Samples root Back in light`() = checkNavigation(false)
+
+    @Test fun `About Documentation opens the documentation index`() {
+        showRoot(true)
+        rule.onNodeWithTag("root-tab-About").performClick()
+        rule.onNodeWithText(rule.activity.getString(R.string.about_card_docs_title))
+            .performScrollTo().assertIsDisplayed().performClick()
+        val intent = shadowOf(rule.activity).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals("https://sceneview.dev/docs/", intent.dataString)
+    }
+
+    @Test fun `About For companies opens support and Sceneform migrations with campaign attribution`() {
+        showRoot(true)
+        rule.onNodeWithTag("root-tab-About").performClick()
+        val title = rule.activity.getString(R.string.about_companies_title)
+        val subtitle = rule.activity.getString(R.string.about_companies_subtitle)
+        rule.onNodeWithText(title).performScrollTo().assertIsDisplayed()
+            .assertTextEquals(title, subtitle).performClick()
+        val intent = shadowOf(rule.activity).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals(
+            "https://sceneview.dev/teams.html?utm_source=android-demo&utm_medium=app&utm_campaign=about",
+            intent.dataString,
+        )
+    }
 
     @Test
     @Config(qualifiers = "en-rUS-w393dp-h851dp-night-440dpi")
@@ -115,20 +144,26 @@ class SamplesRootNavigationTest {
         rule.onNodeWithText(resources.getQuantityString(R.plurals.samples_demo_count, count, count)).assertIsDisplayed()
         rule.onNodeWithTag(HomeTestTags.GRID).performScrollToNode(hasTestTag(HomeTestTags.ONLINE))
         rule.onNodeWithTag(HomeTestTags.ONLINE).performClick()
-        rule.onNodeWithContentDescription("Navigate back").assertIsDisplayed()
+        waitForDisplayed(hasContentDescription("Navigate back"))
         // Both the toolbar and system Back return to the same Samples tab.
         rule.onNodeWithContentDescription("Navigate back").performClick()
         rule.onNodeWithTag("root-tab-Samples").assertIsSelected()
-        rule.onNodeWithTag(HomeTestTags.GRID).assertIsDisplayed()
-        rule.onNodeWithTag(HomeTestTags.ONLINE).assertIsDisplayed().performClick()
+        waitForDisplayed(hasTestTag(HomeTestTags.GRID))
+        waitForDisplayed(hasTestTag(HomeTestTags.ONLINE))
+        rule.onNodeWithTag(HomeTestTags.ONLINE).performClick()
         rule.runOnIdle { back.onBackPressed() }
         rule.onNodeWithTag("root-tab-Samples").assertIsSelected()
-        rule.onNodeWithTag(HomeTestTags.GRID).assertIsDisplayed()
-        rule.onNodeWithTag(HomeTestTags.ONLINE).assertIsDisplayed()
+        waitForDisplayed(hasTestTag(HomeTestTags.GRID))
+        waitForDisplayed(hasTestTag(HomeTestTags.ONLINE))
         rule.runOnIdle { back.onBackPressed() }
         rule.onNodeWithTag("root-tab-Home").assertIsSelected()
-        rule.onNodeWithTag("home-demo-rail").assertIsDisplayed()
-        rule.onNodeWithTag("home-model-viewer").assertIsDisplayed()
+        waitForDisplayed(hasTestTag("home-demo-rail"))
+        waitForDisplayed(hasTestTag("home-model-viewer"))
+    }
+
+    /** A NavHost transition is not Compose idling: the page may not be there on the first idle frame. */
+    private fun waitForDisplayed(matcher: SemanticsMatcher) = rule.waitUntil(5_000) {
+        runCatching { rule.onNode(matcher).assertIsDisplayed() }.isSuccess
     }
 
     @Test fun `legacy AR targets select Samples with AR without changing demo routes`() {

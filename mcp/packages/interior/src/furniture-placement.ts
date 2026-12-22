@@ -61,6 +61,14 @@ export function generateFurniturePlacement(options: FurniturePlacementOptions): 
   const model = modelPath ?? `models/furniture/${category}.glb`;
   const scale = SIZE_SCALES[size] ?? 1.0;
   const composableName = `${capitalize(category)}Placement`;
+  // `scaleToUnits` is read once: the sliders turn and resize a parent of the model.
+  const pivot = [
+    rotatable ? "rotation = Rotation(y = rotationY)" : "",
+    scalable ? "scale = Scale(scaleFactor)" : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const controls = [rotatable ? "turn" : "", scalable ? "resize" : ""].filter(Boolean).join(" and ");
 
   if (!ar) {
     return generate3DFurniturePreview(composableName, model, scale, options);
@@ -84,14 +92,13 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
+import io.github.sceneview.math.Scale
 
 /**
  * AR Furniture Placement — ${category} (${size}).
  *
- * Place a ${category} in your real room using AR. Tap a surface to place,
- * ${rotatable ? "use two-finger rotate to orient, " : ""}${scalable ? "pinch to resize." : ""}
+ * Place a ${category} in your real room using AR: tap a surface.${controls ? ` Sliders ${controls} it.` : ""}
  * Model: src/main/assets/${model}
  *${colorHex ? ` Color customization: ${colorHex}` : ""}
  *
@@ -114,7 +121,7 @@ fun ${composableName}() {
 
     var anchor by remember { mutableStateOf<Anchor?>(null) }
 ${rotatable ? `    var rotationY by remember { mutableFloatStateOf(0f) }` : ""}
-${scalable ? `    var scaleFactor by remember { mutableFloatStateOf(${scale}f) }` : ""}
+${scalable ? `    var scaleFactor by remember { mutableFloatStateOf(1f) }` : ""}
 
     Column(modifier = Modifier.fillMaxSize()) {
         Box(
@@ -143,11 +150,13 @@ ${scalable ? `    var scaleFactor by remember { mutableFloatStateOf(${scale}f) }
             ) {
                 anchor?.let { placedAnchor ->
                     AnchorNode(anchor = placedAnchor) {
-                        modelInstance?.let { instance ->
-                            ModelNode(
-                                modelInstance = instance,
-                                scaleToUnits = ${scale}f${scalable ? " * scaleFactor" : ""}
-                            )
+                        Node(${pivot}) {
+                            modelInstance?.let { instance ->
+                                ModelNode(
+                                    modelInstance = instance,
+                                    scaleToUnits = ${scale}f
+                                )
+                            }
                         }
                     }
                 }

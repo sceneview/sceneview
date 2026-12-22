@@ -174,10 +174,29 @@ describe("generateArtifact — model-viewer (Filament.js)", () => {
     expect(result.html).toContain("engine.createRenderer");
   });
 
-  it("sets up PBR lighting (sun + fill)", () => {
-    const result = generateArtifact({ type: "model-viewer" });
-    expect(result.html).toContain("LightManager$Type.SUN");
-    expect(result.html).toContain("LightManager$Type.DIRECTIONAL");
+  it("lights every side: a sun and an environment", () => {
+    const { html } = generateArtifact({ type: "model-viewer" });
+    expect(html).toContain("LightManager$Type.SUN");
+    expect(html).toContain("scene.setIndirectLight(ambient)");
+    // Filament keeps the strongest directional light of a scene: a second one lights nothing.
+    expect(html).not.toContain("LightManager$Type.DIRECTIONAL");
+  });
+
+  it("draws each frame once", () => {
+    // Filament.js's render() begins and ends the frame itself. Wrapped in another
+    // beginFrame()/endFrame(), it showed 3 frames in 9 seconds and the model stood still.
+    const { html } = generateArtifact({ type: "model-viewer" });
+    expect(html).toContain("renderer.render(sc, view)");
+    expect(html).not.toContain("beginFrame(");
+  });
+
+  it("shows the background color as given, not tone-mapped", () => {
+    const { html } = generateArtifact({
+      type: "model-viewer",
+      options: { backgroundColor: "#ff0000" },
+    });
+    expect(html).toContain("clearColor: [1,0,0,1]");
+    expect(html).toContain("view.setBlendMode(Filament.View$BlendMode.TRANSLUCENT)");
   });
 
   it("has dark theme background (#0d1117)", () => {
@@ -312,13 +331,13 @@ describe("generateArtifact — scene (Filament.js)", () => {
   it("includes PBR lighting", () => {
     const result = generateArtifact({ type: "scene" });
     expect(result.html).toContain("LightManager$Type.SUN");
-    expect(result.html).toContain("LightManager$Type.DIRECTIONAL");
+    expect(result.html).toContain("scene.setIndirectLight(ambient)");
   });
 
   it("uses enhanced lighting for scenes", () => {
     const result = generateArtifact({ type: "scene" });
     expect(result.html).toContain("120000"); // higher sun intensity
-    expect(result.html).toContain("35000"); // higher fill intensity
+    expect(result.html).toContain("35000"); // higher ambient intensity
   });
 });
 
@@ -367,6 +386,14 @@ describe("generateArtifact — product-360 (Filament.js)", () => {
     expect(result.html).toContain("hotspot-1");
     expect(result.html).toContain("Top");
     expect(result.html).toContain("Side");
+  });
+
+  it("keeps the hotspots over the model", () => {
+    const hotspots = [{ position: "0.5 1.2 0.3", normal: "0 1 0", label: "X" }];
+    const { html } = generateArtifact({ type: "product-360", hotspots });
+    expect(html).toContain('data-position="0.5 1.2 0.3"');
+    expect(html).toContain("placeHotspots(eye);");
+    expect(generateArtifact({ type: "product-360" }).html).not.toContain("placeHotspots");
   });
 
   it("shows rotation hint when no hotspots", () => {

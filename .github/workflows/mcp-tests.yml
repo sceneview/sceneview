@@ -28,7 +28,21 @@ on:
     # `claude/*` worktree branch. PR coverage comes from the trigger below.
     branches: [main]
     paths:
+      - '*/api/*.api'
+      - 'api-surface/**'
+      - 'tools/api-surface/**'
       - 'mcp/**'
+      - 'samples/recipes/**'
+      # `published-code.test.ts` and `published-js.test.ts` read these: the code we
+      # publish against the validator, and the JavaScript against its declarations.
+      - 'llms.txt'
+      - 'docs/docs/**'
+      - 'README.md'
+      - 'samples/README.md'
+      - 'agents/**'
+      - 'sceneview-web/README.md'
+      - 'sceneview-web/sceneview-web.d.ts'
+      - 'website-static/js/sceneview.js'
       - '.github/workflows/mcp-tests.yml'
       # `mcp/src/packaging.test.ts` is the only thing keeping this file in step with
       # `mcp/package.json`; a guard that does not run when its subject changes is not
@@ -36,7 +50,19 @@ on:
       - 'gemini-extension.json'
   pull_request:
     paths:
+      - '*/api/*.api'
+      - 'api-surface/**'
+      - 'tools/api-surface/**'
       - 'mcp/**'
+      - 'samples/recipes/**'
+      - 'llms.txt'
+      - 'docs/docs/**'
+      - 'README.md'
+      - 'samples/README.md'
+      - 'agents/**'
+      - 'sceneview-web/README.md'
+      - 'sceneview-web/sceneview-web.d.ts'
+      - 'website-static/js/sceneview.js'
       - '.github/workflows/mcp-tests.yml'
       - 'gemini-extension.json'
       # The reachability job below reads every workflow and every versioned
@@ -68,6 +94,10 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Resolve release tags without downloading historical blobs.
+          fetch-depth: 0
+          filter: blob:none
 
       - uses: actions/setup-node@v7
         with:
@@ -77,9 +107,26 @@ jobs:
           cache: npm
           cache-dependency-path: mcp/package-lock.json
 
+      - name: Verify published Kotlin signatures and JVM coverage
+        env:
+          # A bump PR and its merge run before the corresponding tag exists.
+          API_SURFACE_REF: "${{ (startsWith(github.head_ref, 'release/v') || startsWith(github.event.head_commit.message, 'release: ')) && 'HEAD' || '' }}"
+        run: |
+          node tools/api-surface/generate.mjs --check ${API_SURFACE_REF:+--ref HEAD}
+
+      - name: API surface generator tests
+        working-directory: tools/api-surface
+        env:
+          API_SURFACE_REF: "${{ (startsWith(github.head_ref, 'release/v') || startsWith(github.event.head_commit.message, 'release: ')) && 'HEAD' || '' }}"
+        run: npm test
+
       - name: Install dependencies
         working-directory: mcp
         run: npm ci
+
+      - name: Verify generated recipes module matches samples/recipes
+        working-directory: mcp
+        run: node scripts/generate-recipes.js --check
 
       - name: Test
         working-directory: mcp

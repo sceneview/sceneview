@@ -94,9 +94,9 @@ Recipes for maintained Android, Android TV, web and desktop workflows:
 | Recipe | File | Topics |
 |---|---|---|
 | Model Viewer | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-viewer.md) | Load glTF, HDR environment, orbit camera |
-| Ground Shadow Catcher | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ground-shadow-catcher.md) | Invisible contact-shadow floor, FL2+ flat-quad hardening |
+| Ground Shadow Catcher | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ground-shadow-catcher.md) | Invisible floor that shows only the shadow of the model |
 | Contact Shadow | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/contact-shadow.md) | Procedural grounding pool — works on walls (Floor / Wall / TableTop) |
-| AR Tap-to-Place | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-tap-to-place.md) | Plane detection, anchor placement |
+| AR Placement | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-tap-to-place.md) | Automatic placement on a detected surface, drag, twist and pinch |
 | Point & Ask | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/point-and-ask.md) | AR frame capture, Gemini Nano on-device (ML Kit GenAI Prompt API), availability gating, answers anchored in world space |
 | Physics | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/physics.md) | Rigid body, gravity, collision, bounce |
 | Procedural Geometry | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/procedural-geometry.md) | Cubes, spheres, custom shapes |

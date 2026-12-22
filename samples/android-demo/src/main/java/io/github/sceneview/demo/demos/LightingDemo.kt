@@ -2,6 +2,8 @@
 
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import io.github.sceneview.demo.common.placement.extentScaledTo
 import io.github.sceneview.math.Size
 import androidx.annotation.StringRes
@@ -95,10 +97,10 @@ import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberScene
 import io.github.sceneview.rememberView
+import io.github.sceneview.safeDestroySkybox
 import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.rememberUnlitMaterialInstance
 import io.github.sceneview.sample.ui.LabeledSlider
-import java.util.Locale
 import kotlin.math.abs
 import com.google.android.filament.Scene as FilamentScene
 
@@ -279,7 +281,7 @@ fun LightingDemo(onBack: () -> Unit) {
     val sunSkyFile by remember { derivedStateOf { LightingStage.skyEnvironmentFor(hour).file } }
     val sunFadeSkyTint by remember { derivedStateOf { LightingStage.stageFadeSkyTint(hour) } }
     val sunStatus by remember(lightingStrings) {
-        derivedStateOf { "%.1f".format(Locale.US, hour) to LightingStage.periodLabel(hour, lightingStrings) }
+        derivedStateOf { "%.1f".format(lightingStrings.locale, hour) to LightingStage.periodLabel(hour, lightingStrings) }
     }
     val environmentFile = when (rig) {
         LightingRig.Image -> environmentOption.file
@@ -348,7 +350,7 @@ fun LightingDemo(onBack: () -> Unit) {
     // it or the fade ends on a band.
     val stageBackdrop = remember(engine) { StageFade.stageBackdrop(engine) }
     DisposableEffect(stageBackdrop) {
-        onDispose { engine.destroySkybox(stageBackdrop) }
+        onDispose { engine.safeDestroySkybox(stageBackdrop) }
     }
     // `copy` shares the loaded environment's Filament handles and is never itself destroyed —
     // `rememberResidentEnvironment` owns and releases `loadedEnvironment`. Hiding the sky is
@@ -491,7 +493,7 @@ fun LightingDemo(onBack: () -> Unit) {
         dock = listOf(
             DockItem(
                 icon = if (orbiting) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                label = stringResource(R.string.demo_materials_animate),
+                label = stringResource(R.string.demo_geometry_animate),
                 selected = orbiting,
                 onClick = { orbiting = !orbiting },
             ),
@@ -616,7 +618,7 @@ fun LightingDemo(onBack: () -> Unit) {
                         onValueChange = { hour = it },
                         valueRange = 0f..24f,
                         valueText = "%.1f h · %s".format(
-                            Locale.US,
+                            lightingStrings.locale,
                             hour,
                             LightingStage.periodLabel(hour, lightingStrings),
                         ),
@@ -658,8 +660,7 @@ fun LightingDemo(onBack: () -> Unit) {
                 value = probeZone,
                 onValueChange = { probeZone = it },
                 valueRange = LightingStage.PROBE_ZONE_MIN..LightingStage.PROBE_ZONE_MAX,
-                decimals = 1,
-                unit = "m",
+                valueText = formatMeasureLength(probeZone, LocalLocale.current.platformLocale),
                 enabled = probeEnabled,
             )
 

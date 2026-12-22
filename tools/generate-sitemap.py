@@ -15,12 +15,12 @@ import xml.etree.ElementTree as ET
 ORIGIN = "https://sceneview.dev/"
 NAMESPACE = "http://www.sitemaps.org/schemas/sitemap/0.9"
 # docs.yml assembles these routes outside website-static. The web demo also
-# stages the shared viewer; /llms.txt is copied through its generated docs mirror.
+# stages the shared viewer. The AI docs have different names in the repository.
 EXTERNAL_URLS = {
     "web-demo/": ("samples/web-demo/site", "website-static/js/sceneview.js"),
     "docs/": ("docs/mkdocs.yml",),
-    "llms.txt": ("llms.txt",),
-    "llms-full.txt": ("docs/docs/llms-full.txt",),
+    "llms.txt": ("docs/docs/llms-full.txt",),
+    "llms-full.txt": ("llms.txt",),
     # The two free Shopify tools are served by the sceneview-shopify-try Worker,
     # from another repository; /shopify/ (noindex until the app is listed)
     # presents them, so its history stands in for theirs.

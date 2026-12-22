@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Camera path demo: a keyframed cinematic move played round the graphite Car Concept. -->
+<!-- Camera path demo: a drone flight through a canyon, driven by a keyframed spline. -->
 <resources>
     <string name="demo_camera_path_title">Camera paths</string>
-    <string name="demo_camera_path_subtitle">An FPV drone flight through a canyon along a keyframed spline.</string>
+    <string name="demo_camera_path_subtitle">Chase a drone through a canyon along a keyframed spline</string>
     <string name="camera_path_play">Play camera path</string>
     <string name="camera_path_pause">Pause camera path</string>
     <string name="camera_path_timeline">Camera path timeline</string>

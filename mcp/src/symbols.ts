@@ -17,6 +17,16 @@ import { SYMBOLS } from "./generated/symbols.js";
 
 export const SCENEVIEW_NAMESPACE = "io.github.sceneview";
 
+const manualPlacementReplacements = new Map([
+  ["PlacementScene", "AutoPlacementScene"],
+  ["WallPlacementScene", "AutoPlacementScene(surface = PlacementSurface.WALL, …)"],
+]);
+
+/** Keep legacy names in the index so a deprecation never looks like a missing symbol. */
+export function manualPlacementReplacement(name: string): string | undefined {
+  return manualPlacementReplacements.get(name);
+}
+
 // ─── Lazily-built lookup sets ────────────────────────────────────────────────
 
 let typeNamesCache: Set<string> | null = null;
@@ -71,7 +81,91 @@ export function isKnownTypeName(name: string): boolean {
 
 /** Top-level function (any case) — composables and extension helpers. */
 export function isKnownTopLevelFunction(name: string): boolean {
-  return name in SYMBOLS.topLevel;
+  return Object.hasOwn(SYMBOLS.topLevel, name);
+}
+
+/** A member of `SceneScope`, `ARSceneScope`…: callable in the scene block without an import. */
+export function isScopeMember(name: string): boolean {
+  return Object.entries(SYMBOLS.classes).some(
+    ([fqcn, { members }]) => fqcn.endsWith("Scope") && members.includes(name)
+  );
+}
+
+/** Every import path the public API has for this simple name: functions, classes, typealiases. */
+export function importsOf(name: string): string[] {
+  const packages = Object.hasOwn(SYMBOLS.topLevel, name) ? SYMBOLS.topLevel[name] : [];
+  return [
+    ...new Set([
+      ...packages.map((pkg) => `${pkg}.${name}`),
+      ...(classBySimpleName().get(name) ?? []),
+    ]),
+  ];
+}
+
+const MAX_OWNERS = 6;
+
+/**
+ * The Kotlin signatures of `name` as a block of code, each under its package or class. A class comes
+ * with its members; an enum entry or a constructor property with its class. Empty when SceneView
+ * does not declare the name.
+ */
+export function signaturesOf(name: string): string {
+  if (!/^\w+$/.test(name)) return "";
+  const owners = Object.entries(SYMBOLS.signatures)
+    .filter(([, declared]) => Object.hasOwn(declared, name))
+    .map(([owner]) => owner)
+    // Top-level declarations first, then the members of the classes with the shortest names.
+    .sort((a, b) => Number(isClass(a)) - Number(isClass(b)) || a.length - b.length);
+  const blocks = owners.slice(0, MAX_OWNERS).map((owner) => {
+    const members = Object.values(SYMBOLS.signatures[`${owner}.${name}`] ?? {}).flat();
+    const own = SYMBOLS.signatures[owner][name].join("\n");
+    const body = members.length ? ` {\n${members.map((each) => `  ${each}`).join("\n")}\n}` : "";
+    return `// ${owner}\n${own}${body}`;
+  });
+  if (owners.length > MAX_OWNERS) blocks.push(`// and ${owners.length - MAX_OWNERS} more`);
+  if (blocks.length) return blocks.join("\n\n");
+  const word = new RegExp(`\\b${name}\\b`);
+  return Object.entries(SYMBOLS.signatures)
+    .flatMap(([owner, declared]) =>
+      Object.entries(declared)
+        .filter(([each, signatures]) => isClass(`${owner}.${each}`) && word.test(signatures[0]))
+        .map(([, signatures]) => `// ${owner}\n${signatures[0]}`)
+    )
+    .slice(0, MAX_OWNERS)
+    .join("\n\n");
+}
+
+const isClass = (name: string) => name in SYMBOLS.classes;
+
+/** Package → the names an app can use there, without the deprecated ones. */
+function currentNames(): [string, string[]][] {
+  return Object.entries(SYMBOLS.signatures)
+    .filter(([owner]) => !isClass(owner))
+    .map(([owner, declared]) => [
+      owner,
+      Object.keys(declared).filter((name) =>
+        declared[name].some((signature) => !/^@(?:Deprecated|RestrictTo) /.test(signature))
+      ),
+    ]);
+}
+
+/** Package → its types, composables and `remember*` functions. */
+export function publicNames(): [string, string[]][] {
+  return currentNames().map(([owner, names]) => [
+    owner,
+    names.filter((name) => /^(?:[A-Z][a-z]|[A-Z]+[a-z]|remember)/.test(name)),
+  ]);
+}
+
+/** Public functions and classes whose name holds `word`, shortest first: "record" → `ARRecorder`. */
+export function namesWith(word: string, limit = 12): string[] {
+  const needle = word.toLowerCase();
+  if (needle.length < 3) return [];
+  return currentNames()
+    .flatMap(([, names]) => names)
+    .filter((name) => name.toLowerCase().includes(needle))
+    .sort((a, b) => a.length - b.length || a.localeCompare(b))
+    .slice(0, limit);
 }
 
 /** Every real `remember*` composable helper — suggestion pool for typos. */
@@ -96,8 +190,8 @@ export function resolveImport(path: string): "class" | "package" | "member" | nu
   const parent = path.slice(0, lastDot);
   const leaf = path.slice(lastDot + 1);
   // `import io.github.sceneview.ar.rememberARCameraStream` — a top-level
-  // function imported from a package.
-  if (SYMBOLS.packages.includes(parent) && leaf in SYMBOLS.topLevel) {
+  // function, imported from the package that declares it.
+  if (Object.hasOwn(SYMBOLS.topLevel, leaf) && SYMBOLS.topLevel[leaf].includes(parent)) {
     return "member";
   }
   // A nested class member — accept when the parent class exists and

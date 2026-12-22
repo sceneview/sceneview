@@ -22,8 +22,8 @@ const rule = (css, selector) => {
 };
 
 test('the five primary pages share one navigation and accurate platform labels', () => {
-  const expected = ['/', '/demos/', '/docs/', '/production.html', '/sponsors.html'];
-  for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'sponsors.html']) {
+  const expected = ['/', '/demos/', '/docs/', '/production.html', '/teams.html'];
+  for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'teams.html']) {
     const html = read(file);
     const nav = html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
     assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), expected, file);
@@ -175,7 +175,7 @@ test('the demo and reference pages are real pages again, reachable from the curr
   // The pages with the old header lead to the five current entries, nothing retired.
   for (const file of ['view.html', 'web.html', 'platforms-showcase.html', 'showcase.html', 'use-cases.html', 'companies.html', 'ai-3d.html']) {
     const nav = read(file).match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
-    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/demos/', '/docs/', '/production.html', '/sponsors.html'], file);
+    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/demos/', '/docs/', '/production.html', '/teams.html'], file);
   }
   // Every main page's footer links the core demos and developer docs cleanly.
   for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'sponsors.html', 'teams.html']) {
@@ -242,7 +242,10 @@ test('pages opened on the GitHub Pages address go to the same page on sceneview.
       ['https://sceneview.dev/docs/nodes/?q=1&sv_from=https%3A%2F%2Fwww.google.com%2F#lights'], name);
     assert.deepEqual(open('sceneview.github.io', {referrer:'https://chatgpt.com/', search:''}),
       ['https://sceneview.dev/docs/nodes/?sv_from=https%3A%2F%2Fchatgpt.com%2F#lights'], name);
-    assert.deepEqual(open('sceneview.github.io', {referrer:'https://sceneview.github.io/docs/'}), ['https://sceneview.dev/docs/nodes/?q=1#lights'], name);
+    // Sent back here by the 301 sceneview.dev served until 3 December, still in the browser's cache:
+    // the address has to differ from the one it keeps, or the two would loop.
+    assert.deepEqual(open('sceneview.github.io', {referrer:'https://sceneview.github.io/'}), ['https://sceneview.dev/docs/nodes/?q=1&sv_from=#lights'], name);
+    assert.deepEqual(open('sceneview.github.io', {referrer:'https://sceneview.github.io/', search:''}), ['https://sceneview.dev/docs/nodes/?sv_from=#lights'], name);
     // An Android app that opened the link (Gmail, Discord…) is named as such; other schemes are not carried.
     assert.deepEqual(open('sceneview.github.io', {referrer:'android-app://com.google.android.gm/', search:''}),
       ['https://sceneview.dev/docs/nodes/?sv_from=android-app%3A%2F%2Fcom.google.android.gm%2F#lights'], name);
@@ -491,7 +494,7 @@ test('both site generations share static chrome and every home poster fits the b
   for (const file of pages) {
     const html = read(file);
     assert.equal(html.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)[0], footer, file);
-    assert.deepEqual([...html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1].matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/demos/', '/docs/', '/production.html', '/sponsors.html'], file);
+    assert.deepEqual([...html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1].matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/demos/', '/docs/', '/production.html', '/teams.html'], file);
     assert.doesNotMatch(html, /mona-sans|instrument-serif|plus-jakarta|fonts\.googleapis/);
   }
   for (const name of readdirSync(resolve(root, 'assets/posters'))) assert.ok(statSync(resolve(root, 'assets/posters', name)).size <= 150000, name);
@@ -833,7 +836,7 @@ test('website GA4 counts each page view without storing anything and respects br
   assert.deepEqual(carriedFrom('https://sceneview.dev/view.html?a=b%20c&sv_from=https%3A%2F%2Fwww.google.com%2F&debug#x', 'https://sceneview.github.io/').replaced,
     ['/view.html?a=b%20c&debug#x']);
   // Anything but a bare origin is dropped, and the old address sent nobody: a direct visit.
-  for (const value of ['https%3A%2F%2Fevil.example%2Fpage%3Fx%3D1', 'https%3A%2F%2Fx%5Cspam%2F', 'javascript%3Aalert(1)%2F', 'https%3A%2F%2Fuser%40evil.example%2F', '%E0%A4%A']) {
+  for (const value of ['', 'https%3A%2F%2Fevil.example%2Fpage%3Fx%3D1', 'https%3A%2F%2Fx%5Cspam%2F', 'javascript%3Aalert(1)%2F', 'https%3A%2F%2Fuser%40evil.example%2F', '%E0%A4%A']) {
     assert.deepEqual(carriedFrom('https://sceneview.dev/?sv_from=' + value, 'https://sceneview.github.io/'),
       {replaced:['/'], referrer:'', location:'https://sceneview.dev/'}, value);
   }
@@ -1212,7 +1215,7 @@ test('home-demo re-observes on persisted pageshow if user left before scrolling'
     window:{addEventListener(t, cb){winEvents[t]=cb;}},
     IntersectionObserver:IO, ResizeObserver:class{observe(){} disconnect(){}},
     SVSceneGate:{still:()=>false, async wait(){}, async load(){}},
-    SceneView:{async create(){created++; return {setPixelRatio(){}, setCameraOrbit(){}, setAutoRotate(){}, async addModel(){return {remove(){}, boundingBox:{min:[0,0,0],max:[1,1,1]}, setTransform(){}, ready:Promise.resolve()};}};}}
+    SceneView:{async create(){created++; return {setPixelRatio(){}, setCameraOrbit(){}, setOrbitLimits(){}, setAutoRotate(){}, async addModel(){return {remove(){}, boundingBox:{min:[0,0,0],max:[1,1,1]}, setTransform(){}, ready:Promise.resolve()};}};}}
   };
   runInNewContext(read('assets/home-demo.js'), scope);
   assert.equal(observed, 1);
@@ -1366,7 +1369,7 @@ test('shopify-demo initializes QR, switches products, handles bfcache, and build
   const win = { location: { href: '' }, addEventListener(t, cb) { winEvents[t] = cb; }, matchMedia: () => ({ matches: false }) };
   const gate = { still: () => false, async wait(){}, async load(){} };
   win.SVSceneGate = gate;
-  win.SceneView = { async create() { return { setPixelRatio(){}, setCameraOrbit(){}, setAutoRotate(){}, requestRender(){}, dispose(){}, async addModel() { return { remove(){}, boundingBox: { min: [0,0,0], max: [1,1,1] }, setTransform(){}, ready: Promise.resolve() }; } }; } };
+  win.SceneView = { async create() { return { setPixelRatio(){}, setCameraOrbit(){}, setOrbitLimits(){}, setAutoRotate(){}, requestRender(){}, dispose(){}, async addModel() { return { remove(){}, boundingBox: { min: [0,0,0], max: [1,1,1] }, setTransform(){}, ready: Promise.resolve() }; } }; } };
   runInNewContext(read('shopify/shopify-demo.js'), {
     document: { getElementById: id => byId[id] || null, querySelectorAll: sel => sel.includes('shopify-pill') ? pills : [] },
     window: win, SVSceneGate: gate, IntersectionObserver: IO, ResizeObserver: class { observe(){} disconnect(){} },

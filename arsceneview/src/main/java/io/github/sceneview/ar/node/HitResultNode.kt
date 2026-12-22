@@ -10,6 +10,7 @@ import com.google.ar.core.Pose
 import com.google.ar.core.Session
 import com.google.ar.core.Trackable
 import com.google.ar.core.TrackingState
+import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.arcore.firstByTypeOrNull
 
 /**
@@ -127,8 +128,10 @@ open class HitResultNode(
     ) : this(
         engine = engine,
         hitTest = { frame ->
+            // Off for the app, although ARCore can still be computing it.
+            val depthOff = (session as? ARSession)?.isDepthTurnedOff == true
             frame.hitTest(xPx, yPx).firstByTypeOrNull(
-                planeTypes, point, depthPoint, instantPlacementPoint, trackingStates,
+                planeTypes, point, depthPoint && !depthOff, instantPlacementPoint, trackingStates,
                 pointOrientationModes, planePoseInPolygon, minCameraDistanceFromPlane, predicate
             )?.takeIf { hit ->
                 // #1891 defensive floor — reject hits closer than `minCameraDistance` meters
@@ -145,6 +148,7 @@ open class HitResultNode(
     protected open fun nowMs(): Long = System.currentTimeMillis()
 
     override fun update(session: Session, frame: Frame) {
+        this.session = session // Read by [hitTest].
         if (update) {
             // Rate-limit gate (#2328 / #2402 MED-5). With the default refreshIntervalMs = 0 this
             // never trips, so the hit test runs every updated frame exactly as before. A positive
