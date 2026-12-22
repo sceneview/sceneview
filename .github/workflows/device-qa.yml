@@ -502,7 +502,7 @@ jobs:
         env:
           ARCORE_API_KEY: ${{ secrets.ARCORE_API_KEY }}
           # swiftshader_indirect draws no visible pixels: a demo failing only
-          # model checks is `skipped` with its reason, not `failed`.
+          # model or camera image checks is `skipped` with its reason, not `failed`.
           AR_MODEL_CHECKS_ADVISORY: '1'
           GITHUB_TOKEN: ${{ github.token }}
         with:
