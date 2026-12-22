@@ -11,6 +11,8 @@ import io.github.sceneview.SceneView
 import io.github.sceneview.components.RenderableComponent
 import io.github.sceneview.math.toVector3Box
 import io.github.sceneview.safeDestroyRenderable
+import io.github.sceneview.trackRenderable
+import io.github.sceneview.untrackRenderable
 
 /**
  * A Node represents a transformation within the scene graph's hierarchy.
@@ -25,6 +27,10 @@ open class RenderableNode(
     engine: Engine,
     @FilamentEntity entity: Entity = EntityManager.get().create(),
 ) : Node(engine, entity), RenderableComponent {
+
+    init {
+        engine.trackRenderable(entity)
+    }
 
     constructor(
         engine: Engine,
@@ -64,6 +70,7 @@ open class RenderableNode(
     }
 
     override fun destroy() {
+        engine.untrackRenderable(entity)
         super.destroy()
         engine.safeDestroyRenderable(entity)
     }
