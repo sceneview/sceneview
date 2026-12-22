@@ -62,12 +62,12 @@ export const SERVER_CAPABILITIES = {
 export const SERVER_INFO = { name: "sceneview-mcp", version: PACKAGE_VERSION } as const;
 
 /**
- * How long a client may cache the discover answer. Everything in it —
- * identity, capabilities, the SDK's revision list — is fixed at build time and
- * cannot change while the process lives, so an hour is conservative rather
- * than optimistic.
+ * How long a client may cache the discover answer. It is fixed at build time,
+ * but the hosted endpoint can be redeployed or rolled back: a client that still
+ * holds an answer naming a revision the server no longer speaks gets a 400 on
+ * every request. Five minutes bounds that.
  */
-export const DISCOVER_TTL_MS = 3_600_000;
+export const DISCOVER_TTL_MS = 300_000;
 
 /**
  * Natural-language guidance, mirrored from the package description. Kept short

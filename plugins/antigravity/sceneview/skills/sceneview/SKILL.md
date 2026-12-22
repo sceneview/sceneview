@@ -132,7 +132,7 @@ ZIP-directory check and binary STL's length/count check. A bare `.ply` extension
 mesh; its header distinguishes Gaussian splats. GLB is returned without copying. JSON glTF is
 wrapped in a GLB JSON chunk; its resource URIs are retained and must still be resolved.
 The shared API runs on Kotlin platforms; Apple Swift and the web JavaScript APIs retain their
-own entry points and format support (see their sections below).
+own entry points and format support.
 
 ## Compose Multiplatform: `SceneViewer` (viewer subset)
 
@@ -341,7 +341,8 @@ when you already hold the components. Reading `node.worldPosition` /
 
 ## Toolchain pairing
 
-This skill is most useful paired with the **`android-cli`** skill:
+Only with a terminal and a connected device or emulator. There, pair this skill with the
+**`android-cli`** skill:
 
 - ⛔ `android run --apks=APK --activity=PKG/.MainActivity` — **do not use.**
   Measured three times in this repo (#2796, #2854, #2990) — most recently on

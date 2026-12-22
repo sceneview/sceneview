@@ -9,11 +9,11 @@ import type { Server as NodeHttpServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { memorySkillFiles, SkillsExtension } from "@modelcontextprotocol/server/ext/skills";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { SKILL_FILES } from "./generated/skills.js";
 import { handleHostedMcp } from "./hosted.js";
 import { startHttpServer } from "./http.js";
-import { isLocalOnlyTool } from "./surfaces.js";
+import { getLocalOnlyToolNames, isLocalOnlyTool } from "./surfaces.js";
 import { TOOL_DEFINITIONS } from "./tools/index.js";
 
 const MODERN = "2026-07-28";
@@ -24,10 +24,11 @@ let server: NodeHttpServer;
 let url: string;
 
 beforeAll(async () => {
+  // Telemetry reads `process.env`, not the server's `env` option.
+  vi.stubEnv("SCENEVIEW_TELEMETRY", "0");
   server = await startHttpServer({
     port: 0,
     host: "127.0.0.1",
-    env: { ...process.env, SCENEVIEW_TELEMETRY: "0" },
     log: null,
     handleMcp: handleHostedMcp,
   });
@@ -38,6 +39,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
+  vi.unstubAllEnvs();
 });
 
 type Reply = {
@@ -134,6 +136,12 @@ describe("MCP 2026-07-28", () => {
     expect(now.status).toBe(200);
     expect(now.result.resultType).toBe("complete");
     expect(now.result.content).toEqual((await legacy("tools/call", call)).result.content);
+  });
+
+  it.each(getLocalOnlyToolNames())("refuses %s, which it does not list", async (name) => {
+    const { result } = await modern("tools/call", { name, arguments: {} });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("not served by this remote endpoint");
   });
 
   it("refuses headers that contradict the body", async () => {
