@@ -4,8 +4,8 @@ import android.content.res.Resources
 import android.util.LruCache
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import io.github.sceneview.demo.theme.demoDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -146,11 +146,11 @@ object DemoPreviews {
  * Cutouts are fitted whole with a margin and leave the card background visible.
  */
 @Composable
-fun DemoEntry.previewPainter(dark: Boolean = isSystemInDarkTheme()): Painter? =
+fun DemoEntry.previewPainter(dark: Boolean = MaterialTheme.demoDarkTheme): Painter? =
     previewPainterFor(id, dark)
 
 @Composable
-fun previewPainterFor(id: String, dark: Boolean = isSystemInDarkTheme()): Painter? =
+fun previewPainterFor(id: String, dark: Boolean = MaterialTheme.demoDarkTheme): Painter? =
     DemoPreviews.resourceFor(id, dark)?.let { res ->
         key(id) { previewPainterForResource(res, cutout = DemoPreviews.isCutout(id)) }
     }

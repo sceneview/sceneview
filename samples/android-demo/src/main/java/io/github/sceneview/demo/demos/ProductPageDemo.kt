@@ -39,6 +39,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -62,6 +64,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.Scene
+import com.google.ar.core.ArCoreApk
 import io.github.sceneview.CinematicCameraProfile
 import io.github.sceneview.CinematicHero
 import io.github.sceneview.DimensionMarks
@@ -73,6 +76,7 @@ import io.github.sceneview.demo.ALL_DEMOS
 import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.ui.ArCoreAvailabilityMemory
 import io.github.sceneview.demo.ui.DemoCodeSheet
 import io.github.sceneview.demo.ui.DemoRecipes
 import io.github.sceneview.demo.common.placement.PlacementHandoff
@@ -99,6 +103,7 @@ import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.toAabb
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val productSubject = DemoSubjects.productPage
@@ -128,6 +133,24 @@ fun ProductPageDemo(onBack: () -> Unit) {
         if (motion) ProductPageProfile
         else ProductPageProfile.copy(secondsPerRevolution = Float.POSITIVE_INFINITY, elevationBobDegrees = 0f)
     }
+    val context = LocalContext.current
+    val arAvailability by produceState<ArCoreApk.Availability?>(
+        initialValue = ArCoreAvailabilityMemory.lastVerdict,
+        context,
+    ) {
+        runCatching {
+            var verdict = ArCoreApk.getInstance().checkAvailability(context)
+            var attempts = 0
+            while (verdict == ArCoreApk.Availability.UNKNOWN_CHECKING && attempts < 15) {
+                delay(200)
+                verdict = ArCoreApk.getInstance().checkAvailability(context)
+                attempts++
+            }
+            ArCoreAvailabilityMemory.keep(verdict)
+            value = verdict
+        }
+    }
+    val arUnsupported = arAvailability == ArCoreApk.Availability.UNSUPPORTED_DEVICE_NOT_CAPABLE
     val locale = LocalLocale.current.platformLocale
     val productName = stringResource(R.string.product_page_name)
     val length: (Float) -> String = remember(locale) {
@@ -211,6 +234,7 @@ fun ProductPageDemo(onBack: () -> Unit) {
                         },
                         ready = instance != null,
                         loadFailed = modelState is ModelLoadState.Failed,
+                        arSupported = !arUnsupported,
                         onViewInAr = { colourway ->
                             openProductPageInAr(productName, colourway)
                         },
@@ -327,6 +351,7 @@ internal fun ProductPageDetails(
     variants: List<String>, selectedVariant: String?, onVariantChange: (String) -> Unit,
     showDimensions: Boolean, onDimensionsChange: (Boolean) -> Unit,
     measurements: String?, ready: Boolean, loadFailed: Boolean, onViewInAr: (String?) -> Unit,
+    arSupported: Boolean = true,
 ) {
     Column(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
@@ -362,8 +387,18 @@ internal fun ProductPageDetails(
                 }
             }
         }
-        Text(stringResource(R.string.product_page_ar_description), style = MaterialTheme.typography.bodyLarge)
-        Button(onClick = { onViewInAr(selectedVariant) }, enabled = ready, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            stringResource(
+                if (arSupported) R.string.product_page_ar_description else R.string.ar_status_unsupported,
+            ),
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (arSupported) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Button(
+            onClick = { onViewInAr(selectedVariant) },
+            enabled = ready && arSupported,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Text(stringResource(R.string.product_page_ar))
         }
     }

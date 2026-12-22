@@ -475,7 +475,8 @@ private class CanyonRoute(private val flight: CanyonFlight, createMaterial: () -
 
     private companion object {
         const val SECTION_COUNT = 48
-        const val GATE_POINTS = 40
+        // Smooth circular rings up close when the FPV camera flies through each gate.
+        const val GATE_POINTS = 96
         const val GATE_LIFT = 0.18f
         val COBALT = colorOf(0xFF1346D1.toInt()).toLinearSpace()
         val LIGHT_COBALT = colorOf(0xFF7D9BFF.toInt()).toLinearSpace()

@@ -71,7 +71,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -92,6 +91,7 @@ import io.github.sceneview.demo.telemetry.SearchSurface
 import io.github.sceneview.demo.telemetry.SearchTerm
 import io.github.sceneview.demo.telemetry.Telemetry
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.theme.demoDarkTheme
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
 import io.github.sceneview.demo.ui.demoToggleButtonColors
 import kotlinx.coroutines.delay
@@ -663,7 +663,7 @@ private fun SearchField(
 @Composable
 private fun FloatingSearchPill(sourceName: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = SceneViewTokens.SpatialGalleryColor
-    val dark = isSystemInDarkTheme()
+    val dark = MaterialTheme.demoDarkTheme
     Surface(
         modifier = modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(SceneViewTokens.Radius.full),

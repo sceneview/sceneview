@@ -1,7 +1,6 @@
 package io.github.sceneview.demo.ui.home
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +48,7 @@ import io.github.sceneview.demo.DemoStatus
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.ui.AboutActionRow
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.theme.demoDarkTheme
 import kotlin.math.PI
 import kotlin.math.cos
 
@@ -72,7 +72,7 @@ fun DemoListRow(
     testTag: String = HomeTestTags.row(demo.id),
     motionActive: Boolean = false,
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = MaterialTheme.demoDarkTheme
     val res = DemoPreviews.resourceFor(demo.id, dark)
     val cutout = DemoPreviews.isCutout(demo.id)
     val tint = MaterialTheme.colorScheme.surfaceContainer

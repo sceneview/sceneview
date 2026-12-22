@@ -14,6 +14,7 @@
     </plurals>
     <string name="home_rail_browse">Browse catalog ›</string>
     <string name="home_rail_cosmos_subtitle">60k stars &amp; warp</string>
+    <string name="home_rail_drone_subtitle">Drone canyon chase</string>
     <string name="home_rail_physics_subtitle">Bodies &amp; impulses</string>
     <string name="home_rail_ai_subtitle">Text &amp; photo to 3D</string>
     <string name="home_rail_lighting_subtitle">HDR studio &amp; IBL</string>

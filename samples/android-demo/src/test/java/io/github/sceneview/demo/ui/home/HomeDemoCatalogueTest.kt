@@ -13,9 +13,9 @@ class HomeDemoCatalogueTest {
             val listed = listedDemos(ALL_DEMOS, xrDevice = xr)
             val catalogue = homeDemoCatalogue(listed)
             assertEquals(listed.size, catalogue.totalCount)
-            assertEquals(listOf("cosmos", "product-page", "rolling-balls"), catalogue.demos.take(3).map { it.id })
+            assertEquals(listOf("cosmos", "camera-path", "product-page", "rolling-balls"), catalogue.demos.take(4).map { it.id })
             assertEquals("lighting", catalogue.demos.last().id)
-            assertTrue(catalogue.demos.size in 4..5)
+            assertTrue(catalogue.demos.size in 5..6)
             assertEquals(catalogue.demos.size, catalogue.demos.distinctBy { it.id }.size)
             assertTrue(catalogue.demos.all { it in listed })
         }
@@ -34,16 +34,16 @@ class HomeDemoCatalogueTest {
 
     @Test fun `missing physics card falls back to Matter and absent demos are skipped`() {
         val listed = listedDemos(ALL_DEMOS, xrDevice = false).filterNot { it.id == "rolling-balls" || it.generates3d() }
-        assertEquals(listOf("cosmos", "product-page", "matter", "lighting"), homeDemoCatalogue(listed).demos.map { it.id })
+        assertEquals(listOf("cosmos", "camera-path", "product-page", "matter", "lighting"), homeDemoCatalogue(listed).demos.map { it.id })
         assertEquals(emptyList<String>(), homeDemoCatalogue(emptyList()).demos.map { it.id })
     }
 
     @Test fun `only a registered 3D generator can occupy the optional AI slot`() {
         val listed = listedDemos(ALL_DEMOS, xrDevice = false).filterNot { it.generates3d() }
-        assertEquals(listOf("cosmos", "product-page", "rolling-balls", "lighting"), homeDemoCatalogue(listed).demos.map { it.id })
+        assertEquals(listOf("cosmos", "camera-path", "product-page", "rolling-balls", "lighting"), homeDemoCatalogue(listed).demos.map { it.id })
         val generator = listed.first { it.id == "model-viewer" }.copy(tags = setOf("text-to-3d"))
         val catalogue = homeDemoCatalogue(listed.map { if (it.id == generator.id) generator else it })
-        assertEquals(listOf("cosmos", "product-page", "rolling-balls", generator.id, "lighting"), catalogue.demos.map { it.id })
+        assertEquals(listOf("cosmos", "camera-path", "product-page", "rolling-balls", generator.id, "lighting"), catalogue.demos.map { it.id })
         assertEquals(listed.size - catalogue.demos.size, catalogue.moreCount)
     }
 

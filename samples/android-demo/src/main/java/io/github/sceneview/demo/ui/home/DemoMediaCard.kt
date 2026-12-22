@@ -27,7 +27,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,6 +64,7 @@ import io.github.sceneview.demo.IN_REVIEW_BADGE_VISIBLE
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.previewPainter
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.theme.demoDarkTheme
 
 /**
  * One demo on the home grid (design spec §2, "Card").
@@ -98,7 +98,7 @@ fun DemoMediaCard(
     /** Compact launchers can cap subtitles; catalogue captions remain unabridged. */
     subtitleMaxLines: Int = Int.MAX_VALUE,
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = MaterialTheme.demoDarkTheme
     val resources = LocalContext.current.resources
     MediaCard(
         title = stringResource(demo.titleRes),
@@ -146,7 +146,7 @@ private fun MediaCard(
         label = "cardPress",
     )
     val home = SceneViewTokens.Home
-    val dark = isSystemInDarkTheme()
+    val dark = MaterialTheme.demoDarkTheme
     val shape = RoundedCornerShape(home.cardRadius)
     Surface(
         modifier = modifier
@@ -409,13 +409,13 @@ internal fun StatusChip(status: DemoStatus, modifier: Modifier = Modifier) {
 /** `outline-subtle` for the current scheme (`DESIGN.md` Borders). */
 @Composable
 internal fun outlineSubtle(): Color =
-    if (isSystemInDarkTheme()) SceneViewTokens.HomeColor.outlineSubtleDark
+    if (MaterialTheme.demoDarkTheme) SceneViewTokens.HomeColor.outlineSubtleDark
     else SceneViewTokens.HomeColor.outlineSubtleLight
 
 /** `surface-container-high` as `DESIGN.md` defines it — chip + icon-tile fill. */
 @Composable
 internal fun chipBackground(): Color =
-    if (isSystemInDarkTheme()) SceneViewTokens.HomeColor.chipBackgroundDark
+    if (MaterialTheme.demoDarkTheme) SceneViewTokens.HomeColor.chipBackgroundDark
     else SceneViewTokens.HomeColor.chipBackgroundLight
 
 /**
@@ -434,5 +434,5 @@ internal fun chipBackground(): Color =
  */
 @Composable
 internal fun heroField(): Color =
-    if (isSystemInDarkTheme()) SceneViewTokens.HomeColor.heroFieldEmbeddedDark
+    if (MaterialTheme.demoDarkTheme) SceneViewTokens.HomeColor.heroFieldEmbeddedDark
     else SceneViewTokens.HomeColor.heroField
