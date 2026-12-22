@@ -236,12 +236,12 @@ function outdatedSceneViewVersionIssue(
       line,
     };
   }
-  // 2.3.4 is the free 16 KB upgrade of an existing 2.x app: right there, wrong for new code.
-  if (version === "2.3.4" && artifact !== "sceneview-compose") {
+  // 2.3.5 is the free 16 KB upgrade of an existing 2.x app: right there, wrong for new code.
+  if ((version === "2.3.4" || version === "2.3.5") && artifact !== "sceneview-compose") {
     return {
       severity: "info",
       rule: "setup/outdated-sceneview-version",
-      message: `\`${coordinate}:2.3.4\` has 16 KB pages and the 2.x API: right for an existing 2.x app, without new features. New code goes on \`${coordinate}:${LATEST_SCENEVIEW_RELEASE}\` (\`get_migration_guide\`).`,
+      message: `\`${coordinate}:${version}\` has 16 KB pages and the 2.x API: right for an existing 2.x app, without new features.${version === "2.3.4" ? ` Change it to \`${coordinate}:2.3.5\`: 2.3.4 can crash when a screen with an \`ImageNode\` closes.` : ""} New code goes on \`${coordinate}:${LATEST_SCENEVIEW_RELEASE}\` (\`get_migration_guide\`).`,
       line,
     };
   }
@@ -249,7 +249,7 @@ function outdatedSceneViewVersionIssue(
   const keepsItsCode =
     artifact !== "sceneview-compose" && major === 2 && minor < 3 && (minor > 0 || patch > 0);
   const shortPath = keepsItsCode
-    ? ` An existing app that only needs 16 KB pages can change the version to \`${coordinate}:2.3.4\` instead, for free, and keep its 2.x code: https://sceneview.dev/docs/upgrading-from-2-3/#from-20-21-or-22.`
+    ? ` An existing app that only needs 16 KB pages can change the version to \`${coordinate}:2.3.5\` instead, for free, and keep its 2.x code: https://sceneview.dev/docs/upgrading-from-2-3/#from-20-21-or-22.`
     : "";
   return {
     severity: "error",

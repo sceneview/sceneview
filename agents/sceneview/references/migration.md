@@ -7,7 +7,7 @@ breakers. This local pointer file just calls out the patterns AI agents most
 often need to rewrite.
 
 An existing app on 2.0.1 to 2.2.1 that only needs 16 KB pages for Google Play does
-not have to migrate: changing the version to 2.3.4 is free and
+not have to migrate: changing the version to 2.3.5 is free and
 [keeps the 2.x API](https://sceneview.dev/docs/upgrading-from-2-3/#from-20-21-or-22).
 
 ## Entrypoint rename (3.x → 4.x)

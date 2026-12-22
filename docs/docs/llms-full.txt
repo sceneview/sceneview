@@ -91,7 +91,7 @@ JVM 11 also works for SceneView's inline functions and `Position` arithmetic.
 
 For compileSdk 36 and AGP 8.9.1, use `4.34.0` with Kotlin 2.3 or `4.18.0` with Kotlin 2.2.
 CI tests both with JVM target 21. Avoid 2.x for new code: releases through 2.2.1 lack 16 KB page alignment.
-An existing app on 2.0.1 to 2.2.1 that only needs 16 KB pages can change the version to `2.3.4` and keep the
+An existing app on 2.0.1 to 2.2.1 that only needs 16 KB pages can change the version to `2.3.5` and keep the
 2.x API, for free: https://sceneview.dev/docs/upgrading-from-2-3/#from-20-21-or-22
 
 ### AndroidManifest.xml (AR apps only)
