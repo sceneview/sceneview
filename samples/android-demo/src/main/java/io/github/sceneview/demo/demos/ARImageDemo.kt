@@ -4,13 +4,8 @@ package io.github.sceneview.demo.demos
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.key
 import androidx.compose.material3.TextButton
-import io.github.sceneview.math.Rotation
-import io.github.sceneview.rememberModelInstance
 import java.io.File
-import kotlin.math.cos
-import kotlin.math.sin
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -55,6 +50,8 @@ import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.ARCoreAvailability
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.demo.demos.internal.ImageSessionState
+import io.github.sceneview.demo.demos.internal.LivingPictureButterflies
+import io.github.sceneview.ar.rememberARCameraNode
 import io.github.sceneview.ar.rememberARCameraStream
 import io.github.sceneview.ar.rememberHostLifecycle
 import io.github.sceneview.demo.common.QaCameraBackdrop
@@ -70,7 +67,6 @@ import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoStatusBanner
-import io.github.sceneview.math.Position
 import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.common.ForceTrackingFailureMenu
 import io.github.sceneview.demo.common.ForcedTrackingFailure
@@ -104,8 +100,8 @@ import kotlinx.coroutines.withContext
  * YUV→ARGB conversion and ARCore feature extraction off the main thread, then re-applies the
  * session config on the main thread itself — the demo only has to call it from a coroutine.
  *
- * When ARCore detects a registered image, an `AugmentedImageNode` brings it to life: three
- * animated butterflies leave the picture and circle above it, sized to the picture. Snapped
+ * When ARCore detects a registered image, an `AugmentedImageNode` brings it to life: a swarm
+ * of butterflies covers it, bursts out into the room, whirls round the phone and comes home. Snapped
  * pictures are kept in `filesDir` and registered again on the next visit, so a poster or a
  * book cover keeps its butterflies from one day to the next.
  */
@@ -140,6 +136,7 @@ fun ARImageDemo(onBack: () -> Unit) {
     // explanation card forever.
     var arCoreAvailability by remember { mutableStateOf<ARCoreAvailability?>(null) }
     // QA camera backdrop (#3308): synthetic room photo while no camera frame arrives.
+    val cameraNode = rememberARCameraNode(engine)
     val cameraStream = rememberARCameraStream(materialLoader)
     val qaBackdrop = rememberQaCameraBackdropActive(cameraReady)
     var trackingFailureReason by remember { mutableStateOf<TrackingFailureReason?>(null) }
@@ -168,11 +165,6 @@ fun ARImageDemo(onBack: () -> Unit) {
     // reference image to point the camera at; it collapses to a chip once detection succeeds.
     var showScanGuide by remember { mutableStateOf(false) }
 
-    // A picture comes to life: the cobalt butterflies of Catch the flyers leave it and circle
-    // above it (QA 29/11, Track Image: "je sais même pas quoi en faire"). They replace the
-    // real-size armchair, which stood on a poster as if the poster were the floor.
-    var seconds by remember { mutableStateOf(0f) }
-    var firstFrameNanos by remember { mutableStateOf(0L) }
     // Pictures snapped here are kept on the device and tracked again on the next visit: point
     // at the same book cover tomorrow and its butterflies come back.
     val picturesDir = remember(context) { File(context.filesDir, LIVING_PICTURES_DIR) }
@@ -386,6 +378,7 @@ fun ARImageDemo(onBack: () -> Unit) {
                 materialLoader = materialLoader,
                 isOpaque = !qaCameraBackdropEnabled(),
                 surfaceType = qaCameraBackdropSurfaceType(),
+                cameraNode = cameraNode,
                 cameraStream = if (qaBackdrop) null else cameraStream,
                 playbackDataset = arPlaybackDataset,
                 planeRenderer = false,
@@ -414,8 +407,6 @@ fun ARImageDemo(onBack: () -> Unit) {
                 onARCoreAvailability = { arCoreAvailability = it },
                 onSessionUpdated = { _: Session, frame: Frame ->
                     cameraReady = true
-                    if (firstFrameNanos == 0L) firstFrameNanos = frame.timestamp
-                    seconds = (frame.timestamp - firstFrameNanos) / 1_000_000_000f
                     if (captureRequested) {
                         captureRequested = false
                         // Acquire now, on the current frame (cheap), then convert off the main
@@ -494,32 +485,7 @@ fun ARImageDemo(onBack: () -> Unit) {
             ) {
                 detectedImages.forEach { image ->
                     AugmentedImageNode(augmentedImage = image) {
-                        // The image's own frame: Y points out of the picture. The butterflies
-                        // circle just above it, scaled to the picture they come out of.
-                        val radius = (image.extentX.coerceIn(0.08f, 0.6f)) * 0.42f
-                        repeat(LIVING_PICTURE_FLYERS) { index ->
-                            key(image.index, index) {
-                                val instance = rememberModelInstance(modelLoader, LIVING_PICTURE_FLYER_ASSET)
-                                instance?.let {
-                                    val phase = seconds * (0.55f + index * 0.12f) + index * 2.1f
-                                    ModelNode(
-                                        modelInstance = it,
-                                        scaleToUnits = radius * 0.55f,
-                                        position = Position(
-                                            x = cos(phase) * radius,
-                                            y = radius * (0.35f + 0.25f * sin(phase * 1.7f)),
-                                            z = sin(phase) * radius,
-                                        ),
-                                        // Facing along its circle, with a little roll.
-                                        rotation = Rotation(
-                                            y = -Math.toDegrees(phase.toDouble()).toFloat(),
-                                            z = sin(seconds * 1.3f + index) * 10f,
-                                        ),
-                                        autoAnimate = true,
-                                    )
-                                }
-                            }
-                        }
+                        LivingPictureButterflies(image, cameraNode, modelLoader)
                     }
                 }
             }
@@ -541,12 +507,6 @@ private const val LIVING_PICTURES_DIR = "living_pictures"
 
 /** At most this many pictures are remembered; a new snap replaces the oldest. */
 private const val LIVING_PICTURES_MAX = 6
-
-/** Butterflies circling each living picture. */
-private const val LIVING_PICTURE_FLYERS = 3
-
-/** The animated CC0 butterfly of Catch the flyers. */
-private const val LIVING_PICTURE_FLYER_ASSET = "procedural/cobalt-butterfly.glb"
 
 /** The pictures snapped on earlier visits, oldest first. Blocking I/O. */
 internal fun loadLivingPictures(dir: File): List<Bitmap> =
