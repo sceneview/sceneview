@@ -70,7 +70,9 @@ describe("wrangler.toml", () => {
 describe("worker.ts", () => {
   it("reuses the shared request listener rather than reimplementing routing", () => {
     expect(worker).toMatch(/import \{ createRequestListener \} from "\.\/http\.js"/);
-    expect(worker).toMatch(/createServer\(createRequestListener\(\)\)/);
+    expect(worker).toMatch(
+      /createServer\(createRequestListener\(\{ handleMcp: handleHostedMcp \}\)\)/
+    );
   });
 
   it("exports the httpServerHandler default the Workers runtime expects", () => {

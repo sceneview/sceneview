@@ -209,10 +209,14 @@ Any client that accepts a Streamable HTTP MCP URL can use it. In claude.ai, that
 **Settings → Connectors → Add custom connector**.
 
 **Authless and read-only.** The hosted connector requires no sign-in or API key.
-`generate_3d_model` supports only `provider: "parametric"` over HTTP. Pass a list of
-`parts` to get a GLB back in `structuredContent.glbBase64`.
 
-Run `npx -y sceneview-mcp` locally over stdio to scan a project, write a GLB to disk,
+**Skills included.** The hosted connector also serves the
+[`sceneview`](../agents/sceneview) (Android) and [`sceneview-web`](../agents/sceneview-web)
+skills through MCP's [Skills extension](https://modelcontextprotocol.io/extensions/skills/overview),
+to clients that speak MCP `2026-07-28`. Older clients keep connecting as before and see the tools
+and resources. If you already installed the SceneView plugin, the skills can appear twice.
+
+Run `npx -y sceneview-mcp` locally over stdio to scan a project, generate a model,
 or use your own keys for Sketchfab search and AI generation with Runware, Tripo or Meshy.
 
 ### Remote server (Streamable HTTP)
@@ -257,7 +261,8 @@ Point the ChatGPT connector / OpenAI `mcp` tool at `https://<your-host>/mcp`.
 
 **Already hosted.** You do not have to run it yourself to get a public URL: the same code is
 deployed at `https://mcp.sceneview.dev/mcp` (`GET /health` answers `{"status":"ok"}`), which is
-what the [remote connector](#use-as-a-remote-connector) above points at. Self-host HTTP to manage
+what the [remote connector](#use-as-a-remote-connector) above points at. Only the deployed Worker
+answers MCP `2026-07-28` and serves the skills; `--http` speaks `2025-11-25` and earlier. Self-host HTTP to manage
 your own Sketchfab key or rate limits. To run `analyze_project` against a local checkout, configure your
 local MCP client to launch `npx sceneview-mcp` over stdio. HTTP disables project scans even on localhost.
 
@@ -398,7 +403,7 @@ generate_3d_model({
 })
 ```
 
-Without `save_to_path`, the parametric GLB (up to 512 KB) comes back base64-encoded in `structuredContent.glbBase64`. Parametric mode also works on the hosted connector, which cannot write to your disk.
+Without `save_to_path`, the parametric GLB (up to 512 KB) comes back base64-encoded in `structuredContent.glbBase64`.
 
 ### Real-world scale and `save_to_path` (every mode)
 
@@ -581,6 +586,7 @@ mcp/
   src/
     index.ts             # CLI entry point — stdio, or Streamable HTTP with --http
     server.ts            # The MCP Server (resources + tools), shared by both transports
+    hosted.ts            # Worker only: MCP 2026-07-28 and the skills, beside the older revisions
     http.ts              # Streamable HTTP entrypoint (/mcp, /health, OpenAI challenge)
     widgets.ts           # MCP Apps widget: ui://widget/3d-viewer.html (SceneView.js + Filament.js)
     tools/handler.ts     # Tool dispatcher

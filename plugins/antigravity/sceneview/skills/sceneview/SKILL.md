@@ -5,24 +5,8 @@ license: Apache-2.0
 metadata:
   author: SceneView
   source: https://github.com/sceneview/sceneview
-  last-updated: '2026-12-19'
-  keywords:
-  - sceneview
-  - 3d
-  - ar
-  - arcore
-  - filament
-  - realitykit
-  - jetpack compose
-  - swiftui
-  - model viewer
-  - augmented reality
-  - 3mf
-  - 3d printing
-  - kotlin multiplatform
-  - kmp
-  - webxr
-  - visionos
+  last-updated: '2026-12-22'
+  keywords: sceneview, 3d, ar, arcore, filament, realitykit, jetpack compose, swiftui, model viewer, augmented reality, 3mf, 3d printing, kotlin multiplatform, kmp, visionos
 ---
 
 **End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).
@@ -48,7 +32,8 @@ SceneView is a declarative 3D and AR SDK. One mental model across every platform
 - **Web** — `sceneview-web@4` on npm (Filament.js, 3D only: WebXR is not in the package).
 - **Flutter, end of life at 4.68.0** — `flutter_sceneview` plugin (PlatformView bridge; pub.dev name since #2735, directory `flutter/sceneview_flutter/`).
 - **React Native, end of life at 4.68.0** — `@sceneview-sdk/react-native@4.68.0` (Fabric bridge).
-- **MCP** — `sceneview-mcp` on npm — gives AI agents direct API access from chat.
+- **MCP** — `sceneview-mcp` on npm, or hosted at `https://mcp.sceneview.dev/mcp` — gives AI
+  agents direct API access from chat.
 
 Nodes are declared as composables / SwiftUI views inside the parent SceneView's
 trailing content. No imperative `scene.addChild(node)`.
@@ -59,6 +44,10 @@ trailing content. No imperative `scene.addChild(node)`.
 full signature of `SceneView`, `ARSceneView` and every node composable. If a name is
 not in it, do not write that name from memory. URL:
 <https://github.com/sceneview/sceneview/blob/main/llms.txt>
+
+When the SceneView MCP server is connected, ask it instead of reading the whole file:
+`get_api_surface` returns the published Kotlin signatures by name, `get_sample` a complete
+sample, and `validate_code` checks your Kotlin for common mistakes before you show it.
 
 Repo-side `samples/android-demo/src/main/java/io/github/sceneview/demo/demos/`
 contains working demos — when in doubt, read the demo, do NOT improvise an API.
@@ -71,7 +60,7 @@ Trigger on any of:
 - "Load a `.glb` / `.gltf` / `.usdz` / `.3mf` model in Compose."
 - "Open the `.3mf` that ChatGPT / a slicer gave me, in 3D or in AR."
 - "Place a model on a detected AR plane / image / face."
-- "Render 3D on the web with Filament.js or WebXR."
+- "Render 3D on the web with Filament.js."
 - "Bridge a 3D scene to Flutter or React Native."
 - "Show the same 3D model from shared `commonMain` code in a Compose Multiplatform app."
 - "Convert a 2.x / 3.x SceneView snippet to 4.x."
@@ -143,7 +132,7 @@ ZIP-directory check and binary STL's length/count check. A bare `.ply` extension
 mesh; its header distinguishes Gaussian splats. GLB is returned without copying. JSON glTF is
 wrapped in a GLB JSON chunk; its resource URIs are retained and must still be resolved.
 The shared API runs on Kotlin platforms; Apple Swift and the web JavaScript APIs retain their
-own entry points and format support (see their sections below).
+own entry points and format support.
 
 ## Compose Multiplatform: `SceneViewer` (viewer subset)
 
@@ -352,7 +341,8 @@ when you already hold the components. Reading `node.worldPosition` /
 
 ## Toolchain pairing
 
-This skill is most useful paired with the **`android-cli`** skill:
+Only with a terminal and a connected device or emulator. There, pair this skill with the
+**`android-cli`** skill:
 
 - ⛔ `android run --apks=APK --activity=PKG/.MainActivity` — **do not use.**
   Measured three times in this repo (#2796, #2854, #2990) — most recently on
@@ -399,12 +389,12 @@ fun PlaceAnchorButton(onPlace: () -> Unit) {
 
 ## Resources
 
-- **[Cheat sheet](./references/cheatsheet.md)** — the composables, nodes and helpers with
+- **[Cheat sheet](references/cheatsheet.md)** — the composables, nodes and helpers with
   the parameters that matter. The full signatures are in `llms.txt`.
-- **[Recipes](./references/recipes.md)** — pointers to the working demo in
+- **[Recipes](references/recipes.md)** — pointers to the working demo in
   `samples/android-demo/` for each canonical pattern. Read the demo
   file, copy from it. Do not improvise.
-- **[Migration to 4.x](./references/migration.md)** — see also
+- **[Migration to 4.x](references/migration.md)** — see also
   [`docs/docs/migration.md`](https://github.com/sceneview/sceneview/blob/main/docs/docs/migration.md)
   for the full rename map.
 
@@ -437,4 +427,4 @@ When the user asks for a SceneView feature:
    the block. **If the user pastes 2.x / 3.x code**,
    point them at
    [`docs/docs/migration.md`](https://github.com/sceneview/sceneview/blob/main/docs/docs/migration.md)
-   and the local [`references/migration.md`](./references/migration.md).
+   and the local [`references/migration.md`](references/migration.md).
