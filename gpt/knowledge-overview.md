@@ -315,7 +315,7 @@ such as `import io.github.sceneview.ar.arcore.cameraImage` for `frame.cameraImag
 - `io.github.sceneview.ar.arcore` (extensions of the ARCore types): `cameraImage`, `depthImage`, `rawDepthImage`, `rawDepthConfidenceImage`, `semanticImage`, `toArgbBitmap`, `captureCameraBitmap`, `hitTestDepth`, `hasUpdatedTrackable`, `isTracking`, `intrinsics`, `awaitAvailability`, `awaitVpsAvailability`, `AddImageResult`
 - `io.github.sceneview.material`: `setParameter`, `setColor`, `setExternalTexture`, `setSemanticsOpacity`, `setEmissiveStrength`
 - `io.github.sceneview.geometries`: `Geometry`, `Cube`, `Sphere`, `Cylinder`, `Tube`, `UvScale`
-- `io.github.sceneview.gesture`: `CameraGestureDetector`, `Inertia`
+- `io.github.sceneview.gesture`: `CameraGestureDetector`, `DoubleTapPolicy`, `Inertia`
 - `io.github.sceneview.animation`: `Easing`, `AnimationState`, `PlaybackMode`, `animate`, `SpringAnimator`, `SpringConfig`, `LightCues`
 - `io.github.sceneview.audio`: `AudioFalloff`, `setSpatialAudioListenerPose`
 - `io.github.sceneview.utils`: `SurfaceMirrorer`
