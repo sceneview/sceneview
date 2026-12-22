@@ -3,7 +3,7 @@
 // Purpose:    The refractive entry of the `materials` demo gallery (#3495). Split out of
 //             studio_pbr.mat because Filament's sheen lobe and its refraction path are
 //             mutually exclusive in one shader — asking for both silently drops one.
-// Used by:    samples/android-demo MaterialsDemo — nothing in the SDK.
+// Used by:    RollingBallsDemo in the Android demo app.
 // Parameters:
 //   color        — float4, the tint light picks up on its way through.
 //   roughness    — float [0,1]. Drives both the specular lobe and the blur of what is seen

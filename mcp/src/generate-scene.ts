@@ -1,11 +1,12 @@
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
+import { kotlinImports } from "./kotlin-imports.js";
 /**
  * generate-scene.ts
  *
- * Generates a complete SceneView{} or ARSceneView{} composable from a text description.
+ * Generates a SceneView or AutoPlacementScene composable from a text description.
  * Maps common objects/concepts to SceneView node types and builds compilable code.
  *
- * All generated code targets SceneView v4.0.0 API and is verified against llms.txt.
+ * CI compiles what it returns for the descriptions in packages/shared/emit-tool-answers.ts.
  */
 
 export interface SceneElement {
@@ -31,6 +32,8 @@ interface ObjectMapping {
   nodeType: string;
   geometryType?: "cube" | "sphere" | "cylinder" | "plane";
   defaultScale: number;
+  /** Width, height and depth in meters, for a cube that stands for something else. */
+  size?: [number, number, number];
   defaultPosition: [number, number, number];
   /** For geometry nodes: color name from Compose Color */
   color?: string;
@@ -44,9 +47,10 @@ const OBJECT_MAPPINGS: ObjectMapping[] = [
     nodeType: "CubeNode",
     geometryType: "cube",
     defaultScale: 1.0,
-    defaultPosition: [0, 0.4, 0],
+    size: [1.2, 0.05, 0.7],
+    defaultPosition: [0, 0.75, 0],
     color: "Color(0.55f, 0.35f, 0.17f)",
-    comment: "Table (flat cube)",
+    comment: "Table top",
   },
   {
     keywords: ["chair"],
@@ -60,7 +64,8 @@ const OBJECT_MAPPINGS: ObjectMapping[] = [
     nodeType: "CubeNode",
     geometryType: "cube",
     defaultScale: 1.2,
-    defaultPosition: [0, 0.35, 0],
+    size: [1.4, 0.05, 0.7],
+    defaultPosition: [0, 0.75, 0],
     color: "Color(0.55f, 0.35f, 0.17f)",
     comment: "Desk",
   },
@@ -69,6 +74,7 @@ const OBJECT_MAPPINGS: ObjectMapping[] = [
     nodeType: "CubeNode",
     geometryType: "cube",
     defaultScale: 1.5,
+    size: [1, 1.5, 0.3],
     defaultPosition: [2, 0.75, 0],
     color: "Color(0.55f, 0.35f, 0.17f)",
     comment: "Shelf",
@@ -78,6 +84,7 @@ const OBJECT_MAPPINGS: ObjectMapping[] = [
     nodeType: "CubeNode",
     geometryType: "cube",
     defaultScale: 2.0,
+    size: [1.6, 0.5, 2],
     defaultPosition: [0, 0.25, 0],
     color: "Color.White",
     comment: "Bed",
@@ -87,6 +94,7 @@ const OBJECT_MAPPINGS: ObjectMapping[] = [
     nodeType: "CubeNode",
     geometryType: "cube",
     defaultScale: 1.8,
+    size: [1.8, 0.7, 0.9],
     defaultPosition: [0, 0.35, 0],
     color: "Color(0.3f, 0.3f, 0.6f)",
     comment: "Sofa",
@@ -103,7 +111,7 @@ const OBJECT_MAPPINGS: ObjectMapping[] = [
     comment: "Box",
   },
   {
-    keywords: ["sphere", "ball", "globe", "orb"],
+    keywords: ["sphere", "ball", "globe", "orb", "planet", "moon"],
     nodeType: "SphereNode",
     geometryType: "sphere",
     defaultScale: 0.5,
@@ -134,6 +142,7 @@ const OBJECT_MAPPINGS: ObjectMapping[] = [
     nodeType: "CubeNode",
     geometryType: "cube",
     defaultScale: 3.0,
+    size: [4, 3, 0.1],
     defaultPosition: [0, 1.5, -3],
     color: "Color.LightGray",
     comment: "Wall",
@@ -295,6 +304,7 @@ const OBJECT_MAPPINGS: ObjectMapping[] = [
     nodeType: "CubeNode",
     geometryType: "cube",
     defaultScale: 2.0,
+    size: [2, 1, 0.05],
     defaultPosition: [3, 0.5, 0],
     color: "Color(0.55f, 0.35f, 0.17f)",
     comment: "Fence",
@@ -320,6 +330,7 @@ const OBJECT_MAPPINGS: ObjectMapping[] = [
     nodeType: "CubeNode",
     geometryType: "cube",
     defaultScale: 1.2,
+    size: [1.2, 0.7, 0.05],
     defaultPosition: [0, 0.8, -2],
     color: "Color.Black",
     comment: "TV/Screen (flat cube)",
@@ -329,6 +340,7 @@ const OBJECT_MAPPINGS: ObjectMapping[] = [
     nodeType: "CubeNode",
     geometryType: "cube",
     defaultScale: 2.0,
+    size: [0.9, 2, 0.05],
     defaultPosition: [0, 1, -3],
     color: "Color(0.55f, 0.35f, 0.17f)",
     comment: "Door",
@@ -338,6 +350,7 @@ const OBJECT_MAPPINGS: ObjectMapping[] = [
     nodeType: "CubeNode",
     geometryType: "cube",
     defaultScale: 1.0,
+    size: [1, 1, 0.05],
     defaultPosition: [2, 1.5, -3],
     color: "Color(0.7f, 0.85f, 1f)",
     comment: "Window",
@@ -410,9 +423,27 @@ const TEXT_KEYWORDS = ["label", "text", "sign", "title", "name", "caption", "ann
 const LIGHT_KEYWORDS = ["sun", "sunlight", "daylight", "bright", "lit", "sunny", "well-lit"];
 const INDOOR_KEYWORDS = ["room", "indoor", "inside", "interior"];
 const OUTDOOR_KEYWORDS = ["outdoor", "outside", "garden", "park", "street"];
-const AR_KEYWORDS = ["ar", "augmented", "real world", "camera", "place in room", "place on"];
+const AR_KEYWORDS = [
+  "ar",
+  "arcore",
+  "augmented",
+  "real world",
+  "real room",
+  "camera feed",
+  "phone camera",
+  "place in room",
+  "place on",
+];
 const DARK_KEYWORDS = ["night", "dark", "dim", "mood", "candlelight"];
 const ANIMATED_KEYWORDS = ["animated", "spinning", "rotating", "orbiting", "moving", "bouncing"];
+
+/** Whole words only: "ar" is not in "car", nor "text" in "texture". */
+function mentions(text: string, keywords: string[]): boolean {
+  return keywords.some((keyword) => new RegExp(`\\b${keyword}s?\\b`).test(text));
+}
+
+/** One word between the number and the object, "three red cubes", but not the unit of "a 2 m cube". */
+const ADJECTIVE = "(?:(?!(?:[cm]?m|met(?:er|re)s?|x|of|and)\\b)\\w+\\s+)?";
 
 function parseDescription(description: string): {
   objects: { mapping: ObjectMapping; count: number; position?: [number, number, number] }[];
@@ -423,19 +454,31 @@ function parseDescription(description: string): {
   isDark: boolean;
   hasText: boolean;
   isAnimated: boolean;
+  hasCustomLight: boolean;
+  scaleToUnits: number | undefined;
 } {
   const lower = description.toLowerCase();
+  const isAR = mentions(lower, AR_KEYWORDS);
   const objects: { mapping: ObjectMapping; count: number }[] = [];
+  const requestedScale =
+    lower.match(/\bscaletounits\s*=\s*(\d*\.?\d+)f?\b(?!\.\d)/) ??
+    lower.match(/\bfit\s+(?:it\s+)?(?:into|within)\s+(\d*\.?\d+)\s*(?:m|meters?|metres?)\b/);
+  const scaleToUnits = Number(requestedScale?.[1]);
 
   // Parse quantity + object patterns
   for (const mapping of OBJECT_MAPPINGS) {
     for (const keyword of mapping.keywords) {
-      // Match "two chairs", "3 tables", "a chair", "chairs"
+      // In AR these words describe the placement surface. "plane" also aliases "airplane".
+      if (isAR && (mapping.geometryType === "plane" || keyword === "plane")) continue;
+      // Match "two chairs", "3 tables", "three red cubes", "a chair", "boxes"
       const countPatterns = [
-        new RegExp(`(\\d+)\\s+${keyword}s?`, "i"),
-        new RegExp(`(one|two|three|four|five|six|seven|eight|nine|ten)\\s+${keyword}s?`, "i"),
+        new RegExp(`(\\d+)\\s+${ADJECTIVE}${keyword}(?:e?s)?\\b`, "i"),
+        new RegExp(
+          `\\b(one|two|three|four|five|six|seven|eight|nine|ten)\\s+${ADJECTIVE}${keyword}(?:e?s)?\\b`,
+          "i"
+        ),
         new RegExp(`(a|an)\\s+${keyword}\\b`, "i"),
-        new RegExp(`\\b${keyword}s\\b`, "i"), // plural without number = 2
+        new RegExp(`\\b${keyword}e?s\\b`, "i"), // plural without number = 2
         new RegExp(`\\b${keyword}\\b`, "i"), // singular without article = 1
       ];
 
@@ -479,13 +522,15 @@ function parseDescription(description: string): {
 
   return {
     objects: unique,
-    isAR: AR_KEYWORDS.some((k) => lower.includes(k)),
-    isIndoor: INDOOR_KEYWORDS.some((k) => lower.includes(k)),
-    isOutdoor: OUTDOOR_KEYWORDS.some((k) => lower.includes(k)),
-    needsSky: OUTDOOR_KEYWORDS.some((k) => lower.includes(k)) || lower.includes("sky"),
-    isDark: DARK_KEYWORDS.some((k) => lower.includes(k)),
-    hasText: TEXT_KEYWORDS.some((k) => lower.includes(k)),
-    isAnimated: ANIMATED_KEYWORDS.some((k) => lower.includes(k)),
+    isAR,
+    isIndoor: mentions(lower, INDOOR_KEYWORDS),
+    isOutdoor: mentions(lower, OUTDOOR_KEYWORDS),
+    needsSky: mentions(lower, [...OUTDOOR_KEYWORDS, "sky"]),
+    isDark: mentions(lower, DARK_KEYWORDS),
+    hasText: mentions(lower, TEXT_KEYWORDS),
+    isAnimated: mentions(lower, ANIMATED_KEYWORDS),
+    hasCustomLight: mentions(lower, LIGHT_KEYWORDS),
+    scaleToUnits: Number.isFinite(scaleToUnits) && scaleToUnits > 0 ? scaleToUnits : undefined,
   };
 }
 
@@ -501,6 +546,11 @@ function spreadPositions(
     positions.push([basePos[0] + i * spacing - halfSpan, basePos[1], basePos[2]]);
   }
   return positions;
+}
+
+/** Small shapes stand side by side, on the table or desk when there is one, else on the ground. */
+function standsInRow(mapping: ObjectMapping): boolean {
+  return !!mapping.geometryType && !mapping.size && mapping.defaultScale <= 0.5;
 }
 
 /** Generate a material variable name from a color expression */
@@ -522,11 +572,20 @@ export function generateScene(description: string): GeneratedScene {
   let hasModel = false;
   let hasGeometry = false;
 
+  const table = parsed.objects.find(({ mapping }) => /^(table|desk)$/.test(mapping.keywords[0]));
+  const support = table ? table.mapping.defaultPosition[1] + table.mapping.size![1] / 2 : 0;
+  const rowCount = parsed.objects
+    .filter(({ mapping }) => standsInRow(mapping))
+    .reduce((total, { count }) => total + count, 0);
+  let rowIndex = 0;
+
   // Generate elements for each parsed object
   for (const obj of parsed.objects) {
     const positions = spreadPositions(obj.count, obj.mapping.defaultPosition, 1.5);
     for (let i = 0; i < obj.count; i++) {
-      const pos = positions[i];
+      const pos: [number, number, number] = standsInRow(obj.mapping)
+        ? [(rowIndex++ - (rowCount - 1) / 2) * 0.6, support + obj.mapping.defaultScale / 2, 0]
+        : positions[i];
       if (obj.mapping.nodeType === "ModelNode") {
         hasModel = true;
         elements.push({
@@ -534,7 +593,9 @@ export function generateScene(description: string): GeneratedScene {
           nodeType: "ModelNode",
           properties: {
             modelPath: `models/${obj.mapping.keywords[0]}.glb`,
-            scaleToUnits: String(obj.mapping.defaultScale),
+            ...(parsed.scaleToUnits === undefined
+              ? {}
+              : { scaleToUnits: String(parsed.scaleToUnits) }),
             position: `Position(${pos[0].toFixed(1)}f, ${pos[1].toFixed(1)}f, ${pos[2].toFixed(1)}f)`,
           },
           comment: obj.mapping.comment,
@@ -547,9 +608,10 @@ export function generateScene(description: string): GeneratedScene {
           nodeType: obj.mapping.nodeType,
           properties: {
             size: String(obj.mapping.defaultScale),
+            ...(obj.mapping.size ? { sizes: obj.mapping.size.map((v) => `${v}f`).join(", ") } : {}),
             color,
             geometryType: obj.mapping.geometryType || "cube",
-            position: `Position(${pos[0].toFixed(1)}f, ${pos[1].toFixed(1)}f, ${pos[2].toFixed(1)}f)`,
+            position: `Position(${pos.map((v) => `${Number(v.toFixed(3))}f`).join(", ")})`,
           },
           comment: obj.mapping.comment,
         });
@@ -571,19 +633,20 @@ export function generateScene(description: string): GeneratedScene {
     });
   }
 
-  // Add light
-  if (!parsed.isDark) {
+  // AR uses ARCore light estimation unless the description asks for custom lighting. In 3D the
+  // sun is `mainLightNode`: Filament lights a scene with one directional light.
+  if (parsed.isAR && (parsed.hasCustomLight || parsed.isOutdoor) && !parsed.isDark) {
     elements.push({
       type: "light",
       nodeType: "LightNode",
       properties: {
-        type: parsed.isOutdoor ? "LightManager.Type.SUN" : "LightManager.Type.SUN",
-        intensity: parsed.isOutdoor ? "110_000f" : "100_000f",
+        type: "LightManager.Type.SUN",
+        intensity: "30_000f",
         castShadows: "true",
       },
       comment: parsed.isOutdoor ? "Sunlight" : "Main directional light",
     });
-  } else {
+  } else if (parsed.isDark) {
     elements.push({
       type: "light",
       nodeType: "LightNode",
@@ -627,18 +690,16 @@ export function generateScene(description: string): GeneratedScene {
 
   // Build model instance declarations
   const modelElements = elements.filter((e) => e.type === "model");
-  const uniqueModels = new Map<string, string>();
-  modelElements.forEach((e) => {
+  const autoPlaceModel = isAR && modelElements.length === 1 && !hasGeometry && !parsed.hasText;
+  // One ModelInstance per ModelNode: two nodes on one instance move the same entities.
+  const instances = new Map<SceneElement, string>();
+  for (const e of modelElements) {
     const path = e.properties.modelPath;
-    if (!uniqueModels.has(path)) {
-      const varName =
-        path
-          .replace("models/", "")
-          .replace(".glb", "")
-          .replace(/[^a-zA-Z0-9]/g, "") + "Instance";
-      uniqueModels.set(path, varName);
-    }
-  });
+    const name = path.replace(/^models\/|\.glb$/g, "").replace(/[^a-zA-Z0-9]/g, "");
+    const copies = modelElements.filter((other) => other.properties.modelPath === path);
+    const number = copies.length > 1 ? String(copies.indexOf(e) + 1) : "";
+    instances.set(e, `${name}${number}Instance`);
+  }
 
   // Collect unique material colors for geometry nodes
   const uniqueColors = new Map<string, string>();
@@ -646,23 +707,15 @@ export function generateScene(description: string): GeneratedScene {
   for (const e of geometryElements) {
     const color = e.properties.color || "Color.Gray";
     if (!uniqueColors.has(color)) {
-      uniqueColors.set(color, colorToVarName(color));
+      // Two custom colors need two names.
+      const name = colorToVarName(color);
+      const taken = [...uniqueColors.values()].filter((each) => each.startsWith(name)).length;
+      uniqueColors.set(color, taken ? `${name}${taken + 1}` : name);
     }
   }
 
   // Generate Kotlin code
   const lines: string[] = [];
-  if (isAR) {
-    // The AR-only imports an AI cannot guess: `Plane` exists in three packages and
-    // `createAnchorOrNull` is an extension. Compose and SceneView entry points are the usual ones.
-    lines.push("import com.google.ar.core.Anchor");
-    lines.push("import com.google.ar.core.Config");
-    lines.push("import com.google.ar.core.Frame");
-    lines.push("import com.google.ar.core.Plane");
-    lines.push("import io.github.sceneview.ar.arcore.createAnchorOrNull");
-    lines.push("import io.github.sceneview.rememberOnGestureListener");
-    lines.push("");
-  }
   lines.push("@Composable");
   lines.push(`fun GeneratedScene() {`);
   lines.push("    val engine = rememberEngine()");
@@ -673,19 +726,22 @@ export function generateScene(description: string): GeneratedScene {
   if (hasGeometry) {
     lines.push("    val materialLoader = rememberMaterialLoader(engine)");
   }
-  if (!isAR) {
-    lines.push("    val environmentLoader = rememberEnvironmentLoader(engine)");
-  }
   lines.push("");
 
   // Model instance declarations
-  for (const [path, varName] of uniqueModels) {
-    lines.push(`    val ${varName} = rememberModelInstance(modelLoader, "${path}")`);
+  for (const [element, varName] of instances) {
+    lines.push(
+      `    val ${varName} = rememberModelInstance(modelLoader, "${element.properties.modelPath}")`
+    );
   }
-  if (uniqueModels.size > 0) lines.push("");
+  if (instances.size > 0) lines.push("");
 
   // Animation state if needed
-  if (parsed.isAnimated && !isAR) {
+  const spins =
+    parsed.isAnimated &&
+    !isAR &&
+    geometryElements.some((e) => e.nodeType !== "PlaneNode" && !e.properties.sizes);
+  if (spins) {
     lines.push("    var rotationAngle by remember { mutableFloatStateOf(0f) }");
     lines.push("    LaunchedEffect(Unit) {");
     lines.push("        while (true) {");
@@ -695,81 +751,47 @@ export function generateScene(description: string): GeneratedScene {
     lines.push("");
   }
 
-  // SceneView or ARSceneView
+  // SceneView or automatic AR placement
   if (isAR) {
-    lines.push("    var anchor by remember { mutableStateOf<Anchor?>(null) }");
-    lines.push("    var latestFrame by remember { mutableStateOf<Frame?>(null) }");
+    const assetReady = [...instances.values()].map((name) => `${name} != null`).join(" && ");
+    lines.push("    val placementState = rememberAutoPlacementState()");
     lines.push("");
-    lines.push("    ARSceneView(");
+    lines.push("    AutoPlacementScene(");
+    lines.push(`        assetReady = ${assetReady || "true"},`);
     lines.push("        modifier = Modifier.fillMaxSize(),");
+    lines.push("        state = placementState,");
     lines.push("        engine = engine,");
     if (hasModel) lines.push("        modelLoader = modelLoader,");
-    lines.push("        planeRenderer = true,");
-    lines.push("        sessionConfiguration = { session, config ->");
-    lines.push(
-      "            config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR"
-    );
-    lines.push("        },");
-    lines.push("        onSessionUpdated = { _, frame -> latestFrame = frame },");
-    // Place on a confirmed single tap on empty space, never on a raw ACTION_UP: that also
-    // fires at the end of every drag or pinch, and returning true from onTouchEvent
-    // swallows the model's own gestures. The AnchorNode keyed on `anchor` detaches the
-    // previous anchor when it is replaced, so no explicit detach() is needed.
-    lines.push("        onGestureListener = rememberOnGestureListener(");
-    lines.push("            onSingleTapConfirmed = { event, node ->");
-    lines.push("                if (node == null) { // empty space, not a placed model");
-    lines.push("                    latestFrame?.hitTest(event)");
-    lines.push(
-      "                        ?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }"
-    );
-    lines.push("                        ?.createAnchorOrNull()");
-    lines.push(
-      "                        ?.let { anchor = it } // the old AnchorNode detaches its anchor"
-    );
-    lines.push("                }");
-    lines.push("            }");
-    lines.push("        )");
-    lines.push("    ) {");
-    lines.push("        anchor?.let { a ->");
-    lines.push("            AnchorNode(anchor = a) {");
+    if (hasGeometry) lines.push("        materialLoader = materialLoader,");
+    lines.push("    ) { placement ->");
+    if (!autoPlaceModel) lines.push("        AutoPlacementNode(placement, placementState) {");
   } else {
     lines.push("    SceneView(");
     lines.push("        modifier = Modifier.fillMaxSize(),");
     lines.push("        engine = engine,");
     if (hasModel) lines.push("        modelLoader = modelLoader,");
     lines.push("        cameraManipulator = rememberCameraManipulator(),");
-    if (!parsed.isDark) {
-      lines.push("        environment = rememberEnvironment(environmentLoader) {");
-      lines.push('            environmentLoader.createHDREnvironment("environments/sky_2k.hdr")');
-      lines.push("                ?: createEnvironment(environmentLoader)");
-      lines.push("        },");
-      lines.push("        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }");
+    // SceneView brings its own key light and environment. An HDR file that the project does not
+    // have would close the app when the scene opens.
+    if (parsed.isDark) {
+      lines.push("        mainLightNode = null, // the dim light below replaces the default sun");
+    } else if (parsed.isOutdoor || parsed.hasCustomLight) {
+      lines.push("        mainLightNode = rememberMainLightNode(engine) { intensity = 30_000f },");
     }
     lines.push("    ) {");
   }
 
-  const indent = isAR ? "                " : "        ";
+  const indent = isAR && !autoPlaceModel ? "            " : "        ";
 
   // Declare material instances for geometry nodes
-  if (hasGeometry && !isAR) {
+  if (hasGeometry) {
     for (const [color, varName] of uniqueColors) {
-      const roughness = color.includes("DarkGray") ? "0.9f" : "0.6f";
+      const roughness = !isAR && color.includes("DarkGray") ? "0.9f" : "0.6f";
       lines.push(`${indent}val ${varName} = remember(materialLoader) {`);
       lines.push(
         `${indent}    materialLoader.createColorInstance(${color}, roughness = ${roughness})`
       );
       lines.push(`${indent}}`);
-    }
-    lines.push("");
-  } else if (hasGeometry && isAR) {
-    // In AR context, indent is deeper
-    const arMatIndent = "                ";
-    for (const [color, varName] of uniqueColors) {
-      lines.push(`${arMatIndent}val ${varName} = remember(materialLoader) {`);
-      lines.push(
-        `${arMatIndent}    materialLoader.createColorInstance(${color}, roughness = 0.6f)`
-      );
-      lines.push(`${arMatIndent}}`);
     }
     lines.push("");
   }
@@ -780,11 +802,24 @@ export function generateScene(description: string): GeneratedScene {
 
     switch (elem.type) {
       case "model": {
-        const varName = uniqueModels.get(elem.properties.modelPath)!;
+        const varName = instances.get(elem)!;
+        const scaleToUnits = elem.properties.scaleToUnits;
+        const scaleArgument = scaleToUnits ? `, scaleToUnits = ${scaleToUnits}f` : "";
         lines.push(`${indent}${varName}?.let { instance ->`);
+        if (!scaleToUnits) {
+          const limit = autoPlaceModel ? " Models over 10 m initially fit into 1 m." : "";
+          lines.push(`${indent}    // Use the model's authored size in meters.${limit}`);
+        }
+        if (autoPlaceModel) {
+          lines.push(
+            `${indent}    AutoPlacementModel(placement, placementState, instance${scaleArgument})`
+          );
+          lines.push(`${indent}}`);
+          break;
+        }
         lines.push(`${indent}    ModelNode(`);
         lines.push(`${indent}        modelInstance = instance,`);
-        lines.push(`${indent}        scaleToUnits = ${elem.properties.scaleToUnits}f,`);
+        if (scaleToUnits) lines.push(`${indent}        scaleToUnits = ${scaleToUnits}f,`);
         if (elem.properties.position !== "Position(0.0f, 0.0f, 0.0f)") {
           lines.push(`${indent}        position = ${elem.properties.position},`);
         }
@@ -798,40 +833,32 @@ export function generateScene(description: string): GeneratedScene {
       case "geometry": {
         const nodeType = elem.nodeType;
         const matVar = uniqueColors.get(elem.properties.color || "Color.Gray") || "grayMat";
-        const geoType = elem.properties.geometryType;
         const size = parseFloat(elem.properties.size);
+        const transform: string[] = [];
+        if (elem.properties.position !== "Position(0f, 0f, 0f)") {
+          transform.push(`position = ${elem.properties.position}`);
+        }
+        // `sizes` marks furniture: the cubes on a desk spin, the desk does not.
+        if (spins && nodeType !== "PlaneNode" && !elem.properties.sizes)
+          transform.push("rotation = Rotation(y = rotationAngle)");
+        const sized = (...shape: string[]) =>
+          lines.push(
+            `${indent}${nodeType}(`,
+            [...shape, `materialInstance = ${matVar}`, ...transform]
+              .map((argument) => `${indent}    ${argument}`)
+              .join(",\n"),
+            `${indent})`
+          );
 
         if (nodeType === "PlaneNode") {
-          lines.push(`${indent}${nodeType}(`);
-          lines.push(`${indent}    size = Size(${size.toFixed(1)}f, ${size.toFixed(1)}f),`);
-          lines.push(`${indent}    materialInstance = ${matVar}`);
-          lines.push(`${indent})`);
+          // x and z: a quad in x and y stands upright, whatever its normal.
+          sized(`size = Size(x = ${size.toFixed(1)}f, z = ${size.toFixed(1)}f)`);
         } else if (nodeType === "SphereNode") {
-          lines.push(`${indent}${nodeType}(`);
-          lines.push(`${indent}    radius = ${(size / 2).toFixed(2)}f,`);
-          lines.push(`${indent}    materialInstance = ${matVar},`);
-          if (elem.properties.position !== "Position(0.0f, 0.0f, 0.0f)") {
-            lines.push(`${indent}    position = ${elem.properties.position}`);
-          }
-          lines.push(`${indent})`);
+          sized(`radius = ${(size / 2).toFixed(2)}f`);
         } else if (nodeType === "CylinderNode") {
-          lines.push(`${indent}${nodeType}(`);
-          lines.push(`${indent}    radius = ${(size / 2).toFixed(2)}f,`);
-          lines.push(`${indent}    height = ${size.toFixed(1)}f,`);
-          lines.push(`${indent}    materialInstance = ${matVar},`);
-          if (elem.properties.position !== "Position(0.0f, 0.0f, 0.0f)") {
-            lines.push(`${indent}    position = ${elem.properties.position}`);
-          }
-          lines.push(`${indent})`);
+          sized(`radius = ${(size / 2).toFixed(2)}f`, `height = ${size.toFixed(1)}f`);
         } else {
-          // CubeNode
-          lines.push(`${indent}${nodeType}(`);
-          lines.push(`${indent}    size = Size(${size.toFixed(1)}f),`);
-          if (elem.properties.position !== "Position(0.0f, 0.0f, 0.0f)") {
-            lines.push(`${indent}    center = ${elem.properties.position},`);
-          }
-          lines.push(`${indent}    materialInstance = ${matVar}`);
-          lines.push(`${indent})`);
+          sized(`size = Size(${elem.properties.sizes ?? `${size.toFixed(1)}f`})`);
         }
         break;
       }
@@ -850,6 +877,9 @@ export function generateScene(description: string): GeneratedScene {
       case "light": {
         lines.push(`${indent}LightNode(`);
         lines.push(`${indent}    type = ${elem.properties.type},`);
+        if (elem.properties.position) {
+          lines.push(`${indent}    position = ${elem.properties.position},`);
+        }
         lines.push(`${indent}    apply = {`);
         lines.push(`${indent}        intensity(${elem.properties.intensity})`);
         lines.push(`${indent}        castShadows(${elem.properties.castShadows})`);
@@ -857,9 +887,6 @@ export function generateScene(description: string): GeneratedScene {
           lines.push(`${indent}        falloff(${elem.properties.falloff})`);
         }
         lines.push(`${indent}    }`);
-        if (elem.properties.position) {
-          lines.push(`${indent}    // position = ${elem.properties.position}`);
-        }
         lines.push(`${indent})`);
         break;
       }
@@ -868,10 +895,7 @@ export function generateScene(description: string): GeneratedScene {
   }
 
   // Close braces
-  if (isAR) {
-    lines.push("            }");
-    lines.push("        }");
-  }
+  if (isAR && !autoPlaceModel) lines.push("        }");
   lines.push("    }");
   lines.push("}");
 
@@ -884,22 +908,22 @@ export function generateScene(description: string): GeneratedScene {
   }
   if (isAR) {
     notes.push(
-      'AR requires camera permission at runtime and ARCore on the device. See `get_platform_setup("android", "ar")` for full setup.'
+      'AR requires camera permission and ARCore. See `get_platform_setup("android", "ar")` for setup and `get_sample("ar-model-viewer")` for the single-model example.'
     );
   }
-  if (elements.length <= 2 && !hasModel && !hasGeometry) {
+  if (parsed.objects.length === 0 && !parsed.hasText) {
     notes.push(
-      "Only a light was generated. The description didn't match any known objects. Try mentioning specific objects like 'table', 'chair', 'sphere', 'cube', etc."
+      "The description matches no known object, so the scene is empty. Try mentioning specific objects like 'table', 'chair', 'sphere', 'cube', etc."
     );
   }
   if (parsed.isAnimated) {
     notes.push(
-      "Animation is enabled. For model animations, the GLB file must contain embedded animations. For geometry, rotation is applied via LaunchedEffect."
+      "Animation is enabled. A model plays the animations of its GLB file, if it has any. Shapes spin on themselves."
     );
   }
 
   return {
-    code: lines.join("\n"),
+    code: [...kotlinImports(lines.join("\n")), ...lines].join("\n"),
     description,
     elements,
     isAR,
@@ -913,7 +937,7 @@ export function formatGeneratedScene(result: GeneratedScene): string {
 
   parts.push(`## Generated Scene\n`);
   parts.push(`**Description:** "${result.description}"`);
-  parts.push(`**Mode:** ${result.isAR ? "AR (ARSceneView)" : "3D (SceneView)"}`);
+  parts.push(`**Mode:** ${result.isAR ? "AR (AutoPlacementScene)" : "3D (SceneView)"}`);
   parts.push(`**Elements:** ${result.elements.length} nodes\n`);
 
   parts.push(`### Dependency\n`);

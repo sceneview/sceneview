@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +69,7 @@ import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.placement.PlacementHandoff
 import io.github.sceneview.demo.common.placement.extentScaledTo
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
 import io.github.sceneview.demo.demos.internal.DemoSubjects
@@ -91,9 +94,8 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.toAabb
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
-private val productSubject = DemoSubjects.materialVariants.first()
+private val productSubject = DemoSubjects.productPage
 internal val ProductPageProfile = CinematicCameraProfile.HeroProduct
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -110,16 +112,17 @@ fun ProductPageDemo(onBack: () -> Unit) {
     val bounds = remember(instance) { instance?.model?.restPoseBoundingBox?.toAabb() }
     val envelope = remember(instance) { instance?.model?.animationEnvelope() }
     val variants = remember(instance) { instance?.materialVariantNames.orEmpty().toList() }
+    val selectedVariant = variant ?: variants.firstOrNull()
     val motion = LocalMotionEnabled.current
     // Infinity yields zero idle angular speed; scrolling still drives CinematicHero's camera.
     val profile = remember(motion) {
         if (motion) ProductPageProfile
         else ProductPageProfile.copy(secondsPerRevolution = Float.POSITIVE_INFINITY, elevationBobDegrees = 0f)
     }
-    val cmFormat = stringResource(R.string.product_page_cm)
+    val locale = LocalLocale.current.platformLocale
     val productName = stringResource(R.string.product_page_name)
-    val centimetres: (Float) -> String = remember(cmFormat) {
-        { metres -> String.format(java.util.Locale.getDefault(), cmFormat, (metres * 100).roundToInt()) }
+    val length: (Float) -> String = remember(locale) {
+        { metres -> formatMeasureLength(metres, locale) }
     }
     Scaffold(topBar = {
         TopAppBar(
@@ -151,12 +154,12 @@ fun ProductPageDemo(onBack: () -> Unit) {
                 // CinematicHero has no initial azimuth/target API. A demo-owned SceneView uses
                 // its public camera API to park at three quarters and centre above the fade.
                 ProductPageDimensionsHero(listState, heroHeight, ground, dimensions) {
-                    ProductPageHero(variant, true, centimetres, dimensions.labelScale) { modelState = it }
+                    ProductPageHero(variant, true, length, dimensions.labelScale) { modelState = it }
                 }
             } else {
                 CinematicHero(listState = listState, height = heroHeight, profile = profile, contentRadius = radius,
                     backdrop = Brush.verticalGradient(listOf(ground, ground))) {
-                    ProductPageHero(variant, false, centimetres, 1.25f) { modelState = it }
+                    ProductPageHero(variant, false, length, 1.25f) { modelState = it }
                 }
             }
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
@@ -164,7 +167,7 @@ fun ProductPageDemo(onBack: () -> Unit) {
                 item { Spacer(Modifier.fillMaxWidth().height(heroHeight)) }
                 item {
                     ProductPageDetails(
-                        variants = variants, selectedVariant = variant ?: variants.firstOrNull(),
+                        variants = variants, selectedVariant = selectedVariant,
                         onVariantChange = { variant = it },
                         showDimensions = showDimensions,
                         onDimensionsChange = { visible ->
@@ -175,12 +178,12 @@ fun ProductPageDemo(onBack: () -> Unit) {
                         },
                         measurements = size?.let {
                             stringResource(R.string.product_page_measurements,
-                                centimetres(it.x), centimetres(it.y), centimetres(it.z))
+                                length(it.x), length(it.y), length(it.z))
                         },
                         ready = instance != null,
                         loadFailed = modelState is ModelLoadState.Failed,
-                        onViewInAr = {
-                            openProductPageInAr(productName)
+                        onViewInAr = { colourway ->
+                            openProductPageInAr(productName, colourway)
                         },
                     )
                 }
@@ -226,11 +229,8 @@ private fun ProductPageDimensionsHero(
     }
 }
 
-internal fun openProductPageInAr(displayName: String) {
-    DemoSettings.openedModelSizeMeters = null
-    DemoSettings.openedModelDisplayName = null
-    DemoSettings.requestedModelDisplayName = displayName
-    DemoSettings.requestedRoute = "demo/ar-placement?model=${productSubject.assetPath}"
+internal fun openProductPageInAr(displayName: String, variant: String?) {
+    DemoSettings.requestPlacement(PlacementHandoff(productSubject.assetPath, displayName, variant))
 }
 
 /** Content uses the active hero's engine and loaders; only one scene is composed at a time. */
@@ -297,7 +297,7 @@ private fun SceneScope.ProductPageHero(
 internal fun ProductPageDetails(
     variants: List<String>, selectedVariant: String?, onVariantChange: (String) -> Unit,
     showDimensions: Boolean, onDimensionsChange: (Boolean) -> Unit,
-    measurements: String?, ready: Boolean, loadFailed: Boolean, onViewInAr: () -> Unit,
+    measurements: String?, ready: Boolean, loadFailed: Boolean, onViewInAr: (String?) -> Unit,
 ) {
     Column(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
@@ -321,7 +321,8 @@ internal fun ProductPageDetails(
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(SceneViewTokens.Space.md), verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
                 Text(stringResource(R.string.product_page_size), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.product_page_size_note), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.product_page_size_note,
+                    formatMeasureLength(productSubject.realSizeMetres, LocalLocale.current.platformLocale)), style = MaterialTheme.typography.bodyMedium)
                 measurements?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween) {
@@ -333,7 +334,7 @@ internal fun ProductPageDetails(
             }
         }
         Text(stringResource(R.string.product_page_ar_description), style = MaterialTheme.typography.bodyLarge)
-        Button(onClick = onViewInAr, enabled = ready, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { onViewInAr(selectedVariant) }, enabled = ready, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.product_page_ar))
         }
     }

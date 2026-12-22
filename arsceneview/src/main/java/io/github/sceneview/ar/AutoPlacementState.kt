@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.sceneview.haptic.ARHapticEvent
 import io.github.sceneview.math.Size
 
 import kotlin.math.abs
@@ -78,7 +79,83 @@ data class FrameInput(
     val anchorTracking: Boolean? = null,
 )
 
+internal enum class PlacementSource { SURFACE, ESTIMATED }
+
+internal enum class PlacementAttempt { UNAVAILABLE, FAILED, SETTLED, APPROXIMATE }
+
+/** One user request, served on a tracked frame and retried with progressively longer waits. */
+internal class RecenterRequest(
+    private val surface: PlacementSurface,
+    private val onFailure: () -> Unit,
+) {
+    private var cameraTracking = false
+    private var expiresAt: Long? = null
+    // Attempts at 0, 100, 300, 700 and 1500 ms fit within the request lifetime.
+    private val retry = AnchorRetryPolicy(limit = 5)
+
+    /** Losing camera tracking cancels a queued move without failure feedback. */
+    fun onCameraTracking(tracking: Boolean) {
+        cameraTracking = tracking
+        if (!tracking) cancel()
+    }
+
+    fun request(now: Long): Boolean {
+        if (surface == PlacementSurface.WALL || !cameraTracking) return false
+        retry.reset()
+        expiresAt = now + 2_000L
+        return true
+    }
+
+    fun onFrame(now: Long, ready: Boolean, relocate: () -> Boolean) {
+        val deadline = expiresAt ?: return
+        if (now >= deadline) return fail()
+        if (!ready || !retry.isDue(now)) return
+        if (relocate()) {
+            cancel()
+        } else {
+            retry.failed(now)
+            if (retry.isExhausted) fail()
+        }
+    }
+
+    private fun fail() {
+        cancel()
+        onFailure()
+    }
+
+    fun cancel() {
+        expiresAt = null
+    }
+}
+
+/**
+ * State for [AutoPlacementScene]. Only `result.planeOrNull != null` on the current
+ * [AutoPlacementResult] confirms a measured plane. A settled estimate may still use a guess.
+ */
 class AutoPlacementState {
+
+    /**
+     * Tracked search time before trying the estimated floor, in milliseconds (600 by default).
+     * Set to `null` to wait for a detected surface. Wall placement always waits for a wall.
+     */
+    var estimatedFallbackMillis: Long? by mutableStateOf(PlacementFeel.ESTIMATED_FALLBACK_MS)
+
+    /** The placement uses the estimated floor, including after refinement onto a world anchor. */
+    var isEstimated: Boolean by mutableStateOf(false)
+        private set
+
+    /**
+     * The placement has a surface, a refined point or a stable estimate. After five seconds of
+     * active refinement without a match, it keeps its estimated height and [isEstimated] stays true.
+     */
+    var isSettled: Boolean by mutableStateOf(false)
+        private set
+
+    internal fun onPlacementAnchor(source: PlacementSource, settled: Boolean) {
+        isEstimated = source == PlacementSource.ESTIMATED
+        isSettled = settled
+        recoveringSince = null
+    }
 
     /** Current multiplier of the selected preview/authored base size. */
     var scaleFactor: Float by mutableStateOf(1f)
@@ -144,13 +221,14 @@ class AutoPlacementState {
     }
 
     internal var moveAction: ((Float, Float) -> Boolean)? = null
+    internal var recenterAction: (() -> Boolean)? = null
     internal var rotateAction: ((Float) -> Unit)? = null
     internal var scaleAction: ((Float) -> Unit)? = null
     internal var scaleToggleAction: (() -> Unit)? = null
 
     /**
      * Draw the selection ring — a thin white footprint ring on the surface around the placed
-     * [AutoPlacementModel] — while [isSelected] (Scene Viewer's selection affordance). On by
+     * [AutoPlacementModel] — while the object is being adjusted. On by
      * default; set `false` to draw your own selection chrome from [isSelected].
      */
     var showsSelectionRing: Boolean by mutableStateOf(true)
@@ -158,16 +236,19 @@ class AutoPlacementState {
     /**
      * Draw a soft contact shadow under the placed [AutoPlacementModel] when it stands on a floor
      * or a table, so it reads as resting on the surface rather than hovering above it — whatever
-     * the estimated light, which may put the real shadow off to one side or nowhere. On by
-     * default; set `false` to keep only the real shadow (`groundShadows`) or draw your own.
+     * the estimated light. Off by default: the bounds-based pool cannot infer actual contact
+     * points (for example chair legs) or lighting. `groundShadows` keeps the light-driven shadow.
+     * Enable this with [allowsOffPolygonFloorDrag] for a shadow beyond the detected polygon.
      * Never drawn for a wall placement.
      */
-    var showsContactShadow: Boolean by mutableStateOf(true)
+    var showsContactShadow: Boolean by mutableStateOf(false)
 
     /**
      * Draw the detected surfaces while the object looks for one and while it moves, then fade them
      * once it stands still (#5209): the rule [guide] describes. On by default; set `false` for a
-     * scene that should never show the surfaces.
+     * scene that should never show the surfaces. On surfaces without a session callback, the first
+     * marks also turn implicit depth on until the session closes: fading them, or turning this
+     * off later, leaves the depth mode unchanged.
      */
     var showsPlaneGuide: Boolean by mutableStateOf(true)
 
@@ -201,14 +282,38 @@ class AutoPlacementState {
      */
     var allowsScaling: Boolean by mutableStateOf(true)
 
+    /**
+     * Let a floor placement leave the detected plane polygon while it is dragged. Off by
+     * default: until ARCore sees the real floor, its lowest upward-facing plane may be a low
+     * table, and extending that plane would leave the object floating past the table edge.
+     *
+     * Enable this only when the host's placement policy knows the support is a floor. Moving
+     * between detected polygons remains available either way. Also set `showsContactShadow = true`
+     * for a soft shadow beyond the polygon, where the plane cannot catch a cast shadow.
+     */
+    var allowsOffPolygonFloorDrag: Boolean by mutableStateOf(false)
+
     /** Gesture-driven haptic events (snap, limit, invalid move); set by [ARHapticFeedback]. */
-    internal var gestureHapticSink: ((io.github.sceneview.haptic.ARHapticEvent) -> Unit)? = null
+    internal var gestureHapticSink: ((ARHapticEvent) -> Unit)? = null
     private val canManipulate: Boolean
         get() = isSelected && (phase == PlacementPhase.PLACED || phase == PlacementPhase.ADJUSTING)
 
     /** Accessibility alternative: metres along the surface's right and up (wall) / forward axes. */
     fun moveBy(x: Float, y: Float): Boolean = canManipulate && x.isFinite() && y.isFinite() &&
         moveAction?.invoke(x, y) == true
+
+    /**
+     * Requests a new spot in front of the camera on a tracked floor or, if necessary, on the
+     * estimated floor. Once a placement confirms the floor, Recenter keeps that height
+     * until the object moves more than 2 cm away from it or the placement is reset.
+     * Returns `true` when queued for a frame. Returns `false` for a wall, without
+     * a placement, or while tracking is unavailable. Losing camera tracking cancels a queued
+     * move silently. Otherwise the request expires after two seconds.
+     * If it expires or runs out of retries, [ARHapticFeedback] signals [ARHapticEvent.InvalidMove].
+     */
+    fun recenter(): Boolean = hasPlacement &&
+        (phase == PlacementPhase.PLACED || phase == PlacementPhase.ADJUSTING) &&
+        recenterAction?.invoke() == true
 
     /** Accessibility alternative: degrees about the surface normal, preserving contact. */
     fun rotateBy(degrees: Float) {
@@ -250,12 +355,10 @@ class AutoPlacementState {
     }
 
     /**
-     * The double-tap on the placed object: selects it, then animates it back to exactly
+     * A double tap anywhere in [AutoPlacementScene] selects the placed object and returns it to
      * 100 % if it was resized — or, already at 100 %, back to the size the user had pinched
      * it to before (a toggle, not a one-way reset). Never resized, it plays the 100 %
      * rebound so the tap is acknowledged. While [allowsScaling] is `false` it only selects.
-     * Wire it to `onDoubleTap` when the tapped node is the placed model;
-     * [AutoPlacementScene] already does.
      */
     fun toggleBaseScale() {
         if (!hasPlacement || (phase != PlacementPhase.PLACED && phase != PlacementPhase.ADJUSTING)) return
@@ -293,8 +396,8 @@ class AutoPlacementState {
 
     /**
      * The object was selected by the user — a tap, a gesture, the double-tap — rather than by
-     * [place], which selects it so it can be dragged at once. Only then does [guide] keep the ring
-     * and the dimensions on (#5209).
+     * [place], which selects it so it can be dragged at once. User selection keeps dimensions
+     * visible. The ring follows adjustment independently (#5209).
      */
     internal var isSelectionShown: Boolean by mutableStateOf(false)
         private set
@@ -324,8 +427,26 @@ class AutoPlacementState {
     var floorHeight: Float? by mutableStateOf(null)
         private set
 
+    /** The current frame's lowest plausible floor, before smoothing or retaining lost planes. */
+    internal var trackedFloorHeight: Float? = null
+        private set
+
+    /** Only a committed placement can confirm a floor. A new anchor must not shift this reference. */
+    internal var confirmedFloorHeight: Float? = null
+        private set
+
+    internal fun onSupport(height: Float, onUpwardPlane: Boolean) {
+        val confirmed = confirmedFloorHeight
+        if (confirmed != null && PlacementMath.matchesFloor(height, confirmed)) return
+        val tracked = trackedFloorHeight
+        confirmedFloorHeight = if (onUpwardPlane && tracked != null && PlacementMath.matchesFloor(height, tracked)) {
+            height
+        } else null
+    }
+
     /** The floor [AutoPlacementScene] tracks this frame ([floorHeight]); `null` while there is none. */
-    internal fun onFloor(height: Float?) {
+    internal fun onFloor(height: Float?, cameraY: Float? = null) {
+        trackedFloorHeight = height?.takeIf { cameraY != null && cameraY - it >= FLOOR_BELOW_CAMERA_M }
         if (height == null) return
         val current = floorHeight
         if (current == null || abs(height - current) >= FLOOR_STEP_M) floorHeight = height
@@ -348,12 +469,18 @@ class AutoPlacementState {
     }
 
     private var searchStartedAt: Long? = null
+    private var trackedSearchStartedAt: Long? = null
+    private val surfaceRetry = AnchorRetryPolicy()
+    private val estimatedRetry = AnchorRetryPolicy()
     private var recoveringSince: Long? = null
     private var phaseBeforeLoss: PlacementPhase = PlacementPhase.SCANNING
     private var dismissed = false
 
     /** The scene releases its placement immediately, including while AR frames are paused. */
     internal var releasePlacement: (() -> Unit)? = null
+
+    /** The placed object's gesture node: a drag, twist or pinch begun on empty space edits it. */
+    internal var editTarget: io.github.sceneview.node.Node? = null
 
     /** Gesture permission is revoked immediately on tracking loss. */
     var isSelected: Boolean by mutableStateOf(false)
@@ -431,6 +558,7 @@ class AutoPlacementState {
         if (hasPlacement) return
         placementRequested = false
         searchStartedAt = null
+        restartTrackedSearch()
         if (phase == PlacementPhase.NO_SURFACE) phase = PlacementPhase.SCANNING
     }
 
@@ -461,9 +589,12 @@ class AutoPlacementState {
         sessionGeneration++
         placementRequested = false
         hasPlacement = false
+        confirmedFloorHeight = null
+        trackedFloorHeight = null
+        onPlacementAnchor(PlacementSource.SURFACE, settled = false)
         placedAtMillis = 0L
         searchStartedAt = null
-        recoveringSince = null
+        restartTrackedSearch()
         phaseBeforeLoss = PlacementPhase.SCANNING
         hasCameraFrame = false
         phase = PlacementPhase.INITIALIZING
@@ -482,9 +613,12 @@ class AutoPlacementState {
         isSelectionShown = false
         scaleFactor = 1f
         hasPlacement = false
+        confirmedFloorHeight = null
+        trackedFloorHeight = null
+        onPlacementAnchor(PlacementSource.SURFACE, settled = false)
         placementRequested = true
-        recoveringSince = null
         searchStartedAt = nowMillis
+        restartTrackedSearch()
         placedAtMillis = 0L
         if (phase != PlacementPhase.INITIALIZING && phase != PlacementPhase.TRACKING_LOST) {
             phase = PlacementPhase.SCANNING
@@ -496,6 +630,7 @@ class AutoPlacementState {
     fun keepScanning(nowMillis: Long) {
         if (phase != PlacementPhase.NO_SURFACE) return
         searchStartedAt = nowMillis
+        restartTrackedSearch()
         phase = PlacementPhase.SCANNING
     }
 
@@ -519,7 +654,18 @@ class AutoPlacementState {
     fun onBackgroundTap(): FrameEffect = FrameEffect.NONE
 
     /** The anchor factory must succeed before the request is consumed. Called on the render thread. */
-    fun onFrame(input: FrameInput, commit: () -> Boolean = { true }): FrameEffect = when {
+    fun onFrame(input: FrameInput, commit: () -> Boolean = { true }): FrameEffect =
+        onFrame(input, estimatedAvailable = false, anchorPaused = false) {
+            // Custom adapters own their anchor creation and can decline a frame for any reason.
+            if (commit()) PlacementAttempt.SETTLED else PlacementAttempt.UNAVAILABLE
+        }
+
+    internal fun onFrame(
+        input: FrameInput,
+        estimatedAvailable: Boolean,
+        anchorPaused: Boolean,
+        commit: (PlacementSource) -> PlacementAttempt,
+    ): FrameEffect = when {
         dismissed || phase == PlacementPhase.CAMERA_ERROR -> FrameEffect.NONE
         !input.tracking -> {
             if (!hasCameraFrame) hasCameraFrame = true
@@ -529,10 +675,9 @@ class AutoPlacementState {
             if (!hasCameraFrame) hasCameraFrame = true
             if (phase == PlacementPhase.TRACKING_LOST) phase = phaseBeforeLoss
             when {
-                hasPlacement -> followAnchor(input)
+                hasPlacement -> followAnchor(input, anchorPaused)
                 !placementRequested -> idle()
-                input.surfaceAvailable && commit() -> place(input.nowMillis)
-                else -> search(input.nowMillis)
+                else -> tryPlacement(input, estimatedAvailable, commit)
             }
         }
     }
@@ -546,6 +691,7 @@ class AutoPlacementState {
         phaseBeforeLoss = phase
         // The search clock does not run in the dark.
         searchStartedAt = null
+        restartTrackedSearch()
         recoveringSince = null
         adjustmentCount = 0
         isAdjusting = false
@@ -554,22 +700,30 @@ class AutoPlacementState {
     }
 
     /** An object stands: mirror its anchor's tracking, never create a second one. */
-    private fun followAnchor(input: FrameInput): FrameEffect {
+    private fun followAnchor(input: FrameInput, anchorPaused: Boolean): FrameEffect {
+        val since = recoveringSince ?: input.nowMillis
+        val timedOut = input.nowMillis - since >= RECOVERY_TIMEOUT_MS
+        val activePhase = if (isAdjusting) PlacementPhase.ADJUSTING else PlacementPhase.PLACED
         when {
             input.anchorTracking != false -> {
                 recoveringSince = null
-                phase = if (isAdjusting) PlacementPhase.ADJUSTING else PlacementPhase.PLACED
+                phase = activePhase
             }
             phase == PlacementPhase.RECOVERY_FAILED -> Unit
+            phase == PlacementPhase.RECOVERING -> {
+                recoveringSince = since
+                if (timedOut) phase = PlacementPhase.RECOVERY_FAILED
+            }
+            // Give an unresolved world anchor one pause interval before normal recovery.
+            anchorPaused && isEstimated && !isSettled && !timedOut -> {
+                recoveringSince = since
+                phase = activePhase
+            }
             else -> {
                 adjustmentCount = 0
                 isAdjusting = false
-                val since = recoveringSince ?: input.nowMillis.also { recoveringSince = it }
-                phase = if (input.nowMillis - since >= RECOVERY_TIMEOUT_MS) {
-                    PlacementPhase.RECOVERY_FAILED
-                } else {
-                    PlacementPhase.RECOVERING
-                }
+                recoveringSince = input.nowMillis
+                phase = PlacementPhase.RECOVERING
             }
         }
         return FrameEffect.NONE
@@ -580,9 +734,46 @@ class AutoPlacementState {
         return FrameEffect.NONE
     }
 
-    private fun place(now: Long): FrameEffect {
+    private fun tryPlacement(
+        input: FrameInput,
+        estimatedAvailable: Boolean,
+        commit: (PlacementSource) -> PlacementAttempt,
+    ): FrameEffect {
+        val now = input.nowMillis
+        val started = trackedSearchStartedAt ?: now.also { trackedSearchStartedAt = it }
+        val delay = estimatedFallbackMillis
+        val source = when {
+            input.surfaceAvailable -> PlacementSource.SURFACE
+            estimatedAvailable && delay != null && now - started >= delay.coerceAtLeast(0L) ->
+                PlacementSource.ESTIMATED
+            else -> return search(now)
+        }
+        val retry = if (source == PlacementSource.SURFACE) surfaceRetry else estimatedRetry
+        if (!retry.isDue(now)) return search(now)
+        return when (commit(source)) {
+            PlacementAttempt.UNAVAILABLE -> {
+                if (source == PlacementSource.ESTIMATED) estimatedRetry.unavailable(now)
+                search(now)
+            }
+            PlacementAttempt.FAILED -> {
+                retry.failed(now)
+                search(now)
+            }
+            PlacementAttempt.SETTLED -> place(now, source, settled = true)
+            PlacementAttempt.APPROXIMATE -> place(now, source, settled = false)
+        }
+    }
+
+    internal fun restartTrackedSearch() {
+        trackedSearchStartedAt = null
+        surfaceRetry.reset()
+        estimatedRetry.reset()
+    }
+
+    private fun place(now: Long, source: PlacementSource, settled: Boolean): FrameEffect {
         placementRequested = false
         hasPlacement = true
+        onPlacementAnchor(source, settled)
         isSelected = true
         isSelectionShown = false
         placementsCreated++
@@ -614,7 +805,7 @@ class AutoPlacementState {
         /** Scanning without a usable surface for this long shows the help card (§2.2). */
         const val NO_SURFACE_TIMEOUT_MS = 10_000L
 
-        /** A paused anchor that has not re-tracked for this long is declared lost (§2.2). */
+        /** Recovery deadline, also the grace period before recovery for a paused estimate. */
         const val RECOVERY_TIMEOUT_MS = 10_000L
     }
 }

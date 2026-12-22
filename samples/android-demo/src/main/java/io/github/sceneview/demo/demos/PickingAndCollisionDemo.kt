@@ -30,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.google.android.filament.LightManager
 import dev.romainguy.kotlin.math.Float3
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
@@ -48,7 +47,6 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
-import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.ViewNode
 import io.github.sceneview.rememberCameraManipulator
@@ -117,7 +115,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
     // Lit PBR instances, not the flat unlit fills this demo used to draw: unlit primitives on a
     // black background read as paper cut-outs with no volume at all, which is the "rendu assez
     // moyen" of #3329. Metallic-ish + smooth so the studio IBL gives every shape a highlight and
-    // a shaded side, matching the Geometry and Materials demos.
+    // a shaded side, matching the Geometry demo.
     val defaultMaterials = listOf(
         rememberMaterialInstance(materialLoader, SceneViewColors.Ramp4[0], 0.15f, 0.35f),
         rememberMaterialInstance(materialLoader, SceneViewColors.Ramp4[1], 0.15f, 0.35f),
@@ -186,7 +184,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
     // "Scene ready" semantics it drives) was never reached. `renderInvalidator` is the SDK's
     // documented escape hatch for exactly this: a change the library cannot observe on its own
     // (here, "the warmup is not done yet") — request one more frame every tick until
-    // `firstFrame` has latched, the same pattern `MaterialsDemo` and `ModelViewerDemo` use.
+    // `firstFrame` has latched, the same pattern `ModelViewerDemo` uses.
     // [ViewNodeWarmupGate] holds that decision as plain, JVM-testable state.
     val renderInvalidator = rememberRenderInvalidator()
     val warmupGate = remember(firstFrame, renderInvalidator) {
@@ -263,21 +261,8 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                 ),
                 onGestureListener = gestureListener
             ) {
-                // Warm key light from the upper left, complementing the v4.1.0 SceneView
-                // defaults (10_000-lux main + 3_000-lux fill + IBL). Same 5_000-lux budget as
-                // the Geometry and Physics demos — enough to carve a shaded side onto every
-                // primitive without blowing the highlight material out to white.
-                LightNode(
-                    engine = engine,
-                    type = LightManager.Type.DIRECTIONAL,
-                    apply = {
-                        color(1.0f, 0.95f, 0.9f)
-                        intensity(5_000f)
-                        direction(0.35f, -1f, -0.4f)
-                        castShadows(false)
-                    },
-                )
-
+                // Lit by the scene's own main light and the studio IBL. A second, weaker
+                // DIRECTIONAL light would do nothing: Filament keeps only the strongest one.
                 for (shape in shapes) {
                     val material = if (shape.index in highlightedIndices) {
                         highlightedMaterial
@@ -511,7 +496,7 @@ private const val VIEW_NODE_WARMUP_FRAMES = 18
  * bug — with nothing left to invalidate the scene, the gate settled and parked after its usual
  * handful of frames, nowhere near [warmupFrames], and [forward] was never called at all. Explicitly
  * requesting a frame every tick is what keeps the warmup progressing regardless of what else is (or
- * is not) animating, the same escape hatch `MaterialsDemo` and `ModelViewerDemo` use for a
+ * is not) animating, the same escape hatch `ModelViewerDemo` uses for a
  * Filament-side change the SDK cannot observe on its own.
  */
 @VisibleForTesting

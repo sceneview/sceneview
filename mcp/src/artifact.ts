@@ -26,9 +26,7 @@ export interface ChartDataPoint {
 
 export interface ArtifactOptions {
   autoRotate?: boolean;
-  ar?: boolean;
   backgroundColor?: string;
-  cameraOrbit?: string;
 }
 
 export interface Hotspot {
@@ -75,6 +73,9 @@ const FILAMENT_CDN = `https://cdn.jsdelivr.net/npm/filament@${FILAMENT_WEB_NPM_V
 // Motorcycle Helmet by sayedgamal655, CC-BY 4.0, served from the SceneView website.
 // Its licence needs the credit line below on any page that shows it (#4951).
 const DEFAULT_MODEL = "https://sceneview.dev/models/platforms/moto_helmet_v2.glb";
+
+/** The neutral environment that the `sceneview-web` package uses by default. */
+const ENVIRONMENT = "https://sceneview.dev/assets/environments/neutral_ibl.ktx";
 
 const DEFAULT_MODEL_CREDIT = `<div style="position:absolute;bottom:26px;right:12px;font-size:11px;color:#888;font-family:system-ui,sans-serif;z-index:10"><a href="https://sketchfab.com/3d-models/moto-helmet-6c75ac1b13a047bd86742f37ce25adac" target="_blank" rel="noopener" style="color:inherit">Motorcycle Helmet</a> by sayedgamal655, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:inherit">CC BY 4.0</a></div>`;
 
@@ -205,6 +206,30 @@ export function generateArtifact(input: ArtifactInput): ArtifactResult {
 // lights, orbit controls, and render loop. Used by model-viewer, scene,
 // and product-360 artifact types.
 
+/** Keeps each `.hotspot` over its point of the model, and hides the ones on the far side. */
+const HOTSPOTS_SCRIPT = `
+    // Positions and normals are in the model's own space
+    var hotspots = [].map.call(document.querySelectorAll('.hotspot'), function(el) {
+      var read = function(text) { return text.trim().split(/[\\s,]+/).map(Number); };
+      var at = read(el.dataset.position).map(function(v, i) { return k * (v - center[i]); });
+      return { el: el, at: at, normal: read(el.dataset.normal) };
+    });
+    function placeHotspots(eye) {
+      var dot = function(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
+      var far = Math.hypot(eye[0], eye[1], eye[2]), flat = Math.hypot(eye[0], eye[2]);
+      var forward = [-eye[0] / far, -eye[1] / far, -eye[2] / far];
+      var right = [eye[2] / flat, 0, -eye[0] / flat];
+      var up = [-right[2] * forward[1], right[2] * forward[0] - right[0] * forward[2], right[0] * forward[1]];
+      var scale = canvas.clientHeight / 2 / Math.tan(Math.PI / 8); // half of the 45 degree field of view
+      hotspots.forEach(function(h) {
+        var ray = [h.at[0] - eye[0], h.at[1] - eye[1], h.at[2] - eye[2]], depth = dot(ray, forward);
+        h.el.style.left = canvas.clientWidth / 2 + dot(ray, right) / depth * scale + 'px';
+        h.el.style.top = canvas.clientHeight / 2 - dot(ray, up) / depth * scale + 'px';
+        h.el.style.visibility = dot(ray, h.normal) < 0 ? 'visible' : 'hidden';
+      });
+    }
+`;
+
 function filamentRendererScript(options: {
   modelUrl: string;
   bgColor: [number, number, number, number];
@@ -212,7 +237,8 @@ function filamentRendererScript(options: {
   orbitRadius?: number;
   orbitHeight?: number;
   sunIntensity?: number;
-  fillIntensity?: number;
+  ambientIntensity?: number;
+  hotspots?: boolean;
 }): string {
   const {
     modelUrl,
@@ -221,7 +247,8 @@ function filamentRendererScript(options: {
     orbitRadius = 3.5,
     orbitHeight = 0.8,
     sunIntensity = 110000,
-    fillIntensity = 30000,
+    ambientIntensity = 30000,
+    hotspots = false,
   } = options;
 
   return `<script src="${FILAMENT_CDN}"></script>
@@ -242,6 +269,7 @@ Filament.init(['${modelUrl}'], function() {
     view.setCamera(cam);
     view.setScene(scene);
     view.setViewport([0, 0, canvas.width, canvas.height]);
+    view.setBlendMode(Filament.View$BlendMode.TRANSLUCENT); // else the background is tone-mapped too
     renderer.setClearOptions({ clearColor: [${bgColor.join(",")}], clear: true });
     cam.setProjectionFov(45, canvas.width / canvas.height, 0.1, 100, Filament.Camera$Fov.VERTICAL);
 
@@ -253,14 +281,19 @@ Filament.init(['${modelUrl}'], function() {
       .build(engine, sun);
     scene.addEntity(sun);
 
-    // Fill light (cool)
-    var fill = Filament.EntityManager.get().create();
-    Filament.LightManager.Builder(Filament.LightManager$Type.DIRECTIONAL)
-      .color([0.6, 0.65, 0.8]).intensity(${fillIntensity}).direction([-0.5, 0.5, 1])
-      .build(engine, fill);
-    scene.addEntity(fill);
+    // Light from everywhere, and reflections. Not a second directional light: Filament keeps
+    // only the strongest one of a scene, so the side away from the sun stayed black.
+    fetch('${ENVIRONMENT}')
+      .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+      .then(function(ktx) {
+        var ambient = engine.createIblFromKtx1(new Uint8Array(ktx));
+        ambient.setIntensity(${ambientIntensity});
+        scene.setIndirectLight(ambient);
+      })
+      .catch(function(e) { console.warn('No ambient light:', e); });
 
     // Load model
+    var k = 1, center = [0, 0, 0];
     var loader = engine.createAssetLoader();
     var asset = loader.createAsset(Filament.assets['${modelUrl}']);
     if (asset) {
@@ -273,15 +306,16 @@ Filament.init(['${modelUrl}'], function() {
       var box = asset.getBoundingBox();
       var size = Math.max(box.max[0] - box.min[0], box.max[1] - box.min[1], box.max[2] - box.min[2]);
       if (size > 0 && isFinite(size)) {
-        var k = 2 / size;
+        k = 2 / size;
+        center = [0, 1, 2].map(function(i) { return (box.min[i] + box.max[i]) / 2; });
         var tcm = engine.getTransformManager();
         var rootInst = tcm.getInstance(asset.getRoot());
         tcm.setTransform(rootInst, [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0,
-          -k * (box.min[0] + box.max[0]) / 2, -k * (box.min[1] + box.max[1]) / 2, -k * (box.min[2] + box.max[2]) / 2, 1]);
+          -k * center[0], -k * center[1], -k * center[2], 1]);
         rootInst.delete();
       }
     }
-
+${hotspots ? HOTSPOTS_SCRIPT : ""}
     // Orbit controls
     var angle = 0, orbitR = ${orbitRadius}, orbitH = ${orbitHeight};
     var dragging = false, lastX = 0, lastY = 0, autoRotate = ${autoRotate};
@@ -306,9 +340,9 @@ Filament.init(['${modelUrl}'], function() {
     // Render loop
     function render() {
       if (autoRotate) angle += 0.006;
-      cam.lookAt([Math.sin(angle) * orbitR, orbitH, Math.cos(angle) * orbitR], [0, 0, 0], [0, 1, 0]);
-      if (renderer.beginFrame(sc)) { renderer.render(sc, view); renderer.endFrame(); }
-      engine.execute();
+      var eye = [Math.sin(angle) * orbitR, orbitH, Math.cos(angle) * orbitR];
+      cam.lookAt(eye, [0, 0, 0], [0, 1, 0]);${hotspots ? "\n      placeHotspots(eye);" : ""}
+      renderer.render(sc, view); // beginFrame, the view, endFrame and engine.execute()
       requestAnimationFrame(render);
     }
     render();
@@ -446,7 +480,7 @@ canvas:active{cursor:grabbing}
 <div class="controls-hint">Drag to orbit &bull; Scroll to zoom &bull; Two-finger to pan</div>
 ${BRANDING}
 ${modelCredit(model)}
-${filamentRendererScript({ modelUrl: model, bgColor: hexToBgColor(bg), autoRotate, sunIntensity: 120000, fillIntensity: 35000, orbitRadius: 4.0, orbitHeight: 1.0 })}`;
+${filamentRendererScript({ modelUrl: model, bgColor: hexToBgColor(bg), autoRotate, sunIntensity: 120000, ambientIntensity: 35000, orbitRadius: 4.0, orbitHeight: 1.0 })}`;
 
   return {
     html: htmlShell(title, body),
@@ -495,7 +529,7 @@ canvas:active{cursor:grabbing}
 .product-subtitle{font-size:12px;color:#aaa;margin-top:2px}
 #status{position:absolute;top:70px;left:20px;font-size:11px;color:#8ab4f8;z-index:10}
 .hotspots-overlay{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;z-index:5}
-.hotspot{position:absolute;pointer-events:auto;cursor:pointer}
+.hotspot{position:absolute;visibility:hidden;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer}
 .hotspot-dot{width:24px;height:24px;border-radius:50%;border:2px solid #fff;background:rgba(66,133,244,0.8);box-shadow:0 2px 8px rgba(0,0,0,0.4);transition:transform 0.2s}
 .hotspot:hover .hotspot-dot{transform:scale(1.3)}
 .hotspot-annotation{position:absolute;bottom:32px;left:50%;transform:translateX(-50%);background:rgba(30,30,50,0.95);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:8px 12px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity 0.2s}
@@ -514,7 +548,7 @@ ${hotspotHtml}
 <div class="rotate-hint">360&deg; interactive view</div>
 ${BRANDING}
 ${modelCredit(model)}
-${filamentRendererScript({ modelUrl: model, bgColor: hexToBgColor(bg), autoRotate })}`;
+${filamentRendererScript({ modelUrl: model, bgColor: hexToBgColor(bg), autoRotate, hotspots: hotspots.length > 0 })}`;
 
   return {
     html: htmlShell(title, body),

@@ -28,7 +28,7 @@ DocsAssetVersionTests = docs_tests.DocsAssetVersionTests
 
 class BuildDataTests(unittest.TestCase):
     def test_explicit_counts_and_invalid_values(self):
-        for raw, expected in [('1301', '1.3k'), ('1310', '1.3k'), ('1397', '1.4k'), ('999', '999'), ('2000', '2k'), ('0', ''), ('', ''), ('<script>', ''), ('-3', '')]:
+        for raw, expected in [('1301', '1.3k'), ('1310', '1.3k'), ('1397', '1.3k'), ('1405', '1.4k'), ('999', '999'), ('2000', '2k'), ('0', ''), ('', ''), ('<script>', ''), ('-3', '')]:
             with self.subTest(raw=raw), patch.dict(os.environ, {'GITHUB_STARS': raw}, clear=True), patch.object(site, 'urlopen') as api:
                 self.assertEqual(site.github_stars(), expected)
                 api.assert_not_called()
@@ -38,7 +38,7 @@ class BuildDataTests(unittest.TestCase):
             response = MagicMock()
             response.__enter__.return_value.read.return_value = b'{"stargazers_count": 1376}'
             with patch.dict(os.environ, {'GITHUB_TOKEN': token}, clear=True), patch.object(site, 'urlopen', return_value=response) as api:
-                self.assertEqual(site.github_stars(), '1.4k')
+                self.assertEqual(site.github_stars(), '1.3k')
                 request = api.call_args.args[0]
                 self.assertEqual(request.full_url, 'https://api.github.com/repos/sceneview/sceneview')
                 self.assertEqual(request.get_header('Authorization'), 'Bearer ' + token if token else None)

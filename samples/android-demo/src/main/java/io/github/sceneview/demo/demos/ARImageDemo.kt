@@ -100,8 +100,8 @@ import kotlinx.coroutines.withContext
  * YUV→ARGB conversion and ARCore feature extraction off the main thread, then re-applies the
  * session config on the main thread itself — the demo only has to call it from a coroutine.
  *
- * When ARCore detects a registered image, an `AugmentedImageNode` brings it to life: three
- * animated butterflies take turns flying out into the room and returning to the picture. Snapped
+ * When ARCore detects a registered image, an `AugmentedImageNode` brings it to life: a swarm
+ * of butterflies covers it, bursts out into the room, whirls round the phone and comes home. Snapped
  * pictures are kept in `filesDir` and registered again on the next visit, so a poster or a
  * book cover keeps its butterflies from one day to the next.
  */

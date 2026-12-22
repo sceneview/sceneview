@@ -23,9 +23,10 @@
  * generated fresh by these lifecycle scripts before anything imports it.
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { writeIfChanged } from "./write-if-changed.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const mcpRoot = resolve(__dirname, "..");
@@ -78,7 +79,7 @@ const header = [
 
 const body = `export const LLMS_TXT = ${JSON.stringify(content)};\n`;
 
-writeFileSync(outFile, `${header}\n${body}`);
+writeIfChanged(outFile, `${header}\n${body}`);
 
 // Log to stderr, never stdout. `npm pack` / `npm publish` ALWAYS run the
 // package's own `prepare` script — the `--ignore-scripts` flag does NOT

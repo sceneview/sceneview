@@ -1,7 +1,10 @@
 # Recipe: Contact Shadow (procedural, works on walls)
 
-**Intent:** "Ground an object against a surface — including a wall — with a soft contact
-shadow, without a shadow-casting light aimed at that surface."
+**Intent:** "Ground an object against a surface — including a wall — with a soft contact shadow, without a shadow-casting light aimed at that surface."
+
+**Prompt:** "Display a wall-mounted 3D TV model in Jetpack Compose with a soft procedural contact shadow behind it on the wall."
+
+**Demo:** `contact-shadow-preview`
 
 A model without a shadow reads as floating. On a **floor**, `ShadowReceiverPlane` catches a
 *real* cast shadow — but it needs a light pointing at the floor. Indoors that light comes from
@@ -17,10 +20,17 @@ bakes into its app, done in-shader so no texture ships. It lives in `sceneview` 
 ## Android (Kotlin + Jetpack Compose)
 
 ```kotlin
-import io.github.sceneview.node.ContactShadowContext
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
+import io.github.sceneview.node.ContactShadowContext
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun WallMountedTv() {
@@ -36,14 +46,13 @@ fun WallMountedTv() {
         // Your wall-mounted model, placed at the wall pose.
         tv?.let { ModelNode(modelInstance = it) }
 
-        // The grounding pool — this is the whole recipe. A wide, faint haze pushed *below*
-        // the panel, exactly where a grazing ceiling light would leave one. A real shadow
-        // map cannot serve this case; a procedural pool can.
+        // Procedural grounding pool: wide, faint haze pushed below the panel,
+        // where a grazing ceiling light leaves a soft shadow on the wall.
         ContactShadow(
-            size = Size(x = 2.4f, y = 1.6f, z = 0f),   // XY quad (z = 0) → a WALL
+            size = Size(x = 2.4f, y = 1.6f, z = 0f),   // XY quad (z = 0) -> a WALL
             context = ContactShadowContext.Wall,
             normal = Direction(z = 1f),                // faces +Z, matching the XY quad
-            position = Position(x = 0f, y = 1.3f, z = -1.99f),  // just in front of the wall
+            position = Position(x = 0f, y = 1.3f, z = -1.99f),
         )
     }
 }
@@ -54,7 +63,7 @@ each situation — you rarely tune anything by hand:
 
 | Context | Shape | When |
 |---|---|---|
-| `Floor` | centred, dense, round | object resting on the floor (light faces the surface) |
+| `Floor` | centered, dense, round | object resting on the floor (light faces the surface) |
 | `Wall` | fainter, wider-than-tall, pushed *below* | flat-mounted TV / framed art / mirror (light grazes the surface) |
 | `TableTop` | tight, crisp | small object close to a table or shelf |
 
@@ -89,7 +98,7 @@ lighting — **not** this procedural, light-independent, per-context pool. So th
 
 | Need | Use |
 |---|---|
-| A **real** shadow with correct light-driven shape on a **floor** | `ShadowReceiverPlane` — see `samples/recipes/ground-shadow-catcher.md` |
+| A **real** shadow with correct light-driven shape on a **floor** | `ShadowReceiverPlane` — see [Ground Shadow Catcher](ground-shadow-catcher.md) |
 | Grounding that survives **any** light direction — always on a **wall**, cheap deterministic fallback elsewhere | `ContactShadow` |
 
 They compose: nothing stops a floor from catching a real shadow while a wall gets a procedural
@@ -98,5 +107,4 @@ visible: two boxes side by side with deliberately different motion — one bounc
 grounded by a height-responsive contact pool, while its twin hovers high and never touches down,
 shadowless — plus a wall-mounted TV with switchable per-surface presets.
 
-> **Platform status.** Android: available now. iOS: has `GroundingShadowComponent` (a different,
-> projected mechanism); this procedural per-context pool is not mirrored yet. Web: coming soon.
+> **Platform status.** `ContactShadow` is an Android API.

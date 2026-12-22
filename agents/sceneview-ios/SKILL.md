@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   author: SceneView
   source: https://github.com/sceneview/sceneview
-  last-updated: '2026-11-19'
+  last-updated: '2026-12-19'
   keywords:
   - sceneview
   - sceneviewswift
@@ -54,10 +54,11 @@ Flutter and React Native bridges.
 
 Three sources, in priority order:
 
-1. **`docs/docs/cheatsheet-ios.md`** in the repo — the complete Apple-platform
+1. **`cheatsheet-ios.md` at the last release** — the complete Apple-platform
    API reference (every node factory, view modifier, environment preset,
-   the Android↔Apple mapping table, and the iOS parity-status tables).
-   <https://github.com/sceneview/sceneview/blob/main/docs/docs/cheatsheet-ios.md>
+   the Android↔Apple mapping table, and the iOS parity-status tables). On `main`
+   the page is only a notice.
+   <https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md>
 2. **`SceneViewSwift/Sources/SceneViewSwift/`** — the actual Swift source. When
    in doubt about a signature, read it. Node factories live under `Nodes/`,
    the views in `SceneView.swift` / `ARSceneView.swift`.
@@ -89,10 +90,8 @@ Multiplatform module cannot depend on a Swift Package — so on iOS it renders a
 renderer registered" notice until the **app** supplies one. That supply is a Swift task,
 which is why it lands here:
 
-1. Write an `@objc UIView` wrapping `SceneViewSwift.SceneView` in a
-   `UIHostingController`. The production-tested pattern is
-   `flutter/sceneview_flutter/ios/Classes/SceneViewPlugin.swift` — copy its retain-cycle
-   and Swift-6 actor handling rather than reinventing them.
+1. Use `SceneViewerHostView`, the `UIView` that SceneViewSwift ships for this. Do not
+   write your own.
 2. Implement `SceneViewerViewFactory` (`create` **and** `update` — Kotlin/Native does not
    bridge interface default bodies into the generated Obj-C protocol, so Swift must
    implement both), and assign `SceneViewerBridge.factory` once before the first compose.
@@ -105,7 +104,7 @@ which is why it lands here:
 `SceneViewerSpec` compares by value (model bytes by content), so `update` is **not**
 called on every recomposition. Do not build Swift-side change caching that assumes it is.
 
-SceneView does not ship that wrapper yet. If the user wants AR, custom materials or
+If the user wants AR, custom materials or
 post-processing, they are outside `sceneview-compose`'s scope — use `ARSceneView` /
 `SceneView` from SceneViewSwift directly.
 
@@ -141,6 +140,7 @@ struct ModelViewerScreen: View {
                 root.addChild(model.entity)
             }
         }
+        .contentID(model != nil)       // the closure above runs once: run it again when the model is there
         .environment(.studio)          // IBL lighting preset
         .cameraControls(.orbit)        // .orbit | .pan | .firstPerson | native (iOS 18+): .none | .tilt | .dolly
         .autoCenterContent(true)
@@ -153,8 +153,8 @@ struct ModelViewerScreen: View {
 }
 ```
 
-The declarative form uses the `@NodeBuilder` result-builder — nodes are
-expressions inside the trailing closure:
+The declarative form uses the `@NodeBuilder` result-builder: a fixed list of nodes, with
+no `if` and no `for`. Use the `root in` form above for those.
 
 ```swift
 SceneView {
@@ -299,8 +299,8 @@ ARSceneView(
    `ARSceneView(playbackDataset:)`, `StreetscapeGeometry`, terrain/rooftop
    anchors have no ARKit equivalent. `ARRecorder` on iOS is **record-only**
    (ReplayKit screen capture) — there is no deterministic playback.
-   `SurfaceMirrorer` / `rememberSurfaceMirrorer()` (in-app scene→MP4 recording,
-   #2626) is **Android-only** — on iOS record the scene via that same ReplayKit path.
+   To record the scene without the app's own UI, use `SceneRecorder` with the
+   `.sceneRecorder(_:)` modifier.
 
 8. **`SceneView` is cross-platform (iOS/macOS/visionOS); `ARSceneView` is iOS
    only.** macOS and visionOS get 3D but not the ARKit camera view.
@@ -346,8 +346,8 @@ Pair this skill with Xcode's command-line tools:
 
 ## Resources
 
-- **[Cheat sheet](./references/cheatsheet.md)** — pointer to the canonical
-  `docs/docs/cheatsheet-ios.md` plus the most-used SwiftUI signatures.
+- **[Cheat sheet](./references/cheatsheet.md)** — the most-used SwiftUI signatures, and a link
+  to the complete reference.
 - **[Recipes](./references/recipes.md)** — pointers to the working demo in
   `samples/ios-demo/` for each canonical pattern. Read the demo, copy from it.
 - **[Migration](./references/migration.md)** — SceneKit / RealityView →

@@ -24,7 +24,7 @@
  * Powered by Filament.js v1.72.1 (Google's PBR renderer, WASM).
  * https://sceneview.dev
  *
- * @version 4.79.0
+ * @version 4.82.1
  * @license Apache-2.0
  */
 (function(global) {
@@ -2293,7 +2293,8 @@
     // ---------------------------------------------------------------
 
     /**
-     * Load a glTF/GLB model from URL. The model it replaces is destroyed.
+     * Load a glTF/GLB model from URL. The previous model and any primitives
+     * added with createBox(), createSphere() or createCylinder() are destroyed.
      * Rejects with an `AbortError` when the viewer is disposed before the model arrives,
      * or when a later `loadModel()` call starts before this one is shown: the newest
      * call always wins, whichever file finishes downloading first.
@@ -2511,7 +2512,7 @@
       }
 
       if (o.applyPixelRatio !== false && Number.isFinite(budget.pixelRatio)) {
-        this.setPixelRatio(Math.min(this._maxPixelRatio || 1.5, budget.pixelRatio));
+        this.setPixelRatio(Math.min(this._maxPixelRatio || 2, budget.pixelRatio));
       }
       if (d.camera) this.setCameraOrbit(d.camera);
 
@@ -2831,18 +2832,7 @@
         this._animator = null;
         this._destroyAsset(previous);
       }
-      // Also remove any primitives added by createBox/Sphere/Cylinder — otherwise
-      // they'd linger on top of the newly loaded model.
-      if (this._primitiveAssets && this._primitiveAssets.length > 0) {
-        var self = this;
-        this._primitiveAssets.forEach(function(pa) {
-          try {
-            pa.getRenderableEntities().forEach(function(e) { self._scene.remove(e); });
-            self._scene.remove(pa.getRoot());
-          } catch (e) { /* ignore */ }
-        });
-        this._primitiveAssets = [];
-      }
+      this._destroyPrimitives();
 
       // The bytes come from loadModel(); a caller of this private method may still
       // have put them in the global Filament.assets map, as it had to before #4366.
@@ -4148,7 +4138,7 @@
     /** Size the drawing buffer from the CSS size and the pixel-ratio cap. @private */
     _resizeCanvas() {
       var canvas = this._canvas;
-      var dpr = Math.min(devicePixelRatio, this._maxPixelRatio || 1.5);
+      var dpr = Math.min(devicePixelRatio, this._maxPixelRatio || 2);
       // The studio's quality tier caps the buffer too (see _studioApplyTier).
       var budget = this._pixelBudget;
       if (this._studio && this._studioBudget) budget = budget ? Math.min(budget, this._studioBudget) : this._studioBudget;
@@ -6097,7 +6087,7 @@
     // ---------------------------------------------------------------
 
     /**
-     * Remove all renderable entities (models, primitives) from the scene.
+     * Remove models, primitives and media nodes from the scene and release their assets.
      * Lights and camera are preserved.
      */
     clearScene() {
@@ -6113,17 +6103,7 @@
       this._animator = null;
       this._animationIndex = -1;
       this._animationPauseTime = -1;
-      // Remove manually added primitive assets
-      if (this._primitiveAssets) {
-        var self = this;
-        this._primitiveAssets.forEach(function(pa) {
-          try {
-            pa.getRenderableEntities().forEach(function(e) { self._scene.remove(e); });
-            self._scene.remove(pa.getRoot());
-          } catch (e) { /* ignore */ }
-        });
-        this._primitiveAssets = [];
-      }
+      this._destroyPrimitives();
       // Remove media nodes, with their quad, texture and <video> element
       if (this._mediaNodes && this._mediaNodes.size > 0) {
         var self = this;
@@ -6138,6 +6118,22 @@
         try { this._studioRebuild(false); } catch (e) { console.warn('SceneView: studio staging failed', e); }
       }
       this.requestRender();
+    }
+
+    /** Release the assets added by createBox(), createSphere() and createCylinder(). @private */
+    _destroyPrimitives() {
+      if (!this._primitiveAssets) return;
+      try {
+        for (const asset of this._primitiveAssets) {
+          try {
+            this._destroyAsset(asset);
+          } catch (e) {
+            console.warn('SceneView: failed to destroy primitive asset', e);
+          }
+        }
+      } finally {
+        this._primitiveAssets.length = 0;
+      }
     }
 
     // ---------------------------------------------------------------
@@ -6267,7 +6263,8 @@
      * @param {number[]} center - [x, y, z] position
      * @param {number[]} size - [w, h, d] dimensions
      * @param {number[]} color - [r, g, b, a] linear color (0-1) — glTF baseColorFactor; convert an sRGB hex first or it renders pastel
-     * @returns {Object|null} The glTF asset, or null on failure
+     * @returns {Object|null} The glTF asset handle, or null on failure. The handle is
+     *   invalid after `clearScene()`, replacement via `loadModel()`, or `dispose()`.
      */
     createBox(center, size, color) {
       var hw = (size[0] || 1) / 2;
@@ -6311,7 +6308,8 @@
      * @param {number[]} center - [x, y, z] position
      * @param {number} radius - sphere radius
      * @param {number[]} color - [r, g, b, a] linear color (0-1) — glTF baseColorFactor; convert an sRGB hex first or it renders pastel
-     * @returns {Object|null} The glTF asset, or null on failure
+     * @returns {Object|null} The glTF asset handle, or null on failure. The handle is
+     *   invalid after `clearScene()`, replacement via `loadModel()`, or `dispose()`.
      */
     createSphere(center, radius, color) {
       var r = radius || 0.5;
@@ -6349,7 +6347,8 @@
      * @param {number} radius - cylinder radius
      * @param {number} height - cylinder height
      * @param {number[]} color - [r, g, b, a] linear color (0-1) — glTF baseColorFactor; convert an sRGB hex first or it renders pastel
-     * @returns {Object|null} The glTF asset, or null on failure
+     * @returns {Object|null} The glTF asset handle, or null on failure. The handle is
+     *   invalid after `clearScene()`, replacement via `loadModel()`, or `dispose()`.
      */
     createCylinder(center, radius, height, color) {
       var r = radius || 0.5;
@@ -6613,7 +6612,7 @@
     }
     _activeCanvases.add(canvas);
 
-    var dpr = Math.min(devicePixelRatio, 1.5);
+    var dpr = Math.min(devicePixelRatio, 2);
     // Ensure canvas has actual layout dimensions (not default 300x150)
     var cssW = canvas.clientWidth || canvas.offsetWidth || 500;
     var cssH = canvas.clientHeight || canvas.offsetHeight || 500;
@@ -6831,7 +6830,7 @@
   }
 
   global.SceneView = {
-    version: '4.79.0',
+    version: '4.82.1',
     create: create,
     modelViewer: modelViewer,
     /**

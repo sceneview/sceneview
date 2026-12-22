@@ -855,16 +855,8 @@ internal object CosmosMeshes {
     }
 }
 
-/**
- * The four scenes of the Cosmos demo, in tour order: the dock [label] and the plain one-line
- * [caption] shown under the scene.
- */
-internal enum class CosmosScene(val label: String, val caption: String) {
-    Galaxy("Galaxy", "A spiral galaxy of 60,000 stars"),
-    Star("Star", "A hot blue star and its magnetic loops"),
-    Burst("Burst", "A particle collision, traced"),
-    Flow("Flow", "Currents swirling into whirlpools"),
-}
+/** The four scenes of the Cosmos demo in tour order. */
+internal enum class CosmosScene { Galaxy, Star, Burst, Flow }
 
 /** Camera framing of each Cosmos scene, as pure functions of time and viewport aspect. */
 internal object CosmosFraming {

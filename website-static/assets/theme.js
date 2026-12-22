@@ -10,13 +10,17 @@
 // The page that sent the visitor to the old address would be lost on the way (sceneview.dev would
 // name this one), so its origin (or an Android app's, android-app://package/) rides along in
 // `sv_from`, which assets/analytics.js reports as the referrer and takes out of the address bar.
+// Until 3 December sceneview.dev answered with a 301 to this address, which browsers keep without
+// limit: whoever still holds it is sent straight back here, with this address as the referrer.
+// The same URL again would loop forever, so an empty `sv_from` makes it one the browser has not kept.
 // A page shown inside another (an embed) stays put.
 // samples/web-demo/site/index.html carries the same lines.
 if (location.hostname === 'sceneview.github.io' && window.top === window.self) {
   let from = '';
-  try { const referrer = new URL(document.referrer); if (/^(https?|android-app):$/.test(referrer.protocol) && referrer.host && referrer.hostname !== location.hostname) from = referrer.protocol + '//' + referrer.host + '/'; } catch {}
+  let back = false;
+  try { const referrer = new URL(document.referrer); back = referrer.hostname === location.hostname; if (/^(https?|android-app):$/.test(referrer.protocol) && referrer.host && !back) from = referrer.protocol + '//' + referrer.host + '/'; } catch {}
   location.replace('https://sceneview.dev' + location.pathname +
-    (from ? (location.search ? location.search + '&' : '?') + 'sv_from=' + encodeURIComponent(from) : location.search) + location.hash);
+    (from || back ? (location.search ? location.search + '&' : '?') + 'sv_from=' + encodeURIComponent(from) : location.search) + location.hash);
 }
 (() => {
   const system = matchMedia('(prefers-color-scheme: dark)');

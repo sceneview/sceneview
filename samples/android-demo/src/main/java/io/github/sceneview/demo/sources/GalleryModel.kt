@@ -110,9 +110,9 @@ fun GalleryModel.primaryTagDisplay(): String =
     tags.firstOrNull()?.replaceFirstChar { it.titlecase() } ?: "3D Model"
 
 /** Compact human-readable face count: `1.2k`, `3.4M`, or the raw number. */
-fun GalleryModel.formattedFaceCount(): String = when {
-    faceCount >= 1_000_000 -> String.format(Locale.US, "%.1fM", faceCount / 1_000_000.0)
-    faceCount >= 1_000 -> String.format(Locale.US, "%.1fk", faceCount / 1_000.0)
+fun GalleryModel.formattedFaceCount(locale: Locale): String = when {
+    faceCount >= 1_000_000 -> String.format(locale, "%.1fM", faceCount / 1_000_000.0)
+    faceCount >= 1_000 -> String.format(locale, "%.1fk", faceCount / 1_000.0)
     else -> faceCount.toString()
 }
 

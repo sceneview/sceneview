@@ -5,8 +5,8 @@ import io.github.sceneview.demo.R
 /**
  * Thumbnail resources of the bundled models, keyed by asset stem:
  * `res/drawable-nodpi/model_thumb_<name>.webp`. Each one is a render of that exact GLB through the
- * demo's own Filament renderer, with a transparent background so it sits on the card fill of either
- * theme (#3828 — the image-generated ones drew a different Soldier). How to re-render one:
+ * demo's own Filament renderer unless credited below, typically with a transparent background
+ * so it sits on the card fill of either theme (#3828). How to re-render one:
  * `tools/demo-previews/README.md`, "Model thumbnails".
  */
 object ModelThumbnails {
@@ -36,9 +36,15 @@ object ModelThumbnails {
         "kitchenaid_stand_mixer" to R.drawable.model_thumb_hd_kitchenaid_stand_mixer,
         "air_jordan_1" to R.drawable.model_thumb_hd_air_jordan_1,
         "canon_at1" to R.drawable.model_thumb_hd_canon_at1,
-        // Poly Haven furniture (CC0) bundled for the demos' own scenes (2026-11-29 asset bar):
-        // rendered from the bundled GLB in Blender Cycles (studio_warm IBL, transparent background),
-        // not yet through tools/demo-previews.
+        "dji_mavic_3_v2" to R.drawable.model_thumb_hd_dji_mavic_3_v2,
+        // Khronos DiffuseTransmissionPlant's Babylon.js Sandbox screenshot, resized to WebP.
+        // © 2024 Darmstadt Graphics Group GmbH (CC BY 4.0); original asset by Rico Cilliers (CC0).
+        // https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/DiffuseTransmissionPlant
+        "khronos_diffuse_transmission_plant" to R.drawable.model_thumb_hd_khronos_diffuse_transmission_plant,
+        // Poly Haven CC0 assets bundled for the demos' own scenes: rendered from the bundled GLB
+        // in Blender with a transparent background, not yet through tools/demo-previews.
+        // Gothic Statue — Benny Weimer, Poly Haven (CC0), https://polyhaven.com/a/gothic_statue
+        "polyhaven_gothic_statue" to R.drawable.model_thumb_polyhaven_gothic_statue,
         "polyhaven_wall_clock" to R.drawable.model_thumb_polyhaven_wall_clock,
         // HD pack scans with no bundled stand-in: keyed by the entry's `thumbnailStem`, rendered
         // from the downloaded GLB itself. The viewer also shows them on the stage until it loads.

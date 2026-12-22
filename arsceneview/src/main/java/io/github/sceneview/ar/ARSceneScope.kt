@@ -128,6 +128,29 @@ class ARSceneScope internal constructor(
     nodeRemover = nodeRemover
 ) {
 
+    private val rootNodes = _nodes
+
+    internal fun hasAnchorNear(target: Pose, controller: PlacementController): Boolean {
+        for (index in rootNodes.indices) {
+            val node = rootNodes[index] as? AnchorNodeImpl ?: continue
+            // Once attached, follow only the node. Refinement moves it and a drag can
+            // replace its anchor, leaving the original tap in the controller's list.
+            if (controller.awaitingNode.isNotEmpty()) controller.awaitingNode.remove(node.anchor)
+            if (reticleNearPlacement(target, node.pose) && node.isVisible) return true
+        }
+        // onPlaced may still be loading a model or may render without an AnchorNode.
+        return controller.awaitingNode.any { anchor ->
+            if (anchor.trackingState != TrackingState.TRACKING) return@any false
+            val placement = controller.instantPlacements[anchor]
+            val pose = if (placement?.point != null && !isSettledOn(placement.point)) {
+                placement.refinement.heldPose
+            } else {
+                anchor.pose
+            }
+            reticleNearPlacement(target, pose)
+        }
+    }
+
     /**
      * Registers a contact disc that keeps surface depth noise from cutting a placed object's
      * contact shadow, placement ring and feet. Use alongside custom placement in [ARSceneView];
@@ -317,9 +340,13 @@ class ARSceneScope internal constructor(
      * interactive positioning UIs.
      *
      * ```kotlin
-     * ARSceneView {
-     *     HitResultNode(xPx = viewWidth / 2f, yPx = viewHeight / 2f) {
-     *         CubeNode(size = Float3(0.05f))
+     * BoxWithConstraints {
+     *     val centerX = constraints.maxWidth / 2f
+     *     val centerY = constraints.maxHeight / 2f
+     *     ARSceneView {
+     *         HitResultNode(xPx = centerX, yPx = centerY) {
+     *             CubeNode(size = Float3(0.05f))
+     *         }
      *     }
      * }
      * ```
@@ -460,8 +487,8 @@ class ARSceneScope internal constructor(
      *     )
      * ) {
      *     ReticleNode(
-     *         xPx = viewWidth / 2f,
-     *         yPx = viewHeight / 2f,
+     *         xPx = centerX, // constraints.maxWidth / 2f, in a BoxWithConstraints
+     *         yPx = centerY,
      *         onHitResultChanged = { reticleHit = it }
      *     ) {
      *         CylinderNode(radius = 0.04f, height = 0.002f, materialInstance = reticleMaterial)
@@ -570,8 +597,8 @@ class ARSceneScope internal constructor(
      * ```kotlin
      * var reticleHit by remember { mutableStateOf<HitResult?>(null) }
      * PlacementReticle(
-     *     xPx = viewWidth / 2f,
-     *     yPx = viewHeight / 2f,
+     *     xPx = centerX, // constraints.maxWidth / 2f, in a BoxWithConstraints
+     *     yPx = centerY,
      *     onHitResultChanged = { reticleHit = it },
      * )
      * // on tap: reticleHit?.createAnchor()
@@ -687,7 +714,8 @@ class ARSceneScope internal constructor(
      *         config.depthMode = Config.DepthMode.AUTOMATIC
      *     }
      * ) {
-     *     DepthHitResultNode(xPx = viewWidth / 2f, yPx = viewHeight / 2f) {
+     *     // centerX = constraints.maxWidth / 2f, in a BoxWithConstraints
+     *     DepthHitResultNode(xPx = centerX, yPx = centerY) {
      *         CubeNode(size = Float3(0.05f))
      *     }
      * }
@@ -767,10 +795,9 @@ class ARSceneScope internal constructor(
      *             db.addImage("cover", coverBitmap)
      *         }
      *     },
-     *     onSessionUpdated = { _, frame ->
-     *         frame.getUpdatedTrackables(AugmentedImage::class.java).forEach { image ->
-     *             if (image.trackingState == TrackingState.TRACKING) detectedImages += image
-     *         }
+     *     onSessionUpdated = { session, _ ->
+     *         detectedImages = session.getAllTrackables(AugmentedImage::class.java)
+     *             .filter { it.trackingState == TrackingState.TRACKING }
      *     }
      * ) {
      *     detectedImages.forEach { image ->
@@ -855,7 +882,7 @@ class ARSceneScope internal constructor(
      * ```
      *
      * @param augmentedFace         The ARCore [AugmentedFace] to render.
-     * @param meshMaterialInstance  Optional material applied to the face mesh.
+     * @param meshMaterialInstance  Optional face material. Defaults to opaque unlit grey.
      * @param computeTangents       Whether to compute and upload per-vertex tangent
      *                              quaternions every frame. Required by PBR (lit) materials;
      *                              **set `false` when [meshMaterialInstance] is unlit**
@@ -865,7 +892,10 @@ class ARSceneScope internal constructor(
      * @param onTrackingStateChanged Callback when tracking state changes.
      * @param onUpdated             Callback invoked each frame while the face is updated.
      * @param apply                 Additional imperative configuration.
-     * @param content               Optional child nodes declared in a [NodeScope].
+     * @param content               Optional child nodes declared in a [NodeScope]. They stay at the
+     *                              scene's origin: only the mesh, `centerNode` and `regionNodes`
+     *                              follow the face. For glasses or a hat, place a `Node` at
+     *                              [AugmentedFace.getCenterPose].
      */
     @Composable
     fun AugmentedFaceNode(
@@ -905,19 +935,18 @@ class ARSceneScope internal constructor(
      * To resolve a previously hosted anchor by ID, use [CloudAnchorNodeImpl.resolve] companion.
      *
      * ```kotlin
-     * var cloudNode: CloudAnchorNode? by remember { mutableStateOf(null) }
+     * var resolved: Anchor? by remember { mutableStateOf(null) }
      *
-     * ARSceneView {
-     *     cloudNode?.let { node ->
-     *         // The node is already created; just add children
-     *     }
+     * ARSceneView(cloudAnchorMode = Config.CloudAnchorMode.ENABLED) {
+     *     resolved?.let { CloudAnchorNode(anchor = it) { CubeNode(size = Float3(0.1f)) } }
      * }
      *
      * // Resolve a previously hosted anchor
-     * LaunchedEffect(session) {
-     *     CloudAnchorNode.resolve(engine, session, "ua-...") { state, node ->
-     *         cloudNode = node
+     * DisposableEffect(session) {
+     *     val request = session?.resolveCloudAnchorAsync("ua-...") { anchor, state ->
+     *         if (!state.isError) resolved = anchor
      *     }
+     *     onDispose { request?.cancel() }
      * }
      * ```
      *
@@ -1085,7 +1114,7 @@ class ARSceneScope internal constructor(
      *
      * ```kotlin
      * ARSceneView(
-     *     planeRenderer = false, // its own shadow receiver would stack with the catchers (#2657)
+     *     planeRenderer = true, // Marks can stay visible alongside a shadow catcher.
      *     onSessionCreated = { arSession = it },
      * ) {
      *     val planes by rememberDetectedPlanes(session = arSession)
@@ -1096,11 +1125,9 @@ class ARSceneScope internal constructor(
      * }
      * ```
      *
-     * **Never keep `ShadowReceiverPlane`s and `planeRenderer = true` live on the same plane** —
-     * the plane renderer attaches its own coplanar `shadowMultiplier` shadow receiver to every
-     * tracked plane, so stacking both z-fights and double-darkens the shadow (0.4 × 0.4 ≈
-     * near-black, #2657). Gate them mutually exclusively (grid while scanning, catchers after
-     * placement), or use [PlacementScene], which enforces the exclusion for you.
+     * [ARSceneView] draws marks without receiving shadows. Use one [ShadowReceiverPlane]
+     * per tracked plane, even while the marks are visible. [PlacementScene] already provides
+     * these when `groundShadows` is true. Duplicates can z-fight and darken shadows twice (#2657).
      *
      * Shadows require a shadow-casting directional light — `ARSceneView`'s default
      * `ENVIRONMENTAL_HDR` light estimation provides one.
@@ -1162,8 +1189,9 @@ class ARSceneScope internal constructor(
      *         config.geospatialMode = Config.GeospatialMode.ENABLED
      *         config.streetscapeGeometryMode = Config.StreetscapeGeometryMode.ENABLED
      *     },
-     *     onSessionUpdated = { _, frame ->
-     *         geometries = frame.getUpdatedTrackables(StreetscapeGeometry::class.java).toList()
+     *     onSessionUpdated = { session, _ ->
+     *         geometries = session.getAllTrackables(StreetscapeGeometry::class.java)
+     *             .filter { it.trackingState == TrackingState.TRACKING }
      *     }
      * ) {
      *     geometries.forEach { geo ->
@@ -1191,7 +1219,7 @@ class ARSceneScope internal constructor(
      *                                save the frame-rate cliff on low-end devices. The ordering
      *                                used here is ARCore's declaration order:
      *                                `NONE < BUILDING_LOD_1 < BUILDING_LOD_2`.
-     * @param meshMaterialInstance    Optional material applied to the geometry mesh.
+     * @param meshMaterialInstance    Optional mesh material. Defaults to opaque unlit grey.
      * @param onTrackingStateChanged  Callback when tracking state changes.
      * @param onUpdated               Callback invoked each frame while the geometry is updated.
      * @param apply                   Additional imperative configuration.
@@ -1249,8 +1277,9 @@ class ARSceneScope internal constructor(
      *         config.geospatialMode = Config.GeospatialMode.ENABLED
      *         config.streetscapeGeometryMode = Config.StreetscapeGeometryMode.ENABLED
      *     },
-     *     onSessionUpdated = { _, frame ->
-     *         geometries = frame.getUpdatedTrackables(StreetscapeGeometry::class.java).toList()
+     *     onSessionUpdated = { session, _ ->
+     *         geometries = session.getAllTrackables(StreetscapeGeometry::class.java)
+     *             .filter { it.trackingState == TrackingState.TRACKING }
      *     }
      * ) {
      *     geometries.forEach { geo ->
@@ -1267,7 +1296,7 @@ class ARSceneScope internal constructor(
      *                                is in this set are rendered. Defaults to all types.
      * @param minQuality              Filter — geometries whose quality ordinal is below this
      *                                value are skipped. Default [StreetscapeGeometry.Quality.NONE].
-     * @param meshMaterialInstance    Optional material applied to the geometry mesh.
+     * @param meshMaterialInstance    Optional mesh material. Defaults to opaque unlit grey.
      * @param onTrackingStateChanged  Callback when tracking state changes.
      * @param onUpdated               Callback invoked each frame while the geometry is updated.
      * @param onClassifiedFace        Invoked once per triangle face when the node is first built.
@@ -1481,9 +1510,8 @@ class ARSceneScope internal constructor(
      *                             Higher = coarser mesh, faster rebuild.
      * @param edgeThresholdMeters  Depth-jump threshold above which the spanning triangle is culled
      *                             (default 0.10 m).
-     * @param materialInstance     Optional material applied to the mesh. Defaults to Filament's
-     *                             basic material. A transparent shadow-receiver material is a
-     *                             common choice.
+     * @param materialInstance     Optional material applied to the mesh. Defaults to an opaque
+     *                             unlit grey surface. A transparent shadow receiver is a common choice.
      * @param onMeshRebuilt        Invoked on each rebuild with the freshly-computed
      *                             [DepthMeshSnapshot]. Use this to feed a downstream consumer
      *                             (physics collider, point-cloud exporter, debug overlay).
@@ -1579,10 +1607,10 @@ class ARSceneScope internal constructor(
      *                            default) rebuilds every tracked frame — the original behavior. A
      *                            positive value rate-limits the rebuild (and its per-frame
      *                            allocation), like [rememberDepthCollider] / [rememberDepthMesh].
-     * @param materialInstance    Optional material applied to the cloud. An unlit colored material
-     *                            from [MaterialLoader.createUnlitColorInstance] is the usual choice.
-     * @param onPointCloudUpdated Invoked on each update with the rendered point count — use it to
-     *                            drive a tracking-quality indicator.
+     * @param materialInstance    Optional material for the points. Defaults to opaque unlit grey.
+     *                            Use [MaterialLoader.createUnlitColorInstance] for a custom colour.
+     * @param onPointCloudUpdated Invoked on each successful update with the filtered point
+     *                            count. Use it to drive a tracking-quality indicator.
      */
     @Composable
     fun rememberPointCloud(
@@ -1651,8 +1679,8 @@ class ARSceneScope internal constructor(
      * primitive as [rememberDepthMesh]): each rebuild's vertex/index buffers are converted to
      * world-space triangles once, then per-frame, per-body lookups are cheap point-vs-triangle
      * math. Edge-discontinuity culling is inherited from the mesh — the collider does not stretch
-     * "curtain" surfaces across depth jumps. The hidden mesh is **not rendered** (it carries no
-     * material instance and is filtered out of all layer masks); set [renderMesh] to `true` if
+     * "curtain" surfaces across depth jumps. The hidden mesh is **not rendered** because its
+     * layer mask is empty. Set [renderMesh] to `true` if
      * you also want a visible depth surface (e.g. for debugging or shadow-receiver overlays).
      *
      * Requires the session depth mode set to [com.google.ar.core.Config.DepthMode.AUTOMATIC] or

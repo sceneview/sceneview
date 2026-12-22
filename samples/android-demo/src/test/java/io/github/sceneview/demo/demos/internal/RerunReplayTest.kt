@@ -351,11 +351,11 @@ class RerunReplayTest {
 
     @Test
     fun `compact counts fit a narrow figure`() {
-        assertEquals("0", ArDebugFormat.compactCount(-4))
-        assertEquals("812", ArDebugFormat.compactCount(812))
+        assertEquals("0", ArDebugFormat.compactCount(-4, Locale.US))
+        assertEquals("812", ArDebugFormat.compactCount(812, Locale.US))
         assertEquals("4.8k", ArDebugFormat.compactCount(4_812, Locale.US))
         assertEquals("9.9k", ArDebugFormat.compactCount(9_999, Locale.US))
-        assertEquals("12k", ArDebugFormat.compactCount(12_400))
+        assertEquals("12k", ArDebugFormat.compactCount(12_400, Locale.US))
     }
 
     // ── Geometry ──────────────────────────────────────────────────────────────

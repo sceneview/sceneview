@@ -3,7 +3,6 @@ package io.github.sceneview.audio
 import android.content.res.AssetFileDescriptor
 import android.media.AudioAttributes
 import android.media.MediaPlayer
-import android.os.Build
 import android.util.Log
 import androidx.annotation.MainThread
 import androidx.compose.runtime.MutableState
@@ -209,7 +208,6 @@ internal class SpatialAudioPlayer
     }
 
     private fun applyPitch() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return  // setPlaybackParams 23+
         runCatching {
             val mp = mediaPlayer ?: return
             val params = mp.playbackParams
@@ -230,7 +228,6 @@ internal class SpatialAudioPlayer
     @MainThread
     override fun updateFromListener(
         listenerPosition: Position,
-        @Suppress("UNUSED_PARAMETER") listenerForward: Position,
         listenerRight: Position
     ) {
         if (destroyed) return

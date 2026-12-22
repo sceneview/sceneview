@@ -1,8 +1,12 @@
 package io.github.sceneview.demo.demos.internal
 
+import android.util.Log
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import com.google.ar.core.AugmentedImage
 import com.google.ar.core.TrackingState
 import io.github.sceneview.NodeScope
@@ -11,40 +15,55 @@ import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.math.Position
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
-import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.model.ModelInstance
+import io.github.sceneview.model.model
+import io.github.sceneview.utils.readBuffer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.cos
 import kotlin.math.sin
 
 private const val BUTTERFLY_ASSET = "procedural/cobalt-butterfly.glb"
-private const val INITIAL_PERCH_SECONDS = 1.2f
-private const val TAKEOFF_INTERVAL_SECONDS = 3f
+private const val SWARM_SIZE = 20
+private const val TAG = "LivingPicture"
 
+/** A swarm that covers the tracked picture, bursts out of it, whirls round the phone and returns. */
 @Composable
 internal fun NodeScope.LivingPictureButterflies(
     image: AugmentedImage,
     camera: ARCameraNode,
     modelLoader: ModelLoader,
 ) {
-    // Start the shared clock once all three instances are ready to join the scene.
-    val first = rememberModelInstance(modelLoader, BUTTERFLY_ASSET)
-    val second = rememberModelInstance(modelLoader, BUTTERFLY_ASSET)
-    val third = rememberModelInstance(modelLoader, BUTTERFLY_ASSET)
-    if (first == null || second == null || third == null) return
-
-    val picture = remember(image, first, second, third) { PictureFlight(image, camera) }
-    listOf(first, second, third).forEachIndexed { index, instance ->
+    val instances = rememberSwarm(modelLoader) ?: return
+    val picture = remember(image, instances) { PictureFlight(image, camera) }
+    instances.forEachIndexed { index, instance ->
         key(instance) {
             val flight = picture.flights[index]
             ModelNode(
                 modelInstance = instance,
-                scaleToUnits = picture.modelSize,
+                scaleToUnits = picture.perches[index].size,
                 position = Position(flight.perchX, flight.perchY, flight.perchZ),
                 isVisible = false,
                 autoAnimate = false,
-                apply = { ButterflyModel(this, picture, flight).bind() },
+                // Neighbours start their wing beat apart: a swarm never flaps in step.
+                apply = { ButterflyModel(this, picture, flight, wingPhase = index * 0.618f % 1f).bind() },
             )
         }
     }
+}
+
+/** One GLB, [SWARM_SIZE] instances that share its mesh and texture. `null` while it loads. */
+@Composable
+private fun rememberSwarm(modelLoader: ModelLoader): List<ModelInstance>? {
+    val context = LocalContext.current
+    val swarm by produceState<List<ModelInstance>?>(null, modelLoader) {
+        val bytes = withContext(Dispatchers.IO) { context.assets.readBuffer(BUTTERFLY_ASSET) }
+        // Filament: back on the main thread.
+        val created = modelLoader.createInstancedModel(bytes, SWARM_SIZE)
+        if (created.size == SWARM_SIZE) value = created else Log.w(TAG, "${created.size} of $SWARM_SIZE butterflies")
+        awaitDispose { created.firstOrNull()?.let { modelLoader.destroyModel(it.model) } }
+    }
+    return swarm
 }
 
 /** Samples the same image transform and camera pose for every butterfly. */
@@ -52,17 +71,19 @@ private class PictureFlight(
     private val image: AugmentedImage,
     private val camera: ARCameraNode,
 ) {
-    private val width = image.extentX.coerceIn(0.08f, 0.6f)
-    private val depth = image.extentZ.coerceIn(0.08f, 0.6f)
-    val modelSize = width * 0.42f * 0.55f
-    val flights = Array(3) { index ->
-        val angle = index * (2f * kotlin.math.PI.toFloat() / 3f)
+    val perches = butterflyPerches(
+        count = SWARM_SIZE,
+        width = image.extentX.coerceIn(0.08f, 0.8f),
+        depth = image.extentZ.coerceIn(0.08f, 0.8f),
+        seed = image.index,
+    )
+    val flights = perches.mapIndexed { index, perch ->
         ButterflyFlight(
             seed = image.index * 31 + index,
-            takeoffDelay = INITIAL_PERCH_SECONDS + index * TAKEOFF_INTERVAL_SECONDS,
-            perchX = cos(angle) * width * 0.28f,
-            perchY = modelSize * 0.8f + 0.008f,
-            perchZ = sin(angle) * depth * 0.28f,
+            takeoffDelay = perch.takeoffDelay,
+            perchX = perch.x,
+            perchY = perch.y,
+            perchZ = perch.z,
         )
     }
 
@@ -92,10 +113,11 @@ private class PictureFlight(
             else Float.POSITIVE_INFINITY
         val localY = dx * imageMatrix[4] + dy * imageMatrix[5] + dz * imageMatrix[6]
         val localZ = dx * imageMatrix[8] + dy * imageMatrix[9] + dz * imageMatrix[10]
-        val fullTracking = cameraTracked && image.trackingState == TrackingState.TRACKING &&
-            image.trackingMethod == AugmentedImage.TrackingMethod.FULL_TRACKING
+        // Not FULL_TRACKING: whoever turns to follow the swarm takes the picture out of frame, and
+        // its last known pose holds as long as ARCore tracks the room.
+        val tracked = cameraTracked && image.trackingState == TrackingState.TRACKING
         for (flight in flights) {
-            flight.advance(dt, fullTracking, localX, localY, localZ, imageMatrix[1], imageMatrix[5], imageMatrix[9])
+            flight.advance(dt, tracked, localX, localY, localZ, imageMatrix[1], imageMatrix[5], imageMatrix[9])
         }
     }
 }
@@ -105,11 +127,12 @@ private class ButterflyModel(
     private val node: ModelNode,
     private val picture: PictureFlight,
     private val flight: ButterflyFlight,
+    wingPhase: Float,
 ) {
     private val matrix = FloatArray(16).apply { this[15] = 1f }
     private val scale = node.scale.x
     private val clipDuration = if (node.animationCount > 0) node.animator.getAnimationDuration(0) else 0f
-    private var wingTime = 0f
+    private var wingTime = wingPhase * clipDuration
     private var shown = false
 
     fun bind() {

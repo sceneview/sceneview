@@ -1,44 +1,8 @@
+import { GENERATED_RECIPES, type GeneratedRecipe } from "./generated/recipes.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
+import { WEB_ENVIRONMENT_PAGE, WEB_MODEL_VIEWER_PAGE } from "./web-setup.js";
 
-export type SampleId =
-  | "model-viewer"
-  | "ar-model-viewer"
-  | "ar-augmented-image"
-  | "ar-cloud-anchor"
-  | "ar-point-cloud"
-  | "ar-face-mesh"
-  | "gltf-camera"
-  | "camera-manipulator"
-  | "camera-animation"
-  | "autopilot-demo"
-  | "physics-demo"
-  | "dynamic-sky"
-  | "line-path"
-  | "text-labels"
-  | "reflection-probe"
-  | "post-processing"
-  | "video-texture"
-  | "multi-model-scene"
-  | "gesture-interaction"
-  | "environment-lighting"
-  | "procedural-geometry"
-  | "compose-ui-3d"
-  | "node-hierarchy"
-  | "ios-model-viewer"
-  | "ios-ar-model-viewer"
-  | "ios-ar-augmented-image"
-  | "ios-geometry-shapes"
-  | "ios-lighting"
-  | "ios-physics"
-  | "ios-text-labels"
-  | "ios-video-player"
-  | "image-node"
-  | "billboard-sprite"
-  | "animation-state"
-  | "spring-animation"
-  | "ar-surface-cursor"
-  | "web-model-viewer"
-  | "web-environment";
+export type SampleId = string;
 
 export type SampleTag =
   | "3d"
@@ -75,7 +39,12 @@ export type SampleTag =
   | "image"
   | "billboard"
   | "spring"
-  | "cursor";
+  | "cursor"
+  | "recipe"
+  | "shadow"
+  | "ai"
+  | "exposure"
+  | "pipeline";
 
 export interface Sample {
   id: SampleId;
@@ -83,139 +52,130 @@ export interface Sample {
   description: string;
   tags: SampleTag[];
   dependency: string;
+  /** Extra Gradle dependencies required beyond the SceneView artifact */
+  extraDependencies?: string[];
+  /** Setup the code needs beyond its dependencies, e.g. a minimum SDK or Material 3 */
+  requirements?: string[];
   /** Optional SPM dependency URL for iOS samples */
   spmDependency?: string;
   prompt: string;
   code: string;
   /** Programming language of the sample code */
-  language?: "kotlin" | "swift" | "kotlin-js";
+  language?: "kotlin" | "swift" | "html";
+  /** True when backed by samples/recipes/*.md and compiled in CI by :snippets-check */
+  compiledInCi?: boolean;
+  /** Recipe filename slug under samples/recipes/<recipeId>.md */
+  recipeId?: string;
+  /** Android demo app screen id from the recipe's **Demo:** header, if any */
+  demoId?: string;
+  /** GitHub link to the canonical recipe Markdown file */
+  sourceUrl?: string;
 }
 
-export const SAMPLES: Record<SampleId, Sample> = {
+export interface RecipeSampleOverride {
+  /** Preserve an existing sample id when it differs from the recipe filename slug. */
+  readonly sampleId?: string;
+  /** Curated tags for `list_samples` filtering. */
+  readonly tags: SampleTag[];
+}
+
+/**
+ * Per-recipe sample metadata: maps recipes that replace existing hand-written
+ * samples back to their stable sample IDs (so callers and docs keep working)
+ * and supplies curated tags. Any new recipe added under `samples/recipes/*.md`
+ * works automatically without an entry here.
+ */
+export const RECIPE_SAMPLE_OVERRIDES: Record<string, RecipeSampleOverride> = {
+  "animated-model": {
+    tags: ["3d", "model", "animation", "recipe"],
+  },
+  "ar-face": {
+    sampleId: "ar-face-mesh",
+    tags: ["ar", "face-tracking", "model", "recipe"],
+  },
+  "ar-tap-to-place": {
+    sampleId: "ar-model-viewer",
+    tags: ["ar", "model", "anchor", "plane-detection", "placement", "gestures", "recipe"],
+  },
+  "blender-to-sceneview": {
+    tags: ["3d", "model", "pipeline", "recipe"],
+  },
+  "camera-exposure": {
+    tags: ["ar", "camera", "exposure", "recipe"],
+  },
+  "contact-shadow": {
+    tags: ["3d", "model", "shadow", "recipe"],
+  },
+  "editable-model": {
+    tags: ["3d", "model", "gestures", "environment", "recipe"],
+  },
+  "environment-lighting": {
+    tags: ["3d", "environment", "lighting", "model", "recipe"],
+  },
+  "ground-shadow-catcher": {
+    tags: ["3d", "model", "shadow", "recipe"],
+  },
   "model-viewer": {
-    id: "model-viewer",
-    title: "3D Model Viewer",
-    description:
-      "Full-screen 3D scene with a GLB model, HDR environment, orbit camera, and animation controls",
-    tags: ["3d", "model", "environment", "camera", "animation"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create an Android Compose screen that loads a GLB model and displays it with HDR lighting, orbit camera, and animation playback. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
-fun ModelViewerScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/sky_2k.hdr") ?: createEnvironment(environmentLoader)
-        },
-        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f },
-        cameraManipulator = rememberCameraManipulator()
-    ) {
-        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
-            ModelNode(
-                modelInstance = instance,
-                scaleToUnits = 1.0f,
-                autoAnimate = true,
-                isEditable = true
-            )
-        }
-    }
-}`,
+    tags: ["3d", "model", "environment", "camera", "animation", "recipe"],
   },
-
-  "ar-model-viewer": {
-    id: "ar-model-viewer",
-    title: "AR Tap-to-Place Model Viewer",
-    description:
-      "AR scene with plane detection. Tap a surface to place a 3D model with pinch-to-scale and drag-to-rotate gestures.",
-    tags: ["ar", "model", "anchor", "plane-detection", "placement", "gestures"],
-    dependency: "io.github.sceneview:arsceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create an AR screen that detects surfaces and lets the user tap to place a GLB model. Support pinch-to-scale and drag-to-rotate. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import com.google.ar.core.Anchor
-import com.google.ar.core.Config
-import com.google.ar.core.Frame
-import com.google.ar.core.Plane
-import io.github.sceneview.ar.ARSceneView
-import io.github.sceneview.ar.arcore.createAnchorOrNull
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
-import io.github.sceneview.rememberOnGestureListener
-
-@Composable
-fun ARModelViewerScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val modelInstance = rememberModelInstance(modelLoader, "models/toy_car.glb")
-    var anchor by remember { mutableStateOf<Anchor?>(null) }
-    var latestFrame by remember { mutableStateOf<Frame?>(null) }
-
-    ARSceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        planeRenderer = true,
-        sessionConfiguration = { session, config ->
-            config.depthMode =
-                if (session.isDepthModeSupported(Config.DepthMode.AUTOMATIC))
-                    Config.DepthMode.AUTOMATIC else Config.DepthMode.DISABLED
-            config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
-        },
-        onSessionUpdated = { _, frame -> latestFrame = frame },
-        // A confirmed single tap, never a raw ACTION_UP: the end of a drag or a pinch on the
-        // placed model must not move it. Leaving onTouchEvent unset keeps the model's gestures.
-        onGestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { event, node ->
-                if (node == null) { // empty space, not the placed model
-                    latestFrame?.hitTest(event)
-                        ?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }
-                        ?.createAnchorOrNull()
-                        // Replacing the state key disposes the old AnchorNode, which detaches its anchor.
-                        ?.let { anchor = it }
-                }
-            }
-        )
-    ) {
-        anchor?.let { a ->
-            AnchorNode(anchor = a) {
-                modelInstance?.let { instance ->
-                    ModelNode(
-                        modelInstance = instance,
-                        scaleToUnits = 0.5f,
-                        isEditable = true
-                    )
-                }
-            }
-        }
-    }
-}`,
+  "multi-model": {
+    sampleId: "multi-model-scene",
+    tags: ["3d", "model", "multi-model", "environment", "recipe"],
   },
+  physics: {
+    sampleId: "physics-demo",
+    tags: ["3d", "physics", "geometry", "animation", "recipe"],
+  },
+  "point-and-ask": {
+    tags: ["ar", "camera", "ai", "recipe"],
+  },
+  "procedural-geometry": {
+    tags: ["3d", "geometry", "model", "recipe"],
+  },
+  "product-page": {
+    tags: ["ar", "model", "placement", "camera", "recipe"],
+  },
+  "text-labels": {
+    tags: ["3d", "text", "geometry", "recipe"],
+  },
+};
 
+/**
+ * Hand-written samples that do not have a CI-compiled counterpart in
+ * `samples/recipes/*.md` yet (20 Android + 8 iOS + 2 Web).
+ */
+export const HANDWRITTEN_SAMPLES: Record<SampleId, Sample> = {
   "ar-augmented-image": {
     id: "ar-augmented-image",
     title: "AR Augmented Image",
     description:
-      "Detects reference images in the camera feed and overlays 3D models or video above them.",
+      "Detects a printed reference image in the camera feed and stands a 3D model on it.",
     tags: ["ar", "model", "image-tracking"],
     dependency: "io.github.sceneview:arsceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create an AR screen that detects a printed reference image and places a 3D model above it. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
+    prompt: `Create an AR screen that detects a printed reference image and stands a 3D model on it. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
+    code: `import android.graphics.BitmapFactory
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.google.ar.core.AugmentedImage
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.arcore.addAugmentedImage
+import io.github.sceneview.ar.arcore.getUpdatedAugmentedImages
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
+@Composable
 fun AugmentedImageScreen() {
+    val context = LocalContext.current
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val modelInstance = rememberModelInstance(modelLoader, "models/rabbit.glb")
     var augmentedImages by remember { mutableStateOf<Map<String, AugmentedImage>>(emptyMap()) }
 
     ARSceneView(
@@ -225,7 +185,7 @@ fun AugmentedImageScreen() {
         sessionConfiguration = { session, config ->
             config.addAugmentedImage(
                 session, "rabbit",
-                assets.open("augmentedimages/rabbit.jpg").use(BitmapFactory::decodeStream)
+                context.assets.open("augmentedimages/rabbit.jpg").use(BitmapFactory::decodeStream)
             )
         },
         onSessionUpdated = { _, frame ->
@@ -236,10 +196,13 @@ fun AugmentedImageScreen() {
             }
         }
     ) {
-        for ((_, image) in augmentedImages) {
-            AugmentedImageNode(augmentedImage = image) {
-                modelInstance?.let { instance ->
-                    ModelNode(modelInstance = instance, scaleToUnits = 0.1f)
+        // One ModelInstance per detected image: two nodes on the same one draw a ghost.
+        for ((name, image) in augmentedImages) {
+            key(name) {
+                AugmentedImageNode(augmentedImage = image) {
+                    rememberModelInstance(modelLoader, "models/rabbit.glb")?.let { instance ->
+                        ModelNode(modelInstance = instance, scaleToUnits = 0.1f)
+                    }
                 }
             }
         }
@@ -254,7 +217,37 @@ fun AugmentedImageScreen() {
     tags: ["ar", "anchor", "cloud-anchor"],
     dependency: "io.github.sceneview:arsceneview:" + LATEST_SCENEVIEW_RELEASE + "",
     prompt: `Create an AR screen that can host a cloud anchor (saving its ID) and resolve it later on another device. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `// ⚠️ Cloud Anchors require an ARCore Cloud API key in AndroidManifest.xml:
+    code: `import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.google.ar.core.Anchor
+import com.google.ar.core.Config
+import com.google.ar.core.Frame
+import com.google.ar.core.Future
+import com.google.ar.core.Plane
+import com.google.ar.core.Session
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.arcore.createAnchorOrNull
+import io.github.sceneview.ar.node.CloudAnchorNode
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberOnGestureListener
+
+// ⚠️ Cloud Anchors require an ARCore Cloud API key in AndroidManifest.xml:
 //   <meta-data android:name="com.google.android.ar.API_KEY"
 //              android:value="\${arcoreApiKey}" />
 // …with manifestPlaceholders["arcoreApiKey"] = System.getenv("ARCORE_API_KEY")
@@ -262,105 +255,159 @@ fun AugmentedImageScreen() {
 // Without it, host() / resolve() silently return CloudAnchorState.ERROR_NOT_AUTHORIZED.
 // Setup: enable "ARCore API" on a Google Cloud project, restrict the key to your
 // package + signing SHA-1 (debug + Play App Signing). See arsceneview Module.md.
+// Hosting uploads feature points of the room to Google. Tell the user before:
+// https://developers.google.com/ar/data-privacy
 @Composable
 fun CloudAnchorScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
+    val marker = rememberModelInstance(modelLoader, "models/marker.glb")
     var session by remember { mutableStateOf<Session?>(null) }
-    var cloudAnchorNode by remember { mutableStateOf<CloudAnchorNode?>(null) }
+    var latestFrame by remember { mutableStateOf<Frame?>(null) }
+    var anchor by remember { mutableStateOf<Anchor?>(null) }
+    var cloudNode by remember { mutableStateOf<CloudAnchorNode?>(null) }
+    var request by remember { mutableStateOf<Future?>(null) }
+    var code by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("Tap a surface, or enter the code of another device.") }
 
-    ARSceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        sessionConfiguration = { _, config ->
-            config.cloudAnchorMode = Config.CloudAnchorMode.ENABLED
-        },
-        onSessionCreated = { s -> session = s }
-    ) {
-        cloudAnchorNode?.let { node ->
-            CloudAnchorNode(anchor = node.anchor, cloudAnchorId = node.cloudAnchorId)
+    // Google bills each request: cancel the one in progress when the user leaves.
+    DisposableEffect(Unit) { onDispose { request?.cancel() } }
+
+    // Both calls throw, for example while the camera is not tracking.
+    fun start(status: String, call: () -> Future?) {
+        message = status
+        request = try {
+            call()
+        } catch (e: Exception) {
+            message = "Failed: \${e.message}"
+            null
         }
     }
-    // Host: CloudAnchorNode(engine, anchor).host(session) { id, state -> ... }
-    // Resolve: CloudAnchorNode.resolve(engine, session, cloudAnchorId) { state, node -> ... }
+
+    // ARCore answers on the main thread.
+    fun finish(state: Anchor.CloudAnchorState, onSuccess: () -> Unit) {
+        request = null
+        if (state == Anchor.CloudAnchorState.SUCCESS) onSuccess() else message = "Failed: $state"
+    }
+
+    Column {
+        ARSceneView(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            engine = engine,
+            modelLoader = modelLoader,
+            cloudAnchorMode = Config.CloudAnchorMode.ENABLED,
+            onSessionCreated = { session = it },
+            onSessionUpdated = { _, frame -> latestFrame = frame },
+            onGestureListener = rememberOnGestureListener(
+                onSingleTapConfirmed = { event, _ ->
+                    if (request == null) {
+                        latestFrame?.hitTest(event)
+                            ?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }
+                            ?.createAnchorOrNull()
+                            ?.let {
+                                anchor = it
+                                message = "Look at the marker from several sides, then host it."
+                            }
+                    }
+                }
+            )
+        ) {
+            anchor?.let {
+                CloudAnchorNode(anchor = it, apply = { cloudNode = this }) {
+                    marker?.let { model -> ModelNode(modelInstance = model, scaleToUnits = 0.3f) }
+                }
+            }
+        }
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(message)
+            OutlinedTextField(value = code, onValueChange = { code = it }, label = { Text("Code") })
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    enabled = anchor != null && request == null,
+                    onClick = {
+                        start("Hosting…") {
+                            session?.let { arSession ->
+                                // 1 day is the most an API key allows; up to 365 with keyless authorization.
+                                cloudNode?.host(arSession, ttlDays = 1) { id, state ->
+                                    finish(state) {
+                                        code = id.orEmpty()
+                                        message = "Hosted. Enter this code on the other device."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                ) { Text("Host") }
+                Button(
+                    enabled = code.isNotBlank() && request == null,
+                    onClick = {
+                        start("Look at the place where the marker was hosted.") {
+                            session?.resolveCloudAnchorAsync(code.trim()) { resolved, state ->
+                                finish(state) {
+                                    anchor = resolved
+                                    message = "Found."
+                                }
+                            }
+                        }
+                    }
+                ) { Text("Resolve") }
+            }
+        }
+    }
 }`,
   },
 
   "ar-point-cloud": {
     id: "ar-point-cloud",
     title: "AR Point Cloud",
-    description: "Visualizes ARCore feature points as 3D spheres with confidence-based filtering.",
+    description:
+      "Draws ARCore's feature points in the scene, with a confidence filter and a live count.",
     tags: ["ar", "point-cloud"],
     dependency: "io.github.sceneview:arsceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create an AR screen that visualizes ARCore feature points as small 3D spheres, filtered by confidence. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
+    prompt: `Create an AR screen that draws ARCore feature points in 3D, with a slider that filters them by confidence and the number of points on screen. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
+    code: `import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberMaterialLoader
+
+@Composable
 fun PointCloudScreen() {
     val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
+    val materialLoader = rememberMaterialLoader(engine)
+    val pointMaterial = remember(materialLoader) { materialLoader.createUnlitColorInstance(Color.Cyan) }
+    var minConfidence by remember { mutableFloatStateOf(0.2f) }
     var pointCount by remember { mutableIntStateOf(0) }
 
-    ARSceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        planeRenderer = false,
-        sessionConfiguration = { _, config ->
-            config.lightEstimationMode = Config.LightEstimationMode.DISABLED
-        },
-        onSessionUpdated = { _, frame ->
-            frame.acquirePointCloud()?.use { cloud ->
-                pointCount = cloud.ids?.limit() ?: 0
-                // Process points: cloud.points buffer has [x, y, z, confidence] per point
-            }
-        }
-    ) {
-        // Render point cloud model instances at detected positions
-    }
-}`,
-  },
-
-  "ar-face-mesh": {
-    id: "ar-face-mesh",
-    title: "AR Face Mesh",
-    description:
-      "AR face tracking with AugmentedFaceNode — applies a textured mesh overlay to detected faces using the front camera.",
-    tags: ["ar", "face-tracking", "model"],
-    dependency: "io.github.sceneview:arsceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create an AR screen that uses the front camera to detect faces and overlay a 3D mesh on them. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
-fun ARFaceMeshScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val materialLoader = rememberMaterialLoader(engine)
-    var trackedFaces by remember { mutableStateOf(listOf<AugmentedFace>()) }
-
-    val faceMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(
-            color = Color(0.8f, 0.6f, 0.4f, 0.5f),
-            metallic = 0f,
-            roughness = 0.9f
-        )
-    }
-
-    ARSceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        sessionFeatures = setOf(Session.Feature.FRONT_CAMERA),
-        sessionConfiguration = { _, config ->
-            config.augmentedFaceMode = Config.AugmentedFaceMode.MESH3D
-        },
-        onSessionUpdated = { session, _ ->
-            trackedFaces = session.getAllTrackables(AugmentedFace::class.java)
-                .filter { it.trackingState == TrackingState.TRACKING }
-        }
-    ) {
-        trackedFaces.forEach { face ->
-            AugmentedFaceNode(
-                augmentedFace = face,
-                meshMaterialInstance = faceMaterial
+    Column {
+        ARSceneView(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            engine = engine,
+            materialLoader = materialLoader,
+            planeRenderer = false
+        ) {
+            val pointCloud = rememberPointCloud(
+                confidenceThreshold = minConfidence,
+                materialInstance = pointMaterial,
+                onPointCloudUpdated = { pointCount = it }
             )
+            PointCloudNode(pointCloud)
+        }
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("$pointCount points")
+            Slider(value = minConfidence, onValueChange = { minConfidence = it }) // 0 to 1
         }
     }
 }`,
@@ -374,11 +421,19 @@ fun ARFaceMeshScreen() {
     tags: ["3d", "model", "camera"],
     dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
     prompt: `Create a 3D scene that loads a GLB file containing embedded camera definitions, then uses those cameras for cinematic viewpoints. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
+    code: `import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberCameraNode
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
+@Composable
 fun GltfCameraScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
     val modelInstance = rememberModelInstance(modelLoader, "models/scene_with_cameras.glb")
     val cameraNode = rememberCameraNode(engine)
 
@@ -386,10 +441,7 @@ fun GltfCameraScreen() {
         modifier = Modifier.fillMaxSize(),
         engine = engine,
         modelLoader = modelLoader,
-        cameraNode = cameraNode,
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/sky_2k.hdr") ?: createEnvironment(environmentLoader)
-        }
+        cameraNode = cameraNode
     ) {
         modelInstance?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
@@ -405,7 +457,18 @@ fun GltfCameraScreen() {
     tags: ["3d", "camera", "gestures"],
     dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
     prompt: `Create a 3D scene with a fully configurable orbit camera — drag to rotate, two-finger pan, pinch to zoom. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
+    code: `import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberCameraNode
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
+@Composable
 fun CameraManipulatorScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
@@ -440,11 +503,35 @@ fun CameraManipulatorScreen() {
     tags: ["3d", "camera", "animation", "model"],
     dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
     prompt: `Create a 3D scene with a camera that automatically orbits around a model in a smooth circle. Include a play/pause button. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
+    code: `import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberCameraNode
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+import kotlin.math.cos
+import kotlin.math.sin
+
+@Composable
 fun CameraAnimationScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
     var isOrbiting by remember { mutableStateOf(true) }
     var angle by remember { mutableFloatStateOf(0f) }
 
@@ -474,12 +561,7 @@ fun CameraAnimationScreen() {
             modifier = Modifier.weight(1f).fillMaxWidth(),
             engine = engine,
             modelLoader = modelLoader,
-            cameraNode = cameraNode,
-            environment = rememberEnvironment(environmentLoader) {
-                environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                    ?: createEnvironment(environmentLoader)
-            },
-            mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
+            cameraNode = cameraNode
         ) {
             rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
                 ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
@@ -503,7 +585,37 @@ fun CameraAnimationScreen() {
     tags: ["3d", "model", "animation", "geometry"],
     dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
     prompt: `Create an autopilot-style visualization with a 3D car on a road and a HUD overlay showing speed, distance, and status. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
+    code: `import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
+import io.github.sceneview.rememberCameraNode
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberMainLightNode
+import io.github.sceneview.rememberMaterialLoader
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
+@Composable
 fun AutopilotScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
@@ -525,7 +637,7 @@ fun AutopilotScreen() {
             val roadMat = remember(materialLoader) {
                 materialLoader.createColorInstance(Color.DarkGray, roughness = 0.95f)
             }
-            PlaneNode(size = Size(6f, 50f), materialInstance = roadMat, position = Position(y = -0.01f))
+            PlaneNode(size = Size(x = 6f, z = 50f), materialInstance = roadMat, position = Position(y = -0.01f))
 
             // Lane markings (white lines)
             val whiteMat = remember(materialLoader) {
@@ -566,126 +678,46 @@ fun AutopilotScreen() {
 }`,
   },
 
-  "physics-demo": {
-    id: "physics-demo",
-    title: "Physics Simulation",
-    description:
-      "Animated physics simulation with spheres falling under gravity and bouncing off a floor, using onFrame for per-frame updates.",
-    tags: ["3d", "physics", "geometry", "animation"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with spheres that fall under gravity and bounce on a floor using per-frame animation. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
-fun PhysicsDemoScreen() {
-    val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
-    var restitution by remember { mutableFloatStateOf(0.7f) }
-
-    // Simple physics state: y-positions and velocities for 5 spheres
-    data class Ball(var y: Float, var vy: Float, val x: Float, val color: Color)
-    val balls = remember {
-        mutableStateListOf(
-            Ball(3.0f, 0f, -1.0f, Color.Red),
-            Ball(4.0f, 0f, -0.5f, Color.Blue),
-            Ball(3.5f, 0f,  0.0f, Color.Green),
-            Ball(4.5f, 0f,  0.5f, Color.Yellow),
-            Ball(5.0f, 0f,  1.0f, Color.Cyan)
-        )
-    }
-
-    // Per-frame gravity + bounce
-    LaunchedEffect(restitution) {
-        while (true) {
-            withFrameNanos { _ ->
-                val dt = 0.016f
-                val gravity = -9.8f
-                val floorY = 0.15f
-                for (ball in balls) {
-                    ball.vy += gravity * dt
-                    ball.y += ball.vy * dt
-                    if (ball.y < floorY) {
-                        ball.y = floorY
-                        ball.vy = -ball.vy * restitution
-                    }
-                }
-            }
-        }
-    }
-
-    Column {
-        SceneView(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            engine = engine,
-            cameraManipulator = rememberCameraManipulator(
-                orbitHomePosition = Position(x = 0f, y = 3f, z = 6f),
-                targetPosition = Position(0f, 1f, 0f)
-            ),
-            environment = rememberEnvironment(environmentLoader) {
-                environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                    ?: createEnvironment(environmentLoader)
-            },
-            mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
-        ) {
-            // Floor
-            val floorMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.DarkGray, roughness = 0.9f)
-            }
-            PlaneNode(size = Size(6f, 6f), materialInstance = floorMat)
-
-            // Bouncing spheres
-            for (ball in balls) {
-                val mat = remember(materialLoader, ball.color) {
-                    materialLoader.createColorInstance(ball.color, roughness = 0.4f)
-                }
-                SphereNode(
-                    radius = 0.15f,
-                    materialInstance = mat,
-                    position = Position(x = ball.x, y = ball.y, z = 0f)
-                )
-            }
-        }
-        // Bounciness slider
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Bounciness: \${String.format("%.1f", restitution)}")
-            Slider(
-                value = restitution,
-                onValueChange = { restitution = it },
-                valueRange = 0f..1f,
-                modifier = Modifier.weight(1f).padding(start = 8.dp)
-            )
-        }
-    }
-}`,
-  },
-
   "dynamic-sky": {
     id: "dynamic-sky",
-    title: "Dynamic Sky & Lighting",
+    title: "Time of Day",
     description:
-      "Time-of-day sun cycle with animated LightNode direction, intensity, and color to simulate sunrise through sunset.",
+      "A slider moves the sun from dawn to dusk with DynamicSkyNode: direction, color, intensity and shadows follow.",
     tags: ["3d", "sky", "environment", "animation", "lighting"],
     dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with a time-of-day sun that moves from sunrise through noon to sunset, with animated light color and intensity. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
-fun DynamicSkyScreen() {
+    prompt: `Create a 3D scene with a time-of-day sun that moves from sunrise through noon to sunset, driven by a slider. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
+    code: `import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
+import io.github.sceneview.node.DynamicSkyNode
+import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberMaterialLoader
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
+@Composable
+fun TimeOfDayScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
-    var timeOfDay by remember { mutableFloatStateOf(12f) }
-
-    // Compute sun angle and color from time of day
-    val sunAngle = remember(timeOfDay) {
-        val normalized = (timeOfDay - 6f) / 12f  // 6am=0, 18pm=1
-        normalized.coerceIn(0f, 1f) * Math.PI.toFloat()
+    val ground = remember(materialLoader) {
+        materialLoader.createColorInstance(Color(0.3f, 0.5f, 0.2f), roughness = 0.9f)
     }
-    val sunIntensity = remember(timeOfDay) {
-        val noon = 1f - abs(timeOfDay - 12f) / 6f
-        (noon.coerceIn(0.1f, 1f) * 110_000f)
-    }
+    var hour by remember { mutableFloatStateOf(9f) }
 
     Column {
         SceneView(
@@ -694,68 +726,67 @@ fun DynamicSkyScreen() {
             modelLoader = modelLoader,
             cameraManipulator = rememberCameraManipulator(
                 orbitHomePosition = Position(x = 0f, y = 2f, z = 6f),
-                targetPosition = Position(0f, 0f, 0f)
+                targetPosition = Position(0f, 0.5f, 0f)
             ),
-            environment = rememberEnvironment(environmentLoader) {
-                environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                    ?: createEnvironment(environmentLoader)
-            }
+            // The strongest directional light wins: without this, a default one returns at dusk.
+            mainLightNode = null,
+            fillLightNode = null
         ) {
-            // Animated sun light — position and color change with time
-            LightNode(
-                type = LightManager.Type.SUN,
-                apply = {
-                    // Warm at sunrise/sunset, neutral at noon
-                    val warmth = abs(timeOfDay - 12f) / 6f
-                    color(1.0f, 1.0f - warmth * 0.3f, 1.0f - warmth * 0.5f)
-                    intensity(sunIntensity)
-                    castShadows(true)
-                },
-                position = Position(
-                    x = cos(sunAngle) * 5f,
-                    y = sin(sunAngle) * 5f,
-                    z = 0f
-                )
-            )
+            // Moves and tints the sun. It does not draw a sky: pass an HDR \`environment\` for one.
+            DynamicSkyNode(timeOfDay = hour)
 
-            // Ground
-            val floorMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color(0.3f, 0.5f, 0.2f), roughness = 0.9f)
-            }
-            PlaneNode(size = Size(20f, 20f), materialInstance = floorMat)
+            PlaneNode(size = Size(x = 20f, z = 20f), materialInstance = ground)
 
-            // Scene model
             rememberModelInstance(modelLoader, "models/scene.glb")?.let { instance ->
-                ModelNode(modelInstance = instance, scaleToUnits = 2f)
+                ModelNode(
+                    modelInstance = instance,
+                    scaleToUnits = 2f,
+                    centerOrigin = Position(y = -1f) // stands on the ground
+                )
             }
         }
 
-        // Time of day slider
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Time: \${String.format("%02d:%02d", timeOfDay.toInt(), ((timeOfDay % 1) * 60).toInt())}")
-            Slider(
-                value = timeOfDay,
-                onValueChange = { timeOfDay = it },
-                valueRange = 5f..19f,
-                modifier = Modifier.weight(1f).padding(start = 8.dp)
-            )
-        }
+        Text("Hour: \${hour.toInt()}", modifier = Modifier.padding(horizontal = 16.dp))
+        Slider(
+            value = hour,
+            onValueChange = { hour = it },
+            valueRange = 6f..18f,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        )
     }
 }`,
   },
 
   "line-path": {
     id: "line-path",
-    title: "Line & Path",
+    title: "Lines and Curves",
     description:
-      "Animated 3D line art with sine waves and Lissajous curves using PathNode and LineNode, with parameter sliders.",
+      "A sine wave and a Lissajous curve drawn with TubeNode, the polyline with a width, and sliders that reshape them.",
     tags: ["3d", "lines", "geometry", "animation"],
     dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene that draws animated parametric curves (sine wave, Lissajous) using PathNode with amplitude and frequency sliders. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
+    prompt: `Create a 3D scene that draws parametric curves (sine wave, Lissajous) using TubeNode with amplitude and frequency sliders. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
+    code: `import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberMaterialLoader
+import kotlin.math.cos
+import kotlin.math.sin
+
+@Composable
 fun LinePathScreen() {
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
@@ -768,12 +799,12 @@ fun LinePathScreen() {
             Position(x = t * 0.5f - 3f, y = sin(t * frequency) * amplitude, z = 0f)
         }
     }
-    val lissajousPoints = remember(amplitude, frequency) {
-        (0..300).map { i ->
+    val lissajousPoints = remember(amplitude) {
+        (0 until 300).map { i ->
             val t = i / 300f * Math.PI.toFloat() * 2
             Position(
                 x = sin(t * 3f) * amplitude,
-                y = sin(t * frequency) * amplitude,
+                y = sin(t * 2f) * amplitude,
                 z = cos(t * 2f) * 0.5f
             )
         }
@@ -792,8 +823,9 @@ fun LinePathScreen() {
             val cyanMat = remember(materialLoader) {
                 materialLoader.createColorInstance(Color.Cyan)
             }
-            PathNode(
+            TubeNode(
                 points = sinePoints,
+                radius = 0.02f, // meters. LineNode and PathNode draw 1-pixel hairlines.
                 materialInstance = cyanMat
             )
 
@@ -801,8 +833,9 @@ fun LinePathScreen() {
             val magentaMat = remember(materialLoader) {
                 materialLoader.createColorInstance(Color.Magenta)
             }
-            PathNode(
+            TubeNode(
                 points = lissajousPoints,
+                radius = 0.02f,
                 closed = true,
                 materialInstance = magentaMat
             )
@@ -811,8 +844,8 @@ fun LinePathScreen() {
             val grayMat = remember(materialLoader) {
                 materialLoader.createColorInstance(Color.Gray)
             }
-            LineNode(start = Position(-3f, 0f, 0f), end = Position(3f, 0f, 0f), materialInstance = grayMat)
-            LineNode(start = Position(0f, -2f, 0f), end = Position(0f, 2f, 0f), materialInstance = grayMat)
+            TubeNode(points = listOf(Position(x = -3f), Position(x = 3f)), radius = 0.005f, materialInstance = grayMat)
+            TubeNode(points = listOf(Position(y = -2f), Position(y = 2f)), radius = 0.005f, materialInstance = grayMat)
         }
 
         // Parameter sliders
@@ -826,70 +859,6 @@ fun LinePathScreen() {
 }`,
   },
 
-  "text-labels": {
-    id: "text-labels",
-    title: "Text Labels",
-    description:
-      "Camera-facing 3D text labels using TextNode — floating labels above geometry spheres representing planets.",
-    tags: ["3d", "text", "geometry"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with floating text labels above colored spheres representing planets. Use TextNode for the labels. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
-fun TextLabelsScreen() {
-    val engine = rememberEngine()
-    val cameraNode = rememberCameraNode(engine)
-    val materialLoader = rememberMaterialLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
-
-    data class Planet(val name: String, val color: Color, val x: Float)
-    val planets = listOf(
-        Planet("Earth", Color.Blue, -1.5f),
-        Planet("Mars", Color.Red, 0f),
-        Planet("Venus", Color(1f, 0.8f, 0.3f), 1.5f)
-    )
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        cameraNode = cameraNode,
-        cameraManipulator = rememberCameraManipulator(
-            orbitHomePosition = Position(x = 0f, y = 1.5f, z = 5f),
-            targetPosition = Position(0f, 0.5f, 0f)
-        ),
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                ?: createEnvironment(environmentLoader)
-        },
-        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
-    ) {
-        for (planet in planets) {
-            // Planet sphere
-            val mat = remember(materialLoader, planet.color) {
-                materialLoader.createColorInstance(planet.color, roughness = 0.6f)
-            }
-            SphereNode(
-                radius = 0.3f,
-                materialInstance = mat,
-                position = Position(x = planet.x, y = 0.3f, z = 0f)
-            )
-
-            // Text label above the planet
-            TextNode(
-                text = planet.name,
-                fontSize = 48f,
-                textColor = android.graphics.Color.WHITE,
-                backgroundColor = 0xCC000000.toInt(),
-                widthMeters = 0.6f,
-                heightMeters = 0.2f,
-                position = Position(x = planet.x, y = 0.9f, z = 0f),
-                // Without a provider a TextNode does not turn toward the camera.
-                cameraPositionProvider = { cameraNode.worldPosition }
-            )
-        }
-    }
-}`,
-  },
-
   "reflection-probe": {
     id: "reflection-probe",
     title: "Reflection Probe",
@@ -898,20 +867,44 @@ fun TextLabelsScreen() {
     tags: ["3d", "reflection", "environment", "model"],
     dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
     prompt: `Create a 3D scene with a metallic sphere and a ReflectionProbeNode that overrides the IBL. Add a material picker to switch between Chrome, Gold, Copper, and Rough. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
+    code: `import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.SceneView
+import io.github.sceneview.environment.rememberHDREnvironment
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberCameraNode
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironment
+import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberScene
+
+@OptIn(ExperimentalSceneViewApi::class)
+@Composable
 fun ReflectionProbeScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
+    val scene = rememberScene(engine)
+    val cameraNode = rememberCameraNode(engine)
     var cameraPosition by remember { mutableStateOf(Position()) }
-    val environment = rememberEnvironment(environmentLoader) {
-        environmentLoader.createHDREnvironment("environments/studio.hdr") ?: createEnvironment(environmentLoader)
-    }
+    // null while it loads, or if the file is missing: the built-in light is used then.
+    val studio = rememberHDREnvironment(environmentLoader, "environments/studio.hdr")
+    val environment = studio ?: rememberEnvironment(environmentLoader)
 
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
         modelLoader = modelLoader,
+        scene = scene,
+        cameraNode = cameraNode,
         environment = environment,
         onFrame = { cameraPosition = cameraNode.worldPosition }
     ) {
@@ -932,29 +925,81 @@ fun ReflectionProbeScreen() {
     id: "post-processing",
     title: "Post-Processing",
     description:
-      "Real-time post-processing effects: bloom, vignette, tone mapping, FXAA, and SSAO controls.",
+      "Real-time post-processing controls: a bloom slider, and switches for SSAO, vignette and FXAA.",
     tags: ["3d", "post-processing", "environment"],
     dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with interactive post-processing controls for bloom, vignette, tone mapping, FXAA, and SSAO. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
+    prompt: `Create a 3D scene with interactive post-processing controls for bloom, SSAO, vignette and FXAA. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
+    code: `import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.google.android.filament.View
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberRenderInvalidator
+import io.github.sceneview.rememberView
+
+@Composable
 fun PostProcessingScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val view = rememberView(engine)
-    var bloomStrength by remember { mutableFloatStateOf(0.1f) }
+    val invalidator = rememberRenderInvalidator()
+    var bloom by remember { mutableFloatStateOf(0.1f) }
+    var ssao by remember { mutableStateOf(true) }
+    var vignette by remember { mutableStateOf(false) }
+    var fxaa by remember { mutableStateOf(true) }
 
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        view = view
-    ) {
-        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
+    Column {
+        SceneView(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            engine = engine,
+            modelLoader = modelLoader,
+            view = view,
+            renderInvalidator = invalidator
+        ) {
+            rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
+                ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
+            }
+        }
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Bloom")
+            Slider(value = bloom, onValueChange = { bloom = it })
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = ssao, onClick = { ssao = !ssao }, label = { Text("SSAO") })
+                FilterChip(selected = vignette, onClick = { vignette = !vignette }, label = { Text("Vignette") })
+                FilterChip(selected = fxaa, onClick = { fxaa = !fxaa }, label = { Text("FXAA") })
+            }
         }
     }
-    // Configure view.bloomOptions, view.vignetteOptions, etc.
-    // See samples/post-processing for full interactive controls
+
+    // After SceneView, not in rememberView: the renderQuality preset writes these options again
+    // when the scene starts.
+    LaunchedEffect(view, bloom, ssao, vignette, fxaa) {
+        view.bloomOptions = view.bloomOptions.apply {
+            enabled = bloom > 0f
+            strength = bloom
+        }
+        view.ambientOcclusionOptions = view.ambientOcclusionOptions.apply { enabled = ssao }
+        view.vignetteOptions = view.vignetteOptions.apply { enabled = vignette }
+        view.antiAliasing = if (fxaa) View.AntiAliasing.FXAA else View.AntiAliasing.NONE
+        invalidator.requestRender() // a write on a Filament object does not draw by itself
+    }
 }`,
   },
 
@@ -966,7 +1011,26 @@ fun PostProcessingScreen() {
     tags: ["3d", "video", "model"],
     dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
     prompt: `Create a 3D scene with a video playing on a floating 3D plane. Include play/pause controls and chroma-key support. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@OptIn(ExperimentalSceneViewApi::class)
+    code: `import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+
+@OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun VideoTextureScreen() {
     var isPlaying by remember { mutableStateOf(true) }
@@ -1002,74 +1066,6 @@ fun VideoTextureScreen() {
 }`,
   },
 
-  "multi-model-scene": {
-    id: "multi-model-scene",
-    title: "Multi-Model Scene",
-    description:
-      "Scene with multiple 3D models loaded independently, positioned and scaled to create a complete environment.",
-    tags: ["3d", "model", "multi-model", "environment"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene that loads multiple GLB models (a car, a building, and trees) and positions them to form a street scene. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
-fun MultiModelScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val materialLoader = rememberMaterialLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        cameraManipulator = rememberCameraManipulator(
-            orbitHomePosition = Position(x = 0f, y = 3f, z = 8f),
-            targetPosition = Position(0f, 0f, 0f)
-        ),
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                ?: createEnvironment(environmentLoader)
-        },
-        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
-    ) {
-        // Ground plane
-        val groundMat = remember(materialLoader) {
-            materialLoader.createColorInstance(Color.DarkGray, roughness = 0.9f)
-        }
-        PlaneNode(size = Size(20f, 20f), materialInstance = groundMat)
-
-        // Car in the center
-        rememberModelInstance(modelLoader, "models/car.glb")?.let { car ->
-            ModelNode(
-                modelInstance = car,
-                scaleToUnits = 2.0f,
-                position = Position(x = 0f, y = 0f, z = 0f),
-                autoAnimate = true
-            )
-        }
-
-        // Building on the left
-        rememberModelInstance(modelLoader, "models/building.glb")?.let { building ->
-            ModelNode(
-                modelInstance = building,
-                scaleToUnits = 5.0f,
-                position = Position(x = -6f, y = 0f, z = -3f)
-            )
-        }
-
-        // Trees along the right side
-        for (i in 0..2) {
-            rememberModelInstance(modelLoader, "models/tree.glb")?.let { tree ->
-                ModelNode(
-                    modelInstance = tree,
-                    scaleToUnits = 3.0f,
-                    position = Position(x = 5f, y = 0f, z = i * -3f)
-                )
-            }
-        }
-    }
-}`,
-  },
-
   "gesture-interaction": {
     id: "gesture-interaction",
     title: "Gesture Interaction",
@@ -1078,12 +1074,34 @@ fun MultiModelScreen() {
     tags: ["3d", "gestures", "model"],
     dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
     prompt: `Create a 3D scene with a model that responds to tap (select), double-tap (scale up), long-press (show info), and supports pinch-to-scale and drag-to-move. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
+    code: `import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Scale
+import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberOnGestureListener
+
+@Composable
 fun GestureInteractionScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
-    var selectedNode by remember { mutableStateOf<String?>(null) }
+    var enlarged by remember { mutableStateOf(false) }
     var infoText by remember { mutableStateOf("Tap a model to select it") }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -1092,18 +1110,13 @@ fun GestureInteractionScreen() {
             engine = engine,
             modelLoader = modelLoader,
             cameraManipulator = rememberCameraManipulator(),
-            environment = rememberEnvironment(environmentLoader) {
-                environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                    ?: createEnvironment(environmentLoader)
-            },
             onGestureListener = rememberOnGestureListener(
                 onSingleTapConfirmed = { event, node ->
-                    selectedNode = node?.name
                     infoText = if (node != null) "Selected: \${node.name}" else "Tap a model to select it"
                 },
                 onDoubleTap = { event, node ->
-                    node?.let {
-                        it.scale = if (it.scale.x > 1.5f) Scale(1f) else Scale(2f)
+                    if (node != null) {
+                        enlarged = !enlarged
                         infoText = "Double-tap: toggled scale"
                     }
                 },
@@ -1114,13 +1127,16 @@ fun GestureInteractionScreen() {
                 }
             )
         ) {
-            rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
-                ModelNode(
-                    modelInstance = instance,
-                    scaleToUnits = 1.0f,
-                    isEditable = true, // enables pinch-to-scale and drag-to-move
-                    autoAnimate = true
-                )
+            // scaleToUnits computes the scale of the model: the double tap changes its parent.
+            Node(scale = Scale(if (enlarged) 2f else 1f)) {
+                rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
+                    ModelNode(
+                        modelInstance = instance,
+                        scaleToUnits = 1.0f,
+                        isEditable = true, // pinch to scale, two-finger twist to turn
+                        autoAnimate = true
+                    )
+                }
             }
         }
 
@@ -1136,159 +1152,6 @@ fun GestureInteractionScreen() {
 }`,
   },
 
-  "environment-lighting": {
-    id: "environment-lighting",
-    title: "Environment & Lighting",
-    description:
-      "Complete lighting setup — HDR environment (IBL + skybox), main directional light, point light, and spot light with LightNode.",
-    tags: ["3d", "environment", "lighting", "model"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with full HDR environment lighting (IBL + skybox), a directional sun light, a red point light, and a blue spot light. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
-fun EnvironmentLightingScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val materialLoader = rememberMaterialLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        cameraManipulator = rememberCameraManipulator(
-            orbitHomePosition = Position(x = 0f, y = 2f, z = 5f),
-            targetPosition = Position(0f, 0f, 0f)
-        ),
-        // HDR environment provides both IBL (indirect lighting) and skybox (background)
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                ?: createEnvironment(environmentLoader)
-        },
-        // Main directional light (sun)
-        mainLightNode = rememberMainLightNode(engine) {
-            intensity = 100_000f
-            // castShadows is true by default for the main light
-        }
-    ) {
-        // Floor to receive shadows
-        val floorMat = remember(materialLoader) {
-            materialLoader.createColorInstance(Color.LightGray, roughness = 0.8f)
-        }
-        PlaneNode(size = Size(10f, 10f), materialInstance = floorMat)
-
-        // Model
-        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 1.0f, position = Position(y = 0.5f))
-        }
-
-        // Red point light on the left
-        LightNode(
-            type = LightManager.Type.POINT,
-            apply = {
-                color(1.0f, 0.2f, 0.2f)
-                intensity(200_000f)
-                falloff(5.0f)
-            },
-            position = Position(x = -2f, y = 2f, z = 1f)
-        )
-
-        // Blue spot light on the right
-        LightNode(
-            type = LightManager.Type.SPOT,
-            apply = {
-                color(0.2f, 0.4f, 1.0f)
-                intensity(300_000f)
-                falloff(8.0f)
-                castShadows(true)
-            },
-            position = Position(x = 2f, y = 3f, z = 1f)
-        )
-    }
-}`,
-  },
-
-  "procedural-geometry": {
-    id: "procedural-geometry",
-    title: "Procedural Geometry",
-    description:
-      "Procedural shapes — CubeNode, SphereNode, CylinderNode, PlaneNode — with PBR materials (metallic, roughness, color).",
-    tags: ["3d", "geometry", "model"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene showing procedural geometry shapes (cube, sphere, cylinder, plane) with different PBR materials. No model files needed. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
-fun ProceduralGeometryScreen() {
-    val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        cameraManipulator = rememberCameraManipulator(
-            orbitHomePosition = Position(x = 0f, y = 2f, z = 6f),
-            targetPosition = Position(0f, 0.5f, 0f)
-        ),
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                ?: createEnvironment(environmentLoader)
-        },
-        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
-    ) {
-        // Floor
-        val floorMat = remember(materialLoader) {
-            materialLoader.createColorInstance(Color.DarkGray, roughness = 0.9f)
-        }
-        PlaneNode(size = Size(8f, 8f), materialInstance = floorMat)
-
-        // Red matte cube
-        val redMat = remember(materialLoader) {
-            materialLoader.createColorInstance(Color.Red, metallic = 0f, roughness = 0.6f)
-        }
-        CubeNode(
-            size = Size(0.6f),
-            center = Position(0f, 0.3f, 0f),
-            materialInstance = redMat,
-            position = Position(x = -2f)
-        )
-
-        // Chrome sphere
-        val chromeMat = remember(materialLoader) {
-            materialLoader.createColorInstance(Color.Gray, metallic = 1f, roughness = 0.05f, reflectance = 0.9f)
-        }
-        SphereNode(
-            radius = 0.4f,
-            materialInstance = chromeMat,
-            position = Position(x = -0.7f, y = 0.4f)
-        )
-
-        // Green cylinder
-        val greenMat = remember(materialLoader) {
-            materialLoader.createColorInstance(Color.Green, metallic = 0.2f, roughness = 0.4f)
-        }
-        CylinderNode(
-            radius = 0.25f,
-            height = 0.8f,
-            materialInstance = greenMat,
-            position = Position(x = 0.7f, y = 0.4f)
-        )
-
-        // Gold sphere
-        val goldMat = remember(materialLoader) {
-            materialLoader.createColorInstance(
-                Color(1f, 0.84f, 0f),
-                metallic = 1f,
-                roughness = 0.3f
-            )
-        }
-        SphereNode(
-            radius = 0.35f,
-            materialInstance = goldMat,
-            position = Position(x = 2f, y = 0.35f)
-        )
-    }
-}`,
-  },
-
   "compose-ui-3d": {
     id: "compose-ui-3d",
     title: "Compose UI in 3D",
@@ -1297,7 +1160,33 @@ fun ProceduralGeometryScreen() {
     tags: ["3d", "compose-ui", "text"],
     dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
     prompt: `Create a 3D scene with interactive Compose UI elements (Card with text and a button) floating in 3D space using ViewNode. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
+    code: `import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberViewNodeManager
+
+@Composable
 fun ComposeUI3DScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
@@ -1349,11 +1238,28 @@ fun ComposeUI3DScreen() {
     tags: ["3d", "hierarchy", "geometry", "animation"],
     dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
     prompt: `Create a 3D solar system where planets orbit a sun using parent-child node hierarchies. Each planet group rotates independently. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
+    code: `import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.google.android.filament.LightManager
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
+import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberMaterialLoader
+
+@Composable
 fun NodeHierarchyScreen() {
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
     var earthAngle by remember { mutableFloatStateOf(0f) }
     var marsAngle by remember { mutableFloatStateOf(0f) }
 
@@ -1373,11 +1279,7 @@ fun NodeHierarchyScreen() {
         cameraManipulator = rememberCameraManipulator(
             orbitHomePosition = Position(x = 0f, y = 4f, z = 8f),
             targetPosition = Position(0f, 0f, 0f)
-        ),
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                ?: createEnvironment(environmentLoader)
-        }
+        )
     ) {
         // Sun (center)
         val sunMat = remember(materialLoader) {
@@ -1449,6 +1351,7 @@ struct ModelViewerScreen: View {
                 root.addChild(model.entity)
             }
         }
+        .contentID(model != nil)  // the closure above runs once: run it again when the model is there
         .environment(.studio)
         .cameraControls(.orbit)
         .onEntityTapped { entity in
@@ -1533,7 +1436,7 @@ struct AugmentedImageScreen: View {
             imageTrackingDatabase: AugmentedImageNode.createImageDatabase([
                 AugmentedImageNode.ReferenceImage(
                     name: "poster",
-                    image: UIImage(named: "poster_reference")!,
+                    cgImage: UIImage(named: "poster_reference")!.cgImage!,
                     physicalWidth: 0.3  // 30 cm
                 )
             ]),
@@ -1818,6 +1721,7 @@ struct VideoPlayerScreen: View {
                     root.addChild(videoNode.entity)
                 }
             }
+            .contentID(videoNode != nil)  // the closure above runs once: run it again when the node is there
             .cameraControls(.orbit)
             .onAppear {
                 videoNode = VideoNode.load(
@@ -1875,10 +1779,21 @@ struct VideoPlayerScreen: View {
     tags: ["3d", "image", "geometry"],
     dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
     prompt: `Create a 3D scene with images displayed on floating planes using ImageNode. Show examples from file, resource, and Bitmap. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
+    code: `import android.graphics.Bitmap
+import android.graphics.Paint
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
+import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberEngine
+
+@Composable
 fun ImageNodeScreen() {
     val engine = rememberEngine()
-    val environmentLoader = rememberEnvironmentLoader(engine)
 
     SceneView(
         modifier = Modifier.fillMaxSize(),
@@ -1886,14 +1801,9 @@ fun ImageNodeScreen() {
         cameraManipulator = rememberCameraManipulator(
             orbitHomePosition = Position(x = 0f, y = 1f, z = 4f),
             targetPosition = Position(0f, 0.5f, 0f)
-        ),
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                ?: createEnvironment(environmentLoader)
-        },
-        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
+        )
     ) {
-        // Image from assets file
+        // Image from src/main/assets: the file must be there, a missing one throws
         ImageNode(
             imageFileLocation = "images/logo.png",
             size = Size(1f, 1f),
@@ -1902,7 +1812,7 @@ fun ImageNodeScreen() {
 
         // Image from drawable resource
         ImageNode(
-            imageResId = R.drawable.my_image,
+            imageResId = android.R.drawable.ic_menu_gallery, // or R.drawable.your_image
             position = Position(x = 0f, y = 0.5f, z = 0f)
         )
 
@@ -1932,17 +1842,32 @@ fun ImageNodeScreen() {
     id: "billboard-sprite",
     title: "Billboard Sprite",
     description:
-      "Always-facing-camera sprites using BillboardNode — useful for markers, icons, and info overlays in 3D space.",
+      "Images that always turn to the camera, with BillboardNode — for markers, icons, and info overlays in 3D space.",
     tags: ["3d", "billboard", "image"],
     dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
     prompt: `Create a 3D scene with billboard sprites that always face the camera, useful for markers and info overlays. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
+    code: `import android.graphics.Bitmap
+import android.graphics.Paint
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberCameraNode
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberMaterialLoader
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
+@Composable
 fun BillboardSpriteScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
-    val context = LocalContext.current
+    // The markers read its position: the scene must use the same camera.
+    val cameraNode = rememberCameraNode(engine)
 
     // Create marker bitmaps
     val markerBitmap = remember {
@@ -1962,34 +1887,32 @@ fun BillboardSpriteScreen() {
         modifier = Modifier.fillMaxSize(),
         engine = engine,
         modelLoader = modelLoader,
+        cameraNode = cameraNode,
         cameraManipulator = rememberCameraManipulator(
             orbitHomePosition = Position(x = 0f, y = 2f, z = 5f),
             targetPosition = Position(0f, 0.5f, 0f)
-        ),
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                ?: createEnvironment(environmentLoader)
-        },
-        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
+        )
     ) {
         // A model with billboard markers above it
         rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
         }
 
-        // Billboard markers that always face the camera
+        // Without a cameraPositionProvider, a BillboardNode never turns.
         BillboardNode(
             bitmap = markerBitmap,
             widthMeters = 0.3f,
             heightMeters = 0.3f,
-            position = Position(x = 0.5f, y = 1.2f, z = 0f)
+            position = Position(x = 0.5f, y = 1.2f, z = 0f),
+            cameraPositionProvider = { cameraNode.worldPosition }
         )
 
         BillboardNode(
             bitmap = markerBitmap,
             widthMeters = 0.3f,
             heightMeters = 0.3f,
-            position = Position(x = -0.5f, y = 0.8f, z = 0.3f)
+            position = Position(x = -0.5f, y = 0.8f, z = 0.3f),
+            cameraPositionProvider = { cameraNode.worldPosition }
         )
     }
 }`,
@@ -2003,11 +1926,33 @@ fun BillboardSpriteScreen() {
     tags: ["3d", "model", "animation"],
     dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
     prompt: `Create a 3D scene with a character model that switches between Idle, Walk, and Run animations based on button clicks. Use animationName for state-driven animation. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
+    code: `import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
+@Composable
 fun AnimationStateScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
     var currentAnim by remember { mutableStateOf("Idle") }
 
     Column {
@@ -2018,12 +1963,7 @@ fun AnimationStateScreen() {
             cameraManipulator = rememberCameraManipulator(
                 orbitHomePosition = Position(x = 0f, y = 1f, z = 3f),
                 targetPosition = Position(0f, 0.8f, 0f)
-            ),
-            environment = rememberEnvironment(environmentLoader) {
-                environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                    ?: createEnvironment(environmentLoader)
-            },
-            mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
+            )
         ) {
             rememberModelInstance(modelLoader, "models/character.glb")?.let { instance ->
                 ModelNode(
@@ -2069,11 +2009,33 @@ fun AnimationStateScreen() {
     tags: ["3d", "animation", "spring", "geometry"],
     dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
     prompt: `Create a 3D scene with geometry nodes that animate position using spring physics via Compose's animateFloatAsState. Tap to toggle positions with springy motion. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
+    code: `import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
+import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberMaterialLoader
+
+@Composable
 fun SpringAnimationScreen() {
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
     var expanded by remember { mutableStateOf(false) }
 
     // Spring-animated positions
@@ -2101,18 +2063,13 @@ fun SpringAnimationScreen() {
             cameraManipulator = rememberCameraManipulator(
                 orbitHomePosition = Position(x = 0f, y = 2f, z = 6f),
                 targetPosition = Position(0f, 0.5f, 0f)
-            ),
-            environment = rememberEnvironment(environmentLoader) {
-                environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                    ?: createEnvironment(environmentLoader)
-            },
-            mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
+            )
         ) {
             // Floor
             val floorMat = remember(materialLoader) {
                 materialLoader.createColorInstance(Color.DarkGray, roughness = 0.9f)
             }
-            PlaneNode(size = Size(8f, 8f), materialInstance = floorMat)
+            PlaneNode(size = Size(x = 8f, z = 8f), materialInstance = floorMat)
 
             // Spring-animated cube
             val redMat = remember(materialLoader) {
@@ -2158,15 +2115,16 @@ fun SpringAnimationScreen() {
 
   "ar-surface-cursor": {
     id: "ar-surface-cursor",
-    title: "AR Surface Cursor",
+    title: "AR Tap-to-Place, several objects",
     description:
-      "AR scene with a center-screen reticle using HitResultNode that follows the detected surface.",
-    tags: ["ar", "cursor", "plane-detection", "placement"],
+      "One more object per tap, where a center-screen reticle (HitResultNode) meets the surface. A drag moves the object it starts on.",
+    tags: ["ar", "cursor", "anchor", "plane-detection", "placement", "gestures"],
     dependency: "io.github.sceneview:arsceneview:" + LATEST_SCENEVIEW_RELEASE + "",
     prompt: `Create an AR screen with a surface cursor (reticle) in the center of the screen that follows detected surfaces, using HitResultNode. Tap to place a model at the cursor position. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
     code: `import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -2191,7 +2149,6 @@ fun ARSurfaceCursorScreen() {
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val view = LocalView.current
-    val modelInstance = rememberModelInstance(modelLoader, "models/chair.glb")
     var placedAnchors by remember { mutableStateOf(listOf<Anchor>()) }
     var latestFrame by remember { mutableStateOf<Frame?>(null) }
 
@@ -2234,15 +2191,18 @@ fun ARSurfaceCursorScreen() {
             )
         }
 
-        // Placed models
+        // Placed models: one ModelInstance per node, two nodes on the same one draw a ghost.
         for (anchor in placedAnchors) {
-            AnchorNode(anchor = anchor) {
-                modelInstance?.let { instance ->
-                    ModelNode(
-                        modelInstance = instance,
-                        scaleToUnits = 0.5f,
-                        isEditable = true
-                    )
+            key(anchor) {
+                // The anchor takes the drag and follows the planes; the model twists and pinches.
+                AnchorNode(anchor = anchor, apply = { isEditable = true }) {
+                    rememberModelInstance(modelLoader, "models/chair.glb")?.let { instance ->
+                        ModelNode(
+                            modelInstance = instance,
+                            scaleToUnits = 0.5f,
+                            isEditable = true
+                        )
+                    }
                 }
             }
         }
@@ -2250,7 +2210,7 @@ fun ARSurfaceCursorScreen() {
 }`,
   },
 
-  // ── Web Samples (Kotlin/JS + Filament.js) ──────────────────────────────
+  // ── Web Samples (the sceneview-web npm package) ─────────────────────────
 
   "web-model-viewer": {
     id: "web-model-viewer",
@@ -2259,44 +2219,10 @@ fun ARSurfaceCursorScreen() {
       "Browser-based 3D model viewer using Filament.js (WebGL2/WASM) — same engine as SceneView Android",
     tags: ["3d", "model", "web", "filament-js"],
     dependency: "sceneview-web",
-    language: "kotlin-js",
+    language: "html",
     prompt:
-      "Create a browser-based 3D model viewer using SceneView Web (Kotlin/JS + Filament.js). Load a GLB model with camera and lighting.",
-    code: `import io.github.sceneview.web.SceneView
-import kotlinx.browser.document
-import kotlinx.browser.window
-import org.w3c.dom.HTMLCanvasElement
-
-fun main() {
-    val canvas = document.getElementById("scene-canvas") as HTMLCanvasElement
-    canvas.width = canvas.clientWidth
-    canvas.height = canvas.clientHeight
-
-    SceneView.create(
-        canvas = canvas,
-        configure = {
-            camera {
-                eye(0.0, 1.5, 5.0)
-                target(0.0, 0.0, 0.0)
-                fov(45.0)
-            }
-            light {
-                directional()
-                intensity(100_000.0)
-                direction(0.0f, -1.0f, -0.5f)
-            }
-            model("https://sceneview.dev/models/platforms/moto_helmet_v2.glb") // Motorcycle Helmet by sayedgamal655, CC-BY 4.0
-        },
-        onReady = { sceneView ->
-            sceneView.startRendering()
-
-            window.addEventListener("resize", {
-                canvas.width = canvas.clientWidth
-                canvas.height = canvas.clientHeight
-            })
-        }
-    )
-}`,
+      "Create a browser-based 3D model viewer with the sceneview-web npm package. Load a GLB model, with orbit controls.",
+    code: WEB_MODEL_VIEWER_PAGE,
   },
 
   "web-environment": {
@@ -2305,44 +2231,98 @@ fun main() {
     description: "Browser 3D scene with IBL environment lighting and skybox from KTX files",
     tags: ["3d", "environment", "web", "filament-js", "lighting"],
     dependency: "sceneview-web",
-    language: "kotlin-js",
+    language: "html",
     prompt:
-      "Create a browser 3D viewer with HDR environment lighting (IBL + skybox) using SceneView Web and Filament.js.",
-    code: `import io.github.sceneview.web.SceneView
-import kotlinx.browser.document
-import org.w3c.dom.HTMLCanvasElement
-
-fun main() {
-    val canvas = document.getElementById("scene-canvas") as HTMLCanvasElement
-    canvas.width = canvas.clientWidth
-    canvas.height = canvas.clientHeight
-
-    SceneView.create(
-        canvas = canvas,
-        configure = {
-            camera {
-                eye(0.0, 1.0, 4.0)
-                target(0.0, 0.0, 0.0)
-                fov(50.0)
-                exposure(16.0, 1.0 / 125.0, 100.0)
-            }
-            // Environment from KTX IBL + skybox files
-            environment(
-                iblUrl = "environments/pillars_2k_ibl.ktx",
-                skyboxUrl = "environments/pillars_2k_skybox.ktx"
-            )
-            model("https://sceneview.dev/models/platforms/moto_helmet_v2.glb") // Motorcycle Helmet by sayedgamal655, CC-BY 4.0
-        },
-        onReady = { sceneView ->
-            sceneView.startRendering()
-        }
-    )
-}`,
+      "Create a browser 3D viewer with environment lighting (IBL + skybox) using the sceneview-web npm package.",
+    code: WEB_ENVIRONMENT_PAGE,
   },
 };
 
-export const SAMPLE_IDS = Object.keys(SAMPLES) as SampleId[];
+export function buildSamples(
+  handwritten: Record<SampleId, Sample>,
+  recipes: readonly GeneratedRecipe[],
+  overrides: Record<string, RecipeSampleOverride> = RECIPE_SAMPLE_OVERRIDES
+): { samples: Record<SampleId, Sample>; aliases: Record<string, SampleId> } {
+  const samples: Record<SampleId, Sample> = {};
+  const aliases: Record<string, SampleId> = {};
+  const seenRecipeIds = new Set<string>();
+
+  for (const recipe of recipes) {
+    const normalizedRecipeId = recipe.id.toLowerCase();
+    if (seenRecipeIds.has(normalizedRecipeId)) {
+      throw new Error(`Duplicate recipe id "${recipe.id}"`);
+    }
+    seenRecipeIds.add(normalizedRecipeId);
+
+    const override = overrides[recipe.id];
+    const sampleId = override?.sampleId ?? recipe.id;
+
+    if (sampleId in samples) {
+      throw new Error(
+        `Sample id collision: recipe "${recipe.id}" maps to "${sampleId}", which is already registered.`
+      );
+    }
+    if (sampleId in handwritten) {
+      throw new Error(
+        `Sample id collision: recipe "${recipe.id}" resolves to "${sampleId}", which collides with a hand-written sample. Remove "${sampleId}" from HANDWRITTEN_SAMPLES or map it via RECIPE_SAMPLE_OVERRIDES.`
+      );
+    }
+
+    const dependency = recipe.isAr
+      ? `io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}`
+      : `io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}`;
+
+    const sample: Sample = {
+      id: sampleId,
+      title: recipe.title,
+      description: recipe.intent ?? recipe.prompt ?? recipe.title,
+      tags: override ? [...override.tags] : [recipe.isAr ? "ar" : "3d", "recipe"],
+      dependency,
+      ...(recipe.extraDependencies.length > 0
+        ? { extraDependencies: [...recipe.extraDependencies] }
+        : {}),
+      ...(recipe.requirements?.length ? { requirements: [...recipe.requirements] } : {}),
+      prompt: recipe.prompt ?? recipe.intent ?? "",
+      code: recipe.code,
+      compiledInCi: true,
+      recipeId: recipe.id,
+      ...(recipe.demo ? { demoId: recipe.demo } : {}),
+      sourceUrl: recipe.sourceUrl,
+    };
+
+    samples[sampleId] = sample;
+    if (recipe.id !== sampleId) {
+      aliases[recipe.id] = sampleId;
+    }
+  }
+
+  for (const [id, sample] of Object.entries(handwritten)) {
+    if (id in samples) {
+      throw new Error(`Sample id collision: hand-written sample "${id}" collides with a recipe.`);
+    }
+    samples[id] = sample;
+  }
+
+  for (const [alias, target] of Object.entries(aliases)) {
+    if (alias in samples && alias !== target) {
+      throw new Error(
+        `Recipe alias collision: "${alias}" (for "${target}") collides with an existing sample id.`
+      );
+    }
+  }
+
+  return { samples, aliases };
+}
+
+const built = buildSamples(HANDWRITTEN_SAMPLES, GENERATED_RECIPES, RECIPE_SAMPLE_OVERRIDES);
+
+export const SAMPLES: Record<SampleId, Sample> = built.samples;
+export const RECIPE_ID_ALIASES: Record<string, SampleId> = built.aliases;
+export const SAMPLE_IDS: SampleId[] = Object.keys(SAMPLES);
+/** Canonical ids plus recipe-file aliases: what `get_sample` accepts. */
+export const ACCEPTED_SAMPLE_IDS: string[] = [...SAMPLE_IDS, ...Object.keys(RECIPE_ID_ALIASES)];
 
 export function getSample(id: string): Sample | undefined {
-  return SAMPLES[id as SampleId];
+  const canonicalId = RECIPE_ID_ALIASES[id] ?? id;
+  return SAMPLES[canonicalId];
 }

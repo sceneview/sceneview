@@ -6,6 +6,7 @@ description: "Copy-paste code patterns for SceneView: model loading, animations,
 # Recipes / Cookbook
 
 Copy-paste patterns for common SceneView tasks, using **SceneView {{ sceneview_version }}** and Jetpack Compose.
+A block that shows no import takes its names from the packages listed in [`llms-full.txt`](https://sceneview.dev/llms-full.txt), under “Imports”.
 
 ![SceneView Android demo home screen with the demo catalog](/assets/demos/android-demo-2.jpg)
 { .guide-portrait }
@@ -14,14 +15,40 @@ Copy-paste patterns for common SceneView tasks, using **SceneView {{ sceneview_v
 
 | Recipe | What it covers |
 |---|---|
-| [Tap to place a 3D model with ARCore in Jetpack Compose](recipes/tap-to-place-ar-compose.md) | Anchor a GLB on a detected plane with `PlacementScene` or multi-anchor `ARSceneView`. |
+| [Tap to place a 3D model with ARCore in Jetpack Compose](recipes/tap-to-place-ar-compose.md) | Anchor a GLB on a detected plane with legacy `PlacementScene` ([migration guide](migration.md#from-placementscene-to-autoplacementscene)) or multi-anchor `ARSceneView`. |
 | [Detect and visualize ARCore planes in Jetpack Compose](recipes/ar-plane-detection-compose.md) | Track horizontal/vertical surfaces and attach custom `PlaneNode` markers. |
 | [Use the ARCore Geospatial API in Jetpack Compose (anchors by latitude and longitude)](recipes/arcore-geospatial-compose.md) | Wait for `Earth` tracking and place WGS84, Terrain, or Rooftop anchors. |
 | [Build an AR furniture placement app on Android with Jetpack Compose](recipes/ar-furniture-placement-compose.md) | Real-size GLB furniture, a Compose catalog, floor dragging, vertical-axis rotation, contact shadows and removable pieces. |
 | [Unity or a native Android library for a simple AR product viewer?](recipes/ar-product-viewer-unity-or-native.md) | Place a product with SceneView or open Google's Scene Viewer, and compare both with Unity and raw ARCore. |
-| [Share scene content between Android mobile and Jetpack XR](recipes/android-mobile-jetpack-xr-bridge.md) | Reuse `SceneScope` models across mobile `SceneView`, `PlacementScene`, and XR. |
+| [Share scene content between Android mobile and Jetpack XR](recipes/android-mobile-jetpack-xr-bridge.md) | Reuse `SceneScope` models across mobile `SceneView`, legacy `PlacementScene`, and XR. |
 | [Blender asset pipeline](recipes/blender-pipeline.md) | Export scale-accurate, lightweight PBR GLB assets from Blender. |
 | [Measure your AR funnel](recipes/measure-ar-funnel.md) | Instrument plane detection, model placement, and AR conversion events. |
+
+## Complete samples
+
+One Kotlin file each, imports included, compiled against the current SDK. Shorter excerpts after it show variations. Each page also gives the prompt that asks a coding agent for the same screen.
+
+<!-- recipe-pages:start -->
+
+| Recipe | What it does |
+|---|---|
+| [Animated Model with Controls](recipes/animated-model.md) | Load an animated model and control its animation playback. |
+| [AR Face Filter](recipes/ar-face.md) | Apply a 3D AR face filter overlay using the front camera. |
+| [AR Placement (automatic)](recipes/ar-tap-to-place.md) | Place a 3D model on a real surface at its real size, without a tap. |
+| [AR Camera Exposure](recipes/camera-exposure.md) | Fix a washed-out or too-dark AR camera preview. |
+| [Contact Shadow (procedural, works on walls)](recipes/contact-shadow.md) | Ground an object against a surface — including a wall — with a soft contact shadow, without a shadow-casting light aimed at that surface. |
+| [Editable Model (Drag, Rotate, Scale)](recipes/editable-model.md) | Let the user drag, rotate, and scale a 3D model with gestures. |
+| [Environment Lighting (HDR/IBL)](recipes/environment-lighting.md) | Set up realistic lighting with an HDR environment. |
+| [Ground Shadow Catcher (3D scene)](recipes/ground-shadow-catcher.md) | Show a soft contact shadow under a model in a non-AR `SceneView`, without a visible floor. |
+| [Model Viewer](recipes/model-viewer.md) | Show a 3D model that the user can orbit around. |
+| [Multi-Model Scene](recipes/multi-model.md) | Display multiple 3D models in a single scene with different positions. |
+| [Physics Simulation](recipes/physics.md) | Add gravity and bounce physics to objects in a scene. |
+| [Point & Ask — explain what the camera sees (on-device AI)](recipes/point-and-ask.md) | Build an AR app where the user taps and AI explains what the camera sees. |
+| [Procedural Geometry](recipes/procedural-geometry.md) | Create 3D shapes without any model files. |
+| [Product Page (3D Hero + View in Your Space AR)](recipes/product-page.md) | Build a product page with a 3D hero that rotates as the page scrolls and a View in your space AR button. |
+| [3D Text Labels](recipes/text-labels.md) | Add floating text labels in a 3D scene. |
+
+<!-- recipe-pages:end -->
 
 ---
 
@@ -170,7 +197,7 @@ Change the asset path via Compose state. `rememberModelInstance` automatically
 loads the new model when the path changes.
 
 ```kotlin
-private val models = listOf(
+val models = listOf(
     "models/toy_car.glb" to 1.0f,
     "models/Fox.glb" to 1.0f,
 )
@@ -222,7 +249,7 @@ fun ModelSwitcherScreen() {
 Set `autoAnimate = true` on `ModelNode`. All glTF animations play simultaneously.
 
 ```kotlin
-SceneView(...) {
+SceneView(engine = engine, modelLoader = modelLoader) {
     rememberModelInstance(modelLoader, "models/Fox.glb")?.let { instance ->
         ModelNode(
             modelInstance = instance,
@@ -241,7 +268,7 @@ defined in the glTF file.
 ```kotlin
 var currentAnimation by remember { mutableStateOf("Walk") }
 
-SceneView(...) {
+SceneView(engine = engine, modelLoader = modelLoader) {
     rememberModelInstance(modelLoader, "models/Fox.glb")?.let { instance ->
         ModelNode(
             modelInstance = instance,
@@ -262,7 +289,7 @@ SceneView(...) {
 Set `animationLoop = true` (and `animationSpeed`) with a named animation (`animationName`). Note that `autoAnimate = true` ignores `animationLoop` and `animationSpeed` and always loops all clips at `1f` speed.
 
 ```kotlin
-SceneView(...) {
+SceneView(engine = engine, modelLoader = modelLoader) {
     rememberModelInstance(modelLoader, "models/Fox.glb")?.let { instance ->
         ModelNode(
             modelInstance = instance,
@@ -285,6 +312,11 @@ pivot node that carries the camera, then apply the rotation via `onAnimationFram
 The model stays still and the camera circles it, so the lighting on the model does not turn.
 
 ```kotlin
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import io.github.sceneview.animation.Transition.animateRotation
+
 @Composable
 fun TurntableScreen() {
     val engine = rememberEngine()
@@ -330,6 +362,13 @@ fun TurntableScreen() {
 Drive a node's `position` from standard Compose animation APIs.
 
 ```kotlin
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+
 @Composable
 fun BouncingModelScreen() {
     val engine = rememberEngine()
@@ -387,7 +426,7 @@ To place the eye yourself, pass `orbitHomePosition` (the initial eye position) a
 `targetPosition` instead:
 
 ```kotlin
-cameraManipulator = rememberCameraManipulator(
+val cameraManipulator = rememberCameraManipulator(
     // Absolute eye position. Targets the origin here, so |orbitHomePosition| ≈ 4.47 m
     // is the distance the subject is framed from.
     orbitHomePosition = Position(x = 0f, y = 2f, z = 4f),
@@ -553,12 +592,13 @@ SceneView(
 ### Drag to move a node
 
 `isEditable = true` enables pinch-to-scale and two-finger rotate; `isPositionEditable`
-defaults to `false` on `ModelNode`. To drag a node across a surface, enable
-`isPositionEditable = true` inside `apply` and place it under a collidable parent
-(such as a `PlaneNode`, or an `AnchorNode` in AR — which defaults `isPositionEditable = true`):
+defaults to `false` on `ModelNode`. A drag slides a node over the collision shape of its
+**parent**: enable `isPositionEditable = true` inside `apply` and place the model under a
+`PlaneNode` (at the root of the scene it takes the drag and does not move). In AR, set
+`apply = { isEditable = true }` on the `AnchorNode` instead: its drag follows the detected planes.
 
 ```kotlin
-SceneView(...) {
+SceneView(engine = engine, modelLoader = modelLoader) {
     PlaneNode(size = Size(x = 5f, z = 5f)) {
         rememberModelInstance(modelLoader, "models/toy_car.glb")?.let {
             ModelNode(
@@ -578,7 +618,7 @@ SceneView(...) {
 `editableScaleRange` to clamp the allowed range.
 
 ```kotlin
-SceneView(...) {
+SceneView(engine = engine, modelLoader = modelLoader) {
     rememberModelInstance(modelLoader, "models/toy_car.glb")?.let {
         ModelNode(
             modelInstance = it,
@@ -669,19 +709,19 @@ Place your `.hdr` file in the `assets/environments/` folder.
 
 ```kotlin
 val engine = rememberEngine()
+val modelLoader = rememberModelLoader(engine)
 val environmentLoader = rememberEnvironmentLoader(engine)
 
-val environment = rememberEnvironment(environmentLoader) {
-    environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-        ?: createEnvironment(environmentLoader)
-}
+val studioLight = rememberEnvironment(environmentLoader) // built in, no file
+// null while it loads, or if the file is missing
+val sky = rememberHDREnvironment(environmentLoader, "environments/sky_2k.hdr")
 
 SceneView(
     modifier = Modifier.fillMaxSize(),
     engine = engine,
-    modelLoader = rememberModelLoader(engine),
-    environment = environment,
-    mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
+    modelLoader = modelLoader,
+    environment = sky ?: studioLight,
+    mainLightNode = rememberMainLightNode(engine) { intensity = 20_000f }
 ) {
     // nodes here
 }
@@ -722,6 +762,7 @@ Use `FogNode` with a `rememberView` reference.
 
 ```kotlin
 val engine = rememberEngine()
+val modelLoader = rememberModelLoader(engine)
 val view = rememberView(engine)
 
 var fogEnabled by remember { mutableStateOf(true) }
@@ -729,7 +770,7 @@ var fogEnabled by remember { mutableStateOf(true) }
 SceneView(
     modifier = Modifier.fillMaxSize(),
     engine = engine,
-    modelLoader = rememberModelLoader(engine),
+    modelLoader = modelLoader,
     view = view
 ) {
     FogNode(
@@ -910,6 +951,8 @@ Use `HitResultNode` with the screen center coordinates to show a cursor that
 tracks the detected surface.
 
 ```kotlin
+import androidx.compose.ui.platform.LocalView
+
 @Composable
 fun ReticleScreen() {
     val engine = rememberEngine()
@@ -942,6 +985,10 @@ fun ReticleScreen() {
 Use `AugmentedImageNode` to overlay 3D content on a detected real-world image.
 
 ```kotlin
+import android.graphics.BitmapFactory
+import io.github.sceneview.ar.arcore.addAugmentedImage
+import io.github.sceneview.ar.arcore.getUpdatedAugmentedImages
+
 @Composable
 fun ImageTrackingScreen() {
     val engine = rememberEngine()
@@ -1016,9 +1063,7 @@ fun FaceFilterScreen() {
         materialLoader = materialLoader,
         sessionFeatures = setOf(Session.Feature.FRONT_CAMERA),
         sessionCameraConfig = ::frontCameraConfig,
-        sessionConfiguration = { _, config ->
-            config.augmentedFaceMode = Config.AugmentedFaceMode.MESH3D
-        },
+        augmentedFaceMode = Config.AugmentedFaceMode.MESH3D,
         onSessionUpdated = { session, _ ->
             trackedFaces = session.getAllTrackables(AugmentedFace::class.java)
                 .filter { it.trackingState == TrackingState.TRACKING }
@@ -1042,7 +1087,14 @@ fun FaceFilterScreen() {
 
 Wrap the `SceneView` in a fixed-height container inside a `LazyColumn` (use `surfaceType = SurfaceType.TextureSurface` so it scrolls inline inside `Card`s).
 
+Every live scene has its own surface, its own model and its own rendering. For more than a few products, show images from [`rememberModelThumbnail`](cheatsheet.md#thumbnails-off-screen-no-view) and open one live viewer on tap.
+
 ```kotlin
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+
+data class Product(val name: String, val modelPath: String)
+
 @Composable
 fun ProductListScreen(products: List<Product>) {
     val engine = rememberEngine()
@@ -1109,7 +1161,10 @@ fun SplitScreen() {
             modelLoader = modelLoader
         ) {
             rememberModelInstance(modelLoader, "models/toy_car.glb")?.let {
-                ModelNode(modelInstance = it, scaleToUnits = scale)
+                // scaleToUnits is read once: the slider scales the parent.
+                Node(scale = Scale(scale)) {
+                    ModelNode(modelInstance = it, scaleToUnits = 1f)
+                }
             }
         }
 
@@ -1136,6 +1191,8 @@ fun SplitScreen() {
 Use a `Box` to layer Compose widgets on top of the `SceneView`.
 
 ```kotlin
+import androidx.compose.foundation.shape.RoundedCornerShape
+
 @Composable
 fun OverlayScreen() {
     val engine = rememberEngine()
@@ -1159,7 +1216,7 @@ fun OverlayScreen() {
                 .align(Alignment.BottomEnd)
                 .padding(16.dp)
         ) {
-            Icon(Icons.Default.Add, contentDescription = "Add")
+            Text("+")
         }
 
         // Top status bar overlay
@@ -1256,6 +1313,7 @@ Pass the `materialInstance` to any geometry node: `CubeNode`, `SphereNode`,
 @Composable
 fun MaterialDemoScreen() {
     val engine = rememberEngine()
+    val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
 
     val redMaterial = remember(materialLoader) {
@@ -1271,7 +1329,7 @@ fun MaterialDemoScreen() {
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
-        modelLoader = rememberModelLoader(engine),
+        modelLoader = modelLoader,
         materialLoader = materialLoader
     ) {
         CubeNode(

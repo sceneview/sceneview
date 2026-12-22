@@ -32,10 +32,10 @@ fun ReflectionScreen() {
     val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
 
-    val environment = rememberEnvironment(environmentLoader) {
-        environmentLoader.createHDREnvironment("environments/studio.hdr")
-            ?: createEnvironment(environmentLoader)
-    }
+    val studioLight = rememberEnvironment(environmentLoader) // built in, no file
+    // null while it loads, or if the file is missing
+    val hdr = rememberHDREnvironment(environmentLoader, "environments/studio.hdr")
+    val environment = hdr ?: studioLight
 
     val cameraNode = rememberCameraNode(engine) {
         position = Position(z = 3f)
@@ -69,14 +69,9 @@ fun ReflectionScreen() {
 Use `radius` to create zones with different reflections — e.g., indoor vs outdoor. Reuse the engine, loaders and camera from Step 1. Sample the camera at 10 Hz on the main dispatcher; do not write Compose state from `onFrame`. Import `kotlinx.coroutines.delay` and `kotlinx.coroutines.isActive`:
 
 ```kotlin
-val outdoorEnv = rememberEnvironment(environmentLoader) {
-    environmentLoader.createHDREnvironment("environments/sky.hdr")
-        ?: createEnvironment(environmentLoader)
-}
-val indoorEnv = rememberEnvironment(environmentLoader) {
-    environmentLoader.createHDREnvironment("environments/office.hdr")
-        ?: createEnvironment(environmentLoader)
-}
+val studioLight = rememberEnvironment(environmentLoader)
+val outdoorEnv = rememberHDREnvironment(environmentLoader, "environments/sky.hdr") ?: studioLight
+val indoorEnv = rememberHDREnvironment(environmentLoader, "environments/office.hdr") ?: studioLight
 
 var cameraPosition by remember { mutableStateOf(cameraNode.worldPosition) }
 LaunchedEffect(cameraNode) {

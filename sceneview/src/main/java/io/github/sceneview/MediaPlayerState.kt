@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import kotlin.concurrent.thread
 
 /**
  * Where the video player of [rememberMediaPlayer] stands.
@@ -200,7 +201,7 @@ internal class MediaPlayerSession(
         player?.let {
             it.setOnPreparedListener(null)
             it.setOnErrorListener(null)
-            runCatching { it.release() }
+            releaseOffMainThread(it)
         }
         player = null
     }
@@ -233,6 +234,17 @@ internal class MediaPlayerSession(
         state = MediaPlayerState.Failed(cause)
     }
 
+}
+
+/**
+ * [MediaPlayer.release] waits for the player's pending network read: on a slow connection that is a
+ * DNS lookup of several seconds, and the app stops responding if the main thread does the waiting.
+ * One thread per player, so a stuck release never holds back the next one.
+ */
+internal fun releaseOffMainThread(player: MediaPlayer) {
+    thread(name = "SceneView-MediaPlayerRelease", isDaemon = true) {
+        runCatching { player.release() }
+    }
 }
 
 private const val TAG = "MediaPlayerState"

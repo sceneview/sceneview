@@ -440,10 +440,7 @@
       });
     });
 
-    /* One source for numbers that change: the star count is the data-metric
-       anchor (refreshed weekly), the version is the Android install line. */
-    var stars = $('[data-metric="stars"]');
-    if (stars) $$('[data-stars]').forEach(function (el) { el.textContent = (el.dataset.starsPrefix || '') + stars.textContent.trim(); });
+    /* The release link follows the version in the Android install line. */
     var ver = /sceneview:sceneview:(\d+)\.(\d+)\.(\d+)/.exec(($('#ins-android') || {}).textContent || '');
     if (ver) $$('[data-release]').forEach(function (a) {
       a.textContent = 'Latest release: v' + ver[1] + '.' + ver[2];

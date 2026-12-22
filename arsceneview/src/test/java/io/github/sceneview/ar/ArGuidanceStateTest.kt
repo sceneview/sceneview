@@ -65,6 +65,17 @@ class ArGuidanceStateTest {
     }
 
     @Test
+    fun `an estimate ends scanning without announcing a surface even when it later settles`() {
+        val g = ArGuidanceState()
+        g.at(PlacementPhase.SCANNING, 0L)
+        g.update(PlacementPhase.PLACED, 600L, null, 600L, estimating = true)
+        assertEquals(ArGuidanceCue.NONE, g.cue)
+        assertNull(g.nextTransitionDelayMillis(600L))
+        g.update(PlacementPhase.PLACED, 600L, null, 5_600L, estimating = false)
+        assertEquals(ArGuidanceCue.NONE, g.cue)
+    }
+
+    @Test
     fun `a placement that already stood when coaching started gets no found beat`() {
         val g = ArGuidanceState()
         assertEquals(ArGuidanceCue.NONE, g.at(PlacementPhase.PLACED, 5_000L, placedAt = 42L))

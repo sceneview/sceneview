@@ -73,8 +73,9 @@ fun StreetscapeGeometry.Type.toMeshClassification(): MeshClassification = when (
  *         config.geospatialMode = Config.GeospatialMode.ENABLED
  *         config.streetscapeGeometryMode = Config.StreetscapeGeometryMode.ENABLED
  *     },
- *     onSessionUpdated = { _, frame ->
- *         geometries = frame.getUpdatedTrackables(StreetscapeGeometry::class.java).toList()
+ *     onSessionUpdated = { session, _ ->
+ *         geometries = session.getAllTrackables(StreetscapeGeometry::class.java)
+ *             .filter { it.trackingState == TrackingState.TRACKING }
  *     }
  * ) {
  *     geometries.forEach { geo ->
@@ -104,8 +105,8 @@ fun StreetscapeGeometry.Type.toMeshClassification(): MeshClassification = when (
  *
  * @param engine                  Filament engine.
  * @param streetscapeGeometry     The [StreetscapeGeometry] trackable to render.
- * @param meshMaterialInstance    Optional [MaterialInstance] painted on the mesh faces. When
- *                                `null`, Filament's default material is used. For colour-coded
+ * @param meshMaterialInstance    Optional [MaterialInstance] painted on the mesh faces.
+ *                                Defaults to opaque unlit grey. For colour-coded
  *                                overlays, pass a semi-transparent PBR or unlit instance.
  * @param onTrackingStateChanged  Called when [streetscapeGeometry]'s [TrackingState] changes.
  * @param onUpdated               Called each ARCore frame while the geometry is tracked.

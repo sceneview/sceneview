@@ -58,11 +58,19 @@ val Camera.displayOrientedPose: Pose get() = getDisplayOrientedPose()
  * stream.
  *
  * Used by ML pipelines that need to project 2D pixel detections (e.g. MediaPipe Pose, MLKit
- * Face Detection on the CPU image) back into 3D world coordinates via the pinhole model:
+ * Face Detection on the CPU image) back into 3D world coordinates via the pinhole model, with the
+ * depth `z` of the pixel in meters:
  *
  * ```kotlin
  * val k = camera.intrinsics(useTexture = false) // CPU image stream
- * val xWorld = (pxX - k.principalPoint.x) * z / k.focalLength.x
+ * // In camera space, Y goes up (down in the image) and the camera looks along -Z.
+ * val world = camera.pose.transformPoint(
+ *     floatArrayOf(
+ *         (pxX - k.principalPoint.x) * z / k.focalLength.x,
+ *         (k.principalPoint.y - pxY) * z / k.focalLength.y,
+ *         -z,
+ *     )
+ * )
  * ```
  *
  * @property focalLength    focal length in pixels (`fx`, `fy`)

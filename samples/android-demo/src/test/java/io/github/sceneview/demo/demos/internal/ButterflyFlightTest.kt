@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
+import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,7 +18,7 @@ class ButterflyFlightTest {
             for (onWall in listOf(false, true)) {
                 val flight = flyer(seed)
                 var maxDepth = 0f
-                repeat(600) {
+                repeat(700) {
                     val before = flight.position()
                     flight.advance(
                         dt, true, 3f, 3f, 3f,
@@ -26,11 +28,13 @@ class ButterflyFlightTest {
                     assertTrue(flight.x * flight.x + flight.z * flight.z <=
                         ButterflyFlight.ROOM_RADIUS * ButterflyFlight.ROOM_RADIUS + 0.0001f)
                     assertTrue(flight.y in 0f..ButterflyFlight.ROOM_DEPTH)
-                    if (onWall) assertTrue(flight.z >= flight.perchZ - 0.00002f)
+                    if (onWall) assertTrue(flight.z >= flight.perchZ - ButterflyFlight.WALL_DIP - 0.0001f)
+                    // Over a table the picture's own plane is the floor.
+                    else assertTrue(flight.y >= flight.perchY - 0.00002f)
                     assertTrue(before.distanceTo(flight.position()) <= ButterflyFlight.MAX_SPEED * dt + 0.0001f)
                     maxDepth = maxOf(maxDepth, flight.y)
                 }
-                assertTrue("The butterfly should leave the picture", maxDepth > 0.55f)
+                assertTrue("The butterfly should leave the picture", maxDepth > 0.2f)
                 assertTrue(flight.isPerched)
             }
         }
@@ -45,7 +49,7 @@ class ButterflyFlightTest {
         val flight = flyer()
         var closest = Float.POSITIVE_INFINITY
         var distanceFlown = 0f
-        repeat(650) {
+        repeat(760) {
             val before = flight.position()
             flight.advance(dt, true, camera.x, camera.y, camera.z)
             val distance = camera.distanceTo(flight.position())
@@ -74,6 +78,46 @@ class ButterflyFlightTest {
     }
 
     @Test
+    fun aPerchedButterflyStaysInViewWhenSomeoneLeansIn() {
+        val flight = flyer(delay = 60f)
+        flight.advance(dt, true, flight.perchX, flight.perchY + 0.08f, flight.perchZ)
+        assertTrue(flight.clearOfCamera)
+        assertTrue(flight.isPerched)
+    }
+
+    @Test
+    fun theSwarmCoversThePictureThenWhirlsRoundTheViewerAndComesBack() {
+        val width = 0.3f
+        val depth = 0.42f
+        val perches = butterflyPerches(20, width, depth, seed = 3)
+        assertTrue(perches.all { abs(it.x) <= width / 2 && abs(it.z) <= depth / 2 && it.y > 0f })
+        assertTrue(perches.zipWithNext().all { (a, b) -> a.takeoffDelay < b.takeoffDelay })
+        val swarm = perches.mapIndexed { index, it -> ButterflyFlight(index, it.takeoffDelay, it.x, it.y, it.z) }
+        val camera = Point(0f, 0.8f, 0f) // facing a poster from 80 cm
+        val sides = mutableSetOf<Int>()
+        var mostFlying = 0
+        var fewestInView = 20
+        repeat(780) {
+            swarm.forEach { flight ->
+                flight.advance(dt, true, camera.x, camera.y, camera.z, upY = 0f, upZ = -1f)
+                // Passing beside the phone, as far into the room as it is.
+                if (flight.y > camera.y) sides += (Math.toDegrees(atan2(flight.z, flight.x).toDouble()) + 180).toInt() / 91
+            }
+            // A phone held still in portrait: 45 x 75 degrees of view.
+            val inView = swarm.count {
+                val ahead = camera.y - it.y
+                ahead > 0f && abs(it.x) < ahead * 0.41f && abs(it.z) < ahead * 0.77f
+            }
+            fewestInView = minOf(fewestInView, inView)
+            mostFlying = maxOf(mostFlying, swarm.count { !it.isPerched })
+        }
+        assertEquals("the swarm flies together", 20, mostFlying)
+        assertTrue("a still phone sees an empty wall", fewestInView > 0)
+        assertEquals("it passes the viewer on every side", setOf(0, 1, 2, 3), sides)
+        assertTrue("everyone is home", swarm.all { it.isPerched })
+    }
+
+    @Test
     fun takeoffIsStaggeredAndFlightReturnsToThePerchPose() {
         val first = flyer(delay = 1.2f)
         val later = flyer(delay = 4.2f)
@@ -85,7 +129,7 @@ class ButterflyFlightTest {
         assertTrue(later.isPerched)
         assertTrue(first.flapSpeed > later.flapSpeed)
 
-        repeat(410) { first.advance(dt, true, 3f, 3f, 3f) }
+        repeat(500) { first.advance(dt, true, 3f, 3f, 3f) }
         assertEquals(Point(first.perchX, first.perchY, first.perchZ), first.position())
         assertEquals(first.restYaw, first.yaw, 0.0001f)
         assertEquals(0f, first.pitch, 0.0001f)

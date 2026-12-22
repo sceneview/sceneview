@@ -179,9 +179,9 @@ enum class AskFailure(
         /**
          * Maps a throwable raised by the ML Kit GenAI Prompt API onto an [AskFailure].
          *
-         * Codes come from `GenAiException.ErrorCode` (genai-common 1.0.0-beta4). Unknown
-         * codes deliberately fall through to [Unknown] rather than being guessed at: a
-         * beta artifact adds codes between releases, and inventing a reassuring message
+         * Codes come from `GenAiException.ErrorCode` (genai-common 1.0.0). Unknown
+         * codes deliberately fall through to [Unknown] rather than being guessed at: ML
+         * Kit adds codes between releases, and inventing a reassuring message
          * for a code we have never seen is worse than saying "something went wrong".
          *
          * The cause chain is walked because ML Kit wraps the AICore failure in whatever
@@ -207,7 +207,7 @@ enum class AskFailure(
          * Copied rather than referenced because that type is a Java *annotation* type
          * (`@interface ErrorCode`), and Kotlin maps annotation types to annotation classes
          * whose Java static fields it cannot address — `GenAiException.ErrorCode.BUSY`
-         * does not compile from Kotlin. Values are from genai-common 1.0.0-beta4; an
+         * does not compile from Kotlin. Values are from genai-common 1.0.0; an
          * unrecognised code degrades to [Unknown], so a drifted value is a lost nuance,
          * never a wrong message.
          */

@@ -17,10 +17,20 @@
  *
  * WHAT IT DOES
  * ------------
- * Parses the ```kotlin fenced blocks of each source, classifies every block:
+ * For samples/recipes, compile the first Kotlin block under ## Android as a
+ * standalone file with its own imports, and each later block that is a complete
+ * file. The other blocks are excerpts that illustrate variations.
+ * The site pages generated from them (`recipe:` in the front matter) are the same
+ * code, held to it by generate-recipes-index.mjs --check: they are left out.
+ * On the pages of docs/docs that SOURCES does not name, compile the blocks that are
+ * a complete file: a `package` line, or an import of `Composable`.
+ * For other sources, classify every Kotlin block:
  *
- *   - `compile`  — emitted as its own .kt file (own package, so blocks can
- *                  never collide). Fragments that are not top-level
+ *   - `compile`  — emitted as its own .kt file. All blocks on a docs recipe page
+ *                  share one package so later steps can use earlier declarations.
+ *                  Keep top-level names unique across the page. Declaring the
+ *                  same class or function signature twice breaks compilation.
+ *                  Other blocks get isolated packages. Fragments that are not top-level
  *                  declarations are wrapped in a `@Composable private fun`
  *                  whose body runs inside `with(arSceneScope)` — node
  *                  composables (ModelNode, HitResultNode, …) are
@@ -36,13 +46,16 @@
  *                  left alone (bodyless members are their legal form).
  *                  Leading `import` lines are hoisted above the wrapper and
  *                  evict a same-simple-name explicit preamble import.
- *                  Complete files with a package use only their own imports.
+ *                  Complete files use only their own imports.
  *   - `notest`   — explicitly opted out in the doc with ```kotlin notest
  *                  (for intentionally non-standalone fragments). Every
  *                  `notest` MUST carry a reason: ```kotlin notest <reason>.
- *   - `ellipsis` — contains a `...` or `…` placeholder outside `//` comments:
- *                  structural pseudo-code by convention, never compilable.
- *                  Skipped automatically so docs keep the freedom to elide.
+ *                  In MkDocs, put <!-- notest reason --> above the fence.
+ *   - `ellipsis` — contains a `...` or `…` placeholder outside comments and
+ *                  strings: structural pseudo-code by convention, never
+ *                  compilable. Skipped automatically so docs keep the freedom to
+ *                  elide. Prefer a comment ("your nodes") where the reader's code
+ *                  goes: it compiles, so the rest of the block stays checked.
  *   - `nonkotlin`— Gradle/Groovy blocks mistagged as kotlin (heuristic:
  *                  dependency/plugins DSL in the first lines).
  *   - `otherplatform` — blocks under the "SceneView Web" / "SceneViewSwift"
@@ -59,6 +72,7 @@
  * -----
  *   node tools/extract-doc-snippets.js                # write into tools/snippets-check/build/generated
  *   node tools/extract-doc-snippets.js --out <dir>    # custom output dir
+ *   node tools/extract-doc-snippets.js --answers <dir> # also the MCP server's answers (emit-tool-answers.ts)
  *   node tools/extract-doc-snippets.js --list         # human-readable classification report, no writes
  *
  * Pure Node, zero dependencies. Deterministic: same inputs → same outputs.
@@ -66,7 +80,7 @@
 
 "use strict";
 
-const { readFileSync, writeFileSync, mkdirSync, rmSync } = require("node:fs");
+const { readdirSync, readFileSync, writeFileSync, mkdirSync, rmSync } = require("node:fs");
 const { resolve, join } = require("node:path");
 
 const toolsDir = __dirname;
@@ -74,15 +88,30 @@ const repoRoot = resolve(toolsDir, "..");
 
 // ─── Sources ────────────────────────────────────────────────────────────────
 // slug → repo-relative path. The slug becomes part of the generated package.
+function markdownPages(dir, prefix, options) {
+  return readdirSync(join(repoRoot, dir), { recursive: !options.sampleRecipe })
+    .filter((name) => name.endsWith(".md"))
+    .filter((name) => !readFileSync(join(repoRoot, dir, name), "utf8").startsWith("---\n# Generated from samples/recipes/"))
+    .sort()
+    .map((name) => ({
+      slug: prefix + name.slice(0, -3).replace(/[^a-zA-Z0-9]/g, "_"),
+      path: `${dir}/${name}`,
+      ...options,
+    }));
+}
+
 const SOURCES = [
   { slug: "llms", path: "llms.txt" },
+  // Served as https://sceneview.dev/llms.txt, the first page an agent fetches.
+  { slug: "index", path: "docs/docs/llms-full.txt" },
   { slug: "readme", path: "README.md" },
   { slug: "quickstart", path: "docs/docs/quickstart.md" },
-  { slug: "taptoplace", path: "docs/docs/recipes/tap-to-place-ar-compose.md" },
-  { slug: "planes", path: "docs/docs/recipes/ar-plane-detection-compose.md" },
-  { slug: "geospatial", path: "docs/docs/recipes/arcore-geospatial-compose.md" },
-  { slug: "furniture", path: "docs/docs/recipes/ar-furniture-placement-compose.md" },
-  { slug: "productviewer", path: "docs/docs/recipes/ar-product-viewer-unity-or-native.md" },
+  { slug: "nodes", path: "docs/docs/nodes.md" },
+  { slug: "reference", path: "docs/docs/cheatsheet.md" },
+  { slug: "cookbook", path: "docs/docs/recipes.md" },
+  ...markdownPages("docs/docs/recipes", "recipe_", { sharedPackage: true }),
+  ...markdownPages("samples/recipes", "sample_", { sampleRecipe: true }),
+  { slug: "samples", path: "samples/README.md" },
   { slug: "cmp", path: "docs/docs/compose-multiplatform.md" },
   { slug: "androidxr", path: "docs/docs/android-xr.md" },
   { slug: "skill", path: "agents/sceneview/SKILL.md" },
@@ -92,10 +121,18 @@ const SOURCES = [
   { slug: "cursorrule", path: "agents/cursor/sceneview.mdc" },
   { slug: "agentssnippet", path: "agents/AGENTS-snippet.md" },
 ];
+// Every other page of the site: its fragments are excerpts of a longer example, but a
+// complete file is pasted as it is.
+for (const page of markdownPages("docs/docs", "page_", { completeFilesOnly: true })) {
+  if (!SOURCES.some(({ path }) => path === page.path)) SOURCES.push(page);
+}
+
+// A block that brings its imports, so they have to be complete.
+const COMPLETE_FILE_RE = /^(?:package\s|import androidx\.compose\.runtime\.Composable$)/m;
 
 // ─── Preamble imports ───────────────────────────────────────────────────────
 // Documentation fragments omit imports, so the harness supplies the SDK
-// surface wholesale. Complete files with a package use only their own imports.
+// surface wholesale. Complete files use only their own imports.
 // Wildcards keep this list short; a snippet's own explicit imports are hoisted
 // AFTER these and win any ambiguity.
 const PREAMBLE_IMPORTS = [
@@ -128,14 +165,9 @@ const PREAMBLE_IMPORTS = [
   "androidx.lifecycle.compose.LocalLifecycleOwner",
   "androidx.lifecycle.repeatOnLifecycle",
   "com.google.android.filament.*",
-  // llms.txt's ground-shadow snippets use the doc-established `FilamentBox`
-  // alias to disambiguate from io.github.sceneview.collision.Box.
-  "com.google.android.filament.Box as FilamentBox",
-  // Same repo-established alias SceneScope.kt itself uses for ReflectionProbeNode.
-  "com.google.android.filament.Scene as FilamentScene",
-  // Aliasing a FQN hides its original simple name from the wildcard — re-import
-  // the bare names the signature listings still use (MeshNode's boundingBox: Box,
-  // SceneView's scene: Scene).
+  // The bare names the signature listings use (MeshNode's boundingBox: Box,
+  // SceneView's scene: Scene), ahead of every other wildcard. No `as` alias here:
+  // the reader does not have it.
   "com.google.android.filament.Box",
   "com.google.android.filament.Scene",
   "com.google.ar.core.*",
@@ -245,14 +277,16 @@ const NON_ANDROID_SECTIONS = [
   { prefix: "## SceneViewSwift", platform: "swift" },
 ];
 
-/** @returns {{info:string, line:number, code:string, platform:string}[]} */
+/** @returns {{info:string, line:number, code:string, platform:string, section:string}[]} */
 function parseKotlinBlocks(text) {
   const lines = text.split("\n");
   const blocks = [];
   let inBlock = false;
+  let indent = 0;
   let info = "";
   let start = 0;
   let buf = [];
+  let section = "";
   let sectionPlatform = "android"; // platform of the enclosing ## section
   let platform = "android"; // effective platform (a ### sub-heading can override)
   let i = 0;
@@ -265,6 +299,7 @@ function parseKotlinBlocks(text) {
   for (; i < lines.length; i++) {
     const line = lines[i];
     if (!inBlock && line.startsWith("## ") && !line.startsWith("### ")) {
+      section = line;
       const hit = NON_ANDROID_SECTIONS.find((s) => line.startsWith(s.prefix));
       sectionPlatform = hit ? hit.platform : "android";
       platform = sectionPlatform;
@@ -274,18 +309,20 @@ function parseKotlinBlocks(text) {
       platform = /^###\s+Web\b/.test(line) ? "web" : sectionPlatform;
     }
     if (!inBlock) {
-      const m = line.match(/^```kotlin\b(.*)$/);
+      const m = line.match(/^([ \t]*)```kotlin\b(.*)$/);
       if (m) {
         inBlock = true;
-        info = m[1].trim();
+        indent = m[1].length; // A fence inside a list item.
+        // MkDocs SuperFences rejects free text after the language name.
+        info = m[2].trim() || lines[i - 1]?.match(/^<!-- (notest\b.*?) -->$/)?.[1] || "";
         start = i + 2; // 1-indexed line of the first code line
         buf = [];
       }
-    } else if (line.startsWith("```")) {
+    } else if (line.trimStart().startsWith("```")) {
       inBlock = false;
-      blocks.push({ info, line: start, code: buf.join("\n"), platform });
+      blocks.push({ info, line: start, code: buf.join("\n"), platform, section });
     } else {
-      buf.push(line);
+      buf.push(line.slice(Math.min(indent, line.length - line.trimStart().length)));
     }
   }
   return blocks;
@@ -301,12 +338,14 @@ function classify(block) {
     const reason = block.info.replace(/^notest\s*/, "").trim();
     return { category: "notest", reason: reason || "(MISSING REASON)" };
   }
-  // Placeholder test ignores `//` comments: an ellipsis in prose commentary
-  // doesn't make the code un-compilable. Both ASCII `...` and U+2026 `…` count.
-  const codeOnly = block.code
-    .split("\n")
-    .map((l) => l.replace(/\/\/.*$/, ""))
-    .join("\n");
+  // Placeholder test ignores comments and strings: an ellipsis in prose commentary
+  // or in `Text("Loading…")` doesn't make the code un-compilable. One pass, so a
+  // `//` inside a string and a quote inside a comment each stay where they belong.
+  // Both ASCII `...` and U+2026 `…` count.
+  const codeOnly = block.code.replace(
+    /"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\/\*[\s\S]*?\*\/|\/\/.*/g,
+    ""
+  );
   if (codeOnly.includes("...") || codeOnly.includes("…")) {
     return { category: "ellipsis", reason: "contains ellipsis placeholder" };
   }
@@ -384,8 +423,13 @@ function stubBodylessFuns(lines) {
 // Interface listings are left alone (bodyless members are their legal form).
 function stubUninitializedProps(lines) {
   if (lines.some((l) => /^\s*(public\s+|private\s+|internal\s+)?interface\s/.test(l))) return lines;
+  let depth = 0; // of the parentheses opened on the lines above
   return lines.map((line) => {
     const { code, comment } = splitComment(line);
+    const inParameters = depth > 0;
+    depth += (code.match(/\(/g) || []).length - (code.match(/\)/g) || []).length;
+    // The last parameter of a class header, or a property that Kotlin lets wait.
+    if ((inParameters && depth === 0) || /\blateinit\b/.test(code)) return line;
     const isExtension =
       /^\s*((override|open|public|internal|protected|private|lateinit)\s+)*(val|var)\s+[\w`]+(<[^>]*>)?\.[\w`]+\s*:/.test(code);
     const isPlain =
@@ -402,59 +446,42 @@ function stubUninitializedProps(lines) {
   });
 }
 
-// The canonical composition context llms.txt itself establishes everywhere
-// ("val engine = rememberEngine()" …). Fragments routinely reference these
-// four names without re-declaring them — inject the missing ones into the
-// wrapper, in dependency order, never shadowing a declaration the fragment
-// already makes. Anything beyond this quartet stays the doc's problem: the
-// fix is a clearer snippet (or a reasoned `notest`), not more harness magic.
+// The names a fragment may use without declaring them: the loaders of every page
+// ("val engine = rememberEngine()" …), a node or a model the reader already holds,
+// and the reader's own input. The wrapper gets the missing ones, in dependency
+// order, and never shadows a declaration the fragment makes.
+//
+// Do not add a name to make a snippet pass: the reader does not have it. That list
+// once held 40 of them, and the documented code read a `viewWidth` that exists
+// nowhere, an `arSession` that no example declared as state, an `instance!!`. The
+// fix is a clearer snippet (or a reasoned `notest`).
 const CONTEXT_PRELUDE = [
   ["engine", "val engine = rememberEngine()"],
   ["modelLoader", "val modelLoader = rememberModelLoader(engine)"],
   ["materialLoader", "val materialLoader = rememberMaterialLoader(engine)"],
   ["environmentLoader", "val environmentLoader = rememberEnvironmentLoader(engine)"],
   ["node", "val node = Node(engine)"],
-  // Screen-space dimensions the AR hit-test snippets take as given.
-  ["viewWidth", "val viewWidth = 1080f"],
-  ["viewHeight", "val viewHeight = 1920f"],
-  ["xPx", "val xPx = 540f"],
-  ["yPx", "val yPx = 960f"],
-  ["deltaSeconds", "val deltaSeconds = 0.016f"],
-  // Type-pinned placeholders (TODO() is never executed — compile-only module).
-  // These are the names llms.txt's surrounding prose establishes before the
-  // fragment: the camera/model handles, a touch event, the collision system.
-  ["motionEvent", "val motionEvent: MotionEvent = TODO()"],
-  ["cameraNode", "val cameraNode: CameraNode = TODO()"],
-  ["modelNode", "val modelNode: ModelNode = TODO()"],
-  ["modelInstance", "val modelInstance: ModelInstance = TODO()"],
-  ["instance", "val instance: ModelInstance = TODO()"],
-  ["shadowMaterial", "val shadowMaterial: MaterialInstance = TODO()"],
-  ["collisionSystem", "val collisionSystem: io.github.sceneview.collision.CollisionSystem = TODO()"],
-  ["arSession", "var arSession: com.google.ar.core.Session? = null"],
-  ["session", "val session: com.google.ar.core.Session = TODO()"],
-  ["camera", "val camera: com.google.ar.core.Camera = TODO()"],
-  ["hitResult", "val hitResult: com.google.ar.core.HitResult = TODO()"],
-  ["scope", "val scope = rememberCoroutineScope()"],
-  ["frame", "val frame: com.google.ar.core.Frame = TODO()"],
-  ["view", "val view = rememberView(engine)"],
-  ["renderer", "val renderer = rememberRenderer(engine)"],
-  ["bridge", "val bridge = rememberRerunBridge()"],
-  ["trailFloats", "val trailFloats = floatArrayOf()"],
-  ["trackingQuality", "val trackingQuality = 1f"],
-  ["cameraStream", "val cameraStream: ARCameraStream = TODO()"],
-  ["cloud", "val cloud: SplatCloud = TODO()"],
-  ["depthCollider", "val depthCollider: DepthCollider = TODO()"],
-  ["file", 'val file = File("session-recording.mp4")'],
-  ["semanticTexture", "val semanticTexture: Texture = TODO()"],
-  ["blendSlider", "val blendSlider = 0.5f"],
-  ["targetTransform", "val targetTransform = Transform(position = Position(x = 1f))"],
-  ["recorder", "val recorder = rememberARRecorder()"],
-  ["occlusionAvailable", "var occlusionAvailable = true"],
+  // Type-pinned placeholders, never executed (compile-only module).
+  ["cameraNode", "val cameraNode: CameraNode = placeholder()"],
+  ["modelNode", "val modelNode: ModelNode = placeholder()"],
+  ["modelInstance", "val modelInstance: ModelInstance = placeholder()"],
   ["context", "val context = LocalContext.current"],
-  ["contentRoot", "val contentRoot = Node(engine)"],
-  // The open-topped hull of "Occluder meshes": the caller's own geometry.
-  ["hull", "val hull: io.github.sceneview.geometries.Geometry = TODO()"],
+  ["view", "val view = rememberView(engine)"],
+  // The parameter of `onSessionUpdated`.
+  ["frame", "val frame: com.google.ar.core.Frame = placeholder()"],
+  // Declared by the block just above, in the same section.
+  ["bridge", "val bridge = rememberRerunBridge()"],
+  ["recorder", "val recorder = rememberARRecorder()"],
+  ["depthCollider", "val depthCollider: DepthCollider = placeholder()"],
+  // The reader's own picture, recording and geometry.
+  ["bitmap", "val bitmap: Bitmap = placeholder()"],
+  ["file", 'val file = File("session-recording.mp4")'],
+  ["hull", "val hull: io.github.sceneview.geometries.Geometry = placeholder()"],
 ];
+
+// Not a bare `TODO()`: what follows one is dead code, where Kotlin checks neither smart casts
+// nor initialization.
+const PLACEHOLDER_FUN = "private fun <T> placeholder(): T = TODO()";
 
 function contextPrelude(bodyText) {
   const declares = (name) =>
@@ -463,41 +490,43 @@ function contextPrelude(bodyText) {
   const picked = CONTEXT_PRELUDE.filter(
     ([name]) => uses(name) && !declares(name)
   );
-  if (picked.some(([name]) => name !== "engine") && !picked.some(([n]) => n === "engine") && !declares("engine")) {
+  // Also when the fragment has its own: that one is declared after these lines.
+  if (picked.some(([name]) => name !== "engine") && !picked.some(([n]) => n === "engine")) {
     picked.unshift(CONTEXT_PRELUDE[0]);
   }
   return picked.map(([, decl]) => decl);
 }
 
-function emit(block, slug, index) {
-  const pkg = `docsnippets.${slug}.b${String(index).padStart(3, "0")}`;
+function emit(block, { slug, sharedPackage, sampleRecipe = false, ownImports = false }, index) {
+  const suffix = String(index).padStart(3, "0");
+  const pkg = sharedPackage ? `docsnippets.${slug}` : `docsnippets.${slug}.b${suffix}`;
+  // Distinct filenames also keep Kotlin's generated JVM file classes unique.
+  const filename = sharedPackage ? `Snippet${suffix}.kt` : "Snippet.kt";
   const codeLines = block.code.split("\n");
 
   // Hoist the block's own leading imports (they may appear anywhere in a
-  // fragment's first lines, before any code).
+  // fragment's first lines, before any code; comments are not code).
   const hoisted = [];
   const body = [];
-  let completeFile = false;
+  const completeFile = sampleRecipe || ownImports || COMPLETE_FILE_RE.test(block.code);
   let inHeader = true;
   for (const l of codeLines) {
     if (inHeader && /^package\s+/.test(l.trim())) {
       // Complete-file examples keep their package in the doc; generated
-      // sources use the unique per-block package above to avoid collisions.
-      completeFile = true;
+      // sources use the package above to avoid collisions across documents.
       continue;
     } else if (inHeader && /^import\s+/.test(l.trim())) {
       hoisted.push(l.trim());
     } else {
-      if (l.trim() !== "" || !inHeader) {
-        if (l.trim() !== "") inHeader = false;
-        body.push(l);
-      }
+      if (l.trim() !== "" && !/^(?:\/\/|\/\*|\*)/.test(l.trim())) inHeader = false;
+      if (l.trim() !== "" || !inHeader) body.push(l);
     }
   }
 
-  const stubbed = stubUninitializedProps(stubBodylessFuns(body));
+  // Recipes must compile as pasted, without signature stubs or a synthetic scope.
+  const stubbed = sampleRecipe ? body : stubUninitializedProps(stubBodylessFuns(body));
   const firstCode = stubbed.find((l) => l.trim() !== "" && !/^\/\//.test(l.trim()));
-  const topLevel = firstCode !== undefined && TOP_LEVEL_RE.test(firstCode.trim());
+  const topLevel = sampleRecipe || (firstCode !== undefined && TOP_LEVEL_RE.test(firstCode.trim()));
 
   // A block's own explicit import evicts a same-simple-name explicit import
   // from the preamble (two explicit imports of one simple name is an error;
@@ -530,14 +559,16 @@ function emit(block, slug, index) {
   // SceneScope/ARSceneScope — llms.txt shows them as the caller writes them
   // inside a SceneView/ARSceneView trailing lambda. Wrapping every fragment in
   // `with(arSceneScope)` reproduces that documented context (ARSceneScope
-  // extends SceneScope, so both families resolve). TODO() placeholder — this
-  // module is compile-only, nothing ever runs.
+  // extends SceneScope, so both families resolve). This module is compile-only,
+  // nothing ever runs.
   const content = topLevel
     ? stubbed.join("\n")
     : [
+        PLACEHOLDER_FUN,
+        "",
         "@Composable",
         `private fun Snippet_${slug}_${index}() {`,
-        "    val arSceneScope: ARSceneScope = TODO()",
+        "    val arSceneScope: ARSceneScope = placeholder()",
         ...prelude.map((l) => `    ${l}`),
         "    with(arSceneScope) {",
         ...stubbed.map((l) => (l === "" ? l : `        ${l}`)),
@@ -546,7 +577,7 @@ function emit(block, slug, index) {
       ].join("\n");
 
   return {
-    file: `${pkg.replace(/\./g, "/")}/Snippet.kt`,
+    file: `${pkg.replace(/\./g, "/")}/${filename}`,
     text: header.join("\n") + "\n" + content + "\n",
     wrapped: !topLevel,
   };
@@ -567,21 +598,46 @@ function main() {
   const emitted = [];
   const report = [];
 
-  for (const src of SOURCES) {
-    const text = readFileSync(join(repoRoot, src.path), "utf8");
-    const blocks = parseKotlinBlocks(text);
+  const answersIdx = args.indexOf("--answers");
+  const answersDir = answersIdx !== -1 ? resolve(args[answersIdx + 1]) : null;
+  const answers = answersDir
+    ? readdirSync(answersDir)
+        .filter((name) => name.endsWith(".md"))
+        .sort()
+        .map((name) => ({
+          slug: `mcp_${name.slice(0, -3)}`,
+          path: name,
+          dir: answersDir,
+          // A sample is pasted as a file: it has to bring its imports.
+          ownImports: /^(get_sample|generate_scene)_/.test(name),
+        }))
+    : [];
+  if (answersDir && answers.length === 0) throw new Error(`${answersDir}: no MCP answer to compile`);
+
+  for (const src of [...SOURCES, ...answers]) {
+    const text = readFileSync(join(src.dir ?? repoRoot, src.path), "utf8");
+    let blocks = parseKotlinBlocks(text);
+    if (src.sampleRecipe) {
+      const sample = blocks.find((block) => /^## Android\b/.test(block.section));
+      if (!sample?.code.trim()) {
+        throw new Error(`${src.path}: expected a Kotlin example under ## Android`);
+      }
+      blocks = blocks.filter((block) => block === sample || COMPLETE_FILE_RE.test(block.code));
+    }
+    if (src.completeFilesOnly) blocks = blocks.filter(({ code }) => COMPLETE_FILE_RE.test(code));
     const perSource = { total: blocks.length, compile: 0, notest: 0, ellipsis: 0, nonkotlin: 0, otherplatform: 0, blocks: [] };
 
     blocks.forEach((block, i) => {
       block.sourcePath = src.path;
-      const cls = classify(block);
+      // Never silently skip a sample through the doc fragment heuristics.
+      const cls = src.sampleRecipe ? { category: "compile" } : classify(block);
       perSource[cls.category]++;
       perSource.blocks.push({ index: i, line: block.line, ...cls });
       report.push(
         `${src.path}:${block.line}\t${cls.category}${cls.reason ? `\t(${cls.reason})` : ""}`
       );
       if (cls.category === "compile") {
-        emitted.push(emit(block, src.slug, i));
+        emitted.push(emit(block, src, i));
       }
       if (cls.category === "notest" && cls.reason === "(MISSING REASON)") {
         console.error(
@@ -613,7 +669,8 @@ function main() {
   for (const e of emitted) {
     const path = join(outDir, e.file);
     mkdirSync(resolve(path, ".."), { recursive: true });
-    writeFileSync(path, e.text);
+    // Two recipe paths can normalize to the same slug. Never overwrite a snippet.
+    writeFileSync(path, e.text, { flag: "wx" });
   }
   writeFileSync(join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
   console.log(

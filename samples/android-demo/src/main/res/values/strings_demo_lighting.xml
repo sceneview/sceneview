@@ -56,4 +56,8 @@
     <string name="demo_lighting_msaa">Smooth edges · geometry</string>
     <string name="demo_lighting_fxaa">Smooth edges · image</string>
     <string name="demo_lighting_dithering">Dithering</string>
+    <string name="demo_environment_studio">Studio</string>
+    <string name="demo_environment_interior">Interior</string>
+    <string name="demo_environment_sunset">Sunset</string>
+    <string name="demo_environment_night">Night</string>
 </resources>

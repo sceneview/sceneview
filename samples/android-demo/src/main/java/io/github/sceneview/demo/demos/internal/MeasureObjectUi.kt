@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos.internal
 
+import java.util.Locale
 import androidx.compose.ui.res.stringResource
 import io.github.sceneview.demo.R
 import androidx.compose.foundation.layout.Arrangement
@@ -40,8 +41,16 @@ internal fun objectMeasureNumber(value: ObjectMeasureValue?): String = value?.le
     BigDecimal.valueOf(it.millimeters).setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
 } ?: "—"
 
-internal fun objectMeasureChip(axis: ObjectDimension, value: ObjectMeasureValue?): String =
-    "${axis.symbol}: ${objectMeasureNumber(value)}" + if (value != null) " mm" else ""
+private fun objectLength(value: ObjectMeasureValue?, units: MeasureUnitSystem, locale: Locale): String =
+    value?.let { formatMeasureLength((it.millimeters / 1000).toFloat(), units, locale, millimeterPrecision = true) } ?: "—"
+
+internal fun objectMeasureChip(axis: ObjectDimension, value: ObjectMeasureValue?, units: MeasureUnitSystem, locale: Locale): String =
+    "${axis.symbol}: ${objectLength(value, units, locale)}"
+
+internal fun objectInputMillimeters(input: String, units: MeasureUnitSystem): Double? {
+    val number = parseObjectMillimeters(input) ?: return null
+    return if (units == MeasureUnitSystem.Imperial) (number * MILLIMETERS_PER_INCH).takeIf { it.isFinite() } else number
+}
 
 internal fun objectMeasureStatus(strings: io.github.sceneview.demo.common.DemoStrings, axis: ObjectDimension, value: ObjectMeasureValue): String =
     strings.get(when (value.provenance) {
@@ -49,8 +58,7 @@ internal fun objectMeasureStatus(strings: io.github.sceneview.demo.common.DemoSt
         ObjectMeasureProvenance.Measured -> R.string.object_dimension_measured
     }, axis.label(strings))
 
-internal fun objectMeasureInputError(input: String, edited: Boolean): Boolean =
-    edited && parseObjectMillimeters(input) == null
+internal fun objectMeasureInputError(parsed: Double?, edited: Boolean): Boolean = edited && parsed == null
 
 @Composable
 internal fun <P> MeasureObjectCard(
@@ -58,8 +66,10 @@ internal fun <P> MeasureObjectCard(
     depthSupported: Boolean,
     message: String?,
     onChange: (ObjectMeasure<P>) -> Unit,
+    units: MeasureUnitSystem,
 ) {
     val strings = io.github.sceneview.demo.common.demoStrings()
+    val locale = strings.locale
     var editing by remember { mutableStateOf<ObjectDimension?>(null) }
     val maxCardHeight = if (measure.stage == ObjectMeasureStage.Review) 280.dp else
         (LocalConfiguration.current.screenHeightDp / 2 - 120).coerceIn(96, 280).dp
@@ -84,7 +94,8 @@ internal fun <P> MeasureObjectCard(
             message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             when (measure.stage) {
                 ObjectMeasureStage.Prepare -> {
-                    Text(stringResource(R.string.ui_hold_the_phone_50_60_cm_from_the_object_and_move_slightly_sideway))
+                    Text(stringResource(R.string.object_measure_distance_hint,
+                        formatMeasureLength(0.5f, units, locale), formatMeasureLength(0.6f, units, locale)))
                     Text(stringResource(R.string.ui_aim_at_two_ends_of_each_dimension_on_the_object_change_your_viewp), style = MaterialTheme.typography.bodySmall)
                     if (!depthSupported) Text(stringResource(R.string.ui_depth_is_not_available_yet_you_can_enter_dimensions_manually), style = MaterialTheme.typography.bodySmall)
                 }
@@ -92,7 +103,7 @@ internal fun <P> MeasureObjectCard(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         ObjectDimension.entries.forEach { axis ->
                             TextButton(onClick = { onChange(measure.select(axis)) }, modifier = Modifier.weight(1f)) {
-                                Text(objectMeasureChip(axis, measure.dimension(axis).value))
+                                Text(objectMeasureChip(axis, measure.dimension(axis).value, units, locale))
                             }
                         }
                     }
@@ -105,19 +116,25 @@ internal fun <P> MeasureObjectCard(
                     Row {
                         TextButton(onClick = { onChange(measure.undo()) }, enabled = dimension.endpoints.isNotEmpty() || dimension.value != null) { Text(stringResource(R.string.demo_ar_measure_action_undo)) }
                         TextButton(onClick = { onChange(measure.repeat(measure.selected)) }) { Text(stringResource(R.string.ui_repeat)) }
-                        TextButton(onClick = { editing = measure.selected }) { Text(stringResource(R.string.ui_edit_mm)) }
+                        TextButton(onClick = { editing = measure.selected }) { Text(stringResource(R.string.object_edit)) }
                     }
                 }
                 ObjectMeasureStage.Review -> {
                     Text(
-                        ObjectDimension.entries.joinToString(" × ") { objectMeasureNumber(measure.dimension(it).value) } + " mm",
+                        ObjectDimension.entries.joinToString(" × ") { objectLength(measure.dimension(it).value, units, locale) },
                         style = MaterialTheme.typography.titleLarge,
                     )
                     ObjectDimension.entries.forEach { axis ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             val value = measure.dimension(axis).value
                             TextButton(onClick = { editing = axis }, modifier = Modifier.weight(1f)) {
-                                Text(stringResource(R.string.ui_1_s_2_s_mm , axis.label(strings), objectMeasureNumber(value)) + if (value?.provenance == ObjectMeasureProvenance.Manual) stringResource(R.string.ui_manual) else "", color = MaterialTheme.colorScheme.onSurface)
+                                val label = stringResource(
+                                    R.string.object_dimension_value, axis.label(strings), objectLength(value, units, locale),
+                                )
+                                val suffix = if (value?.provenance == ObjectMeasureProvenance.Manual) {
+                                    stringResource(R.string.ui_manual)
+                                } else ""
+                                Text(label + suffix, color = MaterialTheme.colorScheme.onSurface)
                             }
                             TextButton(onClick = { onChange(measure.repeat(axis)) }) { Text(stringResource(R.string.ui_repeat)) }
                         }
@@ -127,27 +144,57 @@ internal fun <P> MeasureObjectCard(
         }
     }
     editing?.let { axis ->
-        var input by remember(axis) { mutableStateOf(measure.dimension(axis).value?.let { objectMeasureNumber(it) }.orEmpty()) }
-        var edited by remember(axis) { mutableStateOf(false) }
-        val parsed = parseObjectMillimeters(input)
-        val inputError = objectMeasureInputError(input, edited)
+        val editor = remember(axis, units, locale) {
+            ObjectMeasureEditor(measure.dimension(axis).value, units, locale)
+        }
         AlertDialog(
             onDismissRequest = { editing = null },
-            title = { Text(stringResource(R.string.ui_1_s_in_millimeters , axis.label(strings))) },
-            text = {
-                OutlinedTextField(
-                    value = input, onValueChange = { input = it; edited = true }, singleLine = true,
-                    label = { Text(stringResource(R.string.ui_millimeters)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    isError = inputError,
-                    supportingText = { Text(if (inputError) stringResource(R.string.ui_enter_a_number_above_0) else stringResource(R.string.ui_saved_as_manual)) },
+            title = { Text(axis.label(strings)) },
+            text = { editor.Field() },
+            confirmButton = {
+                editor.SaveButton(
+                    onCorrect = { onChange(measure.correct(axis, it)) },
+                    onDismiss = { editing = null },
                 )
             },
-            confirmButton = { TextButton(enabled = parsed != null, onClick = {
-                parsed?.let { onChange(measure.correct(axis, it)) }
-                editing = null
-            }) { Text(stringResource(R.string.scan_result_rename_save)) } },
             dismissButton = { TextButton(onClick = { editing = null }) { Text(stringResource(R.string.hd_pack_dialog_cancel)) } },
         )
+    }
+}
+
+/** One edit session. Returning to the initial text preserves the exact value and its provenance. */
+internal class ObjectMeasureEditor(
+    private val original: ObjectMeasureValue?,
+    private val units: MeasureUnitSystem,
+    locale: Locale,
+) {
+    private val initial = original?.let { objectLength(it, units, locale).substringBeforeLast(' ') }.orEmpty()
+    private var input by mutableStateOf(initial)
+    private val edited get() = input != initial
+    private val parsed get() = if (edited) objectInputMillimeters(input, units) else original?.millimeters
+
+    @Composable
+    fun Field() {
+        val inputError = objectMeasureInputError(parsed, edited)
+        val imperial = units == MeasureUnitSystem.Imperial
+        OutlinedTextField(
+            value = input, onValueChange = { input = it }, singleLine = true,
+            label = { Text(stringResource(if (imperial) R.string.object_inches else R.string.ui_millimeters)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            isError = inputError,
+            supportingText = {
+                if (inputError) Text(stringResource(R.string.ui_enter_a_number_above_0))
+                else if (edited) Text(stringResource(R.string.ui_saved_as_manual))
+            },
+        )
+    }
+
+    @Composable
+    fun SaveButton(onCorrect: (Double) -> Unit, onDismiss: () -> Unit) {
+        TextButton(enabled = parsed != null, onClick = {
+            if (edited) parsed?.let(onCorrect)
+            onDismiss()
+        }) { Text(stringResource(R.string.scan_result_rename_save)) }
     }
 }
 

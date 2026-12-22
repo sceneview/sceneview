@@ -6,6 +6,19 @@ const read = file => fs.readFileSync(file, 'utf8');
 // CI runs this file; the docs sidebar sponsors slot has its own (sponsors.json, partial, script).
 require('./test-sponsors-slot.cjs');
 
+test('AI discovery links distinguish the index from the full API reference', () => {
+  const pages = fs.readdirSync('website-static', {recursive: true})
+    .filter(file => file.endsWith('.html')).map(file => 'website-static/' + file);
+  for (const file of ['docs/overrides/main.html', ...pages]) {
+    const head = read(file).split('</head>')[0];
+    if (file.startsWith('website-static/') && !head.includes('rel="llms')) continue;
+    assert.match(head, /<link rel="llms" href="\/llms\.txt"[^>]*title="[^"]*Index"/i, file);
+    assert.match(head, /<link rel="llms-full" href="\/llms-full\.txt"[^>]*title="[^"]*Full API Reference"/i, file);
+  }
+  assert.ok(read('docs/docs/llms-full.txt').includes('[Full API reference](https://sceneview.dev/llms-full.txt)'));
+  assert.ok(read('llms.txt').includes('[API index](https://sceneview.dev/llms.txt)'));
+});
+
 test('documentation cannot instantiate the GitHub stats widget or copy stale chrome', () => {
   const source = read('docs/overrides/partials/source.html');
   assert.doesNotMatch(source, /data-md-component="source"/);
@@ -235,9 +248,14 @@ test('/open/ names each demo as the Android app titles the card it opens', () =>
   });
   walk(`${app}/java`);
   const router = read(`${app}/java/io/github/sceneview/demo/DeepLinkRouter.kt`);
-  const aliases = Object.fromEntries([...router.split('val DEMO_ID_ALIASES')[1].split(')\n')[0].matchAll(/"([^"]+)"\s+to\s+"([^"]+)"/g)].map(m => [m[1], m[2]]));
+  const aliasEntries = name => {
+    const body = router.split(`val ${name}:`)[1].split(/^\s*\)/m)[0];
+    return [...body.matchAll(/^\s*"([^"]+)"\s+to\s+"([^"]+)"/gm)].map(m => [m[1], m[2]]);
+  };
+  const aliases = Object.fromEntries([...aliasEntries('DEMO_ID_ALIASES'), ...aliasEntries('MATERIALS_REDIRECTS')]);
   const titles = Object.fromEntries([...read('website-static/open/index.html').split('const DEMO_TITLES = {')[1].split('};')[0].matchAll(/'([^']+)':\s*'([^']*)'/g)].map(m => [m[1], m[2]]));
   assert.ok(Object.keys(live).length > 20 && Object.keys(titles).length > 20);
+  assert.equal(titles.materials, 'Model Viewer', 'keep the legacy ?demo=materials link');
   for (const [id, title] of Object.entries(titles)) assert.equal(title, live[aliases[id] || id], id);
 });
 
@@ -401,7 +419,7 @@ test('documentation claims match their evidence', () => {
     for (const pattern of unproven) if (pattern.test(source)) hits.push(`${file}: ${pattern}`);
   }
   assert.deepEqual(hits, []);
-  // The root llms.txt (served as /llms.txt): no promise without a date, no unmeasured figure, no Apple pitch after end of life.
+  // The root llms.txt (served as /llms-full.txt): no promise without a date, no unmeasured figure, no Apple pitch after end of life.
   assert.doesNotMatch(read('llms.txt'), /coming soon|Cold start\*\*: ~|\+3\.2MB|~25MB empty|Bloom ~1ms|adds ~0\.5ms|iOS via SwiftUI|archived Sceneform in 2021|Platform matrix: \*\*iOS\*\* —/i);
   assert.doesNotMatch(read('docs/docs/llms-full.txt'), /\*\*45 demos\*\*|six catalogue sections/);
   // nodes.md covers the most-used composables, not all of them: its title and intro must say so.
@@ -505,9 +523,11 @@ test('public prose is written in American English', () => {
     if (['changelog.md', 'contributing.md'].includes(file.split('/').pop()) || /credits/i.test(file)) return;
     for (const word of words(markdown(read(file)))) hits.push(`${file}: ${word}`);
   });
-  // CONTRIBUTING.md and llms.txt are US English too, but they join this check only once ci.yml's
-  // website-coherence filter lists them: docs.yml already runs this test on them before each deploy,
-  // so a pull request that ci.yml never checked would otherwise block the deploy after merge.
+  // Published as /docs/contributing/ and /llms.txt; ci.yml's website-coherence filter lists both,
+  // so a pull request that changes them is checked before docs.yml runs this test at deploy.
+  for (const file of ['CONTRIBUTING.md', 'llms.txt']) {
+    for (const word of words(markdown(read(file)))) hits.push(`${file}: ${word}`);
+  }
   assert.deepEqual(hits, [], 'US spelling: color, behavior, center, meter, gray, catalog, license (noun), canceled, -ize, apartment, elevator, car trunk');
 });
 

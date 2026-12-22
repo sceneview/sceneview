@@ -132,7 +132,7 @@ object DemoCategory {
     /** Models & cameras — view, navigate, select and animate. */
     const val VIEW_3D = "View 3D"
 
-    /** Materials & scenes — geometry, materials, light, panels and sound. */
+    /** Scenes covering geometry, lighting, panels, and sound. */
     const val CREATE = "Create & Record"
 
     /** Play & feel — interactive worlds, physical play and drawing. */

@@ -36,7 +36,7 @@ class TypographyCoherenceTest {
             "fontSize = labelsFontSize" to "Material caption textures use a theme-derived pixel size.",
         ),
         "${packagePath}demos/SpatialAnswerDemo.kt" to mapOf(
-            "fontSize = 84f" to "World-space dimension label texture at a fixed pixel resolution.",
+            "fontSize = labelFontSize" to "World-space dimension label texture sized to fit longer readings.",
         ),
         "${packagePath}demos/TwoDInThreeDDemo.kt" to mapOf(
             "fontSize = MaterialTheme.typography.headlineLarge.fontSize.value" to

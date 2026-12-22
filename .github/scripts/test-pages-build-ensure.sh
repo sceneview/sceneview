@@ -139,6 +139,19 @@ retry_case plugin-existing-info-and-spaces-preserved 0 2 'echo x >> "$RUNS"; [ "
 retry_case plugin-miss-always 1 3 'echo x >> "$RUNS"; '"$PLUGIN_MISS"'; exit 1'
 retry_case plugin-miss-after-a-task-not-retried 1 1 'echo x >> "$RUNS"; echo "> Task :sceneview:compileDebugKotlin FAILED"; '"$PLUGIN_MISS"'; exit 1'
 retry_case 429-with-compiler-error-not-retried 1 1 'echo x >> "$RUNS"; [ "$(wc -l < "$RUNS")" -ge 2 ] && exit 0; echo "e: file:///x/A.kt:3:1 Unresolved reference: foo"; echo "> Received status code 429 from server: Too Many Requests"; echo "FAILURE: Build completed with 2 failures."; exit 1'
+# Lines of the Flutter job of 2026-12-17 (run 50121763504): Robolectric's own download failed.
+ROBOLECTRIC_FETCH='printf "%s\n" "PlatformViewOwnersTest > classMethod FAILED" "    java.lang.AssertionError at MavenArtifactFetcher.java:129" "        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:292" "            Caused by: java.io.IOException at HttpURLConnection.java:2059" "> Task :flutter_sceneview:testDebugUnitTest FAILED"'
+ROBOLECTRIC_TIMEOUT="${ROBOLECTRIC_FETCH/java.io.IOException at HttpURLConnection.java:2059/java.net.SocketTimeoutException at NioSocketImpl.java:278}"
+REAL_FAILURE='printf "%s\n" "OtherTest > assertion FAILED" "    java.lang.AssertionError at OtherTest.java:10"'
+retry_case robolectric-fetch-then-ok 0 2 'echo x >> "$RUNS"; [ "$(wc -l < "$RUNS")" -ge 2 ] && exit 0; '"$ROBOLECTRIC_FETCH"'; exit 1'
+retry_case robolectric-timeout-then-ok 0 2 'echo x >> "$RUNS"; [ "$(wc -l < "$RUNS")" -ge 2 ] && exit 0; '"$ROBOLECTRIC_TIMEOUT"'; exit 1'
+retry_case robolectric-fetch-always 1 3 'echo x >> "$RUNS"; '"$ROBOLECTRIC_FETCH"'; exit 1'
+retry_case robolectric-fetcher-without-network-not-retried 1 1 'echo x >> "$RUNS"; printf "%s\n" "PlatformViewOwnersTest > classMethod FAILED" "    java.lang.AssertionError at MavenArtifactFetcher.java:129"; exit 1'
+retry_case test-own-io-error-not-retried 1 1 'echo x >> "$RUNS"; printf "%s\n" "OtherTest > readsFile FAILED" "    java.lang.AssertionError at OtherTest.java:10" "        Caused by: java.io.IOException at HttpURLConnection.java:2059"; exit 1'
+retry_case robolectric-then-real-failure-not-retried 1 1 'echo x >> "$RUNS"; '"$ROBOLECTRIC_FETCH"'; '"$REAL_FAILURE"'; exit 1'
+retry_case real-failure-then-robolectric-not-retried 1 1 'echo x >> "$RUNS"; '"$REAL_FAILURE"'; '"$ROBOLECTRIC_FETCH"'; exit 1'
+retry_case robolectric-with-compiler-error-not-retried 1 1 'echo x >> "$RUNS"; '"$ROBOLECTRIC_FETCH"'; echo "e: file:///x/A.kt:3:1 Unresolved reference: foo"; exit 1'
+retry_case real-failure-with-429-not-retried 1 1 'echo x >> "$RUNS"; '"$REAL_FAILURE"'; echo "> Received status code 429 from server: Too Many Requests"; exit 1'
 LOGF="$WORK/last.log"
 RETRY_429_LOG="$LOGF" retry_case log-keeps-last-run 0 2 'echo x >> "$RUNS"; n=$(wc -l < "$RUNS" | tr -d " "); echo "run $n"; [ "$n" -ge 2 ] && exit 0; echo "Received status code 429"; exit 1'
 if [ "$(cat "$LOGF")" = "run 2" ]; then pass=$((pass + 1)); echo "ok   retry log holds only the last run"

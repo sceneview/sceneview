@@ -7,22 +7,7 @@ import io.github.sceneview.demo.telemetry.logSampleInteraction
 import io.github.sceneview.demo.telemetry.logSampleModeChange
 import android.os.SystemClock
 import android.util.Log
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.outlined.CenterFocusWeak
-import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -35,8 +20,10 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -52,10 +39,9 @@ import dev.romainguy.kotlin.math.Quaternion
 import io.github.sceneview.FrameRatePolicy
 import io.github.sceneview.SceneView
 import io.github.sceneview.demo.DemoPreviewPlaceholder
-import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
-import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.demos.internal.CosmosCaptionFrames
 import io.github.sceneview.demo.demos.internal.CosmosChrome
 import io.github.sceneview.demo.demos.internal.CosmosFlight
 import io.github.sceneview.demo.demos.internal.CosmosFocus
@@ -64,6 +50,7 @@ import io.github.sceneview.demo.demos.internal.CosmosMeshes
 import io.github.sceneview.demo.demos.internal.CosmosRig
 import io.github.sceneview.demo.demos.internal.CosmosScene
 import io.github.sceneview.demo.demos.internal.CosmosSpacetime
+import io.github.sceneview.demo.demos.internal.CosmosStop
 import io.github.sceneview.demo.demos.internal.CosmosSystem
 import io.github.sceneview.demo.demos.internal.CosmosVoyage
 import io.github.sceneview.demo.demos.internal.CosmosVoyageCamera
@@ -73,9 +60,11 @@ import io.github.sceneview.demo.demos.internal.RIBBON_STRIDE
 import io.github.sceneview.demo.demos.internal.SpacetimeField
 import io.github.sceneview.demo.demos.internal.SpacetimeTransition
 import io.github.sceneview.demo.demos.internal.VoyageExit
+import io.github.sceneview.demo.demos.internal.VoyageShot
 import io.github.sceneview.demo.demos.internal.VoyageState
 import io.github.sceneview.demo.demos.internal.bindHorizon
 import io.github.sceneview.demo.demos.internal.orbitPose
+import io.github.sceneview.demo.demos.internal.shouldBuildSheet
 import io.github.sceneview.demo.demos.internal.stagedSheet
 import io.github.sceneview.demo.demos.internal.uploadSheet
 import io.github.sceneview.demo.initialDemoMode
@@ -95,8 +84,8 @@ import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.safeDestroyIndexBuffer
 import io.github.sceneview.safeDestroyVertexBuffer
-import io.github.sceneview.sample.ui.LabeledSlider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -106,7 +95,7 @@ import kotlin.math.sqrt
 import com.google.android.filament.Box as FilamentBox
 
 /** One detonation of the burst, start to afterglow, in seconds. */
-private const val BURST_PERIOD_SECONDS = 5.5f
+internal const val BURST_PERIOD_SECONDS = 5.5f
 
 /** How long a scene takes to fade in after a switch, in seconds. */
 private const val REVEAL_SECONDS = 0.9f
@@ -163,32 +152,29 @@ private const val ONE_FRAME_SECONDS = 1f / 60f
  * a pose each frame with a Catmull-Rom spline, a look-ahead aim and a little handheld sway. Any
  * touch in the scene hands the camera back, eased; after [VoyageState.IDLE_RESUME_SECONDS]
  * untouched the voyage jumps on to the next scene. A scene picked in the scene switch is shown
- * still for [VoyageState.AUTO_START_SECONDS], then the voyage takes off from it. Only the dock's
- * Autoplay or the Voyage toggle stops it for good; either starts it again.
+ * still for [VoyageState.AUTO_START_SECONDS], then the voyage takes off from it. The dock's
+ * Autoplay button can cancel either pending restart.
  */
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 fun CosmosDemo(onBack: () -> Unit) {
-    val captionStrings = io.github.sceneview.demo.common.demoStrings()
     if (LocalInspectionMode.current) {
         DemoPreviewPlaceholder(title = stringResource(R.string.demo_cosmos_title), onBack = onBack)
         return
     }
 
-    // The Star scene's view: Starlight (false) or Spacetime (true), switched by the pill over the
-    // dock. `?tab=spacetime` opens straight on it, the voyage stopped.
-    var spacetime by remember { mutableStateOf(initialDemoMode(listOf(false, true), false)) }
-    var scene by remember { mutableStateOf(if (spacetime) CosmosScene.Star else CosmosScene.Galaxy) }
-    // The voyage is on unless the user stopped it; `voyage` holds where it is in the render loop.
-    var voyageOn by remember { mutableStateOf(!DemoSettings.qaMode && !spacetime) }
-    val voyage = remember { VoyageState(playing = !DemoSettings.qaMode && !spacetime) }
+    val state = rememberCosmosSceneState()
+    var spacetime by state.spacetime
+    var scene by state.scene
+    val voyage = state.voyage
     val voyageCamera = remember { CosmosVoyageCamera() }
     // The caption of the shot on screen while the voyage plays, null while the user has the camera.
-    var voyageCaption by remember { mutableStateOf<String?>(null) }
+    var voyageCaption by remember { mutableStateOf<Int?>(null) }
     var animating by remember { mutableStateOf(true) }
     var timeScale by remember { mutableStateOf(CosmosTimeScale.Normal) }
     var bloom by remember { mutableFloatStateOf(DEFAULT_BLOOM) }
     val motionEnabled = LocalMotionEnabled.current
+    val motionAvailable = CosmosChrome.motionAvailable(motionEnabled, DemoSettings.qaMode)
 
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
@@ -281,13 +267,13 @@ fun CosmosDemo(onBack: () -> Unit) {
     }
     LaunchedEffect(engine, scene) {
         // The selected scene first, then the others in the background so a switch is instant.
-        // The first galaxy layer goes ahead of everything: it is what a user sees first.
-        if (galaxyLayers.isEmpty()) {
-            val first = withContext(Dispatchers.Default) { CosmosMeshes.galaxyLayer(0).staged() }
-            galaxyLayers += first.upload(engine)
-        }
         val order = listOf(scene) + CosmosScene.entries.filter { it != scene }
         for (target in order) {
+            // Build the first galaxy layer before its dust, but never ahead of a Star launch.
+            if (target == CosmosScene.Galaxy && galaxyLayers.isEmpty()) {
+                val first = withContext(Dispatchers.Default) { CosmosMeshes.galaxyLayer(0).staged() }
+                galaxyLayers += first.upload(engine)
+            }
             if (!meshes.containsKey(target)) {
                 val staged = withContext(Dispatchers.Default) { buildScene(target) }
                 meshes[target] = staged.mapValues { (_, mesh) -> mesh.upload(engine) }.let(::SceneMeshes)
@@ -318,21 +304,25 @@ fun CosmosDemo(onBack: () -> Unit) {
         val mesh = warpStreaks
         onDispose { mesh?.destroy(engine) }
     }
-    // The sheet's grid (40 k vertices) and its horizon map (the key light's visibility over the
-    // star's hollow, 512² texels) are built the first time the Star scene is on screen, off the
-    // main thread, and kept: the star and the light never move in Spacetime.
-    val sheetWanted = scene == CosmosScene.Star
-    val sheetMesh by produceState<GpuSheet?>(null, engine, sheetWanted) {
-        if (value == null && sheetWanted) {
-            val started = SystemClock.elapsedRealtime()
-            val staged = withContext(Dispatchers.Default) { CosmosSpacetime.grid().stagedSheet() }
-            value = staged.uploadSheet(engine)
-            Log.i(TAG, "spacetime sheet built in ${SystemClock.elapsedRealtime() - started} ms")
-        }
+    val firstFrame = rememberFirstFrameState(engine)
+    // The grid and horizon map are static. A scene switch must not cancel an in-flight bake
+    // just as Gravity needs it, so observe the start condition once per engine.
+    var sheetMesh by remember(engine) { mutableStateOf<GpuSheet?>(null) }
+    LaunchedEffect(engine) {
+        snapshotFlow {
+            shouldBuildSheet(
+                scene = scene,
+                openingRendered = firstFrame.rendered.value,
+                galaxyLayerCount = galaxyLayers.size,
+            )
+        }.first { it }
+        val started = SystemClock.elapsedRealtime()
+        val staged = withContext(Dispatchers.Default) { CosmosSpacetime.grid().stagedSheet() }
+        sheetMesh = staged.uploadSheet(engine)
+        Log.i(TAG, "spacetime sheet built in ${SystemClock.elapsedRealtime() - started} ms")
     }
-    DisposableEffect(engine, sheetMesh) {
-        val sheet = sheetMesh
-        onDispose { sheet?.destroy(engine) }
+    DisposableEffect(engine) {
+        onDispose { sheetMesh?.destroy(engine) }
     }
     // The sheet's material samples the horizon map. The binding runs when the composition that
     // first holds both is applied, before the next frame renders the sheet, and once per pair.
@@ -342,27 +332,23 @@ fun CosmosDemo(onBack: () -> Unit) {
         onDispose { }
     }
 
-    val clock = remember { CosmosClock() }
     // The Star scene's camera: what it looks at, and the eased flight between two looks.
-    var focus by remember { mutableStateOf(CosmosFocus.System) }
+    var focus by remember(scene) { mutableStateOf(CosmosFocus.System) }
     // One rig per render loop: the orbit and camera maths reuse its buffers, frame after frame.
     val rig = remember { CosmosRig() }
     val flight = remember { CosmosFlight(rig) }
-    val planetNode = remember { arrayOfNulls<NodeImpl>(1) }
+    val clock = remember { CosmosClock(flight, voyage) }
+    // Drop references to disposed nodes on scene changes. Star and Gravity share theirs.
+    val planetNode = remember(scene) { arrayOfNulls<NodeImpl>(1) }
     val streakNode = remember { arrayOfNulls<NodeImpl>(1) }
     val freePose = remember { FloatArray(CosmosSystem.POSE_FLOATS) }
     val orbitScratch = remember { FloatArray(ORBIT_SCRATCH_FLOATS) }
     val dragDegreesPerPx = with(LocalDensity.current) { DRAG_DEGREES_PER_DP / 1.dp.toPx() }
-    val orbitNode = remember { arrayOfNulls<NodeImpl>(1) }
+    val orbitNode = remember(scene) { arrayOfNulls<NodeImpl>(1) }
     val minTapRadiusPx = with(LocalDensity.current) { SceneViewTokens.Space.xl.toPx() }
-    LaunchedEffect(scene) {
-        focus = CosmosFocus.System
-        flight.reset()
-    }
     val ignition = remember { CosmosIgnition() }
-    val galaxyNode = remember { arrayOfNulls<NodeImpl>(1) }
-    val starNode = remember { arrayOfNulls<NodeImpl>(1) }
-    val firstFrame = rememberFirstFrameState(engine)
+    val galaxyNode = remember(scene) { arrayOfNulls<NodeImpl>(1) }
+    val starNode = remember(scene) { arrayOfNulls<NodeImpl>(1) }
     val galaxyShown = remember { booleanArrayOf(false) }
     // Spacetime: where the entry sequence is, the sheet at this frame, the camera's turn (yaw,
     // elevation) and the nodes the sequence shows and hides.
@@ -372,140 +358,109 @@ fun CosmosDemo(onBack: () -> Unit) {
     val spacetimePose = remember { FloatArray(CosmosSystem.POSE_FLOATS) }
     val basePose = remember { FloatArray(CosmosSystem.POSE_FLOATS) }
     val fabricFrame = remember { FabricFrame() }
-    val sheetNode = remember { arrayOfNulls<NodeImpl>(1) }
-    val fabricNodes = remember { arrayOfNulls<NodeImpl>(FABRIC_WORLDS.size) }
-    val haloNode = remember { arrayOfNulls<NodeImpl>(1) }
-    val prominenceNode = remember { arrayOfNulls<NodeImpl>(1) }
+    val sheetNode = remember(scene) { arrayOfNulls<NodeImpl>(1) }
+    val fabricNodes = remember(scene) { arrayOfNulls<NodeImpl>(FABRIC_WORLDS.size) }
+    val haloNode = remember(scene) { arrayOfNulls<NodeImpl>(1) }
+    val prominenceNode = remember(scene) { arrayOfNulls<NodeImpl>(1) }
     val starFieldNode = remember { arrayOfNulls<NodeImpl>(1) }
     val appliedBloom = remember { floatArrayOf(-1f) }
 
+    val requested = state.requested
     val telemetrySampleId = LocalSampleId.current
     val showSpacetime: (Boolean) -> Unit = { on ->
         if (on != spacetime) {
             spacetime = on
             logSampleModeChange(telemetrySampleId, COSMOS_MODES[if (on) 1 else 0])
             // The camera's turn is kept on the way back, so the return flight leaves from the
-            // pose on screen; it is reset once the sequence is back at Starlight (onFrame).
+            // pose on screen; it is reset once the sequence is back at Starlight.
             if (on) {
                 // Spacetime holds the camera still: the voyage stops (a pick would restart it),
                 // the free camera lets go of any drag or close-up, and it all eases from the
                 // pose on screen while the sheet comes in.
-                voyageOn = false
                 voyage.stop(flight)
-                voyage.resetDrag()
-                flight.start()
-                focus = CosmosFocus.System
+                if (requested.scene == CosmosScene.Star) {
+                    voyage.resetDrag()
+                    flight.start()
+                    focus = CosmosFocus.System
+                }
             }
         }
     }
-    val spacetimeLegend = stringResource(R.string.demo_cosmos_spacetime_legend)
-    // Opened on Spacetime (`?tab=spacetime`), the cover and "Scene ready" also wait for the
-    // sheet, built off the main thread: lifted earlier they would show an empty frame. The render
-    // loop also counts only the frames that draw the opening picture (see the end of onFrame).
-    val openedOnSpacetime = remember { spacetime }
-    firstFrame.holdUntil(landed = !openedOnSpacetime || (sheetMesh != null && fabric != null))
-    val coverLifted = remember(firstFrame, fabric) {
-        derivedStateOf { firstFrame.rendered.value && (!openedOnSpacetime || (sheetMesh != null && fabric != null)) }
+    // A restored Star needs the same opening meshes as a fresh link.
+    val openingLoaded = state.opening.openingReady(
+        current = scene,
+        starReady = meshes[CosmosScene.Star] != null,
+        sheetReady = sheetMesh != null && fabric != null,
+    )
+    firstFrame.holdUntil(landed = openingLoaded)
+    val coverLifted = remember(firstFrame, openingLoaded) {
+        derivedStateOf { openingLoaded && firstFrame.rendered.value }
     }
-    DemoScaffold(
-        title = stringResource(R.string.demo_cosmos_title),
+    val captionFrames = rememberCosmosCaptionFrames(requested, engine)
+    val status = CosmosChrome.caption(requested, captionFrames.presented, voyageCaption, focus)
+    CosmosScaffold(
+        selected = requested,
+        caption = status,
+        autoplayEnabled = voyage.autoplayEnabled,
+        voyagePlaying = voyage.playing,
+        animating = animating,
+        timeScale = timeScale,
+        bloom = bloom,
         onBack = onBack,
-        firstFrameRendered = coverLifted,
-        loadingLabel = stringResource(R.string.demo_cosmos_loading),
-        recorder = recorder,
-        peekHeader = CosmosChrome.status(scene, voyageCaption, spacetime, focus, spacetimeLegend),
-        onResetSettings = {
+        onAutoplayPause = { voyage.stop(flight) },
+        onAutoplayPlay = {
+            if (!motionAvailable) return@CosmosScaffold
+            // The voyage goes back to Starlight before it moves on.
             showSpacetime(false)
-            voyageOn = true
+            animating = true
             voyage.resumeNow()
+        },
+        onCycleSpeed = { if (motionAvailable) timeScale = timeScale.next },
+        onRecenter = {
+            flight.start()
+            voyage.resetDrag()
+            spacetimeView[0] = 0f
+            spacetimeView[1] = CosmosSpacetime.ELEVATION_DEGREES
+            if (focus != CosmosFocus.System) {
+                focus = CosmosFocus.System
+            }
+        },
+        onPick = { picked ->
+            if (CosmosChrome.pickChangesScene(picked.scene, scene)) {
+                // Another scene leaves Spacetime.
+                showSpacetime(false)
+                // The scene picked is shown still; a few seconds of calm and the voyage
+                // goes on.
+                voyage.pick(flight)
+                scene = picked.scene
+                // `galaxy` | `star` | `burst` | `flow` — the taxonomy shared with iOS.
+                logSampleInteraction(telemetrySampleId, picked.scene.name.lowercase())
+            }
+            // Star and Spacetime are the same scene: only the view changes.
+            showSpacetime(picked.spacetime)
+        },
+        onBloomChange = { bloom = it },
+        onAnimatingChange = { if (motionAvailable) animating = it },
+        onResetSettings = {
+            if (motionAvailable) {
+                showSpacetime(false)
+                voyage.resumeNow()
+            }
             animating = true
             timeScale = CosmosTimeScale.Normal
             bloom = DEFAULT_BLOOM
         },
-        // The dock holds Autoplay, Time Warp, Recenter, and Settings.
-        dock = listOf(
-            if (CosmosChrome.autoplayPlaying(voyageOn, voyageCaption)) {
-                DockItem(
-                    icon = Icons.Filled.Pause,
-                    label = stringResource(R.string.demo_cosmos_autoplay_pause),
-                    onClick = {
-                        voyageOn = false
-                        voyage.stop(flight)
-                    },
-                    selected = true,
-                    caption = stringResource(R.string.demo_cosmos_autoplay),
-                )
-            } else {
-                DockItem(
-                    icon = Icons.Filled.PlayArrow,
-                    label = stringResource(R.string.demo_cosmos_autoplay_play),
-                    onClick = {
-                        // The voyage goes back to Starlight before it moves on.
-                        showSpacetime(false)
-                        voyageOn = true
-                        animating = true
-                        voyage.resumeNow()
-                    },
-                    caption = stringResource(R.string.demo_cosmos_autoplay),
-                )
-            },
-            DockItem(
-                icon = Icons.Outlined.Speed,
-                label = stringResource(R.string.demo_cosmos_speed_label, timeScale.label),
-                caption = timeScale.label,
-                selected = timeScale != CosmosTimeScale.Normal,
-                onClick = { timeScale = timeScale.next },
-            ),
-            DockItem(
-                icon = Icons.Outlined.CenterFocusWeak,
-                label = stringResource(R.string.demo_cosmos_recenter_label),
-                caption = stringResource(R.string.demo_cosmos_recenter),
-                onClick = {
-                    flight.start()
-                    voyage.resetDrag()
-                    spacetimeView[0] = 0f
-                    spacetimeView[1] = CosmosSpacetime.ELEVATION_DEGREES
-                    if (focus != CosmosFocus.System) {
-                        focus = CosmosFocus.System
-                    }
-                },
-            ),
-        ),
-        // Over the dock: the scene switch, Spacetime one segment of it. The scaffold measures
-        // the band; nothing here places it.
-        bottomOverlay = {
-            CosmosBottomControls(
-                scene = scene,
-                spacetime = spacetime,
-                onPick = { picked ->
-                    if (CosmosChrome.pickChangesScene(picked.scene, scene)) {
-                        // Another scene leaves Spacetime.
-                        showSpacetime(false)
-                        // The scene picked is shown still; a few seconds of calm and the voyage
-                        // goes on.
-                        voyage.pick(flight)
-                        scene = picked.scene
-                        // `galaxy` | `star` | `burst` | `flow` — the taxonomy shared with iOS.
-                        logSampleInteraction(telemetrySampleId, picked.scene.name.lowercase())
-                    }
-                    // Star and Spacetime are the same scene: only the view changes.
-                    showSpacetime(picked.spacetime)
-                },
-            )
-        },
-        controls = {
-            LabeledSlider(
-                label = stringResource(R.string.ui_bloom),
-                value = bloom,
-                onValueChange = { bloom = it },
-                valueRange = 0f..1f,
-                decimals = 2,
-            )
-            // The voyage is the dock's Autoplay, not a second switch here.
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
-            ToggleRow(stringResource(R.string.demo_materials_animate), animating) { animating = it }
-        },
+        motionEnabled = motionEnabled,
+        qaMode = DemoSettings.qaMode,
+        firstFrameRendered = coverLifted,
+        recorder = recorder,
     ) {
+        // Both callbacks must describe the nodes in this composition. A pick or the voyage
+        // can already have changed the live selection before Compose replaces those nodes.
+        val current = requested.scene
+        val sceneMeshes = meshes[current]
+        val frame = remember { PreparedFrame() }
+        val materialsReady = sprites != null && ribbons != null && plasma != null && dust != null
         SceneView(
             modifier = Modifier.fillMaxSize(),
             engine = engine,
@@ -558,9 +513,13 @@ fun CosmosDemo(onBack: () -> Unit) {
                 }
             },
             ),
-            onFrame = { nanos ->
+            // Prepare newly attached nodes before draw, even on a retry. Only a presentation
+            // advances time, so GPU backpressure cannot spend the fade, flight or bloom ramp.
+            onAnimationFrame = { _ ->
+                val nanos = voyage.presentedNanos
                 val frozen = DemoSettings.qaMode || !motionEnabled
-                val current = scene
+                val inSpacetime = requested.spacetime
+                val sheetReady = sheetNode[0] != null
                 // The clock waits for the loading cover to lift: the voyage's opening shot would
                 // otherwise play out under it.
                 clock.advance(
@@ -568,53 +527,43 @@ fun CosmosDemo(onBack: () -> Unit) {
                     current = current,
                     running = animating && !frozen && firstFrame.rendered.value,
                     speed = timeScale.multiplier,
+                    spacetime = inSpacetime,
+                    sheetReady = sheetReady,
                 )
-                val inSpacetime = spacetime && current == CosmosScene.Star
                 val time = when {
                     !frozen -> clock.sceneTime
                     inSpacetime -> CosmosSpacetime.QA_TIME
                     else -> QA_TIME[current.ordinal]
                 }
-                // The opening scene is not revealed: the loading cover already fades it in, and a
-                // reveal started under the cover finished after it, as a pop (#4160).
-                val sceneReveal = if (frozen || !clock.switched) {
-                    1f
-                } else {
-                    CosmosFraming.reveal(clock.sceneTime, REVEAL_SECONDS)
-                }
+                val sceneReveal = clock.reveal
                 val viewport = view.viewport
                 val aspect = if (viewport.height > 0) viewport.width.toFloat() / viewport.height else 0.5f
-                val step = voyage.step(nanos, counted = firstFrame.rendered.value)
+                val step = voyage.step()
                 // The voyage runs on the scene's clock, so it pauses with Animate and reduced motion
                 // and counts its calm again from when they are back.
-                if (!voyageOn || !animating || frozen) {
+                if (!animating || frozen) {
                     voyage.hold(flight)
                 } else if (voyage.dueToResume()) {
                     voyage.resumeNow()
                 }
                 val voyagePose: FloatArray
                 val voyageFocal: Float
-                val caption: String?
-                // Where a jump away from the free camera lands, on the frame it does.
-                var landing: CosmosScene? = null
+                val caption: Int?
+                frame.endingShot = null
+                frame.landing = null
                 if (voyage.playing) {
                     val shot = CosmosVoyage.shotOf(current)
-                    val ending = clock.sceneTime > shot.seconds
-                    if (ending) {
-                        Log.i(TAG, voyage.shotPacing(current))
-                        voyage.arrivedByWarp = shot.exit == VoyageExit.Warp
-                        scene = CosmosVoyage.next(current)
-                    }
                     voyageCamera.evaluate(shot, clock.sceneTime, time, aspect, voyage.arrivedByWarp)
                     voyagePose = voyageCamera.pose
                     voyageFocal = voyageCamera.focal
                     voyage.show(voyageCamera.fade, voyageCamera.streaks)
-                    // The caption changes with the scene, not a frame after it.
-                    caption = captionStrings.get(if (ending) {
+                    // Stage the next shot's caption while its scene comes up.
+                    caption = if (clock.sceneTime > shot.seconds) {
+                        frame.endingShot = shot
                         CosmosVoyage.openingCaption(CosmosVoyage.next(current))
                     } else {
                         voyageCamera.caption
-                    })
+                    }
                 } else {
                     val framing = if (current == CosmosScene.Star) {
                         rig.pose(focus, time, aspect)
@@ -637,21 +586,19 @@ fun CosmosDemo(onBack: () -> Unit) {
                         voyage.show(voyageCamera.fade, voyageCamera.streaks)
                         if (voyage.leaving >= 1f) {
                             // A scene picked in the switch gets its own shot before the voyage moves on.
-                            landing = if (voyage.inPlace) current else CosmosVoyage.next(current)
-                            if (landing == current) clock.restart() else scene = landing
-                            voyage.arrive()
+                            frame.landing = if (voyage.inPlace) current else CosmosVoyage.next(current)
                         }
                     } else {
                         voyagePose = free
                         voyageFocal = freeFocal
                         voyage.settle(step)
                     }
-                    caption = landing?.let { captionStrings.get(CosmosVoyage.openingCaption(it)) }
+                    caption = frame.landing?.let { CosmosVoyage.openingCaption(it) }
                 }
                 if (voyageCaption != caption) voyageCaption = caption
                 // Spacetime: the sequence runs once the sheet is built and the cover has lifted,
                 // at once for QA and reduced motion; leaving the Star scene drops it.
-                transition.enter(inSpacetime && sheetMesh != null && fabric != null)
+                transition.enter(inSpacetime && sheetReady)
                 if (current != CosmosScene.Star || frozen || firstFrame.rendered.value) {
                     transition.advance(nanos, instant = frozen || current != CosmosScene.Star)
                 }
@@ -679,6 +626,7 @@ fun CosmosDemo(onBack: () -> Unit) {
                     1f
                 }
                 val reveal = sceneReveal * voyage.fade * exposure
+                frame.reveal = reveal
                 flight.record(pose, time, focal)
                 cameraNode.lookAt(
                     eye = Position(pose[0], pose[1], pose[2]),
@@ -691,7 +639,6 @@ fun CosmosDemo(onBack: () -> Unit) {
                 }
                 streakNode[0]?.let { node ->
                     val visible = voyage.streaks > 0f
-                    if (node.isVisible != visible) node.isVisible = visible
                     if (visible) {
                         // The streaks ride with the camera: its eye, its view axis.
                         node.position = Position(pose[0], pose[1], pose[2])
@@ -703,6 +650,7 @@ fun CosmosDemo(onBack: () -> Unit) {
                         ribbons?.warp?.setParameter("time", voyage.warpClock)
                         ribbons?.warp?.setParameter("intensity", voyage.streaks)
                     }
+                    node.isVisible = visible
                 }
                 if (!galaxyShown[0] && current == CosmosScene.Galaxy && galaxyLayers.isNotEmpty()) {
                     galaxyShown[0] = true
@@ -726,10 +674,6 @@ fun CosmosDemo(onBack: () -> Unit) {
                     sprites?.halo?.setDepthCulling(fabricFrame.haloCulled)
                 }
                 if (current == CosmosScene.Star) {
-                    // The Star scene's own nodes: outside it these slots hold destroyed nodes.
-                    haloNode[0]?.let { if (it.isVisible != glow > 0f) it.isVisible = glow > 0f }
-                    prominenceNode[0]?.let { if (it.isVisible != glow > 0f) it.isVisible = glow > 0f }
-                    orbitNode[0]?.let { if (it.isVisible != glow > 0f) it.isVisible = glow > 0f }
                     orbitNode[0]?.quaternion = rig.trailRotation(time, aspect).toQuaternion()
                     val at = rig.planetPosition(time, aspect)
                     val spin = rig.planetRotation(time, aspect)
@@ -746,7 +690,6 @@ fun CosmosDemo(onBack: () -> Unit) {
                             node ?: return@forEachIndexed
                             val body = FABRIC_WORLDS[slot]
                             val arrived = CosmosSpacetime.arrival(body, sequence)
-                            if (node.isVisible != arrived > 0f) node.isVisible = arrived > 0f
                             if (arrived > 0f) {
                                 node.position = Position(
                                     fabricFrame.positions[body * 3],
@@ -755,6 +698,7 @@ fun CosmosDemo(onBack: () -> Unit) {
                                 )
                                 node.scale = Scale(arrived)
                             }
+                            node.isVisible = arrived > 0f
                         }
                     } else {
                         planetNode[0]?.apply {
@@ -776,6 +720,10 @@ fun CosmosDemo(onBack: () -> Unit) {
                     // the arc behind it runs past the lens.
                     val trail = rig.trailVisibility(pose[0], pose[1], pose[2], time, aspect)
                     ribbons?.trail?.setParameter("intensity", reveal * trail * glow)
+                    haloNode[0]?.isVisible = glow > 0f
+                    prominenceNode[0]?.isVisible = glow > 0f
+                    orbitNode[0]?.isVisible = glow > 0f
+                    starNode[0]?.isVisible = reveal > 0f
                 }
                 ignition.advance(nanos, firstFrame.rendered.value, instant = frozen)
                 // Spacetime takes the bloom down to a trace on the way in; flight 0 leaves it as set.
@@ -785,30 +733,51 @@ fun CosmosDemo(onBack: () -> Unit) {
                     view.bloomOptions = view.bloomOptions.also { it.strength = strength }
                 }
                 if (current == CosmosScene.Galaxy) dust?.setParameter("opacity", reveal * ignition.level)
-                // Opened on Spacetime, a frame counts towards lifting the cover only once it draws
-                // the opening picture: the Star scene's nodes, and with QA or reduced motion the
-                // sheet already in. Counted from the first frame instead, the cover drained frames
-                // queued before the Star scene was built: it lifted on an empty star field, then a
-                // Starlight frame, and the sheet came in a second later on the emulator.
-                val opening = sheetNode[0]?.let { sheet -> sheet.isVisible || !frozen } ?: false
-                if (!openedOnSpacetime || opening) firstFrame.onFrame(nanos)
+            },
+            onFrame = { nanos ->
+                voyage.onFrame(nanos, counted = firstFrame.rendered.value)
+                frame.endingShot?.let { shot ->
+                    Log.i(TAG, voyage.shotPacing(current))
+                    voyage.arrivedByWarp = shot.exit == VoyageExit.Warp
+                    scene = CosmosVoyage.next(current)
+                }
+                frame.landing?.let { landing ->
+                    if (landing == current) clock.restart() else scene = landing
+                    voyage.arrive()
+                }
+                // Only presented frames can lift the cover or count toward a caption.
+                val frozen = DemoSettings.qaMode || !motionEnabled
+                // Frames queued before the opening nodes exist only show the background.
+                // Frozen Spacetime opens with the sheet visible, animated Spacetime flies into it.
+                val openingDrawn = firstFrame.rendered.value || state.opening.openingReady(
+                    current = current,
+                    starReady = starNode[0] != null && planetNode[0] != null,
+                    sheetReady = sheetNode[0]?.let { !frozen || it.isVisible } == true,
+                )
+                if (openingDrawn) firstFrame.onFrame(nanos)
+                captionFrames.onFrame(
+                    nanos = nanos,
+                    current = current,
+                    reveal = frame.reveal,
+                    galaxyReady = sprites != null && galaxyLayers.isNotEmpty(),
+                    meshesReady = sceneMeshes != null && materialsReady,
+                    worldReady = world != null,
+                    sequence = transition.clock,
+                )
             },
         ) {
-            val sceneMeshes = meshes[scene]
             stars?.let { mesh -> sprites?.let { GlowMeshNode(mesh, it.starField) { starFieldNode[0] = this } } }
             val streaks = warpStreaks
             if (streaks != null && ribbons != null) {
                 // The jump's light streaks ride with the camera, hidden outside a jump. The node
                 // is the one shown and hidden: a hidden parent hides its mesh.
-                Node(apply = {
+                Node(isVisible = false, apply = {
                     streakNode[0] = this
-                    isVisible = false
                 }) {
                     GlowMeshNode(streaks, ribbons.warp)
                 }
             }
-            val materialsReady = sprites != null && ribbons != null && plasma != null && dust != null
-            if (scene == CosmosScene.Galaxy && sprites != null) {
+            if (requested.scene == CosmosScene.Galaxy && sprites != null) {
                 Node(apply = { galaxyNode[0] = this }) {
                     galaxyLayers.forEach { layer -> key(layer) { GlowMeshNode(layer, sprites.galaxy) } }
                     val lanes = sceneMeshes?.parts?.get(CosmosPart.Dust)
@@ -831,10 +800,10 @@ fun CosmosDemo(onBack: () -> Unit) {
                 }
             }
             if (sceneMeshes != null && materialsReady) {
-                when (scene) {
+                when (requested.scene) {
                     CosmosScene.Galaxy -> Unit
                     CosmosScene.Star -> {
-                        Node(apply = { starNode[0] = this }) {
+                        Node(isVisible = false, apply = { starNode[0] = this }) {
                             SphereNode(
                                 radius = 1f,
                                 stacks = 64,
@@ -937,7 +906,7 @@ fun CosmosDemo(onBack: () -> Unit) {
         // Bloom waits for the first frame on screen. Its programs are the costliest to link, and
         // on a software GL (the emulator) linking them held the loading cover for seconds; this
         // way the galaxy shows first. The glow then rises from zero over IGNITE_SECONDS (driven
-        // per frame in onFrame) — switched on at full strength it read as a pop (#4160).
+        // per frame in onAnimationFrame) — switched on at full strength it read as a pop (#4160).
         val onScreen = firstFrame.rendered.value
         LaunchedEffect(onScreen) {
             if (onScreen) Log.i(TAG, "on screen ${SystemClock.elapsedRealtime() - openedAt} ms after opening")
@@ -962,20 +931,55 @@ fun CosmosDemo(onBack: () -> Unit) {
 
 internal val COSMOS_MODES = listOf("starlight", "spacetime")
 
-@Composable
-private fun ToggleRow(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
-    // Toggleable on the whole row, so tapping the label flips it and UiAutomator finds it.
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = value, onValueChange = onChange),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-        Switch(checked = value, onCheckedChange = null)
+/** Consume the Star view in [COSMOS_MODES] order. Only an absent or invalid tab opens Galaxy. */
+internal fun initialCosmosStop(): CosmosStop = initialDemoMode(
+    entries = listOf(CosmosStop(CosmosScene.Star), CosmosStop(CosmosScene.Star, spacetime = true)),
+    default = CosmosStop(CosmosScene.Galaxy),
+)
+
+/** Each new renderer opens on the last selection, with fresh camera and frame clocks. */
+internal class CosmosSceneState(
+    val opening: CosmosStop,
+    motionAvailable: Boolean,
+    autoplayEnabled: Boolean = opening.scene == CosmosScene.Galaxy,
+) {
+    val scene = mutableStateOf(opening.scene)
+    val spacetime = mutableStateOf(opening.spacetime)
+    val voyage = VoyageState(autoplayEnabled = autoplayEnabled, motionAvailable = motionAvailable)
+    val requested get() = CosmosChrome.stopPicked(scene.value, spacetime.value)
+
+    companion object {
+        // Save the user's choice. The new renderer has its own motion setting.
+        fun saver(motionAvailable: Boolean) = listSaver<CosmosSceneState, Any>(
+            save = { listOf(it.scene.value.name, it.spacetime.value, it.voyage.autoplayEnabled) },
+            restore = { (name, spacetime, autoplay) ->
+                CosmosSceneState(
+                    opening = CosmosStop(CosmosScene.valueOf(name as String), spacetime as Boolean),
+                    motionAvailable = motionAvailable,
+                    autoplayEnabled = autoplay as Boolean,
+                )
+            },
+        )
     }
 }
+
+@Composable
+internal fun rememberCosmosSceneState(): CosmosSceneState {
+    val motionAvailable = CosmosChrome.motionAvailable(LocalMotionEnabled.current, DemoSettings.qaMode)
+    val saver = remember(motionAvailable) { CosmosSceneState.saver(motionAvailable) }
+    return rememberSaveable(saver = saver) {
+        // Consume a launch tab only when there is no saved selection to restore.
+        CosmosSceneState(initialCosmosStop(), motionAvailable = motionAvailable)
+    }
+}
+
+/** Every pick and recreation must present its own frames before releasing the caption. */
+@Composable
+internal fun rememberCosmosCaptionFrames(requested: CosmosStop, engine: Engine?): CosmosCaptionFrames =
+    key(requested) {
+        val frames = rememberFirstFrameState(engine)
+        remember(frames) { CosmosCaptionFrames(requested, frames) }
+    }
 
 @Composable
 private fun io.github.sceneview.SceneScope.GlowMeshNode(
@@ -1001,7 +1005,7 @@ private fun MeshNodeImpl.configureGlow() {
     isShadowReceiver = false
 }
 
-/** Frozen per-scene times for QA captures and reduced motion: each at its most telling moment. */
+/** Still frames for paused scene changes, QA captures and reduced motion: each at its most telling moment. */
 private val QA_TIME = floatArrayOf(6f, 3f, 1.9f, 4f)
 
 /** How far a drag turns the free camera, in degrees per dp. */
@@ -1091,34 +1095,63 @@ private fun StagedMesh.upload(engine: Engine): GpuMesh {
     return GpuMesh(vertexBuffer, indexBuffer, box)
 }
 
-private enum class CosmosTimeScale(val label: String, val multiplier: Float) {
-    Slow("0.25×", 0.25f),
-    Normal("1×", 1f),
-    Fast("2.5×", 2.5f),
-    ;
-
-    val next: CosmosTimeScale get() = entries[(ordinal + 1) % entries.size]
+/** Commit shot changes and caption progress only when this draw reaches the surface. */
+private class PreparedFrame {
+    var reveal = 0f
+    var endingShot: VoyageShot? = null
+    var landing: CosmosScene? = null
 }
 
-/** Seconds since the current scene came on screen, advanced only while animating. */
-private class CosmosClock {
+/** Playback position in the current scene, in seconds. */
+internal class CosmosClock(private val onSceneChange: () -> Unit = {}) {
+    constructor(flight: CosmosFlight, voyage: VoyageState) : this({
+        flight.reset()
+        voyage.resetDrag()
+    })
+
     var sceneTime = 0f
         private set
-    /** Whether the user (or the tour) has left the opening scene at least once. */
-    var switched = false
-        private set
+
+    // The loading cover already fades in the opening scene. A paused clock must never
+    // leave a later scene dark or replay its fade when animation resumes.
+    private var revealing = false
+    private var waitingForSheet = false
+    val reveal: Float
+        get() = when {
+            waitingForSheet -> 0f
+            revealing -> CosmosFraming.reveal(sceneTime, REVEAL_SECONDS)
+            else -> 1f
+        }
+
     private var lastNanos = 0L
     private var scene: CosmosScene? = null
 
-    fun advance(nanos: Long, current: CosmosScene, running: Boolean, speed: Float = 1f) {
+    fun advance(
+        nanos: Long,
+        current: CosmosScene,
+        running: Boolean,
+        speed: Float = 1f,
+        spacetime: Boolean = false,
+        sheetReady: Boolean = true,
+    ) {
         if (scene != current) {
-            if (scene != null) switched = true
+            // Discard any flight from the old scene before sampling the incoming camera.
+            onSceneChange()
+            // The cover also stops the clock on launch. Only a later, paused switch needs
+            // the representative frame (at zero the burst has a flash but no tracks).
+            sceneTime = if (scene != null && !running) QA_TIME[current.ordinal] else 0f
+            // A direct Gravity pick fades in during its flight. Hold the fade at zero until
+            // the sheet is attached. Switching views within Star keeps the existing flight.
+            revealing = scene != null && running
+            waitingForSheet = spacetime && !sheetReady
             scene = current
-            sceneTime = 0f
+        } else if (waitingForSheet) {
+            waitingForSheet = spacetime && !sheetReady
         } else if (running && lastNanos != 0L) {
             // Clamp a long hitch (backgrounding, a GC) so the scene does not jump ahead.
             sceneTime += ((nanos - lastNanos) / 1e9f).coerceIn(0f, 0.1f) * speed
         }
+        if (!running) revealing = false
         lastNanos = nanos
     }
 

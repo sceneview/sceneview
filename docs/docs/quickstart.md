@@ -5,21 +5,41 @@ description: "Set up SceneView in your Android project in 10 minutes. Add a 3D m
 
 # Quickstart
 
-**Time:** ~10 minutes |
-**Goal:** Go from an empty Android Studio project to a 3D model you can orbit with touch gestures.
-
-The scene you will write is one composable:
+In about 10 minutes, you can build a 3D model viewer with **SceneView 4.82.1**.
+Drag to orbit the model, pinch to zoom and use two fingers to pan.
 
 ```kotlin
-SceneView(modifier = Modifier.fillMaxSize()) {
-    // engine and modelLoader come from the SceneView scope
-    rememberModelInstance(modelLoader, "models/toy_car.glb")
-        ?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }
+// app/build.gradle.kts
+dependencies {
+    implementation("io.github.sceneview:sceneview:4.82.1") // 3D
+    // For AR, use this instead. It includes 3D.
+    // implementation("io.github.sceneview:arsceneview:4.82.1")
 }
 ```
 
-SceneView brings its own engine and model loader. Step 4 creates them itself, so one engine can serve the whole screen.
-Check the requirements below, then follow Steps 1 to 5.
+```kotlin
+import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberModelInstance
+
+@Composable
+fun ModelScreen() {
+    SceneView {
+        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
+            ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
+        }
+    }
+}
+```
+
+Inside `SceneView`, the scope provides `modelLoader` and the `ModelNode` composable.
+No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying class.
+
+Use the 4.x Compose API for new code. Do not use 2.x or 3.x APIs such as
+`Scene`, `ARScene`, `rememberNodes` and `childNodes`.
+
+Check the requirements below, then follow Steps 1 to 5. Step 3 supplies the Toy Car
+asset. Step 4 creates the engine and loaders explicitly so the screen can share them.
 
 ![The Khronos Toy Car rendered by SceneView](/assets/home/vp-car.webp){ width="480" height="240" }
 
@@ -35,20 +55,28 @@ Check the requirements below, then follow Steps 1 to 5.
 
 ## Requirements
 
-SceneView {{ sceneview_version }} sets these floors on the app that depends on it.
+The Gradle example below targets JVM 21. Starting with SceneView 4.80.0, you can
+also target JVM 11. The Android libraries declare `minCompileSdk` 35 and emit
+Kotlin 2.2 metadata, but Filament still sets higher requirements for your app.
 
 | Setting | Value | Why |
 |---|---|---|
-| `compileSdk` | **37** | The published AARs declare `minCompileSdk=37`; `checkDebugAarMetadata` fails below it. |
+| `compileSdk` | **37** | Filament 1.76+ requires 37. |
 | `minSdk` | **24** or higher | The SDK's own `minSdk`. |
-| Android Gradle Plugin | **9.4.0** or newer | The first AGP that officially supports `compileSdk 37`. SceneView itself builds with AGP 9.5.2. |
-| Kotlin | **2.3** or newer | SceneView is compiled with Kotlin 2.4.21; a 2.3 compiler reads its metadata, 2.2 refuses it. |
-| JVM target (Java and Kotlin) | **21** | SceneView and its `kotlin-math` dependency ship Java 21 bytecode with public `inline` functions. Any `Position`/`Float3` arithmetic inlines them, and Kotlin refuses to inline JVM 21 bytecode into a lower target. |
-| JDK | **21** or newer | Needed to compile Java at target 21. JVM unit tests that load SceneView classes also need a JDK 21 runtime. |
+| Android Gradle Plugin | **9.4.1** | Tested by `consumer-floor.yml` with `compileSdk` 37. |
+| Kotlin | **2.3** or newer | Filament requires Kotlin 2.3+. CI uses 2.3.20. |
+| App JVM target (Java and Kotlin) | **11** or **21** | CI builds `rememberNode` and `Position` arithmetic at both targets. |
+| Gradle JDK | **21** | CI runs Gradle on JDK 21 for both app targets. |
+| Filament inline math | **JVM target 21** | These functions contain JVM 21 bytecode. Set both app targets to 21 if you call them. |
 
-**Older toolchain?** On compileSdk 36 with AGP 8.9+, use SceneView **4.34.0** (Kotlin 2.3) or **4.18.0** (Kotlin 2.2), still with JVM target 21; both build the screens on this page, checked in CI by `consumer-floor.yml`. On Kotlin 2.1 or older, move Kotlin first. Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation, and 2.2.1 and older are not 16 KB aligned.
+**Older toolchain?** On compileSdk 36 with AGP 8.9.1 and JVM target 21, use
+SceneView **4.34.0** for Kotlin 2.3 or **4.18.0** for Kotlin 2.2.
+On Kotlin 2.1 or older, upgrade Kotlin first. Avoid SceneView 2.x for new code. Its API differs and
+versions through 2.2.1 lack 16 KB page alignment.
+An existing app on 2.0.1 to 2.2.1 can [change the version to 2.3.4](upgrading-from-2-3.md#from-20-21-or-22) and keep its 2.x code.
 
-In the app module's `build.gradle.kts`:
+In the app module's `build.gradle.kts`, use the settings below. For target 11,
+replace both `VERSION_21` values with `VERSION_11` and `JVM_21` with `JVM_11`.
 
 ```kotlin
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -79,8 +107,7 @@ kotlin {
 2. Choose the **Empty Activity** template (the one that generates a `ComponentActivity` with `setContent`).
 3. Set the minimum SDK to **API 24**.
 4. Finish the wizard and let Gradle sync.
-5. Apply the [Requirements](#requirements) above to the app module: `compileSdk = 37` and JVM
-   target 21.
+5. Set `compileSdk = 37` and match the Java and Kotlin targets as shown in [Requirements](#requirements).
 
 You should have a working Compose app that displays "Hello Android" or similar.
 
@@ -92,7 +119,7 @@ Open your **app-level** `build.gradle.kts` and add SceneView:
 
 ```kotlin
 dependencies {
-    implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
+    implementation("io.github.sceneview:sceneview:4.82.1")
 }
 ```
 
@@ -293,9 +320,9 @@ camera features to the app.
 - **Explore a model in your browser** — Open the [Playground](/playground.html), choose a model and inspect the code for the displayed scene.
 - **Try it on a device** — Install the [SceneView Android demo on Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) to explore 3D and AR.
 
-- **Add HDR lighting** — Download a `.hdr` environment map and pass it via `rememberEnvironment(environmentLoader) { environmentLoader.createHDREnvironment("environments/sky_2k.hdr") ?: createEnvironment(environmentLoader) }` to the `environment` parameter of `SceneView`.
-- **Try AR** — Follow the [AR Compose codelab](codelabs/codelab-ar-compose.md) to place models in the real world using `ARSceneView`.
+- **Add HDR lighting** — Download a `.hdr` environment map into `src/main/assets/environments/` and pass `rememberHDREnvironment(environmentLoader, "environments/sky_2k.hdr") ?: rememberEnvironment(environmentLoader)` to the `environment` parameter of `SceneView`.
+- **Try AR** — Place a model in the real world with [`AutoPlacementScene`](cheatsheet.md#automatic-placement-recommended).
 - **Need a custom 3D model?** — See the [Blender pipeline](recipes/blender-pipeline.md) for authoring a model in Blender and exporting `.glb` for SceneView.
 - **Explore the samples** — The [samples page](samples.md) covers model animation, camera manipulation, cloud anchors, and more.
-- **Browse the API** — Read [`llms.txt`](https://github.com/sceneview/sceneview/blob/main/llms.txt) — the AI-first machine-readable reference covering every composable, node type, and loader.
+- **Browse the API** — Read [`llms.txt`](https://github.com/sceneview/sceneview/blob/main/llms.txt) — the reference written for AI assistants: every node, the loaders and the recipes.
 - **Building for Apple platforms?** — The SwiftUI package is end of life. See [End of life](end-of-life.md) for RealityKit and Quick Look alternatives.

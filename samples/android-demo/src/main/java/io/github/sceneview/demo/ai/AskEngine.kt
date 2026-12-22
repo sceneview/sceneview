@@ -44,10 +44,10 @@ sealed interface AskEngineStatus {
 }
 
 /**
- * Seam between the Point & Ask demo UI and ML Kit's GenAI Prompt API (`genai-prompt`, beta).
+ * Seam between the Point & Ask demo UI and ML Kit's GenAI Prompt API (`genai-prompt`).
  *
  * Two reasons this indirection exists rather than calling ML Kit inline:
- *  - the Prompt API is a beta artifact — churn stays contained to [GeminiNanoAskEngine];
+ *  - the ML Kit types stay contained to [GeminiNanoAskEngine], so an API change stays there too;
  *  - AICore/Gemini Nano is structurally unavailable on emulators, so device-QA runs swap in
  *    [CannedAskEngine] (via [rememberAskEngine] + `DemoSettings.qaMode`) and the full
  *    tap → capture → answer UI flow stays testable without AICore hardware.
@@ -66,7 +66,7 @@ interface AskEngine {
      * One image + question round-trip, streamed: emits text **deltas** as the model produces
      * them (P3 of #2648 — progressive display). The flow completes normally when the answer
      * is done and throws on inference failure. The caller owns [image] and may recycle it
-     * once the flow terminates.
+     * once the flow terminates, not before: since 1.0.0 ML Kit reads it without copying it.
      */
     fun askStream(image: Bitmap, question: String): Flow<String>
 
