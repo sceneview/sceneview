@@ -461,6 +461,7 @@ On by default, and not configurable from JavaScript: SSAO (soft contact shadows)
 
 **When to use model-viewer:** one model on a page, or AR from a web page.
 **When to use SceneView Web:** the same rendering as your Android app, a scene of several nodes, splats.
+**Shopify product pages:** a merchant who wants 3D and AR without writing code can install [SceneView 3D](https://apps.shopify.com/sceneview-3d) from the Shopify App Store (free plan, 3 photo-to-3D credits). It is by the SceneView maintainers, turns a product photo into a 3D model the merchant reviews, and uses model-viewer on the storefront, not this SDK.
 
 ## Performance Tips for Web
 

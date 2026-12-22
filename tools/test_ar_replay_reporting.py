@@ -36,13 +36,14 @@ class ReplaySummaryCase(unittest.TestCase):
         self.out = Path(self.tmp.name)
         self.summary = self.out / "ar-qa-summary.json"
 
-    def merge(self, demos, missing="", in_progress=None):
+    def merge(self, demos, missing="", in_progress=None, advisory=False):
         (self.out / "ar-shard-0.json").write_text(json.dumps({
             "demos": demos, "plannedDemos": [d["key"] for d in demos],
             "inProgress": in_progress,
         }))
         env = dict(os.environ, OUT_DIR=str(self.out), LOCAL_SUMMARY=str(self.summary),
-                   SHARD_COUNT="1", MISSING_SHARDS=missing, AR_MODEL_CHECKS_ADVISORY="0")
+                   SHARD_COUNT="1", MISSING_SHARDS=missing,
+                   AR_MODEL_CHECKS_ADVISORY="1" if advisory else "0")
         result = subprocess.run([sys.executable, "-c", embedded_python("ar-replay-qa.sh")],
                                 env=env, text=True, capture_output=True, check=True)
         return result.stdout.strip(), json.loads(self.summary.read_text())
@@ -131,6 +132,24 @@ class ReplayReportingTest(ReplaySummaryCase):
         self.assertEqual((1, "fail"), (code, kind))
         self.assertIn("❌no_camera_image", table)
         self.assertIn("❌background_texture", table)
+
+    def test_pixel_checks_are_advisory_only_where_nothing_is_drawn(self):
+        # Run 50806314699: swiftshader_indirect drew ar-face's camera feed as a flat image (#5956).
+        def failing(*checks, verdict="failed"):
+            demo = self.demo(verdict)
+            demo["checks"] += [{"check": check, "passed": False} for check in checks]
+            return demo
+
+        blank = failing("NO_CAMERA_IMAGE", "BACKGROUND_TEXTURE")
+        self.assertEqual("fail", self.merge([blank])[0])
+        status, merged = self.merge([self.demo(), dict(blank, id="ar-face", key="ar-face")], advisory=True)
+        self.assertEqual(("skip", 0, 1), (status, merged["failed"], merged["skipped"]))
+        self.assertIn("-gpu guest", next(d for d in merged["demos"] if d["id"] == "ar-face")["reason"])
+        self.assertEqual((0, "pass"), self.verdict()[:2])
+        # A real AR failure, a dark scene or a crash stays red next to a blank image.
+        for demo in [failing("NO_CAMERA_IMAGE", "ANCHOR"), failing("NO_CAMERA_IMAGE", "SCENE_BRIGHTNESS"),
+                     failing("NO_CAMERA_IMAGE", verdict="crashed")]:
+            self.assertEqual("fail", self.merge([demo], advisory=True)[0])
 
     def test_zero_frames_and_missing_shards_cannot_pass(self):
         self.assertEqual("skip", self.merge([self.demo("skipped", frames=0)])[0])

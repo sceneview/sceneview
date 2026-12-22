@@ -181,7 +181,7 @@ jobs:
           AR_MATRIX_LABEL: api-${{ matrix.api }}-${{ matrix.gpu }}-${{ matrix.plan.shard }}
           # The fixed visual controls (ar-depth-occlusion, ar-pool) once, on the
           # first guest shard; every demo's last image is on its shard's board.
-          # Under swiftshader_indirect a model-only failure is `skipped` with its reason.
+          # Under swiftshader_indirect a model or camera image failure is `skipped` with its reason.
           AR_CONTROLS: ${{ matrix.gpu == 'guest' && startsWith(matrix.plan.shard, '1/') && '1' || '0' }}
           AR_MODEL_CHECKS_ADVISORY: ${{ matrix.gpu == 'guest' && '0' || '1' }}
           # sideload-arcore.sh asks the GitHub API for the latest ARCore release.
@@ -211,7 +211,7 @@ jobs:
           AR_MATRIX_LABEL: api-${{ matrix.api }}-${{ matrix.gpu }}-${{ matrix.plan.shard }}
           # The fixed visual controls (ar-depth-occlusion, ar-pool) once, on the
           # first guest shard; every demo's last image is on its shard's board.
-          # Under swiftshader_indirect a model-only failure is `skipped` with its reason.
+          # Under swiftshader_indirect a model or camera image failure is `skipped` with its reason.
           AR_CONTROLS: ${{ matrix.gpu == 'guest' && startsWith(matrix.plan.shard, '1/') && '1' || '0' }}
           AR_MODEL_CHECKS_ADVISORY: ${{ matrix.gpu == 'guest' && '0' || '1' }}
           # sideload-arcore.sh asks the GitHub API for the latest ARCore release.

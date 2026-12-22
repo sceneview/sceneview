@@ -19,6 +19,30 @@ class RerunLandingOpensTest {
     private val scan = RerunStoredSession("1", "Room", 1L, RerunSessionSource.Scan, 1f, 1f, 1, 0, 0)
 
     @Test
+    fun `an import failure during capture is reported without opening replay`() = runTest {
+        var screen = RerunScreen.Live
+        val opens = RerunLandingOpens(this) { screen }
+        val failure = IllegalStateException("Test import failure")
+        val failures = mutableListOf<Throwable>()
+        var reads = 0
+        var refreshes = 0
+
+        opens.importFile(
+            read = { Result.failure(failure) },
+            done = { reads++ },
+            refresh = { refreshes++ },
+            onFailure = { failures += it },
+            onOpened = { screen = RerunScreen.Replay },
+        ).join()
+
+        assertEquals(listOf(failure), failures)
+        assertEquals(RerunScreen.Live, screen)
+        assertEquals(1, reads)
+        assertEquals(1, refreshes)
+        assertFalse(opens.openingFile)
+    }
+
+    @Test
     fun `a late import refreshes the list without replacing a live capture`() = runTest {
         var screen = RerunScreen.Landing
         val opens = RerunLandingOpens(this) { screen }
@@ -29,7 +53,8 @@ class RerunLandingOpensTest {
             read = { file.await() },
             done = { reads++ },
             refresh = { refreshes++ },
-            show = { screen = RerunScreen.Replay },
+            onFailure = { throw it },
+            onOpened = { screen = RerunScreen.Replay },
         )
         yield()
         assertTrue(opens.openingFile)
@@ -73,7 +98,8 @@ class RerunLandingOpensTest {
             },
             done = {},
             refresh = {},
-            show = { shown += it.getOrThrow().id },
+            onFailure = { throw it },
+            onOpened = { shown += it.id },
         )
         val release = CompletableDeferred<Unit>()
         val stale = openFile("stale", release)

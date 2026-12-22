@@ -21,10 +21,11 @@ EXTERNAL_URLS = {
     "docs/": ("docs/mkdocs.yml",),
     "llms.txt": ("docs/docs/llms-full.txt",),
     "llms-full.txt": ("llms.txt",),
-    # The two free Shopify tools are served by the sceneview-shopify-try Worker,
-    # from another repository; /shopify/ (noindex until the app is listed)
-    # presents them, so its history stands in for theirs.
+    # The Shopify tools and live demo are served by the sceneview-shopify-try Worker,
+    # from another repository; /shopify/ presents them, so its history
+    # stands in for theirs.
     "shopify/check/": ("website-static/shopify/index.html",),
+    "shopify/demo/": ("website-static/shopify/index.html",),
     "shopify/flat/": ("website-static/shopify/index.html",),
 }
 # A new destination inherits its predecessor's history until its first commit.

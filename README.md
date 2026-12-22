@@ -270,9 +270,9 @@ or load the [complete API reference](https://sceneview.dev/llms-full.txt) (about
 - **[Will It Fit](https://thomasgorisse.github.io/willitfit/)** ([Google Play](https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit&referrer=utm_source%3Dsceneview%26utm_medium%3Dreadme%26utm_campaign%3Dbuilt_with) · [App Store](https://apps.apple.com/app/id6843017159)) —
   check real-3D clearance and furniture fit in AR before you buy.
 
----
+Also by the SceneView maintainers: **[SceneView 3D](https://sceneview.dev/shopify/)** ([Shopify App Store](https://apps.shopify.com/sceneview-3d)) turns a product photo into a 3D model for a store's product page. Its storefront viewer is model-viewer, not this SDK.
 
-<!-- Shopify 3D: add to Built with SceneView when its Shopify App Store listing is published. -->
+---
 
 ## Documentation and contributing
 

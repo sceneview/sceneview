@@ -62,7 +62,7 @@ class DemoSubjectsTest(unittest.TestCase):
 
     def test_every_registered_environment_is_already_bundled(self):
         paths = set(re.findall(r'"(environments/[^"\n]+)"', REGISTRY.read_text()))
-        self.assertEqual(7, len(paths))
+        self.assertEqual(6, len(paths))
         manifest_paths = {
             row["path"].removeprefix("samples/android-demo/src/main/assets/")
             for row in MANIFEST["files"] if row["scope"] == "android"
@@ -84,6 +84,14 @@ class DemoSubjectsTest(unittest.TestCase):
         lighting = (SOURCES / "demos/internal/LightingStage.kt").read_text()
         self.assertIn("DemoSubjects.lighting.environmentPath()", lighting)
         self.assertIn("DemoSubjects.lighting.environment?.alternate", lighting)
+
+    def test_camera_path_flies_by_day_and_at_dusk(self):
+        registry = REGISTRY.read_text()
+        self.assertRegex(registry, r'val canyonSky = DemoEnvironment\(\s+light = "environments/outdoor_cloudy_2k.hdr",'
+                                   r'\s+dark = "environments/sky_on_fire_2k.hdr"')
+        self.assertRegex(registry, r'val cameraPath = DemoSubject\([^\n]+environment = canyonSky\)')
+        source = (SOURCES / "demos/CameraPathDemo.kt").read_text()
+        self.assertIn('rememberHDREnvironment(environmentLoader, DemoSubjects.cameraPath.environmentPath(dark))', source)
 
     def test_home_uses_the_model_viewer_hero_and_its_bounds_in_the_showroom(self):
         source = (SOURCES / "ui/home/HomeHeroScene.kt").read_text()

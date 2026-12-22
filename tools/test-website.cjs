@@ -2,7 +2,7 @@
 // The static site has no bundler or test dependencies. Exercise its real stage
 // lifecycle with a small DOM/viewer double, without starting Filament or a GPU.
 const assert = require('node:assert/strict');
-const { readFileSync, existsSync } = require('node:fs');
+const { readFileSync, existsSync, readdirSync } = require('node:fs');
 const { resolve } = require('node:path');
 const { test } = require('node:test');
 const { runInNewContext } = require('node:vm');
@@ -1272,24 +1272,30 @@ test('view.html gates model download behind SVSceneGate.wait before fetching und
   assert.deepEqual(fetches, ['https://example.com/sofa.glb']);
 });
 
-test('/shopify/ keeps review pricing & noindex while exposing live 3D/QR, concierge CTA and free AR tool links', () => {
+test('/shopify/ shows the listed plans and install link, with live 3D/QR, concierge CTA and free AR tool links', () => {
   const shopify = read('shopify/index.html');
-  assert.match(shopify, /<meta name="robots" content="noindex, nofollow">/);
+  assert.match(shopify, /<meta name="robots" content="index, follow">/);
   assert.match(shopify, /<script src="\/assets\/scene-gate\.js(?:\?v=[\w.]+)?" defer><\/script>/);
   assert.match(shopify, /<script src="\/shopify\/shopify-demo\.js(?:\?v=[\w.]+)?" defer><\/script>/);
   assert.equal((shopify.match(/<canvas\b/gi) || []).length, 1);
-  for (const needle of ['href="/shopify/check/"', 'href="/shopify/flat/"', 'href="#free-preview"', 'mailto:hello@sceneview.dev', 'data-plan="fix"', 'data-plan="sceneview"', 'data-plan="pack"', '$0', '$49', '$19']) {
+  for (const needle of ['href="/shopify/check/"', 'href="/shopify/flat/"', 'href="#free-preview"', 'mailto:hello@sceneview.dev', 'data-plan="fix"', 'data-plan="pro"', 'data-plan="pack"', '$0', '$19']) {
     assert.ok(shopify.includes(needle), `missing ${needle}`);
   }
-  // The app is not listed yet: the hero, the plans and the billing answer say it cannot be installed or bought.
-  // Same wording as 3d.sceneview.dev ("isn’t on the Shopify App Store yet"). A paused or resubmitted review is
-  // not "in review", so the page says neither; it changes, with the listing link, on approval day.
+  // The grid of the public listing (https://apps.shopify.com/sceneview-3d): Free with 3 credits once per shop,
+  // Pro at $19 with 25 credits every 30 days and no trial, packs of 20 credits at $19.
   const visible = shopify.replace(/<script[\s\S]*?<\/script>/g, '');
-  assert.match(visible, /<strong>Not on the Shopify App Store yet:<\/strong> SceneView 3D cannot be installed today/);
-  assert.match(visible, /<strong>Not on the Shopify App Store yet:<\/strong> these are the plans of the version submitted to the Shopify App Store\. Nothing can be installed or bought until it is listed\./);
-  assert.match(visible, /How does billing work\?<\/summary><p>SceneView 3D isn’t on the Shopify App Store yet, so nothing can be bought today\./);
-  assert.doesNotMatch(visible, /\bin review\b/i);
-  assert.doesNotMatch(visible, /\b(Install now|Start (your )?free trial|Subscribe now|Add app)\b/i);
+  const plan = id => visible.match(new RegExp(`data-plan="${id}"[\\s\\S]*?</article>`))[0];
+  for (const [id, price, credits] of [['fix', '$0', '3'], ['pro', '$19', '25'], ['pack', '$19', '20']]) {
+    assert.ok(plan(id).includes(`data-field="price">${price}<`), `${id} price`);
+    assert.ok(plan(id).includes(`data-field="credits">${credits}<`), `${id} credits`);
+  }
+  assert.ok((shopify.match(/href="https:\/\/apps\.shopify\.com\/sceneview-3d"/g) || []).length >= 4);
+  const guides = readdirSync(resolve(__dirname, '../website-static/shopify/guides'), { recursive: true })
+    .filter(file => file.endsWith('.html')).map(file => read(`shopify/guides/${file}`));
+  assert.equal(guides.length, 4);
+  for (const page of [visible, ...guides]) {
+    assert.doesNotMatch(page, /not on the Shopify App Store|isn’t on the Shopify App Store|App Store review|awaits listing|cannot be installed|\$49|free trial|7-day/i);
+  }
 });
 
 test('/shopify/ only promises what its targets do', () => {
@@ -1298,7 +1304,7 @@ test('/shopify/ only promises what its targets do', () => {
   // The stage QR opens /open/?url=, a 3D viewer with no AR: no AR wording on it.
   const stage = shopify.match(/<aside class="shopify-stage[\s\S]*?<\/aside>/)[0];
   assert.doesNotMatch(stage, /1:1|in your room|Open AR link|AR placement/i);
-  assert.match(stage, /href="\/shopify\/try\/"/, 'true-size AR points at the /shopify/try/ sample, which runs WebXR and Quick Look');
+  assert.match(stage, /href="\/shopify\/demo\/"/, 'true-size AR points at the /shopify/demo/ product, which runs WebXR and Quick Look');
   assert.doesNotMatch(demo, /1:1 AR|AR link ready/);
   // Sample sizes are the served GLBs' bounding boxes; the static label matches the script.
   const dims = [...demo.matchAll(/dims: '([^']+)'/g)].map(m => m[1]);
@@ -1313,7 +1319,7 @@ test('/shopify/ only promises what its targets do', () => {
   assert.match(read('open/index.html'), /viewModel\(modelUrl, titleParam \|\| lastPathSegment\(modelUrl\)\)/);
   assert.match(shopify, /href="https:\/\/sceneview\.dev\/open\/\?url=[^"]+&amp;title=Aiden%20Armchair"/);
   assert.match(shopify, /<a href="https:\/\/github\.com\/google\/model-viewer\/issues\/5210">model-viewer #5210<\/a>/);
-  assert.match(shopify, /href="https:\/\/3d\.sceneview\.dev\/support" aria-label="SceneView plan details/);
+  assert.match(shopify, /href="https:\/\/3d\.sceneview\.dev\/support" aria-label="Pro plan details/);
   // Link labels say what the destination gives, not a bare domain.
   assert.doesNotMatch(shopify, />\s*Open 3d\.sceneview\.dev\s*</);
 });
