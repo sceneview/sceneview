@@ -26,6 +26,8 @@ only version the app stores link to; this page is a summary.
   name and version, the server version, tool names, a random install ID and a bot-likelihood
   score. No prompts, code, tool arguments or personal data. On by default and off in CI; set
   `SCENEVIEW_TELEMETRY=0` to turn it off. Details: [privacy policy](https://sceneview.dev/privacy.html#mcp).
+- **Hosted MCP server** (`mcp.sceneview.dev`) — no account and no telemetry. A tool call is used
+  to answer, then discarded. Details: [privacy policy](https://sceneview.dev/privacy.html#mcp-hosted).
 
 Contact: [hello@sceneview.dev](mailto:hello@sceneview.dev) or
 [GitHub issues](https://github.com/sceneview/sceneview/issues).

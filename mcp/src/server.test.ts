@@ -95,6 +95,55 @@ describe("model tools on the anonymous HTTP surface", () => {
   });
 });
 
+describe("tools that spawn a local process", () => {
+  it.each([
+    ["search_android_docs", { query: "LazyColumn" }],
+    ["fetch_android_doc", { uri: "kb://android/compose" }],
+  ])("withholds %s on the hosted surface and keeps it over stdio", async (name, args) => {
+    const remote = await connect({}, "remote");
+    const local = await connect({});
+    try {
+      const { tools } = await remote.listTools();
+      expect(tools.map((t) => t.name)).not.toContain(name);
+      expect(tools.some((tool) => tool.description?.includes(name))).toBe(false);
+      expect(await remote.callTool({ name, arguments: args })).toMatchObject({
+        isError: true,
+        content: [{ text: expect.stringContaining("not served by this remote endpoint") }],
+      });
+      expect((await local.listTools()).tools.map((t) => t.name)).toContain(name);
+    } finally {
+      await Promise.all([remote.close(), local.close()]);
+    }
+  });
+});
+
+describe("hosted tool descriptions", () => {
+  // Anthropic's directory asks descriptions to say what a tool does, without
+  // telling the model how to behave or pointing it at other tools.
+  it("describe the tool and give the model no instruction", async () => {
+    const client = await connect({}, "remote");
+    try {
+      const { tools } = await client.listTools();
+      const names = tools.map((tool) => tool.name);
+      for (const tool of tools) {
+        const texts = [
+          tool.description ?? "",
+          ...Object.values(tool.inputSchema.properties ?? {}).map(
+            (property) => (property as { description?: string }).description ?? ""
+          ),
+        ].join("\n");
+        expect(texts, tool.name).not.toMatch(
+          /\b(use (this|when|it)|(always|never|must) (call|use|run)|you must|in your answer|before (writing|presenting))\b/i
+        );
+        const others = names.filter((name) => name !== tool.name && texts.includes(name));
+        expect(others, tool.name).toEqual([]);
+      }
+    } finally {
+      await client.close();
+    }
+  });
+});
+
 describe("maintainer help for production teams", () => {
   const urls = ["https://sceneview.dev/teams.html", "opencollective.com/sceneview"];
 

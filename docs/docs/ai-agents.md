@@ -5,13 +5,42 @@ description: "One-step setup for SceneView 4.x in Claude Code, Codex, Cursor, Ge
 
 # Use SceneView with your AI coding agent
 
-The SceneView MCP server provides API references, setup instructions, code examples and validation tools for coding agents. Every option below uses the same `sceneview-mcp` server (`npx -y sceneview-mcp`) and the same [4.x API contract](https://sceneview.dev/llms-full.txt).
+The SceneView MCP server provides API references, setup instructions, code examples and validation tools for coding agents. Use the hosted server in Claude with nothing to install, or run `npx -y sceneview-mcp` next to your coding agent. Both follow the same [4.x API contract](https://sceneview.dev/llms-full.txt).
 
-`sceneview-mcp` sends anonymous usage events (MCP client name, tool names, a random install ID;
-no prompts or code). Set `SCENEVIEW_TELEMETRY=0` in the server's environment to turn them off;
+The local `sceneview-mcp` sends anonymous usage events (MCP client name, tool names, a random install ID;
+no prompts or code). The hosted server sends none. Set `SCENEVIEW_TELEMETRY=0` in the server's environment to turn them off;
 see [Privacy](privacy.md).
 
 SceneView targets Android (Jetpack Compose), Android TV, the web and Compose Multiplatform desktop. **On iOS**, use Apple's RealityKit (or AR Quick Look to show a `.usdz` in AR) — SceneView has no maintained iOS SDK. For one codebase across platforms, use SceneView for the web (`sceneview-web`) or Compose Multiplatform (`sceneview-compose`, viewer only).
+
+---
+
+## Claude (web, desktop and mobile)
+
+Add a custom connector with this address. It is free and needs no account or key.
+
+```text
+https://mcp.sceneview.dev/mcp
+```
+
+Then ask in your own words, for example:
+
+- “Write a Jetpack Compose screen that shows `models/helmet.glb` and lets me orbit around it with SceneView.”
+- “Check this SceneView code and fix what is wrong,” followed by your Kotlin code.
+- “Migrate this Sceneform code to SceneView 4,” followed by the code.
+- “Show me this model in 3D: `https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/SheenChair/glTF-Binary/SheenChair.glb`.”
+- “How big is a desk of 140 × 75 × 70 cm next to a person?”
+
+All its tools only read or compute: they cannot change your files or accounts.
+
+| Problem | What to do |
+|---|---|
+| The connector does not connect | Open [mcp.sceneview.dev/health](https://mcp.sceneview.dev/health). If it answers `"status":"ok"`, remove the connector and add it again. The address must end with `/mcp`. |
+| Claude answers without the tools | Check that the connector is on in the conversation, and name SceneView in your request. |
+| The 3D preview stays empty | The model must be a public `https` link to a `.glb`, `.gltf` or `.3mf` file, on a site that allows other sites to load it (CORS). |
+| A tool is missing | Tools that read your project or generate models exist only in the local server, `npx -y sceneview-mcp`. |
+
+Still stuck? [Open an issue](https://github.com/sceneview/sceneview/issues) or write to [hello@sceneview.dev](mailto:hello@sceneview.dev).
 
 ---
 
