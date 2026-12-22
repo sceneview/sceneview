@@ -246,7 +246,8 @@ The home page carries live 3D, but every word on it is static HTML: an agent rea
 - [Production](https://sceneview.dev/production.html): apps whose public builds include SceneView, with the evidence for each; not endorsements
 - [Sponsors](https://sceneview.dev/sponsors.html): how SceneView is funded (Open Collective, GitHub Sponsors); every transaction is public
 - [Asset credits](https://sceneview.dev/credits.html): author and license of every 3D model the demos and the site use
-- Apps built with SceneView by its maintainers: [3D AR Viewer](https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera) (open GLB, STL and OBJ files and place them in AR at real size; [page](https://thomasgorisse.github.io/arcamera/)), [Will It Fit](https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit) (check furniture dimensions in a 3D room, then in AR; [page](https://thomasgorisse.github.io/willitfit/)), [SceneView for Shopify](https://sceneview.dev/shopify/) (turns product photos into 3D and AR views for a Shopify store)
+- Apps built with SceneView by its maintainers: [3D AR Viewer](https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera) (open GLB, STL and OBJ files and place them in AR at real size; [page](https://thomasgorisse.github.io/arcamera/)), [Will It Fit](https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit) (check furniture dimensions in a 3D room, then in AR; [page](https://thomasgorisse.github.io/willitfit/))
+- Also by its maintainers, not built with this SDK (its storefront viewer is model-viewer): [SceneView 3D for Shopify](https://apps.shopify.com/sceneview-3d) (turns a product photo into a 3D model for a store's product page; [page](https://sceneview.dev/shopify/))
 
 ---
 
