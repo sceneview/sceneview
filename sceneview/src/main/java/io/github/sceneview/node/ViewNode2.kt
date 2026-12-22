@@ -298,11 +298,13 @@ class ViewNode2(
 
         windowManager.removeView(layout)
 
+        // The renderable first: Filament aborts when a material instance is destroyed while a
+        // renderable still uses it (#646).
+        super.destroy()
+
         materialLoader.destroyMaterialInstance(materialInstance)
         engine.safeDestroyTexture(texture)
         engine.safeDestroyStream(stream)
-
-        super.destroy()
     }
 
     /**

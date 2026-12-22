@@ -8,6 +8,7 @@ import com.google.android.filament.Texture
 import com.google.android.filament.TextureSampler
 import com.google.android.filament.gltfio.MaterialProvider.MaterialKey
 import com.google.android.filament.gltfio.UbershaderProvider
+import io.github.sceneview.destroyRenderablesUsing
 import io.github.sceneview.material.kMaterialDefaultMetallic
 import io.github.sceneview.material.kMaterialDefaultReflectance
 import io.github.sceneview.material.kMaterialDefaultRoughness
@@ -326,6 +327,8 @@ class MaterialLoader(
     fun destroy() {
         coroutineScope.cancel()
 
+        // The default instances too: destroyMaterial destroys them.
+        engine.destroyRenderablesUsing(materialInstances + materials.map { it.defaultInstance })
         materialInstances.toList().forEach { destroyMaterialInstance(it) }
         materialInstances.clear()
         materials.toList().forEach { destroyMaterial(it) }

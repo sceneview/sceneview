@@ -2,6 +2,7 @@ package io.github.sceneview.node
 
 import android.graphics.Bitmap
 import androidx.annotation.DrawableRes
+import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager
 import com.google.android.filament.Texture
 import com.google.android.filament.TextureSampler
@@ -30,14 +31,21 @@ open class ImageNode private constructor(
     center: Position = Plane.DEFAULT_CENTER,
     normal: Direction = Plane.DEFAULT_NORMAL,
     uvScale: UvScale = UvScale(1.0f),
-    builderApply: RenderableManager.Builder.() -> Unit = {}
+    builderApply: RenderableManager.Builder.() -> Unit = {},
+    /**
+     * The instance [materialLoader] created and tracks, kept so [destroy] hands that very object
+     * back: the one read from the renderable is a new Java object, which the loader does not know.
+     * Never passed by a caller: the default runs once, ahead of the `PlaneNode` call.
+     */
+    private val imageMaterialInstance: MaterialInstance =
+        materialLoader.createImageInstance(texture, textureSampler)
 ) : PlaneNode(
     engine = materialLoader.engine,
     size = size ?: normalize(Size(bitmap.width.toFloat(), bitmap.height.toFloat())),
     center = center,
     normal = normal,
     uvScale = uvScale,
-    materialInstance = materialLoader.createImageInstance(texture, textureSampler),
+    materialInstance = imageMaterialInstance,
     builderApply = builderApply
 ) {
     var bitmap = bitmap
@@ -145,6 +153,9 @@ open class ImageNode private constructor(
 
     override fun destroy() {
         super.destroy()
+        // Before the texture it samples: at every frame Filament commits the material instances
+        // still alive, and aborts the process on one bound to a destroyed texture (#630, #646).
+        materialLoader.destroyMaterialInstance(imageMaterialInstance)
         engine.safeDestroyTexture(texture)
     }
 }

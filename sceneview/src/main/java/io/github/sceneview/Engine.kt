@@ -7,6 +7,7 @@ import android.os.SystemClock
 import android.util.Log
 import com.google.android.filament.Camera
 import com.google.android.filament.Engine
+import com.google.android.filament.EntityManager
 import com.google.android.filament.Fence
 import com.google.android.filament.IndexBuffer
 import com.google.android.filament.IndirectLight
@@ -26,6 +27,7 @@ import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.model.Model
+import java.util.WeakHashMap
 
 fun Engine.createModelLoader(context: Context) = ModelLoader(this, context)
 fun Engine.createMaterialLoader(context: Context) = MaterialLoader(this, context)
@@ -244,6 +246,54 @@ fun Engine.destroyRenderable(@FilamentEntity entity: Entity) = renderableManager
 
 fun Engine.safeDestroyRenderable(@FilamentEntity entity: Entity) =
     runCatching { destroyRenderable(entity) }
+
+/**
+ * The entities of the live `RenderableNode`s of each engine: Filament's Java API cannot list its
+ * renderables, and [destroyRenderablesUsing] needs them.
+ */
+private val renderableEntities = WeakHashMap<Engine, MutableSet<Int>>()
+
+internal fun Engine.trackRenderable(@FilamentEntity entity: Entity) {
+    synchronized(renderableEntities) {
+        renderableEntities.getOrPut(this) { mutableSetOf() } += entity
+    }
+}
+
+internal fun Engine.untrackRenderable(@FilamentEntity entity: Entity) {
+    synchronized(renderableEntities) { renderableEntities[this]?.remove(entity) }
+}
+
+/**
+ * Destroys the renderables that still use one of [materialInstances], which are about to be
+ * destroyed.
+ *
+ * Filament aborts the process when a material instance is destroyed while a renderable uses it.
+ * That is what closing a screen did when the app had not destroyed its nodes first (#646).
+ */
+internal fun Engine.destroyRenderablesUsing(materialInstances: List<MaterialInstance>) {
+    // A destroyed engine has no renderable left, and its managers must not be read.
+    if (!isValid) return
+    val entities = synchronized(renderableEntities) {
+        // The entities of a glTF model go with its asset, not through RenderableNode.destroy().
+        renderableEntities[this]?.apply { removeAll { !EntityManager.get().isAlive(it) } }?.toList()
+    }.orEmpty()
+    val handles = materialInstances.mapNotNullTo(HashSet()) {
+        runCatching { it.nativeObject }.getOrNull()
+    }
+    if (handles.isEmpty()) return
+    entities.forEach { entity ->
+        runCatching {
+            val instance = renderableManager.getInstance(entity)
+            // 0 is Filament's null instance: this entity has no renderable, or not anymore.
+            if (instance != 0 && (0 until renderableManager.getPrimitiveCount(instance)).any {
+                    renderableManager.getMaterialInstanceAt(instance, it).nativeObject in handles
+                }
+            ) {
+                destroyRenderable(entity)
+            }
+        }
+    }
+}
 
 fun Engine.destroyGeometry(geometry: Geometry) {
     destroyVertexBuffer(geometry.vertexBuffer)
