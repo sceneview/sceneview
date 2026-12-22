@@ -81,7 +81,7 @@ to drag beyond the edge and `state.showsContactShadow = true` for a soft shadow 
 Set `state.estimatedFallbackMillis = null` to wait for a detected plane, or call
 `state.recenter()` to queue a move in front of the camera. Use
 `surface = PlacementSurface.WALL` for walls.
-See the [placement recipe](recipes.md#place-a-model-in-ar).
+See "Place a model in AR" in `references/recipes.md`.
 
 **Manual placement.** `PlacementScene` and `WallPlacementScene` are deprecated with a
 warning. For one object per tap, keep a list of anchors in an `ARSceneView`, and ignore the taps

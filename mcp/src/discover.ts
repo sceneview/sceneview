@@ -8,28 +8,18 @@
  * its own cache hints (`ttlMs`, `cacheScope`) and must stay stable inside that
  * TTL.
  *
- * Two things are worth stating plainly, because they drove the design here
- * (see issue #3349):
+ * Two servers answer it (issue #3349):
  *
- *  1. **We do not serve 2026-07-28.** `@modelcontextprotocol/sdk` 1.30.0 — the
- *     newest published release — tops out at `2025-11-25`
- *     (`SUPPORTED_PROTOCOL_VERSIONS`) and ships no `server/discover` at all.
- *     So `supportedVersions` below is read straight from the SDK rather than
- *     hardcoded: it advertises exactly what the handshake will really settle
- *     on, never a revision we cannot honour. Announcing a revision we don't
- *     serve would be the actual bug.
+ *  - **The npm package** (stdio and `--http`) is built on
+ *    `@modelcontextprotocol/sdk` 1.x, which tops out at 2025-11-25. It does not
+ *    serve 2026-07-28, so `supportedVersions` is read from the SDK rather than
+ *    written down: it advertises what the handshake will really settle on.
+ *    Answering is still useful: a newer client learns in one round trip which
+ *    revision to speak, where `-32601 Method not found` tells it nothing.
  *
- *  2. **Answering it anyway is still correct and useful.** `server/discover`
- *     is how a 2026-07-28-aware client learns, in one round trip, that this
- *     server speaks `2025-11-25` — the alternative is a `-32601 Method not
- *     found` that tells the client nothing and leaves it guessing. The method
- *     is cheap, purely informational, and requires no SDK upgrade.
- *
- * TODO(#3349): when `@modelcontextprotocol/sdk` ships 2026-07-28 support
- * (result envelope with `resultType`, per-request `_meta` version negotiation,
- * `subscriptions/listen`), bump the SDK and drop `SUPPORTED_PROTOCOL_VERSIONS`
- * here for whatever the new release exposes. This file needs no other change:
- * the advertised list is derived, not written down.
+ *  - **The hosted endpoint** (`./hosted.ts`) does serve 2026-07-28. There, the
+ *    2.x SDK builds the answer; the result below covers only a request sent
+ *    without the envelope that revision requires, and lists both eras.
  */
 
 import { RequestSchema, SUPPORTED_PROTOCOL_VERSIONS } from "@modelcontextprotocol/sdk/types.js";
@@ -126,16 +116,23 @@ export interface DiscoverResult {
  * identical whether or not a Pro API key is configured (the key only affects
  * how individual tool *calls* are routed, never identity or capabilities), so
  * a shared proxy may serve one cached copy to everyone.
+ *
+ * `hosted` is what `./hosted.ts` serves on top of the npm package.
  */
-export function buildDiscoverResult(): DiscoverResult {
+export function buildDiscoverResult(
+  hosted: { supportedVersions?: string[]; extensions?: Record<string, object> } = {}
+): DiscoverResult {
   return {
     resultType: "complete",
     ttlMs: DISCOVER_TTL_MS,
     cacheScope: "public",
     // Copied so a caller mutating the array cannot corrupt the SDK's constant
     // — and so two successive calls stay `deepEqual` rather than aliased.
-    supportedVersions: [...SUPPORTED_PROTOCOL_VERSIONS],
-    capabilities: { ...SERVER_CAPABILITIES },
+    supportedVersions: [...(hosted.supportedVersions ?? SUPPORTED_PROTOCOL_VERSIONS)],
+    capabilities: {
+      ...SERVER_CAPABILITIES,
+      extensions: { ...SERVER_CAPABILITIES.extensions, ...hosted.extensions },
+    },
     serverInfo: { ...SERVER_INFO },
     instructions: DISCOVER_INSTRUCTIONS,
   };

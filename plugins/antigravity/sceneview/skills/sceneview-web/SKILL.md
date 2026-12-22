@@ -5,20 +5,8 @@ license: Apache-2.0
 metadata:
   author: SceneView
   source: https://github.com/sceneview/sceneview
-  last-updated: '2026-12-19'
-  keywords:
-  - sceneview
-  - sceneview-web
-  - 3d
-  - web
-  - webgl
-  - wasm
-  - filament
-  - filament.js
-  - model viewer
-  - javascript
-  - gltf
-  - glb
+  last-updated: '2026-12-22'
+  keywords: sceneview, sceneview-web, 3d, web, webgl, wasm, filament, filament.js, model viewer, javascript, gltf, glb
 ---
 
 ## What SceneView for Web is
@@ -132,6 +120,6 @@ It does nothing on desktop browsers and on iOS: they have no vibration API.
 
 ## Resources
 
-- **[Cheat sheet](./references/cheatsheet.md)** — every function and method.
-- **[Recipes](./references/recipes.md)** — complete pages to start from.
-- **[Migration](./references/migration.md)** — from `<model-viewer>` and Three.js.
+- **[Cheat sheet](references/cheatsheet.md)** — every function and method.
+- **[Recipes](references/recipes.md)** — complete pages to start from.
+- **[Migration](references/migration.md)** — from `<model-viewer>` and Three.js.

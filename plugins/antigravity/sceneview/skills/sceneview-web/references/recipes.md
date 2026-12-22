@@ -1,7 +1,7 @@
 # SceneView for Web recipes
 
-Start from these. The package exposes only what the
-[cheat sheet](./cheatsheet.md) lists.
+Start from these. The package exposes only what the cheat sheet
+(`references/cheatsheet.md`) lists.
 
 ## 1. A model viewer, no bundler
 
