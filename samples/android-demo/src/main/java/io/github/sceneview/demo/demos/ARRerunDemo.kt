@@ -656,13 +656,12 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
             read = { importSession(context, store, uri) },
             done = done,
             refresh = { sessionsVersion++ },
-        ) { result ->
-            result.onSuccess { openStored(it.id, it.title, it.scope) }
-                .onFailure { failure ->
-                    notice = (failure as? RerunImportFailure)?.let { scanCopy.importFailure(it, it.message.orEmpty()) }
-                        ?: scanCopy.OPEN_FAILED
-                }
-        }
+            onFailure = { failure ->
+                notice = (failure as? RerunImportFailure)?.let { scanCopy.importFailure(it, it.message.orEmpty()) }
+                    ?: scanCopy.OPEN_FAILED
+            },
+            onOpened = { openStored(it.id, it.title, it.scope) },
+        )
         Unit
     }
     // QA's floor plan: the ray-cast room, kept as a scan would be, then opened on its plan.
@@ -1065,19 +1064,27 @@ internal class RerunLandingOpens(
         read: suspend () -> Result<RerunStoredSession>,
         done: () -> Unit,
         refresh: () -> Unit,
-        show: (Result<RerunStoredSession>) -> Unit,
+        onFailure: (Throwable) -> Unit,
+        onOpened: (RerunStoredSession) -> Unit,
     ): Job {
         val request = Any()
-        if (screen() == RerunScreen.Landing) {
+        val startedOn = screen()
+        if (startedOn == RerunScreen.Landing) {
             cancel()
             pending = request
         }
         return scope.launch {
             val result = try { read() } finally { done() }
             refresh()
-            if (pending !== request) return@launch
-            pending = null
-            if (screen() == RerunScreen.Landing) show(result)
+            if (pending === request) {
+                pending = null
+                if (screen() == RerunScreen.Landing) {
+                    result.onSuccess(onOpened).onFailure(onFailure)
+                }
+            } else if (startedOn == RerunScreen.Live || startedOn == RerunScreen.Choose) {
+                // Keep the error for the landing without granting this import permission to navigate.
+                result.onFailure(onFailure)
+            }
         }
     }
 
