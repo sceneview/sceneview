@@ -9,7 +9,7 @@ coreKtx = "1.19.1"
 coreKtxLibrary = "1.18.0"
 coreSplashscreen = "1.2.0"
 appcompat = "1.8.0"
-fragmentKtx = "1.9.1"
+fragmentKtx = "1.9.2"
 startupRuntime = "1.2.0"
 
 # Compose
