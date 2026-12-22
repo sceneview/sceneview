@@ -31,7 +31,8 @@ def github_stars():
             return ''
         if count < 1000:
             return str(count)
-        return f'{count / 1000:.1f}'.removesuffix('.0') + 'k'
+        # Truncated, never rounded up: 1,397 stars reads 1.3k (#4922).
+        return f'{count // 100 / 10:.1f}'.removesuffix('.0') + 'k'
     except (ValueError, TypeError, OverflowError):
         return ''
 

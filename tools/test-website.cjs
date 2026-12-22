@@ -2,7 +2,7 @@
 // The static site has no bundler or test dependencies. Exercise its real stage
 // lifecycle with a small DOM/viewer double, without starting Filament or a GPU.
 const assert = require('node:assert/strict');
-const { readFileSync, existsSync } = require('node:fs');
+const { readFileSync, existsSync, readdirSync } = require('node:fs');
 const { resolve } = require('node:path');
 const { test } = require('node:test');
 const { runInNewContext } = require('node:vm');
@@ -22,14 +22,14 @@ const rule = (css, selector) => {
 };
 
 test('the five primary pages share one navigation and accurate platform labels', () => {
-  const expected = ['/', '/demos/', '/docs/', '/production.html', '/sponsors.html'];
-  for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'sponsors.html']) {
+  const expected = ['/', '/demos/', '/docs/', '/production.html', '/teams.html'];
+  for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'teams.html']) {
     const html = read(file);
     const nav = html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
     assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), expected, file);
     assert.equal((nav.match(/aria-current="page"/g) || []).length, 1, file);
     // The only fixed star figure allowed is the floor wording; everything else stays dynamic.
-    assert.doesNotMatch(staticHtml(html).replace(/more than 1,300 stars on GitHub/g, ''), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
+    assert.doesNotMatch(staticHtml(html).replace(/more than 1,400 stars on GitHub/g, ''), /Shopify|Thomas Gorisse|pricing|1,400|500\+/i);
   }
   assert.doesNotMatch(home, /data-universe|Move the car|Walk round it|Each set downloads/);
   assert.match(home, /href="\/docs\/quickstart\/">Get started/);
@@ -48,7 +48,16 @@ test('all adoption pages read one evidence catalogue and retain a source fallbac
   const adoption = read('production.html').match(/<section class="app-grid" id="adoption" data-apps>([\s\S]*?)<\/section>/)[1];
   const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   assert.deepEqual([...adoption.matchAll(/<h3>([^<]*)<\/h3>/g)].map(m => m[1]), apps.filter(app => !app.homeOnly).map(app => escape(app.name)));
+  const cards = [...adoption.matchAll(/<article class="card app-card">([\s\S]*?)<\/article>/g)].map(match => match[1]);
   for (const app of apps.filter(app => !app.homeOnly)) {
+    const title = `<h3>${escape(app.name)}</h3>`;
+    const card = cards.find(card => card.includes(title));
+    const logos = app.links.filter(link => link.logo);
+    for (const logo of logos) assert.match(logo.logo, /\.svg$/, logo.name);
+    const logoSlot = logos.length ? `<div class="app-logo">${logos.map(logo =>
+      `<img src="${logo.logo}" width="${logo.logoWidth}" height="${logo.logoHeight}" alt="${escape(logo.name)}" loading="lazy">`
+    ).join('')}</div>` : '';
+    assert.ok(card.startsWith(logoSlot + title), app.name);
     assert.ok(adoption.includes(`<p class="note">${escape(app.evidence)}</p>`), app.name);
     for (const link of app.links) {
       assert.ok(adoption.includes(`href="${escape(link.url).replace(/"/g, '&quot;')}"`), link.name);
@@ -78,7 +87,9 @@ test('all adoption pages read one evidence catalogue and retain a source fallbac
   const forty = apps.find(app => app.name === 'Forty');
   assert.equal(forty.evidence, 'Confirmed by its developer');
   assert.match(forty.links[0].check, /the Forty team confirmed in .*20\d\d/);
-  assert.doesNotMatch(apps.find(app => app.name === 'Vocable').links[0].logo, /willowtree/);
+  for (const name of ['Wikiloc', 'Forty', 'Vocable']) {
+    assert.ok(apps.find(app => app.name === name).links.every(link => !link.logo), name);
+  }
   // Safie rests on a public talk only: no Google Play build is claimed until one is checked.
   const safie = apps.find(app => app.name === 'Safie Viewer');
   assert.equal(safie.evidence, 'Public conference talk');
@@ -164,7 +175,7 @@ test('the demo and reference pages are real pages again, reachable from the curr
   // The pages with the old header lead to the five current entries, nothing retired.
   for (const file of ['view.html', 'web.html', 'platforms-showcase.html', 'showcase.html', 'use-cases.html', 'companies.html', 'ai-3d.html']) {
     const nav = read(file).match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
-    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/demos/', '/docs/', '/production.html', '/sponsors.html'], file);
+    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/demos/', '/docs/', '/production.html', '/teams.html'], file);
   }
   // Every main page's footer links the core demos and developer docs cleanly.
   for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'sponsors.html', 'teams.html']) {
@@ -206,6 +217,44 @@ test('shared theme persists across site and Material and follows query, saved ch
   assert.equal(document.documentElement.dataset.theme, 'dark');
   saved=undefined; system.matches=false; system.change();
   assert.equal(document.documentElement.dataset.theme, 'light');
+});
+
+test('pages opened on the GitHub Pages address go to the same page on sceneview.dev', () => {
+  // The web demo does not load theme.js: it carries the same lines at the top of its <head>.
+  const demo = readFileSync(resolve('samples/web-demo/site/index.html'), 'utf8');
+  const demoRedirect = demo.slice(0, demo.indexOf('/assets/analytics.js')).match(/<script>(if \(location\.hostname === 'sceneview\.github\.io'[\s\S]*?)<\/script>/)[1];
+  for (const [name, source] of [['theme.js', read('assets/theme.js')], ['the web demo', demoRedirect]]) {
+    const open = (hostname, {referrer = '', search = '?q=1', framed = false} = {}) => {
+      const replaced = [], system = {matches:false, addEventListener() {}};
+      const location = {hostname, pathname:'/docs/nodes/', search, hash:'#lights', href:'https://' + hostname + '/docs/nodes/' + search + '#lights',
+        replace:url => replaced.push(url)};
+      const window = {addEventListener() {}};
+      window.self = window;
+      window.top = framed ? {} : window;
+      runInNewContext(source, {document:{documentElement:{dataset:{}}, body:null, querySelectorAll:()=>[], addEventListener() {}, referrer},
+        location, window, localStorage:{getItem:()=>null, setItem() {}}, history:{replaceState() {}},
+        matchMedia:()=>system, URLSearchParams, URL, encodeURIComponent});
+      return replaced;
+    };
+    assert.deepEqual(open('sceneview.github.io'), ['https://sceneview.dev/docs/nodes/?q=1#lights'], name);
+    // The page that sent the visitor rides along as an origin, for analytics.js to report.
+    assert.deepEqual(open('sceneview.github.io', {referrer:'https://www.google.com/search?q=sceneview'}),
+      ['https://sceneview.dev/docs/nodes/?q=1&sv_from=https%3A%2F%2Fwww.google.com%2F#lights'], name);
+    assert.deepEqual(open('sceneview.github.io', {referrer:'https://chatgpt.com/', search:''}),
+      ['https://sceneview.dev/docs/nodes/?sv_from=https%3A%2F%2Fchatgpt.com%2F#lights'], name);
+    // Sent back here by the 301 sceneview.dev served until 3 December, still in the browser's cache:
+    // the address has to differ from the one it keeps, or the two would loop.
+    assert.deepEqual(open('sceneview.github.io', {referrer:'https://sceneview.github.io/'}), ['https://sceneview.dev/docs/nodes/?q=1&sv_from=#lights'], name);
+    assert.deepEqual(open('sceneview.github.io', {referrer:'https://sceneview.github.io/', search:''}), ['https://sceneview.dev/docs/nodes/?sv_from=#lights'], name);
+    // An Android app that opened the link (Gmail, Discord…) is named as such; other schemes are not carried.
+    assert.deepEqual(open('sceneview.github.io', {referrer:'android-app://com.google.android.gm/', search:''}),
+      ['https://sceneview.dev/docs/nodes/?sv_from=android-app%3A%2F%2Fcom.google.android.gm%2F#lights'], name);
+    assert.deepEqual(open('sceneview.github.io', {referrer:'file:///tmp/a.html'}), ['https://sceneview.dev/docs/nodes/?q=1#lights'], name);
+    // A page shown inside another (an embed) stays where it is.
+    assert.deepEqual(open('sceneview.github.io', {framed:true}), [], name);
+    assert.deepEqual(open('sceneview.dev'), [], name);
+    assert.deepEqual(open('localhost'), [], name);
+  }
 });
 
 function fixture({ live = true, failure = new Error('HTTP 404') } = {}) {
@@ -445,7 +494,7 @@ test('both site generations share static chrome and every home poster fits the b
   for (const file of pages) {
     const html = read(file);
     assert.equal(html.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)[0], footer, file);
-    assert.deepEqual([...html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1].matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/demos/', '/docs/', '/production.html', '/sponsors.html'], file);
+    assert.deepEqual([...html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1].matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/demos/', '/docs/', '/production.html', '/teams.html'], file);
     assert.doesNotMatch(html, /mona-sans|instrument-serif|plus-jakarta|fonts\.googleapis/);
   }
   for (const name of readdirSync(resolve(root, 'assets/posters'))) assert.ok(statSync(resolve(root, 'assets/posters', name)).size <= 150000, name);
@@ -673,7 +722,7 @@ test('public claims stay within what ships and what is measured', () => {
   assert.doesNotMatch(read('showcase.html'), /KMP geometry API/);
   // Home: no AR physics, the allowed star wording, and only two donation buttons.
   assert.doesNotMatch(home, /ARCore physics|hallucinating/);
-  assert.match(home, /more than 1,300 stars on GitHub/);
+  assert.match(home, /more than 1,400 stars on GitHub/);
   const fund = home.match(/<div class="fund-actions">([\s\S]*?)<\/div>/)[1];
   assert.deepEqual([...fund.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(m => m[1]), ['https://opencollective.com/sceneview', 'https://github.com/sponsors/sceneview']);
   // Open Collective backers are people only.
@@ -687,29 +736,143 @@ test('SDK telemetry and public website analytics are disclosed separately', () =
   assert.match(read('privacy.html'), /id="website"[\s\S]*?Public pages on this website use Google Analytics 4/);
 });
 
-test('website GA4 denies cookie storage before measurement and respects browser opt-outs', () => {
-  function analyticsFixture(signals = {}) {
-    const appended = [], events = {}, window = {location:{pathname:'/',origin:'https://sceneview.dev'}}, document = {
-      head:{appendChild:node => appended.push(node)}, createElement:() => ({}),
+test('website GA4 counts each page view without storing anything and respects browser opt-outs', () => {
+  function analyticsFixture(signals = {}, {referrer = '', href = 'https://sceneview.dev/', cookieJar = true, sent, framed = false} = {}) {
+    // A document whose cookie jar lives on the prototype, like a browser's, holding the
+    // two-year `_ga` cookies a visitor from before 6 December may still have.
+    class Document {}
+    const jar = new Map([['_ga', 'GA1.1.111.222'], ['theme', 'dark'], ['_ga_HX1JWGSMTH', 'GS2.1.s1']]);
+    if (cookieJar) Object.defineProperty(Document.prototype, 'cookie', {configurable:true,
+      get() { return [...jar].map(([name, value]) => `${name}=${value}`).join('; '); },
+      set(value) {
+        const [pair, ...attributes] = String(value).split(';');
+        const name = pair.split('=')[0].trim();
+        if (attributes.some(a => /^\s*max-age=0\s*$/i.test(a))) jar.delete(name);
+        else jar.set(name, pair.slice(pair.indexOf('=') + 1));
+      }});
+    const url = new URL(href);
+    const appended = [], events = {}, replaced = [], window = {location:{pathname:url.pathname, origin:url.origin, href, hostname:url.hostname, search:url.search, hash:url.hash},
+      history:{state:null, replaceState:(state, title, address) => replaced.push(address)}};
+    window.self = window; window.top = framed ? {} : window;
+    const document = Object.assign(new Document(), {
+      head:{appendChild:node => appended.push(node)}, createElement:() => ({}), referrer,
       addEventListener:(type, cb) => {events[type] = cb;}, querySelectorAll:() => []
-    };
-    runInNewContext(read('assets/analytics.js'), {window, document, navigator:signals, location:window.location, URL, Date, setTimeout, clearTimeout});
-    return {window, appended};
+    });
+    if (sent) {
+      window.fetch = (resource, init) => sent.push({url:resource, body:init && init.body});
+      signals = {...signals, sendBeacon:(url, data) => sent.push({url, body:data})};
+    }
+    runInNewContext(read('assets/analytics.js'), {window, document, navigator:signals, location:window.location, URL, URLSearchParams, Date, Document, setTimeout, clearTimeout, encodeURIComponent, decodeURIComponent});
+    return {window, appended, document, replaced, navigator:signals, stored:() => [...jar].map(([name, value]) => `${name}=${value}`).join('; ')};
   }
   const active = analyticsFixture();
   assert.equal(active.appended.length, 1);
   const calls = active.window.dataLayer.map(args => Array.from(args));
   assert.deepEqual(calls[0].slice(0, 2), ['consent', 'default']);
-  assert.deepEqual({...calls[0][2]}, {analytics_storage:'denied', ad_storage:'denied', ad_user_data:'denied', ad_personalization:'denied'});
-  assert.ok(calls.findIndex(args => args[0] === 'config') > 0);
+  assert.deepEqual({...calls[0][2]}, {analytics_storage:'granted', ad_storage:'denied', ad_user_data:'denied', ad_personalization:'denied'});
+  const config = calls.find(args => args[0] === 'config');
+  assert.ok(calls.indexOf(config) > 0);
+  assert.match(config[2].client_id, /^\d+\.\d+$/);
+  assert.equal(config[2].cookie_expires, 1);
+  assert.equal(config[2].allow_google_signals, false);
+  assert.equal(config[2].page_location, 'https://sceneview.dev/');
+  assert.equal(config[2].page_referrer, '', 'no referrer: an empty one, so the tag does not read document.referrer itself');
+  // Old `_ga` cookies are expired on load; the tag's writes go nowhere and its reads get a
+  // fresh random `_ga`, never an old one; other cookies pass.
+  assert.equal(active.stored(), 'theme=dark');
+  active.document.cookie = '_ga=GA1.1.1.2; max-age=63072000';
+  active.document.cookie = '_ga_HX1JWGSMTH=GS2.1.s1; max-age=63072000';
+  active.document.cookie = 'lang=en';
+  assert.equal(active.stored(), 'theme=dark; lang=en');
+  assert.match(active.document.cookie, /^theme=dark; lang=en; _ga=GA1\.1\.\d+\.\d+$/);
+  assert.notEqual(active.document.cookie, active.document.cookie);
+  assert.notEqual(analyticsFixture().window.dataLayer.find(args => args[0] === 'config')[2].client_id, config[2].client_id);
+  // Neither the page's nor the referring page's query string or fragment is sent.
+  const fromViewer = analyticsFixture({}, {href:'https://sceneview.dev/docs/?q=token#install', referrer:'https://sceneview.dev/view.html?url=https%3A%2F%2Fsigned.example%2Fm.glb%3Fsig%3D1#top'});
+  const viewerConfig = fromViewer.window.dataLayer.find(args => args[0] === 'config')[2];
+  assert.equal(viewerConfig.page_location, 'https://sceneview.dev/docs/');
+  assert.equal(viewerConfig.page_referrer, 'https://sceneview.dev/view.html');
+  // Hits leave with no query string or fragment in any page or referrer address, whether GA4
+  // put them in the request URL or batched them in its body; other requests are untouched.
+  const sent = [];
+  const transport = analyticsFixture({}, {sent});
+  const collect = 'https://region1.google-analytics.com/g/collect?v=2&tid=G-HX1JWGSMTH&dl=' + encodeURIComponent('https://sceneview.dev/view.html?url=https://signed.example/m.glb?sig=1#top') + '&dr=' + encodeURIComponent('https://sceneview.dev/docs/?h=term') + '&en=page_view';
+  transport.window.fetch(collect, {method:'POST', body:'en=page_view&dl=' + encodeURIComponent('https://sceneview.dev/docs/b/?h=secret+term') + '&dr=' + encodeURIComponent('https://sceneview.dev/docs/a/#x') + '\nen=scroll&epn.percent_scrolled=90'});
+  transport.navigator.sendBeacon(collect, 'en=page_view&dl=' + encodeURIComponent('https://sceneview.dev/embed/?url=a&theme=dark'));
+  transport.window.fetch('https://sceneview.dev/api/?token=1');
+  // GA4's own site search lifts `q` and the like from the address: its term is dropped too.
+  transport.window.fetch('https://region1.google-analytics.com/g/collect?v=2&en=view_search_results&ep.search_term=findme&dl=' + encodeURIComponent('https://sceneview.dev/docs/?q=findme'), {body:'en=page_view\nen=view_search_results&ep.search_term=findme&epn.x=1'});
+  assert.doesNotMatch(sent[3].url + '\n' + sent[3].body, /findme/);
+  assert.match(sent[3].url, /[?&]en=view_search_results(&|$)/);
+  assert.match(sent[3].body, /\nen=view_search_results&epn\.x=1$/);
+  const addresses = hit => [...new URL(hit.url).searchParams, ...String(hit.body || '').split('\n').flatMap(line => [...new URLSearchParams(line)])].filter(([k]) => k === 'dl' || k === 'dr').map(([, v]) => v);
+  assert.deepEqual(addresses(sent[0]), ['https://sceneview.dev/view.html', 'https://sceneview.dev/docs/', 'https://sceneview.dev/docs/b/', 'https://sceneview.dev/docs/a/']);
+  assert.deepEqual(addresses(sent[1]), ['https://sceneview.dev/view.html', 'https://sceneview.dev/docs/', 'https://sceneview.dev/embed/']);
+  assert.match(sent[0].url, /&en=page_view$/);
+  assert.match(sent[0].body, /\nen=scroll&epn\.percent_scrolled=90$/);
+  assert.equal(sent[2].url, 'https://sceneview.dev/api/?token=1');
+  // Without a cookie jar to guard, analytics storage stays denied.
+  const unguarded = analyticsFixture({}, {cookieJar:false});
+  assert.equal(unguarded.window.dataLayer.find(args => args[0] === 'consent')[2].analytics_storage, 'denied');
   for (const signals of [{doNotTrack:'1'}, {globalPrivacyControl:true}, {msDoNotTrack:'1'}]) {
     const optedOut = analyticsFixture(signals);
     assert.equal(optedOut.appended.length, 0);
     assert.equal(optedOut.window.dataLayer, undefined);
   }
+  // A visitor sent on from the old address (theme.js) brings the origin of the page that sent
+  // them: it is reported as the referrer, and leaves the address bar before anything reads it.
+  const carriedFrom = (href, referrer, signals = {}) => {
+    const run = analyticsFixture(signals, {href, referrer});
+    const config = (run.window.dataLayer || []).find(args => args[0] === 'config');
+    return {replaced:run.replaced, referrer:config && config[2].page_referrer, location:config && config[2].page_location};
+  };
+  assert.deepEqual(carriedFrom('https://sceneview.dev/docs/?sv_from=https%3A%2F%2Fwww.google.com%2F#install', 'https://sceneview.github.io/'),
+    {replaced:['/docs/#install'], referrer:'https://www.google.com/', location:'https://sceneview.dev/docs/'});
+  assert.deepEqual(carriedFrom('https://sceneview.dev/view.html?url=a.glb&sv_from=https%3A%2F%2Fchatgpt.com%2F', 'https://sceneview.github.io/'),
+    {replaced:['/view.html?url=a.glb'], referrer:'https://chatgpt.com/', location:'https://sceneview.dev/view.html'});
+  assert.deepEqual(carriedFrom('https://sceneview.dev/docs/?sv_from=android-app%3A%2F%2Fcom.google.android.gm%2F', 'https://sceneview.github.io/'),
+    {replaced:['/docs/'], referrer:'android-app://com.google.android.gm/', location:'https://sceneview.dev/docs/'});
+  // The rest of the address is kept exactly as it was.
+  assert.deepEqual(carriedFrom('https://sceneview.dev/view.html?a=b%20c&sv_from=https%3A%2F%2Fwww.google.com%2F&debug#x', 'https://sceneview.github.io/').replaced,
+    ['/view.html?a=b%20c&debug#x']);
+  // Anything but a bare origin is dropped, and the old address sent nobody: a direct visit.
+  for (const value of ['', 'https%3A%2F%2Fevil.example%2Fpage%3Fx%3D1', 'https%3A%2F%2Fx%5Cspam%2F', 'javascript%3Aalert(1)%2F', 'https%3A%2F%2Fuser%40evil.example%2F', '%E0%A4%A']) {
+    assert.deepEqual(carriedFrom('https://sceneview.dev/?sv_from=' + value, 'https://sceneview.github.io/'),
+      {replaced:['/'], referrer:'', location:'https://sceneview.dev/'}, value);
+  }
+  assert.deepEqual(carriedFrom('https://sceneview.dev/docs/', 'https://sceneview.github.io/docs/'),
+    {replaced:[], referrer:'', location:'https://sceneview.dev/docs/'});
+  // Only believed on arrival from the old address (or with no referrer): a link elsewhere that
+  // carries it does not change who sent the visitor.
+  assert.deepEqual(carriedFrom('https://sceneview.dev/?sv_from=https%3A%2F%2Fspam.example%2F', 'https://news.example/item?id=1'),
+    {replaced:['/'], referrer:'https://news.example/item', location:'https://sceneview.dev/'});
+  assert.deepEqual(carriedFrom('https://sceneview.dev/?sv_from=https%3A%2F%2Fwww.google.com%2F', ''),
+    {replaced:['/'], referrer:'https://www.google.com/', location:'https://sceneview.dev/'});
+  assert.deepEqual(carriedFrom('https://sceneview.dev/', 'https://news.example/item?id=1'),
+    {replaced:[], referrer:'https://news.example/item', location:'https://sceneview.dev/'});
+  // No referrer is passed as an empty one: left out, the tag would read document.referrer.
+  assert.deepEqual(carriedFrom('https://sceneview.dev/', ''), {replaced:[], referrer:'', location:'https://sceneview.dev/'});
+  assert.deepEqual(carriedFrom('https://sceneview.dev/', 'android-app://com.discord/'), {replaced:[], referrer:'android-app://com.discord/', location:'https://sceneview.dev/'});
+  // Opted out, the address is still cleaned, and nothing is sent.
+  assert.deepEqual(carriedFrom('https://sceneview.dev/?sv_from=https%3A%2F%2Fwww.google.com%2F', '', {doNotTrack:'1'}), {replaced:['/'], referrer:undefined, location:undefined});
+  // On the old address the page is about to leave for sceneview.dev, which counts it: nothing
+  // here. A page of the old address shown in a frame stays where it is, and is counted.
+  const leaving = analyticsFixture({}, {href:'https://sceneview.github.io/docs/'});
+  assert.equal(leaving.appended.length, 0);
+  assert.equal(leaving.window.dataLayer, undefined);
+  // A /go/* page there does not move on by itself: it is already on its way to sceneview.dev,
+  // whose /go/* page counts the visit and moves on. Opted out, the callback still runs.
+  let movedOn = 0;
+  leaving.window.gtag('event', 'go_redirect', {event_callback:() => movedOn++});
+  assert.equal(movedOn, 0);
+  analyticsFixture({doNotTrack:'1'}).window.gtag('event', 'go_redirect', {event_callback:() => movedOn++});
+  assert.equal(movedOn, 1);
+  const framedOld = analyticsFixture({}, {href:'https://sceneview.github.io/view.html', framed:true});
+  assert.equal(framedOld.appended.length, 1);
+  assert.equal(framedOld.window.dataLayer.find(args => args[0] === 'config')[2].page_location, 'https://sceneview.github.io/view.html');
 });
 
-test('MkDocs analytics partial honours DNT/GPC while retaining feedback and instant nav', () => {
+test('MkDocs analytics partial honours DNT/GPC, keeps feedback and search, and leaves instant nav to GA4', () => {
   const partial = readFileSync(resolve('docs/overrides/partials/integrations/analytics/google.html'), 'utf8');
   assert.match(partial, /<script src="\/assets\/analytics\.js"><\/script>/);
   assert.doesNotMatch(partial, /googletagmanager\.com\/gtag\/js/);
@@ -728,13 +891,13 @@ test('MkDocs analytics partial honours DNT/GPC while retaining feedback and inst
       addEventListener:(t, cb)=>{domListeners[t]=cb;}, querySelectorAll:()=>[],
       location:{pathname:'/docs/nodes/'}, forms:{feedback:feedbackForm, search:{query:searchQuery}}
     };
-    const win = {location:{pathname:'/docs/', origin:'https://sceneview.dev'}};
-    let docSub, locSub;
+    const win = {location:{pathname:'/docs/', origin:'https://sceneview.dev', href:'https://sceneview.dev/docs/'}};
+    let docSub;
     runInNewContext(read('assets/analytics.js'), {window:win, document:doc, navigator:signals, location:win.location, URL, Date, setTimeout, clearTimeout});
     runInNewContext(inline + '\n__md_analytics();', {
       window:win, document:doc,
       document$:{subscribe:cb=>{docSub=cb;}},
-      location$:{subscribe:cb=>{locSub=cb;}}
+      location$:{subscribe:()=>assert.fail('the partial sends nothing per navigation: GA4 counts history changes itself')}
     });
     domListeners.DOMContentLoaded();
     docSub();
@@ -743,7 +906,6 @@ test('MkDocs analytics partial honours DNT/GPC while retaining feedback and inst
     assert.equal(feedbackForm.firstElementChild.disabled, true);
     assert.equal(notes['0'].hidden, false);
     searchQuery.listeners.blur.call(searchQuery);
-    locSub({pathname:'/docs/nodes/', origin:'https://sceneview.dev', search:'?q=secret'});
     return {win, appended};
   }
   const optedOut = docsFixture({doNotTrack:'1'});
@@ -754,7 +916,9 @@ test('MkDocs analytics partial honours DNT/GPC while retaining feedback and inst
   const calls = active.win.dataLayer.map(a => Array.from(a));
   assert.ok(calls.some(c => c[0] === 'event' && c[1] === 'feedback' && c[2].data === '0'));
   assert.ok(calls.some(c => c[0] === 'event' && c[1] === 'search' && c[2].search_term === 'anchor'));
-  assert.ok(calls.some(c => c[0] === 'config' && c[2]?.page_path === '/docs/nodes/' && c[2]?.page_location === 'https://sceneview.dev/docs/nodes/'));
+  // One `config`, from the loader: GA4 counts instant-navigation pages itself on each history
+  // change, and a second `config` would send nothing (checked in Chrome).
+  assert.equal(calls.filter(c => c[0] === 'config').length, 1);
 });
 
 test('/open/ initializes route without TDZ, shares one viewer across drops and guards stale rejections', async () => {
@@ -1051,7 +1215,7 @@ test('home-demo re-observes on persisted pageshow if user left before scrolling'
     window:{addEventListener(t, cb){winEvents[t]=cb;}},
     IntersectionObserver:IO, ResizeObserver:class{observe(){} disconnect(){}},
     SVSceneGate:{still:()=>false, async wait(){}, async load(){}},
-    SceneView:{async create(){created++; return {setPixelRatio(){}, setCameraOrbit(){}, setAutoRotate(){}, async addModel(){return {remove(){}, boundingBox:{min:[0,0,0],max:[1,1,1]}, setTransform(){}, ready:Promise.resolve()};}};}}
+    SceneView:{async create(){created++; return {setPixelRatio(){}, setCameraOrbit(){}, setOrbitLimits(){}, setAutoRotate(){}, async addModel(){return {remove(){}, boundingBox:{min:[0,0,0],max:[1,1,1]}, setTransform(){}, ready:Promise.resolve()};}};}}
   };
   runInNewContext(read('assets/home-demo.js'), scope);
   assert.equal(observed, 1);
@@ -1108,24 +1272,30 @@ test('view.html gates model download behind SVSceneGate.wait before fetching und
   assert.deepEqual(fetches, ['https://example.com/sofa.glb']);
 });
 
-test('/shopify/ keeps review pricing & noindex while exposing live 3D/QR, concierge CTA and free AR tool links', () => {
+test('/shopify/ shows the listed plans and install link, with live 3D/QR, concierge CTA and free AR tool links', () => {
   const shopify = read('shopify/index.html');
-  assert.match(shopify, /<meta name="robots" content="noindex, nofollow">/);
+  assert.match(shopify, /<meta name="robots" content="index, follow">/);
   assert.match(shopify, /<script src="\/assets\/scene-gate\.js(?:\?v=[\w.]+)?" defer><\/script>/);
   assert.match(shopify, /<script src="\/shopify\/shopify-demo\.js(?:\?v=[\w.]+)?" defer><\/script>/);
   assert.equal((shopify.match(/<canvas\b/gi) || []).length, 1);
-  for (const needle of ['href="/shopify/check/"', 'href="/shopify/flat/"', 'href="#free-preview"', 'mailto:hello@sceneview.dev', 'data-plan="fix"', 'data-plan="sceneview"', 'data-plan="pack"', '$0', '$49', '$19']) {
+  for (const needle of ['href="/shopify/check/"', 'href="/shopify/flat/"', 'href="#free-preview"', 'mailto:hello@sceneview.dev', 'data-plan="fix"', 'data-plan="pro"', 'data-plan="pack"', '$0', '$19']) {
     assert.ok(shopify.includes(needle), `missing ${needle}`);
   }
-  // The app is not listed yet: the hero, the plans and the billing answer say it cannot be installed or bought.
-  // Same wording as 3d.sceneview.dev ("isn’t on the Shopify App Store yet"). A paused or resubmitted review is
-  // not "in review", so the page says neither; it changes, with the listing link, on approval day.
+  // The grid of the public listing (https://apps.shopify.com/sceneview-3d): Free with 3 credits once per shop,
+  // Pro at $19 with 25 credits every 30 days and no trial, packs of 20 credits at $19.
   const visible = shopify.replace(/<script[\s\S]*?<\/script>/g, '');
-  assert.match(visible, /<strong>Not on the Shopify App Store yet:<\/strong> SceneView 3D cannot be installed today/);
-  assert.match(visible, /<strong>Not on the Shopify App Store yet:<\/strong> these are the plans of the version submitted to the Shopify App Store\. Nothing can be installed or bought until it is listed\./);
-  assert.match(visible, /How does billing work\?<\/summary><p>SceneView 3D isn’t on the Shopify App Store yet, so nothing can be bought today\./);
-  assert.doesNotMatch(visible, /\bin review\b/i);
-  assert.doesNotMatch(visible, /\b(Install now|Start (your )?free trial|Subscribe now|Add app)\b/i);
+  const plan = id => visible.match(new RegExp(`data-plan="${id}"[\\s\\S]*?</article>`))[0];
+  for (const [id, price, credits] of [['fix', '$0', '3'], ['pro', '$19', '25'], ['pack', '$19', '20']]) {
+    assert.ok(plan(id).includes(`data-field="price">${price}<`), `${id} price`);
+    assert.ok(plan(id).includes(`data-field="credits">${credits}<`), `${id} credits`);
+  }
+  assert.ok((shopify.match(/href="https:\/\/apps\.shopify\.com\/sceneview-3d"/g) || []).length >= 4);
+  const guides = readdirSync(resolve(__dirname, '../website-static/shopify/guides'), { recursive: true })
+    .filter(file => file.endsWith('.html')).map(file => read(`shopify/guides/${file}`));
+  assert.equal(guides.length, 4);
+  for (const page of [visible, ...guides]) {
+    assert.doesNotMatch(page, /not on the Shopify App Store|isn’t on the Shopify App Store|App Store review|awaits listing|cannot be installed|\$49|free trial|7-day/i);
+  }
 });
 
 test('/shopify/ only promises what its targets do', () => {
@@ -1134,7 +1304,7 @@ test('/shopify/ only promises what its targets do', () => {
   // The stage QR opens /open/?url=, a 3D viewer with no AR: no AR wording on it.
   const stage = shopify.match(/<aside class="shopify-stage[\s\S]*?<\/aside>/)[0];
   assert.doesNotMatch(stage, /1:1|in your room|Open AR link|AR placement/i);
-  assert.match(stage, /href="\/shopify\/try\/"/, 'true-size AR points at the /shopify/try/ sample, which runs WebXR and Quick Look');
+  assert.match(stage, /href="\/shopify\/demo\/"/, 'true-size AR points at the /shopify/demo/ product, which runs WebXR and Quick Look');
   assert.doesNotMatch(demo, /1:1 AR|AR link ready/);
   // Sample sizes are the served GLBs' bounding boxes; the static label matches the script.
   const dims = [...demo.matchAll(/dims: '([^']+)'/g)].map(m => m[1]);
@@ -1149,7 +1319,7 @@ test('/shopify/ only promises what its targets do', () => {
   assert.match(read('open/index.html'), /viewModel\(modelUrl, titleParam \|\| lastPathSegment\(modelUrl\)\)/);
   assert.match(shopify, /href="https:\/\/sceneview\.dev\/open\/\?url=[^"]+&amp;title=Aiden%20Armchair"/);
   assert.match(shopify, /<a href="https:\/\/github\.com\/google\/model-viewer\/issues\/5210">model-viewer #5210<\/a>/);
-  assert.match(shopify, /href="https:\/\/3d\.sceneview\.dev\/support" aria-label="SceneView plan details/);
+  assert.match(shopify, /href="https:\/\/3d\.sceneview\.dev\/support" aria-label="Pro plan details/);
   // Link labels say what the destination gives, not a bare domain.
   assert.doesNotMatch(shopify, />\s*Open 3d\.sceneview\.dev\s*</);
 });
@@ -1205,7 +1375,7 @@ test('shopify-demo initializes QR, switches products, handles bfcache, and build
   const win = { location: { href: '' }, addEventListener(t, cb) { winEvents[t] = cb; }, matchMedia: () => ({ matches: false }) };
   const gate = { still: () => false, async wait(){}, async load(){} };
   win.SVSceneGate = gate;
-  win.SceneView = { async create() { return { setPixelRatio(){}, setCameraOrbit(){}, setAutoRotate(){}, requestRender(){}, dispose(){}, async addModel() { return { remove(){}, boundingBox: { min: [0,0,0], max: [1,1,1] }, setTransform(){}, ready: Promise.resolve() }; } }; } };
+  win.SceneView = { async create() { return { setPixelRatio(){}, setCameraOrbit(){}, setOrbitLimits(){}, setAutoRotate(){}, requestRender(){}, dispose(){}, async addModel() { return { remove(){}, boundingBox: { min: [0,0,0], max: [1,1,1] }, setTransform(){}, ready: Promise.resolve() }; } }; } };
   runInNewContext(read('shopify/shopify-demo.js'), {
     document: { getElementById: id => byId[id] || null, querySelectorAll: sel => sel.includes('shopify-pill') ? pills : [] },
     window: win, SVSceneGate: gate, IntersectionObserver: IO, ResizeObserver: class { observe(){} disconnect(){} },
@@ -1669,4 +1839,157 @@ test('the hero install lines break only at their hints and copy the exact Gradle
   assert.ok(css.includes('.hero-install-panel code>span{white-space:nowrap;}'));
   // The local-dev fill rewrites text nodes, so the hints survive it.
   assert.match(read('assets/home-interactive.js'), /createTreeWalker\([^)]*SHOW_TEXT/);
+});
+
+// The loader in a real Chrome, with Google's live gtag.js. A gtag release that starts storing
+// anything on the device, or stops sending once it cannot, fails this test and the deploy with it.
+// Hits are caught in the page and never reach Google. CI (ubuntu-latest) has Google Chrome;
+// a machine without Chrome skips, except in CI where that is a failure.
+test('a link to a section lands below the fixed header, on every page', () => {
+  const css = read('assets/v2.css');
+  assert.equal(rule(css, 'html')['scroll-padding-top'], 'calc(var(--header-h) + var(--space-16))');
+  // A second offset would add up with this one.
+  for (const sheet of [css, ...readdirSync(resolve(root, 'assets/pages')).map(f => read(`assets/pages/${f}`))]) {
+    assert.doesNotMatch(sheet, /scroll-margin-top/);
+  }
+});
+
+test('GA4 loader counts page views and stores nothing, in a real browser with live gtag.js', {timeout: 120000}, async t => {
+  const { spawn } = require('node:child_process');
+  const { mkdtempSync, rmSync } = require('node:fs');
+  const { tmpdir } = require('node:os');
+  const http = require('node:http');
+  const chromePath = [process.env.CHROME_PATH, '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium',
+    '/usr/bin/chromium-browser', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => p && existsSync(p));
+  if (!chromePath) {
+    if (process.env.CI) assert.fail('no Chrome found to check that the GA4 loader stores nothing');
+    t.skip('no Chrome on this machine');
+    return;
+  }
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const page = '<!doctype html><html><head><title>GA4 storage check</title><script src="/assets/analytics.js"></script></head><body><p>check</p></body></html>';
+  const server = http.createServer((req, res) => {
+    if (req.url.startsWith('/assets/analytics.js')) { res.writeHead(200, {'content-type': 'text/javascript'}); res.end(read('assets/analytics.js')); return; }
+    res.writeHead(200, {'content-type': 'text/html; charset=utf-8'}); res.end(page);
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const profile = mkdtempSync(resolve(tmpdir(), 'ga4-check-'));
+  let ws;
+  const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run',
+    '--no-default-browser-check', '--disable-extensions', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), 'about:blank'], {stdio: 'ignore'});
+  // On a timeout, stop Chrome and the server so the test process can exit.
+  t.signal.addEventListener('abort', () => { chrome.kill('SIGKILL'); server.closeAllConnections(); server.close(); if (ws) ws.close(); });
+  try {
+    let port;
+    for (let i = 0; i < 150 && !port; i++) { await sleep(200); try { port = readFileSync(resolve(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch {} }
+    assert.ok(port, 'Chrome did not start');
+    const target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, {method: 'PUT'})).json();
+    ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+    let id = 0; const pending = new Map();
+    const requests = [];
+    ws.onmessage = m => {
+      const d = JSON.parse(m.data);
+      if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); }
+      if (d.method === 'Network.requestWillBeSent') requests.push(d.params.request);
+    };
+    ws.onclose = () => { for (const settle of pending.values()) settle({error: {message: 'Chrome closed the connection'}}); pending.clear(); };
+    const send = (method, params = {}) => new Promise((r, j) => { const n = ++id; pending.set(n, d => d.error ? j(new Error(method + ': ' + d.error.message)) : r(d.result)); ws.send(JSON.stringify({id: n, method, params})); });
+    const evaluate = async expression => (await send('Runtime.evaluate', {expression, returnByValue: true, awaitPromise: true})).result.value;
+    await send('Page.enable'); await send('Network.enable');
+    // Catch measurement requests in the page: they are recorded and answered locally, never sent.
+    await send('Page.addScriptToEvaluateOnNewDocument', {source: `window.__hits = []; (() => {
+      const isHit = u => /google-analytics\\.com|analytics\\.google\\.com/.test(String(u));
+      const record = (u, body) => window.__hits.push({url: String(u), body: typeof body === 'string' ? body : ''});
+      const f = window.fetch.bind(window); window.fetch = (u, o) => isHit(u) ? (record(u, o && o.body), Promise.resolve(new Response('', {status: 204}))) : f(u, o);
+      const b = navigator.sendBeacon && navigator.sendBeacon.bind(navigator); if (b) navigator.sendBeacon = (u, d) => isHit(u) ? (record(u, d), true) : b(u, d);
+    })();`});
+    const origin = `http://localhost:${server.address().port}`;
+    // A visitor from before 6 December still holds the tag's two-year cookies.
+    for (const name of ['_ga', '_ga_HX1JWGSMTH']) {
+      await send('Network.setCookie', {name, value: name === '_ga' ? 'GA1.1.111.222' : 'GS2.1.s1', url: origin + '/', expires: Date.now() / 1000 + 3e7});
+    }
+    // Every event sent so far, each reading its own parameters first, then its request's
+    // (GA4 batches events in the request body).
+    const sentEvents = async () => ((await evaluate('window.__hits || []')) || []).flatMap(hit => {
+      const shared = new URL(hit.url).searchParams;
+      const lines = hit.body ? hit.body.split('\n').filter(Boolean) : [''];
+      return lines.map(line => { const own = new URLSearchParams(line); return {get: k => own.has(k) ? own.get(k) : shared.get(k)}; });
+    });
+    // The first page_view sent for `page`.
+    const pageView = async (page, label) => {
+      let event;
+      for (let i = 0; i < 100 && !event; i++) {
+        await sleep(200);
+        event = (await sentEvents()).find(e => e.get('en') === 'page_view' && e.get('dl') === page);
+      }
+      if (!event) await noQueries();
+      assert.ok(event, `no GA4 page_view for ${label}: gtag.js stopped sending (or did not load)`);
+      return event;
+    };
+    const noQueries = async () => {
+      for (const e of await sentEvents()) for (const k of ['dl', 'dr']) {
+        assert.doesNotMatch(e.get(k) || '', /[?#]/, `${k} of a ${e.get('en')} keeps a query string or fragment`);
+      }
+    };
+    const storesNothing = async () => {
+      const {cookies} = await send('Network.getAllCookies');
+      assert.deepEqual(cookies.map(c => c.name), [], 'no cookie is stored, and old ones are gone');
+      assert.deepEqual(await evaluate('[Object.keys(localStorage), Object.keys(sessionStorage)]'), [[], []], 'nothing in localStorage or sessionStorage');
+    };
+    const ids = [];
+    // A page opened with a query string, then a link from it: neither query string is sent.
+    for (const [path, expected, referrer] of [['/?token=abc&q=findme#top', '/', null], ['/second/', '/second/', '/']]) {
+      if (referrer) await evaluate(`location.href = ${JSON.stringify(path)}`);
+      else await send('Page.navigate', {url: origin + path});
+      const hit = await pageView(origin + expected, path);
+      assert.equal(hit.get('gcs'), 'G101', 'analytics storage granted, advertising denied');
+      assert.match(hit.get('cid'), /^\d+\.\d+$/);
+      assert.notEqual(hit.get('cid'), '111.222', 'an old _ga cookie is never reused');
+      if (referrer) assert.equal(hit.get('dr'), origin + referrer);
+      ids.push(hit.get('cid'));
+      await storesNothing();
+      await noQueries();
+    }
+    assert.notEqual(ids[0], ids[1], 'each page load has its own id');
+    // A page changed without a load, as the docs' instant navigation does: GA4 counts it on the
+    // history change (privacy.html describes this), still storing nothing.
+    await evaluate(`history.pushState({}, '', '/third/?h=searched+words#part')`);
+    const nav = await pageView(origin + '/third/', 'an instant navigation');
+    assert.equal(nav.get('dr'), origin + '/second/');
+    assert.equal(nav.get('cid'), ids[1], 'held in memory for the tab, as privacy.html says');
+    await storesNothing();
+    await noQueries();
+    assert.doesNotMatch(JSON.stringify(await evaluate('window.__hits')), /findme|searched/, 'no search words from an address');
+    // Where neither fetch nor sendBeacon works, the tag sends an image request: its addresses
+    // are cleaned too. Seen at the network layer, where the analytics hosts are blocked.
+    await send('Network.setBlockedURLs', {urls: ['*google-analytics.com*', '*analytics.google.com*']});
+    await send('Page.addScriptToEvaluateOnNewDocument', {source: `(() => {
+      const isHit = u => /google-analytics\\.com|analytics\\.google\\.com/.test(String(u));
+      const f = window.fetch; window.fetch = (u, o) => { if (isHit(u)) throw new TypeError('no fetch'); return f(u, o); };
+      const b = navigator.sendBeacon && navigator.sendBeacon.bind(navigator); if (b) navigator.sendBeacon = (u, d) => isHit(u) ? false : b(u, d);
+    })();`});
+    await send('Page.navigate', {url: origin + '/fallback/?token=abc'});
+    await sleep(3000);
+    // An image request to the collector, as the tag's fallback makes it, leaves cleaned.
+    await evaluate(`new Image().src = 'https://region1.google-analytics.com/g/collect?v=2&en=page_view&dl=' + encodeURIComponent(location.origin + '/fallback/next/?h=searched+words') + '&dr=' + encodeURIComponent(location.origin + '/view.html?url=signed')`);
+    let images = [];
+    for (let i = 0; i < 50 && !images.some(r => /fallback%2Fnext/.test(r.url)); i++) {
+      await sleep(200);
+      images = requests.filter(r => /\/g\/collect/.test(r.url) && r.method === 'GET');
+    }
+    assert.ok(images.some(r => new URL(r.url).searchParams.get('dl') === origin + '/fallback/next/'), 'an image hit leaves with its address cleaned');
+    for (const r of images) {
+      const q = new URL(r.url).searchParams;
+      for (const k of ['dl', 'dr']) assert.doesNotMatch(q.get(k) || '', /[?#]/, `${k} of an image hit keeps a query string`);
+    }
+    await storesNothing();
+  } finally {
+    if (ws) ws.close();
+    chrome.kill('SIGKILL');
+    server.closeAllConnections();
+    server.close();
+    await sleep(300);
+    try { rmSync(profile, {recursive: true, force: true, maxRetries: 10, retryDelay: 200}); } catch {}
+  }
 });

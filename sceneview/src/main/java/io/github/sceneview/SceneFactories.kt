@@ -167,6 +167,8 @@ fun createView(engine: Engine): View = engine.createView().apply {
     // .toneMapper(ToneMapper.Filmic()).build(engine)`. AR keeps Filmic — see [createARView].
     // SplatNode and the demo's ViewerBackdrop invert this exact curve: change the tone mapper,
     // update them too.
+    // Filament v1.77.3 excludes toneMapper from BuilderDetails::operator==: with all other
+    // defaults, hasAdjustments is false, so hdrColorAt skips the D65 adaptation used in AR.
     colorGrading = ColorGrading.Builder()
         .toneMapper(ToneMapper.PBRNeutral())
         .build(engine)
@@ -185,21 +187,37 @@ fun createView(engine: Engine): View = engine.createView().apply {
  * with dataspace `0x08810000` (`STANDARD_BT709 | TRANSFER_SRGB | RANGE_FULL`), so the EGL external
  * sampler has already done YUV→RGB and what the fragment shader reads is sRGB-encoded, full-range
  * BT.709 RGB. To reach the framebuffer untouched, that pixel must be pre-distorted by the exact
- * inverse of everything Filament applies downstream. Two legs, both of which must cancel exactly:
+ * analytic inverse of everything Filament applies downstream. Two legs cancel analytically:
  *
- *   camera sRGB → sRGB EOTF (exact) → Rec.2020 → inverse Filmic → Rec.709 → working space
- *               → Rec.2020 → ToneMapper.Filmic → Rec.709 → sRGB OETF (exact)
- *               → output = original camera image ✓
+ *   camera sRGB → sRGB EOTF → B⁻¹ → inverse luminance Filmic → (D·A)⁻¹ → scene Rec.709
+ *               → D·A → Filmic + luminance scaling → B → sRGB OETF → camera sRGB
  *
- * **Tone-map leg.** The inverse Filmic curve is the exact analytic inverse of [ToneMapper.Filmic],
- * so the pair cancels term for term. Filament's grading applies the curve in its Rec.2020 working
- * space, so the inverse runs there too: inverted channel by channel in Rec.709 it cancelled for
- * greys only, and a `#66B0F5` sky showed at `#93B2FA` (#5219). The inverse is shared with the
- * other pass-through materials, `sceneview/src/main/materials/include/view_tone_map_inverse.fs`.
- * Using [ToneMapper.Linear] here (as a previous fix for #657 did) leaves the inverse-Filmic curve
- * baked into the feed with nothing to cancel it — the camera
- * background comes out washed-out and low-contrast (issue #1434). [ToneMapper.Filmic] is the only
- * tone mapper that cancels the shader's curve, and it is also the right curve for virtual content.
+ * Here A = XYZ_to_Rec2020 · sRGB_to_XYZ, B = XYZ_to_sRGB · Rec2020_to_XYZ, and D is
+ * Filament's default D65 adaptation. Enabling luminance scaling activates `hasAdjustments`,
+ * so D is applied even with zero white-balance offsets; it is close to, but not, identity.
+ *
+ * **Tone-map leg.** Filmic with luminance scaling (Filament EVILS) grades luminance in
+ * Rec.2020 and scales RGB together. Its exact inverse in the shared material include uses
+ * `o * Finv(L(o)) / L(o)` with Filament's Rec.2020 luminance weights (#5219). This fixes the
+ * orange halo of AR shadows: channel-by-channel Filmic compressed the warm floor's red more
+ * than its blue, so black translucent shadows increased saturation. Shadows now preserve linear
+ * chromaticity; sRGB's transfer function can still slightly change measured HSV saturation.
+ * Bright saturated virtual content also retains more colour instead of fading towards white.
+ * An app restoring Filmic without luminance scaling must also supply matching camera / view
+ * materials using the old per-channel inverse; doing so restores the orange shadow halo.
+ *
+ * **LUT precision.** Before buffer clipping, the analytic round trip is exact up to matrix /
+ * floating-point rounding (the full 17³ sRGB grid stays within 1/255). D65 can require tiny
+ * negative scene channels at the gamut boundary; the non-negative buffer clamp alone adds
+ * 1.37/255 red on pure cyan. Rendering additionally uses Filament's default
+ * 32³ RGB10_A2 grading LUT, indexed in LogC and interpolated trilinearly. At the EVILS knee
+ * (max = 1), near-255 channels incur larger LUT errors. Camera round-trip simulation gives
+ * p95 ≤ 0.85/255 for maximum channel ≤ 225; at 240, p95 is about 3/255; at 255, p95 is about 18/255
+ * and the maximum about 100/255 (scratch simulation, seed-dependent) (yellow 255,255,0 → 250,252,104). For near-neutral camera
+ * highlights (max ≥ 235, max − min ≤ 30), the simulated p95 maximum channel error rises
+ * from 0.36/255 with per-channel Filmic to 6.1/255 with EVILS. Grey 248 becomes 244,249,244.
+ * A warm highlight (255,240,200) becomes (248,240,204). With `.dimensions(64)`, the simulated
+ * near-neutral p95 falls to 2.65/255. Measure the highlights on device before resizing the LUT.
  *
  * **Transfer leg.** Filament's color-grading output stage is Rec709-sRGB-D65, i.e. the exact
  * piecewise sRGB OETF. The materials used to decode with Filament's `inverseTonemapSRGB()` helper,
@@ -208,7 +226,7 @@ fun createView(engine: Engine): View = engine.createView().apply {
  * the shadows (peak at code 16) and crossed to +1.5/255 in the highlights: achromatic, so not a
  * tint, but an S-curve contrast boost applied to the camera background only, grading the real
  * world differently from the virtual content composited over it (issue #3338). The materials now
- * decode with the exact IEC 61966-2-1 EOTF, which round-trips bit-exact at every 8-bit code.
+ * decode with the exact IEC 61966-2-1 EOTF, which analytically round-trips at every 8-bit code.
  *
  * Both legs live in the `.mat` sources — changing the tone mapper here without changing them (or
  * vice versa) breaks the cancellation.
@@ -230,14 +248,10 @@ fun createARView(engine: Engine): View = engine.createView().apply {
     // shadows on detected planes.
     applyRenderQualitySpec(RenderQuality.Default.spec(isArView = true))
     applyCreationRenderDefaults()
-    // Filmic tone mapper: the AR camera-stream shader pre-applies Inverse_Tonemap_Filmic, so the
-    // Filmic post-process re-applies the matching forward curve and the camera background round-
-    // trips back to the original pixels. Using ToneMapper.Linear here leaves the inverse curve
-    // uncancelled and washes the camera feed out (issue #1434). Its output stage is the exact sRGB
-    // OETF, which is why the materials decode with the exact EOTF and not pow(2.2) (issue #3338).
-    // See KDoc above for the full chain.
+    // Keep this paired with the shared inverse: EVILS avoids the orange halo of AR shadows.
     colorGrading = ColorGrading.Builder()
         .toneMapper(ToneMapper.Filmic())
+        .luminanceScaling(true)
         .build(engine)
         .also { sdkColorGradings[this] = it }
     filmicViews += this

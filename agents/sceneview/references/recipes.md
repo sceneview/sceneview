@@ -8,14 +8,36 @@ The repo also ships markdown recipes in
 [`samples/recipes/`](https://github.com/sceneview/sceneview/tree/main/samples/recipes)
 mirroring the same surface.
 
+## Copyable samples
+
+<!-- recipes-index:start -->
+- [Animated Model with Controls](https://github.com/sceneview/sceneview/blob/main/samples/recipes/animated-model.md): Display an animated 3D GLB model in Jetpack Compose with a button to stop and restart its animations. (demo: `animation-physics`)
+- [AR Face Filter](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-face.md): Build an Android AR face filter screen in Jetpack Compose using the front camera and ARCore face mesh tracking to render a translucent lit mask on the user's face. (demo: `ar-face`)
+- [AR Placement (automatic)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-tap-to-place.md): Build an Android AR screen in Jetpack Compose that detects a real surface and places a 3D GLB model at real size so the user can move and rotate it. (demo: `ar-placement`)
+- [Blender → SceneView Asset Pipeline](https://github.com/sceneview/sceneview/blob/main/samples/recipes/blender-to-sceneview.md): Export a 3D model from Blender as a GLB file and display it in an interactive Jetpack Compose viewer.
+- [AR Camera Exposure](https://github.com/sceneview/sceneview/blob/main/samples/recipes/camera-exposure.md): Build an Android AR camera screen in Jetpack Compose with a slider to adjust the camera preview exposure at runtime.
+- [Contact Shadow (procedural, works on walls)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/contact-shadow.md): Display a wall-mounted 3D TV model in Jetpack Compose with a soft procedural contact shadow behind it on the wall. (demo: `contact-shadow-preview`)
+- [Editable Model (Drag, Rotate, Scale)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/editable-model.md): Show a 3D model in Jetpack Compose that the user can drag, rotate with two fingers, and pinch to scale, with visual editing feedback. (demo: `camera-gestures`)
+- [Environment Lighting (HDR/IBL)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/environment-lighting.md): Render a 3D GLB model in Jetpack Compose lit by an HDR environment map for reflections and a shadow-casting directional light. (demo: `lighting`)
+- [Ground Shadow Catcher (3D scene)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ground-shadow-catcher.md): Display a 3D GLB model in Jetpack Compose on a transparent background with a soft real cast shadow underneath it and no visible floor.
+- [Model Viewer](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-viewer.md): Build a Jetpack Compose screen that loads and displays a 3D GLB model the user can orbit, zoom, and pan with touch gestures. (demo: `model-viewer`)
+- [Multi-Model Scene](https://github.com/sceneview/sceneview/blob/main/samples/recipes/multi-model.md): Create a Jetpack Compose 3D scene that loads three GLB models and arranges them at different positions and scales under studio lighting. (demo: `model-viewer`)
+- [Physics Simulation](https://github.com/sceneview/sceneview/blob/main/samples/recipes/physics.md): Build a Jetpack Compose 3D scene where tapping drops spheres that fall under gravity and bounce off a floor. (demo: `rolling-balls`)
+- [Point & Ask — explain what the camera sees (on-device AI)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/point-and-ask.md): Build an offline Android AR screen in Jetpack Compose where tapping captures the camera frame and asks on-device Gemini Nano to describe what the camera sees. (demo: `point-and-ask`)
+- [Procedural Geometry](https://github.com/sceneview/sceneview/blob/main/samples/recipes/procedural-geometry.md): Render a 3D cube, sphere, cylinder, and floor plane in a Jetpack Compose screen using procedural geometry and colored materials. (demo: `geometry`)
+- [Product Page (3D Hero + View in Your Space AR)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/product-page.md): Build an e-commerce product page in Jetpack Compose with a 3D GLB hero that orbits as the user scrolls, product details below it, and a View in your space button that switches to AR placement. (demo: `product-page`)
+- [3D Text Labels](https://github.com/sceneview/sceneview/blob/main/samples/recipes/text-labels.md): Place floating 3D text labels in a Jetpack Compose 3D scene that always turn to face the camera as the user orbits. (demo: `two-d-in-three-d`)
+<!-- recipes-index:end -->
+
 ## 1. Model viewer (3D, GLB)
 [`ModelViewerDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ModelViewerDemo.kt) — `ModelNode(modelInstance, scaleToUnits, centerOrigin)` with hero-orbit camera manipulator.
 
 ## 2. Camera controls (orbit / zoom / pan)
 [`CameraAndGesturesDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/CameraAndGesturesDemo.kt) — the Camera & Gestures demo: pass a custom `cameraManipulator =` to `SceneView`, or `null` to lock the camera. Its `StudioCameraManipulator` owns a spherical pose, so it can also coast on release and fly between framings — things Filament's own `Manipulator` cannot express.
 
-## 3. AR tap-to-place
-[`ARPlacementDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARPlacementDemo.kt) — `rememberOnGestureListener(onSingleTapConfirmed = { event, node -> frame.hitTest(event)... })` + `AnchorNode(anchor = hit.createAnchor()) { ModelNode(isEditable = true) }`.
+## 3. Automatic AR model placement
+Use `AutoPlacementScene` and `AutoPlacementModel` in the [placement recipe](#place-a-model-in-ar).
+The demo uses [`TapToPlaceArSession.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/common/placement/TapToPlaceArSession.kt).
 
 ## 4. Augmented image tracking
 [`ARImageDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARImageDemo.kt) — `AugmentedImageNode(augmentedImage = …) { ModelNode(...) }` — one node per detected `AugmentedImage` from `frame.getUpdatedAugmentedImages()`. The reference-image database is configured via `sessionConfiguration`.
@@ -27,10 +49,10 @@ mirroring the same surface.
 [`LightingDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/LightingDemo.kt) — the "Movable Light" mode of the consolidated Lighting demo: `LightNode(type = LightManager.Type.POINT, intensity = 30_000f, direction, position, color, apply = { falloff(6f) })`. Disable default main light via `mainLightNode = null` for clean drag effect.
 
 ## 7. Multi-model and animation
-[`AnimationPhysicsDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/AnimationPhysicsDemo.kt) — `ModelNode` exposes `animationName`, `autoAnimate`, `animationLoop`, `animationSpeed`. For imperative control, call `node.playAnimation(name, speed = …, loop = …)` from `onFrame` or a button callback.
+[`AnimationPhysicsDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/AnimationPhysicsDemo.kt) — `ModelNode` plays the animation that `animationName` names and follows its changes. `autoAnimate`, `animationLoop` and `animationSpeed` are read once, when the node is created. To change them later, call `node.playAnimation(name, speed = …, loop = …)` from a button callback.
 
 ## 8. Lights and environment
-[`LightingDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/LightingDemo.kt) (Image rig) — `environment = rememberEnvironment(environmentLoader) { environmentLoader.createHDREnvironment("env.hdr") }`.
+[`LightingDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/LightingDemo.kt) (Image rig) — `environment = rememberHDREnvironment(environmentLoader, "environments/sky.hdr") ?: rememberEnvironment(environmentLoader)`. It is `null` while the file loads, and lives in `io.github.sceneview.environment`.
 
 ## 9. Procedural geometry
 [`GeometryDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/GeometryDemo.kt) — use the per-shape composables (`CubeNode`, `SphereNode`, `CylinderNode`, etc.) directly. Each takes `materialInstance` plus its shape parameter (e.g. `radius`, `size`).
@@ -41,16 +63,16 @@ mirroring the same surface.
 For a flat 2D polygon (triangulated, no thickness), use `ShapeNode(polygonPath = listOf(Position2(…), …), materialInstance = …)` instead — it triangulates the outline for you and supports holes and Delaunay refinement.
 
 ## 11. Physics (bouncing spheres)
-[`RollingBallsDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/RollingBallsDemo.kt) — `PhysicsNode(node, mass, restitution, floorY)`. Experimental; only handles sphere collisions on a Y=0 floor.
+[`RollingBallsDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/RollingBallsDemo.kt) — `PhysicsNode(node, restitution, linearVelocity, floorY, radius)`. Gravity and a flat floor at `floorY`, with bounces. Bodies do not collide with each other: the demo computes its own contacts.
 
-## 12. Gesture editing (drag / pinch / rotate a node)
-[`CameraAndGesturesDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/CameraAndGesturesDemo.kt) — the Camera & Gestures demo, behind its Move dock item: `ModelNode(isEditable = true)`. Listen via `rememberOnGestureListener(onMoveBegin = …, onScaleBegin = …, onRotateBegin = …)`.
+## 12. Gesture editing (pinch / rotate / drag a node)
+[`CameraAndGesturesDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/CameraAndGesturesDemo.kt) — the Camera & Gestures demo, behind its Move dock item: `ModelNode(isEditable = true)`, pinch and twist. For a drag, see `samples/recipes/editable-model.md`: the model slides on the surface of its parent node. Listen via `rememberOnGestureListener(onMoveBegin = …, onScaleBegin = …, onRotateBegin = …)`.
 
 ## 13. ViewNode (Compose UI inside 3D)
-[`PickingAndCollisionDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/PickingAndCollisionDemo.kt) — the unified Picking & Collision demo puts both halves in **one** scene (#3329): a `CollisionSystem` ray hit-test with per-node tap highlights, and a `ViewNode { Card { Text("…") } }` card floating over the same shapes (requires `viewNodeWindowManager` on `SceneView`). Touches now reach the embedded view (#2845), so `Button.onClick` fires — but a Material `Surface`/`Card` consumes the gesture even with nothing clickable inside, and a consumed gesture never reaches `onSingleTapUp`. Set `isTouchForwardingEnabled = false` on the node when you want the scene-level tap handler instead.
+[`PickingAndCollisionDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/PickingAndCollisionDemo.kt) — the unified Picking & Collision demo puts both halves in **one** scene (#3329): a `CollisionSystem` ray hit-test with per-node tap highlights, and a `ViewNode(windowManager) { Card { Text("…") } }` card floating over the same shapes, with `val windowManager = rememberViewNodeManager()`, also passed as `SceneView(viewNodeWindowManager = windowManager)`. Touches now reach the embedded view (#2845), so `Button.onClick` fires — but a Material `Surface`/`Card` consumes the gesture even with nothing clickable inside, and a consumed gesture never reaches `onSingleTapUp`. Set `isTouchForwardingEnabled = false` on the node when you want the scene-level tap handler instead.
 
 ## 14. Point & Ask (on-device AI explains the augmented scene)
-[`PointAndAskDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/PointAndAskDemo.kt) — tap → **composited window capture** (`PixelCopy.request(activity.window, …)` — camera + placed 3D nodes, so the model sees the *augmented* scene; hide overlays first) → **Gemini Nano** via ML Kit GenAI Prompt API: `Generation.getClient()`, gate on `checkStatus()`, then either one-shot `generateContent(generateContentRequest(ImagePart(bitmap), TextPart(question)) {})` or, as the demo does, **streamed** `generateContentStream(request)` (a `Flow` of text deltas grown into the answer card — see `AskEngine.askStream`). Camera-only variant: `frame.cameraImage()` (in `onSessionUpdated`, current frame only) → `Image.toArgbBitmap(rotationDegrees)` off the main thread. The question is a free-form user field (blank → default prompt); long-press drops a prop (`hitTest` → `AnchorNode` + `ModelNode`). Answers are **world-anchored**: the tap is hit-tested (tracked `Point`, or a `Plane` that is `HORIZONTAL_UPWARD_FACING` **and** in-polygon), `hit.createAnchor()` pins an `AnchorNode { ViewNode { … } }` card at that pose (capped list, explicit width on the content, **no facing rotation for those hits** — a horizontal/Point hit pose already faces the device and a `ViewNode` faces its own +Z; this does NOT hold on a VERTICAL plane, whose Z+ lies in the wall and would pin the card edge-on, so wall taps are filtered out and fall through to the screen-space card — pin them with `wallFacingRotation()` if you want them; `viewNodeWindowManager` required, `createAnchor()` wrapped since it throws when anchors pile up, hidden during the capture so the model never re-reads its own answers); no hit falls back to the screen-space card. Fully on-device (AICore, Pixel 8+); emulators are always `UNAVAILABLE` — swap in a canned engine under QA mode (see `AskEngine.kt`). Markdown recipe: `samples/recipes/point-and-ask.md`.
+[`PointAndAskDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/PointAndAskDemo.kt) — tap → **composited window capture** (`PixelCopy.request(activity.window, …)` — camera + placed 3D nodes, so the model sees the *augmented* scene; hide overlays first) → **Gemini Nano** via ML Kit GenAI Prompt API: `Generation.getClient()`, gate on `checkStatus()`, then either one-shot `generateContent(generateContentRequest(ImagePart(bitmap), TextPart(question)) {})` or, as the demo does, **streamed** `generateContentStream(request)` (a `Flow` of text deltas grown into the answer card — see `AskEngine.askStream`). Camera-only variant: `frame.cameraImage()` (in `onSessionUpdated`, current frame only) → `Image.toArgbBitmap(rotationDegrees)` off the main thread. The question is a free-form user field (blank → default prompt); long-press drops a prop (`hitTest` → `AnchorNode` + `ModelNode`). Answers are **world-anchored**: the tap is hit-tested (tracked `Point`, or a `Plane` that is `HORIZONTAL_UPWARD_FACING` **and** in-polygon), `hit.createAnchorOrNull()` pins an `AnchorNode(anchor) { ViewNode(windowManager) { … } }` card at that pose (capped list, explicit width on the content, **no facing rotation for those hits** — a horizontal/Point hit pose already faces the device and a `ViewNode` faces its own +Z; this does NOT hold on a VERTICAL plane, whose Z+ lies in the wall and would pin the card edge-on, so wall taps are filtered out and fall through to the screen-space card — pin them with `wallFacingRotation()` if you want them; `null` when anchors pile up, hidden during the capture so the model never re-reads its own answers); no hit falls back to the screen-space card. Fully on-device (AICore, Pixel 8+); emulators are always `UNAVAILABLE` — swap in a canned engine under QA mode (see `AskEngine.kt`). Markdown recipe: `samples/recipes/point-and-ask.md`.
 
 ## AR recording / playback
 [`ARRecordPlaybackDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARRecordPlaybackDemo.kt) — `val recorder = rememberARRecorder(); recorder.start(file); recorder.stop()`. To replay, pass `playbackDataset = file` to `ARSceneView`.
@@ -65,119 +87,67 @@ but with platform-idiomatic shapes (SwiftUI `@SceneBuilder`, JavaScript
 declarative API). **Don't copy-paste between platforms.** The platform docs
 are:
 
-- iOS: [`docs/docs/cheatsheet-ios.md`](https://github.com/sceneview/sceneview/blob/main/docs/docs/cheatsheet-ios.md)
+- iOS: [`cheatsheet-ios.md` at the last release](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md)
 - Web: [`sceneview-web README`](https://www.npmjs.com/package/sceneview-web)
 - Flutter / RN: bridge packages; both render via the native SceneView underneath.
 
-## Recipe: complete tap-to-place UX (onboarding + reticle + grounded shadow) — #2241
+## Place a model in AR
 
-**The one-liner (preferred).** `PlacementScene` bundles the animated onboarding guide, a ring
-reticle that brightens once a surface is ready, tap-to-place, the instant-placement fallback, the
-plane grid fading after first placement, and a per-model contact shadow — all opt-in via flags:
-
-```kotlin
-// Whatever your own bottom chrome measures — a WindowInsets read, a spacing token, a
-// Modifier.onSizeChanged. PlacementScene cannot see a bar its caller draws over it.
-val bottomBarHeight = 96.dp
-
-PlacementScene(
-    coaching = true,        // ARCoachingOverlay card while searching for a surface
-    // The coaching card sits 16 dp above the bottom edge by default — a gutter sized for a
-    // screen whose bottom is empty. Under a dock, a nav bar or a product sheet it lands
-    // behind that chrome; name the band it must clear instead (#3735). Omit on a bare screen.
-    coachingBottomClearance = bottomBarHeight + 8.dp,
-    groundShadows = true,   // contact shadow under each placed model
-    // reticleStyle = PlacementReticleStyle.RING is the default; DISC for the legacy flat puck
-    // reticleColor defaults to RETICLE_TINT — an achromatic white ring over a faint dark
-    // contact halo, with an #a4c1ff centre dot only in the locked phase (#3570). Re-tint the
-    // dot, not the ring: a saturated reticle competes with the model it is placing.
-    onPlaced = { anchor ->
-        AnchorNode(anchor = anchor) {
-            rememberModelInstance(modelLoader, "models/model.glb")?.let {
-                ModelNode(modelInstance = it, scaleToUnits = 0.3f)
-            }
-        }
-    },
-)
-```
-
-**The manual assembly (custom flow).** Only hand-wire the pieces when you need a bespoke pipeline
-`PlacementScene`'s flags don't cover — the building blocks are public:
+Use `AutoPlacementScene` with `AutoPlacementModel`. The model appears at its authored
+size and accepts gestures anywhere on screen. There is no reticle.
 
 ```kotlin
-var cameraReady by remember { mutableStateOf(false) }
-var isTracking by remember { mutableStateOf(false) }
-var anyPlaneTracked by remember { mutableStateOf(false) }
-var failure by remember { mutableStateOf<TrackingFailureReason?>(null) }
-var reticleHit by remember { mutableStateOf<HitResult?>(null) }
-val planes = remember { mutableStateListOf<Plane>() }
-val anchors = remember { mutableStateListOf<Anchor>() }
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.ar.AutoPlacementModel
+import io.github.sceneview.ar.AutoPlacementScene
+import io.github.sceneview.ar.rememberAutoPlacementState
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 
-Box {
-    ARSceneView(
-        // Grid while scanning, shadow receivers after placement — NEVER both (#2657): the plane
-        // renderer carries its own coplanar shadow receiver, so stacking ShadowReceiverPlanes on
-        // top z-fights and double-darkens the contact shadow to near-black.
-        planeRenderer = anchors.isEmpty(),
-        onSessionUpdated = { session, frame ->
-            cameraReady = true
-            isTracking = frame.camera.trackingState == TrackingState.TRACKING
-            val tracked = session.getAllTrackables(Plane::class.java)
-                .filter { it.trackingState == TrackingState.TRACKING }
-            anyPlaneTracked = tracked.isNotEmpty()
-            if (planes.toList() != tracked) { planes.clear(); planes.addAll(tracked) }
-        },
-        onTrackingFailureChanged = { failure = it },
-        onGestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { _, _ -> reticleHit?.createAnchor()?.let { anchors += it } }
-        ),
-    ) {
-        PlacementReticle(xPx = viewWidth / 2f, yPx = viewHeight / 2f,
-            onHitResultChanged = { reticleHit = it })
-        if (anchors.isNotEmpty()) {  // the grid is gone — the catchers are the single receiver
-            planes.forEach { key(it) { ShadowReceiverPlane(plane = it) } }
-        }
-        anchors.forEach { key(it) { AnchorNode(anchor = it) { /* ModelNode(...) */ } } }
+@Composable
+fun ARPlacementScreen() {
+    val engine = rememberEngine()
+    val modelLoader = rememberModelLoader(engine)
+    val instance = rememberModelInstance(modelLoader, "models/chair.glb")
+    val state = rememberAutoPlacementState()
+
+    AutoPlacementScene(
+        assetReady = instance != null,
+        modifier = Modifier.fillMaxSize(),
+        state = state,
+        engine = engine,
+        modelLoader = modelLoader,
+    ) { placement ->
+        instance?.let { AutoPlacementModel(placement, state, it) }
     }
-    PlaneDiscoveryGuide(cameraReady, isTracking, anyPlaneTracked, failure)
 }
 ```
 
-The demo-app reference implementation is
-`samples/android-demo/.../common/placement/TapToPlaceArSession.kt`, which expresses this gating as
-the mutually-exclusive `shouldRenderPlaneGrid` / `shouldCatchGroundShadows` predicates in
-`TapToPlaceState.kt` (#2657) — copy that pattern whenever you hand-wire `ShadowReceiverPlane`s
-alongside a plane renderer.
+Put the GLB in `src/main/assets/models/`. After 600 ms of tracked search without a usable
+surface, `SURFACE` tries an estimated floor. It can refine onto a plane or a world anchor.
+After five seconds of eligible tracking time without a match, it keeps the guessed height.
+Use `result.planeOrNull` even when `state.isSettled` is true. Set
+`state.estimatedFallbackMillis = null` to wait for a detected surface.
+`state.recenter()` queues a move in front of the camera. Tracking loss cancels it silently.
+Call `ARHapticFeedback(state)` for `ARHapticEvent.InvalidMove` feedback if the request
+expires after two seconds or fails five times.
 
-## Recipe: wall placement (TV, framed art, mirror) — #2740
+Detected surfaces limit drags to polygons within 3 m. Set `state.allowsOffPolygonFloorDrag = true`
+only for a known floor to slide past the edge up to 5 m away. A low table may look like
+the floor. Estimated floors allow dragging up to 5 m even with this flag off.
+Set `state.showsContactShadow = true` for a soft shadow under the model beyond the edge.
+`groundShadows = true` already supplies light-driven receivers after placement and during adjustment.
+In a custom `ARSceneView`, add one `ShadowReceiverPlane` per tracked plane. The marks receive no shadows.
 
-For **vertical surfaces**, do not hand-roll `ARSceneView` + raw vertical-plane hits — use
-`WallPlacementScene`, the vertical-surface sibling of `PlacementScene`. It decouples the two noisy
-axes the way Amazon "AR View" / IKEA Place do: **orientation from the wall** (object flush +
-upright, no hit-pose tilt) and **height from the floor** (`floorY + mountHeight`), so the placement
-stays put while ARCore refines the vertical plane:
+Set `surface = PlacementSurface.WALL` for wall placement. For a host toolbar or bottom sheet,
+pass its occupied space as `coachingContentPadding` to keep built-in cards clear of it.
 
-```kotlin
-WallPlacementScene(
-    mountHeight = 1.2f,                    // anchor height above the floor (TV centre height);
-                                           // base-on-floor: pass the object's half-height
-    onSeamChanged = { seam -> /* draw the "align to the floor↔wall edge" guide from it */ },
-    onPhaseChanged = { phase -> /* FINDING_FLOOR → FINDING_WALL → ALIGNING_EDGE → PLACED */ },
-    onPlaced = { anchor ->
-        AnchorNode(anchor = anchor) {
-            rememberModelInstance(modelLoader, "models/tv.glb")?.let {
-                ModelNode(modelInstance = it, scaleToUnits = 1.4f)
-            }
-        }
-    },
-)
-```
-
-The placement math is public for custom flows: `wallFacingRotation(wallNormal)`,
-`roomFacingNormal(wallNormal, towardViewer)` (ARCore does not guarantee a vertical plane's normal
-sign — always flip it toward the camera), `floorWallSeam(...)`, `wallAnchorPose(...)`. First
-increment of #2740: the seam/phase come back via callbacks so the app draws its own guide; an
-in-scene 3D seam line and a gizmo/D-pad fine-adjust UI are tracked follow-ups.
+**Manual placement.** `PlacementScene` and `WallPlacementScene` are deprecated with a
+warning. Existing flows that need multiple objects placed by tap can keep using them.
+See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene).
 
 ## Recipe: grounding an object with a contact shadow — #2740
 

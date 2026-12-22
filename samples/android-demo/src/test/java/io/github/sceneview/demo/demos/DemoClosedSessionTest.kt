@@ -64,9 +64,28 @@ class DemoClosedSessionARDepthOfFieldTest {
             { latestFrame = it }, { listOfNotNull(latestFrame) })
         assertWired("ARDepthOfFieldDemo", "PortraitSessionState")
     }
+
+    @Test fun `the fan anchor is left to its AnchorNode`() {
+        // An effect of the screen runs once the session is closing: a detach there is a native crash.
+        assertFalse(demoSource("ARDepthOfFieldDemo").contains(".detach()"))
+    }
 }
 
 class DemoClosedSessionARSurfacesTest {
+    @Test fun `reset removes the sofa placement and contact node but keeps the frame for the next tap`() {
+        val state = SurfaceSessionState<SessionHandle, SessionHandle, SessionHandle>()
+        val frame = SessionHandle()
+        state.latestFrame = frame
+        state.placedAnchor = SessionHandle()
+        state.anchorNode = SessionHandle()
+
+        state.resetPlacement()
+
+        assertNull(state.placedAnchor)
+        assertNull(state.anchorNode)
+        assertSame(frame, state.latestFrame)
+    }
+
     @Test fun `fatal close drops sofa and frame but resume failure preserves both`() {
         assertSessionLifecycle(SurfaceSessionState<SessionHandle, SessionHandle, SessionHandle>(),
             { latestFrame = it; anchorNode = it; placedAnchor = it },
@@ -230,18 +249,6 @@ class DemoClosedSessionStreetscapeTest {
         assertFalse(source.contains("session.awaitVpsAvailability("))
         assertTrue(demoSource("internal/DemoSessionState").substringAfter("class StreetscapeSessionState")
             .substringBefore("session = null").contains("requests.closeSession()"))
-    }
-}
-
-class DemoClosedSessionFeaturePlacementTest {
-    @Test fun `feature adapter forgets native planes and placement before retry`() {
-        assertSessionLifecycle(FeaturePlacementSessionState<SessionHandle, SessionHandle>(),
-            { placement = it; planes = listOf(it) }, { listOfNotNull(placement) + planes })
-        val source = File("src/main/java/io/github/sceneview/demo/common/placement/FeaturePlacementScene.kt").readText()
-        assertTrue(source.contains("sessionState.onFailure(failure)"))
-        assertTrue(source.contains("state.resetPlacement(SystemClock.uptimeMillis())"))
-        assertTrue(source.contains("onDispose {\n            sessionState.placement?.anchor?.detach()"))
-        assertFalse(source.contains("currentPlacement"))
     }
 }
 

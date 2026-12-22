@@ -28,7 +28,7 @@ DocsAssetVersionTests = docs_tests.DocsAssetVersionTests
 
 class BuildDataTests(unittest.TestCase):
     def test_explicit_counts_and_invalid_values(self):
-        for raw, expected in [('1301', '1.3k'), ('1310', '1.3k'), ('1397', '1.4k'), ('999', '999'), ('2000', '2k'), ('0', ''), ('', ''), ('<script>', ''), ('-3', '')]:
+        for raw, expected in [('1301', '1.3k'), ('1310', '1.3k'), ('1397', '1.3k'), ('1405', '1.4k'), ('999', '999'), ('2000', '2k'), ('0', ''), ('', ''), ('<script>', ''), ('-3', '')]:
             with self.subTest(raw=raw), patch.dict(os.environ, {'GITHUB_STARS': raw}, clear=True), patch.object(site, 'urlopen') as api:
                 self.assertEqual(site.github_stars(), expected)
                 api.assert_not_called()
@@ -38,7 +38,7 @@ class BuildDataTests(unittest.TestCase):
             response = MagicMock()
             response.__enter__.return_value.read.return_value = b'{"stargazers_count": 1376}'
             with patch.dict(os.environ, {'GITHUB_TOKEN': token}, clear=True), patch.object(site, 'urlopen', return_value=response) as api:
-                self.assertEqual(site.github_stars(), '1.4k')
+                self.assertEqual(site.github_stars(), '1.3k')
                 request = api.call_args.args[0]
                 self.assertEqual(request.full_url, 'https://api.github.com/repos/sceneview/sceneview')
                 self.assertEqual(request.get_header('Authorization'), 'Bearer ' + token if token else None)
@@ -214,7 +214,9 @@ class AssetVersionTests(unittest.TestCase):
             self.assertGreater(checked[root], 200)
             self.assertGreaterEqual(checked[demo], 4)
             self.assertIn("@import url('/assets/chrome.css?v=0123456789ab')", (root / 'assets/v2.css').read_text())
-            self.assertRegex((demo / 'index.html').read_text(), r'<script src="/?js/sceneview\.js\?v=0123456789ab"></script>')
+            # The web demo loads both engine scripts `async`, found by id (#5700): versioned all the same.
+            for engine in (r'filament/filament\.js', r'sceneview\.js'):
+                self.assertRegex((demo / 'index.html').read_text(), r'<script src="/?js/' + engine + r'\?v=0123456789ab" async id="')
             for path, before in untouched.items():
                 self.assertEqual(path.read_bytes(), before, path)
             # script.js leaves the theme to theme.js when a page loads it: its check must still match.

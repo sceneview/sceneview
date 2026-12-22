@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_rolling_balls_table_dropped">Balles lâchées : %1$d</string>
+    <string name="demo_rolling_balls_drop_five">Lâchez 5</string>
+    <string name="demo_rolling_balls_table_explainer">Visez le sol ou une table, puis appuyez sur Laisser tomber. Les balles rebondissent sur les surfaces réelles vues par la caméra.</string>
+    <string name="demo_rolling_balls_table_show_depth">Afficher la surface de profondeur</string>
+</resources>

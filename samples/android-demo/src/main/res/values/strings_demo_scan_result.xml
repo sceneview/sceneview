@@ -12,7 +12,7 @@
     <string name="scan_result_cancel">Cancel</string>
     <string name="scan_result_creating">Building the surface · step 1 of 2</string>
     <string name="scan_result_partial">Only part of the surface could be built</string>
-    <string name="scan_result_failed">Couldn\'t build a model from this scan. Scan slowly, 1–3 m from the surfaces.</string>
+    <string name="scan_result_failed">Couldn\'t build a model from this scan. Scan slowly, %1$s to %2$s from the surfaces.</string>
     <string name="scan_result_hint">Drag to turn · Pinch to zoom.</string>
     <!-- The result's one bar (Scan redesign, PR 1): Share, View in AR, More (Plan, Measure, Watch capture) -->
     <string name="scan_result_share">Share</string>
@@ -125,4 +125,8 @@
     <string name="scan_result_qa_shading_as_built" translatable="false">Shading: as built</string>
     <string name="scan_result_qa_shading_lit" translatable="false">Shading: lit</string>
     <string name="scan_result_qa_shading_unlit" translatable="false">Shading: unlit</string>
+    <string name="scan_rescan_inferred">The scan missed %1$s of wall. Its position comes from the adjacent walls.</string>
+    <string name="scan_rescan_unseen">The scan missed %1$s of this wall.</string>
+    <string name="scan_rescan_hole">The scan missed about %1$s of unobstructed floor.</string>
+    <string name="scan_rescan_sparse">Over %1$s, the scan collected about %2$d%% of the usual density of points.</string>
 </resources>

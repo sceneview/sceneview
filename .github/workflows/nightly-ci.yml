@@ -96,6 +96,8 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      # Required by ci.yml's purge job permission declaration, even when skipped.
+      actions: write
     uses: ./.github/workflows/ci.yml
     with:
       force-all: ${{ github.event_name == 'workflow_dispatch' || needs.nightly-changes.outputs.base-sha == '' }}
@@ -107,6 +109,9 @@ jobs:
     name: Render tests
     needs: nightly-changes
     if: needs.nightly-changes.outputs.run-heavy == 'true'
+    permissions:
+      contents: read
+      pull-requests: read
     uses: ./.github/workflows/render-tests.yml
     with:
       base-sha: ${{ needs.nightly-changes.outputs.base-sha }}
@@ -154,7 +159,12 @@ jobs:
       contents: read
       issues: write
       actions: read
+      checks: read # tells a leg that failed from one GitHub never started
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
       - name: Grade the last two completed nights
         env:
           GH_TOKEN: ${{ github.token }}
@@ -181,7 +191,7 @@ jobs:
           # array degrades to the honest "nothing to grade" branch instead.
           RUNS=$(gh run list --repo "$REPO" --workflow=nightly-ci.yml \
             --event schedule --status completed --limit 2 \
-            --json databaseId,conclusion,url 2>/dev/null || echo "[]")
+            --json databaseId,conclusion,url,createdAt,headSha 2>/dev/null || echo "[]")
           COUNT=$(jq 'length' <<<"$RUNS")
           if [ "$COUNT" -lt 2 ]; then
             echo "Fewer than 2 completed scheduled nights on record — nothing to grade."
@@ -198,23 +208,24 @@ jobs:
             echo "One bad night ($C1) — holding fire (anti-noise #2732: reports need 2 consecutive bad nights)."
             exit 0
           fi
-          ID1=$(jq -r '.[0].databaseId' <<<"$RUNS")
-          URL1=$(jq -r '.[0].url' <<<"$RUNS")
-          URL2=$(jq -r '.[1].url' <<<"$RUNS")
-          LEGS=$(gh run view "$ID1" --repo "$REPO" --json jobs \
-            --jq '[.jobs[] | select(.conclusion != null and .conclusion != "success" and .conclusion != "skipped") | "- \(.name): **\(.conclusion)**"] | join("\n")' \
-            2>/dev/null || echo "_job details unavailable_")
-          [ -n "$LEGS" ] || LEGS="_no per-job detail (run-level: $C1)_"
+          # Both nights are described: two reds in a row can have two unrelated
+          # causes, and a leg can be red only because GitHub had no runner.
+          night() { # INDEX
+            local id legs
+            id=$(jq -r ".[$1].databaseId" <<<"$RUNS")
+            jq -r ".[$1] | \"**\(.createdAt[0:10])** on \(.headSha[0:10]): \(.conclusion), \(.url)\"" <<<"$RUNS"
+            legs=$(python3 .github/scripts/nightly_legs.py legs "$id" 2>/dev/null \
+              || echo "_job details unavailable_")
+            printf '%s\n' "${legs:-_no per-job detail (run-level only)_}"
+          }
           BODY=$(printf '%s\n' \
-            "The nightly safety net has been unhealthy for **2+ consecutive scheduled nights** (#2732)." \
+            "The last **2 finished scheduled nights** were not green (#2732). The night that starts now is not graded yet." \
             "" \
-            "| Night | Conclusion |" \
-            "|---|---|" \
-            "| $URL1 | $C1 |" \
-            "| $URL2 | $C2 |" \
+            "$(night 0)" \
             "" \
-            "Non-success legs of the most recent bad night:" \
-            "$LEGS" \
+            "$(night 1)" \
+            "" \
+            "A leg marked *never started* says nothing about the code: GitHub had no runner for it. \`nightly-rerun.yml\` asks again, unless another leg ran and failed." \
             "" \
             "If the full-ci leg hung, the unit-test job uploads a thread-dump artifact since #2716 — check the run's artifacts for the culprit test." \
             "" \

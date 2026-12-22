@@ -47,6 +47,9 @@ sealed interface PlaneRendererBase {
      *
      * **Ignored since 4.57.0**: both values draw with [PlaneRenderer], the only plane renderer.
      * Delete the `planeRendererVersion` argument.
+     *
+     * No `ReplaceWith`: removing an argument is a call-site edit, not a replacement expression
+     * for the enum type or its values. There is no replacement selector.
      */
     @Deprecated("Ignored since 4.57.0: there is one plane renderer. Delete the planeRendererVersion argument.")
     enum class Version {

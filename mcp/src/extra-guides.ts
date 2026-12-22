@@ -4,153 +4,110 @@
  * Material, collision, model optimization, and web rendering guides.
  */
 
-import {
-  FILAMENT_WEB_NPM_VERSION,
-  FILAMENT_WEBSITE_VERSION,
-  LATEST_SCENEVIEW_RELEASE,
-} from "./generated/version.js";
+import { FILAMENT_WEB_NPM_VERSION } from "./generated/version.js";
+import { withKotlinImports } from "./kotlin-imports.js";
+import { WEB_MODEL_VIEWER_PAGE } from "./web-setup.js";
 
 // ─── Material Guide ─────────────────────────────────────────────────────────
 
-export const MATERIAL_GUIDE = `# SceneView Material & Shader Guide
+export const MATERIAL_GUIDE = withKotlinImports(`# SceneView Material Guide
 
-## PBR Material Properties
+SceneView renders with **Filament's PBR materials**. There are two families of \`MaterialInstance\`, and their parameters do **not** have the same names. Setting a parameter that a material does not have throws.
 
-SceneView uses **Filament's PBR material model** — the same physically-based rendering used by Google Maps, Android Auto, and model-viewer. Materials are defined by these core properties:
+| You have | Use these setters |
+|----------|-------------------|
+| A material created by \`materialLoader.createColorInstance(…)\` | \`setColor\`, \`setMetallic\`, \`setRoughness\`, \`setReflectance\` |
+| A material that came with a glTF model | \`setBaseColorFactor\`, \`setMetallicFactor\`, \`setRoughnessFactor\`, \`setEmissiveFactor\` |
 
-| Property | Range | Description |
-|----------|-------|-------------|
-| **baseColor** | RGB [0-1] | Albedo color (diffuse color for non-metals) |
-| **metallic** | 0.0–1.0 | 0 = dielectric (plastic, wood), 1 = metal (gold, chrome) |
-| **roughness** | 0.0–1.0 | 0 = mirror, 1 = matte |
-| **reflectance** | 0.0–1.0 | F0 reflectance for dielectrics (default 0.5 = 4% reflectance) |
-| **emissive** | RGB [0-∞] | Self-illumination color (HDR values > 1 for bloom) |
-| **ambientOcclusion** | 0.0–1.0 | Baked contact shadows |
-| **normal** | RGB normal map | Surface detail without geometry |
-| **clearCoat** | 0.0–1.0 | Lacquer/varnish layer (car paint, ceramic) |
-| **clearCoatRoughness** | 0.0–1.0 | Roughness of the clear coat layer |
+All are extension functions in \`io.github.sceneview.material\`.
 
-## Accessing Materials on ModelNode
+## Color a Shape
 
 \`\`\`kotlin
 @Composable
-fun CustomMaterialScreen() {
+fun GoldSphereScreen() {
     val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val modelInstance = rememberModelInstance(modelLoader, "models/chair.glb")
-
-    SceneView(engine = engine) {
-        modelInstance?.let { instance ->
-            ModelNode(
-                modelInstance = instance,
-                scaleToUnits = 1.0f
-            ) {
-                // Access material instances on the model
-                instance.materialInstances.forEach { materialInstance ->
-                    // Change base color to red
-                    materialInstance.setBaseColor(1f, 0f, 0f, 1f)
-                    // Make it metallic
-                    materialInstance.setMetallic(0.9f)
-                    // Make it shiny
-                    materialInstance.setRoughness(0.1f)
-                }
-            }
-        }
-    }
-}
-\`\`\`
-
-## Applying Textures
-
-\`\`\`kotlin
-@Composable
-fun TexturedModelScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    val modelInstance = rememberModelInstance(modelLoader, "models/object.glb")
+    val gold = remember(materialLoader) {
+        materialLoader.createColorInstance(
+            color = Color(0xFFFFC456),
+            metallic = 1f,
+            roughness = 0.3f,
+        )
+    }
 
-    SceneView(engine = engine) {
-        modelInstance?.let { instance ->
-            ModelNode(
-                modelInstance = instance,
-                scaleToUnits = 1.0f
-            )
-        }
+    SceneView(engine = engine, materialLoader = materialLoader) {
+        SphereNode(radius = 0.5f, materialInstance = gold)
     }
 }
 \`\`\`
 
-## Common Material Recipes
+\`materialLoader\` destroys its instances when it leaves the composition. Change one later with \`gold.setColor(…)\`, then call \`requestRender()\` on the node: SceneView draws on demand and cannot see a write made straight into a material.
 
-### Glass / Transparent
+### Recipes for \`createColorInstance\`
+
+| Look | color | metallic | roughness | reflectance |
+|------|-------|----------|-----------|-------------|
+| Chrome | \`Color(0xFFF2F2F2)\` | 1 | 0.05 | 0.5 |
+| Gold | \`Color(0xFFFFC456)\` | 1 | 0.3 | 0.5 |
+| Rubber | \`Color(0xFF333333)\` | 0 | 0.9 | 0.5 |
+| Tinted glass | \`Color(0x4DE6E6FF)\`, an alpha below 1 blends | 0 | 0 | 0.5 |
+
+Keep \`metallic\` at 0 or 1: values in between are for transitions.
+
+## Recolor a Loaded Model
+
 \`\`\`kotlin
-materialInstance.setBaseColor(0.9f, 0.9f, 1f, 0.3f) // transparent
-materialInstance.setMetallic(0f)
-materialInstance.setRoughness(0f) // perfectly smooth
-materialInstance.setReflectance(0.5f)
+SceneView(engine = engine, modelLoader = modelLoader) {
+    rememberModelInstance(modelLoader, "models/chair.glb")?.let { instance ->
+        ModelNode(
+            modelInstance = instance,
+            scaleToUnits = 1.0f,
+            // Inside \`apply\`, not in the trailing lambda: that one declares child nodes.
+            apply = {
+                materialInstances.flatten().forEach { material ->
+                    material.setBaseColorFactor(colorOf(1f, 0f, 0f, 1f))
+                    material.setMetallicFactor(0.9f)
+                    material.setRoughnessFactor(0.1f)
+                }
+            },
+        )
+    }
+}
 \`\`\`
 
-### Chrome / Mirror Metal
-\`\`\`kotlin
-materialInstance.setBaseColor(0.95f, 0.95f, 0.95f, 1f)
-materialInstance.setMetallic(1f)
-materialInstance.setRoughness(0.05f)
-\`\`\`
+The factor multiplies the base color texture: a red factor on a blue texture gives a dark result.
 
-### Gold
-\`\`\`kotlin
-materialInstance.setBaseColor(1f, 0.766f, 0.336f, 1f)
-materialInstance.setMetallic(1f)
-materialInstance.setRoughness(0.3f)
-\`\`\`
+## Environment Lighting
 
-### Rubber / Matte Plastic
-\`\`\`kotlin
-materialInstance.setBaseColor(0.2f, 0.2f, 0.2f, 1f)
-materialInstance.setMetallic(0f)
-materialInstance.setRoughness(0.9f)
-\`\`\`
-
-### Car Paint (Clear Coat)
-\`\`\`kotlin
-materialInstance.setBaseColor(0.8f, 0.0f, 0.0f, 1f) // red car
-materialInstance.setMetallic(0.0f)
-materialInstance.setRoughness(0.4f)
-materialInstance.setClearCoat(1f)
-materialInstance.setClearCoatRoughness(0.1f)
-\`\`\`
-
-## Environment Lighting for Materials
-
-For PBR materials to look correct, you MUST have **IBL (Image-Based Lighting)**. Without it, metallic surfaces appear black and reflections are missing.
-
-SceneView Android loads a default neutral IBL automatically. For custom environments:
+Without **IBL (Image-Based Lighting)**, metallic surfaces appear black. \`SceneView\` loads a neutral one by default. For your own HDR:
 
 \`\`\`kotlin
-val engine = rememberEngine()
 val environmentLoader = rememberEnvironmentLoader(engine)
-
+val studioLight = rememberEnvironment(environmentLoader) // built in, no file
+// null while it loads, or if the file is missing
+val hdr = rememberHDREnvironment(environmentLoader, "environments/studio_2k.hdr")
 SceneView(
     engine = engine,
-    environment = environmentLoader.createHDREnvironment("environments/studio_2k.hdr")!!
+    environmentLoader = environmentLoader,
+    environment = hdr ?: studioLight,
 ) {
-    // Your nodes here
+    SphereNode(radius = 0.5f)
 }
 \`\`\`
+
+Never call \`createHDREnvironment\` directly as the \`environment\` argument: it would load the file again on every recomposition. It also throws when the file is not in the assets, where \`rememberHDREnvironment\` logs it and returns \`null\`.
 
 ## Tips
 
-1. **Always check IBL first** — if materials look flat/dark, you're missing environment lighting
-2. **Metallic = 0 or 1** — intermediate values are physically rare (use only for worn metal)
-3. **Roughness matters most** — it controls the "feel" more than any other property
-4. **Normal maps are free detail** — use them instead of adding geometry
-5. **Keep textures power-of-2** — 1024x1024, 2048x2048 for best GPU performance
-`;
+1. **Flat or dark?** Check the IBL first.
+2. **Normal maps** add detail without geometry.
+3. **Textures**: power-of-2, 1024x1024 or 2048x2048.
+`);
 
 // ─── Collision & Physics Guide ──────────────────────────────────────────────
 
-export const COLLISION_GUIDE = `# SceneView Collision & Physics Guide
+export const COLLISION_GUIDE = withKotlinImports(`# SceneView Collision & Physics Guide
 
 ## Hit Testing (Tap on 3D Objects)
 
@@ -169,24 +126,25 @@ fun TappableModelScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val modelInstance = rememberModelInstance(modelLoader, "models/button.glb")
-    var tapped by remember { mutableStateOf(false) }
+    var taps by remember { mutableIntStateOf(0) }
 
-    SceneView(engine = engine, modelLoader = modelLoader) {
-        modelInstance?.let { instance ->
-            ModelNode(
-                modelInstance = instance,
-                scaleToUnits = 0.5f,
-                centerOrigin = Position(y = -0.5f),
-                // Node properties go in \`apply\`; the trailing { } lambda is for child nodes.
-                apply = {
-                    isTouchable = true // already the default, shown for clarity
-                    onSingleTapConfirmed = { _ ->
-                        tapped = true
-                        true // handled
+    Column {
+        SceneView(modifier = Modifier.weight(1f), engine = engine, modelLoader = modelLoader) {
+            modelInstance?.let { instance ->
+                ModelNode(
+                    modelInstance = instance,
+                    scaleToUnits = 0.5f,
+                    // Node properties go in \`apply\`; the trailing { } lambda is for child nodes.
+                    apply = {
+                        onSingleTapConfirmed = { _ ->
+                            taps++
+                            true // handled
+                        }
                     }
-                }
-            )
+                )
+            }
         }
+        Text("Tapped $taps times")
     }
 }
 \`\`\`
@@ -242,87 +200,65 @@ fun ARTapToPlaceScreen() {
 }
 \`\`\`
 
-## Collision Detection (KMP Core)
+## Hit-Test from Your Own Code
 
-SceneView's KMP core module (\`sceneview-core\`) provides cross-platform collision detection:
+\`CollisionSystem.hitTest\` returns the touchable nodes under a point, nearest first. It is the same test the gestures use.
 
-### Ray-Box Intersection
 \`\`\`kotlin
-import io.github.sceneview.collision.Ray
-import io.github.sceneview.collision.Box
-import io.github.sceneview.collision.Intersections
-
-val ray = Ray(
-    origin = Float3(0f, 1f, 5f),
-    direction = Float3(0f, 0f, -1f)
-)
-
-val box = Box(
-    center = Float3(0f, 0f, 0f),
-    halfExtent = Float3(1f, 1f, 1f)
-)
-
-val hit = Intersections.rayBox(ray, box)
-if (hit != null) {
-    println("Hit at distance: \${hit.distance}")
-    println("Hit point: \${hit.point}")
+val view = rememberView(engine)
+val collisionSystem = rememberCollisionSystem(view)
+SceneView(
+    engine = engine,
+    view = view,
+    collisionSystem = collisionSystem,
+    onGestureListener = rememberOnGestureListener(
+        onLongPress = { event, _ ->
+            collisionSystem.hitTest(event).forEach { hit ->
+                println("\${hit.node?.name} at \${hit.getDistance()} m")
+            }
+        }
+    ),
+) {
+    CubeNode(size = Size(1f))
 }
 \`\`\`
 
-### Ray-Sphere Intersection
-\`\`\`kotlin
-import io.github.sceneview.collision.Sphere
+## Physics
 
-val sphere = Sphere(
-    center = Float3(0f, 1f, 0f),
-    radius = 0.5f
-)
-
-val hit = Intersections.raySphere(ray, sphere)
-\`\`\`
-
-## Physics Simulation (KMP Core)
-
-The \`sceneview-core\` module includes basic rigid body physics:
+\`PhysicsNode\` adds gravity and a bouncing floor to an existing node. There is no physics world and no body-to-body collision: for that, use a physics engine and write the poses to your nodes.
 
 \`\`\`kotlin
-import io.github.sceneview.physics.PhysicsWorld
-import io.github.sceneview.physics.RigidBody
-
-val world = PhysicsWorld(gravity = Float3(0f, -9.81f, 0f))
-
-val ball = RigidBody(
-    position = Float3(0f, 5f, 0f),
-    mass = 1f,
-    restitution = 0.8f // bounciness
-)
-world.addBody(ball)
-
-// In your render loop:
-world.step(deltaTime)
-// ball.position is updated by physics
-\`\`\`
-
-## Node Bounding Box
-
-Every node has a bounding box for collision:
-
-\`\`\`kotlin
-ModelNode(modelInstance = instance) {
-    // Access bounding box after model loads
-    val box = boundingBox
-    println("Size: \${box.halfExtent * 2f}")
-    println("Center: \${box.center}")
+SceneView {
+    val ball = remember(engine) { SphereNode(engine, radius = 0.15f) }
+    PhysicsNode(
+        node = ball,
+        restitution = 0.7f,                         // bounciness
+        linearVelocity = Position(0f, 3f, 0f),      // m/s
+        floorY = 0f,
+        radius = 0.15f,                             // without it the node's center hits the floor
+    )
 }
+\`\`\`
+
+Two more parameters need \`import io.github.sceneview.node.PhysicsNode\`: \`gravity\`, a vector in m/s², and \`floorProvider\`. In AR, \`floorProvider = rememberDepthCollider()\` bounces off the real surfaces.
+
+## Bounding Box
+
+\`\`\`kotlin
+ModelNode(
+    modelInstance = modelInstance,
+    apply = {
+        println("Size in meters: $size")
+        println("Center: $center, half extent: $halfExtent")
+    },
+)
 \`\`\`
 
 ## Tips
 
-1. **Taps go through \`onSingleTapConfirmed\`** — nodes are touchable by default; set \`isTouchable = false\` on decorations such as a reticle
-2. **AR hit test with \`frame.hitTest()\`** — returns surfaces sorted by distance
-3. **BoundingBox for broad-phase** — check box overlap before expensive ray tests
-4. **Physics is optional** — import \`sceneview-core\` separately from \`sceneview\`
-`;
+1. **Taps go through \`onSingleTapConfirmed\`**. Nodes are touchable by default; set \`isTouchable = false\` on decorations such as a reticle.
+2. **\`frame.hitTest(event)\`** tests real surfaces, **\`collisionSystem.hitTest(event)\`** tests your nodes.
+`);
 
 // ─── Model Optimization Guide ───────────────────────────────────────────────
 
@@ -413,17 +349,7 @@ Always use power-of-2 textures (256, 512, 1024, 2048). Non-power-of-2 wastes GPU
 
 ## LOD (Level of Detail)
 
-For complex scenes, use multiple detail levels:
-
-\`\`\`kotlin
-ModelNode(
-    modelInstance = when {
-        distanceToCamera < 5f -> highDetailInstance
-        distanceToCamera < 20f -> medDetailInstance
-        else -> lowDetailInstance
-    }
-)
-\`\`\`
+The glTF loader ignores LOD extensions. Export two or three files, load each with \`rememberModelInstance\`, and show one of them depending on the camera distance: \`get_performance_tips\` has the code.
 
 ## Quick Wins
 
@@ -431,7 +357,7 @@ ModelNode(
 2. **Merge materials** — fewer materials = fewer draw calls = better performance
 3. **Atlas textures** — combine multiple small textures into one atlas
 4. **Bake lighting** — for static scenes, bake shadows into the AO map
-5. **Use instancing** — for repeated objects (trees, buildings), use instanced rendering
+5. **Use instancing** — for repeated objects (trees, buildings), load them with \`modelLoader.createInstancedModel(path, count)\`, one \`ModelInstance\` per \`ModelNode\`
 
 ## Tools
 
@@ -450,134 +376,98 @@ export const WEB_RENDERING_GUIDE = `# SceneView Web Rendering Guide (Filament.js
 
 ## Architecture
 
-SceneView Web uses **Filament.js v${FILAMENT_WEBSITE_VERSION}** (the runtime vendored with \`sceneview.js\`; the Kotlin/JS build pins the npm \`filament\` package at v${FILAMENT_WEB_NPM_VERSION}) — Google's Filament engine compiled to WebAssembly. This is the **same PBR rendering engine** as SceneView Android, ensuring visual parity.
+SceneView Web is the \`sceneview-web\` npm package: JavaScript over **Filament.js v${FILAMENT_WEB_NPM_VERSION}**, the rendering engine of SceneView Android compiled to WebAssembly.
 
 \`\`\`
 Browser → WebGL2 → Filament.js (WASM) → GPU
 \`\`\`
 
-**Bundle size:** ~215KB JS + 3.3MB WASM (~3.5MB total)
+Write JavaScript or TypeScript. The Kotlin/JS classes behind the package are on no registry.
 
 ## Quick Start
 
-### Using sceneview.js (npm or local)
 \`\`\`html
-<!-- Option 1: npm CDN -->
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@${LATEST_SCENEVIEW_RELEASE}/sceneview-web.js"></script>
-
-<!-- Option 2: local hosting (recommended for production) -->
-<!-- Copy js/filament/ directory to your server for faster WASM loading -->
-<script src="js/filament/filament.js"></script>
-<script src="sceneview.js"></script>
-
-<canvas id="viewer" style="width:100%;height:400px"></canvas>
-<script>
-  // One-liner: creates viewer with KTX IBL, orbit controls, auto-rotate
-  sceneview.modelViewer("viewer", "model.glb");
-</script>
+${WEB_MODEL_VIEWER_PAGE}
 \`\`\`
 
-### Using Kotlin/JS (Gradle)
-\`\`\`kotlin
-SceneView.create(canvas) {
-    camera {
-        eye(0.0, 1.5, 5.0)
-        target(0.0, 0.0, 0.0)
-    }
-    // IBL environment loaded automatically!
-    model("models/helmet.glb")
-    autoRotate(true)
-}
+With a bundler: \`npm install sceneview-web\`, then \`import { modelViewer } from "sceneview-web"\`. The functions are the same.
+
+## The API
+
+Every factory returns a \`Promise\` of a viewer. Most viewer methods return nothing: do not chain them.
+
+\`\`\`js
+// canvasId, autoRotate, cameraControls, cameraX, cameraY, cameraZ, fov (degrees), lightIntensity (lux)
+const viewer = await sceneview.createViewerFull("viewer", false, true, 0, 1.5, 5, 45, 15000);
+
+viewer.setAutoCenterContent(false); // else the first frames center the model and reset the zoom limits
+await viewer.loadModel("https://sceneview.dev/models/platforms/Duck.glb");
+viewer.fitToModels(1.2);          // 1.2 leaves more air, 0.8 is tighter; sets zoom limits of its own
+viewer.setZoomLimits(1, 10);      // meters
+viewer.setAutoRotate(true);
+viewer.setAutoRotateSpeed(0.5);   // radians per second
+viewer.setBackgroundColor(0, 0, 0, 0); // transparent: the page shows through
 \`\`\`
+
+### Several objects: nodes
+
+\`\`\`js
+const viewer = await sceneview.createViewer("viewer");
+const duck = await viewer.addModelNode("https://sceneview.dev/models/platforms/Duck.glb");
+duck.setPosition(-1, 0, 0);
+duck.setRotation(0, 45, 0);       // degrees
+
+const ball = viewer.addSphereNode(0.4); // radius in meters
+ball.setPosition(1, 0, 0);
+viewer.fitToModels();             // nodes are not framed by themselves
+
+const canvas = document.getElementById("viewer");
+canvas.addEventListener("click", (event) => {
+  const scale = canvas.width / canvas.clientWidth;
+  const [hit] = viewer.hitTest(event.offsetX * scale, event.offsetY * scale);
+  hit?.setScaleUniform(1.2);
+});
+\`\`\`
+
+The package has no setter for a material, a color, or the intensity of a light added with \`addLightNode\`, and no control over model animations. Put colors and materials in the GLB.
 
 ## IBL Environment Lighting
 
-**Critical for PBR quality.** Without IBL, metallic surfaces appear black.
+**Critical for PBR quality.** Without an environment, metallic surfaces appear black. The viewer loads a neutral IBL from sceneview.dev by itself. To use yours, or to make no request to another host, pass KTX1 files made by Filament's \`cmgen\`:
 
-SceneView Web loads a **default neutral IBL** automatically (same as Android) using **KTX format** for real PBR reflections. You can override it:
-
-\`\`\`kotlin
-SceneView.create(canvas) {
-    environment(
-        iblUrl = "environments/studio_ibl.ktx",
-        skyboxUrl = "environments/studio_skybox.ktx" // optional
-    )
-    model("model.glb")
-}
+\`\`\`js
+const viewer = await sceneview.createViewer("viewer");
+viewer.setEnvironment("/environments/studio_ibl.ktx");
+// or, with the background:
+viewer.setEnvironmentWithSkybox("/environments/studio_ibl.ktx", "/environments/studio_skybox.ktx");
 \`\`\`
 
-To disable IBL:
-\`\`\`kotlin
-SceneView.create(canvas) {
-    noEnvironment()
-    light { directional(); intensity(120_000.0) }
-    model("model.glb")
-}
-\`\`\`
+An \`.hdr\` file does not load here.
 
-## Rendering Quality Settings
+## Quality
 
-SceneView Web enables these quality features by default:
-
-| Feature | Default | Effect |
-|---------|---------|--------|
-| **SSAO** | Enabled | Soft contact shadows between surfaces |
-| **Bloom** | Enabled (subtle) | Glow on bright/emissive surfaces |
-| **TAA** | Enabled | Temporal anti-aliasing for smooth edges |
-| **IBL** | Neutral environment | Physically-correct reflections |
-
-### Custom Quality Settings
-
-Access the Filament View directly for advanced tuning:
-
-\`\`\`kotlin
-SceneView.create(canvas) { /* ... */ }.let { sv ->
-    // Disable SSAO for low-end devices
-    sv.view.setAmbientOcclusionOptions(js("({enabled: false})"))
-
-    // Stronger bloom
-    sv.view.setBloomOptions(js("({enabled: true, strength: 0.3, levels: 6})"))
-}
-\`\`\`
-
-## Camera Exposure
-
-Camera exposure controls overall brightness. The default is tuned for IBL-lit scenes:
-
-| Scenario | Aperture | Shutter | ISO | Look |
-|----------|----------|---------|-----|------|
-| **Studio** (default) | 16.0 | 1/125 | 100 | Balanced, neutral |
-| **Bright outdoor** | 16.0 | 1/250 | 100 | Darker, contrasty |
-| **Indoor/dim** | 2.8 | 1/60 | 800 | Brighter, softer |
-| **Night** | 1.4 | 1/30 | 3200 | Very bright |
-
-\`\`\`kotlin
-camera {
-    exposure(aperture = 16.0, shutterSpeed = 1.0 / 125.0, sensitivity = 100.0)
-}
-\`\`\`
+On by default, and not configurable from JavaScript: SSAO (soft contact shadows), a subtle Bloom, TAA (temporal anti-aliasing). The camera exposure is fixed too (f/12, 1/200 s, ISO 200), as on Android. To make a scene brighter, raise \`lightIntensity\` in \`createViewerFull\`; about 10,000 to 20,000 lux fits this exposure, and 100,000 burns the model out.
 
 ## Filament.js vs model-viewer
 
-| Feature | SceneView (Filament.js) | model-viewer |
-|---------|------------------------|--------------|
-| **Engine** | Filament v${FILAMENT_WEBSITE_VERSION} WASM | Filament WASM (same engine) |
-| **Bundle size** | ~215KB JS + 3.3MB WASM | ~800 KB (subset) |
-| **Procedural geometry** | Yes (cubes, spheres, etc.) | No |
-| **Custom materials** | Yes (full Filament API) | Limited |
-| **Multi-model scenes** | Yes | No |
-| **AR (WebXR)** | Yes | Yes |
-| **Performance** | Full control | Optimized defaults |
-| **API** | Programmatic (JS/Kotlin) | Web component (\`<model-viewer>\`) |
+| Feature | SceneView Web | model-viewer |
+|---------|---------------|--------------|
+| **Engine** | Filament.js, as on Android | three.js |
+| **Several models** | Yes, as nodes | Yes |
+| **Procedural geometry** | Cubes and spheres | No |
+| **Gaussian splats** | Yes (PLY, SPZ) | No |
+| **AR** | No | Yes (WebXR, Scene Viewer, Quick Look) |
+| **API** | JavaScript | Web component (\`<model-viewer>\`) |
 
-**When to use model-viewer:** Single model viewing with minimal code.
-**When to use SceneView Web:** Complex scenes, procedural content, multi-model, custom materials, or Android visual parity.
+**When to use model-viewer:** one model on a page, or AR from a web page.
+**When to use SceneView Web:** the same rendering as your Android app, a scene of several nodes, splats.
+**Shopify product pages:** a merchant who wants 3D and AR without writing code can install [SceneView 3D](https://apps.shopify.com/sceneview-3d) from the Shopify App Store (free plan, 3 photo-to-3D credits). It is by the SceneView maintainers, turns a product photo into a 3D model the merchant reviews, and uses model-viewer on the storefront, not this SDK.
 
 ## Performance Tips for Web
 
-1. **Lazy-load WASM** — Filament.js is ~3.5MB total (215KB JS + 3.3MB WASM), defer loading until needed
-2. **Use Draco-compressed GLB** — reduces download time significantly
-3. **Limit draw calls** — fewer materials = fewer calls = better FPS
-4. **Canvas size matters** — on mobile, render at \`devicePixelRatio * 0.75\` for 2x FPS
-5. **Dispose when hidden** — call \`sceneView.destroy()\` when the viewer is off-screen
+1. **Load it late** — the WebAssembly file is several megabytes: create the viewer when its canvas nears the screen
+2. **Compress the model** — Draco and meshopt geometry both load
+3. **Limit draw calls** — fewer materials and meshes are faster
+4. **Stop what is hidden** — call \`viewer.stopRendering()\` off-screen, \`viewer.startRendering()\` when it comes back
+5. **Release it** — call \`viewer.dispose()\` when the page drops the canvas
 `;

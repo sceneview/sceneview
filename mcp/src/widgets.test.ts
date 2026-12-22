@@ -44,6 +44,7 @@ describe("widget resource registry", () => {
       "https://raw.githubusercontent.com",
       "https://modelviewer.dev",
       "https://media.sketchfab.com",
+      "https://cdn.shopify.com",
       "https://cdn.jsdelivr.net",
       "https://arcamera-api.mcp-tools-lab.workers.dev",
       "blob:",

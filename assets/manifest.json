@@ -349,6 +349,15 @@
       "author": "Rob Tuytel (scan and painting), Rico Cilliers (modelling)"
     },
     {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_gothic_statue.glb",
+      "scope": "android",
+      "sha256": "bdd7b4b9dd8fb23665d6929a610dc13731185ef1991227ee51b08bce6fffd415",
+      "size": 5225876,
+      "source": "https://polyhaven.com/a/gothic_statue",
+      "license": "CC0-1.0",
+      "author": "Benny Weimer"
+    },
+    {
       "path": "samples/android-demo/src/main/assets/models/polyhaven_wall_clock.glb",
       "scope": "android",
       "sha256": "cc6c68c988956c88342ef971361a7acd664ad5a848fcaee5b2f03efa4b37c3f4",

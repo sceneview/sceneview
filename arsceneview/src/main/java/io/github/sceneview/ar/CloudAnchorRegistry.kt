@@ -92,20 +92,22 @@ data class CloudAnchorEntry(
  * val registry = SharedPreferencesCloudAnchorRegistry(context)
  *
  * // On host success:
- * cloudAnchorNode.host(session, ttlDays = 7) { id, state ->
+ * cloudAnchorNode.host(session, ttlDays = 1) { id, state ->
  *     if (id != null && !state.isError) {
  *         registry.add(CloudAnchorEntry(
  *             name = "Living room marker",
  *             cloudAnchorId = id,
  *             hostedAtEpochMs = System.currentTimeMillis(),
- *             ttlDays = 7
+ *             ttlDays = 1
  *         ))
  *     }
  * }
  *
  * // On next launch:
  * registry.list().filterNot { it.isExpired() }.forEach { entry ->
- *     CloudAnchorNode.resolve(engine, session, entry.cloudAnchorId) { state, node -> /* ... */ }
+ *     session.resolveCloudAnchorAsync(entry.cloudAnchorId) { anchor, state ->
+ *         if (!state.isError) anchors += anchor // a state list, drawn with CloudAnchorNode
+ *     }
  * }
  * ```
  */

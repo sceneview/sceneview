@@ -186,6 +186,9 @@ object CameraRig {
     const val MIN_TARGET_Y: Float = -0.15f
     const val MAX_TARGET_Y: Float = 1.30f
 
+    /** How far Move mode may drag a subject from the stage centre, in metres. */
+    const val MAX_MOVE_RADIUS: Float = 1.4f
+
     /** Duration of a preset / focus flight — `motion-entrance` from `DESIGN.md`. */
     const val FLIGHT_MILLIS: Int = 700
 
@@ -214,6 +217,14 @@ object CameraRig {
      */
     fun focusTarget(subject: RigSubject, standsAt: Position, height: Float = subject.extent * subject.heightRatio): Position =
         Position(standsAt.x, standsAt.y + height * 0.46f, standsAt.z)
+
+    /** [spot] brought back within [MAX_MOVE_RADIUS] of the stage centre, at the same height. */
+    fun onStage(spot: Position): Position {
+        val radius = sqrt(spot.x * spot.x + spot.z * spot.z)
+        if (radius <= MAX_MOVE_RADIUS) return spot
+        val scale = MAX_MOVE_RADIUS / radius
+        return Position(spot.x * scale, spot.y, spot.z * scale)
+    }
 
     /** Eye position for [pose] — the single conversion from spherical to world space. */
     fun eye(pose: OrbitPose): Position {

@@ -164,6 +164,7 @@ sealed class AnalyticsEvent(val name: String) {
 enum class OpenSource(val value: String) {
     Home("home"),
     HomeScene("home_scene"),
+    HomeRail("home_rail"),
     Search("search"),
     DeepLink("deeplink"),
     Push("push"),
@@ -175,10 +176,11 @@ enum class LinkTarget(val value: String) {
     GitHub("github"),
     Store("store"),
     Docs("docs"),
+    Companies("companies"),
     Other("other");
 
     companion object {
-        /** Classifies a URL by host: GitHub, a store listing, the SceneView docs site, or other. */
+        /** Classifies links by host and counts the company support page separately from docs. */
         fun of(url: String): LinkTarget {
             val lower = url.lowercase()
             val host = lower.substringAfter("://", lower).substringBefore('/').substringBefore('?')
@@ -186,6 +188,7 @@ enum class LinkTarget(val value: String) {
                 lower.startsWith("market:") -> Store
                 host == "github.com" || host.endsWith(".github.com") -> GitHub
                 host == "play.google.com" || host == "apps.apple.com" -> Store
+                lower.substringBefore('?').substringBefore('#') == "https://sceneview.dev/teams.html" -> Companies
                 host == "sceneview.dev" || host == "sceneview.github.io" -> Docs
                 else -> Other
             }

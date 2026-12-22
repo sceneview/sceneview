@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_geometry_title">Formes intégrées</string>
+    <string name="demo_geometry_subtitle">Afficher, masquer et relooker les sept formes intégrées</string>
+    <string name="demo_geometry_shape_cube">Cube</string>
+    <string name="demo_geometry_shape_sphere">Sphère</string>
+    <string name="demo_geometry_shape_cylinder">Cylindre</string>
+    <string name="demo_geometry_shape_cone">Cône</string>
+    <string name="demo_geometry_shape_torus">Tore</string>
+    <string name="demo_geometry_shape_capsule">Capsule</string>
+    <string name="demo_geometry_shape_plane">Plan</string>
+    <string name="demo_geometry_animate">Animer</string>
+    <string name="demo_geometry_recenter">Recentrer</string>
+    <string name="demo_geometry_finish_studio">Finitions studio</string>
+    <string name="demo_geometry_finish_uniform">Un matériau</string>
+    <string name="demo_geometry_metallic">Métallique</string>
+    <string name="demo_geometry_roughness">Rugosité</string>
+</resources>

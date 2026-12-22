@@ -97,11 +97,11 @@ textures round-trip exactly.
 `npx @gltf-transform/cli png model.glb out.glb --formats webp` (re-encodes the WebP textures to PNG), or re-export from
 Blender with PNG/JPEG textures. PNG, JPEG, and KTX2 decode natively everywhere.
 
-### `UnsupportedGltfExtensionException` (AVIF textures, KHR meshopt)
+### `UnsupportedGltfExtensionException` (AVIF textures, KHR meshopt, `KHR_materials_dispersion`, `KHR_materials_specular`, `KHR_materials_volume`)
 
 A glTF file can list extensions in `extensionsRequired`: a viewer that does not implement one of
-them must refuse the file. Filament's `gltfio` does not check that list itself, so such a model
-loads **untextured or broken**. `ModelLoader` now checks it before any Filament call.
+them must refuse the file. Filament's `gltfio` does not check that list itself, so a model can
+render **untextured or broken**. `ModelLoader` checks the list before any Filament call.
 `awaitModelInstance` refuses such a model with `UnsupportedGltfExtensionException`, whose
 `extensions` names what is missing, and `rememberModelLoadState` gives `Failed`. Every other load
 (`createModel*`, `loadModel*`, the `load*Async` calls, `rememberModelInstance`) logs the
@@ -111,10 +111,19 @@ The usual culprits are `EXT_texture_avif` and `KHR_meshopt_compression` in expor
 generation or optimization pipelines. `ModelLoader.SUPPORTED_GLTF_EXTENSIONS` lists what works.
 gltfpack `-mi` output requires `EXT_mesh_gpu_instancing`, which gltfio does not read:
 `awaitModelInstance` and `rememberModelLoadState` refuse it, so re-export without `-mi`.
+
+Every Android loading API strips `KHR_materials_dispersion`, `KHR_materials_specular` and
+`KHR_materials_volume` from models it loads. A model that only lists them in `extensionsUsed`
+loads without their effects. If `extensionsRequired` names any of them, `awaitModelInstance`
+throws `UnsupportedGltfExtensionException` and `rememberModelLoadState` returns `Failed`.
+
 **Fix:** re-export without AVIF and without `KHR_meshopt_compression`: KTX2, PNG or JPEG textures
 (or WebP, which SceneView converts for you) and `EXT_meshopt_compression`, e.g.
 `npx @gltf-transform/cli optimize model.glb out.glb --texture-compress ktx2` or `--texture-compress webp`
 (`optimize` writes `EXT_meshopt_compression` by default).
+
+For the three material extensions, remove the affected names from `extensionsRequired` or use
+`loadModelInstance` or `rememberModelInstance` to load the model without their effects.
 
 ### Black screen / no rendering
 
@@ -125,14 +134,13 @@ the camera.
 
 - **Environment and lighting:** `SceneView` provides a default neutral IBL environment and
   main/fill directional lights out of the box. If you explicitly override them with `null` lights
-  and an empty environment (or an HDR asset fails to load without a fallback), PBR materials render
-  black. Provide a fallback when loading a custom HDR:
+  and an empty environment, PBR materials render black. Give a custom HDR a fallback:
 
 ```kotlin
-environment = rememberEnvironment(environmentLoader) {
-    environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-        ?: createEnvironment(environmentLoader)
-}
+val studioLight = rememberEnvironment(environmentLoader) // built in, no file
+// null while it loads, or if the file is missing
+val sky = rememberHDREnvironment(environmentLoader, "environments/sky_2k.hdr")
+SceneView(environmentLoader = environmentLoader, environment = sky ?: studioLight)
 ```
 
 - **Engine:** `SceneView` calls `rememberEngine()` by default; if you pass your own `Engine`,
@@ -141,6 +149,14 @@ environment = rememberEnvironment(environmentLoader) {
   Compose layers, confirm you are using the correct `SurfaceType`. The default (`SurfaceType.Surface`)
   works for most cases; switch to `SurfaceType.TextureSurface` only when overlay compositing is
   required.
+
+### Crash when a scene opens: `FileNotFoundException`
+
+`createHDREnvironment`, `createKTX1Environment` and `ImageNode(imageFileLocation = …)` read
+`src/main/assets/` and throw when the file is not there. The `?: createEnvironment(environmentLoader)`
+often written after `createHDREnvironment` only covers a file that cannot be decoded. Add the file,
+or use `rememberHDREnvironment`, which logs the problem and returns `null`. A missing model does not
+crash: `rememberModelInstance` logs it and returns `null`.
 
 ### Crash on background thread
 
@@ -302,12 +318,12 @@ unless passed via `apply = { ... }` (or set directly via named parameters like `
 ```kotlin
 // WRONG — does not compile (trailing lambda is NodeScope, not LightManager.Builder)
 LightNode(type = LightManager.Type.SUN) {
-    intensity(100_000f)
+    intensity(30_000f)
 }
 
-// RIGHT — use the named parameter (or pass intensity = 100_000f directly)
+// RIGHT — use the named parameter (or pass intensity = 30_000f directly)
 LightNode(type = LightManager.Type.SUN, apply = {
-    intensity(100_000f)
+    intensity(30_000f)
 })
 ```
 

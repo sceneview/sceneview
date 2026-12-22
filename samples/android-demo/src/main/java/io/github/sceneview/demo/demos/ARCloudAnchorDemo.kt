@@ -6,8 +6,11 @@ import io.github.sceneview.demo.telemetry.logModelLoadFailed
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import androidx.compose.foundation.background
+import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
@@ -19,13 +22,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.google.ar.core.Anchor
 import com.google.ar.core.Config
@@ -35,7 +41,6 @@ import com.google.ar.core.ResolveCloudAnchorFuture
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
-import io.github.sceneview.ar.ARCoreAvailabilityOverlay
 import com.google.android.filament.Engine
 import io.github.sceneview.ar.ARCoreAvailability
 import io.github.sceneview.ar.PlacementPhase
@@ -50,8 +55,9 @@ import io.github.sceneview.demo.common.placement.extentScaledTo
 import io.github.sceneview.ar.AutoPlacementResult
 import io.github.sceneview.ar.ARHapticFeedback
 import io.github.sceneview.ar.AutoPlacementModel
+import io.github.sceneview.ar.AutoPlacementScene
+import io.github.sceneview.ar.rememberHostLifecycle
 import io.github.sceneview.ar.rememberAutoPlacementState
-import io.github.sceneview.demo.common.placement.FeaturePlacementScene
 import io.github.sceneview.demo.demos.internal.CloudAnchorSessionState
 import io.github.sceneview.demo.demos.internal.onFailure
 import io.github.sceneview.math.Position
@@ -69,6 +75,7 @@ import io.github.sceneview.demo.common.DemoStatusBanner
 import io.github.sceneview.demo.common.ForceCloudAnchorScenarioMenu
 import io.github.sceneview.demo.common.ForceTrackingFailureMenu
 import io.github.sceneview.demo.common.ForcedCloudAnchorScenario
+import io.github.sceneview.demo.common.QaCameraBackdrop
 import io.github.sceneview.demo.common.ForcedTrackingFailure
 import io.github.sceneview.demo.common.SceneAction
 import io.github.sceneview.demo.common.SceneActionBar
@@ -91,6 +98,7 @@ import io.github.sceneview.demo.demos.internal.RoomQuality
 import io.github.sceneview.demo.demos.internal.advancedBy
 import io.github.sceneview.demo.demos.internal.actionBar
 import io.github.sceneview.demo.demos.internal.allows
+import io.github.sceneview.demo.demos.internal.canHostPlacement
 import io.github.sceneview.demo.demos.internal.card
 import io.github.sceneview.demo.demos.internal.cloudAnchorFailureOf
 import io.github.sceneview.demo.demos.internal.cloudAnchorScenarioOf
@@ -153,6 +161,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun ARCloudAnchorDemo(onBack: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
@@ -171,6 +180,11 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
 
     // ── Raw ARCore signals ──────────────────────────────────────────────────
     val placementState = rememberAutoPlacementState()
+    SideEffect {
+        placementState.showsContactShadow = true
+        // Only host an anchor on a detected plane.
+        placementState.estimatedFallbackMillis = null
+    }
     ARHapticFeedback(placementState)
     var show3D by remember { mutableStateOf(false) }
     var invalidMove by remember { mutableStateOf(false) }
@@ -221,6 +235,16 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
     val effectiveTrackingFailure = ForcedTrackingFailure.override ?: trackingFailureReason
     val trackingHint = trackingFailureMessage(effectiveTrackingFailure)
 
+    // After five seconds of active refinement, a settled estimate can still use a guessed height.
+    fun detectedAnchor(): Anchor? {
+        val placement = localPlacement ?: return null
+        val eligible = canHostPlacement(
+            isSettled = placementState.isSettled,
+            hasMeasuredPlane = placement.planeOrNull != null,
+        )
+        return if (eligible) placement.anchor else null
+    }
+
     val liveState = CloudAnchorFlowState(
         step = step,
         blocker = when {
@@ -237,7 +261,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
         // too, or the screen would offer to place an anchor while the pill says the room
         // is too dark to see.
         tracking = isTracking && effectiveTrackingFailure == null,
-        anchorPlaced = localPlacement != null || resolvedAnchor != null,
+        anchorPlaced = detectedAnchor() != null,
         roomQuality = roomQuality,
         host = hostTask,
         resolve = resolveTask,
@@ -258,8 +282,13 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
     }
     val forcedScenario = ForcedCloudAnchorScenario.override?.takeIf { qaStateOverridesAllowed() }
     val flow = forcedScenario?.state() ?: liveState
+    SideEffect {
+        placementState.showsContactShadow = true
+        placementState.estimatedFallbackMillis = null
+        placementState.showsPlaneGuide = flow.step == CloudAnchorStep.Host && flow.blocker == null
+    }
 
-    val status = flow.status()
+    val status = flow.status(demoStrings())
     var modelInstance by remember { mutableStateOf<ModelInstance?>(null) }
     var modelFailed by remember { mutableStateOf(false) }
     val telemetrySampleId = io.github.sceneview.demo.telemetry.LocalSampleId.current
@@ -293,13 +322,9 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
         }
     }
 
-    // Cancel native requests and reject callbacks delivered after reset or dismissal.
+    ForgetCloudAnchorSessionOnDispose(sessionState)
     DisposableEffect(Unit) {
         onDispose {
-            requestGeneration.invalidate()
-            resolveFuture?.cancel()
-            hostFuture?.cancel()
-            resolvedAnchor?.detach()
             // The QA override is a global singleton; leaving the screen must not strand
             // the next visit in a fake state. Re-entering re-reads the intent extra.
             ForcedCloudAnchorScenario.override = null
@@ -322,7 +347,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
         clearHostedPlacement()
         resolveFuture?.cancel()
         resolveFuture = null
-        // The placement adapter owns its local anchor; the resolved anchor is ours.
+        // AutoPlacementScene owns the local anchor. This demo owns the resolved anchor.
         placementState.resetPlacement(SystemClock.uptimeMillis())
         localPlacement = null
         resolvedAnchor?.detach()
@@ -333,7 +358,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
 
     val onHost = onHost@{
         if (!liveState.allows(CloudAnchorAction.Host)) return@onHost
-        val anchor = localPlacement?.anchor ?: return@onHost
+        val anchor = detectedAnchor() ?: return@onHost
         val session = arSession ?: return@onHost
         if (anchor.trackingState != TrackingState.TRACKING) return@onHost
         val generation = requestGeneration.current
@@ -387,7 +412,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
                             resolveTask = CloudAnchorTask.Succeeded(code)
                         } else {
                             anchor?.detach()
-                            operationCloudStatus = result.toCloudServiceStatus("Resolve")
+                            operationCloudStatus = result.toCloudServiceStatus(resources.getString(R.string.ui_resolve))
                             resolveTask = CloudAnchorTask.Failed(cloudAnchorFailureOf(result.name))
                         }
                     }
@@ -412,8 +437,8 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
             CloudAnchorAction.ShareCode -> hostedCode?.let { code ->
                 val shared = shareText(
                     context = context,
-                    text = cloudAnchorShareText(code),
-                    chooserTitle = "Share anchor code",
+                    text = cloudAnchorShareText(code, resources.demoStrings()),
+                    chooserTitle = resources.getString(R.string.cloud_share_code),
                     subject = "SceneView cloud anchor",
                 )
                 // Nothing on the device can handle a text share (#3263). Fall back to the
@@ -441,8 +466,8 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
         dock = listOf(
             DockItem(
                 icon = Icons.Rounded.CloudUpload,
-                label = "Host an anchor",
-                caption = "Host",
+                label = stringResource(R.string.ui_host_an_anchor),
+                caption = stringResource(R.string.ui_host),
                 onClick = {
                     if (step != CloudAnchorStep.Host) { restart(); step = CloudAnchorStep.Host }
                 },
@@ -451,8 +476,8 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
             ),
             DockItem(
                 icon = Icons.Rounded.CloudDownload,
-                label = "Resolve a shared code",
-                caption = "Resolve",
+                label = stringResource(R.string.ui_resolve_a_shared_code),
+                caption = stringResource(R.string.ui_resolve),
                 onClick = {
                     if (step != CloudAnchorStep.Resolve) { restart(); step = CloudAnchorStep.Resolve }
                 },
@@ -534,12 +559,12 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
             PlacementActionCard(placementCard, { show3D = true },
                 { placementState.keepScanning(SystemClock.uptimeMillis()) }, restart, restart)
             CloudAnchorFlowCard(
-                card = flow.card(),
+                card = flow.card(demoStrings()),
                 onCodeChange = { codeInput = it },
                 copied = justCopied,
             )
 
-            val buttons = flow.actionBar()
+            val buttons = flow.actionBar(demoStrings())
             if (buttons.isNotEmpty()) {
                 SceneActionBar(
                     *buttons.map { button ->
@@ -554,11 +579,14 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
         }
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            FeaturePlacementScene(
+            AutoPlacementScene(
+                assetReady = modelInstance != null && liveState.allows(CloudAnchorAction.PlaceAnchor),
+                // The status banner and cards above coach this flow.
+                coaching = false,
                 // Contact shadow only: estimated low lights must not shade entire AR planes.
                 groundShadows = false,
-                assetReady = modelInstance != null && liveState.allows(CloudAnchorAction.PlaceAnchor),
                 state = placementState,
+                lifecycle = rememberHostLifecycle(),
                 modifier = Modifier.fillMaxSize(),
                 engine = engine,
                 modelLoader = modelLoader,
@@ -566,6 +594,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
                 cameraStream = cameraStream,
                 playbackDataset = arPlaybackDataset,
                 sessionConfiguration = { _, config ->
+                    config.instantPlacementMode = Config.InstantPlacementMode.DISABLED
                     config.cloudAnchorMode = Config.CloudAnchorMode.ENABLED
                 },
                 onPlaced = { localPlacement = it },
@@ -580,7 +609,6 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
                     }
                 },
                 onARCoreAvailability = { arCoreAvailability = it },
-                arCoreAvailabilityOverlay = if (forcedScenario != null) null else { { ARCoreAvailabilityOverlay(it) } },
                 onSessionUpdated = { session: Session, frame: Frame ->
                     cameraReady = true
                     isTracking = frame.camera.trackingState == TrackingState.TRACKING
@@ -595,7 +623,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
                     // The raw per-frame estimate is noisy (#3834): `advancedBy` keeps the
                     // best reading seen since the last reset, so the meter never appears to
                     // lose progress. `clearHostedPlacement` resets it for a new anchor.
-                    if (isTracking && localPlacement?.anchor?.trackingState == TrackingState.TRACKING &&
+                    if (isTracking && detectedAnchor()?.trackingState == TrackingState.TRACKING &&
                         hostTask == CloudAnchorTask.Idle) {
                         runCatching {
                             session.estimateFeatureMapQualityForHosting(frame.camera.pose)
@@ -604,14 +632,11 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
                     }
                 },
                 onTrackingFailureChanged = { reason -> trackingFailureReason = reason },
-            ) { placement ->
-                modelInstance?.let { instance ->
-                    if (placement != null && resolvedAnchor == null) {
-                        AutoPlacementModel(placement, placementState, instance,
-                            scaleToUnits = ANCHOR_MODEL_SIZE_METRES,
-                            onInvalidMove = { invalidMove = it })
-                    }
-                    resolvedAnchor?.let { anchor ->
+                // A resolved anchor shows whether or not this device placed one itself.
+                sceneContent = {
+                    val anchor = resolvedAnchor
+                    val instance = modelInstance
+                    if (anchor != null && instance != null) {
                         AnchorNode(anchor = anchor) {
                             ModelNode(modelInstance = instance,
                                 scaleToUnits = ANCHOR_MODEL_SIZE_METRES,
@@ -619,19 +644,58 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
                                 isVisible = isTracking)
                         }
                     }
+                },
+            ) { placement ->
+                val instance = modelInstance
+                if (instance != null && resolvedAnchor == null) {
+                    AutoPlacementModel(placement, placementState, instance,
+                        scaleToUnits = ANCHOR_MODEL_SIZE_METRES,
+                        onInvalidMove = { invalidMove = it })
                 }
             }
 
-            // Cover the still-black AR viewport until the first camera frame (#2484);
-            // reads the ARCore verdict so it never covers the SDK's own card (#3341).
-            ARCameraInitScrim(
-                initializing = !cameraReady,
-                arCoreAvailability = arCoreAvailability,
-            )
+            // A drag would replace the anchor behind the upload, shared code or pinned QA room.
+            if (forcedScenario != null || hostTask == CloudAnchorTask.Running ||
+                hostTask is CloudAnchorTask.Succeeded
+            ) {
+                Box(
+                    Modifier.fillMaxSize()
+                        .background(if (forcedScenario != null) Color.Black else Color.Transparent)
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                            }
+                        },
+                ) {
+                    if (forcedScenario != null) QaCameraBackdrop(seed = "ar-cloud-anchor")
+                }
+            }
+            if (forcedScenario == null) {
+                // Cover the still-black AR viewport until the first camera frame (#2484);
+                // reads the ARCore verdict so it never covers the SDK's own card (#3341).
+                ARCameraInitScrim(
+                    initializing = !cameraReady,
+                    arCoreAvailability = arCoreAvailability,
+                )
+            }
         }
     }
     if (show3D) {
         CloudAnchorSubjectPreviewSheet(engine, modelLoader, materialLoader, onDismiss = { show3D = false })
+    }
+}
+
+/**
+ * Leaving the screen drops the session's requests and anchors without a native call.
+ *
+ * `ARSceneView` is disposed first and closes its session on another thread: cancelling a future or
+ * detaching an anchor from here would be a call into a closing session, which can crash the app.
+ * The close ends both by itself, and a result that still arrives is ignored.
+ */
+@Composable
+internal fun ForgetCloudAnchorSessionOnDispose(state: CloudAnchorSessionState<*, *, *, *, *>) {
+    DisposableEffect(state) {
+        onDispose { state.onFailure(fatal = true) }
     }
 }
 

@@ -87,6 +87,7 @@ class ForbiddenDemoModelsTest {
             "models/khronos_chronograph_watch.glb", "models/phoenix_bird.glb",
             "models/khronos_lantern.glb", "models/khronos_iridescent_dish.glb",
             "models/shiba.glb", "models/moto_helmet_v2.glb", "models/polyhaven_antique_ceramic_vase.glb",
+            "models/polyhaven_gothic_statue.glb",
         ).forEach { assertTrue(it, !BANNED.containsMatchIn("\"$it\"")) }
     }
 

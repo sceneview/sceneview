@@ -1,110 +1,69 @@
 // ─── 3D Preview Link Generator ───────────────────────────────────────────────
 //
-// Generates embeddable preview URLs for sceneview.dev/preview.
-// Two modes:
-//   1. Model URL → direct model-viewer embed link
-//   2. Code snippet → embed link with default model + code panel
+// Links to sceneview.dev/view (website-static/view.html), the page that opens a model by URL.
 
-const PREVIEW_BASE = "https://sceneview.dev/preview";
-
-// Motorcycle Helmet by sayedgamal655, CC-BY 4.0, served from the SceneView website.
-const DEFAULT_MODEL_URL = "https://sceneview.dev/models/platforms/moto_helmet_v2.glb";
+const PREVIEW_BASE = "https://sceneview.dev/view";
 
 export interface PreviewOptions {
-  /** Public HTTPS URL to a .glb or .gltf model */
-  modelUrl?: string;
-  /** SceneView code snippet (Kotlin/Swift) to display alongside the preview */
-  codeSnippet?: string;
-  /** Auto-rotate the model (default: true) */
-  autoRotate?: boolean;
-  /** Enable AR mode on supported devices (default: true) */
-  ar?: boolean;
-  /** Title shown above the preview */
+  /** Public HTTPS URL to a .glb, .gltf or .3mf model */
+  modelUrl: string;
+  /** Public HTTPS URL to a .usdz of the same model, for AR on iPhone and iPad */
+  usdzUrl?: string;
+  /** Heading of the answer */
   title?: string;
 }
 
 export interface PreviewResult {
   previewUrl: string;
   modelUrl: string;
-  hasCode: boolean;
   title: string;
 }
 
-/**
- * Build a sceneview.dev/preview URL from the given options.
- *
- * - If `modelUrl` is supplied it is embedded directly.
- * - If only `codeSnippet` is supplied a default model is used and the code is
- *   passed via the `code` query parameter so the preview page can show it in a
- *   companion panel.
- * - If both are supplied the model URL takes priority and the code is included.
- */
-export function buildPreviewUrl(options: PreviewOptions): PreviewResult {
-  const model = options.modelUrl || DEFAULT_MODEL_URL;
-  const hasCode = Boolean(options.codeSnippet?.trim());
-  const title =
-    options.title || (hasCode && !options.modelUrl ? "SceneView Code Preview" : "3D Model Preview");
-
-  const params = new URLSearchParams();
-  params.set("model", model);
-
-  if (options.autoRotate === false) params.set("rotate", "false");
-  if (options.ar === false) params.set("ar", "false");
-  if (options.title) params.set("title", options.title);
-  if (hasCode) params.set("code", options.codeSnippet!.trim());
-
-  const previewUrl = `${PREVIEW_BASE}?${params.toString()}`;
-
-  return { previewUrl, modelUrl: model, hasCode, title };
+export function buildPreviewUrl({ modelUrl, usdzUrl, title }: PreviewOptions): PreviewResult {
+  const usdz = usdzUrl ? `&usdz=${encodeURIComponent(usdzUrl)}` : "";
+  return {
+    previewUrl: `${PREVIEW_BASE}?url=${encodeURIComponent(modelUrl)}${usdz}`,
+    modelUrl,
+    title: title || "3D Model Preview",
+  };
 }
 
-/**
- * Validate preview input — at least one of modelUrl or codeSnippet must be provided.
- */
-export function validatePreviewInput(modelUrl?: string, codeSnippet?: string): string | null {
-  if (!modelUrl && !codeSnippet) {
-    return "At least one of `modelUrl` or `codeSnippet` is required.";
+/** What is wrong with the input, or null. The page itself opens https links only. */
+export function validatePreviewInput(modelUrl?: string, usdzUrl?: string): string | null {
+  if (!modelUrl) {
+    return "`modelUrl` is required: the https link to a .glb, .gltf or .3mf file. The page shows a model, not code.";
   }
-
-  if (modelUrl) {
-    if (!modelUrl.startsWith("https://") && !modelUrl.startsWith("http://")) {
-      return "modelUrl must be an HTTP(S) URL.";
-    }
-    if (!/\.(glb|gltf)(\?|$)/i.test(modelUrl)) {
-      return "modelUrl should point to a .glb or .gltf file.";
-    }
+  if (!modelUrl.startsWith("https://")) return "modelUrl must be an https:// URL.";
+  if (!/\.(glb|gltf|3mf)(\?|$)/i.test(modelUrl)) {
+    return "modelUrl should point to a .glb, .gltf or .3mf file.";
   }
-
+  if (usdzUrl && !/^https:\/\/.+\.usdz(\?|$)/i.test(usdzUrl)) {
+    return "usdzUrl must be an https:// URL to a .usdz file.";
+  }
   return null;
 }
 
 /**
  * Format the preview result as a rich text response for the MCP tool.
  */
-export function formatPreviewResponse(result: PreviewResult): string {
-  const lines: string[] = [
-    `## ${result.title}`,
+export function formatPreviewResponse({ previewUrl, modelUrl, title }: PreviewResult): string {
+  const iPhoneAr = previewUrl.includes("&usdz=")
+    ? 'on iPhone and iPad, "View in AR" opens the .usdz'
+    : "on iPhone and iPad, AR needs a .usdz of the model: pass `usdzUrl`";
+  return [
+    `## ${title}`,
     ``,
-    `**[Click to view the 3D model interactively \u2192](${result.previewUrl})**`,
+    `**[Open the 3D model →](${previewUrl})**`,
     ``,
-    `The link opens an interactive 3D viewer where you can:`,
-    `- Drag to orbit, scroll to zoom`,
-    `- "View in AR" on mobile devices (ARCore/ARKit)`,
-    `- Share the link with anyone`,
+    `- Drag to orbit, Ctrl + scroll or pinch to zoom`,
+    `- AR: on Android, "Open in 3D AR Viewer" opens the model in that app, or the app's Play Store page; ${iPhoneAr}`,
+    `- On a computer, "View in AR" shows a QR code that opens the same page on a phone`,
     ``,
-    `**Preview URL:** ${result.previewUrl}`,
+    `**Link:** ${previewUrl}`,
     ``,
-    `**Model:** ${result.modelUrl}`,
-  ];
-
-  if (result.hasCode) {
-    lines.push(``);
-    lines.push(`*The code snippet is included in the preview page as a companion panel.*`);
-  }
-
-  lines.push(``);
-  lines.push(`---`);
-  lines.push(`*Powered by SceneView \u2014 3D & AR for every platform*`);
-
-  return lines.join("\n");
+    `**Model:** ${modelUrl}`,
+    ``,
+    `---`,
+    `*Powered by SceneView — 3D & AR for every platform*`,
+  ].join("\n");
 }

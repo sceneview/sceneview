@@ -37,6 +37,21 @@ internal object ReplayHarnessPolicy {
         return null
     }
 
+    /**
+     * [current], graded on the last good coverage [before] it once the model leaves the screen.
+     *
+     * The recording decides where the camera looks. A model placed and shown, then left behind
+     * before the observation window opened, failed as "never on screen" (#5328). A giant model
+     * is never excused: it covers the screen, it does not leave it.
+     */
+    fun withLastSeenModel(current: ARReplayObservation, before: ARReplayObservation): ARReplayObservation {
+        val minCoverage = ARReplayThresholds().minCoverage
+        val leaving = current.visibleModels > 0 &&
+            current.coverage?.let { !it.cameraInside && it.fraction < minCoverage } == true
+        val seen = before.coverage?.let { !it.cameraInside && it.fraction >= minCoverage } == true
+        return if (leaving && seen) current.copy(coverage = before.coverage) else current
+    }
+
     fun canRetry(
         verdict: String,
         o: ARReplayObservation,

@@ -3,8 +3,8 @@
 **End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).
 
 The **canonical, complete** API reference is
-[`docs/docs/cheatsheet-ios.md`](https://github.com/sceneview/sceneview/blob/main/docs/docs/cheatsheet-ios.md)
-in the repo — it carries every node factory, every view modifier, the
+[`cheatsheet-ios.md` at the last release](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md)
+— it carries every node factory, every view modifier, the
 environment presets, the Android↔Apple mapping table, and the iOS
 parity-status tables. **Read that file first.** This page is a quick
 extract of the most-used signatures, verified against
@@ -113,7 +113,7 @@ ARSceneView(
 | Node | Factory | Notes |
 | --- | --- | --- |
 | `ModelNode` | `ModelNode.load("file.usdz")` | `async throws`. Then `.scaleToUnits(_:)`, `.centerOrigin(normalized:)` (apply before positioning), `.playAllAnimations()` |
-| `GeometryNode` | `.cube(size:color:)` `.sphere(radius:color:)` `.cylinder(radius:height:color:)` `.plane(width:depth:color:)` `.cone(height:radius:color:)` `.torus(...)` `.capsule(...)` | also `material: .pbr(...)` overloads; `unlit: Bool` for flat fill |
+| `GeometryNode` | `.cube(size:color:)` `.sphere(radius:color:)` `.cylinder(radius:height:color:)` `.plane(width:depth:color:)` `.cone(height:radius:color:)` `.torus(...)` `.capsule(...)` | `material: .pbr(...)` on cube, sphere, torus and capsule only; `unlit: Bool` for flat fill |
 | `LightNode` | `.directional(color:intensity:castsShadow:)` `.point(color:intensity:attenuationRadius:)` `.spot(color:intensity:innerAngle:outerAngle:)` | aim via `.position(_:)` / `.lookAt(_:)` |
 | `TextNode` | `TextNode(text:fontSize:color:depth:)` | `.centered()` |
 | `ImageNode` | `ImageNode.load("img.png")` | `async throws`; `width:` / `height:` |
@@ -122,8 +122,8 @@ ARSceneView(
 | `PathNode` | `PathNode(points:closed:color:)` | `[SIMD3<Float>]` |
 | `PhysicsNode` | `.dynamic(entity, mass:restitution:)` `.static(entity)` `.kinematic(entity)` | |
 | `DynamicSkyNode` | `DynamicSkyNode(timeOfDay:turbidity:)` | `0...24` time cycle |
-| `FogNode` | `FogNode.linear(start:end:color:)` `FogNode.exponential(density:color:)` | translucent-shader approximation on iOS |
-| `ReflectionProbeNode` | `ReflectionProbeNode(position:radius:)` | zone IBL |
+| `FogNode` | deprecated | draws one translucent sphere, nothing fades with distance: do not use it |
+| `ReflectionProbeNode` | `.sphere(radius:)` `.box(size:)`, then `.position(_:)` | zone IBL |
 
 ## Node factories — AR (iOS)
 
@@ -168,7 +168,7 @@ mutating an `Entity` must happen on the main actor — use `await MainActor.run`
 ## iOS parity caveats
 
 Some Android APIs are deprecated no-ops or unsupported on iOS — see the
-**"iOS parity status (#1036)"** tables in `docs/docs/cheatsheet-ios.md` before
+**"iOS parity status (#1036)"** tables in that cheat sheet before
 reusing `CameraNode.exposure`, `CameraNode.depthOfField`,
 `LightNode.shadowColor`, `ARSceneView(playbackDataset:)`,
 `ARSceneView(renderQuality:)` (Android-only; on iOS tune AR via `cameraExposure`,
@@ -178,4 +178,4 @@ or terrain/rooftop anchors.
 ## Android equivalents
 
 Building for Jetpack Compose instead? Use the `sceneview` skill. The full
-Android↔Apple mapping table is in `docs/docs/cheatsheet-ios.md`.
+Android↔Apple mapping table is in that cheat sheet.

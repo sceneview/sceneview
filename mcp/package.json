@@ -1,6 +1,6 @@
 {
   "name": "sceneview-mcp",
-  "version": "4.6.1",
+  "version": "4.11.0",
   "mcpName": "io.github.sceneview/mcp",
   "description": "MCP server for SceneView, the 3D & AR SDK for Android and the web. Gives your AI coding assistant the full SceneView SDK so it writes correct, compilable code.",
   "keywords": [
@@ -42,6 +42,8 @@
     "!dist/**/*.test.js",
     "!dist/**/__fixtures__/**",
     "!dist/worker.js",
+    "!dist/hosted.js",
+    "!dist/generated/skills.js",
     "!dist/auth.js",
     "!dist/billing.js",
     "!dist/convert-platform.js",
@@ -58,12 +60,12 @@
   },
   "scripts": {
     "sync-vertical-versions": "node packages/shared/generate-sceneview-version.mjs",
-    "prebuild": "npm run sync-vertical-versions && node scripts/generate-llms-txt.js && node scripts/generate-version.js && node scripts/generate-symbols.js",
+    "prebuild": "npm run sync-vertical-versions && node scripts/generate-llms-txt.js && node scripts/embed-api-surface.js && node scripts/generate-version.js && node scripts/generate-symbols.js && node scripts/generate-recipes.js && node scripts/generate-skills.js",
     "build": "tsc",
-    "prepare": "npm run sync-vertical-versions && node scripts/generate-llms-txt.js && node scripts/generate-version.js && node scripts/generate-symbols.js && tsc",
+    "prepare": "npm run sync-vertical-versions && node scripts/generate-llms-txt.js && node scripts/embed-api-surface.js && node scripts/generate-version.js && node scripts/generate-symbols.js && node scripts/generate-recipes.js && node scripts/generate-skills.js && tsc",
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts",
-    "test": "npm run sync-vertical-versions && node scripts/generate-llms-txt.js && node scripts/generate-version.js && node scripts/generate-symbols.js && vitest run",
+    "test": "npm run sync-vertical-versions && node scripts/generate-llms-txt.js && node scripts/embed-api-surface.js && node scripts/generate-version.js && node scripts/generate-symbols.js && node scripts/generate-recipes.js && node scripts/generate-skills.js && vitest run",
     "lint": "cd .. && mcp/node_modules/.bin/biome check mcp/src mcp/scripts",
     "lint:fix": "cd .. && mcp/node_modules/.bin/biome check --write mcp/src mcp/scripts",
     "deploy": "npm run build && wrangler deploy"
@@ -72,7 +74,10 @@
     "@modelcontextprotocol/sdk": "^1.29.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
+    "@biomejs/biome": "2.6.11",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@modelcontextprotocol/node": "^2.1.3",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@types/node": "^26.6.2",
     "tsx": "^4.0.0",
     "typescript": "^7.0.2",

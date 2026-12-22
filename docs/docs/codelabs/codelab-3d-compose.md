@@ -149,7 +149,7 @@ The model is already lit by SceneView's default directional lights and neutral I
 SceneView(
     // ...
     mainLightNode = rememberMainLightNode(engine) {
-        intensity = 100_000.0f
+        intensity = 20_000.0f // the default is 10,000
     }
 ) {
     // ...
@@ -159,14 +159,13 @@ SceneView(
 ### HDR environment lighting
 
 ```kotlin
-val environment = rememberEnvironment(environmentLoader) {
-    environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-        ?: createEnvironment(environmentLoader)
-}
+val studioLight = rememberEnvironment(environmentLoader) // the built-in light
+// null while it loads, or if the file is missing
+val sky = rememberHDREnvironment(environmentLoader, "environments/sky_2k.hdr")
 
 SceneView(
     // ...
-    environment = environment,
+    environment = sky ?: studioLight,
 ) {
     // ...
 }
@@ -273,7 +272,34 @@ No special APIs needed. The 3D scene is just a composable inside a `Box`.
 
 ## Step 11 — Complete code
 
+The whole screen as one file, imports included:
+
 ```kotlin
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.SceneView
+import io.github.sceneview.environment.rememberHDREnvironment
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberCameraNode
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironment
+import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberMainLightNode
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberOnGestureListener
+
+@OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun ModelViewerScreen() {
     val engine = rememberEngine()
@@ -281,18 +307,16 @@ fun ModelViewerScreen() {
     val environmentLoader = rememberEnvironmentLoader(engine)
 
     val modelInstance = rememberModelInstance(modelLoader, "models/toy_car.glb")
-    val environment = rememberEnvironment(environmentLoader) {
-        environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-            ?: createEnvironment(environmentLoader)
-    }
+    val studioLight = rememberEnvironment(environmentLoader)
+    val sky = rememberHDREnvironment(environmentLoader, "environments/sky_2k.hdr")
 
     Box(modifier = Modifier.fillMaxSize()) {
         SceneView(
             modifier = Modifier.fillMaxSize(),
             engine = engine,
             modelLoader = modelLoader,
-            environment = environment,
-            mainLightNode = rememberMainLightNode(engine) { intensity = 100_000.0f },
+            environment = sky ?: studioLight,
+            mainLightNode = rememberMainLightNode(engine) { intensity = 20_000.0f },
             cameraNode = rememberCameraNode(engine) { position = Position(z = 2.5f) },
             cameraManipulator = rememberCameraManipulator(
                 orbitHomePosition = Position(z = 2.5f)
@@ -322,7 +346,7 @@ fun ModelViewerScreen() {
 }
 ```
 
-That's the whole screen in under 50 lines: a 3D model viewer with orbit camera, HDR lighting and gestures.
+The composable is under 50 lines: a 3D model viewer with orbit camera, HDR lighting and gestures.
 
 ---
 

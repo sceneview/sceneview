@@ -2,33 +2,53 @@
 
 **Intent:** "Let the user drag, rotate, and scale a 3D model with gestures"
 
+**Prompt:** "Show a 3D model in Jetpack Compose that the user can drag, rotate with two fingers, and pinch to scale, with visual editing feedback."
+
+**Demo:** `camera-gestures`
+
 ## Android (Kotlin + Jetpack Compose)
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
+import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberMaterialLoader
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
 @Composable
 fun EditableModelViewer() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
+    val materialLoader = rememberMaterialLoader(engine)
     val model = rememberModelInstance(modelLoader, "models/chair.glb")
+    val floor = remember(materialLoader) { materialLoader.createColorInstance(Color.LightGray) }
 
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
         modelLoader = modelLoader,
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/studio_2k.hdr")
-                ?: createEnvironment(environmentLoader)
-        },
-        cameraManipulator = rememberCameraManipulator()
+        materialLoader = materialLoader,
+        // Looks down on the floor: a drag needs to see the surface it slides on.
+        cameraManipulator = rememberCameraManipulator(orbitHomePosition = Position(0f, 1.5f, 3f)),
     ) {
-        model?.let {
-            ModelNode(
-                modelInstance = it,
-                scaleToUnits = 1.0f,
-                // Enable gesture editing — drag, rotate, scale
-                isEditable = true
-            )
+        // A drag slides the model over the shape of its parent: here, the floor.
+        PlaneNode(size = Size(x = 4f, z = 4f), materialInstance = floor) {
+            model?.let { instance ->
+                ModelNode(
+                    modelInstance = instance,
+                    scaleToUnits = 1.0f,
+                    isEditable = true, // pinch to scale, two-finger twist to turn
+                    apply = { isPositionEditable = true }, // one-finger drag, off by default
+                )
+            }
         }
     }
 }
@@ -59,13 +79,17 @@ SceneView { root in
 
 ## Key Points
 
-- `isEditable = true` enables all gesture interactions on the node:
-  - **Drag** (one finger) — translates the model in the camera plane
-  - **Rotate** (two-finger twist) — rotates the model around its Y axis
-  - **Scale** (pinch) — scales the model uniformly
-- Camera orbit still works on empty areas of the viewport
-- For AR scenes, use `isEditable = true` on `AnchorNode` children for real-world-aligned editing
-- To limit gestures, configure `editableScaleRange` or handle `onGesture` callbacks
+- `isEditable = true` turns on **pinch to scale** and **two-finger twist to rotate**
+- **One-finger drag** needs two more things: `apply = { isPositionEditable = true }`, and a parent
+  with a surface. The drag slides the node over the collision shape of its **parent** (`PlaneNode`,
+  `CubeNode`…) and puts the node's origin under the finger. At the root of `SceneView { }` the
+  node takes the drag and does not move
+- In AR, the anchor takes the drag and follows the detected planes:
+  `AnchorNode(anchor, apply = { isEditable = true }) { ModelNode(…) }`. Leave
+  `isPositionEditable` off on the model inside it
+- A touch that starts on an editable model never moves the camera; elsewhere the camera orbits
+- To limit the gestures, set `editableScaleRange`, or return `false` from the node's `onMove`,
+  `onRotate` or `onScale`
 - `editableScaleRange` is a window on **absolute local scale** (default `0.1f..10.0f`),
   not a factor relative to the start scale — a model placed with `scaleToUnits` starts at
   a non-1 scale, so set the range around it: `editableScaleRange = scale.x * 0.5f..scale.x * 2f`
@@ -77,22 +101,55 @@ rotation ring with a signed angle readout shown only while twisting, a scale per
 `editableScaleRange` limits, and a contact shadow while dragging:
 
 ```kotlin
-val view = rememberView(engine)               // pass the SAME view to SceneView below
-var modelNode by remember { mutableStateOf<ModelNode?>(null) }
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.gesture.NodeEditingOverlay
+import io.github.sceneview.gesture.rememberNodeEditingFeedback
+import io.github.sceneview.node.ModelNode as ModelNodeImpl
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberView
 
-Box {
-    SceneView(engine = engine, view = view, /* … */) {
-        model?.let {
-            ModelNode(modelInstance = it, isEditable = true, apply = { modelNode = this })
-        }
-    }
-    modelNode?.let { node ->
-        NodeEditingOverlay(
-            state = rememberNodeEditingFeedback(node),
+@Composable
+fun EditableModelWithOverlay() {
+    val engine = rememberEngine()
+    val view = rememberView(engine) // pass the SAME view to SceneView and NodeEditingOverlay
+    val modelLoader = rememberModelLoader(engine)
+    val model = rememberModelInstance(modelLoader, "models/chair.glb")
+    var modelNode by remember { mutableStateOf<ModelNodeImpl?>(null) }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        SceneView(
+            modifier = Modifier.fillMaxSize(),
+            engine = engine,
             view = view,
-            modifier = Modifier.matchParentSize(),
-            selected = true,                  // white ring, no badge, while no gesture is active
-        )
+            modelLoader = modelLoader,
+        ) {
+            model?.let { instance ->
+                ModelNode(
+                    modelInstance = instance,
+                    scaleToUnits = 1.0f,
+                    isEditable = true,
+                    apply = { modelNode = this },
+                )
+            }
+        }
+        modelNode?.let { node ->
+            NodeEditingOverlay(
+                state = rememberNodeEditingFeedback(node),
+                view = view,
+                modifier = Modifier.matchParentSize(),
+                selected = true, // white ring, no badge, while no gesture is active
+            )
+        }
     }
 }
 ```

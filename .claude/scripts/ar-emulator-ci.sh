@@ -88,8 +88,13 @@ guest_memory() {
 guest_memory before
 # The sweep budget follows the harness window (ReplayHarnessPolicy.MAX_WINDOW_MILLIS = 360 s per
 # attempt): 420 s per demo plus 300 s of launch and pull overhead. A flat 1500 s let a few stalled
-# demos kill ar-replay-qa.sh before it merged and wrote the shard summary.
-SWEEP_TIMEOUT=$(( $(echo "$DEMOS" | tr ',' '\n' | grep -c .) * 420 + 300 ))
+# demos kill ar-replay-qa.sh before it merged and wrote the shard summary. One more demo covers
+# the single replay after a stall.
+SWEEP_TIMEOUT=$(( $(echo "$DEMOS" | tr ',' '\n' | grep -c .) * 420 + 420 + 300 ))
+if [[ "${AR_OVERLAY_PAUSE:-0}" == 1 ]]; then
+  SWEEP_TIMEOUT=$((SWEEP_TIMEOUT + 480))
+  cp overlay-fixture/LICENSE "$OUT/AR-Auto-Test-LICENSE"
+fi
 echo "[ar-emulator-ci] sweep timeout: ${SWEEP_TIMEOUT}s"
 set +e
 # 25 s: at about one frame a second the placed model shows 30-45 s after launch (run
@@ -128,6 +133,9 @@ for e in d.get("demos", []):
     shown = " ".join(("✅" if c.get("passed") else "❌") + str(c.get("check", "")).lower() for c in checks)
     if e.get("verdict") == "failed" and e.get("reason"):
         shown = f"{shown} {e['reason']}"
+    drawn = e.get("modelDrawn") or {}
+    if drawn and not drawn.get("graded"):
+        shown += f" ⚪model_drawn not graded: {drawn.get('measured')}"
     cov = m.get("coverage")
     rows.append(f"| {e.get('key', e.get('id'))} | {e.get('verdict')} | {shown or e.get('reason', '')} | "
                 f"{e.get('replayedFrames')} | {m.get('firstPlaneFrame')} | {m.get('trackedAnchors')} | "
@@ -136,6 +144,8 @@ for e in d.get("demos", []):
         am = attempt.get("metrics") or {}
         ac = " ".join(("✅" if c.get("passed") else "❌") + str(c.get("check", "")).lower()
                       for c in attempt.get("checks", []))
+        if attempt.get("verdict") == "not-responding":
+            ac = attempt.get("reason", "")
         cov = am.get("coverage")
         rows.append(f"| ↳ attempt {attempt.get('attempt')} | {attempt.get('verdict')} | {ac} | "
                     f"{attempt.get('replayedFrames')} | {am.get('firstPlaneFrame')} | {am.get('trackedAnchors')} | "
@@ -144,12 +154,49 @@ for e in d.get("demos", []):
         good += 1
         if m.get("firstPlaneFrame") is not None and (m.get("trackedAnchors") or 0) >= 1:
             anchored += 1
+for stall in d.get("stalls", []):
+    print(f"::warning::AR replay {stall['key']}: {stall['reason']}" + (". Replayed once." if stall["retried"] else ""))
+overlay = next((e["overlayPause"] for e in d.get("demos", []) if "overlayPause" in e), None)
+overlay_failed = False
+if overlay is not None:
+    samples = overlay["rows"]
+    min_under, min_after = overlay.get("minUnder", 2), overlay.get("minAfter", 4)
+    camera_ms = overlay.get("cameraMs", "—")
+    rows.extend(["", "### #4493 · AR Image · emulator playback",
+                 f"Black = mean surface luma below {overlay['blackBelow']} (0–1). "
+                 f"Require {min_under} valid samples under each overlay and {min_after} in the first 3 s "
+                 f"after resume. The camera must advance within {camera_ms} ms. Timeouts do not count as copies. "
+                 "Black late counts black copies from 3 s until camera recovery or the deadline, for diagnosis only. "
+                 "First fresh is the delay from resume to the first camera advance observed, even on a timeout. "
+                 "First delay and max gap are diagnostic. The gap includes the transition from the last copy "
+                 "under the overlay and the tail of the 3 s window.", "",
+                 "| Overlay | Black under | Black after | Black late | Samples under | Samples after | Skipped | Fresh after (3 s) | Pause (ms) | First after (ms) | Max gap (ms) | First fresh (ms) | Camera recovered |",
+                 "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"])
+    columns = ("blackUnder", "blackAfter", "blackLate", "under", "after", "skipped", "freshAfter", "pausedMs")
+    details = ("firstAfterMs", "maxGapMs", "firstFreshMs", "cameraRecovered")
+    for sample in samples:
+        sample.setdefault("skipped", 0)  # Older harness summaries predate skipped copies.
+        values = [str(sample[k]) if sample.get(k) is not None else "—" for k in columns + details]
+        rows.append(f"| {sample['overlay']} | " + " | ".join(values) + " |")
+    if samples:
+        totals = [str(sum(s[k] for s in samples)) if all(s.get(k) is not None for s in samples) else "—"
+                  for k in columns]
+        rows.append("| Total | " + " | ".join(totals) + " | —" * len(details) + " |")
+    if overlay.get("failure"):
+        rows.extend(["", overlay["failure"]])
+    overlay_failed = bool(overlay.get("failure")) or len(samples) != 10 or any(
+        s["blackUnder"] or s["blackAfter"] or s["under"] < min_under or s["after"] < min_after
+        or s.get("cameraRecovered") is not True
+        for s in samples)
+elif os.environ.get("AR_OVERLAY_PAUSE") == "1":
+    rows.extend(["", "**#4493 · overlay measurement missing**"])
+    overlay_failed = True
 text = "\n".join([f"### AR replay on the emulator ({os.environ.get('AR_MATRIX_LABEL', '')})",
                   f"harness rc={rc} · replayed={d.get('replayed')} skipped={d.get('skipped')} "
                   f"failed={d.get('failed')} total={d.get('total')} retried={d.get('flakyRetried', 0)} · **replayed: {good}** "
                   f"(with plane + anchor: {anchored})",
                   "", *rows, "",
-                  "The last image of every demo is in this job's artifact, `contact-sheet.png`."])
+                  "The contact sheet in this job's artifact shows the last available image for each demo."])
 print(text)
 s = os.environ.get("GITHUB_STEP_SUMMARY")
 if s:
@@ -166,6 +213,9 @@ if crashed or failed:
 if lost:
     print(f"not measured: harness shards lost {lost} (adb connection severed)")
     kind("infra"); sys.exit(1)
+if overlay_failed:
+    print("red: overlay replay failed or incomplete (#4493)")
+    kind("fail"); sys.exit(1)
 unreplayed = [e.get("key", e.get("id")) for e in d.get("demos", [])
               if e.get("verdict") != "alive" and (e.get("replayedFrames") or 0) < 5]
 if require and unreplayed:

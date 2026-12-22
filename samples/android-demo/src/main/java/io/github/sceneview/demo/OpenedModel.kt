@@ -13,6 +13,8 @@ import io.github.sceneview.core.threemf.ThreeMfLoader
 import io.github.sceneview.core.threemf.ThreeMfUnit
 import io.github.sceneview.demo.feedback.UserChosenNames
 import java.io.File
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * A model file another app handed to this one — "Open with SceneView" (#3482).
@@ -110,7 +112,8 @@ object OpenedModelIntent {
 
     /**
      * Copy the model at [uri] into the cache and describe it, or return `null` if it cannot be read
-     * or is not a model this app opens.
+     * or is not a model this app opens. The copy has a file of its own until [publish] makes it the
+     * opened one: a slow copy cannot write into a file opened after it.
      *
      * **The file's own bytes are the deciding signal, not what Android says about it.** Measured on
      * `emulator-5554` with a real share: a `.3mf` sent through the share sheet arrives as
@@ -126,12 +129,14 @@ object OpenedModelIntent {
         // The user's own file name: masked in any bug report this process files (#4526).
         UserChosenNames.remember(declaredName)
         val declaredType = mimeType ?: runCatching { context.contentResolver.getType(uri) }.getOrNull()
-        val target = File(openedModelsDir(context), STAGED_FILE_NAME)
+        val target = File(openedModelsDir(context), "$STAGED_FILE_NAME-${UUID.randomUUID()}.part")
+        copying += target
         val copied = runCatching {
-            context.contentResolver.openInputStream(uri)?.use { input ->
+            context.contentResolver.openInputStream(uri)!!.use { input ->
                 target.outputStream().use { output -> input.copyTo(output) }
-            } ?: return null
+            }
         }.isSuccess
+        copying -= target
         if (!copied || target.length() == 0L) {
             target.delete()
             return null
@@ -213,15 +218,28 @@ object OpenedModelIntent {
         size >= prefix.size && prefix.indices.all { this[it] == prefix[it] }
 
     /**
-     * Delete previously-opened files, keeping only [keep]. Called on every open so the cache holds
-     * the file the user is looking at and nothing else — an opened model can be tens of megabytes
-     * and there is no session in which yesterday's file is wanted.
+     * Make [staged] the opened file, in place of the previous one, and return where it is now — or
+     * `null` if the cache refused. A rename: the viewer reads the whole old file or the whole new one.
+     */
+    fun publish(context: Context, staged: OpenedModel): OpenedModel? {
+        val target = File(openedModelsDir(context), STAGED_FILE_NAME)
+        if (staged.file()?.renameTo(target) != true) return null
+        return staged.copy(location = Uri.fromFile(target).toString())
+    }
+
+    /**
+     * Delete previously-opened files, keeping only [keep] and the copies still being written. Called
+     * on every open so the cache holds the file the user is looking at and nothing else — an opened
+     * model can be tens of megabytes and there is no session in which yesterday's file is wanted.
      */
     fun sweep(context: Context, keep: File?) {
         openedModelsDir(context).listFiles()?.forEach { file ->
-            if (file.absolutePath != keep?.absolutePath) file.delete()
+            if (file.absolutePath != keep?.absolutePath && file !in copying) file.delete()
         }
     }
+
+    /** The copies [stage] is writing now; empty in a new process, whose leftovers [sweep] deletes. */
+    private val copying: MutableSet<File> = ConcurrentHashMap.newKeySet()
 
     private fun openedModelsDir(context: Context): File =
         File(context.cacheDir, "opened-models").apply { mkdirs() }
@@ -246,11 +264,6 @@ object OpenedModelIntent {
         else -> "glb"
     }
 
-    /**
-     * One staged file, always under the same name. The user's own file name is kept in
-     * [OpenedModel.displayName] for the title; using it on disk would mean sanitising untrusted
-     * text into a path, and there is never more than one opened model to hold.
-     */
     /**
      * Re-convert the staged STL / OBJ / PLY at [unit] and return where the result landed, or `null`
      * when the file is not one of those formats or cannot be read (#3543).
@@ -292,6 +305,11 @@ object OpenedModelIntent {
     /** Extensions of [SupportedExtensions] whose files record no length unit. */
     val UnitLessExtensions: Set<String> = setOf("stl", "obj", "ply")
 
+    /**
+     * The opened file, always under the same name. The user's own file name is kept in
+     * [OpenedModel.displayName] for the title; using it on disk would mean sanitising untrusted
+     * text into a path, and there is never more than one opened model to hold.
+     */
     private const val STAGED_FILE_NAME = "opened-model"
 
     private const val HEADER_BYTES = 4096 + 1

@@ -1,5 +1,8 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.DemoStrings
+
 /**
  * Maps an AR-session failure ([Throwable] from `ARSceneView.onSessionFailed`) to a
  * human-readable, honest, actionable status string for the demo UI (#2349).
@@ -21,7 +24,7 @@ package io.github.sceneview.demo.demos.internal
  * @param error The throwable ARCore reported. `null` is tolerated (degenerate caller).
  * @return A user-facing sentence — never a bare exception class name.
  */
-fun friendlyArSessionError(error: Throwable?): String {
+fun friendlyArSessionError(error: Throwable?, strings: DemoStrings): String {
     val simpleName = error?.javaClass?.simpleName.orEmpty()
     val rawMessage = error?.message?.takeIf { it.isNotBlank() }
 
@@ -29,26 +32,25 @@ fun friendlyArSessionError(error: Throwable?): String {
         // Geospatial asks for fine location when the session is configured. Tested before
         // "Security": FineLocationPermissionNotGrantedException does not carry that word.
         simpleName.contains("LocationPermission", ignoreCase = true) ->
-            "This needs your precise location — allow it in Settings and try again."
+            strings.get(R.string.ar_error_location)
 
         // Device / OS can't run this AR configuration at all.
         simpleName.contains("Unavailable", ignoreCase = true) ||
             simpleName.contains("Unsupported", ignoreCase = true) ->
-            "This AR feature isn't available on this phone. Try AR Placement instead."
+            strings.get(R.string.ar_error_unsupported)
 
         // Camera couldn't be acquired (in use elsewhere, permission revoked mid-session).
         simpleName.contains("CameraNotAvailable", ignoreCase = true) ->
-            "The camera isn't available right now — close other camera apps and try again."
+            strings.get(R.string.ar_error_camera)
 
         simpleName.contains("Security", ignoreCase = true) ->
-            "AR can't start without the camera permission — grant it in Settings and retry."
+            strings.get(R.string.ar_error_permission)
 
         // ARCore's own internal failure, and anything else that arrives without a message.
         simpleName.equals("FatalException", ignoreCase = true) || rawMessage == null ->
-            "AR couldn't start on this phone. Close other camera apps, then reopen this screen."
+            strings.get(R.string.ar_error_start)
 
-        // We have a real, human-written message from ARCore — surface it (it's already
-        // user-facing in these cases), not the class name.
-        else -> rawMessage
+        // Unknown native messages are diagnostic details; keep a localized next step.
+        else -> strings.get(R.string.ar_error_start)
     }
 }

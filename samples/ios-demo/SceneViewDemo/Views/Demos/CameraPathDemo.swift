@@ -136,7 +136,7 @@ struct CameraPathDemo: View {
                 ForEach(CameraPathSubject.allCases) { Text($0.label).tag($0) }
             }
             .pickerStyle(.segmented)
-            Text("Game Boy Classic by JonhyOliver · CC BY 4.0. Toy Car and Lantern: Khronos glTF Sample Assets · CC0 1.0.")
+            Text("Game Boy Classic by Georg Klein (kleingeo) · CC BY 4.0. Toy Car and Lantern: Khronos glTF Sample Assets · CC0 1.0.")
                 .font(SceneViewTokens.TypeScale.captionRegular)
                 .foregroundStyle(SceneViewTokens.HomeColor.onSurfaceDim)
         }

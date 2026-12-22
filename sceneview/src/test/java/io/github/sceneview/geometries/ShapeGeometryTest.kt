@@ -221,4 +221,49 @@ class ShapeGeometryTest {
             }
         }
     }
+
+    // ── getShapeIndices: polygon + Delaunay share one vertex buffer ─────────────
+
+    @Test
+    fun `getShapeIndices shifts Delaunay indices past the polygon vertices`() {
+        val polygon = listOf(Float2(0f, 0f), Float2(4f, 0f), Float2(4f, 4f), Float2(0f, 4f))
+        val delaunay = listOf(Float2(1f, 1f), Float2(3f, 1f), Float2(2f, 3f))
+        val primitives = Shape.getShapeIndices(polygon, emptyList(), delaunay)
+
+        assertEquals(2, primitives.size)
+        assertEquals(Shape.getPolygonIndices(polygon), primitives.subList(0, 1))
+        val delaunayIndices = primitives[1]
+        assertEquals(3, delaunayIndices.size)
+        // Vertices are laid out as polygonPath + delaunayPoints: 0..3 then 4..6.
+        assertEquals(setOf(4, 5, 6), delaunayIndices.toSet())
+    }
+
+    @Test
+    fun `every triangle is counter-clockwise, so the whole shape faces +Z`() {
+        // Filament's front face is counter-clockwise: a clockwise triangle is culled from the
+        // front by the default single-sided material.
+        val polygon = listOf(Float2(0f, 0f), Float2(4f, 0f), Float2(4f, 4f), Float2(0f, 4f))
+        val delaunay = listOf(
+            Float2(1f, 1f), Float2(3f, 1f), Float2(3f, 3f), Float2(1f, 3f), Float2(2f, 2.1f)
+        )
+        for (outline in listOf(polygon, polygon.reversed(), emptyList())) {
+            val points = outline + delaunay
+            val areas = Shape.getShapeIndices(outline, emptyList(), delaunay).flatten()
+                .chunked(3) { (a, b, c) ->
+                    val (pa, pb, pc) = listOf(points[a], points[b], points[c])
+                    (pb.x - pa.x) * (pc.y - pa.y) - (pb.y - pa.y) * (pc.x - pa.x)
+                }
+            assertEquals(if (outline.isEmpty()) 4 else 6, areas.size)
+            assertTrue("Clockwise triangle in $areas", areas.all { it > 0f })
+        }
+    }
+
+    @Test
+    fun `getShapeIndices without Delaunay points is the polygon triangulation`() {
+        val polygon = listOf(Float2(0f, 0f), Float2(1f, 0f), Float2(0f, 1f))
+        assertEquals(
+            Shape.getPolygonIndices(polygon),
+            Shape.getShapeIndices(polygon, emptyList(), emptyList())
+        )
+    }
 }

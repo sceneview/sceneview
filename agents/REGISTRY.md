@@ -64,6 +64,18 @@ metadata in `agents/<skill>/agents/openai.yaml`. Listing copy, starter prompts, 
 cases and the owner gestures for the submission portal live in
 [`OPENAI-PLUGIN.md`](OPENAI-PLUGIN.md).
 
+## Antigravity plugin
+
+The Android and web skills and the `sceneview-mcp` server ship as one Antigravity
+plugin in [`plugins/antigravity/sceneview/`](../plugins/antigravity/sceneview).
+Antigravity loads a plugin from its own folder only, so that folder is generated
+from `agents/sceneview`, `agents/sceneview-web` and `.claude-plugin/plugin.json` by
+`tools/sync-antigravity-plugin.sh`; CI fails when it is out of date. Install:
+
+```
+agy plugin install https://github.com/sceneview/sceneview/tree/main/plugins/antigravity/sceneview
+```
+
 ## Claude Code plugin
 
 The Android and web skills ship in the `sceneview` plugin of the
@@ -81,6 +93,15 @@ The marketplace holds copies of `SKILL.md` and `references/` (not the Codex-only
 this directory on `main`, and `--fix` refreshes them, so an edit here reaches the
 plugin through a marketplace PR. Contributor commands live in a separate plugin
 there, `sceneview-contrib`.
+
+## Hosted MCP server
+
+`https://mcp.sceneview.dev/mcp` serves `sceneview` and `sceneview-web` through the MCP
+[Skills extension](https://modelcontextprotocol.io/extensions/skills/overview).
+`mcp/scripts/generate-skills.js` embeds `SKILL.md` and `references/` from this directory
+at build time, so an edit here goes live with the next deploy of the Worker. Over MCP,
+links resolve from the skill's root folder: write `references/recipes.md`, also inside
+a reference file. `metadata` values must be strings. `mcp/src/hosted.test.ts` checks both.
 
 ## Cursor plugin
 

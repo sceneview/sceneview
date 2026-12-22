@@ -55,6 +55,53 @@ class DeepLinkRouterTest {
     }
 
     @Test
+    fun `retired materials links and section aliases open live demos`() {
+        val redirects = mapOf(
+            "materials" to "model-viewer",
+            "gallery" to "model-viewer",
+            "inspect" to "model-viewer",
+            "texture-streaming" to "model-viewer",
+            "occlusion" to "model-viewer",
+            "occlusion-material" to "model-viewer",
+            "variants" to "product-page",
+            "material-variants" to "product-page",
+        )
+        for ((id, target) in redirects) {
+            assertEquals(id, target, DeepLinkRouter.validate(id))
+            for (url in listOf("sceneview://demo/$id", "https://sceneview.dev/open?demo=$id")) {
+                assertEquals(url, DeepLinkRouter.Launch(target, null), launchFor(Uri.parse(url)))
+            }
+        }
+        assertTrue(ALL_DEMOS.none { it.id in redirects })
+    }
+
+    @Test
+    fun `old materials tabs open the closest demo without passing obsolete tab indexes`() {
+        val viewerTabs = listOf(
+            "0", "1", "2", "gallery", "inspect", "occlusion", "texture-streaming", "occlusion-material",
+            "placement-scene", // Tab 3 of AR Placement, unrelated to Variants.
+        )
+        for (id in listOf("materials", "texture-streaming", "occlusion-material")) {
+            for (tab in viewerTabs) {
+                val uri = Uri.parse("sceneview://demo/$id?tab=$tab")
+                assertEquals(uri.toString(), DeepLinkRouter.Launch("model-viewer", null), launchFor(uri))
+            }
+            for (tab in listOf("3", "03", "variants", "material-variants")) {
+                val expected = DeepLinkRouter.Launch("product-page", null)
+                for (url in listOf("sceneview://demo/$id?tab=$tab", "https://sceneview.dev/open?demo=$id&tab=$tab")) {
+                    assertEquals(url, expected, launchFor(Uri.parse(url)))
+                }
+            }
+        }
+    }
+
+    private fun launchFor(uri: Uri): DeepLinkRouter.Launch = DeepLinkRouter.resolveLaunch(
+        DeepLinkRouter.parse(uri),
+        DeepLinkRouter.extractCandidate(uri),
+        DeepLinkRouter.parseTabParam(uri),
+    )
+
+    @Test
     fun `old physics tab link opens rolling balls with no tab`() {
         val uri = Uri.parse("sceneview://demo/animation-physics?tab=1")
         val launch = DeepLinkRouter.resolveLaunch(
@@ -80,13 +127,13 @@ class DeepLinkRouterTest {
             DeepLinkRouter.resolveLaunch("cosmos", "cosmos", "starlight"),
         )
         // The names are Cosmos's own: on another tabbed demo they mean nothing.
-        assertNull(DeepLinkRouter.resolveInitialTab("materials", "spacetime"))
+        assertNull(DeepLinkRouter.resolveInitialTab("lighting", "spacetime"))
         assertNull(DeepLinkRouter.resolveInitialTab("model-viewer", "starlight"))
     }
 
     @Test
     fun `tab for a demo without tabs is dropped`() {
-        // Kept, it would linger and open the next tabbed demo (Materials) on Streaming.
+        // Kept, it would linger and open the next tabbed demo on the wrong tab.
         assertEquals(
             DeepLinkRouter.Launch("animation-physics", null),
             DeepLinkRouter.resolveLaunch("animation-physics", "animation-physics", "2"),
@@ -96,8 +143,8 @@ class DeepLinkRouterTest {
             DeepLinkRouter.resolveLaunch("rolling-balls", "physics", "1"),
         )
         assertEquals(
-            DeepLinkRouter.Launch("materials", 1),
-            DeepLinkRouter.resolveLaunch("materials", "texture-streaming", null),
+            DeepLinkRouter.Launch("lighting", 1),
+            DeepLinkRouter.resolveLaunch("lighting", "movable-light", null),
         )
         assertEquals(DeepLinkRouter.Launch(null, null), DeepLinkRouter.resolveLaunch(null, "nope", "1"))
     }
@@ -520,10 +567,10 @@ class DeepLinkRouterTest {
         // Pool in the garden; 41 since wave 1 of the AR catalogue clean-up retired three AR ids
         // and hid a fourth (`ar-ml-object-label`, registered but unlisted as Point & Ask's
         // on-device fallback); 42 with Camera Path; 43 with Model Thumbnails; 44 with Matter;
-        // 45 with Spatial answer; 46 with Ask in AR.
+        // Meshy Voyage brought the total to 48. Removing Materials leaves 47.
         assertEquals(
-            "Android registers 46 demos after step 0, #4603, Finger Drawing, Pool in the garden, wave 1, Camera Path, Model Thumbnails, Matter, Spatial answer and Ask in AR",
-            46,
+            "Android registers 47 demos including Product page and Meshy Voyage",
+            47,
             ALL_DEMOS.size,
         )
     }
@@ -533,9 +580,12 @@ class DeepLinkRouterTest {
         fun launch(rawId: String, tab: String? = null) =
             DeepLinkRouter.resolveLaunch(DeepLinkRouter.validate(rawId, ALL_DEMOS), rawId, tab)
 
-        assertEquals(DeepLinkRouter.Launch("ar-placement", 2), launch("ar-pose"))
-        // `placement-scene` is the One call mode: the AutoPlacementScene screen, not Place.
-        assertEquals(DeepLinkRouter.Launch("ar-placement", 3), launch("placement-scene"))
+        // `ar-pose` and `placement-scene` were the Free pose and One call modes; since #5262
+        // `ar-placement` has one placement and no modes, so they open its floor placement.
+        assertEquals(DeepLinkRouter.Launch("ar-placement", null), launch("ar-pose"))
+        assertEquals(DeepLinkRouter.Launch("ar-placement", null), launch("placement-scene"))
+        assertEquals(DeepLinkRouter.Launch("ar-placement", 0), launch("ar-placement", "one-call"))
+        assertEquals(DeepLinkRouter.Launch("ar-placement", 1), launch("ar-placement", "wall"))
         assertEquals(DeepLinkRouter.Launch("camera-gestures", 1), launch("secondary-camera"))
         assertEquals(DeepLinkRouter.Launch("rolling-balls", 1), launch("double-pendulum"))
         assertEquals(DeepLinkRouter.Launch("ar-rerun", 1), launch("ar-record-playback"))
@@ -551,8 +601,7 @@ class DeepLinkRouterTest {
         assertEquals(DeepLinkRouter.Launch("camera-gestures", 1), launch("camera-gestures", "pip"))
         assertEquals(DeepLinkRouter.Launch("ar-rerun", 1), launch("ar-rerun", "session-mp4"))
         assertEquals(DeepLinkRouter.Launch("ar-cloud-anchor", 1), launch("ar-cloud-anchor", "collaborative"))
-        assertEquals(DeepLinkRouter.Launch("ar-placement", 2), launch("ar-placement", "free-pose"))
-        assertEquals(DeepLinkRouter.Launch("ar-placement", 3), launch("ar-placement", "one-call"))
+        assertEquals(DeepLinkRouter.Launch("ar-placement", 0), launch("ar-placement", "free-pose"))
         // `?tab=wall` is the token iOS accepts for the wall placement; Android reads it too.
         assertEquals(DeepLinkRouter.Launch("ar-placement", 1), launch("ar-placement", "wall"))
         assertEquals(DeepLinkRouter.Launch("ar-placement", 1), launch("wall-placement", "wall"))
@@ -607,7 +656,7 @@ class DeepLinkRouterTest {
     fun `resolveInitialTab maps a non-default alias to its tab`() {
         assertEquals(1, DeepLinkRouter.resolveInitialTab("movable-light", null))
         assertEquals(1, DeepLinkRouter.resolveInitialTab("multi-model", null))
-        assertEquals(2, DeepLinkRouter.resolveInitialTab("occlusion-material", null))
+        assertEquals(2, DeepLinkRouter.resolveInitialTab("ar-streetscape", null))
     }
 
     @Test
@@ -669,7 +718,7 @@ class DeepLinkRouterTest {
         // An explicit integer index on a plain id.
         assertEquals(2, DeepLinkRouter.resolveInitialTab("custom-geometry", "2"))
         // An explicit alias-token tab value resolves through ALIAS_INITIAL_TAB.
-        assertEquals(2, DeepLinkRouter.resolveInitialTab("materials", "occlusion-material"))
+        assertEquals(2, DeepLinkRouter.resolveInitialTab("ar-geospatial-anchors", "ar-streetscape"))
     }
 
     @Test
@@ -686,7 +735,7 @@ class DeepLinkRouterTest {
         // Out-of-range index is passed through — the demo clamps it, not the router.
         assertEquals(5, DeepLinkRouter.parseTabValue("5"))
         // Trimmed, then looked up as an alias token.
-        assertEquals(2, DeepLinkRouter.parseTabValue(" occlusion-material "))
+        assertEquals(2, DeepLinkRouter.parseTabValue(" ar-streetscape "))
     }
 
     @Test

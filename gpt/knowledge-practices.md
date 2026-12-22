@@ -1,6 +1,6 @@
 <!--
   GENERATED FILE — DO NOT EDIT.
-  Source of truth: /llms.txt  (SceneView 4.79.0)
+  Source of truth: /llms.txt  (SceneView 4.82.1)
   Regenerate:      node tools/generate-gpt-knowledge.js
   Drift is caught in CI (ci.yml -> repo-hygiene). Edit llms.txt instead.
   See issue #2724.
@@ -9,7 +9,7 @@
 # SceneView — Best Practices & Troubleshooting
 
 > Threading, performance, error handling, debugging, recording, and media.
-> Auto-generated from `llms.txt` (SceneView 4.79.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
+> Auto-generated from `llms.txt` (SceneView 4.82.1). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
 
 ## Render Quality
 
@@ -24,24 +24,30 @@ enum class RenderQuality { Cinematic, Default, Performance }
 | `Performance` | off | OFF | OFF | FXAA | LOW + dynamic resolution | low-end devices, many-model scenes, battery-sensitive flows |
 
 In AR (`createARView` / `rememberARView`), every preset keeps SSAO and bloom off over the camera
-feed (#657) and keeps the Filmic tone mapper (#1434); the rest of the preset applies.
+feed (#657) and keeps the luminance-scaled Filmic tone mapper (#1434, #5435); the rest of the preset applies.
 
 ```kotlin
-SceneView(renderQuality = RenderQuality.Cinematic) { /* … */ }
+import io.github.sceneview.applyRenderQuality
+
+SceneView(renderQuality = RenderQuality.Cinematic) { /* your nodes */ }
 
 // AR: renderQuality is NULLABLE (#2524). Omit it (null) to keep the camera-feed-tuned defaults;
 // pass a preset to opt in (e.g. Performance for battery-sensitive overlays):
-ARSceneView(renderQuality = RenderQuality.Performance) { /* … */ }
+ARSceneView(renderQuality = RenderQuality.Performance) { /* your nodes */ }
 
-// Equivalent imperative path on a shared AR view (also still supported):
-import io.github.sceneview.applyRenderQuality
+// The imperative form, on an AR view of yours. ARSceneView writes no preset while renderQuality
+// is null; a SceneView always applies its own (Default if you pass none).
 val arView = rememberARView(engine)
-arView.applyRenderQuality(RenderQuality.Performance)
-ARSceneView(view = arView) { /* … */ }
-
-// Imperative — applies to any Filament View directly:
-view.applyRenderQuality(RenderQuality.Cinematic)
+LaunchedEffect(arView) { arView.applyRenderQuality(RenderQuality.Performance) }
+ARSceneView(engine = engine, view = arView) { /* your nodes */ }
 ```
+
+**The preset overwrites options set when the view is created.** `SceneView` applies `renderQuality`
+when the scene starts and each time it changes, so a `bloomOptions.strength` written in
+`rememberView(engine) { … }` is lost. Write your own bloom, SSAO, MSAA, FXAA, dynamic resolution or
+shadow settings in a `LaunchedEffect(view, …)` placed **after** the `SceneView` call, then call
+`requestRender()`: see "Post-processing effects". `isPostProcessingEnabled`, `colorGrading`,
+`depthOfFieldOptions` and `vignetteOptions` are not part of a preset.
 
 The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and the shadow type (PCF / DPCF / PCSS), `ambientOcclusionOptions`, `bloomOptions`, `dynamicResolutionOptions`, `antiAliasing`, and `multiSampleAntiAliasingOptions` in one call — useful when you manage the `View` yourself. `Default` leaves the shadow type and the SSAO quality/upsampling as they are: DPCF and MEDIUM are set once by `createView` / `createARView`, so your own `view.setShadowType(...)` survives the default preset. Only `Cinematic` and `Performance` write them.
 
@@ -64,20 +70,19 @@ The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and 
 ## Performance
 
 - **Frame budget**: 16.6ms at 60fps. Target 12ms for headroom.
-- **Cold start**: ~120ms (3D), ~350ms (AR, ARCore init dominates).
-- **APK size**: +3.2MB (sceneview), +5.1MB (sceneview + arsceneview).
-- **Memory**: ~25MB empty 3D scene, ~45MB empty AR scene.
+- **APK size**: depends on the ABIs you ship; measure it with Android Studio's APK Analyzer.
 - **Triangle budget**: <100K per model, <200K total scene (mid-tier devices).
-- **Textures**: use KTX2 with Basis Universal, max 2048x2048 on mobile. **WebP glTF textures (`EXT_texture_webp`) work on Android**: Filament's Android prebuilt has no `image/webp` decoder, so `ModelLoader` re-encodes WebP textures to PNG (via Android's own decoder) before handing them to Filament, embedded or in separate `.webp` files beside a `.gltf` — one decode + PNG encode per texture at load time, and no cost at all for a model without WebP. **The web build does the same** — `sceneview-web`'s `loadModel` re-encodes embedded WebP to PNG in the browser before `createAsset` (#3085), with the caveat that partial-alpha texels round-trip with rounding error (canvas 2D stores premultiplied colour). Still unsupported on the web, and logged as an actionable `SceneView` error: WebP stored as separate `.webp` files beside a `.gltf`. Prefer PNG/JPEG/KTX2 when you control the asset (#2305, #3085).
+- **Textures**: use KTX2 with Basis Universal, max 2048x2048 on mobile. **WebP glTF textures (`EXT_texture_webp`) work on Android**: Filament's Android prebuilt has no `image/webp` decoder, so `ModelLoader` re-encodes WebP textures to PNG (via Android's own decoder) before handing them to Filament, embedded or in separate `.webp` files beside a `.gltf` — one decode + PNG encode per texture at load time, and no cost at all for a model without WebP. **The web build does the same** — `sceneview-web`'s `loadModel` re-encodes embedded WebP to PNG in the browser before `createAsset` (#3085), with the caveat that partial-alpha texels round-trip with rounding error (canvas 2D stores premultiplied color). Still unsupported on the web, and logged as an actionable `SceneView` error: WebP stored as separate `.webp` files beside a `.gltf`. Prefer PNG/JPEG/KTX2 when you control the asset (#2305, #3085).
 - **Draw calls**: aim for <100 per frame. Merge static geometry in Blender before export.
+- **Lists and grids of models**: show images from `rememberModelThumbnail` and open one live `SceneView` on tap. Every live scene has its own surface, its own model and its own rendering.
 - **Lights**: 1 directional + IBL covers most cases. Max 2-3 additional point/spot lights.
-- **Post-processing**: Bloom ~1ms, SSAO ~2-3ms. Disable SSAO on low-end devices.
+- **Post-processing**: SSAO costs the most, bloom less; measure on your target devices with Android GPU Inspector. Disable SSAO on low-end devices.
 - **Compose**: use `remember` for Position/Rotation/Scale — no allocations in composition body.
 - **Engine (Android)**: default `rememberEngine()` calls already share one engine per process,
   retained between screens. Hoist loaders or other resources only when they should also be shared.
 - **Startup**: call `EngineWarmUp.start()` (any thread) a little before a 3D screen — or in `Application.onCreate()` when the first screen is 3D — and the first `rememberEngine()` / `rememberModelLoader()` no longer load Filament's native libraries, create the shared EGL context or build gltfio's Basis Universal transcoder tables inside their composition: the warm-up does all three on a background thread, and `rememberEngine()` only builds the `Engine`, which Filament ties to the main thread. **Opt-in** — nothing starts it on its own. Without code, list `io.github.sceneview.EngineWarmUpInitializer` under `androidx.startup.InitializationProvider` in the app manifest. A prepared context no engine takes within 5 s is released. Started at app startup it competes with the app's own startup (Pixel 10 Pro XL: 3D first frame 194 → 151 ms, time to first frame 134 → 149 ms), so when the 3D screen is not the first one, start it after the first frame instead. `rememberModelLoader(engine)` is cheap too: gltfio's material provider is built by the loader's first model. Keep model creation out of a screen's first frame with `rememberModelInstance` or the `suspend` `loadModelInstance` / `loadInstancedModel` instead of `createModel*` / `createInstancedModel` in `remember { }`.
 - **AR**: disable `planeRenderer` after object placement to reduce overdraw.
-- **Rerun bridge**: adds ~0.5ms when active. Gate with `BuildConfig.DEBUG`.
+- **Rerun bridge**: adds per-frame work when active. Gate with `BuildConfig.DEBUG`.
 - **Hot paths**: never call a decomposing/allocating getter inside `onFrame`/`onSessionUpdated`. Set whole `node.transform = …` once (don't write `position`/`quaternion`/`scale` one at a time → recompose + drift); use `mat4.copyColumnsInto(scratch)` not `toColumnsFloatArray()`; use the TRS-tuple `slerp(...)` overload; `worldPosition`/`worldQuaternion` are cached so per-frame reads are fine. AR: don't read `pose.transform` per frame (allocates) — use `pose.toTransform(scratch)` or a node setter. See docs/docs/performance.md § Hot Paths & Allocation-Free APIs (audit #2263).
 - See full guide: docs/docs/performance.md
 
@@ -93,7 +98,7 @@ The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and 
 | Crash on background thread | Filament JNI on wrong thread | Use `rememberModelInstance` or `Dispatchers.Main` |
 | AR not starting | Missing CAMERA permission or ARCore | Handle `onSessionFailure`, check `ArCoreApk.checkAvailability()` |
 | Model too big/small | Model units mismatch | Use `scaleToUnits` parameter |
-| Oversaturated AR camera | Wrong tone mapper | Use `rememberARView(engine)` (Filmic tone mapper — round-trips the camera background, #1434) |
+| AR camera colors drift | Grading mismatches the camera materials | Use `rememberARView(engine)` or enable `.luminanceScaling(true)` on your custom Filmic grading (#1434, #5435) |
 | Crash on empty bounding box | Filament 1.70+ enforcement | SceneView auto-sanitizes; update to latest version |
 | Directional shadow gone after updating SceneView | `LightManager.ShadowOptions()` starts at 0 in Filament 1.77 (#10565) | Use `castShadows(true)` and edit `lightManager.getShadowOptions(instance)` instead of a new `ShadowOptions()` |
 | Material crash on dispose | Entity still in scene | SceneView handles cleanup order automatically |
@@ -229,7 +234,7 @@ private fun ARSessionFailure.action(): ArFailureAction = when (this) {
 
 Avoid `else -> …` in the `when (failure)` site: it silently catches future SceneView subtypes and you lose the compile-time alarm that justifies the sealed hierarchy in the first place.
 
-Subtypes are organised into Install/availability, Permissions, Camera, Quota/runtime, Cloud Anchor, Augmented image, Recording/playback, Session/config, and an `Other` catch-all for forward compatibility with future ARCore exception classes. Every subtype preserves the original `Exception` on `.cause`, so apps that need the raw stack trace can still get at it.
+Subtypes are organized into Install/availability, Permissions, Camera, Quota/runtime, Cloud Anchor, Augmented image, Recording/playback, Session/config, and an `Other` catch-all for forward compatibility with future ARCore exception classes. Every subtype preserves the original `Exception` on `.cause`, so apps that need the raw stack trace can still get at it.
 
 ### ARConfigDowngrade — observe silently-downgraded session capabilities (#2096)
 
@@ -243,20 +248,27 @@ when that happened — hide a UI affordance, warn the user, or report to analyti
 public sealed class ARConfigDowngrade {
     // Requested DepthMode unsupported — effective is always DISABLED.
     data class DepthMode(val requested: Config.DepthMode, val effective: Config.DepthMode) : ARConfigDowngrade()
-    // sessionCameraConfig selector not honoured — ARCore kept its stock config.
+    // sessionCameraConfig selector not honored — ARCore kept its stock config.
     data class CameraConfig(val requested: com.google.ar.core.CameraConfig,
                             val effective: com.google.ar.core.CameraConfig) : ARConfigDowngrade()
 }
+```
+
+```kotlin
+import android.util.Log
+
+var occlusionAvailable by remember { mutableStateOf(true) }
 
 ARSceneView(
     depthMode = Config.DepthMode.AUTOMATIC,
     onConfigDowngraded = { downgrade ->
         when (downgrade) {
             is ARConfigDowngrade.DepthMode -> occlusionAvailable = false  // no depth on this device
-            is ARConfigDowngrade.CameraConfig -> log("running at ${downgrade.effective.imageSize}")
+            is ARConfigDowngrade.CameraConfig ->
+                Log.w("AR", "The camera runs at ${downgrade.effective.imageSize}")
         }
     },
-) { /* … */ }
+) { /* your nodes */ }
 ```
 
 **Per-node error states** that already ship:
@@ -342,16 +354,16 @@ fun ARDebugScreen() {
 }
 ```
 
-`logFrame` logs camera pose + planes + point cloud in one call, honours `rateHz`. Finer-grained methods are available if you want to emit events selectively: `logCameraPose(Pose, Long)`, `logPlanes(Collection<Plane>, Long)`, `logPointCloud(PointCloud, Long)`, `logAnchors(Collection<Anchor>, Long)`, `logHitResult(HitResult, Long)`.
+`logFrame` logs camera pose + planes + point cloud in one call, honors `rateHz`. Finer-grained methods are available if you want to emit events selectively: `logCameraPose(Pose, Long)`, `logPlanes(Collection<Plane>, Long)`, `logPointCloud(PointCloud, Long)`, `logAnchors(Collection<Anchor>, Long)`, `logHitResult(HitResult, Long)`.
 
 **Tier-S "wow" events** (call from your own code, not auto-emitted by `logFrame`):
 
 ```kotlin
-// Polyline through every accumulated camera position — flat [x,y,z,…] buffer.
-bridge.logCameraTrail(positions = trailFloats, timestampNanos = frame.timestamp)
+// Polyline through the camera positions you accumulated — a flat buffer, 3 floats per position.
+bridge.logCameraTrail(positions = floatArrayOf(0f, 0f, 0f, 0.1f, 0f, -0.2f), timestampNanos = frame.timestamp)
 
-// Generic scalar timeseries — graphs in the Rerun timeline panel.
-bridge.logScalar(value = trackingQuality, entity = "world/camera/tracking_quality",
+// Any number over time — graphs in the Rerun timeline panel.
+bridge.logScalar(value = if (frame.camera.isTracking) 1f else 0f, entity = "world/camera/tracking",
                  timestampNanos = frame.timestamp)
 ```
 
@@ -364,6 +376,7 @@ The Python sidecar maps `camera_trail` to `rr.LineStrips3D` and `scalar` to `rr.
 ### iOS — `RerunBridge` + new `ARSceneView.onFrame`
 
 ```swift
+import SwiftUI
 import SceneViewSwift
 import ARKit
 
@@ -475,23 +488,26 @@ fun ARRecord() {
     val context = LocalContext.current
     val outputDir = remember { context.getExternalFilesDir("ar-recordings")!! }
 
-    Column {
-        Button(onClick = {
-            val name = "ar-${SimpleDateFormat("yyyyMMdd-HHmmss").format(Date())}.mp4"
-            recorder.start(File(outputDir, name))
-        }) { Text("Record") }
-        Button(onClick = { recorder.stop() }) { Text("Stop") }
-        Text("State: ${recorder.state}")
-    }
+    Box(Modifier.fillMaxSize()) {
+        ARSceneView(
+            modifier = Modifier.fillMaxSize(),
+            // Stateless side-channel — pass the session per frame, exactly like
+            // RerunBridge.logFrame. The recorder publishes the latest reference
+            // through an AtomicReference (cheap), and the same Session instance
+            // survives Activity pause/resume.
+            onSessionUpdated = { session, _ -> recorder.recordFrame(session) }
+        )
 
-    ARSceneView(
-        modifier = Modifier.fillMaxSize(),
-        // Stateless side-channel — pass the session per frame, exactly like
-        // RerunBridge.logFrame. The recorder publishes the latest reference
-        // through an AtomicReference (cheap), and the same Session instance
-        // survives Activity pause/resume.
-        onSessionUpdated = { session, _ -> recorder.recordFrame(session) }
-    )
+        // After the scene, or the scene covers it.
+        Column(Modifier.safeDrawingPadding()) {
+            Button(onClick = {
+                val name = "ar-${SimpleDateFormat("yyyyMMdd-HHmmss").format(Date())}.mp4"
+                recorder.start(File(outputDir, name))
+            }) { Text("Record") }
+            Button(onClick = { recorder.stop() }) { Text("Stop") }
+            Text("State: ${recorder.state}")
+        }
+    }
 }
 ```
 
@@ -565,43 +581,59 @@ Returns a content `Uri` on success, or `null` if the copy fails. Throws `FileNot
 
 ### Recording/playback completeness (#1770)
 
-Beyond `start` / `stop`, ARCore exposes four more state signals SceneView wires through:
+Beyond `start` / `stop`, ARCore exposes four more state signals SceneView wires through
+(`ARRecorder` and `rememberARPlaybackStatus` are in `io.github.sceneview.ar.recording`):
 
 ```kotlin
-// 1. PlaybackStatus as Compose State — observe NONE / OK / FINISHED / IO_ERROR.
-//    The FINISHED transition is the only public end-of-replay signal — use it to loop,
-//    rewind, or advance to the next dataset.
+// 1. The playback status as Compose state: NONE / OK / FINISHED / IO_ERROR. FINISHED is the only
+//    public end-of-replay signal: use it to loop, to rewind, or to move to the next dataset.
+var arSession by remember { mutableStateOf<Session?>(null) }
+var lap by remember { mutableIntStateOf(0) }
 val playback by rememberARPlaybackStatus(arSession)
 LaunchedEffect(playback) {
-    if (playback == PlaybackStatus.FINISHED) loopCount++
+    if (playback == PlaybackStatus.FINISHED) lap++   // a new session replays from the start
 }
+key(lap) { ARSceneView(playbackDataset = file, onSessionCreated = { arSession = it }) }
+```
 
-// 2. RecordingStatus.IO_ERROR — disk-full / storage-detached / permission-revoked
-//    mid-recording. ARRecorder.State.IO_ERROR is distinct from State.ERROR so apps
-//    can offer a "clear cache and retry" CTA without overloading the generic error.
+```kotlin
+// 2. State.IO_ERROR: the disk filled up, the storage was detached or the permission revoked while
+//    recording. It is distinct from State.ERROR, so you can offer "free up space and retry".
 when (recorder.state) {
+    ARRecorder.State.IDLE -> Unit
+    ARRecorder.State.RECORDING -> Text("Recording")
     ARRecorder.State.IO_ERROR -> Text("Storage full — free up space and retry")
-    ARRecorder.State.ERROR    -> Text("Recording failed: ${recorder.errorMessage}")
-    else                      -> /* … */
+    ARRecorder.State.ERROR -> Text("Recording failed: ${recorder.errorMessage}")
 }
+```
 
-// 3. Custom data tracks — annotate the MP4 with ML detections, ground truth boxes,
-//    or any side-channel data. Wraps RecordingConfig.addTrack + Frame.recordTrackData.
-val detectionsTrack = remember {
-    recorder.addTrack(UUID.fromString("…"), "application/text") // BEFORE start()
+```kotlin
+// 3. Custom data tracks: ML detections, ground truth boxes or any side-channel data in the MP4.
+//    Wraps RecordingConfig.addTrack + Frame.recordTrackData.
+val trackId = remember { UUID.nameUUIDFromBytes("detections".toByteArray()) }   // the replay reads it by id
+val detections = remember(recorder) { recorder.addTrack(trackId, "application/text") }   // BEFORE start()
+
+ARSceneView(
+    onSessionUpdated = { session, frame ->
+        recorder.recordFrame(session)
+        // Writes nothing, and returns false, unless the recorder is recording.
+        recorder.recordTrack(detections, frame, ByteBuffer.wrap("""[{"label":"chair"}]""".toByteArray()))
+    },
+)
+Button(onClick = { recorder.start(file) }) { Text("Record") }
+
+// On replay, in the scene that has `playbackDataset = file`:
+fun detectionsOf(frame: Frame): List<String> = frame.getUpdatedTrackData(trackId).map { packet ->
+    Charsets.UTF_8.decode(packet.data).toString()
 }
-recorder.start(file)
-// In onSessionUpdated:
-val payload = ByteBuffer.wrap(detectionJson.toByteArray(Charsets.UTF_8))
-recorder.recordTrack(detectionsTrack, frame, payload)
-// On playback (replay side):
-val tracks = frame.getUpdatedTrackData(detectionsTrack.uuid)
+```
 
-// 4. Scoped-storage playback Uri — Android 10+ apps can replay an MP4 picked via the
-//    Storage Access Framework without copying it into app-private storage first.
-ARSceneView(playbackDatasetUri = pickedUri) { /* … */ }
-//    Mutually exclusive with playbackDataset: File? — setting both throws
-//    IllegalArgumentException at session creation.
+```kotlin
+// 4. A scoped-storage Uri (Android 10+): replay an MP4 picked with the Storage Access Framework
+//    without copying it first. Read when the session is created, hence the key().
+//    Pass this or `playbackDataset`, not both: that throws IllegalArgumentException.
+var picked by remember { mutableStateOf<Uri?>(null) }
+key(picked) { ARSceneView(playbackDatasetUri = picked) }
 ```
 
 See [`ARRecorder.kt`](https://github.com/sceneview/sceneview/blob/main/arsceneview/src/main/java/io/github/sceneview/ar/recording/ARRecorder.kt).
@@ -616,22 +648,29 @@ counterpart to on-device QA: record a hard tracking stress-case once, then repla
 interpret it on every CI run and assert the metrics never regress.
 
 ```kotlin
+import io.github.sceneview.ar.recording.rememberARPlaybackStatus
 import io.github.sceneview.ar.recording.rememberARRecordInterpreter
 
 val interpreter = rememberARRecordInterpreter()
+var arSession by remember { mutableStateOf<Session?>(null) }
+val playback by rememberARPlaybackStatus(arSession)
+
 ARSceneView(
-    playbackDataset = recordedDataset,
+    playbackDataset = file,   // the recording to judge
+    onSessionCreated = { arSession = it },
     onSessionUpdated = { session, frame -> interpreter.ingest(session, frame) },
-    content = { /* … */ }
 )
-// When rememberARPlaybackStatus(arSession) reports PlaybackStatus.FINISHED:
-val report = interpreter.interpretation
-// report.frameCount / trackedFrameCount / trackedFrameRatio (0.0..1.0)
-// report.durationSeconds
-// report.trajectoryLengthMeters   — total camera path length over tracked frames
-// report.trajectoryExtentMeters   — diagonal of the bounding box of the path
-// report.failureReasonFrameCounts — Map<TrackingFailureReason, Int> of lost frames
-// report.horizontalPlaneCount / verticalPlaneCount / planeCount / planeAreaMeters2
+
+if (playback == PlaybackStatus.FINISHED) {
+    val report = interpreter.interpretation
+    Text("Tracked ${(report.trackedFrameRatio * 100).toInt()}% of ${report.frameCount} frames")
+}
+// Also in the report:
+// trackedFrameCount, durationSeconds
+// trajectoryLengthMeters   — total camera path length over tracked frames
+// trajectoryExtentMeters   — diagonal of the bounding box of the path
+// failureReasonFrameCounts — Map<TrackingFailureReason, Int> of lost frames
+// horizontalPlaneCount / verticalPlaneCount / planeCount / planeAreaMeters2
 ```
 
 - `ingest(session, frame)` is the stateless side-channel shape used by `ARRecorder.recordFrame`
@@ -647,9 +686,10 @@ See [`ARRecordInterpreter.kt`](https://github.com/sceneview/sceneview/blob/main/
 
 ### iOS — `ARRecorder` (record-only via ReplayKit, v4.3.0+)
 
-iOS gets the record half via `ReplayKit.RPScreenRecorder`. There is no replay half because ARKit has no deterministic playback API (see `cheatsheet-ios.md` parity table, #1036). The MP4 plays back in the Photos app or any QuickTime player; it cannot be fed back into `ARSession`.
+iOS gets the record half via `ReplayKit.RPScreenRecorder`. There is no replay half because ARKit has no deterministic playback API (see the parity table of [cheatsheet-ios.md](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md), #1036). The MP4 plays back in the Photos app or any QuickTime player; it cannot be fed back into `ARSession`.
 
 ```swift
+import SwiftUI
 import SceneViewSwift
 
 struct MyARScreen: View {
@@ -664,8 +704,8 @@ struct MyARScreen: View {
                     Task {
                         if recorder.isRecording {
                             let url = try await recorder.stopRecording()
-                            // url is an MP4 in NSTemporaryDirectory();
-                            // pass to ShareLink / PHPhotoLibrary to keep.
+                            // url is a .mov under <caches>/ARRecorder/, which the OS may
+                            // reclaim: pass it to ShareLink / PHPhotoLibrary to keep it.
                         } else {
                             try await recorder.startRecording()
                         }
@@ -685,7 +725,7 @@ struct MyARScreen: View {
 - **No deterministic replay.** ARKit's `ARSession` cannot consume the recorded MP4 as input. If you need replay-driven testing on iOS, use the Rerun integration (`RerunBridge` — section above) to log frames + scrub-and-replay in the Rerun viewer.
 - **Simulator support is limited.** `RPScreenRecorder.shared().isAvailable` returns false on Xcode simulator < 17.4 for the non-microphone code paths. Test on a real iPhone or iPad.
 - **App-foreground constraint.** Recording is bound to the recording app. Backgrounding the app or letting the OS show a recording-blocking system view (e.g. a system alert) will end the recording.
-- **No permission needed at start time** — the user gets a one-time consent sheet on `startRecording()` the first time the app uses the API; subsequent calls go straight through. If the user dismisses the sheet, the call throws `ARRecorderError.permissionDenied` (mapped from `RPRecordingErrorCode.userDeclined`, code -5803).
+- **No permission needed at start time** — the user gets a one-time consent sheet on `startRecording()` the first time the app uses the API; subsequent calls go straight through. If the user dismisses the sheet, the call throws `ARRecorderError.disabled`, not `.permissionDenied` (ReplayKit's `userDeclined` is -5801, which 4.68.0 maps to `.disabled`): handle both the same way.
 - **Auto-stop at ~15 min** — Apple's docs note that long recordings may auto-stop around the 15-minute mark on some iOS versions to bound memory pressure. There is no API to extend this cap; restart the recording if needed.
 
 - **No `recordingRotation` parameter** — Android takes a `recordingRotation: Int` so the MP4 plays back upright when recorded in landscape. `RPScreenRecorder` always captures at the current screen orientation, so no per-call rotation knob is needed — the resulting clip already orients correctly for the way the user held the device.
@@ -786,6 +826,7 @@ line on the first call. The API never throws.
 ### iOS (SwiftUI)
 
 ```swift
+import SwiftUI
 import SceneViewSwift
 
 struct PlaceAnchorButton: View {
@@ -847,7 +888,7 @@ AutoPlacementScene(
     engine = engine,
     modelLoader = modelLoader,
 ) { result ->
-    model?.let { AutoPlacementModel(result, placement, it, scaleToUnits = 0.3f) }
+    model?.let { AutoPlacementModel(result, placement, it) }
 }
 ```
 
@@ -902,6 +943,23 @@ table is pinned in `HapticRecipesTest` and `SceneViewHapticTest`.
 ### Android (Jetpack Compose)
 
 ```kotlin
+@Composable fun SceneScope.SpatialAudioNode(
+    source: AudioSource,
+    position: Position = Position(x = 0f),
+    falloff: AudioFalloff = AudioFalloff.Inverse(refDistance = 1f, maxDistance = 100f),
+    loop: Boolean = false,
+    autoPlay: Boolean = true,
+    volume: Float = 1f,
+    pitch: Float = 1f,
+    apply: AudioController.() -> Unit = {},
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+
+@Composable fun SceneScope.AudioListener(source: AudioListenerSource = AudioListenerSource.Camera)
+```
+Read once by `SpatialAudioNode`: `autoPlay`.
+
+```kotlin
 SceneView(
     cameraNode = cameraNode,
     onFrame = {
@@ -931,7 +989,7 @@ SceneView(
 - **Phase 1 listener is caller-driven.** `AudioListener()` documents the intent but `SceneScope` does not expose the camera, so you must call `setSpatialAudioListenerPose(position, forward, up)` from a `SceneView` `onFrame` callback as shown above. Automatic camera tracking is phase 2. `AudioListenerSource.Anchor` is reserved for phase 2 and falls back to the camera in phase 1.
 - `setSpatialAudioListenerPose` takes the `(position, forward, up)` basis on every platform (Android / Web).
 - `AudioFalloff` has three variants: `Inverse(refDistance, maxDistance, rolloffFactor)`, `Linear(refDistance, maxDistance)`, and `None`.
-- The composable's `apply` lambda exposes an `AudioController` (`play()` / `pause()` / `stop()` / `seekTo()`) for imperative control from outside the tree.
+- The composable's `apply` lambda exposes an `AudioController` (`play()` / `pause()` / `stop()` / `seekTo()`). It runs at every recomposition: only keep the controller there (`apply = { controller = this }`), and call it from a click or an effect.
 - The node reads its `position` *parameter* on recomposition — pass an animated position as Compose state (e.g. from a `withFrameNanos` loop). A parent node moved imperatively does not move the sound.
 
 ### iOS (SwiftUI)
@@ -952,21 +1010,9 @@ content.add(node.entity)        // attach to the scene, or to a moving entity
 - `node.play()` / `pause()` / `stop()` control playback; `play()` after `pause()` resumes from the paused position. `setFalloff(_:)` and `updateGain(forDistance:)` push curve changes.
 - Apply `.audioListener(.camera)` on the view for parity with Android's `AudioListener`.
 
-### Web (Kotlin/JS or plain JavaScript)
+### Web
 
-```kotlin
-val source = loadAudioSource("audio/bell.wav")            // suspend; or loadAudioSourcePromise(...)
-val node = SpatialAudioNode(
-    source = source,
-    position = Vec3(0f, 0f, -2f),
-    falloff = AudioFalloff.Inverse(refDistance = 1f, maxDistance = 20f),
-    loop = true,
-)
-setSpatialAudioListenerPose(cameraPos, cameraForward, cameraUp)  // call as the camera moves
-```
-
-- Backed by the Web Audio API: each node owns an `AudioBufferSourceNode → PannerNode → GainNode → destination` chain. The `PannerNode` runs in `"HRTF"` mode for binaural panning.
-- `node.play()` / `pause()` / `stop()` / `seekTo(positionMs)` control playback. `setSpatialAudioListenerPose(position, forward, up)` is the same `(position, forward, up)` basis as Android.
+Not in the published `sceneview-web` package: use the browser's Web Audio API.
 
 ### Platform back-ends
 
@@ -974,7 +1020,6 @@ setSpatialAudioListenerPose(cameraPos, cameraForward, cameraUp)  // call as the 
 |---|---|---|
 | Android | Phase 1: per-node `MediaPlayer` + manual L/R pan (works on API 24+, no asset preprocessing). Phase 2: `AudioTrack` + `android.media.Spatializer` HRTF on API 33+ devices. | Caller-driven via `setSpatialAudioListenerPose` from `onFrame` |
 | iOS / macOS / visionOS | RealityKit spatial audio (`SpatialAudioComponent` + `Entity.playAudio`) | Active camera (RealityKit default) |
-| Web | Web Audio `PannerNode` (`panningModel = "HRTF"`, `distanceModel = "inverse"` / `"linear"`) | Caller-driven via `setSpatialAudioListenerPose` |
 
 **Phases.** Phase 1 (this release) ships positional playback with inverse / linear falloff. The listener is **caller-driven** in phase 1 — call `setSpatialAudioListenerPose` from your render loop. Automatic camera-tracked listening and anchor-attached listeners are phase 2. Occlusion and reverb zones are phase 3. See [#1900](https://github.com/sceneview/sceneview/issues/1900).
 

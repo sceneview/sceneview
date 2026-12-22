@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.theme
 
+import androidx.compose.ui.res.stringResource
+import io.github.sceneview.demo.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 
@@ -51,6 +54,9 @@ data class Signature(val paper: Color, val accent: Color, val accentText: Color,
 
 val LocalSignature = staticCompositionLocalOf { Signature.SceneView }
 internal val LocalAtelierMono = staticCompositionLocalOf<FontFamily> { FontFamily.Monospace }
+
+@Composable
+internal fun TextStyle.withAtelierMono(): TextStyle = copy(fontFamily = LocalAtelierMono.current)
 
 /** Rule 1: the main action is ink. The signature never fills a large area. */
 @Composable
@@ -98,7 +104,7 @@ fun FigCaption(number: Int, text: String, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.Top,
     ) {
         Text(
-            "Fig. $number",
+            stringResource(R.string.ui_fig_1_s , number),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onBackground,
         )
@@ -120,7 +126,7 @@ fun MeasureChip(value: String, modifier: Modifier = Modifier) {
             .clip(RoundedCornerShape(50))
             .background(LocalSignature.current.accentText)
             .padding(horizontal = 8.dp, vertical = 3.dp),
-        style = SceneViewTokens.Type.figure.copy(fontFamily = LocalAtelierMono.current),
+        style = SceneViewTokens.Type.figure.withAtelierMono(),
         color = Color.White,
     )
 }

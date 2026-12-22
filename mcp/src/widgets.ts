@@ -48,10 +48,10 @@ export const MCP_APP_MIME_TYPE = "text/html;profile=mcp-app";
 export const UI_EXTENSION_ID = "io.modelcontextprotocol/ui";
 
 /** Settings object for the MCP Apps extension, as declared by a party. */
-export interface UiExtensionSettings {
+export type UiExtensionSettings = {
   /** Content types this party can serve or render. REQUIRED by the spec. */
   mimeTypes: string[];
-}
+};
 
 /**
  * The settings SceneView advertises under
@@ -122,7 +122,9 @@ export const WIDGET_SHOW_IN_SPACE_URI = "ui://widget/show-in-space.html";
  *    sceneview.dev).
  *  - `connectDomains` — where `fetch`/XHR may go: the model URLs users are
  *    most likely to pass (SceneView sample assets, raw GitHub, model-viewer's
- *    public GLBs, Sketchfab downloads, jsDelivr) plus the AR camera API.
+ *    public GLBs, Sketchfab downloads, the 3D media of every Shopify product,
+ *    jsDelivr) plus the AR camera API. A host missing here is refused by the
+ *    iframe, whatever CORS the file allows.
  */
 export const WIDGET_UI_META = {
   prefersBorder: true,
@@ -133,6 +135,7 @@ export const WIDGET_UI_META = {
       "https://raw.githubusercontent.com",
       "https://modelviewer.dev",
       "https://media.sketchfab.com",
+      "https://cdn.shopify.com",
       "https://cdn.jsdelivr.net",
       "https://arcamera-api.mcp-tools-lab.workers.dev",
       // Local GLB conversions and embedded glTF textures, never external origins.
@@ -1176,7 +1179,8 @@ function buildWidgetHtml(space: boolean): string {
         // Give the MCP Apps bridge a moment to deliver the tool result before
         // declaring that no model was provided.
         setTimeout(function () {
-          if (!rendered && !pending) showPlaceholder();
+          // A model that already failed keeps its own message.
+          if (!rendered && !pending && errorEl.hidden) showPlaceholder();
         }, 4000);
       }
     })();

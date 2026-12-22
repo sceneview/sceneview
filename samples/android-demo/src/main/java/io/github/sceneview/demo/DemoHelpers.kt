@@ -86,9 +86,7 @@ fun LoadingScrim(
 /**
  * Error overlay that covers the 3D viewport when a model fails to resolve or load.
  *
- * Streamed demos ([io.github.sceneview.demo.demos.ModelViewerDemo]'s Gallery
- * section — formerly `SceneGalleryDemo`, #2239 Batch 5 —
- * [io.github.sceneview.demo.demos.MaterialsDemo]) used to wrap their
+ * The Model Viewer's former Gallery section used to wrap its
  * `resolver.resolve()` call in `runCatching { … }.getOrNull()`. On a
  * `FallbackUnavailable` throw (or any failure) the resolved path stayed `null`
  * forever and the [LoadingScrim] hung on "Streaming…" with nothing surfaced to
@@ -109,8 +107,8 @@ fun LoadingScrim(
 fun ErrorScrim(
     message: String,
     onRetry: () -> Unit,
-    label: String = "Couldn't load model",
-    retryLabel: String = "Retry",
+    label: String = stringResource(R.string.ui_couldn_t_load_model),
+    retryLabel: String = stringResource(R.string.demo_loading_retry),
 ) {
     Box(
         modifier = Modifier
@@ -1086,11 +1084,9 @@ class HeroOrbitCameraManipulator(
         handBack()
         if (blendMillis <= 0L) {
             dropUserFraming()
-        } else if (!carried.isEasing || carried.isFollowing) {
+        } else if (!carried.isEasing) {
             // An ease already under way keeps its own clock: restarting it from weight 1 would
-            // throw the camera back out to the pose it is half-way home from. One that follows
-            // an animation of the demo's is the exception — the new animation is not the one it
-            // was fading with, so it goes on a clock from the weight it had reached.
+            // throw the camera back out to the pose it is half-way home from.
             carried.easeBack(blendMillis)
         }
     }
@@ -1149,74 +1145,19 @@ class HeroOrbitCameraManipulator(
      */
     private fun handBack() {
         if (fallback == null) return
-        carried.hold(takeUserFraming() ?: return)
-    }
-
-    /**
-     * Gives up the framing the user left on this camera and returns it, as [peekUserFraming]
-     * does; the manipulator itself is back on its authored path afterwards. [handBack] is this
-     * move with the offset kept on the camera it came from.
-     */
-    internal fun takeUserFraming(): OrbitFramingOffset? {
-        val offset = peekUserFraming()
+        val transform = userControlTransform()
+        val eye = transform.position
+        // A camera looks down its own -Z.
+        val back = transform.z
+        val depth = sqrt(
+            (eye.x - fallbackPivot.x) * (eye.x - fallbackPivot.x) +
+                (eye.y - fallbackPivot.y) * (eye.y - fallbackPivot.y) +
+                (eye.z - fallbackPivot.z) * (eye.z - fallbackPivot.z),
+        )
+        val shown = orbitFramingOf(eye, lookPoint(eye, Position(-back.x, -back.y, -back.z), depth))
+        val offset = orbitFramingOffset(shown, authoredFraming())
         dropUserFraming()
-        return offset
-    }
-
-    /**
-     * The framing the user left on this camera, as an offset from the authored framing **of this
-     * instant** — `null` when the camera is already on its authored path. Covers every state the
-     * user's framing can be in — still under the finger, inside the resume countdown, or half-way
-     * through an ease home — and returns what is on screen in each.
-     *
-     * For a demo that swaps one manipulator out for another (Materials' Inspect → Gallery): the
-     * offset is handed to the next one with [carryUserFraming], so the swap shows the pose the
-     * user left rather than cutting to the authored one first (#3692). It leaves this camera as it
-     * is, because the swap is a recomposition away and this camera draws until then: dropping the
-     * framing here showed the authored pose for a frame, a cut of its own. Whoever brings the
-     * camera back puts it on its path then (`resumeAuto(0)`).
-     */
-    internal fun peekUserFraming(): OrbitFramingOffset? {
-        val shown = if (fallback != null) {
-            val transform = userControlTransform()
-            val eye = transform.position
-            // A camera looks down its own -Z.
-            val back = transform.z
-            val depth = sqrt(
-                (eye.x - fallbackPivot.x) * (eye.x - fallbackPivot.x) +
-                    (eye.y - fallbackPivot.y) * (eye.y - fallbackPivot.y) +
-                    (eye.z - fallbackPivot.z) * (eye.z - fallbackPivot.z),
-            )
-            orbitFramingOf(eye, lookPoint(eye, Position(-back.x, -back.y, -back.z), depth))
-        } else {
-            carried.over(::authoredFraming)
-        }
-        return shown?.let { orbitFramingOffset(it, authoredFraming()) }
-    }
-
-    /**
-     * Carries [offset] — typically what [takeUserFraming] took off another manipulator — on top
-     * of this camera's authored framing, and eases it away over [blendMillis] — counted from the
-     * first frame this camera draws, not from now: it is typically not on screen yet. Whatever
-     * this manipulator held of its own is dropped: the camera on screen is the one being handed
-     * over. `0` or less carries nothing, which is QA mode's cut.
-     */
-    internal fun carryUserFraming(offset: OrbitFramingOffset, blendMillis: Long) {
-        dropUserFraming()
-        if (blendMillis <= 0L) return
         carried.hold(offset)
-        carried.easeBackFromFirstRead(blendMillis)
-    }
-
-    /**
-     * Carries [offset] on top of this camera's authored framing at the [weight] it reads each
-     * frame, and drops it at `0` — for a hand-over whose ease is an animation of the demo's own:
-     * Materials' flight out fades the user's framing with the dolly itself (#3692). The weight
-     * only ever goes down. Whatever this manipulator held of its own is dropped.
-     */
-    internal fun carryUserFraming(offset: OrbitFramingOffset, weight: () -> Float) {
-        dropUserFraming()
-        carried.follow(offset, weight)
     }
 
     /** Back on the bare authored path, this frame. Only ever used where nobody can see the cut. */
@@ -1236,9 +1177,8 @@ class HeroOrbitCameraManipulator(
         if (idleNanos <= resumeNanos) return
         when {
             resume == HeroOrbitResume.KeepUserFraming -> handBack()
-            // Far past the deadline means nobody was calling: the manipulator was swapped out
-            // (Materials' two cameras) or the app was in the background. The demo that swaps it
-            // back in expects the authored pose, and there is no frame to be continuous with.
+            // A skipped deadline, for example while in the background, leaves no recent
+            // frame to ease from.
             idleNanos > resumeNanos + UNWATCHED_MARGIN_NANOS -> dropUserFraming()
             else -> {
                 handBack()
@@ -1742,16 +1682,9 @@ internal const val DEFAULT_LABEL_FADE_END_DEGREES: Float = 45f
  * [deviationDegrees] — [orbitYawDeviationDegrees] between the camera and the wall's front-on
  * framing (#3802).
  *
- * A flat wall of captioned subjects (Materials' 3×3 sphere grid, Contact Shadow Preview's box
- * pair) is captioned for a roughly head-on view: drag the camera towards broadside and
- * perspective foreshortening collapses the gap between neighbours' screen-space positions
- * faster than a fixed-width or fixed-position caption accounts for, so adjacent labels overlap
- * and merge into unreadable text (Materials) or merge into one ("NShadow", Contact Shadow
- * Preview). The orbit itself has to stay completely free — these demos are calibrated against
- * Sketchfab/Polycam, where nothing ever stops the drag, and Materials exists specifically to
- * turn a reflection around — so the fix reads the angle instead of bounding it: full opacity
- * for [fullyVisibleDegrees] either side of front-on, easing smoothly to fully transparent by
- * [fullyHiddenDegrees], and back the moment the drag returns.
+ * At a broadside angle, perspective foreshortening pulls adjacent captions together.
+ * The captions fade between [fullyVisibleDegrees] and [fullyHiddenDegrees] while the
+ * camera remains free to orbit.
  *
  * @param deviationDegrees    yaw distance from the front-on framing, in degrees; see
  *                            [orbitYawDeviationDegrees].

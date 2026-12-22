@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { API_SURFACE } from "./generated/api-surface.js";
 import { LLMS_TXT } from "./generated/llms-txt.js";
-import { findNodeSection, listNodeTypes, parseNodeSections } from "./node-reference.js";
+import { SYMBOLS } from "./generated/symbols.js";
+import { findNodeSection, parseNodeSections } from "./node-reference.js";
+import { dispatchTool } from "./tools/handler.js";
 
 const SECTIONS = parseNodeSections(LLMS_TXT);
 
@@ -83,25 +86,141 @@ describe("findNodeSection", () => {
   });
 });
 
-// ─── listNodeTypes ────────────────────────────────────────────────────────────
+/** Every composable that a reader of the docs can ask for. */
+function publicNames(): Set<string> {
+  // An internal helper, and the JVM name of a `TubeNode` overload.
+  const notPublic = new Set(["NodeLifecycle", "TubeNodeWithCaps"]);
+  const names = new Set(
+    Object.keys(SYMBOLS.topLevel).filter((name) => /^remember[A-Z]|[a-z](?:Node|View)$/.test(name))
+  );
+  for (const scope of ["SceneScope", "ar.ARSceneScope"]) {
+    for (const member of SYMBOLS.classes[`io.github.sceneview.${scope}`].members) {
+      if (/^[A-Z]/.test(member) && !notPublic.has(member)) names.add(member);
+    }
+  }
+  expect(names.size).toBeGreaterThan(80);
+  return names;
+}
 
-describe("listNodeTypes", () => {
-  it("returns a sorted array", () => {
-    const types = listNodeTypes(SECTIONS);
-    const sorted = [...types].sort();
-    expect(types).toEqual(sorted);
+// ─── get_node_reference ───────────────────────────────────────────────────────
+
+describe("get_node_reference", () => {
+  const ask = async (nodeType: string) =>
+    (await dispatchTool("get_node_reference", { nodeType })).content[0].text;
+
+  it("answers for every node and remember helper of the public API", async () => {
+    const lost: string[] = [];
+    for (const name of publicNames()) if (!(await ask(name)).startsWith("## ")) lost.push(name);
+    expect(lost).toEqual([]);
   });
 
-  it("includes key node types", () => {
-    const types = listNodeTypes(SECTIONS);
-    expect(types).toContain("ModelNode");
-    expect(types).toContain("LightNode");
-    expect(types).toContain("SceneView");
-    expect(types).toContain("ARSceneView");
-    expect(types).toContain("AnchorNode");
+  it("gives the import of a node that is not a scope member, and only then", async () => {
+    expect(await ask("FogNode")).toContain("`import io.github.sceneview.node.FogNode`");
+    expect(await ask("ModelNode")).not.toContain("`import io.github.sceneview.node.ModelNode`");
   });
 
-  it("returns at least 10 entries (enough node types in llms.txt)", () => {
-    expect(listNodeTypes(SECTIONS).length).toBeGreaterThanOrEqual(10);
+  it("keeps both meanings of PlaneNode", async () => {
+    const text = await ask("PlaneNode");
+    expect(text).toContain("### PlaneNode — flat quad");
+    expect(text).toContain("### PlaneNode — detected plane");
+  });
+
+  it("follows a renamed composable", async () => {
+    expect(await ask("ARScene")).toContain("`ARScene` is now `ARSceneView`.");
+  });
+
+  it("gives the exact signature of a helper without a section", async () => {
+    expect(await ask("rememberModelInstance")).toContain("fun rememberModelInstance(modelLoader:");
+  });
+
+  it("still says that an invented node does not exist", async () => {
+    expect(await ask("HologramNode")).toMatch(/^No reference found/);
+  });
+});
+
+// ─── get_api_surface ──────────────────────────────────────────────────────────
+
+describe("get_api_surface", () => {
+  const ask = (args: Record<string, unknown>) => dispatchTool("get_api_surface", args);
+
+  it("answers for every name, the ones the compact surface leaves out included", async () => {
+    const lost: string[] = [];
+    for (const name of publicNames()) if ((await ask({ name })).isError) lost.push(name);
+    expect(lost).toEqual([]);
+    // Left out of the compact surface by design: the listing comes from llms.txt.
+    expect(API_SURFACE).not.toContain("fun SceneScope.DimensionMarks(");
+    expect((await ask({ name: "DimensionMarks" })).content[0].text).toContain(
+      "fun SceneScope.DimensionMarks("
+    );
+  });
+
+  it("says that an invented name does not exist", async () => {
+    const result = await ask({ name: "ModellNode" });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("has no such declaration on Android");
+    expect(result.content[0].text).toContain("Did you mean `ModelNode`");
+  });
+
+  it("finds a name given with the wrong package", async () => {
+    const { content } = await ask({ name: "ModelNode", package: "io.github.sceneview.ar" });
+    expect(content[0].text).toMatch(/^\/\/ Not in io\.github\.sceneview\.ar:\n/);
+    expect(content[0].text).toContain("\npackage io.github.sceneview\n");
+  });
+
+  it("gives the signature of a member, under its class", async () => {
+    const { content } = await ask({ name: "playAnimation" });
+    expect(content[0].text).toContain(
+      "// io.github.sceneview.node.ModelNode\nfun playAnimation(animationIndex:Int,"
+    );
+  });
+
+  it("gives the signature of everything public, parameters included", async () => {
+    const text = async (name: string) => (await ask({ name })).content[0].text;
+    expect(await text("addAugmentedImage")).toContain("widthInMeters:Float?=null)");
+    expect(await text("PhotoFormat")).toContain("enum class PhotoFormat { JPEG, PNG }");
+    expect(await text("JPEG")).toContain("enum class PhotoFormat { JPEG, PNG }");
+    expect(await text("updateAnchorPose")).toContain("var updateAnchorPose=true");
+    // A class comes with its members, and a companion says so: it is called on the class.
+    const recorder = await text("ARRecorder");
+    expect(recorder).toContain("  fun start(file:File,");
+    expect(recorder).toContain("  companion fun exportToDownloads(");
+    const bare: string[] = [];
+    for (const name of [...Object.keys(SYMBOLS.topLevel), ...Object.keys(SYMBOLS.classes)]) {
+      const simple = name.slice(name.lastIndexOf(".") + 1);
+      if (!/^[A-Z][a-z]/.test(simple)) continue;
+      const result = await ask({ name: simple });
+      if (
+        !result.isError &&
+        !/\b(?:fun|class|interface|object|typealias|val)\b/.test(result.content[0].text)
+      )
+        bare.push(simple);
+    }
+    expect(bare).toEqual(["Version"]); // Nested in the deprecated PlaneRendererBase.
+  });
+
+  it("does not answer an Android question with the text of another platform", async () => {
+    for (const name of ["ARRecorder", "SceneRecorder", "lastRecording", "takePhoto"]) {
+      const { content } = await ask({ name });
+      expect(content[0].text).not.toMatch(/ReplayKit;|@Published|UIImage|```(?:swift|js|dart)/);
+    }
+  });
+
+  it("answers a topic with the names that hold it", async () => {
+    const { content } = await ask({ name: "record" });
+    expect(content[0].text).toContain('Names with "record": `ARRecorder`, `SceneRecorder`');
+  });
+
+  it("names what the compact surface leaves out when no name is given", async () => {
+    const { content } = await ask({});
+    expect(content[0].text.startsWith(API_SURFACE.trimEnd())).toBe(true);
+    expect(content[0].text).toMatch(/^\/\/ io\.github\.sceneview\.capture: .*\bSceneRecorder\b/m);
+    expect(content[0].text).not.toMatch(/^\/\/ io\.github\.sceneview: .*\bModelNode\b/m);
+  });
+
+  it("lists the packages when one is wrong", async () => {
+    const result = await ask({ package: "io.github.sceneview.nope" });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("io.github.sceneview, io.github.sceneview.ar,");
+    expect(result.content[0].text).not.toContain("io.github.sceneview.ar, io.github.sceneview.ar,");
   });
 });

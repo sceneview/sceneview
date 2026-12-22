@@ -3,7 +3,10 @@ package io.github.sceneview.ar.arcore
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Rect
+import android.media.Image
 import android.os.Build
+import android.os.Looper
+import android.os.SystemClock
 import android.view.Display
 import android.view.WindowManager
 import com.google.ar.core.AugmentedImageDatabase
@@ -14,7 +17,9 @@ import com.google.ar.core.Session
 import com.google.ar.core.exceptions.CameraNotAvailableException
 import com.google.ar.core.exceptions.MissingGlContextException
 import com.google.ar.core.exceptions.SessionPausedException
+import io.github.sceneview.ar.DeferredCameraPause
 import io.github.sceneview.ar.beginSessionClose
+import io.github.sceneview.ar.closeSessionInOrder
 import io.github.sceneview.ar.node.ARCameraNode
 
 class ARSession(
@@ -52,6 +57,12 @@ class ARSession(
     }
 
     var isResumed = false
+        set(value) {
+            if (field && !value) pausedAtMillis = SystemClock.uptimeMillis()
+            field = value
+        }
+    private var pausedAtMillis = 0L
+    private val cameraOffMillis: Long get() = if (isResumed) 0 else SystemClock.uptimeMillis() - pausedAtMillis
 
     private val closeListeners = mutableListOf<() -> Unit>()
 
@@ -71,6 +82,9 @@ class ARSession(
             }
         }
     }
+
+    @Volatile
+    internal var pendingHostPause: DeferredCameraPause? = null
 
     private val closeGate = SessionCloseGate()
 
@@ -99,6 +113,35 @@ class ARSession(
     var frame: Frame? = null
         private set
 
+    // Owned by the session so swapping camera streams cannot promote plane depth to model depth.
+    internal var planeOnlyDepth = false
+        get() = field || isDepthTurnedOff
+
+    /** ARCore runs another depth mode than the one the app asked for: see [configure]. */
+    internal var keptDepth: KeptDepth? = null
+        private set
+
+    /** Off for the app, although ARCore can still be computing it. */
+    internal val isDepthTurnedOff get() = keptDepth?.requested == Config.DepthMode.DISABLED
+
+    /**
+     * Applies [config] to the session.
+     *
+     * Depth turns on at once, but a [Config.DepthMode] that runs stays until the session resumes
+     * from a pause of at least a second, or closes. Changing it frees the depth state while ARCore's
+     * `ms_depth` thread may still be working on the last image, even paused, and that can kill the
+     * process (a signal in `libarcore_c.so`, #5931). [getConfig] returns the mode asked for, and
+     * until then:
+     * - [Config.DepthMode.DISABLED]: SceneView and its nodes stop using depth, but ARCore computes
+     *   it, and the [Frame] can still give the app a depth image, or a `DepthPoint` in
+     *   [Frame.hitTest].
+     * - [Config.DepthMode.RAW_DEPTH_ONLY] after `AUTOMATIC`: raw depth is there at once.
+     * - [Config.DepthMode.AUTOMATIC] after `RAW_DEPTH_ONLY`: SceneView uses raw depth.
+     *   [Frame.acquireDepthImage16Bits] throws `IllegalStateException`, [depthImage] returns `null`.
+     *
+     * One change is still immediate: with a [cameraConfig] that has no depth, ARCore refuses the
+     * running mode. Leave a second between the pause and that `configure`.
+     */
     override fun configure(config: Config) {
         // Every fallback below MUST run before `super.configure(config)` hands the config to
         // ARCore. They exist to keep an unsupported combination from reaching `nativeConfigure`,
@@ -114,24 +157,6 @@ class ARSession(
             config.depthMode = Config.DepthMode.DISABLED
         }
 
-        // Flash mode is only available on a subset of devices (and only with a BACK camera config
-        // — front-camera sessions never expose a torch). ARCore throws if a session is configured
-        // with an unsupported FlashMode, so we silently fall back to OFF here, matching the
-        // depthMode auto-fallback above (#1732).
-        //
-        // ARCore doesn't ship an `isFlashModeSupported(FlashMode)` getter (cf. depthMode etc.),
-        // so we test the whole config via `Session.isSupported(config)`. Logic is centralised in
-        // [resolveFlashMode] so it can be exercised without a live Session.
-        config.flashMode = resolveFlashMode(config.flashMode) { mode ->
-            // Temporarily mutate the config to probe support, then restore — `isSupported` is a
-            // read-only check against the native session, so probing is side-effect free.
-            val previous = config.flashMode
-            config.flashMode = mode
-            val supported = isSupported(config)
-            config.flashMode = previous
-            supported
-        }
-
         // Light estimation is not usable with front camera
         if (cameraConfig.facingDirection == CameraConfig.FacingDirection.FRONT
             && config.lightEstimationMode != Config.LightEstimationMode.DISABLED
@@ -143,35 +168,41 @@ class ARSession(
         // session — the outdoor 12-class semantics model has no front-camera training data.
         // ARCore throws `UnsupportedConfigurationException` when a session is configured with
         // `SemanticMode.ENABLED` on a device that lacks the model, so we silently fall back
-        // to DISABLED here, matching the depthMode / flashMode auto-fallbacks above (#1730).
+        // to DISABLED here, as for unsupported depth modes (#1730).
         config.semanticMode = resolveSemanticMode(config.semanticMode) { mode ->
             isSemanticModeSupported(mode)
         }
 
-        // Environmental HDR is the default light estimation, and the richest: main light
-        // direction and colour, ambient spherical harmonics and a reflection cubemap. A device
-        // that cannot run it would throw `UnsupportedConfigurationException` here and take the
-        // whole session down, so step down to the ambient-intensity estimate (one colour and one
-        // intensity, still following the room) and only then to none. Each mode is probed on a
-        // fresh Config so another feature of the caller's config cannot veto the light.
-        val requestedLight = config.lightEstimationMode
-        config.lightEstimationMode = resolveLightEstimationMode(requestedLight) { mode ->
-            // A probe that throws keeps the requested mode: the behaviour before this gate.
-            runCatching { isSupported(Config(this).setLightEstimationMode(mode)) }.getOrDefault(true)
-        }
-        if (config.lightEstimationMode != requestedLight) {
-            android.util.Log.w(
-                "ARCore",
-                "Light estimation $requestedLight is not supported on this device; " +
-                    "using ${config.lightEstimationMode}"
-            )
-        }
-
         hasAugmentedImageDatabase = (config.augmentedImageDatabase?.numImages ?: 0) > 0
 
-        super.configure(config)
+        // Not `super.getConfig()`: ARCore's own calls the override below, which hides a kept depth.
+        val running = Config(this)
+        super.getConfig(running)
+        // A camera without depth can have been chosen meanwhile: ARCore would refuse the kept mode.
+        val kept = KeptDepth(running.depthMode, requested = config.depthMode)
+            .takeIf { it.isNeeded(cameraOffMillis) && isDepthModeSupported(it.running) }
+        if (kept != null) config.depthMode = kept.running
 
+        try {
+            super.configure(config)
+            keptDepth = kept
+        } finally {
+            // The app's own object: ARCore can refuse it, and the app try again with it.
+            if (kept != null) config.depthMode = kept.requested
+        }
         onConfigChanged(this, config)
+    }
+
+    override fun getConfig(): Config = super.getConfig().also { showRequestedDepth(it) }
+
+    override fun getConfig(config: Config) {
+        super.getConfig(config)
+        showRequestedDepth(config)
+    }
+
+    // Any later change starts from this config: it must carry what the app asked for.
+    private fun showRequestedDepth(config: Config) {
+        keptDepth?.let { config.depthMode = it.requested }
     }
 
     override fun resume() {
@@ -181,6 +212,12 @@ class ARSession(
     /** Only native resume failures are returned; geometry and host callbacks may throw. */
     internal fun resumeReportingFailure(): Exception? {
         check(!isClosed) { "Cannot resume a closed ARCore session (#4026)" }
+        // The pause was long enough for ARCore to change its depth mode. If it refuses, the session
+        // still resumes, in the mode that ran.
+        if (keptDepth?.isNeeded(cameraOffMillis) == false) {
+            runCatching { configure(getConfig()) }
+                .onFailure { android.util.Log.w("ARCore", "Could not change the depth mode", it) }
+        }
         try {
             super.resume()
         } catch (exception: Exception) {
@@ -201,11 +238,13 @@ class ARSession(
     }
 
     override fun pause() {
-        // A closed session has nothing left to pause, and pausing it would be a native call on
-        // freed memory (#4026).
-        if (isClosed) return
-        super.pause()
-        isResumed = false
+        // A direct close on a worker can race a deferred pause. Serialize the native call
+        // with tryClose(), keeping host callbacks outside the lock (#4026, #4493).
+        synchronized(closeGate) {
+            if (isClosed) return
+            super.pause()
+            isResumed = false
+        }
 
         onPaused(this)
     }
@@ -219,10 +258,18 @@ class ARSession(
      * obtained from this session and must not be read any more.
      */
     override fun close() {
+        // An app can close its Session directly, bypassing ARCore.destroy().
+        val pending = pendingHostPause
+        if (pending != null && Looper.myLooper() == Looper.getMainLooper()) {
+            pending.forceBeforeClose("session close")
+        }
         if (!closeGate.tryClose()) return
+        // A caller closing on a worker must leave the fence and camera arbiter on main.
+        // The next poll sees isClosed. Finish the native pause here before freeing the session.
+        val needsPause = pending != null && isResumed
         isResumed = false
         frame = null
-        super.close()
+        closeSessionInOrder(needsPause, pause = { super.pause() }, close = { super.close() })
     }
 
     /**
@@ -293,23 +340,38 @@ class ARSession(
 }
 
 /**
- * Pure-Kotlin support-gate for [Config.FlashMode] used by [ARSession.configure] (#1732).
- *
- * Returns the requested mode if the session supports it; otherwise [Config.FlashMode.OFF].
- *
- * Extracted so the gate can be unit-tested without an ARCore [Session] instance — the JNI-bound
- * `Session.isFlashModeSupported()` is impossible to mock under pure-JVM tests.
- *
- * @param requested The mode the caller asked for (typically from `Config.flashMode`).
- * @param isSupported Adapter returning `true` if the session supports `requested` (typically
- *   `session::isFlashModeSupported`).
+ * How long the camera must have been off before ARCore's depth mode changes. Its depth thread
+ * outlives the pause: a change made right after one crashed 8 ms later. On a running session, the
+ * crash came up to 139 ms after the change. A second after the pause, it never came (#5931).
  */
-internal fun resolveFlashMode(
-    requested: Config.FlashMode,
-    isSupported: (Config.FlashMode) -> Boolean
-): Config.FlashMode =
-    if (requested == Config.FlashMode.OFF || isSupported(requested)) requested
-    else Config.FlashMode.OFF
+internal const val DEPTH_DRAIN_MILLIS = 1_000L
+
+/** ARCore stays in [running] depth mode although the app asked for [requested] ([ARSession.configure]). */
+internal data class KeptDepth(val running: Config.DepthMode, val requested: Config.DepthMode) {
+
+    /** ARCore may still be using the depth state that changing its mode would free. */
+    fun isNeeded(cameraOffMillis: Long): Boolean = running != Config.DepthMode.DISABLED &&
+        requested != running && cameraOffMillis < DEPTH_DRAIN_MILLIS
+
+    /** What SceneView reads meanwhile: raw depth comes with both modes, smooth depth with one. */
+    val readable: Config.DepthMode
+        get() = if (requested == Config.DepthMode.DISABLED) requested else Config.DepthMode.RAW_DEPTH_ONLY
+}
+
+/** The depth that SceneView can read from this session's frames, [config] being its current one. */
+internal fun Session.readableDepthMode(config: Config): Config.DepthMode =
+    (this as? ARSession)?.keptDepth?.readable ?: config.depthMode
+
+/**
+ * The depth image that the app asked [session] for, smooth or else raw, or `null`. The caller
+ * closes it. Without the session, it is the image of the mode that ARCore runs.
+ */
+internal fun Frame.acquireRequestedDepthImage(session: Session?): Image? {
+    val kept = (session as? ARSession)?.keptDepth?.readable
+    if (kept == Config.DepthMode.DISABLED) return null
+    val smooth = if (kept == null) runCatching { acquireDepthImage16Bits() }.getOrNull() else null
+    return smooth ?: runCatching { acquireRawDepthImage16Bits() }.getOrNull()
+}
 
 /**
  * Pure-Kotlin support-gate for [Config.SemanticMode] used by [ARSession.configure] (#1730).
@@ -331,31 +393,6 @@ internal fun resolveSemanticMode(
 ): Config.SemanticMode =
     if (requested == Config.SemanticMode.DISABLED || isSupported(requested)) requested
     else Config.SemanticMode.DISABLED
-
-/**
- * Pure-Kotlin support-gate for [Config.LightEstimationMode] used by [ARSession.configure].
- *
- * [Config.LightEstimationMode.ENVIRONMENTAL_HDR] steps down to
- * [Config.LightEstimationMode.AMBIENT_INTENSITY], then to [Config.LightEstimationMode.DISABLED];
- * [Config.LightEstimationMode.AMBIENT_INTENSITY] steps down to `DISABLED` and is never upgraded.
- * `DISABLED` is returned without probing.
- *
- * @param requested The mode the caller asked for (typically from `Config.lightEstimationMode`).
- * @param isSupported Adapter returning `true` if the session supports a mode (typically
- *   `Session.isSupported(Config(session).setLightEstimationMode(mode))`).
- */
-internal fun resolveLightEstimationMode(
-    requested: Config.LightEstimationMode,
-    isSupported: (Config.LightEstimationMode) -> Boolean
-): Config.LightEstimationMode {
-    val ladder = when (requested) {
-        Config.LightEstimationMode.DISABLED -> return requested
-        Config.LightEstimationMode.ENVIRONMENTAL_HDR ->
-            listOf(requested, Config.LightEstimationMode.AMBIENT_INTENSITY)
-        else -> listOf(requested)
-    }
-    return ladder.firstOrNull(isSupported) ?: Config.LightEstimationMode.DISABLED
-}
 
 /**
  * Define the session config used by ARCore

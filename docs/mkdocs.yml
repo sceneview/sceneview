@@ -76,6 +76,25 @@ nav:
       - Android mobile and Jetpack XR bridge: recipes/android-mobile-jetpack-xr-bridge.md
       - Blender asset pipeline: recipes/blender-pipeline.md
       - Measure your AR funnel: recipes/measure-ar-funnel.md
+      # Written by tools/generate-recipes-index.mjs from samples/recipes/*.md.
+      - Complete samples:
+        # recipe-pages:start
+        - "Animated Model with Controls": recipes/animated-model.md
+        - "AR Face Filter": recipes/ar-face.md
+        - "AR Placement": recipes/ar-tap-to-place.md
+        - "AR Camera Exposure": recipes/camera-exposure.md
+        - "Contact Shadow": recipes/contact-shadow.md
+        - "Editable Model": recipes/editable-model.md
+        - "Environment Lighting": recipes/environment-lighting.md
+        - "Ground Shadow Catcher": recipes/ground-shadow-catcher.md
+        - "Model Viewer": recipes/model-viewer.md
+        - "Multi-Model Scene": recipes/multi-model.md
+        - "Physics Simulation": recipes/physics.md
+        - "Point & Ask": recipes/point-and-ask.md
+        - "Procedural Geometry": recipes/procedural-geometry.md
+        - "Product Page": recipes/product-page.md
+        - "3D Text Labels": recipes/text-labels.md
+        # recipe-pages:end
     - FAQ: faq.md
     - Troubleshooting: troubleshooting.md
     - AR button on Android (Scene Viewer): web-ar-android.md
@@ -84,6 +103,7 @@ nav:
     - Android XR: android-xr.md
     - Integrations: integrations.md
     - AR Recording & Playback: ar-recording.md
+    - Text to 3D to AR with Meshy: meshy-text-to-3d-ar.md
     - Performance: performance.md
     - Testing: testing.md
   - Features:
@@ -102,7 +122,8 @@ nav:
   - API:
     - API (3D — sceneview): https://sceneview.dev/api/sceneview/latest/sceneview/
     - API (AR — arsceneview): https://sceneview.dev/api/sceneview/latest/arsceneview/
-    - llms.txt (AI-first reference): https://sceneview.dev/llms.txt
+    - llms.txt (API index): https://sceneview.dev/llms.txt
+    - llms-full.txt (full reference): https://sceneview.dev/llms-full.txt
   - Samples:
     - Samples: samples.md
     - Try the Demo: try.md
@@ -159,6 +180,11 @@ hooks:
 
 exclude_docs: |
   internal/
+
+# Version pages are reached from the Changelog index. The hook assigns their
+# sidebar parent without adding a row for every release.
+not_in_nav: |
+  changelog/*.md
 
 plugins:
   - search

@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -243,7 +244,8 @@ fun AskInArDemo(onBack: () -> Unit) {
     val activity = LocalActivity.current
     val context = LocalContext.current
     val proxyUrl = AskArLiveConfig.proxyUrl(context, activity?.intent)
-    val provider = remember(proxyUrl) { AskArLiveConfig.provider(proxyUrl) }
+    val answerStrings = io.github.sceneview.demo.common.demoStrings()
+    val provider = remember(proxyUrl, answerStrings) { AskArLiveConfig.provider(proxyUrl, answerStrings) }
     LaunchedEffect(proxyUrl) {
         if (proxyUrl.isNotBlank()) Log.i(LOG_TAG, "live: on ${Uri.parse(proxyUrl).host ?: "unknown"}")
     }
@@ -405,6 +407,7 @@ private fun AskInArScene(
     provider: StreamingAnswerProvider,
     liveEnabled: Boolean,
 ) {
+    val answerStrings = io.github.sceneview.demo.common.demoStrings()
     val context = LocalContext.current
     val activity = LocalActivity.current
     val state = remember { AskState() }
@@ -485,10 +488,10 @@ private fun AskInArScene(
     }
 
     /** Answers [question]: a beat of thought, then the anchor, then the pen. */
-    suspend fun answer(question: String, allowLive: Boolean = true) {
+    suspend fun answer(question: String, allowLive: Boolean = true, caption: String = question) {
         if (liveEnabled && allowLive && quota.blocked(System.currentTimeMillis())) return
         state.showingExample = !allowLive
-        state.question = question
+        state.question = caption
         state.reply = ""
         state.phase = AskPhase.Thinking
         state.level = 0f
@@ -503,6 +506,7 @@ private fun AskInArScene(
         val reply = ScriptedAnswerProvider.answer(
             question,
             AskContext(distanceAheadMeters = state.distanceAhead, room = room),
+            answerStrings,
         )
         state.replyTyped = true
         val plan = reply.plan
@@ -728,7 +732,7 @@ private fun AskInArScene(
         )
     }
 
-    fun ask(question: String) {
+    fun ask(question: String, caption: String? = null) {
         val text = question.trim().take(200)
         if (text.isEmpty()) return
         // Live answers paused: the question still gets the offline script's answer, never silence.
@@ -737,8 +741,8 @@ private fun AskInArScene(
         flow?.cancel()
         state.clearAnswer()
         state.notice = null
-        state.transcript = text
-        launchFlow { answer(text, allowLive = live) }
+        state.transcript = caption ?: text
+        launchFlow { answer(text, allowLive = live, caption = caption ?: text) }
     }
     DisposableEffect(speech) { onDispose { speech.destroy() } }
     val hostLifecycle = LocalLifecycleOwner.current.lifecycle
@@ -810,9 +814,9 @@ private fun AskInArScene(
     }
 
     /** A suggested room question: live when the service can take it, the offline script otherwise. */
-    fun suggest(question: String) {
+    fun suggest(question: String, caption: String) {
         quotaNotice = false
-        ask(question)
+        ask(question, caption)
     }
 
     fun clear() {
@@ -931,7 +935,7 @@ private fun AskInArScene(
                 quotaSeconds = if (quotaBlocked) quota.remainingSeconds(nowMillis) else 0,
                 showQuotaNotice = quotaNotice,
                 onDismissQuota = { quotaNotice = false },
-                onTyped = ::ask,
+                onTyped = { ask(it) },
                 voiceAvailable = speech.available && !state.voiceOff,
                 typing = state.typing,
                 onTypingChange = {
@@ -1422,7 +1426,7 @@ private fun AskControls(
     voiceAvailable: Boolean = true,
     typing: Boolean = false,
     onTypingChange: (Boolean) -> Unit = {},
-    onSuggestion: (String) -> Unit = {},
+    onSuggestion: (String, String) -> Unit = { _, _ -> },
     focusField: Boolean = false,
     onFieldFocused: () -> Unit = {},
 ) {
@@ -1533,14 +1537,19 @@ private fun DockButton(icon: ImageVector, label: String, onClick: () -> Unit, en
 
 /** Two room questions the offline script answers, one tap each: the way in without a voice. */
 @Composable
-private fun AskSuggestions(onSuggestion: (String) -> Unit) {
+private fun AskSuggestions(onSuggestion: (String, String) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(Space.sm, Alignment.CenterHorizontally),
     ) {
-        ASK_SUGGESTIONS.forEach { suggestion ->
+        ASK_SUGGESTIONS.forEach { suggestionRes ->
+            // The live provider still receives the original two-metre question. Only the
+            // chip and transcript use the rounded length shown on the drawing.
+            val sofa = suggestionRes == R.string.ask_example_10
+            val question = if (sofa) stringResource(suggestionRes, "2 m") else stringResource(suggestionRes)
+            val suggestion = if (sofa) stringResource(suggestionRes, SofaFit.lengthLabel(demoStrings())) else question
             GlassSurface(
-                modifier = Modifier.clickable { onSuggestion(suggestion) },
+                modifier = Modifier.clickable { onSuggestion(question, suggestion) },
                 shape = RoundedCornerShape(SceneViewTokens.Radius.full),
                 ground = ArOverlay.cameraDim,
             ) {
@@ -2537,8 +2546,8 @@ private val ConversationMaxHeight = Space.x4l * 2 // 192 dp
 
 /** Room questions the offline script answers well, offered as one-tap suggestions. */
 private val ASK_SUGGESTIONS = listOf(
-    "How far is that wall?",
-    "Will a 2 m sofa fit here?",
+    R.string.ask_example_1,
+    R.string.ask_example_10,
 )
 
 /** How long a question waits for ARCore to see the room before it gives up. */

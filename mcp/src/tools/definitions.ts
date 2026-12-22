@@ -10,7 +10,7 @@
 
 import { DEBUG_CATEGORIES } from "../debug-issue.js";
 import { PLATFORM_IDS } from "../platform-setup.js";
-import { SAMPLE_IDS, SAMPLES } from "../samples.js";
+import { ACCEPTED_SAMPLE_IDS, SAMPLE_IDS, SAMPLES } from "../samples.js";
 import { WIDGET_3D_VIEWER_URI, WIDGET_SHOW_IN_SPACE_URI } from "../widgets.js";
 import type { ToolDefinition } from "./types.js";
 
@@ -18,13 +18,13 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_sample",
     description:
-      "Returns a complete, compilable Kotlin sample for a given SceneView scenario. Use this to get a working starting point before customising. Call `list_samples` first if you are unsure which scenario fits.",
+      "Returns a complete sample for one scenario: Kotlin with Compose for Android, Swift for the `ios-*` scenarios, JavaScript for the `web-*` ones. A working starting point to customise.",
     inputSchema: {
       type: "object",
       properties: {
         scenario: {
           type: "string",
-          enum: SAMPLE_IDS,
+          enum: ACCEPTED_SAMPLE_IDS,
           description: `The scenario to fetch:\n${SAMPLE_IDS.map((id) => `- "${id}": ${SAMPLES[id].description}`).join("\n")}`,
         },
       },
@@ -40,14 +40,14 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "list_samples",
     description:
-      "Lists all available SceneView code samples with their IDs, descriptions, and tags. Use this to find the right sample before calling `get_sample`, or to show the user what SceneView can do.",
+      "Lists all available SceneView code samples with their IDs, descriptions, and tags. An overview of what SceneView can do.",
     inputSchema: {
       type: "object",
       properties: {
         tag: {
           type: "string",
           description:
-            'Optional tag to filter by (e.g. "ar", "3d", "ios", "swift", "anchor", "geometry", "animation", "video", "lighting"). Omit to list all samples.',
+            'Optional tag to filter by (e.g. "recipe", "ar", "3d", "ios", "swift", "anchor", "geometry", "animation", "video", "lighting"). Omit to list all samples.',
         },
       },
       required: [],
@@ -57,6 +57,32 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       openWorldHint: false,
       destructiveHint: false,
       title: "List code samples",
+    },
+  },
+  {
+    name: "get_api_surface",
+    description:
+      "Returns exact Android Kotlin signatures from the published SDK: Compose scopes, parameter names, defaults and imports. With a name, returns that declaration, or says that SceneView has none. Without filters, returns the compact reference.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: {
+          type: ["string", "null"],
+          description:
+            "Exact declaration name, e.g. ModelNode or rememberModelInstance. Returns all overloads.",
+        },
+        package: {
+          type: ["string", "null"],
+          description: "Exact Kotlin package, e.g. io.github.sceneview for SceneScope members.",
+        },
+      },
+      required: [],
+    },
+    annotations: {
+      readOnlyHint: true,
+      openWorldHint: false,
+      destructiveHint: false,
+      title: "Get Kotlin API signatures",
     },
   },
   {
@@ -84,7 +110,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "validate_code",
     description:
-      "Checks a Kotlin or Swift SceneView snippet for common mistakes. For Kotlin: symbol existence against the real public API (unknown imports, made-up node types, nonexistent loader methods — with did-you-mean suggestions), threading violations, wrong destroy order, missing null-checks, LightNode trailing-lambda bug, deprecated 2.x APIs. For Swift: missing @MainActor, async/await patterns, missing imports, RealityKit mistakes. Language is auto-detected. Always call this before presenting generated SceneView code to the user.",
+      "Checks a Kotlin or Swift SceneView snippet for common mistakes. For Kotlin: imports, nodes, loader methods and parameters that the published API does not have (with did-you-mean suggestions), required arguments left out, threading violations, wrong destroy order, missing null-checks, light settings in the trailing lambda of `LightNode`, deprecated 2.x and 3.x APIs. For Swift: missing @MainActor, async/await patterns, missing imports, RealityKit mistakes. Language is auto-detected. It is a pattern check, not a compiler, so it does not replace a build.",
     inputSchema: {
       type: "object",
       properties: {
@@ -106,7 +132,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_migration_guide",
     description:
-      "Returns the full SceneView 2.x → 3.0 migration guide. Use this when a user reports code that worked in 2.x but breaks in 3.0, or when helping someone upgrade.",
+      "Returns the guide for moving from Sceneform, SceneView 2.x or 3.x to 4.x: Gradle, renames, declared nodes, loading, lights, gestures, AR. For code written for an older version that no longer compiles.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -122,14 +148,14 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_node_reference",
     description:
-      "Returns the full API reference for a specific SceneView node type or composable — parameters, types, and a usage example — parsed directly from the official llms.txt. Use this when you need the exact signature or options for a node (e.g. ModelNode, LightNode, ARScene). If the requested type is not found, the response lists all available types.",
+      "Returns the API reference for a specific SceneView node type or composable — parameters, types, and a usage example — parsed directly from the official llms.txt. Covers nodes such as ModelNode, LightNode and ARSceneView. If the requested type is not found, the response lists all available types.",
     inputSchema: {
       type: "object",
       properties: {
         nodeType: {
           type: "string",
           description:
-            'The node type or composable name to look up, e.g. "ModelNode", "LightNode", "ARScene", "AnchorNode". Case-insensitive.',
+            'The node type or composable name to look up, e.g. "ModelNode", "LightNode", "ARSceneView", "AnchorNode". Case-insensitive.',
         },
       },
       required: ["nodeType"],
@@ -144,7 +170,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_platform_roadmap",
     description:
-      "Returns the SceneView multi-platform roadmap — current Android support status, planned iOS/KMP/web targets, and timeline. Use this when the user asks about cross-platform support, iOS, Kotlin Multiplatform, or future plans.",
+      "Returns the status of every SceneView platform and what comes next. Android and the KMP core are stable, web and desktop are alpha; the Apple, Flutter and React Native packages are end of life at 4.68.0. Covers cross-platform support, iOS, Kotlin Multiplatform and future plans.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -160,7 +186,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_best_practices",
     description:
-      "Returns SceneView performance and architecture best practices — memory management, model optimization, threading rules, Compose integration patterns, and common anti-patterns. Use this when the user asks about performance, optimization, best practices, or architecture.",
+      "Returns SceneView performance and architecture best practices — memory management, model optimization, threading rules, Compose integration patterns, and common anti-patterns.",
     inputSchema: {
       type: "object",
       properties: {
@@ -183,7 +209,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_ar_setup",
     description:
-      "Returns detailed AR setup instructions — AndroidManifest permissions and features, Gradle dependencies, ARCore session configuration options (depth, light estimation, instant placement, plane detection, image tracking, cloud anchors), and a complete working AR starter template. More detailed than `get_setup` for AR-specific configuration.",
+      "Returns detailed AR setup instructions — AndroidManifest permissions and features, Gradle dependencies, ARCore session configuration options (depth, light estimation, instant placement, plane detection, image tracking, cloud anchors), and a complete working AR starter template.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -199,7 +225,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_troubleshooting",
     description:
-      "Returns the SceneView troubleshooting guide — common crashes (SIGABRT, model not showing), build failures, AR issues (drift, overexposure, image detection), and performance problems. Use this when a user reports something not working, a crash, or unexpected behavior.",
+      "Returns the SceneView troubleshooting guide — common crashes (SIGABRT, model not showing), build failures, AR issues (drift, overexposure, image detection), and performance problems.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -215,7 +241,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_ios_setup",
     description:
-      "Returns the complete iOS setup guide for SceneViewSwift — SPM dependency, Package.swift example, minimum platform versions, Info.plist entries for AR (camera permission), and basic SwiftUI integration code. Use this when a user wants to set up SceneView for iOS, macOS, or visionOS.",
+      "Returns the complete iOS setup guide for SceneViewSwift — SPM dependency, Package.swift example, minimum platform versions, Info.plist entries for AR (camera permission), and basic SwiftUI integration code. Covers iOS, macOS and visionOS. The Apple package is end of life at 4.68.0.",
     inputSchema: {
       type: "object",
       properties: {
@@ -238,7 +264,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_web_setup",
     description:
-      "Returns the complete Web setup guide for SceneView Web — npm install, Kotlin/JS Gradle config, HTML canvas setup, and basic Filament.js integration code. SceneView Web uses the same Filament rendering engine as Android, compiled to WebAssembly. Use this when a user wants to set up SceneView for browsers.",
+      "Returns the complete Web setup guide for SceneView Web — a complete HTML page, the npm install with a bundler, what the `sceneview-web` package does and its limits (no AR). It is a JavaScript package over Filament.js, the rendering engine of SceneView Android compiled to WebAssembly.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -253,44 +279,35 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "render_3d_preview",
     description:
-      "Generates an interactive 3D preview link. Accepts a model URL, a SceneView code snippet, or both. Returns a URL to sceneview.dev/preview that renders the model in the browser with orbit controls, AR support, and sharing. For model URLs: embeds a model-viewer link directly. For code snippets: shows the 3D preview with the code in a companion panel. Use this when you want to show a 3D model to the user — paste the link in your response and they can click to see it live.",
+      "Returns a link to sceneview.dev/view, a web page that shows a 3D model from its URL: orbit, zoom, and AR on a phone. The page downloads the model from its own host. Use it to give the user a link to open or share. It shows a model, not code.",
     inputSchema: {
       type: "object",
       properties: {
         modelUrl: {
           type: "string",
           description:
-            "Public URL to a .glb or .gltf model file. Must be HTTPS and CORS-enabled. If omitted, a default model is used.",
+            "Public https URL to a .glb, .gltf or .3mf file. Its host must allow cross-origin requests (CORS), as GitHub raw links do.",
         },
-        codeSnippet: {
+        usdzUrl: {
           type: "string",
           description:
-            "SceneView code snippet (Kotlin or Swift) to display alongside the 3D preview in a companion panel. Useful when showing generated code together with a live preview.",
-        },
-        autoRotate: {
-          type: "boolean",
-          description: "Auto-rotate the model (default: true).",
-        },
-        ar: {
-          type: "boolean",
-          description: "Enable AR mode on supported devices (default: true).",
+            "Public https URL to a .usdz of the same model. AR on iPhone and iPad needs it.",
         },
         title: {
           type: "string",
-          description: "Custom title shown above the preview.",
+          description: "Heading of the answer. The page shows the name of the file.",
         },
       },
-      required: [],
+      required: ["modelUrl"],
     },
     outputSchema: {
       type: "object",
       properties: {
         previewUrl: { type: "string" },
         modelUrl: { type: "string" },
-        hasCode: { type: "boolean" },
         title: { type: "string" },
       },
-      required: ["previewUrl", "modelUrl", "hasCode", "title"],
+      required: ["previewUrl", "modelUrl", "title"],
       additionalProperties: false,
     },
     annotations: {
@@ -303,7 +320,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "create_3d_artifact",
     description:
-      'Generates a complete, self-contained HTML page with interactive 3D content that Claude can render as an artifact. Returns valid HTML using model-viewer (Google\'s web component for 3D). Use this when the user asks to "show", "preview", "visualize" 3D models, create 3D charts/dashboards, or view products in 360°. The HTML works standalone in any browser, supports AR on mobile, and includes orbit controls. Types: "model-viewer" for 3D model viewing, "chart-3d" for 3D data visualization (bar charts with perspective), "scene" for rich 3D scenes with lighting, "product-360" for product turntables with hotspot annotations.',
+      'Generates a complete HTML page with interactive 3D content: orbit by dragging, zoom, optional auto-rotation, no AR. Types: "geometry" draws cubes, spheres, cylinders, planes and lines; "chart-3d" draws 3D bars from data; "model-viewer", "scene" and "product-360" display a GLB model. "geometry" and "chart-3d" need no network, so they also work in a sandboxed artifact. The three model types download Filament.js and the model: use them for a page opened in a browser, because a sandboxed artifact blocks these downloads. To show a model in the conversation use `view_3d_model`; for a link with AR use `render_3d_preview`.',
     inputSchema: {
       type: "object",
       properties: {
@@ -311,7 +328,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
           type: "string",
           enum: ["model-viewer", "chart-3d", "scene", "product-360", "geometry"],
           description:
-            '"model-viewer": interactive 3D model viewer with orbit + AR. "chart-3d": 3D bar chart for data visualization. "scene": rich 3D scene with lighting. "product-360": product turntable with hotspot annotations. "geometry": procedural 3D shapes (cubes, spheres, cylinders, planes, lines) — Claude can DRAW in 3D! Use this when the user asks to draw, build, or visualize 3D shapes.',
+            '"model-viewer": one model with orbit controls. "chart-3d": 3D bar chart for data visualization. "scene": one model under stronger light. "product-360": product turntable with a title. "geometry": procedural 3D shapes (cubes, spheres, cylinders, planes, lines). Use this when the user asks to draw, build, or visualize 3D shapes.',
         },
         modelUrl: {
           type: "string",
@@ -343,14 +360,9 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
           type: "object",
           properties: {
             autoRotate: { type: "boolean", description: "Auto-rotate the model (default: true)" },
-            ar: { type: "boolean", description: "Enable AR on mobile devices (default: true)" },
             backgroundColor: {
               type: "string",
-              description: "Background color as hex (default: '#1a1a2e')",
-            },
-            cameraOrbit: {
-              type: "string",
-              description: "Camera orbit string (default: '0deg 75deg 105%')",
+              description: "Background color as hex (default: '#0d1117')",
             },
           },
           description: "Visual options for the 3D artifact.",
@@ -360,8 +372,16 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
           items: {
             type: "object",
             properties: {
-              position: { type: "string", description: 'Hotspot 3D position, e.g. "0.5 1.2 0.3"' },
-              normal: { type: "string", description: 'Hotspot surface normal, e.g. "0 1 0"' },
+              position: {
+                type: "string",
+                description:
+                  'Position in the model\'s own space, in meters: "x y z", e.g. "0.5 1.2 0.3"',
+              },
+              normal: {
+                type: "string",
+                description:
+                  'Direction out of the surface there, e.g. "0 1 0". The hotspot hides when it points away',
+              },
               label: { type: "string", description: "Hotspot label" },
               description: { type: "string", description: "Hotspot description" },
             },
@@ -439,7 +459,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_platform_setup",
     description:
-      "Returns the complete setup guide for any SceneView-supported platform: Android, iOS, Web, Flutter, React Native, Desktop, or Android TV. Includes dependencies, manifest/permissions, minimum SDK, and a working starter template. Replaces `get_setup`, `get_ios_setup`, and `get_web_setup` with a single unified tool. Use this when a user wants to set up SceneView on any platform.",
+      "Returns the complete setup guide for one platform: Android, Android TV, Web and Desktop, plus iOS, Flutter and React Native, whose packages are end of life at 4.68.0. Includes dependencies, manifest/permissions, minimum SDK, and a working starter template.",
     inputSchema: {
       type: "object",
       properties: {
@@ -467,14 +487,13 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "migrate_code",
     description:
-      "Automatically migrates SceneView 2.x Kotlin code to 3.x. Applies known renames (SceneView→Scene, ArSceneView→ARScene), replaces deprecated APIs (loadModelAsync→rememberModelInstance, Engine.create→rememberEngine), fixes LightNode trailing-lambda bug, removes Sceneform imports, and more. Returns the migrated code with a detailed changelog. Use this when a user has 2.x code that needs updating, or when you detect 2.x patterns in their code.",
+      "Rewrites Kotlin code written for Sceneform, SceneView 2.x or 3.x to 4.x. Applies the renames (`Scene` → `SceneView`, `ARScene` and `ArSceneView` → `ARSceneView`), moves the models of a `childNodes` list into the block, replaces old calls (`loadModelAsync` → `rememberModelInstance`, `Engine.create` → `rememberEngine`), moves light settings out of the trailing lambda of `LightNode`, and replaces Sceneform imports. What it cannot translate becomes a block comment. Returns the code with a detailed changelog.",
     inputSchema: {
       type: "object",
       properties: {
         code: {
           type: "string",
-          description:
-            "The SceneView 2.x Kotlin code to migrate. Can be a snippet, a function, or a full file.",
+          description: "The Kotlin code to migrate. Can be a snippet, a function, or a full file.",
         },
       },
       required: ["code"],
@@ -489,7 +508,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "debug_issue",
     description:
-      'Returns a targeted debugging guide for a specific SceneView issue. Categories: "model-not-showing" (invisible models), "ar-not-working" (AR camera/planes), "crash" (SIGABRT/native), "performance" (low FPS/memory), "build-error" (Gradle/dependency), "black-screen" (no rendering), "lighting" (dark/bright/shadows), "gestures" (touch/drag), "ios" (Swift/RealityKit). You can provide a category directly, or describe the problem and it will be auto-detected. Use this when a user reports something not working.',
+      'Returns a targeted debugging guide for a specific SceneView issue. Categories: "model-not-showing" (invisible models), "ar-not-working" (AR camera/planes), "crash" (SIGABRT/native), "performance" (low FPS/memory), "build-error" (Gradle/dependency), "black-screen" (no rendering), "lighting" (dark/bright/shadows), "gestures" (touch/drag), "ios" (Swift/RealityKit). Takes a category, or a description of the problem from which the category is detected.',
     inputSchema: {
       type: "object",
       properties: {
@@ -516,7 +535,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "generate_scene",
     description:
-      'Generates a complete, compilable SceneView{} or ARSceneView{} Kotlin composable from a natural language description. Parses 40+ object types (furniture, vehicles, animals, food, buildings, nature), quantities ("two chairs", "3 spheres"), environment (indoor/outdoor/dark), and mode (3D or AR). Returns working Kotlin code with proper engine setup, model loading, lighting, and ground plane. Use this when a user says "build me a scene with..." or describes a 3D scene they want to create.',
+      'Generates a complete Kotlin screen from a natural language description: `SceneView { }` in 3D, `AutoPlacementScene { }` in AR. Parses 40+ object types (furniture, vehicles, animals, food, buildings, nature), quantities ("two chairs", "3 spheres"), outdoor or dark light, and mode (3D or AR). Shapes are drawn as they are; other objects load a .glb file that you add to the project. Use this when a user says "build me a scene with..." or describes a 3D scene they want to create.',
     inputSchema: {
       type: "object",
       properties: {
@@ -538,7 +557,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "list_platforms",
     description:
-      "Returns all platforms supported by SceneView with their renderer, framework, status, and version. Use this to answer questions about what platforms SceneView supports, or to show cross-platform capabilities.",
+      "Returns all platforms supported by SceneView with their renderer, framework, status, and version.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -586,7 +605,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_animation_guide",
     description:
-      "Returns a comprehensive guide for animating 3D models in SceneView — playing embedded glTF animations, Spring physics animations (KMP core), Compose property animations (animateFloatAsState, InfiniteTransition), SmoothTransform for smooth following, and AR animated models. Includes compilable Kotlin code samples. Use this when a user asks about animation, motion, springs, smooth movement, or how to play model animations.",
+      "Returns a guide for animating 3D models in SceneView — playing the animations stored in a glTF model, animating a node with Compose (spring, animateFloatAsState, InfiniteTransition), following a moving target, and AR animated models. Includes Kotlin code compiled against the current release.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -602,7 +621,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_gesture_guide",
     description:
-      "Returns a comprehensive guide for adding gestures to 3D objects in SceneView — isEditable for one-line pinch-to-scale/drag-to-rotate/tap-to-select, custom onTouchEvent handlers, AR tap-to-place, drag-to-rotate with sensitivity, pinch-to-scale with limits, multi-model selection, and HitResultNode surface cursor. Includes compilable Kotlin code samples. Use this when a user asks about touch, gestures, interaction, drag, pinch, tap, or editing 3D objects.",
+      "Returns a guide for gestures on 3D objects in SceneView — `isEditable` for pinch to scale and two-finger twist to rotate, with optional one-finger drag, taps and selection, automatic placement in AR, raw `onTouchEvent`, and the HitResultNode surface cursor. Includes Kotlin code compiled against the current release.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -618,7 +637,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_performance_tips",
     description:
-      "Returns a comprehensive performance optimization guide for SceneView — polygon budgets per device tier, LOD, texture compression (KTX2/Basis Universal), mesh compression (Draco/Meshopt), engine reuse, per-frame allocation avoidance, frustum culling, instancing, lighting optimization, post-processing costs, and profiling with Systrace and Android GPU Inspector. Includes code samples and CLI commands. Use this when a user asks about performance, optimization, FPS, memory, profiling, or slow rendering.",
+      "Returns a performance guide for SceneView — polygon budgets per device tier, LOD, texture compression (KTX2/Basis Universal), mesh compression (Draco/Meshopt), drawing on demand, limiting concurrent model loads, frustum culling, several copies of one model, lights, post-processing costs, and profiling with Perfetto and Android GPU Inspector. Includes code samples and CLI commands. Covers FPS, memory and slow rendering.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -634,7 +653,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_material_guide",
     description:
-      "Returns a comprehensive guide for PBR materials in SceneView — baseColor, metallic, roughness, reflectance, emissive, clearCoat, normal maps. Includes recipes for common materials (glass, chrome, gold, rubber, car paint), code samples for modifying materials on ModelNode, texture setup, and environment lighting requirements. Use this when a user asks about materials, textures, colors, shaders, appearance, or why their model looks wrong (flat, dark, too shiny).",
+      "Returns a guide for PBR materials in SceneView — color, metallic, roughness and reflectance of a shape, recipes (chrome, gold, rubber, tinted glass), recoloring a model loaded from glTF, whose parameters have other names, and the environment lighting that metals need. Covers textures, colors, and models that look flat, dark or too shiny.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -650,7 +669,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_collision_guide",
     description:
-      "Returns a comprehensive guide for collision detection, hit testing, and physics in SceneView — node tapping (onSingleTapConfirmed), AR tap-to-place (frame.hitTest on a confirmed tap), ray-box/ray-sphere intersection (KMP core), bounding boxes, and basic rigid body physics. Use this when a user asks about tapping 3D objects, collision detection, physics simulation, ray casting, or hit testing.",
+      "Returns a guide for hit testing and physics in SceneView — node tapping (onSingleTapConfirmed), AR tap-to-place (frame.hitTest on a confirmed tap), hit testing nodes from your own code (CollisionSystem), PhysicsNode (gravity and a bouncing floor), and bounding boxes. Covers collision detection and ray casting.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -666,7 +685,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_model_optimization_guide",
     description:
-      "Returns a complete guide for optimizing 3D models for SceneView — polygon budgets per device tier, file size targets, Draco/Meshopt mesh compression, KTX2 texture compression, the recommended optimization pipeline (gltf-transform CLI), texture sizing rules, LOD strategies, and quick wins. Use this when a user asks about model optimization, file size, load times, polygon count, texture compression, or preparing models for mobile.",
+      "Returns a complete guide for optimizing 3D models for SceneView — polygon budgets per device tier, file size targets, Draco/Meshopt mesh compression, KTX2 texture compression, the recommended optimization pipeline (gltf-transform CLI), texture sizing rules, LOD strategies, and quick wins. Covers load times and preparing models for mobile.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -682,7 +701,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_web_rendering_guide",
     description:
-      "Returns a comprehensive guide for SceneView Web (Filament.js WASM) — architecture, quick start (sceneview.js npm or Kotlin/JS), IBL environment lighting (critical for PBR quality), rendering quality settings (SSAO, bloom, TAA), camera exposure tuning, Filament.js vs model-viewer comparison, and web performance tips. Use this when a user asks about web 3D rendering, Filament.js, browser viewing, WebGL, or wants to display 3D models in a web page.",
+      "Returns a comprehensive guide for SceneView Web (Filament.js WASM) — quick start (the `sceneview-web` npm package, in JavaScript), the viewer and its nodes, picking, IBL environment lighting (critical for PBR quality), what is fixed (SSAO, bloom, TAA, exposure), a comparison with model-viewer, and web performance tips. Covers WebGL and 3D models in a web page.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -850,7 +869,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "analyze_project",
     description:
-      "Scans a local SceneView project on the user's machine and returns a structured analysis: detected project type (Android, iOS, Web), extracted SceneView dependency version, whether it is outdated vs the latest known release, and any known anti-patterns found by reading source files (threading violations, LightNode trailing-lambda bug, deprecated 2.x APIs, Sceneform imports). Safe: scans at most 30 source files and 500 KB total, never writes to disk. Use this when a user asks 'is my project up to date?', 'what's wrong with my SceneView code?', or when you want a fast sanity check of a project before generating code for it.",
+      "Scans a local SceneView or Sceneform project for its platform, SceneView version, available updates and known anti-patterns. Reads build scripts and version catalogs. Says which SceneView, Sceneform and Android Gradle Plugin versions break Google Play's 16 KB page rule, with the free upgrade when there is one. Estimates migration size to SceneView 4.x from legacy Gradle dependencies, Sceneform imports, deprecated 2.x APIs and .sfa/.sfb assets. Reads up to 30 files and 500 KB locally. Never writes to disk or uploads project data.",
     inputSchema: {
       type: "object",
       properties: {
@@ -916,7 +935,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "show_in_space",
     description:
-      "Use when the user wants to see an object of given size in their room at real scale: furniture, a box, a parcel or a TV. Returns one link opening the Spatial answer in the SceneView Android app; without the app, the web page shows the size and offers the app. Represents the object's bounding box using the sizes the user said (dimensionSource: user) or the assistant estimated (estimated). No fit detection and no accuracy claim. Dimensions are width, height, depth in centimetres.",
+      "Shows the size of an object, such as furniture, a box, a parcel or a TV, as a box next to a person, with a link to see it at real scale in the room. The link opens the SceneView Android app; without the app, a web page shows the size. The box is the object's bounding box, from sizes given by the user or estimated (dimensionSource). It does not check whether the object fits. Dimensions are width, height, depth in centimetres.",
     inputSchema: {
       type: "object",
       properties: {
@@ -956,7 +975,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
           enum: ["user", "estimated"],
           default: "user",
           description:
-            '"user" when the user gave the sizes, "estimated" when you estimated them (say so in your answer).',
+            '"user" when the user gave the sizes, "estimated" otherwise. The preview labels estimated sizes.',
         },
       },
       required: ["widthCm", "heightCm", "depthCm", "label"],
@@ -990,14 +1009,14 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "view_3d_model",
     description:
-      "Render an interactive 3D model viewer inline in the conversation. Pass a public GLB / GLTF / 3MF URL and the assistant will display it in a SceneView-branded widget with orbit controls, auto-rotate, and AR mode (where supported). Use this when the user asks to PREVIEW a 3D model, asks 'what does X look like in 3D?', after `search_models` to render the chosen result, or to show a `.3mf` you just produced for 3D printing — the widget converts 3MF to glTF in the browser, so a printable model is previewable without any download.",
+      "Shows an interactive 3D model in the conversation, from a public GLB, glTF or 3MF URL: orbit, zoom, auto-rotate, and a link to view it in AR on a phone. A 3MF file, the format of 3D printing, is converted to glTF in the browser, so a printable model can be previewed without a download.",
     inputSchema: {
       type: "object",
       properties: {
         modelUrl: {
           type: "string",
           description:
-            "Public HTTPS URL to a .glb, .gltf or .3mf 3D model file (`model/gltf-binary`, `model/gltf+json`, `model/3mf`). Must be CORS-enabled. Works with assets from sceneview.dev, model-viewer-textured CDN, Sketchfab download URLs, or any CORS-friendly host. A 3MF — what a 3D-print flow or a slicer produces — is converted to glTF inside the widget, in real-world units.",
+            "Public HTTPS URL to a .glb, .gltf or .3mf 3D model file (`model/gltf-binary`, `model/gltf+json`, `model/3mf`). Must be CORS-enabled. Works with assets from sceneview.dev, model-viewer-textured CDN, Sketchfab download URLs, and the 3D media of a Shopify product (`cdn.shopify.com/3d/models/…`, found as the `model` media in the product page's public `.js` JSON). A 3MF — what a 3D-print flow or a slicer produces — is converted to glTF inside the widget, in real-world units.",
         },
         title: {
           type: "string",

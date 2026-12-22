@@ -3,8 +3,12 @@ package io.github.sceneview.demo.ar
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.provider.MediaStore
+import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -20,6 +24,7 @@ import io.github.sceneview.ar.replay.ScreenRect
 import io.github.sceneview.ar.replay.evaluateReplay
 import io.github.sceneview.demo.ALL_DEMOS
 import io.github.sceneview.demo.DemoSettings
+import io.github.sceneview.demo.ReplayCameraProbe
 import io.github.sceneview.demo.demoPackage
 import io.github.sceneview.demo.demos.internal.RerunCapturePack
 import io.github.sceneview.demo.demos.internal.RerunReplayAssets
@@ -27,6 +32,7 @@ import io.github.sceneview.demo.demos.internal.RerunSessionSource
 import io.github.sceneview.demo.demos.internal.RerunSessionStore
 import io.github.sceneview.demo.isArDemo
 import io.github.sceneview.demo.mainActivityComponent
+import io.github.sceneview.node.ModelNode
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
@@ -56,6 +62,9 @@ import java.util.regex.Pattern
  * ## What is checked, per demo ([checksFor])
  *
  * - [ARReplayCheck.REPLAYED]: the recording advanced at least five frames (session demos);
+ * - `BACKGROUND_TEXTURE`: after fresh camera frames reach the scene, the background has visible
+ *   texture outside the model bounds and bars. If it never does, `NO_CAMERA_IMAGE` fails the
+ *   attempt and brightness and screenshots are omitted.
  * - [ARReplayCheck.SCENE_BRIGHTNESS]: the middle of the screen is not dark (session demos) — the
  *   "dark render" defect;
  * - [ARReplayCheck.PLANE]: a plane tracked within N frames (plane and placement demos);
@@ -63,10 +72,16 @@ import java.util.regex.Pattern
  * - [ARReplayCheck.MODEL_COVERAGE]: the visible models' projected bounds cover a sane share of
  *   the screen — neither nothing (hidden, culled, off screen) nor everything (the camera inside
  *   a model scaled far too large: the "giant invisible model" defect);
- * - [ARReplayCheck.MODEL_BRIGHTNESS]: the screen area the models cover is not dark.
+ * - `MODEL_DRAWN`: on a held camera image, hiding the model changes the picture inside the
+ *   model's bounds, and those pixels are not black. Reported but not graded when no frame must
+ *   show the model: it stays off screen, or ARCore's own depth puts the room in front of it in
+ *   an occlusion demo ([ReplayModelSight.excuse]).
+ * - `OVERLAY_PAUSE` (#4493): an additional AR Image replay counts black surface samples under
+ *   ten translucent activities and for three seconds after each return. AR Fog now routes to
+ *   Lighting. AR Image has no plane overlay and shows no model without its reference marker.
  *
- * The arithmetic lives in `arsceneview` (`io.github.sceneview.ar.replay`), unit-tested on the JVM
- * and reusable by any app that provides the same probe.
+ * The SDK provides the spatial and brightness metrics. The harness's background texture
+ * calculation also runs on the JVM.
  *
  * ## Recordings: the real corpus, or the bundled clip
  *
@@ -79,6 +94,7 @@ import java.util.regex.Pattern
  *
  * - `-e ar_shard_index <i> -e ar_shard_count <n>`: run one shard of the sweep (#2643);
  * - `-e ar_demos id1,id2`: replay only these demo launch ids;
+ * - `-e ar_overlay_pause true`: also run the long clip staged by ar-replay-qa.sh on the AR Image shard;
  * - `-e ar_hide_models true`: hide every model — the deliberate failure that must make
  *   [ARReplayCheck.MODEL_COVERAGE] fail on the placement demos;
  * - `-e ar_corpus_dir <dir>`: where to look for real clips.
@@ -86,10 +102,10 @@ import java.util.regex.Pattern
  * ## Verdicts (`ar-qa-summary.json`, `Download/SceneView/`)
  *
  * - `replayed`: frames advanced and every check of the demo passed;
- * - `flaky-retried`: one tracking-only failure followed by a successful fresh replay; both attempts kept;
- * - `failed`: at least five frames advanced, but a check or the entry transition failed;
- * - `skipped`: fewer than five frames advanced. ARCore dataset playback does not run on every emulator
- *   (#1645, #2620), so this is reported as an environment limitation, never as a pass;
+ * - `flaky-retried`: one tracking-only failure followed by a successful fresh replay; both attempts kept
+ *   (also written by `ar-replay-qa.sh` after a stall inside ARCore's native pause, see [ReplayMainThreadWatch]);
+ * - `failed`: a check or entry transition failed, including a session that never showed a camera image;
+ * - `skipped`: the entry transition failed before a replay could advance five frames;
  * - `alive`: the phone-only reference poses (`ar-xr`, [NO_SESSION_ON_ENTRY]) open no AR session;
  *   the demo survived the launch;
  * - `crashed`: the process died.
@@ -136,7 +152,7 @@ class ARReplayHarnessTest {
 
     @Test
     fun everyArDemo_replaysRecordedSession_andPassesItsChecks() {
-        val recordings = resolveRecordings()
+        val recordings = resolveRecordings().toMutableList()
         assumeTrue(
             "No ARCore recording: no clip in $corpusDir and the bundled $BUNDLED_RECORDING is " +
                 "not in the APK assets. It ships in the `debug` sourceSet " +
@@ -154,6 +170,20 @@ class ARReplayHarnessTest {
         val items = recordings.flatMap { rec -> launchIds.map { ReplayItem(it, rec) } }
             // Round-robin over (recording, demo), so heavy demos spread across shards.
             .filterIndexed { idx, _ -> idx % shardCount == shardIndex }
+            .toMutableList()
+        if (InstrumentationRegistry.getArguments().getString("ar_overlay_pause").toBoolean() &&
+            items.any { it.demoId == "ar-image" }
+        ) {
+            val clip = File(context.getExternalFilesDir("ar-recordings"), "overlay.mp4")
+            val source = InstrumentationRegistry.getInstrumentation().uiAutomation
+                .executeShellCommand("cat /data/local/tmp/ar-overlay.mp4")
+            ParcelFileDescriptor.AutoCloseInputStream(source).use { input ->
+                clip.outputStream().use { output -> input.copyTo(output) }
+            }
+            val recording = Recording(clip.name, clip, deployed = true)
+            recordings += recording
+            items += ReplayItem("ar-image", recording, overlay = true)
+        }
         // Written into the summary before the sweep starts: if the process is severed
         // mid-shard, `ar-replay-qa.sh` can still mark the items never reached (#2643).
         val planned = items.map { it.key }
@@ -163,6 +193,11 @@ class ARReplayHarnessTest {
         // down with it, and the partial summary (with `inProgress`) is all that is left
         // to name the culprit (#2620).
         val results = ArrayList<DemoResult>(items.size)
+        val mainThreadWatch = Looper.getMainLooper().let { looper ->
+            // Asynchronous: a message held back by a pending layout is not a blocked thread.
+            val handler = Handler.createAsync(looper)
+            ReplayMainThreadWatch(looper.thread, { handler.post(it) }, { Log.w(ReplayMainThreadWatch.TAG, it) })
+        }.start()
         try {
             for (item in items) {
                 writeSummary(results, inProgress = item.key, plannedDemos = planned, recordings)
@@ -190,6 +225,7 @@ class ARReplayHarnessTest {
                 device.pressHome()
             }
         } finally {
+            mainThreadWatch.close()
             recordings.filter { it.deployed }.forEach { it.file.delete() }
         }
 
@@ -242,7 +278,8 @@ class ARReplayHarnessTest {
     private fun replayLaunchedDemo(item: ReplayItem): DemoResult {
         val previousProbe = DemoSettings.arReplayProbe
         launchDemo(item.demoId, item.recording.file.absolutePath)
-        val probe = awaitNewProbe(previousProbe)
+        val cameraProbe = awaitNewProbe(previousProbe)
+        val probe = cameraProbe?.replay
         // Taking the intent installs a probe before the Compose scene is mounted. Confirm
         // that this package is actually in front before spending its observation budget.
         val foreground = device.wait(Until.hasObject(By.pkg(demoPackage)), PROBE_WAIT_MILLIS)
@@ -250,51 +287,114 @@ class ARReplayHarnessTest {
             if (probe == null) REASON_NO_PROBE else tapEntryUntilGone(pattern)
         }
         val checks = checksFor(item.demoId)
+        val requiresCamera = item.demoId !in NO_SESSION_ON_ENTRY
+        // The recording moves on: freeze it as soon as it must show the placed model, take the
+        // two pictures, and let it go on.
+        val provesModel = ARReplayCheck.MODEL_COVERAGE in checks && !hideModels && entryFailure == null
+        var drawn: ReplayModelDrawn? = null
+        if (provesModel && cameraProbe != null) onMain {
+            cameraProbe.holdAfterFrames = if (item.demoId in OCCLUSION_DEMOS) SETTLED_DEPTH_FRAMES else 2
+            cameraProbe.holdWhen = { sight ->
+                cameraProbe.replay.observe().trackedAnchors > 0 &&
+                    sight.excuse(item.demoId in OCCLUSION_DEMOS) == null
+            }
+        }
 
         // Poll until the demo shows what it is graded on, or the window closes.
         val start = SystemClock.uptimeMillis()
         var observation = probe?.observe() ?: ARReplayObservation(frames = 0)
+        var shot: ReplayScreenshot? = null
+        var backgroundStdDev: Float? = null
+        var nextScreenshotMillis = 0L
         var observationEnd: String
         while (true) {
+            if (drawn == null && cameraProbe?.held == true) drawn = proveModelDrawn(item, cameraProbe)
             val elapsed = SystemClock.uptimeMillis() - start
-            val end = if (item.demoId in NO_SESSION_ON_ENTRY && elapsed >= NO_SESSION_WINDOW_MILLIS) {
+            val end = if (!requiresCamera && elapsed >= NO_SESSION_WINDOW_MILLIS) {
                 "no-session"
             } else ReplayHarnessPolicy.observationEnd(elapsed, observation, checks)
-            if (end != null || entryFailure != null || !isDemoProcessAlive()) {
+            if (entryFailure != null || !isDemoProcessAlive()) {
                 observationEnd = end ?: "entry-or-process-failure"
                 break
             }
+            if (end != null) {
+                if (!requiresCamera) {
+                    observationEnd = end
+                    shot = takeScreenshot()
+                    break
+                }
+                val timedOut = elapsed >= ReplayHarnessPolicy.MAX_WINDOW_MILLIS
+                if ((elapsed >= nextScreenshotMillis || timedOut) &&
+                    (cameraProbe?.freshFrames ?: 0) >= MIN_FRESH_CAMERA_FRAMES
+                ) {
+                    nextScreenshotMillis = elapsed + SCREENSHOT_POLL_MILLIS
+                    val candidate = takeScreenshot()
+                    if (candidate != null) {
+                        backgroundStdDev = ReplayBackgroundTexture.measure(
+                            candidate.pixels, candidate.width, candidate.height, observation.coverage?.rect,
+                        )
+                        // The probe runs before GPU submission. The composited background also
+                        // has to show texture, so an advancing session under the cover cannot pass.
+                        if (ReplayBackgroundTexture.passes(backgroundStdDev)) {
+                            observationEnd = end
+                            shot = candidate
+                            break
+                        }
+                        candidate.bitmap.recycle()
+                    }
+                }
+                if (timedOut) {
+                    observationEnd = "wall-timeout"
+                    break
+                }
+            }
             SystemClock.sleep(POLL_MILLIS)
-            observation = probe?.observe() ?: observation
+            observation = probe?.observe()?.let { ReplayHarnessPolicy.withLastSeenModel(it, observation) } ?: observation
         }
 
         if (!isDemoProcessAlive()) {
+            shot?.bitmap?.recycle()
             return DemoResult(item, VERDICT_CRASHED, observation, emptyList(), "process died")
         }
-        // Brightness needs the screen's own pixels.
-        val shot = takeScreenshot()
+        // Grade the very image that proved the camera background was visible.
         if (shot != null) {
+            lastShot = shot.bitmap
             val (pixels, w, h) = shot
-            val modelRect = observation.coverage?.rect
             observation = observation.copy(
                 sceneLuminance = ARReplayMetrics.meanLuminance(pixels, w, h, ScreenRect.CENTRE, stride = 2),
-                modelLuminance = modelRect?.let { ARReplayMetrics.meanLuminance(pixels, w, h, it) },
             )
         }
-        val results = evaluateReplay(observation, checks)
+        val results = evaluateReplay(observation, if (shot == null) checks - ARReplayCheck.SCENE_BRIGHTNESS else checks)
+        val cameraGrade = if (requiresCamera && entryFailure == null) {
+            CameraGrade(cameraProbe?.freshFrames ?: 0, backgroundStdDev, shot != null)
+        } else {
+            null
+        }
         val verdict = when {
+            cameraGrade?.passed == false -> VERDICT_FAILED
             observation.frames >= MIN_REPLAYED_FRAMES ->
                 if (entryFailure == null && results.all { it.passed }) VERDICT_REPLAYED else VERDICT_FAILED
-            item.demoId in NO_SESSION_ON_ENTRY -> VERDICT_ALIVE
+            !requiresCamera -> VERDICT_ALIVE
             else -> VERDICT_SKIPPED
         }
-        val reason = if (entryFailure != null) entryFailure else when (verdict) {
-            VERDICT_SKIPPED -> if (probe == null) REASON_NO_PROBE else REASON_NO_FRAMES
-            VERDICT_ALIVE -> REASON_NO_SESSION
+        val reason = when {
+            entryFailure != null -> entryFailure
+            cameraGrade?.passed == false ->
+                "NO_CAMERA_IMAGE: no textured camera background within the observation window"
+            verdict == VERDICT_SKIPPED -> if (probe == null) REASON_NO_PROBE else REASON_NO_FRAMES
+            verdict == VERDICT_ALIVE -> REASON_NO_SESSION
             else -> null
         }
         val observationMillis = SystemClock.uptimeMillis() - start
-        val final = if (finalHoldMillis > 0 && verdict != VERDICT_SKIPPED) {
+        // Start while playback is live. Keep the ordinary demo's final hold and captures intact.
+        val overlay = if (item.overlay && verdict == VERDICT_REPLAYED && cameraProbe != null) {
+            ReplayOverlayCheck(cameraProbe).run()
+        } else null
+        if (drawn == null && verdict == VERDICT_REPLAYED && provesModel && cameraProbe != null) {
+            drawn = proveModelDrawn(item, cameraProbe)
+        }
+        onMain { cameraProbe?.holdWhen = null }
+        val final = if (!item.overlay && finalHoldMillis > 0 && shot != null && verdict != VERDICT_SKIPPED) {
             captureFinalImage(item.key, item.captureKey, probe)
         } else {
             null
@@ -305,11 +405,21 @@ class ARReplayHarnessTest {
         val runtimeFailure = ReplayHarnessPolicy.hasRuntimeFailure(log)
         // A crash during the final hold is still a crash, never a tracking-only retry.
         return DemoResult(
-            item, if (isDemoProcessAlive()) verdict else VERDICT_CRASHED,
-            observation, results, reason, final,
+            item, when {
+                !isDemoProcessAlive() -> VERDICT_CRASHED
+                overlay?.failure != null || drawn?.failed == true -> VERDICT_FAILED
+                else -> verdict
+            },
+            observation, results,
+            overlay?.failure ?: drawn?.takeIf { it.failed }?.let { "MODEL_DRAWN: ${it.measured}" } ?: reason,
+            final,
+            overlay = overlay,
+            drawn = drawn,
             observationEnd = observationEnd,
             observationMillis = observationMillis,
             runtimeFailure = runtimeFailure,
+            cameraGrade = cameraGrade,
+            hasCapture = shot != null,
         )
     }
 
@@ -359,16 +469,78 @@ class ARReplayHarnessTest {
     }
 
     /**
+     * On the held camera image, compares the screen with the model and without it, then lets the
+     * recording go on. Waits for the image when no frame had to show the model so far.
+     */
+    private fun proveModelDrawn(item: ReplayItem, probe: ReplayCameraProbe): ReplayModelDrawn {
+        try {
+            val deadline = SystemClock.uptimeMillis() + MODEL_IN_SIGHT_WAIT_MILLIS
+            while (!probe.held) {
+                if (SystemClock.uptimeMillis() >= deadline || !isDemoProcessAlive()) {
+                    val sight = probe.modelSight ?: return ReplayModelDrawn.ungraded("no tracked model")
+                    val excuse = sight.excuse(item.demoId in OCCLUSION_DEMOS)
+                    return ReplayModelDrawn.ungraded(excuse ?: "the model was in sight too briefly", sight)
+                }
+                SystemClock.sleep(POLL_MILLIS)
+            }
+            val sight = probe.modelSight
+            val model = sight?.model ?: return ReplayModelDrawn.ungraded("no tracked model")
+            val heldFrames = probe.freshFrames
+            val without = pictureOnceDrawn(model, visible = false)
+            val with = pictureOnceDrawn(model, visible = true)
+            if (with == null || without == null) return ReplayModelDrawn.ungraded("no screenshot", sight)
+            val drawn = if (probe.freshFrames != heldFrames) null else {
+                ReplayModelDrawn.grade(sight, with.pixels, without.pixels, with.width, with.height)
+            }
+            saveScreenshot("${item.captureKey}-with-model", with.bitmap)
+            saveScreenshot("${item.captureKey}-without-model", without.bitmap)
+            return drawn ?: ReplayModelDrawn.ungraded("the camera image moved between the pictures", sight)
+        } finally {
+            // At once: ARCore loses the placement of a session left without updates for long.
+            onMain { probe.holdWhen = null }
+        }
+    }
+
+    /**
+     * The screen once [model] is [visible]. Compiling the model's shaders stalls Filament's
+     * render thread for seconds on the CI emulator, and the screen then shows older frames: wait
+     * for the queue, let the AR loop submit the changed scene, and wait for that frame too.
+     */
+    private fun pictureOnceDrawn(model: ModelNode, visible: Boolean): ReplayScreenshot? {
+        onMain { if (!model.isDestroyed && !model.isModelDestroyed) model.isVisible = visible }
+        repeat(2) {
+            if (!awaitRenderer(model)) return null
+            SystemClock.sleep(HELD_SETTLE_MILLIS)
+        }
+        return takeScreenshot()
+    }
+
+    /** In short waits: one long one on the main thread is an ANR (#3799). */
+    private fun awaitRenderer(model: ModelNode): Boolean {
+        val deadline = SystemClock.uptimeMillis() + RENDERER_WAIT_MILLIS
+        while (SystemClock.uptimeMillis() < deadline) {
+            var idle = false
+            onMain { idle = !model.isDestroyed && model.engine.flushAndWait(RENDERER_POLL_NANOS) }
+            if (idle) return true
+            SystemClock.sleep(POLL_MILLIS)
+        }
+        return false
+    }
+
+    private fun onMain(action: () -> Unit) =
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(action)
+
+    /**
      * The probe the new launch installed — the app's own marker that it took the intent — or
      * `null` if none arrived within [PROBE_WAIT_MILLIS] (release build, rejected path, process
      * gone). A cold start of the debug demo on a slow device can take well over 5 s, so the
      * wait returns as soon as the marker appears rather than after a fixed delay.
      */
-    private fun awaitNewProbe(previous: ARReplayProbe?): ARReplayProbe? {
+    private fun awaitNewProbe(previous: ARReplayProbe?): ReplayCameraProbe? {
         val deadline = SystemClock.uptimeMillis() + PROBE_WAIT_MILLIS
         while (SystemClock.uptimeMillis() < deadline) {
-            val current = DemoSettings.arReplayProbe
-            if (current != null && current !== previous) return current
+            val current = DemoSettings.arSessionProbe as? ReplayCameraProbe
+            if (current != null && current.replay !== previous) return current
             if (!isDemoProcessAlive()) return null
             SystemClock.sleep(POLL_MILLIS)
         }
@@ -378,19 +550,26 @@ class ARReplayHarnessTest {
     private fun isDemoProcessAlive(): Boolean =
         device.executeShellCommand("pidof $demoPackage").trim().isNotEmpty()
 
-    /** The screen, downscaled, as ARGB pixels — and saved for the reviewer. */
-    private fun takeScreenshot(): Triple<IntArray, Int, Int>? {
+    private data class ReplayScreenshot(
+        val pixels: IntArray,
+        val width: Int,
+        val height: Int,
+        val bitmap: Bitmap,
+    )
+
+    /** The downscaled screen. Only a screenshot used for grading is saved for the reviewer. */
+    private fun takeScreenshot(): ReplayScreenshot? {
         val full = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
             ?: return null
         val w = SHOT_WIDTH
         val h = (full.height.toFloat() / full.width * w).toInt().coerceAtLeast(1)
-        val small = Bitmap.createScaledBitmap(full, w, h, true)
-            .copy(Bitmap.Config.ARGB_8888, false)
+        val scaled = Bitmap.createScaledBitmap(full, w, h, true)
+        val small = scaled.copy(Bitmap.Config.ARGB_8888, false)
+        if (scaled !== full) scaled.recycle()
         full.recycle()
         val pixels = IntArray(w * h)
         small.getPixels(pixels, 0, w, 0, 0, w, h)
-        lastShot = small
-        return Triple(pixels, w, h)
+        return ReplayScreenshot(pixels, w, h, small)
     }
 
     private var lastShot: Bitmap? = null
@@ -399,7 +578,9 @@ class ARReplayHarnessTest {
 
     private data class Recording(val name: String, val file: File, val deployed: Boolean)
 
-    private data class ReplayItem(val demoId: String, val recording: Recording, val attempt: Int = 1) {
+    private data class ReplayItem(
+        val demoId: String, val recording: Recording, val attempt: Int = 1, val overlay: Boolean = false,
+    ) {
         val captureKey: String get() = "$key-attempt$attempt"
         /** The demo id for the bundled clip, `id@clip` for a corpus clip. */
         val key: String
@@ -459,6 +640,12 @@ class ARReplayHarnessTest {
 
     // ── Machine-readable summary ────────────────────────────────────────────
 
+    private data class CameraGrade(
+        val freshFrames: Int,
+        val backgroundStdDev: Float?,
+        val passed: Boolean,
+    )
+
     private data class DemoResult(
         val item: ReplayItem,
         val verdict: String,
@@ -471,6 +658,10 @@ class ARReplayHarnessTest {
         val observationMillis: Long = 0L,
         val attempts: List<DemoResult> = emptyList(),
         val runtimeFailure: Boolean = false,
+        val cameraGrade: CameraGrade? = null,
+        val overlay: ReplayOverlayCheck? = null,
+        val drawn: ReplayModelDrawn? = null,
+        val hasCapture: Boolean = false,
     ) {
         val key: String get() = item.key
     }
@@ -498,12 +689,29 @@ class ARReplayHarnessTest {
                 .put("coverage", o.coverage?.fraction?.toDouble() ?: JSONObject.NULL)
                 .put("cameraInsideModel", o.coverage?.cameraInside ?: false)
                 .put("sceneLuminance", o.sceneLuminance?.toDouble() ?: JSONObject.NULL)
-                .put("modelLuminance", o.modelLuminance?.toDouble() ?: JSONObject.NULL)
             val checks = JSONArray()
             r.checks.forEach { c ->
                 checks.put(
                     JSONObject().put("check", c.check.name).put("passed", c.passed)
                         .put("measured", c.measured).put("expected", c.expected),
+                )
+            }
+            r.cameraGrade?.let { camera ->
+                metrics.put("freshCameraFrames", camera.freshFrames)
+                    .put("backgroundLumaStdDev", camera.backgroundStdDev?.toDouble() ?: JSONObject.NULL)
+                if (!camera.passed) {
+                    checks.put(
+                        JSONObject().put("check", "NO_CAMERA_IMAGE").put("passed", false)
+                            .put("measured", "${camera.freshFrames} fresh frames, no textured camera background")
+                            .put("expected", "visible camera image within the observation window"),
+                    )
+                }
+                checks.put(
+                    JSONObject().put("check", "BACKGROUND_TEXTURE").put("passed", camera.passed)
+                        .put("measured", camera.backgroundStdDev?.let {
+                            String.format(java.util.Locale.ROOT, "luma stddev %.4f", it)
+                        } ?: "no background sample")
+                        .put("expected", ">= ${ReplayBackgroundTexture.MIN_LUMA_STD_DEV}"),
                 )
             }
             val obj = JSONObject()
@@ -516,10 +724,32 @@ class ARReplayHarnessTest {
                 .put("runtimeFailure", r.runtimeFailure)
                 .put("observationEnd", r.observationEnd ?: JSONObject.NULL)
                 .put("observationMillis", r.observationMillis)
-                .put("capture", "${r.item.captureKey}.png")
+                .put("capture", if (r.hasCapture) "${r.item.captureKey}.png" else JSONObject.NULL)
                 .put("metrics", metrics)
                 .put("checks", checks)
             if (r.reason != null) obj.put("reason", r.reason)
+            r.overlay?.let {
+                obj.put("overlayPause", it.json())
+                checks.put(
+                    JSONObject().put("check", "OVERLAY_PAUSE").put("passed", it.failure == null)
+                        .put("measured", it.measured).put("expected", it.expected),
+                )
+            }
+            r.drawn?.let {
+                val drawn = JSONObject().put("graded", it.graded).put("measured", it.measured)
+                it.sight?.let { sight ->
+                    drawn.put("modelNearMeters", sight.nearMeters.toDouble())
+                        .put("modelFarMeters", sight.farMeters.toDouble())
+                        .put("roomMeters", sight.medianRealMeters?.toDouble() ?: JSONObject.NULL)
+                        .put("clearShare", sight.clearShare.toDouble())
+                        .put("personSamples", sight.person.count { it })
+                }
+                obj.put("modelDrawn", drawn)
+                if (it.graded) checks.put(
+                    JSONObject().put("check", "MODEL_DRAWN").put("passed", !it.failed)
+                        .put("measured", it.measured).put("expected", ReplayModelDrawn.EXPECTED),
+                )
+            }
             r.final?.let { f ->
                 obj.put(
                     "final",
@@ -609,6 +839,8 @@ class ARReplayHarnessTest {
         const val DEFAULT_CORPUS_DIR = "/sdcard/Download/SceneView/ar-corpus"
 
         const val POLL_MILLIS = 250L
+        const val SCREENSHOT_POLL_MILLIS = 1_000L
+        const val MIN_FRESH_CAMERA_FRAMES = 3
         /** Preserve the original survival window for reference demos that open no session. */
         const val NO_SESSION_WINDOW_MILLIS = 25_000L
         /** Cap on waiting for the app to take the launch intent (see [awaitNewProbe]). */
@@ -632,8 +864,10 @@ class ARReplayHarnessTest {
 
         /**
          * Phone reference poses never open a camera or an AR session, so only survival is graded.
+         * Meshy Voyage opens in a dark orbit and reaches AR only after its warp, so its first
+         * screen is graded on survival too.
          */
-        val NO_SESSION_ON_ENTRY = setOf("ar-xr")
+        val NO_SESSION_ON_ENTRY = setOf("ar-xr", "meshy-voyage")
 
         /**
          * Demos that start AR from a chooser or preview: after the launch probe arrives, retry
@@ -651,14 +885,24 @@ class ARReplayHarnessTest {
         private val BASE = setOf(ARReplayCheck.REPLAYED, ARReplayCheck.SCENE_BRIGHTNESS)
         private val PLANES = BASE + ARReplayCheck.PLANE
         private val PLACEMENT = PLANES + setOf(
-            ARReplayCheck.ANCHOR, ARReplayCheck.MODEL_COVERAGE, ARReplayCheck.MODEL_BRIGHTNESS,
+            ARReplayCheck.ANCHOR, ARReplayCheck.MODEL_COVERAGE,
         )
 
+        /** The demos that hide their model behind real surfaces (and people). */
+        private val OCCLUSION_DEMOS = setOf("ar-depth-occlusion", "ar-people-occlusion")
+        /** `DepthOcclusionFilter` keeps an old depth for up to four images. */
+        private const val SETTLED_DEPTH_FRAMES = 5
+        /** With the 7 s of observation, longer than the 18 s recording. */
+        private const val MODEL_IN_SIGHT_WAIT_MILLIS = 20_000L
+        /** A tick of the AR loop on a loaded CI emulator. */
+        private const val HELD_SETTLE_MILLIS = 1_000L
+        private const val RENDERER_WAIT_MILLIS = 20_000L
+        private const val RENDERER_POLL_NANOS = 250_000_000L
+
         /**
-         * Placement demos (`FeaturePlacementScene` places the model on the first good plane, no
-         * tap needed) are graded on plane, anchor and model; plane demos on the plane; the rest
-         * on frames and brightness. Metrics are recorded for every demo either way, so a demo
-         * can be promoted here once its numbers are known.
+         * Grade plane detection independently of automatic placement. AutoPlacementScene
+         * can place on an estimated floor before ARCore detects a plane. Every demo records
+         * every metric, even when only a subset contributes to the verdict.
          */
         val CHECKS: Map<String, Set<ARReplayCheck>> = buildMap {
             listOf(

@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.R
+
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -60,7 +62,9 @@ internal data class RecordingDetails(
  * Reads [RecordingDetails] off the main thread and keeps them per file version, so scrolling
  * the gallery or coming back to it never decodes a frame twice.
  */
-internal class RecordingLibrary {
+internal class RecordingLibrary(
+    private val reader: ((File) -> RecordingDetails)? = null,
+) {
     private val cache = ConcurrentHashMap<String, RecordingDetails>()
 
     fun cached(file: File): RecordingDetails? = cache[keyOf(file)]
@@ -68,7 +72,7 @@ internal class RecordingLibrary {
     suspend fun details(file: File): RecordingDetails {
         val key = keyOf(file)
         cache[key]?.let { return it }
-        val details = withContext(Dispatchers.IO) { read(file) }
+        val details = reader?.invoke(file) ?: withContext(Dispatchers.IO) { read(file) }
         cache[key] = details
         return details
     }
@@ -225,17 +229,16 @@ internal fun shareRecording(context: Context, file: File): Boolean {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "video/mp4"
         putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_SUBJECT, "AR recording — SceneView")
+        putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.recording_share_subject))
         putExtra(
             Intent.EXTRA_TEXT,
-            "An AR recording made with SceneView. It plays in any video app, and replays " +
-                "in AR with ARSceneView(playbackDataset = file).",
+            context.getString(R.string.recording_share_description),
         )
         // The share sheet's preview reads the clip's URI: without it, the grant misses the sheet.
         clipData = ClipData.newRawUri(file.name, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(intent, "Share AR recording"))
+    context.startActivity(Intent.createChooser(intent, context.getString(R.string.recording_share_chooser)))
     return true
 }
 

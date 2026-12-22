@@ -169,7 +169,7 @@ test('Playground relight controls reference existing KTX1 cubemaps', () => {
     const presets = [...read(file).matchAll(/<button([^>]*data-ibl[^>]*)>([^<]*)</g)].map(m=>({...attrs(m[1]), label:m[2]}));
     assert.deepEqual(presets.map(p=>p['data-environment']), expected[file]);
     // One word each, so the four pills still share one row at 390 px.
-    assert.deepEqual(presets.map(p=>p.label), ['Neutral','Dark','Circuit','Light']);
+    assert.deepEqual(presets.map(p=>p.label), ['Neutral','Dark','Night','Light']);
     for (const preset of presets) {
       assert.equal(preset.type, 'button');
       assert.equal(preset['aria-pressed'], preset['data-environment']===expected[file][0] ? 'true' : 'false');

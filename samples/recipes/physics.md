@@ -2,50 +2,67 @@
 
 **Intent:** "Add gravity and bounce physics to objects in a scene"
 
+**Prompt:** "Build a Jetpack Compose 3D scene where tapping drops spheres that fall under gravity and bounce off a floor."
+
+**Demo:** `rolling-balls`
+
 ## Android (Kotlin + Jetpack Compose)
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
+import io.github.sceneview.node.SphereNode as SphereNodeImpl
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberMaterialLoader
+import io.github.sceneview.rememberOnGestureListener
+import kotlin.random.Random
+
+private data class BallSpec(val id: Int, val spawnPosition: Position)
+
 @Composable
 fun PhysicsScene() {
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
-    val material = remember(materialLoader) {
-        materialLoader.createColorInstance(Color.Gray, metallic = 0f, roughness = 0.4f)
+    val floorMaterial = remember(materialLoader) {
+        materialLoader.createColorInstance(Color.Gray, metallic = 0f, roughness = 0.6f)
     }
-    var balls by remember { mutableStateOf(listOf<BallState>()) }
+    val ballMaterial = remember(materialLoader) {
+        materialLoader.createColorInstance(Color(0xFFE53935), metallic = 0.1f, roughness = 0.35f)
+    }
+    var nextId by remember { mutableIntStateOf(0) }
+    var balls by remember { mutableStateOf(listOf<BallSpec>()) }
 
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
-        cameraManipulator = rememberCameraManipulator(),
+        materialLoader = materialLoader,
+        autoCenterContent = false, // keep the floor anchored at y = 0f
         onGestureListener = rememberOnGestureListener(
             onSingleTapConfirmed = { _, _ ->
-                balls = balls + BallState(
-                    position = Position(
-                        x = Random.nextFloat() * 2 - 1,
-                        y = 3f,
-                        z = Random.nextFloat() * 2 - 1
-                    )
-                )
-            }
-        )
+                val spawn = Position(Random.nextFloat() * 2f - 1f, 2.5f, Random.nextFloat() * 2f - 1f)
+                balls = balls + BallSpec(nextId++, spawn)
+            },
+        ),
     ) {
-        // Floor
-        CubeNode(
-            size = Size(5f, 0.1f, 5f),
-            materialInstance = material,
-            position = Position(y = -0.05f)
-        )
-        // Bouncing balls
+        CubeNode(size = Size(5f, 0.1f, 5f), materialInstance = floorMaterial, position = Position(y = -0.05f))
         balls.forEach { ball ->
-            val sphereNode = remember(engine) {
-                SphereNode(engine, radius = 0.15f, materialInstance = material)
+            key(ball.id) {
+                var sphereNode by remember { mutableStateOf<SphereNodeImpl?>(null) }
+                SphereNode(
+                    radius = 0.15f,
+                    materialInstance = ballMaterial,
+                    position = ball.spawnPosition,
+                    apply = { sphereNode = this },
+                )
+                sphereNode?.let { node ->
+                    PhysicsNode(node = node, restitution = 0.7f, floorY = 0f, radius = 0.15f)
+                }
             }
-            PhysicsNode(
-                node = sphereNode,
-                restitution = 0.7f,
-                linearVelocity = Position(0f, 0f, 0f)
-            )
         }
     }
 }

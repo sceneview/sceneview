@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
 # Run a command; rerun it only when it failed on an HTTP 429 from a Maven
-# repository, or when a Gradle plugin could not be resolved before any project
-# task ran, at most RETRY_429_ATTEMPTS runs in all.
+# repository, when a Gradle plugin could not be resolved before any project
+# task ran, or when Robolectric could not download its Android runtime, at most
+# RETRY_429_ATTEMPTS runs in all.
 #
 # The plugin case (#5584): twice on 2026-12-09, `org.jetbrains.kotlin.android`
 # 2.4.21 was "not found in any of the following sources" after Gradle's own
 # five network attempts, and a plain rerun minutes later passed. It fails while
 # configuring the build, before compilation or tests, so a rerun cannot hide a
 # red test. A real typo in a plugin version still fails after the last run.
+#
+# The Robolectric case: it downloads its instrumented Android jars itself, at
+# test time, and Gradle reports a failed download as a failed test class. It
+# cost the Flutter job of the 4.81.0 release on 2026-12-17. The run is repeated
+# only when EVERY failed test is such a download, so a red test stays red.
 #
 # Maven Central (repo.maven.apache.org, behind Cloudflare) rate-limits GitHub
 # runners. Gradle 9.9.2 counts 429 as transient, but its own retry did not
@@ -46,12 +52,32 @@ while :; do
   if grep -qE '^e: |Compilation error|FAILURE: Build completed with [0-9]+ failures' "$log"; then
     exit "$status"
   fi
-  if grep -q 'Received status code 429' "$log"; then
-    reason="HTTP 429 from a Maven repository"
+  if grep -qE ' > .* FAILED$' "$log"; then
+    # Failed tests. Each block must hold both Robolectric's fetcher and a
+    # network exception; one real failure anywhere, and the run is final.
+    if ! awk '
+      function check() { if (active && !(fetch && network)) bad = 1 }
+      / > .* FAILED$/ { check(); active = 1; fetch = 0; network = 0; next }
+      active && /java\.lang\.AssertionError at MavenArtifactFetcher\.java:[0-9]+/ { fetch = 1 }
+      active && /Caused by: (java\.io|java\.net|javax\.net\.ssl)\.[A-Za-z]+Exception at / { network = 1 }
+      END { check(); exit bad }
+    ' "$log"; then
+      exit "$status"
+    fi
+    reason="Robolectric could not download its Android runtime"
   elif grep -q 'could not resolve plugin artifact' "$log" &&
        [ "$(grep -E '^> Task :' "$log" | grep -cv '^> Task :buildSrc:')" = 0 ]; then
     # Plugin resolution failed while configuring: no project task has run.
     reason="a Gradle plugin could not be resolved"
+    # Gradle hides the marker request's HTTP status at lifecycle log level.
+    # Keep this flag on subsequent reruns too; "$@" preserves argument boundaries.
+    has_info=false
+    for argument in "$@"; do
+      if [ "$argument" = --info ]; then has_info=true; break; fi
+    done
+    if [ "$has_info" = false ]; then set -- "$@" --info; fi
+  elif grep -q 'Received status code 429' "$log"; then
+    reason="HTTP 429 from a Maven repository"
   else
     exit "$status"
   fi

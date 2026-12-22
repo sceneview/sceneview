@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en" data-brand="shopify"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://opencollective.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com; base-uri 'self'; object-src 'none'">
+<script src="/assets/analytics.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Why Shopify’s Native AR Drops Wall Art on the Floor (and How to Fix It) — SceneView</title>
+<meta name="description" content="Learn why Shopify's native View in your space button drops posters and framed art on the floor, how Android Scene Viewer breaks, and how to test your listing free.">
+<link rel="canonical" href="https://sceneview.dev/shopify/guides/shopify-native-ar-wall-art-floor-placement/">
+<meta property="og:title" content="Why Shopify’s Native AR Drops Wall Art on the Floor (and How to Fix It)">
+<meta property="og:description" content="Horizontal-plane defaults, per-size GLB limits, and Android Scene Viewer breaks explained for Shopify art and print stores.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SceneView">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://sceneview.dev/shopify/guides/shopify-native-ar-wall-art-floor-placement/">
+<meta property="og:image" content="https://sceneview.dev/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Night Circuit: a concept car on a wet start grid under floodlights, rendered by SceneView Web">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Why Shopify’s Native AR Drops Wall Art on the Floor (and How to Fix It)">
+<meta name="twitter:description" content="Diagnose broken Android AR buttons and turn flat wall art into vertical 1:1 AR previews.">
+<meta name="twitter:image" content="https://sceneview.dev/og-image.png">
+<meta name="author" content="SceneView">
+<meta name="robots" content="index, follow">
+<link rel="icon" type="image/svg+xml" href="/shopify/shopify3d-icon.svg">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/shopify/apple-touch-icon.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "Why Shopify’s Native AR Drops Wall Art on the Floor (and How to Fix It)",
+  "description": "Learn why Shopify's native View in your space button places prints horizontally, why per-size GLB files break down, and how to test your product page.",
+  "url": "https://sceneview.dev/shopify/guides/shopify-native-ar-wall-art-floor-placement/",
+  "author": {"@type": "Organization", "name": "SceneView", "url": "https://sceneview.dev/"},
+  "publisher": {"@type": "Organization", "name": "SceneView", "url": "https://sceneview.dev/"},
+  "inLanguage": "en"
+}
+</script>
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/v2.css?v=5.7">
+<script src="/assets/v2.js?v=5.7" defer></script>
+<script src="/assets/site-data.js?v=5.7" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="masthead">
+<div class="nav-shell">
+<a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+<button class="theme-button nav-toggle" type="button" aria-label="Open main navigation" aria-expanded="false">Menu</button>
+<nav aria-label="Main navigation">
+<a href="/">Home</a>
+<a href="/demos/">Demos</a>
+<a href="/docs/">Docs</a>
+<a href="/production.html">Production</a>
+<a href="/teams.html">For teams</a></nav>
+<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
+
+<main id="main" class="page shopify-guide-page">
+<nav class="guide-breadcrumb" aria-label="Breadcrumb">
+<a href="/shopify/">SceneView 3D</a>
+<span aria-hidden="true">/</span>
+<a href="/shopify/guides/">Wall Art Guides</a>
+<span aria-hidden="true">/</span>
+<span>Native AR Floor Placement</span>
+</nav>
+
+<section class="guide-hero" aria-labelledby="guide-title">
+<div class="hero-eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span><span>Troubleshooting · Native Shopify AR</span></div>
+<h1 id="guide-title">Why Shopify’s Native AR Drops Wall Art on the Floor (and How to Fix It)</h1>
+<p class="lead">Shopify supports 3D models and augmented reality out of the box—upload a <code>.glb</code> file, add an Online Store 2.0 media block, and mobile shoppers see <strong>View in your space</strong>. For chairs and lamps, that works well. For paintings, posters, framed prints, and wall textiles, the artwork often ends up flat on the carpet instead of snapping to a wall.</p>
+</section>
+
+<div class="guide-layout">
+<article class="guide-article">
+<p>Here is why native Shopify AR behaves that way for wall art, what else breaks across variants and Android phones, and how to test your product page before spending hours rebuilding 3D files.</p>
+
+<h2>1. Native AR defaults to horizontal surfaces</h2>
+<p>Shopify relies on two native mobile viewers: Apple AR Quick Look on iOS and Google Scene Viewer on Android. Both viewers were designed primarily for floor-standing products like furniture, appliances, and bags.</p>
+<p>Unless a 3D asset and its placement mode are specifically configured for vertical surfaces with a centered back origin, the phone scans for a floor or table first and drops your print horizontally. Even if you rotate the artwork upright inside the <code>.glb</code> mesh, viewers anchored to floor planes make the print look like a thin board standing on a rug rather than hanging flush against drywall. For a shopper checking whether a 50 × 70 cm print fits above their sofa, seeing it sit on the floor breaks confidence right away.</p>
+
+<h2>2. One <code>.glb</code> file per size and frame does not scale</h2>
+<p>Wall art stores rarely sell a single SKU dimension. A single illustration or photograph commonly ships in four print sizes and three frame finishes.</p>
+<p>Native Shopify product media does not dynamically rescale a single 3D model when a buyer switches variants. Without external automation, you have to build, export, and upload separate <code>.glb</code> files per size and frame—while keeping metric bounding boxes exact every time. If a bounding box exports off scale, an 18 × 24 inch print can look twice as wide on the wall, creating size-related returns instead of preventing them.</p>
+
+<h2>3. Android Scene Viewer and theme quirks hide the AR button</h2>
+<p>Even with a cleanly exported <code>.glb</code>, two practical issues catch art merchants off guard:</p>
+<ul>
+<li><strong>Theme wiring:</strong> Custom or older Shopify themes sometimes omit or break the <code>first_3d_model</code> script hook needed to show the AR trigger on mobile. Desktop looks fine, so merchants rarely notice until checking on a phone.</li>
+<li><strong>Android Scene Viewer outages and in-app browsers:</strong> On Android, Shopify’s default trigger relies on Google Scene Viewer, whose suspension has broken mobile AR startup on many stores (<a href="https://github.com/google/model-viewer/issues/5210">model-viewer issue #5210</a>). In addition, visitors opening your store inside Instagram or Pinterest’s in-app browser often find native AR links silently blocked until they switch to Safari or Chrome.</li>
+</ul>
+
+<h2>Native Shopify 3D/AR vs. a Wall-Art Workflow</h2>
+<div class="guide-compare-wrap">
+<table class="guide-compare-table">
+<thead>
+<tr><th>Capability</th><th>Shopify Native 3D Media</th><th>Wall-Art Tool Workflow (Today)</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Surface orientation</th><td>Floor/table default unless authored specifically for vertical anchoring</td><td><a href="/shopify/flat/">/shopify/flat/</a> builds fixed-scale wall meshes (2 cm depth) for vertical preview</td></tr>
+<tr><th scope="row">Android AR delivery</th><td>Relies on Google Scene Viewer (often closes immediately on Android)</td><td><a href="/shopify/check/">/shopify/check/</a> &amp; <a href="/shopify/flat/">/shopify/flat/</a> test directly in Chrome WebXR + iOS Quick Look</td></tr>
+<tr><th scope="row">3D file creation</th><td>Manual export in Blender or hired 3D studio</td><td>Upload 1 flat photo + exact cm/in size on <a href="/shopify/flat/">/shopify/flat/</a> to download a <code>.glb</code></td></tr>
+<tr><th scope="row">Diagnostic before edits</th><td>Manual testing across multiple phones</td><td>Free URL scan on <a href="/shopify/check/">/shopify/check/</a> (no account, no cookie)</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>4. Check what your product page is actually doing today</h2>
+<p>Before commissioning new 3D models or editing theme files, verify how your live listing behaves right now.</p>
+<p>Paste any Shopify product URL into the free diagnostic at <a href="/shopify/check/">sceneview.dev/shopify/check/</a>—no account, cookie, or app install required. It inspects your product HTML for 3D media and Scene Viewer tags, diagnoses Android compatibility, and gives you a QR code to test your existing model inside working Chrome WebXR and iOS Quick Look.</p>
+<p>If you do not have a 3D file yet and want to see one flat artwork standing vertically at exact size on a real wall, upload an image and enter its width and height (5–600 cm) at <a href="/shopify/flat/">sceneview.dev/shopify/flat/</a>. You receive a mobile QR preview and a downloadable <code>.glb</code> ready to add to <strong>Shopify Products → Media</strong>.</p>
+
+<div class="guide-note"><strong>Note on SceneView 3D:</strong> The Shopify app is now <a href="https://apps.shopify.com/sceneview-3d">on the Shopify App Store</a>, free to install, with 3 Photo-to-3D credits per shop. The free diagnostic, flat-photo AR generator (up to 3 free products per store), and <a href="/shopify/#free-preview">free concierge preview</a> work without installing it.</div>
+
+<h2>What AR can—and cannot—solve for wall art</h2>
+<p>True-scale wall AR solves one clear job: helping a shopper confirm whether an artwork feels too small or too wide above their furniture before checkout. It will not replace sharp photography, honest framing details, or close-up texture shots—and blank, brightly lit white walls with little visual grain can still take a few seconds for a phone camera to track.</p>
+<p>Start by testing one bestselling product page at <a href="/shopify/check/">sceneview.dev/shopify/check/</a>, then compare the native behavior against a fixed-scale preview from <a href="/shopify/flat/">sceneview.dev/shopify/flat/</a>.</p>
+
+<aside class="guide-related" aria-labelledby="related-title">
+<h2 id="related-title">Related guides</h2>
+<div class="guide-related-grid">
+<article class="card guide-panel">
+<h3>Let Customers Preview Wall Art at True Scale</h3>
+<p>Static mockups, 2D room uploaders, and mobile 1:1 AR compared honestly for Shopify art stores.</p>
+<a class="btn btn--secondary" href="/shopify/guides/preview-wall-art-true-scale-shopify/">Read guide</a>
+</article>
+<article class="card guide-panel">
+<h3>Art Prints to Shopify Product Page Checklist</h3>
+<p>Dimensions, aspect-ratio variants, texture photography, and mobile weight checks before launch.</p>
+<a class="btn btn--secondary" href="/shopify/guides/moving-art-prints-to-shopify-product-page-checklist/">Read guide</a>
+</article>
+</div>
+</aside>
+</article>
+
+<aside class="guide-rail" aria-label="Free AR tools">
+<div class="card guide-panel">
+<span class="guide-tool-kicker">Free diagnostic</span>
+<h3>Check your Android AR button</h3>
+<p>Inspect any Shopify product URL with zero account or theme edits and test your model in WebXR + Quick Look.</p>
+<a class="btn btn--primary" href="/shopify/check/">Open AR check</a>
+</div>
+<div class="card guide-panel">
+<span class="guide-tool-kicker">Up to 3 free previews</span>
+<h3>Preview a flat artwork in 1:1 AR</h3>
+<p>Upload one print or painting photo, set exact cm or inches, scan on your wall, and download the <code>.glb</code>.</p>
+<a class="btn btn--secondary" href="/shopify/flat/">Try flat photo to AR</a>
+</div>
+</aside>
+</div>
+</main>
+
+<footer class="site-footer">
+<div class="footer-top">
+<a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
+<div class="footer-links">
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
+<div><p>Demos</p><a href="/demos/">Overview</a><a href="/showcase.html">Showcase</a><a href="/view.html">Open a model</a><a href="/web-demo/">Web demo</a></div>
+<div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
+<div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>
+</div></div>
+<div class="footer-bottom"><span>Open source · Apache 2.0</span>
+<div>
+<a href="/privacy.html">Privacy</a>
+<a href="/credits.html">Credits</a></div><span>Built with SceneView + Filament</span></div></footer>
+</body></html>

@@ -621,39 +621,6 @@ class DemoInteractionTest {
         screenshot("35_lab_back_to_defaults")
     }
 
-    // ── 8b. Materials — all 3 segmented tabs ─────────────────────────
-
-    @Test
-    fun materials_allTabs() {
-        // #3495 rebuilt the demo as a material studio: a nine-sphere Gallery, an Inspect
-        // mode with live metallic / roughness / extension sliders, and the Occlusion
-        // section carried over by #2239 Batch 4. One test walks every tab so each is
-        // exercised (the demo opens on Gallery).
-        openDemo("materials")
-
-        // ── Gallery (default landing tab) — the nine-material wall ─────────────
-        screenshot("38_materials_gallery_default")
-
-        // ── Inspect — one sphere, its parameters on live sliders ────────────
-        tap("Inspect")
-        screenshot("38a_materials_inspect_default")
-        // Picking a second material is also what arms Compare: the chip tap is the
-        // interaction, and it re-seeds the three sliders from the new material.
-        tap("Crystal")
-        screenshot("38b_materials_inspect_crystal")
-        tap("Night")
-        screenshot("38c_materials_inspect_night_environment")
-
-        // ── Occlusion — invisible depth-writing occluder plane ──────────────
-        // The "Occluder visible" row is `toggleable`, so `tap(text)` reaches the Switch
-        // from its label — the section opens on the occluding state and the tap shows
-        // the ground-truth plate.
-        tap("Occlusion")
-        screenshot("38d_materials_occlusion_default")
-        tap("Occluder visible")
-        screenshot("38e_materials_occlusion_plate_visible")
-    }
-
     // ── 9. Debug Overlay — preset reset ───────────────────────────────────────
 
     @Test
