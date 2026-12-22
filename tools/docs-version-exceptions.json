@@ -37,9 +37,9 @@
   {
     "file": "docs/docs/android-xr.md",
     "line": 29,
-    "version": "1.0.0",
+    "version": "1.0.1",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "implementation(\"androidx.xr.scenecore:scenecore:1.0.0\")"
+    "context": "implementation(\"androidx.xr.scenecore:scenecore:1.0.1\")"
   },
   {
     "file": "docs/docs/architecture.md",
