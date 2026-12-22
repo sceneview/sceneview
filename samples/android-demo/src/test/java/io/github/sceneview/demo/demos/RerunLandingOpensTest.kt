@@ -69,6 +69,36 @@ class RerunLandingOpensTest {
     }
 
     @Test
+    fun `recording before a landing import fails keeps the error for the landing`() = runTest {
+        var screen = RerunScreen.Landing
+        val opens = RerunLandingOpens(this) { screen }
+        val file = CompletableDeferred<Result<RerunStoredSession>>()
+        val failure = IllegalArgumentException("Invalid scan")
+        val failures = mutableListOf<Throwable>()
+        var reads = 0
+        var refreshes = 0
+        val job = opens.importFile(
+            read = { file.await() },
+            done = { reads++ },
+            refresh = { refreshes++ },
+            onFailure = { failures += it },
+            onOpened = { screen = RerunScreen.Replay },
+        )
+        yield()
+        assertTrue(opens.openingFile)
+        opens.cancel()
+        screen = RerunScreen.Choose
+        file.complete(Result.failure(failure))
+        job.join()
+
+        assertEquals(listOf(failure), failures)
+        assertEquals(RerunScreen.Choose, screen)
+        assertEquals(1, reads)
+        assertEquals(1, refreshes)
+        assertFalse(opens.openingFile)
+    }
+
+    @Test
     fun `a model lookup that finishes after Start scanning cannot open the replay`() = runTest {
         var screen = RerunScreen.Landing
         val opens = RerunLandingOpens(this) { screen }
