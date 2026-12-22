@@ -20,14 +20,14 @@ class MaterialInstanceTrackingTest {
             }
     }
 
-    private fun MutableList<Wrapper>.remove(target: Wrapper) = removeTracked(target) { it.nativeObject }
+    private fun MutableList<Wrapper>.take(target: Wrapper) = removeTracked(target) { it.nativeObject }
 
     @Test
     fun aReadBackWrapperFindsTheTrackedInstance() {
         val created = Wrapper(0x20)
         val list = mutableListOf(Wrapper(0x10), created, Wrapper(0x30))
 
-        assertSame(created, list.remove(Wrapper(0x20)))
+        assertSame(created, list.take(Wrapper(0x20)))
         assertEquals(listOf(0x10L, 0x30L), list.map { it.pointer })
     }
 
@@ -36,16 +36,16 @@ class MaterialInstanceTrackingTest {
         val created = Wrapper(0x10)
         val list = mutableListOf(created)
 
-        assertSame(created, list.remove(created))
-        assertNull(list.remove(created))
+        assertSame(created, list.take(created))
+        assertNull(list.take(created))
     }
 
     @Test
     fun aDestroyedOrUnknownWrapperMatchesNothing() {
         val list = mutableListOf(Wrapper(0x10), Wrapper(0))
 
-        assertNull(list.remove(Wrapper(0)))
-        assertNull(list.remove(Wrapper(0x99)))
+        assertNull(list.take(Wrapper(0)))
+        assertNull(list.take(Wrapper(0x99)))
         assertEquals(2, list.size)
     }
 }
