@@ -41,6 +41,8 @@ import kotlin.math.min
  *   each extension ARCore makes is revealed the same way.
  * - **Focus.** The marks under the centre of the screen become brighter, without changing
  *   their size or filling the gaps.
+ * - **One floor, one field of marks.** ARCore often tracks one surface as several overlapping
+ *   planes a few centimetres apart; they are drawn at one height, so the marks coincide.
  * - **Only real surfaces.** A plane smaller than [isPlaneLargeEnough] allows is not drawn until
  *   it grows: ARCore reports many short-lived slivers on bags, door edges and furniture fronts.
  *
@@ -78,6 +80,7 @@ class PlaneRenderer(
 
     private var visualizers = newVisualizers()
     private val depthOcclusion = PlaneDepthOcclusion(engine)
+    private val surfaceMerger = PlaneSurfaceMerger<Plane>()
 
     /**
      * Hide plane marks behind real surfaces when the session already has supported depth.
@@ -231,6 +234,7 @@ class PlaneRenderer(
     internal fun resetSession() {
         frame = null
         depthOcclusion.reset()
+        surfaceMerger.clear()
         val previous = visualizers
         visualizers = newVisualizers()
         isCameraTracking = false
@@ -254,7 +258,9 @@ class PlaneRenderer(
             try {
                 // Updated-trackables belongs to ONE frame. Throttling that stream loses plane
                 // discoveries and resumptions between polls, especially short wall updates.
-                session.getAllTrackables(Plane::class.java).forEach { renderPlane(it) }
+                session.getAllTrackables(Plane::class.java).forEach { ensureVisualizer(it) }
+                val surfaces = surfaceMerger.merge(visualizers.keys.associateWith(PlaneSurface::of))
+                visualizers.forEach { plane, visualizer -> visualizer.updatePlane(surfaces.getValue(plane)) }
                 refreshFocusAndVisibility(frame)
             } catch (e: Exception) {
                 android.util.Log.e("SceneView", "PlaneRenderer update error", e)
@@ -307,25 +313,20 @@ class PlaneRenderer(
         placeholderTexture.release()
     }
 
-    /** Refreshes (or lazily creates) the [PlaneVisualizer] for [plane]. */
-    private fun renderPlane(plane: Plane) {
-        val existing = visualizers[plane]
+    /** Creates the [PlaneVisualizer] of a [plane] that has none and is worth drawing. */
+    private fun ensureVisualizer(plane: Plane) {
+        val exists = visualizers[plane] != null
         val action = planeVisualizerAction(
             trackingState = plane.trackingState,
             isSubsumed = plane.subsumedBy != null,
-            hasVisualizer = existing != null,
+            hasVisualizer = exists,
             // Only read the extents of a plane that has no visualizer yet.
-            isLargeEnough = existing != null ||
-                isPlaneLargeEnough(plane.type, plane.extentX, plane.extentZ),
+            isLargeEnough = exists || isPlaneLargeEnough(plane.type, plane.extentX, plane.extentZ),
         )
-        when (action) {
-            PlaneVisualizerAction.SKIP -> Unit
-            PlaneVisualizerAction.UPDATE -> existing?.updatePlane()
-            PlaneVisualizerAction.CREATE -> createVisualizer(plane).updatePlane()
-        }
+        if (action == PlaneVisualizerAction.CREATE) createVisualizer(plane)
     }
 
-    private fun createVisualizer(plane: Plane): PlaneVisualizer {
+    private fun createVisualizer(plane: Plane) {
         val planeInstance = planeMaterial.createInstance()
         depthOcclusion.bind(planeInstance)
         val shadowInstance = shadowMaterial.createInstance()
@@ -338,7 +339,6 @@ class PlaneRenderer(
             setEnabled(isEnabled && isCameraTracking)
         }
         visualizers.put(plane, visualizer, listOf(planeInstance, shadowInstance))
-        return visualizer
     }
 
     /**
