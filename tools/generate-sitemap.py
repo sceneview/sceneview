@@ -22,8 +22,8 @@ EXTERNAL_URLS = {
     "llms.txt": ("docs/docs/llms-full.txt",),
     "llms-full.txt": ("llms.txt",),
     # The two free Shopify tools are served by the sceneview-shopify-try Worker,
-    # from another repository; /shopify/ (noindex until the app is listed)
-    # presents them, so its history stands in for theirs.
+    # from another repository; /shopify/ presents them, so its history
+    # stands in for theirs.
     "shopify/check/": ("website-static/shopify/index.html",),
     "shopify/flat/": ("website-static/shopify/index.html",),
 }
