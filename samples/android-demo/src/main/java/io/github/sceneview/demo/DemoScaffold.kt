@@ -184,6 +184,8 @@ import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.StageChrome
 import io.github.sceneview.demo.theme.motionFade
 import io.github.sceneview.demo.theme.themedStageChrome
+import io.github.sceneview.demo.ui.DemoCodeSheet
+import io.github.sceneview.demo.ui.DemoRecipes
 import io.github.sceneview.demo.ui.GlassActionPill
 import io.github.sceneview.demo.ui.GlassIconButton
 import io.github.sceneview.demo.ui.GlassPill
@@ -845,8 +847,19 @@ fun DemoScaffold(
     }
 
     var settingsExpanded by rememberSaveable { mutableStateOf(false) }
+    var codeSheetOpen by rememberSaveable { mutableStateOf(false) }
     // `sample_interaction` / `settings`: every sample's settings sheet, logged in one place.
     val telemetrySampleId = LocalSampleId.current
+    val demoRecipe = remember(telemetrySampleId) { DemoRecipes.forDemo(telemetrySampleId) }
+    val demoSourceUrl = remember(telemetrySampleId) { ALL_DEMOS.find { it.id == telemetrySampleId }?.sourceUrl }
+    val openRecipeSheet: (() -> Unit)? = demoRecipe?.let {
+        {
+            haptic.selection()
+            logSampleInteraction(telemetrySampleId, "code")
+            settingsExpanded = false
+            codeSheetOpen = true
+        }
+    }
     LaunchedEffect(settingsExpanded) {
         if (settingsExpanded) logSampleInteraction(telemetrySampleId, "settings")
     }
@@ -1065,6 +1078,7 @@ fun DemoScaffold(
                             },
                             onReset = onResetConfirmed,
                             onResetSettings = onResetSettings,
+                            onOpenRecipe = openRecipeSheet,
                             onClose = {
                                 haptic.selection()
                                 settingsExpanded = false
@@ -1466,6 +1480,7 @@ fun DemoScaffold(
                                         recording = recorder?.isRecording == true,
                                         onPhoto = recorder?.takeUnless { it.isRecording }?.let { { takePhoto() } },
                                         onSettings = if (onSamples != null) ({ settingsExpanded = true }) else null,
+                                        onOpenRecipe = openRecipeSheet,
                                     )
                                 }
                             } else {
@@ -1483,6 +1498,7 @@ fun DemoScaffold(
                                 },
                                 caption = stringResource(R.string.demo_settings_title),
                             ),
+                            onCode = if (onSamples == null) openRecipeSheet else null,
                             onFullScreen = { setFocused(true) },
                             onIdentityRowHeight = { identityRowPx = maxOf(identityRowPx, it) },
                             onDockBandHeight = { dockBandPx = maxOf(dockBandPx, it) },
@@ -1492,6 +1508,13 @@ fun DemoScaffold(
                         DemoFullScreenExit(visible = focused, onExit = { setFocused(false) })
                     }
                 }
+            }
+            if (codeSheetOpen && demoRecipe != null) {
+                DemoCodeSheet(
+                    recipe = demoRecipe,
+                    sourceUrl = demoSourceUrl,
+                    onDismiss = { codeSheetOpen = false },
+                )
             }
             // Above the sheet, not in the scaffold's content (#4019): the content is drawn
             // under the sheet, so a snackbar raised from it — "Demo reset" always is, its
@@ -1781,6 +1804,7 @@ private fun BoxScope.DemoChrome(
     dock: List<DockItem>,
     dockAccent: DockItem?,
     controlsItem: DockItem?,
+    onCode: (() -> Unit)? = null,
     onFullScreen: () -> Unit,
     onIdentityRowHeight: (Int) -> Unit,
     menu: (@Composable () -> Unit)? = null,
@@ -1801,6 +1825,7 @@ private fun BoxScope.DemoChrome(
                 onBack = onBack,
                 onSamples = onSamples,
                 haptic = haptic,
+                onCode = onCode,
                 onFullScreen = onFullScreen,
                 onHeightChanged = onIdentityRowHeight,
                 menu = menu,
@@ -1844,6 +1869,7 @@ private fun BoxScope.DemoIdentityRow(
     onBack: () -> Unit,
     onSamples: (() -> Unit)?,
     haptic: SceneViewHaptic,
+    onCode: (() -> Unit)? = null,
     onFullScreen: () -> Unit,
     onHeightChanged: (Int) -> Unit,
     menu: (@Composable () -> Unit)? = null,
@@ -1974,6 +2000,14 @@ private fun BoxScope.DemoIdentityRow(
                     }
                 }
             }
+            if (onCode != null) {
+                GlassIconButton(
+                    icon = Icons.Outlined.Code,
+                    contentDescription = stringResource(R.string.demo_code_button_cd),
+                    onClick = onCode,
+                    modifier = Modifier.testTag(DemoScaffoldTestTags.CODE_BUTTON),
+                )
+            }
             GlassIconButton(
                 icon = Icons.Outlined.Fullscreen,
                 contentDescription = stringResource(R.string.demo_full_screen_cd),
@@ -2009,6 +2043,7 @@ private fun DemoActionsMenu(
     recording: Boolean,
     onPhoto: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
+    onOpenRecipe: (() -> Unit)? = null,
 ) {
     val settingsLabel = stringResource(R.string.demo_settings_fab_cd)
     val onViewSource = demoSourceAction()
@@ -2075,7 +2110,17 @@ private fun DemoActionsMenu(
                     modifier = Modifier.testTag(DemoScaffoldTestTags.RESET_ACTION),
                 )
             }
-            if (onViewSource != null) {
+            if (onOpenRecipe != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.demo_code_sheet_title)) },
+                    leadingIcon = { Icon(Icons.Outlined.Code, null) },
+                    onClick = {
+                        menuOpen = false
+                        onOpenRecipe()
+                    },
+                    modifier = Modifier.testTag(DemoScaffoldTestTags.CODE_BUTTON),
+                )
+            } else if (onViewSource != null) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.demo_view_source)) },
                     leadingIcon = { Icon(Icons.Outlined.Code, null) },
@@ -2516,6 +2561,17 @@ object DemoScaffoldTestTags {
     /** The snackbar's layout box: Material's container plus the 12 dp margin it carries. */
     const val SNACKBAR = "demo-snackbar"
     const val TOP_OVERLAY = "demo-top-overlay"
+    /** In-app Compose recipe sheet entry and controls. */
+    const val CODE_BUTTON = "demo-code-button"
+    const val CODE_SHEET = "demo-code-sheet"
+    const val CODE_CLOSE = "demo-code-close"
+    const val CODE_DEPENDENCY = "demo-code-dependency"
+    const val CODE_COPY_DEPENDENCY = "demo-code-copy-dependency"
+    const val CODE_COPY = "demo-code-copy"
+    const val CODE_SNIPPET = "demo-code-snippet"
+    const val CODE_COPY_PROMPT = "demo-code-copy-prompt"
+    const val CODE_OPEN_DOCS = "demo-code-open-docs"
+    const val CODE_OPEN_SOURCE = "demo-code-open-source"
 }
 
 /**
@@ -2845,6 +2901,7 @@ private fun DemoSettingsSheet(
     recording: Boolean = false,
     onRecord: (() -> Unit)? = null,
     onPhoto: (() -> Unit)? = null,
+    onOpenRecipe: (() -> Unit)? = null,
 ) {
     // #4504: the sheet's glass runs down to the window's bottom edge at every detent, but its
     // content only ends above the navigation bar once the sheet is fully up (the
@@ -2879,6 +2936,7 @@ private fun DemoSettingsSheet(
             recording = recording,
             onRecord = onRecord,
             onPhoto = onPhoto,
+            onOpenRecipe = onOpenRecipe,
             modifier = Modifier.drawWithContent {
                 clipRect(bottom = clearBottomPx) { this@drawWithContent.drawContent() }
             },
@@ -2911,6 +2969,7 @@ private fun DemoSettingsSheetColumn(
     recording: Boolean,
     onRecord: (() -> Unit)?,
     onPhoto: (() -> Unit)?,
+    onOpenRecipe: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -3034,7 +3093,15 @@ private fun DemoSettingsSheetColumn(
                 )
             }
             val onViewSource = demoSourceAction()
-            if (onViewSource != null) {
+            if (onOpenRecipe != null) {
+                val recipeLabel = stringResource(R.string.demo_code_sheet_title)
+                SheetActionRow(
+                    icon = Icons.Outlined.Code,
+                    label = recipeLabel,
+                    contentDescription = recipeLabel,
+                    onClick = onOpenRecipe,
+                )
+            } else if (onViewSource != null) {
                 val sourceLabel = stringResource(R.string.demo_view_source)
                 SheetActionRow(
                     icon = Icons.Outlined.Code,

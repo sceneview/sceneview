@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -53,6 +54,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -67,8 +69,12 @@ import io.github.sceneview.ModelLoadState
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
+import io.github.sceneview.demo.ALL_DEMOS
+import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.ui.DemoCodeSheet
+import io.github.sceneview.demo.ui.DemoRecipes
 import io.github.sceneview.demo.common.placement.PlacementHandoff
 import io.github.sceneview.demo.common.placement.extentScaledTo
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
@@ -106,6 +112,9 @@ fun ProductPageDemo(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var variant by rememberSaveable { mutableStateOf<String?>(null) }
     var showDimensions by rememberSaveable { mutableStateOf(false) }
+    var codeSheetOpen by rememberSaveable { mutableStateOf(false) }
+    val recipe = remember { DemoRecipes.forDemo("product-page") }
+    val sourceUrl = remember { ALL_DEMOS.find { it.id == "product-page" }?.sourceUrl }
     var modelState by remember { mutableStateOf<ModelLoadState?>(null) }
     val instance = (modelState as? ModelLoadState.Ready)?.instance
     val size = remember(instance) { instance?.extentScaledTo(productSubject.realSizeMetres) }
@@ -132,8 +141,28 @@ fun ProductPageDemo(onBack: () -> Unit) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.product_page_back))
                 }
             },
+            actions = {
+                if (recipe != null) {
+                    IconButton(
+                        onClick = { codeSheetOpen = true },
+                        modifier = Modifier.testTag(DemoScaffoldTestTags.CODE_BUTTON),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Code,
+                            contentDescription = stringResource(R.string.demo_code_button_cd),
+                        )
+                    }
+                }
+            },
         )
     }) { padding ->
+        if (codeSheetOpen && recipe != null) {
+            DemoCodeSheet(
+                recipe = recipe,
+                sourceUrl = sourceUrl,
+                onDismiss = { codeSheetOpen = false },
+            )
+        }
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.background)) {
             val heroHeight = minOf(420.dp, maxHeight * 0.6f)
             val aspect = (maxWidth / heroHeight).toDouble()

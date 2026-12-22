@@ -529,4 +529,18 @@
     <string name="geo_camera_fix">Caméra : %1$s · altitude %2$s · ±%3$s · ±%4$.0f°</string>
     <string name="geo_camera_waiting">Caméra : position en attente</string>
     <string name="geo_no_location">position inconnue</string>
+    <string name="demo_code_button_cd">Voir la recette Compose</string>
+    <string name="demo_code_sheet_title">Recette Compose</string>
+    <string name="demo_code_badge_3d">Jetpack Compose</string>
+    <string name="demo_code_badge_ar">AR + Compose</string>
+    <string name="demo_code_dependency_label">Dépendance Gradle</string>
+    <string name="demo_code_copy">Copier le code</string>
+    <string name="demo_code_copied">Copié</string>
+    <string name="demo_code_copy_dependency_cd">Copier la dépendance Gradle</string>
+    <string name="demo_code_lines_count">%1$d lignes</string>
+    <string name="demo_code_prompt_label">Prompt pour agent IA</string>
+    <string name="demo_code_copy_prompt">Copier le prompt</string>
+    <string name="demo_code_open_docs">Doc de la recette</string>
+    <string name="demo_code_open_source">Code complet sur GitHub</string>
+    <string name="demo_code_close_cd">Fermer la recette</string>
 </resources>
