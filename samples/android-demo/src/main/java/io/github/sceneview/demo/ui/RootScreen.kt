@@ -151,7 +151,8 @@ import io.github.sceneview.demo.ui.home.HomeScreen
 import io.github.sceneview.demo.ui.home.HomeScene
 import io.github.sceneview.demo.ui.home.SamplesFilter
 import io.github.sceneview.demo.ui.home.HomeChromeState
-import io.github.sceneview.demo.ui.home.HomeChromeTheme
+import io.github.sceneview.demo.ui.home.HomeChromeOverlayTheme
+import io.github.sceneview.demo.ui.home.SyncHomeStudioTheme
 import io.github.sceneview.demo.ui.home.HomeDemoRail
 import io.github.sceneview.demo.ui.home.homeDemoCatalogue
 import io.github.sceneview.demo.demos.HomeModelViewerState
@@ -384,7 +385,7 @@ internal fun RootScreen(
 
     val bottomChromeVisible = homeChrome.bottomChromeVisible(homeVisible)
     val liveScene = sceneActive && lifecycleState == Lifecycle.State.RESUMED && !inspectionMode
-    HomeChromeTheme(homeSceneState.studioTheme, liveHome = homeVisible && liveScene) {
+    SyncHomeStudioTheme(homeSceneState.studioTheme, liveHome = homeVisible && liveScene) {
     Scaffold(
         contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
         snackbarHost = {
@@ -397,6 +398,9 @@ internal fun RootScreen(
             }
         },
         bottomBar = {
+            // Recompose only the rail and navigation bar when Home's studio releases a palette
+            // switch (#5867), leaving HomeScene, ModelViewerDemo and the other tabs untouched.
+            HomeChromeOverlayTheme {
             // Fade both home discovery surfaces together, then release their layout space.
             // The rail is outside SceneView's bounds, so horizontal drags cannot orbit it.
             AnimatedVisibility(
@@ -444,6 +448,7 @@ internal fun RootScreen(
                         }
                     }
                 }
+            }
             }
         },
     ) { padding ->

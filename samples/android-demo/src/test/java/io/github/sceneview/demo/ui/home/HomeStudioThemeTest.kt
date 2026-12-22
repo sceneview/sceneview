@@ -224,4 +224,61 @@ class HomeStudioThemeTest {
         rule.waitForIdle()
         assertEquals(true, chromeDark)
     }
+
+    @Test fun paletteReleaseRecomposesOnlyNarrowChromeOverlayAndNotSceneHost() {
+        val theme = HomeStudioTheme()
+        var sceneRecompositions = 0
+        var chromeRecompositions = 0
+        var chromeDark: Boolean? = null
+        var requestedDark: Boolean? = null
+
+        rule.setContent {
+            // Android is dark; the studio starts in light and will transition to dark.
+            SceneViewDemoTheme(darkTheme = true) {
+                SyncHomeStudioTheme(theme, liveHome = true) {
+                    val requested = LocalHomeShowroomDark.current
+                    SideEffect {
+                        sceneRecompositions++
+                        requestedDark = requested
+                    }
+                    HomeChromeOverlayTheme {
+                        val dark = MaterialTheme.demoDarkTheme
+                        SideEffect {
+                            chromeRecompositions++
+                            chromeDark = dark
+                        }
+                    }
+                }
+            }
+        }
+
+        // First frame pins the studio to light; chrome follows to light without recomposing scene.
+        rule.runOnUiThread {
+            theme.onFrame(dark = false)
+            Snapshot.sendApplyNotifications()
+        }
+        rule.waitForIdle()
+        assertEquals(false, chromeDark)
+        assertEquals(true, requestedDark)
+        val sceneBeforeSwitch = sceneRecompositions
+        val chromeBeforeSwitch = chromeRecompositions
+
+        // Studio renders a dark frame and TextureView acquires it -> only chrome recomposes (#5867).
+        rule.runOnUiThread {
+            theme.onFrame(dark = true)
+            theme.onTextureUpdated()
+            Snapshot.sendApplyNotifications()
+        }
+        rule.waitForIdle()
+        assertEquals(true, chromeDark)
+        assertEquals(
+            "Releasing Home's chrome palette must not recompose the scene host",
+            sceneBeforeSwitch,
+            sceneRecompositions,
+        )
+        assertTrue(
+            "Chrome overlay must recompose to apply the released palette",
+            chromeRecompositions > chromeBeforeSwitch,
+        )
+    }
 }

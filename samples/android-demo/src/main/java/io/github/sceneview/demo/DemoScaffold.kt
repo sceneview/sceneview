@@ -174,8 +174,10 @@ import io.github.sceneview.demo.recording.shareCapture
 import io.github.sceneview.demo.telemetry.LocalSampleId
 import io.github.sceneview.demo.telemetry.logSampleInteraction
 import io.github.sceneview.demo.theme.LocalStageChrome
+import io.github.sceneview.demo.ui.home.HomeChromeOverlayTheme
 import io.github.sceneview.demo.ui.home.HomeViewerDock
 import io.github.sceneview.demo.ui.home.LocalHomeChromeState
+import io.github.sceneview.demo.ui.home.LocalHomeStudioTheme
 import io.github.sceneview.demo.ui.home.homeFramingHeight
 import io.github.sceneview.demo.ui.home.rememberHomeSettingsMotion
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -833,9 +835,14 @@ fun DemoScaffold(
     // A demo that opted in (#4379) loses its overlays with the chrome: the scene gets the window.
     val overlaysShown = !overlaysFollowChrome || chromeVisible
 
+    val syncHomeChromeTheme = onSamples != null && themedStage && LocalHomeStudioTheme.current != null
     // The system bar keeps its own ground when a scene tap hides the controls. Its icon
     // request must live just as long; full screen hides the bar and releases both.
-    RequestLightStatusBarIcons(active = !focused && stage.lightStatusIcons)
+    // On Home, the request lives inside [HomeStageChromeOverlay] so status bar icons flip in
+    // lockstep with the studio without recomposing the scene (#5867).
+    if (!syncHomeChromeTheme) {
+        RequestLightStatusBarIcons(active = !focused && stage.lightStatusIcons)
+    }
 
     var settingsExpanded by rememberSaveable { mutableStateOf(false) }
     // `sample_interaction` / `settings`: every sample's settings sheet, logged in one place.
@@ -1336,144 +1343,154 @@ fun DemoScaffold(
                         }
                     }
 
-                    // Protect only the actual status bar. Extending this ground into the
-                    // scene darkens its overlay text; removing it leaves white icons on a
-                    // bright camera. This stays independent of the controls' visibility, and
-                    // fades with full screen rather than cutting in and out.
-                    AnimatedVisibility(
-                        visible = !focused,
-                        enter = fadeIn(SceneViewTokens.Motion.fade()),
-                        exit = fadeOut(SceneViewTokens.Motion.fade()),
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth(),
-                    ) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .windowInsetsTopHeight(WindowInsets.statusBars)
-                                .background(stage.scrim),
-                        )
-                    }
+                    HomeStageChromeOverlay(
+                        syncHomeTheme = syncHomeChromeTheme,
+                        themedStage = themedStage,
+                        sceneChrome = sceneChrome,
+                        modifier = Modifier.matchParentSize(),
+                    ) { overlayStage ->
+                        if (syncHomeChromeTheme) {
+                            RequestLightStatusBarIcons(active = !focused && overlayStage.lightStatusIcons)
+                        }
+                        // Protect only the actual status bar. Extending this ground into the
+                        // scene darkens its overlay text; removing it leaves white icons on a
+                        // bright camera. This stays independent of the controls' visibility, and
+                        // fades with full screen rather than cutting in and out.
+                        AnimatedVisibility(
+                            visible = !focused,
+                            enter = fadeIn(SceneViewTokens.Motion.fade()),
+                            exit = fadeOut(SceneViewTokens.Motion.fade()),
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth(),
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .windowInsetsTopHeight(WindowInsets.statusBars)
+                                    .background(overlayStage.scrim),
+                            )
+                        }
 
-                    // Top band: the demo's own overlays below the identity row, then the
-                    // chrome on top so scaffold controls always win the z-order.
-                    if (topOverlay != null && !arSessionFailed && arOverlaysEnabled && !motionSensorSilent) {
+                        // Top band: the demo's own overlays below the identity row, then the
+                        // chrome on top so scaffold controls always win the z-order.
+                        if (topOverlay != null && !arSessionFailed && arOverlaysEnabled && !motionSensorSilent) {
+                            Box(
+                                Modifier.matchParentSize()
+                                    .cleanHomeFrameOverlay(cleanHomeFrame)
+                                    .hiddenInFullScreen { focusAlpha },
+                            ) {
+                                DemoTopOverlay(
+                                    reservedTop = identityRow,
+                                    reservedBottom = dockBandClearance + navigationBarInset,
+                                    shown = overlaysShown,
+                                    onBandHeightChanged = { topOverlayBandPx = it },
+                                    content = topOverlay,
+                                )
+                            }
+                        }
+
+                        // Bottom band: status pill + demo overlays stacked above the dock.
+                        // The record pill and the consolidated card's mode pill close the stack,
+                        // in that order, so the mode pill always sits just above the dock.
                         Box(
                             Modifier.matchParentSize()
                                 .cleanHomeFrameOverlay(cleanHomeFrame)
                                 .hiddenInFullScreen { focusAlpha },
                         ) {
-                            DemoTopOverlay(
-                                reservedTop = identityRow,
-                                reservedBottom = dockBandClearance + navigationBarInset,
-                                shown = overlaysShown,
-                                onBandHeightChanged = { topOverlayBandPx = it },
-                                content = topOverlay,
-                            )
-                        }
-                    }
-
-                    // Bottom band: status pill + demo overlays stacked above the dock.
-                    // The record pill and the consolidated card's mode pill close the stack,
-                    // in that order, so the mode pill always sits just above the dock.
-                    Box(
-                        Modifier.matchParentSize()
-                            .cleanHomeFrameOverlay(cleanHomeFrame)
-                            .hiddenInFullScreen { focusAlpha },
-                    ) {
-                        if (pinnedMotionSensorCard || (!arSessionFailed && arOverlaysEnabled && bottomStackShown)) {
-                            DemoBottomOverlay(
-                                reservedBottom = dockClearance,
-                                dockGap = dockClearance - dockBandClearance,
-                                // Same rule as the dock (#3827): a floating pill seen through a glass
-                                // sheet reads as a live button inside it (#3985).
-                                faded = hideBottomChrome,
-                                shown = overlaysShown,
-                                onBandHeightChanged = { bottomOverlayBandPx = it },
-                                status = if (motionSensorSilent) null else peekHeader,
-                                content = if (motionSensorSilent) {
-                                    {
-                                        PlacementActionCard(
-                                            PlacementCard.MOTION_SENSOR_SILENT,
-                                            null, {}, {}, null,
-                                        )
-                                    }
-                                } else bottomOverlay,
-                                footer = if (modeSwitch != null || recordPillShown) {
-                                    {
-                                        if (recorder != null && recordPillShown) {
-                                            RecordPill(recorder, onClick = toggleRecording)
+                            if (pinnedMotionSensorCard || (!arSessionFailed && arOverlaysEnabled && bottomStackShown)) {
+                                DemoBottomOverlay(
+                                    reservedBottom = dockClearance,
+                                    dockGap = dockClearance - dockBandClearance,
+                                    // Same rule as the dock (#3827): a floating pill seen through a glass
+                                    // sheet reads as a live button inside it (#3985).
+                                    faded = hideBottomChrome,
+                                    shown = overlaysShown,
+                                    onBandHeightChanged = { bottomOverlayBandPx = it },
+                                    status = if (motionSensorSilent) null else peekHeader,
+                                    content = if (motionSensorSilent) {
+                                        {
+                                            PlacementActionCard(
+                                                PlacementCard.MOTION_SENSOR_SILENT,
+                                                null, {}, {}, null,
+                                            )
                                         }
-                                        if (modeSwitch != null) DemoModePill(modeSwitch)
-                                    }
-                                } else {
-                                    null
-                                },
-                                onFooterWidthChanged = { bandFooterWidthPx = it },
-                                onContentHeightChanged = { bottomOverlayContentPx = it },
-                            )
-                        } else if (modeSwitch != null && arSessionFailed) {
-                            // An AR mode whose session failed still offers the way to the other mode.
-                            DemoBottomOverlay(
-                                reservedBottom = dockClearance,
-                                dockGap = dockClearance - dockBandClearance,
-                                faded = hideBottomChrome,
-                                shown = true,
-                                onBandHeightChanged = { bottomOverlayBandPx = it },
-                                status = null,
-                                content = null,
-                                footer = { DemoModePill(modeSwitch) },
-                                onFooterWidthChanged = { bandFooterWidthPx = it },
-                                onContentHeightChanged = { bottomOverlayContentPx = it },
-                            )
-                        }
-                    }
-
-                    DemoChrome(
-                        modifier = Modifier.cleanHomeFrameOverlay(cleanHomeFrame),
-                        visible = chromeVisible,
-                        dockVisible = !hideBottomChrome,
-                        title = title,
-                        assetSource = assetSource,
-                        onBack = onBack,
-                        onSamples = onSamples,
-                        haptic = haptic,
-                        dock = dock,
-                        dockAccent = dockAccent,
-                        menu = if (actionsMenu || onSamples != null) {
-                            {
-                                DemoActionsMenu(
-                                    haptic = haptic,
-                                    onReset = onResetConfirmed,
-                                    onRecord = recorder?.let { { toggleRecording() } },
-                                    recording = recorder?.isRecording == true,
-                                    onPhoto = recorder?.takeUnless { it.isRecording }?.let { { takePhoto() } },
-                                    onSettings = if (onSamples != null) ({ settingsExpanded = true }) else null,
+                                    } else bottomOverlay,
+                                    footer = if (modeSwitch != null || recordPillShown) {
+                                        {
+                                            if (recorder != null && recordPillShown) {
+                                                RecordPill(recorder, onClick = toggleRecording)
+                                            }
+                                            if (modeSwitch != null) DemoModePill(modeSwitch)
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    onFooterWidthChanged = { bandFooterWidthPx = it },
+                                    onContentHeightChanged = { bottomOverlayContentPx = it },
+                                )
+                            } else if (modeSwitch != null && arSessionFailed) {
+                                // An AR mode whose session failed still offers the way to the other mode.
+                                DemoBottomOverlay(
+                                    reservedBottom = dockClearance,
+                                    dockGap = dockClearance - dockBandClearance,
+                                    faded = hideBottomChrome,
+                                    shown = true,
+                                    onBandHeightChanged = { bottomOverlayBandPx = it },
+                                    status = null,
+                                    content = null,
+                                    footer = { DemoModePill(modeSwitch) },
+                                    onFooterWidthChanged = { bandFooterWidthPx = it },
+                                    onContentHeightChanged = { bottomOverlayContentPx = it },
                                 )
                             }
-                        } else {
-                            null
-                        },
-                        controlsItem = if (actionsMenu || onSamples != null) null else DockItem(
-                            icon = Icons.Outlined.Tune,
-                            // The content description stays "Demo settings" verbatim —
-                            // `DemoInteractionTest` and the band tests key on it. Only the
-                            // visible caption is shortened, so the dock stays one word wide.
-                            label = stringResource(R.string.demo_settings_fab_cd),
-                            onClick = {
-                                haptic.selection()
-                                settingsExpanded = true
-                            },
-                            caption = stringResource(R.string.demo_settings_title),
-                        ),
-                        onFullScreen = { setFocused(true) },
-                        onIdentityRowHeight = { identityRowPx = maxOf(identityRowPx, it) },
-                        onDockBandHeight = { dockBandPx = maxOf(dockBandPx, it) },
-                        onDockWidth = { dockWidthPx = it },
-                    )
+                        }
 
-                    DemoFullScreenExit(visible = focused, onExit = { setFocused(false) })
+                        DemoChrome(
+                            modifier = Modifier.cleanHomeFrameOverlay(cleanHomeFrame),
+                            visible = chromeVisible,
+                            dockVisible = !hideBottomChrome,
+                            title = title,
+                            assetSource = assetSource,
+                            onBack = onBack,
+                            onSamples = onSamples,
+                            haptic = haptic,
+                            dock = dock,
+                            dockAccent = dockAccent,
+                            menu = if (actionsMenu || onSamples != null) {
+                                {
+                                    DemoActionsMenu(
+                                        haptic = haptic,
+                                        onReset = onResetConfirmed,
+                                        onRecord = recorder?.let { { toggleRecording() } },
+                                        recording = recorder?.isRecording == true,
+                                        onPhoto = recorder?.takeUnless { it.isRecording }?.let { { takePhoto() } },
+                                        onSettings = if (onSamples != null) ({ settingsExpanded = true }) else null,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            controlsItem = if (actionsMenu || onSamples != null) null else DockItem(
+                                icon = Icons.Outlined.Tune,
+                                // The content description stays "Demo settings" verbatim —
+                                // `DemoInteractionTest` and the band tests key on it. Only the
+                                // visible caption is shortened, so the dock stays one word wide.
+                                label = stringResource(R.string.demo_settings_fab_cd),
+                                onClick = {
+                                    haptic.selection()
+                                    settingsExpanded = true
+                                },
+                                caption = stringResource(R.string.demo_settings_title),
+                            ),
+                            onFullScreen = { setFocused(true) },
+                            onIdentityRowHeight = { identityRowPx = maxOf(identityRowPx, it) },
+                            onDockBandHeight = { dockBandPx = maxOf(dockBandPx, it) },
+                            onDockWidth = { dockWidthPx = it },
+                        )
+
+                        DemoFullScreenExit(visible = focused, onExit = { setFocused(false) })
+                    }
                 }
             }
             // Above the sheet, not in the scaffold's content (#4019): the content is drawn
@@ -3101,5 +3118,35 @@ private fun SheetActionRow(
             modifier = Modifier.weight(1f),
         )
         trailing?.invoke()
+    }
+}
+
+/**
+ * Isolates Home's palette-synchronised chrome overlay (top pills, gesture hint, dock, status bar
+ * icons) inside [HomeChromeOverlayTheme] so releasing a light/dark switch recomposes only those
+ * small chrome surfaces without touching the 3D scene slot underneath (#5867).
+ */
+@Composable
+private fun HomeStageChromeOverlay(
+    syncHomeTheme: Boolean,
+    themedStage: Boolean,
+    sceneChrome: StageChrome?,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.(stage: StageChrome) -> Unit,
+) {
+    if (syncHomeTheme) {
+        HomeChromeOverlayTheme {
+            val chrome = if (themedStage) themedStageChrome() else StageChrome.Media
+            val stage = sceneChrome ?: chrome
+            CompositionLocalProvider(
+                LocalStageChrome provides chrome,
+                LocalGlassGround provides chrome.scrimDock,
+            ) {
+                Box(modifier = modifier) { content(stage) }
+            }
+        }
+    } else {
+        val stage = sceneChrome ?: LocalStageChrome.current
+        Box(modifier = modifier) { content(stage) }
     }
 }
