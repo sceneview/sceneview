@@ -248,6 +248,16 @@ test('viewer coherence: real controls, orbit limits, home updates, compat mouse 
   v._frameBox({ min: [-2, -2, -2], max: [2, 2, 2] }, 0.7);
   assert.ok(Math.abs(v._homeOrbit.radius - v._orbitRadius) < 1e-6);
 
+  // A minimum radius inside the home tolerance still allows the second tap to return home.
+  const near = makeViewer();
+  near._minRadius = 3.8;
+  near._toggleDoubleTapZoom();
+  assert.equal(near._cameraAnim.to.radius, 3.8);
+  near._orbitRadius = near._cameraAnim.to.radius;
+  near._cameraAnim = null;
+  near._toggleDoubleTapZoom();
+  assert.equal(near._cameraAnim.to.radius, 4);
+
   // 3. P1 & P2: Touch double-tap is NOT cancelled by compat mousedown or delayed dblclick; wraps >2pi angle
   const vt = makeViewer();
   setupControls.call(vt);

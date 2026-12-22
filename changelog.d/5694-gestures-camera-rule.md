@@ -6,3 +6,4 @@
 - Close-up/home transitions restore the distance, pivot and orbit angles over 450 ms with `CubicBezier(0.22, 1.0, 0.36, 1.0)` and jump when system animations are disabled. The optional `doubleTapHitTest` hook supplies a close-up pivot; `modelBoundingRadius` supplies the subject radius when known.
 - External native manipulator moves are reflected in the visible pose; `resetHome()` adopts its current look-at as the new pose and home.
 - `DEFAULT_DOUBLE_TAP_ZOOM_DURATION_SECONDS` remains 0.3 s for legacy consumers; `DEFAULT_CLOSE_UP_HOME_DURATION_SECONDS` is 0.45 s.
+- Close-ups within the home tolerance still toggle back home. External native pans preserve orbit radius, stationary camera frames reuse primitive look-at buffers, and disabling system animations also skips transitions on Android 7.0 and 7.1.

@@ -15,7 +15,8 @@ class CameraOrbitRuleTest {
         hit: Position? = null,
         policy: DoubleTapPolicy = DoubleTapPolicy.CloseUpAndHome,
         zoomIn: Boolean = true,
-    ) = cameraDoubleTapTarget(pose, home, radius, policy, zoomIn, 2f, min, max, hit)
+        state: CameraDoubleTapState = CameraDoubleTapState(),
+    ) = state.target(pose, home, radius, policy, zoomIn, 2f, min, max) { hit }
 
     @Test fun nearHomeRequiresBothDistanceAndPivot() {
         assertTrue(isNearCameraHome(home.copy(distance = 4.3f,
@@ -60,6 +61,34 @@ class CameraOrbitRuleTest {
             home.copy(pitch = 0.8f),
         ).forEach { assertEquals(home, target(it, hit = Position(9f))) }
         assertEquals(home, target(target()))
+    }
+
+    @Test fun closeUpInsideNearHomeToleranceStillTogglesBack() {
+        val state = CameraDoubleTapState()
+        val radius = 3.8f
+        val closeUp = target(radius = radius, state = state)
+        assertEquals(3.8f, closeUp.distance, 0f)
+        assertTrue(isNearCameraHome(closeUp, home, radius))
+        assertEquals(home, target(closeUp, radius, state = state))
+        assertEquals(closeUp, target(home, radius, state = state))
+    }
+
+    @Test fun closeUpWithHitInsideToleranceStillReturnsHomeEvenIfHitChanges() {
+        val state = CameraDoubleTapState()
+        val radius = 8.5f
+        val hit = home.pivot + Position(0.1f, 0f, 0f)
+        val closeUp = target(radius = radius, hit = hit, state = state)
+        assertTrue(isNearCameraHome(closeUp, home, radius))
+        assertEquals(home, state.target(closeUp, home, radius, DoubleTapPolicy.CloseUpAndHome,
+            true, 2f, min, max) { error("Returning home must not hit test") })
+    }
+
+    @Test fun manualPoseChangeClearsCloseUpSelection() {
+        val state = CameraDoubleTapState()
+        val radius = 3.8f
+        val closeUp = target(radius = radius, state = state)
+        state.reset()
+        assertEquals(closeUp, target(home.copy(distance = 4.1f), radius, state = state))
     }
 
     @Test fun twoFingerTapIsIgnoredByTogglePolicy() {
@@ -157,6 +186,48 @@ class CameraOrbitRuleTest {
         assertEquals(home.pivot.z, result.pivot.z, 1e-5f)
         assertEquals(home.yaw, result.yaw, 1e-5f)
         assertEquals(home.pitch, result.pitch, 1e-5f)
+    }
+
+    @Test fun externalNativePanPreservesRadiusAndTranslatesPivot() {
+        val previous = home.copy(pivot = Position(0f), yaw = 0f, pitch = 0f)
+        val eye = Position(3f, 2f, 4f)
+        val target = Position(3f, 2f, 3f) // Filament's unit look-at target after pan.
+        val radius = nativeOrbitRadius(eye, target, previous)
+        assertEquals(4f, radius, 1e-5f)
+        val recovered = orbitPoseFromLookAt(eye, target, radius)
+        assertEquals(Position(3f, 2f, 0f), recovered.pivot)
+        assertEquals(eye, orbitPoseEye(recovered))
+        assertEquals(Position(3f, 2f, 2f), orbitPoseEye(recovered.copy(distance = 2f)))
+        val rotated = orbitPoseEye(recovered.copy(yaw = (PI / 2).toFloat()))
+        assertEquals(7f, rotated.x, 1e-5f)
+        assertEquals(2f, rotated.y, 1e-5f)
+        assertEquals(0f, rotated.z, 1e-5f)
+    }
+
+    @Test fun nativeScrollAndOrbitStillRecoverRadiusFromUnitTarget() {
+        val previous = home.copy(pivot = Position(0f), yaw = 0f, pitch = 0f)
+        assertEquals(2f, nativeOrbitRadius(Position(0f, 0f, 2f), Position(0f, 0f, 1f), previous), 1e-5f)
+        assertEquals(4f, nativeOrbitRadius(Position(4f, 0f, 0f), Position(3f, 0f, 0f), previous), 1e-5f)
+        assertEquals(6f, nativeOrbitRadius(Position(0f, 0f, 6f), Position(0f), previous), 1e-5f)
+    }
+
+    @Test fun nativeLookAtCacheDetectsOnlyChangedSamplesAndDoesNotAliasScratch() {
+        val cache = NativeLookAtCache()
+        val eye = floatArrayOf(0f, 0f, 4f)
+        val target = floatArrayOf(0f, 0f, 3f)
+        val up = floatArrayOf(0f, 1f, 0f)
+        assertFalse(cache.hasSample)
+        assertTrue(cache.update(eye, target, up))
+        assertTrue(cache.hasSample)
+        assertFalse(cache.update(eye, target, up))
+        eye[0] = 1e-7f
+        assertTrue(cache.update(eye, target, up))
+        assertFalse(cache.update(eye, target, up))
+        target[1] = 1f
+        assertTrue(cache.update(eye, target, up))
+        up[2] = 1f
+        assertTrue(cache.update(eye, target, up))
+        assertFalse(cache.update(eye, target, up))
     }
 
     @Test fun onlyDefaultPinchInertiaChanges() {

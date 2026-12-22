@@ -225,6 +225,14 @@ open class CameraGestureDetector(
 
         /** Double-tap behavior; two-finger taps are ignored under [DoubleTapPolicy.CloseUpAndHome]. */
         var doubleTapPolicy: DoubleTapPolicy = DoubleTapPolicy.CloseUpAndHome
+            set(value) {
+                if (field != value) doubleTapState.reset()
+                field = value
+            }
+
+        // A close-up can itself be inside the near-home tolerance. Remember the selection
+        // until another camera input changes the pose, including when a tap interrupts its ease.
+        private val doubleTapState = CameraDoubleTapState()
 
         /** Optional world-space hit test, using bottom-left viewport pixel coordinates. */
         var doubleTapHitTest: ((x: Int, y: Int) -> Position?)? = null
@@ -396,12 +404,12 @@ open class CameraGestureDetector(
             return measured
         }
 
-        private var cachedNativeLookAt: List<Float>? = null
+        private val cachedNativeLookAt = NativeLookAtCache()
         private var nativePose: CameraOrbitPose? = null
 
         private fun cacheNativeLookAt() {
             manipulator.getLookAt(inputEye, inputTarget, inputUp)
-            cachedNativeLookAt = inputEye.toList() + inputTarget.toList() + inputUp.toList()
+            cachedNativeLookAt.update(inputEye, inputTarget, inputUp)
         }
 
         private fun readNativePose(distance: Float): CameraOrbitPose {
@@ -411,19 +419,17 @@ open class CameraGestureDetector(
         }
 
         private fun syncNativePose() {
-            val cached = cachedNativeLookAt ?: return
-            cacheNativeLookAt()
-            if (cached == cachedNativeLookAt) return
+            if (!cachedNativeLookAt.hasSample) return
+            manipulator.getLookAt(inputEye, inputTarget, inputUp)
+            if (!cachedNativeLookAt.update(inputEye, inputTarget, inputUp)) return
             cancelDoubleTapZoom()
             stopInertia()
-            // Native grabs report a unit target; recover scroll radius from the cached native pivot.
+            // Native grabs report a unit target; lateral pan must preserve the orbit radius.
             val eye = Position(inputEye[0], inputEye[1], inputEye[2])
             val target = Position(inputTarget[0], inputTarget[1], inputTarget[2])
-            val measured = dev.romainguy.kotlin.math.length(eye - target)
-            val radius = if (kotlin.math.abs(measured - 1f) < 1e-5f)
-                nativePose?.let { dev.romainguy.kotlin.math.length(eye - it.pivot) } ?: measured
-                else measured
+            val radius = nativeOrbitRadius(eye, target, nativePose)
             if (radius.isFinite() && radius > 0f) {
+                doubleTapState.reset()
                 orbitPose = orbitPoseFromLookAt(eye, target, radius)
                 nativePose = orbitPose
                 orbitDistance = radius
@@ -436,6 +442,7 @@ open class CameraGestureDetector(
             stopInertia()
             currentOrbitDistance()
             val pose = nativePose ?: return
+            doubleTapState.reset()
             orbitPose = pose
             homePose = pose
             inputHomePose = pose
@@ -570,7 +577,9 @@ open class CameraGestureDetector(
                 Position(inputTarget[0], inputTarget[1], inputTarget[2]),
                 reference.distance,
             )
-            orbitPose = applyOrbitInput(pose, reference, moved, grabStrafe, orbitPitchLimit, homePose?.pitch ?: pose.pitch)
+            val next = applyOrbitInput(pose, reference, moved, grabStrafe, orbitPitchLimit, homePose?.pitch ?: pose.pitch)
+            if (next != pose) doubleTapState.reset()
+            orbitPose = next
             cacheNativeLookAt()
             nativePose = moved
             grabX = x
@@ -660,6 +669,7 @@ open class CameraGestureDetector(
                 maxDistance = home * maxZoomDistanceFactor,
             )
             if (next == distance) return false
+            doubleTapState.reset()
             orbitPose = orbitPose?.copy(distance = next)
             orbitDistance = next
             return true
@@ -680,15 +690,10 @@ open class CameraGestureDetector(
             val pose = orbitPose ?: return
             val homeTarget = homePose ?: return
             if (!zoomIn && doubleTapPolicy == DoubleTapPolicy.CloseUpAndHome) return
-            val targetPose = cameraDoubleTapTarget(
+            val targetPose = doubleTapState.target(
                 pose, homeTarget, modelBoundingRadius, doubleTapPolicy, zoomIn,
                 doubleTapZoomFactor, minZoomDistanceFactor, maxZoomDistanceFactor,
-                // A hit test is only relevant for the close-up half of the toggle.
-                if (doubleTapPolicy == DoubleTapPolicy.CloseUpAndHome &&
-                    isNearCameraHome(pose, homeTarget, modelBoundingRadius) &&
-                    isCameraHomeOrientation(pose, homeTarget)) doubleTapHitTest?.invoke(x, y)
-                else null,
-            )
+            ) { doubleTapHitTest?.invoke(x, y) }
             if (targetPose == pose) return
             stopInertia()
             animationPolicy = doubleTapPolicy
@@ -699,7 +704,7 @@ open class CameraGestureDetector(
             animationElapsed = 0f
             animationDuration = doubleTapZoomDurationSeconds.takeIf { it.isFinite() && it > 0f }
                 ?: 0f
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ValueAnimator.areAnimatorsEnabled()) {
+            if (!cameraAnimationsEnabled()) {
                 animationDuration = 0f
             }
             if (animationDuration <= 0f) applyPose(targetPose)
@@ -1317,3 +1322,15 @@ private fun distance(a: Float2, b: Float2): Float {
 
 private fun mix(a: Float2, b: Float2, t: Float): Float2 =
     Float2(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+
+/** API 24–25 expose the same framework duration scale through the pre-O runtime method. */
+internal fun cameraAnimationsEnabled(): Boolean =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        ValueAnimator.areAnimatorsEnabled()
+    } else {
+        // This method exists on both supported pre-O releases, where hidden-API enforcement
+        // does not exist. Using it also covers standalone manipulators without a Context.
+        runCatching {
+            (ValueAnimator::class.java.getMethod("getDurationScale").invoke(null) as Float) != 0f
+        }.getOrDefault(true)
+    }

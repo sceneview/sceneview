@@ -43,6 +43,35 @@ internal fun orbitPoseFromLookAt(eye: Position, target: Position, distance: Floa
     )
 }
 
+/** Recover native scroll along the viewing axis without interpreting lateral pan as zoom. */
+internal fun nativeOrbitRadius(eye: Position, target: Position, previous: CameraOrbitPose?): Float {
+    val offset = eye - target
+    val measured = vectorLength(offset)
+    if (previous == null || abs(measured - 1f) >= 1e-5f) return measured
+    val direction = offset / measured
+    val fromPivot = eye - previous.pivot
+    return fromPivot.x * direction.x + fromPivot.y * direction.y + fromPivot.z * direction.z
+}
+
+/** Retain the native look-at in primitive buffers, including on motionless render frames. */
+internal class NativeLookAtCache {
+    private val eye = FloatArray(3)
+    private val target = FloatArray(3)
+    private val up = FloatArray(3)
+    var hasSample = false
+        private set
+
+    fun update(newEye: FloatArray, newTarget: FloatArray, newUp: FloatArray): Boolean {
+        if (hasSample && eye.contentEquals(newEye) && target.contentEquals(newTarget) &&
+            up.contentEquals(newUp)) return false
+        newEye.copyInto(eye)
+        newTarget.copyInto(target)
+        newUp.copyInto(up)
+        hasSample = true
+        return true
+    }
+}
+
 internal fun shortestOrbitAngle(angle: Float): Float = atan2(sin(angle), cos(angle))
 
 /** Apply native pointer motion in the basis and scale of the visible camera. */
@@ -84,34 +113,51 @@ internal fun isCameraHomeOrientation(pose: CameraOrbitPose, home: CameraOrbitPos
     abs(shortestOrbitAngle(pose.yaw - home.yaw)) <= 1e-4f &&
         abs(pose.pitch - home.pitch) <= 1e-4f
 
-internal fun cameraDoubleTapTarget(
-    pose: CameraOrbitPose,
-    home: CameraOrbitPose,
-    radius: Float?,
-    policy: DoubleTapPolicy,
-    zoomIn: Boolean,
-    factor: Float,
-    minFactor: Float,
-    maxFactor: Float,
-    hit: Position?,
-): CameraOrbitPose {
-    if (policy == DoubleTapPolicy.ZoomByFactor) return pose.copy(distance = doubleTapZoomedDistance(
-        pose.distance, home.distance, zoomIn, factor, minFactor, maxFactor,
-    ))
-    if (!zoomIn) return pose
-    // The spatial near-home test has no angular component. An orbit away still returns home.
-    val target = if (!isNearCameraHome(pose, home, radius) ||
-        !isCameraHomeOrientation(pose, home)) home else {
-        val r = radius?.takeIf { it.isFinite() && it > 0f } ?: 0f
-        pose.copy(
-            pivot = hit ?: pose.pivot,
-            distance = if (hit == null) max(0.5f * home.distance, r)
-                else max(0.5f * pose.distance, 0.45f * r),
-        )
+/** A selected close-up remains distinct from home even when it falls within the home tolerance. */
+internal class CameraDoubleTapState {
+    private var closeUpSelected = false
+
+    /** A manual pose change or a new home starts a fresh toggle. */
+    fun reset() {
+        closeUpSelected = false
     }
-    return target.copy(distance = zoomedDistance(
-        target.distance, 0f, home.distance * minFactor, home.distance * maxFactor,
-    ))
+
+    fun target(
+        pose: CameraOrbitPose,
+        home: CameraOrbitPose,
+        radius: Float?,
+        policy: DoubleTapPolicy,
+        zoomIn: Boolean,
+        factor: Float,
+        minFactor: Float,
+        maxFactor: Float,
+        hitTest: () -> Position?,
+    ): CameraOrbitPose {
+        if (policy == DoubleTapPolicy.ZoomByFactor) {
+            reset()
+            return pose.copy(distance = doubleTapZoomedDistance(
+                pose.distance, home.distance, zoomIn, factor, minFactor, maxFactor,
+            ))
+        }
+        if (!zoomIn) return pose
+        // The spatial near-home test has no angular component. An orbit away still returns home.
+        val selectCloseUp = !closeUpSelected && isNearCameraHome(pose, home, radius) &&
+            isCameraHomeOrientation(pose, home)
+        val target = if (!selectCloseUp) home else {
+            val hit = hitTest()
+            val r = radius?.takeIf { it.isFinite() && it > 0f } ?: 0f
+            pose.copy(
+                pivot = hit ?: pose.pivot,
+                distance = if (hit == null) max(0.5f * home.distance, r)
+                    else max(0.5f * pose.distance, 0.45f * r),
+            )
+        }
+        val bounded = target.copy(distance = zoomedDistance(
+            target.distance, 0f, home.distance * minFactor, home.distance * maxFactor,
+        ))
+        closeUpSelected = selectCloseUp && bounded != home
+        return bounded
+    }
 }
 
 /** Invert x(t) by bisection, then evaluate y(t) for CubicBezier(0.22, 1, 0.36, 1). */
