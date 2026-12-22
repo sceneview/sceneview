@@ -4,7 +4,7 @@
 
 This page covers the rewrites AI agents most often need when bringing existing
 Apple-platform 3D code onto SceneViewSwift. The full per-API mapping is in
-[`docs/docs/cheatsheet-ios.md`](https://github.com/sceneview/sceneview/blob/main/docs/docs/cheatsheet-ios.md);
+[`cheatsheet-ios.md` at the last release](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md);
 the cross-platform rename map is in
 [`docs/docs/migration.md`](https://github.com/sceneview/sceneview/blob/main/docs/docs/migration.md).
 
@@ -79,5 +79,5 @@ table** in `cheatsheet-ios.md`. Key shape differences:
 
 Some Android APIs are deprecated no-ops or unsupported on iOS. Before
 re-attacking one, consult the **"iOS parity status (#1036)"** tables in
-`docs/docs/cheatsheet-ios.md` — they classify each gap as Deprecated,
+that cheat sheet — they classify each gap as Deprecated,
 Android-only, or Approximated.

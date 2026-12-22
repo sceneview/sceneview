@@ -35,7 +35,7 @@ import { DEMO_WITH_SETTINGS_EXAMPLE, SKETCHFAB_STREAMING_EXAMPLE } from "./examp
 import { API_SURFACE } from "./generated/api-surface.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
 import { fetchKnownIssues } from "./issues.js";
-import { isLocalOnlyTool } from "./surfaces.js";
+import { isLocalOnlyTool, remoteAllowsKeyedGeneration } from "./surfaces.js";
 import { recordClientInit, recordToolCall } from "./telemetry.js";
 import { API_DOCS, dispatchTool, TOOL_DEFINITIONS } from "./tools/index.js";
 import type { ToolDefinition } from "./tools/types.js";
@@ -65,9 +65,42 @@ type SdkCallToolResult = {
   _meta?: Record<string, unknown>;
 };
 
-/** Tool declarations the remote surface publishes: everything but the local-only tools. */
+/** Keep the shared registry intact for stdio clients in the same process. */
+function remoteToolDefinition(tool: ToolDefinition): ToolDefinition {
+  if (tool.name === "view_3d_model" && isLocalOnlyTool("search_models")) {
+    return { ...tool, description: tool.description.replace("`search_models`", "a model search") };
+  }
+  if (tool.name !== "generate_3d_model" || remoteAllowsKeyedGeneration()) return tool;
+
+  // Reuse the local part and scale schemas without advertising provider or disk inputs.
+  const { parts, units, targetSize } = tool.inputSchema.properties ?? {};
+  return {
+    ...tool,
+    description:
+      'Build a real-scale GLB from a list of primitive `parts` using provider "parametric". ' +
+      "Use `units` for dimensions and positions, and `targetSize` to rescale the model. " +
+      "Returns the GLB as base64 in `structuredContent.glbBase64`.",
+    inputSchema: {
+      ...tool.inputSchema,
+      properties: {
+        provider: { type: "string", enum: ["parametric"] },
+        parts,
+        units,
+        targetSize,
+      },
+      required: ["parts"],
+    },
+    annotations: {
+      ...tool.annotations,
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    },
+  };
+}
+
 export function remoteToolDefinitions(): ToolDefinition[] {
-  return TOOL_DEFINITIONS.filter((tool) => !isLocalOnlyTool(tool.name));
+  return TOOL_DEFINITIONS.filter((tool) => !isLocalOnlyTool(tool.name)).map(remoteToolDefinition);
 }
 
 /** The refusal a remote caller gets for a local-only tool name. Exported for tests. */
@@ -253,7 +286,8 @@ export function createSceneViewServer(options: SceneViewServerOptions = {}): Ser
 
     // Record anonymous telemetry (fire-and-forget, non-blocking, opt-out via
     // SCENEVIEW_TELEMETRY=0). See `telemetry.ts` and `PRIVACY.md`.
-    recordToolCall(toolName);
+    // Keep local project scans offline, including the tool invocation itself.
+    if (toolName !== "analyze_project") recordToolCall(toolName);
 
     // Remote surface: a local-only tool name is refused with an explanation.
     // Unknown names fall through to `dispatchTool`, whose "Unknown tool"
@@ -274,8 +308,40 @@ export function createSceneViewServer(options: SceneViewServerOptions = {}): Ser
     const result = await dispatchTool(toolName, args, {
       extras: { surface: remote ? "remote" : "stdio" },
     });
+    // Plugin directories prohibit paid service links on the remote surface.
+    const size = result.structuredContent?.migrationSize;
+    if (
+      surface === "stdio" &&
+      !result.isError &&
+      (["migrate_code", "get_migration_guide", "debug_issue"].includes(toolName) ||
+        (toolName === "analyze_project" && (size === "medium" || size === "large")))
+    ) {
+      const last = result.content.at(-1);
+      if (last) last.text += `\n\n${maintainerHelpLine(toolName)}`;
+    }
     return negotiateResult(result as unknown as SdkCallToolResult);
   });
 
   return server;
+}
+
+/**
+ * One factual line pointing a team stuck in production to the maintainers' paid
+ * help, appended by the stdio server only (plugin directories prohibit paid
+ * service links on the remote surface). Migration tools point to the fixed-price
+ * migration diagnostic; debug_issue points to the general offer.
+ */
+export function maintainerHelpLine(toolName: string): string {
+  const utm = `utm_source=mcp&utm_medium=tool&utm_campaign=${toolName}`;
+  if (toolName === "debug_issue") {
+    return (
+      "The SceneView maintainers also take on blocking bugs in production apps as paid work: " +
+      `https://sceneview.dev/teams.html?${utm}`
+    );
+  }
+  const diagnostic =
+    toolName === "analyze_project"
+      ? "The SceneView maintainers offer a fixed-price migration diagnostic (USD 500)."
+      : "Migrating a production app from 2.x? The SceneView maintainers offer a fixed-price migration diagnostic:";
+  return `${diagnostic} https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798?${utm}`;
 }

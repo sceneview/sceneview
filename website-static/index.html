@@ -130,7 +130,7 @@
 <a href="/demos/">Demos</a>
 <a href="/docs/">Docs</a>
 <a href="/production.html">Production</a>
-<a href="/sponsors.html">Sponsors</a></nav>
+<a href="/teams.html">For teams</a></nav>
 <a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
 <button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
 
@@ -187,30 +187,21 @@
 
 <div class="hero-stage-shell" id="hero-stage-shell" data-stage-mode="circuit">
 <div class="hero-relight-code">
-<div class="hero-relight-code-bar"><span>Jetpack Compose · SceneView {{SCENEVIEW_VERSION}}</span><button class="hero-copy-btn" type="button" data-copy-text="import io.github.sceneview.SceneView&#10;import io.github.sceneview.createEnvironment&#10;import io.github.sceneview.rememberEngine&#10;import io.github.sceneview.rememberEnvironment&#10;import io.github.sceneview.rememberEnvironmentLoader&#10;import io.github.sceneview.rememberMainLightNode&#10;import io.github.sceneview.rememberModelInstance&#10;import io.github.sceneview.rememberModelLoader&#10;&#10;val engine = rememberEngine()&#10;val modelLoader = rememberModelLoader(engine)&#10;val environmentLoader = rememberEnvironmentLoader(engine)&#10;&#10;SceneView(&#10;    engine = engine,&#10;    modelLoader = modelLoader,&#10;    environmentLoader = environmentLoader,&#10;    environment = rememberEnvironment(environmentLoader) {&#10;        environmentLoader.createHDREnvironment(&quot;sky_2k.hdr&quot;)&#10;            ?: createEnvironment(environmentLoader)&#10;    },&#10;    mainLightNode = rememberMainLightNode(engine) {&#10;        intensity = 100_000f&#10;    }&#10;) {&#10;    rememberModelInstance(modelLoader, &quot;circuit.glb&quot;)&#10;        ?.let { ModelNode(it, scaleToUnits = 1f) }&#10;}">Copy</button></div>
+<div class="hero-relight-code-bar"><span>Jetpack Compose · SceneView {{SCENEVIEW_VERSION}}</span><button class="hero-copy-btn" type="button" data-copy-text="import io.github.sceneview.SceneView&#10;import io.github.sceneview.rememberEngine&#10;import io.github.sceneview.rememberMainLightNode&#10;import io.github.sceneview.rememberModelInstance&#10;import io.github.sceneview.rememberModelLoader&#10;&#10;val engine = rememberEngine()&#10;val modelLoader = rememberModelLoader(engine)&#10;&#10;SceneView(&#10;    engine = engine,&#10;    modelLoader = modelLoader,&#10;    mainLightNode = rememberMainLightNode(engine) {&#10;        intensity = 20_000f&#10;    }&#10;) {&#10;    rememberModelInstance(modelLoader, &quot;circuit.glb&quot;)&#10;        ?.let { ModelNode(it, scaleToUnits = 1f) }&#10;}">Copy</button></div>
 <pre tabindex="0"><code><span class="k">import</span> io.github.sceneview.SceneView
-<span class="k">import</span> io.github.sceneview.createEnvironment
 <span class="k">import</span> io.github.sceneview.rememberEngine
-<span class="k">import</span> io.github.sceneview.rememberEnvironment
-<span class="k">import</span> io.github.sceneview.rememberEnvironmentLoader
 <span class="k">import</span> io.github.sceneview.rememberMainLightNode
 <span class="k">import</span> io.github.sceneview.rememberModelInstance
 <span class="k">import</span> io.github.sceneview.rememberModelLoader
 
 <span class="k">val</span> engine = <span class="f">rememberEngine</span>()
 <span class="k">val</span> modelLoader = <span class="f">rememberModelLoader</span>(engine)
-<span class="k">val</span> environmentLoader = <span class="f">rememberEnvironmentLoader</span>(engine)
 
 <span class="f">SceneView</span>(
     engine = engine,
     modelLoader = modelLoader,
-    environmentLoader = environmentLoader,
-    environment = <span class="f">rememberEnvironment</span>(environmentLoader) {
-        environmentLoader.<span class="f">createHDREnvironment</span>(<span class="s">"sky_2k.hdr"</span>)
-            ?: <span class="f">createEnvironment</span>(environmentLoader)
-    },
     mainLightNode = <span class="f">rememberMainLightNode</span>(engine) {
-        intensity = 100_000f
+        intensity = 20_000f
     }
 ) {
     <span class="f">rememberModelInstance</span>(modelLoader, <span class="s">"circuit.glb"</span>)
@@ -599,6 +590,30 @@ SceneView(modifier = Modifier.fillMaxSize()) {
 <p class="note"><a href="/production.html">How each app was checked, and when&nbsp;→</a></p>
 </section>
 
+<section class="section" id="for-teams" aria-labelledby="for-teams-title">
+<div class="section-head">
+<h2 id="for-teams-title">Paid support &amp; migrations for production teams</h2>
+<p class="lead">The SDK stays free under Apache 2.0, and <strong>both Sceneform 16 KB upgrades are free</strong>: on <code>com.gorisse.thomas.sceneform</code>, change the version to 1.24.1; on Google's <code>com.google.ar.sceneform</code>, use 1.24.1 and follow the <a class="text-link" href="https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171">upgrade list</a> (packages keep their names, and <code>.sfb</code> models convert to <code>.glb</code>). In both cases, use Android Gradle Plugin 8.5.1 or newer, and check your other native libraries with our <a class="text-link" href="/16kb/">free 16 KB readiness checker</a> before Google Play's February 1, 2027 deadline. When you want to move to Jetpack Compose SceneView 4.x with the maintainers, buy a fixed-scope pack online via Open Source Collective.</p>
+</div>
+<div class="work-list teams-grid">
+<article class="card">
+<h3>Migration diagnostic — $500</h3>
+<p>A written 2.x or Sceneform to 4.x migration plan for your app within 10 business days: dependencies, API mapping, risk list and scope estimate. <a class="text-link" href="/migration-diagnostic-sample.html">Read a sample report</a>.</p>
+<a class="btn btn--primary" href="https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798" data-oc-checkout="migration-diagnostic">Buy diagnostic — $500</a>
+</article>
+<article class="card">
+<h3>Migration PR — $1,900</h3>
+<p>After the diagnostic, a pull request updating your app to SceneView 4.x, written and verified with the maintainers.</p>
+<a class="btn btn--secondary" href="https://opencollective.com/sceneview/contribute/migration-pr-after-the-diagnostic-108802" data-oc-checkout="migration-pr">Buy Migration PR — $1,900</a>
+</article>
+<article class="card">
+<h3>Incident ($600) &amp; 2.3 LTS ($1,800)</h3>
+<p>One reproducible production blocker diagnosed within 3 business days, or a 90-day 2.3 LTS maintenance agreement.</p>
+<a class="btn btn--secondary" href="/teams.html#commercial-support">See scope &amp; request support</a>
+</article>
+</div>
+</section>
+
 <!-- 10 · ANDROID DEMO & FUND SCENEVIEW -->
 <section class="section sdk-android has-mosaic" id="android-demo" aria-labelledby="android-demo-title">
 <div>
@@ -625,7 +640,7 @@ SceneView(modifier = Modifier.fillMaxSize()) {
 <div>
 <h2 id="fund-title">Fund SceneView</h2>
 <p class="lead">SceneView is free, Apache 2.0, and maintained in the open. Contributions pay directly for Filament upgrades, bug fixes, hardware testing, and production releases.</p>
-<p class="note">Once or monthly via Open Source Collective (invoices &amp; receipts issued) or GitHub Sponsors.</p>
+<p class="note">Once or monthly via Open Source Collective (invoices &amp; receipts issued) or GitHub Sponsors. Need a fixed-scope migration or support contract? <a href="/teams.html">See For teams</a>.</p>
 </div>
 <div class="fund-actions">
 <a class="btn btn--primary" href="https://opencollective.com/sceneview"><svg width="18" height="18" aria-hidden="true"><use href="#i-heart"/></svg> Donate on Open Collective</a>

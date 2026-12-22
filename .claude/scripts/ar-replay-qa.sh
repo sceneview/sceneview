@@ -335,15 +335,16 @@ fi
 [[ -n "${AR_FINAL_HOLD_MS:-}" ]] && EXTRA_ARGS+=(-e ar_final_hold_ms "$AR_FINAL_HOLD_MS")
 
 echo "[ar-replay-qa] running ARReplayHarnessTest in $SHARD_COUNT shard(s)…"
-shard=0
-while [[ "$shard" -lt "$SHARD_COUNT" ]]; do
-  echo "" | tee -a "$INSTR_FILE" >/dev/null
-  echo "[ar-replay-qa] ── shard $shard of $SHARD_COUNT ──" | tee -a "$INSTR_FILE"
+# One `am instrument` of $shard, and its summary pulled to $shard_json. Returns 1 without one.
+run_shard() {
   # Fresh process for this shard — nothing lingers from the previous one.
   "$ADB" -s "$SERIAL" shell am force-stop "$PKG" >/dev/null 2>&1 || true
   # Drop the previous shard's on-device summary so a failed pull cannot recover
   # a stale file and mis-attribute it to this shard.
   "$ADB" -s "$SERIAL" shell rm -f "$DEVICE_SUMMARY" >/dev/null 2>&1 || true
+
+  # Where this process's lines start in the one logcat stream of the run.
+  logcat_from="$(wc -c < "$LOGCAT_FILE" 2>/dev/null || echo 0)"
 
   # `tee -a` the instrumentation stream into the artifact bundle. errexit is
   # toggled off around the pipe so PIPESTATUS[0] captures `am instrument`'s own
@@ -356,7 +357,7 @@ while [[ "$shard" -lt "$SHARD_COUNT" ]]; do
     -e ar_shard_count "$SHARD_COUNT" \
     ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} \
     "$PKG.test/androidx.test.runner.AndroidJUnitRunner" \
-    2>&1 | tee -a "$INSTR_FILE"
+    2>&1 | tee "$SHARD_INSTR" | tee -a "$INSTR_FILE"
   shard_status=${PIPESTATUS[0]}
   set -e
   [[ "$shard_status" -ne 0 ]] && ANY_SHARD_NONZERO=1
@@ -367,21 +368,53 @@ while [[ "$shard" -lt "$SHARD_COUNT" ]]; do
   # (the mid-thrash pull is exactly why #2620's summary was never recovered).
   "$ADB" -s "$SERIAL" shell am force-stop "$PKG" >/dev/null 2>&1 || true
 
-  shard_json="$OUT_DIR/ar-shard-$shard.json"
+  local attempt
   for attempt in 1 2 3; do
     if "$ADB" -s "$SERIAL" pull "$DEVICE_SUMMARY" "$shard_json" >/dev/null 2>&1; then
-      SHARDS_PULLED=$((SHARDS_PULLED + 1))
       echo "[ar-replay-qa] shard $shard verdict pulled (am instrument rc=$shard_status)"
-      break
-    fi
-    if [[ "$attempt" -eq 3 ]]; then
-      echo "[ar-replay-qa] shard $shard: no summary pulled (am instrument rc=$shard_status)" >&2
-      MISSING_SHARDS="${MISSING_SHARDS:+$MISSING_SHARDS,}$shard"
+      return 0
     fi
     sleep 1
   done
+  return 1
+}
+
+# Classifies an input timeout of the attempt that just ended into $1. 0: it may run once more.
+shard_stall() {
+  python3 "$SCRIPT_DIR/ar-replay-stall.py" "$LOGCAT_FILE" "${logcat_from// /}" "$SHARD_INSTR" "$shard_json" "$1"
+}
+
+SHARD_INSTR="$(mktemp)"
+rm -f "$OUT_DIR"/ar-stall*.json
+shard=0
+while [[ "$shard" -lt "$SHARD_COUNT" ]]; do
+  echo "" | tee -a "$INSTR_FILE" >/dev/null
+  echo "[ar-replay-qa] ── shard $shard of $SHARD_COUNT ──" | tee -a "$INSTR_FILE"
+  shard_json="$OUT_DIR/ar-shard-$shard.json"
+  if run_shard; then
+    SHARDS_PULLED=$((SHARDS_PULLED + 1))
+    # Android kills the instrumented app at its first 5 s input timeout. When the main
+    # thread was inside ARCore's native pause, and only then, the shard runs once more; the
+    # first attempt stays in the summary (tools/ar-replay-qa.md). A second timeout is final.
+    if shard_stall "$OUT_DIR/ar-stall-$shard-1.json"; then
+      echo "[ar-replay-qa] shard $shard: replaying once after the stall" | tee -a "$INSTR_FILE"
+      mv "$shard_json" "$OUT_DIR/ar-stalled-shard-$shard.json"
+      # The replay writes the same image names: keep the first attempt's.
+      "$ADB" -s "$SERIAL" pull "$DEVICE_SHOTS" "$OUT_DIR/ar-replay-stalled-$shard" >/dev/null 2>&1 || true
+      if run_shard; then
+        shard_stall "$OUT_DIR/ar-stall-$shard-2.json" || true
+      else
+        # Without a second summary the first one stands: its demo has no verdict.
+        cp "$OUT_DIR/ar-stalled-shard-$shard.json" "$shard_json"
+      fi
+    fi
+  else
+    echo "[ar-replay-qa] shard $shard: no summary pulled (am instrument rc=$shard_status)" >&2
+    MISSING_SHARDS="${MISSING_SHARDS:+$MISSING_SHARDS,}$shard"
+  fi
   shard=$((shard + 1))
 done
+rm -f "$SHARD_INSTR"
 
 # Stop the logcat stream now every shard is done so the file is complete.
 stop_logcat
@@ -441,7 +474,10 @@ ENV_REASON = ("instrumentation host severed under emulator memory/CPU pressure �
 IN_FLIGHT_REASON = ("was in-flight when its shard's instrumentation was severed — "
                     "prime suspect for the kill, see ar-logcat.txt (#2620/#2643)")
 
+
 by_id = {}       # demoId -> demo verdict object
+stalls = {}      # demoId -> why the app stopped answering during it
+stall_list = []  # every input timeout, for the CI table
 planned = set()  # every demo any shard set out to replay
 in_flight = []   # inProgress demos from severed shards (final summary non-null)
 recording = None
@@ -465,11 +501,48 @@ for path in sorted(glob.glob(os.path.join(out_dir, "ar-shard-*.json"))):
     if prog:
         in_flight.append(prog)
 
+# Input timeouts (ar-replay-stall.py): ar-stall-<shard>-1.json, and -2 for the replay of a shard.
+for path in sorted(glob.glob(os.path.join(out_dir, "ar-stall-*.json"))):
+    with open(path) as f:
+        stall = json.load(f)
+    key = stall.get("key")
+    reason = "the app stopped answering for 5 s at " + stall["where"]
+    stall_list.append({"key": key or "outside a demo", "reason": reason,
+                       "retried": stall["retried"] and path.endswith("-1.json")})
+    if not key:
+        # After a demo got its verdict. A slow ARCore pause is only reported, once; any other
+        # block and a second timeout are red. Demos never reached are red on their own.
+        if not stall["arcorePause"] or path.endswith("-2.json"):
+            by_id["outside a demo"] = {
+                "id": "harness", "key": "outside a demo", "verdict": "failed",
+                "replayedFrames": 0, "reason": reason}
+        continue
+    if not stall_list[-1]["retried"]:
+        stalls[key] = f"{stalls[key]}; then {reason}" if key in stalls else reason
+        if key in by_id:
+            by_id[key]["reason"] = f"{by_id[key].get('reason') or by_id[key].get('verdict')}; {reason}"
+        continue
+    stalls[key] = f"{reason} (replayed once)"
+    second = by_id.get(key)
+    if second is None:
+        continue
+    # A clean replay after the stall is amber, with both attempts. The tracking retry inside the
+    # harness does not add up with this one: two bad launches out of three stay red.
+    attempts = second.get("attempts") or [dict(second)]
+    second["attempts"] = [{"id": key.split("@")[0], "key": key, "verdict": "not-responding",
+                           "replayedFrames": 0, "reason": reason}] + attempts
+    for number, entry in enumerate(second["attempts"], 1):
+        entry["attempt"] = number
+    if second.get("verdict") == "replayed":
+        second["verdict"] = "flaky-retried"
+    elif second.get("verdict") == "flaky-retried":
+        second.update(verdict="failed", reason="two launches out of three failed")
+
 # A planned demo with no verdict → its shard was severed before reaching it.
 # The one that was in-flight at severance keeps the sharper suspect reason.
 for pid in planned:
     if pid not in by_id:
-        reason = IN_FLIGHT_REASON if pid in in_flight else ENV_REASON
+        reason = stalls[pid] if pid in stalls else IN_FLIGHT_REASON if pid in in_flight else ENV_REASON
         by_id[pid] = {"id": pid, "verdict": "skipped", "replayedFrames": 0,
                       "reason": reason}
 
@@ -481,7 +554,7 @@ demos = [by_id[k] for k in sorted(by_id)]
 # model checks is reported `skipped` with that reason; ARCore failures (frames,
 # plane, anchor) and crashes stay what they are. Set by the CI legs that run in
 # that mode (device-qa.yml `ar`, ar-emulator.yml swiftshader leg), never on a phone.
-MODEL_CHECKS = {"MODEL_COVERAGE", "MODEL_BRIGHTNESS"}
+MODEL_CHECKS = {"MODEL_COVERAGE", "MODEL_DRAWN"}
 if os.environ.get("AR_MODEL_CHECKS_ADVISORY") == "1":
     for d in demos:
         failing = {c.get("check") for c in d.get("checks", []) if not c.get("passed")}
@@ -495,7 +568,7 @@ failed = sum(1 for d in demos if d.get("verdict") in ("crashed", "failed"))
 replayed = sum(1 for d in demos if d.get("verdict") in ("replayed", "flaky-retried"))
 env_skips = sum(1 for d in demos
                 if d.get("verdict") == "skipped"
-                and d.get("reason") in (ENV_REASON, IN_FLIGHT_REASON))
+                and (d.get("reason") in (ENV_REASON, IN_FLIGHT_REASON) or d.get("id") in stalls))
 
 merged = {
     "harness": "ar-replay",
@@ -510,6 +583,7 @@ merged = {
     "shardCount": shard_count,
     "missingShards": missing_shards,
     "inProgress": in_flight or None,
+    "stalls": stall_list,
     "demos": demos,
 }
 with open(local_summary, "w") as f:

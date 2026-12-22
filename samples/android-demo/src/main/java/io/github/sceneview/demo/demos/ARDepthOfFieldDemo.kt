@@ -22,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -117,11 +116,10 @@ fun ARDepthOfFieldDemo(onBack: () -> Unit) {
     var portrait by remember { mutableStateOf(true) }
     var target by remember { mutableStateOf<PortraitFocusTarget>(PortraitFocusTarget.Subject) }
     var subjectDistance by remember { mutableStateOf<Float?>(null) }
+    // Owned by the `AnchorNode` below, which detaches it while the session is still open. Never
+    // detached here: an effect of this screen runs after `ARSceneView` started closing the session,
+    // and a native call into a closing session can crash the app.
     var subjectAnchor by remember { mutableStateOf<Anchor?>(null) }
-    DisposableEffect(subjectAnchor) {
-        val owned = subjectAnchor
-        onDispose { runCatching { owned?.detach() } }
-    }
     // Filament's stock cinematic strength (cocScale identity). 2x crushed out-of-focus regions
     // into black bands (#2480); the slider still goes to 6x for a stronger blur.
     var blurStrength by remember { mutableFloatStateOf(1.0f) }

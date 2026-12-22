@@ -26,6 +26,7 @@ import {
   formatAndroidDocsSearch,
   searchAndroidDocs,
 } from "../android-docs.js";
+import { ANDROID_TOOLCHAIN } from "../android-toolchain.js";
 import { getApiSurface, SURFACE_HINT } from "../api-surface.js";
 import {
   type ArtifactType,
@@ -47,6 +48,7 @@ import {
 } from "../extra-guides.js";
 import { runGenerate3dModel } from "../generate-model-tool.js";
 import { formatGeneratedScene, generateScene } from "../generate-scene.js";
+import { API_SURFACE } from "../generated/api-surface.js";
 import { LLMS_TXT } from "../generated/llms-txt.js";
 import { IOS_NODE_TYPE_COUNT, LATEST_SCENEVIEW_RELEASE } from "../generated/version.js";
 import {
@@ -57,7 +59,13 @@ import {
 } from "../guides.js";
 import { formatMigrationResult, migrateCode } from "../migrate-code.js";
 import { MIGRATION_GUIDE } from "../migration.js";
-import { findNodeSection, listNodeTypes, parseNodeSections } from "../node-reference.js";
+import {
+  androidSections,
+  currentName,
+  findMentions,
+  findNodeSection,
+  parseNodeSections,
+} from "../node-reference.js";
 import {
   APPLE_GLTF_ROW,
   getPlatformSetup,
@@ -65,10 +73,21 @@ import {
   type SetupType,
 } from "../platform-setup.js";
 import { buildPreviewUrl, formatPreviewResponse, validatePreviewInput } from "../preview.js";
+import { readOnceParameters } from "../read-once.js";
 import { getSample, SAMPLE_IDS, SAMPLES } from "../samples.js";
 import { formatSearchResults, searchModels } from "../search-models.js";
 import { buildSpatialAnswerSpec, spatialAnswerUrl } from "../spatial-answer-link.js";
+import {
+  didYouMean,
+  importsOf,
+  isScopeMember,
+  knownTypeNames,
+  namesWith,
+  publicNames,
+  signaturesOf,
+} from "../symbols.js";
 import { formatValidationReport, validateCode } from "../validator.js";
+import { WEB_SETUP } from "../web-setup.js";
 import { WIDGET_3D_VIEWER_URI, WIDGET_SHOW_IN_SPACE_URI } from "../widgets.js";
 import type { DispatchContext, ToolResult, ToolTextContent } from "./types.js";
 
@@ -88,6 +107,8 @@ function withDisclaimer<T extends ToolTextContent>(content: T[]): T[] {
 /** Raw API docs markdown — exported for the `sceneview://api` resource. */
 export const API_DOCS = LLMS_TXT;
 
+const ANDROID_DOCS = androidSections(API_DOCS);
+
 /** Parsed node-reference sections, shared across `get_node_reference` calls. */
 const NODE_SECTIONS = parseNodeSections(API_DOCS);
 
@@ -98,6 +119,78 @@ const NODE_SECTIONS = parseNodeSections(API_DOCS);
  */
 function canReadLocalDisk(ctx: DispatchContext): boolean {
   return ctx.extras?.surface !== "remote" && !ctx.userId && !ctx.apiKeyId;
+}
+
+/**
+ * What the reference says about `asked`: its section, or its signature and the places that show
+ * it. `undefined` for a name that SceneView does not declare.
+ */
+function referenceOf(asked: string): string | undefined {
+  const name = currentName(asked) ?? asked;
+  const section = findNodeSection(NODE_SECTIONS, name);
+  const lines = [`## \`${section?.name ?? name}\` — API Reference`, ``];
+  if (name !== asked) lines.push(`\`${asked}\` is now \`${name}\`.`, ``);
+  const imports = isScopeMember(section?.name ?? name) ? [] : importsOf(section?.name ?? name);
+  if (imports.length === 1) lines.push(`Import: \`import ${imports[0]}\``, ``);
+
+  const surface = getApiSurface({ name });
+  const signature = surface.isError ? signaturesOf(name) : surface.content[0].text;
+  const declared = new RegExp(`\\b(?:fun|class|interface|object)\\s[^(\\n]*\\b${name}\\b`);
+  if (signature && !declared.test(section?.content ?? "")) {
+    lines.push("```kotlin", signature, "```", ``);
+  }
+  if (section) return [...lines, section.content].join("\n");
+
+  const android = findMentions(ANDROID_DOCS, name);
+  const mentions = android.length || signature ? android : findMentions(API_DOCS, name);
+  if (!signature && !mentions.length && !imports.length) return undefined;
+  lines.push(mentions.join("\n\n"));
+  // "record" is a topic, not a declaration.
+  const related = /^[a-z]+$/.test(name) ? relatedNames(name) : "";
+  return [...lines, ...(related ? [``, related] : [])].join("\n");
+}
+
+function relatedNames(word: string): string {
+  const names = namesWith(word).filter((name) => name !== word);
+  return names.length ? `Names with "${word}": ${names.map((n) => `\`${n}\``).join(", ")}.` : "";
+}
+
+/** An agent that asks for a missing name and gets no clear answer writes it anyway. */
+function unknownName(name: string): string {
+  const related = relatedNames(name);
+  return [
+    `No reference found for \`${name}\`: SceneView ${LATEST_SCENEVIEW_RELEASE} has no such declaration on Android.${related ? ` ${related}` : didYouMean(name, knownTypeNames())}`,
+    `If it is not from ARCore, Filament, Compose or your own code, do not write it: it would not compile. Call \`get_api_surface\` without a name for what exists.`,
+  ].join("\n\n");
+}
+
+/** The types the compact surface leaves out: an agent cannot ask for a name it has never seen. */
+function otherNames(): string {
+  const lines = publicNames()
+    .map(([pkg, names]) => [
+      pkg,
+      names.filter((name) => !new RegExp(`\\b${name}\\b`).test(API_SURFACE)),
+    ])
+    .filter(([, names]) => names.length)
+    .map(([pkg, names]) => `// ${pkg}: ${(names as string[]).join(", ")}`);
+  return [
+    "// Other types, composables and remember functions, by package. Call get_api_surface with one of these names for its signature and members.",
+    ...lines,
+  ].join("\n");
+}
+
+/** The compact surface holds about half of the composables. The reference answers for the others. */
+function outsideSurface(name: string, pkg: unknown): ToolResult {
+  const current = currentName(name);
+  const elsewhere = pkg || current ? getApiSurface({ name: current ?? name }) : undefined;
+  if (elsewhere && !elsewhere.isError) {
+    const why = current ? `${name} is now ${current}` : `Not in ${pkg}`;
+    return { content: [{ type: "text", text: `// ${why}:\n${elsewhere.content[0].text}` }] };
+  }
+  const reference = referenceOf(name);
+  return reference
+    ? { content: [{ type: "text", text: reference }] }
+    : { isError: true, content: [{ type: "text", text: unknownName(name) }] };
 }
 
 // ─── Public dispatch entrypoint ──────────────────────────────────────────────
@@ -140,6 +233,8 @@ export async function dispatchTool(
         };
       }
       const isIos = sample.language === "swift";
+      const isWeb = sample.language === "html";
+      const gradleDeps = [sample.dependency, ...(sample.extraDependencies ?? [])];
       const depBlock = isIos
         ? [
             `**SPM dependency:**`,
@@ -147,34 +242,60 @@ export async function dispatchTool(
             `.package(url: "${sample.spmDependency ?? sample.dependency}", exact: "4.68.0")`,
             `\`\`\``,
           ]
-        : [
-            `**Gradle dependency:**`,
-            `\`\`\`kotlin`,
-            `implementation("${sample.dependency}")`,
-            `\`\`\``,
-          ];
-      const codeLang = isIos ? "swift" : "kotlin";
-      const codeLabel = isIos ? "**Swift (SwiftUI):**" : "**Kotlin (Jetpack Compose):**";
+        : isWeb
+          ? [
+              `**npm package:** \`${sample.dependency}\`, loaded by the page below. With a bundler, see \`get_web_setup\`.`,
+            ]
+          : [
+              `**Gradle dependency:**`,
+              `\`\`\`kotlin`,
+              ...gradleDeps.map((dep) => `implementation("${dep}")`),
+              `\`\`\``,
+            ];
+      if (sample.requirements?.length) {
+        depBlock.push(``, `**Also needs:**`, ...sample.requirements.map((r) => `- ${r}`));
+      }
+      const codeLang = sample.language ?? "kotlin";
+      const codeLabel = isIos
+        ? "**Swift (SwiftUI):**"
+        : isWeb
+          ? "**HTML page:**"
+          : "**Kotlin (Jetpack Compose):**";
+      const metaLines: string[] = [];
+      if (sample.compiledInCi) {
+        metaLines.push(`**Status:** Compiled in CI against SceneView (\`:snippets-check\`).`);
+      }
+      if (sample.demoId) {
+        metaLines.push(`**Demo:** \`${sample.demoId}\``);
+      }
+      if (sample.sourceUrl) {
+        const recipeFile = `samples/recipes/${sample.recipeId ?? sample.id}.md`;
+        metaLines.push(`**Source:** [${recipeFile}](${sample.sourceUrl})`);
+      }
+      metaLines.push(`**Tags:** ${sample.tags.join(", ")}`);
+
+      const sections = [
+        `## ${sample.title}`,
+        ``,
+        ...metaLines,
+        ``,
+        ...depBlock,
+        ``,
+        codeLabel,
+        `\`\`\`${codeLang}`,
+        sample.code,
+        `\`\`\``,
+      ];
+
+      if (sample.prompt) {
+        sections.push(``, `**Prompt that generates this:**`, `> ${sample.prompt}`);
+      }
 
       return {
         content: withDisclaimer([
           {
             type: "text",
-            text: [
-              `## ${sample.title}`,
-              ``,
-              `**Tags:** ${sample.tags.join(", ")}`,
-              ``,
-              ...depBlock,
-              ``,
-              codeLabel,
-              `\`\`\`${codeLang}`,
-              sample.code,
-              `\`\`\``,
-              ``,
-              `**Prompt that generates this:**`,
-              `> ${sample.prompt}`,
-            ].join("\n"),
+            text: sections.join("\n"),
           },
         ]),
       };
@@ -184,15 +305,16 @@ export async function dispatchTool(
     case "list_samples": {
       const filterTag = args?.tag as string | undefined;
       const entries = Object.values(SAMPLES).filter(
-        (s) => !filterTag || s.tags.includes(filterTag as any)
+        (s) => !filterTag || s.tags.includes(filterTag as never)
       );
 
       if (entries.length === 0) {
+        const availableTags = [...new Set(Object.values(SAMPLES).flatMap((s) => s.tags))].sort();
         return {
           content: [
             {
               type: "text",
-              text: `No samples found with tag "${filterTag}". Available tags: 3d, ar, model, geometry, animation, camera, environment, anchor, plane-detection, image-tracking, cloud-anchor, point-cloud, placement, gestures, physics, sky, fog, lines, text, reflection, post-processing, ios, swift, video, lighting`,
+              text: `No samples found with tag "${filterTag}". Available tags: ${availableTags.join(", ")}`,
             },
           ],
         };
@@ -205,15 +327,35 @@ export async function dispatchTool(
       const rows = entries
         .map((s) => {
           const depLabel = s.language === "swift" ? "*SPM:*" : "*Dependency:*";
-          return `### \`${s.id}\`\n**${s.title}**${s.language === "swift" ? " (Swift/iOS)" : ""}\n${s.description}\n*Tags:* ${s.tags.join(", ")}\n${depLabel} \`${s.dependency}\`\n\nCall \`get_sample("${s.id}")\` for the full code.`;
+          const badge =
+            s.language === "swift" ? " (Swift/iOS)" : s.compiledInCi ? " (compiled in CI)" : "";
+          const lines = [`### \`${s.id}\``, `**${s.title}**${badge}`, s.description];
+          if (s.demoId) lines.push(`*Demo:* \`${s.demoId}\``);
+          if (s.sourceUrl) lines.push(`*Source:* ${s.sourceUrl}`);
+          lines.push(`*Tags:* ${s.tags.join(", ")}`);
+          lines.push(`${depLabel} \`${s.dependency}\``);
+          lines.push(``, `Call \`get_sample("${s.id}")\` for the full code.`);
+          return lines.join("\n");
         })
         .join("\n\n---\n\n");
 
       return { content: withDisclaimer([{ type: "text", text: header + rows }]) };
     }
 
-    case "get_api_surface":
-      return getApiSurface(args);
+    case "get_api_surface": {
+      const surface = getApiSurface(args);
+      const name = typeof args?.name === "string" ? args.name.trim() : "";
+      if (!name && !surface.isError && !args?.package) {
+        return { content: [{ type: "text", text: `${surface.content[0].text}\n${otherNames()}` }] };
+      }
+      if (!name) return surface;
+      if (surface.isError) return outsideSurface(name, args?.package);
+      // A signature alone cannot say it.
+      const ignored = readOnceParameters(name);
+      if (!ignored) return surface;
+      const note = `// Read once by ${name}, a later value is ignored: ${[...ignored].join(", ")}. Wrap the call in key(value) { } to rebuild it.`;
+      return { content: [{ type: "text", text: `${surface.content[0].text}\n\n${note}` }] };
+    }
 
     // ── get_setup ─────────────────────────────────────────────────────────────
     case "get_setup": {
@@ -233,6 +375,9 @@ export async function dispatchTool(
                 `    implementation("io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}")`,
                 `}`,
                 `\`\`\``,
+                ``,
+                `### Toolchain`,
+                ANDROID_TOOLCHAIN,
                 ``,
                 `No manifest changes required for 3D-only scenes.`,
               ].join("\n"),
@@ -255,6 +400,9 @@ export async function dispatchTool(
                 `    implementation("io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}")`,
                 `}`,
                 `\`\`\``,
+                ``,
+                `### Toolchain`,
+                ANDROID_TOOLCHAIN,
                 ``,
                 `### AndroidManifest.xml`,
                 `\`\`\`xml`,
@@ -289,7 +437,7 @@ export async function dispatchTool(
         };
       }
       const issues = validateCode(code);
-      const report = formatValidationReport(issues);
+      const report = formatValidationReport(issues, code);
       return { content: withDisclaimer([{ type: "text", text: report }]) };
     }
 
@@ -308,33 +456,9 @@ export async function dispatchTool(
         };
       }
 
-      const section = findNodeSection(NODE_SECTIONS, nodeType);
-
-      if (!section) {
-        const available = listNodeTypes(NODE_SECTIONS).join(", ");
-        return {
-          content: [
-            {
-              type: "text",
-              text: [
-                `No reference found for node type \`${nodeType}\`.`,
-                ``,
-                `**Available node types:**`,
-                available,
-              ].join("\n"),
-            },
-          ],
-        };
-      }
-
-      return {
-        content: withDisclaimer([
-          {
-            type: "text",
-            text: [`## \`${section.name}\` — API Reference`, ``, section.content].join("\n"),
-          },
-        ]),
-      };
+      const reference = referenceOf(nodeType.trim());
+      if (!reference) return { content: [{ type: "text", text: unknownName(nodeType.trim()) }] };
+      return { content: withDisclaimer([{ type: "text", text: reference }]) };
     }
 
     // ── get_platform_roadmap ────────────────────────────────────────────────
@@ -362,184 +486,9 @@ export async function dispatchTool(
     // ── get_ios_setup ─────────────────────────────────────────────────────────
     case "get_ios_setup": {
       const iosType = args?.type as "3d" | "ar";
-      if (iosType === "3d") {
+      if (iosType === "3d" || iosType === "ar") {
         return {
-          content: withDisclaimer([
-            {
-              type: "text",
-              text: [
-                `## SceneViewSwift — iOS/macOS/visionOS 3D Setup`,
-                ``,
-                `> **End of life:** SceneViewSwift 4.68.0 (November 2026) is the last release. No new releases; published versions stay installable. Do not start new code on it. See https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md`,
-                ``,
-                `### 1. Add SPM Dependency`,
-                ``,
-                `In Xcode: **File → Add Package Dependencies** → paste:`,
-                `\`\`\``,
-                `https://github.com/sceneview/sceneview`,
-                `\`\`\``,
-                `Set version rule to **"Exact Version 4.68.0"**.`,
-                ``,
-                `Or in Package.swift:`,
-                `\`\`\`swift`,
-                `// swift-tools-version: 5.10`,
-                `import PackageDescription`,
-                ``,
-                `let package = Package(`,
-                `    name: "MyApp",`,
-                `    platforms: [.iOS(.v17), .macOS(.v14), .visionOS(.v1)],`,
-                `    dependencies: [`,
-                `        .package(url: "https://github.com/sceneview/sceneview", exact: "4.68.0")`,
-                `    ],`,
-                `    targets: [`,
-                `        .executableTarget(`,
-                `            name: "MyApp",`,
-                `            dependencies: [`,
-                `                .product(name: "SceneViewSwift", package: "sceneview")`,
-                `            ]`,
-                `        )`,
-                `    ]`,
-                `)`,
-                `\`\`\``,
-                ``,
-                `### 2. Minimum Platform Versions`,
-                ``,
-                `| Platform | Minimum Version |`,
-                `|----------|-----------------|`,
-                `| iOS      | 17.0            |`,
-                `| macOS    | 14.0            |`,
-                `| visionOS | 1.0             |`,
-                ``,
-                `### 3. Basic SwiftUI Integration`,
-                ``,
-                `\`\`\`swift`,
-                `import SwiftUI`,
-                `import SceneViewSwift`,
-                `import RealityKit`,
-                ``,
-                `struct ContentView: View {`,
-                `    @State private var model: ModelNode?`,
-                ``,
-                `    var body: some View {`,
-                `        SceneView { root in`,
-                `            if let model {`,
-                `                root.addChild(model.entity)`,
-                `            }`,
-                `        }`,
-                `        .cameraControls(.orbit)`,
-                `        .task {`,
-                `            model = try? await ModelNode.load("models/car.usdz")`,
-                `            model?.scaleToUnits(1.0)`,
-                `        }`,
-                `    }`,
-                `}`,
-                `\`\`\``,
-                ``,
-                `### 4. Model Formats`,
-                ``,
-                `| Format | Support |`,
-                `|--------|---------|`,
-                `| USDZ   | Native — recommended for iOS |`,
-                `| .reality | Native — RealityKit format |`,
-                APPLE_GLTF_ROW,
-                ``,
-                `No manifest or permission changes needed for 3D-only scenes.`,
-              ].join("\n"),
-            },
-          ]),
-        };
-      }
-      if (iosType === "ar") {
-        return {
-          content: withDisclaimer([
-            {
-              type: "text",
-              text: [
-                `## SceneViewSwift — iOS AR Setup`,
-                ``,
-                `> **End of life:** SceneViewSwift 4.68.0 (November 2026) is the last release. No new releases; published versions stay installable. Do not start new code on it. See https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md`,
-                ``,
-                `### 1. Add SPM Dependency`,
-                ``,
-                `\`\`\`swift`,
-                `.package(url: "https://github.com/sceneview/sceneview", exact: "4.68.0")`,
-                `\`\`\``,
-                ``,
-                `### 2. Minimum Platform`,
-                ``,
-                `AR requires **iOS 18.0+** (ARKit + RealityKit). macOS and visionOS use different AR APIs.`,
-                ``,
-                `### 3. Info.plist — Camera Permission`,
-                ``,
-                `Add to your Info.plist (required for AR camera access):`,
-                `\`\`\`xml`,
-                `<key>NSCameraUsageDescription</key>`,
-                `<string>This app uses the camera for augmented reality.</string>`,
-                `\`\`\``,
-                ``,
-                `### 4. Basic AR Integration`,
-                ``,
-                `\`\`\`swift`,
-                `import SwiftUI`,
-                `import SceneViewSwift`,
-                `import RealityKit`,
-                ``,
-                `struct ARContentView: View {`,
-                `    @State private var model: ModelNode?`,
-                ``,
-                `    var body: some View {`,
-                `        ARSceneView(`,
-                `            planeDetection: .horizontal,`,
-                `            showCoachingOverlay: true,`,
-                `            onTapOnPlane: { position, arView in`,
-                `                guard let model else { return }`,
-                `                let anchor = AnchorNode.world(position: position)`,
-                `                let clone = model.entity.clone(recursive: true)`,
-                `                clone.scale = .init(repeating: 0.3)`,
-                `                anchor.add(clone)`,
-                `                arView.scene.addAnchor(anchor.entity)`,
-                `            }`,
-                `        )`,
-                `        .edgesIgnoringSafeArea(.all)`,
-                `        .task {`,
-                `            model = try? await ModelNode.load("models/robot.usdz")`,
-                `        }`,
-                `    }`,
-                `}`,
-                `\`\`\``,
-                ``,
-                `### 5. AR Configuration Options`,
-                ``,
-                `| Parameter | Options | Default |`,
-                `|-----------|---------|---------|`,
-                `| \`planeDetection\` | \`.none\`, \`.horizontal\`, \`.vertical\`, \`.both\` | \`.horizontal\` |`,
-                `| \`showPlaneOverlay\` | \`true\` / \`false\` | \`true\` |`,
-                `| \`showCoachingOverlay\` | \`true\` / \`false\` | \`true\` |`,
-                `| \`imageTrackingDatabase\` | \`Set<ARReferenceImage>\` | \`nil\` |`,
-                ``,
-                `### 6. Image Tracking`,
-                ``,
-                `\`\`\`swift`,
-                `let images = AugmentedImageNode.createImageDatabase([`,
-                `    AugmentedImageNode.ReferenceImage(`,
-                `        name: "poster",`,
-                `        image: UIImage(named: "poster_ref")!,`,
-                `        physicalWidth: 0.3  // meters`,
-                `    )`,
-                `])`,
-                ``,
-                `ARSceneView(`,
-                `    imageTrackingDatabase: images,`,
-                `    onImageDetected: { name, anchor, arView in`,
-                `        let cube = GeometryNode.cube(size: 0.1, color: .blue)`,
-                `        anchor.add(cube.entity)`,
-                `        arView.scene.addAnchor(anchor.entity)`,
-                `    }`,
-                `)`,
-                `\`\`\``,
-              ].join("\n"),
-            },
-          ]),
+          content: withDisclaimer([{ type: "text", text: getPlatformSetup("ios", iosType) }]),
         };
       }
       return {
@@ -550,115 +499,24 @@ export async function dispatchTool(
 
     // ── get_web_setup ────────────────────────────────────────────────────────
     case "get_web_setup": {
-      return {
-        content: withDisclaimer([
-          {
-            type: "text",
-            text: [
-              `## SceneView Web — Browser 3D Setup`,
-              ``,
-              `SceneView Web uses **Filament.js** — the same rendering engine as Android, compiled to WebAssembly (WebGL2).`,
-              ``,
-              `### 1. Install`,
-              ``,
-              `\`\`\`bash`,
-              `npm install sceneview-web`,
-              `\`\`\``,
-              ``,
-              `The npm package is the prebuilt browser bundle (global \`sceneview\` namespace).`,
-              `For the Kotlin API (\`io.github.sceneview.web.SceneView\`), depend on the module`,
-              `itself from a Kotlin/JS Gradle build — \`sceneview-web\` ships on npm only and has`,
-              `no Maven coordinate, so it cannot be resolved as a Gradle module dependency:`,
-              `\`\`\`kotlin`,
-              `// build.gradle.kts`,
-              `kotlin {`,
-              `    js(IR) { browser(); binaries.executable() }`,
-              `    sourceSets {`,
-              `        jsMain.dependencies {`,
-              `            implementation(project(":sceneview-web"))`,
-              `        }`,
-              `    }`,
-              `}`,
-              `\`\`\``,
-              ``,
-              `### 2. HTML`,
-              ``,
-              `\`\`\`html`,
-              `<canvas id="scene-canvas" style="width:100%;height:100vh"></canvas>`,
-              `<script src="your-app.js"></script>`,
-              `\`\`\``,
-              ``,
-              `### 3. Kotlin/JS Code`,
-              ``,
-              `\`\`\`kotlin`,
-              `import io.github.sceneview.web.SceneView`,
-              `import kotlinx.browser.document`,
-              `import org.w3c.dom.HTMLCanvasElement`,
-              ``,
-              `fun main() {`,
-              `    val canvas = document.getElementById("scene-canvas") as HTMLCanvasElement`,
-              `    canvas.width = canvas.clientWidth`,
-              `    canvas.height = canvas.clientHeight`,
-              ``,
-              `    SceneView.create(`,
-              `        canvas = canvas,`,
-              `        configure = {`,
-              `            camera {`,
-              `                eye(0.0, 1.5, 5.0)`,
-              `                target(0.0, 0.0, 0.0)`,
-              `                fov(45.0)`,
-              `            }`,
-              `            light {`,
-              `                directional()`,
-              `                intensity(100_000.0)`,
-              `            }`,
-              `            model("https://sceneview.dev/models/platforms/moto_helmet_v2.glb") // Motorcycle Helmet by sayedgamal655, CC-BY 4.0`,
-              `            autoRotate()`,
-              `        },`,
-              `        onReady = { sceneView ->`,
-              `            sceneView.startRendering()`,
-              `        }`,
-              `    )`,
-              `}`,
-              `\`\`\``,
-              ``,
-              `### 4. Features`,
-              ``,
-              `- Same Filament PBR renderer as Android (WASM)`,
-              `- glTF 2.0 / GLB model loading`,
-              `- IBL environment lighting (KTX)`,
-              `- Orbit camera with mouse/touch/pinch controls`,
-              `- Auto-rotation`,
-              `- Directional, point, and spot lights`,
-              ``,
-              `### 5. Limitations`,
-              ``,
-              `- No AR (requires native sensors)`,
-              `- WebGL2 required (~95% of browsers)`,
-              `- glTF/GLB format only (same as Android)`,
-            ].join("\n"),
-          },
-        ]),
-      };
+      return { content: withDisclaimer([{ type: "text", text: WEB_SETUP }]) };
     }
 
     // ── render_3d_preview ──────────────────────────────────────────────────
     case "render_3d_preview": {
       const modelUrl = args?.modelUrl as string | undefined;
-      const codeSnippet = args?.codeSnippet as string | undefined;
-      const autoRotate = args?.autoRotate as boolean | undefined;
-      const ar = args?.ar as boolean | undefined;
+      const usdzUrl = args?.usdzUrl as string | undefined;
       const title = args?.title as string | undefined;
 
-      const validationError = validatePreviewInput(modelUrl, codeSnippet);
-      if (validationError) {
+      const validationError = validatePreviewInput(modelUrl, usdzUrl);
+      if (validationError || !modelUrl) {
         return {
           content: [{ type: "text", text: `Error: ${validationError}` }],
           isError: true,
         };
       }
 
-      const result = buildPreviewUrl({ modelUrl, codeSnippet, autoRotate, ar, title });
+      const result = buildPreviewUrl({ modelUrl, usdzUrl, title });
       const text = formatPreviewResponse(result);
 
       return {
@@ -838,30 +696,25 @@ export async function dispatchTool(
           status: "End of life at 4.68.0",
           version: "4.68.0",
           dependency: "SceneViewSwift (SPM)",
-          features: [
-            "3D",
-            "Immersive spaces",
-            "Hand tracking (planned)",
-            "USDZ and glTF/GLB models",
-          ],
+          features: ["3D", "Immersive spaces", "USDZ and glTF/GLB models"],
         },
         {
           platform: "Web",
           renderer: "Filament.js (WASM)",
-          framework: "Kotlin/JS",
+          framework: "JavaScript",
           status: "Alpha",
           version: LATEST_SCENEVIEW_RELEASE,
           dependency: "sceneview-web (npm)",
-          features: ["3D", "WebXR AR/VR", "GLB models", "WebGL2"],
+          features: ["3D", "GLB models", "Procedural shapes", "WebGL2", "No AR"],
         },
         {
           platform: "Desktop",
-          renderer: "Software / Filament JNI",
-          framework: "Compose Desktop",
+          renderer: "Filament",
+          framework: "Compose Multiplatform",
           status: "Alpha",
           version: LATEST_SCENEVIEW_RELEASE,
-          dependency: "sceneview-desktop (local)",
-          features: ["3D", "Software renderer", "Wireframe"],
+          dependency: `io.github.sceneview:sceneview-compose:${LATEST_SCENEVIEW_RELEASE}`,
+          features: ["One model viewer, `SceneViewer`", "Orbit camera", "No AR"],
         },
         {
           platform: "Flutter",
@@ -1009,7 +862,10 @@ export async function dispatchTool(
       try {
         const analysis = await analyzeProject({ path: analyzePath });
         const report = formatAnalysisReport(analysis);
-        return { content: withDisclaimer([{ type: "text", text: report }]) };
+        return {
+          content: withDisclaimer([{ type: "text", text: report }]),
+          structuredContent: { migrationSize: analysis.migration.size },
+        };
       } catch (err) {
         return {
           content: [

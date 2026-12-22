@@ -53,7 +53,7 @@ different API; its methods cannot be mixed with this package.
 | Call | Purpose |
 |---|---|
 | `sceneview.createViewer(canvasId)` | Create an empty viewer with orbit controls |
-| `sceneview.modelViewer(canvasId, modelUrl)` | Create a viewer and initiate a model load |
+| `sceneview.modelViewer(canvasId, modelUrl)` | Create a viewer and load a model; rejects when the model cannot be loaded |
 | `viewer.loadModel(url)` | Load a model; await completion |
 | `viewer.setEnvironment(iblUrl)` | Apply a Filament KTX environment |
 | `viewer.setEnvironmentWithSkybox(iblUrl, skyboxUrl)` | Apply environment and skybox |
@@ -70,6 +70,7 @@ const model = await viewer.addModelNode("https://raw.githubusercontent.com/Khron
 model.setPosition(0, 1, 0);
 model.setRotation(0, 45, 0); // Euler degrees
 model.setScaleUniform(1.5);
+viewer.fitToModels(); // nodes are not framed by themselves
 ```
 
 `addNode`, `addCubeNode(size)`, `addSphereNode(radius)` and
@@ -80,8 +81,8 @@ coordinates to pick nodes.
 
 Gaussian splats accept INRIA binary little-endian `.ply` and Niantic `.spz` files.
 The Web renderer currently uses isotropic billboards and degree-zero color.
-WebXR features depend on browser/device capabilities and are separate from this model
-viewer setup.
+The package has no AR and no VR: for WebXR, use a library made for it, such as
+[`<model-viewer>`](https://modelviewer.dev/).
 
 [Open the Web demo](https://sceneview.dev/web-demo/) or browse the
 [JavaScript API declarations](https://github.com/sceneview/sceneview/blob/main/sceneview-web/sceneview-web.d.ts).

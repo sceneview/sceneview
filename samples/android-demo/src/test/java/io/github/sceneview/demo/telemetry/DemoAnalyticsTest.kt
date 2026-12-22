@@ -173,7 +173,9 @@ class DemoAnalyticsTest {
     }
 
     @Test
-    fun `outbound links are classified by host`() {
+    fun `outbound links are classified by destination`() {
+        assertEquals(LinkTarget.Companies, LinkTarget.of("https://sceneview.dev/teams.html?utm_source=android-demo"))
+        assertEquals(LinkTarget.Docs, LinkTarget.of("https://sceneview.dev/docs/"))
         assertEquals(LinkTarget.GitHub, LinkTarget.of("https://github.com/sceneview/sceneview"))
         assertEquals(LinkTarget.GitHub, LinkTarget.of("https://gist.github.com/x"))
         assertEquals(LinkTarget.Docs, LinkTarget.of("https://sceneview.dev/playground.html"))

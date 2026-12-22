@@ -66,11 +66,13 @@ class LargeModelLoadTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     // This harness never renders a frame, so queued texture uploads retain their decoded pixels.
+    // The bound only stops a stuck backend: the software GPU of a CI emulator runs these tests up
+    // to eight times slower from one machine to the next, and 5 s was not enough (#5935's CI).
     @After
     fun flushUploads() {
         var flushed = false
-        harness.runOnMain { flushed = harness.engine.flushAndWait(TimeUnit.SECONDS.toNanos(5)) }
-        assertTrue("Texture upload flush timed out after 5 s", flushed)
+        harness.runOnMain { flushed = harness.engine.flushAndWait(TimeUnit.SECONDS.toNanos(30)) }
+        assertTrue("Texture upload flush timed out after 30 s", flushed)
     }
 
     private fun file(name: String, glb: ByteArray): String =

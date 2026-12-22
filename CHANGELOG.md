@@ -2,6 +2,115 @@
 
 ## Unreleased
 
+## v4.82.1 — 2026-12-19
+
+### Added
+
+- **Zero-upload Android 16 KB & Sceneform readiness checker (`sceneview.dev/16kb/`) and fictional sample migration diagnostic report.** Inspects APK, AAB and AAR 64-bit ELF `PT_LOAD` and `GNU_RELRO` alignment, uncompressed APK ZIP 16 KB offsets, AAB `BundleConfig.pb`, legacy `.sfb` assets, and Gradle/TOML dependencies locally in the browser, paired with a fictional sample of the $500 migration diagnostic report and a procurement FAQ on `teams.html`.
+- **`samples/android-starter`, the smallest runnable SceneView app ([#5681](https://github.com/sceneview/sceneview/pull/5681)).** One Compose screen and one glTF model loaded from a URL, with no binary asset: run it with `./gradlew :samples:android-starter:installDebug`, then copy `MainActivity.kt` into your own app.
+
+### Changed
+
+- Promote **For teams** (`/teams.html`) into the top navigation bar, add a commercial packages section on the website home page, wire one-click Open Collective checkout links ($500 Migration diagnostic, $1,900 Migration PR) with GA4 click tracking, add a `/pricing/` redirect, and surface fixed-price migration callouts in the migration docs and `README.md`.
+- **`sceneview-mcp` 4.9.0 released to npm**:
+  - `analyze_project` measures how big a migration to 4.x is (Sceneform and 2.x dependencies, affected files, `.sfa`/`.sfb` assets), entirely on your machine.
+  - The hosted endpoint lists only tools that work without a key (28 tools); 3D generation and Sketchfab search stay in the local server.
+  - On the local server only, the migration and debug tools end with one line about the maintainers' paid help for production apps.
+  - The embedded API reference is that of SceneView 4.82.0.
+- **CI checks the Android demo’s “What’s new” asset** whenever `CHANGELOG.md` or `changelog.d/` changes and on every release push to `main`.
+- **MCP `get_sample` and `list_samples` serve CI-compiled recipes from `samples/recipes/*.md`.** `mcp/scripts/generate-recipes.js` generates `mcp/src/generated/recipes.ts` during `prebuild`/`prepare`/`test` (guarded by `--check` in CI), replacing 8 overlapping hand-written samples with their CI-compiled Kotlin code while preserving every existing sample ID and adding the remaining 8 recipes with their demo IDs, GitHub links, and CI compilation status.
+- **`sceneview-mcp` 4.10.0 released to npm**: `get_sample` serves the 16 compiled recipes of `samples/recipes` (code that CI builds against the current SDK), in place of 8 hand-written samples; every sample id still works, and recipe aliases such as `ar-tap-to-place` are accepted. `validate_code` no longer flags `rememberMainLightNode(engine) { … }` (#5907).
+- **The demo's sponsors navigation test waits for the feed and the Back transition ([#5909](https://github.com/sceneview/sceneview/pull/5909)).** It failed twice on CI when the cached feed or the transition was still in flight.
+
+### Fixed
+
+- **`ShapeNode`'s `delaunayPoints` are drawn, on their own vertices and facing the front ([#5682](https://github.com/sceneview/sceneview/pull/5682)).** Next to a polygon, their triangles reused the polygon's points; and they always faced away from +Z, so the default single-sided material culled them from the front. `generateShape` in `sceneview-core` had the second problem too.
+- SceneView Web draws sharp again on high-density screens: the pixel-ratio cap is 2 by default, as documented. It had dropped to 1.5 in `sceneview.js` in 4.80.0. Lower it with `setPixelRatio(1.5)` if a full-screen scene needs the frames.
+- Website: the home page follows the light theme, the platforms page lists every maintained and retired target with its real package name, and the footer, the Shopify guides header and the mobile web demo are laid out cleanly.
+- **iOS demo capture actions stay available ([#5328](https://github.com/sceneview/sceneview/issues/5328)).** Share a photo or play a video at your own pace. The result stays above the dock until you dismiss it or make another capture.
+- **Demo app: model names on the Place a model tiles stay whole with large text ([#5802](https://github.com/sceneview/sceneview/issues/5802)).** At 130 % and 200 % system font size the tiles widen, so "Chronograph Watch" is no longer hyphenated and cut, and "Air Jordan 1" stays on one line.
+- **Release APKs no longer recreate a deleted tag**: `build-apks.yml` attaches the demo APKs only if the release tag still exists. A cancelled release (4.81.1) had its tag and a GitHub Release recreated on `main` by this job.
+- **sceneview.dev no longer loops for returning visitors**: a browser that still held the redirect sceneview.dev served until 3 December bounced endlessly between sceneview.dev and sceneview.github.io.
+- **MCP: `generate_3d_model` keeps the model's URL when its download is cut ([#5911](https://github.com/sceneview/sceneview/pull/5911)).** With `save_to_path` or `targetSize`, a connection lost while the generated GLB was downloading failed the whole call, and the URL of a model that may already have cost credits was lost. The answer now reports the cut and gives the URL.
+- Android demo: opening a model while a slow first one is still being copied shows the second file. Both were copied to the same place, so the first could end up on screen, or the two could be mixed.
+- **Hiding the AR plane marks after a placement no longer crashes ARCore ([#5931](https://github.com/sceneview/sceneview/issues/5931)).** Since 4.81.0, an `ARSceneView` with no `depthMode` or `sessionConfiguration` turned depth on to draw its plane marks, then off when the app hid them (`planeRenderer = anchor == null`). ARCore can kill the process when depth goes off while its depth thread is working: 10 times in 70 on a Pixel 4a. That depth now stays on until the session closes, and still feeds the marks alone. A raw `frame.hitTest` can therefore still return a `DepthPoint` once the marks are hidden: keep the `Plane` hits. Pass `planeDepthOcclusion = false` to keep it off and save battery.
+- **Changing `depthMode` on a running AR session no longer crashes ARCore ([#5931](https://github.com/sceneview/sceneview/issues/5931)).** ARCore frees its depth state while its own thread may still be using it, even with the session paused around the change. On a Pixel 4a, one switch per second crashed 5 runs out of 8 between `AUTOMATIC` and `DISABLED`, and 7 out of 8 between `AUTOMATIC` and `RAW_DEPTH_ONLY`. Depth still turns on at once, and SceneView, its nodes and `session.config` follow the mode you ask for. But a depth mode that runs in ARCore now stays there until the session resumes from a pause of at least a second, or closes. Until then, after `DISABLED`, `frame.hitTest` can still return a `DepthPoint`. After a switch from `RAW_DEPTH_ONLY` to `AUTOMATIC`, SceneView uses raw depth, `frame.acquireDepthImage16Bits()` throws `IllegalStateException`, and `Frame.depthImage()` returns `null` instead of throwing it. To switch for good at once, wrap the view in `key(depthMode) { }`.
+
+### Security
+
+- **SceneView builds with Gradle 9.9.4 ([#5782](https://github.com/sceneview/sceneview/pull/5782)),** which fixes a code injection through Kotlin DSL plugin accessors ([GHSA-586q-8676-p43g](https://github.com/gradle/gradle/security/advisories/GHSA-586q-8676-p43g)). Only builds of this repository are concerned; the published libraries do not change.
+
+### Tests
+
+- Add 24 compile-only SceneView fixtures from the 2026-12-10 ChatGPT, Gemini and Google AI Overview measurement, and record incompatible or incomplete answers without adding SDK shims.
+- **The nightly run tells a broken build from a missing machine ([#5328](https://github.com/sceneview/sceneview/issues/5328)).** When GitHub has no macOS runner, the legs that never started are requested again, and the report says they were not tested. A test that ran and failed is never rerun.
+- **The web demo tests no longer depend on how fast the runner is ([#5328](https://github.com/sceneview/sceneview/issues/5328)).** The tab test reads every tab and panel at once and covers Spatial audio and Credits.
+- **The iOS demo screenshots wait for the model and reject an empty viewport ([#5328](https://github.com/sceneview/sceneview/issues/5328)).** Model Viewer was captured with its loading spinner, and passed.
+- **CI checks `llms.txt` and `CONTRIBUTING.md` for US spelling on every pull request that changes them,** as the site deploy already did.
+- **iOS screenshots wait for each tab to be selected ([#5328](https://github.com/sceneview/sceneview/issues/5328)).** The test waits for each tab to accept taps and retries once if the first tap does not select it.
+
+### Docs
+
+- Explain why six legacy deprecations have no mechanical, behavior-preserving `ReplaceWith` expression.
+- **Android recipes now compile in CI.** Changes to `samples/recipes/`, `sceneview/` or `arsceneview/` check each recipe’s first Android Kotlin example against the SDK using only the imports shown.
+- **Copyable recipes index generated from `samples/recipes/`.** `tools/generate-recipes-index.mjs` keeps the copyable-samples lists in `agents/sceneview/references/recipes.md` (and the synced Antigravity plugin) and `llms.txt` in sync with `samples/recipes/*.md`, guarded in CI by `--check`.
+
+## v4.82.0 — 2026-12-18
+
+### Added
+
+- **Antigravity plugin.** The SceneView skills (Android and web) and the `sceneview-mcp` server install in Antigravity in one command: `agy plugin install https://github.com/sceneview/sceneview/tree/main/plugins/antigravity/sceneview`.
+- Demo app: Open About → For companies to find paid support and help migrating from Sceneform.
+- **Estimate a SceneView 4.x migration locally.** The MCP tool `analyze_project` now counts legacy Gradle dependencies, affected source files, Sceneform imports and assets to convert. Medium and large estimates include a link to the maintainers’ fixed-price diagnostic over stdio.
+
+### Changed
+
+- Android auto-fit now frames fully skinned, animated content with silhouette probes over sampled clip poses instead of only its rest-pose box. Sampling includes rigid renderables, composes retained or concurrent clip channels, preserves the last pose when playback is paused, and follows automatic centering until it settles; static, geometric, incompletely sampled, and mixed content keeps corner fitting. Purely static content retains its historical swept-box framing, and assets containing rigid parts keep corners. Animation envelopes remain cached per asset and clip with bounded sampling and rest-pose fallback; cyclic hierarchies fall back safely. ([#5032](https://github.com/sceneview/sceneview/issues/5032))
+- **Android HTTP loading ([#5815](https://github.com/sceneview/sceneview/issues/5815)).** SceneView now uses `HttpURLConnection` and no longer depends on Fuel. This removes the missing Result 3.1.0 metadata warning for consumers.
+  Migration: Remove `FileLoader.fuelManager` configuration or set `FileLoader.httpFetcher` to a `FileLoader.HttpFetcher` that uses your HTTP client.
+- The local MCP migration and debug tools now mention the maintainers’ paid help for production teams. If you mark a bug as blocking a production app, GitHub shares the link in a single comment.
+- The README and the GitHub issue chooser now link the maintainers' paid support for production apps (migration diagnostic, Incident, 2.3 LTS). The SDK and help on issues stay free.
+- **The hosted MCP server now lists only tools you can use without a key.** Model generation supports parametric parts over HTTP. Run `npx -y sceneview-mcp` locally to use your own key for Sketchfab search or 3D generation with TRELLIS.2, Tripo or Meshy.
+- **The hosted MCP server (mcp.sceneview.dev) no longer offers `generate_3d_model`.** Plugin and connector directories do not list servers that return AI-generated media. 3D generation, including the parametric mode, stays in the local server (`npx -y sceneview-mcp`). The hosted endpoint now lists 28 tools.
+
+### Fixed
+
+- AR depth meshes, point clouds, planes, face meshes, and Streetscape meshes now keep only the latest update waiting for Filament, preventing buffer uploads from accumulating when rendering stalls. Face poses continue to update while a mesh upload waits. ([#4428](https://github.com/sceneview/sceneview/issues/4428))
+- Android camera framing now uses the lens's actual field of view and world-space bounds. Auto-fit keeps scaled and auto-centered models in view and refits when the surface resizes. Sampled animation bounds also follow rotating tips such as wing feathers. ([#5311](https://github.com/sceneview/sceneview/pull/5311))
+- **Android auto-fit releases cached nodes when framing stops ([#5319](https://github.com/sceneview/sceneview/issues/5319)).** Settled scenes skip hidden groups of models when checking animation playback.
+- **Demo app: Model Viewer keeps your file and chosen units when you return from Park.** Rotating your device keeps Park open. With animations turned off, models open without a camera fly-in.
+- **Demo app: Opening a scan no longer interrupts a recording.** If a file finishes importing while you’re scanning, you can find it later under Your scans.
+- **Demo app: Cosmos disables Autoplay, time warp and Animate when animations are off.** Autoplay no longer exits Gravity without starting, time warp and Animate no longer appear active while the scene is frozen, and each disabled control explains why; manual scene switching and Recenter remain available.
+- **Demo app: Home opens on the Gothic Statue from the first frame.** The poster shown while the 3D scene loads no longer shows the old watch.
+
+### Security
+
+- **Dev-only `vite` raised to 8.4.4 in the MCP side packages and the telemetry worker.** This closes the critical Dependabot alerts. Nothing published changes: the SDK, `sceneview-mcp` and `sceneview-web` do not depend on these packages.
+
+### Docs
+
+- **Recipes: prompts, demo links, 4.x API audit, and two new recipes.** Every recipe in `samples/recipes/` now carries a plain-language `**Prompt:**` and a `**Demo:**` id alongside a copy-pasteable 30–60 line SceneView 4.x Compose sample with imports; fixes stale 4.x snippets (animation toggle, AR auto-placement, physics `SphereNode`/`PhysicsNode` wiring, missing `model` import in ground shadow catcher) and adds `product-page.md` (`CinematicHero` + `AutoPlacementScene`) and `ar-face.md` (`AugmentedFaceNode` + `frontCameraConfig`).
+
+## v4.81.1 — 2026-12-18 — Not published: everything below ships in 4.82.0
+
+### Changed
+
+- **`sceneview-mcp` 4.8.0 released to npm**: AR answers use one standard placement, `AutoPlacementScene` (automatic placement at authored size, Instant Placement on an estimated floor, `recenter()`), and the validator flags the old tap-to-place patterns. The embedded API reference is that of SceneView 4.81.0 (#5776).
+
+### Fixed
+
+- **Demo app: Home's dock, rail and navigation bar no longer turn dark before the 3D studio.** The chrome now switches on the first texture update after the studio submits the new palette, with a 250 ms fallback, and the rail keeps its card pictures while their other theme variant loads.
+- **Android placement and MCP guidance ([#5870](https://github.com/sceneview/sceneview/issues/5870)).** The tap-to-place reticle hides near a new anchor even while its model loads. The MCP Android AR guide distinguishes optional and required AR setup, and generated Kotlin explains when models keep their authored size.
+- **Release pipeline**: tagging a release now also redeploys sceneview.dev, so the site, `llms.txt` and the quickstart announce the new version as soon as it ships.
+- Demo app: Back from Samples or About now returns to Home on the first press even when its animation controls are open. Documentation in About opens the docs directly.
+- **Demo app: The Samples count and search hint now match the selected 3D or AR filter.** In the online gallery, deleting back to one letter clears the previous search results.
+- **Android camera auto-fit framed models wrongly since 4.10.0.** With `SceneView(autoFitContent = true)` or `CameraNode.fitToBounds`, the camera could sit far too close and crop the model, or frame it off-centre or too far back, depending on the lens focal length and on how the content was centred or rotated. The focal length was read in metres as if it were millimetres. Auto-fit now uses the right unit, measures each mesh in world space, and refits on resize only when the visible aspect ratio changes.
+- **Demo app: the top-left Back arrow during MP4 playback now returns to the recordings gallery first.** Tapping the top-left arrow while replaying an AR recording matches Android system Back: it closes the active replay and returns to the gallery, and a second tap leaves the demo.
+
+### Tests
+
+- **Android loading and teardown tests ([#5832](https://github.com/sceneview/sceneview/issues/5832)).** Model loading tests now track ownership across cancellation and flush queued texture uploads to limit emulator memory use. Light estimator readers now coordinate with teardown and verify that the destruction flag stays set.
+
 ## v4.81.0 — 2026-12-17
 
 ### Added

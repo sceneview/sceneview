@@ -12,14 +12,23 @@ import com.google.android.filament.VertexBuffer.VertexAttribute.POSITION
 import com.google.android.filament.VertexBuffer.VertexAttribute.TANGENTS
 import com.google.android.filament.VertexBuffer.VertexAttribute.UV0
 import com.google.ar.core.AugmentedFace
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import com.google.ar.core.AugmentedFace.RegionType
 import com.google.ar.core.Frame
+import com.google.ar.core.Pose
 import com.google.ar.core.Session
 import com.google.ar.core.Trackable
 import com.google.ar.core.TrackingState
+import io.github.sceneview.ar.ArMeshUpload
+import io.github.sceneview.ar.ArMeshUploads
+import io.github.sceneview.ar.copyForMeshUpload
+import io.github.sceneview.isValid
 import io.github.sceneview.node.MeshNode
+import io.github.sceneview.safeDestroyIndexBuffer
+import io.github.sceneview.safeDestroyVertexBuffer
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import java.nio.ShortBuffer
 
 /**
  * AR Augmented Face positioned 3D model node
@@ -103,8 +112,7 @@ open class AugmentedFaceNode(
      * two cheek bones.
      *
      * Z+ is forward out of the nose, Y+ is upwards, and X+ is towards the left.
-     * The units are in meters. When the face trackable state is TRACKING, this pose is synced with
-     * the latest frame. When face trackable state is PAUSED, an identity pose will be returned.
+     * The units are in meters. While tracking, this pose updates even when a mesh upload waits.
      *
      * Use [regionNodes] to retrieve poses of specific regions of the face.
      */
@@ -114,7 +122,7 @@ open class AugmentedFaceNode(
      * The face mesh node, created lazily once ARCore provides valid mesh buffers.
      *
      * Returns `null` until the first tracking frame with non-empty mesh data.
-     * Vertex positions and normals are updated every frame while tracking;
+     * Vertex positions and normals are refreshed while tracking.
      * UVs and triangle indices are set once (they are static per ARCore docs).
      */
     var meshNode: MeshNode? = null
@@ -133,12 +141,29 @@ open class AugmentedFaceNode(
     private var identityTangentsBuffer: ByteBuffer? = null
     private var identityTangentsVertexCount: Int = 0
 
+    private data class FaceTopology(val uvs: FloatBuffer, val indices: ShortBuffer)
+    private data class FaceMesh(
+        val positions: FloatBuffer,
+        val normals: FloatBuffer?,
+    )
+
+    private var meshTopology: FaceTopology? = null
+    private val meshUploads = ArMeshUploads<FaceMesh>(
+        label = "AugmentedFaceNode",
+        maxStreams = 4,
+        targetAlive = { !isDestroyed && engine.isValid },
+        onDeferredUpload = { requestRender() },
+        upload = ::uploadFaceMesh,
+    )
+    private val meshState = FaceMeshUploadState<AugmentedFace>(meshUploads)
+
     /**
      * The region nodes at the tip of the nose, the detected face's left side of the forehead,
      * the detected face's right side of the forehead.
      *
      * Defines face regions to query the pose for. Left and right are defined relative to the person
      * that the mesh belongs to. To retrieve the center pose use [AugmentedFace.getCenterPose].
+     * While tracking, the region poses update independently of mesh uploads.
      */
     val regionNodes = RegionType.values().associateWith {
         PoseNode(engine).apply { parent = this@AugmentedFaceNode }
@@ -196,84 +221,75 @@ open class AugmentedFaceNode(
      * gated behind [constructed] (#2624).
      */
     private fun applyTrackableState() {
+        if (isDestroyed) return
         // Session invalidation clears trackable before native close. The constructor's
         // augmentedFace reference is retained for API compatibility, but is no longer usable.
-        val augmentedFace = trackable ?: return
-        if (augmentedFace.trackingState != TrackingState.TRACKING) return
+        val augmentedFace = trackable?.takeIf { it.trackingState == TrackingState.TRACKING }
+        meshState.face = augmentedFace
+        if (augmentedFace == null) return
+
+        // Vertices are relative to the center pose. Move the current mesh and attachments
+        // immediately, even when Filament is still consuming the previous buffers.
+        val centerPose = augmentedFace.centerPose
+        val regionPoses: Map<RegionType, Pose> =
+            RegionType.values().associateWith(augmentedFace::getRegionPose)
+        centerNode.pose = centerPose
+        for ((region, pose) in regionPoses) regionNodes.getValue(region).pose = pose
+
+        // A pose callback can invalidate the session before we read the mesh.
+        if (isDestroyed || trackable !== augmentedFace) return
+        // The constructor has no frame yet. Only deduplicate timestamped submissions.
+        val timestamp = frame?.timestamp
+        if (meshState.isDuplicate(timestamp)) return
 
         // Guard: buffers are not yet populated in the very first TRACKING frame.
         // Building Filament buffers with size 0 triggers a native abort.
-        val indices = augmentedFace.meshTriangleIndices
         val vertices = augmentedFace.meshVertices
-        val normals = augmentedFace.meshNormals
-        // UVs are static per ARCore docs but `SurfaceOrientation` consumes them every
-        // frame to recompute tangent quaternions, so they have to be in scope here too.
-        val uvs = augmentedFace.meshTextureCoordinates
-
-        if (indices.limit() == 0 || vertices.limit() == 0) return
-
-        val vertexCount = vertices.limit() / 3
-
-        // Compute tangent quaternions from positions + normals + uvs + indices.
-        // PBR materials require TANGENTS (FLOAT4 quaternions encoding normal + tangent
-        // + bitangent), not raw FLOAT3 normals — uploading normals as if they were
-        // quaternions left the mesh with undefined lighting and rendered it invisible
-        // under the transparent colored material used by the demo.
-        //
-        // Skip the compute + upload entirely for unlit materials (#878 audit) — they
-        // never sample TANGENTS, so the per-frame Mikkelsen build + JNI roundtrip is
-        // pure waste at ~30 Hz.
-        val tangents = if (computeTangents) {
-            computeTangents(vertices, normals, uvs, indices, vertexCount)
-        } else {
-            null
-        }
-
-        if (meshNode == null) {
-            meshNode = createFaceMeshNode(vertices, tangents, uvs, indices, vertexCount)
-
-            // Early return — buffers already filled at construction,
-            // next frame will go to the update branch below
-            centerNode.pose = augmentedFace.centerPose
-            regionNodes.forEach { (regionType, regionNode) ->
-                regionNode.pose = augmentedFace.getRegionPose(regionType)
-            }
+        val indices = augmentedFace.meshTriangleIndices
+        if (indices.limit() == 0 || vertices.limit() == 0) {
+            meshUploads.discardPending()
             return
         }
-
-        // Update dynamic buffers every frame — positions + recomputed tangents.
-        // Tangent quaternions depend on normals and must be rebuilt whenever the
-        // mesh deforms (i.e. every tracked frame). For unlit materials we skip
-        // the per-frame TANGENTS upload entirely (#878) — the static
-        // identity-quaternion buffer uploaded at construction is unchanged.
-        meshNode?.vertexBuffer?.apply {
-            setBufferAt(engine, 0, vertices) // positions
-            if (tangents != null) {
-                setBufferAt(engine, 1, tangents) // tangent quaternions
-            }
+        if (meshTopology == null) {
+            meshTopology = FaceTopology(
+                augmentedFace.meshTextureCoordinates.copyForMeshUpload(),
+                indices.copyForMeshUpload(),
+            )
         }
+        meshUploads.submit(
+            FaceMesh(
+                positions = vertices.copyForMeshUpload(),
+                normals = if (computeTangents) augmentedFace.meshNormals.copyForMeshUpload() else null,
+            )
+        )
+        meshState.lastTimestamp = timestamp
+    }
 
-        centerNode.pose = augmentedFace.centerPose
-
-        regionNodes.forEach { (regionType, regionNode) ->
-            regionNode.pose = augmentedFace.getRegionPose(regionType)
+    private fun uploadFaceMesh(mesh: FaceMesh, upload: ArMeshUpload) {
+        val topology = checkNotNull(meshTopology)
+        val vertexCount = mesh.positions.limit() / 3
+        // Compute lit tangents only for a mesh that will reach Filament. The reusable tangent
+        // buffer is safe to write once the gate reports that all streams have been released.
+        val tangents = mesh.normals?.let {
+            computeTangents(mesh.positions, it, topology.uvs, topology.indices, vertexCount)
+        }
+        val existing = meshNode
+        if (existing == null) {
+            meshNode = createFaceMeshNode(mesh.positions, tangents, topology, vertexCount, upload)
+        } else {
+            upload.vertices(engine, existing.vertexBuffer, 0, mesh.positions)
+            if (tangents != null) upload.vertices(engine, existing.vertexBuffer, 1, tangents)
         }
     }
 
-    /**
-     * Builds the face [MeshNode] once ARCore provides valid mesh buffers — extracted verbatim
-     * from the first-TRACKING-frame branch of [applyTrackableState].
-     */
     private fun createFaceMeshNode(
-        vertices: java.nio.FloatBuffer,
+        vertices: FloatBuffer,
         tangents: ByteBuffer?,
-        uvs: java.nio.FloatBuffer,
-        indices: java.nio.ShortBuffer,
+        topology: FaceTopology,
         vertexCount: Int,
-    ): MeshNode = MeshNode(
-        engine = engine,
-        primitiveType = PrimitiveType.TRIANGLES,
-        vertexBuffer = VertexBuffer.Builder()
+        upload: ArMeshUpload,
+    ): MeshNode {
+        val vertexBuffer = VertexBuffer.Builder()
             // Position + Tangents (quaternion) + UV Coordinates
             .bufferCount(3)
             // Position Attribute (x, y, z)
@@ -285,40 +301,42 @@ open class AugmentedFaceNode(
             // Uv Attribute (x, y)
             .attribute(UV0, 2, AttributeType.FLOAT2)
             .vertexCount(vertexCount)
-            .build(engine).apply {
-                // Fill all slots before the node becomes visible,
-                // so Filament can compute a non-empty AABB (build:552).
-                setBufferAt(engine, 0, vertices) // positions  (dynamic)
-                // Slot 1 (TANGENTS, FLOAT4) MUST be a 16-byte-per-vertex buffer
-                // even for unlit materials — Filament asserts on stride mismatch.
-                // For lit materials we upload the just-computed Mikkelsen quats;
-                // for unlit we upload an identity-quaternion buffer ONCE here
-                // (built lazily) and never touch it again per frame.
-                setBufferAt(
-                    engine, 1,
-                    tangents ?: identityTangentsBuffer(vertexCount)
-                )
-                setBufferAt(engine, 2, uvs)      // UVs        (static)
-            },
-        indexBuffer = IndexBuffer.Builder()
-            .bufferType(IndexBuffer.Builder.IndexType.USHORT)
-            .indexCount(indices.limit())
-            .build(engine).apply {
-                setBuffer(engine, indices)       // indices    (static)
-            },
-        materialInstance = meshMaterialInstance,
-        builder = {
-            // Filament computes AABB asynchronously after vertex buffer upload.
-            // If a render frame starts before AABB is updated, Filament aborts with
-            // "AABB can't be empty" (build:552). Disabling culling avoids this race
-            // condition. For a face mesh this may be acceptable since the mesh is always
-            // within the camera frustum while tracking.
-            culling(false)
-            castShadows(false)
-            receiveShadows(false)
-            builder()
+            .build(engine)
+        var indexBuffer: IndexBuffer? = null
+        try {
+            // Fill every slot before attaching the node. Even unlit meshes need an initialized
+            // tangent slot, so use identity quaternions when real tangents are disabled.
+            val tangentData = tangents ?: identityTangentsBuffer(vertexCount)
+            upload.vertices(engine, vertexBuffer, 0, vertices)
+            upload.vertices(engine, vertexBuffer, 1, tangentData)
+            upload.vertices(engine, vertexBuffer, 2, topology.uvs)
+            val builtIndices = IndexBuffer.Builder()
+                .bufferType(IndexBuffer.Builder.IndexType.USHORT)
+                .indexCount(topology.indices.limit())
+                .build(engine)
+            indexBuffer = builtIndices
+            upload.indices(engine, builtIndices, topology.indices)
+            return MeshNode(
+                engine = engine,
+                primitiveType = PrimitiveType.TRIANGLES,
+                vertexBuffer = vertexBuffer,
+                indexBuffer = builtIndices,
+                materialInstance = meshMaterialInstance,
+                builder = {
+                    // The initial AABB is empty. The face is within the camera frustum while
+                    // tracking, so it does not need culling or shadows.
+                    culling(false)
+                    castShadows(false)
+                    receiveShadows(false)
+                    builder()
+                }
+            ).apply { parent = centerNode }
+        } catch (failure: Throwable) {
+            engine.safeDestroyVertexBuffer(vertexBuffer)
+            indexBuffer?.let { engine.safeDestroyIndexBuffer(it) }
+            throw failure
         }
-    ).apply { parent = centerNode }
+    }
 
     /**
      * Updates face tracking state each frame.
@@ -384,10 +402,10 @@ open class AugmentedFaceNode(
     }
 
     private fun computeTangents(
-        positions: java.nio.FloatBuffer,
-        normals: java.nio.FloatBuffer,
-        uvs: java.nio.FloatBuffer,
-        indices: java.nio.ShortBuffer,
+        positions: FloatBuffer,
+        normals: FloatBuffer,
+        uvs: FloatBuffer,
+        indices: ShortBuffer,
         vertexCount: Int,
     ): ByteBuffer {
         val neededBytes = vertexCount * 4 * 4
@@ -419,6 +437,8 @@ open class AugmentedFaceNode(
         // Once only (#4259): a second call would free handles, material instances and an
         // entity id that may already belong to another node.
         if (isDestroyed) return
+        meshUploads.discardPending()
+        meshTopology = null
         // Destroy the face mesh resources we built in update() before tearing down
         // the parent chain. Filament does not reclaim VertexBuffer / IndexBuffer when
         // the owning Renderable is destroyed — they stay in the engine registry until
@@ -463,6 +483,20 @@ open class AugmentedFaceNode(
  */
 internal val kFaceVisibleCameraTrackingStates: Set<TrackingState> =
     TrackingState.values().toSet()
+
+/** A replacement face can share the previous face's frame timestamp, but never its pending mesh. */
+internal class FaceMeshUploadState<F : Any>(private val uploads: ArMeshUploads<*>) {
+    var lastTimestamp: Long? = null
+    var face: F? = null
+        set(value) {
+            if (field === value) return
+            field = value
+            lastTimestamp = null
+            uploads.discardPending()
+        }
+
+    fun isDuplicate(timestamp: Long?) = timestamp != null && timestamp == lastTimestamp
+}
 
 /**
  * Pure logic for [AugmentedFaceNode]'s identity-tangent buffer cache (#1758).

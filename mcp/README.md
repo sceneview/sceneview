@@ -208,16 +208,12 @@ https://mcp.sceneview.dev/mcp
 Any client that accepts a Streamable HTTP MCP URL can use it. In claude.ai, that is
 **Settings → Connectors → Add custom connector**.
 
-**Authless and read-only.** There is no sign-in, no API key and no account: every tool is a pure
-function of the SDK's own documentation, samples and API surface, so there is nothing to
-authenticate and nothing of yours stored. All tools are annotated `readOnlyHint` except
-`generate_3d_model`, which can call an external generation service and write a GLB to a local
-path you name (`save_to_path`), and is therefore marked open-world and not read-only.
+**Authless and read-only.** The hosted connector requires no sign-in or API key.
+`generate_3d_model` supports only `provider: "parametric"` over HTTP. Pass a list of
+`parts` to get a GLB back in `structuredContent.glbBase64`.
 
-**Prefer it local?** `npx -y sceneview-mcp` runs the exact same server over stdio. The local
-route is the one that reads your project from disk (`analyze_project`) and the one that accepts
-your own `SKETCHFAB_API_KEY` / `TRIPO_API_KEY` / `RUNWARE_API_KEY` / `MESHY_API_KEY`; the hosted connector, being shared and anonymous,
-cannot.
+Run `npx -y sceneview-mcp` locally over stdio to scan a project, write a GLB to disk,
+or use your own keys for Sketchfab search and AI generation with Runware, Tripo or Meshy.
 
 ### Remote server (Streamable HTTP)
 
@@ -237,9 +233,12 @@ npx sceneview-mcp --http
 | `GET /.well-known/openai-apps-challenge` | OpenAI domain verification — returns `OPENAI_APPS_CHALLENGE_TOKEN` as `text/plain`, `404` when unset |
 | anything else | `404` |
 
-Configuration: `PORT` (default `3333`), `HOST` (default `127.0.0.1` — set `HOST=0.0.0.0` to expose it, and put HTTPS in front), `OPENAI_APPS_CHALLENGE_TOKEN` (the value OpenAI gives you when you submit the domain). CORS allows any origin. The usual `SKETCHFAB_API_KEY` / `TRIPO_API_KEY` / `RUNWARE_API_KEY` / `MESHY_API_KEY` / `SCENEVIEW_TELEMETRY=0` knobs apply.
+Configuration: `PORT` (default `3333`), `HOST` (default `127.0.0.1` — set `HOST=0.0.0.0` to expose it, and put HTTPS in front), `OPENAI_APPS_CHALLENGE_TOKEN` (the value OpenAI gives you when you submit the domain). CORS allows any origin. Set `SCENEVIEW_TELEMETRY=0` to disable telemetry.
 
-The anonymous HTTP endpoint serves every tool except four: `analyze_project`, whose scan would read the server's filesystem, and the generation tools `render_3d_preview`, `create_3d_artifact` and `generate_scene`. Run `npx sceneview-mcp` to use them: a local stdio client lists all 34 tools.
+By default the anonymous HTTP endpoint lists 28 tools. Setting `SKETCHFAB_API_KEY` on the server
+also enables `search_models` for everyone using that endpoint. HTTP always omits
+`render_3d_preview`, `create_3d_artifact`, `generate_scene`, `generate_3d_model` and `analyze_project`.
+Run `npx sceneview-mcp` to use them. A local stdio client lists all 34 tools.
 
 **Inline 3D viewer.** `view_3d_model` returns `structuredContent` plus `_meta.ui.resourceUri = ui://widget/3d-viewer.html`; the widget (SceneView.js + Filament.js, served by `resources/read` with the `text/html;profile=mcp-app` mime type and its `_meta.ui.csp`) renders the model inline in ChatGPT and any MCP Apps host.
 
@@ -258,7 +257,7 @@ Point the ChatGPT connector / OpenAI `mcp` tool at `https://<your-host>/mcp`.
 **Already hosted.** You do not have to run it yourself to get a public URL: the same code is
 deployed at `https://mcp.sceneview.dev/mcp` (`GET /health` answers `{"status":"ok"}`), which is
 what the [remote connector](#use-as-a-remote-connector) above points at. Self-host HTTP to manage
-your own keys or rate limits. To run `analyze_project` against a local checkout, configure your
+your own Sketchfab key or rate limits. To run `analyze_project` against a local checkout, configure your
 local MCP client to launch `npx sceneview-mcp` over stdio. HTTP disables project scans even on localhost.
 
 ---
@@ -275,10 +274,10 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 
 | Tool | What it does | Ask your assistant |
 |---|---|---|
-| `validate_code` | Compile-checks generated Kotlin or Swift against the real public API — symbol existence, 30+ rules, did-you-mean suggestions — before it reaches you | *"Check that this SceneView code actually compiles"* |
+| `validate_code` | Checks generated Kotlin against the real public API: names, imports, the arguments a composable takes and requires, did-you-mean suggestions. Swift and web code get pattern checks. It is not a compiler: the proof is a build | *"Check this SceneView code for mistakes"* |
 | `get_api_surface` | Published Android Kotlin signatures, defaults and imports | *"Show the AutoPlacementModel overloads"* |
-| `get_node_reference` | The exact signature, defaults and example for any of 48+ node types, instead of an invented one | *"What are the parameters of ModelNode?"* |
-| `list_samples` | Browse 38 scenarios by tag (`ar`, `3d`, `ios`, `animation`, `geometry`, …) | *"What SceneView samples involve AR planes?"* |
+| `get_node_reference` | The exact signature, defaults and example for any node or composable, instead of an invented one | *"What are the parameters of ModelNode?"* |
+| `list_samples` | Browse 46 scenarios (including CI-compiled Android recipes) by tag (`recipe`, `ar`, `3d`, `ios`, `animation`, `geometry`, …) | *"What SceneView samples involve AR planes?"* |
 | `get_sample` | Returns one of them complete and compilable, in Kotlin or Swift | *"Give me the AR plane-placement sample in Kotlin"* |
 | `get_setup` | Gradle and manifest setup for Android 3D or AR | *"Set up SceneView in my Android app"* |
 | `get_ar_setup` | Permissions, session options, plane detection, image tracking | *"Add ARCore plane detection to this screen"* |
@@ -292,7 +291,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 | `get_api_surface` | Read `sceneview://api-surface` or filter the published Kotlin signatures by exact `name` or `package` |
 | `get_setup` | Gradle + manifest setup for Android 3D or AR |
 | `get_ios_setup` | SPM dependency, Info.plist, SwiftUI for iOS / macOS / visionOS (`SceneViewSwift` 4.68.0, end of life) |
-| `get_web_setup` | Kotlin/JS + Filament.js (WASM) for browser-based 3D |
+| `get_web_setup` | The `sceneview-web` npm package (JavaScript, Filament.js WASM) for browser-based 3D |
 | `get_ar_setup` | Permissions, session options, plane detection, image tracking |
 | `get_platform_setup` | Unified setup guide for any platform (Android, iOS, Web, Flutter, RN, Desktop, TV) |
 
@@ -300,20 +299,20 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 
 | Tool | What it does |
 |---|---|
-| `get_sample` | Returns a complete, compilable code sample for any of 38 scenarios (Kotlin or Swift) |
-| `list_samples` | Browse all samples, filter by tag (`ar`, `3d`, `ios`, `animation`, `geometry`, ...) |
-| `validate_code` | Checks generated code against 30+ rules — including symbol existence against the real public API, with did-you-mean suggestions — before presenting it to the user |
+| `get_sample` | Returns a complete, compilable code sample for any of 46 scenarios (CI-compiled Android recipes + Kotlin/Swift/Web samples) |
+| `list_samples` | Browse all samples, filter by tag (`recipe`, `ar`, `3d`, `ios`, `animation`, `geometry`, ...) |
+| `validate_code` | Checks generated code against 30+ rules before presenting it to the user. For Kotlin, the names and arguments come from the real public API, with did-you-mean suggestions |
 | `migrate_code` | Automatically migrates SceneView 2.x / 3.x code with detailed changelog |
 | `get_migration_guide` | Every breaking change with before/after code |
-| `generate_scene` | Turns a scene description into a compilable `SceneView { }` or `ARSceneView { }` Kotlin composable |
-| `render_3d_preview` | Returns a sceneview.dev/preview link that shows a model URL or a code snippet in the browser |
+| `generate_scene` | Turns a scene description into a compilable `SceneView { }` or `AutoPlacementScene { }` Kotlin composable |
+| `render_3d_preview` | Returns a sceneview.dev/view link that shows a model URL in the browser, with AR on a phone |
 | `create_3d_artifact` | Returns a self-contained HTML page with an interactive 3D viewer, 3D chart or product 360 |
 
 #### API reference
 
 | Tool | What it does |
 |---|---|
-| `get_node_reference` | Full API reference for any of 48+ node types — exact signatures, defaults, examples |
+| `get_node_reference` | API reference for any node or composable: import, exact signature, defaults, examples |
 | `list_platforms` | Supported platforms with their status, renderer, and framework |
 | `get_platform_roadmap` | Multi-platform status and timeline |
 
@@ -327,7 +326,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 |---|---|
 | `search_models` | Searches Sketchfab for free 3D models (BYOK — set `SKETCHFAB_API_KEY`) |
 | `generate_3d_model` | Generates a brand-new GLB at real-world scale (metres): deterministic parametric primitives with no key, or a text prompt / image via TRELLIS.2 on Runware, Tripo AI or Meshy (BYOK — set `RUNWARE_API_KEY`, `TRIPO_API_KEY` or `MESHY_API_KEY`). Optional `targetSize` and `save_to_path` |
-| `analyze_project` | Scans a local SceneView project on disk — detects platform, extracts version, flags outdated deps and known anti-patterns |
+| `analyze_project` | Scans a local project for outdated dependencies, 16 KB page blockers and known anti-patterns, and estimates migration size to SceneView 4.x |
 | `search_android_docs` | Searches Google's stock Android docs knowledge base (needs the `android` CLI on PATH) |
 | `fetch_android_doc` | Fetches a full Android docs entry by its `kb://...` URI (needs the `android` CLI on PATH) |
 
@@ -450,10 +449,14 @@ Call it like `generate_3d_model({ prompt: "a low-poly cactus in a striped pot" }
 
 Because the MCP server runs on the user's machine, `analyze_project` can read their project files directly. Given a `path` (default: `process.cwd()`), it:
 
-- Detects the project type by looking for `build.gradle(.kts)` with `io.github.sceneview:sceneview` (Android), `Package.swift` with `SceneViewSwift` (iOS), or `package.json` with `sceneview-web` (Web).
-- Extracts the SceneView dependency version and compares it against the latest release known to this MCP build, flagging outdated projects.
-- Walks up to **30** source files (`.kt`, `.kts`, `.swift`, `.js`, `.ts`) and up to **500 KB** total, scanning for well-known anti-patterns: Filament/ModelLoader calls inside background coroutines, the `LightNode(...) { ... }` trailing-lambda bug, deprecated 2.x APIs (`ArSceneView`, `TransformableNode`, `PlacementNode`, `ViewRenderable`, `loadModelAsync`), and `com.google.ar.sceneform.*` imports.
-- Returns a structured `{ projectType, sceneViewVersion, latestVersion, isOutdated, warnings, suggestions }` report, plus a Markdown summary.
+- Detects SceneView and Sceneform projects and compares the detected SceneView version with the latest release known to this MCP build.
+- Reads up to **30 files** and **500 KB** in total, including build scripts, version catalogs and manifests. Checks for threading violations, the `LightNode(...) { ... }` trailing-lambda bug and deprecated 2.x APIs.
+- Reports literal Gradle coordinates for Sceneform and SceneView 1.x–3.x, Java and Kotlin Sceneform import lines, affected source files and counts of `.sfa` and `.sfb` assets to convert to glTF/GLB. The scanner never runs Gradle or reads asset contents.
+- Says which SceneView, Sceneform and Android Gradle Plugin versions break Google Play's 16 KB page rule, and the free upgrade when there is one: Sceneform 1.24.1, or SceneView 2.3.4 for an app on 2.0.1 to 2.2.1. Other native libraries need a check of the built APK or AAB: https://sceneview.dev/16kb/.
+
+**Migration size** counts each affected source file once plus each asset to convert. The estimate is **none** with no migration findings, **small** for a legacy dependency alone or 1–3 files, **medium** for 4–15 and **large** for 16 or more. A truncated scan can underestimate the work. Medium and large reports end with a link to the maintainers' optional fixed-price diagnostic.
+
+The scan runs locally over stdio and sends no telemetry. To disable the MCP server's separate startup telemetry too, set `SCENEVIEW_TELEMETRY=0`.
 
 The tool is read-only, never writes to disk, and gracefully handles missing directories. Use it when the user asks "is my project up to date?" or as a quick sanity check before generating new code for an existing codebase.
 
@@ -471,7 +474,7 @@ The assistant calls `get_node_reference("LightNode")` and returns the exact func
 
 ### "Validate this code before I use it"
 
-The assistant calls `validate_code` with the generated snippet and checks it against 30+ rules: symbol existence against the real public API (unknown imports, made-up node types, nonexistent loader methods — each with did-you-mean suggestions), threading violations, null safety, API correctness, lifecycle issues, deprecated APIs. Problems are flagged with explanations before the code reaches the user.
+The assistant calls `validate_code` with the generated snippet and checks it against 30+ rules: for Kotlin, names against the real public API (unknown imports, made-up node types, nonexistent loader methods or parameters — each with did-you-mean suggestions) and required arguments left out, then threading violations, null safety, API correctness, lifecycle issues, deprecated APIs. Problems are flagged with explanations before the code reaches the user.
 
 ---
 
@@ -487,9 +490,9 @@ The assistant calls `validate_code` with the generated snippet and checks it aga
 **With** this MCP server, AI assistants:
 - Always use the current SceneView 4.x API surface
 - Generate correct **Compose-native** 3D/AR code for Android
-- Know about all 48+ node types and their exact parameters
+- Know the nodes and their exact parameters
 - Validate code against 30+ rules before presenting it
-- Provide working, tested sample code for 38 scenarios
+- Provide working, tested sample code for 46 scenarios (including CI-compiled Android recipes from `samples/recipes/`)
 
 ---
 
@@ -498,7 +501,7 @@ The assistant calls `validate_code` with the generated snippet and checks it aga
 The MCP server's unit tests run in CI on every change ([mcp-tests.yml](https://github.com/sceneview/sceneview/actions/workflows/mcp-tests.yml)) and cover:
 
 - Every tool response (correct output, error handling, edge cases)
-- All 38 code samples (compilable structure, correct imports, no deprecated APIs)
+- All 46 code samples (CI-compiled recipes from `samples/recipes/*.md` + Kotlin/Swift/Web samples, correct imports, no deprecated APIs)
 - Code validator rules (true positives and false-positive resistance)
 - Node reference parsing (all node types extracted correctly from `llms.txt`)
 - Resource responses (API reference, GitHub issues integration, the 3D viewer widget)
@@ -581,7 +584,7 @@ mcp/
     widgets.ts           # MCP Apps widget: ui://widget/3d-viewer.html (SceneView.js + Filament.js)
     tools/handler.ts     # Tool dispatcher
     surfaces.ts          # Which tools the anonymous remote surface serves
-    samples.ts           # 38 compilable code samples (Kotlin + Swift)
+    samples.ts           # 46 code samples (CI-compiled recipes from samples/recipes/ + Kotlin/Swift/Web)
     validator.ts         # Code validator (30+ rules)
     node-reference.ts    # Node type parser
     guides.ts            # Best practices, AR setup, roadmap, troubleshooting

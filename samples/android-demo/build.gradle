@@ -114,7 +114,7 @@ android {
         minSdk 28
         targetSdk 36
         versionCode project.hasProperty('versionCode') ? project.property('versionCode').toInteger() : 350
-        versionName project.hasProperty('versionName') ? project.property('versionName') : "4.81.0"
+        versionName project.hasProperty('versionName') ? project.property('versionName') : "4.82.1"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 

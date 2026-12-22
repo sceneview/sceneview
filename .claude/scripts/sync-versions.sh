@@ -655,6 +655,11 @@ if [ -f "$CURSOR_PLUGIN_JSON" ]; then
     V=$(python3 -c "import json; print(json.load(open('$CURSOR_PLUGIN_JSON'))['version'])" 2>/dev/null || echo "MISSING")
     add_check ".cursor-plugin/plugin.json" "$V"
 fi
+AGY_PLUGIN_JSON="$REPO_ROOT/plugins/antigravity/sceneview/.antigravity-plugin/plugin.json"
+if [ -f "$AGY_PLUGIN_JSON" ]; then
+    V=$(python3 -c "import json; print(json.load(open('$AGY_PLUGIN_JSON'))['version'])" 2>/dev/null || echo "MISSING")
+    add_check "plugins/antigravity/sceneview/.antigravity-plugin/plugin.json" "$V"
+fi
 
 # ─── 8. iOS demo ────────────────────────────────────────────────────────
 IOS_ABOUT="$REPO_ROOT/SceneViewSwift/Examples/SceneViewDemo/SceneViewDemo/Views/AboutView.swift"
@@ -1049,7 +1054,7 @@ fi
 # `docs/docs/llms.txt` is omitted — it is build-generated from root `llms.txt`
 # (swept here) and `.gitignore`d (issue #899 hardening).
 KOTLIN_TOML=$(grep -m1 '^kotlin = ' "$REPO_ROOT/gradle/libs.versions.toml" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true)
-KOTLIN_PROSE_FILES="llms.txt docs/docs/llms-full.txt gpt/system-prompt.md"
+KOTLIN_PROSE_FILES="llms.txt docs/docs/llms-full.txt"
 if [ -n "$KOTLIN_TOML" ]; then
     for kfile in $KOTLIN_PROSE_FILES; do
         F="$REPO_ROOT/$kfile"
@@ -1225,7 +1230,7 @@ fi
 
 # agents/sceneview-web/* — Web skill: jsdelivr CDN @version pin + "currently
 # `X.Y.Z`" prose line.
-for webskill in agents/sceneview-web/SKILL.md agents/sceneview-web/references/cheatsheet.md agents/sceneview-web/references/recipes.md; do
+for webskill in agents/sceneview-web/SKILL.md agents/sceneview-web/references/cheatsheet.md agents/sceneview-web/references/recipes.md samples/recipes/multi-model.md; do
     F="$REPO_ROOT/$webskill"
     if [ -f "$F" ]; then
         V=$(grep -m1 'sceneview-web@' "$F" | grep -oE 'sceneview-web@[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | head -1 || echo "NOT FOUND")
@@ -1340,8 +1345,8 @@ with open('$PKG_JSON', 'w') as f:
         fi
     done
 
-    # Fix the Claude Code, Codex/ChatGPT and Cursor plugin manifests (track VERSION_NAME).
-    for PLUGIN_JSON_REL in .claude-plugin/plugin.json .codex-plugin/plugin.json .cursor-plugin/plugin.json; do
+    # Fix the Claude Code, Codex/ChatGPT, Cursor and Antigravity plugin manifests (track VERSION_NAME).
+    for PLUGIN_JSON_REL in .claude-plugin/plugin.json .codex-plugin/plugin.json .cursor-plugin/plugin.json plugins/antigravity/sceneview/.antigravity-plugin/plugin.json; do
         PLUGIN_JSON="$REPO_ROOT/$PLUGIN_JSON_REL"
         if [ -f "$PLUGIN_JSON" ]; then
             CURRENT=$(python3 -c "import json; print(json.load(open('$PLUGIN_JSON'))['version'])" 2>/dev/null)
@@ -1935,7 +1940,7 @@ if changed:
     fi
 
     # agents/sceneview-web/* — CDN @version + "currently `X.Y.Z`" prose.
-    for webskill in agents/sceneview-web/SKILL.md agents/sceneview-web/references/cheatsheet.md agents/sceneview-web/references/recipes.md; do
+    for webskill in agents/sceneview-web/SKILL.md agents/sceneview-web/references/cheatsheet.md agents/sceneview-web/references/recipes.md samples/recipes/multi-model.md; do
         F="$REPO_ROOT/$webskill"
         [ -f "$F" ] || continue
         CURRENT=$(grep -m1 'sceneview-web@' "$F" | grep -oE 'sceneview-web@[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | head -1 || echo "")
@@ -2102,6 +2107,16 @@ fi
 # generator". Never hand-edit these: they are gated as generated output.
 # `node` is routinely off a non-interactive PATH, so nvm is sourced when present
 # rather than assumed; a missing node leaves the drift check to speak for itself.
+# The Antigravity plugin copies agents/sceneview*/ — the skills this script just
+# bumped. Regenerate it, or every release PR fails ci.yml's "Check the
+# Antigravity plugin matches its sources" (#5883; 4.82.0 release).
+if [ "$FIX_MODE" = "--fix" ] && [ -f "$REPO_ROOT/tools/sync-antigravity-plugin.sh" ]; then
+    if bash "$REPO_ROOT/tools/sync-antigravity-plugin.sh" >/dev/null 2>&1; then
+        echo -e "  Fixed: plugins/antigravity/sceneview — regenerated from agents/ (#5883)"
+        echo ""
+    fi
+fi
+
 if [ "$FIX_MODE" = "--fix" ] && [ -f "$REPO_ROOT/tools/generate-gpt-knowledge.js" ]; then
     if ! command -v node >/dev/null 2>&1 && [ -s "$HOME/.nvm/nvm.sh" ]; then
         # shellcheck disable=SC1091

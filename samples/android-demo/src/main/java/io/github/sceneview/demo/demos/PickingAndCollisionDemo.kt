@@ -30,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.google.android.filament.LightManager
 import dev.romainguy.kotlin.math.Float3
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
@@ -48,7 +47,6 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
-import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.ViewNode
 import io.github.sceneview.rememberCameraManipulator
@@ -263,21 +261,8 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                 ),
                 onGestureListener = gestureListener
             ) {
-                // Warm key light from the upper left, complementing the v4.1.0 SceneView
-                // defaults (10_000-lux main + 3_000-lux fill + IBL). Same 5_000-lux budget as
-                // the Geometry and Physics demos — enough to carve a shaded side onto every
-                // primitive without blowing the highlight material out to white.
-                LightNode(
-                    engine = engine,
-                    type = LightManager.Type.DIRECTIONAL,
-                    apply = {
-                        color(1.0f, 0.95f, 0.9f)
-                        intensity(5_000f)
-                        direction(0.35f, -1f, -0.4f)
-                        castShadows(false)
-                    },
-                )
-
+                // Lit by the scene's own main light and the studio IBL. A second, weaker
+                // DIRECTIONAL light would do nothing: Filament keeps only the strongest one.
                 for (shape in shapes) {
                     val material = if (shape.index in highlightedIndices) {
                         highlightedMaterial

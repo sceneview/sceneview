@@ -1,10 +1,16 @@
 package io.github.sceneview
 
+import com.google.android.filament.Box
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
+import io.github.sceneview.math.Scale
+import io.github.sceneview.math.Transform
+import io.github.sceneview.model.AnimationEnvelope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 import kotlin.math.atan
 import kotlin.math.sqrt
 
@@ -22,12 +28,75 @@ class CameraFramingTest {
         Aabb(center = center, halfExtent = Position(extentX / 2f, extentY / 2f, extentZ / 2f))
 
     @Test
+    fun portraitFitUsesTheFilamentLensReadbackAndTheCenteredWorldBox() {
+        // ModelNode normalizes the longest axis and yaws the model before auto-center
+        // translates its parent. The camera is a sibling of that parent.
+        val model = box(6f, 10f, 20f, center = Position(3f, 5f, 8f))
+        val local = model.transformed(Transform(rotation = Rotation(y = -90f), scale = Scale(0.05f)))
+        val world = local.transformed(Transform(position = -local.center))
+        assertEquals(0f, world.center.x, 1e-6f)
+        assertEquals(0f, world.center.y, 1e-6f)
+        assertEquals(0f, world.center.z, 1e-6f)
+        assertEquals(1f, world.extents.x, 1e-6f)
+        assertEquals(0.3f, world.extents.z, 1e-6f)
+
+        val aspect = 1080.0 / 2340
+        val fov = framingVerticalFovDegrees(0.028)
+        assertEquals(46.397, fov, 0.001)
+        val distance = fitDistanceForBounds(world, fov, aspect)
+        // Project against the actual 28 mm lens, independently of the fit's FOV conversion.
+        val tanY = 12.0 / 28.0
+        for (corner in world.framingProbes(FitMode.Corners)) {
+            val halfHeight = (distance - corner.z) * tanY
+            assertTrue(abs(corner.x) < halfHeight * aspect)
+            assertTrue(abs(corner.y) < halfHeight)
+        }
+    }
+
+    @Test
+    fun portraitSilhouetteKeepsTheSpreadWingsInsideTheRealLens() {
+        val rest = Box(0f, 0f, 0f, 0.1f, 0.2f, 0.2f)
+        val spread = Box(0f, 0.1f, 0f, 0.1f, 0.2f, 0.5f)
+        val poses = AnimationEnvelope(listOf(rest, spread))
+            .transformed(Transform(rotation = Rotation(y = -90f)))
+        val aspect = 1080.0 / 2340
+        val fill = 1f / (1f + DEFAULT_FRAMING_PADDING)
+        val fit = fitCameraToBounds(
+            rest.toAabb(), verticalFovDegrees = framingVerticalFovDegrees(0.028),
+            aspect = aspect, widthFill = fill, heightFill = fill,
+            fitMode = FitMode.Silhouette, animationEnvelope = poses
+        )!!
+        val halfWidth = (fit.eye.z - 0.1) * (12.0 / 28.0) * aspect
+        assertEquals(0.0, fit.eye.x.toDouble(), 1e-6)
+        assertEquals(fill.toDouble(), 0.5 / halfWidth, 1e-5)
+    }
+
+    @Test
+    fun automaticEnvelopeRearmsWhenAutoCenterMovesContent() {
+        val gate = FramingGate()
+        val first = AutoFitFramingKey(ViewportPadding.Zero, 1.0, null, null, Position(), emptyList())
+        gate.rearmOnChange(first)
+        gate.recordFraming(2f)
+        gate.recordFraming(2f)
+        assertTrue("the initial fit should have latched", gate.latched)
+
+        val centered = first.copy(automaticCenterPosition = Position(0f, 1f, 0f))
+        assertTrue(
+            "a world-space auto-center move must re-arm an otherwise stable envelope",
+            gate.rearmOnChange(centered),
+        )
+        assertTrue("the camera fit must remain active until centering settles", !gate.latched)
+    }
+
+    @Test
     fun settledFitSurvivesResizeUntilTheVisibleAspectChanges() {
         val gate = FramingGate()
         val padding = ViewportPadding(bottom = 100f)
         fun resize(width: Int, height: Int): Boolean {
             val aspect = paddedViewport(width, height, padding).aspect
-            return gate.rearmOnChange(AutoFitKey(padding, aspect, FitMode.Corners, null))
+            return gate.rearmOnChange(
+                AutoFitFramingKey(padding, aspect, FitMode.Corners, null, null, emptyList())
+            )
         }
 
         resize(1600, 1000)

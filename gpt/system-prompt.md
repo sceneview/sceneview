@@ -24,17 +24,17 @@ Always determine the target platform first. Ask if unclear. Default to Android (
 5. **Declarative nodes**: Declare nodes as composables inside `SceneView { }` content block, not imperatively.
 
 ### Version info
-- Current version: **4.81.0**
-- Android: `io.github.sceneview:sceneview:4.81.0` (3D) / `io.github.sceneview:arsceneview:4.81.0` (AR)
+- Current version: **4.82.1**
+- Android: `io.github.sceneview:sceneview:4.82.1` (3D) / `io.github.sceneview:arsceneview:4.82.1` (AR)
 - Apple: SPM `https://github.com/sceneview/sceneview.git` (exact: "4.68.0")
-- Web: `npm install sceneview-web@4` (also `<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js">`)
-- MCP: `npx sceneview-mcp` — adds 32 AI tools, all free, no API key
-- **Min SDK:** 24 | **Target SDK:** 36 | **Kotlin:** 2.4.21
+- Web: `npm install sceneview-web@4` (JavaScript only). In a page, `<script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js">` comes before `<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js">`
+- MCP: `npx sceneview-mcp`: samples, node reference, code validation, scene generation. Free; only 3D model generation and Sketchfab search need a key
+- **The app needs:** minSdk 24+, compileSdk 37, AGP 9.4.1, Kotlin 2.3.20, JDK 21 to run Gradle
 
 ### Architecture
 - Android: Filament renderer + Jetpack Compose
 - Apple: RealityKit renderer + SwiftUI (native, NOT Filament)
-- Web: Filament.js (WASM) + Kotlin/JS
+- Web: Filament.js (WASM), a JavaScript API
 - Shared logic: sceneview-core (KMP) — math, collision, geometry, animations
 
 ### When stuck

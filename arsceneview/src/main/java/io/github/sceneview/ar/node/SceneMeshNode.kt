@@ -73,8 +73,9 @@ fun StreetscapeGeometry.Type.toMeshClassification(): MeshClassification = when (
  *         config.geospatialMode = Config.GeospatialMode.ENABLED
  *         config.streetscapeGeometryMode = Config.StreetscapeGeometryMode.ENABLED
  *     },
- *     onSessionUpdated = { _, frame ->
- *         geometries = frame.getUpdatedTrackables(StreetscapeGeometry::class.java).toList()
+ *     onSessionUpdated = { session, _ ->
+ *         geometries = session.getAllTrackables(StreetscapeGeometry::class.java)
+ *             .filter { it.trackingState == TrackingState.TRACKING }
  *     }
  * ) {
  *     geometries.forEach { geo ->

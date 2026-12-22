@@ -6,7 +6,7 @@ name: Consumer toolchain floor
 # here, and the `expect: fail` row pins down the wall we have not removed yet: when it starts
 # passing, the matrix and this file move together.
 #
-# The `branch` job publishes this checkout's Android libraries and core JVM publications and builds
+# The `branch` job publishes this checkout's Android, core JVM and Compose desktop publications and builds
 # the same app at the floor the README announces for the current release, so a dependency
 # bump that raises the floor (a new compileSdk, AGP or Kotlin requirement) fails on its PR.
 
@@ -17,6 +17,7 @@ on:
       - 'sceneview/**'
       - 'arsceneview/**'
       - 'sceneview-core/**'
+      - 'sceneview-compose/**'
       - 'gradle/libs.versions.toml'
       - 'build.gradle'
       - 'buildSrc/**'
@@ -103,7 +104,7 @@ jobs:
             expect: fail
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
@@ -173,7 +174,7 @@ jobs:
       # printed in the env block of every later step, in public logs.
       # Publish only core's root metadata and JVM (named "android") publications on Linux.
       # The aggregate :sceneview-core:publishToMavenLocal also includes Apple publications.
-      - name: Publish this branch's Android libraries and core JVM to mavenLocal
+      - name: Publish this branch's Android libraries, core JVM and Compose desktop to mavenLocal
         run: |
           export GNUPGHOME="$RUNNER_TEMP/gnupg"; mkdir -p "$GNUPGHOME" && chmod 700 "$GNUPGHOME"
           gpg --batch --passphrase '' --quick-gen-key "CI throwaway <ci@invalid>" rsa2048 sign 1d
@@ -183,10 +184,12 @@ jobs:
           echo "BASE_VERSION=$base" >> "$GITHUB_ENV"
           bash .github/scripts/retry-on-429.sh ./gradlew :sceneview-core:publishKotlinMultiplatformPublicationToMavenLocal \
             :sceneview-core:publishAndroidPublicationToMavenLocal \
+            :sceneview-compose:publishKotlinMultiplatformPublicationToMavenLocal \
+            :sceneview-compose:publishDesktopPublicationToMavenLocal \
             :sceneview:publishToMavenLocal :arsceneview:publishToMavenLocal \
             -PVERSION_NAME="$base-branch" -PsigningInMemoryKeyPassword= --no-configuration-cache --stacktrace
 
-      - name: Check direct dependency versions in the published POMs
+      - name: Check versions, scopes and dependencies in the published POMs
         run: python3 tools/consumer-floor/check-poms.py "$BASE_VERSION-branch"
 
       - uses: gradle/actions/setup-gradle@v6
@@ -197,8 +200,14 @@ jobs:
       - name: Build the consumer app on this branch (JVM 21)
         working-directory: tools/consumer-floor
         run: |
-          bash ../../.github/scripts/retry-on-429.sh gradle :app:assembleDebug --stacktrace -Pandroid.builtInKotlin=false -Pandroid.newDsl=false \
+          export RETRY_429_LOG="$RUNNER_TEMP/consumer.log"
+          bash ../../.github/scripts/retry-on-429.sh gradle :app:assembleDebug :app:checkDependencyMetadata \
+            --warning-mode all --stacktrace -Pandroid.builtInKotlin=false -Pandroid.newDsl=false \
             -Psv="$BASE_VERSION-branch" -Pcore="$BASE_VERSION-branch"
+          if grep -Ei 'metadata errors.*kittinunf.result:result|result-3\.1\.0\.module|more than (a single|one) variant.*filament-jni-desktop' "$RETRY_429_LOG"; then
+            echo "::error::Dependency metadata regression (#5815)"
+            exit 1
+          fi
 
       - name: Build with AGP 9.4.1, compileSdk 37, Kotlin 2.3.20 and JVM 11
         working-directory: tools/consumer-floor

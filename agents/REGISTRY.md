@@ -64,6 +64,18 @@ metadata in `agents/<skill>/agents/openai.yaml`. Listing copy, starter prompts, 
 cases and the owner gestures for the submission portal live in
 [`OPENAI-PLUGIN.md`](OPENAI-PLUGIN.md).
 
+## Antigravity plugin
+
+The Android and web skills and the `sceneview-mcp` server ship as one Antigravity
+plugin in [`plugins/antigravity/sceneview/`](../plugins/antigravity/sceneview).
+Antigravity loads a plugin from its own folder only, so that folder is generated
+from `agents/sceneview`, `agents/sceneview-web` and `.claude-plugin/plugin.json` by
+`tools/sync-antigravity-plugin.sh`; CI fails when it is out of date. Install:
+
+```
+agy plugin install https://github.com/sceneview/sceneview/tree/main/plugins/antigravity/sceneview
+```
+
 ## Claude Code plugin
 
 The Android and web skills ship in the `sceneview` plugin of the

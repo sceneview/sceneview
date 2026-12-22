@@ -322,13 +322,9 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
         }
     }
 
-    // Cancel native requests and reject callbacks delivered after reset or dismissal.
+    ForgetCloudAnchorSessionOnDispose(sessionState)
     DisposableEffect(Unit) {
         onDispose {
-            requestGeneration.invalidate()
-            resolveFuture?.cancel()
-            hostFuture?.cancel()
-            resolvedAnchor?.detach()
             // The QA override is a global singleton; leaving the screen must not strand
             // the next visit in a fake state. Re-entering re-reads the intent extra.
             ForcedCloudAnchorScenario.override = null
@@ -686,6 +682,20 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
     }
     if (show3D) {
         CloudAnchorSubjectPreviewSheet(engine, modelLoader, materialLoader, onDismiss = { show3D = false })
+    }
+}
+
+/**
+ * Leaving the screen drops the session's requests and anchors without a native call.
+ *
+ * `ARSceneView` is disposed first and closes its session on another thread: cancelling a future or
+ * detaching an anchor from here would be a call into a closing session, which can crash the app.
+ * The close ends both by itself, and a result that still arrives is ignored.
+ */
+@Composable
+internal fun ForgetCloudAnchorSessionOnDispose(state: CloudAnchorSessionState<*, *, *, *, *>) {
+    DisposableEffect(state) {
+        onDispose { state.onFailure(fatal = true) }
     }
 }
 

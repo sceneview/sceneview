@@ -5,15 +5,15 @@ description: "Set up SceneView in your Android project in 10 minutes. Add a 3D m
 
 # Quickstart
 
-In about 10 minutes, you can build a 3D model viewer with **SceneView 4.81.0**.
+In about 10 minutes, you can build a 3D model viewer with **SceneView 4.82.1**.
 Drag to orbit the model, pinch to zoom and use two fingers to pan.
 
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("io.github.sceneview:sceneview:4.81.0") // 3D
+    implementation("io.github.sceneview:sceneview:4.82.1") // 3D
     // For AR, use this instead. It includes 3D.
-    // implementation("io.github.sceneview:arsceneview:4.81.0")
+    // implementation("io.github.sceneview:arsceneview:4.82.1")
 }
 ```
 
@@ -71,8 +71,9 @@ Kotlin 2.2 metadata, but Filament still sets higher requirements for your app.
 
 **Older toolchain?** On compileSdk 36 with AGP 8.9.1 and JVM target 21, use
 SceneView **4.34.0** for Kotlin 2.3 or **4.18.0** for Kotlin 2.2.
-On Kotlin 2.1 or older, upgrade Kotlin first. Avoid SceneView 2.x. Its API differs and
+On Kotlin 2.1 or older, upgrade Kotlin first. Avoid SceneView 2.x for new code. Its API differs and
 versions through 2.2.1 lack 16 KB page alignment.
+An existing app on 2.0.1 to 2.2.1 can [change the version to 2.3.4](upgrading-from-2-3.md#from-20-21-or-22) and keep its 2.x code.
 
 In the app module's `build.gradle.kts`, use the settings below. For target 11,
 replace both `VERSION_21` values with `VERSION_11` and `JVM_21` with `JVM_11`.
@@ -118,7 +119,7 @@ Open your **app-level** `build.gradle.kts` and add SceneView:
 
 ```kotlin
 dependencies {
-    implementation("io.github.sceneview:sceneview:4.81.0")
+    implementation("io.github.sceneview:sceneview:4.82.1")
 }
 ```
 
@@ -319,9 +320,9 @@ camera features to the app.
 - **Explore a model in your browser** — Open the [Playground](/playground.html), choose a model and inspect the code for the displayed scene.
 - **Try it on a device** — Install the [SceneView Android demo on Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) to explore 3D and AR.
 
-- **Add HDR lighting** — Download a `.hdr` environment map and pass it via `rememberEnvironment(environmentLoader) { environmentLoader.createHDREnvironment("environments/sky_2k.hdr") ?: createEnvironment(environmentLoader) }` to the `environment` parameter of `SceneView`.
+- **Add HDR lighting** — Download a `.hdr` environment map into `src/main/assets/environments/` and pass `rememberHDREnvironment(environmentLoader, "environments/sky_2k.hdr") ?: rememberEnvironment(environmentLoader)` to the `environment` parameter of `SceneView`.
 - **Try AR** — Place a model in the real world with [`AutoPlacementScene`](cheatsheet.md#automatic-placement-recommended).
 - **Need a custom 3D model?** — See the [Blender pipeline](recipes/blender-pipeline.md) for authoring a model in Blender and exporting `.glb` for SceneView.
 - **Explore the samples** — The [samples page](samples.md) covers model animation, camera manipulation, cloud anchors, and more.
-- **Browse the API** — Read [`llms.txt`](https://github.com/sceneview/sceneview/blob/main/llms.txt) — the AI-first machine-readable reference covering every composable, node type, and loader.
+- **Browse the API** — Read [`llms.txt`](https://github.com/sceneview/sceneview/blob/main/llms.txt) — the reference written for AI assistants: every node, the loaders and the recipes.
 - **Building for Apple platforms?** — The SwiftUI package is end of life. See [End of life](end-of-life.md) for RealityKit and Quick Look alternatives.

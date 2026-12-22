@@ -1,3 +1,4 @@
+import { ANDROID_TOOLCHAIN } from "./android-toolchain.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
 /**
  * debug-issue.ts
@@ -41,7 +42,7 @@ const DEBUG_GUIDES: Record<DebugCategory, { title: string; guide: string }> = {
 ### Quick Diagnostic Checklist
 
 1. **Is \`rememberModelInstance\` returning null?**
-   - It returns \`null\` while loading AND if the file fails to load.
+   - It returns \`null\` while loading AND if the file fails to load. A failure is logged.
    - Add a log: \`Log.d("SV", "model: $modelInstance")\`
    - Show a loading indicator while null.
 
@@ -50,66 +51,49 @@ const DEBUG_GUIDES: Record<DebugCategory, { title: string; guide: string }> = {
    - Path is relative to assets root: \`"models/chair.glb"\` (no leading slash)
    - Check file extension: \`.glb\` or \`.gltf\` (case-sensitive on Android)
 
-3. **Is there a light in the scene?**
-   - Without light, PBR models appear black (not invisible — but very dark).
-   - Add a directional light:
-   \`\`\`kotlin
-   LightNode(
-       type = LightManager.Type.DIRECTIONAL,
-       apply = {
-           intensity(100_000f)
-           castShadows(true)
-       }
-   )
-   \`\`\`
-   - Or load an HDR environment for IBL.
+3. **Is the model too small or too large?**
+   - glTF units are meters. A model authored in millimeters is 1000 times too big, and the camera ends up inside it.
+   - Try \`scaleToUnits = 1.0f\` to fit it in a 1 m cube.
 
-4. **Is the model too small or too large?**
-   - Default scale = 1.0 in model units. Some models are in millimeters (1000x too small) or centimeters (10x).
-   - Try \`scaleToUnits = 1.0f\` to normalize.
-   - Check in a 3D editor (Blender) what units the model uses.
+4. **Is the camera pointing at the model?**
+   - The default camera is at (0, 0.4, 2.75) and looks at the origin.
+   - \`centerOrigin = Position(0f, 0f, 0f)\` on ModelNode centers a model whose pivot is elsewhere.
+   - Or move the camera: \`cameraNode = rememberCameraNode(engine) { position = Position(0f, 1f, 3f); lookAt(Position(0f, 0f, 0f)) }\`
 
-5. **Is the camera pointing at the model?**
-   - Default camera is at origin looking -Z.
-   - Model at (0, 0, 0) may be inside or behind the camera.
-   - Try \`centerOrigin = Position(0f, 0f, 0f)\` on ModelNode.
-   - Or move camera: \`cameraNode = rememberCameraNode(engine) { lookAt(Position(0f, 1f, 3f), Position(0f, 0f, 0f)) }\`
+5. **Is it there, but black?**
+   - \`SceneView\` already has a key light and a neutral environment: adding a \`LightNode\` is optional.
+   - A black model means one was replaced: \`mainLightNode = null\`, or an \`environment\` without an indirect light.
 
 6. **Is the SceneView composable actually visible?**
    - Check Modifier: \`Modifier.fillMaxSize()\` — not \`Modifier.size(0.dp)\` or hidden behind another composable.
 
 7. **Is the GLB file valid?**
    - Test in https://gltf-viewer.donmccurdy.com/
-   - Corrupt or incompatible GLB files silently fail to load.
 
-### Common Fixes
+### Minimal Working Example
+
+If this shows the model, the issue is in your code.
 
 \`\`\`kotlin
-// Minimal working example — if this shows the model, the issue is in your code
+import android.util.Log
+
 @Composable
 fun DebugModelViewer() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-
     val modelInstance = rememberModelInstance(modelLoader, "models/YOUR_FILE.glb")
     Log.d("SceneView", "Model loaded: \${modelInstance != null}")
 
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
-        modelLoader = modelLoader
+        modelLoader = modelLoader,
     ) {
-        // Light is essential!
-        LightNode(
-            type = LightManager.Type.DIRECTIONAL,
-            apply = { intensity(100_000f) }
-        )
-
         modelInstance?.let { instance ->
             ModelNode(
                 modelInstance = instance,
                 scaleToUnits = 1.0f,
-                centerOrigin = Position(0f, 0f, 0f)
+                centerOrigin = Position(0f, 0f, 0f),
             )
         }
     }
@@ -124,14 +108,8 @@ fun DebugModelViewer() {
 ### Quick Diagnostic Checklist
 
 1. **Camera permission granted?**
-   - AR requires \`CAMERA\` permission at runtime (not just manifest).
-   - Request it BEFORE showing ARScene:
-   \`\`\`kotlin
-   val launcher = rememberLauncherForActivityResult(
-       ActivityResultContracts.RequestPermission()
-   ) { granted -> showAR = granted }
-   LaunchedEffect(Unit) { launcher.launch(Manifest.permission.CAMERA) }
-   \`\`\`
+   - Declaring \`CAMERA\` in the manifest is enough: in a \`ComponentActivity\`, \`ARSceneView\` asks for it and shows a recovery card when it is denied. Do not write your own request.
+   - \`permissionHandler = null\` turns that off.
 
 2. **ARCore installed?**
    - Check: \`ArCoreApk.getInstance().checkAvailability(context)\`
@@ -181,14 +159,9 @@ fun DebugModelViewer() {
    - ARCore emulator support is limited. Test on a real device.
    - If using emulator: Extended Controls > Virtual Sensors > enable AR.
 
-### Common AR Crash Causes
+### Read the Failure
 
-| Symptom | Cause | Fix |
-|---------|-------|-----|
-| Crash on ARScene open | No camera permission | Request at runtime |
-| "ARCore not installed" | Missing Play Services | Add manifest meta-data |
-| Session create fails | Device not supported | Check \`checkAvailability()\` |
-| Black camera feed | Permission denied | Check runtime permission result |`,
+Use \`onSessionFailure = { failure -> … }\` on \`ARSceneView\` (a typed \`ARSessionFailure\`) and \`onTrackingFailureChanged\`. A device without ARCore support shows the built-in availability card.`,
   },
 
   crash: {
@@ -205,20 +178,26 @@ fun DebugModelViewer() {
 - Fix: wrap in \`withContext(Dispatchers.Main) { ... }\`
 
 #### 2. Wrong destroy order
-- Materials MUST be destroyed before Textures.
-- Textures MUST be destroyed before Engine.
-- \`rememberEngine()\` handles this automatically — avoid manual destroy.
-- If imperative: \`materialLoader.destroyMaterialInstance(mi)\` then \`engine.safeDestroyTexture(tex)\`
+- The \`remember*\` helpers and the node composables destroy what they create: do not destroy it yourself.
+- If imperative, destroy a MaterialInstance before its Texture: \`materialLoader.destroyMaterialInstance(mi)\` then \`engine.safeDestroyTexture(tex)\`. The Engine goes last.
 
 #### 3. Double destroy
-- Calling \`engine.destroy()\` alongside \`rememberEngine()\` → SIGABRT.
-- \`rememberEngine()\` destroys on composition disposal — remove manual calls.
-- Same for nodes: don't call \`node.destroy()\` on composable nodes.
+- Never call \`engine.destroy()\` on a \`rememberEngine()\` engine, nor \`node.destroy()\` on a composable node.
 
 #### 4. Accessing destroyed resources
 - If a composable leaves the tree, its nodes are destroyed.
-- Accessing a node/model after removal → native crash.
-- Fix: null-check before access, use Compose state properly.
+- Do not keep a node or a model instance in a ViewModel or a singleton.
+
+### Native Crash in AR, Outside Filament
+
+The backtrace names \`libarcore_c.so\`, often on the thread \`ms_depth\`: the depth mode changed while
+the camera ran. Update to SceneView 4.82.1 or later: it leaves ARCore in its depth mode until it is
+safe to change it. Before that version:
+- Hiding the plane marks switches depth off in 4.81.0 and 4.82.0, for example with
+  \`planeRenderer = anchor == null\`. Pass \`planeDepthOcclusion = false\` from the start.
+- Never change a \`depthMode\` that runs, to \`DISABLED\` or between \`AUTOMATIC\` and
+  \`RAW_DEPTH_ONLY\`: wrap the scene in \`key(depthMode) { … }\`.
+  Pausing the session around \`configure()\` does not prevent the crash.
 
 ### NullPointerException
 
@@ -227,7 +206,6 @@ fun DebugModelViewer() {
 
 ### Out of Memory
 
-- Multiple \`Engine\` instances waste GPU memory → use single \`rememberEngine()\`.
 - Large models (>100K triangles) on old devices → reduce poly count.
 - Multiple 4K HDR environments → use 2K or smaller.
 
@@ -235,35 +213,18 @@ fun DebugModelViewer() {
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| SIGABRT on model load | \`modelLoader.createModel*\` on IO thread | Use \`rememberModelInstance\` or wrap in \`Dispatchers.Main\` |
+| SIGABRT on model load | \`modelLoader.createModel*\` on IO thread | Use \`rememberModelInstance\`, or \`modelLoader.loadModelInstance(path)\` in a coroutine |
 | SIGABRT on texture create | \`Texture.Builder\` on background thread | Move to main thread |
-| SIGABRT on material load | \`materialLoader.*\` on coroutine | Use \`Dispatchers.Main\` |
-| Crash in LaunchedEffect | Filament call inside \`launch(Dispatchers.IO)\` | Remove the dispatcher or use \`Dispatchers.Main\` |
+| SIGABRT on material load | \`materialLoader.createMaterial\` on IO thread | Call it on the main thread |
 
 ### Diagnostic Steps
 
-1. Enable Filament debug logging:
-   \`\`\`kotlin
-   // In Application.onCreate()
-   System.setProperty("filament.backend.debug", "true")
+1. Read the native reason printed just above the backtrace:
+   \`\`\`
+   adb logcat | grep -iE "filament|panic|fatal signal|libarcore"
    \`\`\`
 
-2. Check logcat for Filament errors:
-   \`\`\`
-   adb logcat -s Filament
-   \`\`\`
-
-3. Check for threading violations:
-   \`\`\`
-   adb logcat | grep -i "wrong thread\\|filament\\|SIGABRT"
-   \`\`\`
-
-4. Run with Android Studio memory profiler to detect leaks.
-
-5. Common stack traces and what they mean:
-   - \`Filament::FEngine::assertThread\` → wrong thread (not main)
-   - \`Filament::FTexture::terminate\` → texture destroyed while material still using it
-   - \`Filament::FEngine::terminate\` → engine double-destroyed or destroyed before children`,
+2. Run with the Android Studio memory profiler to detect leaks.`,
   },
 
   performance: {
@@ -272,15 +233,18 @@ fun DebugModelViewer() {
 
 ### Measuring Performance
 
-1. **Enable FPS overlay:**
+1. **Log the FPS.** \`onFrame\` receives a timestamp, not a duration: compare two of them. \`SceneView\` draws on demand, so a still scene reports no frame at all, which is normal.
    \`\`\`kotlin
+   import android.util.Log
+
+   val lastFrame = remember { longArrayOf(0L) }
    SceneView(
        engine = engine,
-       // Check frame time in onFrame callback
-       onFrame = { frameTimeNanos ->
-           val fps = 1_000_000_000.0 / frameTimeNanos
-           Log.d("FPS", "%.1f".format(fps))
-       }
+       frameRatePolicy = FrameRatePolicy.Continuous(), // only while measuring
+       onFrame = { now ->
+           if (lastFrame[0] != 0L) Log.d("FPS", "%.1f".format(1e9 / (now - lastFrame[0])))
+           lastFrame[0] = now
+       },
    )
    \`\`\`
 
@@ -296,8 +260,7 @@ fun DebugModelViewer() {
 | High poly model (>100K tris) | Reduce in Blender, use Draco/Meshopt compression |
 | Uncompressed textures | Use KTX2 with Basis Universal, max 1024x1024 |
 | Too many draw calls | Merge meshes in 3D editor (1 material = 1 draw call) |
-| Per-frame allocations | Reuse objects in \`onFrame\`, avoid creating Position/Rotation each frame |
-| Multiple engines | Use single \`rememberEngine()\`, never create multiple |
+| A scene that never stops drawing | Keep the default \`FrameRatePolicy.OnDemand()\`, and set \`onAnimationFrame\` to \`null\` when the motion ends |
 | Post-processing enabled | Lighten or disable if not needed: \`SceneView(renderQuality = RenderQuality.Performance)\`, or \`view.isPostProcessingEnabled = false\` |
 | Shadow-casting lights | Each shadow light = extra depth pass. Limit to 1-2. |
 
@@ -306,7 +269,7 @@ fun DebugModelViewer() {
 | Cause | Fix |
 |-------|-----|
 | 4K HDR environments | Use 2K (\`sky_2k.hdr\`) |
-| Multiple scenes | Each \`Scene\` = separate Filament View + Renderer |
+| Multiple scenes | Each \`SceneView\` = separate Filament View + Renderer |
 | Unreleased models | Let unused models leave composition (auto-cleanup) |
 | Bitmap texture leaks | Recycle bitmaps after Filament consumes them |
 | Concurrent model loads | Max 3-4 simultaneous \`rememberModelInstance\` calls |
@@ -326,66 +289,25 @@ fun DebugModelViewer() {
     title: "Build / Gradle Errors",
     guide: `## Debugging: Build Errors
 
+### Toolchain
+
+${ANDROID_TOOLCHAIN}
+
 ### "Cannot resolve io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}"
 
-1. Check repositories in \`settings.gradle.kts\`:
-   \`\`\`kotlin
-   dependencyResolutionManagement {
-       repositories {
-           google()
-           mavenCentral()
-       }
-   }
-   \`\`\`
-2. Check internet connectivity and proxy settings.
-3. Try: \`./gradlew --refresh-dependencies\`
-
-### Java Version Mismatch
-
-SceneView requires **Java 17**.
+Check repositories in \`settings.gradle.kts\`:
 \`\`\`kotlin
-android {
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-    kotlinOptions {
-        jvmTarget = "17"
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
     }
 }
 \`\`\`
 
-### AGP / Gradle Version Compatibility
-
-| AGP | Gradle | Status |
-|-----|--------|--------|
-| 8.7+ | 8.11.1+ | Recommended |
-| 8.4-8.6 | 8.6-8.10 | Works |
-| <8.4 | <8.6 | May have issues |
-
 ### "Duplicate class" Errors
 
-SceneView bundles Filament. If you also depend on Filament directly:
-\`\`\`kotlin
-// Remove direct Filament dependency — SceneView includes it
-// implementation("com.google.android.filament:filament-android:1.x.x") // REMOVE
-implementation("io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}") // This includes Filament
-\`\`\`
-
-### "Cannot find Filament material"
-
-- Pre-compiled materials live in \`src/main/assets/materials/\`
-- Don't delete them when cleaning
-- If \`filamentPluginEnabled=true\` in gradle.properties, you need Filament desktop tools
-
-### Gradle Clean
-
-\`\`\`bash
-./gradlew clean
-rm -rf ~/.gradle/caches
-rm -rf .gradle
-./gradlew --refresh-dependencies
-\`\`\``,
+SceneView brings Filament. Remove your own \`com.google.android.filament\` dependencies.`,
   },
 
   "black-screen": {
@@ -394,9 +316,7 @@ rm -rf .gradle
 
 ### AR Black Screen
 
-1. **Camera permission not granted** — most common cause.
-   - Check logcat for permission denial.
-   - Request permission before showing ARSceneView.
+1. **Camera permission not granted.** \`ARSceneView\` asks for it and shows a recovery card, unless you passed \`permissionHandler = null\`.
 
 2. **ARCore not initialized** — takes 1-2 seconds.
    - Show a loading overlay until first frame.
@@ -406,36 +326,25 @@ rm -rf .gradle
 
 ### 3D Black Screen
 
-1. **No light source** — PBR models need light to be visible.
-   - Add \`LightNode\` or HDR environment.
+1. **No skybox** — with the default environment the background is black and the model is lit. To see what Compose draws behind the view, pass both \`surfaceType = SurfaceType.TextureSurface\` and \`isOpaque = false\`.
 
-2. **Camera inside model** — default camera at origin, model also at origin.
-   - Set camera position: \`cameraNode = rememberCameraNode(engine) { lookAt(...) }\`
-   - Or set \`centerOrigin\` on ModelNode.
+2. **Camera inside the model** — set \`scaleToUnits = 1f\` and \`centerOrigin = Position(0f, 0f, 0f)\` on ModelNode.
 
-3. **Environment not loaded** — HDR file path wrong or file missing.
-   - Check logcat for "Environment not found" messages.
-   - Test without environment first.
+3. **SceneView composable has zero size** — \`Modifier.fillMaxSize()\` missing.
 
-4. **SceneView composable has zero size** — \`Modifier.fillMaxSize()\` missing.
-
-5. **OpenGL ES version** — Filament requires OpenGL ES 3.0+.
-   - Check: \`GLES30.glGetString(GLES30.GL_VERSION)\`
-   - Very old devices (<2015) may not support it.
+4. **OpenGL ES version** — Filament requires OpenGL ES 3.0+.
 
 ### Diagnostic Code
 
 \`\`\`kotlin
+import android.util.Log
+
 SceneView(
-    modifier = Modifier
-        .fillMaxSize()
-        .background(Color.Red), // Should see red if SceneView has zero size
+    modifier = Modifier.fillMaxSize(),
     engine = engine,
-    onFrame = { Log.d("SV", "Frame rendered") } // If not logged, SceneView isn't rendering
+    onFrame = { Log.d("SV", "Frame rendered") }, // not logged at all: SceneView is not rendering
 ) {
-    // Minimal visible content
-    CubeNode(size = Size(1.0f))
-    LightNode(type = LightManager.Type.DIRECTIONAL, apply = { intensity(100_000f) })
+    CubeNode(size = Size(1.0f)) // lit by the default lights
 }
 \`\`\``,
   },
@@ -444,37 +353,40 @@ SceneView(
     title: "Lighting Issues",
     guide: `## Debugging: Lighting Issues
 
+\`SceneView\` starts with a 10,000 lux key light that casts shadows and a neutral environment. Filament lights a scene with its strongest \`DIRECTIONAL\` or \`SUN\` light only: add \`POINT\` or \`SPOT\` lights for the rest.
+
 ### Model Too Dark / Black
 
-- **No light source** — add a directional light or HDR environment.
-- **Intensity too low** — directional lights typically need 100,000+ lux.
+- **A default was removed** — \`mainLightNode = null\`, \`fillLightNode = null\`, or an \`environment\` without an indirect light.
+- **Intensity too low** — raise the key light: \`mainLightNode = rememberMainLightNode(engine) { intensity = 30_000f }\`. Direct sunlight is about 100,000 lux.
 - **Wrong light type** — \`POINT\` lights need to be near the model; \`DIRECTIONAL\` lights work everywhere.
+- **Metal looks black** — it only reflects its environment: load an HDR one.
 
-### Model Too Bright / Overexposed in AR
+### Model Too Bright / Overexposed
 
-- **Tone mapping** — AR scenes use the camera feed; default tone mapping enhances contrast.
-- Fix: set linear tone mapping on the AR view.
-- **Double lighting** — if you add lights AND use \`ENVIRONMENTAL_HDR\`, the model gets double-lit.
-- Fix: use one lighting method, not both.
+- A directional \`LightNode\` stronger than the default key light takes its place: 100,000 lux is ten times brighter. Set \`mainLightNode\` instead.
+- In AR, \`ENVIRONMENTAL_HDR\` drives the main light and the environment from the camera: do not add your own directional light on top.
 
 ### Flat / No Shadows
 
-- Shadows disabled by default in \`SceneView\` (enabled in \`ARSceneView\`).
-- Enable: \`SceneView(view = rememberView(engine).also { it.setShadowingEnabled(true) })\`
-- Light must have \`castShadows(true)\` in its \`apply\` block.
+- Shadows are on by default, for the key light. \`RenderQuality.Performance\` turns them off.
+- A \`LightNode\` casts shadows only with \`apply = { castShadows(true) }\`.
+- A shadow needs a surface to fall on: a floor in 3D, a \`ShadowReceiverPlane\` in AR.
 
 ### Environment / IBL Not Working
 
 \`\`\`kotlin
 val environmentLoader = rememberEnvironmentLoader(engine)
+val studioLight = rememberEnvironment(environmentLoader) // built in, no file
+// null while it loads, or if the file is missing (logcat tag: EnvironmentPresets)
+val hdr = rememberHDREnvironment(environmentLoader, "environments/sky_2k.hdr")
 SceneView(
-    environment = rememberEnvironment(environmentLoader) {
-        environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-            ?: createEnvironment(environmentLoader)
-    }
-) { ... }
+    engine = engine,
+    environmentLoader = environmentLoader,
+    environment = hdr ?: studioLight,
+)
 \`\`\`
-- Check HDR file exists in \`src/main/assets/environments/\`.
+- The path is relative to \`src/main/assets/\`. \`createHDREnvironment\` throws \`FileNotFoundException\` when the file is not there, which closes the app: the \`?:\` after it only covers a file that cannot be decoded.
 - Use 2K HDR files (not 4K — wastes memory on mobile).`,
   },
 
@@ -486,11 +398,15 @@ SceneView(
 
 1. **\`isEditable\` not set:**
    \`\`\`kotlin
-   ModelNode(
-       modelInstance = instance,
-       isEditable = true  // Enables pinch-to-scale + drag-to-rotate
-   )
+   PlaneNode(size = Size(x = 4f, z = 4f)) { // the drag slides on the surface of the parent
+       ModelNode(
+           modelInstance = modelInstance,
+           isEditable = true, // pinch to scale + two-finger twist to rotate
+           apply = { isPositionEditable = true }, // one-finger drag
+       )
+   }
    \`\`\`
+   A model at the root of \`SceneView { }\` takes the drag and does not move. In AR, set \`apply = { isEditable = true }\` on the \`AnchorNode\` and leave \`isPositionEditable\` off on the model.
 
 2. **\`onTouchEvent\` consuming events:**
    - If \`onTouchEvent\` returns \`true\`, it consumes the event before nodes see it.
@@ -560,16 +476,16 @@ SceneView(
 
 ### SPM Package Resolution Fails
 
-- Require Xcode 16.0+ (iOS 18 / visionOS 2 targets, Swift 6).
+- Require Xcode 26.0+ (iOS 18 / visionOS 2 targets, Swift 6).
 - Clean: Xcode > Product > Clean Build Folder.
 - Reset packages: File > Packages > Reset Package Caches.
-- URL must be exactly: \`https://github.com/sceneview/sceneview\`
+- URL: \`https://github.com/sceneview/sceneview.git\`, exact version \`4.68.0\`
 
 ### Swift Concurrency Warnings
 
 - RealityKit entities are main-actor-bound.
 - Always load models in \`.task { }\` (inherits @MainActor) or annotate functions with \`@MainActor\`.
-- SceneViewSwift nodes are \`@unchecked Sendable\` — the warning is expected.`,
+- "Non-sendable type" on a node means it crosses an actor boundary: create and change it on the main actor.`,
   },
 
   material: {
@@ -582,47 +498,37 @@ SceneView(
    - Use \`.glb\` (binary) not \`.gltf\` (multi-file) to bundle textures.
    - Validate in https://gltf-viewer.donmccurdy.com/
 
-2. **Material compatibility** — SceneView uses Filament 1.70.0+ materials.
-   - Filament only supports metallic-roughness PBR (not spec-gloss).
-   - Convert spec-gloss models in Blender before export.
+2. **Custom material files (.filamat)** — must match your Filament version.
+   - Recompile \`.mat\` files with the \`matc\` of the Filament version that SceneView depends on.
 
-3. **Custom material files (.filamat)** — must match your Filament version.
-   - Recompile \`.mat\` files with matching \`matc\` version.
-   - Pre-compiled materials in \`src/main/assets/materials/\`.
+### A Parameter Has No Effect, or Throws
+
+- A model's materials take \`setBaseColorFactor\`, \`setMetallicFactor\`, \`setRoughnessFactor\`. \`setColor\`, \`setMetallic\` and \`setRoughness\` belong to \`materialLoader.createColorInstance\` materials.
+- After a write straight into a \`MaterialInstance\`, call \`requestRender()\` on the node: SceneView draws on demand and cannot see it.
 
 ### Material Loading Crashes
 
 1. **Wrong thread** — \`materialLoader.createMaterial()\` must run on the main thread.
    \`\`\`kotlin
-   // WRONG — crashes
-   launch(Dispatchers.IO) { materialLoader.createMaterial(...) }
-
-   // CORRECT
-   val material = rememberMaterial(materialLoader) { ... }
+   // In a composable, on the main thread, once
+   val material = remember(materialLoader) {
+       materialLoader.createMaterial("materials/custom.filamat")
+   }
    \`\`\`
 
 2. **Destroy order** — materials must be destroyed BEFORE textures.
    \`\`\`kotlin
-   // CORRECT order
-   materialLoader.destroyMaterialInstance(instance)
-   engine.safeDestroyTexture(texture)
+   fun release(engine: Engine, materialLoader: MaterialLoader, material: MaterialInstance, texture: Texture) {
+       materialLoader.destroyMaterialInstance(material)
+       engine.safeDestroyTexture(texture)
+   }
    \`\`\`
 
 ### Transparent Materials
 
-- Set \`transparencyMode = MaterialInstance.TransparencyMode.DEFAULT\` for alpha blending.
-- Double-sided rendering: set \`doubleSided = true\` in your material.
-- For cutout transparency (e.g., leaves), use alpha masking not blending.
-
-### Common Material Issues
-
-| Symptom | Cause | Fix |
-|---------|-------|-----|
-| White/grey model | Missing textures or wrong format | Use .glb, check textures embedded |
-| Pink model | Material compilation error | Recompile .filamat for current Filament version |
-| Crash on material load | Wrong thread | Use main thread or \`rememberMaterial\` |
-| SIGABRT on cleanup | Wrong destroy order | Destroy materials before textures |
-| Transparent parts solid | TransparencyMode not set | Set transparencyMode on MaterialInstance |`,
+- \`materialLoader.createColorInstance(color)\` blends when the color's alpha is below 1.
+- For a glTF model, set the material's \`alphaMode\` (BLEND or MASK) and \`doubleSided\` in the 3D editor: they choose the shader when the file is loaded.
+- For cutout transparency (e.g., leaves), use MASK, not BLEND.`,
   },
 
   animation: {
@@ -631,70 +537,58 @@ SceneView(
 
 ### Animation Not Playing
 
-1. **Model has no animations** — check in a 3D viewer (Blender, gltf-viewer).
+1. **Model has no animations** — check in a 3D viewer (Blender, gltf-viewer), or log them:
    \`\`\`kotlin
-   // Log available animations
-   modelInstance?.let { instance ->
-       instance.animator?.let { animator ->
-           Log.d("SV", "Animation count: \${animator.animationCount}")
-           for (i in 0 until animator.animationCount) {
-               Log.d("SV", "Animation $i: \${animator.getAnimationName(i)}")
-           }
+   import android.util.Log
+
+   modelInstance?.animator?.let { animator ->
+       for (i in 0 until animator.animationCount) {
+           Log.d("SV", "Animation $i: \${animator.getAnimationName(i)}")
        }
    }
    \`\`\`
 
-2. **Animator not being updated** — animations require frame-by-frame updates.
-   \`\`\`kotlin
-   SceneView(
-       onFrame = { frameTimeNanos ->
-           modelInstance?.animator?.let { animator ->
-               if (animator.animationCount > 0) {
-                   animator.applyAnimation(0, elapsedTime)
-                   animator.updateBoneMatrices()
-               }
-           }
-       }
-   )
-   \`\`\`
+2. **Wrong name** — \`animationName\` must match one of those names exactly.
 
-3. **Animation index out of bounds** — always check \`animationCount\` before \`applyAnimation\`.
+3. **\`autoAnimate = false\`** without an \`animationName\` plays nothing.
+
+\`ModelNode\` advances the animation by itself. Do not call \`animator.applyAnimation\` in \`onFrame\`: that is 2.x code, and it fights the node.
+
+\`\`\`kotlin
+ModelNode(
+    modelInstance = modelInstance,
+    animationName = "Walk",
+    animationLoop = true,
+    animationSpeed = 1f,
+)
+\`\`\`
+
+### My Own Motion Freezes
+
+\`SceneView\` draws on demand, and \`onFrame\` is only called after a frame was drawn: it cannot keep a motion going. Use Compose animation state, or \`onAnimationFrame\`, which keeps the scene drawing while it is set.
 
 ### Animation Looks Wrong
 
-- **Wrong scale** — if model was scaled with \`scaleToUnits\`, bone positions may look off on very small/large models.
-- **Missing morph targets** — blend shapes require morph target support in the model.
-- **Frame rate** — animations interpolate between keyframes. Low FPS = choppy animation.
+- **Missing morph targets** — re-export from Blender with shape keys enabled.
+- **Choppy** — low FPS: see the performance category.
 
 ### Smooth Object Movement
 
 For smooth node transforms (not skeletal animation):
 \`\`\`kotlin
-// ModelNode has no smoothing parameter: keep a reference to the node and ask it to
-// interpolate. Don't also pass \`position\` — the composable assigns it directly.
-var shipNode by remember { mutableStateOf<io.github.sceneview.node.Node?>(null) }
-val createdShipNode = remember {
-    java.util.concurrent.atomic.AtomicReference<io.github.sceneview.node.Node?>(null)
-}
-ModelNode(
-    modelInstance = instance,
-    apply = { createdShipNode.set(this) }
-)
-SideEffect { shipNode = createdShipNode.get() }
-LaunchedEffect(shipNode, targetPosition) {
-    shipNode?.transform(position = targetPosition, smooth = true, smoothSpeed = 5.0f)
-}
-\`\`\`
+import io.github.sceneview.node.Node
 
-### Common Animation Issues
+// Keep a reference to the node and ask it to interpolate. Don't also pass \`position\`:
+// the composable assigns it directly.
+// A plain holder, not Compose state: \`apply\` runs during composition.
+val shipNode = remember { arrayOfNulls<Node>(1) }
+var target by remember { mutableStateOf(Position()) } // set it to move the ship
 
-| Symptom | Cause | Fix |
-|---------|-------|-----|
-| No animation plays | Animator not updated in onFrame | Call \`applyAnimation\` + \`updateBoneMatrices\` each frame |
-| Animation freezes | \`elapsedTime\` not advancing | Track time with \`System.nanoTime()\` delta |
-| Wrong animation | Wrong index | Log animation names, use correct index |
-| Bones don't move | \`updateBoneMatrices()\` missing | Always call after \`applyAnimation\` |
-| Morph targets broken | Model export issue | Re-export from Blender with morph targets enabled |`,
+ModelNode(modelInstance = modelInstance, apply = { shipNode[0] = this })
+LaunchedEffect(modelInstance, target) {
+    shipNode[0]?.transform(position = target, smooth = true, smoothSpeed = 5.0f)
+}
+\`\`\``,
   },
 };
 
@@ -709,8 +603,12 @@ export function getDebugGuide(category: DebugCategory): string {
 export function autoDetectIssue(description: string): DebugCategory | null {
   const lower = description.toLowerCase();
 
-  // Threading issues → crash category (very common, check early)
+  // Threading issues → crash category (very common, check early). A crash is one whatever else the
+  // sentence names: "crashes when the planes hide" is not a detection problem.
   if (
+    /\bcrash|\bsig(?:abrt|segv)\b|\bsegfault|\btombstone|\bfatal signal|lib(?:arcore|filament)/.test(
+      lower
+    ) ||
     lower.includes("wrong thread") ||
     lower.includes("off main thread") ||
     lower.includes("dispatchers.io") ||
@@ -770,14 +668,10 @@ export function autoDetectIssue(description: string): DebugCategory | null {
     return "ar-not-working";
   }
   if (
-    lower.includes("crash") ||
-    lower.includes("sigabrt") ||
-    lower.includes("native crash") ||
     lower.includes("fatal") ||
     lower.includes("exception") ||
     lower.includes("destroy") ||
     lower.includes("double free") ||
-    lower.includes("segfault") ||
     (lower.includes("oom") && !lower.includes("zoom")) ||
     lower.includes("out of memory") ||
     lower.includes("nullpointerexception") ||

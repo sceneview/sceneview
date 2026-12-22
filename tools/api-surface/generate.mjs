@@ -64,8 +64,11 @@ function select(source) {
       if (!calls.has(x.name) && !x.owner.endsWith("SceneScope") && !isExtraCall(x.owner, x.name))
         continue;
       if (exclusions.includes(key(x))) continue;
-      // The inline reified overload has no JVM ABI entry to verify.
-      if (x.attrs.includes("inline") && x.name === "rememberNode") continue;
+      // The inline reified overload has no JVM ABI entry to verify, nor to read its type from.
+      if (x.attrs.includes("inline") && x.name === "rememberNode") {
+        items.push({ ...x, signature: x.signature + ":T" });
+        continue;
+      }
       const method = methods.find((m) => key(m) === key(x) && !m.synthetic);
       if (!method) throw Error("Missing JVM signature: " + key(x));
       if (x.inferred && method.returns !== "V") {

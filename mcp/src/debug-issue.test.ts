@@ -57,14 +57,15 @@ describe("getDebugGuide", () => {
 
   it("returns guide for build-error", () => {
     const result = getDebugGuide("build-error");
-    expect(result).toContain("Java 17");
+    expect(result).toContain("compileSdk = 37");
+    expect(result).not.toContain("Java 17");
     expect(result).toContain("mavenCentral");
   });
 
   it("returns guide for black-screen", () => {
     const result = getDebugGuide("black-screen");
     expect(result).toContain("Camera permission");
-    expect(result).toContain("No light source");
+    expect(result).toContain("lit by the default lights");
   });
 
   it("returns guide for lighting", () => {
@@ -103,7 +104,7 @@ describe("getDebugGuide", () => {
     const result = getDebugGuide("material");
     expect(result).toContain("Material");
     expect(result).toContain("texture");
-    expect(result).toContain("destroy order");
+    expect(result).toContain("Destroy order");
   });
 
   it("returns guide for animation", () => {
@@ -227,6 +228,18 @@ describe("autoDetectIssue", () => {
   it("detects threading crash from description", () => {
     expect(autoDetectIssue("Wrong thread error in Filament")).toBe("crash");
     expect(autoDetectIssue("Crash when using Dispatchers.IO with model loading")).toBe("crash");
+  });
+
+  it("treats a crash as a crash, whatever else the sentence names", () => {
+    for (const description of [
+      "The app crashes when the planes hide after I place an anchor",
+      "Fatal signal 11 (SIGSEGV) in tid 1234 (ms_depth), libarcore_c.so",
+      "SIGSEGV in AR after placement",
+    ]) {
+      expect(autoDetectIssue(description), description).toBe("crash");
+    }
+    expect(getDebugGuide("crash")).toContain("planeDepthOcclusion = false");
+    expect(autoDetectIssue("Planes are not detected")).toBe("ar-not-working");
   });
 
   it("detects more model-not-showing variants", () => {

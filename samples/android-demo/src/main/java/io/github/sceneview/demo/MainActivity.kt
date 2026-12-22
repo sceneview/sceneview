@@ -1,6 +1,7 @@
 package io.github.sceneview.demo
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -74,6 +75,7 @@ import io.github.sceneview.demo.ui.home.LocalHomePosterDrawn
 import io.github.sceneview.demo.sponsors.SponsorsScreen
 import io.github.sceneview.demo.sponsors.rememberSponsorsFeed
 import io.github.sceneview.demo.demos.HomeModelViewerState
+import io.github.sceneview.demo.demos.RerunInbox
 import io.github.sceneview.sample.common.update.InAppUpdateManager
 import io.github.sceneview.sample.common.update.QaAppUpdateManager
 import io.github.sceneview.sample.common.update.SharedPreferencesUpdatePromptStore
@@ -490,16 +492,23 @@ class MainActivity : ComponentActivity() {
             // A SceneView scan file (`.svscan`) or a Rerun recording (`.rrd`) is a session, not a
             // model: the Rerun demo opens it, keeps it under "Your sessions" and replays it.
             val isScan = withContext(Dispatchers.IO) {
-                io.github.sceneview.demo.demos.RerunInbox.accepts(this@MainActivity, uri)
+                RerunInbox.accepts(this@MainActivity, uri)
             }
             if (isScan) {
-                io.github.sceneview.demo.demos.RerunInbox.post(this@MainActivity, uri)
-                pendingDemoId.value = DeepLinkRouter.validate(io.github.sceneview.demo.demos.RerunInbox.DEMO_ID)
+                deliverScan(uri)
                 openedDelivery.consume(ticket)
                 return@launch
             }
-            val opened = withContext(Dispatchers.IO) {
+            val staged = withContext(Dispatchers.IO) {
                 OpenedModelIntent.stage(this@MainActivity, uri, mimeType)
+            }
+            // A newer intent overtook this copy: the file opened last is the one to show.
+            if (!openedDelivery.isCurrent(ticket)) {
+                withContext(Dispatchers.IO) { staged?.file()?.delete() }
+                return@launch
+            }
+            val opened = withContext(Dispatchers.IO) {
+                staged?.let { OpenedModelIntent.publish(this@MainActivity, it) }
             }
             if (opened == null) {
                 // Silence would read as "the app is broken": the user tapped a file and landed on
@@ -529,8 +538,13 @@ class MainActivity : ComponentActivity() {
     private fun redeliverUnreadScan(intent: Intent?) {
         val uri = OpenedModelIntent.modelUri(intent) ?: return
         if (DemoSettings.rerunInbox?.uri != uri) return
-        io.github.sceneview.demo.demos.RerunInbox.post(this, uri)
-        pendingDemoId.value = DeepLinkRouter.validate(io.github.sceneview.demo.demos.RerunInbox.DEMO_ID)
+        deliverScan(uri)
+    }
+
+    private fun deliverScan(uri: Uri) {
+        RerunInbox.post(this, uri) {
+            pendingDemoId.value = DeepLinkRouter.validate(RerunInbox.DEMO_ID)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -696,12 +710,15 @@ internal class OpenedFileDelivery(consumed: Boolean = false) {
         consumed = false
     }
 
+    /** Whether the staging started under [ticket] is still the one to show: no newer intent came. */
+    fun isCurrent(ticket: Int): Boolean = ticket == this.ticket
+
     /**
      * The staging started under [ticket] handed its file over (or found none to hand). A staging
      * a newer intent has overtaken changes nothing: that intent's file is still on its way.
      */
     fun consume(ticket: Int) {
-        if (ticket == this.ticket) consumed = true
+        if (isCurrent(ticket)) consumed = true
     }
 
     fun save(outState: Bundle) {

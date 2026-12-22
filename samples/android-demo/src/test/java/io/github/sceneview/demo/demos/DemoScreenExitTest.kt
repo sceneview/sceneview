@@ -17,6 +17,7 @@ import com.google.ar.core.TrackingState
 import com.google.ar.core.VpsAvailability
 import io.github.sceneview.demo.ai.AskStep
 import io.github.sceneview.demo.demos.internal.AskSessionState
+import io.github.sceneview.demo.demos.internal.CloudAnchorSessionState
 import io.github.sceneview.demo.demos.internal.CloudRequestGeneration
 import io.github.sceneview.demo.demos.internal.DropOutcome
 import io.github.sceneview.demo.demos.internal.GeospatialAnchorMode
@@ -139,6 +140,23 @@ class DemoScreenExitTest {
         assertEquals(DropOutcome.Anchored, drop.outcome)
         drop.release()
         assertEquals(listOf("detach provisional", "detach resolved"), session.calls)
+    }
+
+    @Test fun cloudAnchorExitWithPendingRequestsAndResolvedAnchorMakesNoNativeCall() {
+        val state = CloudAnchorSessionState<CountingSession, Anchor, Anchor, Future, Future>()
+        val generation = state.requests.current
+        state.arSession = session
+        state.resolvedAnchor = session.anchor()
+        state.hostFuture = session.future()
+        state.resolveFuture = session.future()
+        leaveScreen { ForgetCloudAnchorSessionOnDispose(state) }
+        assertNull(state.resolvedAnchor)
+        assertNull(state.hostFuture)
+        assertNull(state.resolveFuture)
+        // A result that still arrives is neither shown nor detached.
+        assertFalse(state.requests.accepts(generation))
+        assertFalse(state.requests.canRelease(generation))
+        assertEquals(0, session.callsAfterClose)
     }
 
     @Test fun measureExitWithBoardAndObjectAnchorsDropsBothShutterCandidates() {

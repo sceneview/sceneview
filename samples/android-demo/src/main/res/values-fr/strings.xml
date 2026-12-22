@@ -180,6 +180,8 @@
     <string name="push_default_title">Nouveau dans la démo SceneView</string>
     <string name="push_default_body">Une nouvelle démo est disponible. Appuyez pour l’essayer.</string>
     <string name="about_source_title">Source sur GitHub</string>
+    <string name="about_companies_title">Pour les entreprises</string>
+    <string name="about_companies_subtitle">Support et migrations depuis Sceneform</string>
     <string name="about_release_notes">Notes de version</string>
     <string name="about_license_title">Licence : Apache-2.0</string>
     <string name="about_credits_attribution">Crédits et attribution du modèle</string>

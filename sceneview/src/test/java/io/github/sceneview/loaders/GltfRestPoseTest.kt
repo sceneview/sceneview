@@ -23,6 +23,19 @@ class GltfRestPoseTest {
     }
 
     @Test
+    fun `a tip is measured after inverse binding and ignores blended vertices`() {
+        val tips = mutableMapOf<Int, GltfRestPose.JointTip>()
+        rig().restPoseBounds(tips = tips)
+        // The inverse bind subtracts 100 from Y. The foot is now farther away than the head.
+        assertArrayEquals(floatArrayOf(-10f, -100f, 0f), tips.getValue(2).point, 1e-5f)
+
+        tips.clear()
+        rig(blend = true).restPoseBounds(tips = tips)
+        assertNull(tips.getValue(2).point)
+        assertNull(tips.getValue(3).point)
+    }
+
+    @Test
     fun `unreadable weights fall back to the box moved by each joint`() {
         // A sparse accessor is not read: the POSITION min / max moved by the one joint stands in.
         assertBounds(floatArrayOf(-0.1f, 0f, 0f, 0.1f, 1.89f, 0f), rig(sparseWeights = true).restPoseBounds())

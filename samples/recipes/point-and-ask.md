@@ -2,6 +2,10 @@
 
 **Intent:** "Build an AR app where the user taps and AI explains what the camera sees"
 
+**Prompt:** "Build an offline Android AR screen in Jetpack Compose where tapping captures the camera frame and asks on-device Gemini Nano to describe what the camera sees."
+
+**Demo:** `point-and-ask`
+
 Fully offline: the AR camera frame goes to **Gemini Nano on-device** (ML Kit GenAI
 Prompt API via AICore) — no cloud, frames never leave the device.
 
@@ -10,82 +14,76 @@ Prompt API via AICore) — no cloud, frames never leave the device.
 ```gradle
 // minSdk 26+ (demo app uses 28). No model asset in the APK — Gemini Nano lives
 // in the system AICore app (Pixel 8+, recent flagships).
-implementation("com.google.mlkit:genai-prompt:1.0.0-beta3")
+implementation("com.google.mlkit:genai-prompt:1.0.0")
 ```
 
 ```kotlin
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.google.ar.core.TrackingState
+import com.google.mlkit.genai.common.FeatureStatus
+import com.google.mlkit.genai.prompt.*
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.arcore.cameraImage
+import io.github.sceneview.ar.arcore.toArgbBitmap
+import io.github.sceneview.rememberOnGestureListener
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
 @Composable
 fun PointAndAsk() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     val scope = rememberCoroutineScope()
-
-    // Gemini Nano client — gate on availability before letting the user ask.
     val generativeModel = remember { Generation.getClient() }
     var ready by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        ready = generativeModel.checkStatus() == FeatureStatus.AVAILABLE
-        // DOWNLOADABLE -> offer generativeModel.download() (a Flow of progress);
-        // UNAVAILABLE  -> unsupported device: show an explanation, don't hide the UI.
-    }
-    DisposableEffect(Unit) { onDispose { generativeModel.close() } }
-
     var captureRequested by remember { mutableStateOf(false) }
     var answer by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) { ready = generativeModel.checkStatus() == FeatureStatus.AVAILABLE }
+    DisposableEffect(Unit) { onDispose { generativeModel.close() } }
 
     Box(Modifier.fillMaxSize()) {
         ARSceneView(
             modifier = Modifier.fillMaxSize(),
-            engine = engine,
-            modelLoader = modelLoader,
             onSessionUpdated = { _, frame ->
-                // Serve the pending tap with THIS frame's CPU image — acquiring
-                // from a stored older frame throws once the session advances.
-                if (captureRequested &&
-                    frame.camera.trackingState == TrackingState.TRACKING
-                ) {
-                    frame.cameraImage()?.let { image ->   // null while warming up
+                if (captureRequested && frame.camera.trackingState == TrackingState.TRACKING) {
+                    frame.cameraImage()?.let { image ->
                         captureRequested = false
                         scope.launch {
-                            // JPEG round-trip — keep it OFF the main thread, and
-                            // always close the Image (a leaked CPU image stalls
-                            // ARCore within a few frames).
                             val bitmap = withContext(Dispatchers.Default) {
                                 image.use { it.toArgbBitmap(rotationDegrees = 90) }
                             } ?: return@launch
                             try {
-                                val response = generativeModel.generateContent(
-                                    generateContentRequest(
-                                        ImagePart(bitmap),
-                                        TextPart("What am I looking at? Answer in one short sentence.")
-                                    ) {}
-                                )
-                                answer = response.candidates.firstOrNull()?.text
-                            } finally {
-                                bitmap.recycle()
-                            }
+                                val req = generateContentRequest(
+                                    ImagePart(bitmap), TextPart("What am I looking at? Answer in one short sentence."),
+                                ) {}
+                                answer = generativeModel.generateContent(req).candidates.firstOrNull()?.text
+                            } finally { bitmap.recycle() }
                         }
                     }
                 }
             },
             onGestureListener = rememberOnGestureListener(
-                onSingleTapConfirmed = { _, _ -> if (ready) captureRequested = true }
+                onSingleTapConfirmed = { _, _ -> if (ready) captureRequested = true },
             ),
         )
-
         answer?.let {
-            Surface(
-                Modifier.align(Alignment.BottomCenter).padding(16.dp),
-                shape = MaterialTheme.shapes.large,
-            ) { Text(it, Modifier.padding(16.dp)) }
+            Surface(Modifier.align(Alignment.BottomCenter).padding(16.dp), shape = MaterialTheme.shapes.large) {
+                Text(it, Modifier.padding(16.dp))
+            }
         }
     }
 }
 ```
 
-Key imports: `io.github.sceneview.ar.arcore.cameraImage`,
-`io.github.sceneview.ar.arcore.toArgbBitmap`, `com.google.mlkit.genai.prompt.*`,
-`com.google.mlkit.genai.common.FeatureStatus`.
+Handle `FeatureStatus.DOWNLOADABLE` by calling `generativeModel.download()` (a `Flow` of
+progress), and `FeatureStatus.UNAVAILABLE` by showing an explanation on unsupported devices.
+Always acquire `frame.cameraImage()` on the current frame and close it inside `use { }` off
+the main thread — a leaked CPU image stalls ARCore within a few frames.
 
 ### Streamed answers (progressive display)
 
@@ -145,12 +143,9 @@ val viewNodeManager = rememberViewNodeManager()
 var latestFrame by remember { mutableStateOf<Frame?>(null) }
 var isTracking by remember { mutableStateOf(false) }
 var nextId by remember { mutableIntStateOf(0) }
-// ARCore anchors cost per frame while attached — always detach on dispose.
-DisposableEffect(Unit) { onDispose { panels.forEach { it.anchor.detach() } } }
 
 ARSceneView(
-    planeRenderer = true,                    // show planes: where a tap will pin
-    viewNodeWindowManager = viewNodeManager, // required by ViewNode
+    planeRenderer = true, // show planes: where a tap will pin
     onSessionUpdated = { _, frame ->
         latestFrame = frame
         // Feed the gate below — without this, isTracking stays false and
@@ -173,8 +168,8 @@ ARSceneView(
                         t.type == Plane.Type.HORIZONTAL_UPWARD_FACING &&
                         t.isPoseInPolygon(result.hitPose)))
             }
-            // createAnchor() throws once too many anchors exist — degrade, don't crash.
-            val anchor = hit?.let { runCatching { it.createAnchor() }.getOrNull() }
+            // null once too many anchors exist (ARCore's own createAnchor() throws).
+            val anchor = hit?.createAnchorOrNull()
             val panel = anchor?.let { AnswerPanel(nextId++, it).also { p -> panels += p } }
             // Stream the answer into `panel` when non-null, into the screen-space
             // card when the tap hit nothing trackable.
@@ -230,7 +225,7 @@ feature). Tracked on [#2648](https://github.com/sceneview/sceneview/issues/2648)
 | YUV → Bitmap | `Image.toArgbBitmap(rotationDegrees)` — off main thread, close the Image |
 | Multimodal ask | `generateContent(generateContentRequest(ImagePart, TextPart) {})` |
 | Streamed answers | `generateContentStream(request)` — a `Flow` of text deltas to concatenate |
-| World-anchored answers | `frame.hitTest(e)` → `hit.createAnchor()` → `AnchorNode { ViewNode { … } }` — detach anchors on dispose |
+| World-anchored answers | `frame.hitTest(e)` → `hit.createAnchorOrNull()` → `AnchorNode(anchor) { ViewNode(viewNodeManager) { … } }`, which detaches its anchor when it leaves |
 | Rotation | 90° at portrait `ROTATION_0` (map from display rotation for other orientations) |
 | Emulator QA | AICore is never available on emulators — inject a canned engine under QA mode (see `PointAndAskDemo.kt` / `AskEngine.kt`) |
 

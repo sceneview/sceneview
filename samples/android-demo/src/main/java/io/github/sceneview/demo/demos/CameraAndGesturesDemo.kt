@@ -62,6 +62,8 @@ import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.withAtelierMono
 import io.github.sceneview.demo.ui.overMediaEdge
 import io.github.sceneview.demo.ui.GlassSurface
+import io.github.sceneview.gesture.NodeEditingKind
+import io.github.sceneview.gesture.NodeEditingListener
 import io.github.sceneview.gesture.NodeEditingOverlay
 import io.github.sceneview.gesture.rememberNodeEditingFeedback
 import io.github.sceneview.math.Direction
@@ -467,25 +469,33 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                     size = Size(x = FLOOR_SIZE, y = 0f, z = FLOOR_SIZE),
                     normal = Direction(y = 1f),
                     materialInstance = floorMaterial,
-                )
-
-                RigSubject.entries.forEach { subject ->
-                    instances[subject]?.let { instance ->
-                        ModelNode(
-                            modelInstance = instance,
-                            scaleToUnits = subject.extent,
-                            // Bottom-aligned, so `position` is the spot on the floor the subject
-                            // stands on and the composition is authored in floor coordinates.
-                            centerOrigin = Position(y = -1f),
-                            position = Position(
-                                x = subject.groundX,
-                                y = 0f,
-                                z = subject.groundZ,
-                            ),
-                            rotation = Rotation(y = subject.yawDegrees),
-                            isEditable = moveMode && focus == subject,
-                            apply = { subjectNodes[this] = subject },
-                        )
+                ) {
+                    // Children of the floor: a drag slides a node over its parent's surface, and
+                    // does nothing without one.
+                    RigSubject.entries.forEach { subject ->
+                        instances[subject]?.let { instance ->
+                            ModelNode(
+                                modelInstance = instance,
+                                scaleToUnits = subject.extent,
+                                // Bottom-aligned, so `position` is the spot on the floor the
+                                // subject stands on and the composition is authored in floor
+                                // coordinates.
+                                centerOrigin = Position(y = -1f),
+                                position = Position(
+                                    x = subject.groundX,
+                                    y = 0f,
+                                    z = subject.groundZ,
+                                ),
+                                rotation = Rotation(y = subject.yawDegrees),
+                                isEditable = moveMode && focus == subject,
+                                apply = {
+                                    subjectNodes[this] = subject
+                                    // One-finger drag, off by default; gated by `isEditable`.
+                                    isPositionEditable = true
+                                    addEditingListener(FloorDrag())
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -502,6 +512,29 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                 )
             }
         }
+    }
+}
+
+/**
+ * Keeps a dragged subject under the finger where it was grabbed, and on the stage.
+ *
+ * The SDK's drag puts the node's origin on the floor point under the finger, so a scooter picked up
+ * by its handlebar would jump backwards on the first move, and a finger near the horizon would send
+ * it tens of metres away.
+ */
+private class FloorDrag : NodeEditingListener {
+    private var start = Position()
+    private var grab: Position? = null
+
+    override fun onEditingBegin(node: Node, kind: NodeEditingKind) {
+        if (kind != NodeEditingKind.Move) return
+        start = node.worldPosition
+        grab = null
+    }
+
+    override fun onPositionEdited(node: Node, worldPosition: Position) {
+        val offset = grab ?: (start - worldPosition).also { grab = it }
+        node.worldPosition = CameraRig.onStage(worldPosition + offset)
     }
 }
 

@@ -49,7 +49,7 @@
        gradle/libs.versions.toml `filamentWebsite` + js/filament/RUNTIME.json (#2783) -->
   <script type="text/plain" data-scene-src="js/filament/filament.js"></script>
   <!-- SceneView Web library -->
-  <script type="text/plain" data-scene-src="js/sceneview.js?v=4.81.0"></script>
+  <script type="text/plain" data-scene-src="js/sceneview.js?v=4.82.1"></script>
 
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
@@ -73,7 +73,7 @@
 <a href="/demos/">Demos</a>
 <a href="/docs/">Docs</a>
 <a href="/production.html">Production</a>
-<a href="/sponsors.html">Sponsors</a></nav>
+<a href="/teams.html">For teams</a></nav>
 <a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
 <button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
 
@@ -158,7 +158,7 @@
               <div class="example-card__prompt">
                 <span class="example-card__prompt-text">"Show me a 3D product viewer for a water bottle"</span>
               </div>
-              <p class="example-card__desc">The assistant generates a product viewer with PBR materials, HDR lighting and soft shadows. The model loads with camera orbit controls for a complete 360-degree view.</p>
+              <p class="example-card__desc">The assistant generates a product viewer with PBR materials, image-based lighting and soft shadows. The model loads with camera orbit controls for a complete 360-degree view.</p>
               <button class="example-card__code-toggle" onclick="this.nextElementSibling.classList.toggle('open')">
 
                 View code
@@ -168,28 +168,19 @@
 <span class="kw">import</span> androidx.compose.foundation.layout.fillMaxSize
 <span class="kw">import</span> androidx.compose.ui.Modifier
 <span class="kw">import</span> io.github.sceneview.SceneView
-<span class="kw">import</span> io.github.sceneview.createEnvironment
 <span class="kw">import</span> io.github.sceneview.math.Position
 <span class="kw">import</span> io.github.sceneview.rememberCameraNode
 <span class="kw">import</span> io.github.sceneview.rememberEngine
-<span class="kw">import</span> io.github.sceneview.rememberEnvironment
-<span class="kw">import</span> io.github.sceneview.rememberEnvironmentLoader
 <span class="kw">import</span> io.github.sceneview.rememberModelInstance
 <span class="kw">import</span> io.github.sceneview.rememberModelLoader
 
 <span class="kw">val</span> engine = <span class="fn">rememberEngine</span>()
 <span class="kw">val</span> modelLoader = <span class="fn">rememberModelLoader</span>(engine)
-<span class="kw">val</span> environmentLoader = <span class="fn">rememberEnvironmentLoader</span>(engine)
 
 <span class="kw">SceneView</span>(
     modifier = Modifier.<span class="fn">fillMaxSize</span>(),
     engine = engine,
     modelLoader = modelLoader,
-    environmentLoader = environmentLoader,
-    environment = <span class="fn">rememberEnvironment</span>(environmentLoader) {
-        environmentLoader.<span class="fn">createHDREnvironment</span>(<span class="str">"envs/neutral.hdr"</span>)
-            ?: <span class="fn">createEnvironment</span>(environmentLoader)
-    },
     cameraNode = <span class="fn">rememberCameraNode</span>(engine) {
         position = <span class="fn">Position</span>(<span class="num">0f</span>, <span class="num">0.5f</span>, <span class="num">2f</span>)
     }

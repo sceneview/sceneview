@@ -37,8 +37,9 @@ fun PlaneDetectionScreen(
     - `Config.PlaneFindingMode.DISABLED`: stops finding planes.
 
 With no `depthMode` or `sessionConfiguration`, showing marks requests automatic depth
-on supported devices. Set `planeDepthOcclusion = false` to keep depth off while toggling
-the marks. Implicit depth can add `DepthPoint` hits but never occludes models.
+on supported devices, and hiding them leaves it on until the session closes. Set
+`planeDepthOcclusion = false` to keep depth off from the start. Implicit depth can add
+`DepthPoint` hits but never occludes models.
 For cast shadows, add one `ShadowReceiverPlane` per tracked plane independently of
 the marks. See [plane marks, depth and shadows](../migration.md#plane-marks-depth-and-shadows-5605).
 

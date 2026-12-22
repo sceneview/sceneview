@@ -168,9 +168,15 @@ includes open pull requests in that field.
     Google archived Sceneform in 2020. Only its open-source 1.16 release reads glTF: 1.15 and
     earlier read `.sfb`, and 1.17.1 is identical to 1.15. No Compose support.
     No new ARCore features (geospatial, streetscape, depth).
-    [Sceneform Maintained](https://github.com/sceneview/sceneform-android) supports 16 KB page
-    sizes since its November 2026 release, but it keeps the View-based API.
-    See the [Migration guide](migration.md) for a step-by-step walkthrough.
+    [Sceneform Maintained](https://github.com/sceneview/sceneform-android) **1.24.1** offers a
+    free 16 KB page-size upgrade for both `com.gorisse.thomas.sceneform` and Google's
+    `com.google.ar.sceneform` 1.15–1.17.1 (see the
+    [upgrade list](https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171);
+    packages keep their names, `.sfb` models convert to `.glb`, and AGP 8.5.1+ and `minSdk` 24
+    are required), while keeping the maintenance-only View-based API.
+    Test your APK locally with the [16 KB readiness checker](/16kb/), or see the
+    [Sceneform replacement guide](sceneform-replacement.md) and [Migration guide](migration.md)
+    when you are ready for Jetpack Compose and SceneView 4.x.
 
 !!! question "Is it production-ready?"
     Yes. SceneView is built on Filament (Google's production rendering engine) and ARCore

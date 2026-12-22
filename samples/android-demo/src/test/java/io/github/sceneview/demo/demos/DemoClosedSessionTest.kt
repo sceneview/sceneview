@@ -64,6 +64,11 @@ class DemoClosedSessionARDepthOfFieldTest {
             { latestFrame = it }, { listOfNotNull(latestFrame) })
         assertWired("ARDepthOfFieldDemo", "PortraitSessionState")
     }
+
+    @Test fun `the fan anchor is left to its AnchorNode`() {
+        // An effect of the screen runs once the session is closing: a detach there is a native crash.
+        assertFalse(demoSource("ARDepthOfFieldDemo").contains(".detach()"))
+    }
 }
 
 class DemoClosedSessionARSurfacesTest {

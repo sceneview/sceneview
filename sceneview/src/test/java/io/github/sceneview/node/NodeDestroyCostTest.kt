@@ -77,4 +77,41 @@ class NodeDestroyCostTest {
         // The live parent's own change still runs: itself and the child it keeps (was 23).
         assertEquals(2, invalidations)
     }
+
+    @Test
+    fun `destroying a node compares its children a constant number of times each`() {
+        var hashes = 0
+        class HashedNode : Node(engine, nextEntity++) {
+            override fun hashCode(): Int {
+                hashes++
+                return System.identityHashCode(this)
+            }
+            override fun equals(other: Any?) = this === other
+        }
+        val root = CountingNode()
+        val children = List(1_000) { HashedNode() }
+        root.childNodes = children.toSet()
+        val heard = mutableListOf<Node>()
+        root.onChildRemoved += { heard += it }
+        hashes = 0
+
+        root.destroy()
+
+        assertEquals(children, heard)
+        assertTrue(root.childNodes.isEmpty())
+        assertTrue(children.all { it.isDestroyed && it.parent == null })
+        // Every detach copied the set of the siblings still attached: over a million for 1,000.
+        assertTrue("$hashes hashes for ${children.size} children", hashes <= 20 * children.size)
+    }
+
+    @Test
+    fun `a children set read before the destroy keeps its content`() {
+        val root = CountingNode()
+        val children = List(3) { CountingNode().apply { parent = root } }
+        val before = root.childNodes
+
+        root.destroy()
+
+        assertEquals(children.toSet(), before)
+    }
 }

@@ -5,16 +5,16 @@ import { SAMPLES } from "./samples.js";
 // ─── Animation Guide Tests ───────────────────────────────────────────────────
 
 describe("ANIMATION_GUIDE", () => {
-  it("contains glTF model animation section with autoAnimate", () => {
+  it("lets ModelNode play the embedded animations", () => {
     expect(ANIMATION_GUIDE).toContain("autoAnimate");
-    expect(ANIMATION_GUIDE).toContain("Animator");
+    expect(ANIMATION_GUIDE).toContain("animationName");
     expect(ANIMATION_GUIDE).toContain("animationCount");
+    expect(ANIMATION_GUIDE).not.toContain("applyAnimation");
   });
 
-  it("contains spring animation section with Spring presets", () => {
-    expect(ANIMATION_GUIDE).toContain("SpringAnimation");
-    expect(ANIMATION_GUIDE).toContain("StiffnessMedium");
-    expect(ANIMATION_GUIDE).toContain("DampingRatio");
+  it("uses the Compose spring, not an invented SceneView one", () => {
+    expect(ANIMATION_GUIDE).toContain("Spring.StiffnessMedium");
+    expect(ANIMATION_GUIDE).not.toContain("io.github.sceneview.core.animation");
   });
 
   it("contains property animation section with Compose integration", () => {
@@ -23,10 +23,9 @@ describe("ANIMATION_GUIDE", () => {
     expect(ANIMATION_GUIDE).toContain("rememberInfiniteTransition");
   });
 
-  it("contains SmoothTransform section", () => {
-    expect(ANIMATION_GUIDE).toContain("SmoothTransform");
-    expect(ANIMATION_GUIDE).toContain("smoothTime");
-    expect(ANIMATION_GUIDE).toContain("advance");
+  it("eases a node with Node.transform, and drives motion from onAnimationFrame", () => {
+    expect(ANIMATION_GUIDE).toContain("smooth = true, smoothSpeed = 5.0f");
+    expect(ANIMATION_GUIDE).toContain("onAnimationFrame");
   });
 
   it("contains compilable Kotlin code with proper imports and structure", () => {
@@ -63,18 +62,18 @@ describe("ANIMATION_GUIDE", () => {
 // ─── Gesture Guide Tests ─────────────────────────────────────────────────────
 
 describe("GESTURE_GUIDE", () => {
-  it("contains isEditable section with gesture table", () => {
-    expect(GESTURE_GUIDE).toContain("isEditable = true");
-    expect(GESTURE_GUIDE).toContain("Pinch to scale");
-    expect(GESTURE_GUIDE).toContain("Drag to rotate");
-    expect(GESTURE_GUIDE).toContain("Tap to select");
+  it("names the gesture behind each editing flag", () => {
+    expect(GESTURE_GUIDE).toContain(
+      "| One-finger drag | Move over the parent's surface | `isPositionEditable`"
+    );
+    expect(GESTURE_GUIDE).toContain("| Two-finger twist | Rotate | `isRotationEditable`");
+    expect(GESTURE_GUIDE).toContain("| Two-finger pinch | Scale | `isScaleEditable`");
   });
 
-  it("contains custom gesture handling with onTouchEvent", () => {
-    expect(GESTURE_GUIDE).toContain("onTouchEvent");
+  it("keeps onTouchEvent as the last resort, without swallowing events", () => {
     expect(GESTURE_GUIDE).toContain("MotionEvent.ACTION_DOWN");
     expect(GESTURE_GUIDE).toContain("MotionEvent.ACTION_MOVE");
-    expect(GESTURE_GUIDE).toContain("MotionEvent.ACTION_UP");
+    expect(GESTURE_GUIDE).toContain("else -> false");
   });
 
   it("shares the automatic placement sample in the AR gestures section", () => {
@@ -89,20 +88,17 @@ describe("GESTURE_GUIDE", () => {
 
   it("contains drag-to-rotate with custom sensitivity", () => {
     expect(GESTURE_GUIDE).toContain("sensitivity");
-    expect(GESTURE_GUIDE).toContain("deltaX");
     expect(GESTURE_GUIDE).toContain("rotationY");
   });
 
-  it("contains pinch-to-scale with limits", () => {
-    expect(GESTURE_GUIDE).toContain("ScaleGestureDetector");
-    expect(GESTURE_GUIDE).toContain("minScale");
-    expect(GESTURE_GUIDE).toContain("maxScale");
-    expect(GESTURE_GUIDE).toContain("coerceIn");
+  it("limits the pinch with editableScaleRange, not a gesture detector", () => {
+    expect(GESTURE_GUIDE).toContain("editableScaleRange");
+    expect(GESTURE_GUIDE).not.toContain("ScaleGestureDetector");
   });
 
-  it("contains HitResultNode surface cursor example", () => {
-    expect(GESTURE_GUIDE).toContain("HitResultNode");
-    expect(GESTURE_GUIDE).toContain("cursor");
+  it("gives HitResultNode the screen point it requires", () => {
+    expect(GESTURE_GUIDE).toContain("xPx = viewSize.width / 2f");
+    expect(GESTURE_GUIDE).not.toContain("HitResultNode(engine");
   });
 
   it("contains compilable Kotlin code with proper SceneView patterns", () => {
@@ -116,13 +112,9 @@ describe("GESTURE_GUIDE", () => {
 // ─── Performance Tips Tests ──────────────────────────────────────────────────
 
 describe("PERFORMANCE_TIPS", () => {
-  it("loads the small HDR through the real EnvironmentLoader API", () => {
-    expect(PERFORMANCE_TIPS).toContain("rememberEnvironment(environmentLoader) {");
+  it("loads the small HDR off the main thread", () => {
     expect(PERFORMANCE_TIPS).toContain(
-      'environmentLoader.createHDREnvironment("environments/sky_2k.hdr")'
-    );
-    expect(PERFORMANCE_TIPS).not.toContain(
-      'rememberEnvironment(engine, "environments/sky_2k.hdr")'
+      'rememberHDREnvironment(environmentLoader, "environments/sky_2k.hdr")'
     );
   });
 
@@ -133,10 +125,8 @@ describe("PERFORMANCE_TIPS", () => {
     expect(PERFORMANCE_TIPS).toContain("Max Triangles");
   });
 
-  it("contains LOD section", () => {
-    expect(PERFORMANCE_TIPS).toContain("LOD");
-    expect(PERFORMANCE_TIPS).toContain("Level of Detail");
-    expect(PERFORMANCE_TIPS).toContain("screen coverage");
+  it("says there is no automatic LOD", () => {
+    expect(PERFORMANCE_TIPS).toContain("There is no automatic LOD");
   });
 
   it("contains texture compression guidance with KTX2", () => {
@@ -152,27 +142,23 @@ describe("PERFORMANCE_TIPS", () => {
     expect(PERFORMANCE_TIPS).toContain("60-90%");
   });
 
-  it("contains engine reuse patterns with correct and wrong examples", () => {
-    expect(PERFORMANCE_TIPS).toContain("rememberEngine");
-    expect(PERFORMANCE_TIPS).toContain("CORRECT");
-    expect(PERFORMANCE_TIPS).toContain("WRONG");
+  it("explains the shared engine and on-demand rendering", () => {
+    expect(PERFORMANCE_TIPS).toContain("share one engine per process");
+    expect(PERFORMANCE_TIPS).toContain("onAnimationFrame");
   });
 
   it("contains frustum culling section", () => {
     expect(PERFORMANCE_TIPS).toContain("Frustum Culling");
-    expect(PERFORMANCE_TIPS).toContain("bounding box");
+    expect(PERFORMANCE_TIPS).toContain("bounding boxes");
   });
 
-  it("contains instancing section with tree example", () => {
-    expect(PERFORMANCE_TIPS).toContain("Instancing");
-    expect(PERFORMANCE_TIPS).toContain("modelInstance");
-    expect(PERFORMANCE_TIPS).toContain("tree.glb");
+  it("gives each copy its own ModelInstance", () => {
+    expect(PERFORMANCE_TIPS).toContain('createInstancedModel("models/tree.glb", count = 10)');
   });
 
-  it("contains profiling section with Systrace", () => {
-    expect(PERFORMANCE_TIPS).toContain("Systrace");
-    expect(PERFORMANCE_TIPS).toContain("systrace.py");
-    expect(PERFORMANCE_TIPS).toContain("Frame time");
+  it("profiles with a tool that still ships", () => {
+    expect(PERFORMANCE_TIPS).toContain("perfetto");
+    expect(PERFORMANCE_TIPS).not.toContain("systrace.py");
     expect(PERFORMANCE_TIPS).toContain("16.6ms");
   });
 
@@ -187,6 +173,5 @@ describe("PERFORMANCE_TIPS", () => {
   it("contains key takeaways section", () => {
     expect(PERFORMANCE_TIPS).toContain("Key Takeaways");
     expect(PERFORMANCE_TIPS).toContain("Compress models");
-    expect(PERFORMANCE_TIPS).toContain("Reuse engines");
   });
 });

@@ -21,6 +21,7 @@ import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import dev.romainguy.kotlin.math.Float3
 import io.github.sceneview.ar.arcore.ARSession
+import io.github.sceneview.ar.arcore.readableDepthMode
 import io.github.sceneview.ar.arcore.semanticImage
 import io.github.sceneview.ar.depth.DepthOcclusionFilter
 import io.github.sceneview.ar.depth.GroundContacts
@@ -272,14 +273,15 @@ open class ARCameraStream(
      * until the first frame, and a Filament [Texture] is immutable-size. The texture is
      * (re)built by [updatePersonMask] the first time a semantic image arrives, and again if
      * the resolution ever changes (display rotation, camera-config switch). Starts as a
-     * 1×1 placeholder so the material always has a valid sampler bound — a 1×1 R8 texel of
-     * value 0 reads as "no person", so people occlusion is a clean no-op until the first
-     * real mask lands.
+     * 1×1 placeholder so the material always has a valid sampler bound. Its texel is written
+     * to 0, "no person", so people occlusion hides nothing until the first real mask lands: a
+     * texture that is never written holds whatever the GPU left there, and 255 would hide every
+     * virtual object.
      */
     var personMaskTexture: Texture =
         Texture.Builder().width(1).height(1)
             .sampler(Texture.Sampler.SAMPLER_2D).format(Texture.InternalFormat.R8)
-            .levels(1).build(engine)
+            .levels(1).build(engine).also { it.clearPersonPixel() }
         private set
 
     // Current dimensions of [personMaskTexture]. (0, 0) means "still the 1×1 placeholder,
@@ -842,7 +844,7 @@ open class ARCameraStream(
      */
     private fun updateDepth(session: Session, frame: Frame) {
         val depthImage = runCatching {
-            when (session.config.depthMode) {
+            when (session.readableDepthMode(session.config)) {
                 Config.DepthMode.AUTOMATIC -> frame.acquireDepthImage16Bits()
                 Config.DepthMode.RAW_DEPTH_ONLY -> frame.acquireRawDepthImage16Bits()
                 else -> {
@@ -887,6 +889,15 @@ open class ARCameraStream(
         setImage(
             engine, 0,
             PixelBufferDescriptor(ByteBuffer.allocateDirect(2), Texture.Format.RG, Texture.Type.UBYTE, 1),
+        )
+    }
+
+    /** Writes "no person" to the 1×1 placeholder: a new texture's content is undefined. */
+    @Suppress("DEPRECATION")
+    private fun Texture.clearPersonPixel() {
+        setImage(
+            engine, 0,
+            PixelBufferDescriptor(ByteBuffer.allocateDirect(1), Texture.Format.R, Texture.Type.UBYTE, 1),
         )
     }
 

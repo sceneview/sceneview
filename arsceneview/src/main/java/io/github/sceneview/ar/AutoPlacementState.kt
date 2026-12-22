@@ -246,8 +246,9 @@ class AutoPlacementState {
     /**
      * Draw the detected surfaces while the object looks for one and while it moves, then fade them
      * once it stands still (#5209): the rule [guide] describes. On by default; set `false` for a
-     * scene that should never show the surfaces. On surfaces without a session callback, this
-     * setting also controls implicit depth. Fading the marks leaves the depth mode unchanged.
+     * scene that should never show the surfaces. On surfaces without a session callback, the first
+     * marks also turn implicit depth on until the session closes: fading them, or turning this
+     * off later, leaves the depth mode unchanged.
      */
     var showsPlaneGuide: Boolean by mutableStateOf(true)
 

@@ -9,8 +9,8 @@ Use SceneView 4.x for 3D rendering (Filament) and AR (ARCore) in Jetpack Compose
 ```kotlin
 // build.gradle.kts (compileSdk 37, minSdk 24+, AGP 9.4.1, Kotlin 2.3+)
 // Target JVM 21 for Filament's inline math. From 4.80.0, JVM 11 also works without it.
-implementation("io.github.sceneview:sceneview:4.81.0")    // 3D
-implementation("io.github.sceneview:arsceneview:4.81.0")  // AR (includes 3D)
+implementation("io.github.sceneview:sceneview:4.82.1")    // 3D
+implementation("io.github.sceneview:arsceneview:4.82.1")  // AR (includes 3D)
 ```
 
 ### Critical 4.x rules
@@ -22,6 +22,7 @@ implementation("io.github.sceneview:arsceneview:4.81.0")  // AR (includes 3D)
 - Supported mesh formats (`.glb`, `.gltf`, `.3mf`, `.stl`, `.obj`, `.ply`) all use `rememberModelInstance`; omit `scaleToUnits` (or pass `null`) for real-world size.
 - `LightNode` takes `intensity`, `direction`, `position`, `color` at top level and named `apply = { ... }` for Filament builder extras.
 - `ARSceneView` has no `rememberARSession()` — configure via `planeFindingMode`, `depthMode`, or `sessionConfiguration = { session, config -> ... }`. Never pass `view = rememberView(engine)` to `ARSceneView`.
+- Some parameters are read once, so state wired to them does nothing: `scaleToUnits`, `autoAnimate` and `animationSpeed` of `ModelNode`, `sessionConfiguration` of `ARSceneView`. Resize with a parent `Node(scale = Scale(factor))`; rebuild the rest with `key(value) { ... }`.
 
 ### Minimal Compose 3D viewer
 

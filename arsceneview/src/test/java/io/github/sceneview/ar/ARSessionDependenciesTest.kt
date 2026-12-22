@@ -182,6 +182,17 @@ class ARSessionDependenciesTest {
     }
 
     @Test
+    fun `a held update returns no frame and keeps the session open`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        nextFrame = frame(session, 1_000_000_000L)
+
+        assertNull(arCore.updateSessionOrNull { false })
+        assertFalse(session.isClosed)
+        assertSame(nextFrame, arCore.updateSessionOrNull { true })
+    }
+
+    @Test
     fun `an injected fatal update takes the real destroy publish and callback path`() {
         arCore.resume(context, null)
         val session = arCore.session!!
@@ -1562,6 +1573,10 @@ class ARSessionDependenciesTest {
     @Implements(AugmentedFace::class)
     class NativeAugmentedFace : NativeTrackable() {
         @RealObject private lateinit var real: AugmentedFace
+        @Implementation protected fun getCenterPose(): Pose = open(real) { Pose.IDENTITY }
+        @Implementation protected fun getRegionPose(type: AugmentedFace.RegionType): Pose =
+            open(real) { Pose.IDENTITY }
+
         // An initial TRACKING frame may have empty mesh buffers. Exercise real node updates
         // without GPU allocation; every face read still checks the native session lifetime.
         @Implementation protected fun getMeshTriangleIndices(): ShortBuffer = open(real) {

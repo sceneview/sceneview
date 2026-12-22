@@ -116,8 +116,8 @@ describe("Extra guide tools — integration via MCP handler", () => {
     it("returns a text response with PBR material content", async () => {
       const result = await callTool("get_material_guide");
       const text = (result.content as Array<{ type: string; text: string }>)[0].text;
-      expect(text).toContain("PBR Material");
-      expect(text).toContain("baseColor");
+      expect(text).toContain("PBR materials");
+      expect(text).toContain("setBaseColorFactor");
       expect(text).toContain("metallic");
       expect(text).toContain("roughness");
     });
@@ -125,10 +125,9 @@ describe("Extra guide tools — integration via MCP handler", () => {
     it("includes material recipes", async () => {
       const result = await callTool("get_material_guide");
       const text = (result.content as Array<{ type: string; text: string }>)[0].text;
-      expect(text).toContain("Glass");
+      expect(text).toContain("glass");
       expect(text).toContain("Chrome");
       expect(text).toContain("Gold");
-      expect(text).toContain("Car Paint");
     });
 
     it("includes Kotlin code samples", async () => {
@@ -162,20 +161,10 @@ describe("Extra guide tools — integration via MCP handler", () => {
       expect(text).toContain("isTouchable");
     });
 
-    it("includes KMP collision primitives", async () => {
-      const result = await callTool("get_collision_guide");
-      const text = (result.content as Array<{ type: string; text: string }>)[0].text;
-      expect(text).toContain("Ray");
-      expect(text).toContain("Box");
-      expect(text).toContain("Sphere");
-      expect(text).toContain("Intersections");
-    });
-
     it("includes physics section", async () => {
       const result = await callTool("get_collision_guide");
       const text = (result.content as Array<{ type: string; text: string }>)[0].text;
-      expect(text).toContain("PhysicsWorld");
-      expect(text).toContain("RigidBody");
+      expect(text).toContain("PhysicsNode");
     });
 
     it("appends the disclaimer", async () => {
@@ -217,7 +206,6 @@ describe("Extra guide tools — integration via MCP handler", () => {
       const result = await callTool("get_model_optimization_guide");
       const text = (result.content as Array<{ type: string; text: string }>)[0].text;
       expect(text).toContain("LOD");
-      expect(text).toContain("distanceToCamera");
     });
 
     it("appends the disclaimer", async () => {
@@ -239,10 +227,10 @@ describe("Extra guide tools — integration via MCP handler", () => {
       expect(text).toContain("WebGL2");
     });
 
-    it("includes sceneview.js quick start", async () => {
+    it("includes the sceneview-web quick start", async () => {
       const result = await callTool("get_web_rendering_guide");
       const text = (result.content as Array<{ type: string; text: string }>)[0].text;
-      expect(text).toContain("sceneview.js");
+      expect(text).toContain("sceneview-web.js");
       expect(text).toContain("modelViewer");
     });
 

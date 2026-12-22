@@ -21,6 +21,8 @@ import androidx.compose.ui.platform.LocalContext
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -286,12 +288,33 @@ class MediaPlayerStateTest {
 
         session.release()
 
-        assertEquals(State.END, shadow.state)
+        awaitReleased(player)
         ShadowLog.clear()
         shadow.invokePreparedListener()
         shadow.invokeErrorListener(MediaPlayer.MEDIA_ERROR_UNKNOWN, MediaPlayer.MEDIA_ERROR_IO)
         assertSame(stateBeforeRelease, session.state)
         assertTrue(ShadowLog.getLogsForTag("MediaPlayerState").isEmpty())
+    }
+
+    @Test
+    fun `a release stuck on the network does not hold the main thread`() {
+        val network = CountDownLatch(1)
+        val released = CountDownLatch(1)
+        // What MediaPlayer.release() does while the player resolves a host name (Play, 2026-12-14).
+        val player = object : MediaPlayer() {
+            override fun release() {
+                network.await()
+                super.release()
+                released.countDown()
+            }
+        }
+
+        releaseOffMainThread(player)
+
+        // Reached with the release still waiting: on the main thread, the call never returned.
+        assertEquals(1L, released.count)
+        network.countDown()
+        assertTrue(released.await(RELEASE_TIMEOUT_S, TimeUnit.SECONDS))
     }
 
     @Test
@@ -301,7 +324,7 @@ class MediaPlayerStateTest {
         val player = requireNotNull(session.player)
 
         session.release()
-        assertEquals(State.END, shadowOf(player).state)
+        awaitReleased(player)
         idleMainLooper()
 
         assertSame(MediaPlayerState.Preparing, session.state)
@@ -354,7 +377,7 @@ class MediaPlayerStateTest {
             host.fileLocation = "https://example.com/replacement.mp4"
             host.frame()
 
-            assertEquals(State.END, shadowOf(first).state)
+            awaitReleased(first)
             assertSame(MediaPlayerState.Preparing, host.value)
 
             idleMainLooper()
@@ -373,7 +396,7 @@ class MediaPlayerStateTest {
         host.present = false
         host.frame()
 
-        assertEquals(State.END, shadowOf(player).state)
+        awaitReleased(player)
     }
 
     @Test
@@ -429,6 +452,13 @@ class MediaPlayerStateTest {
 
     private fun readyPlayer(session: MediaPlayerSession) =
         (session.state as MediaPlayerState.Ready).player
+
+    /** The release runs on its own thread: wait for it instead of racing it. */
+    private fun awaitReleased(player: MediaPlayer) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(RELEASE_TIMEOUT_S)
+        while (shadowOf(player).state != State.END && System.nanoTime() < deadline) Thread.sleep(5)
+        assertEquals(State.END, shadowOf(player).state)
+    }
 
     private fun idleMainLooper() {
         shadowOf(Looper.getMainLooper()).idle()
@@ -557,6 +587,7 @@ class MediaPlayerStateTest {
 
     private companion object {
         const val MEDIA_DURATION_MS = 1_000
+        const val RELEASE_TIMEOUT_S = 5L
         const val URL = "https://example.com/clip.mp4"
     }
 }

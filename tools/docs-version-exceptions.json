@@ -1366,55 +1366,6 @@
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 430,
-    "version": "2.3.1",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "4.x uses Fuel 2.3.1, like 2.3.0. If you moved to `FileLoader.httpLoader` for 2.3.1 to 2.3.4"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 430,
-    "version": "2.3.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "4.x uses Fuel 2.3.1, like 2.3.0. If you moved to `FileLoader.httpLoader` for 2.3.1 to 2.3.4"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 430,
-    "version": "2.3.1",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "4.x uses Fuel 2.3.1, like 2.3.0. If you moved to `FileLoader.httpLoader` for 2.3.1 to 2.3.4"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 430,
-    "version": "2.3.4",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "4.x uses Fuel 2.3.1, like 2.3.0. If you moved to `FileLoader.httpLoader` for 2.3.1 to 2.3.4"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 432,
-    "version": "2.3.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "`FileLoader.loadFileBuffer` throws again, as in 2.3.0: put back the `try`/`catch` if you replaced"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 436,
-    "version": "2.3.1",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "// Before (2.3.1 to 2.3.4)"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 436,
-    "version": "2.3.4",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "// Before (2.3.1 to 2.3.4)"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
     "line": 454,
     "version": "4.40.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
@@ -1551,7 +1502,7 @@
     "line": 475,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| 2.3.4 | `FileLoader.httpLoader` \u2192 `FileLoader.fuelManager`; failed URL loads throw again | 2.6 |"
+    "context": "| 2.3.4 | Use `FileLoader.httpFetcher` for custom HTTP clients. Failed URL loads throw again. | 2.6 |"
   },
   {
     "file": "docs/docs/visionos-spatial.md",
@@ -1636,6 +1587,20 @@
     "version": "1.18.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "and `androidx.core:core-ktx` 1.18.0. If your app relied on SceneView to supply"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 83,
+    "version": "4.81.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "From 4.81.0 to 4.82.0 it also switched depth off on the running session, which could"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 83,
+    "version": "4.82.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "From 4.81.0 to 4.82.0 it also switched depth off on the running session, which could"
   },
   {
     "file": "docs/docs/migration.md",
@@ -1750,6 +1715,13 @@
     "context": "| `.sfb` model format (1.15 and earlier, 1.17.1) | `.glb` / `.gltf` (standard glTF) |"
   },
   {
+    "file": "docs/docs/recipes/point-and-ask.md",
+    "line": 25,
+    "version": "1.0.0",
+    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
+    "context": "implementation(\"com.google.mlkit:genai-prompt:1.0.0\")"
+  },
+  {
     "file": "docs/docs/recipes/tap-to-place-ar-compose.md",
     "line": 12,
     "version": "2.2.1",
@@ -1771,11 +1743,123 @@
     "context": "SceneView 2.2.1 and older pull Filament 1.52 or older, whose native library is aligned on 4 KB"
   },
   {
+    "file": "docs/docs/migration.md",
+    "line": 12,
+    "version": "2.0.1",
+    "reason": "Free 16 KB upgrade that keeps the 2.x API: 2.3.4 is the last 2.x release, and the others name where an app comes from.",
+    "context": "| SceneView 2.x or 3.x | [Upgrading from 2.3.x](upgrading-from-2-3.md): API replacements and build requirements. Do not install an intermediate 3.x release. If a 2.0.1–2.2.1 app only needs 16 KB pages, [2.3.4 keeps the 2.x API](upgrading-from-2-3.md#from-20-21-or-22). |"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 12,
+    "version": "2.2.1",
+    "reason": "Free 16 KB upgrade that keeps the 2.x API: 2.3.4 is the last 2.x release, and the others name where an app comes from.",
+    "context": "| SceneView 2.x or 3.x | [Upgrading from 2.3.x](upgrading-from-2-3.md): API replacements and build requirements. Do not install an intermediate 3.x release. If a 2.0.1–2.2.1 app only needs 16 KB pages, [2.3.4 keeps the 2.x API](upgrading-from-2-3.md#from-20-21-or-22). |"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 12,
+    "version": "2.3.4",
+    "reason": "Free 16 KB upgrade that keeps the 2.x API: 2.3.4 is the last 2.x release, and the others name where an app comes from.",
+    "context": "| SceneView 2.x or 3.x | [Upgrading from 2.3.x](upgrading-from-2-3.md): API replacements and build requirements. Do not install an intermediate 3.x release. If a 2.0.1–2.2.1 app only needs 16 KB pages, [2.3.4 keeps the 2.x API](upgrading-from-2-3.md#from-20-21-or-22). |"
+  },
+  {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 26,
+    "line": 55,
     "version": "2.3.0",
     "reason": "Google Play 16 KB page-size deadline: the last releases that pull a 4 KB-aligned Filament, and the first aligned one.",
-    "context": "2.3.0 and every later release are 16 KB aligned. If your app is on 2.2.x or older, move to"
+    "context": "2.3.0 and every later release are 16 KB aligned. Before that date, an app on 2.0.1 to 2.2.1 has two free ways out:"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 55,
+    "version": "2.0.1",
+    "reason": "Free 16 KB upgrade that keeps the 2.x API: 2.3.4 is the last 2.x release, and the others name where an app comes from.",
+    "context": "2.3.0 and every later release are 16 KB aligned. Before that date, an app on 2.0.1 to 2.2.1 has two free ways out:"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 55,
+    "version": "2.2.1",
+    "reason": "Free 16 KB upgrade that keeps the 2.x API: 2.3.4 is the last 2.x release, and the others name where an app comes from.",
+    "context": "2.3.0 and every later release are 16 KB aligned. Before that date, an app on 2.0.1 to 2.2.1 has two free ways out:"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 61,
+    "version": "2.0.0",
+    "reason": "Free 16 KB upgrade that keeps the 2.x API: 2.3.4 is the last 2.x release, and the others name where an app comes from.",
+    "context": "From 2.0.0 or older, go straight to 4.x."
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 57,
+    "version": "2.3.4",
+    "reason": "Free 16 KB upgrade that keeps the 2.x API: 2.3.4 is the last 2.x release, and the others name where an app comes from.",
+    "context": "- change the version to **2.3.4** and keep the 2.x API: [From 2.0, 2.1 or 2.2](#from-20-21-or-22);"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 137,
+    "version": "2.3.4",
+    "reason": "Free 16 KB upgrade that keeps the 2.x API: 2.3.4 is the last 2.x release, and the others name where an app comes from.",
+    "context": "This is the shortest way to 16 KB pages. 2.3.4 keeps the 2.x API, Views and Compose: the seven official"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 138,
+    "version": "2.1.0",
+    "reason": "Free 16 KB upgrade that keeps the 2.x API: 2.3.4 is the last 2.x release, and the others name where an app comes from.",
+    "context": "samples of 2.1.0, 2.1.1, 2.2.0 and 2.2.1 build on it without a source change. 2.0.1 to 2.0.4 may need a"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 138,
+    "version": "2.1.1",
+    "reason": "Free 16 KB upgrade that keeps the 2.x API: 2.3.4 is the last 2.x release, and the others name where an app comes from.",
+    "context": "samples of 2.1.0, 2.1.1, 2.2.0 and 2.2.1 build on it without a source change. 2.0.1 to 2.0.4 may need a"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 138,
+    "version": "2.2.0",
+    "reason": "Free 16 KB upgrade that keeps the 2.x API: 2.3.4 is the last 2.x release, and the others name where an app comes from.",
+    "context": "samples of 2.1.0, 2.1.1, 2.2.0 and 2.2.1 build on it without a source change. 2.0.1 to 2.0.4 may need a"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 138,
+    "version": "2.2.1",
+    "reason": "Free 16 KB upgrade that keeps the 2.x API: 2.3.4 is the last 2.x release, and the others name where an app comes from.",
+    "context": "samples of 2.1.0, 2.1.1, 2.2.0 and 2.2.1 build on it without a source change. 2.0.1 to 2.0.4 may need a"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 138,
+    "version": "2.0.1",
+    "reason": "Free 16 KB upgrade that keeps the 2.x API: 2.3.4 is the last 2.x release, and the others name where an app comes from.",
+    "context": "samples of 2.1.0, 2.1.1, 2.2.0 and 2.2.1 build on it without a source change. 2.0.1 to 2.0.4 may need a"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 138,
+    "version": "2.0.4",
+    "reason": "Free 16 KB upgrade that keeps the 2.x API: 2.3.4 is the last 2.x release, and the others name where an app comes from.",
+    "context": "samples of 2.1.0, 2.1.1, 2.2.0 and 2.2.1 build on it without a source change. 2.0.1 to 2.0.4 may need a"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 139,
+    "version": "2.0.0",
+    "reason": "Free 16 KB upgrade that keeps the 2.x API: 2.3.4 is the last 2.x release, and the others name where an app comes from.",
+    "context": "small edit, such as `rememberNodes(a, b)` → `rememberNodes { add(a); add(b) }`. 2.0.0 has an earlier API:"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 149,
+    "version": "2.3.0",
+    "reason": "Free 16 KB upgrade that keeps the 2.x API: 2.3.4 is the last 2.x release, and the others name where an app comes from.",
+    "context": "- **Your own camera manipulator.** Since 2.3.0, `SceneView` takes its own interface. Wrap Filament's `Manipulator`:"
   },
   {
     "file": "docs/docs/quickstart.md",
@@ -1804,5 +1888,96 @@
     "version": "2.2.1",
     "reason": "Historical SceneView compatibility version.",
     "context": "versions through 2.2.1 lack 16 KB page alignment."
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 76,
+    "version": "2.0.1",
+    "reason": "Historical SceneView compatibility version.",
+    "context": "An existing app on 2.0.1 to 2.2.1 can [change the version to 2.3.4](upgrading-from-2-3.md#from-20-21-or-22) and keep its 2.x code."
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 76,
+    "version": "2.2.1",
+    "reason": "Historical SceneView compatibility version.",
+    "context": "An existing app on 2.0.1 to 2.2.1 can [change the version to 2.3.4](upgrading-from-2-3.md#from-20-21-or-22) and keep its 2.x code."
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 76,
+    "version": "2.3.4",
+    "reason": "Historical SceneView compatibility version.",
+    "context": "An existing app on 2.0.1 to 2.2.1 can [change the version to 2.3.4](upgrading-from-2-3.md#from-20-21-or-22) and keep its 2.x code."
+  },
+  {
+    "file": "docs/docs/comparison.md",
+    "line": 171,
+    "version": "1.24.1",
+    "reason": "External Sceneform Maintained 16 KB release restoring Google Sceneform 1.15-1.17.1 APIs.",
+    "context": "[Sceneform Maintained](https://github.com/sceneview/sceneform-android) **1.24.1** offers a"
+  },
+  {
+    "file": "docs/docs/comparison.md",
+    "line": 173,
+    "version": "1.17.1",
+    "reason": "Archived Google Sceneform final release version.",
+    "context": "`com.google.ar.sceneform` 1.15\u20131.17.1 (see the"
+  },
+  {
+    "file": "docs/docs/comparison.md",
+    "line": 175,
+    "version": "8.5.1",
+    "reason": "Android Gradle Plugin minimum version for 16 KB uncompressed .so alignment.",
+    "context": "packages keep their names, `.sfb` models convert to `.glb`, and AGP 8.5.1+ and `minSdk` 24"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 25,
+    "version": "1.24.1",
+    "reason": "External Sceneform Maintained 16 KB release for com.gorisse.thomas.sceneform.",
+    "context": "Still on Sceneform before Google Play's February 1, 2027 16 KB deadline? **Both upgrades are free:** on `com.gorisse.thomas.sceneform`, change the version to **1.24.1**; on Google's `com.google.ar.sceneform`, use **1.24.1** and follow the [upgrade list](https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171) (packages keep their names, `.sfb` models convert to `.glb`, and AGP 8.5.1+ is required). Check your APK or Gradle file locally with the free [16 KB readiness checker](/16kb/). When you want the maintainers to move your app to SceneView 4.x, Open Source Collective contracts and invoices fixed-price work online:"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 25,
+    "version": "1.24.1",
+    "reason": "External Sceneform Maintained 16 KB release restoring Google Sceneform APIs.",
+    "context": "Still on Sceneform before Google Play's February 1, 2027 16 KB deadline? **Both upgrades are free:** on `com.gorisse.thomas.sceneform`, change the version to **1.24.1**; on Google's `com.google.ar.sceneform`, use **1.24.1** and follow the [upgrade list](https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171) (packages keep their names, `.sfb` models convert to `.glb`, and AGP 8.5.1+ is required). Check your APK or Gradle file locally with the free [16 KB readiness checker](/16kb/). When you want the maintainers to move your app to SceneView 4.x, Open Source Collective contracts and invoices fixed-price work online:"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 25,
+    "version": "8.5.1",
+    "reason": "Android Gradle Plugin minimum version for 16 KB uncompressed .so alignment.",
+    "context": "Still on Sceneform before Google Play's February 1, 2027 16 KB deadline? **Both upgrades are free:** on `com.gorisse.thomas.sceneform`, change the version to **1.24.1**; on Google's `com.google.ar.sceneform`, use **1.24.1** and follow the [upgrade list](https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171) (packages keep their names, `.sfb` models convert to `.glb`, and AGP 8.5.1+ is required). Check your APK or Gradle file locally with the free [16 KB readiness checker](/16kb/). When you want the maintainers to move your app to SceneView 4.x, Open Source Collective contracts and invoices fixed-price work online:"
+  },
+  {
+    "file": "docs/docs/sceneform-replacement.md",
+    "line": 22,
+    "version": "1.24.1",
+    "reason": "External Sceneform Maintained 16 KB release for com.gorisse.thomas.sceneform.",
+    "context": "**Still on Sceneform? Both upgrades are free.** On `com.gorisse.thomas.sceneform`, change the version to **1.24.1**."
+  },
+  {
+    "file": "docs/docs/sceneform-replacement.md",
+    "line": 23,
+    "version": "1.17.1",
+    "reason": "Archived Google Sceneform final release version.",
+    "context": "On Google's `com.google.ar.sceneform` (1.15\u20131.17.1), use **1.24.1** and follow the [upgrade list](https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171):"
+  },
+  {
+    "file": "docs/docs/sceneform-replacement.md",
+    "line": 23,
+    "version": "1.24.1",
+    "reason": "External Sceneform Maintained 16 KB release restoring Google Sceneform APIs.",
+    "context": "On Google's `com.google.ar.sceneform` (1.15\u20131.17.1), use **1.24.1** and follow the [upgrade list](https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171):"
+  },
+  {
+    "file": "docs/docs/sceneform-replacement.md",
+    "line": 25,
+    "version": "8.5.1",
+    "reason": "Android Gradle Plugin minimum version for 16 KB uncompressed .so alignment.",
+    "context": "In both cases, use Android Gradle Plugin 8.5.1 or newer, and check your other native libraries locally with the free [Android 16 KB readiness checker](/16kb/) (zero upload)."
   }
 ]

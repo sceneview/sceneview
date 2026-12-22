@@ -58,6 +58,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.activity.compose.BackHandler
 import io.github.sceneview.environment.Environment
@@ -163,6 +164,7 @@ import io.github.sceneview.demo.ui.viewer.ShowroomMath
 import io.github.sceneview.demo.ui.viewer.ShowroomStage
 import io.github.sceneview.demo.ui.viewer.ViewerGroundGrid
 import io.github.sceneview.demo.ui.viewer.ViewerOpeningMove
+import io.github.sceneview.demo.ui.viewer.viewerOpeningMoveEnabled
 import io.github.sceneview.demo.ui.viewer.flyToOne
 import io.github.sceneview.demo.ui.viewer.ShowroomToneMapping
 import io.github.sceneview.demo.ui.viewer.ShowroomViewOptions
@@ -210,6 +212,7 @@ import io.github.sceneview.sample.ui.LabeledSlider
 import io.github.sceneview.utils.readBuffer
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberRenderInvalidator
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -258,9 +261,9 @@ fun ModelViewerDemo(
     onSamples: (() -> Unit)? = null,
     homeLifecycle: androidx.lifecycle.Lifecycle? = null,
 ) {
-    var mode by remember {
-        mutableStateOf(if (homeState != null) ModelViewerMode.Single else initialDemoMode(ModelViewerMode.available(), ModelViewerMode.Single))
-    }
+    val viewer = rememberModelViewerState(homeState)
+    var mode by viewer.mode
+    val selectedModel by viewer.selectedModel
     val sampleId = io.github.sceneview.demo.telemetry.LocalSampleId.current
     // Switching section drops any camera-distance override (#2913). The Single-Model slider writes
     // to the process-global `DemoSettings.cameraDistance` — that is how it drives the live camera,
@@ -277,16 +280,6 @@ fun ModelViewerDemo(
             mode = next
         }
     }
-    // The model on the single-model stage lives here, above the sections, so the Models
-    // sheet opened from the Park can open a model directly (#3828) — it used to
-    // offer only the Damaged Helmet there — and coming back from a scene finds the model the
-    // user left rather than the default.
-    // Saveable by key so the standalone viewer (no [homeState]) still shows the user's model
-    // when they come back from View in AR, whose screen replaced this one (#5572).
-    var selectedModel by rememberSaveable(stateSaver = BundledViewerModelSaver) {
-        mutableStateOf(homeState?.selectedModel ?: BUNDLED_VIEWER_MODELS.first())
-    }
-    SideEffect { homeState?.selectedModel = selectedModel }
     // Picking a model replaces the Park section immediately. Keep its picker outside
     // that section so it can finish sliding down over the new stage.
     var parkPickerOpen by remember { mutableStateOf(false) }
@@ -295,9 +288,9 @@ fun ModelViewerDemo(
     when (mode) {
         ModelViewerMode.Single -> key(homeAttempt) {
             SingleModelSection(
-                onBack, mode, onModeChange, selectedModel, homeState, onSamples, homeLifecycle,
+                onBack, viewer.file, onModeChange, selectedModel, homeState, onSamples, homeLifecycle,
                 onRetryHome = { homeAttempt++ },
-                onSelectModel = { selectedModel = it },
+                onSelectModel = viewer::select,
             )
         }
         ModelViewerMode.Multi -> MultiModelSection(
@@ -312,12 +305,96 @@ fun ModelViewerDemo(
         selectedKey = selectedModel.key.takeIf { mode == ModelViewerMode.Single },
         currentScene = ViewerScene.Park.takeIf { mode == ModelViewerMode.Multi },
         onSelect = {
-            selectedModel = it
+            viewer.select(it)
             onModeChange(ModelViewerMode.Single)
         },
         onScene = { parkPickerOpen = false; onModeChange(it.mode()) },
         onDismiss = { parkPickerOpen = false },
     )
+}
+
+/** Only the selection outlives a section. Each section still owns and releases its engine. */
+internal class ModelViewerState(
+    val mode: MutableState<ModelViewerMode>,
+    val selectedModel: MutableState<BundledViewerModel>,
+    val file: ViewerFileState,
+) {
+    // Both pickers can replace an opened file, even by picking the already selected bundled key.
+    fun select(model: BundledViewerModel) {
+        file.openedFile.value = null
+        file.streamedFileUrl.value = null
+        selectedModel.value = model
+    }
+}
+
+internal class ViewerFileState(
+    val openedFile: MutableState<OpenedModel?>,
+    val streamedFileUrl: MutableState<String?>,
+    val loadedUnit: MutableState<ThreeMfUnit>,
+    val unitAnswered: MutableState<Boolean>,
+    private val scope: CoroutineScope,
+) {
+    // Only the result is saveable. If recreation cancels the work, offer the choice again.
+    var converting by mutableStateOf(false)
+        private set
+
+    fun reopenAt(unit: ThreeMfUnit, convert: suspend (String) -> OpenedModel?) {
+        val original = openedFile.value ?: return
+        if (converting) return
+        converting = true
+        scope.launch {
+            try {
+                val reopened = convert(original.displayName) ?: return@launch
+                // A pick in either section supersedes this file, even while conversion runs.
+                if (openedFile.value != original) return@launch
+                loadedUnit.value = unit
+                streamedFileUrl.value = reopened.location
+                openedFile.value = reopened
+                unitAnswered.value = true
+            } finally {
+                converting = false
+            }
+        }
+    }
+}
+
+@Composable
+internal fun rememberModelViewerState(homeState: HomeModelViewerState?): ModelViewerState {
+    val mode = rememberSaveable {
+        mutableStateOf(
+            if (homeState != null) ModelViewerMode.Single
+            else initialDemoMode(ModelViewerMode.available(), ModelViewerMode.Single)
+        )
+    }
+    val selectedModel = rememberSaveable(stateSaver = BundledViewerModelSaver) {
+        mutableStateOf(homeState?.selectedModel ?: BUNDLED_VIEWER_MODELS.first())
+    }
+    // "Open with SceneView" is delivered once. Keep the staged file and its unit answer
+    // above the section switch, including while Park is the section saved for recreation.
+    val openedFile = rememberSaveable(stateSaver = OpenedModelSaver) {
+        val pending = if (homeState == null) DemoSettings.openedModel else null
+        if (pending != null) DemoSettings.openedModel = null
+        mutableStateOf(pending)
+    }
+    val streamedFileUrl = rememberSaveable(stateSaver = ViewerStreamSaver) {
+        mutableStateOf(homeState?.streamedFileUrl ?: openedFile.value?.location)
+    }
+    val loadedUnit = rememberSaveable(stateSaver = ModelUnitSaver) { mutableStateOf(ThreeMfUnit.Default) }
+    val unitAnswered = rememberSaveable { mutableStateOf(openedFile.value == null) }
+    if (homeState != null) {
+        val selected = selectedModel.value
+        val stream = streamedFileUrl.value
+        SideEffect {
+            homeState.selectedModel = selected
+            homeState.streamedFileUrl = stream
+        }
+    }
+    // Park disposes the single-model scene, but the viewer still owns the file conversion.
+    val scope = rememberCoroutineScope()
+    return remember {
+        val file = ViewerFileState(openedFile, streamedFileUrl, loadedUnit, unitAnswered, scope)
+        ModelViewerState(mode, selectedModel, file)
+    }
 }
 
 /** Shared by Home and the standalone viewer. Only hand off the file behind the presented frame. */
@@ -591,7 +668,7 @@ private fun ModeSelector(
 @Composable
 private fun SingleModelSection(
     onBack: () -> Unit,
-    mode: ModelViewerMode,
+    file: ViewerFileState,
     onModeChange: (ModelViewerMode) -> Unit,
     selectedModel: BundledViewerModel,
     homeState: HomeModelViewerState?,
@@ -674,33 +751,12 @@ private fun SingleModelSection(
         }
     }
 
-    // "Open with SceneView" — a `.3mf` / `.glb` / `.gltf` / `.stl` / `.obj` / `.ply` file,
-    // already staged into the cache as a `file://` path by `OpenedModelIntent`. It rides the
-    // same override the Sketchfab stream uses (`rememberModelInstance` resolves a `file://`
-    // location exactly like an http one), so an opened file arrives on the flagship viewer with
-    // its framing, lighting, animation bar and View-in-AR handoff already working — rather than
-    // on a second, poorer screen written to say the same thing.
-    val openedModel = remember {
-        if (homeState != null) null else DemoSettings.openedModel.also { DemoSettings.openedModel = null }
-    }
-    // A pick clears the file and its URL together. Opening the picker alone keeps the file.
-    // Saved with the navigation entry, with the unit it was read at below: the activity no longer
-    // stages its intent's file again when it is recreated, so a restored viewer — on screen, or
-    // under the AR screen it handed the file to — has to find its file and that answer itself.
-    var openedFile by rememberSaveable(stateSaver = OpenedModelSaver) { mutableStateOf(openedModel) }
-    var streamedFileUrl by rememberSaveable(stateSaver = ViewerStreamSaver) {
-        mutableStateOf(homeState?.streamedFileUrl ?: openedFile?.location)
-    }
+    val openedFile by file.openedFile
+    val streamedFileUrl by file.streamedFileUrl
+    val loadedUnit by file.loadedUnit
+    var unitAnswered by file.unitAnswered
     var fileAttempt by remember { mutableStateOf(0) }
     var fileRejected by remember(openedFile, fileAttempt) { mutableStateOf(false) }
-    // Scale question for a unit-less file (#3543). STL / OBJ / PLY record no unit, so the loader
-    // reads them in millimetres; `loadedUnit` is the reading currently on screen, and taking the
-    // offer re-converts the same staged bytes at the other one.
-    var loadedUnit by rememberSaveable(stateSaver = ModelUnitSaver) { mutableStateOf(ThreeMfUnit.Default) }
-    var unitAnswered by rememberSaveable { mutableStateOf(openedModel == null) }
-    SideEffect {
-        homeState?.streamedFileUrl = streamedFileUrl
-    }
 
     // `DemoSettings.cameraDistance` is process-global — Geometry, Camera & Gestures and the Park
     // section all read it. Until #3426 only the slider could write it, which is a deliberate act;
@@ -725,7 +781,6 @@ private fun SingleModelSection(
             availability == ArCoreApk.Availability.SUPPORTED_APK_TOO_OLD
     }
     SideEffect { if (arSupported != null) homeState?.arSupported = arSupported }
-    val scope = rememberCoroutineScope()
 
     // The streamed model is loaded via the URL overload. This MUST be called
     // unconditionally — wrapping a @Composable in `streamedFileUrl?.let { }`
@@ -992,7 +1047,7 @@ private fun SingleModelSection(
             hdLocation = readyHdLocation,
             longestSideMeters = footprint?.let { 2f * maxOf(it.x, it.y, it.z) },
         )
-    }
+    }.takeUnless { openedFile != null && file.converting }
 
     val stageFloorY = bounds?.let { it.center.y - it.halfExtent.y } ?: 0f
     val stageRadius = bounds?.let { length(it.halfExtent) } ?: 1f
@@ -1002,11 +1057,14 @@ private fun SingleModelSection(
     // Settle drop — the model rises the last few centimetres into its resting pose.
     // Driven, with the camera entrance below, by one effect gated on the first frame
     // that actually shows the model.
-    val fitProgress = remember { Animatable(homeState?.fitProgress ?: if (homeState != null) 1f else 0f) }
+    val animateEntrance = homeState == null && viewerOpeningMoveEnabled()
+    val liveAnimateEntrance = androidx.compose.runtime.rememberUpdatedState(animateEntrance)
+    val initialProgress = if (animateEntrance) 0f else 1f
+    val fitProgress = remember { Animatable(homeState?.fitProgress ?: initialProgress) }
     // Camera entrance (#3406). One tween on `ease-expressive`: the camera starts wide,
     // swung off-axis and lifted, and flies to the resting framing while the model settles
     // under it. See [EntranceCameraManipulator] for the geometry.
-    val entranceProgress = remember { Animatable(homeState?.entranceProgress ?: if (homeState != null) 1f else 0f) }
+    val entranceProgress = remember { Animatable(homeState?.entranceProgress ?: initialProgress) }
     // Which content `entranceProgress` currently belongs to (the `bounds` instance the entrance
     // effect last claimed it for). A manipulator rebuilt for a new model reads `0f` until the
     // effect below claims the progress for it: before, it read the PREVIOUS model's `1f` for the
@@ -1155,8 +1213,7 @@ private fun SingleModelSection(
     // measured seconds before the backend finished linking its materials, so by the time
     // anything was on screen the spring had long since come to rest. `firstModelFrame` is
     // the same latch the cover releases on, so the entrance plays *as* the scene appears.
-    // In `qaMode` both snap to their resting values — a screenshot taken mid-flight frames
-    // the model differently every run.
+    // Home, QA and reduced motion start at rest, including the frame before this effect runs.
     val modelPresented = firstModelFrame.value
     // #3543 — a unit-less mesh a couple of units across is metre-authored, not a 2 mm part. The
     // viewer frames it correctly either way now, so this is a question, asked once, about what the
@@ -1168,32 +1225,18 @@ private fun SingleModelSection(
         ModelUnitGuess.suggestFromLoaded(maxOf(extents.x, extents.y, extents.z), loadedUnit)
     }
     val unitSheetSuggestion = unitSheetSuggestion(
-        suggestedUnit, modelPresented, unitAnswered, qaMode = DemoSettings.qaMode,
+        suggestedUnit, modelPresented, unitAnswered || file.converting, qaMode = DemoSettings.qaMode,
     )
-    LaunchedEffect(bounds, recenterGeneration, modelPresented, DemoSettings.qaMode) {
+    LaunchedEffect(bounds, recenterGeneration, modelPresented, animateEntrance) {
         if (bounds == null) return@LaunchedEffect
-        if (homeState != null) {
-            entranceProgress.snapTo(1f)
-            fitProgress.snapTo(1f)
-            entranceOwner.set(bounds)
+        entranceProgress.snapTo(initialProgress)
+        fitProgress.snapTo(initialProgress)
+        entranceOwner.set(bounds)
+        if (!animateEntrance) {
             renderInvalidator.requestRender()
             return@LaunchedEffect
         }
-        if (DemoSettings.qaMode) {
-            entranceProgress.snapTo(1f)
-            fitProgress.snapTo(1f)
-            entranceOwner.set(bounds)
-            return@LaunchedEffect
-        }
-        if (!modelPresented) {
-            entranceProgress.snapTo(0f)
-            fitProgress.snapTo(0f)
-            entranceOwner.set(bounds)
-            return@LaunchedEffect
-        }
-        entranceProgress.snapTo(0f)
-        fitProgress.snapTo(0f)
-        entranceOwner.set(bounds)
+        if (!modelPresented) return@LaunchedEffect
         // The frame that shows the model is followed by the ones its upload drops. The flight
         // below advances by capped frame steps (see [flyToOne]) so those gaps cannot eat it,
         // and waiting for a steady pace first keeps it from starting inside them.
@@ -1221,7 +1264,6 @@ private fun SingleModelSection(
         }) else null,
         previousLevel = if (homeState == null && modelSwapped) ({
             onSelectModel(BUNDLED_VIEWER_MODELS.first())
-            streamedFileUrl = null
         }) else null,
         exit = onBack,
     )
@@ -1233,8 +1275,6 @@ private fun SingleModelSection(
 
     // Draw from the offline showcase models in shuffle-bag order, avoiding the current model.
     val rollSurprise: () -> Unit = {
-        streamedFileUrl = null
-        openedFile = null
         SurpriseRolls.next(selectedModel.assetPath)?.let { path ->
             onSelectModel(BUNDLED_VIEWER_MODELS.first { it.assetPath == path })
         }
@@ -1581,7 +1621,7 @@ private fun SingleModelSection(
                     },
                     target = livePivot,
                     progress = {
-                        if (homeState != null) 1f
+                        if (!liveAnimateEntrance.value) 1f
                         else if (entranceOwner.get() === manipulatorContent.get()) entranceProgress.value else 0f
                     },
                     fitDistance = { liveFraming.value?.distance ?: 1.4f },
@@ -1962,9 +2002,7 @@ private fun SingleModelSection(
             if (it.key != selectedModel.key || streamedFileUrl != null || openedFile != null) {
                 roundTripRef.value?.modelChanged(io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.AuthoredEntrance)
             }
-            openedFile = null
             onSelectModel(it)
-            streamedFileUrl = null
             // A catalogue entry with no stand-in is only its card's still render until its file is
             // in: nothing a pinch or "Spin scene" can move. Fetch it on Wi-Fi now, not on a pill
             // tap the user has no reason to look for (see HdPack.fetchOnWifi).
@@ -1995,24 +2033,9 @@ private fun SingleModelSection(
             suggested = unitSheetSuggestion,
             loadedUnit = loadedUnit,
             onOpenAt = { unit ->
-                unitAnswered = true
-                val name = openedFile?.displayName ?: return@ModelUnitSheet
-                scope.launch {
-                    val reopened = withContext(Dispatchers.IO) {
+                file.reopenAt(unit) { name ->
+                    withContext(Dispatchers.IO) {
                         OpenedModelIntent.reopenAt(context, name, unit)
-                    }
-                    // Still the opened file on stage, not one a pick is already replacing.
-                    if (reopened != null && openedFile?.displayName == name) {
-                        loadedUnit = unit
-                        streamedFileUrl = reopened.location
-                        // The re-converted file IS the opened file from now on: View in AR must
-                        // take this one, not the staged original the loader reads in millimetres,
-                        // or a file reopened in metres reaches AR a thousand times too small.
-                        openedFile = reopened
-                        // The file is a different size now: drop the zoom override and re-fly the
-                        // camera, or the model lands framed for the size it no longer is.
-                        setDistance(null)
-                        recenterGeneration++
                     }
                 }
             },

@@ -4,14 +4,14 @@ name: Snippets
 #
 # ci.yml skips the Android build on docs-only PRs and ignores docs-only
 # pushes to main. Check snippet edits here so fixes like #2871 get verified.
-# Library API changes already compile :snippets-check via the root
-# assembleDebug in ci.yml. Keep library paths out of this workflow.
+# mcp-templates-compile.yml already compiles :snippets-check for library
+# and samples/recipes changes. Keep those paths out of this workflow.
 #
 # Keep both path filters in lock-step with generateDocSnippets in
 # tools/snippets-check/build.gradle and SOURCES in tools/extract-doc-snippets.js.
-# They cover llms.txt, README.md, quickstart, recipes, Compose Multiplatform,
-# Android XR, the agent skill and references, Cursor rule and AGENTS snippet.
-# The recipes glob also covers new Markdown files discovered by the extractor.
+# They cover llms.txt, its overview page, README.md, the pages of the site, the
+# samples index, the agent skill and references, Cursor rule and AGENTS snippet.
+# The site glob also covers new Markdown files discovered by the extractor.
 #
 # NOT A REQUIRED CHECK ON `main`: this workflow is positively path-filtered,
 # and a required check that does not trigger registers no check run at all —
@@ -25,15 +25,15 @@ on:
     paths:
       - 'llms*.txt'
       - 'README.md'
-      - 'docs/docs/quickstart.md'
-      - 'docs/docs/recipes/**'
-      - 'docs/docs/compose-multiplatform.md'
-      - 'docs/docs/android-xr.md'
+      - 'docs/docs/llms-full.txt'
+      - 'docs/docs/**/*.md'
+      - 'samples/README.md'
       - 'agents/sceneview/SKILL.md'
       - 'agents/sceneview/references/**'
       - 'agents/cursor/sceneview.mdc'
       - 'agents/AGENTS-snippet.md'
       - 'tools/extract-doc-snippets.js'
+      - 'tools/check-doc-signatures.mjs'
       - 'tools/snippets-check/**'
       - '.github/workflows/snippets-check.yml'
       - '.github/actions/setup-gradle/**'
@@ -43,15 +43,15 @@ on:
     paths:
       - 'llms*.txt'
       - 'README.md'
-      - 'docs/docs/quickstart.md'
-      - 'docs/docs/recipes/**'
-      - 'docs/docs/compose-multiplatform.md'
-      - 'docs/docs/android-xr.md'
+      - 'docs/docs/llms-full.txt'
+      - 'docs/docs/**/*.md'
+      - 'samples/README.md'
       - 'agents/sceneview/SKILL.md'
       - 'agents/sceneview/references/**'
       - 'agents/cursor/sceneview.mdc'
       - 'agents/AGENTS-snippet.md'
       - 'tools/extract-doc-snippets.js'
+      - 'tools/check-doc-signatures.mjs'
       - 'tools/snippets-check/**'
       - '.github/workflows/snippets-check.yml'
       - '.github/actions/setup-gradle/**'
@@ -74,6 +74,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+
+      # The compiler cannot check a listing without a body. No Gradle, under a second.
+      - name: Compare the API listings of the docs with the source
+        run: node tools/check-doc-signatures.mjs
 
       - uses: ./.github/actions/setup-gradle
 

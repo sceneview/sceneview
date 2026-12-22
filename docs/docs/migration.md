@@ -9,7 +9,7 @@ Upgrade straight to the current **{{ sceneview_version }}** release. Find where 
 
 | You come from | Read |
 |---|---|
-| SceneView 2.x or 3.x | [Upgrading from 2.3.x](upgrading-from-2-3.md): API replacements and build requirements. Do not install an intermediate 3.x release. |
+| SceneView 2.x or 3.x | [Upgrading from 2.3.x](upgrading-from-2-3.md): API replacements and build requirements. Do not install an intermediate 3.x release. If a 2.0.1–2.2.1 app only needs 16 KB pages, [2.3.4 keeps the 2.x API](upgrading-from-2-3.md#from-20-21-or-22). |
 | An older 4.x release | The sections below between your version and the current one, newest first. |
 | Sceneform | [Sceneform replacement](sceneform-replacement.md) |
 | SceneViewSwift, `flutter_sceneview` or `@sceneview-sdk/react-native` | [End of life](end-of-life.md): these packages stopped at 4.68.0. |
@@ -20,6 +20,12 @@ while targeting the current 4.x dependency.
 
 SceneView is open source and maintained by its community. If your app ships with it, you can
 support the project on [Open Collective](https://opencollective.com/sceneview).
+
+!!! tip "Google Play 16 KB deadline & fixed-price migrations"
+    Still on Sceneform before Google Play's February 1, 2027 16 KB deadline? **Both upgrades are free:** on `com.gorisse.thomas.sceneform`, change the version to **1.24.1**; on Google's `com.google.ar.sceneform`, use **1.24.1** and follow the [upgrade list](https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171) (packages keep their names, `.sfb` models convert to `.glb`, and AGP 8.5.1+ is required). Check your APK or Gradle file locally with the free [16 KB readiness checker](/16kb/). When you want the maintainers to move your app to SceneView 4.x, Open Source Collective contracts and invoices fixed-price work online:
+    buy a [$500 Migration diagnostic](https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798)
+    (written plan within 10 business days — [sample report](/migration-diagnostic-sample.html)), a [$1,900 Migration PR](https://opencollective.com/sceneview/contribute/migration-pr-after-the-diagnostic-108802)
+    after the diagnostic, or view Incident and 2.3 LTS options on [For teams](/teams.html).
 
 ---
 
@@ -72,13 +78,23 @@ battery. Changing the mode can briefly interrupt tracking.
 
 - To keep visible marks without requesting depth, pass `planeDepthOcclusion = false`.
   This also skips the marks' depth test if you explicitly enable depth for another feature.
-  Turning off `planeRenderer` or `SceneUnderstanding.planeVisualization` releases only
-  the implicit request.
+  Once requested, the implicit depth stays on until the session closes: turning off
+  `planeRenderer` or `SceneUnderstanding.planeVisualization` later only hides the marks.
+  From 4.81.0 to 4.82.0 it also switched depth off on the running session, which could
+  crash ARCore ([#5931](https://github.com/sceneview/sceneview/issues/5931)): update, or pass
+  `planeDepthOcclusion = false`.
+- Changing `depthMode` yourself on a running session could crash ARCore the same way. Depth
+  still turns on at once, but a mode that runs now stays in ARCore until the session resumes
+  from a pause of at least a second, or closes; `session.config` reads the mode you asked for.
+  After a switch from `RAW_DEPTH_ONLY` to `AUTOMATIC`, ARCore therefore still has raw depth
+  alone: `frame.acquireDepthImage16Bits()` throws `IllegalStateException`, and
+  `Frame.depthImage()` returns `null`. To switch for good at once, wrap the view in
+  `key(depthMode) { ARSceneView(depthMode = depthMode) { … } }`.
 - In `PlacementScene` and horizontal `AutoPlacementScene`, the implicit request lasts
-  for the session while `planeRenderer` or `state.showsPlaneGuide`, respectively, is true.
+  for the session once `planeRenderer` or `state.showsPlaneGuide`, respectively, has been true.
   The marks fade after placement and return during adjustment. Sampling stops once they
   fade, but gestures leave ARCore's depth mode unchanged. Set the corresponding flag to
-  `false` to disable the guide and its request. Wall placement explicitly requests depth
+  `false` from the start to skip the guide and its request. Wall placement explicitly requests depth
   for wall hits.
 - A `sessionConfiguration` callback starts with the requested mode or `DISABLED`.
   Even if you only change an unrelated option, set `config.depthMode` in the callback
@@ -672,13 +688,13 @@ return type is purely additive. The only break is for callers that wrote
 ```kotlin
 // pre-v4.11.0
 DisposableEffect(anchorNode) {
-    anchorNode.host(session, ttlDays = 7) { id, state -> /* ... */ }
+    anchorNode.host(session, ttlDays = 1) { id, state -> /* ... */ }
     onDispose { /* nothing to cancel — the future was internal */ }
 }
 
 // v4.11.0 — capture the future, cancel on dispose to stop the pending request
 DisposableEffect(anchorNode) {
-    val future = anchorNode.host(session, ttlDays = 7) { id, state -> /* ... */ }
+    val future = anchorNode.host(session, ttlDays = 1) { id, state -> /* ... */ }
     onDispose { future.cancel() }
 }
 ```

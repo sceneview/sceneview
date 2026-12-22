@@ -71,7 +71,8 @@ import io.github.sceneview.ar.light.LightEstimator
  *   `planeRenderer` by AND (see "Plane visibility" above): `false` hides planes whatever
  *   `planeRenderer` says; `true` (the default) leaves the decision to `planeRenderer`.
  *   Plane `Trackable`s are still detected and surfaced via `frame.getUpdatedPlanes()`
- *   for hit-tests even when planes are hidden. Hiding the overlay releases its implicit depth request.
+ *   for hit-tests even when planes are hidden. Hiding the overlay only hides the marks: the
+ *   depth that [ARSceneView] turned on for them stays on until the session closes.
  */
 data class SceneUnderstanding(
     val occlusion: Boolean = true,

@@ -416,6 +416,32 @@ describe("widget renderer selection", () => {
       h.close();
     }
   });
+  it("keeps a load error on screen once the wait for a first payload is over", async () => {
+    vi.useFakeTimers();
+    const h = harness({ wasm: false, fallbackError: true });
+    try {
+      h.deliver();
+      await flush();
+      expect(h.elements.get("error").hidden).toBe(false);
+      vi.advanceTimersByTime(4000);
+      expect(h.elements.get("error").hidden).toBe(false);
+      expect(h.elements.get("placeholder").hidden).toBe(true);
+    } finally {
+      h.close();
+      vi.useRealTimers();
+    }
+  });
+  it("says no model was provided when none arrives", () => {
+    vi.useFakeTimers();
+    const h = harness();
+    try {
+      vi.advanceTimersByTime(4000);
+      expect(h.elements.get("placeholder").hidden).toBe(false);
+    } finally {
+      h.close();
+      vi.useRealTimers();
+    }
+  });
   it("keeps the phone action and shows an error if WebGL is unavailable too", async () => {
     const h = harness({ wasm: false, fallbackError: true });
     try {

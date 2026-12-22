@@ -56,7 +56,7 @@ The center reticle belongs to manual `PlacementScene`. After placement, it hides
 15 cm of a visible anchor and returns when aimed elsewhere. The plane marks fade and
 return during a drag. With `planeRenderer = true` and no session callback, supported
 devices keep depth active for the marks throughout the session, even while the marks
-are hidden. Set `planeRenderer = false` to disable both the marks and their depth request.
+are hidden. Set `planeRenderer = false` from the start to disable both the marks and their depth request.
 
 ## Multi-anchor hit-testing with `ARSceneView`
 

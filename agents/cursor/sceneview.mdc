@@ -21,8 +21,8 @@ Use **SceneView** (`io.github.sceneview`) when building 3D or AR features in And
 ```kotlin
 // build.gradle.kts (compileSdk 37, minSdk 24+, AGP 9.4.1, Kotlin 2.3+)
 // Target JVM 21 for Filament's inline math. From 4.80.0, JVM 11 also works without it.
-implementation("io.github.sceneview:sceneview:4.81.0")    // 3D only
-implementation("io.github.sceneview:arsceneview:4.81.0")  // AR (includes 3D)
+implementation("io.github.sceneview:sceneview:4.82.1")    // 3D only
+implementation("io.github.sceneview:arsceneview:4.82.1")  // AR (includes 3D)
 ```
 
 For AGP 8 / compileSdk 36 / Kotlin 2.2 projects, use `4.18.0`.
@@ -36,6 +36,7 @@ For AGP 8 / compileSdk 36 / Kotlin 2.2 projects, use `4.18.0`.
 5. **Same loader for all supported mesh formats:** `.glb`, `.gltf`, `.3mf`, `.stl`, `.obj`, and `.ply` meshes all load via `rememberModelInstance(modelLoader, location)`. Omit `scaleToUnits` (or pass `null`) to keep real-world size.
 6. **`LightNode` builder extras:** Pass `intensity`, `direction`, `position`, and `color` as top-level parameters; use the named parameter `apply = { ... }` (not a trailing lambda) for Filament `LightManager.Builder` extras.
 7. **`ARSceneView` configuration:** There is no `rememberARSession()`. Configure ARCore with `planeFindingMode`, `depthMode`, or `sessionConfiguration = { session, config -> ... }`. Omit `view` (or pass `rememberARView(engine)`), never `rememberView(engine)`.
+8. **Parameters read once:** `ModelNode` reads `scaleToUnits`, `autoAnimate` and `animationSpeed` when it creates the node, and `ARSceneView` reads `sessionConfiguration` when it creates the session. State wired to them does nothing. Resize with a parent `Node(scale = Scale(factor))`; rebuild the rest with `key(value) { ... }`.
 
 ## Minimal 3D viewer (Compose)
 

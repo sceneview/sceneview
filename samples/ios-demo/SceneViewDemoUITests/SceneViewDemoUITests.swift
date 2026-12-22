@@ -77,15 +77,35 @@ final class SceneViewDemoUITests: XCTestCase {
         return String(mapped)
     }
 
+    @MainActor
+    private func selectTab(_ title: String, in tabBar: XCUIElement, taps: Int) -> Bool {
+        let button = tabBar.buttons[title]
+        for _ in 0..<taps {
+            guard button.waitForExistence(timeout: 30) else {
+                XCTFail("the \(title) tab is missing")
+                return false
+            }
+            guard waitUntilHittable(button, timeout: 30) else {
+                XCTFail("the \(title) tab never became hittable")
+                return false
+            }
+            button.tap()
+            if wait(for: button, "selected == true", timeout: 30) { return true }
+        }
+        XCTFail("the \(title) tab did not become selected after \(taps) tap(s)")
+        return false
+    }
+
     /// Launch, then walk the tab bar. Anchored on the tab bar (not any demo
     /// id), so it always produces launch + one PNG per tab (≥4 total on iOS).
+    @MainActor
     func testLaunchAndTabScreenshots() {
         let app = Self.makeApp()
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30),
                       "app never reached the foreground")
         let tabBar = app.tabBars.firstMatch
-        guard tabBar.waitForExistence(timeout: 15) else {
+        guard tabBar.waitForExistence(timeout: 30) else {
             XCTFail("no tab bar found after launch")
             return
         }
@@ -93,22 +113,20 @@ final class SceneViewDemoUITests: XCTestCase {
         // time out while the tab's main thread is busy (#5510).
         attach(XCUIScreen.main.screenshot(), "01-launch")
         // Avoid repeatedly enumerating the accessibility tree by index while
-        // the 3D stage starts up. Showcase is already selected on launch.
+        // the 3D stage starts up.
         for (i, title) in Self.tabTitles.enumerated() {
-            let button = tabBar.buttons[title]
-            guard button.waitForExistence(timeout: 15) else {
-                XCTFail("the \(title) tab is missing")
-                return
-            }
-            if title != "Showcase" { button.tap() }
-            XCTAssertTrue(wait(for: button, "selected == true", timeout: 10),
-                          "the \(title) tab did not become selected")
+            // Tap even the default Showcase tab. A launch overlay may consume that
+            // first tap, so it gets a second one. No other tab does: needing two
+            // means the app froze, which a second tap hid on AR View (#5328).
+            guard selectTab(title, in: tabBar, taps: i == 0 ? 2 : 1) else { continue }
             if title == "About" {
                 // The in-app tips must stay reachable under About's identity block.
                 XCTAssertTrue(app.descendants(matching: .any)["about-support"].waitForExistence(timeout: 10),
                               "the About tab has no Support SceneView card")
             }
-            Thread.sleep(forTimeInterval: 1.5)
+            // The AR cards open without their frosted band, which is drawn in the
+            // background: up to 14 s for the visible ones on CI. Capture them done.
+            Thread.sleep(forTimeInterval: title == "AR View" ? 20 : 1.5)
             let name = String(format: "%02d-tab-%@", i + 2, slug(title))
             capture(app, name, screenshot: XCUIScreen.main.screenshot())
         }
@@ -133,13 +151,57 @@ final class SceneViewDemoUITests: XCTestCase {
             app.launch()
             XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30),
                           "app never reached the foreground for -demo \(id)")
-            // Let the scene load its model and settle its first frames. A fixed
-            // settle mirrors the App Store pipeline; the exact value is not
-            // load-bearing for a smoke — we only need a plausibly-rendered frame.
+            // Let the scene load its model and settle its first frames, then wait
+            // for the spinner of a demo that shows one. A fixed 5 s captured
+            // Model Viewer without its model, every night, and passed (#5328).
             Thread.sleep(forTimeInterval: 5)
+            XCTAssertTrue(waitForDisappearance(of: app.progressIndicators.firstMatch, timeout: 60),
+                          "\(id) never finished loading")
+            Thread.sleep(forTimeInterval: 2)
             snapshot(app, String(format: "%02d-demo-%@", index + 6, slug(id)))
+            // A viewport that renders nothing is one flat colour (#3008). These
+            // four demos span more than 200 of the 255 levels.
+            if let pixels = try? stagePixels(of: app) {
+                XCTAssertGreaterThan(contrast(pixels), 60, "\(id) drew an empty stage")
+            } else {
+                XCTFail("could not read the stage of \(id)")
+            }
             app.terminate()
         }
+    }
+
+    /// The middle of the stage as 96 x 96 opaque RGBA pixels. The crop excludes
+    /// all controls and the status bar.
+    private func stagePixels(of app: XCUIApplication) throws -> [UInt8] {
+        let image = try XCTUnwrap(app.screenshot().image.cgImage)
+        let crop = try XCTUnwrap(image.cropping(to: CGRect(
+            x: Double(image.width) * 0.1, y: Double(image.height) * 0.2,
+            width: Double(image.width) * 0.8, height: Double(image.height) * 0.4
+        )))
+        var pixels = [UInt8](repeating: 0, count: 96 * 96 * 4)
+        try pixels.withUnsafeMutableBytes { storage in
+            let context = try XCTUnwrap(CGContext(data: storage.baseAddress, width: 96, height: 96,
+                bitsPerComponent: 8, bytesPerRow: 96 * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(crop, in: CGRect(x: 0, y: 0, width: 96, height: 96))
+        }
+        return pixels
+    }
+
+    /// From 0, one flat colour, to 255: the lightest pixel minus the darkest.
+    private func contrast(_ rgba: [UInt8]) -> Int {
+        var darkest = 255
+        var lightest = 0
+        for pixel in stride(from: 0, to: rgba.count, by: 4) {
+            let red = Int(rgba[pixel])
+            let green = Int(rgba[pixel + 1])
+            let blue = Int(rgba[pixel + 2])
+            let level = (red + green + blue) / 3
+            darkest = min(darkest, level)
+            lightest = max(lightest, level)
+        }
+        return lightest - darkest
     }
 
     /// Exercise the real renderer: advancing animation must change the character pixels,
@@ -155,31 +217,27 @@ final class SceneViewDemoUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 30), .completed)
         Thread.sleep(forTimeInterval: 2)
 
-        func stagePixels() throws -> [UInt8] {
-            let image = try XCTUnwrap(app.screenshot().image.cgImage)
-            let crop = try XCTUnwrap(image.cropping(to: CGRect(
-                x: Double(image.width) * 0.1, y: Double(image.height) * 0.2,
-                width: Double(image.width) * 0.8, height: Double(image.height) * 0.4
-            )))
-            var pixels = [UInt8](repeating: 0, count: 96 * 96 * 4)
-            try pixels.withUnsafeMutableBytes { storage in
-                let context = try XCTUnwrap(CGContext(data: storage.baseAddress, width: 96, height: 96,
-                    bitsPerComponent: 8, bytesPerRow: 96 * 4,
-                    space: CGColorSpaceCreateDeviceRGB(),
-                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-                context.draw(crop, in: CGRect(x: 0, y: 0, width: 96, height: 96))
-            }
-            return pixels
-        }
+        func stagePixels() throws -> [UInt8] { try self.stagePixels(of: app) }
         func difference(_ first: [UInt8], _ second: [UInt8]) -> Double {
             zip(first, second).reduce(0.0) { $0 + abs(Double($1.0) - Double($1.1)) }
                 / Double(first.count)
         }
 
-        let surveyStart = try stagePixels()
-        Thread.sleep(forTimeInterval: 0.7)
-        let surveyMotion = difference(surveyStart, try stagePixels())
-        XCTAssertGreaterThan(surveyMotion, 0.1, "Survey must animate on first open")
+        // A clip loops, so two captures one or two loops apart show the same pose:
+        // Run lasts 1.158 s, a capture takes about 2 s on CI, and a fox at full
+        // gallop once differed by 0.05 (#5328). Compare the first capture with
+        // several, unevenly spaced: they cannot all fall on a whole loop.
+        func assertMoves(_ message: String) throws {
+            let first = try stagePixels()
+            var largest = 0.0
+            for pause in [0.3, 0.7, 0.5, 0.9] where largest <= 1 {
+                Thread.sleep(forTimeInterval: pause)
+                largest = max(largest, difference(first, try stagePixels()))
+            }
+            XCTAssertGreaterThan(largest, 1, message)
+        }
+
+        try assertMoves("Survey must animate on first open")
 
         for clip in ["Walk", "Run"] {
             let button = app.buttons[clip]
@@ -187,10 +245,7 @@ final class SceneViewDemoUITests: XCTestCase {
             XCTAssertTrue(wait(for: button, "selected == true"),
                           "\(clip) did not become selected")
             Thread.sleep(forTimeInterval: 0.5)
-            let first = try stagePixels()
-            Thread.sleep(forTimeInterval: 0.3)
-            XCTAssertGreaterThan(difference(first, try stagePixels()), 0.1,
-                                 "\(clip) must visibly animate")
+            try assertMoves("\(clip) must visibly animate")
         }
         pause.tap()
         XCTAssertTrue(app.buttons["Play"].exists)
@@ -687,25 +742,31 @@ final class SceneViewDemoUITests: XCTestCase {
 
     /// Take photo and Record video in Model Viewer's settings sheet (`SceneRecorder`): each
     /// writes a file of the scene alone and offers it in a toast (Share / Play).
+    @MainActor
     func testSceneCaptureFlow() {
         let app = Self.makeApp()
         app.launchArguments += ["-demo", "model-viewer", "-qa_mode", "1"]
-        func openViewerSettings() {
+        func openViewerSettings() -> Bool {
             app.launch()
             XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "app never reached the foreground")
             let fab = app.buttons["demo-settings-fab"]
             XCTAssertTrue(fab.waitForExistence(timeout: 20), "settings FAB never appeared")
             XCTAssertTrue(waitForDisappearance(of: app.progressIndicators.firstMatch, timeout: 20),
                           "Model Viewer did not finish loading")
-            XCTAssertTrue(waitUntilHittable(fab, timeout: 10), "settings FAB is covered")
+            guard waitUntilHittable(fab, timeout: 10) else {
+                XCTFail("settings FAB is covered")
+                return false
+            }
             fab.tap()
+            return true
         }
 
-        openViewerSettings()
+        guard openViewerSettings() else { return }
         let photo = app.buttons["demo-photo"]
         XCTAssertTrue(photo.waitForExistence(timeout: 10), "Take photo row missing")
         XCTAssertTrue(app.buttons["demo-record"].exists, "Record video row missing")
         snapshot(app, "capture-01-sheet")
+        guard waitUntilHittable(photo, timeout: 10) else { return XCTFail("Take photo is not tappable") }
         photo.tap()
         let photoSaved = app.staticTexts["Photo saved on this device"]
         XCTAssertTrue(photoSaved.waitForExistence(timeout: 10),
@@ -713,30 +774,37 @@ final class SceneViewDemoUITests: XCTestCase {
         snapshot(app, "capture-02-photo-toast")
 
         let share = app.buttons["demo-capture-share"]
-        if share.exists {
+        if waitUntilHittable(share, timeout: 10) {
             share.tap()
             Thread.sleep(forTimeInterval: 3)
             snapshot(app, "capture-03-share-sheet")
         } else {
-            XCTFail("Share action missing")
+            XCTFail("Share action missing or covered after the photo screenshot")
         }
 
         // Start recording in a fresh viewer. The system share sheet can
         // outlive a dismissal gesture, and the viewer has its own Close button.
-        openViewerSettings()
+        guard openViewerSettings() else { return }
         let record = app.buttons["demo-record"]
-        XCTAssertTrue(record.waitForExistence(timeout: 10), "Record video row missing")
+        guard waitUntilHittable(record, timeout: 10) else { return XCTFail("Record video is not tappable") }
         record.tap()
         let stop = app.buttons["demo-record-stop"]
-        XCTAssertTrue(stop.waitForExistence(timeout: 10), "Stop pill never appeared")
+        guard stop.waitForExistence(timeout: 10) else { return XCTFail("Stop pill never appeared") }
         Thread.sleep(forTimeInterval: 3)
-        snapshot(app, "capture-04-recording")
+        // The recorder stops at 60 seconds. Avoid a full app tree query during recording.
+        attach(XCUIScreen.main.screenshot(), "capture-04-recording")
+        guard waitUntilHittable(stop, timeout: 10) else { return XCTFail("Stop pill is no longer tappable") }
         stop.tap()
         let videoSaved = app.staticTexts["Video saved on this device"]
         XCTAssertTrue(videoSaved.waitForExistence(timeout: 15),
                       "no video toast; failure shown: \(app.staticTexts["Could not record or open the video on this device"].exists)")
-        XCTAssertTrue(app.buttons["demo-capture-play"].exists, "Play action missing")
+        let play = app.buttons["demo-capture-play"]
+        XCTAssertTrue(waitUntilHittable(play, timeout: 10), "Play action missing or covered")
         snapshot(app, "capture-05-video-toast")
+        let dismiss = app.buttons["demo-capture-dismiss"]
+        guard waitUntilHittable(dismiss, timeout: 10) else { return XCTFail("Cannot dismiss the capture result") }
+        dismiss.tap()
+        XCTAssertTrue(waitForDisappearance(of: play, timeout: 5), "Play stayed on screen after dismissal")
     }
 
     /// AR Placement's size read-out on the Simulator: `-ar-state-preview live` keeps the screen

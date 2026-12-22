@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { declarations } from "./kotlin.mjs";
 import { key, parseDumps } from "./dump.mjs";
 import { exclusions, generate, kotlinReturn, output } from "./generate.mjs";
+import { readOnce } from "./read-once.mjs";
 import { latestTag } from "./source.mjs";
 
 test("scanner retains Kotlin call syntax and skips bodies and hidden declarations", () => {
@@ -107,6 +108,7 @@ test("committed snapshot includes the Android quick start and common loader call
     "enum class PlacementSurface { SURFACE, WALL }",
     "data object RealWorld : PlacementSize",
     "data class FitInto(val meters:Float) : PlacementSize",
+    "fun <reified T :Node> rememberNode(crossinline creator:()->T):T",
     "fun rememberHDREnvironment(",
     "fun rememberKTXEnvironment(",
     "fun HitResult.createAnchorOrNull():Anchor?",
@@ -125,6 +127,41 @@ test("committed snapshot includes the Android quick start and common loader call
   assert.equal(text.match(/fun createKTX1Environment\(/g)?.length, 4);
   assert.match(text, /class ModelNode\(.*\) : Node/);
   assert.doesNotMatch(text, /^import io\.github\.sceneview\.(ar\.)?node\.\w*Node( as .*Impl)?$/m);
+});
+
+test("deep adds properties, nested classes and companions", () => {
+  const fixture = `
+package sample
+class Recorder(private val context: Context) {
+  var state: State = State.IDLE
+    private set
+  var onEnd: ((File?) -> Unit)? = null
+  val limit = 60
+  private val hidden = 1
+  val <T> List<T>.last2: T get() = this[0]
+  enum class State { IDLE, BUSY }
+  fun stop(): File? { val local = 1; return null }
+  companion object {
+    const val MAX: Int = 3
+    fun of(context: Context): Recorder = Recorder(context)
+  }
+}
+`;
+  const plain = declarations(fixture, "Recorder.kt", { every: true });
+  assert.deepEqual(plain.map((x) => x.name).sort(), ["Recorder", "stop"]);
+  const items = declarations(fixture, "Recorder.kt", { every: true, deep: true });
+  const shown = items.filter((x) => !x.hidden).map((x) => (x.companion ? "companion " : "") + x.signature);
+  assert.deepEqual(shown.sort(), [
+    "class Recorder(private val context:Context)",
+    "companion fun of(context:Context):Recorder",
+    "companion val MAX:Int",
+    "enum class State { IDLE, BUSY }",
+    "fun stop():File?",
+    "val <T> List<T>.last2:T",
+    "val limit=60",
+    "val state:State",
+    "var onEnd:((File?)->Unit)?",
+  ]);
 });
 
 // The snapshot stays pinned to the release on ordinary PRs. Verify SDK
@@ -153,6 +190,10 @@ function checkCoverage(t, ref) {
     assert.ok(!x.hidden, x.signature);
     assert.ok(text.includes(x.signature), "Not printed: " + x.signature);
     if (x.kind === "typealias") continue; // erased by Kotlin
+    if (x.signature.includes("<reified T :Node> rememberNode(")) {
+      functions++; // no JVM entry
+      continue;
+    }
     if (x.kind === "fun") {
       const i = remaining.findIndex((m) => key(m) === key(x) && !m.synthetic);
       assert.notEqual(i, -1, key(x));
@@ -199,3 +240,18 @@ function checkCoverage(t, ref) {
     `${ref}: ${functions} emitted + ${hidden} deprecated/restricted + ${remaining.length} omitted = ${total} calls. ${types} types, ${ctors} constructors. ${bytes} bytes.`
   );
 }
+
+test("readOnce names the parameters that a later recomposition ignores", () => {
+  const body = `{
+  // Only a comment reads unused.
+  val node = remember(engine, model) { Impl(engine, model, size, name = "$size").apply(apply) }
+  val ready = remember { Holder(live) }
+  SideEffect { ready.set(live) }
+  DisposableEffect(node, position.x) { node.position = position; onDispose {} }
+  if (clip != null) DisposableEffect(node, clip) { node.play(clip, speed); onDispose {} }
+  LaunchedEffect(Unit) { node.start(delay) }
+  node.size = other
+}`;
+  const names = ["engine", "model", "size", "live", "position", "clip", "speed", "delay", "unused"];
+  assert.deepEqual(readOnce(names, body), ["size", "speed", "delay"]);
+});

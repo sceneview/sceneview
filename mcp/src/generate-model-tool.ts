@@ -32,6 +32,7 @@ import {
   type LengthUnit,
   type ParametricPart,
 } from "./generate-model-parametric.js";
+import { remoteAllowsKeyedGeneration } from "./surfaces.js";
 import type { DispatchContext, ToolResult } from "./tools/types.js";
 
 /** Largest parametric GLB returned inline (base64) when no `save_to_path` is given. */
@@ -79,6 +80,20 @@ export async function runGenerate3dModel(
   ctx: DispatchContext = {}
 ): Promise<ToolResult> {
   const a = args ?? {};
+  const provider = a.provider;
+  const parametric = provider === "parametric" || (provider === undefined && a.parts !== undefined);
+  // A prompt without a provider would otherwise auto-select a key from the host.
+  const hasPrompt = a.prompt !== undefined || a.imageUrl !== undefined;
+  if (
+    ctx.extras?.surface === "remote" &&
+    !remoteAllowsKeyedGeneration() &&
+    (!parametric || hasPrompt)
+  ) {
+    return errorResult(
+      'Use provider "parametric" with a `parts` list and omit `prompt` and `imageUrl` on this endpoint. ' +
+        'For "trellis", "tripo" or "meshy", use your own API key and run the local server with `npx -y sceneview-mcp`.'
+    );
+  }
 
   // ── Validate the shared options first: a bad path never costs credits ────
   const target = parseTargetSize(a.targetSize);
@@ -98,11 +113,8 @@ export async function runGenerate3dModel(
     savePath = check.path;
   }
 
-  const provider = a.provider;
-  const parametric = provider === "parametric" || (provider === undefined && a.parts !== undefined);
-
   if (parametric) {
-    if (a.prompt !== undefined || a.imageUrl !== undefined) {
+    if (hasPrompt) {
       return errorResult(
         'Parametric mode builds from `parts` only. Drop `prompt` / `imageUrl`, or use provider "trellis" / "tripo" / "meshy" for AI generation.'
       );

@@ -66,5 +66,10 @@
             android:name=".RenderPresetQaActivity"
             android:exported="true"
             android:theme="@style/Theme.SceneViewDemo" />
+        <!-- Default camera auto-fit on animated and static content (#5032). -->
+        <activity
+            android:name=".AutoFitQaActivity"
+            android:exported="true"
+            android:theme="@style/Theme.SceneViewDemo" />
     </application>
 </manifest>
