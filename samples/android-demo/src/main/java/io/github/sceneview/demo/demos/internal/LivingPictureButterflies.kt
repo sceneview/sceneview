@@ -21,6 +21,7 @@ import io.github.sceneview.utils.readBuffer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.sin
 
 private const val BUTTERFLY_ASSET = "procedural/cobalt-butterfly.glb"
@@ -41,8 +42,8 @@ internal fun NodeScope.LivingPictureButterflies(
             val flight = picture.flights[index]
             ModelNode(
                 modelInstance = instance,
-                scaleToUnits = picture.perches[index].size,
-                position = Position(flight.perchX, flight.perchY, flight.perchZ),
+                scaleToUnits = picture.perches[index].size * picture.unit,
+                position = Position(flight.perchX, flight.perchY, flight.perchZ) * picture.unit,
                 isVisible = false,
                 autoAnimate = false,
                 // Neighbours start their wing beat apart: a swarm never flaps in step.
@@ -71,10 +72,15 @@ private class PictureFlight(
     private val image: AugmentedImage,
     private val camera: ARCameraNode,
 ) {
+    /**
+     * Metres per unit of flight. A mural is looked at from across the street: the swarm grows with
+     * a picture over 60 cm, so it fills the screen as it does in front of a poster at arm's length.
+     */
+    val unit = (max(image.extentX, image.extentZ) / 0.6f).coerceIn(1f, 5f)
     val perches = butterflyPerches(
         count = SWARM_SIZE,
-        width = image.extentX.coerceIn(0.08f, 0.8f),
-        depth = image.extentZ.coerceIn(0.08f, 0.8f),
+        width = (image.extentX / unit).coerceIn(0.08f, 0.8f),
+        depth = (image.extentZ / unit).coerceIn(0.08f, 0.8f),
         seed = image.index,
     )
     val flights = perches.mapIndexed { index, perch ->
@@ -106,9 +112,9 @@ private class PictureFlight(
         imageNode.transformManager.getWorldTransform(imageNode.transformInstance, imageMatrix)
         // The unscaled image transform is rigid. Its transposed basis maps world vectors
         // into image space. The second row also gives world up in image coordinates.
-        val dx = (pose?.tx() ?: 0f) - imageMatrix[12]
-        val dy = (pose?.ty() ?: 0f) - imageMatrix[13]
-        val dz = (pose?.tz() ?: 0f) - imageMatrix[14]
+        val dx = ((pose?.tx() ?: 0f) - imageMatrix[12]) / unit
+        val dy = ((pose?.ty() ?: 0f) - imageMatrix[13]) / unit
+        val dz = ((pose?.tz() ?: 0f) - imageMatrix[14]) / unit
         val localX = if (cameraTracked) dx * imageMatrix[0] + dy * imageMatrix[1] + dz * imageMatrix[2]
             else Float.POSITIVE_INFINITY
         val localY = dx * imageMatrix[4] + dy * imageMatrix[5] + dz * imageMatrix[6]
@@ -175,9 +181,9 @@ private class ButterflyModel(
         matrix[8] = (cy * sb + sy * sp * cb) * scale
         matrix[9] = -cp * cb * scale
         matrix[10] = (-sy * sb + cy * sp * cb) * scale
-        matrix[12] = flight.x
-        matrix[13] = flight.y
-        matrix[14] = flight.z
+        matrix[12] = flight.x * picture.unit
+        matrix[13] = flight.y * picture.unit
+        matrix[14] = flight.z * picture.unit
 
         // SceneView's general transform setter copies/decomposes its input. These nodes
         // own their transforms, so submit the reused matrix and invalidate the SDK caches.
