@@ -130,11 +130,11 @@ function checkPage(file) {
     // - AGP 8.5.1 (16 KB ZIP/AAB alignment floor; 8.5.0 is non-compliant)
     // - AGP 8.9.1 (arsceneview 4.x minimum AGP floor)
     // - Sceneform 1.24.1 (free 16 KB release restoring Google Sceneform 1.15–1.17.1 APIs)
-    // - SceneView 2.3.4 (last 2.x release, the free 16 KB upgrade from 2.0.1–2.2.1; never the current version)
+    // - SceneView 2.3.5 (last 2.x release, the free 16 KB upgrade from 2.0.1–2.2.1; never the current version)
     .replace(/\b(?:AGP|Android Gradle Plugin)\b[^.\n]{0,25}\b(?:8\.5\.1|8\.9\.1)\+?/g, blank)
     .replace(/\b(?:Sceneform(?:\s+Maintained)?|com\.gorisse\.thomas\.sceneform(?::sceneform)?|use|to)\b[^.\n]{0,25}\b1\.24\.1\b/gi, blank)
     .replace(/\b1\.15[–-]1\.17\.1\b/g, blank)
-    .replace(/\b(?:SceneView|to)\b[^.\n]{0,25}\b2\.3\.4\b/g, blank)
+    .replace(/\b(?:SceneView|to)\b[^.\n]{0,25}\b2\.3\.5\b/g, blank)
     .replace(/\b2\.0\.(?:0|1[–-]2\.2\.1|1)\b/g, blank)
     .replace(/<[^>]*>/g, blank);
   // No other manual versions are exempt: installation snippets use build placeholders too.

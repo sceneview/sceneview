@@ -73,7 +73,7 @@ Kotlin 2.2 metadata, but Filament still sets higher requirements for your app.
 SceneView **4.34.0** for Kotlin 2.3 or **4.18.0** for Kotlin 2.2.
 On Kotlin 2.1 or older, upgrade Kotlin first. Avoid SceneView 2.x for new code. Its API differs and
 versions through 2.2.1 lack 16 KB page alignment.
-An existing app on 2.0.1 to 2.2.1 can [change the version to 2.3.4](upgrading-from-2-3.md#from-20-21-or-22) and keep its 2.x code.
+An existing app on 2.0.1 to 2.2.1 can [change the version to 2.3.5](upgrading-from-2-3.md#from-20-21-or-22) and keep its 2.x code.
 
 In the app module's `build.gradle.kts`, use the settings below. For target 11,
 replace both `VERSION_21` values with `VERSION_11` and `JVM_21` with `JVM_11`.

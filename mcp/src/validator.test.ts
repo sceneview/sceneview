@@ -102,14 +102,16 @@ sceneview = { module = "io.github.sceneview:sceneview", version = "${LATEST_SCEN
     };
     for (const version of ["2.0.1", "2.1.1", "2.2.1"]) {
       expect(at(`arsceneview:${version}`)).toMatch(
-        /^error .*`io.github.sceneview:arsceneview:2.3.4`/
+        /^error .*`io.github.sceneview:arsceneview:2.3.5`/
       );
     }
     for (const version of ["1.2.0", "2.0.0", "2.3.0", "3.6.0"]) {
       expect(at(`sceneview:${version}`)).toMatch(/^error /);
-      expect(at(`sceneview:${version}`)).not.toContain("2.3.4");
+      expect(at(`sceneview:${version}`)).not.toContain("2.3.5");
     }
-    expect(at("sceneview:2.3.4")).toMatch(/^info .*existing 2\.x app/);
+    expect(at("sceneview:2.3.5")).toMatch(/^info .*existing 2\.x app/);
+    expect(at("sceneview:2.3.5")).not.toContain("Change it to");
+    expect(at("sceneview:2.3.4")).toMatch(/^info .*existing 2\.x app.*Change it to `io.github.sceneview:sceneview:2\.3\.5`/);
   });
 
   it("only informs about an older 4.x, and says nothing of the latest", () => {

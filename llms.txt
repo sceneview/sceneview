@@ -48,7 +48,7 @@ updates of apps targeting Android 15+ that do not support 16 KB memory pages
 (`https://developer.android.com/guide/practices/page-sizes`). New code, or an app on 2.0.0 or older:
 write the current version above, never `sceneview:2.2.1` or `arsceneview:2.2.1`.
 
-**An existing app on 2.0.1 to 2.2.1 that only needs 16 KB pages can change the version to `2.3.4`.**
+**An existing app on 2.0.1 to 2.2.1 that only needs 16 KB pages can change the version to `2.3.5`.**
 It is free and keeps the 2.x API, without new features. The build needs JVM target 21 and Kotlin 2.1 or
 newer; with `arsceneview`, also `compileSdk` 36 and AGP 8.9.1 or newer. The few edits an app may need:
 `https://sceneview.dev/docs/upgrading-from-2-3/#from-20-21-or-22`.

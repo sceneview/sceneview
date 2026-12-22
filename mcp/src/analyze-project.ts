@@ -105,7 +105,7 @@ export interface PageSize16kbReport {
   recommendedPath:
     | "none"
     | "sceneform-1.24-free"
-    | "sceneview-2.3.4-free"
+    | "sceneview-2.3.5-free"
     | "migrate-sceneview-4x"
     | "upgrade-agp";
 }
@@ -775,12 +775,12 @@ function evaluatePageSize16kb(
     const ver = dep.split(":")[2];
     const cmp23 = ver ? compareSemverTriple(ver, "2.3.0") : null;
     if (cmp23 === null || cmp23 >= 0) continue;
-    // 2.0.1 is the first release whose API 2.3.4 still has; 2.0.0 was closer to 1.x.
+    // 2.0.1 is the first release whose API 2.3.5 still has; 2.0.0 was closer to 1.x.
     const cmp201 = compareSemverTriple(ver, "2.0.1");
     if (cmp201 !== null && cmp201 >= 0) {
       hasSceneView2x = true;
       blockers.push(
-        `\`${dep}\` pulls a 4 KB-aligned Filament library (blocked from Feb 1, 2027). Free 16 KB upgrade: change the version to \`${dep.split(":").slice(0, 2).join(":")}:2.3.4\`, which keeps the 2.x API (JVM target 21, Kotlin 2.1+; for AR, \`compileSdk\` 36 and AGP 8.9.1+). Steps: https://sceneview.dev/docs/upgrading-from-2-3/#from-20-21-or-22. Move to SceneView 4.x for new features.`
+        `\`${dep}\` pulls a 4 KB-aligned Filament library (blocked from Feb 1, 2027). Free 16 KB upgrade: change the version to \`${dep.split(":").slice(0, 2).join(":")}:2.3.5\`, which keeps the 2.x API (JVM target 21, Kotlin 2.1+; for AR, \`compileSdk\` 36 and AGP 8.9.1+). Steps: https://sceneview.dev/docs/upgrading-from-2-3/#from-20-21-or-22. Move to SceneView 4.x for new features.`
       );
     } else {
       hasOlderSceneView = true;
@@ -826,7 +826,7 @@ function evaluatePageSize16kb(
   if (hasOlderSceneView) {
     recommendedPath = "migrate-sceneview-4x";
   } else if (hasSceneView2x) {
-    recommendedPath = "sceneview-2.3.4-free";
+    recommendedPath = "sceneview-2.3.5-free";
   } else if (hasGoogleSceneform || hasSceneform123 || hasSceneformOlder) {
     recommendedPath = "sceneform-1.24-free";
   } else if (hasAgpBlocker) {

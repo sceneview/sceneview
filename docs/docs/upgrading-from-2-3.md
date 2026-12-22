@@ -45,8 +45,8 @@ fun ModelScreen() {
 Inside `SceneView`, the scope provides `modelLoader` and the `ModelNode` composable.
 No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying class.
 
-[Step 2](#step-2-234-to-4x) covers the API changes and build requirements.
-To stay on 2.x, see [Step 1](#step-1-230-231-to-234).
+[Step 2](#step-2-235-to-4x) covers the API changes and build requirements.
+To stay on 2.x, see [Step 1](#step-1-230-231-to-235).
 
 !!! warning "SceneView 2.2.1 and older: Google Play deadline"
     SceneView 2.2.1 and older pull Filament 1.52 or older, whose native library is aligned on 4 KB
@@ -54,18 +54,18 @@ To stay on 2.x, see [Step 1](#step-1-230-231-to-234).
     not support 16 KB memory pages ([Android guide](https://developer.android.com/guide/practices/page-sizes)).
     2.3.0 and every later release are 16 KB aligned. Before that date, an app on 2.0.1 to 2.2.1 has two free ways out:
 
-    - change the version to **2.3.4** and keep the 2.x API: [From 2.0, 2.1 or 2.2](#from-20-21-or-22);
-    - move to **SceneView 4.82.1**, the only line that gets new features: [Step 2](#step-2-234-to-4x). See the
+    - change the version to **2.3.5** and keep the 2.x API: [From 2.0, 2.1 or 2.2](#from-20-21-or-22);
+    - move to **SceneView 4.82.1**, the only line that gets new features: [Step 2](#step-2-235-to-4x). See the
       [Quickstart](quickstart.md#requirements) for older toolchains.
 
     From 2.0.0 or older, go straight to 4.x.
 
-Go straight from 2.3.4 to the latest 4.x. Do not stop at 3.x: 3.0.0 ships Filament **1.56.0**,
-older than the 1.68.2 of 2.3.2 to 2.3.4.
+Go straight from 2.3.5 to the latest 4.x. Do not stop at 3.x: 3.0.0 ships Filament **1.56.0**,
+older than the 1.68.2 of 2.3.2 to 2.3.5.
 
 ## SceneView 2.x to 4.x, name by name
 
-Use the right column for new code. [Step 2](#step-2-234-to-4x) shows before and after examples.
+Use the right column for new code. [Step 2](#step-2-235-to-4x) shows before and after examples.
 
 | SceneView 2.x | SceneView 4.x |
 |---|---|
@@ -107,7 +107,8 @@ Read from each release's published POM on Maven Central.
 | 2.3.1 | 1.66.0 | 1.51.0 | 2.2.21 | Materials regenerated, Fuel 3 |
 | 2.3.2 | 1.68.2 | 1.52.0 | 2.3.0 | `keepScreenOn` moves to the view |
 | 2.3.3 | 1.68.2 | 1.52.0 | 2.2.21 | Kotlin back to 2.2.x for older toolchains |
-| **2.3.4** | 1.68.2 | 1.52.0 | 2.2.21 | ANR and ARCore-update fixes |
+| 2.3.4 | 1.68.2 | 1.52.0 | 2.2.21 | ANR and ARCore-update fixes |
+| **2.3.5** | 1.68.2 | 1.52.0 | 2.2.21 | Crash fixes when a screen or an `ImageNode` closes |
 | 3.0.0 | 1.56.0 | 1.53.0 | 2.1.21 | Compose rewrite |
 | 4.0.0 | 1.71.0 | 1.53.0 | 2.3.20 | |
 | **SceneView 4.82.1** | 1.77.3 | 1.57.0 | 2.4.21 | Current release |
@@ -119,22 +120,23 @@ what your build file says matches what ships.
 
 ---
 
-## Step 1 — 2.3.0 / 2.3.1 to 2.3.4
+## Step 1 — 2.3.0 / 2.3.1 to 2.3.5
 
-1. **Historical patch path: 2.3.0 / 2.3.1 → 2.3.4.** Same API family: a dependency bump, newer build floors and a few
+1. **Historical patch path: 2.3.0 / 2.3.1 → 2.3.5.** Same API family: a dependency bump, newer build floors and a few
    small edits. It brings the newer Filament and ARCore, fixes a crash on a failed ARCore update,
    and stops the main thread from waiting on Filament's teardown, the cause of the
-   `Engine.nDestroyEngine` ANR, in views that create their own engine. Coming from 2.3.2 or 2.3.3,
-   only the version number changes: Filament 1.68.2 and ARCore 1.52.0 are already the ones 2.3.4
+   `Engine.nDestroyEngine` ANR, in views that create their own engine. 2.3.5 also fixes a crash when
+   a screen closes ([1.9](#19-closing-a-screen-with-an-imagenode-no-longer-crashes-235)). Coming from 2.3.2 to 2.3.4,
+   only the version number changes: Filament 1.68.2 and ARCore 1.52.0 are already the ones 2.3.5
    ships, and sections 1.2 to 1.6 do not apply.
    Coming from 2.3.1, Filament still moves from 1.66.0 to 1.68.2 and ARCore from 1.51.0 to
    1.52.0: sections 1.3 (your own materials), 1.4 and 1.6 apply, 1.2 and 1.5 are already done.
-2. **2.3.4 → 4.x.** The Compose-only API. More work, covered here in summary and in detail in the
+2. **2.3.5 → 4.x.** The Compose-only API. More work, covered here in summary and in detail in the
    [Migration Guide](migration.md#sceneview-2x-to-3x).
 
 ### From 2.0, 2.1 or 2.2
 
-This is the shortest way to 16 KB pages. 2.3.4 keeps the 2.x API, Views and Compose: the seven official
+This is the shortest way to 16 KB pages. 2.3.5 keeps the 2.x API, Views and Compose: the seven official
 samples of 2.1.0, 2.1.1, 2.2.0 and 2.2.1 build on it without a source change. 2.0.1 to 2.0.4 may need a
 small edit, such as `rememberNodes(a, b)` → `rememberNodes { add(a); add(b) }`. 2.0.0 has an earlier API:
 go to 4.x instead.
@@ -169,8 +171,8 @@ implementation("io.github.sceneview:sceneview:2.3.0")
 implementation("io.github.sceneview:arsceneview:2.3.0")
 
 // After
-implementation("io.github.sceneview:sceneview:2.3.4")
-implementation("io.github.sceneview:arsceneview:2.3.4")
+implementation("io.github.sceneview:sceneview:2.3.5")
+implementation("io.github.sceneview:arsceneview:2.3.5")
 ```
 
 The View API (`SceneView`, `ARSceneView` as Android views) and the Compose API (`Scene {}`,
@@ -180,9 +182,9 @@ below. Each one only applies if your app uses the feature it names.
 ### 1.2 Build requirements
 
 2.3.0 builds with Java/JVM target 17 and Kotlin 2.0.21. From 2.3.1, SceneView is compiled for
-JVM 21 and depends on Kotlin 2.2, so the app that uses 2.3.4 needs:
+JVM 21 and depends on Kotlin 2.2, so the app that uses 2.3.5 needs:
 
-| Setting | 2.3.0 | 2.3.4 |
+| Setting | 2.3.0 | 2.3.5 |
 |---|---|---|
 | JVM target (Java and Kotlin) and JDK | 17 | **21** |
 | Kotlin | 2.0 | **2.1 or newer** (2.2 recommended) |
@@ -216,7 +218,7 @@ matching `matc`; 2.3.2 moved to 1.68.2.
 **Your own materials.** A `.filamat` is compiled for one Filament material version. If your app
 ships materials of its own, recompile them with `matc` from the
 [Filament 1.68.2 release](https://github.com/google/filament/releases/tag/v1.68.2): the bundled
-materials go from material version 56 in 2.3.0 to 66 in 2.3.1 and 68 in 2.3.2 to 2.3.4, and
+materials go from material version 56 in 2.3.0 to 66 in 2.3.1 and 68 in 2.3.2 to 2.3.5, and
 Filament does not load a material built for another version. This applies coming from 2.3.1 too:
 a material compiled for Filament 1.66.0 does not load in 1.68.2.
 
@@ -248,7 +250,7 @@ Texture.Builder()
 
 ### 1.4 ARCore 1.48.0 → 1.52.0
 
-2.3.1 ships ARCore 1.51.0, and 2.3.2 to 2.3.4 ship 1.52.0. No SceneView API change comes with
+2.3.1 ships ARCore 1.51.0, and 2.3.2 to 2.3.5 ship 1.52.0. No SceneView API change comes with
 it. If your build declares `com.google.ar:core` itself, use 1.52.0 or above.
 
 ### 1.5 `FileLoader.fuelManager` → `FileLoader.httpLoader` (2.3.1)
@@ -263,7 +265,7 @@ FileLoader.fuelManager = FuelManager().apply {
     baseHeaders = mapOf("Authorization" to "Bearer $token")
 }
 
-// After (2.3.1 to 2.3.4) — Fuel 3, backed by OkHttp
+// After (2.3.1 to 2.3.5) — Fuel 3, backed by OkHttp
 FileLoader.httpLoader = FuelBuilder()
     .config(
         OkHttpClient.Builder()
@@ -351,9 +353,9 @@ with the View API):
 - `onDetachedFromSurface` waits at most 1 s, `onResized` at most 500 ms, and each logs a warning
   when it stops waiting.
 
-Upgrading to 2.3.4 is enough for this path; no code change is needed.
+Upgrading to 2.3.5 is enough for this path; no code change is needed.
 
-**What 2.3.4 does not fix.** Compose `Scene {}` and `ARScene {}`, and any view that you give a
+**What 2.3.4 and 2.3.5 do not fix.** Compose `Scene {}` and `ARScene {}`, and any view that you give a
 shared engine, wait exactly as in 2.3.3: `rememberEngine()` and the other `remember*` helpers still
 destroy their objects synchronously when the composition leaves. If your ANR reports come from
 Compose screens, the fix is in **4.40.0 and later**: engines destroy once queued work finishes
@@ -361,21 +363,22 @@ without blocking the UI thread, and since 4.77.0 the default `rememberEngine()` 
 process-wide engine alive across screens (avoiding destruction on close altogether), surface detach waits at
 most 1 s and resize at most 250 ms. That is a reason to take Step 2.
 
-### Known crash in 2.3.x: closing a screen with an ImageNode
+### 1.9 Closing a screen with an `ImageNode` no longer crashes (2.3.5)
 
-On 2.3.0 to 2.3.4, destroying an `ImageNode`, usually by closing its screen, can abort the app in
-native code with `Invalid texture still bound to MaterialInstance`
-([#630](https://github.com/sceneview/sceneview/issues/630),
-[#646](https://github.com/sceneview/sceneview/issues/646)). The first report says 2.2.1 did not do it.
+From 2.3.0 to 2.3.4, the app could abort in native code when:
 
-2.3.x destroys the texture while the material instance still uses it. The complete fix is in
-**4.52.0 and later** ([#4285](https://github.com/sceneview/sceneview/issues/4285)); no 2.3.x release has it.
-If you move from 2.2.1 to 2.3.4 for 16 KB pages, open and close every screen that shows an
-`ImageNode` on a release build before you publish.
+- an `ImageNode` was destroyed in a scene that keeps rendering: `Invalid texture still bound to MaterialInstance`
+  ([#630](https://github.com/sceneview/sceneview/issues/630));
+- a screen closed without destroying a node that uses a material of its `MaterialLoader`, or closed with a
+  `ViewNode2`: `destroying MaterialInstance … which is still in use by Renderable`
+  ([#646](https://github.com/sceneview/sceneview/issues/646)).
+
+2.3.5 fixes these cases, with the same API: only the version number changes. In 4.x, use
+**4.52.0 or later** ([#4285](https://github.com/sceneview/sceneview/issues/4285)).
 
 ---
 
-## Step 2 — 2.3.4 to 4.x
+## Step 2 — 2.3.5 to 4.x
 
 ### 2.1 Build requirements
 
@@ -395,8 +398,8 @@ The [Quickstart](quickstart.md#requirements) explains each line and gives the
 
 ```kotlin
 // Before
-implementation("io.github.sceneview:sceneview:2.3.4")
-implementation("io.github.sceneview:arsceneview:2.3.4")
+implementation("io.github.sceneview:sceneview:2.3.5")
+implementation("io.github.sceneview:arsceneview:2.3.5")
 
 // After
 implementation("io.github.sceneview:sceneview:4.82.1")
@@ -566,18 +569,18 @@ section 1.8). Nothing to change in your code.
 
 | From | Change | Section |
 |---|---|---|
-| 2.3.0 / 2.3.1 | Bump to 2.3.4 | 1.1 |
+| 2.3.0 / 2.3.1 | Bump to 2.3.5 | 1.1 |
 | 2.3.0 | JVM target 21, Kotlin 2.1+; with `arsceneview`, `compileSdk` 36 and AGP 8.9.1+ | 1.2 |
 | 2.3.0 / 2.3.1 | Recompile your own `.filamat` for Filament 1.68.2 | 1.3 |
 | 2.3.0 | `KTX1Loader.create*(…)` → `.indirectLight` / `.skybox` | 1.3 |
 | 2.3.0 | `FileLoader.fuelManager` → `FileLoader.httpLoader`; failed URL loads return `null` | 1.5 |
 | 2.3.0 / 2.3.1 | Turn keep-screen-on off per view if needed | 1.6 |
-| 2.3.4 | Raise `compileSdk`, AGP, Kotlin and JVM target | 2.1 |
-| 2.3.4 | Recompile your own `.filamat` for Filament 1.77.3 | 2.2 |
-| 2.3.4 | Views → composables, hosted in `ComposeView` if needed | 2.3 |
-| 2.3.4 | `Scene` / `childNodes` → `SceneView { }` | 2.4 |
-| 2.3.4 | Animation driven from `onFrame` → `onAnimationFrame` | 2.5 |
-| 2.3.4 | Use `FileLoader.httpFetcher` for custom HTTP clients. Failed URL loads throw again. | 2.6 |
+| 2.3.5 | Raise `compileSdk`, AGP, Kotlin and JVM target | 2.1 |
+| 2.3.5 | Recompile your own `.filamat` for Filament 1.77.3 | 2.2 |
+| 2.3.5 | Views → composables, hosted in `ComposeView` if needed | 2.3 |
+| 2.3.5 | `Scene` / `childNodes` → `SceneView { }` | 2.4 |
+| 2.3.5 | Animation driven from `onFrame` → `onAnimationFrame` | 2.5 |
+| 2.3.5 | Use `FileLoader.httpFetcher` for custom HTTP clients. Failed URL loads throw again. | 2.6 |
 
 ## Help with the upgrade
 

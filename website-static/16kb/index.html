@@ -102,7 +102,7 @@
 <section class="section" aria-labelledby="matrix-title">
 <h2 id="matrix-title">Upgrade paths for Sceneform and SceneView apps</h2>
 <p><strong>Still on Sceneform? Both upgrades are free.</strong> On <code>com.gorisse.thomas.sceneform</code>, change the version to 1.24.1. On Google's <code>com.google.ar.sceneform</code>, use 1.24.1 and follow the <a class="text-link" href="https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171">upgrade list</a> — the packages keep their names, and <code>.sfb</code> models must be converted to <code>.glb</code>. In both cases, use Android Gradle Plugin 8.5.1 or newer, and check your other native libraries.</p>
-<p><strong>On SceneView 2.0.1–2.2.1? Free too:</strong> change the version to 2.3.4 and keep the 2.x API. If your app shows an <code>ImageNode</code>, test closing that screen before you release: 2.3.x can crash there, and the fix is in 4.x (<a class="text-link" href="/docs/upgrading-from-2-3/#known-crash-in-23x-closing-a-screen-with-an-imagenode">details</a>).</p>
+<p><strong>On SceneView 2.0.1–2.2.1? Free too:</strong> change the version to 2.3.5 and keep the 2.x API. Already on an earlier 2.3 release? Change to 2.3.5: it fixes <a class="text-link" href="/docs/upgrading-from-2-3/#19-closing-a-screen-with-an-imagenode-no-longer-crashes-235">a crash when a screen closes</a>.</p>
 <div class="kb16-table-wrap">
 <table class="kb16-table">
 <thead>
@@ -135,8 +135,8 @@
 <tr>
 <td><code>io.github.sceneview:*</code> 2.0.1–2.2.1</td>
 <td><span class="kb16-pill kb16-pill--fail">4 KB (blocked)</span></td>
-<td><strong>Yes (free)</strong> — change version to 2.3.4</td>
-<td>Bump to SceneView 2.3.4, which keeps the 2.x API (JVM target 21, Kotlin 2.1+; for AR, <code>compileSdk</code> 36 and AGP 8.9.1+), with the <a class="text-link" href="/docs/upgrading-from-2-3/#from-20-21-or-22">short list of changes</a>. Or move to SceneView 4.x for new features.</td>
+<td><strong>Yes (free)</strong> — change version to 2.3.5</td>
+<td>Bump to SceneView 2.3.5, which keeps the 2.x API (JVM target 21, Kotlin 2.1+; for AR, <code>compileSdk</code> 36 and AGP 8.9.1+), with the <a class="text-link" href="/docs/upgrading-from-2-3/#from-20-21-or-22">short list of changes</a>. Or move to SceneView 4.x for new features.</td>
 </tr>
 <tr>
 <td><code>io.github.sceneview:*</code> 2.0.0, 1.x or 0.x</td>

@@ -389,17 +389,17 @@ test("analyzeGradleText flags Google Sceneform 1.17.1 + AGP 8.3.2 with free 1.24
   assert.ok(res.findings.some((f) => f.category === "agp" && f.status === "fail"));
 });
 
-test("analyzeGradleText gives SceneView 2.0.1-2.2.1 the free 2.3.4 upgrade, and sends older releases to 4.x", () => {
+test("analyzeGradleText gives SceneView 2.0.1-2.2.1 the free 2.3.5 upgrade, and sends older releases to 4.x", () => {
   const upgrade = (coordinate) => analyzeGradleText(`dependencies { implementation("${coordinate}") }`);
 
   for (const version of ["2.0.1", "2.0.4", "2.1.1", "2.2.1"]) {
     const res = upgrade(`io.github.sceneview:arsceneview:${version}`);
     assert.equal(res.verdict, "fail", version);
     assert.equal(res.findings[0].category, "sceneview-20-22", version);
-    assert.equal(res.recommendations.path, "sceneview-2.3.4-free", version);
-    assert.equal(res.recommendations.snippet, 'implementation("io.github.sceneview:arsceneview:2.3.4")');
+    assert.equal(res.recommendations.path, "sceneview-2.3.5-free", version);
+    assert.equal(res.recommendations.snippet, 'implementation("io.github.sceneview:arsceneview:2.3.5")');
   }
-  assert.match(upgrade("io.github.sceneview:sceneview:2.2.1").recommendations.snippet, /:sceneview:2\.3\.4/);
+  assert.match(upgrade("io.github.sceneview:sceneview:2.2.1").recommendations.snippet, /:sceneview:2\.3\.5/);
 
   for (const version of ["0.10.2", "1.2.6", "2.0.0"]) {
     const res = upgrade(`io.github.sceneview:arsceneview:${version}`);

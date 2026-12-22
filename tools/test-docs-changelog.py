@@ -55,10 +55,10 @@ class ChangelogTests(unittest.TestCase):
 
     def test_undated_headings_take_the_github_release_date(self):
         pages = hook.changelog_pages('## 2.3.0\n- Updated the rendering pipeline.\n')
-        # 2.3.1 to 2.3.4 are on GitHub Releases only: the index dates the group by 2.3.4 and says where they are.
+        # 2.3.1 to 2.3.5 are on GitHub Releases only: the index dates the group by 2.3.5 and says where they are.
         # The summary names the release it describes, since the date is the later patch's.
-        self.assertIn('- [SceneView 2.3.x](changelog/2.3.md) — 2026-10-10\n\n    2.3.0: Updated the rendering pipeline. 2.3.1 to 2.3.4 are maintenance', pages['changelog.md'])
-        self.assertIn('!!! note\n    2.3.1 to 2.3.4 are maintenance releases', pages['changelog/2.3.md'])
+        self.assertIn('- [SceneView 2.3.x](changelog/2.3.md) — 2026-12-22\n\n    2.3.0: Updated the rendering pipeline. 2.3.1 to 2.3.5 are maintenance', pages['changelog.md'])
+        self.assertIn('!!! note\n    2.3.1 to 2.3.5 are maintenance releases', pages['changelog/2.3.md'])
         self.assertIn('## [2.3.0](https://github.com/sceneview/sceneview/releases/tag/v2.3.0) — 2025-04-19', pages['changelog/2.3.md'])
         # A version with no known date shows none, rather than a placeholder sentence.
         index = hook.changelog_pages('## 1.9.0\n- Updated the rendering pipeline.\n')['changelog.md']
