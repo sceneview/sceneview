@@ -30,9 +30,9 @@
   {
     "file": "docs/docs/android-xr.md",
     "line": 28,
-    "version": "1.0.0-rc01",
+    "version": "1.0.0-rc02",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "implementation(\"androidx.xr.compose:compose:1.0.0-rc01\")"
+    "context": "implementation(\"androidx.xr.compose:compose:1.0.0-rc02\")"
   },
   {
     "file": "docs/docs/android-xr.md",
@@ -415,9 +415,9 @@
   {
     "file": "docs/docs/recipes/android-mobile-jetpack-xr-bridge.md",
     "line": 84,
-    "version": "1.1.0-alpha02",
+    "version": "1.1.0-alpha03",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "implementation(\"androidx.xr.arcore:arcore:1.1.0-alpha02\")"
+    "context": "implementation(\"androidx.xr.arcore:arcore:1.1.0-alpha03\")"
   },
   {
     "file": "docs/docs/recipes/ios-visual-polish.md",

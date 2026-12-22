@@ -406,7 +406,7 @@ test('documentation claims match their evidence', () => {
     /\/assets\/demos\/geometry\.webp/,                           // a Blender render, not a SceneView capture
     // Google's ARCore guide: playback "may produce different results", even between replays.
     /replay it deterministically|re-runs deterministically|deterministic replay (?:from|through)|for deterministic (?:emulator|\*\*replay)|looks identical to live|replay it 1:1/i, // not "No deterministic replay." (ARKit)
-    /androidx\.xr\.(?:scenecore:scenecore|runtime:runtime|compose:compose):1\.0\.0-beta/, // 1.0.0 stable, Compose for XR 1.0.0-rc01
+    /androidx\.xr\.(?:scenecore:scenecore|runtime:runtime|compose:compose):1\.0\.0-beta/, // 1.0.0 stable, Compose for XR 1.0.0-rc02
     /allocate\s+large bounding volumes/,                         // scaleToUnits only sets the node scale
     /FAST: read a cached value/,                                 // getUpdatedPlanes() queries ARCore on every call
     /30[–-]60 times per second|thousands of garbage objects per second/, // the frame loop runs at the display rate

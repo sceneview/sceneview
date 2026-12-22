@@ -5044,7 +5044,7 @@ The `arsceneview` module provides opt-in `XrHandNode` and `XrFaceNode` helpers f
 
 ```kotlin
 dependencies {
-    implementation("androidx.xr.arcore:arcore:1.1.0-alpha02")
+    implementation("androidx.xr.arcore:arcore:1.1.0-alpha03")
 }
 ```
 
