@@ -1304,7 +1304,7 @@ test('/shopify/ only promises what its targets do', () => {
   // The stage QR opens /open/?url=, a 3D viewer with no AR: no AR wording on it.
   const stage = shopify.match(/<aside class="shopify-stage[\s\S]*?<\/aside>/)[0];
   assert.doesNotMatch(stage, /1:1|in your room|Open AR link|AR placement/i);
-  assert.match(stage, /href="\/shopify\/try\/"/, 'true-size AR points at the /shopify/try/ sample, which runs WebXR and Quick Look');
+  assert.match(stage, /href="\/shopify\/demo\/"/, 'true-size AR points at the /shopify/demo/ product, which runs WebXR and Quick Look');
   assert.doesNotMatch(demo, /1:1 AR|AR link ready/);
   // Sample sizes are the served GLBs' bounding boxes; the static label matches the script.
   const dims = [...demo.matchAll(/dims: '([^']+)'/g)].map(m => m[1]);

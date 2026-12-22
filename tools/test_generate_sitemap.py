@@ -103,6 +103,7 @@ class SitemapTest(unittest.TestCase):
             ("https://sceneview.dev/llms.txt", "2026-04-11"),
             ("https://sceneview.dev/nested/", "2026-04-11"),
             ("https://sceneview.dev/shopify/check/", "2026-04-11"),
+            ("https://sceneview.dev/shopify/demo/", "2026-04-11"),
             ("https://sceneview.dev/shopify/flat/", "2026-04-11"),
             ("https://sceneview.dev/view", "2026-11-18"),
             ("https://sceneview.dev/viewer.html", "2026-04-11"),

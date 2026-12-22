@@ -5,7 +5,10 @@ kotlin = "2.4.21"
 composeMultiplatform = "1.12.2"
 
 # AndroidX Core
-coreKtx = "1.19.1"
+coreKtx = "1.20.0"
+# What `arsceneview` publishes, and so what every app inherits. 1.19.0 and later require
+# compileSdk 37 and AGP 9.1, when the libraries promise compileSdk 36 (#5701): keep 1.18.0.
+# Dependabot moves both pins together, so bump `coreKtx` (demo, snippets) by hand.
 coreKtxLibrary = "1.18.0"
 coreSplashscreen = "1.2.0"
 appcompat = "1.8.0"
@@ -33,7 +36,7 @@ kotlinMathLibrary = "1.6.0"
 # integration approach and slicing plan (issue #1738).
 jetpackXrArCore = "1.1.0-alpha03"
 jetpackXrSceneCore = "1.0.0"
-jetpackXrCompose = "1.0.0-rc01"
+jetpackXrCompose = "1.0.0-rc02"
 
 # Filament 1.77.3 — must match the material-binary version (MATERIAL_VERSION 77)
 # of the .filamat files committed under sceneview/src/main/assets/materials/ and

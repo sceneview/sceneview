@@ -62,6 +62,17 @@ updates:
       # when a release targets 11 or lower again.
       - dependency-name: "dev.romainguy:kotlin-math"
         versions: [">= 1.7.0"]
+      # `coreKtxLibrary` is what `arsceneview` publishes. core-ktx 1.19.0+ requires
+      # compileSdk 37 and AGP 9.1, when the libraries promise compileSdk 36 (#5701),
+      # and Dependabot cannot bump the demo's `coreKtx` alone (#5955). Bump that one
+      # by hand; lift this when the promise moves to compileSdk 37.
+      - dependency-name: "androidx.core:core-ktx"
+        versions: [">= 1.19.0"]
+      # The XR guides show the version closest to stable. Dependabot offers the
+      # next alpha only because the current pin is an rc, and that alpha pulls
+      # alpha SceneCore and XR Runtime (#5949). Stable 1.1.0 and later stay proposed.
+      - dependency-name: "androidx.xr.compose:*"
+        versions: ["[1.1.0-alpha01,1.1.0)"]
       # (The `androidx.compose.material3:material3 >=1.5.0-alpha19` ignore rule
       # is gone: it existed only because those alphas require AGP 9.1+ /
       # compileSdk 37+. compileSdk moved to 37 in #3385 and AGP to 9.x in #3440,
