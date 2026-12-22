@@ -92,7 +92,9 @@ class ButterflyFlightTest {
         val perches = butterflyPerches(20, width, depth, seed = 3)
         assertTrue(perches.all { abs(it.x) <= width / 2 && abs(it.z) <= depth / 2 && it.y > 0f })
         assertTrue(perches.zipWithNext().all { (a, b) -> a.takeoffDelay < b.takeoffDelay })
-        val swarm = perches.mapIndexed { index, it -> ButterflyFlight(index, it.takeoffDelay, it.x, it.y, it.z) }
+        val swarm = perches.mapIndexed { index, perch ->
+            ButterflyFlight(index, perch.takeoffDelay, perch.x, perch.y, perch.z)
+        }
         val camera = Point(0f, 0.8f, 0f) // facing a poster from 80 cm
         val sides = mutableSetOf<Int>()
         var mostFlying = 0
