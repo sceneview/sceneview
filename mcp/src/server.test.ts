@@ -117,6 +117,33 @@ describe("tools that spawn a local process", () => {
   });
 });
 
+describe("hosted tool descriptions", () => {
+  // Anthropic's directory asks descriptions to say what a tool does, without
+  // telling the model how to behave or pointing it at other tools.
+  it("describe the tool and give the model no instruction", async () => {
+    const client = await connect({}, "remote");
+    try {
+      const { tools } = await client.listTools();
+      const names = tools.map((tool) => tool.name);
+      for (const tool of tools) {
+        const texts = [
+          tool.description ?? "",
+          ...Object.values(tool.inputSchema.properties ?? {}).map(
+            (property) => (property as { description?: string }).description ?? ""
+          ),
+        ].join("\n");
+        expect(texts, tool.name).not.toMatch(
+          /\b(use (this|when|it)|(always|never|must) (call|use|run)|you must|in your answer|before (writing|presenting))\b/i
+        );
+        const others = names.filter((name) => name !== tool.name && texts.includes(name));
+        expect(others, tool.name).toEqual([]);
+      }
+    } finally {
+      await client.close();
+    }
+  });
+});
+
 describe("maintainer help for production teams", () => {
   const urls = ["https://sceneview.dev/teams.html", "opencollective.com/sceneview"];
 
