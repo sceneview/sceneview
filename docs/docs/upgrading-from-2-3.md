@@ -373,8 +373,8 @@ From 2.3.0 to 2.3.4, the app could abort in native code when:
   `ViewNode2`: `destroying MaterialInstance … which is still in use by Renderable`
   ([#646](https://github.com/sceneview/sceneview/issues/646)).
 
-2.3.5 fixes these cases, with the same API: only the version number changes. In 4.x, use
-**4.52.0 or later** ([#4285](https://github.com/sceneview/sceneview/issues/4285)).
+2.3.5 fixes these cases, with the same API: only the version number changes. In 4.x, the `ImageNode`
+crash is fixed since **4.52.0** ([#4285](https://github.com/sceneview/sceneview/issues/4285)).
 
 ---
 
