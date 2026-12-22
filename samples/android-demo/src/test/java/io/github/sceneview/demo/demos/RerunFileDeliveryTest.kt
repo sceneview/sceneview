@@ -104,7 +104,8 @@ class RerunFileDeliveryTest {
                     read = { file.await() },
                     done = done,
                     refresh = {},
-                    show = { reported += it.exceptionOrNull() },
+                    onFailure = { reported += it },
+                    onOpened = { reported += null },
                 )
             }, onShared = {})
         }
