@@ -369,7 +369,7 @@ native code with `Invalid texture still bound to MaterialInstance`
 [#646](https://github.com/sceneview/sceneview/issues/646)). The first report says 2.2.1 did not do it.
 
 2.3.x destroys the texture while the material instance still uses it. The complete fix is in
-**4.0.2 and later** ([#849](https://github.com/sceneview/sceneview/pull/849)); no 2.3.x release has it.
+**4.52.0 and later** ([#4285](https://github.com/sceneview/sceneview/issues/4285)); no 2.3.x release has it.
 If you move from 2.2.1 to 2.3.4 for 16 KB pages, open and close every screen that shows an
 `ImageNode` on a release build before you publish.
 

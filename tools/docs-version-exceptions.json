@@ -1885,9 +1885,9 @@
   {
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 372,
-    "version": "4.0.2",
+    "version": "4.52.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "**4.0.2 and later** ([#849](https://github.com/sceneview/sceneview/pull/849)); no 2.3.x release has it."
+    "context": "**4.52.0 and later** ([#4285](https://github.com/sceneview/sceneview/issues/4285)); no 2.3.x release has it."
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
