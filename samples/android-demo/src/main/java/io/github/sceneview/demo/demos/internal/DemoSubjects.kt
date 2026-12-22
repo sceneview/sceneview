@@ -35,9 +35,9 @@ internal object DemoSubjects {
         dark = "environments/studio_showroom_dark_2k.hdr",
     )
     private val studio = DemoEnvironment("environments/studio_2k.hdr", alternate = "environments/studio_warm_2k.hdr")
-    private val rooftop = DemoEnvironment(
-        "environments/rooftop_night_2k.hdr",
-        alternate = "environments/sky_on_fire_2k.hdr",
+    private val canyonSky = DemoEnvironment(
+        light = "environments/outdoor_cloudy_2k.hdr",
+        dark = "environments/sky_on_fire_2k.hdr",
     )
     private val warmStudio = DemoEnvironment(
         "environments/studio_warm_2k.hdr",
@@ -60,7 +60,7 @@ internal object DemoSubjects {
 
     val modelViewer = DemoSubject("models/polyhaven_gothic_statue.glb", "Gothic Statue", 1.7f, environment = showroom, presentationYawDegrees = -15f)
     val lighting = DemoSubject("models/khronos_chronograph_watch.glb", "Chronograph Watch", 0.05f, environment = studio, presentationYawDegrees = chronograph.presentationYawDegrees)
-    val cameraPath = DemoSubject("models/dji_mavic_3_v2.glb", "Mavic 3", 0.35f, environment = rooftop)
+    val cameraPath = DemoSubject("models/dji_mavic_3_v2.glb", "Mavic 3", 0.35f, environment = canyonSky)
     val cameraGestures = DemoSubject("models/canon_at1.glb", "Canon AT-1", 0.15f, environment = showroom)
     val contactShadows = DemoSubject("models/khronos_lantern.glb", "Lantern", 0.5f, environment = warmStudio)
     val secondaryCamera = DemoSubject("models/moto_helmet_v2.glb", "Moto Helmet", 0.35f, environment = showroom)
