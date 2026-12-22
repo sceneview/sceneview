@@ -1701,6 +1701,9 @@
         "2.3.4 keeps the 2.x API: the official 2.1 and 2.2 samples build on it without a source change. Set the Java and Kotlin targets to 21 and use Kotlin 2.1 or newer; AR also needs compileSdk 36 and AGP 8.9.1 or newer. Recompile your own .filamat materials. Steps: sceneview.dev/docs/upgrading-from-2-3/#from-20-21-or-22."
       );
       out.bullets.push(
+        "If your app shows an ImageNode, test closing that screen before you release: 2.3.x can crash there (issues #630 and #646), and the fix is in 4.x."
+      );
+      out.bullets.push(
         "New features ship only in SceneView 4.x, which changes the Compose API (Scene/ARScene/rememberNodes -> SceneView/ARSceneView). The guide is free; a fixed-price migration starts with a $500 diagnostic, and 2.3 LTS is $1,800 for 90 days if you must stay on 2.x."
       );
     } else if (agpFail && ctx.failures.length === 1) {

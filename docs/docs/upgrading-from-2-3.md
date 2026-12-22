@@ -361,6 +361,18 @@ without blocking the UI thread, and since 4.77.0 the default `rememberEngine()` 
 process-wide engine alive across screens (avoiding destruction on close altogether), surface detach waits at
 most 1 s and resize at most 250 ms. That is a reason to take Step 2.
 
+### Known crash in 2.3.x: closing a screen with an ImageNode
+
+On 2.3.0 to 2.3.4, destroying an `ImageNode`, usually by closing its screen, can abort the app in
+native code with `Invalid texture still bound to MaterialInstance`
+([#630](https://github.com/sceneview/sceneview/issues/630),
+[#646](https://github.com/sceneview/sceneview/issues/646)). The first report says 2.2.1 did not do it.
+
+2.3.x destroys the texture while the material instance still uses it. The complete fix is in
+**4.0.2 and later** ([#849](https://github.com/sceneview/sceneview/pull/849)); no 2.3.x release has it.
+If you move from 2.2.1 to 2.3.4 for 16 KB pages, open and close every screen that shows an
+`ImageNode` on a release build before you publish.
+
 ---
 
 ## Step 2 — 2.3.4 to 4.x

@@ -1747,21 +1747,21 @@
     "line": 12,
     "version": "2.0.1",
     "reason": "Free 16 KB upgrade that keeps the 2.x API: 2.3.4 is the last 2.x release, and the others name where an app comes from.",
-    "context": "| SceneView 2.x or 3.x | [Upgrading from 2.3.x](upgrading-from-2-3.md): API replacements and build requirements. Do not install an intermediate 3.x release. If a 2.0.1–2.2.1 app only needs 16 KB pages, [2.3.4 keeps the 2.x API](upgrading-from-2-3.md#from-20-21-or-22). |"
+    "context": "| SceneView 2.x or 3.x | [Upgrading from 2.3.x](upgrading-from-2-3.md): API replacements and build requirements. Do not install an intermediate 3.x release. If a 2.0.1\u20132.2.1 app only needs 16 KB pages, [2.3.4 keeps the 2.x API](upgrading-from-2-3.md#from-20-21-or-22). |"
   },
   {
     "file": "docs/docs/migration.md",
     "line": 12,
     "version": "2.2.1",
     "reason": "Free 16 KB upgrade that keeps the 2.x API: 2.3.4 is the last 2.x release, and the others name where an app comes from.",
-    "context": "| SceneView 2.x or 3.x | [Upgrading from 2.3.x](upgrading-from-2-3.md): API replacements and build requirements. Do not install an intermediate 3.x release. If a 2.0.1–2.2.1 app only needs 16 KB pages, [2.3.4 keeps the 2.x API](upgrading-from-2-3.md#from-20-21-or-22). |"
+    "context": "| SceneView 2.x or 3.x | [Upgrading from 2.3.x](upgrading-from-2-3.md): API replacements and build requirements. Do not install an intermediate 3.x release. If a 2.0.1\u20132.2.1 app only needs 16 KB pages, [2.3.4 keeps the 2.x API](upgrading-from-2-3.md#from-20-21-or-22). |"
   },
   {
     "file": "docs/docs/migration.md",
     "line": 12,
     "version": "2.3.4",
     "reason": "Free 16 KB upgrade that keeps the 2.x API: 2.3.4 is the last 2.x release, and the others name where an app comes from.",
-    "context": "| SceneView 2.x or 3.x | [Upgrading from 2.3.x](upgrading-from-2-3.md): API replacements and build requirements. Do not install an intermediate 3.x release. If a 2.0.1–2.2.1 app only needs 16 KB pages, [2.3.4 keeps the 2.x API](upgrading-from-2-3.md#from-20-21-or-22). |"
+    "context": "| SceneView 2.x or 3.x | [Upgrading from 2.3.x](upgrading-from-2-3.md): API replacements and build requirements. Do not install an intermediate 3.x release. If a 2.0.1\u20132.2.1 app only needs 16 KB pages, [2.3.4 keeps the 2.x API](upgrading-from-2-3.md#from-20-21-or-22). |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
@@ -1852,7 +1852,7 @@
     "line": 139,
     "version": "2.0.0",
     "reason": "Free 16 KB upgrade that keeps the 2.x API: 2.3.4 is the last 2.x release, and the others name where an app comes from.",
-    "context": "small edit, such as `rememberNodes(a, b)` → `rememberNodes { add(a); add(b) }`. 2.0.0 has an earlier API:"
+    "context": "small edit, such as `rememberNodes(a, b)` \u2192 `rememberNodes { add(a); add(b) }`. 2.0.0 has an earlier API:"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
@@ -1860,6 +1860,48 @@
     "version": "2.3.0",
     "reason": "Free 16 KB upgrade that keeps the 2.x API: 2.3.4 is the last 2.x release, and the others name where an app comes from.",
     "context": "- **Your own camera manipulator.** Since 2.3.0, `SceneView` takes its own interface. Wrap Filament's `Manipulator`:"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 366,
+    "version": "2.3.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "On 2.3.0 to 2.3.4, destroying an `ImageNode`, usually by closing its screen, can abort the app in"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 366,
+    "version": "2.3.4",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "On 2.3.0 to 2.3.4, destroying an `ImageNode`, usually by closing its screen, can abort the app in"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 369,
+    "version": "2.2.1",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "[#646](https://github.com/sceneview/sceneview/issues/646)). The first report says 2.2.1 did not do it."
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 372,
+    "version": "4.0.2",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "**4.0.2 and later** ([#849](https://github.com/sceneview/sceneview/pull/849)); no 2.3.x release has it."
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 373,
+    "version": "2.2.1",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "If you move from 2.2.1 to 2.3.4 for 16 KB pages, open and close every screen that shows an"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 373,
+    "version": "2.3.4",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "If you move from 2.2.1 to 2.3.4 for 16 KB pages, open and close every screen that shows an"
   },
   {
     "file": "docs/docs/quickstart.md",
