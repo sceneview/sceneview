@@ -1,7 +1,7 @@
 package io.github.sceneview.demo.ui
 
 /**
- * Concise, CI-compiled Jetpack Compose recipes sourced from `samples/recipes/*.md`.
+ * Concise, CI-compiled Jetpack Compose recipes sourced from the `samples/recipes` directory.
  * Displayed in-app by [DemoCodeSheet] so developers can inspect, copy the Compose snippet
  * or AI prompt, and open the full recipe page on sceneview.dev.
  */
