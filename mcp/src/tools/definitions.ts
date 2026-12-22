@@ -110,7 +110,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "validate_code",
     description:
-      "Checks a Kotlin or Swift SceneView snippet for common mistakes. For Kotlin: imports, nodes, loader methods and parameters that the published API does not have (with did-you-mean suggestions), required arguments left out, threading violations, wrong destroy order, missing null-checks, light settings in the trailing lambda of `LightNode`, deprecated 2.x and 3.x APIs. For Swift: missing @MainActor, async/await patterns, missing imports, RealityKit mistakes. Language is auto-detected. It is a pattern check, not a compiler: build the project as well. Always call this before presenting generated SceneView code to the user.",
+      "Checks a Kotlin or Swift SceneView snippet for common mistakes. For Kotlin: imports, nodes, loader methods and parameters that the published API does not have (with did-you-mean suggestions), required arguments left out, threading violations, wrong destroy order, missing null-checks, light settings in the trailing lambda of `LightNode`, deprecated 2.x and 3.x APIs. For Swift: missing @MainActor, async/await patterns, missing imports, RealityKit mistakes. Language is auto-detected. It is a pattern check, not a compiler: build the project as well. Useful on generated SceneView code before it is shown or built.",
     inputSchema: {
       type: "object",
       properties: {

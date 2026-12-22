@@ -95,6 +95,28 @@ describe("model tools on the anonymous HTTP surface", () => {
   });
 });
 
+describe("tools that spawn a local process", () => {
+  it.each([
+    ["search_android_docs", { query: "LazyColumn" }],
+    ["fetch_android_doc", { uri: "kb://android/compose" }],
+  ])("withholds %s on the hosted surface and keeps it over stdio", async (name, args) => {
+    const remote = await connect({}, "remote");
+    const local = await connect({});
+    try {
+      const { tools } = await remote.listTools();
+      expect(tools.map((t) => t.name)).not.toContain(name);
+      expect(tools.some((tool) => tool.description?.includes(name))).toBe(false);
+      expect(await remote.callTool({ name, arguments: args })).toMatchObject({
+        isError: true,
+        content: [{ text: expect.stringContaining("not served by this remote endpoint") }],
+      });
+      expect((await local.listTools()).tools.map((t) => t.name)).toContain(name);
+    } finally {
+      await Promise.all([remote.close(), local.close()]);
+    }
+  });
+});
+
 describe("maintainer help for production teams", () => {
   const urls = ["https://sceneview.dev/teams.html", "opencollective.com/sceneview"];
 

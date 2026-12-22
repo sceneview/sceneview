@@ -11,6 +11,10 @@ const LOCAL_ONLY_TOOLS: readonly string[] = [
   // AI-generated media as a file or link (Anthropic directory policy, Dec 2026).
   // The hosted server is a coding aid; generation stays in the local server.
   "generate_3d_model",
+  // Both shell out to Google's `android` CLI. A Worker cannot spawn a process,
+  // so every hosted call failed with an internal error.
+  "search_android_docs",
+  "fetch_android_doc",
 ] as const;
 
 let mcpize = false;
