@@ -1845,6 +1845,15 @@ test('the hero install lines break only at their hints and copy the exact Gradle
 // anything on the device, or stops sending once it cannot, fails this test and the deploy with it.
 // Hits are caught in the page and never reach Google. CI (ubuntu-latest) has Google Chrome;
 // a machine without Chrome skips, except in CI where that is a failure.
+test('a link to a section lands below the fixed header, on every page', () => {
+  const css = read('assets/v2.css');
+  assert.equal(rule(css, 'html')['scroll-padding-top'], 'calc(var(--header-h) + var(--space-16))');
+  // A second offset would add up with this one.
+  for (const sheet of [css, ...readdirSync(resolve(root, 'assets/pages')).map(f => read(`assets/pages/${f}`))]) {
+    assert.doesNotMatch(sheet, /scroll-margin-top/);
+  }
+});
+
 test('GA4 loader counts page views and stores nothing, in a real browser with live gtag.js', {timeout: 120000}, async t => {
   const { spawn } = require('node:child_process');
   const { mkdtempSync, rmSync } = require('node:fs');
