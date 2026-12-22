@@ -84,7 +84,7 @@ apps do not receive it transitively. In the **XR app module or XR build variant*
 add the version SceneView is built against:
 
 ```kotlin
-implementation("androidx.xr.arcore:arcore:1.1.0-alpha02")
+implementation("androidx.xr.arcore:arcore:1.1.0-alpha03")
 ```
 
 Keep the following file in that XR module/variant. Its host supplies a `Hand`
