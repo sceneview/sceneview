@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.sceneview.haptic.ARHapticEvent
+import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 
 import kotlin.math.abs
@@ -236,12 +237,20 @@ class AutoPlacementState {
     /**
      * Draw a soft contact shadow under the placed [AutoPlacementModel] when it stands on a floor
      * or a table, so it reads as resting on the surface rather than hovering above it — whatever
-     * the estimated light. Off by default: the bounds-based pool cannot infer actual contact
-     * points (for example chair legs) or lighting. `groundShadows` keeps the light-driven shadow.
-     * Enable this with [allowsOffPolygonFloorDrag] for a shadow beyond the detected polygon.
-     * Never drawn for a wall placement.
+     * the estimated light, as Scene Viewer and AR Quick Look do. It follows the object past the
+     * edge of the detected surface. On by default; set `false` to draw your own shadow, or when
+     * `groundShadows` alone should ground the object. Never drawn for a wall placement.
      */
-    var showsContactShadow: Boolean by mutableStateOf(false)
+    var showsContactShadow: Boolean by mutableStateOf(true)
+
+    /**
+     * Hide the placed object while the phone is inside it: closer than 15 cm to its bounds (less
+     * for a small object), until the phone is twice as far. Its back faces would otherwise fill
+     * the screen. An [AutoPlacementModel] shrinks away; [AutoPlacementNode] content receives an
+     * opacity of `0`. On by default. An object a person fits in, such as a car or a room, never
+     * hides, and dimension marks are not affected.
+     */
+    var hidesWhenInside: Boolean by mutableStateOf(true)
 
     /**
      * Draw the detected surfaces while the object looks for one and while it moves, then fade them
@@ -288,8 +297,7 @@ class AutoPlacementState {
      * table, and extending that plane would leave the object floating past the table edge.
      *
      * Enable this only when the host's placement policy knows the support is a floor. Moving
-     * between detected polygons remains available either way. Also set `showsContactShadow = true`
-     * for a soft shadow beyond the polygon, where the plane cannot catch a cast shadow.
+     * between detected polygons remains available either way.
      */
     var allowsOffPolygonFloorDrag: Boolean by mutableStateOf(false)
 
@@ -461,9 +469,20 @@ class AutoPlacementState {
     var cameraHeight: Float? by mutableStateOf(null)
         private set
 
-    /** The tracked camera's height this frame ([cameraHeight]); `null` while it does not track. */
-    internal fun onCamera(height: Float?) {
+    /** Called with the camera's position on every tracked frame, by `PlacementProbe`. */
+    internal var contentProbe: ((camera: Position) -> Unit)? = null
+
+    /** The placed content draws nothing yet: its model is still loading. */
+    internal var isContentPending: Boolean by mutableStateOf(false)
+
+    /** The phone is inside the placed object. */
+    internal var isCameraInside: Boolean by mutableStateOf(false)
+
+    /** The tracked camera's position this frame ([cameraHeight]); `null` while it does not track. */
+    internal fun onCamera(position: Position?) {
+        val height = position?.y
         if (height == null || !height.isFinite()) return
+        contentProbe?.invoke(position)
         val current = cameraHeight
         if (current == null || abs(height - current) >= CAMERA_STEP_M) cameraHeight = height
     }
