@@ -23,6 +23,7 @@ import com.google.android.filament.Texture
 import com.google.android.filament.VertexBuffer
 import com.google.android.filament.View
 import com.google.android.filament.gltfio.AssetLoader
+import com.google.android.filament.gltfio.hasNativeObject
 import com.google.android.filament.gltfio.isReleased
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.geometries.Geometry
@@ -352,8 +353,8 @@ private fun Engine.transformParentsOf(model: Model): Set<Entity> {
     val parents = nodes.mapNotNullTo(HashSet()) { node ->
         tm.getInstance(node).takeIf { it != 0 }?.let(tm::getParent)?.takeIf { it != 0 && it !in nodes }
     }
-    // A model with no node still has an instance root.
-    runCatching { parents += model.instance.root }
+    // An instance with no node still has a root.
+    model.instance.takeIf { it.hasNativeObject }?.let { parents += it.root }
     return parents
 }
 

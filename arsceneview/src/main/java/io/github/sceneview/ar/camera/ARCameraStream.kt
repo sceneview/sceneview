@@ -34,6 +34,7 @@ import io.github.sceneview.material.setExternalTexture
 import io.github.sceneview.material.setParameter
 import io.github.sceneview.material.setTexture
 import io.github.sceneview.math.Transform
+import io.github.sceneview.safeDestroyEntity
 import io.github.sceneview.safeDestroyIndexBuffer
 import io.github.sceneview.safeDestroyRenderable
 import io.github.sceneview.safeDestroyTexture
@@ -1017,6 +1018,9 @@ open class ARCameraStream(
         cameraTextures.values.forEach { engine.safeDestroyTexture(it) }
         engine.safeDestroyTexture(depthTexture)
         engine.safeDestroyTexture(personMaskTexture)
+        // Filament gave the entity a transform with its renderable. Left on a recycled id, it is
+        // collected frames later and moves other nodes' transforms (see `safeDestroyModel`, Engine.kt).
+        engine.safeDestroyEntity(entity)
         // Return the self-allocated entity id to the EntityManager (#2877). The stream always
         // owns its entity — it is created in the constructor above, never handed in — so there
         // is no borrowed-entity case to guard, unlike `Node.ownsEntity`.
