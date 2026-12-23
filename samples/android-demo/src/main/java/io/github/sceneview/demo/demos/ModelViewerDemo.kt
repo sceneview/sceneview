@@ -116,6 +116,7 @@ import io.github.sceneview.Aabb
 import io.github.sceneview.toAabb
 import io.github.sceneview.verticalFovDegreesForFocalLength
 import io.github.sceneview.demo.AssetSourceState
+import io.github.sceneview.demo.DemoModeCode
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.FIRST_FRAME_SCRIM_TIMEOUT_MS
 import io.github.sceneview.demo.demos.internal.Presented
@@ -640,9 +641,13 @@ internal class EasedFraming {
     }
 }
 
-internal enum class ModelViewerMode(@StringRes val label: Int, val analyticsMode: String) {
-    Single(R.string.ui_single_model, "single_model"),
-    Multi(R.string.ui_multi_model, "multi_model");
+internal enum class ModelViewerMode(
+    @StringRes val label: Int,
+    val analyticsMode: String,
+    val code: DemoModeCode,
+) {
+    Single(R.string.ui_single_model, "single_model", DemoModeCode("model-viewer")),
+    Multi(R.string.ui_multi_model, "multi_model", DemoModeCode("multi-model"));
 
     companion object {
         /** Keep launch-tab indices stable. All scenes are available through the proxy. */
@@ -2700,6 +2705,7 @@ private fun MultiModelSection(
 
     DemoScaffold(
         title = stringResource(R.string.demo_multi_model_title),
+        modeCode = ModelViewerMode.Multi.code,
         onBack = navigateBack,
         assetSource = assetSource,
         firstFrameRendered = firstFrame.rendered,

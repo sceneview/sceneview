@@ -163,10 +163,10 @@ export function readDemos(repoRoot) {
   });
 }
 
-/** The recipes that the Android demo shows in its own code sheet: those a demo links to. */
+/** The recipes that the Android demo shows in its own code sheet: those of the demos with a link, one per mode at most. */
 function renderAppRecipes(repoRoot, recipes, readRecipe) {
-  const linked = new Set(readDemos(repoRoot).map((demo) => demo.recipe));
-  const entries = recipes.filter(({ id }) => linked.has(id)).map(({ id, prompt }) => {
+  const linked = new Set(readDemos(repoRoot).filter((demo) => demo.recipe).map((demo) => demo.id));
+  const entries = recipes.filter(({ demo }) => linked.has(demo)).map(({ id, prompt }) => {
     const markdown = readRecipe(id).replace(/\r\n/g, '\n');
     const { code, artifact } = kotlinSample(markdown);
     if (!code) throw new Error(`samples/recipes/${id}.md is linked from a demo but has no Kotlin file`);

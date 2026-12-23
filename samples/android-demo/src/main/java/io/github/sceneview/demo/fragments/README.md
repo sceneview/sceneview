@@ -46,6 +46,8 @@ is no longer a shared anchor either.
            sourcePath = "src/main/java/io/github/sceneview/demo/demos/MyDemo.kt",
            // Only if a file of samples/recipes/ names this demo: "Get the code" shows it in the app.
            // Then run `node tools/generate-recipes-index.mjs`, which writes demo_recipes.json.
+           // A card with a `DemoModeHost` also passes `modes = modes`, and each `DemoMode` names its
+           // own `recipe`: a mode without one has no "Get the code".
            recipe = "my-recipe",
            titleRes = R.string.demo_my_demo_title,
            subtitleRes = R.string.demo_my_demo_subtitle,

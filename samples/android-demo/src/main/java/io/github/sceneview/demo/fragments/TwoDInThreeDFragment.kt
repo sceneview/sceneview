@@ -19,12 +19,13 @@ import io.github.sceneview.demo.demos.TwoDInThreeDDemo
  */
 object TwoDInThreeDFragment : DemoFragment {
     val modes = listOf(
-        DemoMode("inspect", R.string.demo_mode_inspect),
-        DemoMode("media", R.string.demo_mode_media),
+        DemoMode("inspect", R.string.demo_mode_inspect, recipe = "text-labels"),
+        DemoMode("media", R.string.demo_mode_media, recipe = "text-labels"),
     )
 
     override val entry: DemoEntry = DemoEntry(
         id = "two-d-in-three-d",
+        modes = modes,
         sourcePath = "src/main/java/io/github/sceneview/demo/demos/TwoDInThreeDDemo.kt",
         recipe = "text-labels",
         titleRes = R.string.demo_two_d_in_three_d_title,

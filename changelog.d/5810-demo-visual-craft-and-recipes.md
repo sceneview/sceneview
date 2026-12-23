@@ -1,5 +1,5 @@
 <!-- category: Added -->
-- **Demo app: In-app Jetpack Compose recipe sheet.** Demos backed by a SceneView recipe now offer a one-tap code sheet with syntax-highlighted Jetpack Compose code, Gradle dependency copy, AI coding prompt copy, and direct links to the recipe docs on `sceneview.dev`.
+- **Demo app: In-app Jetpack Compose recipe sheet.** Demos backed by a SceneView recipe now offer a one-tap code sheet with syntax-highlighted Jetpack Compose code, Gradle dependency copy, AI coding prompt copy, and direct links to the recipe docs on `sceneview.dev`. In a demo with several modes, the sheet shows the recipe of the scene on screen, and a mode without a recipe links its source file instead.
 
 <!-- category: Changed -->
 - **Demo app: Live animated Home showcase, canyon drone cards, and rail polish.** Home now launches directly into a live, gently orbiting animated Phoenix (`phoenix_bird.glb`) with matching light/dark showroom posters, a real-time `Live 3D` telemetry badge, a one-tap `Code` recipe pill and `SceneView { ModelNode(phoenix) }` lockup, active dock controls (`Animate`/`Spin`, and `Surprise` on non-AR devices), and a streamlined rail leading with the red-rock canyon FPV drone chase (with doubled gate ring resolution, `GATE_POINTS = 96`).

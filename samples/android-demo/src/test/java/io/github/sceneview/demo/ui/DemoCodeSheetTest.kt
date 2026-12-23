@@ -38,7 +38,8 @@ class DemoCodeSheetTest {
     fun everyLinkedDemoHasItsRecipeInTheApp() {
         val linked = ALL_DEMOS.filter { it.recipe != null }
         assertTrue("Expected at least 10 linked demos", linked.size >= 10)
-        assertEquals(linked.map { it.recipe }.toSet(), DemoRecipes.all.map { it.slug }.toSet())
+        // The Park of the Model Viewer is the one scene whose recipe is not its card's (DemoModeCodeTest).
+        assertEquals(linked.map { it.recipe }.toSet() + "multi-model", DemoRecipes.all.map { it.slug }.toSet())
         for (demo in linked) assertEquals(demo.recipe, DemoRecipes.forDemo(demo)?.slug)
         for (recipe in DemoRecipes.all) {
             assertTrue("Missing Kotlin snippet for ${recipe.slug}", recipe.kotlinCode.contains("@Composable"))

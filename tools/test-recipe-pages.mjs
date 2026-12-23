@@ -71,7 +71,7 @@ test('"Get the code" in each demo opens the recipe that names this demo', () => 
 
 test('the code sheet of the Android demo carries the code and the prompt of each linked recipe', () => {
   const bundled = JSON.parse(readFileSync(join(repoRoot, APP_RECIPES), 'utf8'));
-  assert.deepEqual(bundled.map((r) => r.slug), readDemos(repoRoot).flatMap((demo) => demo.recipe ?? []).sort());
+  assert.deepEqual(bundled.map((r) => r.slug), recipes.filter((r) => r.demo).map((r) => r.id).sort());
   const extras = bundled.filter((r) => r.extraDependencies.length).map((r) => [r.slug, ...r.extraDependencies]);
   assert.deepEqual(extras, [['point-and-ask', 'implementation("com.google.mlkit:genai-prompt:1.0.0")']]);
   for (const { slug, prompt, kotlinCode } of bundled) {
@@ -86,7 +86,8 @@ test('a recipe enters the app when a demo links to it, and a malformed link stop
     const slugs = () => JSON.parse(readFileSync(join(root, APP_RECIPES), 'utf8')).map((r) => r.slug);
     const fragment = join(root, FRAGMENTS_DIR, 'RollingBallsFragment.kt');
     assert.ok(slugs().includes('physics'));
-    edit(fragment, (s) => s.replace('recipe = "physics",', ''));
+    // The card's link and its mode's: a mode never keeps a recipe that its card does not have.
+    edit(fragment, (s) => s.replace(', recipe = "physics")', ')').replace('recipe = "physics",', ''));
     assert.deepEqual(sync(true).drifted, [APP_RECIPES]);
     sync(false);
     assert.ok(!slugs().includes('physics'));

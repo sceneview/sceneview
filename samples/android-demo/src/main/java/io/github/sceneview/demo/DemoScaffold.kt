@@ -692,6 +692,8 @@ fun DemoScaffold(
     // The consolidated card's mode pill. A demo with screens of its own passes `null` on the ones
     // past its landing: the pill switches the whole demo, which is not on offer mid-replay.
     modeSwitch: DemoModeSwitch? = LocalDemoModeSwitch.current,
+    // The recipe of the mode on screen, for a demo that switches scenes without a `DemoModeHost`.
+    modeCode: DemoModeCode? = LocalDemoModeCode.current,
     // `FirstFrameState.contentIssue`: a model or environment the scene is held for failed to
     // load, or is taking long. Said over the stage, so neither is just an empty one (#4459).
     contentIssue: androidx.compose.runtime.State<DemoContentIssue?>? = null,
@@ -855,7 +857,9 @@ fun DemoScaffold(
     var codeSheetOpen by rememberSaveable { mutableStateOf(false) }
     // `sample_interaction` / `settings`: every sample's settings sheet, logged in one place.
     val telemetrySampleId = LocalSampleId.current
-    val demoEntry = remember(telemetrySampleId) { ALL_DEMOS.find { it.id == telemetrySampleId } }
+    val demoEntry = remember(telemetrySampleId, modeCode) {
+        ALL_DEMOS.find { it.id == telemetrySampleId }?.showing(modeCode)
+    }
     val onGetCode = demoCodeAction(demoEntry) {
         settingsExpanded = false
         codeSheetOpen = true
@@ -1020,6 +1024,7 @@ fun DemoScaffold(
         LocalStageChrome provides chrome,
         LocalGlassGround provides chrome.scrimDock,
         LocalDemoOpenRecipe provides onGetCode,
+        LocalDemoModeCode provides modeCode,
     ) {
         // Measured by the dock, read by the scene's bottom stack and by the snackbar.
         var dockBandPx by remember { mutableIntStateOf(0) }
@@ -2080,14 +2085,21 @@ private fun HomeLiveBadge(
     }
 }
 
+/** The current demo, with the code of the mode on screen. */
+@Composable
+private fun rememberShownDemo(): DemoEntry? {
+    val sampleId = LocalSampleId.current
+    val modeCode = LocalDemoModeCode.current
+    return remember(sampleId, modeCode) { ALL_DEMOS.find { it.id == sampleId }?.showing(modeCode) }
+}
+
 /**
  * Shared by both app-action surfaces; the route supplies the canonical sample id. Null when the
  * demo's code sheet opens, since that sheet links the source itself.
  */
 @Composable
 private fun demoSourceAction(): (() -> Unit)? {
-    val sampleId = LocalSampleId.current
-    val demo = remember(sampleId) { ALL_DEMOS.find { it.id == sampleId } }
+    val demo = rememberShownDemo()
     val uriHandler = LocalUriHandler.current
     if (DemoRecipes.forDemo(demo) != null) return null
     return demo?.sourceUrl?.let { { uriHandler.openUri(it) } }
@@ -2095,7 +2107,7 @@ private fun demoSourceAction(): (() -> Unit)? {
 
 /**
  * "Get the code": [showSheet] when the app carries the demo's recipe, else the recipe's page on the
- * site. Null when no recipe shows this demo. [DemoEntry.recipe] is the only table behind both.
+ * site. Null when no recipe shows this demo, or the mode of it on screen ([DemoMode.recipe]).
  */
 @Composable
 private fun demoCodeAction(demo: DemoEntry?, showSheet: () -> Unit): (() -> Unit)? {
@@ -2116,8 +2128,7 @@ private fun demoCodeAction(demo: DemoEntry?, showSheet: () -> Unit): (() -> Unit
 /** "Get the code" for a screen that draws its own top bar instead of a [DemoScaffold]. */
 @Composable
 internal fun DemoRecipeButton() {
-    val sampleId = LocalSampleId.current
-    val demo = remember(sampleId) { ALL_DEMOS.find { it.id == sampleId } }
+    val demo = rememberShownDemo()
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
     val onGetCode = demoCodeAction(demo) { sheetOpen = true } ?: return
     IconButton(onClick = onGetCode, modifier = Modifier.testTag(DemoScaffoldTestTags.CODE_BUTTON)) {
