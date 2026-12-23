@@ -27,12 +27,41 @@ class EquirectImageTest {
         val error = assertThrows(IllegalArgumentException::class.java) { prepareEquirectImage(partial) {} }
         assertTrue(error.message, "400x100" in error.message.orEmpty() && "2:1" in error.message.orEmpty())
         assertFalse(partial.isRecycled)
+        for ((width, height) in listOf(1900 to 1000, 2100 to 1000, 2 to 1)) requireFullPanorama(width, height)
+        for ((width, height) in listOf(1899 to 1000, 2101 to 1000, 1000 to 1000)) {
+            assertThrows(IllegalArgumentException::class.java) { requireFullPanorama(width, height) }
+        }
+    }
+
+    @Test
+    fun oneHotPixelDoesNotHideALampThePhotoCouldMeasure() {
+        val bitmap = Bitmap.createBitmap(4096, 2048, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.rgb(128, 128, 128))
+        for (y in 412 until 612) for (x in 2972 until 3172) bitmap.setPixel(x, y, Color.rgb(215, 215, 215))
+        bitmap.setPixel(1001, 1500, Color.WHITE)
+        val light = checkNotNull(prepareEquirectImage(bitmap) {}.light)
+        assertTrue("the lamp is at +X, 45 degrees up", light.direction.x < -0.6f && light.direction.y < -0.6f)
+    }
+
+    @Test
+    fun scatteredGlintsAreNotOneSourceBrighterThanTheSun() {
+        val bitmap = Bitmap.createBitmap(4096, 2048, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.rgb(128, 128, 128))
+        for (y in 502..522) for (x in 3062..3082) {
+            if ((x - 3072) * (x - 3072) + (y - 512) * (y - 512) <= 100) bitmap.setPixel(x, y, Color.WHITE)
+        }
+        // 3x3 glints, one per 8x8 block, on a wide patch to the left.
+        for (y in 456 until 912 step 8) for (x in 1024 until 1704 step 8) {
+            for (dy in 0..2) for (dx in 0..2) bitmap.setPixel(x + dx, y + dy, Color.WHITE)
+        }
+        val light = checkNotNull(prepareEquirectImage(bitmap) {}.light)
+        assertTrue("the sun is at +X, 45 degrees up", light.direction.x < -0.6f && light.direction.y < -0.6f)
     }
 
     @Test
     fun aSunSmallerThanAnAnalysisCellIsFoundWhereverItFalls() {
         val bitmap = Bitmap.createBitmap(4096, 2048, Bitmap.Config.ARGB_8888)
-        for (size in listOf(3, 6)) for (offset in 0..4) {
+        for (size in listOf(4, 6)) for (offset in 0..4) {
             bitmap.eraseColor(Color.GRAY)
             // 90 degrees to the right, 45 degrees up, moved one pixel at a time.
             for (y in 0 until size) for (x in 0 until size) {

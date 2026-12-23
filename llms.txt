@@ -5775,10 +5775,10 @@ cylindrical phone panorama returns null and logs its size: pad it to 2:1 first.
 The loader prepares cubemaps off Main, with sky faces up to 1024 pixels. The image centre faces the default camera (-Z). The sky compensates
 for the default camera exposure and PBR Neutral tone mapper, limiting clipped
 highlights to avoid bloom. Lighting uses a smaller prefiltered cubemap. The directional
-light is an estimate, at most 20,000 lux: it comes from the strongest compact source of the
+light is an estimate, at most 20,000 lux: it comes from the strongest source of the
 photo, raised to at least 15° above the horizon. When that source is wide, overhead or below
-the horizon (a lit floor, a window, a table lamp seen from above), a weak overhead light gives
-soft grounding shadows instead. Pass your own `mainLightNode` when you know the real one.
+the horizon (a lit floor, a window, a table lamp seen from above), a weaker one is never used
+instead: a weak overhead light gives soft grounding shadows. Pass your own `mainLightNode` when you know the real one.
 The GPU prefilter may take 100–200 ms or longer depending on hardware.
 
 ```kotlin

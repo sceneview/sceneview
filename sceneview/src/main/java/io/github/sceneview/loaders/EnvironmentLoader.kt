@@ -422,9 +422,10 @@ class EnvironmentLoader(
      * partial or cylindrical one gives `null` and a log line, because nothing says which part of
      * the sphere it covers. Its centre is seen towards -Z.
      *
-     * [Environment.panoramaLight] is an estimate, not a measure: the direction is the strongest
-     * compact source above the horizon, raised to at least 15°. It is `null` when that source is
-     * wide, overhead or below the horizon, and the default main light is then a soft overhead one.
+     * [Environment.panoramaLight] is an estimate, not a measure: the strongest source of the
+     * photo gives its direction, raised to at least 15° above the horizon. When that source is wide,
+     * overhead or below the horizon it is `null`, a weaker one is never used instead, and the default
+     * main light is a soft overhead one.
      */
     @io.github.sceneview.ExperimentalSceneViewApi
     suspend fun loadEquirectEnvironment(url: String): Environment? = panoramaOrNull {
@@ -432,7 +433,7 @@ class EnvironmentLoader(
         loadEquirectEnvironment(buffer)
     }
 
-    /** Decodes a panorama off Main and creates its sky and lighting on Main. */
+    /** Decodes a 2:1 panorama off Main and creates its sky and lighting on Main. `null` for any other shape. */
     @io.github.sceneview.ExperimentalSceneViewApi
     suspend fun loadEquirectEnvironment(buffer: ByteBuffer): Environment? = panoramaOrNull {
         val image = withContext(Dispatchers.Default) {
@@ -458,6 +459,7 @@ class EnvironmentLoader(
             }
             decode(options)
             if (options.outWidth <= 0 || options.outHeight <= 0) return@withContext null
+            requireFullPanorama(options.outWidth, options.outHeight)
             options.inJustDecodeBounds = false
             options.inPreferredConfig = Bitmap.Config.ARGB_8888
             options.inSampleSize = 1
@@ -476,7 +478,10 @@ class EnvironmentLoader(
         buildPanorama(image)
     }
 
-    /** Uses a caller-owned bitmap. The bitmap must remain valid until this call returns. */
+    /**
+     * Uses a caller-owned 2:1 bitmap; `null` for any other shape. The bitmap must remain valid until
+     * this call returns.
+     */
     @io.github.sceneview.ExperimentalSceneViewApi
     suspend fun loadEquirectEnvironment(bitmap: Bitmap): Environment? = panoramaOrNull {
         val image = withContext(Dispatchers.Default) {

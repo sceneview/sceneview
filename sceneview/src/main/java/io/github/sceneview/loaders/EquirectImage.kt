@@ -23,9 +23,6 @@ import kotlin.math.sqrt
 internal const val PANORAMA_IBL_INTENSITY = 13_500f
 private const val MAX_PANORAMA_LIGHT = 20_000f
 
-/** Tolerated distance from a 2:1 image: 5 %, a rounding or a slight crop nobody sees resampled. */
-private const val MAX_RATIO_ERROR = 0.1f
-
 /**
  * How many times its white a burnt pixel counts when the sources of a photo are compared: a sun
  * burns a few pixels and is worth far more than a wide pale cloud.
@@ -35,8 +32,23 @@ private const val BURNT_WEIGHT = 50.0
 /** Burnt area, in steradians (1.3 degrees across), from which a source counts as a real one. */
 private const val SOLID_SOURCE = 4e-4
 
-/** A quarter of the sun's disc, in steradians: anything smaller is a glint or a hot pixel. */
+/**
+ * A quarter of the sun's disc, in steradians: anything smaller is a glint or a hot pixel. Below
+ * about 1300 pixels wide, a single pixel is already larger than that and counts as a source.
+ */
 private const val SPECK = 1.5e-5
+
+/**
+ * Refuses an image that is not 2:1 within 5 %, a rounding nobody sees resampled. A partial or
+ * cylindrical panorama does not say which part of the sphere it covers: stretched over all of it,
+ * objects would be deformed and the light would come from the wrong height.
+ */
+internal fun requireFullPanorama(width: Int, height: Int) =
+    require(width > 0 && height > 0 && abs(width - 2L * height) * 10 <= height) {
+        "A 360° panorama is 2:1 (equirectangular); this image is ${width}x$height. " +
+            "Pad it to twice as wide as high."
+    }
+
 internal val PANORAMA_SKY_SCALE = 1.2f * DefaultCameraNode.DEFAULT_APERTURE *
     DefaultCameraNode.DEFAULT_APERTURE * 100f /
     (DefaultCameraNode.DEFAULT_SHUTTER_SPEED * DefaultCameraNode.DEFAULT_ISO * PANORAMA_IBL_INTENSITY)
@@ -57,13 +69,7 @@ internal fun prepareEquirectImage(
     recycleBitmap: Boolean = false,
     checkCancelled: () -> Unit
 ): EquirectImage {
-    // A partial or cylindrical panorama does not say which part of the sphere it covers. Stretched
-    // over all of it, objects would be deformed and the light would come from the wrong height.
-    val ratio = bitmap.width / bitmap.height.toFloat()
-    require(abs(ratio - 2f) <= MAX_RATIO_ERROR) {
-        "A 360° panorama is 2:1 (equirectangular); this image is ${bitmap.width}x${bitmap.height}. " +
-            "Pad or crop it to twice as wide as high."
-    }
+    requireFullPanorama(bitmap.width, bitmap.height)
     val width = min(4096, bitmap.width.coerceAtLeast(2)) / 2 * 2
     val height = width / 2
     val readable = if (android.os.Build.VERSION.SDK_INT >= 26 && bitmap.config == Bitmap.Config.HARDWARE) {
@@ -170,6 +176,8 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
     val w = min(width, 1024)
     val h = w / 2
     val peaks = FloatArray(w * h)
+    val areaByLevel = DoubleArray(256)
+    val unit = 2 * PI * PI / (width.toDouble() * height)
     var total = 0.0
     var weightSum = 0.0
     for (y in 0 until height) {
@@ -180,6 +188,7 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
         for (x in 0 until width) {
             val level = luminance(pixels[y * width + x])
             sum += level
+            areaByLevel[(level * 255).toInt().coerceIn(0, 255)] += weight * unit
             val cell = row + cellOf(x, width, w)
             if (level > peaks[cell]) peaks[cell] = level
         }
@@ -187,12 +196,16 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
         weightSum += weight * width
     }
     val mean = total / weightSum
-    val threshold = maxOf(0.15, mean + 0.12 * (1 - mean), peaks.max() * 0.75).toFloat()
+    // The brightest level that covers more than a speck: one hot pixel must not hide a real lamp.
+    var top = 255
+    var topArea = areaByLevel[top]
+    while (top > 0 && topArea < SPECK) topArea += areaByLevel[--top]
+    val threshold = maxOf(0.15, mean + 0.12 * (1 - mean), top / 255.0 * 0.75).toFloat()
+    fun bright(x: Int, y: Int) = luminance(pixels[y * width + x]) >= threshold
     val seen = BooleanArray(peaks.size)
     val queue = IntArray(peaks.size)
     var bestScore = 0.0
     var light: PanoramaLight? = null
-    val unit = 2 * PI * PI / (width.toDouble() * height)
     for (start in peaks.indices) {
         if (start % w == 0) checkCancelled()
         if (seen[start] || peaks[start] < threshold) continue
@@ -220,8 +233,10 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
             val weight = cos(latitude) * unit
             val before = energy
             polar = polar || y < h * 0.04 || y >= h * 0.96
-            for (py in firstOf(y, height, h) until firstOf(y + 1, height, h)) {
-                for (px in firstOf(x, width, w) until firstOf(x + 1, width, w)) {
+            val rows = firstOf(y, height, h) until firstOf(y + 1, height, h)
+            val columns = firstOf(x, width, w) until firstOf(x + 1, width, w)
+            for (py in rows) {
+                for (px in columns) {
                     val color = pixels[py * width + px]
                     val level = luminance(color)
                     if (level < threshold) continue
@@ -239,18 +254,22 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
             dx += sin(longitude) * cos(latitude) * gained
             dy += sin(latitude) * gained
             dz -= cos(longitude) * cos(latitude) * gained
-            fun visit(nx: Int, ny: Int) {
+            // Two cells are one source only where their bright pixels touch: scattered glints are not
+            // a lamp.
+            fun visit(nx: Int, ny: Int, touches: () -> Boolean) {
                 if (ny !in 0 until h) return
                 val next = ny * w + (nx + w) % w
-                if (!seen[next] && peaks[next] >= threshold) {
+                if (!seen[next] && peaks[next] >= threshold && touches()) {
                     seen[next] = true
                     queue[count++] = next
                 }
             }
-            visit(x - 1, y)
-            visit(x + 1, y)
-            visit(x, y - 1)
-            visit(x, y + 1)
+            fun touchesColumn(from: Int, to: Int) = rows.any { bright(from, it) && bright((to + width) % width, it) }
+            fun touchesRow(from: Int, to: Int) = columns.any { bright(it, from) && bright(it, to) }
+            visit(x - 1, y) { touchesColumn(columns.first, columns.first - 1) }
+            visit(x + 1, y) { touchesColumn(columns.last, columns.last + 1) }
+            visit(x, y - 1) { touchesRow(rows.first, rows.first - 1) }
+            visit(x, y + 1) { touchesRow(rows.last, rows.last + 1) }
         }
         val length = sqrt(dx * dx + dy * dy + dz * dz)
         // Straight down is the tripod, or the patch that hides it.
