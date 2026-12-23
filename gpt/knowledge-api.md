@@ -6043,10 +6043,10 @@ SceneView(autoFitContent = true, cameraManipulator = null) {
 }
 ```
 
-**Size of an animated model (Android, #6010).** `Model.startPoseBoundingBox: Box` is the exact box on
-the first frame of its animations, all applied in order as `ModelNode(autoAnimate = true)` does.
-Use it to show dimensions or to check a fit; it is `restPoseBoundingBox` for a model that does not
-move. Import `io.github.sceneview.model.startPoseBoundingBox`.
+**Size of an animated model (Android, #6010).** `Model.startPoseBoundingBox: Box` is the box at
+time 0 of its animations, all applied in order as `ModelNode(autoAnimate = true)` does. Use it to
+show dimensions or to check a fit; it is `restPoseBoundingBox` for a model that does not move, or
+whose skinned vertices cannot be read (Draco, meshopt). Import `io.github.sceneview.model.startPoseBoundingBox`.
 
 **Animation envelopes (Android, #5032).** For a skinned character, call
 `Model.animationEnvelope(clip: Int = 0, samples: Int = 24)`, the overload taking

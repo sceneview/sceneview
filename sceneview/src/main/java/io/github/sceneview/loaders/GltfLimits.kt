@@ -221,7 +221,7 @@ internal object GltfLimits {
             operator fun component3() = startPose
         }
 
-        /** Collect joint tips while computing the rest pose, without decoding mesh buffers twice. */
+        /** Collects joint tips while computing the rest pose; the start pose is a pass of its own. */
         fun framingData(resource: (String) -> Buffer? = { null }): Framing {
             val startPose = startPoseBounds(resource)
             val animations = json?.optJSONArray("animations")?.length() ?: 0
@@ -259,9 +259,9 @@ internal object GltfLimits {
         }
 
         /**
-         * [restPoseBounds] on the first frame of its animations (see [GltfRestPose.startPose]);
-         * `null` when none moves a node, when they cannot be told, or when the model has no size on
-         * that frame, as one that grows in from a scale of 0.
+         * [restPoseBounds] at the start of its animations (see [GltfRestPose.startPose]); `null`
+         * when they start on the rest pose, when the vertices cannot be read, or when the model has
+         * no size there, as one that grows in from a scale of 0.
          */
         @Suppress("TooGenericExceptionCaught", "SwallowedException")
         fun startPoseBounds(resource: (uri: String) -> Buffer? = { null }): FloatArray? {
@@ -1074,7 +1074,7 @@ internal object GltfLimits {
 
     private const val FLOAT = 5126
     private const val EMISSIVE_STRENGTH_EXTENSION = "KHR_materials_emissive_strength"
-    /** Under this, a model has no size on its first frame: a ten-thousandth of a millimetre. */
+    /** Under this, a model has no size as its animations start: a ten-thousandth of a millimetre. */
     private const val MIN_START_SIZE = 1e-7f
 
     /** The most components [Gltf.accessorFloats] reads at once: 64 MB of floats. */

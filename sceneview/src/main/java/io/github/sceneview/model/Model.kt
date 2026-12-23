@@ -41,7 +41,7 @@ val Model.collisionShape get() = restPoseBoundingBox.toVector3Box()
 /**
  * The model's bounds in its rest pose, skinning included (#4949): the box its vertices fill once
  * moved by their nodes and joints. gltfio's [Model.getBoundingBox] is the same for a model without
- * skins whose parts all follow the axes. It is larger once a part is turned (it moves the corners
+ * skins whose parts all follow the axes, and stands for one that has morph targets. It is larger once a part is turned (it moves the corners
  * of the part's box), and for a rig exported in centimetres under an armature scaled by 0.01 it is
  * a hundred times too large.
  *
@@ -62,10 +62,11 @@ val Model.collisionShape get() = restPoseBoundingBox.toVector3Box()
 val Model.restPoseBoundingBox: Box get() = RestPoseBounds[this] ?: boundingBox
 
 /**
- * The model's bounds on the first frame of its animations, all applied in order as
+ * The model's bounds at time 0 of its animations, all applied in order as
  * `ModelNode(autoAnimate = true)` does: the size to show or to compare with a room for a model
- * that plays. [restPoseBoundingBox] when it has no animation that moves a node, when that frame
- * cannot be read, or when the model has no size on it (one that grows in from a scale of 0).
+ * that plays. [restPoseBoundingBox] when no animation moves a node, when a skinned mesh's vertices
+ * cannot be read (Draco, meshopt or sparse data), or when the model has no size at time 0 (one that
+ * grows in from a scale of 0). Morph targets are not followed.
  *
  * ```kotlin
  * val halfExtent = modelInstance.model.startPoseBoundingBox.halfExtent // metres, before any scale

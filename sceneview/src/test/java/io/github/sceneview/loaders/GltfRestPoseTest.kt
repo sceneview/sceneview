@@ -54,11 +54,11 @@ class GltfRestPoseTest {
     }
 
     @Test
-    fun `a vertex with corrupt weights is left out`() {
-        // The head, 1.89 m up, has a negative weight, or weights that are only noise.
+    fun `weights are divided by their sum as gltfio does, whatever its sign`() {
         for (weight in listOf(-0.7f, 2.9e-42f)) {
-            assertBounds(floatArrayOf(-0.1f, 0f, 0f, 0.1f, 0f, 0f), rig(headWeight = weight).restPoseBounds())
+            assertBounds(floatArrayOf(-0.1f, 0f, 0f, 0.1f, 1.89f, 0f), rig(headWeight = weight).restPoseBounds())
         }
+        assertBounds(floatArrayOf(-0.1f, 0f, 0f, 0.1f, 0f, 0f), rig(headWeight = 0f).restPoseBounds())
     }
 
     @Test
@@ -119,28 +119,75 @@ class GltfRestPoseTest {
         val grows = diamond("""{"mesh": 0}""", "[0]", """{"target": {"node": 0, "path": "scale"}, "sampler": 3}""")
         assertNull(grows.startPoseBounds())
         assertNull(diamond("""{"mesh": 0}""").startPoseBounds())
+        // gltfio does not play a track of a single key.
+        val held = diamond("""{"mesh": 0}""", "[0]", """{"target": {"node": 0, "path": "translation"}, "sampler": 4}""")
+        assertNull(held.startPoseBounds())
         val morphs = diamond("""{"mesh": 0}""", "[0]", """{"target": {"node": 0, "path": "weights"}, "sampler": 3}""")
         assertNull(morphs.startPoseBounds())
     }
 
+    @Test
+    fun `a skin that cannot be read has no start pose rather than one too large`() {
+        val model = diamond(
+            """{"mesh": 0, "skin": 0}, {"scale": [4, 1, 1]}""", "[0, 1]",
+            """{"target": {"node": 1, "path": "rotation"}, "sampler": 0}""", sparse = true,
+        )
+        assertNull(model.startPoseBounds())
+        assertBounds(floatArrayOf(-4f, -1f, 0f, 4f, 1f, 0f), model.restPoseBounds())
+    }
+
+    @Test
+    fun `a turned part that cannot be read, or one too many, keeps the corners of its box`() {
+        val turned = """{"mesh": 0, "rotation": [0, 0, $SIN_22, $COS_22]}"""
+        assertNull(diamond(turned, sparse = true).restPoseBounds()) // gltfio's box is the same one.
+        val json = org.json.JSONObject(
+            """{"nodes": [$turned], "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
+                "accessors": [{"count": 4, "min": [-1, -1, 0], "max": [1, 1, 0]}]}""",
+        )
+        assertNull(GltfRestPose.bounds(json, { error("over the limit") }, turnedVertices = 3))
+    }
+
+    @Test
+    fun `a model with morph targets keeps gltfio's box, which holds them`() {
+        val turned = """{"mesh": 0, "rotation": [0, 0, $SIN_22, $COS_22]}"""
+        assertNull(diamond(turned, morph = true).restPoseBounds())
+    }
+
+    @Test
+    fun `a root outside the scenes counts, and a part scaled to 0 does not`() {
+        val parts = """{"mesh": 0, "rotation": [0, 0, $SIN_22, $COS_22]}, {"mesh": 0, "translation": [5, 0, 0]},
+            {"mesh": 0, "translation": [90, 0, 0], "scale": [0, 0, 0]}"""
+        assertBounds(floatArrayOf(-HALF, -1f, 0f, 6f, 1f, 0f), diamond(parts).restPoseBounds())
+    }
+
+    @Test
+    fun `normalized positions alone are measured in their units`() {
+        assertBounds(floatArrayOf(-1f, -1f, 0f, 1f, 1f, 0f), diamond("""{"mesh": 1}""").restPoseBounds())
+    }
+
     /**
      * A diamond of radius 1 in the XY plane, as floats (mesh 0) and as normalised shorts (mesh 1),
-     * placed by [nodes]. Each of [channels] is an animation of its own, on one of four samplers: a
-     * quarter turn about Z, a translation by 9, a cubic one that starts at (3, 3, 3), a scale of 0.
+     * placed by [nodes]. Each of [channels] is an animation of its own, on one of five samplers: a
+     * quarter turn about Z, a translation by 9, a cubic one that starts at (3, 3, 3), a scale of 0,
+     * and a translation of a single key. [sparse] makes the floats unreadable.
      */
-    private fun diamond(nodes: String, roots: String = "[0]", vararg channels: String): GltfLimits.Parsed {
+    private fun diamond(
+        nodes: String, roots: String = "[0]", vararg channels: String, sparse: Boolean = false,
+        morph: Boolean = false,
+    ): GltfLimits.Parsed {
         val bin = ByteBuffer.allocate(DIAMOND_SIZE).order(ByteOrder.LITTLE_ENDIAN).apply {
             floatArrayOf(-1f, 0f, 0f, 1f, 0f, 0f, 0f, -1f, 0f, 0f, 1f, 0f).forEach(::putFloat)
             shortArrayOf(-32767, 0, 0, 0, 32767, 0, 0, 0, 0, -32767, 0, 0, 0, 32767, 0, 0).forEach(::putShort)
-            floatArrayOf(0f).forEach(::putFloat)
-            floatArrayOf(0f, 0f, HALF, HALF).forEach(::putFloat)
-            floatArrayOf(9f, 9f, 9f, 3f, 3f, 3f, 9f, 9f, 9f).forEach(::putFloat)
-            floatArrayOf(0f, 0f, 0f).forEach(::putFloat)
+            floatArrayOf(0f, 1f).forEach(::putFloat)
+            floatArrayOf(0f, 0f, HALF, HALF, 0f, 0f, 0f, 1f).forEach(::putFloat)
+            floatArrayOf(9f, 9f, 9f, 3f, 3f, 3f, 9f, 9f, 9f, 0f, 0f, 0f, 1f, 1f, 1f, 0f, 0f, 0f).forEach(::putFloat)
+            floatArrayOf(0f, 0f, 0f, 1f, 1f, 1f).forEach(::putFloat)
             put(ByteArray(16)) // Joint 0 for the four corners…
             FloatArray(16) { if (it % 4 == 0) 1f else 0f }.forEach(::putFloat) // …at full weight.
         }.array()
         val samplers = """[{"input": 2, "output": 3}, {"input": 2, "output": 4},
-            {"input": 2, "output": 4, "interpolation": "CUBICSPLINE"}, {"input": 2, "output": 5}]"""
+            {"input": 2, "output": 4, "interpolation": "CUBICSPLINE"}, {"input": 2, "output": 5}, {"input": 8, "output": 4}]"""
+        val unreadable = if (sparse) """, "sparse": {"count": 1}""" else ""
         val animations = channels.joinToString { """{"samplers": $samplers, "channels": [$it]}""" }
         val json = """
             {
@@ -150,29 +197,30 @@ class GltfRestPoseTest {
               "skins": [{"joints": [1]}],
               ${if (channels.isEmpty()) "" else """"animations": [$animations],"""}
               "meshes": [
-                {"primitives": [{"attributes": {"POSITION": 0${if ("skin" in nodes) """, "JOINTS_0": 6, "WEIGHTS_0": 7""" else ""}}}]},
+                {"primitives": [{"attributes": {"POSITION": 0${if ("skin" in nodes) """, "JOINTS_0": 6, "WEIGHTS_0": 7""" else ""}}${if (morph) """, "targets": [{"POSITION": 0}]""" else ""}}]},
                 {"primitives": [{"attributes": {"POSITION": 1}}]}
               ],
               "accessors": [
-                {"bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3", "min": [-1, -1, 0], "max": [1, 1, 0]},
+                {"bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3", "min": [-1, -1, 0], "max": [1, 1, 0]$unreadable},
                 {"bufferView": 1, "componentType": 5122, "normalized": true, "count": 4, "type": "VEC3",
                  "min": [-32767, -32767, 0], "max": [32767, 32767, 0]},
-                {"bufferView": 2, "componentType": 5126, "count": 1, "type": "SCALAR", "min": [0], "max": [0]},
-                {"bufferView": 3, "componentType": 5126, "count": 1, "type": "VEC4"},
-                {"bufferView": 4, "componentType": 5126, "count": 3, "type": "VEC3"},
-                {"bufferView": 5, "componentType": 5126, "count": 1, "type": "VEC3"},
+                {"bufferView": 2, "componentType": 5126, "count": 2, "type": "SCALAR", "min": [0], "max": [1]},
+                {"bufferView": 3, "componentType": 5126, "count": 2, "type": "VEC4"},
+                {"bufferView": 4, "componentType": 5126, "count": 6, "type": "VEC3"},
+                {"bufferView": 5, "componentType": 5126, "count": 2, "type": "VEC3"},
                 {"bufferView": 6, "componentType": 5121, "count": 4, "type": "VEC4"},
-                {"bufferView": 7, "componentType": 5126, "count": 4, "type": "VEC4"}
+                {"bufferView": 7, "componentType": 5126, "count": 4, "type": "VEC4"},
+                {"bufferView": 2, "componentType": 5126, "count": 1, "type": "SCALAR", "min": [0], "max": [0]}
               ],
               "bufferViews": [
                 {"buffer": 0, "byteOffset": 0, "byteLength": 48},
                 {"buffer": 0, "byteOffset": 48, "byteLength": 32, "byteStride": 8},
-                {"buffer": 0, "byteOffset": 80, "byteLength": 4},
-                {"buffer": 0, "byteOffset": 84, "byteLength": 16},
-                {"buffer": 0, "byteOffset": 100, "byteLength": 36},
-                {"buffer": 0, "byteOffset": 136, "byteLength": 12},
-                {"buffer": 0, "byteOffset": 148, "byteLength": 16},
-                {"buffer": 0, "byteOffset": 164, "byteLength": 64}
+                {"buffer": 0, "byteOffset": 80, "byteLength": 8},
+                {"buffer": 0, "byteOffset": 88, "byteLength": 32},
+                {"buffer": 0, "byteOffset": 120, "byteLength": 72},
+                {"buffer": 0, "byteOffset": 192, "byteLength": 24},
+                {"buffer": 0, "byteOffset": 216, "byteLength": 16},
+                {"buffer": 0, "byteOffset": 232, "byteLength": 64}
               ],
               "buffers": [{"byteLength": $DIAMOND_SIZE}]
             }
@@ -267,7 +315,7 @@ class GltfRestPoseTest {
 
     private companion object {
         const val BIN_SIZE = 224
-        const val DIAMOND_SIZE = 228
+        const val DIAMOND_SIZE = 296
         const val HALF = 0.70710677f
         const val SIN_22 = 0.38268343f
         const val COS_22 = 0.9238795f
