@@ -37,7 +37,7 @@ import kotlin.math.hypot
  * the pinch and turns with the twist like the selection ring, while the fade keeps its width on
  * the floor. Never touchable, never casts nor receives.
  *
- * Off by default; opt in with [AutoPlacementState.showsContactShadow]. Not drawn for a wall placement: a framed
+ * On by default; opt out with [AutoPlacementState.showsContactShadow]. Not drawn for a wall placement: a framed
  * print or a TV hangs off the wall and does not press into it.
  */
 @Composable

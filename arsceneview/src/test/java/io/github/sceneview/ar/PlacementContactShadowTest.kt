@@ -62,8 +62,8 @@ class PlacementContactShadowTest {
     private val sofaHalfX = 87f * 0.0254f / 2f
     private val sofaHalfZ = 37f * 0.0254f / 2f
 
-    @Test fun `the shadow is off by default`() {
-        assertFalse(AutoPlacementState().showsContactShadow)
+    @Test fun `the shadow is on by default`() {
+        assertTrue(AutoPlacementState().showsContactShadow)
     }
 
     @Test fun `the pool is centred under the footprint`() {

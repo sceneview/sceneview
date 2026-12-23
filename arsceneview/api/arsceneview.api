@@ -786,6 +786,7 @@ public final class io/github/sceneview/ar/AutoPlacementState {
 	public final fun getGuide ()Lio/github/sceneview/ar/PlacementGuide;
 	public final fun getHasCameraFrame ()Z
 	public final fun getHasPlacement ()Z
+	public final fun getHidesWhenInside ()Z
 	public final fun getPhase ()Lio/github/sceneview/ar/PlacementPhase;
 	public final fun getPlacedAtMillis ()J
 	public final fun getPlacedSize ()Ldev/romainguy/kotlin/math/Float3;
@@ -802,6 +803,7 @@ public final class io/github/sceneview/ar/AutoPlacementState {
 	public final fun getWantsSurface ()Z
 	public final fun isAdjusting ()Z
 	public final fun isAtRealWorldSize ()Z
+	public final fun isCameraInside ()Z
 	public final fun isEstimated ()Z
 	public final fun isSelected ()Z
 	public final fun isSettled ()Z
@@ -821,6 +823,7 @@ public final class io/github/sceneview/ar/AutoPlacementState {
 	public final fun setAllowsScaling (Z)V
 	public final fun setAlwaysShowsDimensions (Z)V
 	public final fun setEstimatedFallbackMillis (Ljava/lang/Long;)V
+	public final fun setHidesWhenInside (Z)V
 	public final fun setScaleRange (Lkotlin/ranges/ClosedFloatingPointRange;)V
 	public final fun setShowsContactShadow (Z)V
 	public final fun setShowsPlaneGuide (Z)V

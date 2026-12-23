@@ -469,6 +469,7 @@ internal fun RoomDollhouseScreen(
                 AutoPlacementScene(
                     coaching = !LocalMotionSensorSilent.current,
                     assetReady = armed,
+                    groundShadows = true,
                     modifier = Modifier.fillMaxSize(),
                     state = state,
                     lifecycle = rememberHostLifecycle(),

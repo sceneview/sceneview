@@ -520,9 +520,9 @@ The model can ease onto a detected plane or a refined world anchor.
 Set `state.estimatedFallbackMillis = null` to wait for a detected surface.
 
 Drags stay inside detected polygons within 3 m by default. On a known floor, set
-`state.allowsOffPolygonFloorDrag = true` to slide past the edges up to 5 m away and
-`state.showsContactShadow = true` for a soft shadow beyond the edge. Estimated floors
-allow dragging up to 5 m regardless of the flag.
+`state.allowsOffPolygonFloorDrag = true` to slide past the edges up to 5 m away. Estimated
+floors allow dragging up to 5 m regardless of the flag. A soft contact shadow is on by default
+and follows the object past the edges.
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
@@ -2346,8 +2346,20 @@ knows the object stands on the floor, it can set `state.allowsOffPolygonFloorDra
 An eligible floor drag can then slide beyond the polygon at the object's height, up to 5 m
 away. The object must be on the lowest tracked upward-facing plane at least 1 m below
 the camera. Lost or subsumed planes cannot validate a move. A low table can look like
-the floor until ARCore tracks the actual floor. Set `state.showsContactShadow = true`
-for a soft shadow beyond the polygon, where the plane cannot catch a cast shadow.
+the floor until ARCore tracks the actual floor.
+
+The placed object is right without any setting:
+- A soft contact shadow under its footprint, never on walls. `state.showsContactShadow = false`
+  removes it. `groundShadows = true` adds the light-driven shadow, which stops at the edges of
+  the detected planes.
+- It hides while the phone is inside it: closer than 15 cm to its bounds (30% of its longest
+  side for a small object), until twice that distance. An object a person
+  fits in (a car, a room) never hides, nor does one being dragged. `state.hidesWhenInside = false`
+  turns this off; `state.isCameraInside` tells when the phone is there.
+- Both need the object's bounds: `AutoPlacementNode` without `size`, or content on your own
+  `AnchorNode`, gets neither. Pass `groundShadows = true` there.
+- `AutoPlacementNode` content that is still loading its model shows no shadow, ring or
+  dimensions. They start when the model appears.
 
 Automatic placement has no reticle. The marks appear during discovery and adjustment,
 then fade over about 0.4 s from placement or release. The white footprint ring appears
@@ -2415,7 +2427,7 @@ fun CloudPlacementScreen(resolvedAnchor: Anchor?, onFrame: (Frame) -> Unit) {
     engine: Engine = rememberEngine(),
     modelLoader: ModelLoader = rememberModelLoader(engine),
     materialLoader: MaterialLoader = rememberMaterialLoader(engine),
-    groundShadows: Boolean = true,
+    groundShadows: Boolean = false,          // true adds the light-driven shadow to the contact shadow
     coaching: Boolean = true,
     coachingContentPadding: PaddingValues = PaddingValues(0.dp),
     playbackDataset: File? = null,
@@ -2668,10 +2680,11 @@ For procedural geometry, `AutoPlacementNode(result, placement) { opacity -> … 
 that same gesture hierarchy. Supply content already sized (demo: 0.3 m longest dimension),
 with bottom at y=0 and back at z=0. Mark selectable children editable, but disable their
 individual position/rotation/scale editing so gestures reach the contact pivot. Apply
-`opacity` to transparent materials for the 300 ms placement/tracking fade.
+`opacity` to transparent materials for the 300 ms placement/tracking fade. It is also `0`
+while the phone is inside the object (`state.hidesWhenInside`).
 Pass its box, `AutoPlacementNode(result, state, size = Size(w, h, d)) { opacity -> … }`
-(meters, bottom at y=0, centered on X and Z), to get the same adjustment ring and optional
-contact shadow as `AutoPlacementModel` (#5209). Enable the latter with `state.showsContactShadow = true`.
+(meters, bottom at y=0, centered on X and Z), to get the same adjustment ring and contact
+shadow as `AutoPlacementModel` (#5209).
 
 ```kotlin
 @Composable fun ARSceneScope.AutoPlacementNode(   // a second overload has no `size`
@@ -3215,10 +3228,10 @@ Shadows require a shadow-casting directional light — `ARSceneView`'s default
 no fill — that is `PlaneNode`, which carries no shadow receiver); declare `PlaneNode` and
 `ShadowReceiverPlane` on the same plane if you want a visible overlay and grounded shadows.
 
-`AutoPlacementScene` also provides these receivers by default after placement, including
-during adjustment. The separate bounds-based pool is **off by default**. Set
-`state.showsContactShadow = true` for a soft shadow under floor or tabletop placements.
-It follows the model beyond the plane polygon and never appears on walls.
+`AutoPlacementScene` grounds the object with a soft contact shadow instead, **on by default**
+(`state.showsContactShadow`). It follows the model beyond the plane polygon and never appears
+on walls. Pass `groundShadows = true` to add these receivers after placement, including
+during adjustment.
 
 Platform matrix: **iOS** (end of life at 4.68.0) — ships (v4.20+, #894): entities placed synchronously in `onTapOnPlane`
 get `GroundingShadowComponent(castsShadow: true)` automatically (RealityKit renders the contact

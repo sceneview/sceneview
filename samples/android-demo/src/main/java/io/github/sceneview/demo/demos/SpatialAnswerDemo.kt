@@ -224,7 +224,7 @@ private fun SpatialViewport(spec: SpatialAnswerSpec, modifier: Modifier, ar: Boo
             PlacementScene(
                 modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = loader, materialLoader = materials,
                 planeFindingMode = Config.PlaneFindingMode.HORIZONTAL, instantPlacement = false,
-                groundShadows = false, reticleColor = colors.primary,
+                groundShadows = false,
                 onPlaced = { anchor ->
                     LaunchedEffect(anchor) { onEvent(SpatialAnswerEvent.Placed) }
                     // One answer at a time, including for assets whose instance has one scene parent.

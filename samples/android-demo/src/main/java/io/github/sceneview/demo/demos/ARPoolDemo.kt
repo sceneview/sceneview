@@ -392,6 +392,7 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
             assetReady = true,
             // This screen draws the coaching below, silent behind its cards.
             coaching = false,
+            groundShadows = true,
             state = state, engine = engine, modelLoader = modelLoader, materialLoader = materialLoader,
             modifier = Modifier.fillMaxSize(), cameraStream = stream, playbackDataset = playback,
             lifecycle = rememberHostLifecycle(),

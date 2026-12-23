@@ -454,9 +454,9 @@ even when \`state.isSettled\` is true. Set \`state.estimatedFallbackMillis = nul
 for a detected surface. Use \`surface = PlacementSurface.WALL\` for walls.
 
 Drags stay inside detected polygons within 3 m by default. On a known floor, set
-\`state.allowsOffPolygonFloorDrag = true\` to slide past the edge up to 5 m away and
-\`state.showsContactShadow = true\` for a soft shadow there. An estimated floor allows
-dragging up to 5 m with either setting.
+\`state.allowsOffPolygonFloorDrag = true\` to slide past the edge up to 5 m away. An
+estimated floor allows dragging up to 5 m with either setting. From SceneView 4.83.0 a soft
+contact shadow is on by default; on 4.81 and 4.82, set \`state.showsContactShadow = true\`.
 
 \`state.recenter()\` queues a move in front of the camera. Tracking loss cancels it silently.
 After two seconds or five failed attempts, the object stays put. If you call

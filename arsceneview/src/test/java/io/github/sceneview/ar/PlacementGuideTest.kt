@@ -110,8 +110,24 @@ class PlacementGuideTest {
     }
 
     @Test
-    fun `default placement uses light driven shadows without an artificial bounds pool`() {
-        assertFalse(AutoPlacementState().showsContactShadow)
+    fun `dimensions wait until the object is there to be measured`() {
+        for (phase in listOf(PlacementPhase.PLACED, PlacementPhase.ADJUSTING)) {
+            for (pending in listOf(true, false)) {
+                val g = PlacementGuidePolicy.guide(
+                    phase, selected = true, sincePlacedMs = 0, sinceReleaseMs = null,
+                    alwaysShowsDimensions = true, contentPending = pending,
+                )
+                assertEquals(!pending, g.dimensions)
+            }
+        }
+    }
+
+    @Test
+    fun `an object stands on its soft contact shadow, with no light-driven shadow to cut`() {
+        assertTrue(AutoPlacementState().showsContactShadow)
+        val source = java.io.File("src/main/java/io/github/sceneview/ar/AutoPlacementScene.kt").readText()
+        val defaults = Regex("""groundShadows: Boolean = (\w+)""").findAll(source).map { it.groupValues[1] }.toList()
+        assertEquals(List(5) { "false" }, defaults)
     }
 
     @Test
