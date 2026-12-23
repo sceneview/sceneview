@@ -2050,10 +2050,16 @@ private fun HomeLiveBadge(
     modifier: Modifier = Modifier,
 ) {
     val fps = if (DemoSettings.qaMode) 0 else (liveFps?.value ?: 0)
-    val label = if (fps >= MIN_LIVE_FPS_DISPLAY) {
-        stringResource(R.string.home_live_badge_fps, fps)
-    } else {
-        stringResource(R.string.home_live_badge_engine)
+    // Large text on a narrow window: the badge says less, then leaves, rather than cut a word.
+    var labelsCut by remember(LocalDensity.current.fontScale, LocalWindowInfo.current.containerSize) {
+        mutableIntStateOf(0)
+    }
+    val cutBefore = labelsCut
+    val label = when {
+        cutBefore > 1 -> return
+        cutBefore == 1 -> stringResource(R.string.home_live_badge_short)
+        fps >= MIN_LIVE_FPS_DISPLAY -> stringResource(R.string.home_live_badge_fps, fps)
+        else -> stringResource(R.string.home_live_badge_engine)
     }
     GlassPill(modifier = modifier.testTag("home-live-badge")) {
         Box(
@@ -2069,6 +2075,7 @@ private fun HomeLiveBadge(
             color = LocalStageChrome.current.onGlass,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (it.hasVisualOverflow || it.isLineEllipsized(0)) labelsCut = cutBefore + 1 },
         )
     }
 }

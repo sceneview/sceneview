@@ -99,7 +99,7 @@ The card ids above use hyphens; their `preview_*` drawable names use underscores
 
 | Images | Subject and capture handoff |
 |---|---|
-| `home_scene_poster_*` (light and dark, 1080×1740) | **updated — 2026-12-23**, `phoenix_bird.glb` hovering in light/dark studio cyclorama matching `HomeModelViewerState` default (`HOME_DEFAULT_MODEL`), 1080 × 1740 WebP q85 |
+| `home_scene_poster_*` (light and dark, 1080×1828) | **captured — 2026-12-23, emulator (1080×2400, 420 dpi)**, `phoenix_bird.glb`, APK of `88fcf42871a` with `qa_mode` + `qa_clean_home_frame`. Cropped to the whole `home-scene-viewport` (it starts under the status bar), so the first live frame lands on the poster. The 136 px under the status bar are the backdrop below them, mirrored: the capture has the clock there. WebP q85 |
 
 ## Image provenance and decisions
 

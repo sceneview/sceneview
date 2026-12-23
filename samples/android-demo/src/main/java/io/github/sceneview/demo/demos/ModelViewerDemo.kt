@@ -99,6 +99,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -3093,7 +3094,12 @@ private const val HOME_VIEWER_HORIZONTAL_FILL = 0.84f
 
 /** Compact editorial headline + tappable one-line Compose snippet floating cleanly above the Phoenix. */
 @Composable
-private fun HomeComposeLockup() {
+internal fun HomeComposeLockup() {
+    // Large text on a narrow window: the headline wraps, and the snippet, a preview of the code
+    // that the Code button opens, leaves rather than being cut.
+    var snippetCut by remember(LocalDensity.current.fontScale, LocalWindowInfo.current.containerSize) {
+        mutableStateOf(false)
+    }
     val openRecipe = LocalDemoOpenRecipe.current
     val snippetCd = stringResource(R.string.home_hero_compose_snippet_cd)
     Column(
@@ -3107,10 +3113,11 @@ private fun HomeComposeLockup() {
             text = stringResource(R.string.home_hero_headline),
             style = MaterialTheme.typography.titleLarge,
             color = LocalStageChrome.current.onGlass,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        GlassPill(
+        if (!snippetCut) GlassPill(
             modifier = Modifier
                 .clip(RoundedCornerShape(SceneViewTokens.Radius.full))
                 .then(
@@ -3134,6 +3141,7 @@ private fun HomeComposeLockup() {
                 color = LocalStageChrome.current.onGlass,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                onTextLayout = { if (it.hasVisualOverflow || it.isLineEllipsized(0)) snippetCut = true },
             )
         }
     }
