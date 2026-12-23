@@ -279,10 +279,8 @@ plugins {
 ```
 
 See the [AGP built-in Kotlin upgrade instructions](https://developer.android.com/build/releases/agp-9-0-0-release-notes#runtime-dependency-on-kotlin-gradle-plugin).
-The repository's consumer-floor CI uses the same versions with legacy Kotlin enabled
-(`android.builtInKotlin=false` and `android.newDsl=false` in gradle.properties, and
-`org.jetbrains.kotlin.android` applied). The built-in configuration above follows AGP's
-documented migration path; the CI matrix tests the legacy configuration.
+CI builds this configuration, and also the legacy one (`android.builtInKotlin=false` and
+`android.newDsl=false` in gradle.properties, and `org.jetbrains.kotlin.android` applied).
 For a new project, MCP `get_setup(type="3d")` or `get_setup(type="ar")` returns the full
 project including settings, build files, manifest and launcher from the Android starter.
 
@@ -10586,9 +10584,9 @@ await viewer.loadModel("/models/table.glb");  // replaces the chair
 viewer.dispose();                             // when the canvas leaves the page
 ```
 
-It exports `create`, `modelViewer`, `deviceTier`, `setWasmUrl` and `version`, with TypeScript declarations. The first
+It exports `create`, `modelViewer`, `deviceTier`, `setAssetsUrl` and `version`, with TypeScript declarations. The first
 argument is the canvas or its id. Vite, webpack 5 and Next.js emit `filament.wasm`; for another bundler, serve
-`node_modules/sceneview-web/viewer/filament.wasm` and call `setWasmUrl(url)` first.
+the `.wasm` and `.ktx` files of `node_modules/sceneview-web/viewer/` from one folder and call `setAssetsUrl("/folder/")` first.
 
 ### The main entry: `sceneview-web`
 

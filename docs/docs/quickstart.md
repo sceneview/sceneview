@@ -96,9 +96,9 @@ plugins {
 ```
 
 With built-in Kotlin, apply only the Android application and Compose compiler plugins
-in the app module. Do not apply `org.jetbrains.kotlin.android`. The consumer-floor CI
-tests the legacy configuration with both `android.builtInKotlin=false` and
-`android.newDsl=false` and the explicit Kotlin Android plugin applied.
+in the app module. Do not apply `org.jetbrains.kotlin.android`. CI builds this
+configuration, and also the legacy one: both `android.builtInKotlin=false` and
+`android.newDsl=false`, with the Kotlin Android plugin applied.
 
 For a complete project including settings, dependencies, launcher and manifest,
 call MCP `get_setup(type="3d")`, or `get_setup(type="ar")` for a 3D viewer with an

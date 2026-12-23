@@ -277,6 +277,14 @@ describe("web issues", () => {
 
   it.each([
     ["React Native view is a black screen", "black-screen"],
+    ["my chrome material looks black on Android", "material"],
+    ["the chrome material is black", "material"],
+    ["Compose Canvas drawn over SceneView is invisible", "model-not-showing"],
+    ["React Native TypeScript app shows a black screen", "black-screen"],
+    ["app crashes after npm install of the react-native-sceneview package on Android", "crash"],
+    ["SIGABRT in Filament when the web app sends a model to my phone", "crash"],
+    ["ARSceneView planes are not detected after opening from Chrome", "ar-not-working"],
+    ["SceneViewSwift crash on iOS when loading usdz exported from Safari", "crash"],
     ["my model is not showing", "model-not-showing"],
     ["app crashes on destroy", "crash"],
   ])("keeps %j out of it", (text, category) => {

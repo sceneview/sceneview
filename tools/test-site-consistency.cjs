@@ -202,7 +202,7 @@ test('pages agree on platform maturity, product names and what each link leads t
   }
   // Hero Web tab: the viewer the site itself runs, after its Filament.js, and the visible line is what Copy copies.
   const webTab = home.match(/id="hp-web"[\s\S]*?<\/div>/)[0];
-  assert.match(webTab, /<code[^>]*>[^<]*sceneview@v(?:\{\{SCENEVIEW_VERSION\}\}|\d+\.\d+\.\d+)\/website-static\/js\/filament\/filament\.js[^<]*sceneview@v(?:\{\{SCENEVIEW_VERSION\}\}|\d+\.\d+\.\d+)\/website-static\/js\/sceneview\.js/);
+  assert.match(webTab, /<code[^>]*>[^<]*https:\/\/sceneview\.dev\/js\/filament\/filament\.js[^<]*https:\/\/sceneview\.dev\/js\/sceneview\.js/);
   // Names a reader finds in the app, on Google Play and in the setup guide.
   assert.doesNotMatch(read('website-static/view.html'), /3D AR Model Viewer/);
   const privacy = read('website-static/privacy.html');

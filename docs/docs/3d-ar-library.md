@@ -22,7 +22,7 @@ apps, Philips Hue, Medal and IKEA.
 | Jetpack Compose, AR (ARCore) | `io.github.sceneview:arsceneview:{{ sceneview_version }}` | `AutoPlacementScene` for model placement, `ARSceneView { }` for custom AR |
 | Android Views / XML layouts | the same artifacts | a `ComposeView` hosting `SceneView { }` |
 | Kotlin / Compose Multiplatform | `io.github.sceneview:sceneview-compose:{{ sceneview_version }}` | `SceneViewer(model = …)` in `commonMain` (viewer, no AR) |
-| Web | two script tags, or the `sceneview-web` npm package | `SceneView.modelViewer("canvas-id", "model.glb")` |
+| Web | two script tags, or the `sceneview-web` npm package (from 4.83) | `SceneView.modelViewer("canvas-id", "model.glb")` |
 | Android TV (Compose for TV) | `io.github.sceneview:sceneview:{{ sceneview_version }}` | `SceneView { }` driven by the D-pad: [TV quickstart](quickstart-tv.md) |
 | SwiftUI — iOS, macOS, visionOS (end of life at 4.68.0) | Swift Package `https://github.com/sceneview/sceneview.git` | `SceneView { }`, `ARSceneView(…)` |
 | Flutter / React Native (end of life at 4.68.0) | `flutter_sceneview` / `@sceneview-sdk/react-native` | [Flutter](/docs/end-of-life/), [React Native](/docs/end-of-life/) |
@@ -153,8 +153,8 @@ See [End of life](end-of-life.md) for Apple, Flutter and React Native.
 
 ```html
 <canvas id="viewer" style="width: 100%; height: 480px"></canvas>
-<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v{{ sceneview_version }}/website-static/js/filament/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v{{ sceneview_version }}/website-static/js/sceneview.js"></script>
+<script src="https://sceneview.dev/js/filament/filament.js"></script>
+<script src="https://sceneview.dev/js/sceneview.js"></script>
 <script> SceneView.modelViewer("viewer", "model.glb", { studio: "light" }) </script>
 ```
 

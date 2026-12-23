@@ -90,8 +90,6 @@ VERSION="$VERSION" FILAMENT_VERSION="$FILAMENT_VERSION" OUT_DIR="$OUT_DIR" node 
       // esbuild moves the surrounding code into its dependency cache.
       "#filament.wasm": {
         webpack: "./filament-wasm-url.mjs",
-        // Turbopack takes `.wasm?url` for a WebAssembly module and fails the build.
-        "next-js": "./filament-wasm-url.mjs",
         default: "filament/filament.wasm?url",
       },
     },
@@ -100,7 +98,9 @@ VERSION="$VERSION" FILAMENT_VERSION="$FILAMENT_VERSION" OUT_DIR="$OUT_DIR" node 
       ".": { types: "./sceneview-web.d.ts", default: "./index.js" },
       "./viewer": { types: "./viewer/index.d.mts", default: "./viewer/index.mjs" },
       "./react": { types: "./viewer/react.d.mts", default: "./viewer/react.mjs" },
-      // Deep imports worked before this map existed.
+      // Deep imports worked before this map existed, with or without the extension.
+      "./index": "./index.js",
+      "./sceneview-web": "./sceneview-web.js",
       "./*": "./*",
     },
     // The same two entries for TypeScript projects that do not read `exports`.

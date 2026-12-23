@@ -28,9 +28,17 @@ on:
       - 'samples/recipes/ar-tap-to-place.md'
       - 'mcp/src/android-starter.ts'
       - 'mcp/src/platform-setup.ts'
+      - 'mcp/src/samples.ts'
+      - 'mcp/src/android-toolchain.ts'
+      - 'mcp/package.json'
+      - 'mcp/package-lock.json'
+      - 'mcp/scripts/generate-recipes.js'
       - 'mcp/scripts/generate-android-starter.js'
       - 'mcp/scripts/write-android-starter.js'
       - '.github/workflows/consumer-floor.yml'
+  # Published versions change without a PR here: Monday morning, on the current release.
+  schedule:
+    - cron: '17 5 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -177,20 +185,24 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - name: Write the project from the tool's answer
+        id: project
+        working-directory: mcp
+        run: |
+          npm ci
+          node scripts/write-android-starter.js ${{ matrix.type }} "$RUNNER_TEMP/starter"
+          gradle=$(sed -n 's/.*gradle-\([0-9.]*\)-bin.*/\1/p' "$RUNNER_TEMP/starter/gradle/wrapper/gradle-wrapper.properties")
+          [ -n "$gradle" ] || { echo "::error::No Gradle version in the answer."; exit 1; }
+          echo "gradle=$gradle" >> "$GITHUB_OUTPUT"
       - uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: 9.9.2
+          gradle-version: ${{ steps.project.outputs.gradle }}
           cache-read-only: true
       - name: Install the CI Maven mirror
         run: |
           mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
           cp .github/actions/setup-gradle/ci-maven-mirror.gradle \
             "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/sceneview-maven-mirror.gradle"
-      - name: Write the project from the tool's answer
-        working-directory: mcp
-        run: |
-          npm ci
-          node scripts/write-android-starter.js ${{ matrix.type }} "$RUNNER_TEMP/starter"
       - name: Build it
         run: |
           retry="$GITHUB_WORKSPACE/.github/scripts/retry-on-429.sh"

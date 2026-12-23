@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MODEL_CATALOG } from "./generated/model-catalog.js";
+import { clearModelSearchCache } from "./keyless-models.js";
 import { formatSearchResults, searchModels } from "./search-models.js";
 
 const recorded = JSON.parse(
@@ -24,7 +25,10 @@ const header = (data: number[], size?: number) =>
 const recordedGltf = (body: string) =>
   new Response(body, { headers: { "Content-Type": "model/gltf+json" } });
 
-beforeEach(() => vi.stubEnv("SKETCHFAB_API_KEY", undefined));
+beforeEach(() => {
+  vi.stubEnv("SKETCHFAB_API_KEY", undefined);
+  clearModelSearchCache();
+});
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -52,7 +56,8 @@ describe("keyless public catalogs", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch).toHaveBeenCalledWith(
       foxUrl,
-      expect.objectContaining({ headers: { Range: "bytes=0-19" } })
+      // workerd, which runs the hosted server, throws on `redirect: "error"`.
+      expect.objectContaining({ headers: { Range: "bytes=0-19" }, redirect: "manual" })
     );
     expect(formatSearchResults(result)).toContain("Direct model URL");
     expect(formatSearchResults(result)).toContain("162,852 bytes");
@@ -85,7 +90,7 @@ describe("keyless public catalogs", () => {
     expect(result).toMatchObject({
       ok: true,
       results: [
-        { source: "Icosa Gallery", fileUrl: icoRoot, author: "Yuning Ding", license: "CC BY 4.0" },
+        { source: "Icosa Gallery", fileUrl: icoRoot, author: "Yuning Ding", license: "CC BY 3.0" },
       ],
     });
     expect(formatSearchResults(result)).toContain(icoBin);
@@ -140,6 +145,46 @@ describe("keyless public catalogs", () => {
       ok: true,
       results: [],
     });
+  });
+
+  it("says the catalogs did not answer instead of finding nothing", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("offline");
+      })
+    );
+    const result = await searchModels({ query: "sofa", maxResults: 2 });
+    expect(result).toMatchObject({ ok: false, code: "network" });
+    expect(formatSearchResults(result)).toContain("did not answer");
+  });
+
+  it("looks for the thing asked, not for its adjectives, and asks the catalogs once", async () => {
+    const asked: string[] = [];
+    const fetch = vi.fn(async (url: string) => {
+      if (url.startsWith("https://api.icosa.gallery/")) {
+        asked.push(new URL(url).searchParams.get("keywords") ?? "");
+        return json({ assets: [] });
+      }
+      if (url.startsWith("https://api.polyhaven.com/")) return json({});
+      return new Response(null, { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetch);
+    // "Low Poly Night City" shares two of the three words, and is not a tree.
+    const result = await searchModels({ query: "low poly tree", maxResults: 2 });
+    expect(result).toMatchObject({ ok: true, results: [] });
+    expect(asked).toEqual(["low poly tree", "tree"]);
+    expect(fetch.mock.calls.some(([url]) => url.includes("NightCity"))).toBe(false);
+  });
+
+  it("answers a repeated search without another request", async () => {
+    const fetch = vi.fn(async () => header(recorded.foxHeader));
+    vi.stubGlobal("fetch", fetch);
+    const first = await searchModels({ query: "fox", maxResults: 1 });
+    expect(await searchModels({ query: "Fox", maxResults: 1 })).toMatchObject({
+      results: (first as { results: unknown[] }).results,
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it("catalog entries are files in the two hosted prefixes with known metadata", () => {

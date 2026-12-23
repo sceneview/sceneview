@@ -1,3 +1,0 @@
-<!-- category: Added -->
-- **Web:** `sceneview-web/react` and `sceneview-web/viewer`. The viewer of sceneview.dev is now in the npm package: `<ModelViewer src alt studio />` for React and Next.js, and an ES module for any other framework. It recolors a part from a color picker, plays animations by name, is sharp on high-density screens and releases its WebGL context. The main entry of the package does not change.
-- **`sceneview.js`:** `setMaterial()` takes `'#RRGGBB'`; `getAnimationNames()`, `pauseAnimation()` and `resumeAnimation()`; `playAnimation()` takes a name; `create({ fallback: false })` for pages that show their own error.

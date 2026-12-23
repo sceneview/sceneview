@@ -175,7 +175,17 @@ export async function searchModels(options: SearchModelsOptions): Promise<Search
   const apiKey = process.env.SKETCHFAB_API_KEY?.trim();
   if (!apiKey) {
     const query = options.query.trim();
-    const results = await searchKeyless(query, count);
+    let results: ModelResult[];
+    try {
+      results = await searchKeyless(query, count);
+    } catch {
+      return {
+        ok: false,
+        code: "network",
+        message:
+          "The model catalogs (sceneview.dev, Icosa Gallery, Poly Haven) did not answer. Check the network connection and try again.",
+      };
+    }
     return { ok: true, query, results, totalReturned: results.length, keyless: true };
   }
   const downloadable = options.downloadable !== false; // default: true

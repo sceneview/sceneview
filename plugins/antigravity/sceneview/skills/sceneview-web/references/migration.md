@@ -52,5 +52,5 @@ line by line, and do not write Kotlin.
 1. **`Filament is not defined`** — the Filament script is missing, or comes second.
 2. **A black or empty rectangle** — the canvas has no CSS size, or the promise rejected and nothing reads the error.
 3. **`viewer.setX is not a function`** on the result of `modelViewer` — it is a promise: `await` it.
-4. **`Package subpath './react' is not defined`** — `sceneview-web` is older than 4.83.
+4. **`Cannot find module 'sceneview-web/react'`** — `sceneview-web` is older than 4.83.
 5. **The color does not change** — the material name is wrong: the console lists the ones the model has.

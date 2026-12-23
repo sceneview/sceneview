@@ -37,11 +37,11 @@
    * Where the bundled KTX environments live. On a site that hosts this file itself they are
    * at the root ('/environments/…'). A page that loads it from another origin (a CDN, or
    * sceneview.dev) has no such folder: there they are next to the script, in
-   * '../environments/' both in the repository and on sceneview.dev. The npm package has no
-   * script URL, so it sets SCENEVIEW_ASSET_BASE; a page can set it too, to serve its own copy.
+   * '../environments/' both in the repository and on sceneview.dev. A page can
+   * set SCENEVIEW_ASSET_BASE to serve its own copy. The npm package carries the files.
    */
   var _assetBase = (function() {
-    if (typeof global.SCENEVIEW_ASSET_BASE === 'string') return global.SCENEVIEW_ASSET_BASE;
+    if (typeof global.SCENEVIEW_ASSET_BASE === 'string') return global.SCENEVIEW_ASSET_BASE.replace(/\/?$/, '/');
     try {
       var src = document.currentScript && document.currentScript.src;
       if (src && new URL(src).origin !== location.origin) return new URL('../', src).href;
@@ -1764,6 +1764,48 @@
   var _WEAK_GPU = /Mali-(?:[2-4]\d\d|T\d+|G3\d|G5[01])\b|Adreno \(TM\) [1-5]\d\d\b|PowerVR|SwiftShader|llvmpipe|softpipe|Software|Microsoft Basic/i;
   /** Desktop and flagship GPUs: what lets a phone with 8 GB reach the high tier. */
   var _STRONG_GPU = /NVIDIA|GeForce|Quadro|Radeon|Apple M\d|Intel.*(?:Iris|Arc)|Adreno \(TM\) (?:7[3-9]\d|[89]\d\d)|Mali-G(?:7[6-9]|7\d\d|9\d\d)|Immortalis|Xclipse/i;
+
+  /**
+   * GPUs that draw nothing at all for a glTF transmission material, with no error: seen on
+   * an Adreno 618 in Chrome, where the same mesh shows once it is alpha-blended (#5151).
+   */
+  var _NO_TRANSMISSION_GPU = /Adreno \(TM\) [1-6]\d\d\b/i;
+  var _transmissionBroken = null;
+
+  /**
+   * The bytes of a glTF whose glass is alpha-blended instead of transmissive: no refraction,
+   * but visible. The darker the glass, the more opaque, as light through it would be: clear
+   * glass is 25% opaque and a black lens stays black. The same bytes without transmission.
+   */
+  function _blendGlass(bytes) {
+    var parts = _glbParts(bytes);
+    var text = parts ? parts.text : (bytes.length < 64e6 ? new TextDecoder().decode(bytes) : '');
+    if (text.indexOf('KHR_materials_transmission') < 0) return bytes;
+    var json = JSON.parse(text), dropped = ['KHR_materials_transmission', 'KHR_materials_volume', 'KHR_materials_dispersion'];
+    (json.materials || []).forEach(function(m) {
+      var glass = m.extensions && m.extensions.KHR_materials_transmission;
+      if (!glass) return;
+      // Amber or colored resin is tinted by its depth, not by its surface.
+      var tint = (m.extensions.KHR_materials_volume || {}).attenuationColor || [1, 1, 1];
+      dropped.forEach(function(x) { delete m.extensions[x]; });
+      var amount = glass.transmissionFactor || 0;
+      if (!amount) return;
+      var pbr = m.pbrMetallicRoughness = m.pbrMetallicRoughness || {};
+      // A texture gives the place or the color of the glass: more opaque, so that it shows.
+      if (glass.transmissionTexture || pbr.baseColorTexture) amount /= 2;
+      var c = (pbr.baseColorFactor || [1, 1, 1, 1]).slice();
+      for (var i = 0; i < 3; i++) c[i] *= tint[i];
+      c[3] *= 1 - 0.75 * amount * (c[0] + c[1] + c[2]) / 3;
+      pbr.baseColorFactor = c;
+      if (m.alphaMode !== 'MASK') m.alphaMode = 'BLEND';
+    });
+    ['extensionsUsed', 'extensionsRequired'].forEach(function(key) {
+      if (!Array.isArray(json[key])) return;
+      json[key] = json[key].filter(function(x) { return dropped.indexOf(x) < 0; });
+      if (!json[key].length) delete json[key];
+    });
+    return parts ? _buildGlb(json, parts.bin) : new TextEncoder().encode(JSON.stringify(json));
+  }
 
   /** The WebGL renderer string and texture limit, from `gl` or a throwaway context. */
   function _gpuInfo(gl) {
@@ -4398,6 +4440,7 @@
         } catch (e) { /* no renderables yet */ }
       }
       this._materialCache = index;
+      this._unknownMaterials = null;
       this._materialCacheAsset = asset;
       return index;
     }
@@ -5164,6 +5207,10 @@
      * @private
      */
     _createAsset(data, onLoaded) {
+      if (_transmissionBroken === null) _transmissionBroken = _NO_TRANSMISSION_GPU.test(_gpuInfo().renderer);
+      if (_transmissionBroken) {
+        try { data = _blendGlass(data); } catch (e) { console.warn('SceneView: glass not converted', e); }
+      }
       var asset = this._loader.createAsset(data);
       if (!asset) return null;
       this._assets.add(asset);

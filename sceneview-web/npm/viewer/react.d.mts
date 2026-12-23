@@ -13,7 +13,7 @@ export interface ModelViewerProps
   autoRotate?: boolean;
   /** Stage the model in a lit photo studio. */
   studio?: boolean | "light" | "dark" | StudioOptions;
-  /** `"#RRGGBB"`, or `[r, g, b, a]` as displayed. */
+  /** `"#RRGGBB"`, `"#RGB"`, or `[r, g, b, a]` as displayed. */
   background?: string | Rgb | Rgba;
   /** Where the front of the model faces, in degrees from +Z. */
   frontYaw?: number;

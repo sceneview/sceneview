@@ -19,7 +19,30 @@ const MAX_RESOURCES = 24;
 // A single search is bounded across catalogs, including failed probes.
 const SEARCH_TIMEOUT_MS = 15_000;
 const MAX_REQUESTS = 45;
+// The hosted server is anonymous: a repeated search must not reach the catalogs again.
+const CACHE_MS = 10 * 60 * 1000;
+const MAX_CACHED = 200;
+const cache = new Map<string, { until: number; value: unknown }>();
+
+function cached<T>(key: string): T | undefined {
+  const hit = cache.get(key);
+  if (hit && hit.until > Date.now()) return hit.value as T;
+  cache.delete(key);
+}
+
+function remember<T>(key: string, value: T): T {
+  if (cache.size >= MAX_CACHED) cache.delete(cache.keys().next().value ?? "");
+  cache.set(key, { until: Date.now() + CACHE_MS, value });
+  return value;
+}
+
+export function clearModelSearchCache(): void {
+  cache.clear();
+}
+
 interface SearchBudget {
+  /** Whether any catalog answered: without one, "no result" would be a lie. */
+  reached: boolean;
   deadline: number;
   remaining: number;
 }
@@ -54,9 +77,11 @@ async function request(budget: SearchBudget, url: string, range?: string): Promi
   budget.remaining -= 1;
   const response = await fetch(url, {
     headers: range ? { Range: range } : { Accept: "application/json" },
-    redirect: "error",
+    // A redirect is a refusal, not a page to follow. workerd rejects `redirect: "error"`.
+    redirect: "manual",
     signal: AbortSignal.timeout(Math.min(TIMEOUT_MS, timeLeft)),
   });
+  budget.reached = true;
   if (!response.ok) {
     await response.body?.cancel();
     throw new Error(`HTTP ${response.status}`);
@@ -113,8 +138,20 @@ function score(query: string, text: string): number {
     .map(singular);
   const haystack = tokens(text).map(singular);
   return words.filter((word) =>
-    haystack.some((term) => term === word || (word.length >= 4 && term.endsWith(word)))
+    // "armchair" is a chair; "portable" is not a table.
+    haystack.some(
+      (term) => term === word || (word.length >= 4 && word !== "table" && term.endsWith(word))
+    )
   ).length;
+}
+
+/** What the query is about: "car" in "red sports car", "chair" in "chair with wheels". */
+function subject(query: string): string {
+  const words = query
+    .split(/\s+(?:with|in|on|for|of|from|and)\s+/i)[0]
+    .replace(/\b(?:3d|models?)\b/gi, " ")
+    .match(/[a-z0-9]+/gi);
+  return words?.at(-1) ?? query;
 }
 
 interface GltfDocument {
@@ -213,7 +250,7 @@ async function verify(
           resources
         )
           .map(([path, target]) => `    ${kotlinString(path)} to ${kotlinString(target)}`)
-          .join(",\n")}\n).getValue(path) })`
+          .join(",\n")}\n)[path] ?: path })`
       : `rememberModelInstance(modelLoader, ${kotlinString(url)})`;
     return {
       uid: candidate.id,
@@ -245,18 +282,26 @@ interface IcosaAsset {
   displayName?: string;
   authorName?: string;
   license?: string;
+  licenseVersion?: string;
   formats?: IcosaFormat[];
 }
 
-const ICOSA_LICENSES: Record<string, string> = {
-  CREATIVE_COMMONS_BY: "CC BY 4.0",
-  CREATIVE_COMMONS_0: "CC0",
-  CREATIVE_COMMONS_BY_SA: "CC BY-SA 4.0",
-  CREATIVE_COMMONS_BY_ND: "CC BY-ND 4.0",
-  CREATIVE_COMMONS_BY_NC: "CC BY-NC 4.0",
-  CREATIVE_COMMONS_BY_NC_SA: "CC BY-NC-SA 4.0",
-  CREATIVE_COMMONS_BY_NC_ND: "CC BY-NC-ND 4.0",
-};
+/** "CC BY 3.0" from Icosa's license and version, or nothing when either is unknown. */
+function icosaLicense(asset: IcosaAsset): string | undefined {
+  if (asset.license === "CREATIVE_COMMONS_0") return "CC0";
+  const terms = /^CREATIVE_COMMONS_(BY(?:_NC)?(?:_SA|_ND)?)$/.exec(asset.license ?? "")?.[1];
+  const version = /^\d\.\d$/.exec(asset.licenseVersion ?? "")?.[0];
+  return terms && version ? `CC ${terms.replaceAll("_", "-")} ${version}` : undefined;
+}
+
+/** A name typed by a stranger, on one line and short: it ends up in an assistant's context. */
+function plain(text: string): string {
+  return text
+    .replace(/[\p{Cc}\p{Cf}`[\]<>]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 100);
+}
 
 async function icosa(budget: SearchBudget, query: string, count: number): Promise<Candidate[][]> {
   const params = new URLSearchParams({
@@ -268,9 +313,14 @@ async function icosa(budget: SearchBudget, query: string, count: number): Promis
     budget,
     `https://api.icosa.gallery/v1/assets?${params}`
   );
-  return (result.assets ?? []).slice(0, count * 2).flatMap((asset) => {
-    const { assetId, displayName, authorName, formats, license } = asset;
-    const label = ICOSA_LICENSES[license ?? ""];
+  // Icosa also matches inside words: "Dog" goes before "X-wing dogfight".
+  const named = (asset: IcosaAsset) => score(query, asset.displayName ?? "");
+  const assets = [...(result.assets ?? [])].sort((a, b) => named(b) - named(a));
+  return assets.slice(0, count * 2).flatMap((asset) => {
+    const { assetId, formats } = asset;
+    const displayName = plain(asset.displayName ?? "");
+    const authorName = plain(asset.authorName ?? "");
+    const label = icosaLicense(asset);
     if (!assetId || !displayName || !authorName || !label) return [];
     const candidates = (formats ?? [])
       .filter(
@@ -312,10 +362,10 @@ async function polyHaven(
   query: string,
   count: number
 ): Promise<Candidate[][]> {
-  const index = await json<Record<string, PolyAsset>>(
-    budget,
-    "https://api.polyhaven.com/assets?t=models"
-  );
+  const url = "https://api.polyhaven.com/assets?t=models";
+  const index =
+    cached<Record<string, PolyAsset>>(url) ??
+    remember(url, await json<Record<string, PolyAsset>>(budget, url));
   const ranked = Object.entries(index)
     .map(([id, asset]) => ({
       id,
@@ -324,8 +374,12 @@ async function polyHaven(
         query,
         [id, asset.name, ...(asset.tags ?? []), ...(asset.categories ?? [])].join(" ")
       ),
+      about: score(
+        subject(query),
+        [id, asset.name, ...(asset.tags ?? []), ...(asset.categories ?? [])].join(" ")
+      ),
     }))
-    .filter((item) => item.rank > 0 && Object.keys(item.asset.authors ?? {}).length)
+    .filter((item) => item.about > 0 && Object.keys(item.asset.authors ?? {}).length)
     .sort((a, b) => b.rank - a.rank)
     .slice(0, Math.min(count * 2, 8));
   const candidates = await Promise.all(
@@ -392,14 +446,34 @@ async function collect(
   return results.slice(0, count);
 }
 
+/** The verified models for a query. Throws when no catalog answers at all. */
 export async function searchKeyless(query: string, count: number): Promise<ModelResult[]> {
-  const budget = { deadline: Date.now() + SEARCH_TIMEOUT_MS, remaining: MAX_REQUESTS };
+  const key = `${count} ${query.toLowerCase()}`;
+  const hit = cached<ModelResult[]>(key);
+  if (hit) return hit;
+  const budget: SearchBudget = {
+    deadline: Date.now() + SEARCH_TIMEOUT_MS,
+    remaining: MAX_REQUESTS,
+    reached: false,
+  };
+  const results = await searchCatalogs(budget, query, count);
+  if (!results.length && !budget.reached) throw new Error("No model catalog answered");
+  return results.length ? remember(key, results) : results;
+}
+
+async function searchCatalogs(
+  budget: SearchBudget,
+  query: string,
+  count: number
+): Promise<ModelResult[]> {
   const ranked = MODEL_CATALOG.map((entry) => ({
     ...entry,
     rank: score(query, [entry.name, entry.id, ...entry.tags].join(" ")),
+    about: score(subject(query), [entry.name, entry.id, ...entry.tags].join(" ")),
     source: "SceneView",
   }))
-    .filter((entry) => entry.rank > 0)
+    // A model that only shares an adjective, a skyline for "low poly tree", is not a result.
+    .filter((entry) => entry.about > 0)
     .sort((a, b) => b.rank - a.rank);
   // Group alternate served filenames for the same catalog model.
   const groups = new Map<string, Candidate[]>();
@@ -413,7 +487,11 @@ export async function searchKeyless(query: string, count: number): Promise<Model
 
   // If a remote source is unavailable, the other sources still contribute.
   const remaining = count - own.length;
-  const ico = await icosa(budget, query, remaining).catch(() => []);
+  let ico = await icosa(budget, query, remaining).catch(() => []);
+  // Icosa matches every word: "sci-fi spaceship" finds nothing, "spaceship" does.
+  if (!ico.length && subject(query) !== query) {
+    ico = await icosa(budget, subject(query), remaining).catch(() => []);
+  }
   const fromIcosa = await collect(budget, ico, remaining);
   const polyCount = remaining - fromIcosa.length;
   if (polyCount === 0) return [...own, ...fromIcosa];

@@ -110,7 +110,7 @@ const viewer = await modelViewer(document.querySelector("canvas"), "/models/chai
 viewer.dispose(); // when the canvas leaves the page
 \`\`\`
 
-Vite, webpack 5 and Next.js emit \`filament.wasm\`. For another bundler, serve \`node_modules/sceneview-web/viewer/filament.wasm\` and call \`setWasmUrl(url)\` first.
+Vite, webpack 5 and Next.js emit \`filament.wasm\` and the lighting. For another bundler, serve the \`.wasm\` and \`.ktx\` files of \`node_modules/sceneview-web/viewer/\` from one folder and call \`setAssetsUrl("/folder/")\` first.
 
 ### 4. What the viewer does
 

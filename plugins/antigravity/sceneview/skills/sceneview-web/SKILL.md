@@ -78,8 +78,9 @@ const viewer = await modelViewer(document.querySelector('canvas'), '/models/chai
 viewer.dispose();
 ```
 
-Vite, webpack 5 and Next.js emit `filament.wasm`. For another bundler, serve
-`node_modules/sceneview-web/viewer/filament.wasm` and call `setWasmUrl(url)` first.
+Vite, webpack 5 and Next.js emit `filament.wasm` and the lighting. For another bundler,
+serve the `.wasm` and `.ktx` files of `node_modules/sceneview-web/viewer/` from one folder and call
+`setAssetsUrl("/folder/")` first.
 
 ## Change the scene
 
@@ -115,7 +116,7 @@ viewer.setStudio('dark');                                    // or 'light', or f
 7. **The studio hides the background color.** With `studio` on, `setBackgroundColor` waits
    for `setStudio(false)`.
 8. **Environments are KTX1 files** made by Filament's `cmgen`, not `.hdr`. Without one, the
-   viewer lights the model with a neutral environment from sceneview.dev.
+   viewer lights the model with a neutral one.
 
 ## Resources
 

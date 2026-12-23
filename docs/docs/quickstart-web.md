@@ -18,8 +18,8 @@ and touch on your target browsers before adopting it.
 ```html
 <canvas id="viewer" style="display:block;width:100%;height:480px" aria-label="Toy car in 3D"></canvas>
 <p id="viewer-status" role="status">Loading model…</p>
-<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v{{ sceneview_version }}/website-static/js/filament/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v{{ sceneview_version }}/website-static/js/sceneview.js"></script>
+<script src="https://sceneview.dev/js/filament/filament.js"></script>
+<script src="https://sceneview.dev/js/sceneview.js"></script>
 <script>
   const status = document.getElementById("viewer-status");
   SceneView.modelViewer("viewer", "https://sceneview.dev/models/platforms/ToyCar.glb", { studio: "light" })
@@ -81,13 +81,15 @@ viewer.dispose();
 ```
 
 Pass the canvas or its id; it needs a CSS size. Vite, webpack 5 and Next.js emit
-`filament.wasm` by themselves. For another bundler, copy
-`node_modules/sceneview-web/viewer/filament.wasm` to your public files and call
-`setWasmUrl("/filament.wasm")` first.
+`filament.wasm` and the lighting by themselves. For another bundler, copy the `.wasm` and `.ktx`
+files of `node_modules/sceneview-web/viewer/` to a public folder and call
+`setAssetsUrl("/sceneview/")` first.
 
 ## What the viewer does
 
-The same viewer is behind the script tags, the module and the React `ref`.
+The same viewer is behind the script tags, the module and the React `ref`. The scripts follow the
+site; from 4.83 you can pin them on jsDelivr, with
+`https://cdn.jsdelivr.net/gh/sceneview/sceneview@v<version>/website-static/js/` as the folder.
 
 | Call | Purpose |
 |---|---|

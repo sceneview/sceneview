@@ -61,15 +61,11 @@ pixel ratio. Everything is typed: see
 
 ### Bundlers
 
-Vite, webpack 5 and Next.js emit `filament.wasm` (4.8 MB, about 2 MB compressed) as a file of your
-build. Another bundler may not: copy `node_modules/sceneview-web/viewer/filament.wasm` to your
-public files and call `setWasmUrl("/filament.wasm")` before the first viewer. Serve `.wasm` as
-`application/wasm`.
-
-The default lighting is fetched from sceneview.dev. To serve it yourself, copy
-[the environments](https://github.com/sceneview/sceneview/tree/main/website-static/environments)
-and set `globalThis.SCENEVIEW_ASSET_BASE = "/3d/"`, the folder that holds `environments/`, before
-`sceneview-web/viewer` is imported; or pass `iblUrl`.
+Vite, webpack 5 and Next.js emit `filament.wasm` (4.8 MB, about 2 MB compressed) and the lighting
+(three `.ktx` files, fetched only when used, at most 0.4 MB compressed each) as files of your build.
+Nothing is fetched from another site. Another bundler, or Vite 7 and older in a monorepo, may not find
+them: copy the `.wasm` and `.ktx` files of `node_modules/sceneview-web/viewer/` to a public folder and
+call `setAssetsUrl("/sceneview/")` before the first viewer. Serve `.wasm` as `application/wasm`.
 
 ### No bundler
 
@@ -83,7 +79,8 @@ This package has no AR and no VR. For "view in your space" from a page, use
 ## The main entry: splats, 3MF, picking
 
 `import … from "sceneview-web"` is another viewer, with its own API and its own Filament.js. Use it
-for what `sceneview-web/viewer` does not have: Gaussian splats, 3MF files and picking.
+for what `sceneview-web/viewer` does not have: Gaussian splats, 3MF files and picking. Vite and
+webpack 5 build it; Turbopack, the default of Next.js, does not.
 
 ```js
 import { createViewer } from "sceneview-web";

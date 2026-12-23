@@ -1,7 +1,7 @@
 # SceneView for Web cheat sheet
 
 The viewer behind `sceneview.js` (global `SceneView`), `sceneview-web/viewer` and the `ref` of
-`sceneview-web/react`. Its
+`sceneview-web/react` (both from 4.83). Its
 [declarations](https://github.com/sceneview/sceneview/blob/main/sceneview-web/npm/viewer/index.d.mts)
 are the reference, and the "SceneView Web" section of
 [`llms.txt`](https://github.com/sceneview/sceneview/blob/main/llms.txt) explains it. The main

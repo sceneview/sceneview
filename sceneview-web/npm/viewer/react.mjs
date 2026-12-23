@@ -5,10 +5,10 @@ import { createElement, forwardRef, useEffect, useImperativeHandle, useRef, useS
 // What create() reads once. A change of any of these rebuilds the viewer.
 const CREATE_OPTIONS = ["transparent", "renderMode", "fov", "iblUrl", "iblIntensity", "lightIntensity"];
 
-/** "#RRGGBB" or [r, g, b, a?] (0-1, as displayed) to [r, g, b, a]. */
+/** "#RRGGBB", "#RGB" or [r, g, b, a?] (0-1, as displayed) to [r, g, b, a]. */
 function toColor(value) {
   if (Array.isArray(value)) return [value[0], value[1], value[2], value[3] ?? 1];
-  const hex = /^#([0-9a-f]{6})$/i.exec(value);
+  const hex = /^#([0-9a-f]{6})$/i.exec(String(value).replace(/^#(.)(.)(.)$/, "#$1$1$2$2$3$3"));
   if (!hex) throw new TypeError(`sceneview-web/react: background takes "#RRGGBB" or [r, g, b, a], not ${JSON.stringify(value)}`);
   const bits = parseInt(hex[1], 16);
   return [(bits >> 16) / 255, ((bits >> 8) & 255) / 255, (bits & 255) / 255, 1];
@@ -25,6 +25,9 @@ export const ModelViewer = forwardRef(function ModelViewer(props, ref) {
 
   const host = useRef(null);
   const canvasRef = useRef(null);
+  const stagedStudio = useRef(null);
+  const studioKey = JSON.stringify(studio ?? null);
+  const backgroundKey = JSON.stringify(background ?? null);
   const [viewer, setViewer] = useState(null);
   const [state, setState] = useState({ status: "loading", error: null });
   // The latest callbacks, so that passing a new function does not reload the model.
@@ -50,7 +53,10 @@ export const ModelViewer = forwardRef(function ModelViewer(props, ref) {
     host.current.append(canvas);
     setState({ status: "loading", error: null });
     const options = Object.fromEntries(Object.entries(createOptions).filter(([, value]) => value !== undefined));
-    if (background !== undefined) options.backgroundColor = toColor(background);
+    try {
+      if (background != null) options.backgroundColor = toColor(background);
+    } catch { /* the background effect reports it */ }
+    stagedStudio.current = studioKey;
     import("./index.mjs")
       .then(({ create }) => (disposed ? null : create(canvas, { ...options, studio, autoRotate, fallback: false })))
       .then((created) => {
@@ -65,22 +71,25 @@ export const ModelViewer = forwardRef(function ModelViewer(props, ref) {
       setViewer(null);
       canvas.remove();
     };
-  }, CREATE_OPTIONS.map((name) => createOptions[name]));
+    // Without a background the viewer has its own, which only create() sets.
+  }, [...CREATE_OPTIONS.map((name) => createOptions[name]), background == null]);
 
   useEffect(() => { viewer?.setAutoRotate(autoRotate); }, [viewer, autoRotate]);
 
-  const studioKey = JSON.stringify(studio ?? null);
-  const firstStudio = useRef(null);
   useEffect(() => {
-    if (!viewer) return;
-    // create() staged the first one.
-    if (firstStudio.current !== viewer) { firstStudio.current = viewer; return; }
+    // create() staged the studio of the first render; it may have changed while it ran.
+    if (!viewer || stagedStudio.current === studioKey) return;
+    stagedStudio.current = studioKey;
     viewer.setStudio(studio ?? false);
   }, [viewer, studioKey]);
 
-  const backgroundKey = JSON.stringify(background ?? null);
   useEffect(() => {
-    if (viewer && background !== undefined) viewer.setBackgroundColor(...toColor(background));
+    if (!viewer || background == null) return;
+    try {
+      viewer.setBackgroundColor(...toColor(background));
+    } catch (error) {
+      fail(error);
+    }
   }, [viewer, backgroundKey]);
 
   useEffect(() => {

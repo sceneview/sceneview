@@ -166,3 +166,38 @@ test('the self-contained board uses six lit spheres sharing one valid GLB buffer
     assert.equal(m.pbrMetallicRoughness.roughnessFactor, 0.45);
   }
 });
+
+test('glass is alpha-blended on the GPUs that draw nothing for it (#5151)', () => {
+  const viewer = { TextDecoder, TextEncoder };
+  runInNewContext(source.replace('global.SceneView = {',
+    'global.glass = {_blendGlass, _NO_TRANSMISSION_GPU, _glbParts, _buildGlb}; global.SceneView = {'), viewer);
+  const {_blendGlass, _NO_TRANSMISSION_GPU, _glbParts, _buildGlb} = viewer.glass;
+  assert.match('ANGLE (Qualcomm, Adreno (TM) 618, OpenGL ES 3.2)', _NO_TRANSMISSION_GPU);
+  assert.doesNotMatch('ANGLE (Qualcomm, Adreno (TM) 740, OpenGL ES 3.2)', _NO_TRANSMISSION_GPU);
+
+  const glass = (color, more = {}) => ({
+    pbrMetallicRoughness: color ? {baseColorFactor: color} : undefined,
+    extensions: {KHR_materials_transmission: {transmissionFactor: 1}, KHR_materials_ior: {ior: 1.5}, ...more},
+  });
+  const bin = new Uint8Array([1, 2, 3, 4]);
+  const convert = (json) => _glbParts(_blendGlass(_buildGlb(json, bin)));
+  const out = convert({
+    extensionsUsed: ['KHR_materials_transmission', 'KHR_materials_ior'],
+    extensionsRequired: ['KHR_materials_transmission'],
+    materials: [glass(), glass([0, 0, 0, 1]), glass(null, {KHR_materials_volume: {attenuationColor: [1, 0.5, 0]}}), {name: 'paint'}],
+  });
+  const json = JSON.parse(out.text);
+  const [clear, black, amber, paint] = json.materials;
+  assert.deepEqual([...out.bin], [...bin], 'the geometry is kept');
+  assert.deepEqual(json.extensionsUsed, ['KHR_materials_ior']);
+  assert.equal(json.extensionsRequired, undefined);
+  assert.equal(clear.alphaMode, 'BLEND');
+  assert.deepEqual(clear.extensions, {KHR_materials_ior: {ior: 1.5}});
+  assert.equal(clear.pbrMetallicRoughness.baseColorFactor[3], 0.25);
+  assert.equal(black.pbrMetallicRoughness.baseColorFactor[3], 1, 'a black lens stays black');
+  assert.deepEqual(amber.pbrMetallicRoughness.baseColorFactor.slice(0, 3), [1, 0.5, 0]);
+  assert.deepEqual(paint, {name: 'paint'});
+
+  const plain = _buildGlb({materials: [{name: 'paint'}]}, bin);
+  assert.equal(_blendGlass(plain), plain, 'a model without glass is not rewritten');
+});

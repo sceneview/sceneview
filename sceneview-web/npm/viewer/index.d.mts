@@ -38,7 +38,7 @@ export interface CreateOptions {
   autoRotate?: boolean;
   /** Vertical field of view in degrees. Default `45`. */
   fov?: number;
-  /** URL of a KTX1 environment (made by Filament's `cmgen`). By default a neutral one is fetched from sceneview.dev. */
+  /** URL of a KTX1 environment (made by Filament's `cmgen`). By default, a neutral one from the package. */
   iblUrl?: string;
   /** Default `40000`. */
   iblIntensity?: number;
@@ -328,11 +328,11 @@ export function create(canvas: HTMLCanvasElement | string, options?: CreateOptio
 export function modelViewer(canvas: HTMLCanvasElement | string, modelUrl: string, options?: CreateOptions): Promise<SceneView>;
 
 /**
- * Where `filament.wasm` is served, for a bundler that does not emit it (Vite, webpack 5 and
- * Next.js do; plain esbuild and Angular do not). Copy `node_modules/sceneview-web/viewer/filament.wasm`
- * to your public files and call this before the first {@link create}.
+ * The folder that serves `filament.wasm` and the `.ktx` lighting, for a bundler that does not
+ * emit them (Vite, webpack 5 and Next.js do; plain esbuild and Angular do not). Copy the `.wasm` and
+ * `.ktx` files of `node_modules/sceneview-web/viewer/` there and call this before the first {@link create}.
  */
-export function setWasmUrl(url: string): void;
+export function setAssetsUrl(folder: string): void;
 
 /** What the device can carry, before any viewer exists. */
 export function deviceTier(options?: { tier?: DeviceTier }): DeviceTierInfo;

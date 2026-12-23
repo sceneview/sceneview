@@ -53,6 +53,7 @@ test("the environments come from the site that serves the script", () => {
   assert.equal(url(page(`${cdn}js/sceneview.js`, "https://shop.example")), `${cdn}environments/neutral_ibl.ktx`);
   assert.ok(fs.existsSync(path.join(moduleDir, "../website-static/environments/neutral_ibl.ktx")));
   assert.equal(url({ SCENEVIEW_ASSET_BASE: "/3d/" }), "/3d/environments/neutral_ibl.ktx");
+  assert.equal(url({ SCENEVIEW_ASSET_BASE: "/3d" }), "/3d/environments/neutral_ibl.ktx");
   assert.equal(url({}), "/environments/neutral_ibl.ktx");
 });
 
@@ -148,12 +149,13 @@ import { createRoot } from "react-dom/client";
 import { ModelViewer } from "sceneview-web/react";
 const size = { width: 200, height: 200 };
 const viewers = (window.viewers = {});
+window.errors = [];
 const env = { iblUrl: "/none.ktx", autoRotate: false, transparent: true };
 function App() {
   const [state, set] = useState({ first: "/cube.glb?a", second: true });
   window.set = (next) => set((old) => ({ ...old, ...next }));
   return <>
-    <ModelViewer id="first" src={state.first} alt="Cube" style={size} {...env} loading="Loading" error={(e) => "Failed: " + e.message}
+    <ModelViewer id="first" src={state.first} alt="Cube" style={size} {...env} iblUrl={undefined} background={state.background} studio={state.studio} onError={(e) => window.errors.push(e.message)} loading="Loading" error={(e) => "Failed: " + e.message}
       ref={(v) => { viewers.first = v; }} />
     {state.second && <ModelViewer id="second" src="/cube.glb?b" style={size} {...env} ref={(v) => { viewers.second = v; }} />}
   </>;
@@ -193,7 +195,8 @@ test("the packed React component runs in Vite, dev and build", async (t) => {
   async function check(server) {
     try {
       const page = await browser.newPage({ deviceScaleFactor: 2 });
-      const problems = [], log = [];
+      const problems = [], log = [], requests = [];
+      page.on("request", (request) => { if (request.url().startsWith("http")) requests.push(request.url()); });
       page.on("pageerror", (error) => problems.push(error.message));
       page.on("console", (message) => log.push(message.text()));
       page.on("response", (response) => { if (!response.ok()) log.push(`${response.status()} ${response.url()}`); });
@@ -231,6 +234,18 @@ test("the packed React component runs in Vite, dev and build", async (t) => {
       await page.evaluate(() => window.viewers.first.setMaterial("Paint", { baseColor: "#ff0000" }));
       const [red, green, blue, alpha] = await center("first");
       assert.ok(alpha === 255 && red > 60 && red > 3 * green && red > 3 * blue, `red after setMaterial: ${[red, green, blue, alpha]}`);
+
+      // Bad input reaches onError: thrown in an effect, it would unmount the whole page.
+      await page.evaluate(() => window.set({ background: "tomato" }));
+      await page.waitForFunction(() => window.errors.some((message) => message.includes("tomato")));
+      await page.evaluate(() => window.set({ background: "#f80", studio: "dark" }));
+      await page.waitForFunction(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("studio_showroom_dark")));
+      await status("first", "ready");
+      // The lighting is in the package: an app asks nobody else for it.
+      const own = new URL(server.resolvedUrls.local[0]).origin;
+      assert.deepEqual(requests.filter((url) => !url.startsWith(own)), []);
+      assert.ok(requests.some((url) => url.includes("neutral_ibl")), "the default lighting is loaded");
+      assert.ok(!log.some((line) => line.includes("_ibl")), JSON.stringify(log));
 
       await page.evaluate(() => window.set({ first: "/missing/cube.glb" }));
       await status("first", "error");

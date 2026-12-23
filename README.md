@@ -197,8 +197,8 @@ For custom hit tests, anchors and session callbacks, use
 
 ```html
 <canvas id="viewer" style="display: block; width: 100%; height: 480px"></canvas>
-<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v4.82.1/website-static/js/filament/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v4.82.1/website-static/js/sceneview.js"></script>
+<script src="https://sceneview.dev/js/filament/filament.js"></script>
+<script src="https://sceneview.dev/js/sceneview.js"></script>
 <script> SceneView.modelViewer("viewer", "model.glb", { studio: "light" }) </script>
 ```
 

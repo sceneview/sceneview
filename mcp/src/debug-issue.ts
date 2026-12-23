@@ -453,7 +453,7 @@ Open the browser console first: the viewer logs what failed, and \`await SceneVi
 | \`the model has no material …\` | \`setMaterial\` takes a glTF material name. The warning lists the names in the file. |
 | Nothing visible, no error | Give the canvas a CSS height. Then \`viewer.frameModel()\` puts the camera around the model, whatever its size. |
 | "3D preview unavailable" over the canvas | WebGL 2 is missing, or the model failed to load: the rejected promise says which. Pass \`fallback: false\` to show your own message. |
-| Works once, then fails in React | Call \`viewer.dispose()\` in the effect cleanup, or use \`ModelViewer\` from \`sceneview-web/react\`. |
+| Works once, then fails in React | Call \`viewer.dispose()\` in the effect cleanup, or use \`ModelViewer\` from \`sceneview-web/react\` (from 4.83). |
 | \`document is not defined\` with a server renderer | Import the viewer in the browser only. In Next.js, use it from a \`"use client"\` component. |
 
 A minimal page that works is in \`get_web_setup\`. The viewer has no AR: that tool also shows how to open AR from a web page.`,
@@ -627,14 +627,16 @@ export function getDebugGuide(category: DebugCategory): string {
 export function autoDetectIssue(description: string): DebugCategory | null {
   const lower = description.toLowerCase();
 
-  // A browser problem has its own causes, whatever else the sentence names. A WebP texture or a
-  // web request on Android is not one, nor is React Native.
+  // A browser problem has its own causes, whatever else the sentence names. Only words that
+  // mean the web viewer count: "chrome" is also a material, "canvas" and "browser" are Android
+  // words too, and a sentence that names another platform is about that one.
   if (
-    /\b(?:sceneview\.js|sceneview-web|filament\.js|webgl2?|wasm|javascript|typescript|browser|chrome|firefox|safari|canvas|next\.?js|vite|webpack|cors|npm|web ?(?:page|site|viewer|app))\b/.test(
+    /\b(?:sceneview\.js|sceneview-web|filament\.js|webgl2?|wasm|cors|next\.?js|vite|webpack|react|javascript|web ?(?:page|site|viewer|app)|on (?:the )?web)\b/.test(
       lower
-    ) ||
-    /\breact\b(?![ -]native)/.test(lower) ||
-    /\bon (?:the )?web\b/.test(lower)
+    ) &&
+    !/\b(?:android|kotlin|compose|arcore|arsceneview|gradle|react[ -]native|flutter|swift\w*|sceneviewswift|ios|iphone|xcode|sigabrt|sigsegv|jni)\b/.test(
+      lower
+    )
   ) {
     return "web";
   }
