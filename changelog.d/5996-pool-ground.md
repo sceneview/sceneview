@@ -1,2 +1,2 @@
 <!-- category: Fixed -->
-- Android demo: the pool no longer darkens the floor around it. The ground shadow it asked for turned every surface higher than the pool, such as a bed or a desk, into a dark slab ([#5996](https://github.com/sceneview/sceneview/pull/5996)).
+- Android demo: the pool no longer darkens the floor around it. Its underground basin cast a shadow on every plane ARCore had found, and overlapping planes added up to black patches ([#5996](https://github.com/sceneview/sceneview/pull/5996)).
