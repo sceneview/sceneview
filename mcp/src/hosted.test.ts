@@ -96,12 +96,24 @@ function modern(
 const legacy = (method: string, params: unknown = {}) =>
   post({ jsonrpc: "2.0", id: 1, method, params }, { "MCP-Protocol-Version": "2025-11-25" });
 
+const SKILLS_WITHOUT_OUTSIDE_TOOLS = ["android-cli", "android run", "android docs", "adb install"];
+
 type Skill = {
   uri: string;
   frontmatter: { name: string; description: string };
   resources: { uri: string; digest: string; size: number }[];
 };
 const listSkills = async (): Promise<Skill[]> => (await modern("skills/list")).result.skills;
+
+describe("served skills", () => {
+  // Directory policy: a skill must not send the assistant to outside software
+  // the user did not ask for.
+  it.each(SKILLS_WITHOUT_OUTSIDE_TOOLS)("name no outside tool to run: %s", (word) => {
+    for (const [file, text] of Object.entries(SKILL_FILES)) {
+      expect(String(text), file).not.toContain(word);
+    }
+  });
+});
 
 describe("MCP 2026-07-28", () => {
   it("declares the revision and the Skills extension in server/discover", async () => {
