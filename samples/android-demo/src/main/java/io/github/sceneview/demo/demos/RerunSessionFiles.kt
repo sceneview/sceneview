@@ -431,20 +431,11 @@ internal object RerunInbox {
     // Only the scan screen receives files. The same demo id can also show Session MP4.
     // Keep one owner per composed receiver so overlapping transitions can unregister independently.
     private val receivers = mutableListOf<Int>()
-    private var reopenPending: (() -> Unit)? = null
 
     fun register(activity: Activity): () -> Unit {
         val owner = System.identityHashCode(activity)
         receivers.add(owner)
-        return {
-            receivers.remove(owner)
-            if (owner !in receivers && DemoSettings.rerunInbox?.owner == owner) {
-                // The outgoing receiver may leave before claiming the file.
-                val reopen = reopenPending
-                reopenPending = null
-                reopen?.invoke()
-            }
-        }
+        return { receivers.remove(owner) }
     }
 
     /**
@@ -461,12 +452,7 @@ internal object RerunInbox {
         unread += delivery
         DemoSettings.rerunInbox = delivery
         // Reopening the demo would dispose the receiver and any live recording with it.
-        if (delivery.owner in receivers) {
-            reopenPending = openDemo
-        } else {
-            reopenPending = null
-            openDemo()
-        }
+        if (delivery.owner !in receivers) openDemo()
     }
 
     /**
@@ -492,7 +478,6 @@ internal object RerunInbox {
         if (activity == null || delivery.owner != System.identityHashCode(activity)) return false
         if (DemoSettings.rerunInbox !== delivery) return false
         DemoSettings.rerunInbox = null
-        reopenPending = null
         return true
     }
 }

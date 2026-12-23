@@ -12,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.demos.internal.RerunStoredSession
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
@@ -61,29 +60,6 @@ class RerunFileDeliveryTest {
         compose.runOnIdle {
             assertEquals(1, navigations)
             assertEquals(listOf(first, second), received)
-        }
-    }
-
-    @Test
-    fun anUnclaimedScanReopensTheDemoWhenItsReceiverLeaves() {
-        val uri = Uri.parse("content://scans/room.svscan")
-        var navigations = 0
-        compose.setContent {}
-        compose.runOnIdle {
-            val unregister = RerunInbox.register(compose.activity)
-            RerunInbox.post(compose.activity, uri) { navigations++ }
-            assertEquals(0, navigations)
-
-            unregister()
-            assertEquals(1, navigations)
-
-            val delivery = requireNotNull(DemoSettings.rerunInbox)
-            assertEquals(uri, delivery.uri)
-            val unregisterReplacement = RerunInbox.register(compose.activity)
-            assertTrue(RerunInbox.claim(delivery, compose.activity))
-            RerunInbox.read(delivery)
-            unregisterReplacement()
-            assertEquals(1, navigations)
         }
     }
 

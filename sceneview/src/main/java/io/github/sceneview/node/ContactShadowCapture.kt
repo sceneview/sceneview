@@ -14,6 +14,7 @@ import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.length
 import io.github.sceneview.EngineDestroyQueue
 import io.github.sceneview.createCamera
+import io.github.sceneview.destroyRendererWhenBackendIdle
 import io.github.sceneview.isValid
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.material.materialOrNull
@@ -23,7 +24,9 @@ import io.github.sceneview.math.Size
 import io.github.sceneview.model.renderableEntities
 import io.github.sceneview.safeDestroyCamera
 import io.github.sceneview.safeRecycleEntity
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.nio.ByteBuffer
 import kotlin.coroutines.resume
@@ -31,13 +34,14 @@ import kotlin.coroutines.resume
 /** One isolated, bottom-up orthographic capture. All Filament work runs on the main thread. */
 internal object ContactShadowCapture {
     const val MATERIAL = "materials/contact_shadow_map.filamat"
-    private const val SIZE = ContactShadowHeightMap.SIZE
+    private const val SIZE = ContactShadowHeightMap.CAPTURE_SIZE
 
     suspend fun capture(model: ModelNode, loader: MaterialLoader): ContactShadowHeightMap? {
         val engine = model.engine
         if (!engine.isValid || model.isDestroyed || model.isModelDestroyed ||
             engine.activeFeatureLevel == Engine.FeatureLevel.FEATURE_LEVEL_0 ||
             !Texture.isTextureFormatSupported(engine, Texture.InternalFormat.DEPTH16)) return null
+        if (model.animationCount > 0 || model.skinCount > 0) return null
         val parent = model.parent ?: return null
         val frame = parent.worldTransform
         val scale = length(frame.y.xyz)
@@ -64,21 +68,28 @@ internal object ContactShadowCapture {
         val up = frame.z.xyz / scale
         val target = eye + frame.y.xyz / scale
         if (listOf(eye, up, target).any { !it.x.isFinite() || !it.y.isFinite() || !it.z.isFinite() }) return null
-        val entities = model.modelInstance.renderableEntities.toIntArray()
-        if (entities.isEmpty()) return null
         val renderables = engine.renderableManager
-        // A transparent-only primitive may not write depth; keep the procedural pool for a model
-        // whose geometry cannot be represented completely by this pass.
-        for (entity in entities) {
+        // Ordinary glTF BLEND primitives do not write depth. Keep opaque and masked
+        // primitives even when the same renderable contains a transparent primitive.
+        val entities = model.modelInstance.renderableEntities.filter { entity ->
             val instance = renderables.getInstance(entity)
-            if (instance == 0 || renderables.getLayerMask(instance) == 0) return null
+            if (instance == 0 || renderables.getLayerMask(instance) == 0) return@filter false
+            if (renderables.getMorphTargetCount(instance) > 0) return null
+            var hasContactGeometry = false
+            var hasBlendedDepthWriter = false
             for (primitive in 0 until renderables.getPrimitiveCount(instance)) {
-                val material = renderables.getMaterialInstanceAt(instance, primitive).materialOrNull ?: return null
-                if (material.blendingMode != Material.BlendingMode.OPAQUE &&
-                    material.blendingMode != Material.BlendingMode.MASKED) return null
-                if (!material.isDepthWriteEnabled) return null
+                val materialInstance = renderables.getMaterialInstanceAt(instance, primitive)
+                val material = materialInstance.materialOrNull ?: return null
+                val solid = material.blendingMode == Material.BlendingMode.OPAQUE ||
+                    material.blendingMode == Material.BlendingMode.MASKED
+                if (solid && materialInstance.isDepthWriteEnabled) hasContactGeometry = true
+                // Custom transparent depth writers cannot safely share the capture pass.
+                if (!solid && materialInstance.isDepthWriteEnabled) hasBlendedDepthWriter = true
             }
-        }
+            if (hasContactGeometry && hasBlendedDepthWriter) return null
+            hasContactGeometry
+        }.toIntArray()
+        if (entities.isEmpty()) return null
 
         // The temporary scene borrows the model's renderables without altering their materials,
         // layers, transforms, lights or membership in the visible scene. Remove them before
@@ -113,7 +124,7 @@ internal object ContactShadowCapture {
                 setVisibleLayers(0xff, 0xff)
             }
         try {
-            val renderer = own(engine.createRenderer(), engine::destroyRenderer)
+            val renderer = own(engine.createRenderer(), engine::destroyRendererWhenBackendIdle)
             renderer.clearOptions = Renderer.ClearOptions().apply { clear = true; discard = true }
             val heightTexture = texture(Texture.InternalFormat.DEPTH16,
                 Texture.Usage.DEPTH_ATTACHMENT or Texture.Usage.SAMPLEABLE)
@@ -171,7 +182,9 @@ internal object ContactShadowCapture {
                     engine.flush()
                 }
             } ?: false
-            return if (success) ContactShadowHeightMap.decode(pixels, width, depth, eyeY + near - groundY, eyeY + far - groundY) else null
+            return if (success) withContext(Dispatchers.Default) {
+                ContactShadowHeightMap.decode(pixels, width, depth, eyeY + near - groundY, eyeY + far - groundY)
+            } else null
         } finally {
             // GPU commands and the readback may still be in flight on cancellation. The engine's
             // teardown drains this queue even if the visible scene closes before another frame.

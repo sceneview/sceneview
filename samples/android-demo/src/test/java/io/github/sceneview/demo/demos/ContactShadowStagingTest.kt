@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Pins the chair/clock comparison, release-manifest membership and each subject's attribution. */
+/** Pins the lantern/clock comparison, release-manifest membership and each subject's attribution. */
 class ContactShadowStagingTest {
 
     private val repoRoot = listOf(File("../.."), File("."))
@@ -15,7 +15,7 @@ class ContactShadowStagingTest {
 
     @Test
     fun `both sides of the comparison are the same real object, and the wall holds a clock`() {
-        assertEquals("models/wishbone_chair.glb", CONTACT_SUBJECT_ASSET)
+        assertEquals("models/khronos_lantern.glb", CONTACT_SUBJECT_ASSET)
         assertEquals("models/polyhaven_wall_clock.glb", CONTACT_CLOCK_ASSET)
     }
 
@@ -40,8 +40,8 @@ class ContactShadowStagingTest {
     }
 
     @Test
-    fun `the chair preview and the clock keep their comparison dimensions`() {
-        // The half-metre chair fits a conservative cube; live labels use loaded bounds.
+    fun `the lantern preview and the clock keep their comparison dimensions`() {
+        // The half-metre lantern fits a conservative cube; live labels use loaded bounds.
         assertEquals(0.5f, SUBJECT_SIZE_METERS, 0.005f)
         assertEquals(0.5f, SUBJECT_HEIGHT_METERS, 0.005f)
         assertEquals(0.32f, FRAME_WIDTH_METERS, 0.005f)

@@ -1,5 +1,7 @@
 package io.github.sceneview.node
 
+import android.os.Handler
+import android.os.Looper
 import androidx.annotation.MainThread
 import androidx.annotation.RestrictTo
 import androidx.compose.runtime.snapshotFlow
@@ -24,7 +26,9 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import java.nio.ByteBuffer
 
 /**
@@ -300,6 +304,7 @@ open class ContactShadowNode private constructor(
         val instance = shadowMaterialInstance
         val params = footprintParameters(footprint)
         instance.setParameter(MATERIAL_FOOTPRINT, params[0], params[1], params[2], params[3])
+        mapInstance?.setParameter(MATERIAL_FOOTPRINT, params[0], params[1], params[2], params[3])
     }
 
     /**
@@ -309,7 +314,7 @@ open class ContactShadowNode private constructor(
      * observable uniform scale above that frame (such as an AR pinch).
      * Run on the main thread in a composition-owned coroutine, keyed by the model and this node.
      * Cancelling restores the procedural shadow. Unsupported or empty captures keep that shadow.
-     * Animated models retain the first valid pose to keep rendering costs independent of animation.
+     * Animated and skinned models retain the procedural shadow.
      */
     @MainThread
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
@@ -318,9 +323,15 @@ open class ContactShadowNode private constructor(
         val generation = ++footprintGeneration
         clearModelMask()
         try {
-            // Let the model and its parent attach, then wait for the loader's outstanding
-            // resources. Keep the existing pool while the model is arriving. The timeout also
-            // covers a parked or closing scene; no continuous polling survives the capture.
+            // Wait at a low cadence while tracking or this model's own resources are unavailable.
+            // Only the actual readback needs to keep an on-demand render loop awake.
+            while (true) {
+                if (generation != footprintGeneration || isDestroyed || !engine.isValid ||
+                    model.isDestroyed || model.isModelDestroyed) return
+                if (model.animationCount > 0 || model.skinCount > 0) return
+                if (model.parent != null && model.isVisible && modelLoader.textureProgress(model.model) >= 1f) break
+                delay(100)
+            }
             val captured = coroutineScope {
                 val wake = launch {
                     while (isActive) {
@@ -329,26 +340,31 @@ open class ContactShadowNode private constructor(
                     }
                 }
                 try {
-                    val ready = withTimeoutOrNull(5_000L) {
-                        do {
-                            withFrameNanos { }
-                            if (generation != footprintGeneration || isDestroyed || !engine.isValid ||
-                                model.isDestroyed || model.isModelDestroyed) {
-                                return@withTimeoutOrNull false
-                            }
-                        } while (model.parent == null || modelLoader.isLoading || !model.isVisible)
-                        true
-                    } ?: false
-                    if (ready) ContactShadowCapture.capture(model, materialLoader) else null
+                    ContactShadowCapture.capture(model, materialLoader)
                 } finally {
                     wake.cancel()
                 }
             } ?: return
-            snapshotFlow(scaleFactor).collect { scale ->
+            val pixels = ByteBuffer.allocateDirect(ContactShadowHeightMap.MASK_SIZE * ContactShadowHeightMap.MASK_SIZE)
+            var first = true
+            snapshotFlow { ContactShadowHeightMap.quantizedScale(scaleFactor()) }.collect { scale ->
                 val mask = withContext(Dispatchers.Default) { captured.mask(scale) } ?: return@collect
                 if (generation != footprintGeneration || isDestroyed || !engine.isValid ||
                     model.isDestroyed || model.isModelDestroyed) return@collect
-                applyModelMask(mask)
+                applyModelMask(mask, pixels, first, generation)
+                if (generation != footprintGeneration || isDestroyed || !engine.isValid) return@collect
+                if (first) {
+                    // Start with the exact procedural pool, then blend to the captured shape.
+                    val start = withFrameNanos { it }
+                    var fraction = 0f
+                    while (fraction < 1f && generation == footprintGeneration && !isDestroyed && engine.isValid) {
+                        fraction = withFrameNanos { ((it - start) / 260_000_000f).coerceIn(0f, 1f) }
+                        if (generation != footprintGeneration || isDestroyed || !engine.isValid) break
+                        mapInstance?.setParameter("mapMix", fraction)
+                        requestRender()
+                    }
+                    first = false
+                }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -359,18 +375,36 @@ open class ContactShadowNode private constructor(
         }
     }
 
-    private fun applyModelMask(mask: ContactShadowHeightMap.Mask) {
+    private suspend fun applyModelMask(
+        mask: ContactShadowHeightMap.Mask, pixels: ByteBuffer, first: Boolean, generation: Long,
+    ) {
         val texture = mapTexture ?: Texture.Builder()
             .width(ContactShadowHeightMap.MASK_SIZE).height(ContactShadowHeightMap.MASK_SIZE)
             .levels(1).format(Texture.InternalFormat.R8).build(engine).also { mapTexture = it }
-        val pixels = ByteBuffer.allocateDirect(mask.pixels.size).apply { put(mask.pixels); flip() }
-        texture.setImage(engine, 0, Texture.PixelBufferDescriptor(pixels, Texture.Format.R, Texture.Type.UBYTE, 1))
+        // Filament owns the upload buffer until its callback; never overwrite it in flight.
+        pixels.clear()
+        pixels.put(mask.pixels)
+        pixels.flip()
+        suspendCancellableCoroutine { continuation ->
+            texture.setImage(engine, 0, Texture.PixelBufferDescriptor(
+                pixels, Texture.Format.R, Texture.Type.UBYTE, 1, 0, 0, 0,
+                Handler(Looper.getMainLooper()), Runnable {
+                    if (continuation.isActive) continuation.resume(Unit)
+                }
+            ))
+            requestRender()
+            engine.flush()
+        }
+        if (generation != footprintGeneration || isDestroyed || !engine.isValid) return
         val material = mapMaterial ?: materialLoader.createMaterial(ContactShadowCapture.MATERIAL).also { mapMaterial = it }
         val instance = mapInstance ?: materialLoader.createInstance(material).also { mapInstance = it }
         instance.setParameter("map", texture, TextureSampler(TextureSampler.MagFilter.LINEAR))
         instance.setParameter("decodeDepth", false)
         instance.setParameter(MATERIAL_INTENSITY, intensity)
         instance.setParameter("mapSize", mask.width, mask.depth)
+        instance.setParameter("mapMix", if (first) 0f else 1f)
+        val params = footprintParameters(footprint)
+        instance.setParameter(MATERIAL_FOOTPRINT, params[0], params[1], params[2], params[3])
         materialInstance = instance
         requestRender()
     }

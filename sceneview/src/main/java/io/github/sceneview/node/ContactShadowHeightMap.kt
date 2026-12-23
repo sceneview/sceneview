@@ -2,6 +2,8 @@ package io.github.sceneview.node
 
 import java.nio.ByteBuffer
 import kotlin.math.ceil
+import kotlin.math.exp
+import kotlin.math.ln
 import kotlin.math.roundToInt
 
 /** Detached, lowest-surface heights in the placed model's unpinched floor frame. */
@@ -10,7 +12,14 @@ internal class ContactShadowHeightMap(
     val depth: Float,
     val heights: FloatArray,
 ) {
+    /** The pixel storage is reused by the next bake; consume it before calling [mask] again. */
     data class Mask(val width: Float, val depth: Float, val pixels: ByteArray)
+
+    private val values = FloatArray(MASK_SIZE * MASK_SIZE)
+    private val horizontal = FloatArray(values.size)
+    private val softened = FloatArray(values.size)
+    private val weights = FloatArray(MASK_SIZE)
+    private val pixels = ByteArray(values.size)
 
     /**
      * Bake a small opacity map at the current physical scale. A separable maximum filter keeps
@@ -24,7 +33,7 @@ internal class ContactShadowHeightMap(
         val padding = fade + 0.02f
         val outWidth = width + 2f * padding
         val outDepth = depth + 2f * padding
-        val values = FloatArray(MASK_SIZE * MASK_SIZE)
+        values.fill(0f)
         // First fill the output at its own pixel centers, so solid surfaces stay solid even
         // when the output grid has more texels than the captured grid.
         for (z in 1 until MASK_SIZE - 1) for (x in 1 until MASK_SIZE - 1) {
@@ -48,25 +57,24 @@ internal class ContactShadowHeightMap(
             val index = pz * MASK_SIZE + px
             values[index] = maxOf(values[index], opacity)
         }
-        val horizontal = spread(values, fade * MASK_SIZE / outWidth, horizontal = true)
-        val softened = spread(horizontal, fade * MASK_SIZE / outDepth, horizontal = false)
-        val pixels = ByteArray(softened.size) { i ->
+        spread(values, horizontal, fade * MASK_SIZE / outWidth, horizontal = true)
+        spread(horizontal, softened, fade * MASK_SIZE / outDepth, horizontal = false)
+        for (i in pixels.indices) {
             val x = i % MASK_SIZE
             val z = i / MASK_SIZE
-            if (x == 0 || z == 0 || x == MASK_SIZE - 1 || z == MASK_SIZE - 1) 0
+            pixels[i] = if (x == 0 || z == 0 || x == MASK_SIZE - 1 || z == MASK_SIZE - 1) 0
             else (softened[i] * 255f).roundToInt().toByte()
         }
         return Mask(outWidth, outDepth, pixels)
     }
 
-    private fun opacity(height: Float, scale: Float) = 0.16f + 0.84f * (1f - smooth(height * scale / 0.30f))
+    private fun opacity(height: Float, scale: Float) = 0.16f * (1f - smooth(height * scale)) + 0.84f * (1f - smooth(height * scale / 0.30f))
 
-    private fun spread(input: FloatArray, radius: Float, horizontal: Boolean): FloatArray {
+    private fun spread(input: FloatArray, output: FloatArray, radius: Float, horizontal: Boolean) {
         // At least one neighboring pixel bridges raster sampling gaps and feathers tiny feet.
         val extent = maxOf(radius, 1.5f)
         val reach = ceil(extent).toInt().coerceAtMost(MASK_SIZE - 1)
-        val weights = FloatArray(reach + 1) { 1f - smooth(it / extent) }
-        val output = FloatArray(input.size)
+        for (i in 0..reach) weights[i] = 1f - smooth(i / extent)
         for (z in 0 until MASK_SIZE) for (x in 0 until MASK_SIZE) {
             val coordinate = if (horizontal) x else z
             val stride = if (horizontal) 1 else MASK_SIZE
@@ -77,12 +85,17 @@ internal class ContactShadowHeightMap(
             }
             output[index] = max
         }
-        return output
     }
 
     companion object {
-        const val SIZE = 96
+        const val SIZE = 128
+        const val CAPTURE_SIZE = 384
         const val MASK_SIZE = 128
+
+        /** Logarithmic buckets keep the physical fade within about 3% during a pinch. */
+        fun quantizedScale(scale: Float): Float =
+            if (scale.isFinite() && scale > 0f) exp((ln(scale) / 0.05f).roundToInt() * 0.05f)
+            else Float.NaN
 
         private fun smooth(value: Float): Float {
             val t = value.coerceIn(0f, 1f)
@@ -97,10 +110,12 @@ internal class ContactShadowHeightMap(
             nearHeight: Float,
             farHeight: Float,
         ): ContactShadowHeightMap? {
-            if (rgba.capacity() < SIZE * SIZE * 4 || !(width > 0f && depth > 0f) ||
+            if (rgba.capacity() < CAPTURE_SIZE * CAPTURE_SIZE * 4 || !(width > 0f && depth > 0f) ||
                 !width.isFinite() || !depth.isFinite() || !nearHeight.isFinite() ||
                 !farHeight.isFinite() || farHeight <= nearHeight) return null
-            val heights = FloatArray(SIZE * SIZE) { i ->
+            val heights = FloatArray(SIZE * SIZE) { Float.POSITIVE_INFINITY }
+            var contacts = 0
+            for (i in 0 until CAPTURE_SIZE * CAPTURE_SIZE) {
                 // The decoder always writes this marker, even for empty depth. It catches
                 // incomplete readback or a color transform before replacing the fallback.
                 if ((rgba.get(i * 4 + 2).toInt() and 255) !in 63..65 ||
@@ -108,11 +123,18 @@ internal class ContactShadowHeightMap(
                 val hi = rgba.get(i * 4).toInt() and 255
                 val lo = rgba.get(i * 4 + 1).toInt() and 255
                 val encoded = hi * 256 + lo
-                if (encoded == 0) Float.POSITIVE_INFINITY
-                else (farHeight - encoded / 65535f * (farHeight - nearHeight)).coerceAtLeast(0f)
+                if (encoded == 0) continue
+                val height = (farHeight - encoded / 65535f * (farHeight - nearHeight)).coerceAtLeast(0f)
+                if (height < 0.05f) contacts++
+                val x = i % CAPTURE_SIZE * SIZE / CAPTURE_SIZE
+                val z = i / CAPTURE_SIZE * SIZE / CAPTURE_SIZE
+                val index = z * SIZE + x
+                heights[index] = minOf(heights[index], height)
             }
-            // A missing or clipped depth pass must never replace a visible procedural shadow.
-            if (heights.count { it.isFinite() } < 4 || heights.none { it < 0.05f }) return null
+            // Require at least 0.01% of the capture area near the floor and four reduced cells.
+            // A stray texel from a clipped or open-bottomed mesh cannot replace the pool.
+            if (contacts < CAPTURE_SIZE * CAPTURE_SIZE / 10000 ||
+                heights.count { it < 0.05f } < 4) return null
             return ContactShadowHeightMap(width, depth, heights)
         }
     }

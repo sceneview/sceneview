@@ -237,8 +237,8 @@ class AutoPlacementState {
     /**
      * Draw a soft contact shadow under a placed [AutoPlacementModel], or an [AutoPlacementNode]
      * given a `size`, when it stands on a floor or a table, so it reads as resting on the surface
-     * whatever the estimated light. A model's lowest surfaces shape the pool, with a bounds-based
-     * fallback. It follows the object past the edge of the detected surface. On by default; set `false` to draw your own shadow, or when
+     * whatever the estimated light. A static model's lowest opaque and masked surfaces shape the pool. Animated or skinned
+     * models and unavailable captures use a bounds-based rounded rectangle. It follows the object past the edge of the detected surface. On by default; set `false` to draw your own shadow, or when
      * `groundShadows` alone should ground the object. Never drawn for a wall placement.
      */
     var showsContactShadow: Boolean by mutableStateOf(true)
