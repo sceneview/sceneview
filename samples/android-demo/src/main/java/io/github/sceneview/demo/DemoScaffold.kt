@@ -958,8 +958,13 @@ fun DemoScaffold(
             val restored = DemoSheetDetentStore.lastDetent(context, title)
             // Read the state, not the composition-time `settingsPeekPx`: this coroutine
             // outlives the composition that launched it.
+            // On Home the rail and the tabs leave as the sheet opens, and the root grows with them.
+            // Judge the detents at that final height: a sheet that only fits the peek once they are
+            // gone would lose its PartiallyExpanded anchor on the way there, and Material 3 then
+            // sets the offset to NaN, which crashes the next layout.
+            val settledHeightPx = maxOf(rootHeightPx, homeChrome?.windowHeightPx ?: 0)
             val hasExpandedDetent =
-                settingsContentPx > rootHeightPx * SceneViewTokens.Glass.sheetPeekFraction
+                settingsContentPx > settledHeightPx * SceneViewTokens.Glass.sheetPeekFraction
             // #4539: a sheet no taller than the peek (a demo with no `controls`: Send
             // feedback and QA mode only) has ONE open detent. Material 3 drops the
             // PartiallyExpanded anchor when the peek equals the sheet height and keeps

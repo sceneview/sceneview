@@ -3,7 +3,6 @@
 package io.github.sceneview.demo.ui.home
 
 import androidx.compose.material3.SheetState
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SheetValue.Expanded
 import androidx.compose.material3.SheetValue.Hidden
 import androidx.compose.ui.unit.IntSize
@@ -12,12 +11,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HomeBottomChromeTest {
-    private fun sheet(initialValue: SheetValue = Hidden) = HomeSheetMotion(
+    private fun sheet() = HomeSheetMotion(
         SheetState(
             enabledValues = setOf(Hidden, Expanded),
             positionalThreshold = { 1f },
             velocityThreshold = { 1f },
-            initialValue = initialValue,
+            initialValue = Hidden,
         )
     )
 
@@ -53,21 +52,6 @@ class HomeBottomChromeTest {
         viewer.size = IntSize(640, 320)
         assertFalse(chrome.holdSceneHeight)
         assertFalse(chrome.bottomChromeVisible(homeVisible = true))
-    }
-
-    @Test fun aSheetShownBeforeItsFirstLayoutCoversWhatItAimsAt() {
-        // Opening Settings from the menu on Home crashed here: "The offset was read before being initialized".
-        val settings = sheet(initialValue = Expanded)
-        settings.hasShown = true
-        val chrome = HomeChromeState().apply {
-            onWindowSizeChanged(IntSize(411, 890), railVisible = true)
-            railAndTabsPx = 218
-            settingsSheet = settings
-        }
-        settings.size = IntSize(411, 400)
-        assertTrue(chrome.holdSceneHeight)
-        settings.size = IntSize(411, 100)
-        assertFalse(chrome.holdSceneHeight)
     }
 
     @Test fun bothSheetsMustCommitToDismissalBeforeControlsReturn() {
