@@ -44,22 +44,35 @@ pointer moves: read the camera with `getTransform()`, not with `manipulator.getL
 | Two-finger tap | zooms out x2 | does nothing | the same setting |
 | Orbit | can go under the floor | stops between 5° and 85° above the horizon | `orbitPitchLimit = OrbitPitchLimit.FreeOrbit` |
 | Zoom | 0.15 to 8 times the initial distance | 0.2 to 6 times | `minZoomDistanceFactor = 0.15f`, `maxZoomDistanceFactor = 8f` |
-| Pinch, once the fingers lift | glides with a 0.35 s time constant | 0.25 s | `inertia = Inertia()` |
+| Pinch, once the fingers lift | glides with a 0.35 s time constant | 0.25 s | `inertia = Inertia()`, set on the manipulator |
 
-Set them on the manipulator:
+To keep all of it, set the five values on the manipulator and pass it to `SceneView`:
 
 ```kotlin
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.gesture.DoubleTapPolicy
+import io.github.sceneview.gesture.Inertia
 import io.github.sceneview.gesture.OrbitPitchLimit
+import io.github.sceneview.math.Position
 import io.github.sceneview.rememberCameraManipulator
 
-val cameraManipulator = rememberCameraManipulator()
+// Where SceneView starts when you pass no manipulator. If you already call
+// rememberCameraManipulator(...), keep your own call.
+val cameraManipulator = rememberCameraManipulator(orbitHomePosition = Position(0f, 0.4f, 2.75f))
 (cameraManipulator as? CameraGestureDetector.DefaultCameraManipulator)?.apply {
     doubleTapPolicy = DoubleTapPolicy.ZoomByFactor
     orbitPitchLimit = OrbitPitchLimit.FreeOrbit
+    minZoomDistanceFactor = 0.15f
+    maxZoomDistanceFactor = 8f
+    inertia = Inertia()
 }
+// SceneView(cameraManipulator = cameraManipulator) { ... }
 ```
+
+- **Without a position, `rememberCameraManipulator()` starts 1 m from the center**, not at
+  `SceneView`'s own 2.8 m: the subject would look almost three times larger.
+- **Set `inertia` as a property, as above.** `rememberCameraManipulator(inertia = Inertia())` changes
+  nothing, because `Inertia()` equals the default.
 
 ### Placed objects look right without settings ([#5272](https://github.com/sceneview/sceneview/issues/5272))
 
