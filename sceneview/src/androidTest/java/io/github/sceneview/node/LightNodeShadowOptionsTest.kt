@@ -3,6 +3,8 @@ package io.github.sceneview.node
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.android.filament.Engine
 import com.google.android.filament.LightManager
+import io.github.sceneview.DefaultLightNode
+import io.github.sceneview.components.DIRECTIONAL_SHADOW_SOFTNESS
 import io.github.sceneview.render.RenderTestHarness
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -70,6 +72,33 @@ class LightNodeShadowOptionsTest {
             assertArrayEquals(floatArrayOf(0f, 0f, 0f, 1f), after.getTransform(), 0f)
         } finally {
             node.destroy()
+        }
+    }
+
+    /**
+     * Filament 1.75 made an unset directional light half a sky wide: on a real GPU its shadow
+     * spreads until none is left. CI renders in software and still draws one, so check the value.
+     */
+    @Test
+    fun a_directional_light_is_narrow_enough_to_cast_a_shadow() = withEngine { engine ->
+        val lights = listOf(
+            DefaultLightNode(engine),
+            LightNode(engine, LightManager.Type.DIRECTIONAL) { castShadows(true) },
+            LightNode(engine, LightManager.Type.DIRECTIONAL) {
+                shadowOptions(LightManager.ShadowOptions().apply { mapSize = 2048 })
+            },
+        )
+        val chosen = LightNode(engine, LightManager.Type.DIRECTIONAL) {
+            shadowOptions(LightManager.ShadowOptions().apply { shadowBulbRadius = 0.3f })
+        }
+        try {
+            lights.forEach {
+                assertEquals(DIRECTIONAL_SHADOW_SOFTNESS, it.storedOptions().shadowBulbRadius, 1e-4f)
+                assertArrayEquals(floatArrayOf(0f, 0f, 0f, 1f), it.storedOptions().getTransform(), 0f)
+            }
+            assertEquals(0.3f, chosen.storedOptions().shadowBulbRadius, 1e-4f)
+        } finally {
+            (lights + chosen).forEach { it.destroy() }
         }
     }
 

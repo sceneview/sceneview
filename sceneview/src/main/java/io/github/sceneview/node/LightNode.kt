@@ -8,7 +8,7 @@ import io.github.sceneview.EntityInstance
 import io.github.sceneview.NULL_ENTITY
 import io.github.sceneview.components.LightComponent
 import io.github.sceneview.components.ShadowSafeLightBuilder
-import io.github.sceneview.components.mergeWithNativeDefaults
+import io.github.sceneview.components.initialShadowOptions
 import io.github.sceneview.components.writeShadowOptions
 import io.github.sceneview.lightGeneration
 import io.github.sceneview.safeDestroyLight
@@ -106,14 +106,16 @@ open class LightNode(
         builder.build(engine, this.entity)
         // `shadowOptions(...)` given to a `LightNode(type) { … }` block was held back from the
         // broken Filament 1.77 binding (google/filament#10565): write it now, merged with the
-        // native defaults and with the quaternion checked. A caller-built `LightManager.Builder`
-        // reaches Filament as is.
-        (builder as? ShadowSafeLightBuilder)?.requestedShadowOptions?.let { requested ->
+        // native defaults and with the quaternion checked. The same write gives a directional
+        // light a shadow that can be seen (see `DIRECTIONAL_SHADOW_SOFTNESS`). A caller-built
+        // `LightManager.Builder` reaches Filament as is.
+        if (builder is ShadowSafeLightBuilder) {
             val instance = lightInstance
-            lightManager.writeShadowOptions(
-                instance,
-                mergeWithNativeDefaults(requested, lightManager.getShadowOptions(instance))
-            )
+            initialShadowOptions(
+                type = lightManager.getType(instance),
+                requested = builder.requestedShadowOptions,
+                native = lightManager.getShadowOptions(instance)
+            )?.let { lightManager.writeShadowOptions(instance, it) }
         }
     }
 
@@ -124,6 +126,9 @@ open class LightNode(
      * fields it leaves alone keep Filament's defaults and its `transform` lands as written, which
      * the raw Filament 1.77 binding gets wrong (google/filament#10565). To change shadow options
      * after creation, use [updateShadowOptions].
+     *
+     * A `DIRECTIONAL` light casts a slightly soft shadow (`shadowBulbRadius` 0.05). Raise it for a
+     * larger, softer source.
      */
     constructor(
         engine: Engine,
