@@ -75,6 +75,22 @@ internal class PlaneSurface(val type: Plane.Type, val pose: Pose, val outline: F
         return PlaneSurface(type, pose, outlineFrom(reference, origin))
     }
 
+    /** The rectangle, along the axes of this surface, that holds both outlines. Its pose stays. */
+    fun extendedOver(other: PlaneSurface): PlaneSurface {
+        val all = outline + other.outlineFrom(this, center)
+        var minX = all[0]
+        var maxX = all[0]
+        var minZ = all[1]
+        var maxZ = all[1]
+        for (i in 2 until all.size step 2) {
+            minX = minOf(minX, all[i])
+            maxX = maxOf(maxX, all[i])
+            minZ = minOf(minZ, all[i + 1])
+            maxZ = maxOf(maxZ, all[i + 1])
+        }
+        return PlaneSurface(type, pose, floatArrayOf(minX, minZ, maxX, minZ, maxX, maxZ, minX, maxZ))
+    }
+
     /** The outline dropped on [reference], along its axes, measured from [origin]. */
     private fun outlineFrom(reference: PlaneSurface, origin: Float3): FloatArray {
         val out = FloatArray(outline.size)
@@ -96,6 +112,13 @@ internal class PlaneSurface(val type: Plane.Type, val pose: Pose, val outline: F
             return PlaneSurface(
                 plane.type, plane.centerPose, FloatArray(polygon.limit()).also { polygon.get(it) },
             )
+        }
+
+        /** A rectangle of [width] by [depth] metres centred on [pose]. */
+        fun rectangle(type: Plane.Type, pose: Pose, width: Float, depth: Float): PlaneSurface {
+            val x = width / 2f
+            val z = depth / 2f
+            return PlaneSurface(type, pose, floatArrayOf(-x, -z, x, -z, x, z, -x, z))
         }
     }
 }

@@ -187,7 +187,7 @@ class AutoPlacementResult internal constructor(
             .createAnchor(session)
         if (next == null) {
             if (lostAnchor.onReplaceFailed(now)) {
-                Log.i("SceneView", "Placement anchor lost ($anchorState), its surface is ${support?.trackingState}")
+                Log.i("SceneView", "Placement anchor lost ($anchorState), its surface is ${support?.trackingState ?: "unknown"}")
             }
             return false
         }

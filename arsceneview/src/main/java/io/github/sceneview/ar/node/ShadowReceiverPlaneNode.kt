@@ -2,11 +2,17 @@ package io.github.sceneview.ar.node
 
 import com.google.android.filament.Box
 import com.google.android.filament.Engine
+import com.google.ar.core.Frame
 import com.google.ar.core.Plane
+import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
+import io.github.sceneview.ar.scene.PlaneSurface
+import io.github.sceneview.ar.scene.ShadowFloors
 import io.github.sceneview.loaders.MaterialLoader
+import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 import io.github.sceneview.node.PlaneNode as PlaneMeshNode
+import kotlin.math.abs
 
 /**
  * An invisible shadow-catcher surface bound to a detected ARCore [Plane] (#2241 Sprint-1).
@@ -126,6 +132,11 @@ open class ShadowReceiverPlaneNode(
     ).also { addChildNode(it) }
 
     private var lastMeshSize = plane.meshSize()
+    private var lastMeshCenter = Position()
+
+    /** The receivers of the same scene: together they shade each floor once (#6001). */
+    internal var group: Group? = null
+    private var isCovered = false
 
     // The base PlaneNode's init runs `trackable = plane`, whose setter calls update(trackable) —
     // dispatched to THIS override — BEFORE the subclass properties above (meshNode, lastMeshSize)
@@ -151,11 +162,40 @@ open class ShadowReceiverPlaneNode(
 
     /** Overrides the flat plane's degenerate AABB with a valid one (non-zero Y extent). */
     private fun applyShadowReceiverBounds() {
-        val size = plane.meshSize()
+        val size = lastMeshSize
+        val center = lastMeshCenter
         meshNode.axisAlignedBoundingBox = Box(
-            0f, SHADOW_AABB_CENTER_Y, 0f,
+            center.x, SHADOW_AABB_CENTER_Y, center.z,
             size.x / 2f, SHADOW_AABB_HALF_HEIGHT, size.z / 2f
         )
+    }
+
+    override fun update(session: Session, frame: Frame) {
+        super.update(session, frame)
+        group?.update(frame.timestamp)
+    }
+
+    /** Shades [floor], given in this plane's frame. `null`: another receiver shades this one's. */
+    private fun shade(floor: PlaneSurface?) {
+        if (isCovered != (floor == null)) {
+            isCovered = floor == null
+            meshNode.isVisible = floor != null
+        }
+        val outline = floor?.outline ?: return
+        // A rectangle by its corners, the first at the minimum and the third at the maximum.
+        resize(
+            size = Size(outline[4] - outline[0], 0f, outline[5] - outline[1]),
+            center = Position((outline[0] + outline[4]) / 2f, 0f, (outline[1] + outline[5]) / 2f),
+        )
+    }
+
+    private fun resize(size: Size, center: Position) {
+        if (size == lastMeshSize && center == lastMeshCenter) return
+        lastMeshSize = size
+        lastMeshCenter = center
+        meshNode.updateGeometry(size = size, center = center)
+        // updateGeometry re-derives the flat (zero-Y) AABB — restore the valid one.
+        applyShadowReceiverBounds()
     }
 
     override fun update(trackable: Plane?) {
@@ -168,15 +208,53 @@ open class ShadowReceiverPlaneNode(
         if (!constructed) return
 
         // Follow ARCore's refined plane extents — but only re-upload the quad's vertex buffer
-        // when the extents actually changed, not on every frame update.
-        if (plane.trackingState == TrackingState.TRACKING) {
-            val meshSize = plane.meshSize()
-            if (meshSize != lastMeshSize) {
-                lastMeshSize = meshSize
-                meshNode.updateGeometry(size = meshSize)
-                // updateGeometry re-derives the flat (zero-Y) AABB — restore the valid one.
-                applyShadowReceiverBounds()
+        // when the extents actually changed, not on every frame update. In a scene, [Group] does it.
+        if (group == null && plane.trackingState == TrackingState.TRACKING) {
+            resize(plane.meshSize(), Position())
+        }
+    }
+
+    /**
+     * The receivers of one scene. ARCore tracks one floor as several planes, and a shadow caught by
+     * each of them would darken the picture several times.
+     */
+    internal class Group {
+        private val nodes = LinkedHashSet<ShadowReceiverPlaneNode>()
+        private val floors = ShadowFloors<ShadowReceiverPlaneNode>()
+        private var lastTimestamp = 0L
+
+        fun add(node: ShadowReceiverPlaneNode) {
+            nodes += node
+            node.group = this
+            lastTimestamp = 0L // It may double a floor already shaded: do not wait.
+        }
+
+        fun remove(node: ShadowReceiverPlaneNode) {
+            nodes -= node
+            node.group = null
+            lastTimestamp = 0L // It may have shaded the floor of others.
+        }
+
+        /** Called by every receiver on every frame; planes change far less often. */
+        fun update(timestamp: Long) {
+            if (lastTimestamp != 0L && abs(timestamp - lastTimestamp) < UPDATE_INTERVAL_NANOS) return
+            lastTimestamp = timestamp
+            // A receiver that shows nothing must not answer for the others.
+            val shading = nodes.filter {
+                it.isVisible && it.shadowIntensity > 0f && it.plane.trackingState == TrackingState.TRACKING
             }
+            val shared = floors.share(
+                planes = shading.associateWith { node ->
+                    val size = node.plane.meshSize()
+                    PlaneSurface.rectangle(node.plane.type, node.plane.centerPose, size.x, size.z)
+                },
+                standing = shading.filterTo(HashSet()) { it.plane.anchors.isNotEmpty() },
+            )
+            shading.forEach { it.shade(shared[it]) }
+        }
+
+        private companion object {
+            const val UPDATE_INTERVAL_NANOS = 100_000_000L
         }
     }
 

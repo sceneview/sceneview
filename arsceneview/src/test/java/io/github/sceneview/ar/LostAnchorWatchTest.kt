@@ -99,4 +99,13 @@ class LostAnchorWatchTest {
         assertFalse(watch.onReplaceFailed(1_100L))
         assertEquals(LEAVE, watch.check(AutoPlacementState.RECOVERY_TIMEOUT_MS, PAUSED))
     }
+
+    @Test
+    fun `an anchor that came back by itself reports its next refusal`() {
+        watch.check(0L, STOPPED)
+        assertTrue(watch.onReplaceFailed(0L))
+        watch.check(100L, TRACKING)
+        watch.check(200L, STOPPED)
+        assertTrue(watch.onReplaceFailed(200L))
+    }
 }

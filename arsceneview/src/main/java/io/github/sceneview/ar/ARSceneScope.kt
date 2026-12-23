@@ -127,6 +127,8 @@ class ARSceneScope internal constructor(
     _nodes = _nodes,
     nodeRemover = nodeRemover
 ) {
+    /** The shadow receivers of this scene, which share the floors ARCore tracks twice (#6001). */
+    private val shadowReceivers = ShadowReceiverPlaneNodeImpl.Group()
 
     private val rootNodes = _nodes
 
@@ -1126,8 +1128,9 @@ class ARSceneScope internal constructor(
      * ```
      *
      * [ARSceneView] draws marks without receiving shadows. Use one [ShadowReceiverPlane]
-     * per tracked plane, even while the marks are visible. [PlacementScene] already provides
-     * these when `groundShadows` is true. Duplicates can z-fight and darken shadows twice (#2657).
+     * per tracked plane, even while the marks are visible: when ARCore tracks one floor as several
+     * planes, only one of them receives the shadow. [PlacementScene] already provides these when
+     * `groundShadows` is true.
      *
      * Shadows require a shadow-casting directional light — `ARSceneView`'s default
      * `ENVIRONMENTAL_HDR` light estimation provides one.
@@ -1170,6 +1173,10 @@ class ARSceneScope internal constructor(
             node.shadowIntensity = shadowIntensity
             node.onTrackingStateChanged = onTrackingStateChanged
             node.onUpdated = onUpdated
+        }
+        DisposableEffect(node, shadowReceivers) {
+            shadowReceivers.add(node)
+            onDispose { shadowReceivers.remove(node) }
         }
         NodeLifecycle(node, content)
     }

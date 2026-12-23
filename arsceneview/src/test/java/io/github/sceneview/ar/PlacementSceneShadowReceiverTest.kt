@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** #2657 still requires one receiver per plane. Only the dedicated catcher receives shadows. */
+/** One receiver per plane, which then share the floors (#6001). Only the dedicated catcher receives shadows. */
 class PlacementSceneShadowReceiverTest {
     @Test
     fun `dragging restores the discovery grid and release hides it`() {

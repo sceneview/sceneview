@@ -2628,6 +2628,7 @@ public class io/github/sceneview/ar/node/ShadowReceiverPlaneNode : io/github/sce
 	public final fun getShadowIntensity ()F
 	public final fun setShadowIntensity (F)V
 	public fun update (Lcom/google/ar/core/Plane;)V
+	public fun update (Lcom/google/ar/core/Session;Lcom/google/ar/core/Frame;)V
 	public synthetic fun update (Lcom/google/ar/core/Trackable;)V
 }
 
