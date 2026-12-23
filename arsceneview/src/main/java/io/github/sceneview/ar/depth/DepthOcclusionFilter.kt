@@ -196,10 +196,11 @@ internal class DepthOcclusionFilter(
         const val DEFAULT_HOLD_FRAMES = 4
 
         /**
-         * Time between two depth images beyond which the first says nothing of the second: 400 ms.
-         * ARCore updates raw depth about ten times a second: a few missed updates must not reset.
+         * Time between two uploads beyond which the first says nothing of the second: 110 ms, three
+         * images at 30 Hz. Measured on a hand-held recording (145 pairs of images, #5989): up to 100 ms the
+         * history left phantom occluders on 1 % of the texels, beyond it on 8 % and up to 40 %.
          */
-        const val DEFAULT_MAX_GAP_NS = 400_000_000L
+        const val DEFAULT_MAX_GAP_NS = 110_000_000L
 
         /**
          * What [output] holds where there is no depth: 65.535 m, read by the camera materials

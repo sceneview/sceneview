@@ -163,11 +163,25 @@ class DepthOcclusionFilterTest {
     }
 
     @Test
-    fun `raw depth at 10 Hz with two missed updates still ignores a single swing`() {
+    fun `two missed images at 30 Hz still ignore a single swing`() {
         val filter = DepthOcclusionFilter()
         filter.feed(0, 400)
-        filter.feed(300_000_000, 5000)
+        filter.feed(100_000_000, 5000)
         assertEquals(400, filter.out())
+    }
+
+    @Test
+    fun `raw depth measured at 10 Hz and reprojected to each camera image keeps its history`() {
+        val filter = DepthOcclusionFilter()
+        for (frame in 0L..12L) {
+            // One swing to the background, in the measurement of the frames 6 to 8.
+            val measurement = frame / 3
+            filter.update(
+                frame * 33_000_000, image(if (measurement == 2L) 5000 else 400), 1, 1, 2,
+                measurementTimestampNs = measurement * 100_000_000,
+            )
+            assertEquals("frame $frame", 400, filter.out())
+        }
     }
 
     @Test
