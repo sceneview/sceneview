@@ -701,11 +701,13 @@ At the root of Android SceneView (experimental). In ARSceneView use `ShadowRecei
 directional-light shadow. Place it at the model's floor height. It does not intercept touches.
 
 ```kotlin
-ShadowReceiverPlane(
-    size = Size(10f, 0f, 10f),
-    position = Position(0f),
-    shadowIntensity = 0.6f
-)
+SceneView {
+    ShadowReceiverPlane(
+        size = Size(10f, 0f, 10f),
+        position = Position(0f),
+        shadowIntensity = 0.6f
+    )
+}
 ```
 
 With a JPEG, PNG or WebP panorama loaded by
