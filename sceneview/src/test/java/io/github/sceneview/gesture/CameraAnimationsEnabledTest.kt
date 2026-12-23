@@ -9,7 +9,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [24, 25, 26])
+// Before and after ValueAnimator.areAnimatorsEnabled (API 26), on levels other tests already load.
+@Config(sdk = [24, 36])
 class CameraAnimationsEnabledTest {
     @Test fun respectsSystemDurationScale() {
         val setScale = ValueAnimator::class.java.getMethod("setDurationScale", Float::class.javaPrimitiveType)
