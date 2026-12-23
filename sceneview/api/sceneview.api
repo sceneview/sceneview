@@ -3400,6 +3400,7 @@ public class io/github/sceneview/node/ContactShadowNode : io/github/sceneview/no
 	public fun <init> (Lcom/google/android/filament/Engine;Lio/github/sceneview/loaders/MaterialLoader;Ldev/romainguy/kotlin/math/Float3;Lio/github/sceneview/node/ContactShadowContext;Ldev/romainguy/kotlin/math/Float3;F)V
 	public synthetic fun <init> (Lcom/google/android/filament/Engine;Lio/github/sceneview/loaders/MaterialLoader;Ldev/romainguy/kotlin/math/Float3;Lio/github/sceneview/node/ContactShadowContext;Ldev/romainguy/kotlin/math/Float3;FILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun destroy ()V
+	public final fun followModelFootprint (Lio/github/sceneview/node/ModelNode;Lio/github/sceneview/loaders/ModelLoader;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getContext ()Lio/github/sceneview/node/ContactShadowContext;
 	public final fun getFootprint ()Lio/github/sceneview/node/ContactShadowFootprint;
 	public final fun getIntensity ()F

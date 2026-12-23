@@ -2380,9 +2380,12 @@ the camera. Lost or subsumed planes cannot validate a move. A low table can look
 the floor until ARCore tracks the actual floor.
 
 The placed object is right without any setting:
-- A soft contact shadow under its footprint, never on walls. `state.showsContactShadow = false`
-  removes it. `groundShadows = true` adds the light-driven shadow, which stops at the edges of
-  the detected planes.
+- A soft contact shadow under its footprint, never on walls. Android `AutoPlacementModel`
+  captures static models' lowest opaque and masked surfaces once, so feet, soles and raised
+  undersides have different opacity. A rounded rectangle remains for a model whose file holds an
+  animation, a skin or a morph target, for a failed capture and for sized `AutoPlacementNode`
+  content. `state.showsContactShadow = false` removes it.
+  `groundShadows = true` adds the light-driven shadow, which stops at the edges of detected planes.
   It needs the object's bounds: `AutoPlacementNode` without `size`, or content on your own
   `AnchorNode`, gets none. Pass `groundShadows = true` there.
 - `state.isCameraInside` tells when the phone is closer than 15 cm to the object's bounding box
@@ -3266,9 +3269,16 @@ no fill — that is `PlaneNode`, which carries no shadow receiver); declare `Pla
 `ShadowReceiverPlane` on the same plane if you want a visible overlay and grounded shadows.
 
 `AutoPlacementScene` grounds the object with a soft contact shadow instead, **on by default**
-(`state.showsContactShadow`). It follows the model beyond the plane polygon and never appears
-on walls. Pass `groundShadows = true` to add these receivers after placement, including
-during adjustment.
+(`state.showsContactShadow`). `AutoPlacementModel` captures the model from below once, in its
+corrected placement frame, using the opaque and masked surfaces of static models. Ground-level
+surfaces cast the darkest patches, while elevated geometry fades to a faint pool over 30 cm of
+physical height and disappears at 1 m. The shadow turns with the model and fades over up to
+12 cm of real floor during pinch gestures (a shorter fade for small objects). A model whose file
+holds an animation, a skin or a morph target, even idle, keeps the bounds-based rounded rectangle,
+as does one without a reliable captured footprint.
+Sized `AutoPlacementNode` content keeps its bounds-based shadow. The shadow follows the model
+beyond the plane polygon and never appears on walls. Pass `groundShadows = true` to add these
+receivers after placement, including during adjustment.
 
 Platform matrix: **iOS** (end of life at 4.68.0) — ships (v4.20+, #894): entities placed synchronously in `onTapOnPlane`
 get `GroundingShadowComponent(castsShadow: true)` automatically (RealityKit renders the contact
