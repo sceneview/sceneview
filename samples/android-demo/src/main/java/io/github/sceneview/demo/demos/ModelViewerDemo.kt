@@ -995,6 +995,45 @@ private fun SingleModelSection(
         }
     }
     val stagePresented = activeModelInstance != null && activeModelInstance === presentedInstance
+    LaunchedEffect(activeModelInstance) {
+        val inst = activeModelInstance ?: return@LaunchedEffect
+        val rm = engine.renderableManager
+        val tm = engine.transformManager
+        fun entities() = inst.asset.renderableEntities
+        fun dump(step: String) {
+            val cam = view.camera
+            val eye = cam?.getModelMatrix(DoubleArray(16))
+            android.util.Log.i("SVREPRO", "$step ${selectedModel.displayName} inst=${System.identityHashCode(inst)} loading=${modelLoader.isLoading} progress=${modelLoader.progress} eye=${eye?.slice(12..14)} near=${cam?.near} far=${cam?.cullingFar}")
+            entities().forEach { e ->
+                val ri = rm.getInstance(e)
+                val box = com.google.android.filament.Box()
+                runCatching { rm.getAxisAlignedBoundingBox(ri, box) }
+                val world = FloatArray(16)
+                tm.getWorldTransform(tm.getInstance(e), world)
+                android.util.Log.i("SVREPRO", "  e=$e inScene=${view.scene?.hasEntity(e)} ri=$ri mask=${rm.getLayerMask(ri)} prims=${rm.getPrimitiveCount(ri)} box=${box.center.toList()}/${box.halfExtent.toList()} world=${world.toList()}")
+                for (i in 0 until rm.getPrimitiveCount(ri)) {
+                    val mi = rm.getMaterialInstanceAt(ri, i)
+                    android.util.Log.i("SVREPRO", "    mi=${mi.name} native=${mi.nativeObject} cull=${mi.cullingMode} transp=${mi.transparencyMode} depthW=${mi.isDepthWriteEnabled} depthC=${mi.isDepthCullingEnabled}")
+                }
+            }
+            android.util.Log.i("SVREPRO", "  clips=${inst.animator.animationCount} sel=$selectedAnimation progress=$animationProgress playing=$animationPlaying clipPlaying=$clipPlaying")
+        }
+        fun each(block: (Int, Int) -> Unit) = entities().forEach { e ->
+            val ri = rm.getInstance(e)
+            for (i in 0 until rm.getPrimitiveCount(ri)) block(ri, i)
+        }
+        fun param(name: String) = each { ri, i ->
+            runCatching { rm.getMaterialInstanceAt(ri, i).setParameter(name, -1) }.onFailure { android.util.Log.i("SVREPRO", "param $name $it") }
+        }
+        kotlinx.coroutines.delay(1500); dump("t1.5")
+        if (selectedModel.displayName != "Phoenix") return@LaunchedEffect
+        kotlinx.coroutines.delay(6500); dump("t8 culling off")
+        each { ri, _ -> rm.setCulling(ri, false) }
+        kotlinx.coroutines.delay(6000); dump("t14 no emissive map"); param("emissiveIndex")
+        kotlinx.coroutines.delay(6000); dump("t20 no base map"); param("baseColorIndex")
+        kotlinx.coroutines.delay(6000); dump("t26 priority 7")
+        each { ri, _ -> rm.setPriority(ri, 7) }
+    }
     LaunchedEffect(activeModelInstance, selectedAnimation, clipPlaying, homeVisible, homeStagePresented.value) {
         if (!homeVisible) return@LaunchedEffect
         val animator = activeModelInstance?.animator ?: return@LaunchedEffect
