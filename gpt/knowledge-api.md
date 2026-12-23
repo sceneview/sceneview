@@ -349,7 +349,7 @@ fun SceneView(
     scene: Scene = rememberScene(engine),
     environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque),
     mainLightNode: LightNode? = rememberMainLightNode(engine),  // automatically adapted for LDR panoramas
-    fillLightNode: LightNode? = rememberFillLightNode(engine),  // automatically omitted for LDR panoramas
+    fillLightNode: LightNode? = rememberFillLightNode(engine),  // directional: no effect beside mainLightNode, see LightNode; omitted for LDR panoramas
     cameraNode: CameraNode = rememberCameraNode(engine),
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
     cameraManipulator: CameraGestureDetector.CameraManipulator? = remember { createDefaultCameraManipulator(eyePosition = cameraNode.worldPosition) },  // starts at cameraNode's position, read once, never rebuilt
