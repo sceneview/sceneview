@@ -330,7 +330,9 @@ fun AssetLoader.safeDestroyModel(model: Model) {
     if (model.isReleased) return
     val engine = model.engine
     runCatching { model.releaseSourceData() }
+    val parents = runCatching { engine.transformParentsOf(model) }.getOrDefault(emptySet())
     runCatching { destroyAsset(model) }
+    runCatching { engine.destroyDeadTransforms(parents) }
     // gltfio removes mesh, light and transform components natively. Invalidate here so
     // direct callers and ModelLoader's deferred releases follow the same path (#5805).
     runCatching {
@@ -338,6 +340,38 @@ fun AssetLoader.safeDestroyModel(model: Model) {
         engine.bumpRenderableGeneration()
         engine.bumpLightGeneration()
     }
+}
+
+/**
+ * The entities [model]'s nodes hang from without being nodes of it: the root of each of its
+ * instances, and any node of the app a part of the model was moved under.
+ */
+private fun Engine.transformParentsOf(model: Model): Set<Entity> {
+    val tm = transformManager
+    val nodes = model.entities.toHashSet()
+    val parents = nodes.mapNotNullTo(HashSet()) { node ->
+        tm.getInstance(node).takeIf { it != 0 }?.let(tm::getParent)?.takeIf { it != 0 && it !in nodes }
+    }
+    // A model with no node still has an instance root.
+    runCatching { parents += model.instance.root }
+    return parents
+}
+
+/**
+ * Destroys the transforms of the [entities] `gltfio` just gave back to the [EntityManager].
+ *
+ * `~FFilamentAsset` destroys the components of the asset's root and nodes, but only the *entity* of
+ * each instance root. Filament then collects that orphaned transform by itself, frames later
+ * (`FEngine::gc`, at the end of a render), and compacts the array without telling anyone: every
+ * transform handle cached since the destroy could point at another entity. A `ModelNode` wrote its
+ * scale to a joint of its own model, which vanished. Destroying it here, before the generation is
+ * bumped, leaves nothing to collect.
+ *
+ * An entity still alive belongs to the app: left alone.
+ */
+private fun Engine.destroyDeadTransforms(entities: Set<Entity>) {
+    val em = EntityManager.get()
+    entities.forEach { if (!em.isAlive(it)) transformManager.destroy(it) }
 }
 
 // Standalone nodes have no Context or MaterialLoader. Load the merged APK asset once per
