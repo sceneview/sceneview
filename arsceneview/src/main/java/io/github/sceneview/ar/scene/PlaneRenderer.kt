@@ -259,8 +259,13 @@ class PlaneRenderer(
                 // Updated-trackables belongs to ONE frame. Throttling that stream loses plane
                 // discoveries and resumptions between polls, especially short wall updates.
                 session.getAllTrackables(Plane::class.java).forEach { ensureVisualizer(it) }
-                val surfaces = surfaceMerger.merge(visualizers.keys.associateWith(PlaneSurface::of))
-                visualizers.forEach { plane, visualizer -> visualizer.updatePlane(surfaces.getValue(plane)) }
+                // A plane ARCore paused or merged into another keeps an outdated height: it must
+                // not set the height of the ones still drawn.
+                val drawn = visualizers.keys.filter { isPlaneRenderable(it.trackingState, it.subsumedBy != null) }
+                val surfaces = surfaceMerger.merge(drawn.associateWith(PlaneSurface::of))
+                visualizers.forEach { plane, visualizer ->
+                    surfaces[plane]?.let(visualizer::updatePlane) ?: visualizer.updatePlane()
+                }
                 refreshFocusAndVisibility(frame)
             } catch (e: Exception) {
                 android.util.Log.e("SceneView", "PlaneRenderer update error", e)
