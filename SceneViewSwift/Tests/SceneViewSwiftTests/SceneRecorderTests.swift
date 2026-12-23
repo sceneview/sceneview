@@ -250,11 +250,35 @@ final class SceneRecorderTests: XCTestCase {
         XCTAssertEqual(naturalSize, CGSize(width: 884, height: 1920))
         let duration = try await asset.load(.duration).seconds
         XCTAssertEqual(duration, recording.duration, accuracy: 0.1)
-        let frameRate = try await track.load(.nominalFrameRate)
-        XCTAssertLessThanOrEqual(frameRate, 31, "a 60 Hz source is sampled down to 30 fps")
-        XCTAssertGreaterThan(frameRate, 20)
         let audio = try await asset.loadTracks(withMediaType: .audio)
         XCTAssertTrue(audio.isEmpty)
+    }
+
+    /// The frame times come from the test, not from the clock: a source paced by `Task.sleep`
+    /// slows down with the machine, and the rate of the file with it.
+    func testASixtyHertzSceneIsSampledDownToThirtyFramesPerSecond() async throws {
+        let encoded = Counter()
+        let writer = try VideoFileWriter(url: file("sampled.mp4"), size: VideoSize(width: 320, height: 240),
+                                         settings: VideoSettings(),
+                                         overlay: CaptureOverlay { _, size in encoded.increment(size) })
+        let start = CACurrentMediaTime()
+        var kept: [Int] = []
+        for frame in 0..<60 {
+            let time = start + Double(frame) / 60
+            guard let buffer = writer.reserveFrame(at: time) else { continue }
+            kept.append(frame)
+            writer.append(buffer, at: time)
+            // One frame at a time: a busy encoder must not be the reason a frame is refused.
+            await waitUntil(30) { encoded.count == kept.count }
+        }
+        XCTAssertEqual(kept, Array(stride(from: 0, to: 60, by: 2)), "every other frame is kept")
+
+        let result = await writer.finish()
+        let duration = try XCTUnwrap(result)
+        XCTAssertEqual(duration, 1, accuracy: 0.1)
+        let tracks = try await AVURLAsset(url: file("sampled.mp4")).loadTracks(withMediaType: .video)
+        let frameRate = try await XCTUnwrap(tracks.first).load(.nominalFrameRate)
+        XCTAssertEqual(frameRate, 30, accuracy: 3, "the file plays at the rate of the kept frames")
     }
 
     func testASecondStartIsRefusedAndTheFirstRecordingKeepsGoing() async {
@@ -380,7 +404,7 @@ final class SceneRecorderTests: XCTestCase {
         }
 
         XCTAssertTrue(recorder.startRecording(to: file("overlay.mp4")))
-        try await Task.sleep(nanoseconds: 500_000_000)
+        await waitUntil(30) { calls.count > 5 }
         let recordingResult = await recorder.stopRecording()
         let recording = try XCTUnwrap(recordingResult)
 
