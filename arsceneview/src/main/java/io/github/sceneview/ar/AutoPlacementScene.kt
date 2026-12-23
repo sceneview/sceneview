@@ -1,6 +1,7 @@
 package io.github.sceneview.ar
 
 import android.os.SystemClock
+import android.util.Log
 import android.view.MotionEvent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
@@ -64,7 +65,8 @@ private const val NO_PLANE_MESSAGE = "This placement has no ARCore plane. Read p
  * ARCore has grown a plane on, that is the [plane]. A plain painted wall often has no plane at
  * all (#4070): the placement then rides a depth hit or the tracked floor it was inferred from,
  * and [planeOrNull] is `null`. An estimated placement uses a world anchor. Its [anchor]
- * changes on resolution, drag and [AutoPlacementState.recenter]. Read it at the point of use.
+ * changes on resolution, drag, [AutoPlacementState.recenter] and when ARCore loses it for good.
+ * Read it at the point of use.
  */
 class AutoPlacementResult internal constructor(
     anchor: Anchor,
@@ -86,6 +88,10 @@ class AutoPlacementResult internal constructor(
 
     private var isAnchorReleased = false
     private val resolutionRetry = AnchorRetryPolicy()
+    private val lostAnchor = LostAnchorWatch()
+
+    /** Where the anchor stood the last time it tracked. A lost anchor's own pose can be stale. */
+    private var trackedPose = pose
     private var lastRefinementFrame: Long? = null
     private var refinementMillis = 0L
     private var nextPlaneProbeAt = 0L
@@ -132,6 +138,8 @@ class AutoPlacementResult internal constructor(
         pose = next.pose
         estimateTarget = next.estimateTarget
         pendingPoint = next.pendingPoint
+        trackedPose = next.trackedPose
+        lostAnchor.onNewAnchor()
         resolutionRetry.reset()
         lastRefinementFrame = null
         refinementMillis = 0L
@@ -154,6 +162,37 @@ class AutoPlacementResult internal constructor(
     /** Keep time already spent searching, but never charge the gap across a pause. */
     internal fun pauseRefinement() {
         lastRefinementFrame = null
+    }
+
+    /** The camera stopped tracking or the session paused. */
+    internal fun onCameraLost() {
+        pauseRefinement()
+        lostAnchor.onCameraLost()
+    }
+
+    /** Puts the object back where it stood when its anchor is dead, see [LostAnchorWatch]. */
+    internal fun replaceLostAnchor(session: Session, state: AutoPlacementState, now: Long) {
+        if (isAnchorReleased) return
+        val anchorState = anchor.trackingState
+        if (anchorState == TrackingState.TRACKING) trackedPose = anchor.pose
+        if (!lostAnchor.shouldReplace(now, cameraTracking = true, anchorState)) return
+        val next = reanchorCandidates().firstNotNullOfOrNull { it.createAnchor(session) }
+        if (next == null) {
+            lostAnchor.onReplaceFailed(now)
+            return
+        }
+        Log.i("SceneView", "Placement anchor lost ($anchorState), replaced where it stood")
+        if (unresolved) next.estimateTarget = estimateTarget
+        val node = anchorNode
+        if (node != null) node.reanchor(next) else relocateTo(next, state)
+    }
+
+    /** The surface the object stands on, then the bare spot when ARCore dropped that surface. */
+    private fun reanchorCandidates(): Sequence<AutoPlacementCandidate> = sequence {
+        var support = trackable
+        while (support is Plane) support = support.subsumedBy ?: break
+        support?.let { yield(AutoPlacementCandidate(it, trackedPose, kind, offPolygonFloor = kind == null)) }
+        yield(AutoPlacementCandidate(null, trackedPose, kind))
     }
 
     /** Resolve once, even without an AutoPlacementModel. A failed allocation keeps the estimate. */
@@ -780,7 +819,7 @@ fun AutoPlacementScene(
                 },
                 onSessionPaused = { paused ->
                     recenter.onCameraTracking(false)
-                    placement?.pauseRefinement()
+                    placement?.onCameraLost()
                     state.restartTrackedSearch()
                     onSessionPaused?.invoke(paused)
                 },
@@ -800,7 +839,7 @@ fun AutoPlacementScene(
                 onSessionUpdated = { session, frame ->
                     val tracking = frame.camera.trackingState == TrackingState.TRACKING
                     recenter.onCameraTracking(tracking)
-                    if (!tracking) placement?.pauseRefinement()
+                    if (!tracking) placement?.onCameraLost()
                     val tracked = session.getAllTrackables(Plane::class.java)
                         .filter { it.trackingState == TrackingState.TRACKING && it.subsumedBy == null }
                     if (tracked != planes) planes = tracked
@@ -820,6 +859,11 @@ fun AutoPlacementScene(
                                     frame, viewport, held, state.confirmedFloorHeight,
                                 )
                             }
+                        }
+                    }
+                    if (tracking) {
+                        arSessionGuarded("AutoPlacement replace anchor", Unit) {
+                            current?.replaceLostAnchor(session, state, now)
                         }
                     }
                     val anchorState = placement?.anchor?.trackingState
@@ -1950,6 +1994,9 @@ internal class AutomaticAnchorNode(
             super.releaseSessionAnchor()
         }
     }
+
+    /** A new anchor at the same spot. Unlike [recenter], a drag waiting for an anchor still lands. */
+    fun reanchor(next: AutoPlacementResult) = adopt(next)
 
     fun recenter(next: AutoPlacementResult) {
         adopt(next)

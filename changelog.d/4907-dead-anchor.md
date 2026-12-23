@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- Android AR: an object placed with `AutoPlacementScene` no longer disappears for good when ARCore loses its anchor. ARCore sometimes hands out an anchor that stops tracking right after the placement while the camera keeps tracking the room: the object never showed, and ten seconds later the placement failed. The scene now puts a new anchor at the same spot after a second. After a tracking loss of the camera itself, recovery is unchanged ([#4907](https://github.com/sceneview/sceneview/issues/4907)).
