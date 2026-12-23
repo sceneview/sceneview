@@ -20,6 +20,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 internal const val PANORAMA_IBL_INTENSITY = 13_500f
+private const val MAX_PANORAMA_LIGHT = 20_000f
 internal val PANORAMA_SKY_SCALE = 1.2f * DefaultCameraNode.DEFAULT_APERTURE *
     DefaultCameraNode.DEFAULT_APERTURE * 100f /
     (DefaultCameraNode.DEFAULT_SHUTTER_SPEED * DefaultCameraNode.DEFAULT_ISO * PANORAMA_IBL_INTENSITY)
@@ -176,6 +177,7 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
         var blue = 0.0
         var polar = false
         var blobPeak = 0f
+        var clipped = false
         while (index < count) {
             if (index % 1024 == 0) checkCancelled()
             val i = queue[index++]
@@ -185,6 +187,7 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
             val longitude = 2 * PI * ((x + 0.5) / w - 0.5)
             val weight = cos(latitude) * unit
             blobPeak = max(blobPeak, levels[i])
+            clipped = clipped || maxOf(colors[i] shr 16 and 255, colors[i] shr 8 and 255, colors[i] and 255) >= 250
             val excess = (levels[i] - mean).coerceAtLeast(0.0) * weight
             polar = polar || y < h * 0.04 || y >= h * 0.96
             area += weight
@@ -216,11 +219,15 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
         val elevation = max(asin(dy / length), PI / 12)
         val azimuth = atan2(dx, -dz)
         val color = maxOf(red, green, blue)
+        // A clipped source was brighter than the photo can say: a sun covers so few pixels that
+        // they alone would give a few hundred lux. Assume it lights the scene about as much as
+        // its surroundings do (pi * mean), less for a broad source, already in the ambient light.
+        val hidden = if (clipped) PI * mean * (1 - area / 0.25) else 0.0
         light = PanoramaLight(
             Direction((-sin(azimuth) * cos(elevation)).toFloat(), -sin(elevation).toFloat(),
                 (cos(azimuth) * cos(elevation)).toFloat()),
             colorOf((red/color).toFloat(), (green/color).toFloat(), (blue/color).toFloat()),
-            (PANORAMA_IBL_INTENSITY * energy * 4).toFloat().coerceAtMost(13_500f)
+            (PANORAMA_IBL_INTENSITY * (energy * 4 + hidden)).toFloat().coerceAtMost(MAX_PANORAMA_LIGHT)
         )
     }
     return light

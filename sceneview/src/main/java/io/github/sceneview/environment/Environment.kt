@@ -63,7 +63,7 @@ data class Environment(
     private class PanoramaMetadata(val light: PanoramaLight?)
 
     private companion object {
-        val panoramas = java.util.WeakHashMap<IndirectLight, PanoramaMetadata>()
+        val panoramas = java.util.Collections.synchronizedMap(java.util.WeakHashMap<IndirectLight, PanoramaMetadata>())
     }
 
     /**

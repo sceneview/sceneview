@@ -74,11 +74,24 @@ class EquirectImageTest {
         val light = checkNotNull(prepared.light)
         assertTrue(light.direction.z > 0.95f)
         assertTrue(light.direction.y <= -0.25f)
-        assertTrue(light.intensity < 1000f)
         val size = prepared.sky.size
         val index = (5 * size * size + (size / 2 - size / 20) * size + size / 2) * 4
         val bright = prepared.sky.pixels.getInt(index)
         val back = prepared.sky.pixels.getInt(index - size * size * 4)
         assertTrue((bright and 2047) > (back and 2047))
+    }
+
+    @Test
+    fun clippedSunLightsAsMuchAsItsSurroundingsAndFollowsTheirBrightness() {
+        fun intensity(surroundings: Int, source: Int): Float {
+            val bitmap = Bitmap.createBitmap(1024, 512, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(Color.rgb(surroundings, surroundings, surroundings))
+            for (y in 126..129) for (x in 510..513) bitmap.setPixel(x, y, Color.rgb(source, source, source))
+            return checkNotNull(prepareEquirectImage(bitmap) {}.light).intensity
+        }
+        val ambient = 13_500f * Math.PI.toFloat() * 0.2159f // sRGB 128 in linear light
+        assertEquals(ambient, intensity(surroundings = 128, source = 255), ambient * 0.1f)
+        assertTrue("a lamp at night stays dim", intensity(surroundings = 20, source = 255) < 1_000f)
+        assertTrue("a source the photo could measure is not boosted", intensity(128, 235) < 500f)
     }
 }
