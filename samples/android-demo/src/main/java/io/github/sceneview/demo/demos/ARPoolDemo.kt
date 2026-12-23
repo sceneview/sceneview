@@ -350,6 +350,10 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
             ),
         ),
         bottomOverlay = {
+            // Above the dock, like every AR card: in the scene itself the title row would cover it.
+            if (startupTimedOut && availability == null) {
+                PlacementActionCard(PlacementCard.CAMERA_ERROR, null, {}, ::reset, onRestart)
+            }
             if (!cameraFailed) {
                 val message = when {
                     preview || card != null -> null
@@ -415,9 +419,6 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
             cue = if (!LocalMotionSensorSilent.current && availability == null && !startupTimedOut) guidance.cue else ArGuidanceCue.NONE,
         )
         ARCameraInitScrim(!cameraReady && !cameraFailed, availability)
-        if (startupTimedOut && availability == null) {
-            PlacementActionCard(PlacementCard.CAMERA_ERROR, null, {}, ::reset, onRestart)
-        }
     }
 }
 

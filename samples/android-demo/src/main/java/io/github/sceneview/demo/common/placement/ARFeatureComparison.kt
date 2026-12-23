@@ -201,6 +201,10 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
             }
         },
         bottomOverlay = {
+            // Above the dock, like every AR card: in the scene itself the title row would cover it.
+            if (startupTimedOut && availability == null) {
+                PlacementActionCard(PlacementCard.CAMERA_ERROR, null, {}, ::reset, onRestart)
+            }
             if (supported && !cameraFailed) {
                 val message = when {
                     loadFailed -> stringResource(R.string.ar_place_model_failed)
@@ -327,9 +331,6 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
                 cue = if (!LocalMotionSensorSilent.current && availability == null && !startupTimedOut) guidance.cue else ArGuidanceCue.NONE,
             )
             ARCameraInitScrim(!cameraReady && !cameraFailed, availability)
-            if (startupTimedOut && availability == null) {
-                PlacementActionCard(PlacementCard.CAMERA_ERROR, null, {}, ::reset, onRestart)
-            }
         }
     }
     if (show3D) {
