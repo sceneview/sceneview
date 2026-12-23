@@ -93,6 +93,9 @@ class SamplesCatalogueScreenTest {
     }
 
     @Test
+    // Native graphics also puts the window in touch mode, as a finger does. Out of it, Android hands
+    // the cleared focus to the nearest focusable, which can be the field again.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `tapping below Clear dismisses search focus without clearing the query`() {
         showSamples()
         val field = rule.onNodeWithTag(HomeTestTags.SEARCH_FIELD)
@@ -134,6 +137,7 @@ class SamplesCatalogueScreenTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `tapping beside a result dismisses search without opening the gallery`() {
         showSamples()
         val field = rule.onNodeWithTag(HomeTestTags.SEARCH_FIELD)

@@ -31,6 +31,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
@@ -69,6 +70,7 @@ class DemoCodeSheetTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // measures text as a phone does
     fun demoScaffoldShowsCodeButtonForRecipeDemoAndCopiesKotlinSnippet() {
         val expectedRecipe = requireNotNull(DemoRecipes.forDemo(ALL_DEMOS.find { it.id == "model-viewer" }))
         rule.setContent {

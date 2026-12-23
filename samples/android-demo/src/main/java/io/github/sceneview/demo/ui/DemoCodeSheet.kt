@@ -196,9 +196,9 @@ internal fun DemoCodeSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            // Read whole, on two lines if it must: it may break after a colon only on
-                            // screen, never in what is copied.
-                            text = dependency.replace(":", ":\u200B"),
+                            // Read whole, on two lines if it must. The breaks after a parenthesis or a
+                            // colon are for the screen: what is copied has none.
+                            text = dependency.replace("(", "(\u200B").replace(":", ":\u200B"),
                             style = MaterialTheme.typography.bodySmall.withAtelierMono(),
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.testTag(DemoScaffoldTestTags.CODE_DEPENDENCY),
