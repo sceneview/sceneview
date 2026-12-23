@@ -65,8 +65,8 @@ private const val NO_PLANE_MESSAGE = "This placement has no ARCore plane. Read p
  * ARCore has grown a plane on, that is the [plane]. A plain painted wall often has no plane at
  * all (#4070): the placement then rides a depth hit or the tracked floor it was inferred from,
  * and [planeOrNull] is `null`. An estimated placement uses a world anchor. Its [anchor]
- * changes on resolution, drag, [AutoPlacementState.recenter] and when ARCore loses it for good.
- * Read it at the point of use.
+ * changes on resolution, drag, [AutoPlacementState.recenter] and when ARCore loses it right after
+ * the placement. Read it at the point of use.
  */
 class AutoPlacementResult internal constructor(
     anchor: Anchor,
@@ -170,29 +170,35 @@ class AutoPlacementResult internal constructor(
         lostAnchor.onCameraLost()
     }
 
-    /** Puts the object back where it stood when its anchor is dead, see [LostAnchorWatch]. */
-    internal fun replaceLostAnchor(session: Session, state: AutoPlacementState, now: Long) {
-        if (isAnchorReleased) return
+    /**
+     * Puts the object back where it stood when its anchor died right after the placement, see
+     * [LostAnchorWatch]. Returns `true` while it is too early to call the anchor lost.
+     */
+    internal fun replaceLostAnchor(session: Session, state: AutoPlacementState, now: Long): Boolean {
+        if (isAnchorReleased) return false
         val anchorState = anchor.trackingState
         if (anchorState == TrackingState.TRACKING) trackedPose = anchor.pose
-        if (!lostAnchor.shouldReplace(now, cameraTracking = true, anchorState)) return
-        val next = reanchorCandidates().firstNotNullOfOrNull { it.createAnchor(session) }
+        val verdict = lostAnchor.check(now, anchorState)
+        if (verdict != LostAnchorWatch.Verdict.REPLACE) return verdict == LostAnchorWatch.Verdict.WAIT
+        // The same support only: a bare world anchor would turn a measured placement into an
+        // estimate and drop its plane. A plane that is not tracked now is tried again later.
+        val support = generateSequence(trackable) { (it as? Plane)?.subsumedBy }.lastOrNull()
+        val next = AutoPlacementCandidate(support, trackedPose, kind, offPolygonFloor = kind == null)
+            .createAnchor(session)
         if (next == null) {
             lostAnchor.onReplaceFailed(now)
-            return
+            return false
         }
         Log.i("SceneView", "Placement anchor lost ($anchorState), replaced where it stood")
-        if (unresolved) next.estimateTarget = estimateTarget
+        // Same spot, so an estimate goes on refining where it was.
+        next.estimateTarget = estimateTarget
+        next.pendingPoint = pendingPoint
+        val refined = refinementMillis
         val node = anchorNode
         if (node != null) node.reanchor(next) else relocateTo(next, state)
-    }
-
-    /** The surface the object stands on, then the bare spot when ARCore dropped that surface. */
-    private fun reanchorCandidates(): Sequence<AutoPlacementCandidate> = sequence {
-        var support = trackable
-        while (support is Plane) support = support.subsumedBy ?: break
-        support?.let { yield(AutoPlacementCandidate(it, trackedPose, kind, offPolygonFloor = kind == null)) }
-        yield(AutoPlacementCandidate(null, trackedPose, kind))
+        refinementMillis = refined
+        lostAnchor.onReplaced()
+        return false
     }
 
     /** Resolve once, even without an AutoPlacementModel. A failed allocation keeps the estimate. */
@@ -861,15 +867,15 @@ fun AutoPlacementScene(
                             }
                         }
                     }
-                    if (tracking) {
-                        arSessionGuarded("AutoPlacement replace anchor", Unit) {
-                            current?.replaceLostAnchor(session, state, now)
+                    val anchorPending = tracking && current != null &&
+                        arSessionGuarded("AutoPlacement replace anchor", false) {
+                            current.replaceLostAnchor(session, state, now)
                         }
-                    }
                     val anchorState = placement?.anchor?.trackingState
                     val effect = state.onFrame(
                         FrameInput(now, tracking, candidate != null, anchorState?.let { it == TrackingState.TRACKING }),
                         anchorPaused = anchorState == TrackingState.PAUSED,
+                        anchorPending = anchorPending,
                         estimatedAvailable = searching && surface == PlacementSurface.SURFACE &&
                             candidate == null && state.estimatedFallbackMillis != null &&
                             session.config.instantPlacementMode != Config.InstantPlacementMode.DISABLED,
@@ -1996,7 +2002,11 @@ internal class AutomaticAnchorNode(
     }
 
     /** A new anchor at the same spot. Unlike [recenter], a drag waiting for an anchor still lands. */
-    fun reanchor(next: AutoPlacementResult) = adopt(next)
+    fun reanchor(next: AutoPlacementResult) {
+        val held = pose
+        adopt(next)
+        if (interruptedMove) pose = held
+    }
 
     fun recenter(next: AutoPlacementResult) {
         adopt(next)

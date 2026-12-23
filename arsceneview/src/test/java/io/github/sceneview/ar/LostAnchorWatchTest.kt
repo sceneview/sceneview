@@ -3,80 +3,89 @@ package io.github.sceneview.ar
 import com.google.ar.core.TrackingState.PAUSED
 import com.google.ar.core.TrackingState.STOPPED
 import com.google.ar.core.TrackingState.TRACKING
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import io.github.sceneview.ar.LostAnchorWatch.Verdict.LEAVE
+import io.github.sceneview.ar.LostAnchorWatch.Verdict.REPLACE
+import io.github.sceneview.ar.LostAnchorWatch.Verdict.WAIT
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class LostAnchorWatchTest {
     private val watch = LostAnchorWatch()
 
-    private fun frame(now: Long, anchor: com.google.ar.core.TrackingState, camera: Boolean = true) =
-        watch.shouldReplace(now, camera, anchor)
-
     @Test
-    fun `an anchor that never tracks after its placement is replaced after a second`() {
-        assertFalse(frame(0L, PAUSED))
-        assertFalse(frame(999L, PAUSED))
-        assertTrue(frame(1_000L, PAUSED))
+    fun `an anchor that dies right after the placement is replaced after a second`() {
+        watch.check(0L, TRACKING)
+        assertEquals(WAIT, watch.check(100L, PAUSED))
+        assertEquals(WAIT, watch.check(1_099L, PAUSED))
+        assertEquals(REPLACE, watch.check(1_100L, PAUSED))
     }
 
     @Test
     fun `a short pause is not a loss`() {
-        frame(0L, TRACKING)
-        frame(100L, PAUSED)
-        frame(900L, TRACKING)
-        assertFalse(frame(1_000L, PAUSED))
-        assertFalse(frame(1_999L, PAUSED))
-        assertTrue(frame(2_000L, PAUSED))
+        watch.check(0L, TRACKING)
+        watch.check(100L, PAUSED)
+        watch.check(900L, TRACKING)
+        assertEquals(WAIT, watch.check(1_000L, PAUSED))
+        assertEquals(WAIT, watch.check(1_999L, PAUSED))
+        assertEquals(REPLACE, watch.check(2_000L, PAUSED))
     }
 
     @Test
-    fun `a stopped anchor is replaced at once`() {
-        frame(0L, TRACKING)
-        assertTrue(frame(16L, STOPPED))
+    fun `an anchor that held is left to ARCore, which can resume it`() {
+        watch.check(0L, TRACKING)
+        watch.check(LostAnchorWatch.HOLD_MS, TRACKING)
+        assertEquals(LEAVE, watch.check(3_100L, PAUSED))
+        assertEquals(LEAVE, watch.check(9_000L, PAUSED))
+    }
+
+    @Test
+    fun `a stopped anchor is replaced at once, however long it held`() {
+        watch.check(0L, TRACKING)
+        watch.check(60_000L, TRACKING)
+        assertEquals(REPLACE, watch.check(60_016L, STOPPED))
     }
 
     @Test
     fun `an anchor lost across a camera break is left to ARCore`() {
-        frame(0L, TRACKING)
-        frame(100L, PAUSED, camera = false)
-        for (now in listOf(200L, 5_000L, 60_000L)) {
-            assertFalse(frame(now, PAUSED))
-            assertFalse(frame(now, STOPPED))
-        }
-        // ARCore recognized the room: the anchor's pose belongs to this world again.
-        frame(60_100L, TRACKING)
-        frame(60_200L, PAUSED)
-        assertTrue(frame(61_200L, PAUSED))
-    }
-
-    @Test
-    fun `a session pause counts as a camera break`() {
-        frame(0L, TRACKING)
+        watch.check(0L, TRACKING)
         watch.onCameraLost()
-        assertFalse(frame(5_000L, PAUSED))
-        assertFalse(frame(10_000L, PAUSED))
+        assertEquals(LEAVE, watch.check(200L, PAUSED))
+        assertEquals(LEAVE, watch.check(5_000L, STOPPED))
+        // The anchor tracks again: its pose belongs to this world.
+        watch.check(5_100L, TRACKING)
+        assertEquals(REPLACE, watch.check(5_200L, STOPPED))
     }
 
     @Test
-    fun `a replacement that dies too gets its own second`() {
-        frame(0L, PAUSED)
-        assertTrue(frame(1_000L, PAUSED))
-        watch.onNewAnchor()
-        assertFalse(frame(1_016L, PAUSED))
-        assertFalse(frame(2_015L, PAUSED))
-        assertTrue(frame(2_016L, PAUSED))
+    fun `three dead anchors in a row leave the user the recovery card`() {
+        var now = 0L
+        repeat(LostAnchorWatch.MAX_REPLACEMENTS) {
+            watch.check(now, TRACKING)
+            assertEquals(WAIT, watch.check(now + 100L, PAUSED))
+            assertEquals(REPLACE, watch.check(now + 1_100L, PAUSED))
+            watch.onReplaced()
+            now += 1_200L
+        }
+        watch.check(now, TRACKING)
+        assertEquals(LEAVE, watch.check(now + 100L, PAUSED))
+        assertEquals(LEAVE, watch.check(now + 1_100L, PAUSED))
     }
 
     @Test
-    fun `a refused replacement is tried again later`() {
-        frame(0L, PAUSED)
-        assertTrue(frame(1_000L, PAUSED))
+    fun `a replacement that holds clears the count`() {
+        repeat(LostAnchorWatch.MAX_REPLACEMENTS) { watch.onReplaced() }
+        watch.check(0L, TRACKING)
+        watch.check(LostAnchorWatch.HOLD_MS, TRACKING)
+        assertEquals(REPLACE, watch.check(4_000L, STOPPED))
+    }
+
+    @Test
+    fun `a refused replacement is tried again, until recovery gives up`() {
+        watch.check(0L, PAUSED)
+        assertEquals(REPLACE, watch.check(1_000L, PAUSED))
         watch.onReplaceFailed(1_000L)
-        assertFalse(frame(1_099L, PAUSED))
-        assertTrue(frame(1_100L, PAUSED))
-        watch.onReplaceFailed(1_100L)
-        assertFalse(frame(1_299L, PAUSED))
-        assertTrue(frame(1_300L, PAUSED))
+        assertEquals(LEAVE, watch.check(1_099L, PAUSED))
+        assertEquals(REPLACE, watch.check(1_100L, PAUSED))
+        assertEquals(LEAVE, watch.check(AutoPlacementState.RECOVERY_TIMEOUT_MS, PAUSED))
     }
 }
