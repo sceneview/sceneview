@@ -134,7 +134,6 @@ import io.github.sceneview.demo.demoSceneSheetCover
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.statusBars
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.SETTINGS_FAB_RESERVED_SPACE
 import io.github.sceneview.demo.common.CatalogueProducts
@@ -1603,18 +1602,7 @@ private fun SingleModelSection(
                 label = "lightingCover",
             )
             val sceneFrame = if (compactHeight) {
-                demoSceneFrame(
-                    cover = viewerSceneCover(
-                        chrome = LocalDemoSceneCover.current,
-                        lightingCover = lightingCover.value,
-                        // Home's pills sit in the corners: the subject has the middle up to the clock.
-                        maxTop = if (homeState != null) {
-                            WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-                        } else {
-                            Dp.Infinity
-                        },
-                    ),
-                )
+                demoSceneFrame(cover = viewerSceneCover(LocalDemoSceneCover.current, lightingCover.value))
             } else {
                 null
             }
@@ -3061,11 +3049,10 @@ internal fun homeResolutionOptions(hasClips: Boolean, playing: Boolean, spinning
 /**
  * What covers the viewer's scene on a phone held sideways: the scaffold's [chrome], and the
  * Lighting sheet where it is taller than the dock — a sheet the scaffold does not know about.
- * [maxTop] caps the top for a title row that leaves the middle of the scene free.
  */
-internal fun viewerSceneCover(chrome: PaddingValues, lightingCover: Dp, maxTop: Dp = Dp.Infinity): PaddingValues =
+internal fun viewerSceneCover(chrome: PaddingValues, lightingCover: Dp): PaddingValues =
     PaddingValues(
-        top = minOf(chrome.calculateTopPadding(), maxTop),
+        top = chrome.calculateTopPadding(),
         bottom = maxOf(chrome.calculateBottomPadding(), lightingCover),
     )
 

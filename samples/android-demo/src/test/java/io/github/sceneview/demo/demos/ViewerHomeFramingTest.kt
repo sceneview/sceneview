@@ -138,14 +138,4 @@ class ViewerHomeFramingTest {
         assertEquals(24.dp, open.calculateTopPadding())
         assertEquals(205.dp, open.calculateBottomPadding())
     }
-
-    @Test
-    fun `sideways on Home the subject grows into the middle of the title row`() {
-        val chrome = PaddingValues(top = 80.dp, bottom = 96.dp)
-        val home = viewerSceneCover(chrome, lightingCover = 0.dp, maxTop = 24.dp)
-        assertEquals(24.dp, home.calculateTopPadding())
-        assertEquals(96.dp, home.calculateBottomPadding())
-        // In full screen nothing covers the scene, the clock's band included.
-        assertEquals(0.dp, viewerSceneCover(PaddingValues(), 0.dp, maxTop = 24.dp).calculateTopPadding())
-    }
 }
