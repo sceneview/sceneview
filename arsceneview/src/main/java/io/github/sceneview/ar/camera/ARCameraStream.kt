@@ -843,11 +843,11 @@ open class ARCameraStream(
      * [depthUploadBuffers] and handed back by the upload-completed callback.
      */
     private fun updateDepth(session: Session, frame: Frame) {
-        val mode = session.readableDepthMode(session.config)
+        var isRaw = false
         val depthImage = runCatching {
-            when (mode) {
+            when (session.readableDepthMode(session.config)) {
                 Config.DepthMode.AUTOMATIC -> frame.acquireDepthImage16Bits()
-                Config.DepthMode.RAW_DEPTH_ONLY -> frame.acquireRawDepthImage16Bits()
+                Config.DepthMode.RAW_DEPTH_ONLY -> frame.acquireRawDepthImage16Bits().also { isRaw = true }
                 else -> {
                     clearModelDepth()
                     return
@@ -860,7 +860,7 @@ open class ARCameraStream(
                 depthFilter.update(
                     // ARCore reprojects raw depth, measured about ten times a second, to each camera
                     // image: it is as recent as that image. Automatic depth keeps its own time.
-                    if (mode == Config.DepthMode.RAW_DEPTH_ONLY) frame.timestamp else image.timestamp,
+                    if (isRaw) frame.timestamp else image.timestamp,
                     plane.buffer, image.width, image.height, plane.rowStride,
                     measurementTimestampNs = image.timestamp,
                 )
