@@ -102,7 +102,7 @@
 <section class="section" aria-labelledby="matrix-title">
 <h2 id="matrix-title">Upgrade paths for Sceneform and SceneView apps</h2>
 <p><strong>Still on Sceneform? Both upgrades are free.</strong> On <code>com.gorisse.thomas.sceneform</code>, change the version to 1.24.1. On Google's <code>com.google.ar.sceneform</code>, use 1.24.1 and follow the <a class="text-link" href="https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171">upgrade list</a> — the packages keep their names, and <code>.sfb</code> models must be converted to <code>.glb</code>. In both cases, use Android Gradle Plugin 8.5.1 or newer, and check your other native libraries.</p>
-<p><strong>On SceneView 2.0.1–2.2.1? Free too:</strong> change the version to 2.3.4 and keep the 2.x API.</p>
+<p><strong>On SceneView 2.0.1–2.2.1? Free too:</strong> change the version to 2.3.5 and keep the 2.x API. Already on an earlier 2.3 release? Change to 2.3.5: it fixes <a class="text-link" href="/docs/upgrading-from-2-3/#19-closing-a-screen-with-an-imagenode-no-longer-crashes-235">a crash when a screen closes</a>.</p>
 <div class="kb16-table-wrap">
 <table class="kb16-table">
 <thead>
@@ -135,8 +135,8 @@
 <tr>
 <td><code>io.github.sceneview:*</code> 2.0.1–2.2.1</td>
 <td><span class="kb16-pill kb16-pill--fail">4 KB (blocked)</span></td>
-<td><strong>Yes (free)</strong> — change version to 2.3.4</td>
-<td>Bump to SceneView 2.3.4, which keeps the 2.x API (JVM target 21, Kotlin 2.1+; for AR, <code>compileSdk</code> 36 and AGP 8.9.1+), with the <a class="text-link" href="/docs/upgrading-from-2-3/#from-20-21-or-22">short list of changes</a>. Or move to SceneView 4.x for new features.</td>
+<td><strong>Yes (free)</strong> — change version to 2.3.5</td>
+<td>Bump to SceneView 2.3.5, which keeps the 2.x API (JVM target 21, Kotlin 2.1+; for AR, <code>compileSdk</code> 36 and AGP 8.9.1+), with the <a class="text-link" href="/docs/upgrading-from-2-3/#from-20-21-or-22">short list of changes</a>. Or move to SceneView 4.x for new features.</td>
 </tr>
 <tr>
 <td><code>io.github.sceneview:*</code> 2.0.0, 1.x or 0.x</td>
@@ -157,7 +157,7 @@
 
 <section class="section" aria-labelledby="help-title">
 <h2 id="help-title">Want the maintainers to map or execute a SceneView 4.x move?</h2>
-<p>SceneView, Sceneform 1.24.1, the migration guides, and this checker stay free under Apache 2.0. When you want to move off View-based Sceneform or SceneView 2.x to Jetpack Compose SceneView 4.x without spending engineering weeks, you can buy a fixed-scope pack online. Open Source Collective, SceneView's fiscal host, receives the payment and sends the invoice or receipt:</p>
+<p>SceneView, Sceneform 1.24.1, the migration guides, and this checker stay free under Apache 2.0. When you want to move off View-based Sceneform or SceneView 2.x to Jetpack Compose SceneView 4.x without spending engineering weeks, you can buy a fixed-scope pack online. Open Source Collective, SceneView's fiscal host, receives the payment and sends the invoice or receipt. If a free upgrade above is enough for your app, you don't need either pack. Not sure? <a class="text-link" href="/teams.html#contact">Ask us first</a>.</p>
 <div class="work-list">
 <article class="card">
 <h3>1. Migration diagnostic — $500</h3>
@@ -166,6 +166,7 @@
 <a class="btn btn--primary" href="https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798?utm_source=16kb_checker&amp;utm_medium=site" data-oc-checkout="migration-diagnostic">Buy diagnostic — $500</a>
 <a class="btn btn--secondary" href="/migration-diagnostic-sample.html">Read a sample report</a>
 </div>
+<p class="note">Open Collective preselects an optional 15% tip to its platform, so the checkout first shows $575. Tick “I don't want to add a contribution to the Open Collective platform” to pay $500.</p>
 </article>
 <article class="card">
 <h3>2. Migration PR — $1,900</h3>

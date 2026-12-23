@@ -44,6 +44,9 @@ is no longer a shared anchor either.
        override val entry: DemoEntry = DemoEntry(
            id = "my-demo",
            sourcePath = "src/main/java/io/github/sceneview/demo/demos/MyDemo.kt",
+           // Only if a file of samples/recipes/ names this demo: "Get the code" shows it in the app.
+           // Then run `node tools/generate-recipes-index.mjs`, which writes demo_recipes.json.
+           recipe = "my-recipe",
            titleRes = R.string.demo_my_demo_title,
            subtitleRes = R.string.demo_my_demo_subtitle,
            category = DemoCategory.VIEW_3D,

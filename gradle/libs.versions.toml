@@ -18,8 +18,8 @@ startupRuntime = "1.2.0"
 # Compose
 composeBom = "2026.09.00"
 composeBomLibrary = "2026.06.01"
-composeMaterial3Expressive = "1.5.0-rc01"
-activityCompose = "1.13.0"
+composeMaterial3Expressive = "1.5.0"
+activityCompose = "1.13.1"
 navigationCompose = "2.10.2"
 lifecycleRuntimeCompose = "2.10.0"
 
@@ -35,7 +35,7 @@ kotlinMathLibrary = "1.6.0"
 # at runtime. See arsceneview/docs/JETPACK-XR-INTEGRATION.md for the
 # integration approach and slicing plan (issue #1738).
 jetpackXrArCore = "1.1.0-alpha03"
-jetpackXrSceneCore = "1.0.0"
+jetpackXrSceneCore = "1.0.1"
 jetpackXrCompose = "1.0.0-rc02"
 
 # Filament 1.77.3 — must match the material-binary version (MATERIAL_VERSION 77)
@@ -117,7 +117,7 @@ filamentKmp = "0.11.0"
 arCore = "1.57.0"
 
 # Networking
-okhttp = "5.5.0"
+okhttp = "5.5.1"
 kotlinxSerialization = "1.13.0"
 
 # UI

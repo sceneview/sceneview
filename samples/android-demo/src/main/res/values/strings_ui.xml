@@ -528,7 +528,6 @@
     <string name="geo_camera_fix">Camera: %1$s · altitude %2$s · ±%3$s · ±%4$.0f°</string>
     <string name="geo_camera_waiting">Camera: no location yet</string>
     <string name="geo_no_location">no location</string>
-    <string name="demo_code_button_cd">View Compose recipe</string>
     <string name="demo_code_sheet_title">Compose recipe</string>
     <string name="demo_code_badge_3d">Jetpack Compose</string>
     <string name="demo_code_badge_ar">AR + Compose</string>

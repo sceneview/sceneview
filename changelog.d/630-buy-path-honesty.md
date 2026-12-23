@@ -1,0 +1,2 @@
+<!-- category: Docs -->
+- **SceneView 2.3.5 is the free upgrade for apps that stay on the 2.x API ([#5964](https://github.com/sceneview/sceneview/pull/5964)).** It fixes the crash of 2.3.0 to 2.3.4 when a screen with an `ImageNode` closes ([#630](https://github.com/sceneview/sceneview/issues/630), [#646](https://github.com/sceneview/sceneview/issues/646)). The upgrade guide, the 16 KB checker, `llms.txt` and the MCP now name it. New code still goes on 4.x.

@@ -1,21 +1,19 @@
 package io.github.sceneview.demo.ui
 
+import io.github.sceneview.demo.DemoEntry
 import org.json.JSONArray
 
 /**
- * Concise, CI-compiled Jetpack Compose recipes sourced from the `samples/recipes` directory
- * (packaged in `demo_recipes.json`). Displayed in-app by [DemoCodeSheet] so developers can
- * inspect and copy the Compose snippet or AI prompt, and open the recipe page on sceneview.dev.
+ * The Jetpack Compose recipes shown in the app by [DemoCodeSheet]: the Kotlin file and the prompt of
+ * `samples/recipes/<slug>.md`. `demo_recipes.json` is generated from these files by
+ * `tools/generate-recipes-index.mjs`. Which demo shows which recipe is [DemoEntry.recipe].
  */
 internal data class DemoRecipe(
-    val demoId: String,
     val slug: String,
     val artifact: String,
     val prompt: String,
     val kotlinCode: String,
 ) {
-    val docsUrl: String get() = "https://sceneview.dev/docs/recipes/$slug/"
-
     fun dependencyLine(versionName: String): String {
         val version = versionName.substringBefore('-').ifBlank { "4.82.1" }
         return "implementation(\"io.github.sceneview:$artifact:$version\")"
@@ -25,9 +23,10 @@ internal data class DemoRecipe(
 internal object DemoRecipes {
     val all: List<DemoRecipe> by lazy { loadRecipes() }
 
-    private val byDemoId: Map<String, DemoRecipe> by lazy { all.associateBy { it.demoId } }
+    private val bySlug: Map<String, DemoRecipe> by lazy { all.associateBy { it.slug } }
 
-    fun forDemo(demoId: String?): DemoRecipe? = demoId?.let(byDemoId::get)
+    /** The recipe that the app carries for [demo], or null: "Get the code" then opens its page. */
+    fun forDemo(demo: DemoEntry?): DemoRecipe? = demo?.recipe?.let(bySlug::get)
 
     private fun loadRecipes(): List<DemoRecipe> {
         val stream = DemoRecipes::class.java.classLoader?.getResourceAsStream("demo_recipes.json")
@@ -37,7 +36,6 @@ internal object DemoRecipes {
         return List(array.length()) { index ->
             val obj = array.getJSONObject(index)
             DemoRecipe(
-                demoId = obj.getString("demoId"),
                 slug = obj.getString("slug"),
                 artifact = obj.getString("artifact"),
                 prompt = obj.getString("prompt"),

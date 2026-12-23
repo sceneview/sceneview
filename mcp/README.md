@@ -458,7 +458,7 @@ Because the MCP server runs on the user's machine, `analyze_project` can read th
 - Detects SceneView and Sceneform projects and compares the detected SceneView version with the latest release known to this MCP build.
 - Reads up to **30 files** and **500 KB** in total, including build scripts, version catalogs and manifests. Checks for threading violations, the `LightNode(...) { ... }` trailing-lambda bug and deprecated 2.x APIs.
 - Reports literal Gradle coordinates for Sceneform and SceneView 1.x–3.x, Java and Kotlin Sceneform import lines, affected source files and counts of `.sfa` and `.sfb` assets to convert to glTF/GLB. The scanner never runs Gradle or reads asset contents.
-- Says which SceneView, Sceneform and Android Gradle Plugin versions break Google Play's 16 KB page rule, and the free upgrade when there is one: Sceneform 1.24.1, or SceneView 2.3.4 for an app on 2.0.1 to 2.2.1. Other native libraries need a check of the built APK or AAB: https://sceneview.dev/16kb/.
+- Says which SceneView, Sceneform and Android Gradle Plugin versions break Google Play's 16 KB page rule, and the free upgrade when there is one: Sceneform 1.24.1, or SceneView 2.3.5 for an app on 2.0.1 to 2.2.1. Other native libraries need a check of the built APK or AAB: https://sceneview.dev/16kb/.
 
 **Migration size** counts each affected source file once plus each asset to convert. The estimate is **none** with no migration findings, **small** for a legacy dependency alone or 1–3 files, **medium** for 4–15 and **large** for 16 or more. A truncated scan can underestimate the work. Medium and large reports end with a link to the maintainers' optional fixed-price diagnostic.
 

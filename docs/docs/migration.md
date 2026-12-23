@@ -9,7 +9,7 @@ Upgrade straight to the current **{{ sceneview_version }}** release. Find where 
 
 | You come from | Read |
 |---|---|
-| SceneView 2.x or 3.x | [Upgrading from 2.3.x](upgrading-from-2-3.md): API replacements and build requirements. Do not install an intermediate 3.x release. If a 2.0.1–2.2.1 app only needs 16 KB pages, [2.3.4 keeps the 2.x API](upgrading-from-2-3.md#from-20-21-or-22). |
+| SceneView 2.x or 3.x | [Upgrading from 2.3.x](upgrading-from-2-3.md): API replacements and build requirements. Do not install an intermediate 3.x release. If a 2.0.1–2.2.1 app only needs 16 KB pages, [2.3.5 keeps the 2.x API](upgrading-from-2-3.md#from-20-21-or-22). |
 | An older 4.x release | The sections below between your version and the current one, newest first. |
 | Sceneform | [Sceneform replacement](sceneform-replacement.md) |
 | SceneViewSwift, `flutter_sceneview` or `@sceneview-sdk/react-native` | [End of life](end-of-life.md): these packages stopped at 4.68.0. |

@@ -21,6 +21,8 @@ import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'no
 import { posix, resolve } from 'node:path';
 
 export const PAGES_DIR = 'docs/docs/recipes';
+export const APP_RECIPES = 'samples/android-demo/src/main/resources/demo_recipes.json';
+export const FRAGMENTS_DIR = 'samples/android-demo/src/main/java/io/github/sceneview/demo/fragments';
 /** Opens a demo of the Android app from its id, and knows the demo's title. */
 const OPEN_PAGE = 'website-static/open/index.html';
 const BLOB = 'https://github.com/sceneview/sceneview/blob/main';
@@ -133,6 +135,37 @@ export function navLabel(title) {
 
 const sentence = (text) => (/[.!?]$/.test(text) ? text : `${text}.`);
 
+/** The Kotlin file of a recipe, and the SceneView library it needs. */
+function kotlinSample(markdown) {
+  const code = markdown.match(/^```kotlin\n([\s\S]*?)^```/m)?.[1] ?? '';
+  // plane_renderer*.filamat ship in arsceneview's assets.
+  const artifact = /materials\/plane_renderer|^import io\.github\.sceneview\.ar\./m.test(code) ? 'arsceneview' : 'sceneview';
+  return { code: code.trimEnd(), artifact };
+}
+
+/** Each demo of the Android app, with the recipe that its "Get the code" opens. */
+export function readDemos(repoRoot) {
+  const dir = resolve(repoRoot, FRAGMENTS_DIR);
+  return readdirSync(dir).filter((name) => name.endsWith('Fragment.kt') && name !== 'DemoFragment.kt').map((name) => {
+    const source = readFileSync(resolve(dir, name), 'utf8');
+    const field = (key) => source.match(new RegExp(`^\\s*${key} = "([^"]+)",$`, 'm'))?.[1];
+    if (!field('id')) throw new Error(`${name} declares no id`);
+    if (!field('recipe') && /\brecipe\s*=/.test(source)) throw new Error(`${name}: write the link as recipe = "<id>",`);
+    return { id: field('id'), recipe: field('recipe') };
+  });
+}
+
+/** The recipes that the Android demo shows in its own code sheet: those a demo links to. */
+function renderAppRecipes(repoRoot, recipes, readRecipe) {
+  const linked = new Set(readDemos(repoRoot).map((demo) => demo.recipe));
+  const entries = recipes.filter(({ id }) => linked.has(id)).map(({ id, prompt }) => {
+    const { code, artifact } = kotlinSample(readRecipe(id).replace(/\r\n/g, '\n'));
+    if (!code) throw new Error(`samples/recipes/${id}.md is linked from a demo but has no Kotlin file`);
+    return { slug: id, artifact, prompt, kotlinCode: code };
+  });
+  return `${JSON.stringify(entries, null, 2)}\n`;
+}
+
 export function renderRecipePage(recipe, markdown, { ids, versions, demoTitles }) {
   const source = markdown.replace(/\r\n/g, '\n');
   const start = source.match(/^\*\*Demo:\*\*.*$/m);
@@ -153,9 +186,7 @@ export function renderRecipePage(recipe, markdown, { ids, versions, demoTitles }
     );
   }
 
-  const code = body.match(/^```kotlin\n([\s\S]*?)^```/m)?.[1] ?? '';
-  // plane_renderer*.filamat ship in arsceneview's assets.
-  const artifact = /materials\/plane_renderer|^import io\.github\.sceneview\.ar\./m.test(code) ? 'arsceneview' : 'sceneview';
+  const { artifact } = kotlinSample(body);
   if (recipe.demo && !demoTitles[recipe.demo]) {
     throw new Error(`Demo \`${recipe.demo}\` of samples/recipes/${recipe.id}.md is missing from DEMO_TITLES in ${OPEN_PAGE}`);
   }
@@ -227,6 +258,7 @@ export function syncRecipePages({ repoRoot, recipes, check = false }) {
     }
     wanted.set(file, renderRecipePage(recipe, read(`samples/recipes/${recipe.id}.md`), { ids, versions, demoTitles }));
   }
+  wanted.set(APP_RECIPES, renderAppRecipes(repoRoot, recipes, (id) => read(`samples/recipes/${id}.md`)));
   wanted.set(
     'docs/docs/recipes.md',
     replaceBlock(read('docs/docs/recipes.md'), 'recipe-pages', ['<!-- ', ' -->'], [

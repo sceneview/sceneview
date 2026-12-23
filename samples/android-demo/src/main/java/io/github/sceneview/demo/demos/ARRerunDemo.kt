@@ -1079,12 +1079,11 @@ internal class RerunLandingOpens(
             if (pending === request) {
                 pending = null
                 if (screen() == RerunScreen.Landing) {
-                    result.onSuccess(onOpened).onFailure(onFailure)
+                    result.onSuccess(onOpened)
                 }
-            } else if (startedOn == RerunScreen.Live || startedOn == RerunScreen.Choose) {
-                // Keep the error for the landing without granting this import permission to navigate.
-                result.onFailure(onFailure)
             }
+            // Keep the error for the landing even after the request loses its right to navigate.
+            result.onFailure(onFailure)
         }
     }
 

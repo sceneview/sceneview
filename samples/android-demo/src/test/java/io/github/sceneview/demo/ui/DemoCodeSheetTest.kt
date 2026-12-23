@@ -35,17 +35,12 @@ class DemoCodeSheetTest {
     val rule = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun everyRecipeTargetsARegisteredDemoWithValidDocsAndKotlinCode() {
-        val registeredIds = ALL_DEMOS.map { it.id }.toSet()
-        assertTrue("Expected at least 10 bundled recipes", DemoRecipes.all.size >= 10)
-        assertEquals(
-            "Duplicate demoId in DemoRecipes",
-            DemoRecipes.all.size,
-            DemoRecipes.all.map { it.demoId }.toSet().size,
-        )
+    fun everyLinkedDemoHasItsRecipeInTheApp() {
+        val linked = ALL_DEMOS.filter { it.recipe != null }
+        assertTrue("Expected at least 10 linked demos", linked.size >= 10)
+        assertEquals(linked.map { it.recipe }.toSet(), DemoRecipes.all.map { it.slug }.toSet())
+        for (demo in linked) assertEquals(demo.recipe, DemoRecipes.forDemo(demo)?.slug)
         for (recipe in DemoRecipes.all) {
-            assertTrue("Unknown demoId: ${recipe.demoId}", recipe.demoId in registeredIds)
-            assertTrue("Missing docs URL for ${recipe.slug}", recipe.docsUrl.startsWith("https://sceneview.dev/docs/recipes/"))
             assertTrue("Missing Kotlin snippet for ${recipe.slug}", recipe.kotlinCode.contains("@Composable"))
             assertTrue("Missing AI prompt for ${recipe.slug}", recipe.prompt.isNotBlank())
             assertTrue(
@@ -55,12 +50,15 @@ class DemoCodeSheetTest {
             val dep = recipe.dependencyLine("4.82.1-debug")
             assertEquals("implementation(\"io.github.sceneview:${recipe.artifact}:4.82.1\")", dep)
         }
-        assertNull(DemoRecipes.forDemo("nonexistent-demo"))
+        val demo = linked.first()
+        assertNull(DemoRecipes.forDemo(demo.copy(recipe = null)))
+        assertNull("Get the code opens the page then", DemoRecipes.forDemo(demo.copy(recipe = "not-bundled")))
+        assertNull(DemoRecipes.forDemo(null))
     }
 
     @Test
     fun demoScaffoldShowsCodeButtonForRecipeDemoAndCopiesKotlinSnippet() {
-        val expectedRecipe = requireNotNull(DemoRecipes.forDemo("model-viewer"))
+        val expectedRecipe = requireNotNull(DemoRecipes.forDemo(ALL_DEMOS.find { it.id == "model-viewer" }))
         rule.setContent {
             SceneViewDemoTheme(darkTheme = true) {
                 CompositionLocalProvider(LocalSampleId provides "model-viewer") {

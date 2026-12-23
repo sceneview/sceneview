@@ -54,7 +54,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -65,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.BuildConfig
+import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
@@ -81,12 +81,13 @@ import kotlinx.coroutines.delay
  */
 @Composable
 internal fun DemoCodeSheet(
-    recipe: DemoRecipe,
-    sourceUrl: String?,
+    demo: DemoEntry,
     onDismiss: () -> Unit,
 ) {
+    val recipe = DemoRecipes.forDemo(demo) ?: return
+    val recipeUrl = demo.recipeUrl ?: return
+    val sourceUrl = demo.sourceUrl
     val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current
     val haptic = rememberHapticFeedback()
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val dependency = remember(recipe) { recipe.dependencyLine(BuildConfig.VERSION_NAME) }
@@ -363,7 +364,7 @@ internal fun DemoCodeSheet(
                 horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
             ) {
                 OutlinedButton(
-                    onClick = { uriHandler.openUri(recipe.docsUrl) },
+                    onClick = { context.openAboutLink(recipeUrl, demo.id) },
                     shape = CircleShape,
                     modifier = Modifier
                         .weight(1f)
@@ -379,7 +380,7 @@ internal fun DemoCodeSheet(
                 }
                 if (sourceUrl != null) {
                     OutlinedButton(
-                        onClick = { uriHandler.openUri(sourceUrl) },
+                        onClick = { context.openAboutLink(sourceUrl, demo.id) },
                         shape = CircleShape,
                         modifier = Modifier
                             .weight(1f)
