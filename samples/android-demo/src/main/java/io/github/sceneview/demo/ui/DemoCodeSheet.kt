@@ -113,6 +113,7 @@ internal fun DemoCodeSheet(
     DemoModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        coversStatusBar = true,
         modifier = Modifier.testTag(DemoScaffoldTestTags.CODE_SHEET),
     ) {
         Column(

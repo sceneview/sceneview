@@ -75,6 +75,9 @@ import io.github.sceneview.demo.theme.SceneViewTokens
  * [sheetGesturesEnabled] and [dragHandle] are material3's own. A sheet whose content owns
  * its drags (a 3D stage you orbit) turns the sheet's drag off and drops the handle, which
  * would otherwise promise a drag that no longer exists — see `PlacementPreviewSheet`.
+ *
+ * [coversStatusBar] is for a sheet tall enough to open under the status bar: the clock then sits
+ * on the sheet, so its icons follow the sheet's theme instead of the screen behind.
  */
 @Composable
 fun DemoModalBottomSheet(
@@ -82,6 +85,7 @@ fun DemoModalBottomSheet(
     modifier: Modifier = Modifier,
     sheetState: SheetState = rememberModalBottomSheetState(),
     sheetGesturesEnabled: Boolean = true,
+    coversStatusBar: Boolean = false,
     shape: Shape = BottomSheetDefaults.ExpandedShape,
     containerColor: Color = BottomSheetDefaults.ContainerColor,
     contentColor: Color = sheetContentColorFor(containerColor),
@@ -114,7 +118,7 @@ fun DemoModalBottomSheet(
         dragHandle = dragHandle,
         properties = ModalBottomSheetProperties(
             securePolicy = SecureFlagPolicy.Inherit,
-            isAppearanceLightStatusBars = hostStatusBarsLight,
+            isAppearanceLightStatusBars = if (coversStatusBar) !isDark else hostStatusBarsLight,
             isAppearanceLightNavigationBars = !isDark,
         ),
     ) {
