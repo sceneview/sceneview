@@ -59,7 +59,8 @@ class MainActivityLaunchExtrasTest {
             .putExtra("qa_mode", true)
             .putExtra("ar_playback_file", playbackFile.absolutePath)
 
-        val first = Robolectric.buildActivity(MainActivity::class.java, launchIntent).create().get()
+        val controller = Robolectric.buildActivity(MainActivity::class.java, launchIntent).create()
+        val first = controller.get()
         assertTrue("Fresh launch must apply qaMode", DemoSettings.qaMode)
         assertEquals(2.5f, DemoSettings.cameraDistance ?: 0f, 0.001f)
         assertEquals(playbackFile.absolutePath, DemoSettings.arPendingPlaybackFile)
@@ -71,7 +72,7 @@ class MainActivityLaunchExtrasTest {
         DemoSettings.arPendingPlaybackFile = null
 
         val savedState = Bundle()
-        first.onSaveInstanceState(savedState)
+        controller.saveInstanceState(savedState)
 
         // Recreate with the original intent and saved state: stale extras must NOT come back.
         Robolectric.buildActivity(MainActivity::class.java, launchIntent).create(savedState).get()
