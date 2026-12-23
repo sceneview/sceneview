@@ -1173,7 +1173,7 @@ SceneView {
 }
 ```
 
-**Shadow softness (Android):** a `DIRECTIONAL` `LightNode` casts a slightly soft shadow, `shadowBulbRadius` 0.05: its edge blurs over about 5 cm for each meter between the object and the ground. For a larger source, pass `nodeApply = { updateShadowOptions { shadowBulbRadius = 0.15f } }`. Stay low: at 0.15 the far end of a tall object's shadow already fades out, and at 1 only a trace is left near the ground.
+**Shadow softness (Android):** a `DIRECTIONAL` `LightNode` casts a slightly soft shadow, `shadowBulbRadius` 0.05: its edge blurs over about 5 cm for each meter between the object and the ground. For a larger source, pass `nodeApply = { updateShadowOptions { shadowBulbRadius = 0.15f } }`. 0.15 to 0.2 looks natural under furniture and small objects; under a tall one the far end of the shadow fades out from 0.1, and at 1 only a trace is left near the ground.
 
 **Other shadow options on Filament 1.77.x (Android):** set them on the node, `nodeApply = { updateShadowOptions { mapSize = 2048 } }`: every field you leave alone keeps its value. `apply = { shadowOptions(…) }` is safe on a SceneView `LightNode` too. Do not call Filament's own `lightManager.setShadowOptions(…)` or give `shadowOptions(…)` to a `LightManager.Builder` you create: in the Java bindings of 1.77, `ShadowOptions()` starts with every field at 0 and the setter reorders the `transform` quaternion, so the directional shadow disappears (google/filament#10565, fixed in 1.79). `Renderer.FrameRateOptions()` and `Renderer.DisplayInfo()` also start at 0 in 1.77: read the current value from the renderer before changing it. `Engine.isValid` is a SceneView extension that replaces the `Engine.isValid()` method removed in 1.77.
 
@@ -2308,6 +2308,9 @@ until its replacement succeeds. Observe `placement.phase`; use `requestPlacement
 `resetPlacement(nowMillis)` and `keepScanning(nowMillis)` for explicit actions. Reset
 removes the wrapper-owned anchor without restarting the camera. Interruption freezes
 manipulation and recovers the existing placement; it does not arm a new request.
+When ARCore drops the object's anchor right after the placement while the camera keeps
+tracking, the scene puts a new anchor at the same spot on the same surface: no code needed,
+but read `result.anchor` at the point of use, never from a copy.
 `onARCoreAvailability`, `onTrackingFailureChanged`, and `onSessionFailed` expose
 capability, tracking, and camera failures. A refused camera is explained by
 `ARSceneView`'s own card and the wrappers silence their coaching while it is up; on a

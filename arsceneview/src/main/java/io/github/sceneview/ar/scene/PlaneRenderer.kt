@@ -4,6 +4,7 @@ package io.github.sceneview.ar.scene
 
 import android.util.Size
 import com.google.android.filament.Engine
+import com.google.android.filament.Material.CullingMode
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.Scene
 import com.google.android.filament.Texture
@@ -335,6 +336,11 @@ class PlaneRenderer(
         val planeInstance = planeMaterial.createInstance()
         depthOcclusion.bind(planeInstance)
         val shadowInstance = shadowMaterial.createInstance()
+        // Under soft shadows Filament draws every receiver into the shadow map, castShadows(false)
+        // or not: a table would lay a dark slab on the floor below it (#6001).
+        listOf(planeInstance, shadowInstance).forEach {
+            it.setCullingMode(it.cullingMode, CullingMode.FRONT_AND_BACK)
+        }
         val visualizer = PlaneVisualizer(engine, scene, plane).apply {
             setPlaneMaterial(planeInstance)
             setShadowMaterial(shadowInstance)

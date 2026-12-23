@@ -195,8 +195,8 @@ class HomeTextLayoutTest {
     @Test fun frenchRailLabelsFitInPortrait() = checkRail()
 
     @Test
-    @Config(qualifiers = "en-w851dp-h393dp-land-notnight-440dpi")
-    fun englishRailLabelsFitInLandscape() = checkRail()
+    @Config(qualifiers = "en-w1280dp-h800dp-land-notnight-xhdpi")
+    fun englishRailLabelsFitOnATabletInLandscape() = checkRail()
 
     @Test
     fun frenchRailGradientStartsAboveTwoLineTitle() {
