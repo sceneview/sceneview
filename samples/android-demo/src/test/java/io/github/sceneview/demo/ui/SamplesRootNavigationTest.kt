@@ -65,6 +65,15 @@ class SamplesRootNavigationTest {
     @Test @Config(qualifiers = "w393dp-h851dp-notnight-440dpi")
     fun `three tabs, Home pill, gallery Back and Samples root Back in light`() = checkNavigation(false)
 
+    @Test @Config(qualifiers = "w851dp-h393dp-land-notnight-440dpi")
+    fun `sideways the samples rail leaves and Samples stays one tab away`() {
+        showRoot(false)
+        rule.onNodeWithTag("home-demo-rail").assertDoesNotExist()
+        rule.onNodeWithTag("home-model-viewer").assertIsDisplayed()
+        rule.onNodeWithTag("root-tab-Samples").performClick()
+        waitForDisplayed(hasTestTag(HomeTestTags.GRID))
+    }
+
     @Test fun `About Documentation opens the documentation index`() {
         showRoot(true)
         rule.onNodeWithTag("root-tab-About").performClick()

@@ -83,6 +83,11 @@ internal class ShowroomReflection(
         // A mirror flips the handedness: the subject's front faces would be culled.
         isFrontFaceWindingInverted = true
         setVisibleLayers(ALL_LAYERS, MIRROR_LAYER)
+        // The floor lays the image over itself by its alpha, so that has to be a coverage. In an
+        // opaque view Filament leaves the sharpened alpha of a cut-out (glTF `MASK`) material
+        // unclamped, for alpha-to-coverage: up to 500 in this float target, and a plant's leaves
+        // came out as a black hole in the floor. A translucent view writes 1 for them.
+        blendMode = View.BlendMode.TRANSLUCENT
     }
     private var color: Texture? = null
     private var depth: Texture? = null

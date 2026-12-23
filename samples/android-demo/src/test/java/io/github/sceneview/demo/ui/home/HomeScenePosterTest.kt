@@ -205,6 +205,19 @@ class HomeScenePosterTest {
         }
     }
 
+    // Native graphics: Robolectric's legacy decoder does not read a WebP's size.
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w851dp-h393dp-land")
+    fun `sideways the bundled poster has the shape of the sideways scene`() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        for (id in listOf(io.github.sceneview.demo.R.drawable.home_scene_poster_light, io.github.sceneview.demo.R.drawable.home_scene_poster_dark)) {
+            val poster = context.getDrawable(id)!!
+            // Cropped from an upright poster, the first image would be a close-up of the model.
+            org.junit.Assert.assertTrue(poster.intrinsicWidth > 2 * poster.intrinsicHeight)
+        }
+    }
+
     @Test fun `poster covers an arbitrarily slow native load and leaves only after presentation`() {
         var presented by mutableStateOf(false)
         rule.setContent {

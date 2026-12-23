@@ -45,7 +45,9 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.HomeComposeLockup
 import io.github.sceneview.demo.demos.HomeModelViewerState
 import io.github.sceneview.demo.demos.ModelViewerDemo
+import io.github.sceneview.demo.demos.homeCodePillShown
 import io.github.sceneview.demo.demos.homeGestureHintFits
+import io.github.sceneview.demo.demos.homeLockupFits
 import io.github.sceneview.demo.demos.posterFrame
 import io.github.sceneview.demo.resolveQaCleanHomeFrame
 import io.github.sceneview.demo.telemetry.LocalSampleId
@@ -88,8 +90,8 @@ internal fun HomeScene(
                         title = stringResource(R.string.demo_model_viewer_screen_title),
                         onBack = {},
                         onSamples = onSamples,
-                        homeCodePill = !snippetShown,
-                        topOverlay = if (!state.gestureSeen) {{
+                        homeCodePill = homeCodePillShown(snippetShown),
+                        topOverlay = if (!state.gestureSeen && homeLockupFits()) {{
                             HomeComposeLockup(onSnippetShown = { snippetShown = it })
                         }} else null,
                         modeSwitch = null,
