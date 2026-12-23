@@ -114,7 +114,9 @@ While `AutoPlacementNode` content is still loading its model, the shadow, the ri
 light included, on every surface that receives shadows and on the models themselves.
 
 If your app made up for the missing shadow, with a stronger light or a shadow drawn by hand, remove
-that first. To make the shadow softer, or to keep the previous look, set the size of the light:
+that first. The default shadow is rather crisp, so that it stays whole under a tall object. Under
+furniture or a small object, 0.15 to 0.2 looks softer and more natural. To change it, or to keep the
+previous look, set the size of the light:
 
 ```kotlin
 import androidx.compose.runtime.Composable
@@ -128,7 +130,7 @@ fun SoftShadowScene() {
     val engine = rememberEngine()
     val mainLight = rememberMainLightNode(engine)
     LaunchedEffect(mainLight) {
-        // 0.05 by default, 0.15 for a softbox, 1f for the previous look
+        // 0.05 by default, 0.15 to 0.2 for a softer shadow, 1f for the previous look
         mainLight.updateShadowOptions { shadowBulbRadius = 0.15f }
     }
     SceneView(
