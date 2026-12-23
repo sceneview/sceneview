@@ -1,1 +1,1 @@
-Security update: Sketchfab browsing goes through a server proxy.
+Opening the AR View tab no longer freezes the app: its cards now appear at once. After you save a photo or a video of a scene, the message with its Share button stays until you dismiss it.
