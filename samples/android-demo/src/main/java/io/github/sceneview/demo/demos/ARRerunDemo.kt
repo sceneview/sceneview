@@ -634,7 +634,7 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
                     val rebuilds = source != null && when {
                         keptModel?.retriesFinish == true -> true
                         keptModel?.stalePipeline == true -> withContext(Dispatchers.Default) {
-                            rebuildsStale(kind, source, ScanSubject.aims(opened.trace), opened.dense?.voxelM)
+                            rebuildsStale(kind, keptModel.pipeline, source, ScanSubject.aims(opened.trace), opened.dense?.voxelM)
                         }
                         else -> false
                     }
@@ -2183,6 +2183,10 @@ private fun RerunLiveScreen(
     )
     val completeHaptic = rememberHapticFeedback()
     LaunchedEffect(scanComplete) { if (scanComplete && recording && !DemoSettings.qaMode) completeHaptic.success() }
+    // Nothing measured for a while (#4963): said, or the user goes on filming for nothing. Read again
+    // at every tick of nowMs, as the clock is.
+    val noDepth = phase.integrates && scan?.unmeasured == true
+    SideEffect { scanCoverage.measuring = !noDepth }
     val instruction = instructionState.update(
         nowMs = nowMs,
         started = recording,
@@ -2193,6 +2197,7 @@ private fun RerunLiveScreen(
             trackingFailureReason == TrackingFailureReason.EXCESSIVE_MOTION,
         tooDark = dark,
         strayed = strayed,
+        noDepth = noDepth,
         saving = phase == ScanPhase.Saving,
         complete = scanComplete,
         whenReady = ScanCompletion.whenReady(scanScope, scanSeconds, facesAsked = spaceFaces.asked),

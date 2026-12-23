@@ -125,16 +125,32 @@ class DepthWindow(
 
     private var lastFrameNanos = 0L
     private var waitingFromNanos = 0L
+    private var busyNanos = 0L
+
+    /** Where the last depth was taken from: a photo's step or turn away from it is a new view. */
+    private val views = KeyframeGate(maxPhotos = Int.MAX_VALUE)
+    private var pose: DebugPose? = null
 
     /**
-     * Notes a tracked frame at [frameNanos]. After a gap longer than [frameGapNanos] — a pause, a
+     * Notes a tracked frame at [frameNanos], seen from [pose].
+     * After a gap longer than [frameGapNanos] — a pause, a
      * lost track: no frame came, so no depth could — the wait for depth starts again, and "No
      * depth" does not flash on resuming.
      */
-    fun frame(frameNanos: Long) {
+    fun frame(frameNanos: Long, pose: DebugPose? = null) {
+        this.pose = pose
         val gap = lastFrameNanos != 0L && frameNanos - lastFrameNanos > frameGapNanos
         lastFrameNanos = frameNanos
         if (waitingFromNanos == 0L || gap) waitingFromNanos = frameNanos
+    }
+
+    /**
+     * Notes that the frame at [frameNanos] was not asked for its depth: the last one taken is still
+     * being fused, or the map is being compacted. A fusion longer than [starvedAfterNanos] on a
+     * big map is this scan's own delay, not ARCore giving no depth (#4963).
+     */
+    fun busy(frameNanos: Long) {
+        busyNanos = frameNanos
     }
 
     /**
@@ -153,13 +169,23 @@ class DepthWindow(
         if (late) lateTaken++
         lastTakenNanos = depthNanos
         waitingFromNanos = frameNanos
+        pose?.let(views::accept)
         return true
     }
 
     /**
      * Whether the scan has gone [starvedAfterNanos] without a depth estimate to take, at the last
-     * frame seen: ARCore gives none, so nothing is fused whatever the phone points at.
+     * frame seen: ARCore gives none, so nothing is fused whatever the phone points at. Not counted
+     * from before the last frame the scan was [busy] at.
      */
     val starved: Boolean
-        get() = waitingFromNanos != 0L && lastFrameNanos - waitingFromNanos > starvedAfterNanos
+        get() = waitingFromNanos != 0L && lastFrameNanos - maxOf(waitingFromNanos, busyNanos) > starvedAfterNanos
+
+    /**
+     * Whether the phone films something it gets no depth of: [starved], and a photo's step or turn
+     * ([KeyframeGate]) away from where the last depth was taken. A phone held still loses nothing
+     * by it: depth from motion has nothing new to give there.
+     */
+    val unmeasured: Boolean
+        get() = starved && pose?.let(views::wants) != false
 }

@@ -24,6 +24,8 @@ import kotlinx.coroutines.delay
  * The surfaces say where the object can go, so they show while it is looking for one and while
  * it moves, then fade: a placed object stands on its contact shadow, and nothing else moves on
  * screen. Scene Viewer and IKEA Place show their dots the same way; AR Quick Look draws none.
+ * Dimensions wait for the object: while [AutoPlacementNode] content is still loading its model,
+ * there is nothing to measure, and the time they stay starts when it appears.
  *
  * [AutoPlacementScene] reads it for the plane renderer and the selection ring. Read it from
  * [AutoPlacementState.guide] for marks of your own, such as `DimensionMarks`.
@@ -70,6 +72,7 @@ internal object PlacementGuidePolicy {
         sinceReleaseMs: Long?,
         alwaysShowsDimensions: Boolean = false,
         hasPlacement: Boolean = phase == PlacementPhase.PLACED || phase == PlacementPhase.ADJUSTING,
+        contentPending: Boolean = false,
     ): PlacementGuide {
         fun within(since: Long?, ms: Long) = since != null && since in 0 until ms
         return when (phase) {
@@ -77,11 +80,14 @@ internal object PlacementGuidePolicy {
             // A placed object waiting for tracking keeps still: no surface flashes back on.
             PlacementPhase.RECOVERING, PlacementPhase.TRACKING_LOST ->
                 if (hasPlacement) PlacementGuide.Nothing else PlacementGuide.Searching
-            PlacementPhase.ADJUSTING -> PlacementGuide(planes = true, ring = true, dimensions = true, held = true)
+            PlacementPhase.ADJUSTING -> PlacementGuide(
+                planes = true, ring = true, dimensions = !contentPending, held = true,
+            )
             PlacementPhase.PLACED -> PlacementGuide(
                 planes = false,
                 ring = false,
-                dimensions = alwaysShowsDimensions || selected || within(sincePlacedMs, DIMENSIONS_MS),
+                dimensions = !contentPending &&
+                    (alwaysShowsDimensions || selected || within(sincePlacedMs, DIMENSIONS_MS)),
             )
             PlacementPhase.INITIALIZING, PlacementPhase.RECOVERY_FAILED,
             PlacementPhase.CAMERA_ERROR -> PlacementGuide.Nothing
@@ -106,8 +112,9 @@ internal fun PlacementGuideClock(state: AutoPlacementState) {
     var releasedAt by remember(state) { mutableStateOf<Long?>(null) }
     val placements = state.placementsCreated
     val releases = state.adjustmentsEnded
-    LaunchedEffect(state, placements) {
-        if (placements > 0) {
+    val pending = state.isContentPending
+    LaunchedEffect(state, placements, pending) {
+        if (placements > 0 && !pending) {
             placedAt = SystemClock.uptimeMillis()
             releasedAt = null
         }
@@ -117,12 +124,14 @@ internal fun PlacementGuideClock(state: AutoPlacementState) {
     val selected = state.isSelectionShown
     val always = state.alwaysShowsDimensions
     val hasPlacement = state.hasPlacement
-    LaunchedEffect(state, phase, selected, always, hasPlacement, placedAt, releasedAt) {
+    LaunchedEffect(state, phase, selected, always, hasPlacement, pending, placedAt, releasedAt) {
         while (true) {
             val t = SystemClock.uptimeMillis()
             val sincePlaced = placedAt?.let { t - it }
             val sinceRelease = releasedAt?.let { t - it }
-            state.guide = PlacementGuidePolicy.guide(phase, selected, sincePlaced, sinceRelease, always, hasPlacement)
+            state.guide = PlacementGuidePolicy.guide(
+                phase, selected, sincePlaced, sinceRelease, always, hasPlacement, pending,
+            )
             val wait = PlacementGuidePolicy.nextChangeMs(sincePlaced, sinceRelease) ?: break
             delay(wait)
         }

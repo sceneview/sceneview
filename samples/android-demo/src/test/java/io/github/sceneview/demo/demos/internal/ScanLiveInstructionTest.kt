@@ -85,6 +85,18 @@ class ScanLiveInstructionTest {
     }
 
     @Test
+    fun `a scan that gets no depth says so before naming a place to go, and stops once it comes back`() {
+        val line = ScanLiveInstruction()
+        assertEquals("depth takes a moment to start", ScanInstruction.Sweep, line.update(nowMs = 0, noDepth = true))
+        val after = ScanLiveInstruction.INTRO_MS + 1
+        assertEquals(ScanInstruction.NoDepth, line.update(nowMs = after, noDepth = true, hole = ScanTurn.Left, holeId = 1))
+        assertEquals(ScanInstruction.NoDepth, line.update(nowMs = after + 5_000, noDepth = true, whenReady = true, floorOnly = true))
+        assertEquals("a problem of its own first", ScanInstruction.Slower, line.update(nowMs = after + 8_000, noDepth = true, tooFast = true))
+        assertEquals("what it holds can be kept", ScanInstruction.Complete, line.update(nowMs = after + 11_000, noDepth = true, complete = true))
+        assertEquals(ScanInstruction.KeepGoing, line.update(nowMs = after + 14_000))
+    }
+
+    @Test
     fun `a face is asked for once the opening line has had its time, a problem still first`() {
         val line = ScanLiveInstruction()
         line.update(nowMs = 0)
