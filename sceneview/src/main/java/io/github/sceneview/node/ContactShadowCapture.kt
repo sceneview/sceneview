@@ -2,6 +2,7 @@ package io.github.sceneview.node
 
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import com.google.android.filament.Camera
 import com.google.android.filament.Engine
 import com.google.android.filament.Material
@@ -36,16 +37,22 @@ internal object ContactShadowCapture {
     const val MATERIAL = "materials/contact_shadow_map.filamat"
     private const val SIZE = ContactShadowHeightMap.CAPTURE_SIZE
 
+    /** The rounded rectangle stays: say why, so a missing footprint can be explained from a log. */
+    private fun unavailable(reason: String): Nothing? {
+        Log.d("ContactShadowNode", "No model footprint: $reason")
+        return null
+    }
+
     suspend fun capture(model: ModelNode, loader: MaterialLoader): ContactShadowHeightMap? {
         val engine = model.engine
         if (!engine.isValid || model.isDestroyed || model.isModelDestroyed ||
             engine.activeFeatureLevel == Engine.FeatureLevel.FEATURE_LEVEL_0 ||
-            !Texture.isTextureFormatSupported(engine, Texture.InternalFormat.DEPTH16)) return null
-        if (model.animationCount > 0 || model.skinCount > 0) return null
-        val parent = model.parent ?: return null
+            !Texture.isTextureFormatSupported(engine, Texture.InternalFormat.DEPTH16)) return unavailable("the engine or the model cannot be captured")
+        if (model.animationCount > 0 || model.skinCount > 0) return unavailable("the model is animated or skinned")
+        val parent = model.parent ?: return unavailable("the model has no parent")
         val frame = parent.worldTransform
         val scale = length(frame.y.xyz)
-        if (!scale.isFinite() || scale < 0.001f) return null
+        if (!scale.isFinite() || scale < 0.001f) return unavailable("scale $scale")
         val corners = buildList {
             for (x in listOf(-1f, 1f)) for (y in listOf(-1f, 1f)) for (z in listOf(-1f, 1f)) {
                 val corner = model.center + Position(x * model.halfExtent.x, y * model.halfExtent.y, z * model.halfExtent.z)
@@ -89,7 +96,7 @@ internal object ContactShadowCapture {
             if (hasContactGeometry && hasBlendedDepthWriter) return null
             hasContactGeometry
         }.toIntArray()
-        if (entities.isEmpty()) return null
+        if (entities.isEmpty()) return unavailable("no opaque surface")
 
         // The temporary scene borrows the model's renderables without altering their materials,
         // layers, transforms, lights or membership in the visible scene. Remove them before
@@ -184,7 +191,8 @@ internal object ContactShadowCapture {
             } ?: false
             return if (success) withContext(Dispatchers.Default) {
                 ContactShadowHeightMap.decode(pixels, width, depth, eyeY + near - groundY, eyeY + far - groundY)
-            } else null
+                    ?: unavailable("the capture holds no contact (${summary(pixels)})")
+            } else unavailable("the readback timed out")
         } finally {
             // GPU commands and the readback may still be in flight on cancellation. The engine's
             // teardown drains this queue even if the visible scene closes before another frame.
@@ -193,5 +201,11 @@ internal object ContactShadowCapture {
                 if (engine.isValid) releases.forEach { runCatching(it) }
             }
         }
+    }
+
+    /** Range of each byte read back: tells an empty depth pass from a readback that never landed. */
+    private fun summary(pixels: ByteBuffer) = (0 until 4).joinToString { channel ->
+        val values = (channel until pixels.capacity() step 4).map { pixels.get(it).toInt() and 255 }
+        "${"RGBA"[channel]} ${values.min()}..${values.max()}"
     }
 }
