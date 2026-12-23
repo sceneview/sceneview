@@ -84,8 +84,7 @@ Put `models/chair.glb` in `src/main/assets/`. `AutoPlacementScene` places the ch
 automatically at its authored size. Gestures work anywhere on screen.
 On detected planes, drags stay inside the plane polygons by default. If your app knows
 the object is on the floor, set `state.allowsOffPolygonFloorDrag = true` to let it slide
-past the edges at the same height, up to 5 m from the camera. Set
-`state.showsContactShadow = true` for a soft shadow beyond the edge.
+past the edges at the same height, up to 5 m from the camera. A soft contact shadow follows it.
 
 After 600 ms of tracked search without a usable surface, the scene tries ARCore Instant
 Placement on an estimated floor. The model can ease onto a plane or a refined world anchor.

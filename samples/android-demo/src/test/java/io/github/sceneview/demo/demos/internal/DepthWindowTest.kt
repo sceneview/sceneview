@@ -156,6 +156,60 @@ class DepthWindowTest {
     }
 
     @Test
+    fun `a fusion longer than two seconds is not depth lost, and no depth after it is`() {
+        val window = DepthWindow()
+        window.frame(boot)
+        assertTrue(window.take(Verdict.FRESH, boot, boot))
+        // The map compacts for three seconds: every frame finds the fusion busy.
+        var t = boot
+        while (t < boot + 3_000_000_000L) {
+            t += frame
+            window.frame(t)
+            window.busy(t)
+            assertFalse("ARCore was not even asked", window.starved)
+        }
+        val freed = t
+        while (t <= freed + DepthFreshness.STARVED_AFTER_NANOS) {
+            assertFalse(window.starved)
+            t += frame
+            window.frame(t)
+        }
+        assertTrue("asked again for two seconds, ARCore gives nothing", window.starved)
+    }
+
+    @Test
+    fun `a phone held still is not told that nothing is measured, one that moves on is`() {
+        val window = DepthWindow()
+        val here = DebugPose(0f, 1.4f, 0f, 0f, 0f, 0f, 1f)
+        val away = DebugPose(0.4f, 1.4f, 0f, 0f, 0f, 0f, 1f)
+        window.frame(boot, here)
+        assertTrue(window.take(Verdict.FRESH, boot, boot))
+        var t = boot
+        while (t <= boot + 2 * DepthFreshness.STARVED_AFTER_NANOS) {
+            t += frame
+            window.frame(t, here)
+        }
+        assertTrue(window.starved)
+        assertFalse("it films what it has already measured", window.unmeasured)
+        window.frame(t + frame, away)
+        assertTrue("it films something else, for nothing", window.unmeasured)
+        assertTrue(window.take(Verdict.FRESH, t + frame, t + frame))
+        assertFalse(window.unmeasured)
+    }
+
+    @Test
+    fun `a scan that never had depth says so even from where it started`() {
+        val window = DepthWindow()
+        val here = DebugPose(0f, 1.4f, 0f, 0f, 0f, 0f, 1f)
+        var t = boot
+        while (t <= boot + DepthFreshness.STARVED_AFTER_NANOS + frame) {
+            window.frame(t, here)
+            t += frame
+        }
+        assertTrue(window.unmeasured)
+    }
+
+    @Test
     fun `a scan with points that loses its depth says it was lost, not that none came yet`() {
         assertEquals(
             englishScanCopy.COACH_NO_DEPTH,

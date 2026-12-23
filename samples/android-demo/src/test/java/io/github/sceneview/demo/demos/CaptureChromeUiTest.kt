@@ -199,6 +199,14 @@ class CaptureChromeUiTest {
     }
 
     @Test
+    fun `a scan that measures nothing says so, whole`() {
+        composeRule.setContent {
+            ScanControls(instruction = ScanInstruction.NoDepth, doneEnabled = true, onFinish = {})
+        }
+        composeRule.onNodeWithText(text(R.string.scan_capture_no_depth), useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
     fun `a whole home offers Next room beside Done`() {
         var next = 0
         composeRule.setContent {
