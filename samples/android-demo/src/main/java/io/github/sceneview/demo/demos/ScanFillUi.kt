@@ -43,6 +43,7 @@ import io.github.sceneview.demo.demos.internal.ReconstructionMethod
 import io.github.sceneview.demo.demos.internal.RerunScanModel
 import io.github.sceneview.demo.demos.internal.ScanScope
 import io.github.sceneview.demo.demos.internal.ScreenedPoisson
+import io.github.sceneview.demo.demos.internal.model.ModelPhotos
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.overMediaEdge
@@ -198,6 +199,19 @@ internal fun filledModel(context: Context, source: RerunModelSource.Surfels, rep
     // On a coarser grid the measured parts would lose more than the filled ones bring: said before
     // the download, as filling in only makes a scan bigger.
     if (!fitsFill(source.cloud)) throw ScanFillException(ScanFillFailure.TooBig)
+    val completed = completedCloud(context, source.cloud, photos, report) ?: throw ScanFillException(ScanFillFailure.NothingToAdd)
+    if (!fitsFill(completed)) throw ScanFillException(ScanFillFailure.TooBig)
+    return finishedModel(RerunModelSource.Surfels(completed, photos), ReconstructionMethod.Poisson) { report(ScanFillStep.Building) }
+        .withGapsFilled()
+}
+
+/** Apart, so nothing here still holds the photos' depths while the surface is solved. */
+private fun completedCloud(
+    context: Context,
+    cloud: DenseCloud,
+    photos: ModelPhotos,
+    report: (ScanFillStep) -> Unit,
+): DenseCloud? {
     val learned = DepthAnythingV2Estimator(
         context = context,
         onDownloadProgress = { report(ScanFillStep.Preparing((it * PERCENT).roundToInt())) },
@@ -205,7 +219,7 @@ internal fun filledModel(context: Context, source: RerunModelSource.Surfels, rep
         network.warmUp()
         val started = System.nanoTime()
         LearnedFill.fused(
-            cloud = source.cloud,
+            cloud = cloud,
             photos = photos,
             depth = LearnedPhotoDepth(network),
             goOn = { System.nanoTime() - started < MAX_READING_NANOS },
@@ -213,10 +227,7 @@ internal fun filledModel(context: Context, source: RerunModelSource.Surfels, rep
         )
     }
     report(ScanFillStep.Building)
-    val completed = learned?.let { LearnedFill.added(source.cloud, it) } ?: throw ScanFillException(ScanFillFailure.NothingToAdd)
-    if (!fitsFill(completed)) throw ScanFillException(ScanFillFailure.TooBig)
-    return finishedModel(RerunModelSource.Surfels(completed, photos), ReconstructionMethod.Poisson) { report(ScanFillStep.Building) }
-        .withGapsFilled()
+    return learned?.let { LearnedFill.added(cloud, it) { report(ScanFillStep.Building) } }
 }
 
 private fun fitsFill(cloud: DenseCloud): Boolean = ScreenedPoisson.spacing(cloud, FILL_VOXEL_M) == FILL_VOXEL_M

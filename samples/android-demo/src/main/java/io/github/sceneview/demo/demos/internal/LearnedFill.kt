@@ -109,15 +109,26 @@ internal object LearnedFill {
     /** The photos' depths, fused, and each as it was fitted. */
     class Learned internal constructor(internal val tsdf: RerunTsdf, internal val views: List<View>, internal val lens: ReplayLens)
 
-    /** One photo's depth, millimetres, `0` where it has none: 72 KB. */
+    /** One photo's depth, millimetres, `0` where it has none and [BEYOND] past what it is trusted for: 72 KB. */
     internal class View(pose: DebugPose, val depthMm: ShortArray) {
         val eye = pose
-        val toCamera = DebugPose(0f, 0f, 0f, -pose.qx, -pose.qy, -pose.qz, pose.qw)
+        private val toCamera = DebugPose(0f, 0f, 0f, -pose.qx, -pose.qy, -pose.qz, pose.qw)
+
+        // The camera's axes in the scan: read once per point and photo, millions of times.
+        val right = axis { it.x }
+        val up = axis { it.y }
+        val back = axis { it.z }
+
+        private fun axis(of: (Vec3) -> Float) = floatArrayOf(
+            of(toCamera.rotate(1f, 0f, 0f)),
+            of(toCamera.rotate(0f, 1f, 0f)),
+            of(toCamera.rotate(0f, 0f, 1f)),
+        )
     }
 
-    /** [cloud] with what [learned] holds away from it; `null` when that is nothing. */
-    fun added(cloud: DenseCloud, learned: Learned): DenseCloud? =
-        joined(cloud, RerunMarchingCubes.extractWhole(learned.tsdf, MIN_WEIGHT).mesh, learned)
+    /** [cloud] with what [learned] holds away from it; `null` when that is nothing. [step] is called along the way, and may throw to stop. */
+    fun added(cloud: DenseCloud, learned: Learned, step: () -> Unit = {}): DenseCloud? =
+        joined(cloud, RerunMarchingCubes.extractWhole(learned.tsdf, MIN_WEIGHT).mesh, learned, step)
 
     /**
      * Whether too many photos see past ([x], [y], [z]) for something to be there ([RATIO]). The fusion only looks
@@ -128,11 +139,15 @@ internal object LearnedFill {
         var past = 0
         var there = 0
         for (view in learned.views) {
-            val p = view.toCamera.rotate(x - view.eye.x, y - view.eye.y, z - view.eye.z)
-            val away = -p.z
+            val dx = x - view.eye.x
+            val dy = y - view.eye.y
+            val dz = z - view.eye.z
+            val away = -(view.back[0] * dx + view.back[1] * dy + view.back[2] * dz)
             if (away < NEAR_M || away > FAR_M) continue
-            val u = ((p.x / away / learned.lens.halfWidthPerDepth + 1f) * GRID_W / 2).toInt()
-            val v = ((1f - p.y / away / learned.lens.halfHeightPerDepth) * GRID_H / 2).toInt()
+            val side = view.right[0] * dx + view.right[1] * dy + view.right[2] * dz
+            val height = view.up[0] * dx + view.up[1] * dy + view.up[2] * dz
+            val u = ((side / away / learned.lens.halfWidthPerDepth + 1f) * GRID_W / 2).toInt()
+            val v = ((1f - height / away / learned.lens.halfHeightPerDepth) * GRID_H / 2).toInt()
             if (u !in 0 until GRID_W || v !in 0 until GRID_H) continue
             val seen = view.depthMm[v * GRID_W + u] / MM_PER_M
             if (seen == 0f) continue
@@ -188,7 +203,12 @@ internal object LearnedFill {
             for (x in 1 until GRID_W - 1) {
                 val i = y * GRID_W + x
                 val z = metres[i]
-                if (z < NEAR_M || z > far) continue
+                if (z == 0f || z > far) {
+                    // Not fused, but what is close there is seen past. `confidence` stays 0.
+                    depthMm[i] = BEYOND
+                    continue
+                }
+                if (z < NEAR_M) continue
                 val step = max(
                     abs(1 / metres[i - 1] - 1 / metres[i + 1]),
                     abs(1 / metres[i - GRID_W] - 1 / metres[i + GRID_W]),
@@ -244,7 +264,7 @@ internal object LearnedFill {
     }
 
     /** [cloud] and the vertices of [learned] farther than [GAP_M] or so from all its surfels. */
-    private fun joined(cloud: DenseCloud, learned: RerunMesh, by: Learned): DenseCloud? {
+    private fun joined(cloud: DenseCloud, learned: RerunMesh, by: Learned, step: () -> Unit): DenseCloud? {
         val near = LongIntMap()
         for (i in 0 until cloud.count) {
             near.put(key(cell(cloud.positions[i * 3]), cell(cloud.positions[i * 3 + 1]), cell(cloud.positions[i * 3 + 2])), 1)
@@ -252,6 +272,7 @@ internal object LearnedFill {
         val keep = IntArray(learned.vertexCount)
         var added = 0
         for (v in 0 until learned.vertexCount) {
+            if (v % STEP_VERTICES == 0) step()
             val p = learned.positions
             if (touches(near, cell(p[v * 3]), cell(p[v * 3 + 1]), cell(p[v * 3 + 2]))) continue
             if (!seenThrough(by, p[v * 3], p[v * 3 + 1], p[v * 3 + 2])) keep[added++] = v
@@ -284,6 +305,8 @@ internal object LearnedFill {
     private fun key(x: Int, y: Int, z: Int): Long =
         ((x + BIAS).toLong() shl 42) or ((y + BIAS).toLong() shl 21) or (z + BIAS).toLong()
 
+    private const val BEYOND = Short.MAX_VALUE
+    private const val STEP_VERTICES = 4096
     private const val BIAS = 1 shl 20
     private const val HALF = 0.5f
     private const val SHARP_W = 90

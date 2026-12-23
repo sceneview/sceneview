@@ -318,9 +318,10 @@ class RerunSessionStore(val root: File) {
 
     /**
      * Session [id]'s result model; `null` when it has none — a scan kept before results were
-     * saved, or a save cut short — and the scan builds it again.
+     * saved, or a save cut short — and the scan builds it again. The save of a filled model cut
+     * short, on a full phone say, leaves the measured one.
      */
-    fun model(id: String): RerunScanModel? = readModel(directoryOf(id), MODEL_INFO, MODEL_GLB)
+    fun model(id: String): RerunScanModel? = readModel(directoryOf(id), MODEL_INFO, MODEL_GLB) ?: measuredModel(id)
 
     /** Session [id]'s model as it was before its gaps were filled in; `null` when it was not kept. */
     fun measuredModel(id: String): RerunScanModel? = readModel(directoryOf(id), MEASURED_INFO, MEASURED_GLB)

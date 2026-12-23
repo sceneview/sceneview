@@ -82,6 +82,12 @@ class RerunScanModelTest {
         store.saveModel(id, filled)
         assertTrue(assertNotNull(store.model(id)).gapsFilled)
         val back = assertNotNull(RerunSessionStore(root).measuredModel(id))
+        // The filled model's save cut short: the scan opens on the measured one.
+        val info = File(root, "$id/model.json")
+        val kept = info.readText()
+        info.delete()
+        assertFalse(assertNotNull(store.model(id)).gapsFilled)
+        info.writeText(kept)
         assertEquals(listOf(1, 3, 3), listOf(back.triangles, back.vertices, back.pipeline))
         assertFalse(back.gapsFilled)
         assertArrayEquals(measured.glb, back.glb)

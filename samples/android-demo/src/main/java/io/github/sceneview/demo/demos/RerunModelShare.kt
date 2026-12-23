@@ -88,9 +88,10 @@ internal fun sharedRerunModel(
             "triangles ${mesh.triangleCount} in, $reduced out, target ${RerunMeshSimplifier.DEFAULT_TARGET_TRIANGLES}",
     )
     val note = when {
+        // First: what the file shows matters more than how heavy it is.
+        model.gapsFilled -> RerunShareNote.Estimated
         light == null -> RerunShareNote.SentWhole
         stillHeavy(reduced) -> RerunShareNote.StillHeavy
-        model.gapsFilled -> RerunShareNote.Estimated
         else -> null
     }
     return RerunSharedModel(glb, note)
