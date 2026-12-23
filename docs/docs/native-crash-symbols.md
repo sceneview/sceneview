@@ -1,9 +1,17 @@
+---
+title: Native crash symbols on Android — why Play Console shows bare addresses
+description: "Why native crashes in libfilament-jni.so and libarcore_sdk_c.so stay unsymbolicated in Play Console, what debugSymbolLevel can and cannot do, and what to keep from a crash report."
+---
+
 # Native crash symbols on Android
 
-SceneView applications use native libraries from their Android dependencies.
-Google Play needs matching native debug symbols to turn native crash addresses
-into function names and, with DWARF information, source locations.
-See [issue #4839](https://github.com/sceneview/sceneview/issues/4839).
+Play Console shows native crashes in `libfilament-jni.so` or `libarcore_sdk_c.so`
+as bare addresses, and may warn that your bundle has no native debug symbols. The
+libraries are published without them, by Filament, ARCore and AndroidX, so no setting
+in your app brings them back. The warning does not block a release.
+
+What you can still do is [below](#what-app-developers-can-do-today). The request is
+tracked in [issue #4839](https://github.com/sceneview/sceneview/issues/4839).
 
 ## What SceneView 4.82.1 ships
 
