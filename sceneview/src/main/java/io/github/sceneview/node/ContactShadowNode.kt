@@ -334,23 +334,10 @@ open class ContactShadowNode private constructor(
             if (!awaitShown(model, modelLoader, ENTRANCE_MS, ::isCurrent)) return
             val decoder = mapMaterial
                 ?: materialLoader.createMaterial(ContactShadowCapture.MATERIAL).also { mapMaterial = it }
-            val captured = coroutineScope {
-                val wake = launch {
-                    while (isActive) {
-                        requestRender()
-                        withFrameNanos { }
-                    }
-                }
-                try {
-                    ContactShadowCapture.compileShaders(model, decoder)
-                    // Tracking may have been lost meanwhile: a hidden model has no surface to capture.
-                    if (awaitShown(model, modelLoader, 0, ::isCurrent)) {
-                        ContactShadowCapture.capture(model, materialLoader, decoder)
-                    } else null
-                } finally {
-                    wake.cancel()
-                }
-            } ?: return
+            awake { ContactShadowCapture.compileShaders(model, decoder) }
+            // Tracking may have been lost meanwhile: a hidden model has no surface to capture.
+            if (!awaitShown(model, modelLoader, 0, ::isCurrent)) return
+            val captured = awake { ContactShadowCapture.capture(model, materialLoader, decoder) } ?: return
             val pixels = ByteBuffer.allocateDirect(ContactShadowHeightMap.MASK_SIZE * ContactShadowHeightMap.MASK_SIZE)
             // Many models leave out the faces nobody sees: seen from below, a sofa may show its feet
             // alone. Little surface found, so keep some of the procedural pool under the rest.
@@ -383,6 +370,21 @@ open class ContactShadowNode private constructor(
         }
     }
 
+    /** Keeps an on-demand render loop drawing during [block], whose answer needs frames to arrive. */
+    private suspend fun <T> awake(block: suspend () -> T): T = coroutineScope {
+        val wake = launch {
+            while (isActive) {
+                requestRender()
+                withFrameNanos { }
+            }
+        }
+        try {
+            block()
+        } finally {
+            wake.cancel()
+        }
+    }
+
     /**
      * Waits until [model] has been on screen, with its textures, for [forMillis] in a row, at a low
      * cadence: tracking may come back much later. `false` when there is nothing left to wait for.
@@ -390,6 +392,7 @@ open class ContactShadowNode private constructor(
     private suspend fun awaitShown(
         model: ModelNode, modelLoader: ModelLoader, forMillis: Long, isCurrent: () -> Boolean,
     ): Boolean {
+        var needed = forMillis
         var shownMillis = 0L
         while (isCurrent()) {
             if (model.animationCount > 0 || model.skinCount > 0) {
@@ -397,7 +400,9 @@ open class ContactShadowNode private constructor(
                 return false
             }
             val shown = model.parent != null && model.isVisible && modelLoader.textureProgress(model.model) >= 1f
-            if (shown && shownMillis >= forMillis) return true
+            if (shown && shownMillis >= needed) return true
+            // It comes back with its entrance: let that play first.
+            if (!shown) needed = maxOf(forMillis, ENTRANCE_MS)
             delay(POLL_MS)
             shownMillis = if (shown) shownMillis + POLL_MS else 0L
         }
