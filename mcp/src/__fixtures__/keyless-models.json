@@ -1,0 +1,355 @@
+{
+  "icosa": {
+    "assets": [
+      {
+        "authorName": "Yuning Ding",
+        "assetId": "0-oQ-btTsl8",
+        "displayName": "chair 1",
+        "license": "CREATIVE_COMMONS_BY",
+        "licenseVersion": "3.0",
+        "formats": [
+          {
+            "root": {
+              "relativePath": "model_(GLTFupdated).gltf",
+              "contentType": "model/gltf+json",
+              "url": "https://s3.us-east-005.backblazeb2.com/icosa-gallery/poly/0-oQ-btTsl8/model_(GLTFupdated).gltf"
+            },
+            "resources": [
+              {
+                "relativePath": "model.bin",
+                "contentType": "application/octet-stream",
+                "url": "https://web.archive.org/web/20250101010101id_/https://poly.googleusercontent.com/downloads/c/fp/1600853054230574/0-oQ-btTsl8/4MO93fIoGc2/model.bin"
+              }
+            ],
+            "formatComplexity": {
+              "triangleCount": 0
+            },
+            "formatType": "GLTF2",
+            "zip_archive_url": "https://web.archive.org/web/20250101010101id_/https://poly.googleusercontent.com/downloads/c/fp/1600853054230574/0-oQ-btTsl8/4MO93fIoGc2/archive.zip",
+            "role": "UPDATED_GLTF_FORMAT",
+            "isPreferredForDownload": false,
+            "isPreferredForGalleryViewer": true,
+            "isCorsAllowed": false
+          },
+          {
+            "root": {
+              "relativePath": "model.glb",
+              "contentType": "model/gltf-binary",
+              "url": "https://web.archive.org/web/20250101010101id_/https://poly.googleusercontent.com/downloads/c/fp/1600853054230574/0-oQ-btTsl8/96W3QhURcml/model.glb"
+            },
+            "resources": [],
+            "formatComplexity": {
+              "triangleCount": 0
+            },
+            "formatType": "GLB",
+            "role": "UNKNOWN_GLB_FORMAT_B",
+            "isPreferredForDownload": false,
+            "isPreferredForGalleryViewer": false,
+            "isCorsAllowed": false
+          }
+        ]
+      },
+      {
+        "authorName": "Michael Pretz",
+        "assetId": "00uXmUWp4JL",
+        "displayName": "Wheel chair",
+        "license": "CREATIVE_COMMONS_BY",
+        "licenseVersion": "3.0",
+        "formats": [
+          {
+            "root": {
+              "relativePath": "model.gltf",
+              "contentType": "model/gltf+json",
+              "url": "https://web.archive.org/web/20250101010101id_/https://poly.googleusercontent.com/downloads/c/fp/1582660299882599/00uXmUWp4JL/68HiOiJry10/model.gltf"
+            },
+            "resources": [
+              {
+                "relativePath": "model.bin",
+                "contentType": "application/octet-stream",
+                "url": "https://web.archive.org/web/20250101010101id_/https://poly.googleusercontent.com/downloads/c/fp/1582660299882599/00uXmUWp4JL/68HiOiJry10/model.bin"
+              }
+            ],
+            "formatComplexity": {
+              "triangleCount": 0
+            },
+            "formatType": "GLTF2",
+            "zip_archive_url": "https://web.archive.org/web/20250101010101id_/https://poly.googleusercontent.com/downloads/c/fp/1582660299882599/00uXmUWp4JL/68HiOiJry10/archive.zip",
+            "role": "UPDATED_GLTF_FORMAT",
+            "isPreferredForDownload": false,
+            "isPreferredForGalleryViewer": false,
+            "isCorsAllowed": false
+          },
+          {
+            "root": {
+              "contentType": "model/gltf+json",
+              "url": "https://s3.us-east-005.backblazeb2.com/icosa-gallery/poly/00uXmUWp4JL/model_(GLTFupdated).gltf"
+            },
+            "resources": [
+              {
+                "contentType": "application/octet-stream",
+                "url": "https://s3.us-east-005.backblazeb2.com/icosa-gallery/poly/00uXmUWp4JL/model.bin"
+              }
+            ],
+            "formatComplexity": {
+              "triangleCount": 6690
+            },
+            "formatType": "GLTF2",
+            "role": "POLYGONE_GLTF_FORMAT",
+            "isPreferredForDownload": false,
+            "isPreferredForGalleryViewer": true,
+            "isCorsAllowed": true
+          },
+          {
+            "root": {
+              "relativePath": "model.glb",
+              "contentType": "model/gltf-binary",
+              "url": "https://web.archive.org/web/20250101010101id_/https://poly.googleusercontent.com/downloads/c/fp/1582660299882599/00uXmUWp4JL/cngi5O18O1p/model.glb"
+            },
+            "resources": [],
+            "formatComplexity": {
+              "triangleCount": 0
+            },
+            "formatType": "GLB",
+            "role": "UNKNOWN_GLB_FORMAT_B",
+            "isPreferredForDownload": false,
+            "isPreferredForGalleryViewer": false,
+            "isCorsAllowed": false
+          }
+        ]
+      }
+    ]
+  },
+  "icosaResourceHeader": [
+    0,
+    0,
+    2,
+    0,
+    1,
+    0,
+    0,
+    0,
+    3,
+    0,
+    2,
+    0,
+    4,
+    0,
+    6,
+    0
+  ],
+  "polyIndex": {
+    "gallinera_chair": {
+      "type": 2,
+      "name": "Gallinera Chair",
+      "categories": [
+        "furniture",
+        "seating"
+      ],
+      "tags": [
+        "vintage",
+        "antique",
+        "philippines",
+        "traditional",
+        "old",
+        "wooden"
+      ],
+      "authors": {
+        "Ulan Cabanilla": "All"
+      },
+      "donated": true,
+      "max_resolution": [
+        4096,
+        4096
+      ],
+      "polycount": 11560,
+      "texel_density": 1581.820651734167,
+      "dimensions": [
+        580.7991623878479,
+        603.8820147514343,
+        1033.689022064209
+      ],
+      "date_published": 1744761600,
+      "files_hash": "973b0b19757f75a4677c956ac740d4b739efaf72",
+      "description": "Free 4K model: dark-stained antique Filipino gallinera chair with carved floral backrest, slatted sides and front storage door, solid wooden frame.",
+      "category_id": "11261ec6-df2b-5150-9904-684d2558070d",
+      "category": "Furniture/Seating/Chairs",
+      "attributes": {
+        "condition": [
+          "worn"
+        ],
+        "material": [
+          "wood"
+        ]
+      },
+      "img_version": "55377660",
+      "download_count": 4643,
+      "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/gallinera_chair.png?width=256&height=256&format=webp&v=55377660"
+    }
+  },
+  "polyFiles": {
+    "gltf": {
+      "1k": {
+        "gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/gallinera_chair/gallinera_chair_1k.gltf",
+          "md5": "60a61e7a479b8e9f9a0ec1ba5fef26bd",
+          "size": 2805,
+          "include": {
+            "textures/gallinera_chair_nor_gl_1k.jpg": {
+              "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/gallinera_chair/gallinera_chair_nor_gl_1k.jpg",
+              "md5": "5bb34558c38df109f61b890144757349",
+              "size": 798335
+            },
+            "textures/gallinera_chair_diff_1k.jpg": {
+              "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/gallinera_chair/gallinera_chair_diff_1k.jpg",
+              "md5": "2a1254d88dcf9ff1cd2a2baf800be6aa",
+              "size": 535971
+            },
+            "textures/gallinera_chair_arm_1k.jpg": {
+              "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/gallinera_chair/gallinera_chair_arm_1k.jpg",
+              "md5": "73a530b8a58e477e2e18381bc9b9f6bc",
+              "size": 667863
+            },
+            "gallinera_chair.bin": {
+              "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/gallinera_chair/gallinera_chair.bin",
+              "md5": "6d859113c6157ee9f8153fbc50260a05",
+              "size": 353776
+            }
+          }
+        }
+      }
+    }
+  },
+  "foxHeader": [
+    103,
+    108,
+    84,
+    70,
+    2,
+    0,
+    0,
+    0,
+    36,
+    124,
+    2,
+    0,
+    28,
+    63,
+    0,
+    0,
+    74,
+    83,
+    79,
+    78
+  ],
+  "chessHeader": [
+    103,
+    108,
+    84,
+    70,
+    2,
+    0,
+    0,
+    0,
+    232,
+    48,
+    106,
+    0,
+    4,
+    114,
+    0,
+    0,
+    74,
+    83,
+    79,
+    78
+  ],
+  "polyResourceResponses": {
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/gallinera_chair/gallinera_chair_nor_gl_1k.jpg": {
+      "header": [
+        255,
+        216,
+        255,
+        224,
+        0,
+        16,
+        74,
+        70,
+        73,
+        70,
+        0,
+        1,
+        1,
+        0,
+        0,
+        72
+      ],
+      "size": 798335
+    },
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/gallinera_chair/gallinera_chair_diff_1k.jpg": {
+      "header": [
+        255,
+        216,
+        255,
+        224,
+        0,
+        16,
+        74,
+        70,
+        73,
+        70,
+        0,
+        1,
+        1,
+        0,
+        0,
+        72
+      ],
+      "size": 535971
+    },
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/gallinera_chair/gallinera_chair_arm_1k.jpg": {
+      "header": [
+        255,
+        216,
+        255,
+        224,
+        0,
+        16,
+        74,
+        70,
+        73,
+        70,
+        0,
+        1,
+        1,
+        0,
+        0,
+        72
+      ],
+      "size": 667863
+    },
+    "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/gallinera_chair/gallinera_chair.bin": {
+      "header": [
+        155,
+        55,
+        144,
+        190,
+        228,
+        110,
+        27,
+        63,
+        170,
+        197,
+        157,
+        62,
+        46,
+        113,
+        118,
+        190
+      ],
+      "size": 353776
+    }
+  },
+  "icosaResourceSize": 138972,
+  "polyRootText": "{\n  \"asset\": {\n    \"generator\": \"Khronos glTF Blender I/O v4.4.55\",\n    \"version\": \"2.0\"\n  },\n  \"scene\": 0,\n  \"scenes\": [\n    {\n      \"name\": \"Scene\",\n      \"nodes\": [\n        0\n      ]\n    }\n  ],\n  \"nodes\": [\n    {\n      \"mesh\": 0,\n      \"name\": \"gallinera_chair\"\n    }\n  ],\n  \"materials\": [\n    {\n      \"doubleSided\": true,\n      \"name\": \"gallinera_chair\",\n      \"normalTexture\": {\n        \"index\": 0\n      },\n      \"pbrMetallicRoughness\": {\n        \"baseColorTexture\": {\n          \"index\": 1\n        },\n        \"metallicFactor\": 0,\n        \"metallicRoughnessTexture\": {\n          \"index\": 2\n        }\n      }\n    }\n  ],\n  \"meshes\": [\n    {\n      \"name\": \"Cube.021\",\n      \"primitives\": [\n        {\n          \"attributes\": {\n            \"POSITION\": 0,\n            \"NORMAL\": 1,\n            \"TEXCOORD_0\": 2\n          },\n          \"indices\": 3,\n          \"material\": 0\n        }\n      ]\n    }\n  ],\n  \"textures\": [\n    {\n      \"sampler\": 0,\n      \"source\": 0\n    },\n    {\n      \"sampler\": 0,\n      \"source\": 1\n    },\n    {\n      \"sampler\": 0,\n      \"source\": 2\n    }\n  ],\n  \"images\": [\n    {\n      \"mimeType\": \"image/jpeg\",\n      \"name\": \"gallinera_chair_nor_gl\",\n      \"uri\": \"textures/gallinera_chair_nor_gl_1k.jpg\"\n    },\n    {\n      \"mimeType\": \"image/jpeg\",\n      \"name\": \"gallinera_chair_diff\",\n      \"uri\": \"textures/gallinera_chair_diff_1k.jpg\"\n    },\n    {\n      \"mimeType\": \"image/jpeg\",\n      \"name\": \"gallinera_chair_rough\",\n      \"uri\": \"textures/gallinera_chair_arm_1k.jpg\"\n    }\n  ],\n  \"accessors\": [\n    {\n      \"bufferView\": 0,\n      \"componentType\": 5126,\n      \"count\": 8888,\n      \"max\": [\n        0.29007142782211304,\n        1.0335233211517334,\n        0.338290274143219\n      ],\n      \"min\": [\n        -0.29072773456573486,\n        -0.00016570091247558594,\n        -0.26559174060821533\n      ],\n      \"type\": \"VEC3\"\n    },\n    {\n      \"bufferView\": 1,\n      \"componentType\": 5126,\n      \"count\": 8888,\n      \"type\": \"VEC3\"\n    },\n    {\n      \"bufferView\": 2,\n      \"componentType\": 5126,\n      \"count\": 8888,\n      \"type\": \"VEC2\"\n    },\n    {\n      \"bufferView\": 3,\n      \"componentType\": 5123,\n      \"count\": 34680,\n      \"type\": \"SCALAR\"\n    }\n  ],\n  \"bufferViews\": [\n    {\n      \"buffer\": 0,\n      \"byteLength\": 106656,\n      \"byteOffset\": 0,\n      \"target\": 34962\n    },\n    {\n      \"buffer\": 0,\n      \"byteLength\": 106656,\n      \"byteOffset\": 106656,\n      \"target\": 34962\n    },\n    {\n      \"buffer\": 0,\n      \"byteLength\": 71104,\n      \"byteOffset\": 213312,\n      \"target\": 34962\n    },\n    {\n      \"buffer\": 0,\n      \"byteLength\": 69360,\n      \"byteOffset\": 284416,\n      \"target\": 34963\n    }\n  ],\n  \"samplers\": [\n    {\n      \"magFilter\": 9729,\n      \"minFilter\": 9987\n    }\n  ],\n  \"buffers\": [\n    {\n      \"byteLength\": 353776,\n      \"uri\": \"gallinera_chair.bin\"\n    }\n  ]\n}",
+  "icosaRootText": "{\n   \"accessors\" : [\n      {\n         \"bufferView\" : 2,\n         \"byteOffset\" : 0,\n         \"componentType\" : 5126,\n         \"count\" : 3204,\n         \"max\" : [ 1, 1, 1, 1 ],\n         \"min\" : [ 0.9075471758842468, 0.05284162983298302, 0.0328759141266346, 1 ],\n         \"name\" : \"accessor_color_m0-PolyPaper21_-35102\",\n         \"type\" : \"VEC4\"\n      },\n      {\n         \"bufferView\" : 0,\n         \"byteOffset\" : 0,\n         \"componentType\" : 5123,\n         \"count\" : 5406,\n         \"max\" : [ 3203 ],\n         \"min\" : [ 0 ],\n         \"name\" : \"accessor_indices_0_m0-PolyPaper21_-35102\",\n         \"type\" : \"SCALAR\"\n      },\n      {\n         \"bufferView\" : 1,\n         \"byteOffset\" : 38448,\n         \"componentType\" : 5126,\n         \"count\" : 3204,\n         \"max\" : [ 0.9996201, 0.9999629, 0.9989716 ],\n         \"min\" : [ -0.9996201, -0.999837, -0.9985164 ],\n         \"name\" : \"accessor_normal_m0-PolyPaper21_-35102\",\n         \"type\" : \"VEC3\"\n      },\n      {\n         \"bufferView\" : 1,\n         \"byteOffset\" : 0,\n         \"componentType\" : 5126,\n         \"count\" : 3204,\n         \"max\" : [ 0.6695271, 1.475486, -2.025958 ],\n         \"min\" : [ 0.1202655, 1.120582, -2.527372 ],\n         \"name\" : \"accessor_position_m0-PolyPaper21_-35102\",\n         \"type\" : \"VEC3\"\n      }\n   ],\n   \"asset\" : {\n      \"copyright\" : \"Unknown\",\n      \"extras\" : {\n         \"GOOGLE_processor_version\" : 293297437\n      },\n      \"generator\" : \"glTF 1-to-2 Upgrader for Google Blocks\",\n      \"version\" : \"2.0\"\n   },\n   \"bufferViews\" : [\n      {\n         \"buffer\" : 0,\n         \"byteLength\" : 10812,\n         \"byteOffset\" : 0,\n         \"name\" : \"ushortBufferView\",\n         \"target\" : 34963\n      },\n      {\n         \"buffer\" : 0,\n         \"byteLength\" : 76896,\n         \"byteOffset\" : 10812,\n         \"byteStride\" : 12,\n         \"name\" : \"vec3BufferView\",\n         \"target\" : 34962\n      },\n      {\n         \"buffer\" : 0,\n         \"byteLength\" : 51264,\n         \"byteOffset\" : 87708,\n         \"byteStride\" : 16,\n         \"name\" : \"vec4BufferView\",\n         \"target\" : 34962\n      }\n   ],\n   \"buffers\" : [\n      {\n         \"byteLength\" : 138972,\n         \"name\" : \"model\",\n         \"uri\" : \"model.bin\"\n      }\n   ],\n   \"cameras\" : [\n      {\n         \"perspective\" : {\n            \"yfov\" : 0.7853981633974483,\n            \"znear\" : 0.1000000014901161\n         },\n         \"type\" : \"perspective\"\n      }\n   ],\n   \"extensions\" : {\n      \"KHR_lights_punctual\" : {\n         \"lights\" : [\n            {\n               \"color\" : [ 1, 0.9333333333333333, 0.8666666666666667 ],\n               \"intensity\" : 0.25,\n               \"name\" : \"headLight\",\n               \"type\" : \"directional\"\n            },\n            {\n               \"color\" : [ 1, 0.9333333333333333, 0.8666666666666667 ],\n               \"intensity\" : 0.324999988079071,\n               \"name\" : \"keyLight\",\n               \"type\" : \"directional\"\n            }\n         ]\n      }\n   },\n   \"extensionsUsed\" : [ \"GOOGLE_backgrounds\", \"GOOGLE_camera_settings\", \"KHR_lights_punctual\" ],\n   \"extras\" : {\n      \"GOOGLE_initial_camera_motion\" : {\n         \"motionPath\" : \"FULL_ROTATION\"\n      },\n      \"GOOGLE_lighting_rig\" : {\n         \"disableShadows\" : false\n      }\n   },\n   \"materials\" : [\n      {\n         \"alphaMode\" : \"OPAQUE\",\n         \"doubleSided\" : false,\n         \"name\" : \"BlocksPaper\",\n         \"pbrMetallicRoughness\" : {\n            \"baseColorFactor\" : [ 1, 1, 1, 1 ],\n            \"metallicFactor\" : 0,\n            \"roughnessFactor\" : 0.6\n         }\n      },\n      {\n         \"alphaMode\" : \"BLEND\",\n         \"doubleSided\" : false,\n         \"name\" : \"BlocksGlass\",\n         \"pbrMetallicRoughness\" : {\n            \"baseColorFactor\" : [ 0.2, 0.2, 1, 0.3 ],\n            \"metallicFactor\" : 1,\n            \"roughnessFactor\" : 0.4\n         }\n      },\n      {\n         \"alphaMode\" : \"OPAQUE\",\n         \"doubleSided\" : true,\n         \"name\" : \"BlocksGem\",\n         \"pbrMetallicRoughness\" : {\n            \"baseColorFactor\" : [ 1, 0.4, 1, 1 ],\n            \"metallicFactor\" : 0,\n            \"roughnessFactor\" : 0.1\n         }\n      }\n   ],\n   \"meshes\" : [\n      {\n         \"name\" : \"mesh_m0-PolyPaper21_-35102\",\n         \"primitives\" : [\n            {\n               \"attributes\" : {\n                  \"COLOR_0\" : 0,\n                  \"NORMAL\" : 2,\n                  \"POSITION\" : 3\n               },\n               \"indices\" : 1,\n               \"material\" : 0,\n               \"mode\" : 4\n            }\n         ]\n      }\n   ],\n   \"nodes\" : [\n      {\n         \"mesh\" : 0,\n         \"name\" : \"node_MeshObject-51781632-PolyPaper21\"\n      },\n      {\n         \"children\" : [ 2 ]\n      },\n      {\n         \"children\" : [ 3 ],\n         \"extras\" : {\n            \"isTransformNode\" : 1\n         },\n         \"translation\" : [ 0.4245704910517015, 1.308924387837209, -2.280310663213614 ]\n      },\n      {\n         \"children\" : [ 0 ],\n         \"translation\" : [ -0.4245704910517015, -1.308924387837209, 2.280310663213614 ]\n      },\n      {\n         \"camera\" : 0,\n         \"children\" : [ 5 ],\n         \"rotation\" : [\n            -0.2219240542792781,\n            -0.2518950318538158,\n            -0.05946428056213496,\n            0.9400864887853888\n         ],\n         \"translation\" : [ -0.003800507941676967, 1.737296307348362, -1.538281556880927 ]\n      },\n      {\n         \"extensions\" : {\n            \"KHR_lights_punctual\" : {\n               \"light\" : 0\n            }\n         },\n         \"extras\" : {\n            \"isHeadLight\" : 1\n         },\n         \"name\" : \"headLightNode\",\n         \"translation\" : [ -0.38515147605906, 0.19257573802953, 0.19257573802953 ]\n      },\n      {\n         \"extensions\" : {\n            \"KHR_lights_punctual\" : {\n               \"light\" : 1\n            }\n         },\n         \"extras\" : {\n            \"isKeyLight\" : 1\n         },\n         \"name\" : \"keyLightNode\",\n         \"rotation\" : [ -0.7505326882858236, -0.3752663441429118, 0, 0.5439447166468927 ],\n         \"scale\" : [ 0, 0, 0.3890029908196506 ],\n         \"translation\" : [ 0.06532225219481502, 2.128014524889865, -2.629481303595385 ]\n      }\n   ],\n   \"scene\" : 0,\n   \"scenes\" : [\n      {\n         \"extensions\" : {\n            \"GOOGLE_backgrounds\" : {\n               \"color\" : [ 0.01176470588235294, 0.6627450980392157, 0.9568627450980393 ]\n            },\n            \"GOOGLE_camera_settings\" : {\n               \"pivot\" : [ 0.4245872953451803, 1.308908504061504, -2.280272302370414 ]\n            }\n         },\n         \"extras\" : {\n            \"GOOGLE_camera_index\" : {\n               \"cameraIndex\" : 0,\n               \"nodeIndex\" : 4\n            },\n            \"GOOGLE_geometry_data\" : {\n               \"stats\" : {\n                  \"centroid\" : [ 0.4543252430144656, 1.350008543250564, -2.240478312775735 ],\n                  \"radius\" : 0.38515147605906,\n                  \"stdev\" : 0.1983887298408518\n               },\n               \"visualCenterPoint\" : [ 0.4245704910517015, 1.308924387837209, -2.280310663213614 ]\n            },\n            \"GOOGLE_hemi_light\" : {\n               \"groundColor\" : [ 0.01176470588235294, 0.6627450980392157, 0.9568627450980393 ]\n            }\n         },\n         \"name\" : \"defaultScene\",\n         \"nodes\" : [ 1, 4, 6 ]\n      }\n   ]\n}\n"
+}

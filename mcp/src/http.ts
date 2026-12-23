@@ -39,7 +39,7 @@
  *
  * Configuration (environment): PORT (default 3333), HOST (default
  * 127.0.0.1 — bind 0.0.0.0 explicitly to expose it), SCENEVIEW_TELEMETRY and
- * optional SKETCHFAB_API_KEY. Model generation is parametric only over HTTP.
+ * optional SKETCHFAB_API_KEY. Model search also works without a key.
  */
 
 import {

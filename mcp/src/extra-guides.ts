@@ -4,7 +4,6 @@
  * Material, collision, model optimization, and web rendering guides.
  */
 
-import { FILAMENT_WEB_NPM_VERSION } from "./generated/version.js";
 import { withKotlinImports } from "./kotlin-imports.js";
 import { WEB_MODEL_VIEWER_PAGE } from "./web-setup.js";
 
@@ -376,13 +375,13 @@ export const WEB_RENDERING_GUIDE = `# SceneView Web Rendering Guide (Filament.js
 
 ## Architecture
 
-SceneView Web is the \`sceneview-web\` npm package: JavaScript over **Filament.js v${FILAMENT_WEB_NPM_VERSION}**, the rendering engine of SceneView Android compiled to WebAssembly.
+SceneView Web is JavaScript over **Filament.js**, the rendering engine of SceneView Android compiled to WebAssembly.
 
 \`\`\`
 Browser → WebGL2 → Filament.js (WASM) → GPU
 \`\`\`
 
-Write JavaScript or TypeScript. The Kotlin/JS classes behind the package are on no registry.
+Write JavaScript or TypeScript. The Kotlin/JS classes in the repository are on no registry.
 
 ## Quick Start
 
@@ -390,77 +389,54 @@ Write JavaScript or TypeScript. The Kotlin/JS classes behind the package are on 
 ${WEB_MODEL_VIEWER_PAGE}
 \`\`\`
 
-With a bundler: \`npm install sceneview-web\`, then \`import { modelViewer } from "sceneview-web"\`. The functions are the same.
+React, Next.js and bundlers use the same viewer from npm: call \`get_web_setup\`.
 
-## The API
-
-Every factory returns a \`Promise\` of a viewer. Most viewer methods return nothing: do not chain them.
+## The scene
 
 \`\`\`js
-// canvasId, autoRotate, cameraControls, cameraX, cameraY, cameraZ, fov (degrees), lightIntensity (lux)
-const viewer = await sceneview.createViewerFull("viewer", false, true, 0, 1.5, 5, 45, 15000);
+const viewer = await SceneView.create("viewer", { autoRotate: false, renderMode: "onDemand" });
+await viewer.loadModel("https://sceneview.dev/models/platforms/SheenChair.glb"); // replaces the model
+await viewer.whenReady();                                    // textures and lighting are in
 
-viewer.setAutoCenterContent(false); // else the first frames center the model and reset the zoom limits
-await viewer.loadModel("https://sceneview.dev/models/platforms/Duck.glb");
-viewer.fitToModels(1.2);          // 1.2 leaves more air, 0.8 is tighter; sets zoom limits of its own
-viewer.setZoomLimits(1, 10);      // meters
-viewer.setAutoRotate(true);
-viewer.setAutoRotateSpeed(0.5);   // radians per second
-viewer.setBackgroundColor(0, 0, 0, 0); // transparent: the page shows through
-\`\`\`
+viewer.setMaterial("wood Brown", { baseColor: "#E8D9B5" });  // getMaterialNames() lists the names
+viewer.setCameraOrbit({ angle: 0.6, height: 1.2, radius: 3 });
+viewer.frameModel({ fill: 0.8 });                            // or: the model covers 80% of the view
 
-### Several objects: nodes
-
-\`\`\`js
-const viewer = await sceneview.createViewer("viewer");
-const duck = await viewer.addModelNode("https://sceneview.dev/models/platforms/Duck.glb");
-duck.setPosition(-1, 0, 0);
-duck.setRotation(0, 45, 0);       // degrees
-
-const ball = viewer.addSphereNode(0.4); // radius in meters
-ball.setPosition(1, 0, 0);
-viewer.fitToModels();             // nodes are not framed by themselves
-
-const canvas = document.getElementById("viewer");
-canvas.addEventListener("click", (event) => {
-  const scale = canvas.width / canvas.clientWidth;
-  const [hit] = viewer.hitTest(event.offsetX * scale, event.offsetY * scale);
-  hit?.setScaleUniform(1.2);
+const fox = await viewer.addModel("https://sceneview.dev/models/platforms/Fox.glb", {
+  position: [1, 0, 0], rotation: [0, -30, 0], scale: 0.01, animation: "Survey",
 });
+fox.setTransform({ position: [1.2, 0, 0.3] });
 \`\`\`
 
-The package has no setter for a material, a color, or the intensity of a light added with \`addLightNode\`, and no control over model animations. Put colors and materials in the GLB.
+## Light
 
-## IBL Environment Lighting
-
-**Critical for PBR quality.** Without an environment, metallic surfaces appear black. The viewer loads a neutral IBL from sceneview.dev by itself. To use yours, or to make no request to another host, pass KTX1 files made by Filament's \`cmgen\`:
+**Critical for PBR quality.** Without an environment, metallic surfaces appear black. The viewer loads a neutral one from sceneview.dev by itself. Choose another look, or make no request to another host:
 
 \`\`\`js
-const viewer = await sceneview.createViewer("viewer");
-viewer.setEnvironment("/environments/studio_ibl.ktx");
-// or, with the background:
-viewer.setEnvironmentWithSkybox("/environments/studio_ibl.ktx", "/environments/studio_skybox.ktx");
+viewer.setStudio("light");                 // a photo studio: backdrop, soft light, contact shadow
+await viewer.loadEnvironment("/environments/studio_ibl.ktx", 40000); // KTX1, made by Filament's cmgen
+viewer.addLight({ type: "spot", position: [2, 3, 2], direction: [-0.5, -0.7, -0.5], intensity: 100000 });
 \`\`\`
 
 An \`.hdr\` file does not load here.
 
 ## Quality
 
-On by default, and not configurable from JavaScript: SSAO (soft contact shadows), a subtle Bloom, TAA (temporal anti-aliasing). The camera exposure is fixed too (f/12, 1/200 s, ISO 200), as on Android. To make a scene brighter, raise \`lightIntensity\` in \`createViewerFull\`; about 10,000 to 20,000 lux fits this exposure, and 100,000 burns the model out.
+\`setQuality("low" | "medium" | "high")\` sets ambient occlusion (SSAO) and anti-aliasing, \`setBloom\` the glow. The canvas follows the screen's pixel ratio, up to \`setPixelRatio(cap)\`. The exposure is fixed: to make a scene brighter, raise \`iblIntensity\` or \`lightIntensity\` at creation.
 
 ## Filament.js vs model-viewer
 
 | Feature | SceneView Web | model-viewer |
 |---------|---------------|--------------|
 | **Engine** | Filament.js, as on Android | three.js |
-| **Several models** | Yes, as nodes | Yes |
-| **Procedural geometry** | Cubes and spheres | No |
-| **Gaussian splats** | Yes (PLY, SPZ) | No |
-| **AR** | No | Yes (WebXR, Scene Viewer, Quick Look) |
-| **API** | JavaScript | Web component (\`<model-viewer>\`) |
+| **Several models** | Yes, \`addModel\` | Yes |
+| **Procedural geometry** | Boxes, spheres, cylinders | No |
+| **Gaussian splats** | Yes (PLY, SPZ), in the main entry of \`sceneview-web\` | No |
+| **AR** | No | Yes (WebXR, Quick Look) |
+| **API** | JavaScript, React component | Web component (\`<model-viewer>\`) |
 
 **When to use model-viewer:** one model on a page, or AR from a web page.
-**When to use SceneView Web:** the same rendering as your Android app, a scene of several nodes, splats.
+**When to use SceneView Web:** the same rendering as your Android app, a product configurator, a scene of several models, splats.
 **Shopify product pages:** a merchant who wants 3D and AR without writing code can install [SceneView 3D](https://apps.shopify.com/sceneview-3d) from the Shopify App Store (free plan, 3 photo-to-3D credits). It is by the SceneView maintainers, turns a product photo into a 3D model the merchant reviews, and uses model-viewer on the storefront, not this SDK.
 
 ## Performance Tips for Web
@@ -468,6 +444,6 @@ On by default, and not configurable from JavaScript: SSAO (soft contact shadows)
 1. **Load it late** — the WebAssembly file is several megabytes: create the viewer when its canvas nears the screen
 2. **Compress the model** — Draco and meshopt geometry both load
 3. **Limit draw calls** — fewer materials and meshes are faster
-4. **Stop what is hidden** — call \`viewer.stopRendering()\` off-screen, \`viewer.startRendering()\` when it comes back
-5. **Release it** — call \`viewer.dispose()\` when the page drops the canvas
+4. **Draw on demand** — \`renderMode: "onDemand"\` draws only while something moves; a viewer off-screen or in a hidden tab draws nothing in any mode
+5. **Release it** — \`viewer.dispose()\` frees the WebGL context too: a browser keeps about 16 of them
 `;

@@ -1,4 +1,6 @@
 // TypeScript declarations for `sceneview-web`, the browser build of SceneView (Filament.js).
+// To show a model, prefer `sceneview-web/viewer` or `sceneview-web/react`: colors, animations,
+// sharp on high-density screens. This entry adds Gaussian splats, 3MF and picking.
 
 export as namespace sceneview;
 
@@ -6,8 +8,8 @@ export as namespace sceneview;
  *  Kotlin sources advertise via `SCENEVIEW_VERSION`. */
 export const version: string;
 
-/** Configurable factory options for {@link createViewerFull}. Each
- *  field is `Double` on the Kotlin side and `number` here. */
+/** What each argument of {@link createViewerFull} means. No function takes this object:
+ *  `createViewerFull` takes the values one by one. */
 export interface ViewerOptions {
   /** Start auto-rotating the camera around the model. Default `true`. */
   autoRotate?: boolean;
@@ -88,6 +90,7 @@ export interface NodeHandle {
  */
 export interface SceneViewer {
   /** Load a glTF, GLB or 3MF model from a URL. Resolves with the URL after loading.
+   *  It **adds** the model: the ones loaded before stay, and nothing removes them.
    *  Rejects if loading fails, including when a 3MF model part exceeds 128 MiB
    *  after decompression, regardless of the downloaded archive size. */
   loadModel(url: string): Promise<string>;
@@ -249,11 +252,8 @@ export function createViewer(canvasId: string): Promise<SceneViewer>;
 /** Like {@link createViewer} with explicit auto-rotate override. */
 export function createViewerAutoRotate(canvasId: string, autoRotate: boolean): Promise<SceneViewer>;
 
-/** Full factory — sets every option in one call. See {@link ViewerOptions}.
- *  Its `fov` controls every projection update and model-fit distance; invalid values use `45`.
- *  Note: this Kotlin signature takes positional args so the type
- *  reflects that exactly. Prefer object-spread syntax at the call site
- *  if you want named options. */
+/** Full factory: every option in one call, by position. {@link ViewerOptions} explains each.
+ *  Its `fov` controls every projection update and model-fit distance; invalid values use `45`. */
 export function createViewerFull(
   canvasId: string,
   autoRotate: boolean,

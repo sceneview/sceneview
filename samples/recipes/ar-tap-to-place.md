@@ -8,6 +8,8 @@
 
 ## Android (Kotlin + Jetpack Compose)
 
+Sheen Chair by Wayfair, LLC (Eric Chadwick), CC0 1.0, is loaded from the SceneView model library.
+
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -21,10 +23,10 @@ import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 
 @Composable
-fun ARPlacement() {
+fun ARPlacement(modelUrl: String = AR_MODEL_URL) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val model = rememberModelInstance(modelLoader, "models/chair.glb")
+    val model = rememberModelInstance(modelLoader, modelUrl)
     val state = rememberAutoPlacementState()
 
     // Detects a real surface, shows onboarding coaching, and places the model
@@ -46,6 +48,8 @@ fun ARPlacement() {
         }
     }
 }
+
+private const val AR_MODEL_URL = "https://sceneview.dev/models/platforms/SheenChair.glb"
 ```
 
 ## iOS (Swift + SwiftUI)
@@ -71,6 +75,8 @@ struct ARTapToPlace: View {
     }
 }
 ```
+
+`AutoPlacementModel` starts all embedded animations on placement (its underlying ModelNode uses the default `autoAnimate = true`). For single-clip controls, use a custom anchored ModelNode.
 
 ## Key concepts
 

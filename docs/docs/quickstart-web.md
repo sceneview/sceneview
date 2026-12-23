@@ -1,88 +1,139 @@
 ---
 title: Web quickstart (Alpha)
-description: Install sceneview-web and load a GLB using its exported JavaScript viewer API.
+description: Show a GLB on a web page with SceneView, from two script tags, from React, or from any bundler.
 ---
 
 # Web quickstart (Alpha)
 
-SceneView Web renders glTF and GLB using Filament.js and WebAssembly. WebGL2 is
-required. The Web target is **Alpha**; test model loading, memory use and input on
-your target browsers before adopting it.
+SceneView draws glTF and GLB in the browser with Filament.js, the engine of SceneView Android
+compiled to WebAssembly. It needs WebGL2. The Web target is **Alpha**: test loading, memory use
+and touch on your target browsers before adopting it.
 
 ![A KitchenAid stand mixer rendered in the SceneView browser demo](assets/images/web-demo-browser.jpg)
 
 *The KitchenAid stand mixer in the SceneView web demo.* [Open the Web demo](/web-demo/)
 
-## Install
-
-Load Filament.js, then the published browser bundle. Filament is not inside the bundle:
-load the version the bundle was built against ({{ filament_web_version }}). `filament.js` fetches
-`filament.wasm` from its own folder.
+## A page, no build step
 
 ```html
-<canvas id="scene-canvas" width="640" height="480"
-        style="width:100%;aspect-ratio:4/3" aria-label="3D product viewer"></canvas>
+<canvas id="viewer" style="display:block;width:100%;height:480px" aria-label="Toy car in 3D"></canvas>
 <p id="viewer-status" role="status">Loading model…</p>
+<script src="https://sceneview.dev/js/filament/filament.js"></script>
+<script src="https://sceneview.dev/js/sceneview.js"></script>
+<script>
+  const status = document.getElementById("viewer-status");
+  SceneView.modelViewer("viewer", "https://sceneview.dev/models/platforms/ToyCar.glb", { studio: "light" })
+    .then(() => { status.textContent = "Drag to orbit; pinch or scroll to zoom."; })
+    .catch((error) => { status.textContent = "Unable to open the 3D viewer."; console.error(error); });
+</script>
+```
+
+The example model is the Khronos Toy Car (CC0). Keep the two scripts in this order: the first is
+Filament.js, and it fetches `filament.wasm` from its own folder. Serve the page over HTTP or
+HTTPS. A model on another origin needs CORS headers.
+
+## React
+
+!!! note "From sceneview-web 4.83"
+    `sceneview-web/react` and `sceneview-web/viewer` are in the package from version 4.83.
+    `npm view sceneview-web version` prints the current one. Before 4.83, use the script tags.
+
+```bash
+npm install sceneview-web
+```
+
+```tsx
+import { useRef } from "react";
+import { ModelViewer } from "sceneview-web/react";
+import type { SceneView } from "sceneview-web/viewer";
+
+export function Product() {
+  const viewer = useRef<SceneView>(null);
+  return (
+    <>
+      <ModelViewer
+        ref={viewer}
+        src="https://sceneview.dev/models/platforms/SheenChair.glb"
+        alt="Velvet armchair"
+        studio="light"
+        style={{ height: 480 }}
+        loading="Loading…"
+        error="This model cannot be shown."
+        onLoad={(it) => console.log(it.getMaterialNames())} // the names setMaterial takes
+      />
+      <button onClick={() => viewer.current?.setMaterial("wood Brown", { baseColor: "#E8D9B5" })}>Pale wood</button>
+    </>
+  );
+}
+```
+
+The component needs a height. A new `src` replaces the model, and the viewer is released on
+unmount. It works in Next.js, in client and server components alike.
+
+## Vue, Svelte, plain JavaScript
+
+```js
+import { modelViewer } from "sceneview-web/viewer";
+
+const viewer = await modelViewer(document.querySelector("canvas"), "/models/chair.glb", { studio: "light" });
+// when the canvas leaves the page:
+viewer.dispose();
+```
+
+Pass the canvas or its id; it needs a CSS size. Vite, webpack 5 and Next.js emit
+`filament.wasm` and the lighting by themselves. For another bundler, copy the `.wasm` and `.ktx`
+files of `node_modules/sceneview-web/viewer/` to a public folder and call
+`setAssetsUrl("/sceneview/")` first.
+
+## What the viewer does
+
+The same viewer is behind the script tags, the module and the React `ref`. The scripts follow the
+site; from 4.83 you can pin them on jsDelivr, with
+`https://cdn.jsdelivr.net/gh/sceneview/sceneview@v<version>/website-static/js/` as the folder.
+
+| Call | Purpose |
+|---|---|
+| `loadModel(url)` | Show a model; it replaces the previous one |
+| `addModel(url, { position, rotation, scale })` | Add a model next to the others |
+| `whenReady()` | Resolves once textures and lighting are in |
+| `getMaterialNames()`, `setMaterial(name, { baseColor, roughness, metallic, emissive })` | Recolor a part: `baseColor` takes `"#RRGGBB"` |
+| `getAnimationNames()`, `playAnimation(name)`, `pauseAnimation()`, `resumeAnimation()` | Play the animations of the file |
+| `setStudio("light" \| "dark" \| false)` | A photo-studio backdrop with a contact shadow |
+| `setBackgroundColor(r, g, b, a)` | sRGB from 0 to 1; pass `transparent: true` at creation to show the page behind |
+| `setCameraOrbit({ angle, height, radius })`, `frameModel({ fill })` | Place the camera |
+| `setAutoRotate(enabled)` | Turn the camera around the model |
+| `setRenderMode("onDemand")` | Draw only while something moves |
+| `dispose()` | Release the viewer and its WebGL context |
+
+The [type declarations](https://github.com/sceneview/sceneview/blob/main/sceneview-web/npm/viewer/index.d.mts)
+list everything, and the [full API reference](https://sceneview.dev/llms-full.txt) explains it.
+
+## AR from a web page
+
+This viewer has no AR and no VR. For "view in your space" from a page, use
+[`<model-viewer>`](https://modelviewer.dev/) with `ar ar-modes="webxr quick-look"`; see
+[why Scene Viewer does not open](web-ar-android.md).
+
+## Gaussian splats, 3MF and picking
+
+The main entry of the package, `import { createViewer } from "sceneview-web"`, is another viewer
+with another API. Use it for what the one above does not have: Gaussian splats
+(`addSplatNode`, `.ply` and `.spz`), 3MF files, and picking (`hitTest`).
+
+```html
+<canvas id="scene-canvas" style="display:block;width:100%;height:480px"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/filament@{{ filament_web_version }}/filament.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{ sceneview_version }}/sceneview-web.js"></script>
 <script>
   sceneview.createViewer("scene-canvas").then(async (viewer) => {
-    await viewer.loadModel("https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb");
-    viewer.setAutoRotate(false);
-    document.getElementById("viewer-status").textContent = "Drag to orbit; pinch to zoom.";
-    window.addEventListener("pagehide", () => viewer.dispose(), { once: true });
-  }).catch((error) => {
-    document.getElementById("viewer-status").textContent = "Unable to open the 3D viewer.";
-    console.error(error);
-  });
+    const car = await viewer.addModelNode("https://sceneview.dev/models/platforms/ToyCar.glb");
+    car.setRotation(0, 45, 0); // Euler degrees
+    viewer.fitToModels();      // nodes are not framed by themselves
+  }).catch(console.error);
 </script>
 ```
 
-The example model is the Khronos Toy Car (CC0).
-
-Serve the page over HTTP or HTTPS. Replace the model URL with your own GLB. Assets on
-another origin need CORS headers. Keep a real model poster and an explicit activation
-button on mobile or when the visitor requests reduced motion or data savings.
-
-## Exported JavaScript API
-
-The package registers **`window.sceneview`** (lowercase). Factory calls return a promise
-of a viewer. The separate `SceneView` helper used by this site's own examples has a
-different API; its methods cannot be mixed with this package.
-
-| Call | Purpose |
-|---|---|
-| `sceneview.createViewer(canvasId)` | Create an empty viewer with orbit controls |
-| `sceneview.modelViewer(canvasId, modelUrl)` | Create a viewer and load a model; rejects when the model cannot be loaded |
-| `viewer.loadModel(url)` | Load a model; await completion |
-| `viewer.setEnvironment(iblUrl)` | Apply a Filament KTX environment |
-| `viewer.setEnvironmentWithSkybox(iblUrl, skyboxUrl)` | Apply environment and skybox |
-| `viewer.setAutoRotate(enabled)` | Toggle camera auto-rotation |
-| `viewer.setCameraOrbit(theta, phi, distance)` | Set orbit angles in radians and distance in meters |
-| `viewer.fitToModels(margin)` | Frame loaded content |
-| `viewer.dispose()` | Release the viewer when the page/component leaves |
-
-## Add and transform nodes
-
-```javascript
-const viewer = await sceneview.createViewer("scene-canvas");
-const model = await viewer.addModelNode("https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb");
-model.setPosition(0, 1, 0);
-model.setRotation(0, 45, 0); // Euler degrees
-model.setScaleUniform(1.5);
-viewer.fitToModels(); // nodes are not framed by themselves
-```
-
-`addNode`, `addCubeNode(size)`, `addSphereNode(radius)` and
-`addLightNode("directional")` return handles synchronously. `addModelNode(url)` and
-`addSplatNode(url)` return promises. Handles support transforms, visibility,
-parent/child relationships and `destroy()`. Use `viewer.hitTest(x, y)` with canvas-pixel
-coordinates to pick nodes.
-
-Gaussian splats accept INRIA binary little-endian `.ply` and Niantic `.spz` files.
-The Web renderer currently uses isotropic billboards and degree-zero color.
-The package has no AR and no VR: for WebXR, use a library made for it, such as
-[`<model-viewer>`](https://modelviewer.dev/).
-
-[Open the Web demo](https://sceneview.dev/web-demo/) or browse the
-[JavaScript API declarations](https://github.com/sceneview/sceneview/blob/main/sceneview-web/sceneview-web.d.ts).
+It has its own Filament.js ({{ filament_web_version }}): do not mix the scripts of the two
+viewers. Here `loadModel(url)` adds to the scene instead of replacing the model, and nothing sets
+a color, a material or an animation. Splats are drawn as isotropic billboards with degree-zero
+color. See its [declarations](https://github.com/sceneview/sceneview/blob/main/sceneview-web/sceneview-web.d.ts).

@@ -2086,6 +2086,69 @@
     "context": "the floor. `state.showsContactShadow` draws a soft shadow beyond the edge (on by default since 4.83.0)."
   },
   {
+    "file": "docs/docs/quickstart.md",
+    "line": 17,
+    "version": "2026.09.00",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "implementation(platform(\"androidx.compose:compose-bom:2026.09.00\"))"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 18,
+    "version": "1.13.0",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "implementation(\"androidx.activity:activity-compose:1.13.0\")"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 73,
+    "version": "9.9.2",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "| Gradle | **9.9.2** | Consumer-floor CI uses this version with AGP 9.4.1. |"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 73,
+    "version": "9.4.1",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "| Gradle | **9.9.2** | Consumer-floor CI uses this version with AGP 9.4.1. |"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 74,
+    "version": "2026.09.00",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "| Compose BOM | **2026.09.00** | With activity-compose 1.13.0 in the consumer-floor project. |"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 74,
+    "version": "1.13.0",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "| Compose BOM | **2026.09.00** | With activity-compose 1.13.0 in the consumer-floor project. |"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 90,
+    "version": "2.3.20",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "dependencies { classpath(\"org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.20\") }"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 93,
+    "version": "9.4.1",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "id(\"com.android.application\") version \"9.4.1\" apply false"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 94,
+    "version": "2.3.20",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "id(\"org.jetbrains.kotlin.plugin.compose\") version \"2.3.20\" apply false"
+  },
+  {
     "file": "docs/docs/native-crash-symbols.md",
     "line": 16,
     "version": "4.82.1",

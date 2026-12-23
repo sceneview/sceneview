@@ -1,85 +1,105 @@
 # SceneView for Web recipes
 
-Start from these. The package exposes only what the cheat sheet
-(`references/cheatsheet.md`) lists.
+Start from these. `sceneview-web/react` and `sceneview-web/viewer` need version 4.83 of the
+package; the script tags work with any.
 
 ## 1. A model viewer, no bundler
 
 ```html
-<canvas id="viewer" style="width:100%;height:100vh;display:block"></canvas>
-<script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.82.1/sceneview-web.js"></script>
+<canvas id="viewer" style="display:block;width:100%;height:100vh"></canvas>
+<script src="https://sceneview.dev/js/filament/filament.js"></script>
+<script src="https://sceneview.dev/js/sceneview.js"></script>
 <script>
-  sceneview
-    .modelViewer('viewer', 'https://sceneview.dev/models/platforms/ToyCar.glb')
-    .then((viewer) => viewer.setBackgroundColor(0.05, 0.05, 0.12, 1))
+  SceneView.modelViewer('viewer', 'https://sceneview.dev/models/platforms/ToyCar.glb', { studio: 'light' })
     .catch((error) => console.error(error));
 </script>
 ```
 
-## 2. Your own camera
-
-```js
-const viewer = await sceneview.createViewer('viewer');
-viewer.setAutoCenterContent(false);   // or the framing below is replaced after the load
-await viewer.loadModel('https://sceneview.dev/models/platforms/Duck.glb');
-viewer.fitToModels(1.2);              // sets the target, the distance and zoom limits
-viewer.setCameraOrbit(0.6, 1.2, 4);   // radians, radians, meters
-viewer.setZoomLimits(1, 12);
-viewer.setAutoRotate(false);
-```
-
-## 3. React
+## 2. A product configurator in React
 
 ```tsx
-import { useEffect, useRef } from 'react';
-import { modelViewer } from 'sceneview-web';
+import { useRef, useState } from 'react';
+import { ModelViewer } from 'sceneview-web/react';
+import type { SceneView } from 'sceneview-web/viewer';
 
-export function ModelViewer({ url }: { url: string }) {
-  const host = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    // One canvas per viewer: in development, React runs an effect twice.
-    const canvas = document.createElement('canvas');
-    canvas.id = `viewer-${crypto.randomUUID()}`;
-    canvas.style.cssText = 'display:block;width:100%;height:100%';
-    host.current?.append(canvas);
-    const viewer = modelViewer(canvas.id, url);
-    viewer.catch(console.error);
-    return () => {
-      viewer
-        .then((it) => it.dispose(), (error) => error.viewer?.dispose())
-        .finally(() => canvas.remove());
-    };
-  }, [url]);
-  return <div ref={host} style={{ height: 400 }} />;
+export function Configurator() {
+  const viewer = useRef<SceneView>(null);
+  const [parts, setParts] = useState<string[]>([]);
+  return (
+    <>
+      <ModelViewer
+        ref={viewer}
+        src="https://sceneview.dev/models/platforms/SheenChair.glb"
+        alt="Velvet armchair"
+        studio="light"
+        style={{ height: 480 }}
+        loading="Loading…"
+        error={(error) => `This model cannot be shown: ${error.message}`}
+        onLoad={(it) => setParts(it.getMaterialNames())}
+      />
+      {parts.map((name) => (
+        <label key={name}>
+          {name}
+          <input type="color" onChange={(e) => viewer.current?.setMaterial(name, { baseColor: e.target.value })} />
+        </label>
+      ))}
+    </>
+  );
 }
 ```
 
-## 4. Your own environment
+## 3. The same page in plain JavaScript
 
 ```js
-const viewer = await sceneview.createViewer('viewer');
-// KTX1 files made by Filament's cmgen, not .hdr.
-viewer.setEnvironmentWithSkybox('/environments/studio_ibl.ktx', '/environments/studio_skybox.ktx');
-await viewer.loadModel('/models/chair.glb');
+const viewer = await SceneView.create('viewer', { studio: 'light', renderMode: 'onDemand', autoRotate: false });
+
+async function show(url) {
+  try {
+    await viewer.loadModel(url); // replaces the model shown before
+  } catch (error) {
+    if (error.name !== 'AbortError') throw error; // a newer call took over
+  }
+}
+document.getElementById('model').addEventListener('change', (event) => show(event.target.value));
+document.getElementById('color').addEventListener('input', (event) =>
+  viewer.setMaterial('wood Brown', { baseColor: event.target.value }));
+await show('https://sceneview.dev/models/platforms/SheenChair.glb');
 ```
 
-## 5. A small scene to click
+## 4. Several models
 
 ```js
-const viewer = await sceneview.createViewer('viewer');
-const lamp = await viewer.addModelNode('https://sceneview.dev/models/platforms/Lantern.glb');
-lamp.setScaleUniform(0.1);
-const ball = viewer.addSphereNode(0.3);
-ball.setPosition(1.5, 0.3, 0);
-viewer.fitToModels(1.1);
-
-const canvas = document.getElementById('viewer');
-canvas.addEventListener('click', (event) => {
-  const scale = canvas.width / canvas.clientWidth;
-  const [hit] = viewer.hitTest(event.offsetX * scale, event.offsetY * scale);
-  if (hit === ball) ball.setVisible(false);
+const viewer = await SceneView.create('viewer', { autoRotate: false });
+const lantern = await viewer.addModel('https://sceneview.dev/models/platforms/Lantern.glb', { scale: 0.06 });
+const fox = await viewer.addModel('https://sceneview.dev/models/platforms/Fox.glb', {
+  position: [1, 0, 0], // meters
+  rotation: [0, -30, 0], // degrees
+  scale: 0.01,
+  animation: 'Survey',
 });
+viewer.setCameraOrbit({ angle: 0.4, height: 1.2, radius: 4, target: [0.4, 0.5, 0] });
+fox.setTransform({ position: [1.2, 0, 0.3] });
+lantern.remove();
+```
+
+## 5. On the page's own background
+
+```js
+const viewer = await SceneView.modelViewer('viewer', 'https://sceneview.dev/models/platforms/Sneaker.glb', {
+  transparent: true,
+  autoRotate: false,
+});
+viewer.frameModel({ fill: 0.7 });
+```
+
+## 6. AR from a web page
+
+SceneView for Web has none. `<model-viewer>` opens AR on iPhone and on Android Chrome; leave
+out `scene-viewer`, which closes on open since late October 2026.
+
+```html
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+<model-viewer src="chair.glb" ios-src="chair.usdz" ar ar-modes="webxr quick-look" camera-controls></model-viewer>
 ```
 
 ## Models to test with

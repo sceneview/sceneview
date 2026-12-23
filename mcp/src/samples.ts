@@ -1,6 +1,11 @@
 import { GENERATED_RECIPES, type GeneratedRecipe } from "./generated/recipes.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
-import { WEB_ENVIRONMENT_PAGE, WEB_MODEL_VIEWER_PAGE } from "./web-setup.js";
+import {
+  WEB_CONFIGURATOR_PAGE,
+  WEB_ENVIRONMENT_PAGE,
+  WEB_MODEL_VIEWER_PAGE,
+  WEB_REACT_VIEWER,
+} from "./web-setup.js";
 
 export type SampleId = string;
 
@@ -61,7 +66,7 @@ export interface Sample {
   prompt: string;
   code: string;
   /** Programming language of the sample code */
-  language?: "kotlin" | "swift" | "html";
+  language?: "kotlin" | "swift" | "html" | "tsx";
   /** True when backed by samples/recipes/*.md and compiled in CI by :snippets-check */
   compiledInCi?: boolean;
   /** Recipe filename slug under samples/recipes/<recipeId>.md */
@@ -488,7 +493,7 @@ fun CameraManipulatorScreen() {
             targetPosition = Position(0f)
         )
     ) {
-        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
         }
     }
@@ -563,7 +568,7 @@ fun CameraAnimationScreen() {
             modelLoader = modelLoader,
             cameraNode = cameraNode
         ) {
-            rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
+            rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
                 ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
             }
         }
@@ -973,7 +978,7 @@ fun PostProcessingScreen() {
             view = view,
             renderInvalidator = invalidator
         ) {
-            rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
+            rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
                 ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
             }
         }
@@ -1129,7 +1134,7 @@ fun GestureInteractionScreen() {
         ) {
             // scaleToUnits computes the scale of the model: the double tap changes its parent.
             Node(scale = Scale(if (enlarged) 2f else 1f)) {
-                rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
+                rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
                     ModelNode(
                         modelInstance = instance,
                         scaleToUnits = 1.0f,
@@ -1201,7 +1206,7 @@ fun ComposeUI3DScreen() {
         viewNodeWindowManager = windowManager
     ) {
         // 3D model behind the UI
-        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, position = Position(z = -1f))
         }
 
@@ -1894,7 +1899,7 @@ fun BillboardSpriteScreen() {
         )
     ) {
         // A model with billboard markers above it
-        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
         }
 
@@ -1922,10 +1927,10 @@ fun BillboardSpriteScreen() {
     id: "animation-state",
     title: "Animation State Machine",
     description:
-      "Reactive animation driven by Compose state — switch between Idle, Walk, and Run animations on a character model.",
+      "Reactive animation driven by Compose state — switch between Survey, Walk, and Run animations on a character model.",
     tags: ["3d", "model", "animation"],
     dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with a character model that switches between Idle, Walk, and Run animations based on button clicks. Use animationName for state-driven animation. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
+    prompt: `Create a 3D scene with a character model that switches between Survey, Walk, and Run animations based on button clicks. Use animationName for state-driven animation. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
     code: `import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -1953,7 +1958,8 @@ import io.github.sceneview.rememberModelLoader
 fun AnimationStateScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    var currentAnim by remember { mutableStateOf("Idle") }
+    // Fox: PixelMannen, tomkranis, AsoboStudio and scurest (CC BY 4.0).
+    var currentAnim by remember { mutableStateOf("Survey") }
 
     Column {
         SceneView(
@@ -1965,7 +1971,7 @@ fun AnimationStateScreen() {
                 targetPosition = Position(0f, 0.8f, 0f)
             )
         ) {
-            rememberModelInstance(modelLoader, "models/character.glb")?.let { instance ->
+            rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/Fox.glb")?.let { instance ->
                 ModelNode(
                     modelInstance = instance,
                     scaleToUnits = 1.5f,
@@ -1973,7 +1979,7 @@ fun AnimationStateScreen() {
                     autoAnimate = false,
                     animationName = currentAnim,
                     animationLoop = true,
-                    animationSpeed = if (currentAnim == "Run") 1.5f else 1f
+                    animationSpeed = 1f
                 )
             }
         }
@@ -1983,7 +1989,7 @@ fun AnimationStateScreen() {
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            listOf("Idle", "Walk", "Run").forEach { anim ->
+            listOf("Survey", "Walk", "Run").forEach { anim ->
                 Button(
                     onClick = { currentAnim = anim },
                     colors = ButtonDefaults.buttonColors(
@@ -2196,7 +2202,7 @@ fun ARSurfaceCursorScreen() {
             key(anchor) {
                 // The anchor takes the drag and follows the planes; the model twists and pinches.
                 AnchorNode(anchor = anchor, apply = { isEditable = true }) {
-                    rememberModelInstance(modelLoader, "models/chair.glb")?.let { instance ->
+                    rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let { instance ->
                         ModelNode(
                             modelInstance = instance,
                             scaleToUnits = 0.5f,
@@ -2210,7 +2216,7 @@ fun ARSurfaceCursorScreen() {
 }`,
   },
 
-  // ── Web Samples (the sceneview-web npm package) ─────────────────────────
+  // ── Web Samples ─────────────────────────────────────────────────────────
 
   "web-model-viewer": {
     id: "web-model-viewer",
@@ -2221,20 +2227,42 @@ fun ARSurfaceCursorScreen() {
     dependency: "sceneview-web",
     language: "html",
     prompt:
-      "Create a browser-based 3D model viewer with the sceneview-web npm package. Load a GLB model, with orbit controls.",
+      "Create a web page that shows a GLB model in 3D, with orbit controls and studio lighting.",
     code: WEB_MODEL_VIEWER_PAGE,
   },
 
   "web-environment": {
     id: "web-environment",
     title: "Web Environment Lighting",
-    description: "Browser 3D scene with IBL environment lighting and skybox from KTX files",
+    description: "Browser 3D scene lit by an environment of your own, from a KTX file",
     tags: ["3d", "environment", "web", "filament-js", "lighting"],
     dependency: "sceneview-web",
     language: "html",
-    prompt:
-      "Create a browser 3D viewer with environment lighting (IBL + skybox) using the sceneview-web npm package.",
+    prompt: "Create a web page that shows a GLB model lit by my own environment map.",
     code: WEB_ENVIRONMENT_PAGE,
+  },
+
+  "web-configurator": {
+    id: "web-configurator",
+    title: "Web Product Configurator",
+    description: "Web page that recolors one part of a GLB model from a color picker",
+    tags: ["3d", "model", "web", "filament-js"],
+    dependency: "sceneview-web",
+    language: "html",
+    prompt: "Create a web page with a 3D product whose color the visitor can change.",
+    code: WEB_CONFIGURATOR_PAGE,
+  },
+
+  "web-react": {
+    id: "web-react",
+    title: "React Model Viewer",
+    description:
+      "React component that shows a GLB model, with loading and error states and a color picker",
+    tags: ["3d", "model", "web", "filament-js"],
+    dependency: "sceneview-web",
+    language: "tsx",
+    prompt: "Create a React component that shows a GLB model in 3D, recolored from a color picker.",
+    code: WEB_REACT_VIEWER,
   },
 };
 

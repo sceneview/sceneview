@@ -89,6 +89,7 @@ describe("searchModels — happy path", () => {
     expect(result.ok).toBe(true);
     const success = result as SearchModelsSuccess;
     expect(success.results).toHaveLength(2);
+    expect(formatSearchResults(success)).toContain("commercial use prohibited");
     expect(success.query).toBe("red sports car");
     expect(success.totalReturned).toBe(2);
 
@@ -168,36 +169,6 @@ describe("searchModels — happy path", () => {
     const result = await searchModels({ query: "car", maxResults: 3 });
     expect(result.ok).toBe(true);
     expect((result as SearchModelsSuccess).results).toHaveLength(3);
-  });
-});
-
-// ─── Missing key ────────────────────────────────────────────────────────────
-
-describe("searchModels — missing API key", () => {
-  it("returns a friendly error when SKETCHFAB_API_KEY is not set", async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-
-    const result = await searchModels({ query: "robot" });
-
-    expect(result.ok).toBe(false);
-    const error = result as SearchModelsError;
-    expect(error.code).toBe("missing_key");
-    expect(error.message).toContain("sketchfab.com/register");
-    expect(error.message).toContain("SKETCHFAB_API_KEY");
-    // No network call should be made.
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("returns missing_key when the env var is an empty string", async () => {
-    process.env[API_KEY_ENV] = "   ";
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-
-    const result = await searchModels({ query: "robot" });
-    expect(result.ok).toBe(false);
-    expect((result as SearchModelsError).code).toBe("missing_key");
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
