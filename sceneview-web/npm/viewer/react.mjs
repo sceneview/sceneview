@@ -71,8 +71,7 @@ export const ModelViewer = forwardRef(function ModelViewer(props, ref) {
       setViewer(null);
       canvas.remove();
     };
-    // Without a background the viewer has its own, which only create() sets.
-  }, [...CREATE_OPTIONS.map((name) => createOptions[name]), background == null]);
+  }, CREATE_OPTIONS.map((name) => createOptions[name]));
 
   useEffect(() => { viewer?.setAutoRotate(autoRotate); }, [viewer, autoRotate]);
 
@@ -84,11 +83,12 @@ export const ModelViewer = forwardRef(function ModelViewer(props, ref) {
   }, [viewer, studioKey]);
 
   useEffect(() => {
-    if (!viewer || background == null) return;
+    if (!viewer) return;
     try {
-      viewer.setBackgroundColor(...toColor(background));
+      viewer.setBackgroundColor(...(background == null ? [] : toColor(background)));
     } catch (error) {
-      fail(error);
+      // The model is still there: only the color was refused.
+      callbacks.current.onError?.(error);
     }
   }, [viewer, backgroundKey]);
 

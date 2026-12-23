@@ -544,13 +544,13 @@
       top: '#CDD3DB', horizon: '#E7EAEF', floor: '#F2F4F7', pool: '#FDFDFE',
       shadow: 0.85, reflection: 0.14, bloom: 0, vignette: 0.8,
       iblIntensity: 28000, // Reduce light-studio highlights to preserve material saturation.
-      environment: _environmentUrl('studio_showroom_light')
+      environment: 'studio_showroom_light'
     },
     dark: {
       top: '#0B0E13', horizon: '#222833', floor: '#2B323E', pool: '#3A4250',
       shadow: 0.9, reflection: 0.26, bloom: 0.12, vignette: 0.6,
       iblIntensity: 40000,
-      environment: _environmentUrl('studio_showroom_dark')
+      environment: 'studio_showroom_dark'
     }
   };
   var _STUDIO_FOV = 30;            // a moderate telephoto: less perspective distortion
@@ -643,7 +643,7 @@
       iblIntensity: base.iblIntensity,
       bloom: base.bloom,
       vignette: base.vignette,
-      environment: (typeof o.environment === 'string' && o.environment) ? o.environment : base.environment
+      environment: (typeof o.environment === 'string' && o.environment) ? o.environment : _environmentUrl(base.environment)
     };
   }
 
@@ -1768,6 +1768,8 @@
   /**
    * GPUs that draw nothing at all for a glTF transmission material, with no error: seen on
    * an Adreno 618 in Chrome, where the same mesh shows once it is alpha-blended (#5151).
+   * The other 6xx and older ones are here as a precaution: glass without refraction on a
+   * phone that could do it is a smaller loss than no glass.
    */
   var _NO_TRANSMISSION_GPU = /Adreno \(TM\) [1-6]\d\d\b/i;
   var _transmissionBroken = null;
@@ -1776,8 +1778,9 @@
    * The bytes of a glTF whose glass is alpha-blended instead of transmissive: no refraction,
    * but visible. The darker the glass, the more opaque, as light through it would be: clear
    * glass is 25% opaque and a black lens stays black. The same bytes without transmission.
+   * `alphas`, when given, receives that opacity by material name, for setMaterial() to keep.
    */
-  function _blendGlass(bytes) {
+  function _blendGlass(bytes, alphas) {
     var parts = _glbParts(bytes);
     var text = parts ? parts.text : (bytes.length < 64e6 ? new TextDecoder().decode(bytes) : '');
     if (text.indexOf('KHR_materials_transmission') < 0) return bytes;
@@ -1786,10 +1789,12 @@
       var glass = m.extensions && m.extensions.KHR_materials_transmission;
       if (!glass) return;
       // Amber or colored resin is tinted by its depth, not by its surface.
-      var tint = (m.extensions.KHR_materials_volume || {}).attenuationColor || [1, 1, 1];
+      var volume = m.extensions.KHR_materials_volume || {};
+      var tint = Number.isFinite(volume.attenuationDistance) && volume.attenuationColor || [1, 1, 1];
       dropped.forEach(function(x) { delete m.extensions[x]; });
       var amount = glass.transmissionFactor || 0;
-      if (!amount) return;
+      // A cut-out material keeps its alpha, which is its shape.
+      if (!amount || m.alphaMode === 'MASK') return;
       var pbr = m.pbrMetallicRoughness = m.pbrMetallicRoughness || {};
       // A texture gives the place or the color of the glass: more opaque, so that it shows.
       if (glass.transmissionTexture || pbr.baseColorTexture) amount /= 2;
@@ -1797,8 +1802,11 @@
       for (var i = 0; i < 3; i++) c[i] *= tint[i];
       c[3] *= 1 - 0.75 * amount * (c[0] + c[1] + c[2]) / 3;
       pbr.baseColorFactor = c;
-      if (m.alphaMode !== 'MASK') m.alphaMode = 'BLEND';
+      m.alphaMode = 'BLEND';
+      if (alphas && m.name) alphas[m.name] = c[3];
     });
+    var kept = JSON.stringify(json.materials || []);
+    dropped = dropped.filter(function(x) { return kept.indexOf('"' + x + '"') < 0; });
     ['extensionsUsed', 'extensionsRequired'].forEach(function(key) {
       if (!Array.isArray(json[key])) return;
       json[key] = json[key].filter(function(x) { return dropped.indexOf(x) < 0; });
@@ -3418,9 +3426,12 @@
     /**
      * Set the background colour, as displayed: sRGB components 0-1 (a hex byte / 255), so
      * `setBackgroundColor(0xEE / 255, 0xF0 / 255, 0xF3 / 255)` shows `#EEF0F3`.
+     * Without arguments, the background a viewer has by default.
      */
     setBackgroundColor(r, g, b, a) {
-      this._pageBackground = [r, g, b, a !== undefined ? a : 1];
+      if (this._disposed) return this;
+      this._pageBackground = r === undefined ? (this._transparent ? [0, 0, 0, 0] : _DEFAULT_BACKGROUND)
+        : [r, g, b, a !== undefined ? a : 1];
       // In the studio the clear colour is its horizon: this one waits for setStudio(false).
       if (this._studio) return this.requestRender();
       this._renderer.setClearOptions({
@@ -4380,7 +4391,7 @@
       props = props || {};
       var index = this._materialIndex(), keys = Object.keys(index), hits = [];
       for (var i = 0; i < keys.length; i++) {
-        if (name instanceof RegExp ? name.test(keys[i]) : keys[i] === name) hits = hits.concat(index[keys[i]]);
+        if (name instanceof RegExp ? name.test(keys[i]) : keys[i] === name) hits.push(keys[i]);
       }
       if (hits.length === 0) {
         // Once per name: a typo must not be silent, nor fill the console of an animation.
@@ -4399,16 +4410,17 @@
           else mi.setFloat4Parameter(param, value);
         } catch (e) { /* the material has no such parameter (e.g. unlit) */ }
       };
-      hits.forEach(function(mi) {
+      var glass = this._asset && this._asset._glassAlphas || {};
+      hits.forEach(function(key) { index[key].forEach(function(mi) {
         if (emissive) set(mi, 'f3', 'emissiveFactor', emissive);
         if (Number.isFinite(props.emissiveStrength)) set(mi, 'f', 'emissiveStrength', props.emissiveStrength);
         if (baseColor) {
           set(mi, 'f4', 'baseColorFactor', [baseColor[0], baseColor[1], baseColor[2],
-            Number.isFinite(baseColor[3]) ? baseColor[3] : 1]);
+            Number.isFinite(baseColor[3]) ? baseColor[3] : key in glass ? glass[key] : 1]);
         }
         if (Number.isFinite(props.roughness)) set(mi, 'f', 'roughnessFactor', props.roughness);
         if (Number.isFinite(props.metallic)) set(mi, 'f', 'metallicFactor', props.metallic);
-      });
+      }); });
       return this.requestRender();
     }
 
@@ -5207,12 +5219,14 @@
      * @private
      */
     _createAsset(data, onLoaded) {
-      if (_transmissionBroken === null) _transmissionBroken = _NO_TRANSMISSION_GPU.test(_gpuInfo().renderer);
+      if (_transmissionBroken === null) _transmissionBroken = _NO_TRANSMISSION_GPU.test(_gpuInfo(this._canvas.getContext('webgl2')).renderer);
+      var alphas = {};
       if (_transmissionBroken) {
-        try { data = _blendGlass(data); } catch (e) { console.warn('SceneView: glass not converted', e); }
+        try { data = _blendGlass(data, alphas); } catch (e) { console.warn('SceneView: glass not converted', e); }
       }
       var asset = this._loader.createAsset(data);
       if (!asset) return null;
+      asset._glassAlphas = alphas;
       this._assets.add(asset);
       this._loadResources(asset, onLoaded);
       return asset;

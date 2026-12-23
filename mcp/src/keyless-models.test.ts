@@ -174,7 +174,31 @@ describe("keyless public catalogs", () => {
     const result = await searchModels({ query: "low poly tree", maxResults: 2 });
     expect(result).toMatchObject({ ok: true, results: [] });
     expect(asked).toEqual(["low poly tree", "tree"]);
-    expect(fetch.mock.calls.some(([url]) => url.includes("NightCity"))).toBe(false);
+    // A skyline comes after every catalog had its chance at a tree.
+    const urls = fetch.mock.calls.map(([url]) => url);
+    const skyline = urls.findIndex((url) => url.includes("NightCity"));
+    expect(skyline).toBeGreaterThan(urls.findIndex((url) => url.includes("polyhaven")));
+  });
+
+  it.each([
+    ["toy car red", "ToyCar"],
+    ["car low poly", "Car"],
+    ["iphone 15", "iphone"],
+    ["comfortable armchair", "armchair"],
+  ])("finds the subject of %j wherever it stands", async (query, name) => {
+    const fetch = vi.fn(async (_url: string) => new Response(null, { status: 404 }));
+    vi.stubGlobal("fetch", fetch);
+    await searchModels({ query, maxResults: 1 });
+    expect(fetch.mock.calls[0][0]).toContain(name);
+  });
+
+  it("does not keep an answer that misses a catalog", async () => {
+    const fetch = vi.fn(async () => new Response(null, { status: 503 }));
+    vi.stubGlobal("fetch", fetch);
+    await searchModels({ query: "zeppelin", maxResults: 1 });
+    const first = fetch.mock.calls.length;
+    await searchModels({ query: "zeppelin", maxResults: 1 });
+    expect(fetch.mock.calls.length).toBe(first * 2);
   });
 
   it("answers a repeated search without another request", async () => {

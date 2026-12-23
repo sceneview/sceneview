@@ -184,10 +184,10 @@ test('glass is alpha-blended on the GPUs that draw nothing for it (#5151)', () =
   const out = convert({
     extensionsUsed: ['KHR_materials_transmission', 'KHR_materials_ior'],
     extensionsRequired: ['KHR_materials_transmission'],
-    materials: [glass(), glass([0, 0, 0, 1]), glass(null, {KHR_materials_volume: {attenuationColor: [1, 0.5, 0]}}), {name: 'paint'}],
+    materials: [glass(), glass([0, 0, 0, 1]), glass(null, {KHR_materials_volume: {attenuationColor: [1, 0.5, 0], attenuationDistance: 1}}), {name: 'paint'}, {...glass([1, 1, 1, 1]), alphaMode: 'MASK'}],
   });
   const json = JSON.parse(out.text);
-  const [clear, black, amber, paint] = json.materials;
+  const [clear, black, amber, paint, leaf] = json.materials;
   assert.deepEqual([...out.bin], [...bin], 'the geometry is kept');
   assert.deepEqual(json.extensionsUsed, ['KHR_materials_ior']);
   assert.equal(json.extensionsRequired, undefined);
@@ -197,6 +197,8 @@ test('glass is alpha-blended on the GPUs that draw nothing for it (#5151)', () =
   assert.equal(black.pbrMetallicRoughness.baseColorFactor[3], 1, 'a black lens stays black');
   assert.deepEqual(amber.pbrMetallicRoughness.baseColorFactor.slice(0, 3), [1, 0.5, 0]);
   assert.deepEqual(paint, {name: 'paint'});
+  assert.equal(leaf.alphaMode, 'MASK');
+  assert.equal(leaf.pbrMetallicRoughness.baseColorFactor[3], 1, 'under its cutoff, a cut-out would vanish');
 
   const plain = _buildGlb({materials: [{name: 'paint'}]}, bin);
   assert.equal(_blendGlass(plain), plain, 'a model without glass is not rewritten');

@@ -163,7 +163,7 @@ test('Playground relight controls reference existing KTX1 cubemaps', () => {
   // The home moves its car between four real places; the playground keeps its studio set.
   const expected = {'index.html': ['rooftop','seafront','garden','studio'], 'playground.html': ['neutral','dark-studio','circuit','light-studio']};
   // A studio preset stands the model before the wall color of the SDK studio theme that ships the same KTX.
-  const walls = Object.fromEntries([...sdkSource.matchAll(/horizon: '(#[\da-fA-F]{6})'[^}]*?environment: _environmentUrl\('(\w+)'\)/g)].map(m=>[`/environments/${m[2]}_ibl.ktx`,m[1]]));
+  const walls = Object.fromEntries([...sdkSource.matchAll(/horizon: '(#[\da-fA-F]{6})'[^}]*?environment: '(\w+)'/g)].map(m=>[`/environments/${m[2]}_ibl.ktx`,m[1]]));
   assert.equal(Object.keys(walls).length, 2);
   for (const file of ['playground.html']) {
     const presets = [...read(file).matchAll(/<button([^>]*data-ibl[^>]*)>([^<]*)</g)].map(m=>({...attrs(m[1]), label:m[2]}));

@@ -627,16 +627,17 @@ export function getDebugGuide(category: DebugCategory): string {
 export function autoDetectIssue(description: string): DebugCategory | null {
   const lower = description.toLowerCase();
 
-  // A browser problem has its own causes, whatever else the sentence names. Only words that
-  // mean the web viewer count: "chrome" is also a material, "canvas" and "browser" are Android
-  // words too, and a sentence that names another platform is about that one.
+  // A browser problem has its own causes, whatever else the sentence names. The names of the web
+  // viewer settle it. Looser words count only when no other platform is named: "chrome" is also
+  // a material, and "canvas" or "browser" are Android words too, so those do not count at all.
   if (
-    /\b(?:sceneview\.js|sceneview-web|filament\.js|webgl2?|wasm|cors|next\.?js|vite|webpack|react|javascript|web ?(?:page|site|viewer|app)|on (?:the )?web)\b/.test(
+    /\b(?:sceneview\.js|sceneview-web|filament\.js|webgl2?|wasm|cors)\b/.test(lower) ||
+    (/\b(?:next\.?js|vite|webpack|react|javascript|web ?(?:page|site|viewer|app)|on (?:the )?web)\b/.test(
       lower
     ) &&
-    !/\b(?:android|kotlin|compose|arcore|arsceneview|gradle|react[ -]native|flutter|swift\w*|sceneviewswift|ios|iphone|xcode|sigabrt|sigsegv|jni)\b/.test(
-      lower
-    )
+      !/\b(?:android|kotlin|compose|arcore|arsceneview|gradle|react[ -]native|flutter|swift\w*|sceneviewswift|ios|iphone|xcode|sigabrt|sigsegv|jni)\b/.test(
+        lower
+      ))
   ) {
     return "web";
   }

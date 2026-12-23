@@ -258,6 +258,8 @@ export interface SceneView {
   setStudio(options?: boolean | null | 'light' | 'dark' | StudioOptions): this;
   /** The color as displayed: sRGB from 0 to 1. */
   setBackgroundColor(r: number, g: number, b: number, a?: number): this;
+  /** Go back to the default background. */
+  setBackgroundColor(): this;
   /** Light the scene with a KTX1 environment. */
   loadEnvironment(url: string, intensity?: number): Promise<SceneView>;
   /** 27 spherical-harmonics coefficients: 9 bands of RGB. */

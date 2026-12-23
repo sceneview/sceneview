@@ -43,6 +43,8 @@ export function clearModelSearchCache(): void {
 interface SearchBudget {
   /** Whether any catalog answered: without one, "no result" would be a lie. */
   reached: boolean;
+  /** A catalog that did not answer: the result is partial, so it is not kept. */
+  partial: boolean;
   deadline: number;
   remaining: number;
 }
@@ -123,6 +125,16 @@ async function json<T>(budget: SearchBudget, url: string): Promise<T> {
   ) as T;
 }
 
+/** An armchair is a chair, but a chair is not hair, and "portable" is not a table. */
+const COMPOUNDS = new Set(
+  "armchair wheelchair deckchair spaceship starship airship airplane seaplane motorbike minibus bookshelf nightstand".split(
+    " "
+  )
+);
+/** Words that describe a thing without naming it, whatever their place in the query. */
+const DESCRIPTIONS =
+  /^(?:\d+|3d|models?|low|high|poly|lowpoly|small|big|large|old|new|modern|vintage|simple|realistic|stylized|animated|free|red|green|blue|black|white|yellow|orange|pink|purple|brown|gr[ae]y|gold|silver)$/i;
+
 function score(query: string, text: string): number {
   const tokens = (value: string) =>
     value
@@ -138,20 +150,14 @@ function score(query: string, text: string): number {
     .map(singular);
   const haystack = tokens(text).map(singular);
   return words.filter((word) =>
-    // "armchair" is a chair; "portable" is not a table.
-    haystack.some(
-      (term) => term === word || (word.length >= 4 && word !== "table" && term.endsWith(word))
-    )
+    haystack.some((term) => term === word || (COMPOUNDS.has(term) && term.endsWith(word)))
   ).length;
 }
 
 /** What the query is about: "car" in "red sports car", "chair" in "chair with wheels". */
 function subject(query: string): string {
-  const words = query
-    .split(/\s+(?:with|in|on|for|of|from|and)\s+/i)[0]
-    .replace(/\b(?:3d|models?)\b/gi, " ")
-    .match(/[a-z0-9]+/gi);
-  return words?.at(-1) ?? query;
+  const words = query.split(/\s+(?:with|in|on|for|of|from|and)\s+/i)[0].match(/[a-z0-9]+/gi) ?? [];
+  return words.filter((word) => !DESCRIPTIONS.test(word)).at(-1) ?? words.at(-1) ?? query;
 }
 
 interface GltfDocument {
@@ -455,10 +461,11 @@ export async function searchKeyless(query: string, count: number): Promise<Model
     deadline: Date.now() + SEARCH_TIMEOUT_MS,
     remaining: MAX_REQUESTS,
     reached: false,
+    partial: false,
   };
   const results = await searchCatalogs(budget, query, count);
   if (!results.length && !budget.reached) throw new Error("No model catalog answered");
-  return results.length ? remember(key, results) : results;
+  return budget.partial ? results : remember(key, results);
 }
 
 async function searchCatalogs(
@@ -472,29 +479,37 @@ async function searchCatalogs(
     about: score(subject(query), [entry.name, entry.id, ...entry.tags].join(" ")),
     source: "SceneView",
   }))
-    // A model that only shares an adjective, a skyline for "low poly tree", is not a result.
-    .filter((entry) => entry.about > 0)
+    .filter((entry) => entry.rank > 0)
     .sort((a, b) => b.rank - a.rank);
-  // Group alternate served filenames for the same catalog model.
-  const groups = new Map<string, Candidate[]>();
-  for (const item of ranked) {
-    const group = groups.get(item.sourceUrl) ?? [];
-    group.push(item);
-    groups.set(item.sourceUrl, group);
-  }
-  const own = await collect(budget, [...groups.values()].slice(0, count * 2), count);
+  const library = (entries: Candidate[]) => {
+    // Group alternate served filenames for the same catalog model.
+    const groups = new Map<string, Candidate[]>();
+    for (const item of entries) {
+      const group = groups.get(item.sourceUrl) ?? [];
+      group.push(item);
+      groups.set(item.sourceUrl, group);
+    }
+    return collect(budget, [...groups.values()].slice(0, count * 2), count);
+  };
+  // A model that only shares an adjective, a skyline for "low poly tree", waits for the end.
+  const own = await library(ranked.filter((entry) => entry.about > 0));
   if (own.length >= count) return own;
+  const unavailable = () => {
+    budget.partial = true;
+    return [];
+  };
 
   // If a remote source is unavailable, the other sources still contribute.
   const remaining = count - own.length;
-  let ico = await icosa(budget, query, remaining).catch(() => []);
+  let ico = await icosa(budget, query, remaining).catch(unavailable);
   // Icosa matches every word: "sci-fi spaceship" finds nothing, "spaceship" does.
-  if (!ico.length && subject(query) !== query) {
-    ico = await icosa(budget, subject(query), remaining).catch(() => []);
+  if (!ico.length && !own.length && subject(query) !== query) {
+    ico = await icosa(budget, subject(query), remaining).catch(unavailable);
   }
   const fromIcosa = await collect(budget, ico, remaining);
   const polyCount = remaining - fromIcosa.length;
   if (polyCount === 0) return [...own, ...fromIcosa];
-  const poly = await polyHaven(budget, query, polyCount).catch(() => []);
-  return [...own, ...fromIcosa, ...(await collect(budget, poly, polyCount))];
+  const poly = await polyHaven(budget, query, polyCount).catch(unavailable);
+  const found = [...own, ...fromIcosa, ...(await collect(budget, poly, polyCount))];
+  return found.length ? found : library(ranked);
 }

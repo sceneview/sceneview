@@ -77,6 +77,21 @@ function animatedViewer() {
   return { viewer, warnings, poses, poseAt };
 }
 
+test("setAssetsUrl moves the lighting of the studio too", async (t) => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "sceneview-assets-"));
+  t.after(() => fs.rmSync(work, { recursive: true, force: true }));
+  execFileSync(process.execPath, [path.join(here, "assemble-viewer.mjs"), work], { stdio: "ignore" });
+  const file = path.join(work, "viewer/index.mjs");
+  const source = fs.readFileSync(file, "utf8").replace("global.SceneView = {", "global.studioOf = _studioConfig; global.SceneView = {");
+  fs.writeFileSync(file, source);
+  const { setAssetsUrl } = await import(file);
+  const { studioOf } = globalThis;
+  delete globalThis.studioOf;
+  assert.match(studioOf("dark").environment, /^file:.*viewer\/studio_showroom_dark_ibl\.ktx$/);
+  setAssetsUrl("/3d");
+  assert.equal(studioOf("light").environment, "/3d/studio_showroom_light_ibl.ktx");
+});
+
 test("an animation plays by name, pauses on its pose and goes on from there", () => {
   const { viewer, poseAt, poses, warnings } = animatedViewer();
   assert.deepEqual([...viewer.getAnimationNames()], ["Survey", "Walk", "Run"]);
@@ -236,8 +251,14 @@ test("the packed React component runs in Vite, dev and build", async (t) => {
       assert.ok(alpha === 255 && red > 60 && red > 3 * green && red > 3 * blue, `red after setMaterial: ${[red, green, blue, alpha]}`);
 
       // Bad input reaches onError: thrown in an effect, it would unmount the whole page.
+      const canvas = await page.locator("#first canvas").elementHandle();
       await page.evaluate(() => window.set({ background: "tomato" }));
       await page.waitForFunction(() => window.errors.some((message) => message.includes("tomato")));
+      assert.equal(await page.locator("#first").getAttribute("data-status"), "ready", "the model is still there");
+      await page.evaluate(() => window.set({ background: "#0f0" }));
+      await page.evaluate(() => window.set({ background: undefined }));
+      assert.ok(await canvas.evaluate((element) => element.isConnected), "a background does not rebuild the viewer");
+      assert.deepEqual(await page.evaluate(() => window.errors.length), 1);
       await page.evaluate(() => window.set({ background: "#f80", studio: "dark" }));
       await page.waitForFunction(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("studio_showroom_dark")));
       await status("first", "ready");

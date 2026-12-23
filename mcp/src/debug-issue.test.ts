@@ -271,6 +271,8 @@ describe("web issues", () => {
     "CORS error when loading a glb",
     "Next.js build fails with document is not defined",
     "the model is not showing on the web",
+    "sceneview.js: glass is invisible in Chrome on Android",
+    "WebGL context lost on Android Chrome with sceneview-web",
   ])("routes %j to the web guide", (text) => {
     expect(autoDetectIssue(text)).toBe("web");
   });
