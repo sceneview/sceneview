@@ -107,6 +107,37 @@ you had.
 While `AutoPlacementNode` content is still loading its model, the shadow, the ring and
 `state.guide.dimensions` now wait for it. The 3 s of dimension marks start when it appears.
 
+### Directional shadows show again ([#5996](https://github.com/sceneview/sceneview/pull/5996))
+
+**Change in rendering.** Your code still compiles. Since 4.66.0, a `DIRECTIONAL` light cast almost
+no visible shadow on a hardware GPU. It does again, the default main light included, on every
+surface that receives shadows and on the models themselves.
+
+If your app made up for the missing shadow, with a stronger light or a shadow drawn by hand, remove
+that first. To make the shadow softer, or to keep the look of 4.66.0 to 4.82.x, set the size of the
+light:
+
+```kotlin
+import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberMainLightNode
+
+@Composable
+fun SoftShadowScene() {
+    val engine = rememberEngine()
+    SceneView(
+        engine = engine,
+        // 0.05 by default, 0.15 for a softbox, 1f for the look of 4.66.0 to 4.82.x
+        mainLightNode = rememberMainLightNode(engine) {
+            updateShadowOptions { shadowBulbRadius = 0.15f }
+        },
+    )
+}
+```
+
+On a `LightNode` in the scene, pass `nodeApply = { updateShadowOptions { shadowBulbRadius = 0.15f } }`.
+
 ---
 
 ## SceneView 4.80.x → 4.81.0 (Android)
