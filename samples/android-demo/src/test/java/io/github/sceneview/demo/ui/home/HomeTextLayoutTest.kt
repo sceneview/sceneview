@@ -81,6 +81,42 @@ class HomeTextLayoutTest {
     @Config(qualifiers = "en-w851dp-h393dp-land-notnight-440dpi")
     fun englishDockInLandscape() = checkDock(1.5f, "View in AR")
 
+    /** Without AR the accent is "Surprise", which has no short form: only its icon stays. */
+    @Test
+    @Config(qualifiers = "en-w320dp-h640dp-notnight-440dpi")
+    fun englishDockWithoutArAtMaximumTextIn320dp() {
+        checkDockWithoutAr(2f)
+        rule.onNodeWithText("Surprise", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "en-w411dp-h891dp-notnight-440dpi")
+    fun englishDockWithoutArAtMaximumText() {
+        checkDockWithoutAr(2f)
+        rule.onNodeWithText("Surprise", useUnmergedTree = true).assertTextFits()
+    }
+
+    private fun checkDockWithoutAr(fontScale: Float) {
+        val captions = listOf("Models", "Light", "Anim", "Reset")
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                SceneViewDemoTheme(dynamicColor = false) {
+                    HomeViewerDock(
+                        items = captions.map { DockItem(Icons.Outlined.Category, it, {}) },
+                        accent = DockItem(Icons.Filled.ViewInAr, "Surprise", {}),
+                    )
+                }
+            }
+        }
+        rule.onNodeWithContentDescription("Surprise").assertIsDisplayed()
+        captions.forEach { caption ->
+            val text = rule.onNodeWithText(caption, useUnmergedTree = true).assertTextFits()
+            val tool = rule.onNodeWithContentDescription(caption).getUnclippedBoundsInRoot()
+            val bounds = text.getUnclippedBoundsInRoot()
+            assertTrue("$caption is wider than its slot", bounds.left >= tool.left && bounds.right <= tool.right)
+        }
+    }
+
     private fun checkDock(fontScale: Float, expectedAction: String, rows: Int = 1) {
         rule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {

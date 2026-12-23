@@ -81,7 +81,10 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
                 fits(accent.label, singleRow) -> accent.label to singleRow
                 fits(shortLabel, singleRow) -> shortLabel to singleRow
                 fits(accent.label, twoRows) -> accent.label to twoRows
-                else -> shortLabel to twoRows
+                accent.label == arLabel -> shortLabel to twoRows
+                // "Surprise" has no shorter word: its icon alone leaves the tools their room.
+                fits(shortLabel, twoRows) -> shortLabel to twoRows
+                else -> "" to twoRows
             }
             // Round the button's equal share up so even the widest tool is no wider.
             val share = (usableWidth(count) + count) / (count + 1)
@@ -117,8 +120,10 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
                     colors = ButtonDefaults.buttonColors(containerColor = chrome.accent, contentColor = chrome.onAccent),
                 ) {
                     Icon(accent.icon, contentDescription = null, modifier = Modifier.size(iconSize))
-                    Spacer(Modifier.size(gap))
-                    Text(label, maxLines = 1, softWrap = false)
+                    if (label.isNotEmpty()) {
+                        Spacer(Modifier.size(gap))
+                        Text(label, maxLines = 1, softWrap = false)
+                    }
                 }
             }
         }
