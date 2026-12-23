@@ -24,3 +24,11 @@ internal val FilamentAsset.isReleased: Boolean
 internal fun FilamentAsset.releaseSourceDataIfAlive() {
     if (!isReleased) releaseSourceData()
 }
+
+/**
+ * `false` for the instance [FilamentAsset.getInstance] wraps around nothing when the asset was
+ * created with no instance (`createInstancedAsset` with a count of 0): reading its root is a native
+ * null dereference. Says nothing of a destroyed asset, see [isReleased].
+ */
+internal val FilamentInstance.hasNativeObject: Boolean
+    get() = nativeObject != 0L
