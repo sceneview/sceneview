@@ -97,7 +97,10 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
             ),
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = dockPadding),
+                Modifier.fillMaxWidth().padding(
+                    horizontal = dockPadding,
+                    vertical = if (columns == singleRow) 0.dp else SceneViewTokens.Space.sm,
+                ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {

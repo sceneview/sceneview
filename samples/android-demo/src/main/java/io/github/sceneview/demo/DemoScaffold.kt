@@ -669,6 +669,8 @@ fun DemoScaffold(
     loadingLabel: String? = null,
     onSamples: (() -> Unit)? = null,
     homeLiveFps: androidx.compose.runtime.State<Int>? = null,
+    // Home's "Code" pill: off while the snippet under the headline is the way to the code.
+    homeCodePill: Boolean = true,
     chromeToggleOnTap: Boolean = false,
     // The demo's own overlays leave with the chrome on a scene tap (#4379). Off by default: a
     // status pill or a capture button is not chrome, and stays when the dock goes.
@@ -1510,7 +1512,7 @@ fun DemoScaffold(
                                 },
                                 caption = stringResource(R.string.demo_settings_title),
                             ),
-                            onCode = onGetCode,
+                            onCode = onGetCode.takeIf { onSamples == null || homeCodePill },
                             onFullScreen = { setFocused(true) },
                             onIdentityRowHeight = { identityRowPx = maxOf(identityRowPx, it) },
                             onDockBandHeight = { dockBandPx = maxOf(dockBandPx, it) },

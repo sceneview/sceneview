@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.sceneview.demo.ALL_DEMOS
+import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.listedDemos
@@ -109,11 +110,15 @@ class HomeTextLayoutTest {
             }
         }
         rule.onNodeWithContentDescription("Surprise").assertIsDisplayed()
+        val dock = rule.onNodeWithTag(DemoScaffoldTestTags.DOCK).getUnclippedBoundsInRoot()
         captions.forEach { caption ->
             val text = rule.onNodeWithText(caption, useUnmergedTree = true).assertTextFits()
             val tool = rule.onNodeWithContentDescription(caption).getUnclippedBoundsInRoot()
             val bounds = text.getUnclippedBoundsInRoot()
             assertTrue("$caption is wider than its slot", bounds.left >= tool.left && bounds.right <= tool.right)
+            // Two rows of tools keep off the rounded edge of the dock.
+            assertTrue("$caption touches the edge of the dock",
+                tool.top - dock.top >= 7.dp && dock.bottom - tool.bottom >= 7.dp)
         }
     }
 

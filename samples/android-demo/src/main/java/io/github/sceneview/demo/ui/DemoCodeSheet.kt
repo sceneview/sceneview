@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,6 +52,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
@@ -191,13 +196,12 @@ internal fun DemoCodeSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            text = dependency,
+                            // Read whole, on two lines if it must: it may break after a colon only on
+                            // screen, never in what is copied.
+                            text = dependency.replace(":", ":\u200B"),
                             style = MaterialTheme.typography.bodySmall.withAtelierMono(),
                             color = MaterialTheme.colorScheme.onSurface,
-                            softWrap = false,
-                            modifier = Modifier
-                                .horizontalScroll(rememberScrollState())
-                                .testTag(DemoScaffoldTestTags.CODE_DEPENDENCY),
+                            modifier = Modifier.testTag(DemoScaffoldTestTags.CODE_DEPENDENCY),
                         )
                     }
                     IconButton(
@@ -280,10 +284,12 @@ internal fun DemoCodeSheet(
                             )
                         }
                     }
+                    val codeScroll = rememberScrollState()
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
+                            .scrollEdgeFade(codeScroll, codeBg)
+                            .horizontalScroll(codeScroll)
                             .padding(SceneViewTokens.Space.md),
                     ) {
                         SelectionContainer {
@@ -403,6 +409,27 @@ internal fun DemoCodeSheet(
                 }
             }
         }
+    }
+}
+
+/** Long lines fade into [ground] on the side that scrolls on: the code goes further, it is not cut. */
+private fun Modifier.scrollEdgeFade(state: ScrollState, ground: Color): Modifier = drawWithContent {
+    drawContent()
+    val width = 48.dp.toPx().coerceAtMost(size.width / 4)
+    val clear = ground.copy(alpha = 0f)
+    if (state.canScrollForward) {
+        val left = size.width - width
+        drawRect(
+            Brush.horizontalGradient(listOf(clear, ground), startX = left, endX = size.width),
+            topLeft = Offset(left, 0f),
+            size = Size(width, size.height),
+        )
+    }
+    if (state.canScrollBackward) {
+        drawRect(
+            Brush.horizontalGradient(listOf(ground, clear), startX = 0f, endX = width),
+            size = Size(width, size.height),
+        )
     }
 }
 

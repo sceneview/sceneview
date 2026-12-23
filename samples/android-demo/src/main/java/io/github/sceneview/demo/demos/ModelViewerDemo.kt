@@ -1,6 +1,9 @@
 package io.github.sceneview.demo.demos
 
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalLocale
 import io.github.sceneview.demo.demos.internal.DemoSubjects
@@ -1350,6 +1353,8 @@ private fun SingleModelSection(
     var gestureSeen by remember { mutableStateOf(homeState?.gestureSeen ?: true) }
     val gestureStart = remember { floatArrayOf(0f, 0f) }
     val touchSlop = androidx.compose.ui.platform.LocalViewConfiguration.current.touchSlop
+    var snippetShown by remember { mutableStateOf(!gestureSeen) }
+    val hintFits = homeGestureHintFits()
 
     DemoScaffold(
         // An opened file is titled with its own name: the user came here from their file
@@ -1362,11 +1367,12 @@ private fun SingleModelSection(
         sceneReady = if (homeState != null) homeSceneReady else firstModelFrame,
         onSamples = onSamples,
         homeLiveFps = if (homeState != null) liveFps else null,
+        homeCodePill = !snippetShown,
         modeSwitch = if (homeState != null) null else io.github.sceneview.demo.LocalDemoModeSwitch.current,
         topOverlay = if (homeState != null) {
             {
                 AnimatedVisibility(visible = !gestureSeen && !homeError, enter = fadeIn(), exit = fadeOut()) {
-                    HomeComposeLockup()
+                    HomeComposeLockup(onSnippetShown = { snippetShown = it })
                 }
             }
         } else null,
@@ -1447,7 +1453,7 @@ private fun SingleModelSection(
         // between frames (#3406). An `AnimatedVisibility` that is not visible measures
         // zero, so the scaffold's measured bottom band is unchanged while it is closed.
         bottomOverlay = {
-            AnimatedVisibility(visible = !gestureSeen && !homeError, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(visible = !gestureSeen && !homeError && hintFits, enter = fadeIn(), exit = fadeOut()) {
                 Text(
                     stringResource(R.string.home_scene_gesture_hint),
                     style = MaterialTheme.typography.labelSmall,
@@ -3098,16 +3104,29 @@ private val HOME_LOCKUP_TOP_RESERVE = 48.dp
 private const val HOME_VIEWER_FILL = 0.76f
 private const val HOME_VIEWER_HORIZONTAL_FILL = 0.84f
 
-/** Compact editorial headline + tappable one-line Compose snippet floating cleanly above the Phoenix. */
+/** Large text puts the gesture hint over the model: it leaves, and the scene stays clear. */
 @Composable
-internal fun HomeComposeLockup() {
+internal fun homeGestureHintFits(): Boolean = LocalDensity.current.fontScale < 1.5f
+
+/**
+ * Compact editorial headline + tappable one-line Compose snippet floating cleanly above the Phoenix.
+ * [onSnippetShown] says whether the snippet is there to open the code; the "Code" pill is, otherwise.
+ */
+@Composable
+internal fun HomeComposeLockup(onSnippetShown: (Boolean) -> Unit = {}) {
     // Large text on a narrow window: the headline wraps, and the snippet, a preview of the code
-    // that the Code button opens, leaves rather than being cut.
+    // that it opens, leaves to the "Code" pill rather than being cut.
     var snippetCut by remember(LocalDensity.current.fontScale, LocalWindowInfo.current.containerSize) {
         mutableStateOf(false)
     }
     val openRecipe = LocalDemoOpenRecipe.current
     val snippetCd = stringResource(R.string.home_hero_compose_snippet_cd)
+    val opensCode = !snippetCut && openRecipe != null
+    val reportShown by rememberUpdatedState(onSnippetShown)
+    DisposableEffect(opensCode) {
+        reportShown(opensCode)
+        onDispose { reportShown(false) }
+    }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -3125,6 +3144,7 @@ internal fun HomeComposeLockup() {
         )
         if (!snippetCut) GlassPill(
             modifier = Modifier
+                .heightIn(min = SceneViewTokens.Layout.touchTarget)
                 .clip(RoundedCornerShape(SceneViewTokens.Radius.full))
                 .then(
                     if (openRecipe != null) {
@@ -3148,6 +3168,13 @@ internal fun HomeComposeLockup() {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 onTextLayout = { if (it.hasVisualOverflow || it.isLineEllipsized(0)) snippetCut = true },
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (openRecipe != null) Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = LocalStageChrome.current.onGlass,
+                modifier = Modifier.size(20.dp),
             )
         }
     }

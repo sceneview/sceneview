@@ -4,17 +4,29 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.telemetry.LocalSampleId
@@ -40,8 +52,27 @@ class HomeLargeTextTest {
     fun onAPhone_everythingShows() {
         show(fontScale = 1f)
         rule.onNodeWithText("Live 3D · Filament").assertIsDisplayed()
-        rule.onNodeWithTag("home-compose-snippet-pill").assertIsDisplayed()
+        // One way to the code, that TalkBack names as a button.
+        rule.onNodeWithContentDescription("View Jetpack Compose code for this 3D scene")
+            .assertIsDisplayed()
+            .assertHeightIsAtLeast(48.dp)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assertHasClickAction()
+        rule.onNodeWithTag(DemoScaffoldTestTags.CODE_BUTTON).assertDoesNotExist()
         assertNoTextIsCut()
+        rule.onNodeWithTag("home-compose-snippet-pill").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag(DemoScaffoldTestTags.CODE_SHEET).assertIsDisplayed()
+    }
+
+    @Test
+    fun whenTheHeadlineLeaves_theCodePillTakesOver() {
+        show(fontScale = 1f)
+        rule.runOnIdle { lockup = false }
+        rule.waitForIdle()
+        rule.onNodeWithTag("home-compose-snippet-pill").assertDoesNotExist()
+        rule.onNodeWithTag(DemoScaffoldTestTags.CODE_BUTTON).assertIsDisplayed()
+        rule.onNodeWithContentDescription("Get the code").assertHasClickAction()
     }
 
     @Test
@@ -55,12 +86,16 @@ class HomeLargeTextTest {
     fun onASmallWindowAtMaximumFontScale_noTextIsCut() {
         show(fontScale = 2f)
         rule.onNodeWithText("3D & AR in Compose").assertIsDisplayed()
+        rule.onNodeWithTag("home-compose-snippet-pill").assertDoesNotExist()
         rule.onNodeWithTag(DemoScaffoldTestTags.CODE_BUTTON).assertIsDisplayed()
         assertNoTextIsCut()
     }
 
+    private var lockup by mutableStateOf(true)
+
     private fun show(fontScale: Float) {
         rule.setContent {
+            var snippetShown by remember { mutableStateOf(true) }
             CompositionLocalProvider(
                 LocalDensity provides Density(LocalDensity.current.density, fontScale),
                 LocalSampleId provides "model-viewer",
@@ -70,7 +105,8 @@ class HomeLargeTextTest {
                         title = "Model Viewer",
                         onBack = {},
                         onSamples = {},
-                        topOverlay = { HomeComposeLockup() },
+                        homeCodePill = !snippetShown,
+                        topOverlay = { if (lockup) HomeComposeLockup(onSnippetShown = { snippetShown = it }) },
                     ) { Box(Modifier.fillMaxSize()) }
                 }
             }

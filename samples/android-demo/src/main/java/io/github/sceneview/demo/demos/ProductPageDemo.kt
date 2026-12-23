@@ -83,12 +83,14 @@ import io.github.sceneview.demo.demos.internal.ProductPageDimensionsFraming
 import io.github.sceneview.demo.demos.internal.productPageDimensionsFraming
 import io.github.sceneview.demo.demos.internal.productPageHeroRadius
 import io.github.sceneview.demo.demos.internal.productPageMarkColors
+import io.github.sceneview.demo.demos.internal.productPageOpeningYaw
 import io.github.sceneview.demo.demos.internal.productPagePlacement
 import io.github.sceneview.demo.demos.internal.productPageVariantLabel
 import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.StageChrome
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
 import io.github.sceneview.model.animationEnvelope
 import io.github.sceneview.model.model
@@ -103,7 +105,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val productSubject = DemoSubjects.productPage
-internal val ProductPageProfile = CinematicCameraProfile.HeroProduct
+// The fit already leaves room around the whole turn: no second margin, so the sneaker fills the hero.
+internal val ProductPageProfile = CinematicCameraProfile.HeroProduct.copy(frameMargin = 1f)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -286,9 +289,14 @@ private fun SceneScope.ProductPageHero(
             cameraPosition
         }
     }
+    // The hero's camera turns while the model loads. Turning the product by as much opens the page
+    // on its front three quarters every time, whatever the load took.
+    val openingYaw = remember(instance, showDimensions) {
+        if (instance == null || showDimensions) 0f else productPageOpeningYaw(facing())
+    }
     // CinematicHero does not expose an environment parameter. Its node attachment callback
     // supplies the scene to a global IBL probe, without replacing the hero or changing the SDK.
-    Node(scale = Scale(productSubject.realSizeMetres), apply = {
+    Node(rotation = Rotation(y = openingYaw), scale = Scale(productSubject.realSizeMetres), apply = {
         root = this
         onAddedToScene = { filamentScene = it }
         onRemovedFromScene = { filamentScene = null }

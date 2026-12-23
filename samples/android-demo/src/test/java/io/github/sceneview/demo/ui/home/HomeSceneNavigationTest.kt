@@ -161,7 +161,9 @@ class HomeSceneNavigationTest {
         val count = listedDemos(ALL_DEMOS, xrDevice = false).size
         val resources = ApplicationProvider.getApplicationContext<Application>().resources
         rule.onNodeWithTag("home-live-badge").assertIsDisplayed()
-        rule.onNodeWithTag(DemoScaffoldTestTags.CODE_BUTTON).assertIsDisplayed()
+        // One way to the code: the snippet under the headline, not a second pill above it.
+        rule.onNodeWithTag("home-compose-snippet-pill").assertIsDisplayed()
+        rule.onNodeWithTag(DemoScaffoldTestTags.CODE_BUTTON).assertDoesNotExist()
         rule.onNodeWithText(resources.getQuantityString(R.plurals.home_rail_explore, count, count)).assertIsDisplayed()
         rule.onNodeWithTag("home-model-viewer").assertIsDisplayed()
         rule.onNodeWithTag("root-tabs").assertIsDisplayed()

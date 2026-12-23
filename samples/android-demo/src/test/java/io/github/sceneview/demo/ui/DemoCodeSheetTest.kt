@@ -7,17 +7,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import io.github.sceneview.demo.ALL_DEMOS
+import io.github.sceneview.demo.BuildConfig
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.telemetry.LocalSampleId
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -80,6 +85,16 @@ class DemoCodeSheetTest {
 
         rule.onNodeWithTag(DemoScaffoldTestTags.CODE_SHEET).assertIsDisplayed()
         rule.onNodeWithTag(DemoScaffoldTestTags.CODE_DEPENDENCY).assertIsDisplayed()
+        // The dependency reads whole, and is copied without the breaks that the screen may use.
+        val layouts = mutableListOf<TextLayoutResult>()
+        rule.onNodeWithTag(DemoScaffoldTestTags.CODE_DEPENDENCY)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertFalse(layouts.single().hasVisualOverflow)
+        rule.onNodeWithTag(DemoScaffoldTestTags.CODE_COPY_DEPENDENCY).performClick()
+        rule.waitForIdle()
+        val dependency = (rule.activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+            .primaryClip?.getItemAt(0)?.text?.toString()
+        assertEquals(expectedRecipe.dependencyBlock(BuildConfig.VERSION_NAME), dependency)
         rule.onNodeWithTag(DemoScaffoldTestTags.CODE_SNIPPET).assertIsDisplayed()
         rule.onNodeWithTag(DemoScaffoldTestTags.CODE_COPY).performScrollTo().performClick()
         rule.waitForIdle()

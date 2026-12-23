@@ -18,7 +18,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -40,8 +42,10 @@ import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.demos.HomeComposeLockup
 import io.github.sceneview.demo.demos.HomeModelViewerState
 import io.github.sceneview.demo.demos.ModelViewerDemo
+import io.github.sceneview.demo.demos.homeGestureHintFits
 import io.github.sceneview.demo.demos.posterFrame
 import io.github.sceneview.demo.resolveQaCleanHomeFrame
 import io.github.sceneview.demo.telemetry.LocalSampleId
@@ -78,15 +82,20 @@ internal fun HomeScene(
                 viewer(owner.lifecycle)
             } else {
                 // Same chrome while Navigation owns the transition, without a second live engine.
+                var snippetShown by remember { mutableStateOf(!state.gestureSeen) }
                 CompositionLocalProvider(LocalSampleId provides "model-viewer") {
                     DemoScaffold(
                         title = stringResource(R.string.demo_model_viewer_screen_title),
                         onBack = {},
                         onSamples = onSamples,
+                        homeCodePill = !snippetShown,
+                        topOverlay = if (!state.gestureSeen) {{
+                            HomeComposeLockup(onSnippetShown = { snippetShown = it })
+                        }} else null,
                         modeSwitch = null,
                         qaCleanHomeFrame = DemoSettings.qaCleanHomeFrame,
                         hasScene = false,
-                        bottomOverlay = if (!state.gestureSeen) {{
+                        bottomOverlay = if (!state.gestureSeen && homeGestureHintFits()) {{
                             Text(
                                 stringResource(R.string.home_scene_gesture_hint),
                                 style = MaterialTheme.typography.labelSmall,

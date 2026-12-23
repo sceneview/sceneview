@@ -3,6 +3,7 @@
 
 <!-- category: Changed -->
 - **Demo app: Live animated Home showcase, canyon drone cards, and rail polish.** Home now launches directly into a live, gently orbiting animated Phoenix (`phoenix_bird.glb`) with matching light/dark showroom posters, a real-time `Live 3D` telemetry badge, a one-tap `Code` recipe pill and `SceneView { ModelNode(phoenix) }` lockup, active dock controls (`Animate`/`Spin`, and `Surprise` on non-AR devices), and a streamlined rail leading with the red-rock canyon FPV drone chase (with doubled gate ring resolution, `GATE_POINTS = 96`).
+- **Demo app: Home and the product page read better.** One pill opens the code on Home. The code sheet shows the whole Gradle line, and long lines fade where they scroll on. The product page opens on the sneaker's front three quarters, larger.
 
 <!-- category: Fixed -->
 - **Demo app: The Home scene no longer shows through between Samples and About ([#5810](https://github.com/sceneview/sceneview/issues/5810)).** Every other tab now has an opaque ground.
