@@ -339,27 +339,6 @@ when you already hold the components. Reading `node.worldPosition` /
 [`docs/docs/performance.md` § Hot Paths & Allocation-Free APIs](https://github.com/sceneview/sceneview/blob/main/docs/docs/performance.md)
 (audit umbrella [#2263](https://github.com/sceneview/sceneview/issues/2263)).
 
-## Toolchain pairing
-
-Only with a terminal and a connected device or emulator. There, pair this skill with the
-**`android-cli`** skill:
-
-- ⛔ `android run --apks=APK --activity=PKG/.MainActivity` — **do not use.**
-  Measured three times in this repo (#2796, #2854, #2990) — most recently on
-  CLI 1.0.15498356, where it printed `App loaded:` and
-  `Debuggable: true`, then rejected an activity the platform resolves fine, and
-  **installed nothing** — leaving an older build on the device while a QA run
-  measured it. Install with `adb install -r APK` and launch with
-  `adb shell am start -n PKG/.MainActivity`, then confirm the device's
-  `lastUpdateTime` actually moved (`adb shell dumpsys package PKG`). An install
-  step that reports success is not evidence the binary on the device is yours.
-- `android screen capture --annotate -o ui.png` + `android screen resolve
-  --screenshot=ui.png --string="tap #N"` — visual UI testing of a 3D scene.
-- `android layout --pretty -o ui.json` — Compose UI tree dump (the 3D viewport
-  reports as a single AndroidView, so for in-3D tap targets you still need
-  pointerInput / hit testing).
-- `android docs search "compose canvas"` — underlying Compose APIs.
-
 ## Haptic feedback
 
 `io.github.sceneview.haptic.SceneViewHaptic` wraps Android's `Vibrator`

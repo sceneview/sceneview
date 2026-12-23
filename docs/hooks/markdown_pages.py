@@ -338,8 +338,8 @@ EXTERNAL_PATCHES = {
     "3.6": ("2026-04-07", "3.6.2 fixes a crash in `AugmentedFaceNode` on zero-size mesh buffers and stale face "
             "updates, and updates dependencies; its notes are on "
             "[GitHub Releases](https://github.com/sceneview/sceneview/releases/tag/v3.6.2)."),
-    "2.3": ("2026-10-10", "2.3.1 to 2.3.4 are maintenance releases of the View-based 2.x line; their notes are on "
-            "[GitHub Releases](https://github.com/sceneview/sceneview/releases/tag/v2.3.4)."),
+    "2.3": ("2026-12-22", "2.3.1 to 2.3.5 are maintenance releases of the View-based 2.x line; their notes are on "
+            "[GitHub Releases](https://github.com/sceneview/sceneview/releases/tag/v2.3.5)."),
 }
 # Summaries on the index prefer a library change over demo app, website, docs or MCP news.
 NOT_LIBRARY = re.compile(r"\b(?:demos?|demo's|android-demo|ios-demo|samples?|sample apps?|3D Scan|scan's|website|sceneview\.dev|playground|README|docs?|documentation|branding|Play listing|MCP|sceneview-mcp|GPT|Thanks|Bug report|launcher|Sketchfab|Rolling Balls)\b", re.I)
