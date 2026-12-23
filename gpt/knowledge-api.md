@@ -5477,8 +5477,19 @@ this estimate for its default main light and omits the default fill light for pa
 Omit both light parameters to get this automatic behaviour.
 Keep the default camera exposure for matching midtones and colours. Clipped whites
 are compressed to keep bloom from spilling onto the model.
-`ShadowGround(size = Size(10f, 0f, 10f), position = Position(0f), shadowIntensity = 0.6f)`
-can also be used with ordinary HDR environments. Models must cast shadows. The ground is excluded
+
+`ShadowGround` is an invisible horizontal ground that only shows the shadows cast on it:
+
+```kotlin
+@ExperimentalSceneViewApi
+@Composable fun ShadowGround(
+    size: Size = Size(10f, 0f, 10f),    // metres
+    position: Position = Position(0f),  // at the model's floor height
+    shadowIntensity: Float = 0.6f       // 0..1
+)
+```
+
+It also works with ordinary HDR environments. Models must cast shadows. The ground is excluded
 from automatic framing. In ARSceneView use `ShadowReceiverPlane(plane = plane)` instead: it follows the real floor.
 
 | Helper | Returns | Purpose |
