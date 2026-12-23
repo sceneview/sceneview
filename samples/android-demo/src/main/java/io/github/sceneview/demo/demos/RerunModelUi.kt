@@ -944,7 +944,8 @@ internal fun RerunModelScreen(
     val opensOn = (state as? ModelState.Ready)?.opensOn
     // The ground it stands on (#4719), read off the model's own vertices once the model is settled,
     // never beside a big scan's finish ([groundSource]). Until the next settles, the last one stays.
-    val groundModel = groundSource(model, settled)
+    // Not off a filled one: the floor it adds is an estimate, and this one is measured on.
+    val groundModel = groundSource(model?.takeUnless { it.gapsFilled }, settled)
     // Before it, the capture's own points give the floor (2026-11-13): the grid and the room's
     // dimensions stand under the Photo layer from its first frame, as they stood under the capture.
     val ground by produceState<GroundBuild?>(null, groundModel, surfels) {
@@ -1078,7 +1079,7 @@ internal fun RerunModelScreen(
     }
     val context = LocalContext.current
     val fillable = fillFrom?.takeIf {
-        store != null && id != null && settled && model?.kind == RerunScanModel.Kind.Mesh && canFillGaps(scope, it)
+        store != null && id != null && settled && model?.kind == RerunScanModel.Kind.Mesh && model.finished && canFillGaps(scope, it)
     }
     val saveFill = { made: RerunScanModel -> if (store != null && id != null) store.saveModel(id, made) }
     var askingFill by remember(stageKey) { mutableStateOf(false) }
@@ -1105,8 +1106,11 @@ internal fun RerunModelScreen(
             // has been said. Two slots stood the line in the middle of the screen, the hint alone
             // under it. Both are laid out from the start and only faded: the model is framed
             // above this slot, and a line that came and went would move it.
+            // While gaps are filled in, that card says what is going on: one line at a time.
+            val filling = fill.step != ScanFillStep.Idle
             val slot = ModelStatus.slot(model, settled, rawShownFirst, finishedSaid)
-            val hintShown = shown && hintVisible && slot?.visible != true
+                ?.let { if (filling) ModelStatusSlot(it.status, visible = false) else it }
+            val hintShown = shown && hintVisible && !filling && slot?.visible != true
             LaunchedEffect(shown, hintStays, slot?.visible == true) {
                 if (shown && !hintStays && slot?.visible != true) {
                     delay(HINT_MS)
@@ -1130,7 +1134,7 @@ internal fun RerunModelScreen(
                         .then(if (hintShown) Modifier else Modifier.clearAndSetSemantics { }),
                 )
                 // Laid out from the start, as the hint it takes the place of.
-                if (fill.step != ScanFillStep.Idle) {
+                if (filling) {
                     ScanFillCard(fill.step, onCancel = fill::cancel, onDismiss = fill::dismiss)
                 } else if (fillable != null && model?.gapsFilled == false) {
                     val offered = shown && !hintShown && slot?.visible != true && !filming
@@ -1173,7 +1177,7 @@ internal fun RerunModelScreen(
                         more = false
                         measuring = !measuring
                     },
-                    onWatch = onReplay?.let { watch ->
+                    onWatch = onReplay?.takeUnless { fill.step.busy }?.let { watch ->
                         {
                             more = false
                             watch()
@@ -1186,7 +1190,8 @@ internal fun RerunModelScreen(
                             askingFill = true
                         } else if (fillable != null) {
                             fill.run(ScanFillStep.Removing, saveFill) { report ->
-                                measuredModel(fillable, finishReconstruction(scope, fillable, captureAims, surfelsVoxelM), report)
+                                val kept = if (id != null) store?.measuredModel(id) else null
+                                kept ?: measuredModel(fillable, finishReconstruction(scope, fillable, captureAims, surfelsVoxelM), report)
                             }
                         }
                     },
@@ -1225,7 +1230,7 @@ internal fun RerunModelScreen(
                     label = stringResource(R.string.scan_result_view_ar_label),
                     caption = stringResource(R.string.scan_result_view_ar),
                     onClick = viewInAr,
-                    enabled = settled && !filming,
+                    enabled = settled && !filming && !fill.step.busy,
                 )
             },
             DockItem(

@@ -18,17 +18,20 @@ import io.github.sceneview.demo.demos.internal.model.ModelGlb
 
 /**
  * The `.glb` the export sheet writes, and what there is to say about it ([note]): `null` when it
- * is the light copy as planned, or a model with nothing to lighten (the points fallback).
+ * is the light copy as planned, or a model with nothing to lighten (the points fallback), all of it measured.
  */
 internal class RerunSharedModel(val glb: ByteArray, val note: RerunShareNote? = null)
 
-/** What the model's row says when the light copy is not what was written, or nothing was. */
+/** What the model's row says when the light copy is not what was written, nothing was, or part of it is an estimate. */
 internal enum class RerunShareNote(@StringRes val message: Int) {
     /** Too little memory to simplify the mesh: the whole one was written. */
     SentWhole(R.string.scan_export_model_whole),
 
     /** The mesh was lightened, but the simplifier stopped well above its target. */
     StillHeavy(R.string.scan_export_model_heavy),
+
+    /** Gaps were filled in ([ScanFill]): part of the model is an estimate. */
+    Estimated(R.string.scan_fill_export),
 
     /** Too little memory to write even the whole mesh: nothing was written. */
     OutOfMemory(R.string.scan_export_out_of_memory),
@@ -61,7 +64,9 @@ internal fun sharedRerunModel(
 ): RerunSharedModel {
     if (model.kind != RerunScanModel.Kind.Mesh) return RerunSharedModel(model.glb)
     // The finished, photo-textured model is already within a phone's budget: sent as built, on its floor.
-    if (ModelGlb.isTextured(model.glb)) return RerunSharedModel(ModelGlb.onFloor(model.glb) ?: model.glb)
+    if (ModelGlb.isTextured(model.glb)) {
+        return RerunSharedModel(ModelGlb.onFloor(model.glb) ?: model.glb, RerunShareNote.Estimated.takeIf { model.gapsFilled })
+    }
     val mesh = RerunGlbMesh.read(model.glb)?.takeIf { it.triangleCount > 0 } ?: return RerunSharedModel(model.glb)
     val started = System.nanoTime()
     var reduced = mesh.triangleCount
@@ -85,6 +90,7 @@ internal fun sharedRerunModel(
     val note = when {
         light == null -> RerunShareNote.SentWhole
         stillHeavy(reduced) -> RerunShareNote.StillHeavy
+        model.gapsFilled -> RerunShareNote.Estimated
         else -> null
     }
     return RerunSharedModel(glb, note)

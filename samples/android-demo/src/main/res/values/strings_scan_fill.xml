@@ -13,7 +13,10 @@
     <string name="scan_fill_failed_offline">The download didn\'t finish. Check your connection and try again.</string>
     <string name="scan_fill_failed_nothing">The photos of this scan have nothing to add.</string>
     <string name="scan_fill_failed">The gaps couldn\'t be filled in. Your model is as it was.</string>
+    <string name="scan_fill_failed_big">This scan is too big to fill in.</string>
+    <string name="scan_fill_failed_removing">Couldn\'t go back to the measured model. Try again.</string>
     <string name="scan_fill_ok">OK</string>
     <string name="scan_fill_menu">Filled gaps</string>
     <string name="scan_fill_saved">Saved on this phone · gaps filled in, estimated</string>
+    <string name="scan_fill_export">Gaps filled in: part of it is an estimate</string>
 </resources>

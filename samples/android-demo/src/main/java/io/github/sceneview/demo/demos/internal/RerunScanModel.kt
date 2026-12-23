@@ -240,6 +240,11 @@ class RerunScanModel(
         private val pretty = Json { prettyPrint = true }
         private val lenient = Json { ignoreUnknownKeys = true; isLenient = true }
 
+        /** Whether [info], a kept `model.json`, is a filled model's ([gapsFilled]). */
+        fun saysGapsFilled(info: String): Boolean =
+            runCatching { lenient.parseToJsonElement(info) as? JsonObject }.getOrNull()
+                ?.let { (it["gapsFilled"] as? JsonPrimitive)?.booleanOrNull } == true
+
         /**
          * `null` when [info] is not a whole `model.json`, was written by a newer app than this
          * one ([VERSION]), or [glb] is not a `.glb`, or is a raw surface kept for running out of a

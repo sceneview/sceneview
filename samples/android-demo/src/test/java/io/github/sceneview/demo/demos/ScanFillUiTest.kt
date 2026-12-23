@@ -111,6 +111,13 @@ class ScanFillUiTest {
             assertEquals(ScanFillStep.Failed(failure), fill.step)
             assertNull(fill.model)
         }
+        fill.run(ScanFillStep.Preparing(), save = { throw IOException("disk full") }) { model }
+        until { !fill.step.busy }
+        assertEquals("not kept, not shown", ScanFillStep.Failed(ScanFillFailure.Unfinished), fill.step)
+        assertNull(fill.model)
+        fill.run(ScanFillStep.Removing, save = {}) { throw OutOfMemoryError() }
+        until { !fill.step.busy }
+        assertEquals(ScanFillStep.Failed(ScanFillFailure.NotRemoved), fill.step)
         fill.dismiss()
         assertEquals(ScanFillStep.Idle, fill.step)
     }

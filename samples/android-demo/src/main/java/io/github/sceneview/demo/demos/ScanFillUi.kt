@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import io.github.sceneview.ar.depth.ml.DepthAnythingV2Estimator
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.demos.internal.DenseCloud
 import io.github.sceneview.demo.demos.internal.LearnedFill
 import io.github.sceneview.demo.demos.internal.LearnedPhotoDepth
 import io.github.sceneview.demo.demos.internal.ReconstructionMethod
@@ -49,6 +50,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -82,10 +84,14 @@ internal sealed interface ScanFillStep {
 internal enum class ScanFillFailure(@StringRes val text: Int) {
     Offline(R.string.scan_fill_failed_offline),
     NothingToAdd(R.string.scan_fill_failed_nothing),
+    TooBig(R.string.scan_fill_failed_big),
     Unfinished(R.string.scan_fill_failed),
+
+    /** The filled model stays: the measured one did not come back. */
+    NotRemoved(R.string.scan_fill_failed_removing),
 }
 
-private class ScanFillException(val why: ScanFillFailure) : Exception(why.name)
+private class ScanFillException(val why: ScanFillFailure, cause: Throwable? = null) : Exception(why.name, cause)
 
 /**
  * Whether [source]'s gaps can be filled in: a cupboard, a room or a home, with surfels to fit its
@@ -119,23 +125,28 @@ internal class ScanFill(private val scope: CoroutineScope) {
                 val job = coroutineContext.job
                 attempt { work { report(job, it) } }
             }
-            made.onSuccess {
-                withContext(Dispatchers.IO) {
-                    runCatching { save(it) }.onFailure { e -> Log.w(TAG, "filled model not saved", e) }
-                }
-                model = it
-                step = ScanFillStep.Idle
-            }.onFailure {
-                Log.w(TAG, "gaps not filled in", it)
-                step = ScanFillStep.Failed(
-                    when (it) {
-                        is ScanFillException -> it.why
-                        is IOException -> ScanFillFailure.Offline
-                        else -> ScanFillFailure.Unfinished
-                    },
-                )
+            // Kept then shown, or neither: stopped in between, the screen and the scan would hold two models.
+            withContext(NonCancellable) {
+                val kept = made.mapCatching { model -> withContext(Dispatchers.IO) { keep(model, save) } }
+                kept.onSuccess { model = it }
+                kept.onFailure { Log.w(TAG, "$first", it) }
+                step = kept.exceptionOrNull()?.let { ScanFillStep.Failed(why(first, it)) } ?: ScanFillStep.Idle
             }
         }
+    }
+
+    private fun keep(made: RerunScanModel, save: (RerunScanModel) -> Unit): RerunScanModel = try {
+        save(made)
+        made
+    } catch (e: IOException) {
+        throw ScanFillException(ScanFillFailure.Unfinished, e)
+    }
+
+    private fun why(first: ScanFillStep, error: Throwable): ScanFillFailure = when {
+        first == ScanFillStep.Removing -> ScanFillFailure.NotRemoved
+        error is ScanFillException -> error.why
+        error is IOException -> ScanFillFailure.Offline
+        else -> ScanFillFailure.Unfinished
     }
 
     /** [at] said by [job], unless it was stopped: [cancel] has the last word. */
@@ -184,43 +195,48 @@ internal fun rememberScanFill(vararg key: Any?): ScanFill {
  */
 internal fun filledModel(context: Context, source: RerunModelSource.Surfels, report: (ScanFillStep) -> Unit): RerunScanModel {
     val photos = source.photos ?: throw ScanFillException(ScanFillFailure.NothingToAdd)
-    val completed = DepthAnythingV2Estimator(
+    // On a coarser grid the measured parts would lose more than the filled ones bring: said before
+    // the download, as filling in only makes a scan bigger.
+    if (!fitsFill(source.cloud)) throw ScanFillException(ScanFillFailure.TooBig)
+    val learned = DepthAnythingV2Estimator(
         context = context,
         onDownloadProgress = { report(ScanFillStep.Preparing((it * PERCENT).roundToInt())) },
     ).use { network ->
         network.warmUp()
         val started = System.nanoTime()
-        LearnedFill.complete(
+        LearnedFill.fused(
             cloud = source.cloud,
             photos = photos,
             depth = LearnedPhotoDepth(network),
             goOn = { System.nanoTime() - started < MAX_READING_NANOS },
             progress = { read, of -> report(ScanFillStep.Reading(read, of)) },
         )
-    } ?: throw ScanFillException(ScanFillFailure.NothingToAdd)
+    }
     report(ScanFillStep.Building)
-    // On a coarser grid the measured parts would lose more than the filled ones bring.
-    if (ScreenedPoisson.spacing(completed, FILL_VOXEL_M) != FILL_VOXEL_M) throw ScanFillException(ScanFillFailure.Unfinished)
-    val built = buildScanModel(
-        source = RerunModelSource.Surfels(completed, photos),
-        reconstruction = ReconstructionMethod.Poisson,
-        reconstructionVoxelM = FILL_VOXEL_M,
-        progress = { report(ScanFillStep.Building) },
-    )
-    return built?.takeIf { it.finished }?.withGapsFilled() ?: throw ScanFillException(ScanFillFailure.Unfinished)
+    val completed = learned?.let { LearnedFill.added(source.cloud, it) } ?: throw ScanFillException(ScanFillFailure.NothingToAdd)
+    if (!fitsFill(completed)) throw ScanFillException(ScanFillFailure.TooBig)
+    return finishedModel(RerunModelSource.Surfels(completed, photos), ReconstructionMethod.Poisson) { report(ScanFillStep.Building) }
+        .withGapsFilled()
 }
 
-/** [source]'s model with nothing filled in, finished by [method]. */
+private fun fitsFill(cloud: DenseCloud): Boolean = ScreenedPoisson.spacing(cloud, FILL_VOXEL_M) == FILL_VOXEL_M
+
+/** [source]'s model with nothing filled in, finished by [method]: for a scan that did not keep it. */
 internal fun measuredModel(
     source: RerunModelSource.Surfels,
     method: ReconstructionMethod,
     report: (ScanFillStep) -> Unit,
-): RerunScanModel = buildScanModel(
-    source = source,
-    reconstruction = method,
-    reconstructionVoxelM = FILL_VOXEL_M,
-    progress = { report(ScanFillStep.Removing) },
-)?.takeIf { it.finished } ?: throw ScanFillException(ScanFillFailure.Unfinished)
+): RerunScanModel = finishedModel(source, method) { report(ScanFillStep.Removing) }
+
+private fun finishedModel(source: RerunModelSource.Surfels, method: ReconstructionMethod, report: () -> Unit): RerunScanModel =
+    buildScanModel(
+        source = source,
+        // Not shown, but with it a big scan's finish works in the raw surface instead of copying it.
+        onRaw = {},
+        reconstruction = method,
+        reconstructionVoxelM = FILL_VOXEL_M,
+        progress = { report() },
+    )?.takeIf { it.finished } ?: throw ScanFillException(ScanFillFailure.Unfinished)
 
 /** The one line of [ScanFillStep], `null` while there is nothing to say. */
 @Composable
@@ -245,9 +261,9 @@ internal fun ScanFillCard(step: ScanFillStep, onCancel: () -> Unit, onDismiss: (
                 line,
                 style = SceneViewTokens.Type.card,
                 color = chrome.onCard,
-                // Heard when the step changes, not at each photo read.
+                // Heard when the step changes, not at each percent or photo.
                 modifier = Modifier.weight(1f).then(
-                    if (step is ScanFillStep.Reading && step.read > 0) {
+                    if (step is ScanFillStep.Reading && step.read > 0 || step is ScanFillStep.Preparing && step.percent != null) {
                         Modifier
                     } else {
                         Modifier.semantics { liveRegion = LiveRegionMode.Polite }

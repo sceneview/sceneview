@@ -69,7 +69,19 @@ internal object LearnedFill {
         depth: PhotoDepth,
         goOn: () -> Boolean = { true },
         progress: (read: Int, of: Int) -> Unit = { _, _ -> },
-    ): DenseCloud? {
+    ): DenseCloud? = fused(cloud, photos, depth, goOn, progress)?.let { added(cloud, it) }
+
+    /**
+     * What [complete] reads: [photos]' depths, fitted on [cloud], fused. [depth] is not used after
+     * it, so a network can be let go before [added] works.
+     */
+    fun fused(
+        cloud: DenseCloud,
+        photos: ModelPhotos,
+        depth: PhotoDepth,
+        goOn: () -> Boolean = { true },
+        progress: (read: Int, of: Int) -> Unit = { _, _ -> },
+    ): RerunTsdf? {
         if (cloud.normals == null || cloud.count == 0) return null
         val runs = runs(photos.photos.size)
         val tsdf = RerunTsdf(maxBytes = MAX_BYTES)
@@ -81,10 +93,12 @@ internal object LearnedFill {
             frame(cloud, photos.lens, photo, inverse)?.let { tsdf.integrate(it, minConfidence = 1, farM = FAR_M) }
         }
         progress(runs.size, runs.size)
-        if (tsdf.blockCount == 0) return null
-        val learned = RerunMarchingCubes.extractWhole(tsdf, MIN_WEIGHT).mesh
-        return joined(cloud, learned)
+        return tsdf.takeIf { it.blockCount > 0 }
     }
+
+    /** [cloud] with what [learned] holds away from it; `null` when that is nothing. */
+    fun added(cloud: DenseCloud, learned: RerunTsdf): DenseCloud? =
+        joined(cloud, RerunMarchingCubes.extractWhole(learned, MIN_WEIGHT).mesh)
 
     /** [count] photos in at most [MAX_PHOTOS] even runs, in an order where any first few are spread over all. */
     fun runs(count: Int): List<IntRange> {
