@@ -124,7 +124,13 @@ fun rememberKTXEnvironment(
     }
 }
 
-/** Loads a 360° JPEG, PNG or WebP as both the visible sky and scene lighting. */
+/**
+ * Loads a 360° JPEG, PNG or WebP as both the visible sky and scene lighting.
+ *
+ * The image must be a full equirectangular panorama, twice as wide as high (within 5 %). Any other
+ * shape gives `null` and a log line with its size. The main light is estimated from the photo: see
+ * [io.github.sceneview.loaders.EnvironmentLoader.loadEquirectEnvironment].
+ */
 @ExperimentalSceneViewApi
 @Composable
 fun rememberEquirectEnvironment(

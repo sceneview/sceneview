@@ -415,7 +415,17 @@ class EnvironmentLoader(
         createSkybox = createSkybox
     )
 
-    /** Loads an ordinary JPEG, PNG or WebP panorama from an asset, file, content URI or URL. */
+    /**
+     * Loads an ordinary JPEG, PNG or WebP panorama from an asset, file, content URI or URL.
+     *
+     * The image must be a full equirectangular panorama, twice as wide as high (within 5 %): a
+     * partial or cylindrical one gives `null` and a log line, because nothing says which part of
+     * the sphere it covers. Its centre is seen towards -Z.
+     *
+     * [Environment.panoramaLight] is an estimate, not a measure: the direction is the strongest
+     * compact source above the horizon, raised to at least 15°. It is `null` when that source is
+     * wide, overhead or below the horizon, and the default main light is then a soft overhead one.
+     */
     @io.github.sceneview.ExperimentalSceneViewApi
     suspend fun loadEquirectEnvironment(url: String): Environment? = panoramaOrNull {
         val buffer = context.loadFileBuffer(url) ?: return@panoramaOrNull null

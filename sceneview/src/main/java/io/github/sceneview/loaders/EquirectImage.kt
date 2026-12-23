@@ -8,6 +8,7 @@ import io.github.sceneview.math.colorOf
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -22,6 +23,9 @@ import kotlin.math.sqrt
 internal const val PANORAMA_IBL_INTENSITY = 13_500f
 private const val MAX_PANORAMA_LIGHT = 20_000f
 
+/** Tolerated distance from a 2:1 image: 5 %, a rounding or a slight crop nobody sees resampled. */
+private const val MAX_RATIO_ERROR = 0.1f
+
 /**
  * How many times its white a burnt pixel counts when the sources of a photo are compared: a sun
  * burns a few pixels and is worth far more than a wide pale cloud.
@@ -30,6 +34,9 @@ private const val BURNT_WEIGHT = 50.0
 
 /** Burnt area, in steradians (1.3 degrees across), from which a source counts as a real one. */
 private const val SOLID_SOURCE = 4e-4
+
+/** A quarter of the sun's disc, in steradians: anything smaller is a glint or a hot pixel. */
+private const val SPECK = 1.5e-5
 internal val PANORAMA_SKY_SCALE = 1.2f * DefaultCameraNode.DEFAULT_APERTURE *
     DefaultCameraNode.DEFAULT_APERTURE * 100f /
     (DefaultCameraNode.DEFAULT_SHUTTER_SPEED * DefaultCameraNode.DEFAULT_ISO * PANORAMA_IBL_INTENSITY)
@@ -50,8 +57,12 @@ internal fun prepareEquirectImage(
     recycleBitmap: Boolean = false,
     checkCancelled: () -> Unit
 ): EquirectImage {
-    if (bitmap.width.toLong() != bitmap.height.toLong() * 2) {
-        android.util.Log.w("EquirectImage", "Resampling a non-2:1 panorama")
+    // A partial or cylindrical panorama does not say which part of the sphere it covers. Stretched
+    // over all of it, objects would be deformed and the light would come from the wrong height.
+    val ratio = bitmap.width / bitmap.height.toFloat()
+    require(abs(ratio - 2f) <= MAX_RATIO_ERROR) {
+        "A 360° panorama is 2:1 (equirectangular); this image is ${bitmap.width}x${bitmap.height}. " +
+            "Pad or crop it to twice as wide as high."
     }
     val width = min(4096, bitmap.width.coerceAtLeast(2)) / 2 * 2
     val height = width / 2
@@ -149,28 +160,42 @@ private fun packFloat(value: Float, mantissa: Int): Int {
     return ((bits - (112 shl 23)) + (1 shl (shift - 1))) ushr shift
 }
 
+/** The cell of a grid of [cells] that pixel [i] of [size] falls in, and the first pixel of a cell. */
+private fun cellOf(i: Int, size: Int, cells: Int) = (i.toLong() * cells / size).toInt()
+private fun firstOf(cell: Int, size: Int, cells: Int) = ((cell.toLong() * size + cells - 1) / cells).toInt()
+
 private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancelled: () -> Unit): PanoramaLight? {
+    // Sources are grouped on a grid at most 1024 wide, but every pixel counts: a sun or a lamp may
+    // be smaller than a cell, and must not depend on where it falls between two of them.
     val w = min(width, 1024)
     val h = w / 2
-    val colors = IntArray(w * h) { i -> pixels[(i / w * height / h) * width + i % w * width / w] }
-    val levels = FloatArray(colors.size) { luminance(colors[it]) }
+    val peaks = FloatArray(w * h)
     var total = 0.0
     var weightSum = 0.0
-    for (y in 0 until h) {
-        val weight = sin(PI * (y + 0.5) / h)
-        for (x in 0 until w) total += levels[y * w + x] * weight
-        weightSum += weight * w
+    for (y in 0 until height) {
+        checkCancelled()
+        val weight = sin(PI * (y + 0.5) / height)
+        val row = cellOf(y, height, h) * w
+        var sum = 0.0
+        for (x in 0 until width) {
+            val level = luminance(pixels[y * width + x])
+            sum += level
+            val cell = row + cellOf(x, width, w)
+            if (level > peaks[cell]) peaks[cell] = level
+        }
+        total += sum * weight
+        weightSum += weight * width
     }
     val mean = total / weightSum
-    val threshold = maxOf(0.15, mean + 0.12 * (1 - mean), levels.max() * 0.75).toFloat()
-    val seen = BooleanArray(colors.size)
-    val queue = IntArray(colors.size)
+    val threshold = maxOf(0.15, mean + 0.12 * (1 - mean), peaks.max() * 0.75).toFloat()
+    val seen = BooleanArray(peaks.size)
+    val queue = IntArray(peaks.size)
     var bestScore = 0.0
     var light: PanoramaLight? = null
-    val unit = 2 * PI * PI / (w * h)
-    for (start in colors.indices) {
+    val unit = 2 * PI * PI / (width.toDouble() * height)
+    for (start in peaks.indices) {
         if (start % w == 0) checkCancelled()
-        if (seen[start] || levels[start] < threshold) continue
+        if (seen[start] || peaks[start] < threshold) continue
         var count = 1
         var index = 0
         queue[0] = start
@@ -193,22 +218,31 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
             val latitude = PI * (0.5 - (y + 0.5) / h)
             val longitude = 2 * PI * ((x + 0.5) / w - 0.5)
             val weight = cos(latitude) * unit
-            // Red and green at their top, whatever the blue: a low sun is burnt and still yellow.
-            if (min(colors[i] shr 16 and 255, colors[i] shr 8 and 255) >= 250 || levels[i] >= 0.95f) burnt += weight
-            val excess = (levels[i] - mean).coerceAtLeast(0.0) * weight
+            val before = energy
             polar = polar || y < h * 0.04 || y >= h * 0.96
-            area += weight
-            energy += excess
-            dx += sin(longitude) * cos(latitude) * excess
-            dy += sin(latitude) * excess
-            dz -= cos(longitude) * cos(latitude) * excess
-            red += linear[colors[i] shr 16 and 255] * excess
-            green += linear[colors[i] shr 8 and 255] * excess
-            blue += linear[colors[i] and 255] * excess
+            for (py in firstOf(y, height, h) until firstOf(y + 1, height, h)) {
+                for (px in firstOf(x, width, w) until firstOf(x + 1, width, w)) {
+                    val color = pixels[py * width + px]
+                    val level = luminance(color)
+                    if (level < threshold) continue
+                    // Red and green at their top, whatever the blue: a low sun is burnt and still yellow.
+                    if (min(color shr 16 and 255, color shr 8 and 255) >= 250 || level >= 0.95f) burnt += weight
+                    val excess = (level - mean).coerceAtLeast(0.0) * weight
+                    area += weight
+                    energy += excess
+                    red += linear[color shr 16 and 255] * excess
+                    green += linear[color shr 8 and 255] * excess
+                    blue += linear[color and 255] * excess
+                }
+            }
+            val gained = energy - before
+            dx += sin(longitude) * cos(latitude) * gained
+            dy += sin(latitude) * gained
+            dz -= cos(longitude) * cos(latitude) * gained
             fun visit(nx: Int, ny: Int) {
                 if (ny !in 0 until h) return
                 val next = ny * w + (nx + w) % w
-                if (!seen[next] && levels[next] >= threshold) {
+                if (!seen[next] && peaks[next] >= threshold) {
                     seen[next] = true
                     queue[count++] = next
                 }
@@ -220,7 +254,7 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
         }
         val length = sqrt(dx * dx + dy * dy + dz * dz)
         // Straight down is the tripod, or the patch that hides it.
-        if (energy <= 0 || dy < -0.985 * length) continue
+        if (energy <= 0 || area < SPECK || dy < -0.985 * length) continue
         val score = energy + BURNT_WEIGHT * burnt
         if (score <= bestScore) continue
         bestScore = score

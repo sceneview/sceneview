@@ -126,6 +126,103 @@ class PanoramaRenderTest {
         }
     }
 
+    /**
+     * A panorama of marks, seen in the six directions: a red mark right of each view and a green
+     * one above it would change side with a mirrored, turned or upside-down face.
+     */
+    @Test
+    fun panoramaMarksAreNeitherMirroredNorTurnedAndCloseAtTheSeam() {
+        RenderTestCapabilities.assumeGpuReadbackAvailable()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val harness = RenderTestHarness(256, 256)
+        val base = Color.rgb(90, 110, 125)
+        val red = Color.rgb(200, 60, 50)
+        val green = Color.rgb(50, 160, 70)
+        val centres = mapOf(
+            "front" to Color.rgb(190, 170, 60), "right" to Color.rgb(60, 80, 190),
+            "back" to Color.rgb(150, 60, 170), "left" to Color.rgb(60, 170, 180),
+            "up" to Color.rgb(190, 190, 190), "down" to Color.rgb(40, 40, 40),
+        )
+        val image = Bitmap.createBitmap(1024, 512, Bitmap.Config.ARGB_8888)
+        image.eraseColor(base)
+        /** A mark at [longitude] (0 = image centre, 90 = to its right) and [latitude], in degrees. */
+        fun mark(longitude: Int, latitude: Int, color: Int) {
+            val cx = 512 + longitude * 1024 / 360
+            val cy = 256 - latitude * 512 / 180
+            for (y in cy - 14..cy + 14) for (x in cx - 14..cx + 14) image.setPixel((x + 1024) % 1024, y, color)
+        }
+        listOf("front" to 0, "right" to 90, "back" to 180, "left" to -90).forEach { (name, longitude) ->
+            mark(longitude, 0, centres.getValue(name))
+            mark(longitude + 30, 0, red)
+            mark(longitude, 30, green)
+        }
+        for (x in 0 until 1024) for (y in 0 until 40) {
+            image.setPixel(x, y, centres.getValue("up"))
+            image.setPixel(x, 511 - y, centres.getValue("down"))
+        }
+        // Seen from inside, right of the view with -Z at the bottom (up) or at the top (down).
+        mark(90, 60, red)
+        mark(90, -60, red)
+        // eye direction, then the direction at the top of the view
+        val views = mapOf(
+            "front" to (Position(z = -1f) to Position(y = 1f)), "right" to (Position(x = 1f) to Position(y = 1f)),
+            "back" to (Position(z = 1f) to Position(y = 1f)), "left" to (Position(x = -1f) to Position(y = 1f)),
+            "up" to (Position(y = 1f) to Position(z = 1f)), "down" to (Position(y = -1f) to Position(z = -1f)),
+        )
+        lateinit var loader: EnvironmentLoader
+        lateinit var defaultCamera: DefaultCameraNode
+        try {
+            harness.runOnMain {
+                loader = EnvironmentLoader(harness.engine, context)
+                defaultCamera = DefaultCameraNode(harness.engine)
+                defaultCamera.setView(harness.view)
+                harness.view.camera = defaultCamera.camera
+            }
+            val env = checkNotNull(runBlocking { loader.loadEquirectEnvironment(image) })
+            harness.runOnMain { harness.scene.skybox = env.skybox }
+            val seen = views.mapValues { (name, view) ->
+                val (eye, top) = view
+                harness.runOnMain {
+                    defaultCamera.camera.setProjection(90.0, 1.0, 0.1, 100.0, Camera.Fov.VERTICAL)
+                    defaultCamera.camera.lookAt(0.0, 0.0, 0.0, eye.x.toDouble(), eye.y.toDouble(), eye.z.toDouble(),
+                        top.x.toDouble(), top.y.toDouble(), top.z.toDouble())
+                    harness.renderFrames(8)
+                }
+                harness.capturePixels().also { bitmap ->
+                    File(GoldenImageComparator.outputDir(), "panorama-marks-$name.png").outputStream().use {
+                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                    }
+                }
+            }
+            fun assertColor(view: String, what: String, x: Int, y: Int, expected: Int) {
+                val pixel = seen.getValue(view).getPixel(x, y)
+                assertTrue("$view, $what: ${Integer.toHexString(pixel)}, not ${Integer.toHexString(expected)}",
+                    distance(pixel, expected) < 45)
+            }
+            seen.keys.forEach { view ->
+                assertColor(view, "centre", 128, 128, centres.getValue(view))
+                // 30 degrees off the axis in a 90 degree view: 128 * tan(30) = 74 pixels.
+                assertColor(view, "right", 202, 128, red)
+                assertColor(view, "left", 54, 128, base)
+                if (view != "up" && view != "down") {
+                    assertColor(view, "above", 128, 54, green)
+                    assertColor(view, "below", 128, 202, base)
+                }
+            }
+            // The left and right edges of the photo meet in the middle of the view from behind.
+            for (x in 121..135) assertColor("back", "seam at $x", x, 128, centres.getValue("back"))
+            for (x in 100..156) assertColor("back", "seam below at $x", x, 170, base)
+        } finally {
+            image.recycle()
+            harness.runOnMain {
+                harness.scene.skybox = null
+                defaultCamera.destroy()
+                loader.destroy()
+            }
+            harness.destroy()
+        }
+    }
+
     private fun brightness(pixel: Int) = (Color.red(pixel) + Color.green(pixel) + Color.blue(pixel)) / 3
 
     private fun distance(a: Int, b: Int) =

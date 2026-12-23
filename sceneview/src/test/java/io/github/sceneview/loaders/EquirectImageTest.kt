@@ -11,7 +11,7 @@ import org.robolectric.RobolectricTestRunner
 class EquirectImageTest {
     @Test
     fun uniformPanoramaHasNoDirectionalLightAndIsResampled() {
-        val bitmap = Bitmap.createBitmap(65, 40, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(66, 32, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(Color.GRAY)
         val prepared = prepareEquirectImage(bitmap) {}
         assertEquals(32, prepared.sky.size)
@@ -19,6 +19,32 @@ class EquirectImageTest {
         assertNull(prepared.light)
         assertFalse(bitmap.isRecycled)
         assertTrue(prepared.lighting.pixels.getInt(0) != 0)
+    }
+
+    @Test
+    fun aPhotoThatIsNoFullSphereIsRefusedWithItsSize() {
+        val partial = Bitmap.createBitmap(400, 100, Bitmap.Config.ARGB_8888)
+        val error = assertThrows(IllegalArgumentException::class.java) { prepareEquirectImage(partial) {} }
+        assertTrue(error.message, "400x100" in error.message.orEmpty() && "2:1" in error.message.orEmpty())
+        assertFalse(partial.isRecycled)
+    }
+
+    @Test
+    fun aSunSmallerThanAnAnalysisCellIsFoundWhereverItFalls() {
+        val bitmap = Bitmap.createBitmap(4096, 2048, Bitmap.Config.ARGB_8888)
+        for (size in listOf(3, 6)) for (offset in 0..4) {
+            bitmap.eraseColor(Color.GRAY)
+            // 90 degrees to the right, 45 degrees up, moved one pixel at a time.
+            for (y in 0 until size) for (x in 0 until size) {
+                bitmap.setPixel(3072 + offset + x, 512 + offset + y, Color.WHITE)
+            }
+            val light = checkNotNull(prepareEquirectImage(bitmap) {}.light) { "size $size, offset $offset" }
+            assertEquals("size $size, offset $offset", -0.7071f, light.direction.x, 0.01f)
+            assertEquals("size $size, offset $offset", -0.7071f, light.direction.y, 0.01f)
+        }
+        bitmap.eraseColor(Color.GRAY)
+        bitmap.setPixel(3072, 512, Color.WHITE)
+        assertNull("a hot pixel is no sun", prepareEquirectImage(bitmap) {}.light)
     }
 
     @Test

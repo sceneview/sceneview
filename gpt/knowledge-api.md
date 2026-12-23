@@ -5432,12 +5432,15 @@ engine lifecycle.
 ### Ordinary 360° panoramas (Android)
 
 Use a JPEG, PNG or WebP equirectangular image as the sky and image-based lighting.
-The loader resamples to 2:1 and prepares cubemaps off Main, with sky faces up to
-1024 pixels. The image centre faces the default camera (-Z). The sky compensates
+The image must cover the full sphere, twice as wide as high (within 5 %). A partial or
+cylindrical phone panorama returns null and logs its size: pad it to 2:1 first.
+The loader prepares cubemaps off Main, with sky faces up to 1024 pixels. The image centre faces the default camera (-Z). The sky compensates
 for the default camera exposure and PBR Neutral tone mapper, limiting clipped
-highlights to avoid bloom. Lighting uses a smaller prefiltered cubemap. A compact
-bright region provides an estimated directional light; otherwise a weak overhead
-light provides soft grounding shadows.
+highlights to avoid bloom. Lighting uses a smaller prefiltered cubemap. The directional
+light is an estimate, at most 20,000 lux: it comes from the strongest compact source of the
+photo, raised to at least 15° above the horizon. When that source is wide, overhead or below
+the horizon (a lit floor, a window, a table lamp seen from above), a weak overhead light gives
+soft grounding shadows instead. Pass your own `mainLightNode` when you know the real one.
 The GPU prefilter may take 100–200 ms or longer depending on hardware.
 
 ```kotlin
