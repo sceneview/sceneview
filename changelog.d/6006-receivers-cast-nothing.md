@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- `ShadowReceiverPlane`, `groundShadows = true`, `ShadowGround` and `planeShadows`: a table, a bed or a wall no longer lays a dark slab of its own shape on the floor below it. These invisible surfaces receive shadows and now cast none. With a `shadowBulbRadius` above the default, a shadow is a little crisper where the object touches the ground ([#6006](https://github.com/sceneview/sceneview/pull/6006)).

@@ -80,7 +80,9 @@ open class ShadowReceiverPlaneNode(
 
     /**
      * The material instance applied to the shadow mesh. Exposed for advanced tweaking; prefer
-     * the [shadowIntensity] property for the supported parameter.
+     * the [shadowIntensity] property for the supported parameter. To change its culling, use the
+     * two-argument `setCullingMode` and keep `FRONT_AND_BACK` for the shadow pass: this surface
+     * would otherwise cast its own shadow on what is below it.
      */
     val materialInstance = material.defaultInstance.apply {
         setParameter(MATERIAL_SHADOW_INTENSITY, shadowIntensity.coerceIn(0.0f, 1.0f))

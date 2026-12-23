@@ -12,6 +12,7 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.node.LightNode
+import io.github.sceneview.node.Node
 import io.github.sceneview.node.ShadowGroundNode
 import io.github.sceneview.node.SphereNode
 import org.junit.Assert.assertEquals
@@ -29,13 +30,12 @@ class ShadowGroundRenderTest {
 
     @Test
     fun aGroundReceivesTheShadowOfAnObjectButNotOfAnotherGround() {
+        RenderTestCapabilities.assumeGpuReadbackAvailable()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val harness = RenderTestHarness(width = SIZE, height = SIZE)
-        lateinit var materials: MaterialLoader
-        lateinit var light: LightNode
-        lateinit var ball: SphereNode
-        lateinit var floor: ShadowGroundNode
-        lateinit var table: ShadowGroundNode
+        var loader: MaterialLoader? = null
+        val nodes = mutableListOf<Node>()
+        lateinit var grounds: List<ShadowGroundNode>
         var camera = 0
 
         fun capture(): Bitmap {
@@ -44,7 +44,7 @@ class ShadowGroundRenderTest {
         }
         try {
             harness.runOnMain {
-                materials = MaterialLoader(harness.engine, context)
+                val materials = MaterialLoader(harness.engine, context).also { loader = it }
                 // From straight above: 1 m on the floor is 34.6 px, the origin is the center.
                 camera = harness.engine.entityManager.create()
                 harness.view.camera = harness.engine.createCamera(camera).apply {
@@ -53,26 +53,26 @@ class ShadowGroundRenderTest {
                 }
                 harness.scene.skybox = Skybox.Builder().color(0.6f, 0.6f, 0.6f, 1f).build(harness.engine)
                 // 45 degrees towards +X: what stands 1 m high shades 1 m further on.
-                light = LightNode(harness.engine, LightManager.Type.DIRECTIONAL) {
+                nodes += LightNode(harness.engine, LightManager.Type.DIRECTIONAL) {
                     direction(1f, -1f, 0f)
                     intensity(60_000f)
                     castShadows(true)
                 }
-                ball = SphereNode(
+                nodes += SphereNode(
                     harness.engine, radius = 0.2f,
                     materialInstance = materials.createColorInstance(colorOf(1f, 1f, 1f))
                 ).apply { position = Position(1f, 0.4f, 0f) }
-                floor = ShadowGroundNode(harness.engine, materials, Size(4f, 0f, 4f))
-                table = ShadowGroundNode(harness.engine, materials, Size(1f, 0f, 1f)).apply {
+                nodes.forEach { harness.scene.addEntity(it.entity) }
+                val floor = ShadowGroundNode(harness.engine, materials, Size(4f, 0f, 4f))
+                val table = ShadowGroundNode(harness.engine, materials, Size(1f, 0f, 1f)).apply {
                     position = Position(-1f, 1f, 0f)
                 }
-                harness.scene.addEntity(light.entity)
-                harness.scene.addEntity(ball.entity)
+                grounds = listOf(floor, table)
+                nodes += grounds
             }
             val bare = capture()
             harness.runOnMain {
-                harness.scene.addEntity(floor.entity)
-                harness.scene.addEntity(table.entity)
+                grounds.forEach { harness.scene.addEntity(it.entity) }
             }
             val shaded = capture()
 
@@ -87,13 +87,15 @@ class ShadowGroundRenderTest {
             )
         } finally {
             harness.runOnMain {
-                listOf(floor, table, ball, light).forEach {
+                nodes.forEach {
                     harness.scene.remove(it.entity)
                     it.destroy()
                 }
-                materials.destroy()
-                harness.engine.destroyCameraComponent(camera)
-                harness.engine.entityManager.destroy(camera)
+                loader?.destroy()
+                if (camera != 0) {
+                    harness.engine.destroyCameraComponent(camera)
+                    harness.engine.entityManager.destroy(camera)
+                }
             }
             harness.destroy()
         }
