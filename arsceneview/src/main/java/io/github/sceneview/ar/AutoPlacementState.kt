@@ -26,7 +26,7 @@ enum class PlacementPhase {
     /** [AutoPlacementState.NO_SURFACE_TIMEOUT_MS] of scanning without a surface. */
     NO_SURFACE,
 
-    /** The object is anchored and its anchor is tracking. */
+    /** The object is anchored and its anchor is tracking, or has paused for less than a second. */
     PLACED,
 
     /** A surface-constrained gesture is active. */
@@ -691,6 +691,7 @@ class AutoPlacementState {
         input: FrameInput,
         estimatedAvailable: Boolean,
         anchorPaused: Boolean,
+        anchorPending: Boolean = false,
         commit: (PlacementSource) -> PlacementAttempt,
     ): FrameEffect = when {
         dismissed || phase == PlacementPhase.CAMERA_ERROR -> FrameEffect.NONE
@@ -702,7 +703,7 @@ class AutoPlacementState {
             if (!hasCameraFrame) hasCameraFrame = true
             if (phase == PlacementPhase.TRACKING_LOST) phase = phaseBeforeLoss
             when {
-                hasPlacement -> followAnchor(input, anchorPaused)
+                hasPlacement -> followAnchor(input, anchorPaused, anchorPending)
                 !placementRequested -> idle()
                 else -> tryPlacement(input, estimatedAvailable, commit)
             }
@@ -727,7 +728,7 @@ class AutoPlacementState {
     }
 
     /** An object stands: mirror its anchor's tracking, never create a second one. */
-    private fun followAnchor(input: FrameInput, anchorPaused: Boolean): FrameEffect {
+    private fun followAnchor(input: FrameInput, anchorPaused: Boolean, anchorPending: Boolean): FrameEffect {
         val since = recoveringSince ?: input.nowMillis
         val timedOut = input.nowMillis - since >= RECOVERY_TIMEOUT_MS
         val activePhase = if (isAdjusting) PlacementPhase.ADJUSTING else PlacementPhase.PLACED
@@ -741,6 +742,8 @@ class AutoPlacementState {
                 recoveringSince = since
                 if (timedOut) phase = PlacementPhase.RECOVERY_FAILED
             }
+            // The scene is about to replace this anchor: "point back at your object" would be wrong.
+            anchorPending -> phase = activePhase
             // Give an unresolved world anchor one pause interval before normal recovery.
             anchorPaused && isEstimated && !isSettled && !timedOut -> {
                 recoveringSince = since

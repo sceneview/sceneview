@@ -110,6 +110,23 @@ class AutoPlacementFallbackTest {
     }
 
     @Test
+    fun `the user is not sent back to an object whose anchor is being replaced`() {
+        state.requestPlacement()
+        frame(0L, surface = true)
+        fun paused(now: Long, pending: Boolean) = state.onFrame(
+            FrameInput(now, tracking = true, surfaceAvailable = false, anchorTracking = false),
+            estimatedAvailable = false, anchorPaused = true, anchorPending = pending,
+        ) { PlacementAttempt.UNAVAILABLE }
+        paused(100L, pending = true)
+        assertEquals(PlacementPhase.PLACED, state.phase)
+        paused(1_200L, pending = false)
+        assertEquals(PlacementPhase.RECOVERING, state.phase)
+        frame(1_300L, anchor = TrackingState.TRACKING)
+        assertEquals(PlacementPhase.PLACED, state.phase)
+        assertEquals(1, state.placementsCreated)
+    }
+
+    @Test
     fun `a paused estimate gets one timeout of grace before normal recovery`() {
         state.requestPlacement()
         frame(0L)
