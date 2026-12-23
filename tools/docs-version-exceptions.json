@@ -2084,5 +2084,61 @@
     "version": "4.83.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "the floor. `state.showsContactShadow` draws a soft shadow beyond the edge (on by default since 4.83.0)."
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 16,
+    "version": "4.82.1",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "## What SceneView 4.82.1 ships"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 29,
+    "version": "1.77.3",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "| `com.google.android.filament:filament-android` | `libfilament-jni.so` | 1.77.3 |"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 30,
+    "version": "1.77.3",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "| `com.google.android.filament:gltfio-android` | `libgltfio-jni.so` | 1.77.3 |"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 31,
+    "version": "1.77.3",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "| `com.google.android.filament:filament-utils-android` | `libfilament-utils-jni.so` | 1.77.3 |"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 32,
+    "version": "1.57.0",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "| `com.google.ar:core` | `libarcore_sdk_c.so` | 1.57.0 |"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 33,
+    "version": "1.57.0",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "| `com.google.ar:core` | `libarcore_sdk_jni.so` | 1.57.0 |"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 34,
+    "version": "1.0.1",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "| `androidx.graphics:graphics-path` | `libandroidx.graphics.path.so` | 1.0.1 (inspected artifact) |"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 43,
+    "version": "1.77.3",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "The three [Filament 1.77.3 release AARs](https://github.com/google/filament/releases/tag/v1.77.3)"
   }
 ]
