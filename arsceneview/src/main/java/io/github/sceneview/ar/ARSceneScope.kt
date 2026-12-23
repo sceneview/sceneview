@@ -59,7 +59,6 @@ import io.github.sceneview.ar.node.StreetscapeGeometryNode as StreetscapeGeometr
 import io.github.sceneview.ar.node.TerrainAnchorNode as TerrainAnchorNodeImpl
 import io.github.sceneview.ar.node.TrackableNode as TrackableNodeImpl
 import io.github.sceneview.math.Direction
-import io.github.sceneview.math.Size
 import io.github.sceneview.math.Position
 
 /**
