@@ -22,7 +22,8 @@ internal fun interface PhotoDepth {
  * white wall or a plant's leaves, which the photos show. A network's depth ([PhotoDepth]) has no
  * scale of its own, so each photo's is fitted on the surfels seen from where it was taken; a photo
  * they do not agree with is left out. The fitted photos are fused together, and only what lies
- * away from every measured surfel is added: the measured scan is never moved nor covered.
+ * away from every measured surfel is added, unless other photos of that place see past it: the
+ * measured scan is never moved nor covered.
  *
  * What is added is an estimate. It goes in the model, never in a measurement: plans, dimensions and
  * "Will it fit" go on reading the scan's own surfels.
@@ -50,6 +51,12 @@ internal object LearnedFill {
 
     /** Two cells whose depths differ by more than this share are two surfaces, with none between. */
     private const val EDGE = 0.06f
+
+    /** A photo's depth within this share of a point's is that point's. */
+    private const val SAME = 0.08f
+
+    /** A point is left out when the photos that see past it are more than this times those that see it. */
+    private const val RATIO = 0.5f
     private const val MAX_BYTES = 24L * 1024 * 1024
     private const val MIN_WEIGHT = 0.5f
     private const val NEAR_M = 0.15f
@@ -81,24 +88,58 @@ internal object LearnedFill {
         depth: PhotoDepth,
         goOn: () -> Boolean = { true },
         progress: (read: Int, of: Int) -> Unit = { _, _ -> },
-    ): RerunTsdf? {
+    ): Learned? {
         if (cloud.normals == null || cloud.count == 0) return null
         val runs = runs(photos.photos.size)
         val tsdf = RerunTsdf(maxBytes = MAX_BYTES)
+        val views = ArrayList<View>()
         for ((read, run) in runs.withIndex()) {
             progress(read, runs.size)
             if (!goOn()) break
             val photo = sharpest(run.asSequence().mapNotNull { photos.photos[it].load() }) ?: continue
             val inverse = depth.inverseDepth(photo) ?: continue
-            frame(cloud, photos.lens, photo, inverse)?.let { tsdf.integrate(it, minConfidence = 1, farM = FAR_M) }
+            val frame = frame(cloud, photos.lens, photo, inverse) ?: continue
+            tsdf.integrate(frame, minConfidence = 1, farM = FAR_M)
+            views += View(frame.pose, frame.depthMm)
         }
         progress(runs.size, runs.size)
-        return tsdf.takeIf { it.blockCount > 0 }
+        return if (tsdf.blockCount > 0) Learned(tsdf, views, photos.lens) else null
+    }
+
+    /** The photos' depths, fused, and each as it was fitted. */
+    class Learned internal constructor(internal val tsdf: RerunTsdf, internal val views: List<View>, internal val lens: ReplayLens)
+
+    /** One photo's depth, millimetres, `0` where it has none: 72 KB. */
+    internal class View(pose: DebugPose, val depthMm: ShortArray) {
+        val eye = pose
+        val toCamera = DebugPose(0f, 0f, 0f, -pose.qx, -pose.qy, -pose.qz, pose.qw)
     }
 
     /** [cloud] with what [learned] holds away from it; `null` when that is nothing. */
-    fun added(cloud: DenseCloud, learned: RerunTsdf): DenseCloud? =
-        joined(cloud, RerunMarchingCubes.extractWhole(learned, MIN_WEIGHT).mesh)
+    fun added(cloud: DenseCloud, learned: Learned): DenseCloud? =
+        joined(cloud, RerunMarchingCubes.extractWhole(learned.tsdf, MIN_WEIGHT).mesh, learned)
+
+    /**
+     * Whether too many photos see past ([x], [y], [z]) for something to be there ([RATIO]). The fusion only looks
+     * near each photo's surface, so a scrap one photo puts in the air — at the edge of a table, on
+     * a depth a little off — stays in it, however many others look through that place.
+     */
+    private fun seenThrough(learned: Learned, x: Float, y: Float, z: Float): Boolean {
+        var past = 0
+        var there = 0
+        for (view in learned.views) {
+            val p = view.toCamera.rotate(x - view.eye.x, y - view.eye.y, z - view.eye.z)
+            val away = -p.z
+            if (away < NEAR_M || away > FAR_M) continue
+            val u = ((p.x / away / learned.lens.halfWidthPerDepth + 1f) * GRID_W / 2).toInt()
+            val v = ((1f - p.y / away / learned.lens.halfHeightPerDepth) * GRID_H / 2).toInt()
+            if (u !in 0 until GRID_W || v !in 0 until GRID_H) continue
+            val seen = view.depthMm[v * GRID_W + u] / MM_PER_M
+            if (seen == 0f) continue
+            if (seen > away * (1 + SAME)) past++ else if (seen > away * (1 - SAME)) there++
+        }
+        return past > there * RATIO
+    }
 
     /** [count] photos in at most [MAX_PHOTOS] even runs, in an order where any first few are spread over all. */
     fun runs(count: Int): List<IntRange> {
@@ -203,7 +244,7 @@ internal object LearnedFill {
     }
 
     /** [cloud] and the vertices of [learned] farther than [GAP_M] or so from all its surfels. */
-    private fun joined(cloud: DenseCloud, learned: RerunMesh): DenseCloud? {
+    private fun joined(cloud: DenseCloud, learned: RerunMesh, by: Learned): DenseCloud? {
         val near = LongIntMap()
         for (i in 0 until cloud.count) {
             near.put(key(cell(cloud.positions[i * 3]), cell(cloud.positions[i * 3 + 1]), cell(cloud.positions[i * 3 + 2])), 1)
@@ -212,7 +253,8 @@ internal object LearnedFill {
         var added = 0
         for (v in 0 until learned.vertexCount) {
             val p = learned.positions
-            if (!touches(near, cell(p[v * 3]), cell(p[v * 3 + 1]), cell(p[v * 3 + 2]))) keep[added++] = v
+            if (touches(near, cell(p[v * 3]), cell(p[v * 3 + 1]), cell(p[v * 3 + 2]))) continue
+            if (!seenThrough(by, p[v * 3], p[v * 3 + 1], p[v * 3 + 2])) keep[added++] = v
         }
         if (added < MIN_ADDED) return null
         val n = cloud.count

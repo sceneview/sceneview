@@ -44,6 +44,28 @@ class LearnedFillTest {
     }
 
     @Test
+    fun `what one photo puts in the air and the others see past is not added`() {
+        val holed = whole.without(::missing)
+        // The photos see a little more of the room than its depth frames do: that is no scrap.
+        val truth = checkNotNull(LearnedFill.complete(whole, scan(), relative()))
+        val honest = relative()
+        var n = 0
+        // One photo in five sees something half way to a patch of the room.
+        val lying = PhotoDepth { photo ->
+            val inverse = checkNotNull(honest.inverseDepth(photo))
+            if (n++ % 5 == 0) {
+                for (y in 60 until 110) for (x in 40 until 80) inverse[y * LearnedFill.GRID_W + x] *= 2f
+            }
+            inverse
+        }
+        val filled = checkNotNull(LearnedFill.complete(holed, scan(), lying))
+        val added = holed.count until filled.count
+        val inTheAir = added.count { i -> !near(truth, filled, i, 0.12f) }
+        assertTrue("$inTheAir of ${added.count()} in the air", inTheAir < added.count() * 0.1)
+        assertTrue("the hole still comes back", added.count { missing(filled, it) } > 200)
+    }
+
+    @Test
     fun `photos that do not agree with the scan add nothing`() {
         val noise = PhotoDepth { FloatArray(LearnedFill.GRID_W * LearnedFill.GRID_H) { i -> 1f + sin(i * 12.9898f) } }
         assertNull(LearnedFill.complete(whole.without(::missing), scan(), noise))
@@ -124,10 +146,10 @@ class LearnedFillTest {
     private fun missing(x: Float, y: Float, z: Float) =
         abs(z - WALL_Z) < 0.15f && abs(x - MIDDLE_X) < 0.6f && y in RerunSyntheticRoom.MIN.y + 1f..RerunSyntheticRoom.MIN.y + 2f
 
-    private fun near(measured: DenseCloud, filled: DenseCloud, i: Int): Boolean = (0 until measured.count).any { m ->
-        abs(measured.positions[m * 3] - filled.positions[i * 3]) < 0.05f &&
-            abs(measured.positions[m * 3 + 1] - filled.positions[i * 3 + 1]) < 0.05f &&
-            abs(measured.positions[m * 3 + 2] - filled.positions[i * 3 + 2]) < 0.05f
+    private fun near(measured: DenseCloud, filled: DenseCloud, i: Int, within: Float = 0.05f): Boolean = (0 until measured.count).any { m ->
+        abs(measured.positions[m * 3] - filled.positions[i * 3]) < within &&
+            abs(measured.positions[m * 3 + 1] - filled.positions[i * 3 + 1]) < within &&
+            abs(measured.positions[m * 3 + 2] - filled.positions[i * 3 + 2]) < within
     }
 
     private fun DenseCloud.without(hidden: (Float, Float, Float) -> Boolean): DenseCloud {
