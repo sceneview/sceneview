@@ -31,8 +31,8 @@ import org.junit.runner.RunWith
  * Soldier's first animated frame re-sorted, its ModelNode's cached root handle pointed at one of
  * its own meshes, and the model rendered as nothing.
  *
- * Every case stages that order — animated model B created while static model A is alive, a child
- * node added to B last, then A destroyed — and asserts two things after the commit: the node's cached handle equals a fresh
+ * Every case stages that order — animated model B created while static model A is alive, two child
+ * nodes added to B last, then A destroyed — and asserts two things after the commit: the node's cached handle equals a fresh
  * `getInstance(entity)`, and a position written through the node lands on B's root entity.
  * Each case also asserts that the commit really moved B's root, so none can pass vacuously.
  */
@@ -74,7 +74,9 @@ class AnimatorCommitReindexTest {
         // A child node created last, so it is the tail entity: the destroy's first swap-remove
         // moves it into one of A's freed slots, ahead of B's root. Without it, whether a child of
         // the root lands ahead of it depends on gltfio's entity order and the test is flaky.
-        animated.addChildNode(Node(engine))
+        // Two of them: with one, the destroy frees exactly the slots that bring B's root down to
+        // the slot the commit gives it anyway, and the check below could not see it move.
+        repeat(2) { animated.addChildNode(Node(engine)) }
         engine.sortTransformsIfUnsorted() // the reparent above, as the frame loop would
         animated.transformInstance // populate the cache, as a composed node does on attach
         val tm = engine.transformManager
