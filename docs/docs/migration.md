@@ -109,13 +109,12 @@ While `AutoPlacementNode` content is still loading its model, the shadow, the ri
 
 ### Directional shadows show again ([#5996](https://github.com/sceneview/sceneview/pull/5996))
 
-**Change in rendering.** Your code still compiles. Since 4.66.0, a `DIRECTIONAL` light cast almost
-no visible shadow on a hardware GPU. It does again, the default main light included, on every
-surface that receives shadows and on the models themselves.
+**Change in rendering.** Your code still compiles. Since the move to Filament 1.77, a
+`DIRECTIONAL` light cast almost no visible shadow on a hardware GPU. It does again, the default main
+light included, on every surface that receives shadows and on the models themselves.
 
 If your app made up for the missing shadow, with a stronger light or a shadow drawn by hand, remove
-that first. To make the shadow softer, or to keep the look of 4.66.0 to 4.82.x, set the size of the
-light:
+that first. To make the shadow softer, or to keep the previous look, set the size of the light:
 
 ```kotlin
 import androidx.compose.runtime.Composable
@@ -128,7 +127,7 @@ fun SoftShadowScene() {
     val engine = rememberEngine()
     SceneView(
         engine = engine,
-        // 0.05 by default, 0.15 for a softbox, 1f for the look of 4.66.0 to 4.82.x
+        // 0.05 by default, 0.15 for a softbox, 1f for the previous look
         mainLightNode = rememberMainLightNode(engine) {
             updateShadowOptions { shadowBulbRadius = 0.15f }
         },
