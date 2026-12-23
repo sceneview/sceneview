@@ -180,8 +180,8 @@ internal class PlaneDepthOcclusion(private val engine: Engine) {
     }
 }
 
-/** The oldest automatic depth image the marks still trust: three frames of a 30 fps camera. */
-internal const val MAX_PLANE_DEPTH_LAG_NS = 100_000_000L
+/** The oldest automatic depth image the marks still trust: one frame of a 30 fps camera, and a bit. */
+internal const val MAX_PLANE_DEPTH_LAG_NS = 50_000_000L
 
 /** Returns null for a gap, false for a duplicate and true for new pixels to upload. */
 internal inline fun <T : Any> DepthOcclusionFilter.updatePlaneDepth(

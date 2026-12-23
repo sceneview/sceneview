@@ -4,9 +4,13 @@ import com.google.ar.core.Plane
 import com.google.ar.core.Pose
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.dot
+import dev.romainguy.kotlin.math.length
 import io.github.sceneview.ar.arcore.position
+import io.github.sceneview.ar.arcore.xDirection
 import io.github.sceneview.ar.arcore.yDirection
+import io.github.sceneview.ar.arcore.zDirection
 import kotlin.math.abs
+import kotlin.math.hypot
 
 /**
  * One reading of an ARCore plane, or the version of it that is drawn: where it lies and its
@@ -18,26 +22,70 @@ import kotlin.math.abs
 internal class PlaneSurface(val type: Plane.Type, val pose: Pose, val outline: FloatArray) {
     val center: Float3 = pose.position
     val normal: Float3 = pose.yDirection
+    private val axisX: Float3 = pose.xDirection
+    private val axisZ: Float3 = pose.zDirection
 
     /** Square metres. */
     val area: Float = polygonArea(outline)
 
-    fun worldPoint(index: Int): Float3 {
-        val point = pose.transformPoint(floatArrayOf(outline[index * 2], 0f, outline[index * 2 + 1]))
-        return Float3(point[0], point[1], point[2])
+    val pointCount = outline.size / 2
+
+    /** The outline in the room, `[x0, y0, z0, ...]`: each decision reads it several times. */
+    private val points = FloatArray(pointCount * 3).also { out ->
+        for (i in 0 until pointCount) {
+            val x = outline[i * 2]
+            val z = outline[i * 2 + 1]
+            out[i * 3] = center.x + axisX.x * x + axisZ.x * z
+            out[i * 3 + 1] = center.y + axisX.y * x + axisZ.y * z
+            out[i * 3 + 2] = center.z + axisX.z * x + axisZ.z * z
+        }
     }
 
-    val pointCount: Int get() = outline.size / 2
+    /** The outline fits in this distance of [center]. */
+    private val radius: Float = (0 until pointCount)
+        .maxOfOrNull { hypot(outline[it * 2], outline[it * 2 + 1]) } ?: 0f
+
+    /** Outline point [index] in the room. */
+    fun worldPoint(index: Int) = Float3(points[index * 3], points[index * 3 + 1], points[index * 3 + 2])
 
     /** Signed distance of [point] above this surface. */
     fun heightOf(point: Float3): Float = dot(point - center, normal)
 
-    /** [point] dropped on this surface, in the frame of [origin]: `[x, z]`. */
-    fun project(point: Float3, origin: Pose, out: FloatArray, at: Int) {
-        val onSurface = point - normal * heightOf(point)
-        val local = origin.inverse().transformPoint(floatArrayOf(onSurface.x, onSurface.y, onSurface.z))
-        out[at] = local[0]
-        out[at + 1] = local[2]
+    /** Same kind of surface, same direction, and nowhere further than [limit] from this one. */
+    fun isLevelWith(other: PlaneSurface, limit: Float): Boolean {
+        if (type != other.type || dot(normal, other.normal) < PlaneSurfaceMerger.MIN_NORMAL_DOT) return false
+        val offset = dot(center, normal)
+        for (i in 0 until other.pointCount) {
+            val height = other.points[i * 3] * normal.x + other.points[i * 3 + 1] * normal.y +
+                other.points[i * 3 + 2] * normal.z - offset
+            if (abs(height) > limit) return false
+        }
+        return true
+    }
+
+    /** Whether [other] covers common ground once dropped on this surface. */
+    fun overlaps(other: PlaneSurface): Boolean =
+        length(other.center - center) < radius + other.radius &&
+            convexOverlap(outline, other.outlineFrom(this, center))
+
+    /** This surface moved onto [reference]: same place in the room, at its height and tilt. */
+    fun laidOn(reference: PlaneSurface): PlaneSurface {
+        val origin = center - reference.normal * reference.heightOf(center)
+        val pose = Pose(floatArrayOf(origin.x, origin.y, origin.z), reference.pose.rotationQuaternion)
+        return PlaneSurface(type, pose, outlineFrom(reference, origin))
+    }
+
+    /** The outline dropped on [reference], along its axes, measured from [origin]. */
+    private fun outlineFrom(reference: PlaneSurface, origin: Float3): FloatArray {
+        val out = FloatArray(outline.size)
+        for (i in 0 until pointCount) {
+            val x = points[i * 3] - origin.x
+            val y = points[i * 3 + 1] - origin.y
+            val z = points[i * 3 + 2] - origin.z
+            out[i * 2] = x * reference.axisX.x + y * reference.axisX.y + z * reference.axisX.z
+            out[i * 2 + 1] = x * reference.axisZ.x + y * reference.axisZ.y + z * reference.axisZ.z
+        }
+        return out
     }
 
     companion object {
@@ -61,9 +109,10 @@ internal class PlaneSurface(val type: Plane.Type, val pose: Pose, val outline: F
  * and because they lie at different heights the camera sees two shifted fields: dots in pairs, at
  * two spacings, floating over each other.
  *
- * Planes of the same type that overlap and lie within [MERGE_HEIGHT_M] of each other are one
- * surface. The largest is its reference; the others are laid flat on it. The pattern is anchored
- * to the world, so their marks then fall exactly on the reference's.
+ * Planes of the same type that overlap and lie within [MERGE_HEIGHT_M] of each other, directly or
+ * through another plane, are one surface. The largest is its reference; the others are laid flat
+ * on it. The pattern is anchored to the world, so their marks then fall exactly on the
+ * reference's.
  *
  * Rendering only: hit tests, anchors and `onPlanesChanged` keep ARCore's own planes.
  */
@@ -72,29 +121,40 @@ internal class PlaneSurfaceMerger<K : Any> {
 
     /** The surface to draw for each plane of [planes]; an unmerged plane keeps its own. */
     fun merge(planes: Map<K, PlaneSurface>): Map<K, PlaneSurface> {
-        val previous = references
-        val current = HashMap<K, K>(planes.size)
-        val result = LinkedHashMap<K, PlaneSurface>(planes.size)
-        // The sitting reference is only replaced by a clearly larger plane: two planes growing
-        // side by side must not swap heights at every update.
-        val ranked = planes.entries.sortedByDescending { (key, surface) ->
-            if (previous[key] == key) surface.area * REFERENCE_ADVANTAGE else surface.area
-        }
-        for ((key, surface) in ranked) {
-            val reference = result.keys.firstNotNullOfOrNull { other ->
-                current.getValue(other).takeIf { root ->
-                    val limit = if (previous[key] == root) KEEP_HEIGHT_M else MERGE_HEIGHT_M
-                    val rootSurface = planes.getValue(root)
-                    areLevel(rootSurface, surface, limit) &&
-                        overlap(rootSurface, planes.getValue(other), surface)
-                }
+        // Largest first: the smaller of two planes is the one measured against the other.
+        val ranked = planes.entries.sortedByDescending { it.value.area }
+        val group = IntArray(ranked.size) { it }
+        for (i in ranked.indices) for (j in i + 1 until ranked.size) {
+            if (group[i] == group[j]) continue
+            val (key, surface) = ranked[i]
+            val (otherKey, other) = ranked[j]
+            val together = references[key].let { it != null && it == references[otherKey] }
+            val limit = if (together) KEEP_HEIGHT_M else MERGE_HEIGHT_M
+            if (surface.isLevelWith(other, limit) && surface.overlaps(other)) {
+                val joined = group[j]
+                for (k in group.indices) if (group[k] == joined) group[k] = group[i]
             }
-            current[key] = reference ?: key
-            result[key] = if (reference == null) surface else laidOn(planes.getValue(reference), surface)
         }
-        // Only a plane that others follow has a seat to defend.
-        val followed = current.entries.filter { it.key != it.value }.mapTo(HashSet()) { it.value }
-        references = current.filterValues { it in followed }
+        val current = HashMap<K, K>()
+        val result = LinkedHashMap<K, PlaneSurface>(planes.size)
+        for (members in ranked.indices.groupBy { group[it] }.values) {
+            if (members.size == 1) {
+                result[ranked[members[0]].key] = ranked[members[0]].value
+                continue
+            }
+            // The sitting reference is only replaced by a clearly larger plane: two planes
+            // growing side by side must not swap heights at every update.
+            val root = ranked[members.maxBy { index ->
+                val (key, surface) = ranked[index]
+                if (references[key] == key) surface.area * REFERENCE_ADVANTAGE else surface.area
+            }]
+            for (index in members) {
+                val (key, surface) = ranked[index]
+                current[key] = root.key
+                result[key] = if (key == root.key) surface else surface.laidOn(root.value)
+            }
+        }
+        references = current
         return result
     }
 
@@ -103,40 +163,16 @@ internal class PlaneSurfaceMerger<K : Any> {
     }
 
     internal companion object {
-        /** Two readings of one floor are a few centimetres apart; a step or a tray is more. */
+        /** Two readings of one floor are a few centimetres apart; a step is more. */
         const val MERGE_HEIGHT_M = 0.06f
 
-        /** A plane already merged stays so a little further, so it does not flicker at the limit. */
+        /** Planes already merged may drift a little further, so they do not flicker at the limit. */
         const val KEEP_HEIGHT_M = 0.08f
 
         const val REFERENCE_ADVANTAGE = 1.5f
         const val MIN_NORMAL_DOT = 0.985f // 10°
     }
 }
-
-/** Same kind of surface, same direction, and nowhere further than [limit] from [reference]. */
-private fun areLevel(reference: PlaneSurface, surface: PlaneSurface, limit: Float): Boolean =
-    reference.type == surface.type &&
-        dot(reference.normal, surface.normal) >= PlaneSurfaceMerger.MIN_NORMAL_DOT &&
-        (0 until surface.pointCount).all { abs(reference.heightOf(surface.worldPoint(it))) <= limit }
-
-/** [surface] moved onto [reference]: same place in the room, at the reference's height and tilt. */
-private fun laidOn(reference: PlaneSurface, surface: PlaneSurface): PlaneSurface {
-    val center = surface.center - reference.normal * reference.heightOf(surface.center)
-    val pose = Pose(floatArrayOf(center.x, center.y, center.z), reference.pose.rotationQuaternion)
-    return PlaneSurface(surface.type, pose, surface.outlineOn(reference, pose))
-}
-
-private fun PlaneSurface.outlineOn(reference: PlaneSurface, origin: Pose) =
-    FloatArray(outline.size).also { out ->
-        for (i in 0 until pointCount) reference.project(worldPoint(i), origin, out, i * 2)
-    }
-
-/** Whether two outlines cover common ground once dropped on [reference]. */
-private fun overlap(reference: PlaneSurface, first: PlaneSurface, second: PlaneSurface): Boolean =
-    convexOverlap(
-        first.outlineOn(reference, reference.pose), second.outlineOn(reference, reference.pose),
-    )
 
 /** Separating-axis test on two convex outlines `[x0, z0, x1, z1, ...]`; touching is not enough. */
 internal fun convexOverlap(first: FloatArray, second: FloatArray): Boolean {

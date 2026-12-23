@@ -97,6 +97,28 @@ class PlaneSurfaceMergerTest {
         drawn.values.forEach { surface -> surface.heights().forEach { assertEquals(0f, it, 1e-4f) } }
     }
 
+    @Test fun `the plane that joins two others may be the smallest`() {
+        val drawn = merger.merge(
+            mapOf(
+                "a" to plane(0f, 0f, 0f, 2f, 2f),
+                "c" to plane(2.4f, 0.05f, 0f, 1.6f, 1.6f), // over the bridge, clear of a
+                "bridge" to plane(1.3f, 0.03f, 0f, 1.2f, 1.2f),
+            ),
+        )
+        drawn.values.forEach { surface -> surface.heights().forEach { assertEquals(0f, it, 1e-4f) } }
+    }
+
+    @Test fun `two planes trading ranks do not move the marks`() {
+        fun height(bridge: Float) = merger.merge(
+            mapOf(
+                "a" to plane(0f, 0f, 0f, 2f, 2f),
+                "c" to plane(2.4f, 0.05f, 0f, 1.6f, 1.6f),
+                "bridge" to plane(1.3f, 0.03f, 0f, bridge, bridge),
+            ),
+        ).getValue("c").center.y
+        for (bridge in listOf(1.5f, 1.7f, 1.5f, 1.7f)) assertEquals(0f, height(bridge), 1e-4f)
+    }
+
     @Test fun `the reference does not change with every centimetre of growth`() {
         fun height(first: Float, second: Float) = merger.merge(
             mapOf("first" to plane(0f, 0f, 0f, first, 1f), "second" to plane(0f, 0.04f, 0f, second, 1f)),
