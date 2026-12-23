@@ -61,14 +61,14 @@ fun PlaceChair() {
 
 ### Contact shadows
 
-With the default `groundShadows = true`, `AutoPlacementScene` adds one invisible
-`ShadowReceiverPlane` per tracked plane after placement. Each receiver catches the
-chair's cast shadow during adjustment, even as the discovery marks fade and return.
+`AutoPlacementScene` draws a soft contact shadow under the chair by default. It follows the
+chair beyond a detected floor's edge if you also set `allowsOffPolygonFloorDrag = true`.
+Only enable that extension for floors. A low table can look like the floor until ARCore sees
+the room's floor.
 
-For a soft shadow under the chair, set `showsContactShadow = true` next to
-`allowsScaling = false` above. This optional shadow follows the chair beyond a detected
-floor's edge if you also set `allowsOffPolygonFloorDrag = true`. Only enable that
-extension for floors. A low table can look like the floor until ARCore sees the room's floor.
+Pass `groundShadows = true` to add the shadow cast by the room's estimated light. The scene
+then keeps one invisible `ShadowReceiverPlane` per tracked plane after placement. That shadow
+stops where the detected floor stops.
 
 !!! info "Custom ARSceneView shadows"
     In a plain `ARSceneView`, declare one `ShadowReceiverPlane(plane = plane)` per tracked plane. The marks can stay visible because they receive no shadows. Shadows need a shadow-casting directional light, which `ARSceneView` drives with ARCore's `ENVIRONMENTAL_HDR` light estimation by default.

@@ -138,8 +138,8 @@ expires after two seconds or fails five times.
 Detected surfaces limit drags to polygons within 3 m. Set `state.allowsOffPolygonFloorDrag = true`
 only for a known floor to slide past the edge up to 5 m away. A low table may look like
 the floor. Estimated floors allow dragging up to 5 m even with this flag off.
-Set `state.showsContactShadow = true` for a soft shadow under the model beyond the edge.
-`groundShadows = true` already supplies light-driven receivers after placement and during adjustment.
+A soft contact shadow is drawn under the model by default, also beyond the edge.
+`groundShadows = true` adds light-driven receivers after placement and during adjustment.
 In a custom `ARSceneView`, add one `ShadowReceiverPlane` per tracked plane. The marks receive no shadows.
 
 Set `surface = PlacementSurface.WALL` for wall placement. For a host toolbar or bottom sheet,

@@ -143,6 +143,9 @@ internal class ScanCoverageState {
         private set
     private val allRound = ScanAllRound()
 
+    /** False while what the phone films is not measured: facing it then does not fill the turn (#4963). */
+    var measuring = true
+
     private var heading: Float? = null
     private var hatch = ScanMapHatch.Empty
     private var hatchMinor: List<Offset> = emptyList()
@@ -214,7 +217,7 @@ internal class ScanCoverageState {
         if (coach.facingWall != facingWall) facingWall = coach.facingWall
         // The turn counts what a capture faced: a replay scrubbed back and forth turns nothing.
         if (record != null) {
-            val turned = allRound.update(frame.time, frame.camera)
+            val turned = allRound.update(frame.time, frame.camera.takeIf { measuring })
             if (turned != turnShare) turnShare = turned
         }
         // [pose] is the phone now: the trace's while it records, the live one while paused (#4718).

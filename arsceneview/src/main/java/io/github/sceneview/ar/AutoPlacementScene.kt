@@ -3,6 +3,7 @@ package io.github.sceneview.ar
 import android.os.SystemClock
 import android.view.MotionEvent
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -650,7 +651,7 @@ fun AutoPlacementScene(
     engine: Engine = rememberEngine(),
     modelLoader: ModelLoader = rememberModelLoader(engine),
     materialLoader: MaterialLoader = rememberMaterialLoader(engine),
-    groundShadows: Boolean = true,
+    groundShadows: Boolean = false,
     coaching: Boolean = true,
     coachingContentPadding: PaddingValues = PaddingValues(0.dp),
     playbackDataset: File? = null,
@@ -803,9 +804,9 @@ fun AutoPlacementScene(
                     val tracked = session.getAllTrackables(Plane::class.java)
                         .filter { it.trackingState == TrackingState.TRACKING && it.subsumedBy == null }
                     if (tracked != planes) planes = tracked
-                    val cameraY = if (tracking) frame.camera.pose.ty() else null
-                    state.onFloor(trackedFloorY(tracked), cameraY)
-                    state.onCamera(cameraY)
+                    val camera = if (tracking) frame.camera.pose.position else null
+                    state.onFloor(trackedFloorY(tracked), camera?.y)
+                    state.onCamera(camera)
                     val searching = ready && tracking && state.wantsSurface
                     val candidate = if (searching) {
                         findAutoPlacementSurface(frame, tracked, viewport.width, viewport.height, surface)
@@ -901,7 +902,7 @@ fun AutoPlacementScene(
     engine: Engine = rememberEngine(),
     modelLoader: ModelLoader = rememberModelLoader(engine),
     materialLoader: MaterialLoader = rememberMaterialLoader(engine),
-    groundShadows: Boolean = true,
+    groundShadows: Boolean = false,
     coaching: Boolean = true,
     coachingContentPadding: PaddingValues = PaddingValues(0.dp),
     playbackDataset: File? = null,
@@ -949,7 +950,7 @@ fun AutoPlacementScene(
     engine: Engine = rememberEngine(),
     modelLoader: ModelLoader = rememberModelLoader(engine),
     materialLoader: MaterialLoader = rememberMaterialLoader(engine),
-    groundShadows: Boolean = true,
+    groundShadows: Boolean = false,
     coaching: Boolean = true,
     coachingContentPadding: PaddingValues = PaddingValues(0.dp),
     playbackDataset: File? = null,
@@ -997,7 +998,7 @@ fun AutoPlacementScene(
     engine: Engine = rememberEngine(),
     modelLoader: ModelLoader = rememberModelLoader(engine),
     materialLoader: MaterialLoader = rememberMaterialLoader(engine),
-    groundShadows: Boolean = true,
+    groundShadows: Boolean = false,
     coaching: Boolean = true,
     playbackDataset: File? = null,
     onARCoreAvailability: ((availability: ARCoreAvailability?) -> Unit)? = null,
@@ -1043,7 +1044,7 @@ fun AutoPlacementScene(
     engine: Engine = rememberEngine(),
     modelLoader: ModelLoader = rememberModelLoader(engine),
     materialLoader: MaterialLoader = rememberMaterialLoader(engine),
-    groundShadows: Boolean = true,
+    groundShadows: Boolean = false,
     playbackDataset: File? = null,
     onARCoreAvailability: ((availability: ARCoreAvailability?) -> Unit)? = null,
     onTrackingFailureChanged: ((TrackingFailureReason?) -> Unit)? = null,
@@ -1095,8 +1096,11 @@ fun AutoPlacementScene(
  * - **Selection** draws a thin white ring on the surface around the object's footprint while
  *   it is being adjusted; opt out with [AutoPlacementState.showsSelectionRing].
  *   [AutoPlacementNode]'s free-form content draws no ring — it has no bounds to encircle.
- * - **Shadows**: `groundShadows` catches the light-driven shadow. A bounds-based pool is
- *   available as an opt-in with [AutoPlacementState.showsContactShadow].
+ * - **Shadow**: a soft contact shadow grounds the object on the surface; opt out with
+ *   [AutoPlacementState.showsContactShadow]. `groundShadows = true` adds the light-driven shadow,
+ *   which the edges of the detected surfaces cut.
+ * - **Walking into it** hides the object until the phone has left it
+ *   ([AutoPlacementState.hidesWhenInside]).
  */
 @Composable
 fun ARSceneScope.AutoPlacementModel(
@@ -1204,10 +1208,17 @@ private fun ARSceneScope.PlacedModelContent(
         }
         // The model's own bounds, already rotated and grounded — the ring hugs the object.
         val corners = remember(model) { model.groundedCorners() }
+        PlacementProbe(engine, state, frame = parentNode, corners = corners)
+        val presence = animatePlacementPresence(state)
         val groundContacts = this@PlacedModelContent.groundContacts
         // Opaque glTF materials cannot fade, so the model grows into place and shrinks away
         // on tracking loss instead. Scaling about the pivot keeps the contact point fixed.
-        Node(scale = Scale(PlacementEntrance.scaleFraction(entrance.value))) {
+        Node(
+            scale = Scale(
+                PlacementEntrance.scaleFraction(entrance.value) * PlacementEntrance.scaleFraction(presence.value)
+            ),
+            isVisible = presence.value > 0f,
+        ) {
             NodeLifecycle(model, null)
             PlacementFootprint(state, corners, placement.isWall, groundContacts) {
                 model.parent?.takeIf { !model.isDestroyed }
@@ -1393,7 +1404,7 @@ internal object SelectionRing {
  * [AutoPlacementState.moveBy], [AutoPlacementState.rotateBy] and [AutoPlacementState.scaleTo]
  * expose the same validated transforms to accessibility controls. Apply the content callback's
  * opacity to transparent materials: it fades from zero on placement and out on tracking loss
- * over 300 ms. The content also grows into place from 55 % (the same entrance as
+ * over 300 ms (it is 1 while the content is still loading, and hidden). The content also grows into place from 55 % (the same entrance as
  * [AutoPlacementModel]), scaled about the contact pivot so it never leaves the surface.
  */
 @Composable
@@ -1408,10 +1419,12 @@ fun ARSceneScope.AutoPlacementNode(
 /**
  * [AutoPlacementNode] for content of a known [size], in metres: width along X, height along Y,
  * depth along Z, the bottom at y = 0 and centred on X and Z (for a wall, the back at z = 0).
- * As with [AutoPlacementModel], SceneView draws the optional contact shadow
+ * As with [AutoPlacementModel], SceneView draws the contact shadow
  * ([AutoPlacementState.showsContactShadow]) and the manipulation
- * ring ([AutoPlacementState.showsSelectionRing], shown when [AutoPlacementState.guide] says so).
- * Draw neither yourself.
+ * ring ([AutoPlacementState.showsSelectionRing], shown when [AutoPlacementState.guide] says so),
+ * and hides the object while the phone is inside it ([AutoPlacementState.hidesWhenInside]).
+ * Draw neither yourself. [content] may still be loading its model: shadow and dimensions wait
+ * until it draws something.
  */
 @Composable
 fun ARSceneScope.AutoPlacementNode(
@@ -1432,23 +1445,31 @@ private fun ARSceneScope.PlacedNodeContent(
     onScaleChanged: (Int, Boolean, Boolean) -> Unit,
     content: @Composable io.github.sceneview.NodeScope.(opacity: Float) -> Unit,
 ) {
-    val opacity = remember(placement) { Animatable(0f) }
-    val visible = state.phase == PlacementPhase.PLACED || state.phase == PlacementPhase.ADJUSTING
-    LaunchedEffect(visible) { opacity.animateTo(if (visible) 1f else 0f, tween(PlacementEntrance.EXIT_MS)) }
+    val opacity = rememberPlacementProgress(
+        placement, state, tween(PlacementEntrance.EXIT_MS), tween(PlacementEntrance.EXIT_MS),
+    )
+    val presence = animatePlacementPresence(state)
     val entrance = rememberPlacementEntrance(placement, state)
     AutomaticPlacementPivot(placement, state, onInvalidMove, onScaleChanged,
         visibleDuringFade = opacity.value > 0f || entrance.value > 0f) {
         val rotation = if (placement.isWall) Rotation(x = -90f) else Rotation()
+        val corners = remember(size, placement.isWall) { size?.let { sizedContentCorners(it, rotation) } }
+        val pivot = parentNode
         Node(
             rotation = rotation,
             scale = Scale(PlacementEntrance.scaleFraction(entrance.value)),
+            // Opaque content ignores the opacity it is given.
+            isVisible = presence.value > 0f && !state.isContentPending,
         ) {
-            content(opacity.value)
+            content(placedContentOpacity(state.phase, state.isContentPending, opacity.value) * presence.value)
+            PlacementProbe(engine, state, frame = pivot, corners = corners, content = parentNode)
         }
-        if (size != null) {
-            val corners = remember(size, placement.isWall) { sizedContentCorners(size, rotation) }
+        if (corners != null && !state.isContentPending) {
             val groundContacts = this@PlacedNodeContent.groundContacts
-            Node(scale = Scale(PlacementEntrance.scaleFraction(entrance.value))) {
+            Node(
+                scale = Scale(PlacementEntrance.scaleFraction(entrance.value)),
+                isVisible = presence.value > 0f,
+            ) {
                 val surface = parentNode
                 PlacementFootprint(state, corners, placement.isWall, groundContacts) { surface }
             }
@@ -1708,17 +1729,38 @@ private fun ARSceneScope.AutomaticPlacementPivot(
 private fun rememberPlacementEntrance(
     placement: AutoPlacementResult,
     state: AutoPlacementState,
+): Animatable<Float, *> = rememberPlacementProgress(
+    placement, state,
+    enter = tween(PlacementEntrance.DURATION_MS, easing = LinearEasing),
+    exit = tween(PlacementEntrance.EXIT_MS, easing = LinearEasing),
+)
+
+/**
+ * The opacity content receives. Content may compose its model only above 0, so it gets `1` while
+ * the model loads and until its entrance starts: the pivot is hidden then, nothing shows early.
+ * A single 0 in between would unload the model it has just loaded.
+ */
+internal fun placedContentOpacity(phase: PlacementPhase, pending: Boolean, opacity: Float): Float {
+    val shown = phase == PlacementPhase.PLACED || phase == PlacementPhase.ADJUSTING
+    return if (pending || (shown && opacity == 0f)) 1f else opacity
+}
+
+/** `0..1` with the object's visibility. Content that starts drawing late plays its entrance then. */
+@Composable
+private fun rememberPlacementProgress(
+    placement: AutoPlacementResult,
+    state: AutoPlacementState,
+    enter: AnimationSpec<Float>,
+    exit: AnimationSpec<Float>,
 ): Animatable<Float, *> {
     val progress = remember(placement) { Animatable(0f) }
     val visible = state.phase == PlacementPhase.PLACED || state.phase == PlacementPhase.ADJUSTING
-    LaunchedEffect(progress, visible) {
-        progress.animateTo(
-            targetValue = if (visible) 1f else 0f,
-            animationSpec = tween(
-                if (visible) PlacementEntrance.DURATION_MS else PlacementEntrance.EXIT_MS,
-                easing = LinearEasing,
-            ),
-        )
+    val pending = state.isContentPending
+    LaunchedEffect(progress, visible, pending) {
+        // Held at 0 while there is nothing to show, so a model that loads late never flashes at
+        // full size before its entrance.
+        if (pending) progress.snapTo(0f)
+        else progress.animateTo(if (visible) 1f else 0f, if (visible) enter else exit)
     }
     return progress
 }
