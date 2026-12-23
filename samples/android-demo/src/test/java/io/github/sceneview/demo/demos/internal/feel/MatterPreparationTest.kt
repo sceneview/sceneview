@@ -48,4 +48,22 @@ class MatterPreparationTest {
             FeelMaterial.Marble, FeelMaterial.Leather), warmed)
         assertNull(preparation.next(FeelMaterial.Gel, revealed = true))
     }
+
+    @Test
+    fun theOrbitWaitsForTheShadersButNeverForever() {
+        val hold = MatterShaderHold()
+        // A drag's trail can keep the stage moving past the orbit's own delay: still held.
+        assertTrue("held before the first shader", hold.holds(0L, orbitAt = 4_000L))
+        assertTrue(hold.holds(4_000L, orbitAt = 4_000L))
+        // The held orbit's start moves with every frame; the count does not.
+        val last = 4_000L + MatterShaderHold.LIMIT_MILLIS - 1L
+        assertTrue(hold.holds(last, orbitAt = last))
+        assertFalse(hold.holds(last + 1L, orbitAt = last + 1L))
+
+        // A touch starts the count over.
+        assertTrue(hold.holds(11_000L, orbitAt = null))
+        assertTrue(hold.holds(15_000L, orbitAt = 15_000L))
+        hold.end()
+        assertFalse(hold.holds(15_016L, orbitAt = 15_000L))
+    }
 }
