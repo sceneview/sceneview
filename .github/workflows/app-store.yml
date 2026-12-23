@@ -164,7 +164,10 @@ jobs:
           echo -n "$BUILD_CERTIFICATE_BASE64" | base64 --decode -o $CERTIFICATE_PATH
           echo -n "$BUILD_PROVISION_PROFILE_BASE64" | base64 --decode -o $PROFILE_PATH
 
-          if ! openssl pkcs12 -in "$CERTIFICATE_PATH" -passin "pass:$P12_PASSWORD" -nokeys -noout 2>/dev/null; then
+          # /usr/bin/openssl, not the first one in PATH: the xcode-27 image puts
+          # OpenSSL 4 there, which cannot read this P12's RC2-40 encryption and
+          # fails as if the password were wrong. `security import` reads it.
+          if ! /usr/bin/openssl pkcs12 -in "$CERTIFICATE_PATH" -passin "pass:$P12_PASSWORD" -nokeys -noout 2>/dev/null; then
             echo "::error::P12 password verification failed."
             exit 1
           fi
@@ -393,11 +396,11 @@ jobs:
           echo -n "$INSTALLER_CERT_BASE64" | base64 --decode -o $INSTALLER_CERT_PATH
           echo -n "$BUILD_PROVISION_PROFILE_BASE64" | base64 --decode -o $PROFILE_PATH
 
-          if ! openssl pkcs12 -in "$APP_CERT_PATH" -passin "pass:$APP_CERT_PASSWORD" -nokeys -noout 2>/dev/null; then
+          if ! /usr/bin/openssl pkcs12 -in "$APP_CERT_PATH" -passin "pass:$APP_CERT_PASSWORD" -nokeys -noout 2>/dev/null; then
             echo "::error::Apple Distribution P12 password verification failed."
             exit 1
           fi
-          if ! openssl pkcs12 -in "$INSTALLER_CERT_PATH" -passin "pass:$INSTALLER_CERT_PASSWORD" -nokeys -noout 2>/dev/null; then
+          if ! /usr/bin/openssl pkcs12 -in "$INSTALLER_CERT_PATH" -passin "pass:$INSTALLER_CERT_PASSWORD" -nokeys -noout 2>/dev/null; then
             echo "::error::Mac Installer P12 password verification failed."
             exit 1
           fi
