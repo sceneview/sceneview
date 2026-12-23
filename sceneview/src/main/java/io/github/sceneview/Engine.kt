@@ -333,7 +333,6 @@ fun AssetLoader.safeDestroyModel(model: Model) {
     runCatching { model.releaseSourceData() }
     val parents = runCatching { engine.transformParentsOf(model) }.getOrDefault(emptySet())
     runCatching { destroyAsset(model) }
-    runCatching { engine.destroyDeadTransforms(parents) }
     // gltfio removes mesh, light and transform components natively. Invalidate here so
     // direct callers and ModelLoader's deferred releases follow the same path (#5805).
     runCatching {
