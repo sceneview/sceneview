@@ -313,9 +313,12 @@ open class ContactShadowNode private constructor(
      * contact shadow. The floor quad must be centered on the model's bounds in its parent's
      * frame. [modelLoader] lets the capture wait for its model resources. [scaleFactor] is the
      * observable uniform scale above that frame (such as an AR pinch).
-     * Run on the main thread in a composition-owned coroutine, keyed by the model and this node.
-     * Cancelling restores the procedural shadow. Unsupported or empty captures keep that shadow.
-     * A model whose file holds an animation, a skin or a morph target keeps the procedural shadow.
+     * Set [footprint] first: it is the shadow shown until the capture is ready, and the shape the
+     * capture blends from.
+     * Run on the main thread in a composition-owned coroutine (it needs a frame clock), keyed by
+     * the model and this node. It keeps following [scaleFactor] and does not return until it is
+     * cancelled. Cancelling restores the procedural shadow. Unsupported or empty captures keep
+     * that shadow, and so does a model whose file holds an animation, a skin or a morph target.
      */
     @MainThread
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
@@ -329,10 +332,21 @@ open class ContactShadowNode private constructor(
             while (true) {
                 if (generation != footprintGeneration || isDestroyed || !engine.isValid ||
                     model.isDestroyed || model.isModelDestroyed) return
-                if (model.animationCount > 0 || model.skinCount > 0) return
+                if (model.animationCount > 0 || model.skinCount > 0) {
+                    ContactShadowCapture.unavailable("the model is animated or skinned")
+                    return
+                }
                 if (model.parent != null && model.isVisible && modelLoader.textureProgress(model.model) >= 1f) break
                 delay(100)
             }
+            fun isCurrent() = generation == footprintGeneration && !isDestroyed && engine.isValid &&
+                !model.isDestroyed && !model.isModelDestroyed
+            // The object grows into place first: nobody looks at its feet yet, and any work here
+            // would show in that animation.
+            delay(ENTRANCE_MS)
+            if (!isCurrent()) return
+            val decoder = mapMaterial
+                ?: materialLoader.createMaterial(ContactShadowCapture.MATERIAL).also { mapMaterial = it }
             val captured = coroutineScope {
                 val wake = launch {
                     while (isActive) {
@@ -341,7 +355,8 @@ open class ContactShadowNode private constructor(
                     }
                 }
                 try {
-                    ContactShadowCapture.capture(model, materialLoader)
+                    ContactShadowCapture.compileShaders(model, decoder)
+                    if (isCurrent()) ContactShadowCapture.capture(model, materialLoader, decoder) else null
                 } finally {
                     wake.cancel()
                 }
@@ -350,8 +365,6 @@ open class ContactShadowNode private constructor(
             // Many models leave out the faces nobody sees: seen from below, a sofa may show its feet
             // alone. Little surface found, so keep some of the procedural pool under the rest.
             val poolFloor = if (captured.coverage < 0.2f) 0.35f else 0f
-            fun isCurrent() = generation == footprintGeneration && !isDestroyed && engine.isValid &&
-                !model.isDestroyed && !model.isModelDestroyed
             var first = true
             snapshotFlow { ContactShadowHeightMap.quantizedScale(scaleFactor()) }.takeWhile { isCurrent() }.collect { scale ->
                 val mask = withContext(Dispatchers.Default) { captured.mask(scale) } ?: return@collect
@@ -446,6 +459,9 @@ open class ContactShadowNode private constructor(
     }
 
     companion object {
+        /** Longer than the entrance of a placed object (260 ms). */
+        private const val ENTRANCE_MS = 400L
+
         /** Asset location of the compiled contact-shadow material. */
         const val MATERIAL_FILE_LOCATION = "materials/contact_shadow.filamat"
 

@@ -38,19 +38,52 @@ internal object ContactShadowCapture {
     private const val SIZE = ContactShadowHeightMap.CAPTURE_SIZE
 
     /**
-     * The first capture may wait for the backend to compile the model's shaders, several seconds
-     * on a cold cache. The rounded rectangle is on screen meanwhile, and leaving the scene
-     * cancels the wait: this only bounds a readback that never comes.
+     * The first capture may still wait for the backend to compile the model's shaders, several
+     * seconds on a cold cache where [compileShaders] cannot do it in parallel. The rounded
+     * rectangle is on screen meanwhile, and leaving the scene cancels the wait: this only bounds
+     * an answer that never comes.
      */
-    private const val READBACK_TIMEOUT_MS = 20_000L
+    private const val BACKEND_TIMEOUT_MS = 20_000L
 
     /** The rounded rectangle stays: say why, so a missing footprint can be explained from a log. */
-    private fun unavailable(reason: String): Nothing? {
+    fun unavailable(reason: String): Nothing? {
         Log.d("ContactShadowNode", "No model footprint: $reason")
         return null
     }
 
-    suspend fun capture(model: ModelNode, loader: MaterialLoader): ContactShadowHeightMap? {
+    /**
+     * Has the driver compile, beside the frames, the shaders [capture] is about to draw with. The
+     * capture lights nothing, and no visible frame uses that variant: compiled on first use, it
+     * would hold the camera feed for as long as it takes. A driver without parallel compilation
+     * answers at once.
+     */
+    suspend fun compileShaders(model: ModelNode, decoder: Material) {
+        val engine = model.engine
+        val renderables = engine.renderableManager
+        val materials = model.modelInstance.renderableEntities.flatMap { entity ->
+            val instance = renderables.getInstance(entity)
+            if (instance == 0) return@flatMap emptyList()
+            (0 until renderables.getPrimitiveCount(instance)).mapNotNull {
+                renderables.getMaterialInstanceAt(instance, it).materialOrNull
+            }
+        }.distinctBy { it.nativeObject }
+        withTimeoutOrNull(BACKEND_TIMEOUT_MS) {
+            suspendCancellableCoroutine { continuation ->
+                materials.forEach { it.compile(Material.CompilerPriorityQueue.LOW, UNLIT, null, null) }
+                // Same queue, last in: it answers once the others are compiled too.
+                decoder.compile(Material.CompilerPriorityQueue.LOW, UNLIT, Handler(Looper.getMainLooper())) {
+                    if (continuation.isActive) continuation.resume(Unit)
+                }
+                engine.flush()
+            }
+        }
+    }
+
+    /** No light, no shadow, no fog, no skinning: the only variant the capture draws. */
+    private const val UNLIT = 0
+
+    /** [decoder] is [MATERIAL], owned by the caller. */
+    suspend fun capture(model: ModelNode, loader: MaterialLoader, decoder: Material): ContactShadowHeightMap? {
         val engine = model.engine
         if (!engine.isValid || model.isDestroyed || model.isModelDestroyed ||
             engine.activeFeatureLevel == Engine.FeatureLevel.FEATURE_LEVEL_0 ||
@@ -175,8 +208,7 @@ internal object ContactShadowCapture {
                 setProjection(Camera.Projection.ORTHO, -1.0, 1.0, -1.0, 1.0, 0.1, 2.0)
                 lookAt(0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
             }
-            val decodeMaterial = ownFront(loader.createMaterial(MATERIAL), loader::destroyMaterial)
-            val decodeInstance = ownFront(loader.createInstance(decodeMaterial), loader::destroyMaterialInstance).apply {
+            val decodeInstance = ownFront(loader.createInstance(decoder), loader::destroyMaterialInstance).apply {
                 setParameter("decodeDepth", true)
                 setParameter("map", heightTexture, TextureSampler(TextureSampler.MagFilter.NEAREST))
             }
@@ -193,7 +225,7 @@ internal object ContactShadowCapture {
             }
             releaseFront()
             val pixels = ByteBuffer.allocateDirect(SIZE * SIZE * 4)
-            val success = withTimeoutOrNull(READBACK_TIMEOUT_MS) {
+            val success = withTimeoutOrNull(BACKEND_TIMEOUT_MS) {
                 suspendCancellableCoroutine { continuation ->
                     renderer.readPixels(readTarget, 0, 0, SIZE, SIZE, Texture.PixelBufferDescriptor(
                         pixels, Texture.Format.RGBA, Texture.Type.UBYTE, 1, 0, 0, 0,

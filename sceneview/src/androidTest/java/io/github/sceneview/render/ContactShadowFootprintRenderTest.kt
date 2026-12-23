@@ -60,7 +60,11 @@ class ContactShadowFootprintRenderTest {
                 parent!!.addChildNode(model!!)
                 harness.scene.addEntities(model!!.modelInstance.renderableEntities.toIntArray())
             }
-            val capture = async(Dispatchers.Main) { ContactShadowCapture.capture(model!!, materials!!) }
+            val capture = async(Dispatchers.Main) {
+                val decoder = materials!!.createMaterial(ContactShadowCapture.MATERIAL)
+                ContactShadowCapture.compileShaders(model!!, decoder)
+                ContactShadowCapture.capture(model!!, materials!!, decoder)
+            }
             // In a scene the next frames collect the readback. Here nothing else draws: ask for it
             // until the capture answers, leaving the main thread free to receive it in between.
             while (!capture.isCompleted) {
