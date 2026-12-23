@@ -476,7 +476,10 @@ class AutoPlacementState {
     /** The placed content draws nothing yet: its model is still loading. */
     internal var isContentPending: Boolean by mutableStateOf(false)
 
-    /** `true` while the phone is inside the placed object, whatever [hidesWhenInside] says. */
+    /**
+     * `true` while the phone is inside the placed object, whatever [hidesWhenInside] says. Always
+     * `false` for an object a person fits in, and for content without a `size`.
+     */
     var isCameraInside: Boolean by mutableStateOf(false)
         internal set
 

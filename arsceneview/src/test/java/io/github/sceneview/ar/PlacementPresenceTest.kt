@@ -10,6 +10,17 @@ import org.junit.Test
 
 /** Walking into the placed object hides it, looking at it closely does not (#5272). */
 class PlacementPresenceTest {
+    @Test fun `content that loads only above 0 is never told 0 between loading and its entrance`() {
+        val placed = PlacementPhase.PLACED
+        assertEquals("loading", 1f, placedContentOpacity(placed, pending = true, opacity = 0f), 0f)
+        assertEquals("just loaded", 1f, placedContentOpacity(placed, pending = false, opacity = 0f), 0f)
+        assertEquals("entering", 0.2f, placedContentOpacity(placed, pending = false, opacity = 0.2f), 0f)
+        assertEquals(
+            "tracking lost", 0f,
+            placedContentOpacity(PlacementPhase.SCANNING, pending = false, opacity = 0f), 0f,
+        )
+    }
+
     private val washer = PlacementBounds(sizedContentCorners(Size(0.6f, 0.85f, 0.6f), Rotation()))
     private val mug = PlacementBounds(sizedContentCorners(Size(0.08f, 0.1f, 0.08f), Rotation()))
 

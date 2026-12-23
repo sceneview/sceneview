@@ -1404,7 +1404,7 @@ internal object SelectionRing {
  * [AutoPlacementState.moveBy], [AutoPlacementState.rotateBy] and [AutoPlacementState.scaleTo]
  * expose the same validated transforms to accessibility controls. Apply the content callback's
  * opacity to transparent materials: it fades from zero on placement and out on tracking loss
- * over 300 ms. The content also grows into place from 55 % (the same entrance as
+ * over 300 ms (it is 1 while the content is still loading, and hidden). The content also grows into place from 55 % (the same entrance as
  * [AutoPlacementModel]), scaled about the contact pivot so it never leaves the surface.
  */
 @Composable
@@ -1461,8 +1461,7 @@ private fun ARSceneScope.PlacedNodeContent(
             // Opaque content ignores the opacity it is given.
             isVisible = presence.value > 0f && !state.isContentPending,
         ) {
-            // Content may compose its model only above 0: while it loads, it is hidden, not faded.
-            content(if (state.isContentPending) 1f else opacity.value * presence.value)
+            content(placedContentOpacity(state.phase, state.isContentPending, opacity.value) * presence.value)
             PlacementProbe(engine, state, frame = pivot, corners = corners, content = parentNode)
         }
         if (corners != null && !state.isContentPending) {
@@ -1735,6 +1734,16 @@ private fun rememberPlacementEntrance(
     enter = tween(PlacementEntrance.DURATION_MS, easing = LinearEasing),
     exit = tween(PlacementEntrance.EXIT_MS, easing = LinearEasing),
 )
+
+/**
+ * The opacity content receives. Content may compose its model only above 0, so it gets `1` while
+ * the model loads and until its entrance starts: the pivot is hidden then, nothing shows early.
+ * A single 0 in between would unload the model it has just loaded.
+ */
+internal fun placedContentOpacity(phase: PlacementPhase, pending: Boolean, opacity: Float): Float {
+    val shown = phase == PlacementPhase.PLACED || phase == PlacementPhase.ADJUSTING
+    return if (pending || (shown && opacity == 0f)) 1f else opacity
+}
 
 /** `0..1` with the object's visibility. Content that starts drawing late plays its entrance then. */
 @Composable
