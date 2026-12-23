@@ -976,6 +976,23 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         NodeLifecycle(node, content)
     }
 
+    /** Invisible horizontal ground at [position] that receives directional-light shadows. */
+    @Composable
+    fun ShadowReceiverPlane(
+        size: Size = Size(10f, 0f, 10f),
+        position: Position = Position(0f),
+        shadowIntensity: Float = 0.6f
+    ) {
+        val node = remember(engine, materialLoader, size.x, size.z) {
+            io.github.sceneview.node.ShadowReceiverPlaneNode(engine, materialLoader, size)
+        }
+        SideEffect {
+            node.position = position
+            node.shadowIntensity = shadowIntensity
+        }
+        NodeLifecycle(node, null)
+    }
+
     // ── ContactShadow ─────────────────────────────────────────────────────────────────────────────
 
     /**

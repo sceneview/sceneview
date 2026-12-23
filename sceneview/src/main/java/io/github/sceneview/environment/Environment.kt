@@ -48,6 +48,12 @@ data class Environment(
      */
     val sphericalHarmonics: List<Float>? = null
 ) {
+    /** Dominant light from an LDR panorama, or null when no concentrated source was found. */
+    var panoramaLight: PanoramaLight? = null
+        internal set
+
+    internal var isPanorama = false
+
     /**
      * The cubemaps [indirectLight] and [skybox] sample, when this environment was handed them.
      *

@@ -685,8 +685,8 @@ fun SceneView(
     renderer: Renderer = rememberRenderer(engine),
     scene: Scene = rememberScene(engine),
     environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque),
-    mainLightNode: LightNode? = rememberMainLightNode(engine),
-    fillLightNode: LightNode? = rememberFillLightNode(engine),  // directional: no effect beside mainLightNode, see LightNode
+    mainLightNode: LightNode? = rememberEnvironmentMainLight(engine, environment),  // automatic for LDR panoramas
+    fillLightNode: LightNode? = if (environment.isPanorama) null else rememberFillLightNode(engine),  // automatic for LDR panoramas
     cameraNode: CameraNode = rememberCameraNode(engine),
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
     cameraManipulator: CameraGestureDetector.CameraManipulator? = remember { createDefaultCameraManipulator(eyePosition = cameraNode.worldPosition) },  // starts at cameraNode's position, read once, never rebuilt
@@ -5762,6 +5762,40 @@ owned engine and EGL context, released with the existing backend-idle teardown o
 Resources can be shared between scenes using the default engine, but their owning helpers must
 outlive all consumers. This lifetime change applies to Android; other platforms keep their own
 engine lifecycle.
+
+### Ordinary 360° panoramas (Android)
+
+Use a JPEG, PNG or WebP equirectangular image as the sky and image-based lighting.
+The loader resamples to 2:1, caps width at 2048 pixels, and decodes off Main.
+The sky is compensated for the default daylight camera exposure and PBR Neutral
+tone mapper. Lighting uses a separate prefiltered cubemap. A concentrated bright
+region provides an estimated directional light; uniform overcast images use IBL only.
+The GPU prefilter may take 100–200 ms or longer depending on hardware.
+
+```kotlin
+import io.github.sceneview.environment.rememberEquirectEnvironment
+
+// Inside a composable:
+val engine = rememberEngine()
+val loader = rememberEnvironmentLoader(engine)
+val fallback = rememberEnvironment(loader)
+val panorama = rememberEquirectEnvironment(loader, "environments/panorama.jpg")
+SceneView(engine = engine, environmentLoader = loader, environment = panorama ?: fallback) {
+    ShadowReceiverPlane() // Horizontal ground at y = 0, receives shadows only.
+    // Place your model at ground height here.
+}
+```
+
+The same helper accepts HTTPS, file and content URIs. It returns null during the
+initial load or on initial failure. For imperative code use the suspend
+`EnvironmentLoader.loadEquirectEnvironment(url)` or
+`createEquirectEnvironment(bitmap)` / `createEquirectEnvironment(buffer: ByteBuffer)`.
+Read `environment.panoramaLight` for the estimated ray direction, linear RGB and
+lux, or null when no dominant source was detected. SceneView automatically uses
+this estimate for its default main light and omits the default fill light for panoramas.
+Keep the default camera exposure for the matching sky appearance.
+`ShadowReceiverPlane(size = Size(10f, 0f, 10f), position = Position(0f), shadowIntensity = 0.6f)`
+can also be used with ordinary HDR environments. Models must cast shadows.
 
 **Ownership on key change:** the keyed async loaders destroy the **previously produced** object automatically. `rememberHDREnvironment` and `rememberKTXEnvironment` retain that previous environment while its replacement loads, then publish the complete skybox + indirect-light pair together and destroy the replaced resources; rapid changes cancel or discard superseded results, so the latest request wins without a black frame. They return `null` only during the first load (or if that initial load fails); a failed replacement keeps the current environment. `rememberModelInstance` still returns `null` for a new path while it loads. Never keep a reference to a swapped-out `ModelInstance`/`Environment`; re-read the helper's return value instead. For objects you manage yourself, use the imperative loaders (`loadModelInstanceAsync`, `createHDREnvironment`) and call `destroyModel`/`destroyEnvironment` when done. `destroyModel` is safe at any point of a load, including while the textures are still decoding: it cancels that model's pending texture load first, so no app-side `resourceLoader.asyncCancelLoad()` is needed.
 

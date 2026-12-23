@@ -123,3 +123,16 @@ fun rememberKTXEnvironment(
         }
     }
 }
+
+/** Loads a 360° JPEG, PNG or WebP as both the visible sky and scene lighting. */
+@Composable
+fun rememberEquirectEnvironment(
+    environmentLoader: EnvironmentLoader,
+    url: String
+): Environment? = rememberRetainedResource(
+    owner = environmentLoader,
+    url,
+    release = environmentLoader::destroyEnvironment
+) {
+    environmentLoader.loadEquirectEnvironment(url)
+}

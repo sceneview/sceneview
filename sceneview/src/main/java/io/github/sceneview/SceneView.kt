@@ -461,13 +461,13 @@ fun SceneView(
      * Always add a direct light source since it is required for shadowing.
      * We highly recommend adding an [IndirectLight] as well.
      */
-    mainLightNode: LightNode? = rememberMainLightNode(engine),
+    mainLightNode: LightNode? = rememberEnvironmentMainLight(engine, environment),
     /**
      * Optional secondary "fill" directional light that softens the shadows produced by
      * [mainLightNode]. Default mirrors iOS RealityKit's two-light setup (main + fill at 30%).
      * Pass `null` for a single-light scene.
      */
-    fillLightNode: LightNode? = rememberFillLightNode(engine),
+    fillLightNode: LightNode? = if (environment.isPanorama) null else rememberFillLightNode(engine),
     /**
      * Represents a virtual camera, which determines the perspective through which the scene is
      * viewed.
@@ -1967,6 +1967,17 @@ fun rememberMainLightNode(
     }
 }
 
+@Composable
+private fun rememberEnvironmentMainLight(engine: Engine, environment: Environment): LightNode? {
+    if (!environment.isPanorama) return rememberMainLightNode(engine)
+    val light = environment.panoramaLight ?: return null
+    return rememberMainLightNode(engine) {
+        lightDirection = light.direction
+        color = light.color
+        intensity = light.intensity
+    }
+}
+
 /**
  * Creates and remembers a secondary "fill" [LightNode] that softens shadows produced by the
  * main directional light.
@@ -2558,8 +2569,8 @@ fun SceneView(
     renderer: Renderer = rememberRenderer(engine),
     scene: Scene = rememberScene(engine),
     environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque),
-    mainLightNode: LightNode? = rememberMainLightNode(engine),
-    fillLightNode: LightNode? = rememberFillLightNode(engine),
+    mainLightNode: LightNode? = rememberEnvironmentMainLight(engine, environment),
+    fillLightNode: LightNode? = if (environment.isPanorama) null else rememberFillLightNode(engine),
     cameraNode: CameraNode = rememberCameraNode(engine),
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
     cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(
@@ -2644,8 +2655,8 @@ fun SceneView(
     renderer: Renderer = rememberRenderer(engine),
     scene: Scene = rememberScene(engine),
     environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque),
-    mainLightNode: LightNode? = rememberMainLightNode(engine),
-    fillLightNode: LightNode? = rememberFillLightNode(engine),
+    mainLightNode: LightNode? = rememberEnvironmentMainLight(engine, environment),
+    fillLightNode: LightNode? = if (environment.isPanorama) null else rememberFillLightNode(engine),
     cameraNode: CameraNode = rememberCameraNode(engine),
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
     cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(
@@ -2726,8 +2737,8 @@ fun Scene(
     renderer: Renderer = rememberRenderer(engine),
     scene: Scene = rememberScene(engine),
     environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque),
-    mainLightNode: LightNode? = rememberMainLightNode(engine),
-    fillLightNode: LightNode? = rememberFillLightNode(engine),
+    mainLightNode: LightNode? = rememberEnvironmentMainLight(engine, environment),
+    fillLightNode: LightNode? = if (environment.isPanorama) null else rememberFillLightNode(engine),
     cameraNode: CameraNode = rememberCameraNode(engine),
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
     cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(
