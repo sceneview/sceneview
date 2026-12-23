@@ -18,7 +18,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -77,6 +77,11 @@ import java.util.concurrent.TimeUnit
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class RerunPlanShareTest {
 
+    /**
+     * The v2 rule resumes a share on the main thread, as the app does. The first one resumed it on
+     * the thread that wrote the file: a tap could land once the sheet was open but before the share
+     * was over, be let go, and leave the test waiting for a sheet that never came.
+     */
     @get:Rule
     val composeRule = createComposeRule()
 
@@ -338,6 +343,7 @@ class RerunPlanShareTest {
         composeRule.waitForIdle()
         assertNull("a second share sheet", started.peekNextStartedActivity())
         assertEquals("writes", 1, held.writes)
+        assertEquals("the thread that opens the share sheet", Looper.getMainLooper().thread, held.openedOn)
         assertOneFile(sentBy(sheet), ".dxf")
         // Once the file is handed over, the next tap shares again.
         assertOneFile(sentBy(shareSheetOf(composeRule.onNodeWithText(DXF_LABEL))), ".dxf")
@@ -381,6 +387,11 @@ class RerunPlanShareTest {
 
         val writes get() = writers.size
 
+        /** The thread that opened the last share sheet. */
+        @Volatile
+        var openedOn: Thread? = null
+            private set
+
         fun wrap(context: Context): Context = object : ContextWrapper(context) {
             override fun getCacheDir(): File {
                 if (Looper.myLooper() != Looper.getMainLooper() && writers.add(Thread.currentThread())) {
@@ -388,6 +399,11 @@ class RerunPlanShareTest {
                     gate.await(SHARE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                 }
                 return super.getCacheDir()
+            }
+
+            override fun startActivity(intent: Intent) {
+                openedOn = Thread.currentThread()
+                super.startActivity(intent)
             }
         }
 
