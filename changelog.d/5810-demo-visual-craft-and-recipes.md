@@ -8,6 +8,7 @@
 <!-- category: Fixed -->
 - **Demo app: The Home scene no longer shows through between Samples and About ([#5810](https://github.com/sceneview/sceneview/issues/5810)).** Every other tab now has an opaque ground.
 - **Android demo activity: one-shot launch extras stay one-shot.** Ensured one-shot launch extras (`cameraDistance`, `arPendingPlaybackFile`, `qaMode`) are not re-applied on activity recreation or Recents relaunch.
+- **`CinematicHero` follows a new `contentRadius` or `profile` when its turntable stands still.** With system animations off, the camera kept the distance it had before the model loaded, so the model stayed too small or too large until the first scroll.
 - **Demo app: Product page AR availability.** Disabled "See it in your room" with an explanation on devices where ARCore reports AR as unsupported.
 
 <!-- category: Performance -->

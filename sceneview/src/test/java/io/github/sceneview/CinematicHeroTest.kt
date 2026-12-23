@@ -93,6 +93,18 @@ class CinematicHeroTest {
     }
 
     @Test
+    fun aParkedHeroWritesItsCameraOnceAndFollowsANewContentRadius() {
+        val written = mutableListOf<Position>()
+        val pose = CinematicHeroPose { written += it }
+        repeat(3) { pose.show(cinematicHeroEye(0f, 0f, profile, 0.5f)) }
+        assertEquals("an unchanged pose is written once", 1, written.size)
+        // The model's real radius arrives after it loads, with the clock and the scroll at zero.
+        pose.show(cinematicHeroEye(0f, 0f, profile, 0.25f))
+        assertEquals(2, written.size)
+        assertEquals(written[0].length() / 2f, written[1].length(), 1e-4f)
+    }
+
+    @Test
     fun focalLengthGivesTheProfileVerticalFov() {
         for (fov in listOf(28f, 30f, 45f)) {
             val back = verticalFovDegreesForFocalLength(focalLengthForVerticalFov(fov))
