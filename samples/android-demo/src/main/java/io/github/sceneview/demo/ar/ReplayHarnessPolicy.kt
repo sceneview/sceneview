@@ -86,8 +86,10 @@ internal object ReplayHarnessPolicy {
 
     /** Scope logcat to the app PID, retaining unknown exceptions as retry blockers. */
     fun hasRuntimeFailure(log: String): Boolean = log.lineSequence().any { line ->
-        runtimeFailure.containsMatchIn(line) && !knownStartupNoise.matches(line.trim())
+        runtimeFailure.containsMatchIn(line) && !isKnownNoise(line.trim())
     }
+
+    private fun isKnownNoise(line: String) = knownStartupNoise.matches(line) || slowArtMethod.matches(line)
 
     private val runtimeFailure = Regex(
         "exception|fatal|ANR in|has died|killed|logcat:|permission denied",
@@ -103,5 +105,14 @@ internal object ReplayHarnessPolicy {
             """E/ARCore-SessionCreateJni\s*\(\s*\d+\):\s*java\.lang\.NoSuchFieldException: """ +
             """No field requiredDisplayCategory in class Landroid/content/pm/ActivityInfo; """ +
             """\(declaration of 'android\.content\.pm\.ActivityInfo' appears in /system/framework/framework\.jar\))""",
+    )
+
+    // ART names each method it is slow to verify or compile, so on a loaded emulator a class
+    // called "…Exception" reads like a crash (run 51286588191, #4907). Matched as whole lines:
+    // the sentence around the method name is ART's, and nothing may follow it.
+    private val slowArtMethod = Regex(
+        """[WI]/[\w.]+\s*\(\s*\d+\):\s*(?:""" +
+            """Verification of \S+ [\w.$]+\.[\w<>$-]+\([^()]*\) took [\d.]+m?s(?: \([^()]*\)){0,2}|""" +
+            """Compiler allocated \d+[KM]?B to compile \S+ [\w.$]+\.[\w<>$-]+\([^()]*\))""",
     )
 }
