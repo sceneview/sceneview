@@ -139,6 +139,8 @@ mcp/src/generated/symbols.ts
 # no-committed-generated-artefact rule: regenerated in `prebuild`, `prepare`,
 # and `test`, and checked by `generate-recipes.js --check` in CI.
 mcp/src/generated/recipes.ts
+mcp/src/generated/android-starter.ts
+mcp/src/generated/model-catalog.ts
 # `mcp/src/generated/skills.ts` embeds `agents/sceneview` and `agents/sceneview-web`
 # for the hosted server (`scripts/generate-skills.js`). Same rule.
 mcp/src/generated/skills.ts

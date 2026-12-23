@@ -37,15 +37,12 @@ import org.junit.runner.RunWith
  * requests after destroy, a caller that gives up mid-render, the cache, and a shared [ModelLoader]
  * cleared or destroyed under a render.
  *
- * Every test renders through an `ImageReader` swap chain. Ungated on CI's x86_64 SwiftShader
- * emulator (API 30), the instrumentation process died within a second of the class's first test,
- * with no Java stack trace and no logcat in the run's output; the class passes on an arm64
- * API 36 emulator with `-gpu swiftshader_indirect`. The cause is not diagnosed, so like the other
- * render classes the whole class runs only on a runner declaring GPU readback (see
- * [RenderTestCapabilities]) and skips elsewhere. No CI job passes `gpuReadback=true` (see
- * `render-tests.yml`), so **this class never runs in CI**: run it by hand on a device or emulator
- * with `-Pandroid.testInstrumentationRunnerArguments.gpuReadback=true`. The queue and lifetime
- * rules themselves are covered on the JVM by `SnapshotQueueTest`.
+ * Every test renders through an `ImageReader` swap chain. On CI's x86_64 emulator (API 30) with
+ * `-gpu swiftshader_indirect`, the instrumentation process once died within a second of the
+ * class's first test, with no Java stack trace; the cause is not diagnosed. So like the other
+ * render classes it runs only on a runner declaring GPU readback (see [RenderTestCapabilities]),
+ * as the Android job of `render-tests.yml` does since #5100, with `-gpu guest`. The queue and
+ * lifetime rules themselves are covered on the JVM by `SnapshotQueueTest`.
  */
 @OptIn(ExperimentalSceneViewApi::class)
 @RunWith(AndroidJUnit4::class)

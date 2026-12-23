@@ -105,6 +105,7 @@ nav:
     - AR Recording & Playback: ar-recording.md
     - Text to 3D to AR with Meshy: meshy-text-to-3d-ar.md
     - Performance: performance.md
+    - Native Crash Symbols: native-crash-symbols.md
     - Testing: testing.md
   - Features:
     - Why SceneView: showcase.md

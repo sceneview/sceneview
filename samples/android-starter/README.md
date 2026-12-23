@@ -18,12 +18,22 @@ The whole app is [`MainActivity.kt`](src/main/java/io/github/sceneview/sample/st
 ```kotlin
 SceneView(modifier = Modifier.fillMaxSize()) {
     rememberModelInstance(modelLoader, MODEL_URL)?.let { instance ->
-        ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
+        ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = false)
     }
 }
 ```
 
 ## Use it in your own app
+
+For a standalone project, connect SceneView MCP and call `get_setup(type="3d")`
+(or `get_setup(type="ar")` for an app with both 3D and AR screens). It embeds this
+module's launcher and manifest, adapts the module build to published Maven
+dependencies, and supplies the root Gradle files in [standalone/](standalone/).
+Those files enable AGP 9's built-in Kotlin with an explicit KGP upgrade.
+The repository module itself uses the legacy Kotlin plugin via the repository's
+Gradle properties. The consumer-floor CI also tests that legacy configuration.
+
+For an existing app:
 
 1. Add the published artifact, at the version shown in the [repository README](../../README.md#quick-start),
    instead of `project(":sceneview")`:

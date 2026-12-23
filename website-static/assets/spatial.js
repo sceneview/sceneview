@@ -45,16 +45,10 @@ ${converted ? '// Export your local model as GLB and add it to app/src/main/asse
 }`;
     const round = value => Number(value.toFixed(3));
     const orbit = fittedOrbit;
-    const radius = orbit?.radius || 3;
-    const height = orbit ? orbit.height - orbit.target[1] : 1;
-    const distance = Math.hypot(radius, height);
-    sceneCode.textContent = `// Load the sceneview-web browser bundle first.
-${converted ? '// Export this file as GLB, then replace converted-model.glb with its URL.\n' : ''}const viewer = await sceneview.createViewer("canvas");
-await viewer.loadModel(${converted ? '"converted-model.glb"' : source});
-viewer.setAutoRotate(${!paused});${orbit ? `\nviewer.setCameraTarget(${orbit.target.map(round).join(', ')});
-viewer.setCameraOrbit(${round(orbit.angle ?? 0.55)}, ${round(Math.acos(height / distance))}, ${round(distance)});` : ''}
-window.addEventListener("pagehide", () => viewer.dispose(), { once: true });`;
-
+    sceneCode.textContent = `// The two scripts to load first: sceneview.dev/docs/quickstart-web
+${converted ? '// Export this file as GLB, then replace converted-model.glb with its URL.\n' : ''}const viewer = await SceneView.create("canvas", { autoRotate: ${!paused} });
+await viewer.loadModel(${converted ? '"converted-model.glb"' : source});${orbit ? `
+viewer.setCameraOrbit({ angle: ${round(orbit.angle ?? 0.55)}, height: ${round(orbit.height)}, radius: ${round(orbit.radius)}, target: [${orbit.target.map(round).join(', ')}] });` : ''}`;
   }
   const poster = stage.querySelector('.scene-poster');
   const modelOptions = modelChoice ? [...modelChoice.options] : [];

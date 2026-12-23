@@ -184,6 +184,9 @@ modelLoader.loadModelInstanceAsync("models/helmet.glb") { instance ->
 }
 ```
 
+In Play Console these crashes show addresses instead of function names:
+[why, and what to keep from the report](native-crash-symbols.md).
+
 ### AR session fails to start
 
 If the AR session never initializes or immediately throws an exception:

@@ -239,8 +239,8 @@ npx sceneview-mcp --http
 
 Configuration: `PORT` (default `3333`), `HOST` (default `127.0.0.1` — set `HOST=0.0.0.0` to expose it, and put HTTPS in front), `OPENAI_APPS_CHALLENGE_TOKEN` (the value OpenAI gives you when you submit the domain). CORS allows any origin. Set `SCENEVIEW_TELEMETRY=0` to disable telemetry.
 
-By default the anonymous HTTP endpoint lists 26 tools. Setting `SKETCHFAB_API_KEY` on the server
-also enables `search_models` for everyone using that endpoint. HTTP always omits
+By default the anonymous HTTP endpoint lists 27 tools, including keyless `search_models`.
+Setting `SKETCHFAB_API_KEY` selects Sketchfab search. HTTP always omits
 `render_3d_preview`, `create_3d_artifact`, `generate_scene`, `generate_3d_model`, `analyze_project`,
 `search_android_docs` and `fetch_android_doc`.
 Run `npx sceneview-mcp` to use them. A local stdio client lists all 34 tools.
@@ -270,9 +270,7 @@ local MCP client to launch `npx sceneview-mcp` over stdio. HTTP disables project
 
 ## What you get
 
-Every tool is free and there is no SceneView API key. Two tools call a third-party service with
-*your* key: `search_models` (Sketchfab) and the AI modes of `generate_3d_model` (Runware, Tripo
-or Meshy). Everything else works the moment the server starts.
+Every tool is free and there is no SceneView API key. `search_models` works with public catalogs by default and optionally uses your Sketchfab key. The AI modes of `generate_3d_model` require a Runware, Tripo or Meshy key.
 
 ### Start here
 
@@ -283,9 +281,9 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 | `validate_code` | Checks generated Kotlin against the real public API: names, imports, the arguments a composable takes and requires, did-you-mean suggestions. Swift and web code get pattern checks. It is not a compiler: the proof is a build | *"Check this SceneView code for mistakes"* |
 | `get_api_surface` | Published Android Kotlin signatures, defaults and imports | *"Show the AutoPlacementModel overloads"* |
 | `get_node_reference` | The exact signature, defaults and example for any node or composable, instead of an invented one | *"What are the parameters of ModelNode?"* |
-| `list_samples` | Browse 46 scenarios (including CI-compiled Android recipes) by tag (`recipe`, `ar`, `3d`, `ios`, `animation`, `geometry`, …) | *"What SceneView samples involve AR planes?"* |
+| `list_samples` | Browse 48 scenarios (including CI-compiled Android recipes) by tag (`recipe`, `ar`, `3d`, `ios`, `animation`, `geometry`, …) | *"What SceneView samples involve AR planes?"* |
 | `get_sample` | Returns one of them complete and compilable, in Kotlin or Swift | *"Give me the AR plane-placement sample in Kotlin"* |
-| `get_setup` | Gradle and manifest setup for Android 3D or AR | *"Set up SceneView in my Android app"* |
+| `get_setup` | Complete Android Gradle project and 3D or AR setup | *"Set up SceneView in my Android app"* |
 | `get_ar_setup` | Permissions, session options, plane detection, image tracking | *"Add ARCore plane detection to this screen"* |
 
 ### Full tool reference
@@ -295,7 +293,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 | Tool | What it does |
 |---|---|
 | `get_api_surface` | Read `sceneview://api-surface` or filter the published Kotlin signatures by exact `name` or `package` |
-| `get_setup` | Gradle + manifest setup for Android 3D or AR |
+| `get_setup` | Complete Android Gradle project and 3D or AR setup |
 | `get_ios_setup` | SPM dependency, Info.plist, SwiftUI for iOS / macOS / visionOS (`SceneViewSwift` 4.68.0, end of life) |
 | `get_web_setup` | The `sceneview-web` npm package (JavaScript, Filament.js WASM) for browser-based 3D |
 | `get_ar_setup` | Permissions, session options, plane detection, image tracking |
@@ -305,7 +303,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 
 | Tool | What it does |
 |---|---|
-| `get_sample` | Returns a complete, compilable code sample for any of 46 scenarios (CI-compiled Android recipes + Kotlin/Swift/Web samples) |
+| `get_sample` | Returns a complete, compilable code sample for any of 48 scenarios (CI-compiled Android recipes + Kotlin/Swift/Web samples) |
 | `list_samples` | Browse all samples, filter by tag (`recipe`, `ar`, `3d`, `ios`, `animation`, `geometry`, ...) |
 | `validate_code` | Checks generated code against 30+ rules before presenting it to the user. For Kotlin, the names and arguments come from the real public API, with did-you-mean suggestions |
 | `migrate_code` | Automatically migrates SceneView 2.x / 3.x code with detailed changelog |
@@ -330,7 +328,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 
 | Tool | What it does |
 |---|---|
-| `search_models` | Searches Sketchfab for free 3D models (BYOK — set `SKETCHFAB_API_KEY`) |
+| `search_models` | Searches SceneView, Icosa Gallery and Poly Haven without a key; optional Sketchfab key |
 | `generate_3d_model` | Generates a brand-new GLB at real-world scale (metres): deterministic parametric primitives with no key, or a text prompt / image via TRELLIS.2 on Runware, Tripo AI or Meshy (BYOK — set `RUNWARE_API_KEY`, `TRIPO_API_KEY` or `MESHY_API_KEY`). Optional `targetSize` and `save_to_path` |
 | `analyze_project` | Scans a local project for outdated dependencies, 16 KB page blockers and known anti-patterns, and estimates migration size to SceneView 4.x |
 | `search_android_docs` | Searches Google's stock Android docs knowledge base (needs the `android` CLI on PATH) |
@@ -357,9 +355,9 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 
 ## `search_models` — find real 3D assets from the AI
 
-Generated SceneView code is only useful if it points at an asset that actually exists. `search_models` queries Sketchfab's public search API and returns a shortlist with names, authors, licenses, thumbnails, triangle counts, and viewer/embed URLs that the assistant can drop straight into `rememberModelInstance(modelLoader, ...)` or embed as a live preview.
+Search returns reachable GLB or glTF files, author, license, size when known and Kotlin loading code. The keyless search starts with SceneView’s hosted model library, then checks Icosa Gallery and Poly Haven for additional matches. For multi-file glTF, the loader includes the resource URL mapping.
 
-**Bring your own key (BYOK).** SceneView never proxies the request — you keep the rate limit and the cost stays at zero. To set it up:
+**Optional Sketchfab search.** Set your own key to search Sketchfab instead. Sketchfab results include viewer URLs and licensing; download the selected model using Sketchfab's download flow.
 
 1. Create a free account at [sketchfab.com/register](https://sketchfab.com/register)
 2. Copy your API token from [sketchfab.com/settings/password](https://sketchfab.com/settings/password)
@@ -377,7 +375,7 @@ Generated SceneView code is only useful if it points at an asset that actually e
 }
 ```
 
-Call it like `search_models({ query: "red sports car", category: "cars-vehicles", maxResults: 6 })`. If the key is missing, the tool returns a clear message explaining how to get one instead of failing silently.
+Call it like `search_models({ query: "red sports car", category: "cars-vehicles", maxResults: 6 })`. Without a key, category and downloadable filters are unnecessary: keyless results are downloadable files.
 
 ## `generate_3d_model` — create brand-new 3D assets from the AI
 
@@ -430,7 +428,7 @@ Tripo's two quality tiers:
 | `"fast"` (default) | P1 (`P1-20260311`) | low-poly, AR-ready | ~25–30 s | ~$0.10–0.25 of your credits |
 | `"hd"` | H3.1 (`v3.1-20260211`) | quad mesh, detailed geometry + textures | up to ~100 s | ~$0.41 of your credits |
 
-**Bring your own key (BYOK).** Exactly like `search_models`: SceneView never proxies the request or holds your key — generations are billed to **your** Runware, Tripo or Meshy account. To set it up:
+**Bring your own key (BYOK).** SceneView never proxies the request or holds your key — generations are billed to **your** Runware, Tripo or Meshy account. To set it up:
 
 1. Create an API key at [my.runware.ai/keys](https://my.runware.ai/keys) (TRELLIS.2) or [platform.tripo3d.ai/api-keys](https://platform.tripo3d.ai/api-keys) (Tripo, new accounts get free trial credits) or [meshy.ai/developers/keys](https://www.meshy.ai/developers/keys) (Meshy)
 2. Set `RUNWARE_API_KEY`, `TRIPO_API_KEY` or `MESHY_API_KEY` in your MCP client config:
@@ -498,7 +496,7 @@ The assistant calls `validate_code` with the generated snippet and checks it aga
 - Generate correct **Compose-native** 3D/AR code for Android
 - Know the nodes and their exact parameters
 - Validate code against 30+ rules before presenting it
-- Provide working, tested sample code for 46 scenarios (including CI-compiled Android recipes from `samples/recipes/`)
+- Provide working, tested sample code for 48 scenarios (including CI-compiled Android recipes from `samples/recipes/`)
 
 ---
 
@@ -507,13 +505,13 @@ The assistant calls `validate_code` with the generated snippet and checks it aga
 The MCP server's unit tests run in CI on every change ([mcp-tests.yml](https://github.com/sceneview/sceneview/actions/workflows/mcp-tests.yml)) and cover:
 
 - Every tool response (correct output, error handling, edge cases)
-- All 46 code samples (CI-compiled recipes from `samples/recipes/*.md` + Kotlin/Swift/Web samples, correct imports, no deprecated APIs)
+- All 48 code samples (CI-compiled recipes from `samples/recipes/*.md` + Kotlin/Swift/Web samples, correct imports, no deprecated APIs)
 - Code validator rules (true positives and false-positive resistance)
 - Node reference parsing (all node types extracted correctly from `llms.txt`)
 - Resource responses (API reference, GitHub issues integration, the 3D viewer widget)
 - The Streamable HTTP surface end to end (initialize, the remote tools/list, widget resource, health, OpenAI challenge)
 
-All tools work **fully offline** except `sceneview://known-issues` (GitHub API, cached 10 min), `search_models` (Sketchfab, BYOK), and `generate_3d_model` in its AI modes (TRELLIS.2 / Tripo AI / Meshy, BYOK; the parametric mode is offline). Anonymous telemetry also makes a network call unless `SCENEVIEW_TELEMETRY=0` (see [below](#anonymous-telemetry)).
+All tools work **fully offline** except `sceneview://known-issues` (GitHub API, cached 10 min), `search_models` (SceneView, Icosa Gallery, Poly Haven, or Sketchfab with a key), and `generate_3d_model` in its AI modes (TRELLIS.2 / Tripo AI / Meshy, BYOK; the parametric mode is offline). Anonymous telemetry also makes a network call unless `SCENEVIEW_TELEMETRY=0` (see [below](#anonymous-telemetry)).
 
 ---
 
@@ -537,7 +535,7 @@ Install Node.js from [nodejs.org](https://nodejs.org/) (LTS recommended). npm an
 
 ### Firewall or proxy issues
 
-The only network calls are to the GitHub API (for known issues), Sketchfab (when `SKETCHFAB_API_KEY` is set), Tripo AI, Runware or Meshy (when `TRIPO_API_KEY` / `RUNWARE_API_KEY` / `MESHY_API_KEY` is set and `generate_3d_model` is called in an AI mode, plus the download of the generated GLB when `targetSize` or `save_to_path` is used), and the anonymous telemetry endpoint (off with `SCENEVIEW_TELEMETRY=0`). Everything else works offline.
+The only network calls are to the GitHub API (for known issues), SceneView, Icosa Gallery and Poly Haven (keyless model search), Sketchfab (when `SKETCHFAB_API_KEY` is set), Tripo AI, Runware or Meshy (when `TRIPO_API_KEY` / `RUNWARE_API_KEY` / `MESHY_API_KEY` is set and `generate_3d_model` is called in an AI mode, plus the download of the generated GLB when `targetSize` or `save_to_path` is used), and the anonymous telemetry endpoint (off with `SCENEVIEW_TELEMETRY=0`). Everything else works offline.
 
 ```json
 {
@@ -591,7 +589,7 @@ mcp/
     widgets.ts           # MCP Apps widget: ui://widget/3d-viewer.html (SceneView.js + Filament.js)
     tools/handler.ts     # Tool dispatcher
     surfaces.ts          # Which tools the anonymous remote surface serves
-    samples.ts           # 46 code samples (CI-compiled recipes from samples/recipes/ + Kotlin/Swift/Web)
+    samples.ts           # 48 code samples (CI-compiled recipes from samples/recipes/ + Kotlin/Swift/Web)
     validator.ts         # Code validator (30+ rules)
     node-reference.ts    # Node type parser
     guides.ts            # Best practices, AR setup, roadmap, troubleshooting
@@ -599,7 +597,7 @@ mcp/
     preview.ts           # 3D preview URL generator
     artifact.ts          # HTML artifact generator (model-viewer, charts, product 360)
     issues.ts            # GitHub issues fetcher (cached)
-    search-models.ts     # Sketchfab BYOK search
+    search-models.ts     # Public model search and optional Sketchfab search
     generate-model.ts    # Tripo BYOK text/image -> GLB generation
     analyze-project.ts   # Local project scanner
   llms.txt               # Bundled API reference (copied from repo root)

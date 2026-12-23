@@ -221,15 +221,9 @@ jobs:
     # Still not a required check, so a flake does not block a merge by itself.
     continue-on-error: ${{ github.event_name != 'pull_request' }}
 
-    # The 3-shard emulator matrix (#1119, PR #1145) was REVERTED to a single
-    # job: the 5 render-test classes cleanly `assumeTrue`-skip on SwiftShader
-    # CI (Filament `readPixels` crash, tracked in #803 — gated by the
-    # `gpuReadback` flag, see #912), so sharding boots 3 emulators to run 0
-    # tests — strictly more CI cost for the same 0 coverage. This SwiftShader
-    # leg deliberately does NOT pass `gpuReadback=true`. Re-apply the matrix
-    # scaffold (DemoParameters alone; Visual+Geometry paired; Smoke+Lighting
-    # paired) once #803 lands a hardware-GPU runner that opts in and real
-    # per-class wall-clocks justify the parallelism.
+    # One emulator runs the whole suite, pixel tests included. They were skipped here until
+    # #5100: the readback that never came back (#803, #912) was the harness dropping its frame
+    # and its callback, not the emulator.
 
     steps:
       - uses: actions/checkout@v7
@@ -252,20 +246,13 @@ jobs:
           api-level: 30
           target: google_apis
           arch: x86_64
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: |
-            # Run the whole render-test suite in one emulator. The render-test
-            # classes `assumeTrue`-skip on SwiftShader (#803, #912) because this
-            # leg does NOT pass `gpuReadback=true`, so they report as SKIPPED
-            # (not orphan, not failed) and this completes fast. A hardware-GPU
-            # runner can opt in with
-            # `-Pandroid.testInstrumentationRunnerArguments.gpuReadback=true`.
-            ./gradlew :sceneview:connectedDebugAndroidTest --stacktrace
-
-            # Pull rendered screenshots from device for visual inspection
-            mkdir -p render-output
-            adb pull /sdcard/Android/data/io.github.sceneview.test/files/render-test-output/ render-output/ || true
+            # `-gpu guest` as in the AR bench: this image has no guest driver, so the emulator falls
+            # back to a software one (lavapipe, ANGLE) that reads pixels back. `swiftshader_indirect`
+            # crashes on the first Filament frames (see model-load-rotation-oom.yml).
+            ./gradlew :sceneview:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.gpuReadback=true --stacktrace
 
       - name: Upload test results
         if: always()
@@ -281,7 +268,7 @@ jobs:
         with:
           name: android-library-render-screenshots
           retention-days: 7
-          path: render-output/
+          path: sceneview/build/outputs/connected_android_test_additional_output/
           if-no-files-found: ignore
 
   # ── iOS render tests ──────────────────────────────────────────────────────

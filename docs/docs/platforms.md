@@ -54,7 +54,7 @@ SceneView Web uses **Filament.js** — the same Filament rendering engine as And
 - **Rendering**: Filament PBR; the web runtime pins an older Filament.js release than Android, so results can differ
 - **WebXR**: not in the published `sceneview-web` npm package yet, and the web demo has no AR or VR mode.
 - **Format**: glTF 2.0 / GLB (same as Android)
-- **Install**: two script tags, Filament.js then the `sceneview-web` browser bundle (both on jsDelivr)
+- **Install**: two script tags, or the `sceneview-web` npm package (from 4.83) with a bundler
 
 [:octicons-arrow-right-24: Web Quickstart](quickstart-web.md)
 

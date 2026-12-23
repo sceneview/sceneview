@@ -327,6 +327,7 @@ jobs:
               - 'sceneview-compose/**'
               - 'samples/desktop-demo/**'
               - 'website-static/js/sceneview.js'
+              - 'website-static/js/filament/**'
               - 'tools/test-web-tone-mapping.cjs'
               - 'tools/test-web-model-resource-load.cjs'
               - 'tools/test-web-primitive-lifecycle.cjs'

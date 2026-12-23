@@ -10,14 +10,12 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 describe("isLocalOnlyTool", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it("allows Sketchfab search only with a non-blank server binding", () => {
+  it("serves search_models with or without a server binding", () => {
     vi.stubEnv("SKETCHFAB_API_KEY", "   ");
-    expect(isLocalOnlyTool("search_models")).toBe(true);
-    expect(getLocalOnlyToolNames()).toContain("search_models");
-
-    vi.stubEnv("SKETCHFAB_API_KEY", "test-token");
     expect(isLocalOnlyTool("search_models")).toBe(false);
     expect(getLocalOnlyToolNames()).not.toContain("search_models");
+    vi.stubEnv("SKETCHFAB_API_KEY", "test-token");
+    expect(isLocalOnlyTool("search_models")).toBe(false);
   });
 
   it("is true for the three generation tools", () => {

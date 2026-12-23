@@ -124,14 +124,27 @@ class GoldenImageComparator(
      * @return the saved [File].
      */
     fun saveToDisk(bitmap: Bitmap, name: String): File {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val dir = context.getExternalFilesDir("render-test-output")
-            ?: File(context.filesDir, "render-test-output")
-        dir.mkdirs()
-        val file = File(dir, "$name.png")
+        val file = File(outputDir(), "$name.png")
         FileOutputStream(file).use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         }
         return file
+    }
+
+    companion object {
+        /**
+         * Where the render tests leave their images: the folder Gradle copies back to
+         * `sceneview/build/outputs/connected_android_test_additional_output/`, or the app's own
+         * files (`render-test-output`) when the tests run without Gradle.
+         */
+        fun outputDir(): File {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val gradle = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
+            val dir = gradle?.let(::File)
+                ?: context.getExternalFilesDir("render-test-output")
+                ?: File(context.filesDir, "render-test-output")
+            dir.mkdirs()
+            return dir
+        }
     }
 }

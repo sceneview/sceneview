@@ -16,6 +16,8 @@ Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to
 
 ## Android (Kotlin + Jetpack Compose)
 
+The hosted Toy Car (Guido Odendahl and Eric Chadwick, CC0 1.0) needs no local asset. To load your own GLB, put it in `src/main/assets/models/` and pass its asset path instead.
+
 ```kotlin
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,7 +43,7 @@ fun ModelViewer() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     var retry by remember { mutableIntStateOf(0) }
-    val state = key(retry) { rememberModelLoadState(modelLoader, "models/helmet.glb") }
+    val state = key(retry) { rememberModelLoadState(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb") }
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         // SceneView provides orbit, pinch-zoom, and two-finger pan by default.

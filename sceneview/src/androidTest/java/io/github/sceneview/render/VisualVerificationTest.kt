@@ -24,6 +24,7 @@ import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.PlaneNode
 import io.github.sceneview.node.SphereNode
 import io.github.sceneview.node.TextNode
+import io.github.sceneview.render.RenderTestHarness.Companion.exposeForSunlight
 import org.junit.After
 import org.junit.AfterClass
 import org.junit.Assert.assertTrue
@@ -85,8 +86,7 @@ class VisualVerificationTest {
         }
 
         private fun generateHtmlReport() {
-            val dir = InstrumentationRegistry.getInstrumentation()
-                .targetContext.getExternalFilesDir("render-test-output") ?: return
+            val dir = GoldenImageComparator.outputDir()
             val reportFile = File(dir, "visual-report.html")
 
             val passed = screenshots.count { it.passed }
@@ -160,8 +160,7 @@ h1 { color: #fff; }
 
     @Before
     fun setup() {
-        // Run on a hardware-GPU runner; cleanly skip on the SwiftShader / Apple-Silicon
-        // emulator where Filament's async readPixels callback never fires (#803, #912).
+        // Skips unless the runner declares that it can read pixels back.
         RenderTestCapabilities.assumeGpuReadbackAvailable()
         harness.resetScene()
         harness.runOnMain {
@@ -191,7 +190,7 @@ h1 { color: #fff; }
         val camera = harness.engine.createCamera(harness.engine.entityManager.create())
         camera.setProjection(45.0, 1.0, 0.1, 100.0, Camera.Fov.VERTICAL)
         camera.lookAt(0.0, 0.0, 5.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
-        camera.setExposure(1.0f)
+        camera.exposeForSunlight()
         return camera
     }
 
@@ -221,7 +220,7 @@ h1 { color: #fff; }
         val nonBgPixels = countNonBackgroundPixels(bmp)
         val totalPixels = bmp.width * bmp.height
         val percent = nonBgPixels * 100 / totalPixels
-        val passed = percent > 5
+        val passed = nonBgPixels > 100
 
         screenshots.add(ScreenshotEntry(
             name = name,
@@ -232,21 +231,21 @@ h1 { color: #fff; }
         ))
 
         Log.i("VisualVerification", "$name: ${if (passed) "PASS" else "FAIL"} — $percent% non-bg")
+        assertTrue("$name drew nothing: $nonBgPixels pixels differ from the sky", passed)
         return bmp
     }
 
+    /** Pixels that differ from the sky, read in a corner: tone mapping changes the skybox colour. */
     private fun countNonBackgroundPixels(bmp: Bitmap): Int {
+        val sky = bmp.getPixel(2, 2)
         var count = 0
-        val bgR = (0.05f * 255).toInt()
-        val bgG = (0.05f * 255).toInt()
-        val bgB = (0.07f * 255).toInt()
         for (x in 0 until bmp.width) {
             for (y in 0 until bmp.height) {
                 val p = bmp.getPixel(x, y)
-                val dr = kotlin.math.abs(Color.red(p) - bgR)
-                val dg = kotlin.math.abs(Color.green(p) - bgG)
-                val db = kotlin.math.abs(Color.blue(p) - bgB)
-                if (dr > 15 || dg > 15 || db > 15) count++
+                val dr = kotlin.math.abs(Color.red(p) - Color.red(sky))
+                val dg = kotlin.math.abs(Color.green(p) - Color.green(sky))
+                val db = kotlin.math.abs(Color.blue(p) - Color.blue(sky))
+                if (dr > 5 || dg > 5 || db > 5) count++
             }
         }
         return count
@@ -261,7 +260,7 @@ h1 { color: #fff; }
             description = "Red cube at origin, directional light from top-right",
             setupScene = {
                 val mat = materialLoader.createColorInstance(colorOf(1f, 0f, 0f, 1f))
-                val node = CubeNode(harness.engine, Cube.DEFAULT_SIZE, Position(0f), listOf(mat))
+                val node = CubeNode(harness.engine, Cube.DEFAULT_SIZE, Position(0f), materialInstance = mat)
                 harness.scene.addEntity(node.entity)
             },
             cleanupScene = {}
@@ -276,7 +275,7 @@ h1 { color: #fff; }
             setupScene = {
                 val mat = materialLoader.createColorInstance(colorOf(0f, 1f, 0f, 1f))
                 val node = SphereNode(harness.engine, Sphere.DEFAULT_RADIUS, Position(0f),
-                    materialInstances = listOf(mat))
+                    materialInstance = mat)
                 harness.scene.addEntity(node.entity)
             },
             cleanupScene = {}
@@ -290,7 +289,7 @@ h1 { color: #fff; }
             description = "Blue cylinder at origin",
             setupScene = {
                 val mat = materialLoader.createColorInstance(colorOf(0f, 0f, 1f, 1f))
-                val node = CylinderNode(harness.engine, materialInstances = listOf(mat))
+                val node = CylinderNode(harness.engine, materialInstance = mat)
                 harness.scene.addEntity(node.entity)
             },
             cleanupScene = {}
@@ -309,12 +308,12 @@ h1 { color: #fff; }
             val camera = harness.engine.createCamera(harness.engine.entityManager.create())
             camera.setProjection(45.0, 1.0, 0.1, 100.0, Camera.Fov.VERTICAL)
             camera.lookAt(0.0, 5.0, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0)
-            camera.setExposure(1.0f)
+            camera.exposeForSunlight()
             harness.view.camera = camera
 
             val mat = materialLoader.createColorInstance(colorOf(1f, 1f, 0f, 1f))
-            val node = PlaneNode(harness.engine, Size(3f, 3f), Position(0f),
-                Direction(0f, 1f, 0f), materialInstances = listOf(mat))
+            val node = PlaneNode(harness.engine, Size(3f, 0f, 3f), Position(0f),
+                Direction(0f, 1f, 0f), materialInstance = mat)
             harness.scene.addEntity(node.entity)
 
             harness.renderFrames(5)
@@ -341,16 +340,16 @@ h1 { color: #fff; }
             setupScene = {
                 val redMat = materialLoader.createColorInstance(colorOf(1f, 0f, 0f, 1f))
                 val cube = CubeNode(harness.engine, Size(0.6f), Position(-1.5f, 0f, 0f),
-                    materialInstances = listOf(redMat))
+                    materialInstance = redMat)
                 harness.scene.addEntity(cube.entity)
 
                 val greenMat = materialLoader.createColorInstance(colorOf(0f, 1f, 0f, 1f))
                 val sphere = SphereNode(harness.engine, 0.4f, Position(0f, 0f, 0f),
-                    materialInstances = listOf(greenMat))
+                    materialInstance = greenMat)
                 harness.scene.addEntity(sphere.entity)
 
                 val blueMat = materialLoader.createColorInstance(colorOf(0f, 0f, 1f, 1f))
-                val cyl = CylinderNode(harness.engine, materialInstances = listOf(blueMat))
+                val cyl = CylinderNode(harness.engine, materialInstance = blueMat)
                 cyl.position = Position(1.5f, 0f, 0f)
                 harness.scene.addEntity(cyl.entity)
             },
@@ -369,12 +368,15 @@ h1 { color: #fff; }
             val camera = harness.engine.createCamera(harness.engine.entityManager.create())
             camera.setProjection(45.0, 1.0, 0.1, 100.0, Camera.Fov.VERTICAL)
             camera.lookAt(0.0, 0.0, 5.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
-            camera.setExposure(1.0f)
+            // 200 000 lm at 3 m light a wall far less than the sun does: open the lens, and turn
+            // the sun of the other tests off.
+            camera.setExposure(8f, 1f / 60f, 400f)
+            light?.let { harness.scene.remove(it.entity) }
             harness.view.camera = camera
 
             val mat = materialLoader.createColorInstance(colorOf(1f, 1f, 1f, 1f))
             val cube = CubeNode(harness.engine, Cube.DEFAULT_SIZE, Position(0f),
-                materialInstances = listOf(mat))
+                materialInstance = mat)
             harness.scene.addEntity(cube.entity)
 
             val pointLight = LightNode(harness.engine, LightManager.Type.POINT) {
@@ -401,7 +403,12 @@ h1 { color: #fff; }
             "White cube lit by warm orange point light from top-right",
             file, percent > 5, "$nonBg non-bg pixels ($percent%)"
         ))
-        assertTrue("Point light scene should render visible pixels ($percent%)", percent > 5)
+        assertTrue("Point light scene should render visible pixels ($percent%)", nonBg > 100)
+        val lit = bmp.getPixel(128, 128)
+        assertTrue(
+            "A white cube under an orange light should look orange, not #${Integer.toHexString(lit)}",
+            Color.red(lit) > Color.blue(lit) + 20 && Color.red(lit) < 255
+        )
     }
 
     @Test
@@ -418,7 +425,7 @@ h1 { color: #fff; }
 
             val mat = materialLoader.createColorInstance(colorOf(0.8f, 0.3f, 0.1f, 1f))
             val cube = CubeNode(harness.engine, Cube.DEFAULT_SIZE, Position(0f),
-                materialInstances = listOf(mat))
+                materialInstance = mat)
             harness.scene.addEntity(cube.entity)
 
             harness.renderFrames(10)

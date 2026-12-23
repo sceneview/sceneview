@@ -5,7 +5,6 @@ import {
   MODEL_OPTIMIZATION_GUIDE,
   WEB_RENDERING_GUIDE,
 } from "./extra-guides.js";
-import { FILAMENT_WEB_NPM_VERSION } from "./generated/version.js";
 
 // ─── Material Guide Tests ───────────────────────────────────────────────────
 
@@ -154,31 +153,23 @@ describe("WEB_RENDERING_GUIDE", () => {
     expect(WEB_RENDERING_GUIDE).toContain("WebGL2");
   });
 
-  it("loads Filament before the package, at the pinned version", () => {
-    const filament = WEB_RENDERING_GUIDE.indexOf(
-      `cdn.jsdelivr.net/npm/filament@${FILAMENT_WEB_NPM_VERSION}/filament.js`
-    );
+  it("loads Filament.js before the viewer, both from the same place", () => {
+    const filament = WEB_RENDERING_GUIDE.indexOf("https://sceneview.dev/js/filament/filament.js");
     expect(filament).toBeGreaterThan(0);
-    expect(WEB_RENDERING_GUIDE.indexOf("cdn.jsdelivr.net/npm/sceneview-web@")).toBeGreaterThan(
+    expect(WEB_RENDERING_GUIDE.indexOf("https://sceneview.dev/js/sceneview.js")).toBeGreaterThan(
       filament
     );
   });
 
-  it("contains IBL environment section", () => {
-    expect(WEB_RENDERING_GUIDE).toContain("IBL Environment Lighting");
-    expect(WEB_RENDERING_GUIDE).toContain("neutral IBL");
+  it("explains the light", () => {
     expect(WEB_RENDERING_GUIDE).toContain("metallic surfaces appear black");
-    expect(WEB_RENDERING_GUIDE).toContain("setEnvironmentWithSkybox");
+    expect(WEB_RENDERING_GUIDE).toContain("loadEnvironment");
+    expect(WEB_RENDERING_GUIDE).toContain("setStudio");
   });
 
-  it("names the passes that are on by default", () => {
+  it("says what sets the quality, and that the exposure is fixed", () => {
     expect(WEB_RENDERING_GUIDE).toContain("SSAO");
-    expect(WEB_RENDERING_GUIDE).toContain("Bloom");
-    expect(WEB_RENDERING_GUIDE).toContain("TAA");
-  });
-
-  it("gives the fixed exposure and the light that fits it", () => {
-    expect(WEB_RENDERING_GUIDE).toContain("f/12, 1/200 s, ISO 200");
+    expect(WEB_RENDERING_GUIDE).toContain("exposure is fixed");
     expect(WEB_RENDERING_GUIDE).toContain("lightIntensity");
   });
 
@@ -195,7 +186,7 @@ describe("WEB_RENDERING_GUIDE", () => {
 
   it("contains web performance tips", () => {
     expect(WEB_RENDERING_GUIDE).toContain("Performance Tips");
-    expect(WEB_RENDERING_GUIDE).toContain("stopRendering()");
+    expect(WEB_RENDERING_GUIDE).toContain("onDemand");
     expect(WEB_RENDERING_GUIDE).toContain("dispose()");
   });
 });
