@@ -543,4 +543,5 @@
     <string name="demo_code_open_docs">Doc de la recette</string>
     <string name="demo_code_open_source">Code complet sur GitHub</string>
     <string name="demo_code_close_cd">Fermer la recette</string>
+    <string name="product_page_ar_unsupported">La réalité augmentée n\'est pas prise en charge sur cet appareil.</string>
 </resources>

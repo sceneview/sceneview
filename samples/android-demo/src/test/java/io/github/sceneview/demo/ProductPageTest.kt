@@ -121,7 +121,7 @@ class ProductPageTest {
                 }
             }
         }
-        compose.onNodeWithText("This device doesn't support AR.").assertExists()
+        compose.onNodeWithText("AR is not supported on this device.").assertExists()
         compose.onNodeWithText("See it in your room").performScrollTo().assertIsNotEnabled()
     }
 

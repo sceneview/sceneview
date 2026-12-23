@@ -389,7 +389,7 @@ internal fun ProductPageDetails(
         }
         Text(
             stringResource(
-                if (arSupported) R.string.product_page_ar_description else R.string.ar_status_unsupported,
+                if (arSupported) R.string.product_page_ar_description else R.string.product_page_ar_unsupported,
             ),
             style = MaterialTheme.typography.bodyLarge,
             color = if (arSupported) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,

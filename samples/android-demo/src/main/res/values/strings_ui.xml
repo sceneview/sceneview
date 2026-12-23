@@ -542,4 +542,5 @@
     <string name="demo_code_open_docs">Recipe docs</string>
     <string name="demo_code_open_source">Full demo source</string>
     <string name="demo_code_close_cd">Close recipe</string>
+    <string name="product_page_ar_unsupported">AR is not supported on this device.</string>
 </resources>

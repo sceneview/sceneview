@@ -64,14 +64,13 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.sceneview.demo.BuildConfig
 import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
-import io.github.sceneview.demo.theme.LocalAtelierMono
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.SignatureDot
+import io.github.sceneview.demo.theme.withAtelierMono
 import io.github.sceneview.haptic.rememberHapticFeedback
 import kotlinx.coroutines.delay
 
@@ -90,7 +89,6 @@ internal fun DemoCodeSheet(
     val uriHandler = LocalUriHandler.current
     val haptic = rememberHapticFeedback()
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val mono = LocalAtelierMono.current
     val dependency = remember(recipe) { recipe.dependencyLine(BuildConfig.VERSION_NAME) }
     val lineCount = remember(recipe.kotlinCode) { recipe.kotlinCode.count { it == '\n' } + 1 }
     val highlighted = remember(recipe.kotlinCode, isDark) {
@@ -192,10 +190,7 @@ internal fun DemoCodeSheet(
                         )
                         Text(
                             text = dependency,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = mono,
-                                fontSize = 12.sp,
-                            ),
+                            style = MaterialTheme.typography.bodySmall.withAtelierMono(),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -249,7 +244,7 @@ internal fun DemoCodeSheet(
                     ) {
                         Text(
                             text = stringResource(R.string.demo_code_lines_count, lineCount),
-                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = mono),
+                            style = MaterialTheme.typography.labelMedium.withAtelierMono(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
                         )
@@ -281,7 +276,6 @@ internal fun DemoCodeSheet(
                                         R.string.demo_code_copy
                                     },
                                 ),
-                                style = MaterialTheme.typography.labelMedium,
                             )
                         }
                     }
@@ -294,11 +288,7 @@ internal fun DemoCodeSheet(
                         SelectionContainer {
                             Text(
                                 text = highlighted,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = mono,
-                                    fontSize = 12.sp,
-                                    lineHeight = 18.sp,
-                                ),
+                                style = MaterialTheme.typography.bodySmall.withAtelierMono(),
                                 softWrap = false,
                                 modifier = Modifier.testTag(DemoScaffoldTestTags.CODE_SNIPPET),
                             )

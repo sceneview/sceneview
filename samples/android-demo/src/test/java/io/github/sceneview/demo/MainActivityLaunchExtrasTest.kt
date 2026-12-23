@@ -55,7 +55,7 @@ class MainActivityLaunchExtrasTest {
     fun recreationAfterConsumedLaunchDoesNotReapplyStaleExtras() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val playbackFile = java.io.File(context.getExternalFilesDir(null), "clip.mp4")
-        val launchIntent = Intent(Intent.ACTION_VIEW, Uri.parse("sceneview://demo/model-viewer?distance=2.5"))
+        val launchIntent = Intent(Intent.ACTION_VIEW, Uri.parse("sceneview://demo/model-viewer?cameraDistance=2.5"))
             .putExtra("qa_mode", true)
             .putExtra("ar_playback_file", playbackFile.absolutePath)
 
@@ -83,7 +83,7 @@ class MainActivityLaunchExtrasTest {
 
     @Test
     fun relaunchFromRecentsClearsStaleExtrasAndIgnoresOldIntent() {
-        val launchIntent = Intent(Intent.ACTION_VIEW, Uri.parse("sceneview://demo/model-viewer?distance=3.0"))
+        val launchIntent = Intent(Intent.ACTION_VIEW, Uri.parse("sceneview://demo/model-viewer?cameraDistance=3.0"))
             .putExtra("qa_mode", true)
             .addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
 
