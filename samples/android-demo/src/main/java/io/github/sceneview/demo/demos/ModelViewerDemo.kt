@@ -999,40 +999,43 @@ private fun SingleModelSection(
         val inst = activeModelInstance ?: return@LaunchedEffect
         val rm = engine.renderableManager
         val tm = engine.transformManager
-        fun entities() = inst.asset.renderableEntities
+        val em = com.google.android.filament.EntityManager.get()
+        fun f(v: Float) = String.format(java.util.Locale.US, "%.3g", v)
+        fun world(e: Int): String {
+            val ti = tm.getInstance(e)
+            if (ti == 0) return "noTransform"
+            val m = tm.getWorldTransform(ti, FloatArray(16))
+            fun len(c: Int) = kotlin.math.sqrt(m[c] * m[c] + m[c + 1] * m[c + 1] + m[c + 2] * m[c + 2])
+            return "s=${f(len(0))},${f(len(4))},${f(len(8))} t=${f(m[12])},${f(m[13])},${f(m[14])}"
+        }
         fun dump(step: String) {
-            val cam = view.camera
-            val eye = cam?.getModelMatrix(DoubleArray(16))
-            android.util.Log.i("SVREPRO", "$step ${selectedModel.displayName} inst=${System.identityHashCode(inst)} loading=${modelLoader.isLoading} progress=${modelLoader.progress} eye=${eye?.slice(12..14)} near=${cam?.near} far=${cam?.cullingFar}")
-            entities().forEach { e ->
+            val scene = view.scene
+            val eye = view.camera?.getModelMatrix(DoubleArray(16))?.slice(12..14)?.map { f(it.toFloat()) }
+            android.util.Log.i("SVREPRO", "$step ${selectedModel.displayName} #${System.identityHashCode(inst)} eye=$eye root=${inst.root}:${world(inst.root)} anim=$selectedAnimation@${f(animationProgress)}")
+            inst.asset.renderableEntities.forEach { e ->
                 val ri = rm.getInstance(e)
                 val box = com.google.android.filament.Box()
-                runCatching { rm.getAxisAlignedBoundingBox(ri, box) }
-                val world = FloatArray(16)
-                tm.getWorldTransform(tm.getInstance(e), world)
-                android.util.Log.i("SVREPRO", "  e=$e inScene=${view.scene?.hasEntity(e)} ri=$ri mask=${rm.getLayerMask(ri)} prims=${rm.getPrimitiveCount(ri)} box=${box.center.toList()}/${box.halfExtent.toList()} world=${world.toList()}")
-                for (i in 0 until rm.getPrimitiveCount(ri)) {
-                    val mi = rm.getMaterialInstanceAt(ri, i)
-                    android.util.Log.i("SVREPRO", "    mi=${mi.name} native=${mi.nativeObject} cull=${mi.cullingMode} transp=${mi.transparencyMode} depthW=${mi.isDepthWriteEnabled} depthC=${mi.isDepthCullingEnabled}")
-                }
+                if (ri != 0) rm.getAxisAlignedBoundingBox(ri, box)
+                android.util.Log.i("SVREPRO", " e=$e alive=${em.isAlive(e)} in=${scene?.hasEntity(e)} ri=$ri mask=${if (ri != 0) rm.getLayerMask(ri) else -1} half=${box.halfExtent.map(::f)} c=${box.center.map(::f)} ${world(e)}")
             }
-            android.util.Log.i("SVREPRO", "  clips=${inst.animator.animationCount} sel=$selectedAnimation progress=$animationProgress playing=$animationPlaying clipPlaying=$clipPlaying")
+            for (k in 0 until inst.skinCount) {
+                val joints = inst.getJointsAt(k)
+                val bad = joints.count { j -> tm.getWorldTransform(tm.getInstance(j), FloatArray(16)).any { !it.isFinite() } }
+                val dead = joints.count { !em.isAlive(it) || tm.getInstance(it) == 0 }
+                android.util.Log.i("SVREPRO", " skin$k joints=${joints.size} bad=$bad dead=$dead first=${world(joints[0])} mid=${world(joints[joints.size / 2])}")
+            }
         }
-        fun each(block: (Int, Int) -> Unit) = entities().forEach { e ->
-            val ri = rm.getInstance(e)
-            for (i in 0 until rm.getPrimitiveCount(ri)) block(ri, i)
-        }
-        fun param(name: String) = each { ri, i ->
-            runCatching { rm.getMaterialInstanceAt(ri, i).setParameter(name, -1) }.onFailure { android.util.Log.i("SVREPRO", "param $name $it") }
-        }
-        kotlinx.coroutines.delay(1500); dump("t1.5")
+        fun each(block: (Int, Int) -> Unit) = inst.asset.renderableEntities.forEach { block(it, rm.getInstance(it)) }
+        kotlinx.coroutines.delay(2500)
         if (selectedModel.displayName != "Phoenix") return@LaunchedEffect
-        kotlinx.coroutines.delay(6500); dump("t8 culling off")
-        each { ri, _ -> rm.setCulling(ri, false) }
-        kotlinx.coroutines.delay(6000); dump("t14 no emissive map"); param("emissiveIndex")
-        kotlinx.coroutines.delay(6000); dump("t20 no base map"); param("baseColorIndex")
-        kotlinx.coroutines.delay(6000); dump("t26 priority 7")
-        each { ri, _ -> rm.setPriority(ri, 7) }
+        dump("t2.5")
+        kotlinx.coroutines.delay(5500); dump("t8:layers")
+        each { _, ri -> rm.setLayerMask(ri, 0xff, 0xff) }
+        kotlinx.coroutines.delay(6000); dump("t14:readd")
+        view.scene?.let { sc -> each { e, _ -> sc.removeEntities(intArrayOf(e)); sc.addEntity(e) } }
+        kotlinx.coroutines.delay(6000); dump("t20:noskin")
+        each { e, _ -> for (k in 0 until inst.skinCount) inst.detachSkin(k, e) }
+        kotlinx.coroutines.delay(6000); dump("t26")
     }
     LaunchedEffect(activeModelInstance, selectedAnimation, clipPlaying, homeVisible, homeStagePresented.value) {
         if (!homeVisible) return@LaunchedEffect
