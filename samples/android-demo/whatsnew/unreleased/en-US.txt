@@ -1,3 +1,4 @@
+Home: a live phoenix you can turn with a finger.
 3D Scan: far fewer holes in the finished model. "Fill in the gaps" completes plain walls and doors from your photos.
 Bring a picture to life: a swarm of butterflies bursts out and flies around you.
 Camera paths: chase a drone through a river canyon.
