@@ -72,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.demo.DemoRecipeButton
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
 import io.github.sceneview.demo.demos.internal.productPageVariantLabel
@@ -119,6 +120,7 @@ fun PlacementChooserScreen(
                         }
                     },
                     actions = {
+                        DemoRecipeButton()
                         IconButton(onClick = { showInfo = true }) {
                             Icon(
                                 imageVector = Icons.Outlined.Info,

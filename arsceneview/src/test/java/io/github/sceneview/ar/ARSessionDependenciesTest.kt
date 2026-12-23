@@ -162,6 +162,9 @@ class ARSessionDependenciesTest {
         )
         ReflectionHelpers.setField(planes, "visualizers", visualizers)
         ReflectionHelpers.setField(planes, "depthOcclusion", planeDepthOcclusion)
+        ReflectionHelpers.setField(
+            planes, "surfaceMerger", io.github.sceneview.ar.scene.PlaneSurfaceMerger<Plane>(),
+        )
         planes.isEnabled = true
         planes.maxUpdatesPerSecond = 10
         arCore = ARCore({}, {}, {}, { failures += it }, { _, _ -> }).apply {

@@ -321,8 +321,7 @@ private fun rememberEnvironment(
  * every orbit would end in a spurious tap, since a drag also ends with `ACTION_UP`.
  *
  * Two taps inside the platform's double-tap window zoom in, a two-finger tap zooms out — the
- * Maps / Photos convention, matching `:sceneview`'s own gesture set so the façade does not feel
- * poorer than the SDK it mirrors (#3608). Both are animated and both respect
+ * Maps / Photos convention (#3608). `:sceneview` itself toggles between a close-up and home. Both are animated and both respect
  * [CameraState.gesturesEnabled]. The `onTap` callback still fires for every tap, double-tap
  * included: the camera adds a behaviour, it does not take one away.
  *

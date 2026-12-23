@@ -487,6 +487,15 @@ private struct AboutMarkStage: View {
     @State private var visible = false
     #if os(iOS)
     @State private var host = AboutMarkHost()
+
+    /// On iOS 27 a re-created `RealityView` can stay empty for good (the #3008 family). The stage
+    /// makes one per visit, and its frame callback still runs, so `drawn` hid the icon over
+    /// nothing: on an iOS 27.2 simulator the mark was missing on every second visit. The icon
+    /// stays there instead.
+    private static let drawsScene: Bool = {
+        if #available(iOS 27, *) { return false }
+        return true
+    }()
     #endif
     @State private var drawn = false
 
@@ -505,7 +514,7 @@ private struct AboutMarkStage: View {
                 .padding(.bottom, SceneViewTokens.Space.sm)
 
             #if os(iOS)
-            if visible {
+            if visible && Self.drawsScene {
                 AboutMarkScene(renderer: host.renderer,
                                moving: scenePhase == .active && !reduceMotion,
                                onReveal: {

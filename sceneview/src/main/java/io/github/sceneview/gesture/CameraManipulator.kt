@@ -21,8 +21,8 @@ fun Manipulator.Builder.targetPosition(position: Position) =
  * Sets initial eye position in world space for ORBIT mode.
  * This defaults to (0,0,1).
  *
- * Named after the Filament `Manipulator.Builder` method it wraps. Despite the name there is no
- * "home" gesture: the value is the camera's *initial* absolute eye position, nothing more — see
+ * Named after the Filament `Manipulator.Builder` method it wraps. The value is the camera's *initial* absolute eye position, taken verbatim;
+ * the default manipulator's double-tap toggles close-up/home — see
  * `rememberCameraManipulator`'s KDoc. Prefer `eyePosition` / `orbitRadius` on the SceneView
  * factories; this extension stays for code that builds a raw Filament [Manipulator].
  *

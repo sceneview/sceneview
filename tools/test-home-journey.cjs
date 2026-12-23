@@ -28,7 +28,7 @@ test('release assembly resolves dependency and schema from VERSION_NAME and writ
     const html = fs.readFileSync(path.join(dir,'index.html'),'utf8');
     assert.ok(html.includes(`sceneview:${version}`));
     assert.ok(html.includes(`filament@${filamentWeb}`));
-    assert.match(html, /SDK EOL 4\.68\.0; demo 4\.69\.9/);
+    assert.match(html, /SDK EOL 4\.68\.0; demo 4\.69\.10/);
     const workflow = fs.readFileSync(path.resolve(fs.realpathSync(__dirname), '../.github/workflows/docs.yml'),'utf8');
     assert.ok(workflow.indexOf('run: python3 tools/prepare-site.py') < workflow.indexOf('cp -r website-static/. site/'));
   } finally {fs.rmSync(dir,{recursive:true});}
@@ -247,6 +247,16 @@ test('viewer coherence: real controls, orbit limits, home updates, compat mouse 
   v._orbitRadius = v._cameraAnim.to.radius; v._cameraAnim = null;
   v._frameBox({ min: [-2, -2, -2], max: [2, 2, 2] }, 0.7);
   assert.ok(Math.abs(v._homeOrbit.radius - v._orbitRadius) < 1e-6);
+
+  // A minimum radius inside the home tolerance still allows the second tap to return home.
+  const near = makeViewer();
+  near._minRadius = 3.8;
+  near._toggleDoubleTapZoom();
+  assert.equal(near._cameraAnim.to.radius, 3.8);
+  near._orbitRadius = near._cameraAnim.to.radius;
+  near._cameraAnim = null;
+  near._toggleDoubleTapZoom();
+  assert.equal(near._cameraAnim.to.radius, 4);
 
   // 3. P1 & P2: Touch double-tap is NOT cancelled by compat mousedown or delayed dblclick; wraps >2pi angle
   const vt = makeViewer();
