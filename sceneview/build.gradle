@@ -106,7 +106,7 @@ android {
             includeAndroidResources = true
             all {
                 // Robolectric keeps one Android runtime in memory per SDK level the tests name,
-                // ten of them so far: Gradle's default 512 MB ran out (#5694).
+                // nine of them so far: Gradle's default 512 MB ran out (#5694).
                 maxHeapSize = '1g'
             }
         }
