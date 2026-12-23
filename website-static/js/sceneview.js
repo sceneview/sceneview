@@ -5629,8 +5629,10 @@
       this._homeOrbit = home;
       var nearRadius = Math.abs(this._orbitRadius - home.radius) <= home.radius * 0.15;
       var nearHeight = Math.abs(this._orbitHeight - home.height) <= Math.max(0.15, home.radius * 0.15);
-      if (nearRadius && nearHeight) {
-        var zoomInRadius = Math.max(this._minRadius || 0.25, home.radius * 0.5);
+      var zoomInRadius = Math.max(this._minRadius || 0.25, home.radius * 0.5);
+      // A minimum radius near home can place the close-up inside the home tolerance.
+      var atCloseUpRadius = Math.abs(this._orbitRadius - zoomInRadius) <= home.radius * 1e-6;
+      if (nearRadius && nearHeight && !atCloseUpRadius) {
         return this._startCameraAnim({ radius: zoomInRadius }, 380);
       }
       return this._startCameraAnim(home, 420);
