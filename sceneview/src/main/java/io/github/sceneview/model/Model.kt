@@ -41,9 +41,10 @@ val Model.collisionShape get() = restPoseBoundingBox.toVector3Box()
 /**
  * The model's bounds in its rest pose, skinning included (#4949): the box its vertices fill once
  * moved by their nodes and joints. gltfio's [Model.getBoundingBox] is the same for a model without
- * skins whose parts all follow the axes, and stands for one that has morph targets. It is larger once a part is turned (it moves the corners
- * of the part's box), and for a rig exported in centimetres under an armature scaled by 0.01 it is
- * a hundred times too large.
+ * skins whose parts all follow the axes, and stands for one that has morph targets. It is larger
+ * once a part is turned (it moves the corners of the part's box), a hundred times too large for a
+ * rig exported in centimetres under an armature scaled by 0.01, and thousands of times for
+ * normalised positions, whose stored integers it takes for metres.
  *
  * Computed once at load by `ModelLoader`, from the glTF itself: `FilamentInstance
  * .recomputeBoundingBoxes()` is not in gltfio's Java API, and needs the source data SceneView
@@ -52,9 +53,9 @@ val Model.collisionShape get() = restPoseBoundingBox.toVector3Box()
  * The rest pose is the one a model shows with no animation playing. Some exports leave their parts
  * anywhere in it: read [startPoseBoundingBox] for the size an animated model has on screen.
  *
- * When a primitive's vertices or weights cannot be read (Draco, meshopt or sparse data) the box is the
- * accessors' min / max moved by its node, or by every joint of the skin: still enclosing, but looser. A `.gltf`
- * whose buffers are embedded `data:` URIs keeps gltfio's box.
+ * When a primitive's vertices or weights cannot be read (Draco, meshopt or sparse data) the box is
+ * the accessors' min / max moved by its node, or by every joint of the skin: still enclosing, but
+ * looser. A `.gltf` whose buffers are embedded `data:` URIs keeps gltfio's box.
  *
  * Read it instead of [Model.getBoundingBox] wherever a model is framed, scaled or placed from its
  * size: `ModelNode.boundingBox`, `scaleToUnits` and the collision shape already do.
@@ -65,8 +66,8 @@ val Model.restPoseBoundingBox: Box get() = RestPoseBounds[this] ?: boundingBox
  * The model's bounds at time 0 of its animations, all applied in order as
  * `ModelNode(autoAnimate = true)` does: the size to show or to compare with a room for a model
  * that plays. [restPoseBoundingBox] when no animation moves a node, when a skinned mesh's vertices
- * cannot be read (Draco, meshopt or sparse data), or when the model has no size at time 0 (one that
- * grows in from a scale of 0). Morph targets are not followed.
+ * cannot be read (Draco, meshopt or sparse data), for a model without skins that has morph targets,
+ * or when the model has no size at time 0 (one that grows in from a scale of 0).
  *
  * ```kotlin
  * val halfExtent = modelInstance.model.startPoseBoundingBox.halfExtent // metres, before any scale

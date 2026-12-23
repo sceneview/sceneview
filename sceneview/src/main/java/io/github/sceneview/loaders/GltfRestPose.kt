@@ -21,7 +21,8 @@ import kotlin.math.abs
  * skin is moved by its node's world transform. gltfio moves the corners of its min / max box, which
  * reach past the mesh once turned off the axes — a wheel at 45° measures 1.4 times its size — so
  * such a primitive is measured from its vertices too, up to [MAX_TURNED_VERTICES] in all. Morph
- * targets are ignored; gltfio's box holds them, so a model without skins that has some keeps it.
+ * targets are ignored; gltfio's box holds them, so a model without skins that has some keeps it,
+ * unless its positions are normalised: gltfio reads their min / max as the stored integers.
  *
  * Filament-free and JVM-testable, like [GltfLimits].
  */
@@ -108,6 +109,7 @@ internal object GltfRestPose {
         var exact = posed
         var skinned = false
         var morphed = false
+        var normalized = false
         var turnedBudget = turnedVertices
         for (node in world.instantiated(json.optJSONArray("scenes"))) {
             val item = nodes.optJSONObject(node) ?: continue
@@ -123,12 +125,15 @@ internal object GltfRestPose {
                 val included = if (jointMatrices.isNullOrEmpty()) {
                     val accessor = accessors.optJSONObject(position)
                     val matrix = world[node]
-                    if (isCollapsed(matrix)) continue // Hidden by a scale of 0.
+                    if (isCollapsed(matrix)) { // Hidden by a scale of 0.
+                        exact = true
+                        continue
+                    }
                     val targets = primitive.optJSONArray("targets")
                     if ((0 until (targets?.length() ?: 0)).any { targets!!.optJSONObject(it)?.has("POSITION") == true }) {
                         morphed = true
                     }
-                    if (accessor?.optBoolean("normalized") == true) exact = true
+                    if (accessor?.optBoolean("normalized") == true) normalized = true
                     val count = accessor?.optInt("count", 0) ?: 0
                     val vertices = if (isTurned(matrix) && count <= turnedBudget) read(position) else null
                     if (vertices != null) {
@@ -145,7 +150,8 @@ internal object GltfRestPose {
                 if (!included) return null
             }
         }
-        return if (skinned || posed || (exact && !morphed)) bounds.result() else null
+        // gltfio's box holds the morph targets, but takes normalised positions for metres.
+        return if (skinned || normalized || (exact && !morphed)) bounds.result() else null
     }
 
     /**
@@ -225,6 +231,7 @@ internal object GltfRestPose {
         for (v in 0 until count) {
             var total = 0.0
             var singleJoint: Joint? = null
+            var used = 0
             point.fill(0.0)
             for (influence in influences) {
                 val (joints, weights) = influence!!
@@ -232,7 +239,7 @@ internal object GltfRestPose {
                     val weight = weights[v * 4 + k].toDouble()
                     val joint = jointMatrices.getOrNull(joints[v * 4 + k].toInt())
                     if (weight == 0.0 || joint == null) continue
-                    singleJoint = if (total == 0.0) joint else null
+                    singleJoint = if (used++ == 0) joint else null
                     total += weight
                     for (axis in 0 until 3) {
                         point[axis] += weight * transform(joint.matrix, vertices, v * 3, axis)
@@ -240,7 +247,7 @@ internal object GltfRestPose {
                 }
             }
             singleJoint?.let { it.tip?.include(it.inverseBind, vertices, v * 3) }
-            // gltfio divides the weights by their sum on load, whatever its sign or size; a vertex
+            // gltfio divides float weights by their sum on load, whatever its sign or size; a vertex
             // whose weights add up to nothing draws nothing.
             if (total != 0.0) bounds.add(point[0] / total, point[1] / total, point[2] / total)
         }

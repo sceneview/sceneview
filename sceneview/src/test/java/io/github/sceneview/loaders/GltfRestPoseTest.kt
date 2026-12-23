@@ -151,6 +151,9 @@ class GltfRestPoseTest {
     fun `a model with morph targets keeps gltfio's box, which holds them`() {
         val turned = """{"mesh": 0, "rotation": [0, 0, $SIN_22, $COS_22]}"""
         assertNull(diamond(turned, morph = true).restPoseBounds())
+        // Its start pose would leave the targets out: the two boxes could not be compared.
+        val moves = """{"target": {"node": 0, "path": "translation"}, "sampler": 1}"""
+        assertNull(diamond("""{"mesh": 0}""", "[0]", moves, morph = true).startPoseBounds())
     }
 
     @Test
@@ -158,6 +161,8 @@ class GltfRestPoseTest {
         val parts = """{"mesh": 0, "rotation": [0, 0, $SIN_22, $COS_22]}, {"mesh": 0, "translation": [5, 0, 0]},
             {"mesh": 0, "translation": [90, 0, 0], "scale": [0, 0, 0]}"""
         assertBounds(floatArrayOf(-HALF, -1f, 0f, 6f, 1f, 0f), diamond(parts).restPoseBounds())
+        val hidden = """{"mesh": 0}, {"mesh": 0, "translation": [90, 0, 0], "scale": [0, 0, 0]}"""
+        assertBounds(floatArrayOf(-1f, -1f, 0f, 1f, 1f, 0f), diamond(hidden).restPoseBounds())
     }
 
     @Test
