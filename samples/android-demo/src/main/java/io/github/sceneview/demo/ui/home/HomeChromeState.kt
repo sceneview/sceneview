@@ -156,6 +156,14 @@ internal class HomeSheetMotion(private val sheet: SheetState) {
 
     // The top edge of the surface, before content insets or scrolling move its children.
     val offsetPx get() = sheet.requireOffset()
+
+    // A sheet can already count as shown while its first layout is still to come: no top edge yet.
+    private val laidOutTopPx: Float?
+        get() = try {
+            sheet.requireOffset()
+        } catch (_: IllegalStateException) {
+            null
+        }
     var size by mutableStateOf(IntSize.Zero)
     var hasShown by mutableStateOf(false)
     private var touchedDuringOpening by mutableStateOf(false)
@@ -163,10 +171,11 @@ internal class HomeSheetMotion(private val sheet: SheetState) {
 
     fun coversRail(window: IntSize, railAndTabsPx: Int, peekFraction: Float): Boolean {
         if (size == IntSize.Zero) return false
-        // Aim at the requested detent during the opening slide. After that, even a
-        // drag that still targets Expanded can already have uncovered the rail.
+        // Aim at the requested detent until the sheet is laid out, and during the opening slide.
+        // After that, even a drag that still targets Expanded can already have uncovered the rail.
         val opening = !hasShown && sheet.currentValue == SheetValue.Hidden && !touchedDuringOpening
-        val partial = opening && sheet.hasPartiallyExpandedState && sheet.targetValue != SheetValue.Expanded
+        val visibleTopPx = if (opening) null else laidOutTopPx
+        val partial = visibleTopPx == null && sheet.hasPartiallyExpandedState && sheet.targetValue != SheetValue.Expanded
         val height = size.height.toFloat()
         return homeSheetCoversRail(
             windowWidthPx = window.width,
@@ -174,7 +183,7 @@ internal class HomeSheetMotion(private val sheet: SheetState) {
             railAndTabsPx = railAndTabsPx,
             sheetWidthPx = size.width,
             settledHeightPx = if (partial) minOf(height, window.height * peekFraction) else height,
-            visibleTopPx = if (opening) null else offsetPx,
+            visibleTopPx = visibleTopPx,
         )
     }
 
