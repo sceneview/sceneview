@@ -59,6 +59,7 @@ import io.github.sceneview.ar.node.StreetscapeGeometryNode as StreetscapeGeometr
 import io.github.sceneview.ar.node.TerrainAnchorNode as TerrainAnchorNodeImpl
 import io.github.sceneview.ar.node.TrackableNode as TrackableNodeImpl
 import io.github.sceneview.math.Direction
+import io.github.sceneview.math.Size
 import io.github.sceneview.math.Position
 
 /**
@@ -1094,6 +1095,12 @@ class ARSceneScope internal constructor(
             node.onUpdated = onUpdated
         }
         NodeLifecycle(node, content)
+    }
+
+    @Deprecated("Use ShadowReceiverPlane(plane = plane) in ARSceneView.", level = DeprecationLevel.ERROR)
+    @Composable
+    override fun ShadowReceiverPlane(size: Size, position: Position, shadowIntensity: Float) {
+        error("Use a tracked AR plane for shadow reception.")
     }
 
     // ── ShadowReceiverPlane ───────────────────────────────────────────────────────────────────────

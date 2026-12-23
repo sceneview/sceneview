@@ -416,40 +416,59 @@ class EnvironmentLoader(
     )
 
     /** Loads an ordinary JPEG, PNG or WebP panorama from an asset, file, content URI or URL. */
+    @io.github.sceneview.ExperimentalSceneViewApi
     suspend fun loadEquirectEnvironment(url: String): Environment? = panoramaOrNull {
         val buffer = context.loadFileBuffer(url) ?: return@panoramaOrNull null
-        createEquirectEnvironment(buffer)
+        loadEquirectEnvironment(buffer)
     }
 
     /** Decodes a panorama off Main and creates its sky and lighting on Main. */
-    suspend fun createEquirectEnvironment(buffer: ByteBuffer): Environment? = panoramaOrNull {
+    @io.github.sceneview.ExperimentalSceneViewApi
+    suspend fun loadEquirectEnvironment(buffer: ByteBuffer): Environment? = panoramaOrNull {
         val image = withContext(Dispatchers.Default) {
-            val bytes = ByteArray(buffer.remaining()).also { buffer.duplicate().get(it) }
+            fun decode(options: BitmapFactory.Options): Bitmap? =
+                if (buffer.hasArray()) {
+                    BitmapFactory.decodeByteArray(buffer.array(), buffer.arrayOffset() + buffer.position(),
+                        buffer.remaining(), options)
+                } else {
+                    val input = buffer.duplicate()
+                    BitmapFactory.decodeStream(object : java.io.InputStream() {
+                        override fun read(): Int = if (input.hasRemaining()) input.get().toInt() and 255 else -1
+                        override fun read(bytes: ByteArray, offset: Int, length: Int): Int {
+                            if (length == 0) return 0
+                            if (!input.hasRemaining()) return -1
+                            val count = minOf(length, input.remaining())
+                            input.get(bytes, offset, count)
+                            return count
+                        }
+                    }, null, options)
+                }
             val options = BitmapFactory.Options().apply {
                 inJustDecodeBounds = true
             }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+            decode(options)
             if (options.outWidth <= 0 || options.outHeight <= 0) return@withContext null
             options.inJustDecodeBounds = false
             options.inPreferredConfig = Bitmap.Config.ARGB_8888
             options.inSampleSize = 1
-            while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 2048) {
+            while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 4096) {
                 options.inSampleSize *= 2
             }
-            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+            val bitmap = decode(options)
                 ?: return@withContext null
             try {
                 val caller = currentCoroutineContext()
-                prepareEquirectImage(bitmap) { caller.ensureActive() }
+                prepareEquirectImage(bitmap, recycleBitmap = true) { caller.ensureActive() }
             } finally {
-                bitmap.recycle()
+                if (!bitmap.isRecycled) bitmap.recycle()
             }
         } ?: return@panoramaOrNull null
         buildPanorama(image)
     }
 
     /** Uses a caller-owned bitmap. The bitmap must remain valid until this call returns. */
-    suspend fun createEquirectEnvironment(bitmap: Bitmap): Environment? = panoramaOrNull {
+    @io.github.sceneview.ExperimentalSceneViewApi
+    suspend fun loadEquirectEnvironment(bitmap: Bitmap): Environment? = panoramaOrNull {
         val image = withContext(Dispatchers.Default) {
             val caller = currentCoroutineContext()
             prepareEquirectImage(bitmap) { caller.ensureActive() }
@@ -462,6 +481,9 @@ class EnvironmentLoader(
             block()
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (error: OutOfMemoryError) {
+            Log.w(TAG, "Panorama ran out of memory", error)
+            null
         } catch (error: Exception) {
             Log.w(TAG, "Panorama load failed", error)
             null
@@ -472,21 +494,23 @@ class EnvironmentLoader(
         canBuild = { !isDestroyed },
         destroy = ::destroyEnvironment
     ) {
-        fun cubemap(source: RgbeImage): Texture {
-            val texture = Texture.Builder().width(source.width).height(source.height)
-                .levels(ALL_MIP_LEVELS).sampler(Texture.Sampler.SAMPLER_2D)
-                .usage(Texture.Usage.DEFAULT or Texture.Usage.GEN_MIPMAPPABLE)
+        fun cubemap(source: PanoramaCube, mipmaps: Boolean): Texture {
+            val texture = Texture.Builder().width(source.size).height(source.size)
+                .levels(if (mipmaps) ALL_MIP_LEVELS else 1).sampler(Texture.Sampler.SAMPLER_CUBEMAP)
+                .usage(if (mipmaps) Texture.Usage.DEFAULT or Texture.Usage.GEN_MIPMAPPABLE else Texture.Usage.DEFAULT)
                 .format(Texture.InternalFormat.R11F_G11F_B10F).build(engine)
             try {
-                texture.setImage(engine, 0, Texture.PixelBufferDescriptor(
-                    source.pixels, Texture.Format.RGB, Texture.Type.FLOAT))
-                texture.generateMipmaps(engine)
-                return iblPrefilter.equirectangularToCubemap(texture)
-            } finally {
+                texture.setImage(engine, 0, 0, 0, 0, source.size, source.size, 6,
+                    Texture.PixelBufferDescriptor(source.pixels, Texture.Format.RGB,
+                        Texture.Type.UINT_10F_11F_11F_REV))
+                if (mipmaps) texture.generateMipmaps(engine)
+                return texture
+            } catch (error: Throwable) {
                 engine.safeDestroyTexture(texture)
+                throw error
             }
         }
-        val lighting = cubemap(image.lighting)
+        val lighting = cubemap(image.lighting, true)
         val reflections = try {
             iblPrefilter.specularFilter(lighting)
         } finally {
@@ -496,17 +520,16 @@ class EnvironmentLoader(
         var indirectLight: IndirectLight? = null
         var skybox: Skybox? = null
         try {
-            sky = cubemap(image.sky)
+            sky = cubemap(image.sky, false)
             indirectLight = IndirectLight.Builder().reflections(reflections)
                 .intensity(PANORAMA_IBL_INTENSITY).build(engine)
-            skybox = Skybox.Builder().environment(sky).build(engine)
+            skybox = Skybox.Builder().environment(sky).intensity(PANORAMA_IBL_INTENSITY).build(engine)
             createEnvironment(
                 indirectLight = indirectLight,
                 skybox = skybox,
                 textures = listOf(reflections, sky)
             ).also {
-                it.isPanorama = true
-                it.panoramaLight = image.light
+                it.markPanorama(image.light)
             }
         } catch (error: Throwable) {
             indirectLight?.let { engine.safeDestroyIndirectLight(it) }

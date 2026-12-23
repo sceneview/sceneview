@@ -132,7 +132,7 @@ internal fun computeContentBounds(roots: List<Node>, worldToLocal: Transform? = 
     val acc = BoundsAccumulator()
     fun visit(n: Node) {
         if (!n.isVisible) return
-        if (n is RenderableNode) {
+        if (n is RenderableNode && n !is io.github.sceneview.node.ShadowReceiverPlaneNode) {
             val box = runCatching { n.axisAlignedBoundingBox }.getOrNull()?.toAabb()
             if (box != null && !box.isEmpty) {
                 val world = n.worldTransform

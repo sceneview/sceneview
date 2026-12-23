@@ -125,6 +125,7 @@ fun rememberKTXEnvironment(
 }
 
 /** Loads a 360° JPEG, PNG or WebP as both the visible sky and scene lighting. */
+@ExperimentalSceneViewApi
 @Composable
 fun rememberEquirectEnvironment(
     environmentLoader: EnvironmentLoader,

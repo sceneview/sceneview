@@ -606,12 +606,11 @@ Filament refuses any material whose binary version field does not match the runt
 **The 26 committed blobs that must stay in sync with their `.mat` sources**, spread across three modules:
 
 ```
-sceneview/src/main/assets/materials/     (14) — image_texture, occlusion, opaque/transparent
+sceneview/src/main/assets/materials/     (15) — image_texture, occlusion, opaque/transparent
                                                 colored/textured/unlit, semantics_overlay, splat,
-                                                video_texture(_chroma_key), view_texture_lit/_unlit
-arsceneview/src/main/assets/materials/    (9) — camera_stream_flat/_depth/_person_occlusion,
-                                                face_mesh(_occluder), plane_renderer(_shadow)(_v2),
-                                                shadow_receiver
+                                                video_texture(_chroma_key), view_texture_lit/_unlit, shadow_receiver
+arsceneview/src/main/assets/materials/    (8) — camera_stream_flat/_depth/_person_occlusion,
+                                                face_mesh(_occluder), plane_renderer(_shadow)(_v2)
 website-static/materials/                 (3) — lit_colored, transparent_colored, unlit_colored
 ```
 

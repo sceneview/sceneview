@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.filament.Camera
 import com.google.android.filament.LightManager
+import io.github.sceneview.DefaultCameraNode
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Position
@@ -31,6 +32,8 @@ class PanoramaRenderTest {
         lateinit var loader: EnvironmentLoader
         lateinit var materials: MaterialLoader
         lateinit var camera: Camera
+        lateinit var defaultCamera: DefaultCameraNode
+        lateinit var defaultPose: DoubleArray
         var ball: SphereNode? = null
         var light: LightNode? = null
         var ground: ShadowReceiverPlaneNode? = null
@@ -38,18 +41,18 @@ class PanoramaRenderTest {
         val base = Color.rgb(90, 110, 125)
         image.eraseColor(base)
         // Bright patch in the upper hemisphere, to the camera's right (+X).
-        for (y in 55..95) for (x in 350..410) image.setPixel(x, y, Color.WHITE)
+        for (y in 65..85) for (x in 370..390) image.setPixel(x, y, Color.WHITE)
         try {
             harness.runOnMain {
                 loader = EnvironmentLoader(harness.engine, context)
                 materials = MaterialLoader(harness.engine, context)
-                camera = harness.engine.createCamera(harness.engine.entityManager.create())
-                camera.setProjection(45.0, 1.0, 0.1, 100.0, Camera.Fov.VERTICAL)
-                camera.lookAt(0.0, 1.6, 4.0, 0.0, 0.5, 0.0, 0.0, 1.0, 0.0)
-                camera.setExposure(16f, 1f / 125f, 100f)
+                defaultCamera = DefaultCameraNode(harness.engine)
+                camera = defaultCamera.camera
+                defaultCamera.setView(harness.view)
+                defaultPose = camera.getModelMatrix(DoubleArray(16))
                 harness.view.camera = camera
             }
-            val env = checkNotNull(runBlocking { loader.createEquirectEnvironment(image) })
+            val env = checkNotNull(runBlocking { loader.loadEquirectEnvironment(image) })
             val source = checkNotNull(env.panoramaLight)
             assertTrue(source.direction.x < 0f)
             assertTrue(source.direction.y < 0f)
@@ -70,9 +73,18 @@ class PanoramaRenderTest {
             val sky = capture("panorama-sky")
             val pixel = sky.getPixel(128, 128)
             harness.runOnMain {
+                camera.lookAt(0.0, 0.0, 0.0, -source.direction.x.toDouble(),
+                    -source.direction.y.toDouble(), -source.direction.z.toDouble(), 0.0, 1.0, 0.0)
+            }
+            val bright = capture("panorama-source")
+            assertTrue("Source must be centred", brightness(bright.getPixel(128, 128)) > 200)
+            harness.runOnMain {
+                camera.setModelMatrix(defaultPose)
+            }
+            harness.runOnMain {
                 ball = SphereNode(harness.engine, radius = 0.5f,
                     materialInstance = materials.createColorInstance(colorOf(1f, 1f, 1f))).apply {
-                    position = Position(0f, 0.5f, 0f)
+                    position = Position(0f)
                 }
                 light = LightNode(harness.engine, type = LightManager.Type.DIRECTIONAL) {
                     direction(source.direction.x, source.direction.y, source.direction.z)
@@ -80,7 +92,9 @@ class PanoramaRenderTest {
                     intensity(source.intensity)
                     castShadows(true)
                 }
-                ground = ShadowReceiverPlaneNode(harness.engine, materials, Size(10f, 0f, 10f))
+                ground = ShadowReceiverPlaneNode(harness.engine, materials, Size(10f, 0f, 10f)).apply {
+                    position = Position(0f, -0.5f, 0f)
+                }
                 harness.scene.addEntity(checkNotNull(ball).entity)
                 harness.scene.addEntity(checkNotNull(light).entity)
             }
@@ -106,6 +120,7 @@ class PanoramaRenderTest {
                 }
                 harness.scene.skybox = null
                 harness.scene.indirectLight = null
+                defaultCamera.destroy()
                 loader.destroy()
                 materials.destroy()
             }

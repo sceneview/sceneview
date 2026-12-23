@@ -697,7 +697,7 @@ Read once by `PlaneNode`: `uvScale`.
 
 ## ShadowReceiverPlane
 
-Android only. A horizontal surface that darkens the scene only where a model casts a
+At the root of Android SceneView (experimental). In ARSceneView use `ShadowReceiverPlane(plane = plane)`. A horizontal surface that darkens the scene only where a model casts a
 directional-light shadow. Place it at the model's floor height. It does not intercept touches.
 
 ```kotlin
@@ -710,7 +710,8 @@ ShadowReceiverPlane(
 
 With a JPEG, PNG or WebP panorama loaded by
 `rememberEquirectEnvironment(environmentLoader, url)`, SceneView automatically
-uses the estimated directional light when the image contains a concentrated source.
+uses the estimated directional light when the image contains a concentrated source,
+or a weak overhead light for soft shadows otherwise. The plane is excluded from automatic framing.
 The surface also works with HDR environments and your own shadow-casting light.
 
 

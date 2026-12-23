@@ -1,6 +1,6 @@
 // shadow_receiver.mat — see CONTRIBUTING.md "Filament runtime ↔ .filamat ABI invariant"
 //
-// Purpose:    Invisible AR shadow-catcher surface (#2241 Sprint-1, PR 3). Filament port of
+// Purpose:    Invisible 3D and AR shadow-catcher surface (#2241 Sprint-1, PR 3). Filament port of
 //             ARCore Depth Lab's `ShadowReceiverMeshShader` (Apache 2.0, Copyright 2020
 //             Google LLC): a mesh that renders NOTHING by itself and only darkens the
 //             framebuffer where a virtual object casts a shadow onto it, so placed models

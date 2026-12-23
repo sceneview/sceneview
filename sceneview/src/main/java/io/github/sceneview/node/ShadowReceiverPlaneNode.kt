@@ -25,9 +25,11 @@ internal class ShadowReceiverPlaneNode private constructor(
     constructor(engine: Engine, materialLoader: MaterialLoader, size: Size) :
         this(engine, materialLoader, size, materialLoader.createMaterial("materials/shadow_receiver.filamat"))
 
-    var shadowIntensity = 0.6f
+    var shadowIntensity = Float.NaN
         set(value) {
-            field = value.coerceIn(0f, 1f)
+            val clamped = value.coerceIn(0f, 1f)
+            if (field == clamped) return
+            field = clamped
             material.defaultInstance.setParameter("shadowIntensity", field)
             requestRender()
         }

@@ -72,6 +72,8 @@ import io.github.sceneview.gesture.replayHandedBackDown
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.math.Direction
+import io.github.sceneview.math.colorOf
 import io.github.sceneview.math.Position
 import io.github.sceneview.model.AnimationEnvelope
 import io.github.sceneview.model.Model
@@ -1968,14 +1970,28 @@ fun rememberMainLightNode(
 }
 
 @Composable
-private fun rememberEnvironmentMainLight(engine: Engine, environment: Environment): LightNode? {
+internal fun rememberEnvironmentMainLight(engine: Engine, environment: Environment): LightNode? {
     if (!environment.isPanorama) return rememberMainLightNode(engine)
-    val light = environment.panoramaLight ?: return null
-    return rememberMainLightNode(engine) {
-        lightDirection = light.direction
-        color = light.color
-        intensity = light.intensity
+    val estimate = environment.panoramaLight
+    // A broad overhead key gives diffuse panoramas a short, soft grounding shadow.
+    val light = if (estimate == null) {
+        rememberMainLightNode(engine) {
+            lightDirection = Direction(0f, -1f, 0f)
+            color = colorOf(1f, 1f, 1f)
+            intensity = 1_500f
+        }
+    } else {
+        rememberMainLightNode(engine) {
+            lightDirection = estimate.direction
+            color = estimate.color
+            intensity = estimate.intensity
+        }
     }
+    DisposableEffect(light, estimate == null) {
+        if (estimate == null) light.updateShadowOptions { shadowBulbRadius = 0.15f }
+        onDispose {}
+    }
+    return light
 }
 
 /**

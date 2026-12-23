@@ -1,116 +1,229 @@
 package io.github.sceneview.loaders
 
 import android.graphics.Bitmap
+import io.github.sceneview.DefaultCameraNode
 import io.github.sceneview.environment.PanoramaLight
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.colorOf
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
+import kotlin.math.asin
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-internal const val PANORAMA_IBL_INTENSITY = 30_000f
+internal const val PANORAMA_IBL_INTENSITY = 13_500f
+internal val PANORAMA_SKY_SCALE = 1.2f * DefaultCameraNode.DEFAULT_APERTURE *
+    DefaultCameraNode.DEFAULT_APERTURE * 100f /
+    (DefaultCameraNode.DEFAULT_SHUTTER_SPEED * DefaultCameraNode.DEFAULT_ISO * PANORAMA_IBL_INTENSITY)
 
-internal class EquirectImage(val lighting: RgbeImage, val sky: RgbeImage, val light: PanoramaLight?)
+internal class PanoramaCube(val size: Int, val pixels: ByteBuffer)
+internal class EquirectImage(val lighting: PanoramaCube, val sky: PanoramaCube, val light: PanoramaLight?)
 
-internal fun prepareEquirectImage(bitmap: Bitmap, checkCancelled: () -> Unit): EquirectImage {
-    val width = min(2048, bitmap.width.coerceAtLeast(2)) / 2 * 2
+private val linear = FloatArray(256) {
+    val v = it / 255f
+    if (v <= 0.04045f) v / 12.92f else ((v + 0.055f) / 1.055f).pow(2.4f)
+}
+
+private fun luminance(pixel: Int) = 0.2126f * linear[pixel shr 16 and 255] +
+    0.7152f * linear[pixel shr 8 and 255] + 0.0722f * linear[pixel and 255]
+
+internal fun prepareEquirectImage(
+    bitmap: Bitmap,
+    recycleBitmap: Boolean = false,
+    checkCancelled: () -> Unit
+): EquirectImage {
+    if (bitmap.width.toLong() != bitmap.height.toLong() * 2) {
+        android.util.Log.w("EquirectImage", "Resampling a non-2:1 panorama")
+    }
+    val width = min(4096, bitmap.width.coerceAtLeast(2)) / 2 * 2
     val height = width / 2
     val readable = if (android.os.Build.VERSION.SDK_INT >= 26 && bitmap.config == Bitmap.Config.HARDWARE) {
         bitmap.copy(Bitmap.Config.ARGB_8888, false)
     } else bitmap
     val scaled = Bitmap.createScaledBitmap(readable, width, height, true)
     try {
-        val lookup = FloatArray(256) {
-            val v = it / 255f
-            if (v <= 0.04045f) v / 12.92f else ((v + 0.055f) / 1.055f).pow(2.4f)
-        }
-        val lighting = ByteBuffer.allocateDirect(width * height * 12).order(ByteOrder.nativeOrder()).asFloatBuffer()
-        val sky = ByteBuffer.allocateDirect(width * height * 12).order(ByteOrder.nativeOrder()).asFloatBuffer()
-        val row = IntArray(width)
-        val inverse = FloatArray(3)
-        val fallback = FloatArray(3)
-        var total = 0.0
-        var area = 0.0
-        var peak = 0f
-        for (y in 0 until height) {
-            checkCancelled()
-            scaled.getPixels(row, 0, width, 0, y, width, 1)
-            val weight = sin(PI * (y + 0.5) / height)
-            for (pixel in row) {
-                val r = lookup[pixel shr 16 and 255]
-                val g = lookup[pixel shr 8 and 255]
-                val b = lookup[pixel and 255]
-                val l = 0.2126f * r + 0.7152f * g + 0.0722f * b
-                peak = max(peak, l)
-                total += l * weight
-                area += weight
-                lighting.put(r).put(g).put(b)
-                // Compensate for the daylight camera exposure and PBR Neutral's toe/shoulder.
-                // The separate sky cubemap never receives the lighting map's radiance boost.
-                inverseSkyColor(r, g, b, inverse, fallback, sky)
+        val pixels = IntArray(width * height)
+        scaled.getPixels(pixels, 0, width, 0, 0, width, height)
+        if (scaled !== readable) scaled.recycle()
+        if (readable !== bitmap) readable.recycle()
+        if (recycleBitmap) bitmap.recycle()
+        val light = estimateLight(pixels, width, height, checkCancelled)
+        // Oversample the cube centre slightly so a 2048-wide photo retains its detail.
+        val skySize = Integer.highestOneBit((width / 2).coerceIn(1, 1024))
+        return EquirectImage(
+            buildCube(pixels, width, height, min(128, skySize), false, checkCancelled),
+            buildCube(pixels, width, height, skySize, true, checkCancelled),
+            light
+        )
+    } finally {
+        if (scaled !== readable && !scaled.isRecycled) scaled.recycle()
+        if (readable !== bitmap && !readable.isRecycled) readable.recycle()
+    }
+}
+
+// Filament face order: +X, -X, +Y, -Y, +Z, -Z. Image rows run from top to bottom.
+// The centre of the equirectangular image is -Z; increasing longitude points towards +X.
+private fun buildCube(
+    pixels: IntArray, width: Int, height: Int, size: Int, sky: Boolean,
+    checkCancelled: () -> Unit
+): PanoramaCube {
+    val data = ByteBuffer.allocateDirect(6 * size * size * 4).order(ByteOrder.nativeOrder())
+    val inverse = FloatArray(3)
+    val fallback = FloatArray(3)
+    val rgb = FloatArray(3)
+    for (face in 0..5) for (row in 0 until size) {
+        checkCancelled()
+        val t = 2.0 * (row + 0.5) / size - 1
+        for (col in 0 until size) {
+            val s = 2.0 * (col + 0.5) / size - 1
+            val x = when (face) {
+                0 -> 1.0
+                1 -> -1.0
+                5 -> -s
+                else -> s
             }
+            val y = when (face) {
+                2 -> 1.0
+                3 -> -1.0
+                else -> -t
+            }
+            val z = when (face) {
+                0 -> -s
+                1 -> s
+                2 -> t
+                3 -> -t
+                4 -> 1.0
+                else -> -1.0
+            }
+            val u = (atan2(x, -z) / (2 * PI) + 0.5) * width - 0.5
+            val v = (0.5 - asin(y / sqrt(x * x + y * y + z * z)) / PI) * height - 0.5
+            val left = floor(u).toInt()
+            val top = floor(v).toInt()
+            val fx = (u - left).toFloat()
+            val fy = (v - top).toFloat()
+            val a = pixels[top.coerceIn(0, height - 1) * width + (left + width) % width]
+            val b = pixels[top.coerceIn(0, height - 1) * width + (left + 1 + width) % width]
+            val c = pixels[(top + 1).coerceIn(0, height - 1) * width + (left + width) % width]
+            val d = pixels[(top + 1).coerceIn(0, height - 1) * width + (left + 1 + width) % width]
+            for (channel in 0..2) {
+                val shift = 16 - channel * 8
+                rgb[channel] = (linear[a shr shift and 255] * (1 - fx) + linear[b shr shift and 255] * fx) * (1 - fy) +
+                    (linear[c shr shift and 255] * (1 - fx) + linear[d shr shift and 255] * fx) * fy
+            }
+            if (sky) {
+                inverseSkyColor(rgb[0], rgb[1], rgb[2], inverse, fallback, rgb)
+                // Keep exposed sky radiance below the bloom threshold.
+                val cap = PANORAMA_SKY_SCALE / max(PANORAMA_SKY_SCALE, rgb.max())
+                for (i in rgb.indices) rgb[i] *= cap
+            }
+            data.putInt(packFloat(rgb[0], 6) or (packFloat(rgb[1], 6) shl 11) or (packFloat(rgb[2], 5) shl 22))
         }
-        val mean = total / area
+    }
+    data.rewind()
+    return PanoramaCube(size, data)
+}
+
+// Unsigned 5-bit exponent, 6 (R/G) or 5 (B) mantissa bits.
+private fun packFloat(value: Float, mantissa: Int): Int {
+    if (value < 0.00006103515625f) return (value * (1 shl (14 + mantissa))).roundToInt()
+    val bits = value.toRawBits()
+    val shift = 23 - mantissa
+    return ((bits - (112 shl 23)) + (1 shl (shift - 1))) ushr shift
+}
+
+private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancelled: () -> Unit): PanoramaLight? {
+    val w = min(width, 1024)
+    val h = w / 2
+    val colors = IntArray(w * h) { i -> pixels[(i / w * height / h) * width + i % w * width / w] }
+    val levels = FloatArray(colors.size) { luminance(colors[it]) }
+    var total = 0.0
+    var weightSum = 0.0
+    for (y in 0 until h) {
+        val weight = sin(PI * (y + 0.5) / h)
+        for (x in 0 until w) total += levels[y * w + x] * weight
+        weightSum += weight * w
+    }
+    val mean = total / weightSum
+    val threshold = maxOf(0.15, mean + 0.12 * (1 - mean), levels.max() * 0.75).toFloat()
+    val seen = BooleanArray(colors.size)
+    val queue = IntArray(colors.size)
+    var bestPeak = 0f
+    var bestEnergy = 0.0
+    var light: PanoramaLight? = null
+    val unit = 2 * PI * PI / (w * h)
+    for (start in colors.indices) {
+        if (start % w == 0) checkCancelled()
+        if (seen[start] || levels[start] < threshold) continue
+        var count = 1
+        var index = 0
+        queue[0] = start
+        seen[start] = true
+        var area = 0.0
+        var energy = 0.0
         var dx = 0.0
         var dy = 0.0
         var dz = 0.0
-        var sum = 0.0
         var red = 0.0
         var green = 0.0
         var blue = 0.0
-        // Only a concentrated region substantially brighter than the average qualifies.
-        val threshold = max(mean * 3.0, peak * 0.7)
-        val longitudeSin = DoubleArray(width) { sin(2 * PI * ((it + 0.5) / width - 0.5)) }
-        val longitudeCos = DoubleArray(width) { cos(2 * PI * ((it + 0.5) / width - 0.5)) }
-        for (y in 0 until height) {
-            checkCancelled()
-            val latitude = PI * (0.5 - (y + 0.5) / height)
-            val cosLatitude = cos(latitude)
-            val sinLatitude = sin(latitude)
-            for (x in 0 until width) {
-                val index = (y * width + x) * 3
-                val r = lighting.get(index)
-                val g = lighting.get(index + 1)
-                val b = lighting.get(index + 2)
-                val l = 0.2126 * r + 0.7152 * g + 0.0722 * b
-                val weight = max(0.0, l - threshold) * cosLatitude
-                dx += longitudeSin[x] * cosLatitude * weight
-                dy += sinLatitude * weight
-                dz += longitudeCos[x] * cosLatitude * weight
-                sum += weight
-                red += r * weight
-                green += g * weight
-                blue += b * weight
+        var polar = false
+        var blobPeak = 0f
+        while (index < count) {
+            if (index % 1024 == 0) checkCancelled()
+            val i = queue[index++]
+            val x = i % w
+            val y = i / w
+            val latitude = PI * (0.5 - (y + 0.5) / h)
+            val longitude = 2 * PI * ((x + 0.5) / w - 0.5)
+            val weight = cos(latitude) * unit
+            blobPeak = max(blobPeak, levels[i])
+            val excess = (levels[i] - mean).coerceAtLeast(0.0) * weight
+            polar = polar || y < h * 0.04 || y >= h * 0.96
+            area += weight
+            energy += excess
+            dx += sin(longitude) * cos(latitude) * excess
+            dy += sin(latitude) * excess
+            dz -= cos(longitude) * cos(latitude) * excess
+            red += linear[colors[i] shr 16 and 255] * excess
+            green += linear[colors[i] shr 8 and 255] * excess
+            blue += linear[colors[i] and 255] * excess
+            fun visit(nx: Int, ny: Int) {
+                if (ny !in 0 until h) return
+                val next = ny * w + (nx + w) % w
+                if (!seen[next] && levels[next] >= threshold) {
+                    seen[next] = true
+                    queue[count++] = next
+                }
             }
+            visit(x - 1, y)
+            visit(x + 1, y)
+            visit(x, y - 1)
+            visit(x, y + 1)
         }
         val length = sqrt(dx * dx + dy * dy + dz * dz)
-        val maxColor = max(red, max(green, blue))
-        val light = if (sum > area * 0.0001 && length > sum * 0.65 && dy > 0 && maxColor > 0) {
-            PanoramaLight(
-                Direction((-dx / length).toFloat(), (-dy / length).toFloat(), (-dz / length).toFloat()),
-                colorOf((red / maxColor).toFloat(), (green / maxColor).toFloat(), (blue / maxColor).toFloat()),
-                (PANORAMA_IBL_INTENSITY * (peak - mean).toFloat()).coerceAtMost(30_000f)
-            )
-        } else null
-        // Raise low-energy LDR probes towards daylight without changing their relative colours.
-        val boost = (0.35 / mean.coerceAtLeast(0.01)).coerceIn(1.0, 4.0).toFloat()
-        for (index in 0 until lighting.capacity()) {
-            if (index % (width * 3) == 0) checkCancelled()
-            lighting.put(index, lighting.get(index) * boost)
-        }
-        lighting.rewind()
-        sky.rewind()
-        return EquirectImage(RgbeImage(width, height, lighting), RgbeImage(width, height, sky), light)
-    } finally {
-        if (scaled !== readable) scaled.recycle()
-        if (readable !== bitmap) readable.recycle()
+        if (polar || area > 0.25 || dy <= 0 || length < energy * 0.97 || energy <= 0) continue
+        if (blobPeak < bestPeak || (blobPeak == bestPeak && energy <= bestEnergy)) continue
+        bestPeak = blobPeak
+        bestEnergy = energy
+        val elevation = max(asin(dy / length), PI / 12)
+        val azimuth = atan2(dx, -dz)
+        val color = maxOf(red, green, blue)
+        light = PanoramaLight(
+            Direction((-sin(azimuth) * cos(elevation)).toFloat(), -sin(elevation).toFloat(),
+                (cos(azimuth) * cos(elevation)).toFloat()),
+            colorOf((red/color).toFloat(), (green/color).toFloat(), (blue/color).toFloat()),
+            (PANORAMA_IBL_INTENSITY * energy * 4).toFloat().coerceAtMost(13_500f)
+        )
     }
+    return light
 }
 
 /**
@@ -119,7 +232,7 @@ internal fun prepareEquirectImage(bitmap: Bitmap, checkCancelled: () -> Unit): E
  */
 private fun inverseSkyColor(
     r: Float, g: Float, b: Float,
-    inverse: FloatArray, fallback: FloatArray, out: java.nio.FloatBuffer
+    inverse: FloatArray, fallback: FloatArray, out: FloatArray
 ) {
     val wr = 0.627404f * r + 0.329282f * g + 0.0433136f * b
     val wg = 0.069097f * r + 0.919540f * g + 0.0113612f * b
@@ -129,19 +242,21 @@ private fun inverseSkyColor(
     val cg = -0.1245505f * inverse[0] + 1.1328999f * inverse[1] - 0.0083494f * inverse[2]
     val cb = -0.0181508f * inverse[0] - 0.1005789f * inverse[1] + 1.1187297f * inverse[2]
     val low = min(cr, min(cg, cb))
-    val scale = 1.2f * 16f * 16f * 125f / PANORAMA_IBL_INTENSITY
+    val scale = PANORAMA_SKY_SCALE
     if (low >= 0f) {
-        out.put(cr * scale).put(cg * scale).put(cb * scale)
+        out[0] = cr * scale
+        out[1] = cg * scale
+        out[2] = cb * scale
     } else {
         inverseNeutral(r, g, b, fallback)
         val blend = (-low / (0.1f * max(max(cr, max(cg, cb)), 0.0001f))).coerceIn(0f, 1f)
-        out.put((cr.coerceAtLeast(0f) * (1f - blend) + fallback[0] * blend) * scale)
-        out.put((cg.coerceAtLeast(0f) * (1f - blend) + fallback[1] * blend) * scale)
-        out.put((cb.coerceAtLeast(0f) * (1f - blend) + fallback[2] * blend) * scale)
+        out[0] = (cr.coerceAtLeast(0f) * (1f - blend) + fallback[0] * blend) * scale
+        out[1] = (cg.coerceAtLeast(0f) * (1f - blend) + fallback[1] * blend) * scale
+        out[2] = (cb.coerceAtLeast(0f) * (1f - blend) + fallback[2] * blend) * scale
     }
 }
 
-private fun inverseNeutral(r: Float, g: Float, b: Float, out: FloatArray) {
+internal fun inverseNeutral(r: Float, g: Float, b: Float, out: FloatArray) {
     val peak = max(r, max(g, b))
     if (peak < 0.76f) {
         out[0] = r
@@ -153,7 +268,8 @@ private fun inverseNeutral(r: Float, g: Float, b: Float, out: FloatArray) {
         var newPeak = 1f - 0.0576f / (p - 0.52f)
         var desaturation = 1f - 1f / (0.15f * (p - newPeak) + 1f)
         var gain = p / (newPeak * (1f - desaturation))
-        if (min(r, min(g, b)) - newPeak * desaturation < -0.0001f) {
+        val needsGamutFit = (min(r, min(g, b)) - newPeak * desaturation) * gain < -0.0001f
+        if (needsGamutFit) {
             val minimum = min(r, min(g, b)).coerceAtLeast(0f)
             val encPeak = peak.pow(1f / 2.2f)
             val encMin = minimum.pow(1f / 2.2f)
@@ -174,11 +290,12 @@ private fun inverseNeutral(r: Float, g: Float, b: Float, out: FloatArray) {
             desaturation = 1f - 1f / (0.15f * (p - newPeak) + 1f)
             gain = p / (newPeak * (1f - desaturation))
         }
-        out[0] = ((r - newPeak * desaturation) * gain).coerceIn(0f, p)
-        out[1] = ((g - newPeak * desaturation) * gain).coerceIn(0f, p)
-        out[2] = ((b - newPeak * desaturation) * gain).coerceIn(0f, p)
+        out[0] = (r - newPeak * desaturation) * gain
+        out[1] = (g - newPeak * desaturation) * gain
+        out[2] = (b - newPeak * desaturation) * gain
+        if (needsGamutFit) for (i in out.indices) out[i] = out[i].coerceIn(0f, p)
     }
     val low = min(out[0], min(out[1], out[2]))
-    val offset = if (low < 0.04f) sqrt(low / 6.25f) - low else 0.04f
+    val offset = if (low < 0.04f) sqrt(low.coerceAtLeast(0f) / 6.25f) - low else 0.04f
     for (i in out.indices) out[i] += offset
 }

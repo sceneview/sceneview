@@ -93,6 +93,23 @@ class ToneMapInverseContractTest {
     private fun hex(rgb: Int) = DoubleArray(3) { srgbToLinear(((rgb shr (16 - 8 * it)) and 0xFF) / 255.0) }
     private fun bytes(c: DoubleArray) = c.map { Math.round(linearToSrgb(it) * 255).toInt() }
 
+    @Test
+    fun `panorama CPU inverse follows the material inverse`() {
+        val output = FloatArray(3)
+        for (color in listOf(
+            doubleArrayOf(0.01, 0.02, 0.04),
+            doubleArrayOf(0.2, 0.5, 0.7),
+            doubleArrayOf(0.9, 0.8, 0.7),
+            doubleArrayOf(0.99, 0.01, 0.01),
+            doubleArrayOf(1.0, 1.0, 1.0)
+        )) {
+            io.github.sceneview.loaders.inverseNeutral(color[0].toFloat(), color[1].toFloat(),
+                color[2].toFloat(), output)
+            val reference = inversePbrNeutral(color)
+            for (i in output.indices) assertEquals(reference[i], output[i].toDouble(), 0.001)
+        }
+    }
+
     // ---- Source contract ----
 
     @Test

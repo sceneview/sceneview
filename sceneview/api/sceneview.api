@@ -427,6 +427,7 @@ public final class io/github/sceneview/ModelLoadStateKt {
 
 public final class io/github/sceneview/NodeScope : io/github/sceneview/SceneScope {
 	public static final field $stable I
+	public fun ShadowReceiverPlane (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;FLandroidx/compose/runtime/Composer;I)V
 	public final fun getParentNode ()Lio/github/sceneview/node/Node;
 }
 
@@ -638,7 +639,8 @@ public class io/github/sceneview/SceneScope {
 	public final fun PlaneNode (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float2;Lcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final fun ReflectionProbeNode (Lcom/google/android/filament/Scene;Lio/github/sceneview/environment/Environment;Ldev/romainguy/kotlin/math/Float3;FILdev/romainguy/kotlin/math/Float3;Landroidx/compose/runtime/Composer;II)V
 	public final fun SecondaryCamera (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
-	public final fun ShadowReceiverPlane (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;FLandroidx/compose/runtime/Composer;II)V
+	public fun ShadowReceiverPlane (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;FLandroidx/compose/runtime/Composer;I)V
+	public synthetic fun ShadowReceiverPlane (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;FLandroidx/compose/runtime/Composer;II)V
 	public final fun ShapeNode (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float2;Ldev/romainguy/kotlin/math/Float4;Lcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final fun SphereNode (FLdev/romainguy/kotlin/math/Float3;IILcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final fun SplatNode (Lio/github/sceneview/core/splat/SplatCloud;Lkotlin/jvm/functions/Function0;I[ZLdev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
@@ -654,6 +656,10 @@ public class io/github/sceneview/SceneScope {
 	public final fun getEnvironmentLoader ()Lio/github/sceneview/loaders/EnvironmentLoader;
 	public final fun getMaterialLoader ()Lio/github/sceneview/loaders/MaterialLoader;
 	public final fun getModelLoader ()Lio/github/sceneview/loaders/ModelLoader;
+}
+
+public final class io/github/sceneview/SceneScope$ComposeDefaultImpls {
+	public static final fun ShadowReceiverPlane$default (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;FLio/github/sceneview/SceneScope;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class io/github/sceneview/SplatKt {
@@ -2797,8 +2803,6 @@ public final class io/github/sceneview/loaders/EnvironmentLoader {
 	public final fun clear ()V
 	public final fun createEnvironment (Lcom/google/android/filament/IndirectLight;Lcom/google/android/filament/Skybox;[F)Lio/github/sceneview/environment/Environment;
 	public static synthetic fun createEnvironment$default (Lio/github/sceneview/loaders/EnvironmentLoader;Lcom/google/android/filament/IndirectLight;Lcom/google/android/filament/Skybox;[FILjava/lang/Object;)Lio/github/sceneview/environment/Environment;
-	public final fun createEquirectEnvironment (Landroid/graphics/Bitmap;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun createEquirectEnvironment (Ljava/nio/ByteBuffer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun createHDREnvironment (IZLkotlin/jvm/functions/Function1;Lcom/google/android/filament/utils/HDRLoader$Options;Z)Lio/github/sceneview/environment/Environment;
 	public final fun createHDREnvironment (Ljava/io/File;ZLkotlin/jvm/functions/Function1;Lcom/google/android/filament/utils/HDRLoader$Options;Z)Lio/github/sceneview/environment/Environment;
 	public final fun createHDREnvironment (Ljava/lang/String;ZLkotlin/jvm/functions/Function1;Lcom/google/android/filament/utils/HDRLoader$Options;Z)Lio/github/sceneview/environment/Environment;
@@ -2819,7 +2823,9 @@ public final class io/github/sceneview/loaders/EnvironmentLoader {
 	public final fun destroyEnvironment (Lio/github/sceneview/environment/Environment;)V
 	public final fun getEngine ()Lcom/google/android/filament/Engine;
 	public final fun getIblPrefilter ()Lio/github/sceneview/environment/IBLPrefilter;
+	public final fun loadEquirectEnvironment (Landroid/graphics/Bitmap;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun loadEquirectEnvironment (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun loadEquirectEnvironment (Ljava/nio/ByteBuffer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun loadHDREnvironment (Ljava/lang/String;ZLkotlin/jvm/functions/Function1;Lcom/google/android/filament/utils/HDRLoader$Options;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun loadHDREnvironment$default (Lio/github/sceneview/loaders/EnvironmentLoader;Ljava/lang/String;ZLkotlin/jvm/functions/Function1;Lcom/google/android/filament/utils/HDRLoader$Options;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun loadKTX1Environment (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

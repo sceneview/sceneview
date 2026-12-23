@@ -978,7 +978,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
 
     /** Invisible horizontal ground at [position] that receives directional-light shadows. */
     @Composable
-    fun ShadowReceiverPlane(
+    @ExperimentalSceneViewApi
+    open fun ShadowReceiverPlane(
         size: Size = Size(10f, 0f, 10f),
         position: Position = Position(0f),
         shadowIntensity: Float = 0.6f
@@ -986,9 +987,10 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         val node = remember(engine, materialLoader, size.x, size.z) {
             io.github.sceneview.node.ShadowReceiverPlaneNode(engine, materialLoader, size)
         }
-        SideEffect {
+        DisposableEffect(node, position.x, position.y, position.z, shadowIntensity) {
             node.position = position
             node.shadowIntensity = shadowIntensity
+            onDispose {}
         }
         NodeLifecycle(node, null)
     }
@@ -2493,6 +2495,12 @@ class NodeScope internal constructor(
     // Mirrors the contract enforced by SceneScope (root) and ARSceneScope.
     nodeRemover = scope.nodeRemover
 ) {
+    @Deprecated("Declare ShadowReceiverPlane at the root of SceneView.", level = DeprecationLevel.ERROR)
+    @Composable
+    override fun ShadowReceiverPlane(size: Size, position: Position, shadowIntensity: Float) {
+        error("Declare the 3D ground at the root of SceneView.")
+    }
+
     /**
      * Attaches [node] as a child of [parentNode].
      */

@@ -14,18 +14,18 @@ class EquirectImageTest {
         val bitmap = Bitmap.createBitmap(65, 40, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(Color.GRAY)
         val prepared = prepareEquirectImage(bitmap) {}
-        assertEquals(64, prepared.sky.width)
-        assertEquals(32, prepared.sky.height)
+        assertEquals(32, prepared.sky.size)
+        assertEquals(6 * 32 * 32 * 4, prepared.sky.pixels.capacity())
         assertNull(prepared.light)
         assertFalse(bitmap.isRecycled)
-        assertTrue(prepared.lighting.pixels.get(0) > 0.215f)
+        assertTrue(prepared.lighting.pixels.getInt(0) != 0)
     }
 
     @Test
     fun brightUpperRightRegionProducesMatchingLight() {
         val bitmap = Bitmap.createBitmap(128, 64, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(Color.rgb(70, 70, 70))
-        for (y in 12..22) for (x in 90..100) {
+        for (y in 15..19) for (x in 94..98) {
             bitmap.setPixel(x, y, Color.rgb(255, 220, 180))
         }
         val result = prepareEquirectImage(bitmap) {}
@@ -34,5 +34,51 @@ class EquirectImageTest {
         assertTrue(light.direction.y < -0.3f)
         assertTrue(light.color.r > light.color.b)
         assertTrue(light.intensity > 0f)
+    }
+
+    @Test
+    fun polarAndBroadWhiteRegionsDoNotInventSun() {
+        val bitmap = Bitmap.createBitmap(256, 128, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.GRAY)
+        for (y in 0..4) for (x in 0 until 256) bitmap.setPixel(x, y, Color.WHITE)
+        for (y in 120..127) for (x in 0 until 256) bitmap.setPixel(x, y, Color.WHITE)
+        for (y in 30..60) for (x in 30..100) bitmap.setPixel(x, y, Color.WHITE)
+        assertNull(prepareEquirectImage(bitmap) {}.light)
+        for (y in 28..32) for (x in 190..194) bitmap.setPixel(x, y, Color.WHITE)
+        val light = checkNotNull(prepareEquirectImage(bitmap) {}.light)
+        assertTrue(light.direction.x < -0.5f)
+        assertTrue(light.direction.y < -0.3f)
+    }
+
+    @Test
+    fun brightSpotAndLightSharePositiveXFace() {
+        val bitmap = Bitmap.createBitmap(256, 128, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.GRAY)
+        for (y in 43..49) for (x in 189..195) bitmap.setPixel(x, y, Color.WHITE)
+        val prepared = prepareEquirectImage(bitmap) {}
+        val light = checkNotNull(prepared.light)
+        assertTrue(light.direction.x < 0f)
+        val size = prepared.sky.size
+        // +X face is first; the bright source is above its centre.
+        val bright = prepared.sky.pixels.getInt(((size / 4) * size + size / 2) * 4)
+        val opposite = prepared.sky.pixels.getInt((size * size + (size / 4) * size + size / 2) * 4)
+        assertTrue((bright and 2047) > (opposite and 2047))
+    }
+
+    @Test
+    fun centreOfImageFacesDefaultCameraAndLowSunIsRaised() {
+        val bitmap = Bitmap.createBitmap(256, 128, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.GRAY)
+        for (y in 58..62) for (x in 126..130) bitmap.setPixel(x, y, Color.WHITE)
+        val prepared = prepareEquirectImage(bitmap) {}
+        val light = checkNotNull(prepared.light)
+        assertTrue(light.direction.z > 0.95f)
+        assertTrue(light.direction.y <= -0.25f)
+        assertTrue(light.intensity < 1000f)
+        val size = prepared.sky.size
+        val index = (5 * size * size + (size / 2 - size / 20) * size + size / 2) * 4
+        val bright = prepared.sky.pixels.getInt(index)
+        val back = prepared.sky.pixels.getInt(index - size * size * 4)
+        assertTrue((bright and 2047) > (back and 2047))
     }
 }
