@@ -196,14 +196,21 @@ For custom hit tests, anchors and session callbacks, use
 ### Web
 
 ```html
-<canvas id="viewer" style="width: 100%; height: 480px"></canvas>
-<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v4.82.1/website-static/js/filament/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v4.82.1/website-static/js/sceneview.js"></script>
-<script> SceneView.modelViewer("viewer", "model.glb") </script>
+<canvas id="viewer" style="display: block; width: 100%; height: 480px"></canvas>
+<script src="https://sceneview.dev/js/filament/filament.js"></script>
+<script src="https://sceneview.dev/js/sceneview.js"></script>
+<script> SceneView.modelViewer("viewer", "model.glb", { studio: "light" }) </script>
 ```
 
-For bundlers and Kotlin/JS, use `npm install sceneview-web`; its API differs from these script helpers.
-The web renderer uses a separate Filament version from Android. See the [web guide](https://sceneview.dev/docs/quickstart-web/).
+From `sceneview-web` 4.83, the same viewer comes from npm, with a React component:
+
+```tsx
+import { ModelViewer } from "sceneview-web/react";
+
+<ModelViewer src="/models/chair.glb" alt="Chair" studio="light" style={{ height: 480 }} />
+```
+
+Without React, import `sceneview-web/viewer`. See the [web guide](https://sceneview.dev/docs/quickstart-web/).
 
 ## Coming from SceneView 2.x
 

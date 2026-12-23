@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.IosShare
@@ -245,6 +246,10 @@ internal sealed interface RerunModelSource {
     data class Synthetic(val meshFails: Boolean = false) : RerunModelSource
 
     companion object {
+        /** [media]'s surfels and photos, whatever its model was built from; `null` with no surfels to mesh. */
+        fun surfelsOf(media: RerunReplayMedia): Surfels? =
+            media.dense?.cloud?.takeIf { it.count > 0 && it.normals != null }?.let { Surfels(it, photosOf(media)) }
+
         /** The model [pack] can build: its live TSDF when this process recorded it, else [media]'s surfels. */
         fun of(pack: RerunCapturePack?, media: RerunReplayMedia?): RerunModelSource? {
             val cloud = media?.dense?.cloud?.takeIf { it.count > 0 }
@@ -835,6 +840,8 @@ internal fun RerunModelScreen(
     captureAims: List<ScanSubject.Aim>? = null,
     /** The grid [surfels] were kept on, in metres, when the scan says it. */
     surfelsVoxelM: Float? = null,
+    /** What the scan's gaps are filled in from ([ScanFill]); `null` leaves the offer out. */
+    fillFrom: RerunModelSource.Surfels? = null,
 ) {
     // The demo owns this source across Model -> Replay / Plan / AR navigation. Meshing releases
     // it in mesh's finally (also on cancellation); leaving this screen must not release it early.
@@ -927,15 +934,18 @@ internal fun RerunModelScreen(
             ModelState.Failed
         }
     }
-    val model = (state as? ModelState.Ready)?.model
+    // Asked for on the result: the model it makes takes the place of the one opened, in its frame.
+    val fill = rememberScanFill(source, id)
+    val model = fill.model ?: (state as? ModelState.Ready)?.model
     val settled = state.settled
-    LaunchedEffect(state) { if (state.settled) onModel(model) }
+    LaunchedEffect(state, fill.model) { if (state.settled) onModel(model) }
     val framedBy = (state as? ModelState.Ready)?.framedBy
     // What the user set on the screen is kept across the model that takes the first one's place.
     val opensOn = (state as? ModelState.Ready)?.opensOn
     // The ground it stands on (#4719), read off the model's own vertices once the model is settled,
     // never beside a big scan's finish ([groundSource]). Until the next settles, the last one stays.
-    val groundModel = groundSource(model, settled)
+    // Not off a filled one: the floor it adds is an estimate, and this one is measured on.
+    val groundModel = groundSource(model?.takeUnless { it.gapsFilled }, settled)
     // Before it, the capture's own points give the floor (2026-11-13): the grid and the room's
     // dimensions stand under the Photo layer from its first frame, as they stood under the capture.
     val ground by produceState<GroundBuild?>(null, groundModel, surfels) {
@@ -1067,6 +1077,12 @@ internal fun RerunModelScreen(
             finishedSaid = true
         }
     }
+    val context = LocalContext.current
+    val fillable = fillFrom?.takeIf {
+        store != null && id != null && settled && model?.kind == RerunScanModel.Kind.Mesh && model.finished && canFillGaps(scope, it)
+    }
+    val saveFill = { made: RerunScanModel -> if (store != null && id != null) store.saveModel(id, made) }
+    var askingFill by remember(stageKey) { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     val rename = onRename?.let { { renaming = true } }
     val measure = capturedMeasure ?: rescan?.measure
@@ -1083,15 +1099,18 @@ internal fun RerunModelScreen(
         sceneChrome = StageChrome.Media,
         // Reset and feedback in the identity row's ⋮: the bar holds the scan's three actions only.
         actionsMenu = true,
-        topOverlay = { ScanNameCard(title = title, saved = id != null && settled, onRename = rename) },
+        topOverlay = { ScanNameCard(title = title, saved = id != null && settled, filled = model?.gapsFilled == true, onRename = rename) },
         bottomOverlay = {
             // One slot for the line and the hint, the line first: while the model is being made
             // the line says so, and the gesture hint takes its place for a few seconds once it
             // has been said. Two slots stood the line in the middle of the screen, the hint alone
             // under it. Both are laid out from the start and only faded: the model is framed
             // above this slot, and a line that came and went would move it.
+            // While gaps are filled in, that card says what is going on: one line at a time.
+            val filling = fill.step != ScanFillStep.Idle
             val slot = ModelStatus.slot(model, settled, rawShownFirst, finishedSaid)
-            val hintShown = shown && hintVisible && slot?.visible != true
+                ?.let { if (filling) ModelStatusSlot(it.status, visible = false) else it }
+            val hintShown = shown && hintVisible && !filling && slot?.visible != true
             LaunchedEffect(shown, hintStays, slot?.visible == true) {
                 if (shown && !hintStays && slot?.visible != true) {
                     delay(HINT_MS)
@@ -1114,6 +1133,20 @@ internal fun RerunModelScreen(
                         .alpha(hintAlpha)
                         .then(if (hintShown) Modifier else Modifier.clearAndSetSemantics { }),
                 )
+                // Laid out from the start, as the hint it takes the place of.
+                if (filling) {
+                    ScanFillCard(fill.step, onCancel = fill::cancel, onDismiss = fill::dismiss)
+                } else if (fillable != null && model?.gapsFilled == false) {
+                    val offered = shown && !hintShown && slot?.visible != true && !filming
+                    val offerAlpha by animateFloatAsState(if (offered) 1f else 0f, motionFade(), label = "fill")
+                    ScanFillOffer(
+                        onClick = { askingFill = true },
+                        enabled = offered,
+                        modifier = Modifier
+                            .alpha(offerAlpha)
+                            .then(if (offered) Modifier else Modifier.clearAndSetSemantics { }),
+                    )
+                }
             }
             ResultLayerPicker(
                 layers = layers,
@@ -1144,10 +1177,22 @@ internal fun RerunModelScreen(
                         more = false
                         measuring = !measuring
                     },
-                    onWatch = onReplay?.let { watch ->
+                    onWatch = onReplay?.takeUnless { fill.step.busy }?.let { watch ->
                         {
                             more = false
                             watch()
+                        }
+                    },
+                    filled = model?.gapsFilled?.takeIf { fillable != null && !fill.step.busy },
+                    onFill = {
+                        more = false
+                        if (model?.gapsFilled != true) {
+                            askingFill = true
+                        } else if (fillable != null) {
+                            fill.run(ScanFillStep.Removing, saveFill) { report ->
+                                val kept = if (id != null) store?.measuredModel(id) else null
+                                kept ?: measuredModel(fillable, finishReconstruction(scope, fillable, captureAims, surfelsVoxelM), report)
+                            }
                         }
                     },
                     shading = shading.takeIf { offersShading },
@@ -1172,9 +1217,10 @@ internal fun RerunModelScreen(
                     filming = true
                     filmTake++
                 },
-                // Not while a take runs, nor before there is a model to turn round.
+                // Not while a take runs or the gaps are filled in, which takes every core, nor
+                // before there is a model to turn round.
                 // On the Photo layer, once it has grown whole: the take grows it again itself.
-                enabled = shown && !filming && if (layers.photoShown) layers.grown >= 1f else instance != null,
+                enabled = shown && !filming && !fill.step.busy && if (layers.photoShown) layers.grown >= 1f else instance != null,
                 selected = filming,
             ),
             // Only a scan of yours stands on your table: the example has no such button to grey.
@@ -1184,7 +1230,7 @@ internal fun RerunModelScreen(
                     label = stringResource(R.string.scan_result_view_ar_label),
                     caption = stringResource(R.string.scan_result_view_ar),
                     onClick = viewInAr,
-                    enabled = settled && !filming,
+                    enabled = settled && !filming && !fill.step.busy,
                 )
             },
             DockItem(
@@ -1193,7 +1239,8 @@ internal fun RerunModelScreen(
                 caption = stringResource(R.string.scan_result_more),
                 onClick = { more = true },
                 // An object has no plan to show: with no capture to watch either, More is empty.
-                enabled = shown && instance != null && !filming && (scope.hasFloorPlan || onReplay != null || offersShading),
+                enabled = shown && instance != null && !filming &&
+                    (scope.hasFloorPlan || onReplay != null || fillable != null || offersShading),
                 selected = more,
             ),
         ),
@@ -1470,6 +1517,15 @@ internal fun RerunModelScreen(
         }
         }
     }
+    if (askingFill && fillable != null) {
+        ScanFillDialog(
+            onDismiss = { askingFill = false },
+            onFill = {
+                askingFill = false
+                fill.run(ScanFillStep.Preparing(), saveFill) { report -> filledModel(context.applicationContext, fillable, report) }
+            },
+        )
+    }
     if (renaming && onRename != null) {
         RenameDialog(
             title = title,
@@ -1486,7 +1542,8 @@ internal fun RerunModelScreen(
  * More, under the result's bar: for a room, the floor plan and Measure — the grid, the slab and
  * the room's dimensions where it has walls to read them off — each ticked while on (`null` leaves
  * it out); and the capture played back ([onWatch], `null`: none to play). [canMeasure] is whether
- * the ground is read yet: until then Measure waits, greyed.
+ * the ground is read yet: until then Measure waits, greyed. [filled] ticks "Filled gaps", which a tap
+ * fills in or takes away (`null` leaves it out).
  */
 @Composable
 @Suppress("LongParameterList")
@@ -1499,6 +1556,8 @@ private fun ResultMoreMenu(
     canMeasure: Boolean,
     onMeasure: () -> Unit,
     onWatch: (() -> Unit)?,
+    filled: Boolean? = null,
+    onFill: () -> Unit = {},
     shading: ResultShading? = null,
     onShading: () -> Unit = {},
 ) {
@@ -1514,6 +1573,9 @@ private fun ResultMoreMenu(
                 onClick = onMeasure,
                 enabled = canMeasure,
             )
+        }
+        if (filled != null) {
+            ResultMoreItem(Icons.Rounded.AutoFixHigh, stringResource(R.string.scan_fill_menu), on = filled, onClick = onFill)
         }
         if (onWatch != null) {
             ResultMoreItem(Icons.Rounded.PlayCircle, stringResource(R.string.scan_result_watch), on = false, onClick = onWatch)
@@ -1546,9 +1608,9 @@ private fun ResultMoreItem(icon: ImageVector, text: String, on: Boolean, onClick
     )
 }
 
-/** The scan's name, and where it is kept; a tap renames it. */
+/** The scan's name, where it is kept and whether part of it is an estimate ([filled]); a tap renames it. */
 @Composable
-private fun ScanNameCard(title: String, saved: Boolean, onRename: (() -> Unit)?) {
+private fun ScanNameCard(title: String, saved: Boolean, filled: Boolean, onRename: (() -> Unit)?) {
     val chrome = LocalStageChrome.current
     val shape = RoundedCornerShape(SceneViewTokens.Radius.lg)
     val label = stringResource(R.string.scan_result_rename)
@@ -1582,7 +1644,7 @@ private fun ScanNameCard(title: String, saved: Boolean, onRename: (() -> Unit)?)
                 )
                 if (saved) {
                     Text(
-                        stringResource(R.string.scan_result_saved),
+                        stringResource(if (filled) R.string.scan_fill_saved else R.string.scan_result_saved),
                         style = SceneViewTokens.Type.caption,
                         color = chrome.onCardMuted,
                     )

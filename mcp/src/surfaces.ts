@@ -36,13 +36,10 @@ export function remoteAllowsKeyedGeneration(): boolean {
 /** Whether the remote server must withhold the tool before dispatch. */
 export function isLocalOnlyTool(toolName: string): boolean {
   if (mcpize) return false;
-  // With nodejs_compat the Worker exposes its binding through the same
-  // process.env lookup that searchModels uses. Check it at request time.
-  if (toolName === "search_models") return !process.env.SKETCHFAB_API_KEY?.trim();
   return LOCAL_ONLY_TOOLS.includes(toolName);
 }
 
 /** Names the remote server must withhold before dispatch. */
 export function getLocalOnlyToolNames(): string[] {
-  return [...LOCAL_ONLY_TOOLS, "search_models"].filter(isLocalOnlyTool);
+  return LOCAL_ONLY_TOOLS.filter(isLocalOnlyTool);
 }

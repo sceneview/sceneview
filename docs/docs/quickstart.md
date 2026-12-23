@@ -14,6 +14,10 @@ dependencies {
     implementation("io.github.sceneview:sceneview:4.82.1") // 3D
     // For AR, use this instead. It includes 3D.
     // implementation("io.github.sceneview:arsceneview:4.82.1")
+    implementation(platform("androidx.compose:compose-bom:2026.09.00"))
+    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
 }
 ```
 
@@ -66,6 +70,8 @@ Kotlin 2.2 metadata, but Filament still sets higher requirements for your app.
 | Android Gradle Plugin | **9.4.1** | Tested by `consumer-floor.yml` with `compileSdk` 37. |
 | Kotlin | **2.3** or newer | Filament requires Kotlin 2.3+. CI uses 2.3.20. |
 | App JVM target (Java and Kotlin) | **11** or **21** | CI builds `rememberNode` and `Position` arithmetic at both targets. |
+| Gradle | **9.9.2** | Consumer-floor CI uses this version with AGP 9.4.1. |
+| Compose BOM | **2026.09.00** | With activity-compose 1.13.0 in the consumer-floor project. |
 | Gradle JDK | **21** | CI runs Gradle on JDK 21 for both app targets. |
 | Filament inline math | **JVM target 21** | These functions contain JVM 21 bytecode. Set both app targets to 21 if you call them. |
 
@@ -74,6 +80,29 @@ SceneView **4.34.0** for Kotlin 2.3 or **4.18.0** for Kotlin 2.2.
 On Kotlin 2.1 or older, upgrade Kotlin first. Avoid SceneView 2.x for new code. Its API differs and
 versions through 2.2.1 lack 16 KB page alignment.
 An existing app on 2.0.1 to 2.2.1 can [change the version to 2.3.5](upgrading-from-2-3.md#from-20-21-or-22) and keep its 2.x code.
+
+AGP 9 enables built-in Kotlin. In the root `build.gradle.kts`, set the KGP dependency
+and matching Compose compiler plugin, following the [AGP migration instructions](https://developer.android.com/build/releases/agp-9-0-0-release-notes#runtime-dependency-on-kotlin-gradle-plugin).
+
+```kotlin
+buildscript {
+    repositories { google(); mavenCentral() }
+    dependencies { classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.20") }
+}
+plugins {
+    id("com.android.application") version "9.4.1" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.3.20" apply false
+}
+```
+
+With built-in Kotlin, apply only the Android application and Compose compiler plugins
+in the app module. Do not apply `org.jetbrains.kotlin.android`. CI builds this
+configuration, and also the legacy one: both `android.builtInKotlin=false` and
+`android.newDsl=false`, with the Kotlin Android plugin applied.
+
+For a complete project including settings, dependencies, launcher and manifest,
+call MCP `get_setup(type="3d")`, or `get_setup(type="ar")` for a 3D viewer with an
+AR Optional screen.
 
 In the app module's `build.gradle.kts`, use the settings below. For target 11,
 replace both `VERSION_21` values with `VERSION_11` and `JVM_21` with `JVM_11`.
@@ -138,6 +167,8 @@ You need a glTF/GLB file in the assets folder. The **Toy Car** from the Khronos 
 2. Download the model:
     - [ToyCar.glb](https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb)
 3. Save it as `app/src/main/assets/models/toy_car.glb`.
+
+You can also load the hosted file directly with `rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")`. The library merges the INTERNET permission. MCP `search_models` can find other reachable files with their licenses and authors.
 
 !!! tip
     Any `.glb` or `.gltf` file works. If you have your own model, drop it in the same folder and update the path in the next step.

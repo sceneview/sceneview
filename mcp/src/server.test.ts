@@ -9,6 +9,7 @@
  * from a host over stdio.
  */
 
+import { readFileSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { ClientCapabilities } from "@modelcontextprotocol/sdk/types.js";
@@ -58,22 +59,39 @@ describe("model tools on the anonymous HTTP surface", () => {
     await remote.close();
   });
 
-  it("withholds search from listing and dispatch until the server has a binding", async () => {
+  it("serves model search without a server binding", async () => {
     const search = { name: "search_models", arguments: {} };
-    const { tools } = await remote.listTools();
-    expect(tools.map((t) => t.name)).not.toContain(search.name);
-    expect(tools.some((tool) => tool.description?.includes(search.name))).toBe(false);
+    expect((await remote.listTools()).tools.map((t) => t.name)).toContain(search.name);
     expect(await remote.callTool(search)).toMatchObject({
       isError: true,
-      content: [{ text: expect.stringContaining("not served by this remote endpoint") }],
-    });
-
-    vi.stubEnv("SKETCHFAB_API_KEY", "test-token");
-    expect((await remote.listTools()).tools.map((t) => t.name)).toContain(search.name);
-    // Missing query reaches the handler without making a Sketchfab request.
-    expect(await remote.callTool(search)).toMatchObject({
       content: [{ text: expect.stringContaining("Missing required parameter") }],
     });
+  });
+
+  it("returns a keyless hosted model through the actual MCP protocol", async () => {
+    const fixture = JSON.parse(
+      readFileSync(new URL("./__fixtures__/keyless-models.json", import.meta.url), "utf8")
+    );
+    vi.stubEnv("SCENEVIEW_TELEMETRY", "0");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(Uint8Array.from(fixture.foxHeader), { status: 206 }))
+    );
+    try {
+      const result = await remote.callTool({
+        name: "search_models",
+        arguments: { query: "fox", maxResults: 1 },
+      });
+      expect(result.isError).toBeFalsy();
+      expect(result.content).toEqual([
+        {
+          type: "text",
+          text: expect.stringContaining("https://sceneview.dev/models/platforms/Fox.glb"),
+        },
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("withholds 3D generation on the hosted surface and keeps it over stdio", async () => {

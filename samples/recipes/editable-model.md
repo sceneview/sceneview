@@ -8,6 +8,8 @@
 
 ## Android (Kotlin + Jetpack Compose)
 
+Sheen Chair by Wayfair, LLC (Eric Chadwick), CC0 1.0, is loaded from the SceneView model library.
+
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -28,7 +30,7 @@ fun EditableModelViewer() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    val model = rememberModelInstance(modelLoader, "models/chair.glb")
+    val model = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
     val floor = remember(materialLoader) { materialLoader.createColorInstance(Color.LightGray) }
 
     SceneView(
@@ -123,7 +125,7 @@ fun EditableModelWithOverlay() {
     val engine = rememberEngine()
     val view = rememberView(engine) // pass the SAME view to SceneView and NodeEditingOverlay
     val modelLoader = rememberModelLoader(engine)
-    val model = rememberModelInstance(modelLoader, "models/chair.glb")
+    val model = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
     var modelNode by remember { mutableStateOf<ModelNodeImpl?>(null) }
 
     Box(modifier = Modifier.fillMaxSize()) {

@@ -43,6 +43,11 @@ on:
       - 'sceneview-web/README.md'
       - 'sceneview-web/sceneview-web.d.ts'
       - 'website-static/js/sceneview.js'
+      - 'sceneview-web/npm/viewer/*.d.mts'
+      - 'samples/android-starter/**'
+      - 'tools/consumer-floor/gradle.properties'
+      - 'assets/catalog.json'
+      - 'assets/manifest.json'
       - '.github/workflows/mcp-tests.yml'
       # `mcp/src/packaging.test.ts` is the only thing keeping this file in step with
       # `mcp/package.json`; a guard that does not run when its subject changes is not
@@ -63,6 +68,11 @@ on:
       - 'sceneview-web/README.md'
       - 'sceneview-web/sceneview-web.d.ts'
       - 'website-static/js/sceneview.js'
+      - 'sceneview-web/npm/viewer/*.d.mts'
+      - 'samples/android-starter/**'
+      - 'tools/consumer-floor/gradle.properties'
+      - 'assets/catalog.json'
+      - 'assets/manifest.json'
       - '.github/workflows/mcp-tests.yml'
       - 'gemini-extension.json'
       # The reachability job below reads every workflow and every versioned

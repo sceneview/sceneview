@@ -193,5 +193,7 @@ describe("npm tarball includes every runtime module imported by src/index.ts", (
   it("ships the generated compiled recipes used by get_sample and list_samples", () => {
     expect(tarballSet.has("dist/samples.js")).toBe(true);
     expect(tarballSet.has("dist/generated/recipes.js")).toBe(true);
+    expect(tarballSet.has("dist/generated/android-starter.js")).toBe(true);
+    expect(tarballSet.has("dist/generated/model-catalog.js")).toBe(true);
   });
 });

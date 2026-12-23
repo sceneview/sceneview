@@ -17,6 +17,7 @@ export type DebugCategory =
   | "lighting"
   | "gestures"
   | "ios"
+  | "web"
   | "material"
   | "animation";
 
@@ -30,6 +31,7 @@ export const DEBUG_CATEGORIES: DebugCategory[] = [
   "lighting",
   "gestures",
   "ios",
+  "web",
   "material",
   "animation",
 ];
@@ -435,6 +437,28 @@ SceneView(
 - In AR, camera is controlled by ARCore — orbit is disabled.`,
   },
 
+  web: {
+    title: "Web Viewer Issues (sceneview.js, sceneview-web)",
+    guide: `## Debugging: Web Viewer
+
+Open the browser console first: the viewer logs what failed, and \`await SceneView.modelViewer(…)\` rejects with the reason.
+
+| You see | Cause and fix |
+|---|---|
+| \`SceneView is not defined\` | \`sceneview.js\` did not load, or your script ran first. Load \`filament.js\`, then \`sceneview.js\`, then your code. |
+| \`SceneView: Filament.js not loaded\` | The \`filament.js\` tag is missing or its request failed. Take both files from the same place: an unrelated Filament.js version does not match the viewer. |
+| \`HTTP 404 loading …\` | The model URL is resolved from the page, not from your script. Open it in a tab. |
+| \`Failed to fetch\` or a CORS error | The server of the model must send \`Access-Control-Allow-Origin\`. A page opened as \`file://\` cannot fetch local models: use a local web server. |
+| \`Failed to parse model\` | The file is not a GLB or glTF 2.0, often an HTML error page saved as \`.glb\`. The message names an unsupported extension when there is one. |
+| \`the model has no material …\` | \`setMaterial\` takes a glTF material name. The warning lists the names in the file. |
+| Nothing visible, no error | Give the canvas a CSS height. Then \`viewer.frameModel()\` puts the camera around the model, whatever its size. |
+| "3D preview unavailable" over the canvas | WebGL 2 is missing, or the model failed to load: the rejected promise says which. Pass \`fallback: false\` to show your own message. |
+| Works once, then fails in React | Call \`viewer.dispose()\` in the effect cleanup, or use \`ModelViewer\` from \`sceneview-web/react\` (from 4.83). |
+| \`document is not defined\` with a server renderer | Import the viewer in the browser only. In Next.js, use it from a \`"use client"\` component. |
+
+A minimal page that works is in \`get_web_setup\`. The viewer has no AR: that tool also shows how to open AR from a web page.`,
+  },
+
   ios: {
     title: "iOS / SceneViewSwift Issues",
     guide: `## Debugging: iOS Issues
@@ -602,6 +626,21 @@ export function getDebugGuide(category: DebugCategory): string {
 
 export function autoDetectIssue(description: string): DebugCategory | null {
   const lower = description.toLowerCase();
+
+  // A browser problem has its own causes, whatever else the sentence names. The names of the web
+  // viewer settle it. Looser words count only when no other platform is named: "chrome" is also
+  // a material, and "canvas" or "browser" are Android words too, so those do not count at all.
+  if (
+    /\b(?:sceneview\.js|sceneview-web|filament\.js|webgl2?|wasm|cors)\b/.test(lower) ||
+    (/\b(?:next\.?js|vite|webpack|react|javascript|web ?(?:page|site|viewer|app)|on (?:the )?web)\b/.test(
+      lower
+    ) &&
+      !/\b(?:android|kotlin|compose|arcore|arsceneview|gradle|react[ -]native|flutter|swift\w*|sceneviewswift|ios|iphone|xcode|sigabrt|sigsegv|jni)\b/.test(
+        lower
+      ))
+  ) {
+    return "web";
+  }
 
   // Threading issues → crash category (very common, check early). A crash is one whatever else the
   // sentence names: "crashes when the planes hide" is not a detection problem.

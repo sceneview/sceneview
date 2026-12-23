@@ -148,4 +148,47 @@ class DepthOcclusionFilterTest {
         assertEquals(3000, filter.out(0))
         assertEquals(2, filter.width)
     }
+
+    @Test
+    fun `after a long gap the held depth belongs to another view and is dropped`() {
+        val gap = DepthOcclusionFilter.DEFAULT_MAX_GAP_NS
+        val filter = DepthOcclusionFilter()
+        // A chair 1.5 m away covers both texels, then the camera turns to a floor at 2.8 m.
+        filter.feed(1, 1500, 1500)
+        filter.feed(1 + gap, 2800, 0)
+        assertEquals("within the gap a jump still waits", 1500, filter.out(0))
+        filter.feed(2 + 2 * gap, 2800, 0)
+        assertEquals(2800, filter.out(0))
+        assertEquals(DepthOcclusionFilter.NO_DEPTH_MM, filter.out(1))
+    }
+
+    @Test
+    fun `two missed images at 30 Hz still ignore a single swing`() {
+        val filter = DepthOcclusionFilter()
+        filter.feed(0, 400)
+        filter.feed(100_000_000, 5000)
+        assertEquals(400, filter.out())
+    }
+
+    @Test
+    fun `raw depth measured at 10 Hz and reprojected to each camera image keeps its history`() {
+        val filter = DepthOcclusionFilter()
+        for (frame in 0L..12L) {
+            // One swing to the background, in the measurement of the frames 6 to 8.
+            val measurement = frame / 3
+            filter.update(
+                frame * 33_000_000, image(if (measurement == 2L) 5000 else 400), 1, 1, 2,
+                measurementTimestampNs = measurement * 100_000_000,
+            )
+            assertEquals("frame $frame", 400, filter.out())
+        }
+    }
+
+    @Test
+    fun `a clock that goes back starts over`() {
+        val filter = DepthOcclusionFilter()
+        filter.feed(1_000, 1500)
+        filter.feed(10, 2800)
+        assertEquals(2800, filter.out())
+    }
 }

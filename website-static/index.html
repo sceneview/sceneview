@@ -174,8 +174,8 @@
 <button class="hero-copy-btn" type="button" data-copy-text='implementation("io.github.sceneview:arsceneview:{{SCENEVIEW_VERSION}}")'>Copy</button>
 </div>
 <div class="hero-install-panel" role="tabpanel" id="hp-web" aria-labelledby="ht-web" hidden>
-<code data-version-text>&lt;script src="https://cdn.jsdelivr.net/npm/filament@{{FILAMENT_WEB_VERSION}}/filament.js"&gt;&lt;/script&gt; &lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;</code>
-<button class="hero-copy-btn" type="button" data-copy-text='&lt;script src="https://cdn.jsdelivr.net/npm/filament@{{FILAMENT_WEB_VERSION}}/filament.js"&gt;&lt;/script&gt;&#10;&lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;'>Copy</button>
+<code data-version-text>&lt;script src="https://sceneview.dev/js/filament/filament.js"&gt;&lt;/script&gt; &lt;script src="https://sceneview.dev/js/sceneview.js"&gt;&lt;/script&gt;</code>
+<button class="hero-copy-btn" type="button" data-copy-text='&lt;script src="https://sceneview.dev/js/filament/filament.js"&gt;&lt;/script&gt;&#10;&lt;script src="https://sceneview.dev/js/sceneview.js"&gt;&lt;/script&gt;'>Copy</button>
 </div>
 <div class="hero-install-panel" role="tabpanel" id="hp-desktop" aria-labelledby="ht-desktop" hidden>
 <code data-version-text>implementation(<wbr>"io.github.<wbr>sceneview:<wbr><span>sceneview-compose:</span><wbr><span>{{SCENEVIEW_VERSION}}")</span></code>
@@ -259,11 +259,11 @@ SceneView(modifier = Modifier.fillMaxSize()) {
 </div>
 <div role="tabpanel" id="cp-web" aria-labelledby="ct-web" hidden>
 <pre tabindex="0"><code id="home-web-code">&lt;!-- Web, Filament on WebAssembly --&gt;
-&lt;canvas id="viewer"&gt;&lt;/canvas&gt;
-&lt;script src="https://cdn.jsdelivr.net/npm/filament@{{FILAMENT_WEB_VERSION}}/filament.js"&gt;&lt;/script&gt;
-&lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;
+&lt;canvas id="viewer" style="width:100%;height:480px"&gt;&lt;/canvas&gt;
+&lt;script src="https://sceneview.dev/js/filament/filament.js"&gt;&lt;/script&gt;
+&lt;script src="https://sceneview.dev/js/sceneview.js"&gt;&lt;/script&gt;
 &lt;script&gt;
-  sceneview.modelViewer("viewer", "https://sceneview.dev/models/platforms/perseverance_rover.glb");
+  SceneView.modelViewer("viewer", "https://sceneview.dev/models/platforms/perseverance_rover.glb");
 &lt;/script&gt;</code></pre>
 </div>
 <div class="sdk-controls">

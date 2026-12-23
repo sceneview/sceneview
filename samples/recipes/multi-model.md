@@ -8,6 +8,8 @@
 
 ## Android (Kotlin + Jetpack Compose)
 
+Sheen Chair by Wayfair, LLC (Eric Chadwick), CC0 1.0, is loaded from the SceneView model library, along with Rivet Anne desk and Rivet arc floor lamp (Amazon.com, CC BY 4.0).
+
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -23,9 +25,9 @@ fun MultiModelScene() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
 
-    val chair = rememberModelInstance(modelLoader, "models/chair.glb")
-    val table = rememberModelInstance(modelLoader, "models/table.glb")
-    val lamp = rememberModelInstance(modelLoader, "models/lamp.glb")
+    val chair = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
+    val table = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/rivet_anne_desk.glb")
+    val lamp = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/rivet_arc_floor_lamp.glb")
 
     SceneView(
         modifier = Modifier.fillMaxSize(),

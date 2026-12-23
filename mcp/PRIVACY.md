@@ -14,7 +14,7 @@ Service is free: there is no account, no subscription and no billing.
 - **No personal data collected** — We do not collect names, email addresses, IP addresses, or any other personally identifiable information.
 - **No cookies** — The Service does not use cookies of any kind.
 - **No behavioral tracking** — No fingerprinting or cross-session tracking.
-- **No request logging** — Tool arguments, results, and prompt content are never logged, and never transmitted to SceneView. The one exception to "never transmitted" is `generate_3d_model`, which sends your prompt or image URL to the generation provider you chose — see "Third-Party Services" below.
+- **No request logging** — Tool arguments, results, and prompt content are never logged, and never transmitted to SceneView. Model search may send your search terms to a public catalog, and `generate_3d_model` sends your prompt or image URL to the generation provider you chose. See "Third-Party Services" below.
 - **Anonymous telemetry** — sceneview-mcp sends an anonymous, opt-out telemetry ping on the MCP handshake and on tool calls except `analyze_project`. See the "Telemetry" section below for what's collected and how to opt out.
 
 ### Telemetry
@@ -76,6 +76,8 @@ Telemetry is also automatically skipped when `CI=true` is set (continuous-integr
 | Service | Purpose | Data Sent |
 |---|---|---|
 | **GitHub public API** | Fetch open issues for `sceneview://known-issues` | None (public API, no auth) |
+| **SceneView model library**, **Icosa Gallery**, **Poly Haven** | Find and check reachable model files for `search_models` without a key | Search terms to Icosa Gallery when needed, model identifiers and file requests to the catalog or storage provider |
+| **Sketchfab** | Search models when a Sketchfab key is configured | Search terms, filters and that API key |
 | **Tripo AI**, **Runware** (TRELLIS.2) or **Meshy** — only the one selected | Generate a 3D model for `generate_3d_model` | Your text prompt or image URL, the quality tier, and your own API key for that provider |
 
 - GitHub API results are cached in-memory for 10 minutes

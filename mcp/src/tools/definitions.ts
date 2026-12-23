@@ -88,7 +88,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_setup",
     description:
-      "Returns the Gradle dependency and AndroidManifest snippet required to use SceneView in an Android project.",
+      "Returns a complete Android Compose project with Gradle settings, plugins, toolchain, dependencies, launcher and manifest, plus 3D or AR setup.",
     inputSchema: {
       type: "object",
       properties: {
@@ -508,7 +508,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "debug_issue",
     description:
-      'Returns a targeted debugging guide for a specific SceneView issue. Categories: "model-not-showing" (invisible models), "ar-not-working" (AR camera/planes), "crash" (SIGABRT/native), "performance" (low FPS/memory), "build-error" (Gradle/dependency), "black-screen" (no rendering), "lighting" (dark/bright/shadows), "gestures" (touch/drag), "ios" (Swift/RealityKit). Takes a category, or a description of the problem from which the category is detected.',
+      'Returns a targeted debugging guide for a specific SceneView issue. Categories: "model-not-showing" (invisible models), "ar-not-working" (AR camera/planes), "crash" (SIGABRT/native), "performance" (low FPS/memory), "build-error" (Gradle/dependency), "black-screen" (no rendering), "lighting" (dark/bright/shadows), "gestures" (touch/drag), "ios" (Swift/RealityKit), "web" (browser, sceneview.js, React). Takes a category, or a description of the problem from which the category is detected.',
     inputSchema: {
       type: "object",
       properties: {
@@ -653,7 +653,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_material_guide",
     description:
-      "Returns a guide for PBR materials in SceneView — color, metallic, roughness and reflectance of a shape, recipes (chrome, gold, rubber, tinted glass), recoloring a model loaded from glTF, whose parameters have other names, and the environment lighting that metals need. Covers textures, colors, and models that look flat, dark or too shiny.",
+      "Returns a guide for PBR materials in SceneView for Android, in Kotlin — color, metallic, roughness and reflectance of a shape, recipes (chrome, gold, rubber, tinted glass), recoloring a model loaded from glTF, whose parameters have other names, and the environment lighting that metals need. Covers textures, colors, and models that look flat, dark or too shiny.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -717,7 +717,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "search_models",
     description:
-      'Searches Sketchfab for free 3D models matching a natural-language query and returns a shortlist with names, authors, licenses, thumbnails, triangle counts, and viewer/embed URLs. Use this BEFORE generating SceneView code when the user asks for a specific asset ("a red sports car", "a low-poly tree", "a sci-fi robot") — pick the best result, then load it with `rememberModelInstance(modelLoader, "models/your-file.glb")` or embed its viewer URL. Requires a free `SKETCHFAB_API_KEY` environment variable (BYOK — nothing is charged by SceneView). If the key is missing, the tool returns instructions for getting one at sketchfab.com/register.',
+      "Find real model assets before generating code. Without a key, searches the SceneView library first, then Icosa Gallery and Poly Haven. Returns reachable GLB/glTF URLs, author, license, size when known, and Kotlin loader code (with resource URLs for multi-file glTF). Optional SKETCHFAB_API_KEY enables Sketchfab search with viewer URLs and manual downloads.",
     inputSchema: {
       type: "object",
       properties: {
@@ -729,12 +729,12 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
         category: {
           type: "string",
           description:
-            'Optional Sketchfab category slug to narrow results (e.g. "cars-vehicles", "animals-pets", "architecture", "furniture-home", "weapons-military").',
+            'Optional category slug (Sketchfab only) to narrow results (e.g. "cars-vehicles", "animals-pets", "architecture", "furniture-home", "weapons-military").',
         },
         downloadable: {
           type: "boolean",
           description:
-            "Restrict to downloadable models so you can actually load the asset. Default: true. Set to false to include view-only models.",
+            "Sketchfab only: restrict to downloadable models (default true). Public catalogs always return downloadable files.",
         },
         maxResults: {
           type: "number",

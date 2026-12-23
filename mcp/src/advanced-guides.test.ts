@@ -9,7 +9,9 @@ describe("ANIMATION_GUIDE", () => {
     expect(ANIMATION_GUIDE).toContain("autoAnimate");
     expect(ANIMATION_GUIDE).toContain("animationName");
     expect(ANIMATION_GUIDE).toContain("animationCount");
-    expect(ANIMATION_GUIDE).not.toContain("applyAnimation");
+    expect(ANIMATION_GUIDE).toContain(SAMPLES["animated-model"].code);
+    expect(ANIMATION_GUIDE).toContain("pauseAt(node, clip, pausedSeconds)");
+    expect(ANIMATION_GUIDE).toContain("resumeFrom(node, clip, pausedSeconds)");
   });
 
   it("uses the Compose spring, not an invented SceneView one", () => {

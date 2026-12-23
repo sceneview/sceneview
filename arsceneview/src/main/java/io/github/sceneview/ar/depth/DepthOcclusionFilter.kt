@@ -13,7 +13,7 @@ import kotlin.math.abs
  * ("no depth") for a frame. Written straight into the z-buffer, each swing flips the virtual
  * model in front of or behind the occluder: the mask flickers at the depth rate.
  *
- * The filter keeps one value per texel and applies three rules on every **new** depth image:
+ * The filter keeps one value per texel and applies these rules on every **new** depth image:
  *  - **Same image, no work.** A depth image whose timestamp did not change returns `false` and
  *    the texture keeps what it holds — never cleared, never reset.
  *  - **Small changes are averaged** (relative change ≤ [jumpRatio]): an exponential moving
@@ -23,6 +23,9 @@ import kotlin.math.abs
  *    measurement across camera frames cannot confirm its own jump.
  *  - **Holes are held.** A texel that comes back `0` keeps its last value for [holdFrames]
  *    images before it is released to `0`.
+ *  - **Old history is dropped.** Texels are compared at the same place on screen. After
+ *    [maxGapNs] without an image (a slow device, a stall, a resume) the camera has moved on, and
+ *    the held depth belongs to another view: it would hide a model nothing stands in front of.
  *
  * Pure Kotlin, no ARCore or Filament: [ARCameraStream][io.github.sceneview.ar.camera.ARCameraStream]
  * feeds it the ARCore image buffer and uploads [output].
@@ -31,11 +34,13 @@ internal class DepthOcclusionFilter(
     val alpha: Float = DEFAULT_ALPHA,
     val jumpRatio: Float = DEFAULT_JUMP_RATIO,
     val holdFrames: Int = DEFAULT_HOLD_FRAMES,
+    val maxGapNs: Long = DEFAULT_MAX_GAP_NS,
 ) {
     init {
         require(alpha in 0f..1f) { "alpha must be in 0..1, was $alpha" }
         require(jumpRatio > 0f) { "jumpRatio must be > 0, was $jumpRatio" }
         require(holdFrames >= 0) { "holdFrames must be >= 0, was $holdFrames" }
+        require(maxGapNs >= 0) { "maxGapNs must be >= 0, was $maxGapNs" }
     }
 
     /** Width of the current state, in texels. `0` before the first image. */
@@ -103,7 +108,8 @@ internal class DepthOcclusionFilter(
         if (timestampNs == lastTimestampNs && width == this.width && height == this.height) {
             return false
         }
-        val fresh = width != this.width || height != this.height
+        val fresh = width != this.width || height != this.height ||
+            timestampNs - lastTimestampNs !in 0..maxGapNs
         if (fresh) resize(width, height)
         lastTimestampNs = timestampNs
         val newMeasurement = measurementTimestampNs != lastMeasurementTimestampNs
@@ -188,6 +194,13 @@ internal class DepthOcclusionFilter(
 
         /** Depth images a hole keeps its last value for: 4, ~130 ms at 30 Hz. */
         const val DEFAULT_HOLD_FRAMES = 4
+
+        /**
+         * Time between two uploads beyond which the first says nothing of the second: 110 ms, three
+         * images at 30 Hz. Measured on two hand-held recordings (299 images, #5989), the next image
+         * being the judge: beyond it the history was right on 1.6 % of the texels, wrong on 11.6 %.
+         */
+        const val DEFAULT_MAX_GAP_NS = 110_000_000L
 
         /**
          * What [output] holds where there is no depth: 65.535 m, read by the camera materials

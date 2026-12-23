@@ -2084,5 +2084,124 @@
     "version": "4.83.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "the floor. `state.showsContactShadow` draws a soft shadow beyond the edge (on by default since 4.83.0)."
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 17,
+    "version": "2026.09.00",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "implementation(platform(\"androidx.compose:compose-bom:2026.09.00\"))"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 18,
+    "version": "1.13.0",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "implementation(\"androidx.activity:activity-compose:1.13.0\")"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 73,
+    "version": "9.9.2",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "| Gradle | **9.9.2** | Consumer-floor CI uses this version with AGP 9.4.1. |"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 73,
+    "version": "9.4.1",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "| Gradle | **9.9.2** | Consumer-floor CI uses this version with AGP 9.4.1. |"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 74,
+    "version": "2026.09.00",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "| Compose BOM | **2026.09.00** | With activity-compose 1.13.0 in the consumer-floor project. |"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 74,
+    "version": "1.13.0",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "| Compose BOM | **2026.09.00** | With activity-compose 1.13.0 in the consumer-floor project. |"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 90,
+    "version": "2.3.20",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "dependencies { classpath(\"org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.20\") }"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 93,
+    "version": "9.4.1",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "id(\"com.android.application\") version \"9.4.1\" apply false"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 94,
+    "version": "2.3.20",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "id(\"org.jetbrains.kotlin.plugin.compose\") version \"2.3.20\" apply false"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 16,
+    "version": "4.82.1",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "## What SceneView 4.82.1 ships"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 29,
+    "version": "1.77.3",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "| `com.google.android.filament:filament-android` | `libfilament-jni.so` | 1.77.3 |"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 30,
+    "version": "1.77.3",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "| `com.google.android.filament:gltfio-android` | `libgltfio-jni.so` | 1.77.3 |"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 31,
+    "version": "1.77.3",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "| `com.google.android.filament:filament-utils-android` | `libfilament-utils-jni.so` | 1.77.3 |"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 32,
+    "version": "1.57.0",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "| `com.google.ar:core` | `libarcore_sdk_c.so` | 1.57.0 |"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 33,
+    "version": "1.57.0",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "| `com.google.ar:core` | `libarcore_sdk_jni.so` | 1.57.0 |"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 34,
+    "version": "1.0.1",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "| `androidx.graphics:graphics-path` | `libandroidx.graphics.path.so` | 1.0.1 (inspected artifact) |"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 43,
+    "version": "1.77.3",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "The three [Filament 1.77.3 release AARs](https://github.com/google/filament/releases/tag/v1.77.3)"
   }
 ]

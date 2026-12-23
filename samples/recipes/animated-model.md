@@ -2,7 +2,7 @@
 
 **Intent:** "Load an animated model and control its animation playback"
 
-**Prompt:** "Display an animated 3D GLB model in Jetpack Compose with a button to stop and restart its animations."
+**Prompt:** "Display an animated 3D GLB model in Jetpack Compose with a button to pause and resume one animation."
 
 **Demo:** `animation-physics`
 
@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,18 +32,12 @@ import io.github.sceneview.rememberModelLoader
 fun AnimatedModelViewer() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val model = rememberModelInstance(modelLoader, "models/astronaut.glb")
-    var modelNode by remember { mutableStateOf<ModelNodeImpl?>(null) }
-    var isPlaying by remember { mutableStateOf(true) }
-
-    LaunchedEffect(modelNode, isPlaying) {
-        val node = modelNode?.takeIf { !it.isModelDestroyed } ?: return@LaunchedEffect
-        if (isPlaying) {
-            for (i in 0 until node.animationCount) node.playAnimation(i)
-        } else {
-            node.playingAnimations.clear()
-        }
-    }
+    // Fox: PixelMannen, tomkranis, AsoboStudio and scurest (CC BY 4.0).
+    val model = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/Fox.glb")
+    val clip = 1 // Walk (Survey = 0, Run = 2)
+    val nodeRef = remember(model) { arrayOfNulls<ModelNodeImpl>(1) }
+    var isPlaying by remember(model) { mutableStateOf(true) }
+    var pausedSeconds by remember(model) { mutableStateOf(0f) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         SceneView(modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = modelLoader) {
@@ -52,18 +45,45 @@ fun AnimatedModelViewer() {
                 ModelNode(
                     modelInstance = instance,
                     scaleToUnits = 1.0f,
-                    autoAnimate = true,
-                    apply = { modelNode = this },
+                    autoAnimate = false,
+                    apply = {
+                        nodeRef[0] = this
+                        playAnimation(clip)
+                    },
                 )
             }
         }
         Button(
-            onClick = { isPlaying = !isPlaying },
+            enabled = model != null,
+            onClick = {
+                val node = nodeRef[0]?.takeIf { !it.isModelDestroyed } ?: return@Button
+                if (isPlaying) {
+                    val playing = node.playingAnimations[clip] ?: return@Button
+                    pausedSeconds = (System.nanoTime() - playing.startTime) / 1_000_000_000f
+                    pauseAt(node, clip, pausedSeconds)
+                } else {
+                    resumeFrom(node, clip, pausedSeconds)
+                }
+                isPlaying = !isPlaying
+            },
             modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
         ) {
             Text(if (isPlaying) "Pause" else "Play")
         }
     }
+}
+
+// Single looping clip at normal speed. Call on the main thread.
+private fun pauseAt(node: ModelNodeImpl, clip: Int, seconds: Float) {
+    node.playingAnimations.clear()
+    node.animator.applyAnimation(clip, seconds)
+    node.animator.updateBoneMatrices()
+    node.requestRender()
+}
+
+private fun resumeFrom(node: ModelNodeImpl, clip: Int, seconds: Float) {
+    val start = System.nanoTime() - (seconds * 1_000_000_000L).toLong()
+    node.playingAnimations[clip] = ModelNodeImpl.PlayingAnimation(startTime = start)
 }
 ```
 
@@ -104,7 +124,8 @@ struct AnimatedModelViewer: View {
 
 ## Key Points
 
-- `autoAnimate = true` starts all animations in the glTF file on creation
-- `autoAnimate` is only read when the `ModelNode` is created; capture the node via `apply = { modelNode = this }` and call `playAnimation(i)` / `playingAnimations.clear()` (or `setAnimationSpeed(i, 0f)`) to toggle playback from Compose state
-- Clearing `playingAnimations` lets `SceneView`'s default `FrameRatePolicy.OnDemand()` park the render loop while paused
-- For named clips, pass `animationName = "Walk"` on `ModelNode` or access `modelInstance.animator` directly
+- Fox is hosted by SceneView; use its HTTPS URL or download it into `src/main/assets/models/`.
+- `autoAnimate = true` starts every clip together. Use `autoAnimate = false` and select a single clip by index, or use `animationName = "Walk"` to switch named clips declaratively.
+- `apply` runs during composition, once on node creation. Store the node in a plain remembered holder, and change Compose state in the button callback.
+- `pauseAt` holds the current pose and clears playback. `resumeFrom` restores the elapsed time. Changing the speed to zero and back jumps in time; calling `playAnimation` again restarts.
+- Attribute [Fox](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox) to PixelMannen (model), tomkranis (rigging and animation), AsoboStudio and scurest (glTF conversion), CC BY 4.0.
