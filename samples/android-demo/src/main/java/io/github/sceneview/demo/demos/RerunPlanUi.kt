@@ -1206,8 +1206,8 @@ private fun sharePlanText(context: Context, text: String, title: String) {
 internal suspend fun syntheticPlanCapture(
     partial: Boolean,
     scene: SyntheticScene = RerunSyntheticRoom.scene,
-    walk: () -> List<DebugPose> = { RerunSyntheticRoom.poses() },
     photographed: Boolean = false,
+    walk: () -> List<DebugPose> = { RerunSyntheticRoom.poses() },
 ): RerunCapturePack {
     val photos = if (photographed) withContext(Dispatchers.Default) { syntheticScanPhotos() } else emptyList()
     val (events, cloud) = withContext(Dispatchers.Default) {
