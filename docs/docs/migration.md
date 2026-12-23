@@ -95,16 +95,10 @@ still compiles.
 |---|---|---|---|
 | Soft contact shadow | off | on | `state.showsContactShadow = false` |
 | Shadow cast by the estimated light | on | off | `groundShadows = true` |
-| Phone inside the object, or almost | its back faces fill the screen | the object fades out | `state.hidesWhenInside = false` |
+| Phone inside the object | its back faces fill the screen | the object hides | `state.hidesWhenInside = false` |
 
 You can delete `groundShadows = false` and `state.showsContactShadow = true` if you set them
 by hand. `PlacementScene` keeps its defaults.
-
-**The object can fade out before the phone touches it.** The distance is measured to the box around
-the object, not to its surface: 15 cm, or 30% of the longest side for an object under 50 cm. It
-comes back at twice that distance. Above the seat of a sofa, or between the legs of a table, the
-phone is already in the box. Set `state.hidesWhenInside = false` if people look at your object from
-that close. An object at least 1.5 m wide and deep and 1.2 m tall, such as a car, never hides.
 
 **Content without a known size keeps no shadow by default.** The contact shadow and the hiding need
 the object's bounds: `AutoPlacementModel` has them, `AutoPlacementNode` takes them as `size`. If you
