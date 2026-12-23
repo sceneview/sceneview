@@ -222,7 +222,9 @@ jobs:
         shell: bash
         run: |
           set +e
-          bash ../../.github/scripts/retry-on-429.sh gradle :app:assembleDebug --stacktrace --console=plain \
+          # --continue: the metadata check and the Kotlin compile run side by side, and the one
+          # that fails first would otherwise stop the other from reporting.
+          bash ../../.github/scripts/retry-on-429.sh gradle :app:assembleDebug --continue --stacktrace --console=plain \
             -Pandroid.builtInKotlin=false -Pandroid.newDsl=false \
             -Psv="$BASE_VERSION-branch" -Pcore="$BASE_VERSION-branch" \
             -Pagp=9.2.0 -Psdk=36 -Pkotlin=2.2.20 -Pjvm=11 \
