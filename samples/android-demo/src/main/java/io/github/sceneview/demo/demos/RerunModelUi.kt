@@ -1293,7 +1293,7 @@ internal fun RerunModelScreen(
                 val started = camera.sweeping && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
                     recorder.startRecording(file = file, settings = ResultFilm.video)
                 if (!started) {
-                    camera.stopInertia()
+                    plan = camera.leaveFilm()
                     filming = false
                     Toast.makeText(context, R.string.scan_result_film_interrupted, Toast.LENGTH_SHORT).show()
                     return@LaunchedEffect
@@ -1313,14 +1313,16 @@ internal fun RerunModelScreen(
                         if (ResultFilm.aborts(landed, camera.filming, recorder.isRecording)) break
                     }
                     val take = if (landed && recorder.isRecording) recorder.stopRecording() else null
+                    // The clip is closed: the result is as it was before it, under the share sheet.
+                    plan = camera.leaveFilm()
                     if (take != null && take.file == file && !take.reachedMaxDuration) {
                         shared = shareCapture(context, file, VIDEO_MIME)
                     }
                     if (!shared) Toast.makeText(context, R.string.scan_result_film_interrupted, Toast.LENGTH_SHORT).show()
                 } finally {
-                    // A take dropped mid-sweep leaves the camera where it is, not sweeping on.
-                    if (camera.filming) camera.stopInertia()
+                    // A take dropped mid-sweep gives the view back too, unless a finger took it.
                     if (recorder.isRecording) recorder.stopRecording()
+                    plan = camera.leaveFilm()
                     if (!shared) file.delete()
                     filming = false
                 }
