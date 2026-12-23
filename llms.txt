@@ -401,7 +401,7 @@ such as `import io.github.sceneview.ar.arcore.cameraImage` for `frame.cameraImag
 - `io.github.sceneview` (3D, with the imports above): `rememberARView`, `rememberCameraNode`, `rememberCollisionSystem`, `rememberEnvironment`, `rememberEnvironmentLoader`, `rememberFillLightNode`, `rememberMainLightNode`, `rememberMaterialLoader`, `rememberMediaPlayer`, `rememberRenderer`, `rememberRenderInvalidator`, `rememberScene`, `rememberSplatCloud`, `rememberView`, `rememberViewNodeManager`, `Aabb`, `CameraFit`, `CinematicCameraProfile`, `CinematicHero`, `DimensionMarks`, `DimensionMarksDefaults`, `DimensionTagClearance`, `ExperimentalSceneViewApi`, `FitMode`, `FrameRatePolicy`, `MediaPlayerState`, `NodeScope`, `RenderInvalidator`, `RenderQuality`, `SceneAutoFitState`, `SceneRenderer`, `SceneScope`, `SurfaceType`, `ViewportPadding`, `applyRenderQuality`, `createDefaultCameraManipulator`, `createEnvironment`, `fitCameraToBounds`, `fitDistanceForBounds`, `fitDistanceForContent`, `fitToBounds`, `frameToBounds`, `frameToContent`, `safeDestroyGeometry`, `toAabb`, `verticalFovDegreesForFocalLength`
 - `io.github.sceneview.ar` (AR, with the imports above): `rememberARCameraStream`, `rememberAREnvironment`, `rememberArGuidanceState`, `rememberAutoPlacementState`, `rememberHostLifecycle`, `ActivityARPermissionHandler`, `ARCameraPermissionOverlay`, `ARCameraPermissionState`, `ARConfigDowngrade`, `ARCoreAvailability`, `ARCoreAvailabilityOverlay`, `ARCoreAvailabilityState`, `ARHapticFeedback`, `ARMotionSensorHealth`, `ARPermissionHandler`, `ARSceneScope`, `ARSessionFailure`, `AutoPlacementModel`, `AutoPlacementNode`, `AutoPlacementResult`, `AutoPlacementScene`, `AutoPlacementState`, `CloudAnchorEntry`, `CloudAnchorRegistry`, `FloorWallSeam`, `PlacementBoundsFit`, `PlacementController`, `PlacementReticleStyle`, `PlacementSize`, `PlacementSurface`, `PlaneDiscoveryGuide`, `SharedPreferencesCloudAnchorRegistry`, `WallPlacementPhase`, `createARCameraStream`, `frontCameraConfig`, `highestResolutionCameraConfig`, `placementBoundsFit`, `probeARMotionSensors`
 - `io.github.sceneview.math`: `Transform`, `Position2`, `colorOf`, `toQuaternion`, `toRotation`, `lookAt`, `lerp`, `slerp`, `catmullRomSpline`
-- `io.github.sceneview.model`: `Model`, `ModelInstance`, `AnimationEnvelope`, `animationEnvelope`, `restPoseBoundingBox`
+- `io.github.sceneview.model`: `Model`, `ModelInstance`, `AnimationEnvelope`, `animationEnvelope`, `restPoseBoundingBox`, `startPoseBoundingBox`
 - `io.github.sceneview.loaders`: `ModelLoader`, `MaterialLoader`, `EnvironmentLoader`, `ModelLoadProgress`, `UnsupportedGltfExtensionException`
 - `io.github.sceneview.node` (the class behind each node, to name a type): `Node`, `ModelNode`, `CameraNode`, `GeometryNode`, `NodeState`, `toState`, `applyState`, `PhysicsBody`, `ContactShadowContext`, `ContactShadowFootprint`
 - `io.github.sceneview.ar.node` (the same for AR): `ARCameraNode`, `AnchorNode`, `CloudAnchorNode`, `MeshClassification`, `toMeshClassification`
@@ -1413,7 +1413,7 @@ ModelNode class properties (available via `apply` block):
 - `renderableNodes: List<RenderableNode>` — submesh nodes
 - `lightNodes: List<LightNode>` — embedded lights
 - `cameraNodes: List<CameraNode>` — embedded cameras
-- `boundingBox: Box` — model AABB in its rest pose, skinning included (= `model.restPoseBoundingBox`, #4949)
+- `boundingBox: Box` — model AABB in its rest pose, measured from its vertices, skinning included (= `model.restPoseBoundingBox`, #4949, #6010). For the size an animated model has once it plays, read `model.startPoseBoundingBox`: some exports leave parts anywhere in the rest pose
 - `worldSize: Size` — width, height, depth in world meters: authored bounds × `worldScale`
   (parents included, rotation ignored); a 1 m glTF loaded without `scaleToUnits` reports 1 m
 - `worldBoundingBox: Box` — world-space AABB of the authored bounds after `worldTransform`;
@@ -6405,6 +6405,11 @@ SceneView(autoFitContent = true, cameraManipulator = null) {
     rememberModelInstance(modelLoader, "models/fox.glb")?.let { ModelNode(modelInstance = it) }
 }
 ```
+
+**Size of an animated model (Android, #6010).** `Model.startPoseBoundingBox: Box` is the exact box on
+the first frame of its animations, all applied in order as `ModelNode(autoAnimate = true)` does.
+Use it to show dimensions or to check a fit; it is `restPoseBoundingBox` for a model that does not
+move. Import `io.github.sceneview.model.startPoseBoundingBox`.
 
 **Animation envelopes (Android, #5032).** For a skinned character, call
 `Model.animationEnvelope(clip: Int = 0, samples: Int = 24)`, the overload taking

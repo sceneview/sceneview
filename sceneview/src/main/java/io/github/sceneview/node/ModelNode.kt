@@ -267,10 +267,10 @@ open class ModelNode(
     }
 
     /**
-     * The model's bounds in its rest pose, as loaded: the glTF accessors' min / max for a model
-     * without skins and, for a skinned one, the box its vertices fill once moved by their joints
-     * (#4949) — so a rig exported in centimetres under an armature scaled by 0.01 measures its
-     * real 1.8 m, not 180. Animation and morph targets are not followed.
+     * The model's bounds in its rest pose, as loaded: the box its vertices fill once moved by
+     * their nodes and joints (#4949) — so a rig exported in centimetres under an armature scaled
+     * by 0.01 measures its real 1.8 m, not 180. Animation and morph targets are not followed: read
+     * `model.startPoseBoundingBox` for the size an animated model has on its first frame.
      *
      * It is not a bounding box over every FilamentInstance, only one determined at load time from
      * the asset data. gltfio's `recomputeBoundingBoxes()` is not reachable from its Java API, and

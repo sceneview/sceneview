@@ -674,7 +674,7 @@ class ModelLoader(
                 }
                 val cgltfKeys = withContext(Dispatchers.Default) { cgltfKeys(source.buffer, uris) }
                 // Every vertex of a skinned mesh is moved by its joints: off the main thread.
-                val (restPose, animationData) = withContext(Dispatchers.Default) {
+                val (restPose, animationData, startPose) = withContext(Dispatchers.Default) {
                     val loaded = resources.toMap()
                     gltf.framingData(loaded::get)
                 }
@@ -719,7 +719,7 @@ class ModelLoader(
                     }
                     // The authored glow AR scales from (#4950): Filament cannot read it back.
                     EmissiveScale.record(model, emissiveStrengths)
-                    RestPoseBounds.record(model, restPose)
+                    RestPoseBounds.record(model, restPose, startPose)
                     AnimationEnvelopes.record(model, animationData)
                     onLoadBegun(model)
                 }
@@ -1725,8 +1725,8 @@ class ModelLoader(
         // The authored glow AR scales from (#4950): Filament cannot read a parameter back.
         EmissiveScale.record(model, gltf.emissiveStrengths())
         // Read before `releaseSourceData`, while the external buffers are at hand.
-        val (restPose, animationData) = gltf.framingData(resolved::get)
-        RestPoseBounds.record(model, restPose)
+        val (restPose, animationData, startPose) = gltf.framingData(resolved::get)
+        RestPoseBounds.record(model, restPose, startPose)
         AnimationEnvelopes.record(model, animationData)
     }
 

@@ -1051,7 +1051,7 @@ ModelNode class properties (available via `apply` block):
 - `renderableNodes: List<RenderableNode>` — submesh nodes
 - `lightNodes: List<LightNode>` — embedded lights
 - `cameraNodes: List<CameraNode>` — embedded cameras
-- `boundingBox: Box` — model AABB in its rest pose, skinning included (= `model.restPoseBoundingBox`, #4949)
+- `boundingBox: Box` — model AABB in its rest pose, measured from its vertices, skinning included (= `model.restPoseBoundingBox`, #4949, #6010). For the size an animated model has once it plays, read `model.startPoseBoundingBox`: some exports leave parts anywhere in the rest pose
 - `worldSize: Size` — width, height, depth in world meters: authored bounds × `worldScale`
   (parents included, rotation ignored); a 1 m glTF loaded without `scaleToUnits` reports 1 m
 - `worldBoundingBox: Box` — world-space AABB of the authored bounds after `worldTransform`;
@@ -6042,6 +6042,11 @@ SceneView(autoFitContent = true, cameraManipulator = null) {
     rememberModelInstance(modelLoader, "models/fox.glb")?.let { ModelNode(modelInstance = it) }
 }
 ```
+
+**Size of an animated model (Android, #6010).** `Model.startPoseBoundingBox: Box` is the exact box on
+the first frame of its animations, all applied in order as `ModelNode(autoAnimate = true)` does.
+Use it to show dimensions or to check a fit; it is `restPoseBoundingBox` for a model that does not
+move. Import `io.github.sceneview.model.startPoseBoundingBox`.
 
 **Animation envelopes (Android, #5032).** For a skinned character, call
 `Model.animationEnvelope(clip: Int = 0, samples: Int = 24)`, the overload taking

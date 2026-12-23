@@ -55,7 +55,7 @@ class GltfAnimationEnvelopeTest {
     @Test fun `a rotating tip can extend beyond the rest margin on another axis`() {
         // At half of Turn the parent has rotated 60 degrees about Z. The farthest vertex
         // (1.25, 0.25, -0.25) follows it past the highest joint plus the 0.25 rest margin.
-        val data = rig().framingData().second!!
+        val data = rig().framingData().animation!!
         val turn = data.clipIndex("Turn")
         val halfway = data.sample(turn, 3, rest)!!.poses[2].toAabb()
         val tipY = 1.25 * sin(Math.PI / 3) + 0.25 * cos(Math.PI / 3)

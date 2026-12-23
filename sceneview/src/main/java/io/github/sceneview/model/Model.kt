@@ -39,17 +39,21 @@ val Model.renderableNames get() = renderableEntities.map { getName(it) }
 val Model.collisionShape get() = restPoseBoundingBox.toVector3Box()
 
 /**
- * The model's bounds in its rest pose, skinning included (#4949): gltfio's [Model.getBoundingBox]
- * for a model without skins, and for a skinned one the box its vertices fill once moved by their
- * joints — not the accessors' unskinned min / max, which for a rig exported in centimetres under
- * an armature scaled by 0.01 is a hundred times too large.
+ * The model's bounds in its rest pose, skinning included (#4949): the box its vertices fill once
+ * moved by their nodes and joints. gltfio's [Model.getBoundingBox] is the same for a model without
+ * skins whose parts all follow the axes. It is larger once a part is turned (it moves the corners
+ * of the part's box), and for a rig exported in centimetres under an armature scaled by 0.01 it is
+ * a hundred times too large.
  *
  * Computed once at load by `ModelLoader`, from the glTF itself: `FilamentInstance
  * .recomputeBoundingBoxes()` is not in gltfio's Java API, and needs the source data SceneView
  * releases once a model is loaded. Animation and morph targets are not followed.
  *
- * When a primitive's weights cannot be read (Draco, meshopt or sparse data) the box is the
- * accessors' min / max moved by every joint of the skin: still enclosing, but looser. A `.gltf`
+ * The rest pose is the one a model shows with no animation playing. Some exports leave their parts
+ * anywhere in it: read [startPoseBoundingBox] for the size an animated model has on screen.
+ *
+ * When a primitive's vertices or weights cannot be read (Draco, meshopt or sparse data) the box is the
+ * accessors' min / max moved by its node, or by every joint of the skin: still enclosing, but looser. A `.gltf`
  * whose buffers are embedded `data:` URIs keeps gltfio's box.
  *
  * Read it instead of [Model.getBoundingBox] wherever a model is framed, scaled or placed from its
@@ -57,30 +61,51 @@ val Model.collisionShape get() = restPoseBoundingBox.toVector3Box()
  */
 val Model.restPoseBoundingBox: Box get() = RestPoseBounds[this] ?: boundingBox
 
-/** The [restPoseBoundingBox] of each skinned model `ModelLoader` loaded, by identity. */
+/**
+ * The model's bounds on the first frame of its animations, all applied in order as
+ * `ModelNode(autoAnimate = true)` does: the size to show or to compare with a room for a model
+ * that plays. [restPoseBoundingBox] when it has no animation that moves a node, when that frame
+ * cannot be read, or when the model has no size on it (one that grows in from a scale of 0).
+ *
+ * ```kotlin
+ * val halfExtent = modelInstance.model.startPoseBoundingBox.halfExtent // metres, before any scale
+ * ```
+ *
+ * `ModelNode.boundingBox`, `scaleToUnits` and the collision shape stay on the rest pose. Bounds of
+ * the whole clip: [animationEnvelope].
+ */
+val Model.startPoseBoundingBox: Box get() = RestPoseBounds.start(this) ?: restPoseBoundingBox
+
+/** The [restPoseBoundingBox] and [startPoseBoundingBox] `ModelLoader` measured, by identity. */
 internal object RestPoseBounds {
     // Weak: a model dropped without destroyModel still frees its entry.
     private val bounds = WeakHashMap<FilamentAsset, FloatArray>()
+    private val startBounds = WeakHashMap<FilamentAsset, FloatArray>()
 
-    /** Records [minMax] (`[minX, minY, minZ, maxX, maxY, maxZ]`) for [model], or forgets it when `null`. */
+    /** Records each `[minX, minY, minZ, maxX, maxY, maxZ]` for [model], or forgets it when `null`. */
     @Synchronized
-    fun record(model: Model, minMax: FloatArray?) {
-        if (minMax == null || minMax.size != 6) bounds.remove(model) else bounds[model] = minMax.copyOf()
+    fun record(model: Model, rest: FloatArray?, start: FloatArray? = null) {
+        if (rest?.size == 6) bounds[model] = rest.copyOf() else bounds.remove(model)
+        if (start?.size == 6) startBounds[model] = start.copyOf() else startBounds.remove(model)
     }
 
     @Synchronized
     fun forget(model: Model) {
         bounds.remove(model)
+        startBounds.remove(model)
     }
 
     /** A fresh [Box] each call, as gltfio's own: a caller may change it. */
     @Synchronized
-    operator fun get(model: Model): Box? = bounds[model]?.let { b ->
-        Box(
-            (b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2,
-            (b[3] - b[0]) / 2, (b[4] - b[1]) / 2, (b[5] - b[2]) / 2,
-        )
-    }
+    operator fun get(model: Model): Box? = bounds[model]?.toBox()
+
+    @Synchronized
+    fun start(model: Model): Box? = startBounds[model]?.toBox()
+
+    private fun FloatArray.toBox() = Box(
+        (this[0] + this[3]) / 2, (this[1] + this[4]) / 2, (this[2] + this[5]) / 2,
+        (this[3] - this[0]) / 2, (this[4] - this[1]) / 2, (this[5] - this[2]) / 2,
+    )
 }
 
 /**

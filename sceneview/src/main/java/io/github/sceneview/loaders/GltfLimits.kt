@@ -210,20 +210,35 @@ internal object GltfLimits {
             return byName.takeIf { declared }
         }
 
+        /** What [framingData] measures. [restPose] and [startPose] are `null` when they add nothing. */
+        class Framing(
+            val restPose: FloatArray?,
+            val animation: GltfAnimationData?,
+            val startPose: FloatArray?,
+        ) {
+            operator fun component1() = restPose
+            operator fun component2() = animation
+            operator fun component3() = startPose
+        }
+
         /** Collect joint tips while computing the rest pose, without decoding mesh buffers twice. */
-        fun framingData(resource: (String) -> Buffer? = { null }): Pair<FloatArray?, GltfAnimationData?> {
+        fun framingData(resource: (String) -> Buffer? = { null }): Framing {
+            val startPose = startPoseBounds(resource)
             val animations = json?.optJSONArray("animations")?.length() ?: 0
             val nodes = json?.optJSONArray("nodes")?.length() ?: 0
-            if (!GltfAnimationData.withinLimits(nodes, animations)) return restPoseBounds(resource) to null
+            if (!GltfAnimationData.withinLimits(nodes, animations)) {
+                return Framing(restPoseBounds(resource), null, startPose)
+            }
             val tips = mutableMapOf<Int, GltfRestPose.JointTip>()
             val bounds = restPoseBounds(resource, tips)
-            return bounds to readAnimationData(resource, if (bounds != null) tips else emptyMap())
+            val animation = readAnimationData(resource, if (bounds != null) tips else emptyMap())
+            return Framing(bounds, animation, startPose)
         }
 
         /**
-         * The rest-pose bounds of its skinned meshes, skinning included, as
-         * `[minX, minY, minZ, maxX, maxY, maxZ]` (see [GltfRestPose]); `null` when it has none, or
-         * when they cannot be told and gltfio's box stands.
+         * Its rest-pose bounds, skinning included, as `[minX, minY, minZ, maxX, maxY, maxZ]` (see
+         * [GltfRestPose]); `null` when gltfio's box is the same, or when they cannot be told and it
+         * stands.
          *
          * @param resource the external resource a relative URI names, as in [violations].
          */
@@ -233,7 +248,6 @@ internal object GltfLimits {
             tips: MutableMap<Int, GltfRestPose.JointTip>? = null,
         ): FloatArray? {
             val json = json ?: return null
-            if (json.optJSONArray("skins")?.length()?.takeIf { it > 0 } == null) return null
             return try {
                 val gltf = Gltf(json, glb, bin, resource)
                 GltfRestPose.bounds(json, gltf::accessorFloats, tips)
@@ -244,8 +258,28 @@ internal object GltfLimits {
             }
         }
 
+        /**
+         * [restPoseBounds] on the first frame of its animations (see [GltfRestPose.startPose]);
+         * `null` when none moves a node, when they cannot be told, or when the model has no size on
+         * that frame, as one that grows in from a scale of 0.
+         */
+        @Suppress("TooGenericExceptionCaught", "SwallowedException")
+        fun startPoseBounds(resource: (uri: String) -> Buffer? = { null }): FloatArray? {
+            val json = json ?: return null
+            return try {
+                val gltf = Gltf(json, glb, bin, resource)
+                GltfRestPose.startPose(json, gltf::accessorFloats)?.takeIf { it.isNotEmpty() }
+                    ?.let { GltfRestPose.bounds(json, gltf::accessorFloats, pose = it) }
+                    ?.takeIf { box -> (0 until 3).any { box[it + 3] - box[it] > MIN_START_SIZE } }
+            } catch (_: RuntimeException) {
+                null
+            } catch (_: OutOfMemoryError) {
+                null
+            }
+        }
+
         /** The animation part of [framingData], including joint tips when available. */
-        fun animationData(resource: (String) -> Buffer? = { null }) = framingData(resource).second
+        fun animationData(resource: (String) -> Buffer? = { null }) = framingData(resource).animation
 
         private fun readAnimationData(
             resource: (uri: String) -> Buffer?,
@@ -676,7 +710,10 @@ internal object GltfLimits {
          * Accessor [index]'s components as floats, normalised when it says so: `null` for a sparse
          * one, one without data at hand (Draco, meshopt, a `data:` buffer), or a MAT2 / MAT3.
          */
-        fun accessorFloats(index: Int): FloatArray? {
+        fun accessorFloats(index: Int): FloatArray? = accessorFloats(index, Int.MAX_VALUE)
+
+        /** [accessorFloats] of the first [elements] only. */
+        fun accessorFloats(index: Int, elements: Int): FloatArray? {
             val accessor = accessors?.optJSONObject(index) ?: return null
             if (accessor.has("sparse")) return null
             val view = bufferView(accessor.optInt("bufferView", -1)) ?: return null
@@ -685,7 +722,7 @@ internal object GltfLimits {
             val componentType = accessor.optInt("componentType", 0)
             val components = components(type).takeIf { type != "MAT2" && type != "MAT3" } ?: 0
             val size = componentSize(componentType)
-            val count = accessor.optLong("count", 0)
+            val count = accessor.optLong("count", 0).coerceAtMost(elements.toLong())
             if (components == 0 || size == 0 || count <= 0 || count * components > MAX_READ_COMPONENTS) return null
             val elementSize = size * components
             val stride = view.optInt("byteStride", 0).takeIf { it > 0 }?.toLong() ?: elementSize.toLong()
@@ -1037,6 +1074,9 @@ internal object GltfLimits {
 
     private const val FLOAT = 5126
     private const val EMISSIVE_STRENGTH_EXTENSION = "KHR_materials_emissive_strength"
+    /** Under this, a model has no size on its first frame: a ten-thousandth of a millimetre. */
+    private const val MIN_START_SIZE = 1e-7f
+
     /** The most components [Gltf.accessorFloats] reads at once: 64 MB of floats. */
     private const val MAX_READ_COMPONENTS = 16L * 1024 * 1024
     private val INDEX_TYPES = setOf(5121, 5123, 5125)
