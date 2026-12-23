@@ -2670,6 +2670,9 @@ until its replacement succeeds. Observe `placement.phase`; use `requestPlacement
 `resetPlacement(nowMillis)` and `keepScanning(nowMillis)` for explicit actions. Reset
 removes the wrapper-owned anchor without restarting the camera. Interruption freezes
 manipulation and recovers the existing placement; it does not arm a new request.
+When ARCore drops the object's anchor right after the placement while the camera keeps
+tracking, the scene puts a new anchor at the same spot on the same surface: no code needed,
+but read `result.anchor` at the point of use, never from a copy.
 `onARCoreAvailability`, `onTrackingFailureChanged`, and `onSessionFailed` expose
 capability, tracking, and camera failures. A refused camera is explained by
 `ARSceneView`'s own card and the wrappers silence their coaching while it is up; on a
