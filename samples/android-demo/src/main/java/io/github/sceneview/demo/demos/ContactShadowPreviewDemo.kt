@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -81,7 +82,7 @@ import io.github.sceneview.sample.ui.LabeledSlider
 import java.util.Locale
 
 /**
- * Contact Shadow Preview: two identical lanterns compare a grounded subject with
+ * Contact Shadow Preview: two identical chairs compare a grounded subject with
  * a shadowless floating twin. Loaded bounds determine their base and top height; a yaw
  * parent turns each subject about its grounded base rather than its authored glTF pivot.
  *
@@ -90,7 +91,7 @@ import java.util.Locale
  * and its pool slides, spreads and fades with [DemoMath.bounceHeight]; the right subject hovers
  * without touching down. QA mode freezes both at t = 0, even with motion enabled.
  *
- * The wall clock and both lanterns stay visible in every preset, as in the original comparison.
+ * The wall clock and both chairs stay visible in every preset, as in the original comparison.
  * [WallShadowBeat] changes only the clock's [ContactShadowContext], so the wrong Floor/Table
  * presets can be compared live with Wall. It does not select a different scene.
  *
@@ -360,36 +361,37 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                 // ── The hero comparison: a grounded bouncer vs a floating twin ────────────────
                 // LEFT — grounded at rest. With Bounce motion enabled, the pool follows the hop:
                 // full-strength and tight at contact, dimmer and wider at the top.
-                if (shadowsEnabled) {
-                    // The pool follows the light's ground projection as the subject lifts (ball-in-a-box):
-                    // centred and tight at contact, drifted out from under the subject at the top of the
-                    // hop. This slide — not the dim/spread alone — is what sells "landing on" vs
-                    // "floating"; the shadowless twin gives the eye nothing equivalent to track.
-                    val (slideX, slideZ) = DemoMath.groundingShadowOffset(
-                        hopHeight,
-                        KEY_LIGHT_DIRECTION.x, KEY_LIGHT_DIRECTION.y, KEY_LIGHT_DIRECTION.z,
-                    )
-                    ContactShadow(
-                        size = Size(x = SHADOW_QUAD_METERS, y = 0f, z = SHADOW_QUAD_METERS),
-                        context = ContactShadowContext.Floor,
-                        normal = Direction(y = 1f),
-                        intensity = ContactShadowContext.Floor.intensity * intensityFactor *
-                            DemoMath.groundingIntensityFactor(hopHeight),
-                        position = Position(x = -SUBJECT_HALF_SPACING + slideX, y = 0f, z = SUBJECTS_Z + slideZ),
-                        scale = Scale(DemoMath.groundingSpread(hopHeight)),
-                    )
-                }
                 groundedSubject?.let { instance ->
-                    Node(
-                        position = Position(x = -SUBJECT_HALF_SPACING, y = hopHeight, z = SUBJECTS_Z),
-                        rotation = SUBJECT_FACING,
-                    ) {
-                        ModelNode(
-                            modelInstance = instance,
-                            scale = Scale(subjectGrounding.scale),
-                            position = subjectGrounding.offset,
-                            autoAnimate = false,
-                        )
+                    Node(position = Position(x = -SUBJECT_HALF_SPACING, z = SUBJECTS_Z)) {
+                        val model = remember(instance, subjectGrounding) {
+                            io.github.sceneview.node.ModelNode(instance, autoAnimate = false).apply {
+                                scale = Scale(subjectGrounding.scale)
+                                rotation = SUBJECT_FACING
+                            }
+                        }
+                        SideEffect {
+                            model.position = model.quaternion * subjectGrounding.offset + Position(y = hopHeight)
+                        }
+                        NodeLifecycle(model, null)
+                        if (shadowsEnabled) {
+                            val shadow = remember(engine, materialLoader) {
+                                io.github.sceneview.node.ContactShadowNode(
+                                    engine, materialLoader,
+                                    size = Size(SHADOW_QUAD_METERS, 0f, SHADOW_QUAD_METERS),
+                                    context = ContactShadowContext.Floor,
+                                )
+                            }
+                            val (slideX, slideZ) = DemoMath.groundingShadowOffset(
+                                hopHeight, KEY_LIGHT_DIRECTION.x, KEY_LIGHT_DIRECTION.y, KEY_LIGHT_DIRECTION.z,
+                            )
+                            SideEffect {
+                                shadow.intensity = 0.4f * intensityFactor * DemoMath.groundingIntensityFactor(hopHeight)
+                                shadow.position = Position(x = slideX, z = slideZ)
+                                shadow.scale = Scale(DemoMath.groundingSpread(hopHeight))
+                            }
+                            NodeLifecycle(shadow, null)
+                            LaunchedEffect(shadow, model) { shadow.followModelFootprint(model, modelLoader) { 1f } }
+                        }
                     }
                 }
                 // RIGHT — the floating twin. It does NOT bounce to the floor: it hovers high and
@@ -641,7 +643,7 @@ private const val MULTIPLIER_SIGN = '×'
 // ── Scene layout constants ────────────────────────────────────────────────────────────────
 
 /**
- * The comparison subject: Lantern in both halves. Its bounds, not its authored pivot,
+ * The comparison subject: Wishbone Chair in both halves. Its bounds, not its authored pivot,
  * define the ground contact and the label height.
  */
 internal val CONTACT_SUBJECT_ASSET = DemoSubjects.contactShadows.assetPath

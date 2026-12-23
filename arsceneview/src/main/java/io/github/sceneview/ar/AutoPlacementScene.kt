@@ -1220,7 +1220,7 @@ private fun ARSceneScope.PlacedModelContent(
             isVisible = presence.value > 0f,
         ) {
             NodeLifecycle(model, null)
-            PlacementFootprint(state, corners, placement.isWall, groundContacts) {
+            PlacementFootprint(state, corners, placement.isWall, groundContacts, model) {
                 model.parent?.takeIf { !model.isDestroyed }
             }
         }
@@ -1240,6 +1240,7 @@ private fun io.github.sceneview.NodeScope.PlacementFootprint(
     corners: List<Position>,
     isWall: Boolean,
     groundContacts: io.github.sceneview.ar.depth.GroundContacts,
+    model: io.github.sceneview.node.ModelNode? = null,
     surface: () -> io.github.sceneview.node.Node?,
 ) {
     val footprint = remember(corners) { SelectionRing.footprint(corners) }
@@ -1247,10 +1248,11 @@ private fun io.github.sceneview.NodeScope.PlacementFootprint(
     // units changes with the scale: read through an updated state, not a re-registration.
     val pinch = state.scaleFactor
     val groundRadius by rememberUpdatedState(
-        remember(corners, footprint, pinch, state.showsContactShadow) {
+        remember(corners, footprint, pinch, state.showsContactShadow, model, isWall) {
             PlacementGroundContact.radius(
                 footprint,
                 if (state.showsContactShadow) PlacementContactShadow.quad(corners, pinch) else null,
+                modelFootprint = model != null && !isWall,
             )
         }
     )
@@ -1264,7 +1266,7 @@ private fun io.github.sceneview.NodeScope.PlacementFootprint(
         }
         onDispose { unregister() }
     }
-    if (!isWall) PlacementContactShadowNode(state, corners)
+    if (!isWall) PlacementContactShadowNode(state, corners, model)
     SelectionRingNode(state, footprint)
 }
 

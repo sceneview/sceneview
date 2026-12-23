@@ -2011,9 +2011,11 @@ the camera. Lost or subsumed planes cannot validate a move. A low table can look
 the floor until ARCore tracks the actual floor.
 
 The placed object is right without any setting:
-- A soft contact shadow under its footprint, never on walls. `state.showsContactShadow = false`
-  removes it. `groundShadows = true` adds the light-driven shadow, which stops at the edges of
-  the detected planes.
+- A soft contact shadow under its footprint, never on walls. Android `AutoPlacementModel`
+  captures the model's lowest surfaces once, so feet, soles and raised undersides have different
+  opacity. A rounded rectangle remains the fallback for unavailable captures and sized
+  `AutoPlacementNode` content. `state.showsContactShadow = false` removes it.
+  `groundShadows = true` adds the light-driven shadow, which stops at the edges of detected planes.
 - It hides while the phone is inside it: closer than 15 cm to its bounds (30% of its longest
   side for a small object), until twice that distance. An object a person
   fits in (a car, a room) never hides, nor does one being dragged. `state.hidesWhenInside = false`
@@ -2891,9 +2893,14 @@ no fill — that is `PlaneNode`, which carries no shadow receiver); declare `Pla
 `ShadowReceiverPlane` on the same plane if you want a visible overlay and grounded shadows.
 
 `AutoPlacementScene` grounds the object with a soft contact shadow instead, **on by default**
-(`state.showsContactShadow`). It follows the model beyond the plane polygon and never appears
-on walls. Pass `groundShadows = true` to add these receivers after placement, including
-during adjustment.
+(`state.showsContactShadow`). `AutoPlacementModel` captures the model from below once, in its
+corrected placement frame. Ground-level surfaces cast the darkest patches, while elevated geometry
+fades to a faint pool over 30 cm of physical height. The shadow turns with the model and fades over up to 12 cm
+of real floor during pinch gestures (a shorter fade for small objects). Animated models keep their first valid capture. If capture is
+unavailable, including for blended geometry, the bounds-based rounded rectangle is used instead.
+Sized `AutoPlacementNode` content keeps its bounds-based shadow. The shadow follows the model
+beyond the plane polygon and never appears on walls. Pass `groundShadows = true` to add these
+receivers after placement, including during adjustment.
 
 Platform matrix: **iOS** (end of life at 4.68.0) — ships (v4.20+, #894): entities placed synchronously in `onTapOnPlane`
 get `GroundingShadowComponent(castsShadow: true)` automatically (RealityKit renders the contact
@@ -2981,7 +2988,11 @@ cornerRadius)` draws a rounded rectangle instead: full `intensity` inside, faded
 the rectangle is centered on the quad (the context's center offset does not apply), and
 `cornerRadius` up to the smaller half-extent rounds it towards a disc. Make the quad at least
 `2 × (half + fade)` per axis. `null` (the default) keeps the context's ellipse.
-`ContactShadowNode.footprint` sets the same thing imperatively.
+`ContactShadowNode.footprint` sets the same thing imperatively. The library-group-restricted
+`ContactShadowNode.followModelFootprint(model, modelLoader, scaleFactor)` suspend bridge is used by
+Android AR placement and the 3D preview. It captures a grounded `ModelNode` once and follows an
+observable uniform scale until the owning coroutine is cancelled. Apps using `AutoPlacementModel`
+get this automatically.
 
 ```kotlin
 ContactShadow(

@@ -1,13 +1,31 @@
 package io.github.sceneview.node
 
+import androidx.annotation.MainThread
+import androidx.annotation.RestrictTo
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import com.google.android.filament.Engine
 import com.google.android.filament.Material
 import com.google.android.filament.MaterialInstance
+import com.google.android.filament.Texture
+import com.google.android.filament.TextureSampler
 import dev.romainguy.kotlin.math.length
+import io.github.sceneview.EngineDestroyQueue
 import io.github.sceneview.geometries.Plane
+import io.github.sceneview.isValid
 import io.github.sceneview.loaders.MaterialLoader
+import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Size
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.nio.ByteBuffer
 
 /**
  * The kind of real-world surface a [ContactShadowNode] grounds an object against (#2740).
@@ -217,6 +235,11 @@ open class ContactShadowNode private constructor(
         intensity = intensity
     )
 
+    private var mapMaterial: Material? = null
+    private var mapInstance: MaterialInstance? = null
+    private var mapTexture: Texture? = null
+    private var footprintGeneration = 0L
+
     /** Peak opacity of the pool, in `0..1`. Updating it takes effect on the next frame. */
     var intensity: Float = intensity.coerceIn(0.0f, 1.0f)
         set(value) {
@@ -224,6 +247,7 @@ open class ContactShadowNode private constructor(
             if (field != coerced) {
                 field = coerced
                 shadowMaterialInstance.setParameter(MATERIAL_INTENSITY, coerced)
+                mapInstance?.setParameter(MATERIAL_INTENSITY, coerced)
             }
         }
 
@@ -278,6 +302,96 @@ open class ContactShadowNode private constructor(
         instance.setParameter(MATERIAL_FOOTPRINT, params[0], params[1], params[2], params[3])
     }
 
+    /**
+     * Capture the lowest visible surfaces of a grounded [model] once and use them as a soft
+     * contact shadow. The floor quad must be centered on the model's bounds in its parent's
+     * frame. [modelLoader] lets the capture wait for its model resources. [scaleFactor] is the
+     * observable uniform scale above that frame (such as an AR pinch).
+     * Run on the main thread in a composition-owned coroutine, keyed by the model and this node.
+     * Cancelling restores the procedural shadow. Unsupported or empty captures keep that shadow.
+     * Animated models retain the first valid pose to keep rendering costs independent of animation.
+     */
+    @MainThread
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+    suspend fun followModelFootprint(model: ModelNode, modelLoader: ModelLoader, scaleFactor: () -> Float) {
+        if (isDestroyed || !engine.isValid) return
+        val generation = ++footprintGeneration
+        clearModelMask()
+        try {
+            // Let the model and its parent attach, then wait for the loader's outstanding
+            // resources. Keep the existing pool while the model is arriving. The timeout also
+            // covers a parked or closing scene; no continuous polling survives the capture.
+            val captured = coroutineScope {
+                val wake = launch {
+                    while (isActive) {
+                        requestRender()
+                        withFrameNanos { }
+                    }
+                }
+                try {
+                    val ready = withTimeoutOrNull(5_000L) {
+                        do {
+                            withFrameNanos { }
+                            if (generation != footprintGeneration || isDestroyed || !engine.isValid ||
+                                model.isDestroyed || model.isModelDestroyed) {
+                                return@withTimeoutOrNull false
+                            }
+                        } while (model.parent == null || modelLoader.isLoading || !model.isVisible)
+                        true
+                    } ?: false
+                    if (ready) ContactShadowCapture.capture(model, materialLoader) else null
+                } finally {
+                    wake.cancel()
+                }
+            } ?: return
+            snapshotFlow(scaleFactor).collect { scale ->
+                val mask = withContext(Dispatchers.Default) { captured.mask(scale) } ?: return@collect
+                if (generation != footprintGeneration || isDestroyed || !engine.isValid ||
+                    model.isDestroyed || model.isModelDestroyed) return@collect
+                applyModelMask(mask)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            android.util.Log.w("ContactShadowNode", "Could not capture model footprint", failure)
+        } finally {
+            if (generation == footprintGeneration && !isDestroyed && engine.isValid) clearModelMask()
+        }
+    }
+
+    private fun applyModelMask(mask: ContactShadowHeightMap.Mask) {
+        val texture = mapTexture ?: Texture.Builder()
+            .width(ContactShadowHeightMap.MASK_SIZE).height(ContactShadowHeightMap.MASK_SIZE)
+            .levels(1).format(Texture.InternalFormat.R8).build(engine).also { mapTexture = it }
+        val pixels = ByteBuffer.allocateDirect(mask.pixels.size).apply { put(mask.pixels); flip() }
+        texture.setImage(engine, 0, Texture.PixelBufferDescriptor(pixels, Texture.Format.R, Texture.Type.UBYTE, 1))
+        val material = mapMaterial ?: materialLoader.createMaterial(ContactShadowCapture.MATERIAL).also { mapMaterial = it }
+        val instance = mapInstance ?: materialLoader.createInstance(material).also { mapInstance = it }
+        instance.setParameter("map", texture, TextureSampler(TextureSampler.MagFilter.LINEAR))
+        instance.setParameter("decodeDepth", false)
+        instance.setParameter(MATERIAL_INTENSITY, intensity)
+        instance.setParameter("mapSize", mask.width, mask.depth)
+        materialInstance = instance
+        requestRender()
+    }
+
+    private fun clearModelMask() {
+        mapInstance?.let { instance ->
+            // Restore the original binding before destroying the mapped instance.
+            if (!isDestroyed && materialLoader.tracks(instance) && materialLoader.tracks(shadowMaterialInstance) &&
+                materialInstance.nativeObject == instance.nativeObject) {
+                materialInstance = shadowMaterialInstance
+            }
+            materialLoader.destroyMaterialInstance(instance)
+        }
+        mapInstance = null
+        mapMaterial?.let(materialLoader::destroyMaterial)
+        mapMaterial = null
+        mapTexture?.let { EngineDestroyQueue.of(engine).enqueueTexture(it) }
+        mapTexture = null
+        if (!isDestroyed) requestRender()
+    }
+
     override fun destroy() {
         // Once only (#4259): a second call would free handles, material instances and an
         // entity id that may already belong to another node.
@@ -285,6 +399,7 @@ open class ContactShadowNode private constructor(
         // Children and the renderable first — never destroy a Material while an instance of it is
         // still bound to a live renderable.
         super.destroy()
+        clearModelMask()
         materialLoader.destroyMaterialInstance(shadowMaterialInstance)
         materialLoader.destroyMaterial(material)
     }

@@ -1,0 +1,184 @@
+package io.github.sceneview.node
+
+import android.os.Handler
+import android.os.Looper
+import com.google.android.filament.Camera
+import com.google.android.filament.Engine
+import com.google.android.filament.Material
+import com.google.android.filament.RenderTarget
+import com.google.android.filament.Renderer
+import com.google.android.filament.Texture
+import com.google.android.filament.TextureSampler
+import com.google.android.filament.Viewport
+import dev.romainguy.kotlin.math.Float4
+import dev.romainguy.kotlin.math.length
+import io.github.sceneview.EngineDestroyQueue
+import io.github.sceneview.createCamera
+import io.github.sceneview.isValid
+import io.github.sceneview.loaders.MaterialLoader
+import io.github.sceneview.material.materialOrNull
+import io.github.sceneview.math.Direction
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
+import io.github.sceneview.model.renderableEntities
+import io.github.sceneview.safeDestroyCamera
+import io.github.sceneview.safeRecycleEntity
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import java.nio.ByteBuffer
+import kotlin.coroutines.resume
+
+/** One isolated, bottom-up orthographic capture. All Filament work runs on the main thread. */
+internal object ContactShadowCapture {
+    const val MATERIAL = "materials/contact_shadow_map.filamat"
+    private const val SIZE = ContactShadowHeightMap.SIZE
+
+    suspend fun capture(model: ModelNode, loader: MaterialLoader): ContactShadowHeightMap? {
+        val engine = model.engine
+        if (!engine.isValid || model.isDestroyed || model.isModelDestroyed ||
+            engine.activeFeatureLevel == Engine.FeatureLevel.FEATURE_LEVEL_0 ||
+            !Texture.isTextureFormatSupported(engine, Texture.InternalFormat.DEPTH16)) return null
+        val parent = model.parent ?: return null
+        val frame = parent.worldTransform
+        val scale = length(frame.y.xyz)
+        if (!scale.isFinite() || scale < 0.001f) return null
+        val corners = buildList {
+            for (x in listOf(-1f, 1f)) for (y in listOf(-1f, 1f)) for (z in listOf(-1f, 1f)) {
+                val corner = model.center + Position(x * model.halfExtent.x, y * model.halfExtent.y, z * model.halfExtent.z)
+                add(model.quaternion * (corner * model.scale) + model.position)
+            }
+        }
+        if (corners.any { !it.x.isFinite() || !it.y.isFinite() || !it.z.isFinite() }) return null
+        val minX = corners.minOf { it.x }
+        val maxX = corners.maxOf { it.x }
+        val minZ = corners.minOf { it.z }
+        val maxZ = corners.maxOf { it.z }
+        val width = maxOf(maxX - minX, 0.02f)
+        val depth = maxOf(maxZ - minZ, 0.02f)
+        val groundY = corners.minOf { it.y }
+        val eyeY = groundY - 0.02f
+        val near = 0.01f
+        val far = maxOf(near + 0.02f, corners.maxOf { it.y } - eyeY + 0.02f)
+        if (!(width * scale).isFinite() || !(depth * scale).isFinite() || !(far * scale).isFinite()) return null
+        val eye = (frame * Float4((minX + maxX) / 2f, eyeY, (minZ + maxZ) / 2f, 1f)).xyz
+        val up = frame.z.xyz / scale
+        val target = eye + frame.y.xyz / scale
+        if (listOf(eye, up, target).any { !it.x.isFinite() || !it.y.isFinite() || !it.z.isFinite() }) return null
+        val entities = model.modelInstance.renderableEntities.toIntArray()
+        if (entities.isEmpty()) return null
+        val renderables = engine.renderableManager
+        // A transparent-only primitive may not write depth; keep the procedural pool for a model
+        // whose geometry cannot be represented completely by this pass.
+        for (entity in entities) {
+            val instance = renderables.getInstance(entity)
+            if (instance == 0 || renderables.getLayerMask(instance) == 0) return null
+            for (primitive in 0 until renderables.getPrimitiveCount(instance)) {
+                val material = renderables.getMaterialInstanceAt(instance, primitive).materialOrNull ?: return null
+                if (material.blendingMode != Material.BlendingMode.OPAQUE &&
+                    material.blendingMode != Material.BlendingMode.MASKED) return null
+                if (!material.isDepthWriteEnabled) return null
+            }
+        }
+
+        // The temporary scene borrows the model's renderables without altering their materials,
+        // layers, transforms, lights or membership in the visible scene. Remove them before
+        // suspending, so a model swap can immediately release its asset.
+        val releases = ArrayDeque<() -> Unit>()
+        val frontEnd = ArrayDeque<() -> Unit>()
+        fun <T> own(value: T, release: (T) -> Unit): T = value.also { releases.addFirst { release(it) } }
+        fun <T> ownFront(value: T, release: (T) -> Unit): T = value.also { frontEnd.addFirst { release(it) } }
+        fun releaseFront() {
+            while (frontEnd.isNotEmpty()) runCatching(frontEnd.removeFirst())
+        }
+        fun texture(format: Texture.InternalFormat, usage: Int) = own(
+            Texture.Builder().width(SIZE).height(SIZE).levels(1).format(format).usage(usage).build(engine),
+            engine::destroyTexture,
+        )
+        fun color() = texture(Texture.InternalFormat.RGBA8,
+            Texture.Usage.COLOR_ATTACHMENT or Texture.Usage.SAMPLEABLE or Texture.Usage.BLIT_SRC)
+        fun camera() = own(engine.createCamera()) {
+            val entity = it.entity
+            engine.safeDestroyCamera(it)
+            engine.safeRecycleEntity(entity)
+        }
+        fun view(camera: Camera, scene: com.google.android.filament.Scene, target: RenderTarget) =
+            own(engine.createView(), engine::destroyView).apply {
+                this.camera = camera
+                this.scene = scene
+                renderTarget = target
+                viewport = Viewport(0, 0, SIZE, SIZE)
+                isPostProcessingEnabled = false
+                isShadowingEnabled = false
+                setScreenSpaceRefractionEnabled(false)
+                setVisibleLayers(0xff, 0xff)
+            }
+        try {
+            val renderer = own(engine.createRenderer(), engine::destroyRenderer)
+            renderer.clearOptions = Renderer.ClearOptions().apply { clear = true; discard = true }
+            val heightTexture = texture(Texture.InternalFormat.DEPTH16,
+                Texture.Usage.DEPTH_ATTACHMENT or Texture.Usage.SAMPLEABLE)
+            val heightTarget = own(RenderTarget.Builder()
+                .texture(RenderTarget.AttachmentPoint.COLOR, color())
+                .texture(RenderTarget.AttachmentPoint.DEPTH, heightTexture).build(engine), engine::destroyRenderTarget)
+            val heightCamera = camera().apply {
+                setProjection(Camera.Projection.ORTHO, -width * scale / 2.0, width * scale / 2.0,
+                    -depth * scale / 2.0, depth * scale / 2.0, (near * scale).toDouble(), (far * scale).toDouble())
+                lookAt(eye.x.toDouble(), eye.y.toDouble(), eye.z.toDouble(),
+                    target.x.toDouble(), target.y.toDouble(), target.z.toDouble(),
+                    up.x.toDouble(), up.y.toDouble(), up.z.toDouble())
+            }
+            val heightScene = own(engine.createScene(), engine::destroyScene)
+            val heightView = view(heightCamera, heightScene, heightTarget)
+            heightScene.addEntities(entities)
+            try {
+                renderer.renderStandaloneView(heightView)
+            } finally {
+                heightScene.removeEntities(entities)
+            }
+
+            val readTarget = own(RenderTarget.Builder()
+                .texture(RenderTarget.AttachmentPoint.COLOR, color()).build(engine), engine::destroyRenderTarget)
+            val readCamera = camera().apply {
+                setProjection(Camera.Projection.ORTHO, -1.0, 1.0, -1.0, 1.0, 0.1, 2.0)
+                lookAt(0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
+            }
+            val decodeMaterial = ownFront(loader.createMaterial(MATERIAL), loader::destroyMaterial)
+            val decodeInstance = ownFront(loader.createInstance(decodeMaterial), loader::destroyMaterialInstance).apply {
+                setParameter("decodeDepth", true)
+                setParameter("map", heightTexture, TextureSampler(TextureSampler.MagFilter.NEAREST))
+            }
+            val quad = ownFront(PlaneNode(engine, size = Size(2f, 2f, 0f), normal = Direction(z = 1f),
+                materialInstance = decodeInstance, builderApply = { culling(false); castShadows(false); receiveShadows(false) }),
+                PlaneNode::destroy)
+            val readScene = own(engine.createScene(), engine::destroyScene)
+            val readView = view(readCamera, readScene, readTarget)
+            readScene.addEntity(quad.entity)
+            try {
+                renderer.renderStandaloneView(readView)
+            } finally {
+                readScene.remove(quad.entity)
+            }
+            releaseFront()
+            val pixels = ByteBuffer.allocateDirect(SIZE * SIZE * 4)
+            val success = withTimeoutOrNull(2_000L) {
+                suspendCancellableCoroutine { continuation ->
+                    renderer.readPixels(readTarget, 0, 0, SIZE, SIZE, Texture.PixelBufferDescriptor(
+                        pixels, Texture.Format.RGBA, Texture.Type.UBYTE, 1, 0, 0, 0,
+                        Handler(Looper.getMainLooper()), Runnable {
+                            if (continuation.isActive) continuation.resume(true)
+                        }
+                    ))
+                    engine.flush()
+                }
+            } ?: false
+            return if (success) ContactShadowHeightMap.decode(pixels, width, depth, eyeY + near - groundY, eyeY + far - groundY) else null
+        } finally {
+            // GPU commands and the readback may still be in flight on cancellation. The engine's
+            // teardown drains this queue even if the visible scene closes before another frame.
+            releaseFront()
+            EngineDestroyQueue.of(engine).enqueueAction {
+                if (engine.isValid) releases.forEach { runCatching(it) }
+            }
+        }
+    }
+}

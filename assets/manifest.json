@@ -403,6 +403,15 @@
       "author": "Nadia Ribitis"
     },
     {
+      "path": "samples/android-demo/src/main/assets/models/wishbone_chair.glb",
+      "scope": "android",
+      "sha256": "0cc48b68637280cc06c73c44643aabf79e1cc9c941033f9726f77432ce334b5e",
+      "size": 2257568,
+      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/B/B07QJ1X2QB.glb",
+      "license": "CC-BY-4.0",
+      "author": "Amazon.com"
+    },
+    {
       "path": "samples/android-demo/src/main/assets/splats/raccoon_family.spz",
       "scope": "android",
       "sha256": "71a7677843a970e6f56b9c08b6fa2259a0afe39bc03d70053f8461215c37771b",

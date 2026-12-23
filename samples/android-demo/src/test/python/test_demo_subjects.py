@@ -119,7 +119,7 @@ class DemoSubjectsTest(unittest.TestCase):
             "lighting": ("khronos_chronograph_watch", .05),
             "cameraPath": ("dji_mavic_3_v2", .35),
             "cameraGestures": ("canon_at1", .15),
-            "contactShadows": ("khronos_lantern", .5),
+            "contactShadows": ("wishbone_chair", .5),
             "secondaryCamera": ("moto_helmet_v2", .35),
             "pointAndAsk": ("canon_at1", .15),
             "arPlacement": ("air_jordan_1", .3),
