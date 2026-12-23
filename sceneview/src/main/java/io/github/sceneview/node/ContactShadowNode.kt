@@ -327,24 +327,11 @@ open class ContactShadowNode private constructor(
         val generation = ++footprintGeneration
         clearModelMask()
         try {
-            // Wait at a low cadence while tracking or this model's own resources are unavailable.
-            // Only the actual readback needs to keep an on-demand render loop awake.
-            while (true) {
-                if (generation != footprintGeneration || isDestroyed || !engine.isValid ||
-                    model.isDestroyed || model.isModelDestroyed) return
-                if (model.animationCount > 0 || model.skinCount > 0) {
-                    ContactShadowCapture.unavailable("the model is animated or skinned")
-                    return
-                }
-                if (model.parent != null && model.isVisible && modelLoader.textureProgress(model.model) >= 1f) break
-                delay(100)
-            }
             fun isCurrent() = generation == footprintGeneration && !isDestroyed && engine.isValid &&
                 !model.isDestroyed && !model.isModelDestroyed
             // The object grows into place first: nobody looks at its feet yet, and any work here
             // would show in that animation.
-            delay(ENTRANCE_MS)
-            if (!isCurrent()) return
+            if (!awaitShown(model, modelLoader, ENTRANCE_MS, ::isCurrent)) return
             val decoder = mapMaterial
                 ?: materialLoader.createMaterial(ContactShadowCapture.MATERIAL).also { mapMaterial = it }
             val captured = coroutineScope {
@@ -356,7 +343,10 @@ open class ContactShadowNode private constructor(
                 }
                 try {
                     ContactShadowCapture.compileShaders(model, decoder)
-                    if (isCurrent()) ContactShadowCapture.capture(model, materialLoader, decoder) else null
+                    // Tracking may have been lost meanwhile: a hidden model has no surface to capture.
+                    if (awaitShown(model, modelLoader, 0, ::isCurrent)) {
+                        ContactShadowCapture.capture(model, materialLoader, decoder)
+                    } else null
                 } finally {
                     wake.cancel()
                 }
@@ -391,6 +381,27 @@ open class ContactShadowNode private constructor(
         } finally {
             if (generation == footprintGeneration && !isDestroyed && engine.isValid) clearModelMask()
         }
+    }
+
+    /**
+     * Waits until [model] has been on screen, with its textures, for [forMillis] in a row, at a low
+     * cadence: tracking may come back much later. `false` when there is nothing left to wait for.
+     */
+    private suspend fun awaitShown(
+        model: ModelNode, modelLoader: ModelLoader, forMillis: Long, isCurrent: () -> Boolean,
+    ): Boolean {
+        var shownMillis = 0L
+        while (isCurrent()) {
+            if (model.animationCount > 0 || model.skinCount > 0) {
+                ContactShadowCapture.unavailable("the model is animated or skinned")
+                return false
+            }
+            val shown = model.parent != null && model.isVisible && modelLoader.textureProgress(model.model) >= 1f
+            if (shown && shownMillis >= forMillis) return true
+            delay(POLL_MS)
+            shownMillis = if (shown) shownMillis + POLL_MS else 0L
+        }
+        return false
     }
 
     private suspend fun applyModelMask(
@@ -461,6 +472,7 @@ open class ContactShadowNode private constructor(
     companion object {
         /** Longer than the entrance of a placed object (260 ms). */
         private const val ENTRANCE_MS = 400L
+        private const val POLL_MS = 100L
 
         /** Asset location of the compiled contact-shadow material. */
         const val MATERIAL_FILE_LOCATION = "materials/contact_shadow.filamat"
