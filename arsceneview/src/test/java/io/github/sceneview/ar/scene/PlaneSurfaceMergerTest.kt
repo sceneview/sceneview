@@ -133,11 +133,11 @@ class PlaneSurfaceMergerTest {
         fun isMerged(height: Float) = merger.merge(
             mapOf("ground" to plane(0f, 0f, 0f, 3f, 3f), "other" to plane(0f, height, 0f, 1f, 1f)),
         ).getValue("other").let { abs(it.center.y) < 1e-4f }
-        assertFalse(isMerged(0.07f))
-        assertTrue(isMerged(0.05f))
-        assertTrue(isMerged(0.07f))
-        assertFalse(isMerged(0.09f))
-        assertFalse(isMerged(0.07f))
+        assertFalse(isMerged(0.13f))
+        assertTrue("as measured on a real floor", isMerged(0.11f))
+        assertTrue(isMerged(0.13f))
+        assertFalse(isMerged(0.15f))
+        assertFalse(isMerged(0.13f))
     }
 
     @Test fun `a plane that disappears releases the ones laid on it`() {

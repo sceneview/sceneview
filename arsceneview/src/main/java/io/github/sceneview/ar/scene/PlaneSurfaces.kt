@@ -163,11 +163,14 @@ internal class PlaneSurfaceMerger<K : Any> {
     }
 
     internal companion object {
-        /** Two readings of one floor are a few centimetres apart; a step is more. */
-        const val MERGE_HEIGHT_M = 0.06f
+        /**
+         * Two readings of one floor were measured up to 11 cm apart on recorded sessions, the
+         * smaller one being wrong. A step is 15 cm or more.
+         */
+        const val MERGE_HEIGHT_M = 0.12f
 
         /** Planes already merged may drift a little further, so they do not flicker at the limit. */
-        const val KEEP_HEIGHT_M = 0.08f
+        const val KEEP_HEIGHT_M = 0.14f
 
         const val REFERENCE_ADVANTAGE = 1.5f
         const val MIN_NORMAL_DOT = 0.985f // 10°
