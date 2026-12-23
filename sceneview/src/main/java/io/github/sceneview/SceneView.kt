@@ -2335,9 +2335,9 @@ fun rememberOnGestureListener(
  *                          `autoCenterContent = true` — see above. Omitting it does **not** give
  *                          you Filament's `(0, 0, 1)`: `SceneView`'s own default manipulator
  *                          passes `cameraNode.worldPosition`, i.e. `(0, 0.4, 2.75)` ≈ 2.78 m for
- *                          the default [CameraNode]. The built-in double tap returns the camera
- *                          to this position; change [key] to do it from code. A new value
- *                          rebuilds the manipulator (compared by value).
+ *                          the default [CameraNode]. The built-in double tap toggles between a
+ *                          close-up and this position; change [key] to go back to it from code.
+ *                          A new value rebuilds the manipulator (compared by value).
  * @param targetPosition    Point in world space the camera orbits around and initially looks at
  *                          (optional; defaults to the origin). Does not affect the distance.
  *                          A new value rebuilds the manipulator (compared by value).

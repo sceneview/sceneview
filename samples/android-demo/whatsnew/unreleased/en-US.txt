@@ -2,5 +2,5 @@
 Bring a picture to life: a swarm of butterflies bursts out and flies around you.
 Camera paths: chase a drone through a river canyon.
 3D views: double-tap for a close-up, again to go back. The camera stays above the floor.
-AR: placed objects stand on a soft shadow, and floor dots no longer double up.
+AR: floor dots no longer double up, and an object hides while your phone is inside it.
 "Get the code" opens the recipe of 12 demos.
