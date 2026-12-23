@@ -5,6 +5,7 @@ import dev.romainguy.kotlin.math.length
 import io.github.sceneview.math.Position
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -349,6 +350,53 @@ class ScanResultCameraTest {
         assertFalse(camera.filming)
         camera.run(8f)
         assertEquals(0, camera.filmsLanded)
+        val left = camera.pose
+        camera.leaveFilm()
+        camera.run(1f)
+        assertEquals("the finger keeps the view it took", left, camera.pose)
+    }
+
+    @Test
+    fun `once filmed, the result is back where it was`() {
+        val (camera, start) = shownCamera()
+        camera.drag(dx = 300, dy = 60)
+        camera.run(1f)
+        val before = camera.pose
+        assertNotEquals(start.pose, before)
+        camera.startFilm()
+        while (camera.filming) camera.update(FRAME)
+        assertEquals(start.pose, camera.pose)
+        assertFalse(camera.leaveFilm())
+        camera.run(ScanResultCamera.FLY_SECONDS + 0.05f)
+        assertEquals(before, camera.pose)
+        assertFalse(camera.moving)
+        // A second call, the take's clean-up, moves nothing.
+        camera.leaveFilm()
+        assertFalse(camera.moving)
+    }
+
+    @Test
+    fun `filmed from the plan, the plan comes back, and leaving it still goes where it was opened`() {
+        val (camera, _) = shownCamera()
+        camera.drag(dx = 300, dy = 60)
+        camera.run(1f)
+        val model = camera.pose
+        camera.showPlan(true)
+        // Asked for while the camera still flies up: the plan is what was asked for.
+        camera.run(0.1f)
+        camera.startFilm()
+        assertFalse(camera.plan)
+        // Dropped mid-sweep, by the recorder and not by a finger.
+        camera.run(3f)
+        assertTrue(camera.sweeping)
+        assertTrue(camera.leaveFilm())
+        assertFalse(camera.filming)
+        camera.run(1f)
+        assertTrue(camera.plan)
+        assertEquals(ScanResultCamera.PLAN_ELEVATION, camera.pose.elevationDegrees, 1e-3f)
+        camera.showPlan(false)
+        camera.run(1f)
+        assertEquals(model, camera.pose)
     }
 
     @Test

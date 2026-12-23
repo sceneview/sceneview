@@ -58,6 +58,47 @@ class RerunScanModelTest {
     }
 
     @Test
+    fun `a model whose gaps were filled in says so after a restart, and is another model until then`() {
+        val model = RerunScanModel(RerunScanModel.Kind.Mesh, floorModel().glb, FloatArray(6), 1, 3)
+        assertFalse(model.gapsFilled)
+        assertFalse("said only when it is", "gapsFilled" in model.infoJson())
+        val filled = model.withGapsFilled()
+        assertTrue(assertNotNull(RerunScanModel.parse(filled.infoJson(), filled.glb)).gapsFilled)
+        assertTrue(filled.asCurrentPipeline().gapsFilled)
+        assertFalse(assertNotNull(RerunScanModel.parse(model.infoJson(), model.glb)).gapsFilled)
+    }
+
+    @Test
+    fun `the measured model is kept beside a filled one, and is the scan's again when it is put back`() {
+        val root = folder.newFolder("sessions")
+        val store = RerunSessionStore(root)
+        // Of an earlier pipeline, which this app could not build again.
+        val measured = RerunScanModel(RerunScanModel.Kind.Mesh, floorModel().glb, FloatArray(6), 1, 3, pipeline = 3)
+        val id = store.save(bundled(), "Hall", RerunSessionSource.Recorded, 1_000_000L, model = measured).id
+        assertNull(store.measuredModel(id))
+
+        val filled = RerunScanModel(RerunScanModel.Kind.Mesh, floorModel().glb, FloatArray(6), 2, 6).withGapsFilled()
+        store.saveModel(id, filled)
+        store.saveModel(id, filled)
+        assertTrue(assertNotNull(store.model(id)).gapsFilled)
+        val back = assertNotNull(RerunSessionStore(root).measuredModel(id))
+        // The filled model's save cut short: the scan opens on the measured one.
+        val info = File(root, "$id/model.json")
+        val kept = info.readText()
+        info.delete()
+        assertFalse(assertNotNull(store.model(id)).gapsFilled)
+        info.writeText(kept)
+        assertEquals(listOf(1, 3, 3), listOf(back.triangles, back.vertices, back.pipeline))
+        assertFalse(back.gapsFilled)
+        assertArrayEquals(measured.glb, back.glb)
+
+        store.saveModel(id, back)
+        assertEquals(3, assertNotNull(store.model(id)).pipeline)
+        assertNull("nothing left beside it", store.measuredModel(id))
+        assertEquals(emptyList<String>(), File(root, id).list().orEmpty().filter { "measured" in it })
+    }
+
+    @Test
     fun `a model handed to save is kept in the same call`() {
         val store = RerunSessionStore(folder.newFolder("sessions"))
         val model = floorModel(kind = RerunScanModel.Kind.Mesh, budgetReached = true)

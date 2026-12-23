@@ -114,9 +114,9 @@
   {
     "file": "docs/docs/end-of-life.md",
     "line": 8,
-    "version": "4.69.9",
+    "version": "4.69.10",
     "reason": "Frozen package or demo release, November 2026; source: DEPRECATION.md.",
-    "context": "The Apple demo app separately ended at 4.69.9. Existing installations keep working."
+    "context": "The Apple demo app separately ended at 4.69.10. Existing installations keep working."
   },
   {
     "file": "docs/docs/migration.md",
@@ -2147,5 +2147,61 @@
     "version": "2.3.20",
     "reason": "Consumer toolchain tested by consumer-floor.yml.",
     "context": "id(\"org.jetbrains.kotlin.plugin.compose\") version \"2.3.20\" apply false"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 16,
+    "version": "4.82.1",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "## What SceneView 4.82.1 ships"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 29,
+    "version": "1.77.3",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "| `com.google.android.filament:filament-android` | `libfilament-jni.so` | 1.77.3 |"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 30,
+    "version": "1.77.3",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "| `com.google.android.filament:gltfio-android` | `libgltfio-jni.so` | 1.77.3 |"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 31,
+    "version": "1.77.3",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "| `com.google.android.filament:filament-utils-android` | `libfilament-utils-jni.so` | 1.77.3 |"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 32,
+    "version": "1.57.0",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "| `com.google.ar:core` | `libarcore_sdk_c.so` | 1.57.0 |"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 33,
+    "version": "1.57.0",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "| `com.google.ar:core` | `libarcore_sdk_jni.so` | 1.57.0 |"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 34,
+    "version": "1.0.1",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "| `androidx.graphics:graphics-path` | `libandroidx.graphics.path.so` | 1.0.1 (inspected artifact) |"
+  },
+  {
+    "file": "docs/docs/native-crash-symbols.md",
+    "line": 43,
+    "version": "1.77.3",
+    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
+    "context": "The three [Filament 1.77.3 release AARs](https://github.com/google/filament/releases/tag/v1.77.3)"
   }
 ]

@@ -108,8 +108,9 @@ internal class PictureAxes(val right: Float3, val up: Float3) {
  * - The zoom stops dead [NEAR_CLEARANCE_M] outside the box and at [MAX_ZOOM_OUT] times the start.
  * - A fling coasts for less than half a second; a touch stops it at once. The zoom has no coast.
  * - It moves by itself only when asked: a double tap flies back to the start ([recenter]), the
- *   plan flies to the look from above and back ([showPlan]), the film sweeps ([startFilm]); each
- *   in [FLY_SECONDS] but the film, and a touch cuts any of them short.
+ *   plan flies to the look from above and back ([showPlan]), the film sweeps ([startFilm]) then
+ *   gives the view back ([leaveFilm]); each in [FLY_SECONDS] but the film's sweep, and a touch
+ *   cuts any of them short.
  *
  * Pure but for [getTransform]'s matrix: the tests drive it as the gesture detector does.
  */
@@ -157,6 +158,7 @@ internal class ScanResultCamera(
     private var candidate: ScanResultStart? = null
     private var steady = 0
     private var beforePlan: OrbitPose? = null
+    private var beforeFilm: View? = null
     private var move: Move? = null
 
     /** A double tap asked for a fly since the last frame: its own finger down must not cut it. */
@@ -227,10 +229,16 @@ internal class ScanResultCamera(
 
     /**
      * The film ([ResultFilm]): back on the start in [FLY_SECONDS] where the camera is not on it,
-     * then the sweep round it. The plan is left: the film is shot on the start.
+     * then the sweep round it. The plan is left: the film is shot on the start. [leaveFilm] gives
+     * back what was seen before.
      */
     fun startFilm() {
         val from = start ?: return
+        // A finger still down when Video is tapped lets go: the film moves the camera now.
+        grabbing = false
+        turning = false
+        // A fly under way is where it was going: the view it was asked for.
+        beforeFilm = View((move as? Move.Fly)?.to ?: pose, plan, beforePlan)
         plan = false
         beforePlan = null
         stopCoast()
@@ -238,8 +246,23 @@ internal class ScanResultCamera(
         move = if (pose == from.pose) sweep else Move.Fly(pose, from.pose, then = sweep)
     }
 
+    /**
+     * The film is over: flies back to what was seen when it was asked for, the plan included. A
+     * finger that took the camera since keeps it. Returns whether the plan is on.
+     */
+    fun leaveFilm(): Boolean {
+        val before = beforeFilm ?: return plan
+        move = null
+        if (pose != before.pose) flyTo(before.pose)
+        beforeFilm = null
+        plan = before.plan
+        beforePlan = before.beforePlan
+        return plan
+    }
+
     private fun flyTo(to: OrbitPose) {
         stopCoast()
+        beforeFilm = null
         move = Move.Fly(pose, bounded(to))
     }
 
@@ -259,12 +282,14 @@ internal class ScanResultCamera(
      */
     override fun stopInertia() {
         stopCoast()
+        beforeFilm = null
         if (!flewByTap) move = null
     }
 
     override fun grabBegin(x: Int, y: Int, strafe: Boolean) {
         // A drag takes the camera from anything, a double tap's fly included.
         stopCoast()
+        beforeFilm = null
         move = null
         if (!shown) return
         grabbing = true
@@ -294,6 +319,7 @@ internal class ScanResultCamera(
 
     override fun scrollBegin(x: Int, y: Int, separation: Float) {
         stopCoast()
+        beforeFilm = null
         move = null
     }
 
@@ -395,6 +421,9 @@ internal class ScanResultCamera(
         val height = viewHeight(at.distance, verticalFovDegrees)
         return axes.right * (from.shiftX * height * aspect) + axes.up * (from.shiftY * height)
     }
+
+    /** What the camera showed when the film was asked for. */
+    private class View(val pose: OrbitPose, val plan: Boolean, val beforePlan: OrbitPose?)
 
     private sealed class Move {
         var seconds = 0f

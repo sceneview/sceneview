@@ -305,6 +305,8 @@ class RerunSessionStore(val root: File) {
     /**
      * Keeps [model] as session [id]'s result, next to its capture: `model.glb`, then `model.json`,
      * so a model only reads back once it is whole. A model not [RerunScanModel.keptWithScan] is not kept.
+     * One whose gaps were filled in leaves the measured one beside it ([measuredModel]), until a
+     * measured one is kept again.
      *
      * @throws IllegalStateException when the session is gone, or a file does not write.
      */
@@ -316,15 +318,30 @@ class RerunSessionStore(val root: File) {
 
     /**
      * Session [id]'s result model; `null` when it has none — a scan kept before results were
-     * saved, or a save cut short — and the scan builds it again.
+     * saved, or a save cut short — and the scan builds it again. The save of a filled model cut
+     * short, on a full phone say, leaves the measured one.
      */
-    fun model(id: String): RerunScanModel? {
-        val dir = directoryOf(id)
-        return runCatching {
-            val info = File(dir, MODEL_INFO).takeIf { it.isFile }?.readText() ?: return null
-            val glb = File(dir, MODEL_GLB).takeIf { it.isFile }?.readBytes() ?: return null
-            RerunScanModel.parse(info, glb)
-        }.getOrNull()
+    fun model(id: String): RerunScanModel? = readModel(directoryOf(id), MODEL_INFO, MODEL_GLB) ?: measuredModel(id)
+
+    /** Session [id]'s model as it was before its gaps were filled in; `null` when it was not kept. */
+    fun measuredModel(id: String): RerunScanModel? = readModel(directoryOf(id), MEASURED_INFO, MEASURED_GLB)
+
+    private fun readModel(dir: File, infoName: String, glbName: String): RerunScanModel? = runCatching {
+        val info = File(dir, infoName).takeIf { it.isFile }?.readText() ?: return null
+        val glb = File(dir, glbName).takeIf { it.isFile }?.readBytes() ?: return null
+        RerunScanModel.parse(info, glb)
+    }.getOrNull()
+
+    /** Copies [dir]'s model aside, its description last, unless it is a filled one itself. */
+    private fun keepMeasured(dir: File) {
+        val info = File(dir, MODEL_INFO).takeIf { it.isFile }?.readText() ?: return
+        val glb = File(dir, MODEL_GLB).takeIf { it.isFile } ?: return
+        if (RerunScanModel.saysGapsFilled(info)) return
+        File(dir, MEASURED_INFO).delete()
+        val partial = File(dir, MEASURED_GLB + PARTIAL)
+        glb.copyTo(partial, overwrite = true)
+        if (!partial.renameTo(File(dir, MEASURED_GLB))) throw IOException("Could not keep the measured model")
+        writeAtomically(File(dir, MEASURED_INFO), info.toByteArray())
     }
 
     /** Renames session [id] to [title] (trimmed); `null` when it is gone or [title] is blank. */
@@ -339,10 +356,15 @@ class RerunSessionStore(val root: File) {
         // A fallback is shown, not kept: the next open tries the finished model again. Out of
         // memory, the raw surface is kept: the same heap would only run out again.
         if (!model.keptWithScan) return
+        if (model.gapsFilled) keepMeasured(dir)
         // A stale `model.json` must never describe a new `model.glb` half-written next to it.
         File(dir, MODEL_INFO).delete()
         writeAtomically(File(dir, MODEL_GLB), model.glb)
         writeAtomically(File(dir, MODEL_INFO), model.infoJson().toByteArray())
+        if (!model.gapsFilled) {
+            File(dir, MEASURED_INFO).delete()
+            File(dir, MEASURED_GLB).delete()
+        }
     }
 
     /** Session [id]'s capture; `null` when one of its three files is gone. */
@@ -445,6 +467,10 @@ class RerunSessionStore(val root: File) {
         /** The scan's result, [RerunScanModel]: its `.glb`, and what it is (written last). */
         const val MODEL_GLB = "model.glb"
         const val MODEL_INFO = "model.json"
+
+        /** The measured result, while the one above has its gaps filled in. */
+        const val MEASURED_GLB = "model-measured.glb"
+        const val MEASURED_INFO = "model-measured.json"
 
         /** An imported session's source file: the lowercase hex SHA-256 of its bytes. */
         const val SOURCE_HASH = "source.sha256"
