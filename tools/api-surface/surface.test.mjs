@@ -178,7 +178,7 @@ function checkCoverage(t, ref) {
   if (bytes > 40 * 1024) t.diagnostic(`WARNING: ${ref} exceeds the 40 KiB target (${bytes} bytes)`);
   assert.ok(bytes <= 44 * 1024, `${ref} exceeds the 44 KiB limit (${bytes} bytes)`);
   const { methods, classes } = parseDumps(source.dumps);
-  const remaining = methods.filter((m) => m.name !== "<init>");
+  const remaining = methods.filter((m) => m.name !== "<init>" && !m.bridge);
   const constructors = methods.filter((m) => m.name === "<init>" && !m.synthetic);
   const total = remaining.length;
   let functions = 0,

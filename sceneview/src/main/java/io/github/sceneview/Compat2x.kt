@@ -147,7 +147,7 @@ fun Scene(
     scene: Scene = rememberScene(engine),
     environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque),
     mainLightNode: LightNode? = rememberEnvironmentMainLight(engine, environment),
-    fillLightNode: LightNode? = if (environment.isPanorama) null else rememberFillLightNode(engine),
+    fillLightNode: LightNode? = rememberEnvironmentFillLight(engine, environment),
     cameraNode: CameraNode = rememberCameraNode(engine),
     // No default: a call without `childNodes` resolves to the 4.x-shaped `Scene` alias.
     childNodes: List<Node>,
