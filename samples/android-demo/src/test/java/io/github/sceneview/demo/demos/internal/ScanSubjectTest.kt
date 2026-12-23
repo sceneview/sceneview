@@ -3,6 +3,7 @@ package io.github.sceneview.demo.demos.internal
 import io.github.sceneview.demo.demos.FILLED_OBJECT_M
 import io.github.sceneview.demo.demos.RerunModelSource
 import io.github.sceneview.demo.demos.fillsObject
+import io.github.sceneview.demo.demos.finishReconstruction
 import io.github.sceneview.demo.demos.objectReconstruction
 import io.github.sceneview.demo.demos.rebuildsStale
 import org.junit.Assert.assertEquals
@@ -229,19 +230,37 @@ class ScanSubjectTest {
     }
 
     @Test
-    fun `a stale kept model is built again only where it is filled now`() {
-        val crate = round(CRATE_X, CRATE_Z, HEIGHT / 2)
-        assertTrue(rebuildsStale(ScanScope.Object, RerunModelSource.Surfels(cloud), crate, VOXEL))
-        // A room, a cupboard or an outdoor area finishes as it did: its model meshed at capture stays.
+    fun `a space and an outdoor area are filled as a room is, whatever the phone went round`() {
+        val source = RerunModelSource.Surfels(cloud)
         for (scope in ScanScope.entries - ScanScope.Object) {
-            assertFalse("$scope", rebuildsStale(scope, RerunModelSource.Surfels(cloud), crate, VOXEL))
+            assertEquals("$scope", ReconstructionMethod.Poisson, finishReconstruction(scope, source, null, VOXEL))
+        }
+        assertEquals(ReconstructionMethod.Fused, finishReconstruction(ScanScope.Object, source, null, VOXEL))
+        val crate = round(CRATE_X, CRATE_Z, HEIGHT / 2)
+        assertEquals(ReconstructionMethod.Poisson, finishReconstruction(ScanScope.Object, source, crate, VOXEL))
+    }
+
+    @Test
+    fun `a stale kept model is built again only where its pipeline did not fill it`() {
+        val crate = round(CRATE_X, CRATE_Z, HEIGHT / 2)
+        val source = RerunModelSource.Surfels(cloud)
+        assertTrue(rebuildsStale(ScanScope.Object, 8, source, crate, VOXEL))
+        assertFalse("filled at capture already", rebuildsStale(ScanScope.Object, 9, source, crate, VOXEL))
+        // A cupboard or an outdoor area is filled since pipeline 10: the shreds kept before are built again.
+        for (scope in listOf(ScanScope.Space, ScanScope.Area)) {
+            assertTrue("$scope", rebuildsStale(scope, 9, source, crate, VOXEL))
+            assertFalse("$scope", rebuildsStale(scope, 10, source, crate, VOXEL))
+        }
+        // A room finishes as it did: its model meshed at capture stays.
+        for (scope in listOf(ScanScope.Room, ScanScope.Home)) {
+            assertFalse("$scope", rebuildsStale(scope, 8, source, crate, VOXEL))
         }
         val shoes = Drawn().apply {
             floor()
             block(CRATE_X, CRATE_Z, SHOES_LENGTH, SHOES_WIDTH, SHOES_HEIGHT)
         }.cloud()
         val aroundShoes = round(CRATE_X, CRATE_Z, SHOES_HEIGHT / 2, radius = 0.25f, eyeM = 0.4f)
-        assertFalse(rebuildsStale(ScanScope.Object, RerunModelSource.Surfels(shoes), aroundShoes, VOXEL))
+        assertFalse(rebuildsStale(ScanScope.Object, 8, RerunModelSource.Surfels(shoes), aroundShoes, VOXEL))
     }
 
     @Test

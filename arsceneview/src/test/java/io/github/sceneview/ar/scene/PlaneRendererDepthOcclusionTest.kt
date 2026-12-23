@@ -45,15 +45,26 @@ class PlaneRendererDepthOcclusionTest {
         assertEquals(510, filter.output.getShort(0).toInt())
     }
 
-    @Test fun `missing or late automatic depth drops the old silhouette and reuses storage`() {
-        // Acquisition failed, repeated the last image, or supplied a newer but still late image.
-        for (missingOrLate in listOf(null, 10L, 11L)) {
+    @Test fun `automatic depth a frame late keeps hiding the marks`() {
+        val cameraFrame = 33_000_000L
+        assertEquals(true, frame(cameraFrame, cameraFrame, 400))
+        // ARCore repeats its last image: nothing to upload, the silhouette stays.
+        assertEquals(false, frame(2 * cameraFrame, cameraFrame, 400))
+        // A newer image, still one frame late, replaces it.
+        assertEquals(true, frame(4 * cameraFrame, 3 * cameraFrame, 400))
+        assertEquals(400, filter.output.getShort(0).toInt())
+    }
+
+    @Test fun `missing or old automatic depth drops the old silhouette and reuses storage`() {
+        // Acquisition failed, repeated an old image, or supplied a newer but still old one.
+        val now = 10L + MAX_PLANE_DEPTH_LAG_NS + 2
+        for (missingOrOld in listOf(null, 10L, 11L)) {
             filter.reset()
             assertEquals(true, frame(10, 10, 400))
             val storage = filter.output
             assertEquals(false, frame(10, 10, 400)) // Same frame needs no second upload.
-            assertNull(frame(12, missingOrLate, 400))
-            assertEquals(true, frame(13, 13, 5000))
+            assertNull(frame(now, missingOrOld, 400))
+            assertEquals(true, frame(now + 1, now + 1, 5000))
             assertSame(storage, filter.output)
             assertEquals(5000, filter.output.getShort(0).toInt())
         }
