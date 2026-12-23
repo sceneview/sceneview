@@ -1,0 +1,6 @@
+3D Scan: far fewer holes in the finished model. "Fill in the gaps" completes plain walls and doors from your photos.
+Bring a picture to life: a swarm of butterflies bursts out and flies around you.
+Camera paths: chase a drone through a river canyon.
+3D views: double-tap for a close-up, again to go back. The camera stays above the floor.
+AR: floor dots no longer double up, and an object hides while your phone is inside it.
+"Get the code" opens the recipe of 12 demos.
