@@ -197,8 +197,8 @@ internal class DepthOcclusionFilter(
 
         /**
          * Time between two uploads beyond which the first says nothing of the second: 110 ms, three
-         * images at 30 Hz. Measured on a hand-held recording (145 pairs of images, #5989): up to 100 ms the
-         * history left phantom occluders on 1 % of the texels, beyond it on 8 % and up to 40 %.
+         * images at 30 Hz. Measured on two hand-held recordings (299 images, #5989), the next image
+         * being the judge: beyond it the history was right on 1.6 % of the texels, wrong on 11.6 %.
          */
         const val DEFAULT_MAX_GAP_NS = 110_000_000L
 
