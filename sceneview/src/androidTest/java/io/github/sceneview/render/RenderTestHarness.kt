@@ -159,11 +159,11 @@ class RenderTestHarness(
             "readPixels callback did not fire within 5 seconds"
         }
 
-        // Convert RGBA byte buffer to Bitmap (flip vertically — OpenGL origin is bottom-left)
+        // Filament has already put the top row first: no flip here, the images came out upside down.
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         buffer.rewind()
         val row = ByteArray(width * 4)
-        for (y in height - 1 downTo 0) {
+        for (y in 0 until height) {
             buffer.get(row)
             for (x in 0 until width) {
                 val offset = x * 4

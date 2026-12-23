@@ -234,7 +234,7 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
                 val dr = kotlin.math.abs(Color.red(p) - Color.red(sky))
                 val dg = kotlin.math.abs(Color.green(p) - Color.green(sky))
                 val db = kotlin.math.abs(Color.blue(p) - Color.blue(sky))
-                if (dr > 15 || dg > 15 || db > 15) count++
+                if (dr > 5 || dg > 5 || db > 5) count++
             }
         }
         return count
@@ -399,6 +399,13 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
 
     // ── 2. FogDemo variations — poking View.fogOptions directly ───────────────
 
+    private fun addFrontLight() {
+        addAndTrack(LightNode(harness.engine, LightManager.Type.DIRECTIONAL) {
+            direction(0f, -0.3f, -1f)
+            intensity(100_000f)
+        })
+    }
+
     private fun setupLitCube() {
         val mat = materialLoader.createColorInstance(colorOf(0.9f, 0.9f, 0.9f, 1f))
         val cube = CubeNode(
@@ -524,7 +531,7 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
 
     @Test
     fun shape_triangle() {
-        render(
+        val bmp = render(
             group = "shape",
             name = "triangle_cyan",
             description = "ShapeDemo — triangle polygon, cyan fill"
@@ -540,12 +547,15 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
                 materialInstance = mat
             ).apply { position = Position(0f, 0f, -1f) }
             addAndTrack(tri)
+            addFrontLight()
         }
+        val p = bmp.getPixel(128, 128)
+        assertTrue("The shape should be cyan, not #${Integer.toHexString(p)}", Color.green(p) > Color.red(p) + 50 && Color.blue(p) > Color.red(p) + 50)
     }
 
     @Test
     fun shape_star() {
-        render(
+        val bmp = render(
             group = "shape",
             name = "star_yellow",
             description = "ShapeDemo — 5-point star, yellow fill"
@@ -566,12 +576,15 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
                 materialInstance = mat
             ).apply { position = Position(0f, 0f, -1f) }
             addAndTrack(star)
+            addFrontLight()
         }
+        val p = bmp.getPixel(128, 128)
+        assertTrue("The shape should be yellow, not #${Integer.toHexString(p)}", Color.red(p) > Color.blue(p) + 50 && Color.green(p) > Color.blue(p) + 50)
     }
 
     @Test
     fun shape_hexagon() {
-        render(
+        val bmp = render(
             group = "shape",
             name = "hexagon_magenta",
             description = "ShapeDemo — regular hexagon, magenta fill"
@@ -590,7 +603,10 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
                 materialInstance = mat
             ).apply { position = Position(0f, 0f, -1f) }
             addAndTrack(hex)
+            addFrontLight()
         }
+        val p = bmp.getPixel(128, 128)
+        assertTrue("The shape should be magenta, not #${Integer.toHexString(p)}", Color.red(p) > Color.green(p) + 50 && Color.blue(p) > Color.green(p) + 50)
     }
 
     // ── 4. CustomMeshDemo fix validation ──────────────────────────────────────

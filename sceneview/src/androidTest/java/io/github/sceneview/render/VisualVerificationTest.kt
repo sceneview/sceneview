@@ -245,7 +245,7 @@ h1 { color: #fff; }
                 val dr = kotlin.math.abs(Color.red(p) - Color.red(sky))
                 val dg = kotlin.math.abs(Color.green(p) - Color.green(sky))
                 val db = kotlin.math.abs(Color.blue(p) - Color.blue(sky))
-                if (dr > 15 || dg > 15 || db > 15) count++
+                if (dr > 5 || dg > 5 || db > 5) count++
             }
         }
         return count
@@ -312,7 +312,7 @@ h1 { color: #fff; }
             harness.view.camera = camera
 
             val mat = materialLoader.createColorInstance(colorOf(1f, 1f, 0f, 1f))
-            val node = PlaneNode(harness.engine, Size(3f, 3f), Position(0f),
+            val node = PlaneNode(harness.engine, Size(3f, 0f, 3f), Position(0f),
                 Direction(0f, 1f, 0f), materialInstance = mat)
             harness.scene.addEntity(node.entity)
 
