@@ -269,9 +269,9 @@ internal fun ScanFillOffer(onClick: () -> Unit, enabled: Boolean, modifier: Modi
     Row(
         modifier = modifier
             .heightIn(min = SceneViewTokens.Layout.touchTarget)
+            .overMediaEdge(shape, chrome.edgeRing, chrome.edgeHalo)
             .clip(shape)
             .background(chrome.card, shape)
-            .overMediaEdge(shape, chrome.edgeRing, chrome.edgeHalo)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = SceneViewTokens.Space.md)
             .testTag(SCAN_FILL_OFFER_TAG),
