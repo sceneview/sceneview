@@ -12,6 +12,7 @@ object ProductPageFragment : DemoFragment {
     override val entry = DemoEntry(
         id = "product-page",
         sourcePath = "src/main/java/io/github/sceneview/demo/demos/ProductPageDemo.kt",
+        recipe = "product-page",
         titleRes = R.string.demo_product_page_title,
         subtitleRes = R.string.demo_product_page_subtitle,
         category = DemoCategory.VIEW_3D,

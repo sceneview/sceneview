@@ -13,6 +13,7 @@ import dev.romainguy.kotlin.math.Float3
 import io.github.sceneview.SceneRenderInvalidators
 import io.github.sceneview.ar.scene.PlaneRenderer
 import io.github.sceneview.ar.scene.PlanePattern
+import io.github.sceneview.ar.scene.PlaneSurface
 import io.github.sceneview.ar.scene.isPlaneRenderable
 import io.github.sceneview.ar.scene.planeMaterialPresetFor
 import io.github.sceneview.collision.Matrix
@@ -249,7 +250,10 @@ class PlaneVisualizer(
      * Re-reads the plane's pose, polygon and type from ARCore and re-uploads the mesh.
      * Call on the main thread.
      */
-    fun updatePlane() {
+    fun updatePlane() = updatePlane(PlaneSurface.of(plane))
+
+    /** Draws [surface]: the plane as ARCore reads it, or as [PlaneRenderer] merged it. */
+    internal fun updatePlane(surface: PlaneSurface) {
         if (isDestroyed) return
         isTracking = isPlaneRenderable(plane.trackingState, plane.subsumedBy != null)
         if (!isTracking) {
@@ -257,17 +261,14 @@ class PlaneVisualizer(
             removePlaneFromScene()
             return
         }
-        val boundary = plane.polygon
-        boundary.rewind()
-        if (boundary.limit() / 2 !in 3..MAX_BOUNDARY_VERTS) {
+        if (surface.pointCount !in 3..MAX_BOUNDARY_VERTS) {
             meshUploads.discardPending()
             currentIndexCount = 0
             removePlaneFromScene()
             return
         }
-        val radius = computeScanRadius(boundary) + REVEAL_MARGIN_M
-        val polygon = FloatArray(boundary.limit()).also { boundary.get(it) }
-        meshUploads.submit(PlaneMesh(polygon, plane.centerPose, plane.type, radius))
+        val radius = computeScanRadius(FloatBuffer.wrap(surface.outline)) + REVEAL_MARGIN_M
+        meshUploads.submit(PlaneMesh(surface.outline, surface.pose, surface.type, radius))
     }
 
     /**
