@@ -55,6 +55,9 @@ val IN_REVIEW_BADGE_VISIBLE: Boolean
  * @param id          Stable identifier used by the deep-link router
  *                    (`sceneview://demo/<id>`) and as a Compose key.
  * @param sourcePath  Kotlin implementation path relative to the Android demo module.
+ * @param recipe      The copyable sample behind "Get the code": the name, without `.md`, of the
+ *                    `samples/recipes/` file whose `**Demo:**` line names this demo, or `null` when
+ *                    no recipe shows it. `tools/test-recipe-pages.mjs` checks both directions.
  * @param titleRes    Short headline shown on the card — resolved with
  *                    [androidx.compose.ui.res.stringResource] at the call site.
  * @param subtitleRes One-line description rendered under [titleRes].
@@ -107,7 +110,13 @@ data class DemoEntry(
     // Last and optional so a test fixture can omit it; every registered demo declares one
     // (DemoRegistryIntegrityTest).
     val sourcePath: String? = null,
+    val recipe: String? = null,
 ) {
+    /** The recipe's page on the site: the dependency, a prompt and one Kotlin file to paste. */
+    val recipeUrl: String?
+        get() = recipe?.let { "https://sceneview.dev/docs/recipes/$it/" }
+
+
     val sourceUrl: String?
         get() = sourcePath?.let { "https://github.com/sceneview/sceneview/blob/main/samples/android-demo/$it" }
 }

@@ -349,6 +349,8 @@
     <string name="tracking_failure_camera_unavailable">Camera unavailable — close other camera apps</string>
 
     <!-- In-app bug report — lightweight, permission-free (successor of #1932/#2188) -->
+    <!-- Opens the demo's recipe on sceneview.dev: one short Kotlin file to copy. -->
+    <string name="demo_get_code">Get the code</string>
     <string name="demo_view_source">View source</string>
     <string name="feedback_action_cd">Send feedback</string>
     <!-- Generic close a11y label — also reused by GalleryModelViewerScreen. -->
