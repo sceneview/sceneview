@@ -1,0 +1,2 @@
+<!-- category: Added -->
+- **Demo app: 3D Scan can fill in what the depth sensor missed.** On the model of a room, a home or a cupboard, "Fill in the gaps" works out plain doors, white walls and plants from the photos of the scan, on the phone. It asks first, downloads 28 MB once, and says that the parts it adds are an estimate: measurements still come from what was scanned. It works on scans you already have, and can be undone from More.

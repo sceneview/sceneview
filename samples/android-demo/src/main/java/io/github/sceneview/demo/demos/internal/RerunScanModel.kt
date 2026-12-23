@@ -66,6 +66,11 @@ class RerunScanModel(
      * before a better cleanup show it too.
      */
     val pipeline: Int = PIPELINE,
+    /**
+     * Completed from the scan's photos at the user's request ([LearnedFill]): parts of it are an
+     * estimate. Never built again by itself, which would take them away.
+     */
+    val gapsFilled: Boolean = false,
 ) {
     init {
         require(bounds.size == BOUNDS) { "six bounds" }
@@ -135,7 +140,23 @@ class RerunScanModel(
         outOfMemoryAttempts = outOfMemoryAttempts,
         earlierFormat = earlierFormat,
         pipeline = PIPELINE,
+        gapsFilled = gapsFilled,
     )
+
+    /** This finished model, [gapsFilled]. */
+    fun withGapsFilled(): RerunScanModel {
+        require(finished) { "only a finished model is completed" }
+        return RerunScanModel(
+            kind = kind,
+            glb = glb,
+            bounds = bounds,
+            triangles = triangles,
+            vertices = vertices,
+            budgetReached = budgetReached,
+            pipeline = pipeline,
+            gapsFilled = true,
+        )
+    }
 
     /**
      * [glb] in a native buffer, for the renderer to read; `null` when the heap has no room left
@@ -173,6 +194,7 @@ class RerunScanModel(
             put("triangles", triangles)
             put("vertices", vertices)
             put("budgetReached", budgetReached)
+            if (gapsFilled) put("gapsFilled", true)
             outOfMemoryInHeap?.let {
                 put("outOfMemoryInHeap", it)
                 put("outOfMemoryAttempts", outOfMemoryAttempts)
@@ -253,6 +275,7 @@ class RerunScanModel(
                 outOfMemoryAttempts = number("outOfMemoryAttempts")?.intOrNull?.takeIf { it >= 1 } ?: 1,
                 earlierFormat = earlier,
                 pipeline = number("pipeline")?.intOrNull ?: EARLIER_PIPELINE,
+                gapsFilled = number("gapsFilled")?.booleanOrNull ?: false,
             )
         }
 

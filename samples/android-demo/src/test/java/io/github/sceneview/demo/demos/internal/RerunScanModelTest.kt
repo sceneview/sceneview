@@ -58,6 +58,17 @@ class RerunScanModelTest {
     }
 
     @Test
+    fun `a model whose gaps were filled in says so after a restart, and is another model until then`() {
+        val model = RerunScanModel(RerunScanModel.Kind.Mesh, floorModel().glb, FloatArray(6), 1, 3)
+        assertFalse(model.gapsFilled)
+        assertFalse("said only when it is", "gapsFilled" in model.infoJson())
+        val filled = model.withGapsFilled()
+        assertTrue(assertNotNull(RerunScanModel.parse(filled.infoJson(), filled.glb)).gapsFilled)
+        assertTrue(filled.asCurrentPipeline().gapsFilled)
+        assertFalse(assertNotNull(RerunScanModel.parse(model.infoJson(), model.glb)).gapsFilled)
+    }
+
+    @Test
     fun `a model handed to save is kept in the same call`() {
         val store = RerunSessionStore(folder.newFolder("sessions"))
         val model = floorModel(kind = RerunScanModel.Kind.Mesh, budgetReached = true)

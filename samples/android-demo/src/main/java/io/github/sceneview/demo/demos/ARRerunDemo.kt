@@ -633,6 +633,8 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
                     val source = RerunModelSource.of(capture, opened)
                     val rebuilds = source != null && when {
                         keptModel?.retriesFinish == true -> true
+                        // Completed at the user's request: built again, it would lose what was filled in.
+                        keptModel?.gapsFilled == true -> false
                         keptModel?.stalePipeline == true -> withContext(Dispatchers.Default) {
                             rebuildsStale(kind, keptModel.pipeline, source, ScanSubject.aims(opened.trace), opened.dense?.voxelM)
                         }
@@ -667,7 +669,8 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
     // QA's floor plan: the ray-cast room, kept as a scan would be, then opened on its plan.
     if (qaState in PLAN_QA_STATES) {
         LaunchedEffect(Unit) {
-            val pack = syntheticPlanCapture(partial = qaState == QA_STATE_PLAN_PARTIAL)
+            val fills = qaState == QA_STATE_MODEL_FILL
+            val pack = syntheticPlanCapture(partial = fills || qaState == QA_STATE_PLAN_PARTIAL, photographed = fills)
             val kept = withContext(Dispatchers.IO) {
                 // It replaces the one session it kept the time before, whose id it wrote beside
                 // the sessions — never another session, whatever that one is titled.
@@ -684,7 +687,8 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
             scanPack = pack
             scanKind = ScanScope.Room
             showingScan = true
-            screen = RerunScreen.Plan
+            if (fills) modelSource = RerunModelSource.of(pack, opened)
+            screen = if (fills) RerunScreen.Model else RerunScreen.Plan
         }
     }
     // QA's whole home (#4647): two ray-cast rooms, measured each on its own.
@@ -931,7 +935,7 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
             engine = engine,
             modelLoader = modelLoader,
             materialLoader = materialLoader,
-            hintStays = qaState != null,
+            hintStays = qaState != null && qaState != QA_STATE_MODEL_FILL,
             opened = resultModel,
             // Framed as what it is (Scan redesign, PR 1): an object on its own box, a room square to its walls.
             scope = when {
@@ -948,6 +952,7 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
             captureView = scanView ?: qaSpaceView,
             captureAims = scanAims,
             surfelsVoxelM = scanMedia?.takeIf { showingScan }?.dense?.voxelM,
+            fillFrom = remember(scanMedia, showingScan) { scanMedia?.takeIf { showingScan }?.let(RerunModelSource::surfelsOf) },
         )
     }
     val exportable = when (screen) {
@@ -2885,7 +2890,10 @@ private const val QA_STATE_PLAN_SYNTHETIC = "plan-synthetic"
 /** The same room with one wall and the ceiling never scanned: the plan says what is missing. */
 private const val QA_STATE_PLAN_PARTIAL = "plan-partial"
 
-private val PLAN_QA_STATES = setOf(QA_STATE_PLAN_SYNTHETIC, QA_STATE_PLAN_PARTIAL)
+/** That partial room, photographed and opened on its model: its gaps can be filled in, on a device with a network. */
+private const val QA_STATE_MODEL_FILL = "model-fill"
+
+private val PLAN_QA_STATES = setOf(QA_STATE_PLAN_SYNTHETIC, QA_STATE_PLAN_PARTIAL, QA_STATE_MODEL_FILL)
 
 /** Beside the sessions, the id of the one session QA's plan states kept: the only one they replace. */
 private const val QA_PLAN_MARKER = "qa-plan-session.txt"
