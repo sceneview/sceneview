@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Fill in the gaps" on a scan's result (ScanFillUi.kt, #5059). -->
+<resources>
+    <string name="scan_fill_offer">Fill in the gaps</string>
+    <string name="scan_fill_title">Fill in the gaps?</string>
+    <string name="scan_fill_body">Your phone works out what the depth sensor missed from the photos of this scan. It takes a few minutes, and downloads 28 MB the first time. Your photos stay on this phone.\n\nThe parts it fills in are an estimate. Your measurements don\'t change.</string>
+    <string name="scan_fill_start">Fill in</string>
+    <string name="scan_fill_preparing">Getting ready…</string>
+    <string name="scan_fill_downloading">Downloading, first time only · %1$d%%</string>
+    <string name="scan_fill_reading">Reading your photos · %1$d of %2$d</string>
+    <string name="scan_fill_building">Building the model…</string>
+    <string name="scan_fill_removing">Going back to what was measured…</string>
+    <string name="scan_fill_failed_offline">The download didn\'t finish. Check your connection and try again.</string>
+    <string name="scan_fill_failed_nothing">The photos of this scan have nothing to add.</string>
+    <string name="scan_fill_failed">The gaps couldn\'t be filled in. Your model is as it was.</string>
+    <string name="scan_fill_failed_big">This scan is too big to fill in.</string>
+    <string name="scan_fill_failed_removing">Couldn\'t go back to the measured model. Try again.</string>
+    <string name="scan_fill_ok">OK</string>
+    <string name="scan_fill_menu">Filled gaps</string>
+    <string name="scan_fill_saved">Saved on this phone · gaps filled in, estimated</string>
+    <string name="scan_fill_export">Gaps filled in: part of it is an estimate</string>
+</resources>

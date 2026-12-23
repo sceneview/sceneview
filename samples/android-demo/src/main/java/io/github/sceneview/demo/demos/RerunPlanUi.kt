@@ -3,6 +3,7 @@ package io.github.sceneview.demo.demos
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
@@ -102,6 +103,7 @@ import io.github.sceneview.demo.demos.internal.SurveyGap
 import io.github.sceneview.demo.demos.internal.SurveyReport
 import io.github.sceneview.demo.demos.internal.SurveyRow
 import io.github.sceneview.demo.demos.internal.SurveyWording
+import io.github.sceneview.demo.demos.internal.model.TexturedSyntheticRoom
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.SceneViewTokens.Radius
@@ -119,6 +121,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import java.io.ByteArrayOutputStream
 
 /*
  * The Plan view of a scan (#4540): the room's survey — floor area, length × width, perimeter,
@@ -1196,24 +1199,42 @@ private fun sharePlanText(context: Context, text: String, title: String) {
 /**
  * A scan of the ray-cast room ([RerunSyntheticRoom]) as the recorder would save it: the camera's
  * path and the dense cloud its depth frames fuse into. The emulator cannot scan, and no real
- * room belongs in a capture. With [partial] the scan never saw one wall nor the ceiling. Another
- * [scene], walked along [walk], is a second room of a whole home (#4647).
+ * room belongs in a capture. With [partial] the scan never saw one wall nor the ceiling;
+ * [photographed], its photos did. Another [scene], walked along [walk], is a second room of a whole
+ * home (#4647).
  */
 internal suspend fun syntheticPlanCapture(
     partial: Boolean,
     scene: SyntheticScene = RerunSyntheticRoom.scene,
+    photographed: Boolean = false,
     walk: () -> List<DebugPose> = { RerunSyntheticRoom.poses() },
 ): RerunCapturePack {
+    val photos = if (photographed) withContext(Dispatchers.Default) { syntheticScanPhotos() } else emptyList()
     val (events, cloud) = withContext(Dispatchers.Default) {
         val poses = walk()
         val fusion = DenseFusion()
         poses.forEach { fusion.add(DepthBackProjection.project(scene.render(it))) }
         val whole = fusion.cloud()
-        val events = poses.mapIndexed { i, pose -> ArDebugEvent.CameraPose(i * QA_FRAME_NANOS, pose) }
+        val taken = photos.associateBy { it.pose }
+        val events = poses.flatMapIndexed { i, pose ->
+            listOfNotNull(
+                ArDebugEvent.CameraPose(i * QA_FRAME_NANOS, pose),
+                taken[pose]?.let { ArDebugEvent.Image(i * QA_FRAME_NANOS, it.path) },
+            )
+        }
         events to if (partial) whole.without { x, y, _ -> x > QA_HIDDEN_WALL_X || y > QA_HIDDEN_ABOVE_Y } else whole
     }
     val device = ScanDevice("android", "Synthetic", ScanDevice.TIER_DEPTH, ScanDevice.SOURCE_RAW_DEPTH)
-    return RerunCaptureBuilder.build(events, ReplayLens.Default, emptyList(), device, cloud)
+    val lens = if (photographed) TexturedSyntheticRoom.PHOTO_LENS else ReplayLens.Default
+    return RerunCaptureBuilder.build(events, lens, photos, device, cloud)
+}
+
+/** The ray-cast room's key photos, as a recording keeps them. */
+private fun syntheticScanPhotos(): List<ScanPhoto> = TexturedSyntheticRoom.photos().mapIndexed { i, photo ->
+    val bitmap = Bitmap.createBitmap(photo.argb, photo.width, photo.height, Bitmap.Config.ARGB_8888)
+    val jpeg = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, QA_PHOTO_QUALITY, it) }
+    bitmap.recycle()
+    ScanPhoto("camera/qa_%04d.jpg".format(java.util.Locale.ROOT, i), jpeg.toByteArray(), photo.pose)
 }
 
 /** The cloud without the surfels [hidden] says the scan never saw. */
@@ -1261,5 +1282,6 @@ private const val MIN_OUTLINE_FLOATS = 6
 private const val MILLIS_PER_SECOND = 1000L
 private const val PDF_MIME_TYPE = "application/pdf"
 private const val QA_FRAME_NANOS = 33_000_000L
+private const val QA_PHOTO_QUALITY = 90
 private const val QA_HIDDEN_WALL_X = 1.9f
 private const val QA_HIDDEN_ABOVE_Y = 2.4f

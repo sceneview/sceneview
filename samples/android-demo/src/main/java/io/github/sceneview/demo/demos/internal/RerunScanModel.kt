@@ -66,6 +66,11 @@ class RerunScanModel(
      * before a better cleanup show it too.
      */
     val pipeline: Int = PIPELINE,
+    /**
+     * Completed from the scan's photos at the user's request ([LearnedFill]): parts of it are an
+     * estimate. Never built again by itself, which would take them away.
+     */
+    val gapsFilled: Boolean = false,
 ) {
     init {
         require(bounds.size == BOUNDS) { "six bounds" }
@@ -135,7 +140,23 @@ class RerunScanModel(
         outOfMemoryAttempts = outOfMemoryAttempts,
         earlierFormat = earlierFormat,
         pipeline = PIPELINE,
+        gapsFilled = gapsFilled,
     )
+
+    /** This finished model, [gapsFilled]. */
+    fun withGapsFilled(): RerunScanModel {
+        require(finished) { "only a finished model is completed" }
+        return RerunScanModel(
+            kind = kind,
+            glb = glb,
+            bounds = bounds,
+            triangles = triangles,
+            vertices = vertices,
+            budgetReached = budgetReached,
+            pipeline = pipeline,
+            gapsFilled = true,
+        )
+    }
 
     /**
      * [glb] in a native buffer, for the renderer to read; `null` when the heap has no room left
@@ -173,6 +194,7 @@ class RerunScanModel(
             put("triangles", triangles)
             put("vertices", vertices)
             put("budgetReached", budgetReached)
+            if (gapsFilled) put("gapsFilled", true)
             outOfMemoryInHeap?.let {
                 put("outOfMemoryInHeap", it)
                 put("outOfMemoryAttempts", outOfMemoryAttempts)
@@ -218,6 +240,11 @@ class RerunScanModel(
         private val pretty = Json { prettyPrint = true }
         private val lenient = Json { ignoreUnknownKeys = true; isLenient = true }
 
+        /** Whether [info], a kept `model.json`, is a filled model's ([gapsFilled]). */
+        fun saysGapsFilled(info: String): Boolean =
+            runCatching { lenient.parseToJsonElement(info) as? JsonObject }.getOrNull()
+                ?.let { (it["gapsFilled"] as? JsonPrimitive)?.booleanOrNull } == true
+
         /**
          * `null` when [info] is not a whole `model.json`, was written by a newer app than this
          * one ([VERSION]), or [glb] is not a `.glb`, or is a raw surface kept for running out of a
@@ -253,6 +280,7 @@ class RerunScanModel(
                 outOfMemoryAttempts = number("outOfMemoryAttempts")?.intOrNull?.takeIf { it >= 1 } ?: 1,
                 earlierFormat = earlier,
                 pipeline = number("pipeline")?.intOrNull ?: EARLIER_PIPELINE,
+                gapsFilled = number("gapsFilled")?.booleanOrNull ?: false,
             )
         }
 
