@@ -67,6 +67,7 @@ import io.github.sceneview.ModelLoadState
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
+import io.github.sceneview.demo.DemoRecipeButton
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.placement.PlacementHandoff
@@ -132,6 +133,7 @@ fun ProductPageDemo(onBack: () -> Unit) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.product_page_back))
                 }
             },
+            actions = { DemoRecipeButton() },
         )
     }) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.background)) {

@@ -66,6 +66,7 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Feedback
 import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.IntegrationInstructions
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.BottomSheetDefaults
@@ -175,6 +176,7 @@ import io.github.sceneview.demo.telemetry.LocalSampleId
 import io.github.sceneview.demo.telemetry.logSampleInteraction
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.ui.home.HomeViewerDock
+import io.github.sceneview.demo.ui.openAboutLink
 import io.github.sceneview.demo.ui.home.LocalHomeChromeState
 import io.github.sceneview.demo.ui.home.homeFramingHeight
 import io.github.sceneview.demo.ui.home.rememberHomeSettingsMotion
@@ -1978,10 +1980,28 @@ private fun demoSourceAction(): (() -> Unit)? {
     return sourceUrl?.let { { uriHandler.openUri(it) } }
 }
 
+/** Opens the page of the demo's recipe; null when no recipe shows this demo. */
+@Composable
+private fun demoRecipeAction(): (() -> Unit)? {
+    val sampleId = LocalSampleId.current
+    val recipeUrl = remember(sampleId) { ALL_DEMOS.find { it.id == sampleId }?.recipeUrl }
+    val context = LocalContext.current
+    return recipeUrl?.let { { context.openAboutLink(it, sampleId) } }
+}
+
+/** "Get the code" for a screen that draws its own top bar instead of a [DemoScaffold]. */
+@Composable
+internal fun DemoRecipeButton() {
+    val onGetCode = demoRecipeAction() ?: return
+    IconButton(onClick = onGetCode) {
+        Icon(Icons.Outlined.IntegrationInstructions, stringResource(R.string.demo_get_code))
+    }
+}
+
 /**
  * The app-level actions as a standard overflow menu (#4807): a ⋮ glass button at the end of the
- * identity row, opening a Material menu — Take photo, Record video, Reset, View source,
- * Send feedback, QA mode — in the order the settings sheet lists them. For a screen that owns the whole window (3D Scan's live
+ * identity row, opening a Material menu — Take photo, Record video, Reset, Get the code,
+ * View source, Send feedback, QA mode — in the order the settings sheet lists them. For a screen that owns the whole window (3D Scan's live
  * capture), where a Settings item in the dock took a dock's height for two rows.
  */
 @Composable
@@ -1994,6 +2014,7 @@ private fun DemoActionsMenu(
     onSettings: (() -> Unit)? = null,
 ) {
     val settingsLabel = stringResource(R.string.demo_settings_fab_cd)
+    val onGetCode = demoRecipeAction()
     val onViewSource = demoSourceAction()
     var menuOpen by remember { mutableStateOf(false) }
     Box {
@@ -2056,6 +2077,18 @@ private fun DemoActionsMenu(
                         onReset()
                     },
                     modifier = Modifier.testTag(DemoScaffoldTestTags.RESET_ACTION),
+                )
+            }
+            if (onGetCode != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.demo_get_code)) },
+                    leadingIcon = { Icon(Icons.Outlined.IntegrationInstructions, null) },
+                    onClick = {
+                        menuOpen = false
+                        haptic.selection()
+                        onGetCode()
+                    },
+                    modifier = Modifier.testTag(DemoScaffoldTestTags.GET_CODE_ACTION),
                 )
             }
             if (onViewSource != null) {
@@ -2475,6 +2508,7 @@ object DemoScaffoldTestTags {
     const val SETTINGS_CLOSE = "demo-settings-close"
     /** Rows in the settings sheet's actions section — the overflow menu's heirs (#3328). */
     const val RESET_ACTION = "demo-reset-action"
+    const val GET_CODE_ACTION = "demo-get-code-action"
     const val FEEDBACK_ACTION = "demo-feedback-action"
 
     /** The ⋮ button of a screen that keeps its app-level actions in a menu (#4807). */
@@ -3014,6 +3048,20 @@ private fun DemoSettingsSheetColumn(
                     contentDescription = resetCd,
                     onClick = onReset,
                     modifier = Modifier.testTag(DemoScaffoldTestTags.RESET_ACTION),
+                )
+            }
+            val onGetCode = demoRecipeAction()
+            if (onGetCode != null) {
+                val codeLabel = stringResource(R.string.demo_get_code)
+                SheetActionRow(
+                    icon = Icons.Outlined.IntegrationInstructions,
+                    label = codeLabel,
+                    contentDescription = codeLabel,
+                    onClick = {
+                        haptic.selection()
+                        onGetCode()
+                    },
+                    modifier = Modifier.testTag(DemoScaffoldTestTags.GET_CODE_ACTION),
                 )
             }
             val onViewSource = demoSourceAction()

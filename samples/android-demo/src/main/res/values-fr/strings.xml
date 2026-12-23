@@ -228,6 +228,7 @@
     <string name="tracking_failure_excessive_motion">Déplacement trop rapide – ralentissez</string>
     <string name="tracking_failure_insufficient_features">Pas assez de détails — pointez sur une surface plus texturée</string>
     <string name="tracking_failure_camera_unavailable">Appareil photo indisponible : fermez les autres applications d\'appareil photo</string>
+    <string name="demo_get_code">Le code</string>
     <string name="demo_view_source">Afficher la source</string>
     <string name="feedback_action_cd">Envoyer des commentaires</string>
     <string name="feedback_cd_close">Fermer</string>

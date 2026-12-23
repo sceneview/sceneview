@@ -7,7 +7,7 @@ import kotlin.math.sin
 /**
  * The scan result's film (`camera.md`, rule 10): asked for with Video only, the result's own camera
  * ([ScanResultCamera.startFilm]) sweeps [SWING_DEGREES] either side of the start and back in
- * [SECONDS], then stops, while `SceneRecorder` encodes it. The same centre, height of view and
+ * [SECONDS] while `SceneRecorder` encodes it, then gives the view back ([ScanResultCamera.leaveFilm]). The same centre, height of view and
  * distance throughout: the clip shows the scan as the result does, turned a little both ways.
  *
  * Pure: [azimuthOffsetAt] is the heading off the start at any time of the sweep, what the tests pin.

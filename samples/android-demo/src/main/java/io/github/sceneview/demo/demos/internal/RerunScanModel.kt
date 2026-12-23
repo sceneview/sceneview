@@ -196,10 +196,11 @@ class RerunScanModel(
          * standing apart from it dropped (ScanTidy). 4: retain medium-confidence depth boundaries.
          * 5: bounded Poisson. 6: observed planar completion. 7: measured depth surface without plane completion.
          * 8: Poisson kept, the measured depth surface dropped. 9: an object 60 cm across or more filled
-         * by Poisson too.
+         * by Poisson too. 10: a space filmed from its opening and an outdoor area filled by Poisson
+         * too.
          * A `model.json` without one is 1.
          */
-        const val PIPELINE = 9
+        const val PIPELINE = 10
 
         private const val EARLIER_PIPELINE = 1
 

@@ -634,7 +634,7 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
                     val rebuilds = source != null && when {
                         keptModel?.retriesFinish == true -> true
                         keptModel?.stalePipeline == true -> withContext(Dispatchers.Default) {
-                            rebuildsStale(kind, source, ScanSubject.aims(opened.trace), opened.dense?.voxelM)
+                            rebuildsStale(kind, keptModel.pipeline, source, ScanSubject.aims(opened.trace), opened.dense?.voxelM)
                         }
                         else -> false
                     }
