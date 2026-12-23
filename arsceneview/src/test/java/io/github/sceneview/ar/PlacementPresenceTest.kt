@@ -55,6 +55,15 @@ class PlacementPresenceTest {
     }
 
     @Test
+    fun `a phone above the seat is inside the sofa's box, so nothing hides unless asked`() {
+        val sofa = PlacementBounds(sizedContentCorners(Size(2f, 0.85f, 0.9f), Rotation()))
+        // 80 cm from the floor, 40 cm above the fabric.
+        val gap = sofa.gap(Position(0f, 0.8f, 0.1f))
+        assertTrue(PlacementProximity.isInside(false, gap, PlacementProximity.hideDistance(sofa)))
+        assertFalse(AutoPlacementState().hidesWhenInside)
+    }
+
+    @Test
     fun `an object made to be entered never hides, a corner sofa does`() {
         fun hides(w: Float, h: Float, d: Float, scale: Float = 1f) = PlacementProximity.isInside(
             false, 0f, PlacementProximity.hideDistance(
