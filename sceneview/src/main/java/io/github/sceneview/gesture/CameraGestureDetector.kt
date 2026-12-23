@@ -169,8 +169,7 @@ open class CameraGestureDetector(
      * @param manipulator        Underlying Filament [Manipulator]. The factory ctor below builds
      *                           a sensible default ORBIT-mode manipulator. In ORBIT mode it only
      *                           measures pointer moves: read the camera from [getTransform], not
-     *                           from it. A pose set on it directly, such as `jumpToBookmark`,
-     *                           becomes the camera's; a relative move starts from its own pose.
+     *                           from it, and move the camera through this class, not through it.
      * @param pinchZoomSpeed     Per-pixel zoom multiplier applied to the inter-finger separation
      *                           delta during a pinch gesture. Lower values = smoother zoom. The
      *                           default `1/18` (≈ 0.056) was re-tuned in #1427: the v4.0.x `1/30`

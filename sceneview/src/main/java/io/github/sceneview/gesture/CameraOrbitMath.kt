@@ -158,6 +158,8 @@ internal class CameraDoubleTapState {
         val bounded = target.copy(distance = zoomedDistance(
             target.distance, 0f, home.distance * minFactor, home.distance * maxFactor,
         ))
+        // Already as close as the close-up goes: a tap still has to do something.
+        if (selectCloseUp && bounded == pose) return home
         closeUpSelected = selectCloseUp && bounded != home
         return bounded
     }

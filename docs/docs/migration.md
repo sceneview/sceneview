@@ -35,7 +35,8 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 **Breaking change in behavior.** Your code still compiles; the default camera answers differently.
 A `CameraManipulator` written from scratch is not affected. One that wraps or extends the default
-one is, `FovZoomCameraManipulator` included.
+one is, `FovZoomCameraManipulator` included. The wrapped Filament `Manipulator` now only measures
+pointer moves: read the camera with `getTransform()`, not with `manipulator.getLookAt()`.
 
 | Gesture | Before | Now | To keep the previous behavior |
 |---|---|---|---|

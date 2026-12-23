@@ -83,6 +83,22 @@ class CameraOrbitRuleTest {
             true, 2f, min, max) { error("Returning home must not hit test") })
     }
 
+    @Test fun aSlippedFingerIsStillHomeAnOrbitIsNot() {
+        fun degrees(value: Float) = Math.toRadians(value.toDouble()).toFloat()
+        val slipped = home.copy(yaw = home.yaw + degrees(2.9f), pitch = home.pitch - degrees(2.9f))
+        assertEquals(2f, target(slipped).distance, 0f)
+        assertEquals(home, target(home.copy(yaw = home.yaw + degrees(3.1f))))
+        assertEquals(home, target(home.copy(pitch = home.pitch + degrees(3.1f))))
+    }
+
+    @Test fun aTapOnTheCloseUpItselfReturnsHome() {
+        // The close-up lies within the home tolerance, and a slip has cleared the selection.
+        val radius = 3.8f
+        val closeUp = target(radius = radius)
+        val slipped = closeUp.copy(yaw = home.yaw + 0.02f)
+        assertEquals(home, target(slipped, radius))
+    }
+
     @Test fun manualPoseChangeClearsCloseUpSelection() {
         val state = CameraDoubleTapState()
         val radius = 3.8f
