@@ -59,9 +59,7 @@ class PanoramaRenderTest {
             fun capture(name: String): Bitmap {
                 harness.runOnMain { harness.renderFrames(8) }
                 return harness.capturePixels().also { bitmap ->
-                    val folder = File(checkNotNull(context.getExternalFilesDir(null)), "render-test-output")
-                    folder.mkdirs()
-                    File(folder, "$name.png").outputStream().use {
+                    File(GoldenImageComparator.outputDir(), "$name.png").outputStream().use {
                         bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
                     }
                 }
