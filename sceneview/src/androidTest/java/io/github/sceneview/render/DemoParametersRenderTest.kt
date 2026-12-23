@@ -152,8 +152,7 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
 
     @Before
     fun resetScene() {
-        // Run on a hardware-GPU runner; cleanly skip on the SwiftShader / Apple-Silicon
-        // emulator where Filament's async readPixels callback never fires (#803, #912).
+        // Skips unless the runner declares that it can read pixels back.
         RenderTestCapabilities.assumeGpuReadbackAvailable()
         // Destroy every node created in the previous test so its Renderable releases the
         // MaterialInstance reference. Otherwise materialLoader.destroy() (or the next material
@@ -269,7 +268,7 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             val mat = materialLoader.createColorInstance(colorOf(1f, 1f, 1f, 1f))
             val cube = CubeNode(
                 harness.engine, Cube.DEFAULT_SIZE, Position(0f),
-                materialInstances = listOf(mat)
+                materialInstance = mat
             )
             addAndTrack(cube)
             val light = LightNode(harness.engine, LightManager.Type.DIRECTIONAL) {
@@ -299,7 +298,7 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             val mat = materialLoader.createColorInstance(colorOf(1f, 1f, 1f, 1f))
             val cube = CubeNode(
                 harness.engine, Cube.DEFAULT_SIZE, Position(0f),
-                materialInstances = listOf(mat)
+                materialInstance = mat
             )
             addAndTrack(cube)
             val light = LightNode(harness.engine, LightManager.Type.DIRECTIONAL) {
@@ -328,7 +327,7 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             val mat = materialLoader.createColorInstance(colorOf(0.8f, 0.8f, 0.8f, 1f))
             val cube = CubeNode(
                 harness.engine, Cube.DEFAULT_SIZE, Position(0f),
-                materialInstances = listOf(mat)
+                materialInstance = mat
             )
             addAndTrack(cube)
             val light = LightNode(harness.engine, LightManager.Type.DIRECTIONAL) {
@@ -355,7 +354,7 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             val mat = materialLoader.createColorInstance(colorOf(0.8f, 0.8f, 0.8f, 1f))
             val cube = CubeNode(
                 harness.engine, Cube.DEFAULT_SIZE, Position(0f),
-                materialInstances = listOf(mat)
+                materialInstance = mat
             )
             addAndTrack(cube)
             val light = LightNode(harness.engine, LightManager.Type.DIRECTIONAL) {
@@ -382,7 +381,7 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             val mat = materialLoader.createColorInstance(colorOf(1f, 1f, 1f, 1f))
             val cube = CubeNode(
                 harness.engine, Cube.DEFAULT_SIZE, Position(0f),
-                materialInstances = listOf(mat)
+                materialInstance = mat
             )
             addAndTrack(cube)
             val light = LightNode(harness.engine, LightManager.Type.SPOT) {
@@ -405,7 +404,7 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
         val mat = materialLoader.createColorInstance(colorOf(0.9f, 0.9f, 0.9f, 1f))
         val cube = CubeNode(
             harness.engine, Cube.DEFAULT_SIZE, Position(0f),
-            materialInstances = listOf(mat)
+            materialInstance = mat
         )
         addAndTrack(cube)
         val light = LightNode(harness.engine, LightManager.Type.DIRECTIONAL) {
@@ -487,12 +486,12 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
         ) {
             setupLitCube()
         }
-        // Warm haze should tint pixels (red channel elevated)
-        val r = Color.red(bmp.getPixel(20, 20))
-        val b = Color.blue(bmp.getPixel(20, 20))
+        // The haze tints what stands in it. The sky is past cutOffDistance and keeps its colour.
+        val r = Color.red(bmp.getPixel(128, 128))
+        val b = Color.blue(bmp.getPixel(128, 128))
         assertTrue(
-            "Warm haze fog should tint corners warm (r=$r b=$b)",
-            r >= b
+            "Warm haze fog should tint the white cube warm (r=$r b=$b)",
+            r > b + 10
         )
     }
 
@@ -611,7 +610,7 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             val core = SphereNode(
                 harness.engine, Sphere.DEFAULT_RADIUS * scale,
                 Position(0f, 0f, 0f),
-                materialInstances = listOf(mat)
+                materialInstance = mat
             )
             addAndTrack(core)
             // 6 axial atoms
@@ -626,7 +625,7 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             offsets.forEach { pos ->
                 val atom = SphereNode(
                     harness.engine, Sphere.DEFAULT_RADIUS * scale * 0.5f, pos,
-                    materialInstances = listOf(mat)
+                    materialInstance = mat
                 )
                 addAndTrack(atom)
             }
@@ -666,12 +665,12 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             val left = CubeNode(
                 harness.engine, Size(0.3f, 0.15f, 0.01f),
                 Position(-0.25f, 0f, -1.5f),
-                materialInstances = listOf(greenMat)
+                materialInstance = greenMat
             )
             val right = CubeNode(
                 harness.engine, Size(0.3f, 0.15f, 0.01f),
                 Position(0.25f, 0f, -1.5f),
-                materialInstances = listOf(blueMat)
+                materialInstance = blueMat
             )
             addAndTrack(left)
             addAndTrack(right)
@@ -721,12 +720,12 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
                 val node = if (isSphere) {
                     SphereNode(
                         harness.engine, 0.12f, pos,
-                        materialInstances = listOf(mat)
+                        materialInstance = mat
                     )
                 } else {
                     CubeNode(
                         harness.engine, Size(0.25f), pos,
-                        materialInstances = listOf(mat)
+                        materialInstance = mat
                     )
                 }
                 addAndTrack(node)

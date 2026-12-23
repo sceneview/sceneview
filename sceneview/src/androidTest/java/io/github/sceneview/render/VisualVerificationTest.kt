@@ -161,8 +161,7 @@ h1 { color: #fff; }
 
     @Before
     fun setup() {
-        // Run on a hardware-GPU runner; cleanly skip on the SwiftShader / Apple-Silicon
-        // emulator where Filament's async readPixels callback never fires (#803, #912).
+        // Skips unless the runner declares that it can read pixels back.
         RenderTestCapabilities.assumeGpuReadbackAvailable()
         harness.resetScene()
         harness.runOnMain {
@@ -277,7 +276,7 @@ h1 { color: #fff; }
             setupScene = {
                 val mat = materialLoader.createColorInstance(colorOf(0f, 1f, 0f, 1f))
                 val node = SphereNode(harness.engine, Sphere.DEFAULT_RADIUS, Position(0f),
-                    materialInstances = listOf(mat))
+                    materialInstance = mat)
                 harness.scene.addEntity(node.entity)
             },
             cleanupScene = {}
@@ -291,7 +290,7 @@ h1 { color: #fff; }
             description = "Blue cylinder at origin",
             setupScene = {
                 val mat = materialLoader.createColorInstance(colorOf(0f, 0f, 1f, 1f))
-                val node = CylinderNode(harness.engine, materialInstances = listOf(mat))
+                val node = CylinderNode(harness.engine, materialInstance = mat)
                 harness.scene.addEntity(node.entity)
             },
             cleanupScene = {}
@@ -315,7 +314,7 @@ h1 { color: #fff; }
 
             val mat = materialLoader.createColorInstance(colorOf(1f, 1f, 0f, 1f))
             val node = PlaneNode(harness.engine, Size(3f, 3f), Position(0f),
-                Direction(0f, 1f, 0f), materialInstances = listOf(mat))
+                Direction(0f, 1f, 0f), materialInstance = mat)
             harness.scene.addEntity(node.entity)
 
             harness.renderFrames(5)
@@ -342,16 +341,16 @@ h1 { color: #fff; }
             setupScene = {
                 val redMat = materialLoader.createColorInstance(colorOf(1f, 0f, 0f, 1f))
                 val cube = CubeNode(harness.engine, Size(0.6f), Position(-1.5f, 0f, 0f),
-                    materialInstances = listOf(redMat))
+                    materialInstance = redMat)
                 harness.scene.addEntity(cube.entity)
 
                 val greenMat = materialLoader.createColorInstance(colorOf(0f, 1f, 0f, 1f))
                 val sphere = SphereNode(harness.engine, 0.4f, Position(0f, 0f, 0f),
-                    materialInstances = listOf(greenMat))
+                    materialInstance = greenMat)
                 harness.scene.addEntity(sphere.entity)
 
                 val blueMat = materialLoader.createColorInstance(colorOf(0f, 0f, 1f, 1f))
-                val cyl = CylinderNode(harness.engine, materialInstances = listOf(blueMat))
+                val cyl = CylinderNode(harness.engine, materialInstance = blueMat)
                 cyl.position = Position(1.5f, 0f, 0f)
                 harness.scene.addEntity(cyl.entity)
             },
@@ -376,7 +375,7 @@ h1 { color: #fff; }
 
             val mat = materialLoader.createColorInstance(colorOf(1f, 1f, 1f, 1f))
             val cube = CubeNode(harness.engine, Cube.DEFAULT_SIZE, Position(0f),
-                materialInstances = listOf(mat))
+                materialInstance = mat)
             harness.scene.addEntity(cube.entity)
 
             val pointLight = LightNode(harness.engine, LightManager.Type.POINT) {
@@ -420,7 +419,7 @@ h1 { color: #fff; }
 
             val mat = materialLoader.createColorInstance(colorOf(0.8f, 0.3f, 0.1f, 1f))
             val cube = CubeNode(harness.engine, Cube.DEFAULT_SIZE, Position(0f),
-                materialInstances = listOf(mat))
+                materialInstance = mat)
             harness.scene.addEntity(cube.entity)
 
             harness.renderFrames(10)

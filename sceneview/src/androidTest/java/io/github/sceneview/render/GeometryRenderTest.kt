@@ -74,8 +74,7 @@ class GeometryRenderTest {
 
     @Before
     fun setup() {
-        // Run on a hardware-GPU runner; cleanly skip on the SwiftShader / Apple-Silicon
-        // emulator where Filament's async readPixels callback never fires (#803, #912).
+        // Skips unless the runner declares that it can read pixels back.
         RenderTestCapabilities.assumeGpuReadbackAvailable()
         harness.resetScene()
         harness.runOnMain {
@@ -125,7 +124,7 @@ class GeometryRenderTest {
                 engine = harness.engine,
                 size = Cube.DEFAULT_SIZE,
                 center = Position(0f, 0f, 0f),
-                materialInstances = listOf(redMaterial)
+                materialInstance = redMaterial
             )
             harness.scene.addEntity(cubeNode.entity)
 
@@ -174,7 +173,7 @@ class GeometryRenderTest {
                 engine = harness.engine,
                 size = Cube.DEFAULT_SIZE,
                 center = Position(0f, 0f, 0f),
-                materialInstances = listOf(redMaterial)
+                materialInstance = redMaterial
             )
             harness.scene.addEntity(redCube.entity)
             harness.renderFrames(5)
@@ -188,7 +187,7 @@ class GeometryRenderTest {
                 engine = harness.engine,
                 size = Cube.DEFAULT_SIZE,
                 center = Position(0f, 0f, 0f),
-                materialInstances = listOf(blueMaterial)
+                materialInstance = blueMaterial
             )
             harness.scene.addEntity(blueCube.entity)
             harness.renderFrames(5)
@@ -227,7 +226,7 @@ class GeometryRenderTest {
                 engine = harness.engine,
                 radius = Sphere.DEFAULT_RADIUS,
                 center = Position(0f, 0f, 0f),
-                materialInstances = listOf(greenMaterial)
+                materialInstance = greenMaterial
             )
             harness.scene.addEntity(sphereNode.entity)
 
@@ -280,7 +279,7 @@ class GeometryRenderTest {
                 size = Size(2f, 2f),
                 center = Position(0f, 0f, 0f),
                 normal = Direction(0f, 1f, 0f),
-                materialInstances = listOf(yellowMaterial)
+                materialInstance = yellowMaterial
             )
             harness.scene.addEntity(planeNode.entity)
 
@@ -334,7 +333,7 @@ class GeometryRenderTest {
                 engine = harness.engine,
                 size = Cube.DEFAULT_SIZE,
                 center = Position(0f, 0f, 0f),
-                materialInstances = listOf(material)
+                materialInstance = material
             )
             harness.scene.addEntity(cubeNode.entity)
 

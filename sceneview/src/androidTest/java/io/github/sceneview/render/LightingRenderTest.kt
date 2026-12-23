@@ -59,8 +59,7 @@ class LightingRenderTest {
 
     @Before
     fun resetScene() {
-        // Run on a hardware-GPU runner; cleanly skip on the SwiftShader / Apple-Silicon
-        // emulator where Filament's async readPixels callback never fires (#803, #912).
+        // Skips unless the runner declares that it can read pixels back.
         RenderTestCapabilities.assumeGpuReadbackAvailable()
         harness.resetScene()
     }
@@ -89,7 +88,7 @@ class LightingRenderTest {
                 engine = harness.engine,
                 size = Cube.DEFAULT_SIZE,
                 center = Position(0f, 0f, 0f),
-                materialInstances = listOf(material)
+                materialInstance = material
             )
             harness.scene.addEntity(cube.entity)
 
@@ -154,7 +153,7 @@ class LightingRenderTest {
                 engine = harness.engine,
                 size = Cube.DEFAULT_SIZE,
                 center = Position(0f, 0f, 0f),
-                materialInstances = listOf(material)
+                materialInstance = material
             )
             harness.scene.addEntity(cube.entity)
 
