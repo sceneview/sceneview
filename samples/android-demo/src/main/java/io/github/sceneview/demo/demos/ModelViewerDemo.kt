@@ -1154,7 +1154,9 @@ private fun SingleModelSection(
                     fpsWindow[1]++
                     val elapsed = nanos - fpsWindow[0]
                     if (elapsed >= 500_000_000L) {
-                        val measured = ((fpsWindow[1] * 1_000_000_000L) / elapsed).toInt().coerceIn(1, 120)
+                        val measured = if (fpsWindow[1] >= 5L) {
+                            ((fpsWindow[1] * 1_000_000_000L) / elapsed).toInt().coerceIn(1, 120)
+                        } else 0
                         if (liveFps.intValue != measured) liveFps.intValue = measured
                         fpsWindow[0] = nanos
                         fpsWindow[1] = 0L

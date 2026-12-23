@@ -2036,6 +2036,7 @@ private fun BoxScope.DemoIdentityRow(
 
 private val LiveStatusEmeraldLight = Color(0xFF0E9F6E)
 private val LiveStatusEmeraldDark = Color(0xFF2CE094)
+private const val MIN_LIVE_FPS_DISPLAY = 15
 
 /**
  * Compact live-render telemetry badge for Home's top-start corner. Reads [liveFps] only inside
@@ -2047,7 +2048,7 @@ private fun HomeLiveBadge(
     modifier: Modifier = Modifier,
 ) {
     val fps = if (DemoSettings.qaMode) 0 else (liveFps?.value ?: 0)
-    val label = if (fps > 0) {
+    val label = if (fps >= MIN_LIVE_FPS_DISPLAY) {
         stringResource(R.string.home_live_badge_fps, fps)
     } else {
         stringResource(R.string.home_live_badge_engine)
