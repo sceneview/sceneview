@@ -230,7 +230,7 @@ describe("Extra guide tools — integration via MCP handler", () => {
     it("includes the sceneview-web quick start", async () => {
       const result = await callTool("get_web_rendering_guide");
       const text = (result.content as Array<{ type: string; text: string }>)[0].text;
-      expect(text).toContain("sceneview-web.js");
+      expect(text).toContain("https://sceneview.dev/js/sceneview.js");
       expect(text).toContain("modelViewer");
     });
 
@@ -239,7 +239,6 @@ describe("Extra guide tools — integration via MCP handler", () => {
       const text = (result.content as Array<{ type: string; text: string }>)[0].text;
       expect(text).toContain("SSAO");
       expect(text).toContain("Bloom");
-      expect(text).toContain("TAA");
     });
 
     it("includes Filament.js vs model-viewer comparison", async () => {

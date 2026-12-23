@@ -20,7 +20,7 @@ export const ANIMATION_GUIDE = withKotlinImports(`# SceneView Animation Guide
 fun AnimatedModelScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val modelInstance = rememberModelInstance(modelLoader, "models/character.glb")
+    val modelInstance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/Fox.glb")
     var isWalking by remember { mutableStateOf(false) }
 
     SceneView(
@@ -33,7 +33,8 @@ fun AnimatedModelScreen() {
                 modelInstance = instance,
                 scaleToUnits = 1.0f,
                 // Changing the name stops one animation and starts the other.
-                animationName = if (isWalking) "Walk" else "Idle",
+                autoAnimate = false,
+                animationName = if (isWalking) "Walk" else "Survey",
                 animationLoop = true,
                 animationSpeed = 1f,
             )
@@ -42,7 +43,18 @@ fun AnimatedModelScreen() {
 }
 \`\`\`
 
-Without \`animationName\`, \`autoAnimate = true\` (the default) plays **all** the animations of the model. Pass \`autoAnimate = false\` for a still model.
+Without \`animationName\`, \`autoAnimate = true\` (the default) plays **all** the animations of the model. Pass \`autoAnimate = false\` and select one clip for a character. The Fox file has Survey, Walk and Run clips (CC BY 4.0; PixelMannen, tomkranis, AsoboStudio and scurest).
+
+### Pause and resume one clip
+
+Clearing playback stops the clip; playing it again starts at zero. For a true pause,
+hold its pose with pauseAt and resume from the saved elapsed time with resumeFrom.
+Keep the node in a plain remembered holder because apply runs during composition.
+The complete recipe uses a looping clip at speed 1 and a button:
+
+\`\`\`kotlin
+${SAMPLES["animated-model"].code}
+\`\`\`
 
 ### Listing Available Animations
 
@@ -67,12 +79,19 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Rotation
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun SpinningModelScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val modelInstance = rememberModelInstance(modelLoader, "models/shoe.glb")
+    val modelInstance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/MaterialsVariantsShoe.glb")
     val transition = rememberInfiniteTransition(label = "spin")
     val angle by transition.animateFloat(
         initialValue = 0f,
@@ -136,19 +155,30 @@ LaunchedEffect(modelInstance, target) {
 
 ## 4. AR Animation — Animated Model on an Anchor
 
+AutoPlacementModel starts every embedded clip, because its internal ModelNode uses the default
+autoAnimate = true. For one selected clip, use a custom anchored ModelNode as below.
+
 \`\`\`kotlin
 import com.google.ar.core.Anchor
 import com.google.ar.core.Frame
 import com.google.ar.core.Plane
 import io.github.sceneview.ar.arcore.createAnchorOrNull
 import io.github.sceneview.rememberOnGestureListener
-// …plus androidx.compose.runtime.* and the io.github.sceneview entry points (ARSceneView, rememberEngine, …)
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun ARAnimatedModel() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val modelInstance = rememberModelInstance(modelLoader, "models/dancing_character.glb")
+    val modelInstance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/Fox.glb")
     var anchor by remember { mutableStateOf<Anchor?>(null) }
     var latestFrame by remember { mutableStateOf<Frame?>(null) }
 
@@ -177,7 +207,8 @@ fun ARAnimatedModel() {
                     ModelNode(
                         modelInstance = instance,
                         scaleToUnits = 0.5f,
-                        autoAnimate = true // plays the embedded animations
+                        autoAnimate = false,
+                        animationName = "Walk"
                     )
                 }
             }
@@ -208,7 +239,7 @@ export const GESTURE_GUIDE = withKotlinImports(`# SceneView Gesture Guide
 fun EditableModelScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val modelInstance = rememberModelInstance(modelLoader, "models/chair.glb")
+    val modelInstance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
 
     SceneView(
         engine = engine,
@@ -252,7 +283,7 @@ Every node is touchable by default. Set \`onSingleTapConfirmed\` in \`apply\`, o
 fun MultiModelSelectionScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val chair = rememberModelInstance(modelLoader, "models/chair.glb")
+    val chair = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
     val table = rememberModelInstance(modelLoader, "models/table.glb")
     var selectedModel by remember { mutableStateOf<String?>(null) }
 
@@ -314,7 +345,7 @@ ${SAMPLES["ar-model-viewer"].code}
 fun DragToRotateScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val modelInstance = rememberModelInstance(modelLoader, "models/shoe.glb")
+    val modelInstance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/MaterialsVariantsShoe.glb")
     var rotationY by remember { mutableFloatStateOf(0f) }
     var lastX by remember { mutableFloatStateOf(0f) }
     val sensitivity = 0.5f
@@ -477,6 +508,7 @@ Default \`rememberEngine()\` calls share one engine per process: each screen can
 ### Limit Concurrent Model Loads
 
 \`\`\`kotlin
+// Supply these files in src/main/assets/ or use URLs from search_models.
 val paths = listOf("models/chair.glb", "models/table.glb", "models/lamp.glb", "models/sofa.glb", "models/rug.glb")
 // Load what is on screen, not the whole catalog.
 paths.take(4).forEach { path ->

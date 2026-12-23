@@ -6,6 +6,7 @@
 
 - [Full API reference](https://sceneview.dev/llms-full.txt) — setup, signatures, node types and recipes in one file
 - [Android quickstart](https://sceneview.dev/docs/quickstart/) — render a model in Jetpack Compose
+- [Web quickstart](https://sceneview.dev/docs/quickstart-web/) — a model on a web page: script tags, React, any bundler
 - [Nodes](https://sceneview.dev/docs/nodes/) — composables and common mistakes
 - [Recipes](https://sceneview.dev/docs/recipes/) — examples for specific tasks
 - [AI coding agents](https://sceneview.dev/docs/ai-agents/) — configure the SceneView MCP server
@@ -51,11 +52,31 @@ No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying
 - Run all Filament JNI calls on the main thread.
 - In Android Views, XML layouts or fragments, host the composable in a `ComposeView`.
 
+## Web
+
+A model on any HTML page. The canvas needs a size; the two scripts stay in this order.
+
+```html
+<canvas id="viewer" style="display:block;width:100%;height:480px"></canvas>
+<script src="https://sceneview.dev/js/filament/filament.js"></script>
+<script src="https://sceneview.dev/js/sceneview.js"></script>
+<script>
+  SceneView.modelViewer("viewer", "https://sceneview.dev/models/platforms/ToyCar.glb", { studio: "light" })
+    .then((viewer) => console.log(viewer.getMaterialNames()))
+    .catch(console.error);
+</script>
+```
+
+From `sceneview-web` 4.83 on npm, the same viewer is `import { ModelViewer } from "sceneview-web/react"`
+(`<ModelViewer src alt studio style={{ height: 480 }} />`) and `import { modelViewer } from "sceneview-web/viewer"`.
+The viewer replaces the model with `loadModel(url)`, recolors a part with
+`setMaterial(name, { baseColor: "#C2410C" })` and plays animations by name. It has no AR.
+
 ## When to use SceneView
 
 SceneView is a Compose-native successor to Google Sceneform. It wraps Filament and
 ARCore so you can add a 3D or AR scene to an Android app without embedding a game engine.
-For a full game, consider Unity or Unreal. For a simple web preview, try `<model-viewer>`.
+For a full game, consider Unity or Unreal. For AR from a web page, use `<model-viewer>`.
 For direct control of the rendering pipeline, use Filament.
 
 For a Compose Multiplatform viewer shared by Android and desktop, use

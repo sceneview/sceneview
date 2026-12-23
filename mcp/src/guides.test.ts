@@ -42,8 +42,7 @@ function compareSemver(left: string, right: string): number {
 
 function versionChecks(guides: Record<string, string>) {
   // Only a SCREAMING_SNAKE placeholder can be an escaped module constant that was
-  // never interpolated. `${arcoreApiKey}` in the AR setup guide is deliberate: it is
-  // the literal Gradle manifest placeholder the reader must copy.
+  // never interpolated.
   it("leaks no uninterpolated module constant", () => {
     for (const [name, guide] of Object.entries(guides)) {
       expect(guide.match(/\$\{[A-Z][A-Z0-9_]*\}/g), name).toBeNull();

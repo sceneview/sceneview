@@ -24,7 +24,21 @@ on:
       - 'gradle.properties'
       - 'settings.gradle'
       - 'tools/consumer-floor/**'
+      - 'samples/android-starter/**'
+      - 'samples/recipes/ar-tap-to-place.md'
+      - 'mcp/src/android-starter.ts'
+      - 'mcp/src/platform-setup.ts'
+      - 'mcp/src/samples.ts'
+      - 'mcp/src/android-toolchain.ts'
+      - 'mcp/package.json'
+      - 'mcp/package-lock.json'
+      - 'mcp/scripts/generate-recipes.js'
+      - 'mcp/scripts/generate-android-starter.js'
+      - 'mcp/scripts/write-android-starter.js'
       - '.github/workflows/consumer-floor.yml'
+  # Published versions change without a PR here: Monday morning, on the current release.
+  schedule:
+    - cron: '17 5 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -150,6 +164,50 @@ jobs:
           tr -s '[:space:]' ' ' < build.log | grep -m3 -oE "Dependency '[^']+' requires libraries and applications that depend on it to compile against version 37 or later|requires Android Gradle plugin|incompatible version of Kotlin|source must not be null|Cannot inline bytecode" \
             || { echo "::error::Failed, but not on a toolchain requirement — look at build.log."; exit 1; }
           echo "Fails on the known toolchain wall, as expected."
+
+  # The project that `get_setup` of sceneview-mcp tells an assistant to write, file for file, on
+  # the published SDK: AGP 9 with its built-in Kotlin, which no row above covers.
+  starter:
+    if: ${{ !startsWith(github.head_ref, 'release/') }}
+    name: MCP get_setup project · ${{ matrix.type }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        type: [3d, ar]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Write the project from the tool's answer
+        id: project
+        working-directory: mcp
+        run: |
+          npm ci
+          node scripts/write-android-starter.js ${{ matrix.type }} "$RUNNER_TEMP/starter"
+          gradle=$(sed -n 's/.*gradle-\([0-9.]*\)-bin.*/\1/p' "$RUNNER_TEMP/starter/gradle/wrapper/gradle-wrapper.properties")
+          [ -n "$gradle" ] || { echo "::error::No Gradle version in the answer."; exit 1; }
+          echo "gradle=$gradle" >> "$GITHUB_OUTPUT"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: ${{ steps.project.outputs.gradle }}
+          cache-read-only: true
+      - name: Install the CI Maven mirror
+        run: |
+          mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          cp .github/actions/setup-gradle/ci-maven-mirror.gradle \
+            "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/sceneview-maven-mirror.gradle"
+      - name: Build it
+        run: |
+          retry="$GITHUB_WORKSPACE/.github/scripts/retry-on-429.sh"
+          cd "$RUNNER_TEMP/starter"
+          bash "$retry" gradle :app:assembleDebug --stacktrace
 
   branch:
     name: This branch · JVM 21 and 11 · June 2026 compatibility

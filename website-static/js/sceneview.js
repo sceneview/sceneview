@@ -34,6 +34,23 @@
   // This avoids dynamic script injection issues with WASM resolution.
 
   /**
+   * Where the bundled KTX environments live. On a site that hosts this file itself they are
+   * at the root ('/environments/…'). A page that loads it from another origin (a CDN, or
+   * sceneview.dev) has no such folder: there they are next to the script, in
+   * '../environments/' both in the repository and on sceneview.dev. A page can
+   * set SCENEVIEW_ASSET_BASE to serve its own copy. The npm package carries the files.
+   */
+  var _assetBase = (function() {
+    if (typeof global.SCENEVIEW_ASSET_BASE === 'string') return global.SCENEVIEW_ASSET_BASE.replace(/\/?$/, '/');
+    try {
+      var src = document.currentScript && document.currentScript.src;
+      if (src && new URL(src).origin !== location.origin) return new URL('../', src).href;
+    } catch (_e) { /* no DOM (tests, workers): the site root */ }
+    return '/';
+  })();
+  function _environmentUrl(name) { return _assetBase + 'environments/' + name + '_ibl.ktx'; }
+
+  /**
    * Info-level logging, silent in production (#2568). Opt in from the console
    * with `window.SCENEVIEW_DEBUG = true`. Warnings/errors are NOT gated —
    * real degradations must stay visible.
@@ -527,13 +544,13 @@
       top: '#CDD3DB', horizon: '#E7EAEF', floor: '#F2F4F7', pool: '#FDFDFE',
       shadow: 0.85, reflection: 0.14, bloom: 0, vignette: 0.8,
       iblIntensity: 28000, // Reduce light-studio highlights to preserve material saturation.
-      environment: '/environments/studio_showroom_light_ibl.ktx'
+      environment: 'studio_showroom_light'
     },
     dark: {
       top: '#0B0E13', horizon: '#222833', floor: '#2B323E', pool: '#3A4250',
       shadow: 0.9, reflection: 0.26, bloom: 0.12, vignette: 0.6,
       iblIntensity: 40000,
-      environment: '/environments/studio_showroom_dark_ibl.ktx'
+      environment: 'studio_showroom_dark'
     }
   };
   var _STUDIO_FOV = 30;            // a moderate telephoto: less perspective distortion
@@ -562,6 +579,15 @@
     if (Array.isArray(c) && c.length >= 3) return [unit(c[0]), unit(c[1]), unit(c[2])];
     if (typeof c === 'string' && /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c)) return _hexToRgb(c);
     return fallback;
+  }
+
+  /** A material colour: '#RRGGBB' as displayed, converted to linear, or [r, g, b, a?] already linear. */
+  function _linearColor(c) {
+    if (typeof c !== 'string') return c;
+    var rgb = _studioColor(c, null);
+    if (rgb) return rgb.map(_srgbToLinear);
+    console.warn('SceneView: not a #RRGGBB color: ' + JSON.stringify(c));
+    return null;
   }
 
   function _smoothstep(e0, e1, x) {
@@ -617,7 +643,7 @@
       iblIntensity: base.iblIntensity,
       bloom: base.bloom,
       vignette: base.vignette,
-      environment: (typeof o.environment === 'string' && o.environment) ? o.environment : base.environment
+      environment: (typeof o.environment === 'string' && o.environment) ? o.environment : _environmentUrl(base.environment)
     };
   }
 
@@ -1739,6 +1765,56 @@
   /** Desktop and flagship GPUs: what lets a phone with 8 GB reach the high tier. */
   var _STRONG_GPU = /NVIDIA|GeForce|Quadro|Radeon|Apple M\d|Intel.*(?:Iris|Arc)|Adreno \(TM\) (?:7[3-9]\d|[89]\d\d)|Mali-G(?:7[6-9]|7\d\d|9\d\d)|Immortalis|Xclipse/i;
 
+  /**
+   * GPUs that draw nothing at all for a glTF transmission material, with no error: seen on
+   * an Adreno 618 in Chrome, where the same mesh shows once it is alpha-blended (#5151).
+   * The other 6xx and older ones are here as a precaution: glass without refraction on a
+   * phone that could do it is a smaller loss than no glass.
+   */
+  var _NO_TRANSMISSION_GPU = /Adreno \(TM\) [1-6]\d\d\b/i;
+  var _transmissionBroken = null;
+
+  /**
+   * The bytes of a glTF whose glass is alpha-blended instead of transmissive: no refraction,
+   * but visible. The darker the glass, the more opaque, as light through it would be: clear
+   * glass is 25% opaque and a black lens stays black. The same bytes without transmission.
+   * `alphas`, when given, receives that opacity by material name, for setMaterial() to keep.
+   */
+  function _blendGlass(bytes, alphas) {
+    var parts = _glbParts(bytes);
+    var text = parts ? parts.text : (bytes.length < 64e6 ? new TextDecoder().decode(bytes) : '');
+    if (text.indexOf('KHR_materials_transmission') < 0) return bytes;
+    var json = JSON.parse(text), dropped = ['KHR_materials_transmission', 'KHR_materials_volume', 'KHR_materials_dispersion'];
+    (json.materials || []).forEach(function(m) {
+      var glass = m.extensions && m.extensions.KHR_materials_transmission;
+      if (!glass) return;
+      // Amber or colored resin is tinted by its depth, not by its surface.
+      var volume = m.extensions.KHR_materials_volume || {};
+      var tint = Number.isFinite(volume.attenuationDistance) && volume.attenuationColor || [1, 1, 1];
+      dropped.forEach(function(x) { delete m.extensions[x]; });
+      var amount = glass.transmissionFactor || 0;
+      // A cut-out material keeps its alpha, which is its shape.
+      if (!amount || m.alphaMode === 'MASK') return;
+      var pbr = m.pbrMetallicRoughness = m.pbrMetallicRoughness || {};
+      // A texture gives the place or the color of the glass: more opaque, so that it shows.
+      if (glass.transmissionTexture || pbr.baseColorTexture) amount /= 2;
+      var c = (pbr.baseColorFactor || [1, 1, 1, 1]).slice();
+      for (var i = 0; i < 3; i++) c[i] *= tint[i];
+      c[3] *= 1 - 0.75 * amount * (c[0] + c[1] + c[2]) / 3;
+      pbr.baseColorFactor = c;
+      m.alphaMode = 'BLEND';
+      if (alphas && m.name) alphas[m.name] = c[3];
+    });
+    var kept = JSON.stringify(json.materials || []);
+    dropped = dropped.filter(function(x) { return kept.indexOf('"' + x + '"') < 0; });
+    ['extensionsUsed', 'extensionsRequired'].forEach(function(key) {
+      if (!Array.isArray(json[key])) return;
+      json[key] = json[key].filter(function(x) { return dropped.indexOf(x) < 0; });
+      if (!json[key].length) delete json[key];
+    });
+    return parts ? _buildGlb(json, parts.bin) : new TextEncoder().encode(JSON.stringify(json));
+  }
+
   /** The WebGL renderer string and texture limit, from `gl` or a throwaway context. */
   function _gpuInfo(gl) {
     var own = !gl;
@@ -2807,6 +2883,7 @@
      * reuses the existing overlay. Removed by dispose().
      */
     _showLoadFallback(url) {
+      if (this._noFallback) return;
       console.warn('SceneView: model failed to load, showing fallback (' + url + ')');
       var el = _paintFallbackOverlay(this._canvas, this._fallbackEl);
       if (el) this._fallbackEl = el;
@@ -3292,7 +3369,7 @@
         self._envSource = before;
         if (before && before.studio && !self._studio) {
           // The studio closed while this one was on its way: the default, as outside it.
-          self._loadDefaultEnvironment(self._defaultIblUrl || '/environments/neutral_ibl.ktx',
+          self._loadDefaultEnvironment(self._defaultIblUrl || _environmentUrl('neutral'),
             self._defaultIblIntensity || 40000);
         } else if (dropped) {
           self._loadDefaultEnvironment(dropped.url, dropped.intensity, dropped.studio);
@@ -3349,9 +3426,12 @@
     /**
      * Set the background colour, as displayed: sRGB components 0-1 (a hex byte / 255), so
      * `setBackgroundColor(0xEE / 255, 0xF0 / 255, 0xF3 / 255)` shows `#EEF0F3`.
+     * Without arguments, the background a viewer has by default.
      */
     setBackgroundColor(r, g, b, a) {
-      this._pageBackground = [r, g, b, a !== undefined ? a : 1];
+      if (this._disposed) return this;
+      this._pageBackground = r === undefined ? (this._transparent ? [0, 0, 0, 0] : _DEFAULT_BACKGROUND)
+        : [r, g, b, a !== undefined ? a : 1];
       // In the studio the clear colour is its horizon: this one waits for setStudio(false).
       if (this._studio) return this.requestRender();
       this._renderer.setClearOptions({
@@ -3458,7 +3538,7 @@
         env = saved.env;
         if (env && env.bands) this.setEnvironmentSH(env.bands, env.intensity);
         else if (env && env.url && !env.studio) this._loadDefaultEnvironment(env.url, env.intensity);
-        else this._loadDefaultEnvironment(this._defaultIblUrl || '/environments/neutral_ibl.ktx',
+        else this._loadDefaultEnvironment(this._defaultIblUrl || _environmentUrl('neutral'),
           this._defaultIblIntensity || 40000);
       }
       var bg = this._pageBackground || (this._transparent ? [0, 0, 0, 0] : _DEFAULT_BACKGROUND);
@@ -4288,19 +4368,21 @@
      * frame animates a material — a start light turning red, a neon flickering, a
      * screen fading in:
      *
+     *     sv.setMaterial('Fabric', { baseColor: '#C2410C' });   // what a color picker gives
      *     sv.setMaterial('Light startRed', { emissiveStrength: on ? 22 : 0 });
      *     sv.setMaterial(/^Light /, { emissive: [1, 0.7, 0.4], emissiveStrength: 6 });
      *
      * Emission is `emissive` (linear RGB, 0-1) times `emissiveStrength` (1 = display
      * white, above it blooms); the glTF's own KHR_materials_emissive_strength is the
      * starting value. A material that has no such parameter (an unlit one, for
-     * instance) is skipped for that field.
+     * instance) is skipped for that field. A texture stays, multiplied by `baseColor`.
      *
      * @param {string|RegExp} name - glTF material name, or a pattern over it
      * @param {Object} props
-     * @param {number[]} [props.emissive] - emissive colour [r, g, b], linear
+     * @param {string|number[]} [props.emissive] - emissive colour: '#RRGGBB' as displayed, or [r, g, b], linear
      * @param {number} [props.emissiveStrength] - emissive multiplier
-     * @param {number[]} [props.baseColor] - base colour [r, g, b] or [r, g, b, a], linear
+     * @param {string|number[]} [props.baseColor] - base colour: '#RRGGBB' as displayed, or
+     *   [r, g, b] or [r, g, b, a], linear
      * @param {number} [props.roughness] - 0 (mirror) to 1 (matte)
      * @param {number} [props.metallic] - 0 (dielectric) to 1 (metal)
      * @returns {SceneViewInstance} this (for chaining)
@@ -4309,9 +4391,18 @@
       props = props || {};
       var index = this._materialIndex(), keys = Object.keys(index), hits = [];
       for (var i = 0; i < keys.length; i++) {
-        if (name instanceof RegExp ? name.test(keys[i]) : keys[i] === name) hits = hits.concat(index[keys[i]]);
+        if (name instanceof RegExp ? name.test(keys[i]) : keys[i] === name) hits.push(keys[i]);
       }
-      if (hits.length === 0) return this;
+      if (hits.length === 0) {
+        // Once per name: a typo must not be silent, nor fill the console of an animation.
+        if (typeof name === 'string' && this._asset && !(this._unknownMaterials || (this._unknownMaterials = {}))[name]) {
+          this._unknownMaterials[name] = true;
+          console.warn('SceneView: the model has no material ' + JSON.stringify(name) + ' (it has ' + JSON.stringify(keys) + ')');
+        }
+        return this;
+      }
+      var emissive = props.emissive && _linearColor(props.emissive);
+      var baseColor = props.baseColor && _linearColor(props.baseColor);
       var set = function(mi, kind, param, value) {
         try {
           if (kind === 'f') mi.setFloatParameter(param, value);
@@ -4319,16 +4410,17 @@
           else mi.setFloat4Parameter(param, value);
         } catch (e) { /* the material has no such parameter (e.g. unlit) */ }
       };
-      hits.forEach(function(mi) {
-        if (props.emissive) set(mi, 'f3', 'emissiveFactor', props.emissive);
+      var glass = this._asset && this._asset._glassAlphas || {};
+      hits.forEach(function(key) { index[key].forEach(function(mi) {
+        if (emissive) set(mi, 'f3', 'emissiveFactor', emissive);
         if (Number.isFinite(props.emissiveStrength)) set(mi, 'f', 'emissiveStrength', props.emissiveStrength);
-        if (props.baseColor) {
-          var c = props.baseColor;
-          set(mi, 'f4', 'baseColorFactor', [c[0], c[1], c[2], Number.isFinite(c[3]) ? c[3] : 1]);
+        if (baseColor) {
+          set(mi, 'f4', 'baseColorFactor', [baseColor[0], baseColor[1], baseColor[2],
+            Number.isFinite(baseColor[3]) ? baseColor[3] : key in glass ? glass[key] : 1]);
         }
         if (Number.isFinite(props.roughness)) set(mi, 'f', 'roughnessFactor', props.roughness);
         if (Number.isFinite(props.metallic)) set(mi, 'f', 'metallicFactor', props.metallic);
-      });
+      }); });
       return this.requestRender();
     }
 
@@ -4360,6 +4452,7 @@
         } catch (e) { /* no renderables yet */ }
       }
       this._materialCache = index;
+      this._unknownMaterials = null;
       this._materialCacheAsset = asset;
       return index;
     }
@@ -5126,8 +5219,14 @@
      * @private
      */
     _createAsset(data, onLoaded) {
+      if (_transmissionBroken === null) _transmissionBroken = _NO_TRANSMISSION_GPU.test(_gpuInfo(this._canvas.getContext('webgl2')).renderer);
+      var alphas = {};
+      if (_transmissionBroken) {
+        try { data = _blendGlass(data, alphas); } catch (e) { console.warn('SceneView: glass not converted', e); }
+      }
       var asset = this._loader.createAsset(data);
       if (!asset) return null;
+      asset._glassAlphas = alphas;
       this._assets.add(asset);
       this._loadResources(asset, onLoaded);
       return asset;
@@ -6143,19 +6242,34 @@
     // ---------------------------------------------------------------
 
     /**
-     * Play a glTF animation on the currently loaded model.
+     * The animations of the loaded model, as named in the glTF ('' for an unnamed one).
+     * Empty until loadModel() resolves.
+     * @returns {string[]} names, in the glTF's order: the index is what playAnimation() takes
+     */
+    getAnimationNames() {
+      var names = [];
+      if (!this._animator) return names;
+      for (var i = 0, n = this._animator.getAnimationCount(); i < n; i++) {
+        names.push(this._animator.getAnimationName(i) || '');
+      }
+      return names;
+    }
+
+    /**
+     * Play a glTF animation on the currently loaded model, from its start.
      *
      * Call this after loadModel() resolves. Uses Filament gltfio's Animator,
      * which handles keyframes, skinning, morph targets, and bone matrices.
      *
-     * @param {number} [index=0] - Animation index (see getAnimationCount via animator)
+     * @param {number|string} [which=0] - the animation's index or name (getAnimationNames())
      * @param {boolean} [loop=true] - Loop the animation when it reaches the end
      * @returns {SceneViewInstance} this (for chaining)
      */
-    playAnimation(index, loop) {
+    playAnimation(which, loop) {
       if (!this._animator) {
         return this;
       }
+      var index = typeof which === 'number' ? which : 0;
       try {
         var count = this._animator.getAnimationCount
           ? this._animator.getAnimationCount()
@@ -6163,9 +6277,18 @@
         if (count === 0) {
           return this;
         }
+        if (typeof which === 'string') {
+          var names = this.getAnimationNames();
+          index = names.indexOf(which);
+          if (index < 0) {
+            console.warn('SceneView: the model has no animation ' + JSON.stringify(which) +
+              ' (it has ' + JSON.stringify(names) + ')');
+            return this;
+          }
+        }
       } catch (e) { /* some impls may not expose getAnimationCount */ }
 
-      this._animationIndex = typeof index === 'number' ? index : 0;
+      this._animationIndex = index;
       this._animationLoop = loop !== false; // default true
       this._animationStart = performance.now();
       this._animationPauseTime = -1;
@@ -6174,7 +6297,29 @@
     }
 
     /**
-     * Stop animation playback and reset to the rest pose.
+     * Hold the playing animation on its current pose; resumeAnimation() goes on from there.
+     * @returns {SceneViewInstance} this (for chaining)
+     */
+    pauseAnimation() {
+      if (this._animationIndex >= 0 && this._animationPauseTime < 0) {
+        this._animationPauseTime = performance.now();
+      }
+      return this;
+    }
+
+    /**
+     * Go on with the animation pauseAnimation() held. No-op when none is paused.
+     * @returns {SceneViewInstance} this (for chaining)
+     */
+    resumeAnimation() {
+      if (this._animationIndex < 0 || this._animationPauseTime < 0) return this;
+      this._animationStart += performance.now() - this._animationPauseTime;
+      this._animationPauseTime = -1;
+      return this.requestRender();
+    }
+
+    /**
+     * End the animation. The model keeps the pose it had; playAnimation() starts over.
      * @returns {SceneViewInstance} this (for chaining)
      */
     stopAnimation() {
@@ -6187,7 +6332,9 @@
     _updateAnimator() {
       if (!this._animator || this._animationIndex < 0) return;
       try {
-        var elapsedMs = performance.now() - this._animationStart;
+        // A paused clip keeps its pose, whatever else redraws the scene.
+        var now = this._animationPauseTime < 0 ? performance.now() : this._animationPauseTime;
+        var elapsedMs = now - this._animationStart;
         var t = elapsedMs / 1000;
         var dur = 0;
         try {
@@ -6705,8 +6852,9 @@
     // Owned by the instance: dispose() destroys it before the engine.
     instance._colorGrading = colorGrading;
     instance._transparent = transparent;
+    instance._noFallback = options.fallback === false;
     instance._pageBackground = bg;
-    instance._defaultIblUrl = options.iblUrl || '/environments/neutral_ibl.ktx';
+    instance._defaultIblUrl = options.iblUrl || _environmentUrl('neutral');
     instance._defaultIblIntensity = options.iblIntensity || 40000;
 
     // --- IBL: a studio brings its own; otherwise the KTX, synthetic SH as the fallback ---
@@ -6757,6 +6905,8 @@
    * @param {number} [options.iblIntensity=40000]
    * @param {number} [options.lightIntensity=110000] - key (sun) light
    * @param {number} [options.initTimeoutMs=15000] - engine-init watchdog, <= 0 disables it
+   * @param {boolean} [options.fallback=true] - on failure, cover the canvas with a "3D preview
+   *   unavailable" label; false leaves it to the page, which gets the rejected promise either way
    * @param {string|boolean|Object} [options.studio] - stage the model in a lit photo
    *   studio from the first frame: 'light', 'dark', or setStudio() options
    * @returns {Promise<SceneViewInstance>}
@@ -6819,7 +6969,7 @@
       function(e) {
         // Init-stage failure: degrade to the placeholder, then propagate so
         // existing .catch() callers keep their behaviour.
-        _showInitFallback(canvasOrId);
+        if (options.fallback !== false) _showInitFallback(canvasOrId);
         throw e;
       }
     );

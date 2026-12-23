@@ -14,7 +14,7 @@
  *
  * `createRequestListener` builds each request's server with `surface: "remote"`
  * (`./server.ts`). The anonymous connector exposes parametric model generation
- * and enables Sketchfab search only with a server-side SKETCHFAB_API_KEY binding.
+ * and enables keyless model search; a server-side SKETCHFAB_API_KEY binding selects Sketchfab.
  *
  * Routes are `http.ts`'s: POST /mcp, GET /health, OPTIONS for CORS.
  *

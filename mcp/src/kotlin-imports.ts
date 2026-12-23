@@ -48,7 +48,7 @@ const EXTENSIONS = new Set([
 
 /** The import lines `code` needs, sorted, followed by an empty line. */
 export function kotlinImports(code: string): string[] {
-  const text = code.replace(/\/\/.*$/gm, "").replace(/"(?:[^"\\]|\\.)*"/g, '""');
+  const text = code.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/\/\/.*$/gm, "");
   const found = new Set<string>();
   for (const [, dot, name] of text.matchAll(/(\.)?([A-Za-z_]\w*)/g)) {
     const fqn = IMPORTS.get(name);

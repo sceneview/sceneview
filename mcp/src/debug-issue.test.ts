@@ -8,7 +8,7 @@ import {
 
 describe("DEBUG_CATEGORIES", () => {
   it("has 11 categories", () => {
-    expect(DEBUG_CATEGORIES).toHaveLength(11);
+    expect(DEBUG_CATEGORIES).toHaveLength(12);
   });
 
   it("includes all expected categories", () => {
@@ -260,5 +260,42 @@ describe("autoDetectIssue", () => {
 
   it("returns null for unrecognized description", () => {
     expect(autoDetectIssue("How do I use SceneView?")).toBeNull();
+  });
+});
+
+describe("web issues", () => {
+  it.each([
+    "SceneView is not defined in my web page",
+    "sceneview.js shows a black canvas",
+    "My React component shows nothing",
+    "CORS error when loading a glb",
+    "Next.js build fails with document is not defined",
+    "the model is not showing on the web",
+    "sceneview.js: glass is invisible in Chrome on Android",
+    "WebGL context lost on Android Chrome with sceneview-web",
+  ])("routes %j to the web guide", (text) => {
+    expect(autoDetectIssue(text)).toBe("web");
+  });
+
+  it.each([
+    ["React Native view is a black screen", "black-screen"],
+    ["my chrome material looks black on Android", "material"],
+    ["the chrome material is black", "material"],
+    ["Compose Canvas drawn over SceneView is invisible", "model-not-showing"],
+    ["React Native TypeScript app shows a black screen", "black-screen"],
+    ["app crashes after npm install of the react-native-sceneview package on Android", "crash"],
+    ["SIGABRT in Filament when the web app sends a model to my phone", "crash"],
+    ["ARSceneView planes are not detected after opening from Chrome", "ar-not-working"],
+    ["SceneViewSwift crash on iOS when loading usdz exported from Safari", "crash"],
+    ["my model is not showing", "model-not-showing"],
+    ["app crashes on destroy", "crash"],
+  ])("keeps %j out of it", (text, category) => {
+    expect(autoDetectIssue(text)).toBe(category);
+  });
+
+  it("gives the web causes, not the Android ones", () => {
+    const guide = getDebugGuide("web");
+    expect(guide).toContain("Access-Control-Allow-Origin");
+    expect(guide).not.toContain("src/main/assets");
   });
 });

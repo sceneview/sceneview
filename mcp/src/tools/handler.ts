@@ -26,8 +26,7 @@ import {
   formatAndroidDocsSearch,
   searchAndroidDocs,
 } from "../android-docs.js";
-import { ANDROID_TOOLCHAIN } from "../android-toolchain.js";
-import { getApiSurface, SURFACE_HINT } from "../api-surface.js";
+import { getApiSurface } from "../api-surface.js";
 import {
   type ArtifactType,
   formatArtifactResponse,
@@ -66,12 +65,7 @@ import {
   findNodeSection,
   parseNodeSections,
 } from "../node-reference.js";
-import {
-  APPLE_GLTF_ROW,
-  getPlatformSetup,
-  type Platform,
-  type SetupType,
-} from "../platform-setup.js";
+import { getPlatformSetup, type Platform, type SetupType } from "../platform-setup.js";
 import { buildPreviewUrl, formatPreviewResponse, validatePreviewInput } from "../preview.js";
 import { readOnceParameters } from "../read-once.js";
 import { getSample, SAMPLE_IDS, SAMPLES } from "../samples.js";
@@ -233,7 +227,8 @@ export async function dispatchTool(
         };
       }
       const isIos = sample.language === "swift";
-      const isWeb = sample.language === "html";
+      const isReact = sample.language === "tsx";
+      const isWeb = isReact || sample.language === "html";
       const gradleDeps = [sample.dependency, ...(sample.extraDependencies ?? [])];
       const depBlock = isIos
         ? [
@@ -244,7 +239,9 @@ export async function dispatchTool(
           ]
         : isWeb
           ? [
-              `**npm package:** \`${sample.dependency}\`, loaded by the page below. With a bundler, see \`get_web_setup\`.`,
+              isReact
+                ? `**npm package:** \`${sample.dependency}\`, from version 4.83. Before it, see \`get_web_setup\`.`
+                : `**No dependency:** the page loads the viewer. For React or a bundler, see \`get_web_setup\`.`,
             ]
           : [
               `**Gradle dependency:**`,
@@ -259,7 +256,9 @@ export async function dispatchTool(
       const codeLabel = isIos
         ? "**Swift (SwiftUI):**"
         : isWeb
-          ? "**HTML page:**"
+          ? isReact
+            ? "**React component:**"
+            : "**HTML page:**"
           : "**Kotlin (Jetpack Compose):**";
       const metaLines: string[] = [];
       if (sample.compiledInCi) {
@@ -273,6 +272,11 @@ export async function dispatchTool(
         metaLines.push(`**Source:** [${recipeFile}](${sample.sourceUrl})`);
       }
       metaLines.push(`**Tags:** ${sample.tags.join(", ")}`);
+      if (!isIos && !isWeb) {
+        metaLines.push(
+          "Model paths under src/main/assets/ refer to files you must supply. Use search_models for reachable model URLs; rememberModelInstance accepts HTTPS directly."
+        );
+      }
 
       const sections = [
         `## ${sample.title}`,
@@ -360,65 +364,9 @@ export async function dispatchTool(
     // ── get_setup ─────────────────────────────────────────────────────────────
     case "get_setup": {
       const type = args?.type as "3d" | "ar";
-      if (type === "3d") {
+      if (type === "3d" || type === "ar") {
         return {
-          content: withDisclaimer([
-            {
-              type: "text",
-              text: [
-                `## SceneView — 3D setup`,
-                SURFACE_HINT,
-                ``,
-                `### build.gradle.kts`,
-                `\`\`\`kotlin`,
-                `dependencies {`,
-                `    implementation("io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}")`,
-                `}`,
-                `\`\`\``,
-                ``,
-                `### Toolchain`,
-                ANDROID_TOOLCHAIN,
-                ``,
-                `No manifest changes required for 3D-only scenes.`,
-              ].join("\n"),
-            },
-          ]),
-        };
-      }
-      if (type === "ar") {
-        return {
-          content: withDisclaimer([
-            {
-              type: "text",
-              text: [
-                `## SceneView — AR setup`,
-                SURFACE_HINT,
-                ``,
-                `### build.gradle.kts`,
-                `\`\`\`kotlin`,
-                `dependencies {`,
-                `    implementation("io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}")`,
-                `}`,
-                `\`\`\``,
-                ``,
-                `### Toolchain`,
-                ANDROID_TOOLCHAIN,
-                ``,
-                `### AndroidManifest.xml`,
-                `\`\`\`xml`,
-                `<uses-permission android:name="android.permission.CAMERA" />`,
-                `<uses-feature android:name="android.hardware.camera.ar" android:required="true" />`,
-                `<!-- On <manifest>: xmlns:tools="http://schemas.android.com/tools" -->`,
-                `<application>`,
-                `    <!-- arsceneview declares "optional": tools:replace overrides it (the merge fails without it) -->`,
-                `    <meta-data android:name="com.google.ar.core" android:value="required" tools:replace="android:value" />`,
-                `</application>`,
-                `\`\`\``,
-                ``,
-                `For automatic model placement, see \`get_sample("ar-model-viewer")\`.`,
-              ].join("\n"),
-            },
-          ]),
+          content: withDisclaimer([{ type: "text", text: getPlatformSetup("android", type) }]),
         };
       }
       return {
@@ -594,7 +542,7 @@ export async function dispatchTool(
           content: [
             {
               type: "text",
-              text: `Please provide a \`category\` or \`description\`.\n\nAvailable categories: ${DEBUG_CATEGORIES.join(", ")}`,
+              text: `${desc ? "No category matches this description. Call again with the closest `category`." : "Please provide a `category` or `description`."}\n\nAvailable categories: ${DEBUG_CATEGORIES.join(", ")}`,
             },
           ],
           isError: true,
