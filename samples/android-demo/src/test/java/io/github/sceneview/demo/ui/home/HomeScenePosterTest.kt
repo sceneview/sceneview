@@ -205,7 +205,9 @@ class HomeScenePosterTest {
         }
     }
 
+    // Native graphics: Robolectric's legacy decoder does not read a WebP's size.
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "w851dp-h393dp-land")
     fun `sideways the bundled poster has the shape of the sideways scene`() {
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
