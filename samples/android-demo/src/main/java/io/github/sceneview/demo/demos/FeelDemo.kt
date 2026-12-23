@@ -115,6 +115,7 @@ import io.github.sceneview.demo.demos.internal.feel.MatterHint
 import io.github.sceneview.demo.demos.internal.feel.MatterIdentity
 import io.github.sceneview.demo.demos.internal.feel.MatterOpening
 import io.github.sceneview.demo.demos.internal.feel.MatterStage
+import io.github.sceneview.demo.demos.internal.feel.MatterShaderHold
 import io.github.sceneview.demo.demos.internal.feel.MatterPreparation
 import io.github.sceneview.demo.demos.internal.feel.MatterPrewarm
 import io.github.sceneview.demo.demos.internal.feel.MatterSwitch
@@ -348,11 +349,17 @@ fun FeelDemo(onBack: () -> Unit) {
     // Selection, the solid on stage and the slide between them, advanced per presented frame.
     val switch = remember { MatterSwitch() }
     var openingPrepared by remember(materials) { mutableStateOf(false) }
+    // Keeps the idle orbit from starting while shaders are still on their way to be warmed.
+    val shaderHold = remember(materials) { MatterShaderHold() }
+    val motionNow by rememberUpdatedState(motion)
     // Only the opening belongs behind the cover. Never draw another sample to warm it there:
     // Material.compile queues backend work without putting its slab in the visible set.
     // After the reveal, MatterPrewarm draws each sample once, hidden, while the stage is idle.
     LaunchedEffect(materials, touchView) {
-        val preparation = MatterPreparation()
+        // Two queues, shaders first: a cold detail bake takes seconds, and a sample whose shader
+        // waited behind the others' bakes missed the calm window where its first draw is hidden.
+        val shaders = MatterPreparation()
+        val details = MatterPreparation()
         val cache = withContext(Dispatchers.IO) { MatterDetailCache(touchView.context.cacheDir) }
         suspend fun uploadDetail(kind: FeelMaterial) {
             if (materials.hasDetail(kind)) return
@@ -371,31 +378,47 @@ fun FeelDemo(onBack: () -> Unit) {
         // Foam, floor and mark already exist. Their first real draw compiles only the
         // variants needed by the opening; FirstFrame waits for that draw's backend fence.
         uploadDetail(FeelMaterial.MemoryFoam)
-        preparation.prepared(FeelMaterial.MemoryFoam)
+        shaders.prepared(FeelMaterial.MemoryFoam)
+        details.prepared(FeelMaterial.MemoryFoam)
         openingPrepared = true
         wakeRender()
         snapshotFlow { firstFrame.sceneReady.value }.first { it }
-        fun prepareSample(kind: FeelMaterial) = preparation.request(this, kind) {
+        fun prepareShader(kind: FeelMaterial) = shaders.request(this, kind) {
             val payload = withContext(Dispatchers.IO) {
                 val bytes = touchView.context.assets.open(MatterSurfaceMaterials.asset(kind)).use { it.readBytes() }
                 ByteBuffer.allocateDirect(bytes.size).put(bytes).apply { flip() }
             }
-            // Preserve the switch path: the shader-ready instance uses its existing fallback
-            // detail until the CPU atlas arrives. A cold marble bake must not block selection.
             materials.prepare(kind, payload)
+            if (BuildConfig.DEBUG) Log.d("Matter", "Shader ready: ${kind.name}")
+        }
+        // The shader-ready instance uses its fallback detail until the CPU atlas arrives:
+        // a cold marble bake must not block selection.
+        fun prepareDetail(kind: FeelMaterial) = details.request(this, kind) {
+            prepareShader(kind).await()
             uploadDetail(kind)
-            if (BuildConfig.DEBUG) Log.d("Matter", "Background material ready: ${kind.name}")
+            if (BuildConfig.DEBUG) Log.d("Matter", "Detail ready: ${kind.name}")
         }
         launch {
             snapshotFlow { switch.selected }.collect { kind ->
-                if (kind != FeelMaterial.MemoryFoam) prepareSample(kind)
+                if (kind != FeelMaterial.MemoryFoam) prepareDetail(kind)
             }
         }
         while (true) {
-            // Space background submissions out. Explicit selections may overtake a slow bake.
+            // Space background submissions out. Explicit selections may overtake them.
             repeat(MatterPreparation.FRAMES_BETWEEN_MATERIALS) { withFrameNanos { } }
-            val kind = preparation.next(switch.selected, revealed = firstFrame.sceneReady.value) ?: break
-            prepareSample(kind).await()
+            val kind = shaders.next(switch.selected, revealed = firstFrame.sceneReady.value) ?: break
+            // Creating a material holds a frame back: not while the opening or the foam moves.
+            val now = SystemClock.uptimeMillis()
+            if (idle.isTouching || switch.switching || simulation.moving(switch.displayed, now, motionNow)) continue
+            shaderHold.start(now)
+            wakeRender()
+            prepareShader(kind).await()
+        }
+        shaderHold.end()
+        while (true) {
+            repeat(MatterPreparation.FRAMES_BETWEEN_MATERIALS) { withFrameNanos { } }
+            val kind = details.next(switch.selected, revealed = firstFrame.sceneReady.value) ?: break
+            prepareDetail(kind).await()
         }
     }
     // Never refused while a slide runs: the chips stay enabled and the latest request queues.
@@ -460,7 +483,7 @@ fun FeelDemo(onBack: () -> Unit) {
             }
         }
         // A warm still owed holds an orbit that has not started: a stall must not land in it.
-        val warmPending = !prewarm.retired && prewarm.needsFrames(padReady)
+        val warmPending = !prewarm.retired && (shaderHold.holds(now) || prewarm.needsFrames(padReady))
         if (warmPending) idle.postpone(now)
         val cameraMoved = idle.advance(now, motion && focused && simulation.opening.finished && !switching)
         if (cameraMoved) stage.orbit(idle.yawDegrees)

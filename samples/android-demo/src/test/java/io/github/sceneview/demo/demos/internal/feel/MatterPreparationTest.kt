@@ -48,4 +48,19 @@ class MatterPreparationTest {
             FeelMaterial.Marble, FeelMaterial.Leather), warmed)
         assertNull(preparation.next(FeelMaterial.Gel, revealed = true))
     }
+
+    @Test
+    fun theOrbitWaitsForTheShadersButNeverForever() {
+        val hold = MatterShaderHold()
+        assertFalse("nothing started", hold.holds(0L))
+        hold.start(1_000L)
+        hold.start(5_000L)
+        assertTrue(hold.holds(1_000L + MatterShaderHold.LIMIT_MILLIS - 1L))
+        assertFalse("counted from the first shader", hold.holds(1_000L + MatterShaderHold.LIMIT_MILLIS))
+
+        val finished = MatterShaderHold()
+        finished.start(1_000L)
+        finished.end()
+        assertFalse(finished.holds(1_001L))
+    }
 }

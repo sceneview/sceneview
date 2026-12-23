@@ -31,3 +31,21 @@ internal class MatterPreparation {
         const val FRAMES_BETWEEN_MATERIALS = 4
     }
 }
+
+/**
+ * True from the first background shader until the last, for [LIMIT_MILLIS] at most: the idle
+ * orbit waits, so every sample still finds a calm stage for its hidden first draw
+ * ([MatterPrewarm]). Past the limit the orbit starts anyway: a slow driver never freezes it.
+ */
+internal class MatterShaderHold {
+    private var startedAt: Long? = null
+    private var ended = false
+
+    fun start(now: Long) { if (startedAt == null) startedAt = now }
+    fun end() { ended = true }
+    fun holds(now: Long): Boolean = startedAt?.let { !ended && now - it < LIMIT_MILLIS } ?: false
+
+    companion object {
+        const val LIMIT_MILLIS = 6_000L
+    }
+}
