@@ -128,6 +128,25 @@ class CameraGestureSequenceTest {
     }
 
     @Test
+    fun resetHomeKeepsTheViewAndDoubleTapComesBackToIt() = onMain {
+        val camera = camera()
+        camera.drag(dx = 300, dy = 80)
+        camera.scrollBegin(WIDTH / 2, HEIGHT / 2, 200f)
+        for (i in 1..10) camera.frame { camera.scrollUpdate(WIDTH / 2, HEIGHT / 2, 190f + 10f * i, 200f + 10f * i) }
+        camera.scrollEnd()
+        camera.settle()
+        val chosen = camera.eye()
+        assertTrue("away from the first home", distance(home, chosen) > 0.1f)
+        camera.resetHome()
+        assertEquals("the camera does not move", 0f, distance(chosen, camera.eye()), 1e-4f)
+
+        camera.drag(dx = -200, dy = 0)
+        camera.doubleTapZoom(WIDTH / 2, HEIGHT / 2, zoomIn = true)
+        camera.settle()
+        assertEquals("back to the chosen view", 0f, distance(chosen, camera.eye()), 1e-3f)
+    }
+
+    @Test
     fun aFlingCoastsToAStopAndATouchHoldsIt() = onMain {
         val camera = camera()
         camera.drag(dx = 300, dy = 0, frames = 10, hold = false)

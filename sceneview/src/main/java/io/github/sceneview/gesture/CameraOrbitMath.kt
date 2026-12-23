@@ -110,8 +110,11 @@ internal fun isNearCameraHome(
 }
 
 internal fun isCameraHomeOrientation(pose: CameraOrbitPose, home: CameraOrbitPose): Boolean =
-    abs(shortestOrbitAngle(pose.yaw - home.yaw)) <= 1e-4f &&
-        abs(pose.pitch - home.pitch) <= 1e-4f
+    abs(shortestOrbitAngle(pose.yaw - home.yaw)) <= HOME_ANGLE_TOLERANCE &&
+        abs(pose.pitch - home.pitch) <= HOME_ANGLE_TOLERANCE
+
+/** 3°, in radians: a finger that slipped has not left home, and the way back would not be seen. */
+internal const val HOME_ANGLE_TOLERANCE = 0.0524f
 
 /** A selected close-up remains distinct from home even when it falls within the home tolerance. */
 internal class CameraDoubleTapState {
@@ -192,7 +195,10 @@ internal fun interpolateCameraPose(
     )
 }
 
-/** Only the default pinch coast changes; custom inertia and the opt-out stay intact. */
+/**
+ * Only the default pinch coast changes; custom inertia and the opt-out stay intact. Compared by
+ * identity on purpose: an explicit `Inertia()` asks for 0.35 s on the pinch too.
+ */
 internal fun pinchInertia(inertia: Inertia): Inertia =
     if (inertia === Inertia.Default) Inertia(timeConstantSeconds = 0.25f,
         velocityWindowSeconds = inertia.velocityWindowSeconds) else inertia

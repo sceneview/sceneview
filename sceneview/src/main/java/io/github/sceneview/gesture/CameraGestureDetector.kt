@@ -167,7 +167,10 @@ open class CameraGestureDetector(
      * is passed into the create method.
      *
      * @param manipulator        Underlying Filament [Manipulator]. The factory ctor below builds
-     *                           a sensible default ORBIT-mode manipulator.
+     *                           a sensible default ORBIT-mode manipulator. In ORBIT mode it only
+     *                           measures pointer moves: read the camera from [getTransform], not
+     *                           from it. A pose set on it directly, such as `jumpToBookmark`,
+     *                           becomes the camera's; a relative move starts from its own pose.
      * @param pinchZoomSpeed     Per-pixel zoom multiplier applied to the inter-finger separation
      *                           delta during a pinch gesture. Lower values = smoother zoom. The
      *                           default `1/18` (≈ 0.056) was re-tuned in #1427: the v4.0.x `1/30`
@@ -244,9 +247,8 @@ open class CameraGestureDetector(
         var orbitPitchLimit: OrbitPitchLimit = OrbitPitchLimit.AboveHorizon
             set(value) {
                 field = value
-                homePose = inputHomePose
                 orbitPose = orbitPose?.let { it.copy(pitch = clampOrbitPitch(it.pitch, value,
-                    inputHomePose?.pitch ?: it.pitch)) }
+                    homePose?.pitch ?: it.pitch)) }
             }
 
         /** Whether double taps affect this camera. Disabling cancels an animation in flight. */
@@ -436,18 +438,17 @@ open class CameraGestureDetector(
             }
         }
 
-        /** Adopt the current native look-at as the pose and new home, verbatim. */
+        /**
+         * Makes the view on screen the new home: double tap comes back to it, and the zoom
+         * bounds are measured from it. The camera does not move.
+         */
         fun resetHome() {
             cancelDoubleTapZoom()
             stopInertia()
             currentOrbitDistance()
-            val pose = nativePose ?: return
+            val pose = orbitPose ?: return
             doubleTapState.reset()
-            orbitPose = pose
             homePose = pose
-            inputHomePose = pose
-            inputHome = manipulator.currentBookmark
-            orbitDistance = pose.distance
             homeDistance = pose.distance
         }
 

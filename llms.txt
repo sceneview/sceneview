@@ -5864,8 +5864,8 @@ Changes to the option apply to the next touch stream. This Android View/Compose 
 is specific to `SceneView` (the deprecated `Scene` alias does not take it); other platforms do not
 use this interception protocol.
 
-Touches on an `isEditable = true` node go to the node instead of the camera, including camera
-the close-up/home double-tap. Set `isEditable = false` on a display-only subject if dragging it should orbit
+Touches on an `isEditable = true` node go to the node instead of the camera, including the
+close-up/home double-tap. Set `isEditable = false` on a display-only subject if dragging it should orbit
 the camera. `disallowParentIntercept` changes parent interception, not this node/camera isolation.
 
 One finger orbits, two fingers pan, and a pinch dollies. A **double-tap toggles between a
@@ -5877,15 +5877,17 @@ The camera and a consumer's `onDoubleTap` listener both see the event; picking a
 are unchanged.
 
 Near home means distance within 10% of home and pivot offset within 10% of the model bounding
-radius (home distance when unknown); an orbit away also returns home. A selected close-up
+radius (home distance when unknown); an orbit of more than 3 degrees away also returns home. A selected close-up
 returns home on the following double-tap even if it is within that tolerance. Without a hit, the
 close-up keeps the pivot and uses `max(0.5 * homeDistance, modelBoundingRadius)`.
 The optional `doubleTapHitTest` hook can supply a world-space pivot and uses
 `max(0.5 * currentDistance, 0.45 * modelBoundingRadius)`; SceneView does not wire it automatically.
 Set `modelBoundingRadius` when known. All zoom targets use the same bounds, defaulting to
-0.20–6.0 times home distance. Orbit pitch defaults to 5–85 degrees above the horizon;
+0.20–6.0 times home distance. Orbit pitch defaults to 5–85 degrees above the horizon, extended
+to include the home pitch;
 `orbitPitchLimit = OrbitPitchLimit.FreeOrbit` allows -85–85 degrees.
 Default pinch inertia uses a 0.25 s time constant; orbit and pan keep 0.35 s.
+`resetHome()` makes the view on screen the new home.
 
 Set `doubleTapPolicy = DoubleTapPolicy.ZoomByFactor` to keep the previous double-tap zoom-in
 and two-finger-tap zoom-out behavior, including the 300 ms animation and the return home at the

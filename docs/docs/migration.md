@@ -34,13 +34,16 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 ### One camera rule for `SceneView` ([#5694](https://github.com/sceneview/sceneview/pull/5694))
 
 **Breaking change in behavior.** Your code still compiles; the default camera answers differently.
-A scene with its own `CameraManipulator` is not affected.
+A `CameraManipulator` written from scratch is not affected. One that wraps or extends the default
+one is, `FovZoomCameraManipulator` included.
 
 | Gesture | Before | Now | To keep the previous behavior |
 |---|---|---|---|
 | Double tap | zooms x2 on every tap | goes to a close-up, or back to the initial framing | `doubleTapPolicy = DoubleTapPolicy.ZoomByFactor` |
 | Two-finger tap | zooms out x2 | does nothing | the same setting |
 | Orbit | can go under the floor | stops between 5° and 85° above the horizon | `orbitPitchLimit = OrbitPitchLimit.FreeOrbit` |
+| Zoom | 0.15 to 8 times the initial distance | 0.2 to 6 times | `minZoomDistanceFactor = 0.15f`, `maxZoomDistanceFactor = 8f` |
+| Pinch, once the fingers lift | glides with a 0.35 s time constant | 0.25 s | `inertia = Inertia()` |
 
 Set them on the manipulator:
 
