@@ -100,7 +100,7 @@ The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and 
 | Model too big/small | Model units mismatch | Use `scaleToUnits` parameter |
 | AR camera colors drift | Grading mismatches the camera materials | Use `rememberARView(engine)` or enable `.luminanceScaling(true)` on your custom Filmic grading (#1434, #5435) |
 | Crash on empty bounding box | Filament 1.70+ enforcement | SceneView auto-sanitizes; update to latest version |
-| Directional shadow gone after updating SceneView | `LightManager.ShadowOptions()` starts at 0 in Filament 1.77 (#10565) | Use `castShadows(true)` and edit `lightManager.getShadowOptions(instance)` instead of a new `ShadowOptions()` |
+| Directional shadow gone after updating SceneView | Filament 1.77: an unset directional light is half a sky wide and blurs its shadow away (fixed for `LightNode`, see its shadow softness), or a raw `setShadowOptions` stored wrong values (#10565) | Update SceneView, and change shadow options only with `updateShadowOptions { … }` on the `LightNode` |
 | Material crash on dispose | Entity still in scene | SceneView handles cleanup order automatically |
 
 ### `ARSessionFailure` — typed AR error taxonomy (#1759)

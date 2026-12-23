@@ -90,6 +90,34 @@ internal fun mergeWithNativeDefaults(requested: ShadowOptions, native: ShadowOpt
     }
 }
 
+/**
+ * How soft the shadow of a directional light is when nobody says: the tangent of the light's
+ * angular radius, so an edge blurs over about 5 cm for each meter between the object and the
+ * shadow it casts.
+ *
+ * Filament's own default went from 0.02 to 1.0 in 1.75, a light as wide as half the sky. On a
+ * real GPU the soft filter every view gets (`CREATION_SHADOW_TYPE`) then
+ * spreads the shadow until almost nothing of it is left on the ground. Software renderers, CI included,
+ * still draw one.
+ */
+internal const val DIRECTIONAL_SHADOW_SOFTNESS = 0.05f
+
+/**
+ * The shadow options a new light of [type] should hold, given what the caller [requested] and what
+ * Filament stored for it, or `null` when [native] is already right. May change [native].
+ */
+internal fun initialShadowOptions(
+    type: LightManager.Type,
+    requested: ShadowOptions?,
+    native: ShadowOptions
+): ShadowOptions? {
+    val merged = requested?.let { mergeWithNativeDefaults(it, native) }
+    val current = merged ?: native
+    // Negative: "the default for this type". Only the directional one is out of proportion.
+    if (type != LightManager.Type.DIRECTIONAL || current.shadowBulbRadius >= 0f) return merged
+    return current.apply { shadowBulbRadius = DIRECTIONAL_SHADOW_SOFTNESS }
+}
+
 /** A field-by-field copy, so a write never mutates the caller's object. */
 internal fun ShadowOptions.copy(): ShadowOptions {
     val source = this

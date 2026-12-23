@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- Android: directional shadows show again on a hardware GPU. Since 4.66.0, which moved to Filament 1.77, the default light was treated as half a sky wide, so the soft shadow filter spread each shadow until almost none was left on the ground, in 3D and in AR. A `DIRECTIONAL` `LightNode`, `rememberMainLightNode` included, now starts at `shadowBulbRadius` 0.05, and the sun of `DynamicSkyNode` too; set another value with `updateShadowOptions { shadowBulbRadius = … }` ([#5996](https://github.com/sceneview/sceneview/pull/5996)).
