@@ -2,6 +2,7 @@ package io.github.sceneview.ar
 
 import io.github.sceneview.ar.AutoPlacementState.Companion.NO_SURFACE_TIMEOUT_MS
 import io.github.sceneview.ar.AutoPlacementState.Companion.RECOVERY_TIMEOUT_MS
+import io.github.sceneview.math.Position
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -599,14 +600,14 @@ class AutoPlacementStateTest {
     fun `the camera height follows the phone in steps, not every frame`() {
         val state = AutoPlacementState()
         assertEquals(null, state.cameraHeight)
-        state.onCamera(0.10f)
+        state.onCamera(Position(y = 0.10f))
         assertEquals(0.10f, state.cameraHeight)
-        state.onCamera(0.13f)
+        state.onCamera(Position(y = 0.13f))
         assertEquals("three centimetres is a hand's sway", 0.10f, state.cameraHeight)
-        state.onCamera(-0.50f)
+        state.onCamera(Position(y = -0.50f))
         assertEquals("crouching moves it", -0.50f, state.cameraHeight)
         state.onCamera(null)
-        state.onCamera(Float.NaN)
+        state.onCamera(Position(y = Float.NaN))
         assertEquals(-0.50f, state.cameraHeight)
         state.dismiss()
         assertEquals("a dismissed state knows no camera", null, state.cameraHeight)

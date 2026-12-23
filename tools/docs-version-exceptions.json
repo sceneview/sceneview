@@ -2056,5 +2056,33 @@
     "version": "4.52.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "crash is fixed since **4.52.0** ([#4285](https://github.com/sceneview/sceneview/issues/4285))."
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 32,
+    "version": "4.83.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "## SceneView 4.82.x → 4.83.0 (Android)"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 95,
+    "version": "4.83.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "`groundShadows = true` (since 4.83.0, only `PlacementScene` does by default). Adding another receiver can darken the same shadow twice."
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 97,
+    "version": "4.83.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "and is on again since 4.83.0. On 4.81 and 4.82, set `state.showsContactShadow = true` on the state shared by"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 176,
+    "version": "4.83.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "the floor. `state.showsContactShadow` draws a soft shadow beyond the edge (on by default since 4.83.0)."
   }
 ]
