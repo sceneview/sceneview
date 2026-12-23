@@ -21,7 +21,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.IntegrationInstructions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -201,8 +201,9 @@ fun ProductPageDemo(onBack: () -> Unit) {
 @Composable
 internal fun ProductPageGetCode() {
     val context = LocalContext.current
-    IconButton(onClick = { ProductPageFragment.entry.recipeUrl?.let { context.openAboutLink(it, ProductPageFragment.entry.id) } }) {
-        Icon(Icons.Outlined.Code, stringResource(R.string.demo_get_code))
+    val demo = ProductPageFragment.entry
+    IconButton(onClick = { demo.recipeUrl?.let { context.openAboutLink(it, demo.id) } }) {
+        Icon(Icons.Outlined.IntegrationInstructions, stringResource(R.string.demo_get_code))
     }
 }
 

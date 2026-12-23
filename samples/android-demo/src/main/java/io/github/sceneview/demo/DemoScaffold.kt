@@ -64,9 +64,9 @@ import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Feedback
 import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.IntegrationInstructions
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.BottomSheetDefaults
@@ -2073,7 +2073,7 @@ private fun DemoActionsMenu(
             if (onGetCode != null) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.demo_get_code)) },
-                    leadingIcon = { Icon(Icons.Outlined.Code, null) },
+                    leadingIcon = { Icon(Icons.Outlined.IntegrationInstructions, null) },
                     onClick = {
                         menuOpen = false
                         haptic.selection()
@@ -2085,7 +2085,7 @@ private fun DemoActionsMenu(
             if (onViewSource != null) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.demo_view_source)) },
-                    leadingIcon = { Icon(Icons.Outlined.Description, null) },
+                    leadingIcon = { Icon(Icons.Outlined.Code, null) },
                     onClick = {
                         menuOpen = false
                         haptic.selection()
@@ -3045,7 +3045,7 @@ private fun DemoSettingsSheetColumn(
             if (onGetCode != null) {
                 val codeLabel = stringResource(R.string.demo_get_code)
                 SheetActionRow(
-                    icon = Icons.Outlined.Code,
+                    icon = Icons.Outlined.IntegrationInstructions,
                     label = codeLabel,
                     contentDescription = codeLabel,
                     onClick = {
@@ -3059,7 +3059,7 @@ private fun DemoSettingsSheetColumn(
             if (onViewSource != null) {
                 val sourceLabel = stringResource(R.string.demo_view_source)
                 SheetActionRow(
-                    icon = Icons.Outlined.Description,
+                    icon = Icons.Outlined.Code,
                     label = sourceLabel,
                     contentDescription = sourceLabel,
                     onClick = {

@@ -69,6 +69,7 @@ function readDemos() {
     const source = readFileSync(join(dir, name), 'utf8');
     const field = (key) => source.match(new RegExp(`^\\s*${key} = "([^"]+)",$`, 'm'))?.[1];
     assert.ok(field('id'), `${name} declares no id`);
+    assert.ok(field('recipe') || !/\brecipe\s*=/.test(source), `${name}: write the link as recipe = "<id>",`);
     return { id: field('id'), recipe: field('recipe') };
   });
 }

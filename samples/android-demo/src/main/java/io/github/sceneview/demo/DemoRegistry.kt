@@ -116,7 +116,6 @@ data class DemoEntry(
     val recipeUrl: String?
         get() = recipe?.let { "https://sceneview.dev/docs/recipes/$it/" }
 
-
     val sourceUrl: String?
         get() = sourcePath?.let { "https://github.com/sceneview/sceneview/blob/main/samples/android-demo/$it" }
 }
