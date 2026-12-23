@@ -109,7 +109,7 @@ internal object LearnedFill {
     /** The photos' depths, fused, and each as it was fitted. */
     class Learned internal constructor(internal val tsdf: RerunTsdf, internal val views: List<View>, internal val lens: ReplayLens)
 
-    /** One photo's depth, millimetres, `0` where it has none and [BEYOND] past what it is trusted for: 72 KB. */
+    /** One photo's depth, millimetres, `0` where it has none: 72 KB. */
     internal class View(pose: DebugPose, val depthMm: ShortArray) {
         val eye = pose
         private val toCamera = DebugPose(0f, 0f, 0f, -pose.qx, -pose.qy, -pose.qz, pose.qw)
@@ -203,12 +203,7 @@ internal object LearnedFill {
             for (x in 1 until GRID_W - 1) {
                 val i = y * GRID_W + x
                 val z = metres[i]
-                if (z == 0f || z > far) {
-                    // Not fused, but what is close there is seen past. `confidence` stays 0.
-                    depthMm[i] = BEYOND
-                    continue
-                }
-                if (z < NEAR_M) continue
+                if (z < NEAR_M || z > far) continue
                 val step = max(
                     abs(1 / metres[i - 1] - 1 / metres[i + 1]),
                     abs(1 / metres[i - GRID_W] - 1 / metres[i + GRID_W]),
@@ -305,7 +300,6 @@ internal object LearnedFill {
     private fun key(x: Int, y: Int, z: Int): Long =
         ((x + BIAS).toLong() shl 42) or ((y + BIAS).toLong() shl 21) or (z + BIAS).toLong()
 
-    private const val BEYOND = Short.MAX_VALUE
     private const val STEP_VERTICES = 4096
     private const val BIAS = 1 shl 20
     private const val HALF = 0.5f
