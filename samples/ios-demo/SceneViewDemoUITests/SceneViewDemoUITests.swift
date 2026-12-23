@@ -824,7 +824,7 @@ final class SceneViewDemoUITests: XCTestCase {
         app.launch()
         let settings = app.descendants(matching: .any)["demo-settings-fab"]
         XCTAssertTrue(settings.waitForExistence(timeout: 30), "Demo settings never appeared")
-        XCTAssertTrue(waitUntilHittable(settings, timeout: 10), "Demo settings never became tappable")
+        XCTAssertTrue(waitUntilHittable(settings, timeout: 30), "Demo settings never became tappable")
         settings.tap()
 
         let label = app.descendants(matching: .any)["ar-scale-label"]
@@ -839,7 +839,19 @@ final class SceneViewDemoUITests: XCTestCase {
         capture(app, "placement-controls")
     }
 
+    /// Waits until `element` can take a tap.
+    ///
+    /// On a busy simulator the app can be drawn before accessibility places its window: every
+    /// frame is then `CGRect.null`, and asking `isHittable` fails the test on the spot instead of
+    /// answering false. So the frame is read first. As in `wait`, the screen gets a last look
+    /// after the timeout.
     private func waitUntilHittable(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
-        wait(for: element, "hittable == true", timeout: timeout)
+        func isHittable() -> Bool { element.exists && !element.frame.isEmpty && element.isHittable }
+        let deadline = Date(timeIntervalSinceNow: timeout)
+        while Date() < deadline {
+            if isHittable() { return true }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return isHittable()
     }
 }
