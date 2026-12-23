@@ -8775,7 +8775,7 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 - `product-page` — Product page. A 3D product that turns as you scroll.
 - `model-viewer` — Model Viewer. Explore a model in 3D or in your room.
 - `animation-physics` — Animation. Play, pause, scrub and blend two clips on the Phoenix.
-- `camera-path` — Camera paths. Play, pause and scrub a cinematic camera move.
+- `camera-path` — Camera paths. Chase a drone through a canyon along a keyframed spline.
 - `camera-gestures` — Camera & object controls. Orbit with inertia, fly to a subject, named views.
 - `picking-collision` — Select objects. Tap objects to select and inspect them.
 - `splat-preview` — Photographic 3D. Explore a photographic capture made of Gaussian splats.
@@ -8800,10 +8800,10 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 
 ### Place in AR
 
-- `ar-placement` — Place a model. Place objects on a floor or mount a TV on a wall.
+- `ar-placement` — Place a model. Place a model on the floor or on a wall.
 - `ar-orbital` — Catch the flyers. A pocket butterfly garden. Catch all four..
 - `ar-pool` — Pool in your garden. Configure an in-ground pool at 1:1 or 1:10 tabletop scale.
-- `ar-image` — Bring a picture to life. Snap a poster or a book cover: butterflies fly out of it, every time.
+- `ar-image` — Bring a picture to life. Snap a poster: a swarm of butterflies bursts out and flies around you.
 - `spatial-answer` — Spatial answer. From dimensions to a 3D answer, then real-scale AR.
 - `ask-ar` — Ask in AR. Ask out loud, and the answer writes itself in the room.
 
