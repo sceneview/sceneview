@@ -1,2 +1,2 @@
 <!-- category: Fixed -->
-- Android AR placement automatically draws contact shadows from static models’ lowest opaque and masked surfaces, with darker feet and softer raised undersides. Thin contacts survive high-resolution capture, the shadow transitions smoothly from the rounded rectangle, and the fade follows the physical pinch scale. Animated, skinned and unavailable captures retain the rounded rectangle.
+- Android AR: the soft contact shadow of a placed model follows its real feet, darker where it touches the floor and lighter under a raised seat or body, instead of a rounded rectangle under its whole footprint ([#5324](https://github.com/sceneview/sceneview/issues/5324)). A model whose file holds an animation, a skin or a morph target keeps the rectangle.

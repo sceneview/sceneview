@@ -22,7 +22,7 @@ import io.github.sceneview.math.Size
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -185,7 +185,8 @@ class ContactShadowFootprint(
  * ```
  *
  * @param engine         The Filament [Engine] shared with the parent scene.
- * @param materialLoader [MaterialLoader] used to load `contact_shadow.filamat`.
+ * @param materialLoader [MaterialLoader] used to load `contact_shadow.filamat`, and
+ *                       `contact_shadow_map.filamat` once a model footprint is captured.
  * @param size           Quad size in metres. Make it generously larger than the object —
  *                       the gradient fades out well before the edge.
  * @param context        Which surface this shadow grounds against; sets the gradient shape.
@@ -314,7 +315,7 @@ open class ContactShadowNode private constructor(
      * observable uniform scale above that frame (such as an AR pinch).
      * Run on the main thread in a composition-owned coroutine, keyed by the model and this node.
      * Cancelling restores the procedural shadow. Unsupported or empty captures keep that shadow.
-     * Animated and skinned models retain the procedural shadow.
+     * A model whose file holds an animation, a skin or a morph target keeps the procedural shadow.
      */
     @MainThread
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
@@ -346,13 +347,17 @@ open class ContactShadowNode private constructor(
                 }
             } ?: return
             val pixels = ByteBuffer.allocateDirect(ContactShadowHeightMap.MASK_SIZE * ContactShadowHeightMap.MASK_SIZE)
+            // Many models leave out the faces nobody sees: seen from below, a sofa may show its feet
+            // alone. Little surface found, so keep some of the procedural pool under the rest.
+            val poolFloor = if (captured.coverage < 0.2f) 0.35f else 0f
+            fun isCurrent() = generation == footprintGeneration && !isDestroyed && engine.isValid &&
+                !model.isDestroyed && !model.isModelDestroyed
             var first = true
-            snapshotFlow { ContactShadowHeightMap.quantizedScale(scaleFactor()) }.collect { scale ->
+            snapshotFlow { ContactShadowHeightMap.quantizedScale(scaleFactor()) }.takeWhile { isCurrent() }.collect { scale ->
                 val mask = withContext(Dispatchers.Default) { captured.mask(scale) } ?: return@collect
-                if (generation != footprintGeneration || isDestroyed || !engine.isValid ||
-                    model.isDestroyed || model.isModelDestroyed) return@collect
-                applyModelMask(mask, pixels, first, generation)
-                if (generation != footprintGeneration || isDestroyed || !engine.isValid) return@collect
+                if (!isCurrent()) return@collect
+                applyModelMask(mask, pixels, first, poolFloor, generation)
+                if (!isCurrent()) return@collect
                 if (first) {
                     // Start with the exact procedural pool, then blend to the captured shape.
                     val start = withFrameNanos { it }
@@ -376,7 +381,8 @@ open class ContactShadowNode private constructor(
     }
 
     private suspend fun applyModelMask(
-        mask: ContactShadowHeightMap.Mask, pixels: ByteBuffer, first: Boolean, generation: Long,
+        mask: ContactShadowHeightMap.Mask, pixels: ByteBuffer, first: Boolean, poolFloor: Float,
+        generation: Long,
     ) {
         val texture = mapTexture ?: Texture.Builder()
             .width(ContactShadowHeightMap.MASK_SIZE).height(ContactShadowHeightMap.MASK_SIZE)
@@ -403,6 +409,7 @@ open class ContactShadowNode private constructor(
         instance.setParameter(MATERIAL_INTENSITY, intensity)
         instance.setParameter("mapSize", mask.width, mask.depth)
         instance.setParameter("mapMix", if (first) 0f else 1f)
+        instance.setParameter("poolFloor", poolFloor)
         val params = footprintParameters(footprint)
         instance.setParameter(MATERIAL_FOOTPRINT, params[0], params[1], params[2], params[3])
         materialInstance = instance

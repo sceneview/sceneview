@@ -1,4 +1,9 @@
-// A captured contact shadow and the offscreen depth-to-color readback used to build it.
+// contact_shadow_map.mat — see CONTRIBUTING.md "Filament runtime ↔ .filamat ABI invariant"
+//
+// Purpose:    A captured contact shadow, and the offscreen depth-to-color pass that builds it.
+// Used by:    ContactShadowCapture (decodeDepth = true) and ContactShadowNode.followModelFootprint.
+// matc profile: the one of contact_shadow.mat, see tools/GenerateFilamat.sh.
+//
 // Depth is reversed in Filament. Encode it into two bytes since readPixels only guarantees
 // RGBA color readback. The decode pass uses a sampleable depth attachment and no post processing.
 material {
@@ -9,7 +14,8 @@ material {
         { type : float, name : intensity },
         { type : float2, name : mapSize },
         { type : float4, name : footprint },
-        { type : float, name : mapMix }
+        { type : float, name : mapMix },
+        { type : float, name : poolFloor }
     ],
     requires : [ uv0 ],
     variables : [ modelPosition ],
@@ -49,7 +55,7 @@ fragment {
             float sd = length(max(k, float2(0.0))) + min(max(k.x, k.y), 0.0) - radius;
             float pool = 1.0 - smoothstep(0.0, max(0.0001, materialParams.footprint.w), sd);
             // The AR quad leaves a clear margin beyond the pool's fade.
-            a = mix(pool, a, materialParams.mapMix);
+            a = mix(pool, max(a, pool * materialParams.poolFloor), materialParams.mapMix);
             // The outer texels are zero; clamp-to-edge remains transparent when the quad grows.
             material.baseColor = float4(0.0, 0.0, 0.0, a * materialParams.intensity);
         }

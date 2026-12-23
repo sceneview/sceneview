@@ -61,11 +61,13 @@ class ContactShadowFootprintRenderTest {
                 harness.scene.addEntities(model!!.modelInstance.renderableEntities.toIntArray())
             }
             val capture = async(Dispatchers.Main) { ContactShadowCapture.capture(model!!, materials!!) }
-            // Submit the pending readback while its coroutine is suspended. In the actual scene
-            // the next AR/3D frames do this without a blocking fence.
-            delay(100)
-            withContext(Dispatchers.Main) { harness.engine.flushAndWait() }
-            val map = requireNotNull(capture.await()) { "The sampleable depth pass was empty" }
+            // In a scene the next frames collect the readback. Here nothing else draws: ask for it
+            // until the capture answers, leaving the main thread free to receive it in between.
+            while (!capture.isCompleted) {
+                delay(100)
+                withContext(Dispatchers.Main) { harness.engine.flushAndWait() }
+            }
+            val map = requireNotNull(capture.await()) { "No capture, see the ContactShadowNode tag in logcat" }
             fun height(x: Float, z: Float): Float {
                 val n = ContactShadowHeightMap.SIZE
                 val u = ((x / map.width + 0.5f) * n).toInt().coerceIn(0, n - 1)

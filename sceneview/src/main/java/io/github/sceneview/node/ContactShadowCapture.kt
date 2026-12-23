@@ -37,6 +37,13 @@ internal object ContactShadowCapture {
     const val MATERIAL = "materials/contact_shadow_map.filamat"
     private const val SIZE = ContactShadowHeightMap.CAPTURE_SIZE
 
+    /**
+     * The first capture may wait for the backend to compile the model's shaders, several seconds
+     * on a cold cache. The rounded rectangle is on screen meanwhile, and leaving the scene
+     * cancels the wait: this only bounds a readback that never comes.
+     */
+    private const val READBACK_TIMEOUT_MS = 20_000L
+
     /** The rounded rectangle stays: say why, so a missing footprint can be explained from a log. */
     private fun unavailable(reason: String): Nothing? {
         Log.d("ContactShadowNode", "No model footprint: $reason")
@@ -47,7 +54,9 @@ internal object ContactShadowCapture {
         val engine = model.engine
         if (!engine.isValid || model.isDestroyed || model.isModelDestroyed ||
             engine.activeFeatureLevel == Engine.FeatureLevel.FEATURE_LEVEL_0 ||
-            !Texture.isTextureFormatSupported(engine, Texture.InternalFormat.DEPTH16)) return unavailable("the engine or the model cannot be captured")
+            !Texture.isTextureFormatSupported(engine, Texture.InternalFormat.DEPTH16)) {
+            return unavailable("the engine or the model cannot be captured")
+        }
         if (model.animationCount > 0 || model.skinCount > 0) return unavailable("the model is animated or skinned")
         val parent = model.parent ?: return unavailable("the model has no parent")
         val frame = parent.worldTransform
@@ -59,7 +68,9 @@ internal object ContactShadowCapture {
                 add(model.quaternion * (corner * model.scale) + model.position)
             }
         }
-        if (corners.any { !it.x.isFinite() || !it.y.isFinite() || !it.z.isFinite() }) return null
+        if (corners.any { !it.x.isFinite() || !it.y.isFinite() || !it.z.isFinite() }) {
+            return unavailable("the model has no finite bounds")
+        }
         val minX = corners.minOf { it.x }
         val maxX = corners.maxOf { it.x }
         val minZ = corners.minOf { it.z }
@@ -70,30 +81,34 @@ internal object ContactShadowCapture {
         val eyeY = groundY - 0.02f
         val near = 0.01f
         val far = maxOf(near + 0.02f, corners.maxOf { it.y } - eyeY + 0.02f)
-        if (!(width * scale).isFinite() || !(depth * scale).isFinite() || !(far * scale).isFinite()) return null
+        if (!(width * scale).isFinite() || !(depth * scale).isFinite() || !(far * scale).isFinite()) {
+            return unavailable("the model is too large")
+        }
         val eye = (frame * Float4((minX + maxX) / 2f, eyeY, (minZ + maxZ) / 2f, 1f)).xyz
         val up = frame.z.xyz / scale
         val target = eye + frame.y.xyz / scale
-        if (listOf(eye, up, target).any { !it.x.isFinite() || !it.y.isFinite() || !it.z.isFinite() }) return null
+        if (listOf(eye, up, target).any { !it.x.isFinite() || !it.y.isFinite() || !it.z.isFinite() }) {
+            return unavailable("the model has no finite position")
+        }
         val renderables = engine.renderableManager
         // Ordinary glTF BLEND primitives do not write depth. Keep opaque and masked
         // primitives even when the same renderable contains a transparent primitive.
         val entities = model.modelInstance.renderableEntities.filter { entity ->
             val instance = renderables.getInstance(entity)
             if (instance == 0 || renderables.getLayerMask(instance) == 0) return@filter false
-            if (renderables.getMorphTargetCount(instance) > 0) return null
+            if (renderables.getMorphTargetCount(instance) > 0) return unavailable("the model has morph targets")
             var hasContactGeometry = false
             var hasBlendedDepthWriter = false
             for (primitive in 0 until renderables.getPrimitiveCount(instance)) {
                 val materialInstance = renderables.getMaterialInstanceAt(instance, primitive)
-                val material = materialInstance.materialOrNull ?: return null
+                val material = materialInstance.materialOrNull ?: return unavailable("a surface has no material")
                 val solid = material.blendingMode == Material.BlendingMode.OPAQUE ||
                     material.blendingMode == Material.BlendingMode.MASKED
                 if (solid && materialInstance.isDepthWriteEnabled) hasContactGeometry = true
                 // Custom transparent depth writers cannot safely share the capture pass.
                 if (!solid && materialInstance.isDepthWriteEnabled) hasBlendedDepthWriter = true
             }
-            if (hasContactGeometry && hasBlendedDepthWriter) return null
+            if (hasContactGeometry && hasBlendedDepthWriter) return unavailable("a transparent surface writes depth")
             hasContactGeometry
         }.toIntArray()
         if (entities.isEmpty()) return unavailable("no opaque surface")
@@ -178,7 +193,7 @@ internal object ContactShadowCapture {
             }
             releaseFront()
             val pixels = ByteBuffer.allocateDirect(SIZE * SIZE * 4)
-            val success = withTimeoutOrNull(2_000L) {
+            val success = withTimeoutOrNull(READBACK_TIMEOUT_MS) {
                 suspendCancellableCoroutine { continuation ->
                     renderer.readPixels(readTarget, 0, 0, SIZE, SIZE, Texture.PixelBufferDescriptor(
                         pixels, Texture.Format.RGBA, Texture.Type.UBYTE, 1, 0, 0, 0,

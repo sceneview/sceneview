@@ -12,6 +12,9 @@ internal class ContactShadowHeightMap(
     val depth: Float,
     val heights: FloatArray,
 ) {
+    /** Share of the bounds, seen from below, that holds a surface. */
+    val coverage = heights.count { it.isFinite() } / heights.size.toFloat()
+
     /** The pixel storage is reused by the next bake; consume it before calling [mask] again. */
     data class Mask(val width: Float, val depth: Float, val pixels: ByteArray)
 
