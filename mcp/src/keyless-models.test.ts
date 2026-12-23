@@ -204,7 +204,8 @@ describe("keyless public catalogs", () => {
     vi.stubGlobal("fetch", fetch);
     await searchModels({ query: "a 3d model of the red zeppelin", maxResults: 1 });
     await searchModels({ query: "hair", maxResults: 1 });
-    expect(asked).toEqual(["red zeppelin", "zeppelin", "hair"]);
+    await searchModels({ query: "the red", maxResults: 1 });
+    expect(asked).toEqual(["red zeppelin", "zeppelin", "hair", "red"]);
     expect(fetch.mock.calls.some(([url]) => url.includes("armchair"))).toBe(false);
   });
 

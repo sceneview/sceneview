@@ -142,7 +142,7 @@ function score(query: string, text: string): number {
       .toLowerCase()
       .match(/[a-z0-9]+/g) ?? [];
   const singular = (word: string) =>
-    word.length > 3 && word.endsWith("s") ? word.slice(0, -1) : word;
+    word.length > 3 && /[^us]s$/.test(word) ? word.slice(0, -1) : word;
   const words = tokens(query)
     .filter(
       (word) => word.length > 1 && !["the", "and", "model", "of", "an", "in", "3d"].includes(word)
@@ -514,7 +514,7 @@ async function searchCatalogs(
       .replace(/\s+/g, " ")
       .trim() || query;
   let ico = await icosa(budget, words, remaining).catch(unavailable);
-  if (!ico.length && !own.length && subject(query) !== words) {
+  if (!ico.length && !own.length && ![query, words].includes(subject(query))) {
     ico = await icosa(budget, subject(query), remaining).catch(unavailable);
   }
   const fromIcosa = await collect(budget, ico, remaining);
