@@ -315,7 +315,7 @@ such as `import io.github.sceneview.ar.arcore.cameraImage` for `frame.cameraImag
 - `io.github.sceneview.ar.arcore` (extensions of the ARCore types): `cameraImage`, `depthImage`, `rawDepthImage`, `rawDepthConfidenceImage`, `semanticImage`, `toArgbBitmap`, `captureCameraBitmap`, `hitTestDepth`, `hasUpdatedTrackable`, `isTracking`, `intrinsics`, `awaitAvailability`, `awaitVpsAvailability`, `AddImageResult`
 - `io.github.sceneview.material`: `setParameter`, `setColor`, `setExternalTexture`, `setSemanticsOpacity`, `setEmissiveStrength`
 - `io.github.sceneview.geometries`: `Geometry`, `Cube`, `Sphere`, `Cylinder`, `Tube`, `UvScale`
-- `io.github.sceneview.gesture`: `CameraGestureDetector`, `Inertia`
+- `io.github.sceneview.gesture`: `CameraGestureDetector`, `DoubleTapPolicy`, `Inertia`
 - `io.github.sceneview.animation`: `Easing`, `AnimationState`, `PlaybackMode`, `animate`, `SpringAnimator`, `SpringConfig`, `LightCues`
 - `io.github.sceneview.audio`: `AudioFalloff`, `setSpatialAudioListenerPose`
 - `io.github.sceneview.utils`: `SurfaceMirrorer`
@@ -1494,7 +1494,7 @@ sv.deviceTier();                                   // { tier, detected, mobile, 
 | Android | Filament | Jetpack Compose | `samples/android-demo` | Stable |
 | Android TV | Filament | Compose TV | `samples/android-tv-demo` | Alpha |
 | Android XR | Filament + SceneCore | Compose for XR | -- | Planned |
-| iOS | RealityKit | SwiftUI | `samples/ios-demo` | End of life — [package 4.68.0, demo app 4.69.9](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
+| iOS | RealityKit | SwiftUI | `samples/ios-demo` | End of life — [package 4.68.0, demo app 4.69.10](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
 | macOS | RealityKit | SwiftUI | via SceneViewSwift | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
 | visionOS | RealityKit | SwiftUI | via SceneViewSwift | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
 | Web | Filament.js | JavaScript (npm `sceneview-web`) | `samples/web-demo` | Alpha |

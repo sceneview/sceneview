@@ -55,8 +55,8 @@ fi
 EOL_VERSION="4.68.0"
 # The iOS/macOS demo app got App Store builds after the packages ended (4.69.7, then
 # 4.69.8 to refresh its listing in December 2026, then 4.69.9 as a security-only build
-# that removes the Sketchfab token).
-IOS_DEMO_LAST_VERSION="4.69.9"
+# that removes the Sketchfab token, then 4.69.10 for the AR View tab freeze, #5328).
+IOS_DEMO_LAST_VERSION="4.69.10"
 SOURCE_VERSION=$(grep '^VERSION_NAME=' "$REPO_ROOT/gradle.properties" | cut -d= -f2)
 if [ -z "$SOURCE_VERSION" ]; then
     echo -e "${RED}FATAL: Cannot read VERSION_NAME from gradle.properties${NC}"
@@ -675,7 +675,7 @@ fi
 # SceneViewDemo target ships to both — SUPPORTED_PLATFORMS includes macosx). It was a
 # release blind spot: the pipeline only bumped CURRENT_PROJECT_VERSION (the build
 # number), so every build since v4.9.0 reported marketing version 4.9.0 to the App
-# Store (issue #2085). Keep this at the last App Store build, 4.69.9
+# Store (issue #2085). Keep this at the last App Store build, 4.69.10
 # (DEPRECATION.md), independently of the Android demo version.
 #
 # The 3-component `[0-9]+\.[0-9]+\.[0-9]+` regex deliberately skips the test target's

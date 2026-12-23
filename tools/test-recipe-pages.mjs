@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -43,6 +43,48 @@ test('each recipe has a page with the very code that CI compiles, or a hand-writ
     if (HANDWRITTEN[id]) continue;
     assert.equal(firstKotlin(page), firstKotlin(readFileSync(join(repoRoot, `samples/recipes/${id}.md`), 'utf8')), id);
   }
+});
+
+/** What is wrong between "Get the code" in the Android demo and the recipes' `**Demo:**` lines. */
+function recipeLinkErrors(demos, all) {
+  const errors = [];
+  for (const { id, recipe } of demos.filter((demo) => demo.recipe)) {
+    const target = all.find((r) => r.id === recipe);
+    if (!target) errors.push(`${id} links to samples/recipes/${recipe}.md, which does not exist`);
+    else if (HANDWRITTEN[recipe]) errors.push(`${id} links to ${recipe}, which has no generated page`);
+    else if (target.demo !== id) errors.push(`${id} links to ${recipe}, whose Demo line says ${target.demo ?? 'none'}`);
+  }
+  for (const { id, demo } of all.filter((r) => r.demo)) {
+    const entry = demos.find((d) => d.id === demo);
+    if (!entry) errors.push(`samples/recipes/${id}.md names the demo ${demo}, which the app does not have`);
+    else if (!entry.recipe) errors.push(`${demo} has the recipe ${id} but no \`recipe\` in its fragment`);
+  }
+  return errors;
+}
+
+/** Each demo of the Android app, with the recipe that "Get the code" opens. */
+function readDemos() {
+  const dir = join(repoRoot, 'samples/android-demo/src/main/java/io/github/sceneview/demo/fragments');
+  return readdirSync(dir).filter((name) => name.endsWith('Fragment.kt') && name !== 'DemoFragment.kt').map((name) => {
+    const source = readFileSync(join(dir, name), 'utf8');
+    const field = (key) => source.match(new RegExp(`^\\s*${key} = "([^"]+)",$`, 'm'))?.[1];
+    assert.ok(field('id'), `${name} declares no id`);
+    assert.ok(field('recipe') || !/\brecipe\s*=/.test(source), `${name}: write the link as recipe = "<id>",`);
+    return { id: field('id'), recipe: field('recipe') };
+  });
+}
+
+test('"Get the code" in each demo opens the recipe that names this demo', () => {
+  assert.deepEqual(recipeLinkErrors(readDemos(), recipes), []);
+});
+
+test('a demo link to a missing recipe, to the wrong one, or none at all is an error', () => {
+  const all = [{ id: 'physics', demo: 'rolling-balls' }];
+  assert.deepEqual(recipeLinkErrors([{ id: 'rolling-balls', recipe: 'physics' }], all), []);
+  assert.match(recipeLinkErrors([{ id: 'rolling-balls', recipe: 'fysics' }], all)[0], /does not exist/);
+  assert.match(recipeLinkErrors([{ id: 'lighting', recipe: 'physics' }, { id: 'rolling-balls', recipe: 'physics' }], all)[0], /Demo line says rolling-balls/);
+  assert.match(recipeLinkErrors([{ id: 'rolling-balls' }], all)[0], /no `recipe`/);
+  assert.match(recipeLinkErrors([], all)[0], /the app does not have/);
 });
 
 test('an edited page, an edited recipe, a missing page and a page without a recipe all count as drift', () => {
