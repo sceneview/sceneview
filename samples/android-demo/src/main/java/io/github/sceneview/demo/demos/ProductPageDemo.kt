@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.IntegrationInstructions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -53,7 +52,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -69,6 +67,7 @@ import io.github.sceneview.ModelLoadState
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
+import io.github.sceneview.demo.DemoRecipeButton
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.placement.PlacementHandoff
@@ -85,8 +84,6 @@ import io.github.sceneview.demo.demos.internal.productPageVariantLabel
 import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.StageChrome
-import io.github.sceneview.demo.fragments.ProductPageFragment
-import io.github.sceneview.demo.ui.openAboutLink
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Scale
 import io.github.sceneview.model.animationEnvelope
@@ -136,7 +133,7 @@ fun ProductPageDemo(onBack: () -> Unit) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.product_page_back))
                 }
             },
-            actions = { ProductPageGetCode() },
+            actions = { DemoRecipeButton() },
         )
     }) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.background)) {
@@ -194,16 +191,6 @@ fun ProductPageDemo(onBack: () -> Unit) {
                 }
             }
         }
-    }
-}
-
-/** This page draws its own top bar, so it has no demo menu to carry "Get the code". */
-@Composable
-internal fun ProductPageGetCode() {
-    val context = LocalContext.current
-    val demo = ProductPageFragment.entry
-    IconButton(onClick = { demo.recipeUrl?.let { context.openAboutLink(it, demo.id) } }) {
-        Icon(Icons.Outlined.IntegrationInstructions, stringResource(R.string.demo_get_code))
     }
 }
 

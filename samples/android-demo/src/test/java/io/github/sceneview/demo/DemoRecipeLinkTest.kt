@@ -12,7 +12,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import io.github.sceneview.demo.demos.ProductPageGetCode
 import io.github.sceneview.demo.telemetry.LocalSampleId
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import org.junit.Assert.assertEquals
@@ -52,8 +51,12 @@ class DemoRecipeLinkTest {
     }
 
     @Test
-    fun `the product page opens its recipe from its own top bar`() {
-        rule.setContent { SceneViewDemoTheme(darkTheme = false) { ProductPageGetCode() } }
+    fun `a screen with its own top bar opens the recipe from it`() {
+        rule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalSampleId provides "product-page") { DemoRecipeButton() }
+            }
+        }
         rule.onNodeWithContentDescription("Get the code").performClick()
         assertOpened("https://sceneview.dev/docs/recipes/product-page/")
     }

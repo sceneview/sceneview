@@ -1989,6 +1989,15 @@ private fun demoRecipeAction(): (() -> Unit)? {
     return recipeUrl?.let { { context.openAboutLink(it, sampleId) } }
 }
 
+/** "Get the code" for a screen that draws its own top bar instead of a [DemoScaffold]. */
+@Composable
+internal fun DemoRecipeButton() {
+    val onGetCode = demoRecipeAction() ?: return
+    IconButton(onClick = onGetCode) {
+        Icon(Icons.Outlined.IntegrationInstructions, stringResource(R.string.demo_get_code))
+    }
+}
+
 /**
  * The app-level actions as a standard overflow menu (#4807): a ⋮ glass button at the end of the
  * identity row, opening a Material menu — Take photo, Record video, Reset, Get the code,
