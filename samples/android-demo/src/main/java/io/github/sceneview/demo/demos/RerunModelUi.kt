@@ -873,19 +873,16 @@ internal fun RerunModelScreen(
                         value = ModelState.Ready(surface, final = false)
                     }
                 }
-                // Close measured gaps with the bounded Poisson reconstruction (#4805): a room's,
-                // and a big object's (objectReconstruction). It falls back to fused depth when no
-                // oriented cloud fits the budget.
-                val reconstruction = when {
-                    scope.hasFloorPlan -> ReconstructionMethod.Poisson
-                    scope == ScanScope.Object -> objectReconstruction(from, captureAims, surfelsVoxelM)
-                    else -> ReconstructionMethod.Fused
-                }
+                // Close measured gaps with the bounded Poisson reconstruction (#4805): everywhere
+                // but on a small object (finishReconstruction). It falls back to fused depth when
+                // no oriented cloud fits the budget.
+                val reconstruction = finishReconstruction(scope, from, captureAims, surfelsVoxelM)
                 runCatching {
                     buildScanModel(from, raw, retry?.glb,
                         reconstruction = reconstruction,
-                        // Room depth is sparse: a 5 cm grid bridges small floor gaps and costs
-                        // less than the fine solve. Small objects and outdoor scans keep fused detail.
+                        // Depth is sparse: a 5 cm grid bridges small gaps and costs less than the
+                        // fine solve, which shows less of every real scan. Small objects keep
+                        // the fused detail.
                         reconstructionVoxelM = 0.05f,
                         progress = report)
                 }
