@@ -1,0 +1,163 @@
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MODEL_CATALOG } from "./generated/model-catalog.js";
+import { formatSearchResults, searchModels } from "./search-models.js";
+
+const recorded = JSON.parse(
+  readFileSync(new URL("./__fixtures__/keyless-models.json", import.meta.url), "utf8")
+);
+const foxUrl = "https://sceneview.dev/models/platforms/Fox.glb";
+const icoRoot =
+  "https://s3.us-east-005.backblazeb2.com/icosa-gallery/poly/0-oQ-btTsl8/model_(GLTFupdated).gltf";
+const icoBin = "https://s3.us-east-005.backblazeb2.com/icosa-gallery/poly/0-oQ-btTsl8/model.bin";
+const polyFile = recorded.polyFiles.gltf["1k"].gltf as {
+  url: string;
+  include: Record<string, { url: string; size: number }>;
+  size: number;
+};
+const json = (body: unknown) => Response.json(body);
+const header = (data: number[], size?: number) =>
+  new Response(Uint8Array.from(data), {
+    status: 206,
+    headers: size === undefined ? {} : { "Content-Range": `bytes 0-${data.length - 1}/${size}` },
+  });
+const recordedGltf = (body: string) =>
+  new Response(body, { headers: { "Content-Type": "model/gltf+json" } });
+
+beforeEach(() => vi.stubEnv("SKETCHFAB_API_KEY", undefined));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe("keyless public catalogs", () => {
+  it("returns a verified hosted model first, with attribution, bytes and a copyable loader", async () => {
+    const fetch = vi.fn(async () => header(recorded.foxHeader));
+    vi.stubGlobal("fetch", fetch);
+    const result = await searchModels({ query: "fox", maxResults: 1 });
+    expect(result).toMatchObject({
+      ok: true,
+      keyless: true,
+      results: [
+        {
+          fileUrl: foxUrl,
+          source: "SceneView",
+          author: expect.stringContaining("PixelMannen"),
+          license: "CC-BY-4.0",
+          sizeBytes: 162852,
+          loader: `rememberModelInstance(modelLoader, "${foxUrl}")`,
+        },
+      ],
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith(
+      foxUrl,
+      expect.objectContaining({ headers: { Range: "bytes=0-19" } })
+    );
+    expect(formatSearchResults(result)).toContain("Direct model URL");
+    expect(formatSearchResults(result)).toContain("162,852 bytes");
+  });
+
+  it("returns a verified file from the web-demo model library", async () => {
+    const url = "https://sceneview.dev/web-demo/models/chess_set.glb";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (requested: string) =>
+        requested === url ? header(recorded.chessHeader) : new Response(null, { status: 404 })
+      )
+    );
+    const result = await searchModels({ query: "chess", maxResults: 1 });
+    expect(result).toMatchObject({
+      ok: true,
+      results: [{ fileUrl: url, author: "Riley Queen", license: "CC0-1.0", sizeBytes: 6959336 }],
+    });
+  });
+
+  it("uses GLTF2 search and verifies Icosa's live root and dependencies, excluding archive URLs", async () => {
+    const fetch = vi.fn(async (url: string) => {
+      if (url.startsWith("https://api.icosa.gallery/")) return json(recorded.icosa);
+      if (url === icoRoot) return recordedGltf(recorded.icosaRootText);
+      if (url === icoBin) return header(recorded.icosaResourceHeader, recorded.icosaResourceSize);
+      return new Response(null, { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetch);
+    const result = await searchModels({ query: "wheel chair", maxResults: 1 });
+    expect(result).toMatchObject({
+      ok: true,
+      results: [
+        { source: "Icosa Gallery", fileUrl: icoRoot, author: "Yuning Ding", license: "CC BY 4.0" },
+      ],
+    });
+    expect(formatSearchResults(result)).toContain(icoBin);
+    expect(formatSearchResults(result)).toContain("resourceResolver");
+    expect(fetch.mock.calls.some(([url]) => url.includes("format=GLTF2"))).toBe(true);
+    expect(fetch.mock.calls.some(([url]) => url.includes("web.archive.org"))).toBe(false);
+  });
+
+  it("uses real Poly Haven resource mappings when the alternative source fails", async () => {
+    vi.stubEnv("SKETCHFAB_API_KEY", " ");
+    const fetch = vi.fn(async (url: string) => {
+      if (url === "https://api.polyhaven.com/assets?t=models") return json(recorded.polyIndex);
+      if (url === "https://api.polyhaven.com/files/gallinera_chair")
+        return json(recorded.polyFiles);
+      if (url === polyFile.url) return recordedGltf(recorded.polyRootText);
+      const response = recorded.polyResourceResponses[url];
+      if (response) return header(response.header, response.size);
+      return new Response(null, { status: 503 });
+    });
+    vi.stubGlobal("fetch", fetch);
+    const result = await searchModels({ query: "gallinera", maxResults: 1 });
+    expect(result).toMatchObject({
+      ok: true,
+      results: [
+        {
+          source: "Poly Haven",
+          fileUrl: polyFile.url,
+          author: "Ulan Cabanilla",
+          license: "CC0",
+          sizeBytes: 2358750,
+        },
+      ],
+    });
+    const text = formatSearchResults(result);
+    for (const [path, file] of Object.entries(polyFile.include)) {
+      expect(text).toContain(JSON.stringify(path));
+      expect(text).toContain(file.url);
+    }
+  });
+
+  it("does not return HTML, failed models or glTF with missing dependencies", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.startsWith("https://api.icosa.gallery/")) return json(recorded.icosa);
+        if (url === icoRoot) return recordedGltf(recorded.icosaRootText);
+        if (url === foxUrl) return new Response("<html>404</html>");
+        return new Response(null, { status: 404 });
+      })
+    );
+    expect(await searchModels({ query: "fox", maxResults: 1 })).toMatchObject({
+      ok: true,
+      results: [],
+    });
+  });
+
+  it("catalog entries are files in the two hosted prefixes with known metadata", () => {
+    const manifest = JSON.parse(
+      readFileSync(new URL("../../assets/manifest.json", import.meta.url), "utf8")
+    );
+    for (const model of MODEL_CATALOG) {
+      const file = model.url
+        .replace("https://sceneview.dev/models/platforms/", "website-static/models/platforms/")
+        .replace("https://sceneview.dev/web-demo/models/", "samples/web-demo/site/models/");
+      expect(
+        manifest.files.some(
+          (entry: { path: string; size: number }) =>
+            entry.path === file && entry.size === model.sizeBytes
+        )
+      ).toBe(true);
+      expect(model.author).toBeTruthy();
+      expect(model.license).toBeTruthy();
+    }
+  });
+});

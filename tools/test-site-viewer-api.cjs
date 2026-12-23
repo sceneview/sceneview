@@ -163,7 +163,7 @@ test('Playground relight controls reference existing KTX1 cubemaps', () => {
   // The home moves its car between four real places; the playground keeps its studio set.
   const expected = {'index.html': ['rooftop','seafront','garden','studio'], 'playground.html': ['neutral','dark-studio','circuit','light-studio']};
   // A studio preset stands the model before the wall color of the SDK studio theme that ships the same KTX.
-  const walls = Object.fromEntries([...sdkSource.matchAll(/horizon: '(#[\da-fA-F]{6})'[^}]*?environment: '([^']+)'/g)].map(m=>[m[2],m[1]]));
+  const walls = Object.fromEntries([...sdkSource.matchAll(/horizon: '(#[\da-fA-F]{6})'[^}]*?environment: _environmentUrl\('(\w+)'\)/g)].map(m=>[`/environments/${m[2]}_ibl.ktx`,m[1]]));
   assert.equal(Object.keys(walls).length, 2);
   for (const file of ['playground.html']) {
     const presets = [...read(file).matchAll(/<button([^>]*data-ibl[^>]*)>([^<]*)</g)].map(m=>({...attrs(m[1]), label:m[2]}));
@@ -546,10 +546,10 @@ test('single gallery selector and shared model URLs update selection, code and a
   f.choice.value='phoenix';await f.choice.emit('change');await new Promise(setImmediate);
   assert.equal(f.choice.value,'phoenix');assert.match(f.credit.textContent,/NORBERTO-3D/);
   assert.match(f.sceneCode.textContent, /phoenix_bird.glb/);
-  assert.match(f.sceneCode.textContent, /viewer.setCameraOrbit/);
-  assert.match(f.sceneCode.textContent, /sceneview.createViewer/);
-  assert.match(f.sceneCode.textContent, /viewer\.dispose\(\)/);
-  assert.doesNotMatch(f.sceneCode.textContent, /\d+\.\d{4,}|SceneView\.create|viewer.setOrbitLimits/);
+  // The code shown is the code the page runs, and its numbers are readable.
+  assert.match(f.sceneCode.textContent, /await SceneView\.create\("canvas", \{ autoRotate: (?:true|false) \}\)/);
+  assert.match(f.sceneCode.textContent, /viewer\.setCameraOrbit\(\{ angle: [-\d.]+, height: [-\d.]+, radius: [\d.]+, target: \[[-\d., ]+\] \}\)/);
+  assert.doesNotMatch(f.sceneCode.textContent, /\d+\.\d{4,}|createViewer|viewer.setOrbitLimits/);
   await f.win.__spatial.load('https://sceneview.dev/web-demo/models/vespa_et3.glb');
   assert.equal(f.choice.value,'vespa');assert.match(f.credit.textContent,/Nadia Ribitis/);
   await f.win.__spatial.load('/models/printed-icosahedron.3mf');
@@ -575,35 +575,23 @@ test('search filters one selector while preserving the visible scene and custom 
   assert.ok(f.choice.options.some(option=>option.value==='custom'));
 });
 
-test('copyable Web examples use the actual package exports, with numeric orbit arguments', async () => {
-  const {execFileSync} = require('node:child_process');
-  const declaration = execFileSync('git', ['show', 'HEAD:sceneview-web/sceneview-web.d.ts'], {encoding:'utf8'});
-  const entry = execFileSync('git', ['show', 'HEAD:sceneview-web/src/jsMain/kotlin/io/github/sceneview/web/Main.kt'], {encoding:'utf8'});
-  const exported = new Set([...entry.matchAll(/api\["(\w+)"\]/g)].map(m=>m[1]));
-  // Only the SceneViewer interface: NodeHandle's destroy() is not a viewer method.
-  const viewerDeclaration = declaration.match(/^export interface SceneViewer \{([\s\S]*?)^\}/m)[1];
-  const methods = new Set([...viewerDeclaration.matchAll(/^  (\w+)\(/gm)].map(m=>m[1]));
-  assert.ok(methods.has('dispose') && !methods.has('destroy'));
+test('copyable Web examples run on the viewer their script tags load', async () => {
   const f = await fixture();
   const snippets = [f.sceneCode.textContent, plain(read('playground.html').match(/<code id="playground-code">([\s\S]*?)<\/code>/)[1])];
-  const web = read('web.html');
-  for (const [,html] of web.matchAll(/<code\b[^>]*>([\s\S]*?)<\/code>/g)) snippets.push(plain(html));
+  for (const [,html] of read('web.html').matchAll(/<code\b[^>]*>([\s\S]*?)<\/code>/g)) snippets.push(plain(html));
   snippets.push(plain(read('index.html').match(/<code id="home-web-code">([\s\S]*?)<\/code>/)[1]));
   for (const code of snippets) {
     assert.doesNotMatch(code, /src="…|"…\//, 'copyable code must not contain elided paths');
-    assert.doesNotMatch(code, /\bSceneView\.(?:modelViewer|create)\(|viewer\.(?:destroy|setOrbitLimits)\(/);
-    for (const [,name] of code.matchAll(/\bsceneview\.(\w+)\(/g)) assert.ok(exported.has(name), name);
-    for (const [,name] of code.matchAll(/\bviewer\.(\w+)\(/g)) assert.ok(methods.has(name), name);
+    // `sceneview` is the global of the npm bundle, which these pages do not load.
+    assert.doesNotMatch(code, /\bsceneview\.\w+\(|npm\/sceneview-web@/);
+    checkCalls(code, 'copyable Web example');
   }
   const calls = [];
-  const viewer = Object.fromEntries([...methods].map(name=>[name,(...args)=>{calls.push([name,...args]);}]));
-  await runInNewContext(`(async()=>{${f.sceneCode.textContent}})()`, {
-    sceneview:{createViewer:async()=>viewer},window:{addEventListener(){}},
-  });
-  const orbit=calls.find(c=>c[0]==='setCameraOrbit');
-  assert.equal(orbit.length, 4);
-  assert.ok(orbit.slice(1).every(Number.isFinite));
-  assert.doesNotMatch(f.sceneCode.textContent,/\d+\.\d{4,}/);
+  const viewer = {loadModel: async url => { calls.push(['loadModel', url]); }, setCameraOrbit: orbit => { calls.push(['setCameraOrbit', orbit]); }};
+  await runInNewContext(`(async()=>{${f.sceneCode.textContent}})()`, {SceneView: {create: async () => viewer}});
+  assert.deepEqual(calls.map(([name]) => name), ['loadModel', 'setCameraOrbit']);
+  const orbit = calls[1][1];
+  assert.ok([orbit.angle, orbit.height, orbit.radius, ...orbit.target].every(Number.isFinite));
 });
 
 test('a plain wheel turn scrolls the page; Ctrl or Cmd with it zooms the scene, as the hint says', async () => {

@@ -73,9 +73,6 @@ type SdkCallToolResult = {
 
 /** Keep the shared registry intact for stdio clients in the same process. */
 function remoteToolDefinition(tool: ToolDefinition): ToolDefinition {
-  if (tool.name === "view_3d_model" && isLocalOnlyTool("search_models")) {
-    return { ...tool, description: tool.description.replace("`search_models`", "a model search") };
-  }
   if (tool.name !== "generate_3d_model" || remoteAllowsKeyedGeneration()) return tool;
 
   // Reuse the local part and scale schemas without advertising provider or disk inputs.

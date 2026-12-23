@@ -1,93 +1,78 @@
 # SceneView for Web cheat sheet
 
-Everything the `sceneview-web` package exposes. Its TypeScript declarations,
-[`sceneview-web.d.ts`](https://github.com/sceneview/sceneview/blob/main/sceneview-web/sceneview-web.d.ts),
-are the reference. Nothing else exists: no AR, no VR, no Kotlin artifact.
+The viewer behind `sceneview.js` (global `SceneView`), `sceneview-web/viewer` and the `ref` of
+`sceneview-web/react`. Its
+[declarations](https://github.com/sceneview/sceneview/blob/main/sceneview-web/npm/viewer/index.d.mts)
+are the reference, and the "SceneView Web" section of
+[`llms.txt`](https://github.com/sceneview/sceneview/blob/main/llms.txt) explains it. The main
+entry of the npm package is another API: splats, 3MF and picking (`references/splats-and-picking.md`).
 
-## Setup
-
-```html
-<canvas id="viewer" style="width:100%;height:100vh;display:block"></canvas>
-<script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.82.1/sceneview-web.js"></script>
-```
-
-Filament comes first. With a bundler, `npm install sceneview-web` is enough:
-`import { modelViewer } from "sceneview-web"`.
-
-## Create a viewer
-
-Each returns a `Promise` of a viewer, already rendering. It rejects when Filament
-cannot start, or when the initial model fails to load.
+## Create
 
 ```js
-sceneview.modelViewer(canvasId, modelUrl)
-sceneview.modelViewerAutoRotate(canvasId, modelUrl, autoRotate)
-sceneview.createViewer(canvasId)                           // auto-rotation and controls on
-sceneview.createViewerAutoRotate(canvasId, autoRotate)
-sceneview.createViewerFull(canvasId, autoRotate, cameraControls,
-                           cameraX, cameraY, cameraZ,      // default 0, 1.5, 5
-                           fov, lightIntensity)            // default 45 degrees, 15,000 lux
-sceneview.version                                          // version string
-sceneview.isThreeMf(bytes)                                 // boolean
-sceneview.threeMfToGlb(bytes)                              // Uint8Array
+SceneView.modelViewer(canvas, modelUrl, options)  // Promise of a viewer showing the model
+SceneView.create(canvas, options)                 // Promise of an empty viewer
 ```
 
-With controls on, the camera orbits its target: of the position given to
-`createViewerFull`, only the distance `cameraZ` counts.
+`canvas` is the element or its id. Options, all optional:
 
-## Viewer
+| Option | Default |
+| --- | --- |
+| `studio` | none; `'light'`, `'dark'` or `{ theme, reflection, shadow }` |
+| `autoRotate` | `true` |
+| `transparent` | `false`; `true` shows the page behind the model |
+| `backgroundColor` | `[r, g, b, a]` in sRGB, `#333C57` |
+| `renderMode` | `'continuous'`; `'onDemand'` draws only while something moves |
+| `fov` | `45` degrees |
+| `iblUrl`, `iblIntensity` | a neutral KTX1 environment, `40000` |
+| `lightIntensity` | `110000` |
+
+## Models
 
 ```js
-viewer.loadModel(url)                        // Promise<string>; glTF, GLB or 3MF, centered and framed
-viewer.setEnvironment(iblUrl)                // KTX1
-viewer.setEnvironmentWithSkybox(iblUrl, skyboxUrl)
-viewer.setCameraOrbit(theta, phi, distance)  // radians, radians, meters
-viewer.setCameraTarget(x, y, z)
+viewer.loadModel(url)                 // Promise; replaces the model, centered and framed
+viewer.addModel(url, { position, rotation, scale, animation }) // Promise of a handle
+viewer.getModels()
+viewer.whenReady()                    // Promise: textures and lighting are in
+viewer.clearScene()
+```
+
+A handle has `setTransform({ position, rotation, scale })` (meters, degrees),
+`playAnimation(which, { loop })`, `stopAnimation()`, `animationNames`, `boundingBox` and
+`remove()`.
+
+## Materials and animations of the `loadModel` model
+
+```js
+viewer.getMaterialNames()
+viewer.setMaterial(nameOrRegExp, { baseColor: '#C2410C', roughness: 0.4, metallic: 0 })
+viewer.setMaterial('Lamp', { emissive: '#FFFFFF', emissiveStrength: 4 })
+viewer.getAnimationNames()
+viewer.playAnimation(nameOrIndex, loop)
+viewer.pauseAnimation()
+viewer.resumeAnimation()
+viewer.stopAnimation()
+```
+
+## Camera, light and background
+
+```js
+viewer.setCameraOrbit({ angle, height, radius, target, fov }) // every field is optional
+viewer.getCameraOrbit()
+viewer.frameModel({ fill: 0.8 })      // the model covers at most 80% of the view
+viewer.setOrbitLimits({ minRadius, maxRadius, minHeight, maxHeight })
 viewer.setAutoRotate(enabled)
-viewer.setAutoRotateSpeed(radiansPerSecond)  // default 30 degrees per second
-viewer.setZoomLimits(min, max)               // meters
-viewer.setAutoCenterContent(enabled)         // default true
-viewer.fitToModels(margin)                   // 1 by default; below 1 is tighter
-viewer.setBackgroundColor(r, g, b, a)        // 0-1, shown as given; a below 1 shows the page
-viewer.startRendering()
-viewer.requestRender()
-viewer.stopRendering()
-viewer.resize(width, height)                 // pixels; a CSS resize is followed by itself
-viewer.dispose()
+viewer.setStudio('light')             // 'dark', options, or false
+viewer.setBackgroundColor(r, g, b, a) // sRGB, 0 to 1
+viewer.loadEnvironment(url, intensity) // KTX1
+viewer.addLight({ type: 'point', position: [1, 2, 1], intensity: 50000, color: [1, 1, 1] })
 ```
 
-The orbit, zoom and auto-rotation setters do nothing on a viewer created with
-`cameraControls` false.
-
-## Nodes
+## Rendering
 
 ```js
-viewer.addNode()                      // an empty group
-viewer.addModelNode(url)              // Promise of a handle
-viewer.addSplatNode(url)              // Promise of a handle; .ply or .spz
-viewer.addCubeNode(size)
-viewer.addSphereNode(radius)
-viewer.addLightNode("directional")    // or "point", "spot"; 10,000, no setter
-viewer.removeNode(handle)
-viewer.hitTest(x, y)                  // handles under a canvas pixel, nearest first
+viewer.setRenderMode('onDemand')
+viewer.requestRender()
+viewer.setPixelRatio(2)               // a cap; the viewer follows the screen up to it
+viewer.dispose()                      // releases the WebGL context too
 ```
-
-```ts
-interface NodeHandle {
-  setPosition(x: number, y: number, z: number): void;   // in the parent's space
-  setRotation(x: number, y: number, z: number): void;   // degrees
-  setScale(x: number, y: number, z: number): void;
-  setScaleUniform(s: number): void;
-  centerOrigin(x: number, y: number, z: number): void;  // 0 is the center, ±1 a face
-  setVisible(visible: boolean): void;
-  readonly visible: boolean;
-  addChild(child: NodeHandle): void;
-  removeChild(child: NodeHandle): void;
-  getWorldPosition(): [number, number, number];
-  destroy(): void;
-}
-```
-
-Axes are Android's: +x right, +y up, -z forward. Models are pickable once loaded,
-cubes, spheres and splats at once, groups and lights never.

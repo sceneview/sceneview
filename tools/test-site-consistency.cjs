@@ -200,10 +200,9 @@ test('pages agree on platform maturity, product names and what each link leads t
   for (const file of ['website-static/go/ios/index.html', 'website-static/showcase.html', 'website-static/open/index.html', 'website-static/embed/index.html', 'website-static/preview/index.html']) {
     assert.doesNotMatch(read(file), /Android is Stable; web and desktop|Android TV, Web and Desktop|every maintained platform|for every platform|content="SceneView for iOS"|app on Android or iOS/, file);
   }
-  // Hero Web tab: the published npm bundle after Filament.js, and the visible line is what Copy copies.
+  // Hero Web tab: the viewer the site itself runs, after its Filament.js, and the visible line is what Copy copies.
   const webTab = home.match(/id="hp-web"[\s\S]*?<\/div>/)[0];
-  assert.doesNotMatch(webTab, /cdn\.jsdelivr\.net\/gh\//);
-  assert.match(webTab, /<code[^>]*>[^<]*filament@(?:\{\{FILAMENT_WEB_VERSION\}\}|\d+\.\d+\.\d+)\/filament\.js[^<]*sceneview-web@(?:\{\{SCENEVIEW_VERSION\}\}|\d+\.\d+\.\d+)\/sceneview-web\.js/);
+  assert.match(webTab, /<code[^>]*>[^<]*sceneview@v(?:\{\{SCENEVIEW_VERSION\}\}|\d+\.\d+\.\d+)\/website-static\/js\/filament\/filament\.js[^<]*sceneview@v(?:\{\{SCENEVIEW_VERSION\}\}|\d+\.\d+\.\d+)\/website-static\/js\/sceneview\.js/);
   // Names a reader finds in the app, on Google Play and in the setup guide.
   assert.doesNotMatch(read('website-static/view.html'), /3D AR Model Viewer/);
   const privacy = read('website-static/privacy.html');

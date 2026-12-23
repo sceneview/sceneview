@@ -83,9 +83,9 @@ describe("SAMPLE_IDS", () => {
     expect(IOS_IDS).toHaveLength(8);
   });
 
-  it("has 46 total samples (36 Android [16 CI recipes + 20 hand-written] + 8 iOS + 2 Web)", () => {
+  it("has 48 total samples (36 Android [16 CI recipes + 20 hand-written] + 8 iOS + 4 Web)", () => {
     expect(RECIPE_SAMPLE_IDS).toHaveLength(GENERATED_RECIPES.length);
-    expect(SAMPLE_IDS).toHaveLength(46);
+    expect(SAMPLE_IDS).toHaveLength(48);
   });
 
   it("SAMPLE_IDS matches keys of SAMPLES", () => {
@@ -321,7 +321,7 @@ describe("tag filtering (simulating list_samples tool)", () => {
 
   it("tag '3d' returns only 3D samples", () => {
     const results = filterByTag("3d");
-    expect(results.length).toBe(35); // 27 Android + 6 iOS + 2 Web
+    expect(results.length).toBe(37); // 27 Android + 6 iOS + 4 Web
     results.forEach((s) => {
       expect(s.tags).toContain("3d");
     });

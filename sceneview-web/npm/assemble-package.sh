@@ -62,6 +62,8 @@ cp "$MODULE_DIR/npm/filament-wasm-url.mjs" "$OUT_DIR/"
   echo
   echo '})(requireFilament);'
 } > "$OUT_DIR/sceneview-web-browser.js"
+# `sceneview-web/viewer` and `sceneview-web/react`: the viewer of sceneview.dev.
+node "$MODULE_DIR/npm/viewer/assemble-viewer.mjs" "$OUT_DIR"
 # Hand-written TypeScript declarations — Kotlin/JS 2.x doesn't emit a `.d.ts`
 # from `@JsExport` by default and the API surface is small enough that a
 # hand-maintained file is cheaper than wiring dtsGenerator. See #946.
@@ -88,10 +90,23 @@ VERSION="$VERSION" FILAMENT_VERSION="$FILAMENT_VERSION" OUT_DIR="$OUT_DIR" node 
       // esbuild moves the surrounding code into its dependency cache.
       "#filament.wasm": {
         webpack: "./filament-wasm-url.mjs",
+        // Turbopack takes `.wasm?url` for a WebAssembly module and fails the build.
+        "next-js": "./filament-wasm-url.mjs",
         default: "filament/filament.wasm?url",
       },
     },
     types: "sceneview-web.d.ts",
+    exports: {
+      ".": { types: "./sceneview-web.d.ts", default: "./index.js" },
+      "./viewer": { types: "./viewer/index.d.mts", default: "./viewer/index.mjs" },
+      "./react": { types: "./viewer/react.d.mts", default: "./viewer/react.mjs" },
+      // Deep imports worked before this map existed.
+      "./*": "./*",
+    },
+    // The same two entries for TypeScript projects that do not read `exports`.
+    typesVersions: { "*": { viewer: ["viewer/index.d.mts"], react: ["viewer/react.d.mts"] } },
+    peerDependencies: { react: ">=18" },
+    peerDependenciesMeta: { react: { optional: true } },
     // A bare CDN URL (`…/npm/sceneview-web@x`) serves the <script> bundle.
     jsdelivr: "sceneview-web.js",
     unpkg: "sceneview-web.js",

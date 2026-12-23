@@ -142,6 +142,13 @@ Paste [SceneView project instructions](https://github.com/sceneview/sceneview/bl
 
 For tool access (API lookup, samples, `validate_code`), connect `npx -y sceneview-mcp` in your client.
 
+## First Android project with MCP
+
+1. Call `get_setup` with `type: "3d"` for a 3D viewer or `type: "ar"` for 3D plus optional AR. The response includes the complete Gradle project and a URL-backed launcher.
+2. Call `search_models` for other assets. Public SceneView, Icosa Gallery and Poly Haven results include reachable file URLs, author, license, size when known and Kotlin loader code. No API key is needed.
+3. Call `get_sample` for a screen, such as `model-viewer`, `animated-model` (single-clip pause and resume) or `ar-model-viewer` (automatic placement). Read `get_api_surface` for exact signatures.
+4. Call `validate_code` before building. It checks SDK usage; compile the app with Gradle and run it on the target device.
+
 ## Reference and prompts
 
 If your assistant lacks MCP support, give it one of these links with your prompt.

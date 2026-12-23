@@ -16,6 +16,8 @@ Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` 
 
 ## Android (Kotlin + Jetpack Compose)
 
+Sheen Chair by Wayfair, LLC (Eric Chadwick), CC0 1.0, is loaded from the SceneView model library.
+
 ```kotlin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -43,7 +45,7 @@ fun ProductPage() {
     if (showAr) {
         val engine = rememberEngine()
         val modelLoader = rememberModelLoader(engine)
-        val model = rememberModelInstance(modelLoader, "models/chair.glb")
+        val model = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
         val state = rememberAutoPlacementState()
         Box(Modifier.fillMaxSize()) {
             AutoPlacementScene(model != null, Modifier.fillMaxSize(), state, engine = engine, modelLoader = modelLoader) { placement ->
@@ -61,7 +63,7 @@ fun ProductPage() {
     Box(Modifier.fillMaxSize()) {
         CinematicHero(listState = listState, height = heroHeight, profile = CinematicCameraProfile.HeroProduct) {
             // Inside the hero, `modelLoader` is the scene's own (SceneScope), bound to its engine.
-            rememberModelInstance(modelLoader, "models/chair.glb")?.let { instance ->
+            rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let { instance ->
                 ModelNode(modelInstance = instance, scaleToUnits = 1f, autoAnimate = false)
             }
         }

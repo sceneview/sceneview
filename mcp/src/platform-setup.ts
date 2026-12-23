@@ -5,7 +5,9 @@
  * Consolidates Android, iOS, Web, Flutter, React Native, Desktop, and TV.
  */
 
+import { androidStarterProject } from "./android-starter.js";
 import { ANDROID_TOOLCHAIN } from "./android-toolchain.js";
+import { SURFACE_HINT } from "./api-surface.js";
 import {
   IOS_NODE_TYPE_COUNT,
   LATEST_FLUTTER_PUB_RELEASE,
@@ -38,14 +40,9 @@ interface PlatformSetup {
 
 const ANDROID_3D = `## SceneView Android — 3D Setup
 
-### 1. Gradle Dependencies
+${SURFACE_HINT}
 
-\`\`\`kotlin
-// build.gradle.kts (app module)
-dependencies {
-    implementation("io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}")
-}
-\`\`\`
+${androidStarterProject(false)}
 
 ### 2. Toolchain
 
@@ -66,7 +63,7 @@ fun My3DScreen() {
         modelLoader = modelLoader
     ) {
         // null while the file loads, or if it is missing
-        rememberModelInstance(modelLoader, "models/chair.glb")?.let { instance ->
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let { instance ->
             ModelNode(
                 modelInstance = instance,
                 scaleToUnits = 1.0f
@@ -92,20 +89,18 @@ app/src/main/assets/
 
 const ANDROID_AR = `## SceneView Android — AR Setup
 
-### 1. Gradle Dependencies
+${SURFACE_HINT}
 
-\`\`\`kotlin
-// build.gradle.kts (app module)
-dependencies {
-    implementation("${SAMPLES["ar-model-viewer"].dependency}")
-    // arsceneview includes sceneview transitively
-}
-\`\`\`
+${androidStarterProject(true)}
+
+### Toolchain
+
+${ANDROID_TOOLCHAIN}
 
 ### 2. AndroidManifest.xml
 
 The \`arsceneview\` manifest already declares \`android.permission.CAMERA\` and sets
-\`com.google.ar.core\` to \`optional\`. For an AR Optional app, add these under \`<manifest>\`:
+\`com.google.ar.core\` to \`optional\`. The complete project above is AR Optional. For an existing AR Optional app, add these under \`<manifest>\`:
 
 \`\`\`xml
 <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -122,18 +117,28 @@ the metadata inside \`<application>\`:
 
 ### 3. Camera Permission at Runtime
 
+For an AR Optional app, check availability before opening the AR screen. In a composable, use
+\`awaitAvailability\` (\`import io.github.sceneview.ar.arcore.awaitAvailability\`) with
+\`ArCoreApk.getInstance().awaitAvailability(context).isSupported\` in a LaunchedEffect. Keep the 3D screen available on unsupported devices.
 SceneView's default handler requests camera access and checks ARCore installation in a
 \`ComponentActivity\`. Without one, handle both before showing the scene.
 
 ### 4. Place a Model Automatically
 
 \`arsceneview\` provides \`AutoPlacementScene\` and \`AutoPlacementModel\`. They place a loaded
-GLB at its authored size by default (assets over 10 m on their longest side initially fit into 1 m).
+GLB at its authored size by default (\`scaleToUnits = null\`); assets over 10 m on their longest side initially fit into 1 m.
 With no usable surface after 600 ms of tracked search, the horizontal flow tries an estimated floor
 (\`state.estimatedFallbackMillis = null\` waits for a detected surface). \`state.recenter()\` returns
 true when it queues a move in front of the camera. Read \`result.planeOrNull\` on the placement
 result (\`placement.planeOrNull\` below). Even a settled placement can lack a plane.
 Enable \`state.showsContactShadow = true\` for a soft shadow under floor or tabletop models.
+Use \`state.allowsOffPolygonFloorDrag = true\` to extend dragging on known floors.
+Use \`surface = PlacementSurface.WALL\` for walls. \`ARHapticFeedback(state)\` signals
+\`ARHapticEvent.InvalidMove\` when recentering fails.
+The internal ModelNode uses the default \`autoAnimate = true\`: every embedded clip starts
+when the model node is created. For one selected clip or playback controls, use a custom
+ARSceneView with AnchorNode and ModelNode(autoAnimate = false, animationName = "Walk").
+See \`get_sample("ar-model-viewer")\` for this placement screen.
 
 \`\`\`kotlin
 ${SAMPLES["ar-model-viewer"].code}
@@ -159,7 +164,20 @@ once, start a new session: \`key(depthMode) { ARSceneView(depthMode = depthMode)
 | \`lightEstimationMode\` | \`DISABLED\`, \`AMBIENT_INTENSITY\`, \`ENVIRONMENTAL_HDR\` | \`ENVIRONMENTAL_HDR\` |
 | \`planeFindingMode\` | \`DISABLED\`, \`HORIZONTAL\`, \`VERTICAL\`, \`HORIZONTAL_AND_VERTICAL\` | \`HORIZONTAL_AND_VERTICAL\` |
 | \`instantPlacementMode\` | \`DISABLED\`, \`LOCAL_Y_UP\` | \`DISABLED\` |
-| \`cloudAnchorMode\` | \`DISABLED\`, \`ENABLED\` | \`DISABLED\` |`;
+| \`cloudAnchorMode\` | \`DISABLED\`, \`ENABLED\` | \`DISABLED\` |
+
+Use AutoPlacementScene's sessionConfiguration and onSessionUpdated for ARCore access;
+sceneContent declares nodes independent of placement. For a custom cursor use HitResultNode
+with the pixel coordinates of the desired screen point. For image tracking, register your
+reference image via Config.addAugmentedImage and use the ar-augmented-image sample.
+See get_node_reference and get_api_surface for their signatures.
+
+### Optional cloud features
+
+Local placement and image tracking need no ARCore API key or location permission.
+Geospatial and Streetscape need fine location permission before session configuration.
+Cloud Anchors and Geospatial need ARCore backend authorization. Configure these only
+when using them: https://developers.google.com/ar/develop/authorization?platform=android.`;
 
 export const APPLE_GLTF_ROW =
   '| glTF/GLB | SceneViewSwift 4.65.0+ imports glTF 2.0 with `try await ModelNode.load("models/fox.glb")`. If a file requires Draco or meshopt, re-export it with uncompressed geometry. |';

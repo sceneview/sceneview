@@ -1,81 +1,115 @@
 # SceneView Web
 
-3D rendering for browsers using **Filament.js** (WebGL2/WASM) — the same rendering engine as SceneView Android.
-
-## Install
+A 3D model viewer for web pages, drawn by **Filament.js** (WebGL2 and WebAssembly), the rendering
+engine of SceneView Android.
 
 ```bash
 npm install sceneview-web
 ```
 
-## Quick Start
+## React
+
+```tsx
+import { ModelViewer } from "sceneview-web/react";
+
+export function Product() {
+  return (
+    <ModelViewer
+      src="https://sceneview.dev/models/platforms/SheenChair.glb"
+      alt="Velvet armchair"
+      studio="light"
+      style={{ height: 480 }}
+      loading="Loading…"
+      error="This model cannot be shown."
+    />
+  );
+}
+```
+
+The element needs a height. A new `src` replaces the model; the viewer and its WebGL context are
+released on unmount. React 18 or later; in Next.js it works from client and server components.
+
+| Prop | |
+|---|---|
+| `src`, `alt` | The glTF or GLB, and what it shows for screen readers |
+| `studio` | `"light"`, `"dark"` or options: a photo-studio backdrop with a contact shadow |
+| `background`, `transparent` | `"#RRGGBB"`, or let the page show behind the model |
+| `autoRotate` | `true` by default |
+| `loading`, `error` | What to show over the viewer meanwhile; `error` also takes `(error) => node` |
+| `onLoad(viewer)`, `onError(error)` | `onLoad` runs once the model is on screen, textures included |
+| `renderMode="onDemand"` | Draw only while something moves |
+| `ref` | The viewer below, `null` until it exists |
+
+## Any framework
+
+```js
+import { modelViewer } from "sceneview-web/viewer";
+
+const viewer = await modelViewer(document.querySelector("canvas"), "/models/chair.glb", { studio: "light" });
+
+viewer.getMaterialNames();                                // the names in the file
+viewer.setMaterial("wood Brown", { baseColor: "#E8D9B5" }); // recolor one part
+viewer.playAnimation("Walk");                             // by name or index
+await viewer.loadModel("/models/table.glb");              // replaces the chair
+await viewer.addModel("/models/lamp.glb", { position: [1, 0, 0] }); // next to it
+viewer.dispose();                                         // when the canvas leaves the page
+```
+
+Pass the canvas or its id; it needs a CSS size. The viewer follows that size and the screen's
+pixel ratio. Everything is typed: see
+[`viewer/index.d.mts`](https://github.com/sceneview/sceneview/blob/main/sceneview-web/npm/viewer/index.d.mts).
+
+### Bundlers
+
+Vite, webpack 5 and Next.js emit `filament.wasm` (4.8 MB, about 2 MB compressed) as a file of your
+build. Another bundler may not: copy `node_modules/sceneview-web/viewer/filament.wasm` to your
+public files and call `setWasmUrl("/filament.wasm")` before the first viewer. Serve `.wasm` as
+`application/wasm`.
+
+The default lighting is fetched from sceneview.dev. To serve it yourself, copy
+[the environments](https://github.com/sceneview/sceneview/tree/main/website-static/environments)
+and set `globalThis.SCENEVIEW_ASSET_BASE = "/3d/"`, the folder that holds `environments/`, before
+`sceneview-web/viewer` is imported; or pass `iblUrl`.
+
+### No bundler
+
+The [web quickstart](https://sceneview.dev/docs/quickstart-web/) has a page with two script tags.
+
+### AR
+
+This package has no AR and no VR. For "view in your space" from a page, use
+[`<model-viewer>`](https://modelviewer.dev/) with `ar ar-modes="webxr quick-look"`.
+
+## The main entry: splats, 3MF, picking
+
+`import … from "sceneview-web"` is another viewer, with its own API and its own Filament.js. Use it
+for what `sceneview-web/viewer` does not have: Gaussian splats, 3MF files and picking.
+
+```js
+import { createViewer } from "sceneview-web";
+
+const viewer = await createViewer("scene-canvas"); // the id of a <canvas> in the page
+const scan = await viewer.addSplatNode("/scans/garden.spz");
+viewer.fitToModels();
+```
+
+- `loadModel(url)` **adds** a model; the ones loaded before stay.
+- Nothing sets a color, a material or an animation: the first animation of the file plays.
+- It draws at one canvas pixel per CSS pixel. `dispose()` does not release the WebGL context, and
+  browsers keep about 16 of them: prefer `sceneview-web/viewer` for a page that opens and closes viewers.
+
+From a CDN, load Filament.js first, at the version the bundle was built against:
 
 ```html
 <canvas id="scene-canvas" style="width:100%;height:100vh"></canvas>
+<script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.82.1/sceneview-web.js"></script>
+<script>
+  sceneview.modelViewer("scene-canvas", "https://sceneview.dev/models/platforms/ToyCar.glb").catch(console.error);
+</script>
 ```
 
-```js
-import { modelViewer } from "sceneview-web";
-
-const viewer = await modelViewer("scene-canvas", "https://sceneview.dev/models/platforms/moto_helmet_v2.glb");
-```
-
-No bundler? Load the two scripts of the [CDN example](#from-a-cdn).
-
-> **Version note:** `sceneview-web` 4.79.0 and earlier do not load under Vite or webpack (fixed by #5543). Use a later version, or the [CDN example](#from-a-cdn).
-
-## JavaScript API
-
-### From a CDN
-
-Filament.js is not inside the bundle: load it first, at the version the bundle was built
-against (`1.52.3`). `filament.js` fetches `filament.wasm` from its own folder, so the CDN
-URL below is all it needs. The bundle then registers the global `sceneview` object on
-`window`. A complete page:
-
-```html
-<!DOCTYPE html>
-<html>
-  <body>
-    <canvas id="scene-canvas" style="width:100%;height:100vh"></canvas>
-    <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.82.1/sceneview-web.js"></script>
-    <script>
-      sceneview
-        .modelViewer("scene-canvas", "https://sceneview.dev/models/platforms/moto_helmet_v2.glb")
-        .then((viewer) => {
-          viewer.setBackgroundColor(0.05, 0.05, 0.08, 1);
-        });
-    </script>
-  </body>
-</html>
-```
-
-Without the Filament script, the first `createViewer` / `modelViewer` call fails on a
-missing `Filament` global.
-
-### From npm, with a bundler
-
-```js
-import { modelViewer } from "sceneview-web";
-
-const viewer = await modelViewer("scene-canvas", "model.glb");
-```
-
-Vite and webpack 5 emit the matching `filament.wasm` from the installed
-`filament` dependency as a build asset. Deploy the build output and serve
-`.wasm` files as `application/wasm`. For an app served under `/shop/`, set
-Vite's `base` to `"/shop/"`. A direct visit to `/shop/products/item` then
-loads the same WASM asset as a visit to `/shop/`.
-
-The npm viewer initializes its own pinned Filament runtime, including when a
-webpack app uses `externals: { filament: "Filament" }` for its other imports.
-To have SceneView use a CDN-provided runtime, load the two scripts in the
-[CDN example](#from-a-cdn). The npm import also registers its API on
-`globalThis.sceneview`.
-
-> TypeScript declarations ship with the package (`sceneview-web.d.ts`): the named imports
-> and the `sceneview` global are both typed.
+The npm import registers the same functions on `globalThis.sceneview`.
 
 ### Factory functions (`sceneview.*`)
 
@@ -100,7 +134,7 @@ to release it. Initialization errors have no viewer.
 
 | Method | Description |
 |---|---|
-| `viewer.loadModel(url)` | Load a glTF/GLB model — resolves when decoded |
+| `viewer.loadModel(url)` | Add a glTF, GLB or 3MF model, centered and framed; resolves when decoded |
 | `viewer.setEnvironment(iblUrl)` | Apply IBL environment lighting (KTX1) |
 | `viewer.setEnvironmentWithSkybox(iblUrl, skyboxUrl)` | Apply environment lighting AND skybox |
 | `viewer.setCameraOrbit(theta, phi, distance)` | Set camera orbit in spherical coordinates |
@@ -132,21 +166,9 @@ viewer.setBackgroundColor(0, 0, 0, 0);                           // transparent:
 With `a < 1` the canvas is see-through and whatever sits behind it (page color, gradient,
 image) shows around the model. A skybox (`setEnvironmentWithSkybox`) covers the background.
 
-## Features
+## Browsers
 
-- Same Filament PBR renderer as Android (compiled to WASM)
-- glTF 2.0 / GLB model loading
-- IBL environment lighting + skybox (KTX)
-- Camera configuration (FOV, position, orbit, zoom limits)
-- Auto-rotation with configurable speed
-- JavaScript API with TypeScript declarations
-- WebXR AR / VR: Kotlin/JS sources in this repository (`io.github.sceneview.web.xr`), not exposed by the npm package
-
-## Requirements
-
-- WebGL2 browser (~95% coverage)
-- AR / VR: a WebXR browser that supports `immersive-ar` / `immersive-vr` (e.g. Chrome on
-  Android, Quest Browser); the plain-JS `sceneview` global has no AR entry point
+WebGL2 and WebAssembly: Chrome and Edge 79+, Firefox 78+, Safari 15.2+.
 
 ## Part of SceneView
 

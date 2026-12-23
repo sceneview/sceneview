@@ -1,21 +1,5 @@
-/**
- * search_models — Sketchfab BYOK search tool.
- *
- * Finding real, free-to-use 3D models is the single biggest pain point when
- * an AI assistant tries to write SceneView code: generated snippets constantly
- * reference `"models/robot.glb"` that doesn't exist. This tool closes the gap
- * by querying Sketchfab's public search API and returning a small list of
- * results the assistant can paste into `ModelNode.load(...)`, embed as a live
- * preview, or show as a thumbnail.
- *
- * The tool is BYOK — users bring their own `SKETCHFAB_API_KEY` (free account,
- * takes ~30 seconds at sketchfab.com/register). We never ship or proxy a key,
- * so there's no cost to us and no rate-limit sharing across users.
- *
- * All network errors, missing keys, and Sketchfab API errors are translated
- * to a structured `SearchError` so the MCP handler can render a clear message
- * without crashing the server.
- */
+/** Search verified public model catalogs, or Sketchfab when a key is configured. */
+import { searchKeyless } from "./keyless-models.js";
 
 // ─── Configuration ──────────────────────────────────────────────────────────
 
@@ -51,6 +35,10 @@ export interface ModelResult {
   downloadable: boolean;
   triangleCount: number;
   embedUrl: string;
+  source?: string;
+  fileUrl?: string;
+  sizeBytes?: number;
+  loader?: string;
 }
 
 export interface SearchModelsSuccess {
@@ -58,10 +46,11 @@ export interface SearchModelsSuccess {
   results: ModelResult[];
   query: string;
   totalReturned: number;
+  keyless?: boolean;
 }
 
 export type SearchErrorCode =
-  "missing_key" | "unauthorized" | "rate_limited" | "network" | "bad_response" | "invalid_input";
+  "unauthorized" | "rate_limited" | "network" | "bad_response" | "invalid_input";
 
 export interface SearchModelsError {
   ok: false;
@@ -164,35 +153,10 @@ function buildSearchUrl(options: {
   return `${SKETCHFAB_SEARCH_ENDPOINT}?${params.toString()}`;
 }
 
-function missingKeyError(): SearchModelsError {
-  return {
-    ok: false,
-    code: "missing_key",
-    message: [
-      "search_models needs a free Sketchfab API key (BYOK — nothing is charged by SceneView).",
-      "",
-      `1. Create a free account at ${SIGNUP_URL}`,
-      "2. Open https://sketchfab.com/settings/password and copy your API token",
-      "3. Set the SKETCHFAB_API_KEY environment variable in your MCP client config:",
-      "",
-      "   Claude Desktop / Cursor / Windsurf:",
-      "   {",
-      '     "mcpServers": {',
-      '       "sceneview": {',
-      '         "command": "npx",',
-      '         "args": ["-y", "sceneview-mcp"],',
-      '         "env": { "SKETCHFAB_API_KEY": "YOUR_TOKEN_HERE" }',
-      "       }",
-      "     }",
-      "   }",
-    ].join("\n"),
-  };
-}
-
 // ─── Public API ─────────────────────────────────────────────────────────────
 
 /**
- * Search Sketchfab for 3D models matching `query`.
+ * Search for 3D models matching `query`.
  *
  * Reads `SKETCHFAB_API_KEY` from the environment. All error paths return a
  * `SearchModelsError` rather than throwing, so the MCP dispatcher can render
@@ -207,12 +171,13 @@ export async function searchModels(options: SearchModelsOptions): Promise<Search
     };
   }
 
-  const apiKey = process.env.SKETCHFAB_API_KEY;
-  if (!apiKey || apiKey.trim().length === 0) {
-    return missingKeyError();
-  }
-
   const count = clampMaxResults(options.maxResults);
+  const apiKey = process.env.SKETCHFAB_API_KEY?.trim();
+  if (!apiKey) {
+    const query = options.query.trim();
+    const results = await searchKeyless(query, count);
+    return { ok: true, query, results, totalReturned: results.length, keyless: true };
+  }
   const downloadable = options.downloadable !== false; // default: true
   const url = buildSearchUrl({
     query: options.query.trim(),
@@ -289,6 +254,16 @@ export async function searchModels(options: SearchModelsOptions): Promise<Search
   };
 }
 
+function licenseText(license: string): string {
+  if (/noncommercial|non-commercial|\bNC\b/i.test(license)) {
+    return `${license} (commercial use prohibited)`;
+  }
+  if (/unknown|reserved|editorial/i.test(license)) {
+    return `${license} (verify usage rights before use)`;
+  }
+  return license;
+}
+
 /**
  * Render a `SearchModelsResult` as the markdown text block the MCP dispatcher
  * returns to the client. Kept here (not in handler.ts) so unit tests can
@@ -297,6 +272,34 @@ export async function searchModels(options: SearchModelsOptions): Promise<Search
 export function formatSearchResults(result: SearchModelsResult): string {
   if (!result.ok) {
     return result.message;
+  }
+
+  if (result.keyless) {
+    if (!result.results.length) {
+      return `## No reachable public models found for "${result.query}"
+
+Try a broader query. Only reachable glTF/GLB files with known authors and licenses are listed. SKETCHFAB_API_KEY optionally enables Sketchfab search.`;
+    }
+    const lines = [`## Public model results for "${result.query}" (${result.totalReturned})`];
+    for (const model of result.results) {
+      lines.push(
+        "",
+        `### ${model.name}`,
+        `- **Source:** ${model.source} (${model.viewerUrl})`,
+        `- **Author:** ${model.author}`,
+        `- **License:** ${licenseText(model.license)}`,
+        `- **Size:** ${model.sizeBytes === undefined ? "Unknown" : `${model.sizeBytes.toLocaleString("en-US")} bytes`}`,
+        `- **Direct model URL:** ${model.fileUrl}`,
+        "```kotlin",
+        model.loader ?? "",
+        "```"
+      );
+    }
+    lines.push(
+      "",
+      "Preserve author and license attribution. For an offline app, download the model and any listed dependencies into src/main/assets/."
+    );
+    return lines.join("\n");
   }
 
   if (result.results.length === 0) {
@@ -322,7 +325,7 @@ export function formatSearchResults(result: SearchModelsResult): string {
     lines.push(
       `### ${model.name}`,
       `- **Author:** ${model.author}`,
-      `- **License:** ${model.license}`,
+      `- **License:** ${licenseText(model.license)}`,
       `- **Geometry:** ${triangles} (${downloadable})`,
       `- **Viewer:** ${model.viewerUrl}`,
       `- **Embed URL:** ${model.embedUrl}`,
