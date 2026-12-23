@@ -180,6 +180,9 @@ internal class PlaneDepthOcclusion(private val engine: Engine) {
     }
 }
 
+/** The oldest automatic depth image the marks still trust: one frame of a 30 fps camera, and a bit. */
+internal const val MAX_PLANE_DEPTH_LAG_NS = 50_000_000L
+
 /** Returns null for a gap, false for a duplicate and true for new pixels to upload. */
 internal inline fun <T : Any> DepthOcclusionFilter.updatePlaneDepth(
     mode: Config.DepthMode,
@@ -192,8 +195,10 @@ internal inline fun <T : Any> DepthOcclusionFilter.updatePlaneDepth(
         val timestamp = timestampNs(image)
         // Raw depth is reprojected to each camera pose while retaining the measurement time.
         if (mode == Config.DepthMode.RAW_DEPTH_ONLY) return update(image, frameTimestampNs, timestamp)
-        // Automatic depth can instead return an earlier frame's unmodified image.
-        if (timestamp >= frameTimestampNs) return update(image, timestamp, timestamp)
+        // Automatic depth can instead return an earlier frame's unmodified image. One that is a
+        // few frames old is off by a pixel or two; dropping it would flash the marks over
+        // everything that hides them (#5323).
+        if (frameTimestampNs - timestamp <= MAX_PLANE_DEPTH_LAG_NS) return update(image, timestamp, timestamp)
     }
     reset()
     return null
