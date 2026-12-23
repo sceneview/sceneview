@@ -3269,8 +3269,7 @@ dragging or with `fadePlaneOnFirstPlacement = false`.
 ARCore often tracks one floor as several overlapping planes. The receivers of a scene share it:
 where planes overlap within 12 cm of height, one of them receives the shadow for all, so it never
 adds up. That receiver covers the bounding rectangle of all of them, and the others are hidden.
-A surface higher than the one your object stands on receives nothing; one below it does. That needs
-the object's anchor to come from a plane, as `hitResult.createAnchor()` gives. This applies to the composable, not to
+A table and the floor below it each keep their shadow. This applies to the composable, not to
 `ShadowReceiverPlaneNode` instances you build yourself.
 
 Shadows require a shadow-casting directional light — `ARSceneView`'s default

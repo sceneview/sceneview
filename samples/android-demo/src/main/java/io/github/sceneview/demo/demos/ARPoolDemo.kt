@@ -392,7 +392,7 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
             assetReady = true,
             // This screen draws the coaching below, silent behind its cards.
             coaching = false,
-            // A pool in the ground casts nothing on it worth drawing.
+            // The basin is in the ground: it would shade every detected plane from below.
             groundShadows = false,
             state = state, engine = engine, modelLoader = modelLoader, materialLoader = materialLoader,
             modifier = Modifier.fillMaxSize(), cameraStream = stream, playbackDataset = playback,
