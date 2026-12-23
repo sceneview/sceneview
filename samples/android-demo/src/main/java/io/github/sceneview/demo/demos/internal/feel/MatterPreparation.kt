@@ -33,17 +33,23 @@ internal class MatterPreparation {
 }
 
 /**
- * True from the first background shader until the last, for [LIMIT_MILLIS] at most: the idle
- * orbit waits, so every sample still finds a calm stage for its hidden first draw
- * ([MatterPrewarm]). Past the limit the orbit starts anyway: a slow driver never freezes it.
+ * Until every shader is ready, holds an idle orbit that is due, so each sample still finds a calm
+ * stage for its hidden first draw ([MatterPrewarm]). An orbit due for [LIMIT_MILLIS] starts
+ * anyway: a slow driver never freezes it. A touch starts that count over.
  */
 internal class MatterShaderHold {
-    private var startedAt: Long? = null
+    private var dueAt: Long? = null
     private var ended = false
 
-    fun start(now: Long) { if (startedAt == null) startedAt = now }
     fun end() { ended = true }
-    fun holds(now: Long): Boolean = startedAt?.let { !ended && now - it < LIMIT_MILLIS } ?: false
+
+    /** [orbitAt]: when the orbit is due to start, null while a finger is down. */
+    fun holds(now: Long, orbitAt: Long?): Boolean {
+        if (ended) return false
+        if (orbitAt == null) dueAt = null
+        else if (dueAt == null && now >= orbitAt) dueAt = now
+        return dueAt?.let { now - it < LIMIT_MILLIS } ?: true
+    }
 
     companion object {
         const val LIMIT_MILLIS = 6_000L
