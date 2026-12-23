@@ -23,10 +23,8 @@ class EquirectImageTest {
 
     @Test
     fun aPhotoThatIsNoFullSphereIsRefusedWithItsSize() {
-        val partial = Bitmap.createBitmap(400, 100, Bitmap.Config.ARGB_8888)
-        val error = assertThrows(IllegalArgumentException::class.java) { prepareEquirectImage(partial) {} }
+        val error = assertThrows(IllegalArgumentException::class.java) { requireFullPanorama(400, 100) }
         assertTrue(error.message, "400x100" in error.message.orEmpty() && "2:1" in error.message.orEmpty())
-        assertFalse(partial.isRecycled)
         for ((width, height) in listOf(1900 to 1000, 2100 to 1000, 2 to 1)) requireFullPanorama(width, height)
         for ((width, height) in listOf(1899 to 1000, 2101 to 1000, 1000 to 1000)) {
             assertThrows(IllegalArgumentException::class.java) { requireFullPanorama(width, height) }
@@ -34,11 +32,23 @@ class EquirectImageTest {
     }
 
     @Test
-    fun oneHotPixelDoesNotHideALampThePhotoCouldMeasure() {
+    fun hotPixelsDoNotHideALampThePhotoCouldMeasure() {
         val bitmap = Bitmap.createBitmap(4096, 2048, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(Color.rgb(128, 128, 128))
         for (y in 412 until 612) for (x in 2972 until 3172) bitmap.setPixel(x, y, Color.rgb(215, 215, 215))
-        bitmap.setPixel(1001, 1500, Color.WHITE)
+        for (hot in 0 until 40) {
+            bitmap.setPixel(1001 + hot * 20, 700, Color.WHITE)
+            if (hot != 0 && hot != 39) continue
+            val light = checkNotNull(prepareEquirectImage(bitmap) {}.light) { "${hot + 1} hot pixels" }
+            assertTrue("the lamp is at +X, 45 degrees up", light.direction.x < -0.6f && light.direction.y < -0.6f)
+        }
+    }
+
+    @Test
+    fun aDitheredLampIsOneSource() {
+        val bitmap = Bitmap.createBitmap(4096, 2048, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.rgb(128, 128, 128))
+        for (y in 492 until 532) for (x in 3052 until 3092) if ((x + y) % 2 == 0) bitmap.setPixel(x, y, Color.WHITE)
         val light = checkNotNull(prepareEquirectImage(bitmap) {}.light)
         assertTrue("the lamp is at +X, 45 degrees up", light.direction.x < -0.6f && light.direction.y < -0.6f)
     }

@@ -484,6 +484,7 @@ class EnvironmentLoader(
      */
     @io.github.sceneview.ExperimentalSceneViewApi
     suspend fun loadEquirectEnvironment(bitmap: Bitmap): Environment? = panoramaOrNull {
+        requireFullPanorama(bitmap.width, bitmap.height)
         val image = withContext(Dispatchers.Default) {
             val caller = currentCoroutineContext()
             prepareEquirectImage(bitmap) { caller.ensureActive() }

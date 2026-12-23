@@ -69,7 +69,6 @@ internal fun prepareEquirectImage(
     recycleBitmap: Boolean = false,
     checkCancelled: () -> Unit
 ): EquirectImage {
-    requireFullPanorama(bitmap.width, bitmap.height)
     val width = min(4096, bitmap.width.coerceAtLeast(2)) / 2 * 2
     val height = width / 2
     val readable = if (android.os.Build.VERSION.SDK_INT >= 26 && bitmap.config == Bitmap.Config.HARDWARE) {
@@ -196,16 +195,36 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
         weightSum += weight * width
     }
     val mean = total / weightSum
-    // The brightest level that covers more than a speck: one hot pixel must not hide a real lamp.
+    val lowest = maxOf(0.15, mean + 0.12 * (1 - mean))
     var top = 255
-    var topArea = areaByLevel[top]
-    while (top > 0 && topArea < SPECK) topArea += areaByLevel[--top]
-    val threshold = maxOf(0.15, mean + 0.12 * (1 - mean), top / 255.0 * 0.75).toFloat()
+    while (true) {
+        // The brightest level that covers more than a speck: one hot pixel must not hide a real lamp.
+        var topArea = areaByLevel[top]
+        while (top > 0 && topArea < SPECK) topArea += areaByLevel[--top]
+        val threshold = maxOf(lowest, top / 255.0 * 0.75)
+        strongestSource(pixels, width, height, w, h, peaks, mean, threshold.toFloat(), checkCancelled)
+            ?.let { return it.light }
+        // Several specks, together larger than one: look below them.
+        top = (threshold * 255).toInt()
+        if (threshold <= lowest || top == 0) return null
+    }
+}
+
+/** The strongest source, whose [light] is `null` when it gives no direction. */
+private class StrongestSource(val light: PanoramaLight?)
+
+/** Groups the pixels from [threshold] up into sources; `null` when there are only specks. */
+private fun strongestSource(
+    pixels: IntArray, width: Int, height: Int, w: Int, h: Int, peaks: FloatArray, mean: Double,
+    threshold: Float, checkCancelled: () -> Unit
+): StrongestSource? {
+    val unit = 2 * PI * PI / (width.toDouble() * height)
     fun bright(x: Int, y: Int) = luminance(pixels[y * width + x]) >= threshold
     val seen = BooleanArray(peaks.size)
     val queue = IntArray(peaks.size)
     var bestScore = 0.0
     var light: PanoramaLight? = null
+    var found = false
     for (start in peaks.indices) {
         if (start % w == 0) checkCancelled()
         if (seen[start] || peaks[start] < threshold) continue
@@ -264,8 +283,12 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
                     queue[count++] = next
                 }
             }
-            fun touchesColumn(from: Int, to: Int) = rows.any { bright(from, it) && bright((to + width) % width, it) }
-            fun touchesRow(from: Int, to: Int) = columns.any { bright(it, from) && bright(it, to) }
+            fun touchesColumn(from: Int, to: Int) = rows.any { row ->
+                bright(from, row) && (row - 1..row + 1).any { it in rows && bright((to + width) % width, it) }
+            }
+            fun touchesRow(from: Int, to: Int) = columns.any { column ->
+                bright(column, from) && (column - 1..column + 1).any { it in columns && bright(it, to) }
+            }
             visit(x - 1, y) { touchesColumn(columns.first, columns.first - 1) }
             visit(x + 1, y) { touchesColumn(columns.last, columns.last + 1) }
             visit(x, y - 1) { touchesRow(rows.first, rows.first - 1) }
@@ -273,7 +296,9 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
         }
         val length = sqrt(dx * dx + dy * dy + dz * dz)
         // Straight down is the tripod, or the patch that hides it.
-        if (energy <= 0 || area < SPECK || dy < -0.985 * length) continue
+        if (energy <= 0 || area < SPECK) continue
+        found = true
+        if (dy < -0.985 * length) continue
         val score = energy + BURNT_WEIGHT * burnt
         if (score <= bestScore) continue
         bestScore = score
@@ -297,7 +322,7 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
             (PANORAMA_IBL_INTENSITY * (energy * 4 + hidden)).toFloat().coerceAtMost(MAX_PANORAMA_LIGHT)
         )
     }
-    return light
+    return if (found) StrongestSource(light) else null
 }
 
 /** What the tone mapper makes of a scene white of 1, just below the bloom threshold. */
