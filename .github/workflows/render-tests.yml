@@ -249,12 +249,10 @@ jobs:
           emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: |
-            # `-gpu guest` as in the AR bench: `swiftshader_indirect` leaves some frames white.
+            # `-gpu guest` as in the AR bench: this image has no guest driver, so the emulator falls
+            # back to a software one (lavapipe, ANGLE) that reads pixels back. `swiftshader_indirect`
+            # crashes on the first Filament frames (see model-load-rotation-oom.yml).
             ./gradlew :sceneview:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.gpuReadback=true --stacktrace
-
-            # Pull rendered screenshots from device for visual inspection
-            mkdir -p render-output
-            adb pull /sdcard/Android/data/io.github.sceneview.test/files/render-test-output/ render-output/ || true
 
       - name: Upload test results
         if: always()
@@ -270,7 +268,7 @@ jobs:
         with:
           name: android-library-render-screenshots
           retention-days: 7
-          path: render-output/
+          path: sceneview/build/outputs/connected_android_test_additional_output/
           if-no-files-found: ignore
 
   # ── iOS render tests ──────────────────────────────────────────────────────

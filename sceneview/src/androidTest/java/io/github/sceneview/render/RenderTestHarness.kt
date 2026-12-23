@@ -12,11 +12,14 @@ import com.google.android.filament.SwapChainFlags
 import com.google.android.filament.Texture
 import com.google.android.filament.View
 import com.google.android.filament.Viewport
+import io.github.sceneview.RenderQuality
+import io.github.sceneview.applyRenderQualitySpec
 import io.github.sceneview.createEglContext
 import io.github.sceneview.createEngine
 import io.github.sceneview.createRenderer
 import io.github.sceneview.createView
 import io.github.sceneview.safeDestroy
+import io.github.sceneview.spec
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.CountDownLatch
@@ -175,7 +178,8 @@ class RenderTestHarness(
     }
 
     /**
-     * Removes all entities and the skybox from the scene, preparing for the next test.
+     * Removes all entities and the skybox from the scene and puts fog, ambient occlusion and
+     * anti-aliasing back to their defaults, preparing for the next test.
      *
      * Call this between tests when sharing a single harness across a test class
      * (via `@BeforeClass`/`@AfterClass`) to avoid cross-test contamination without
@@ -183,7 +187,9 @@ class RenderTestHarness(
      */
     fun resetScene() {
         runOnMain {
-            // Remove all entities from the scene
+            scene.removeAllEntities()
+            view.fogOptions = View.FogOptions()
+            view.applyRenderQualitySpec(RenderQuality.Default.spec())
             scene.skybox?.let { engine.destroySkybox(it) }
             scene.skybox = null
         }
@@ -226,7 +232,8 @@ class RenderTestHarness(
         /**
          * Filament's own default (f/16, 1/125 s, ISO 100), made for a sun of about 100 000 lux.
          * `setExposure(1.0f)` is not neutral: it is absolute and some 40 000 times brighter, so
-         * a sunlit surface comes out white whatever its colour (#5100).
+         * a sunlit surface comes out white whatever its colour (#5100). Filament 1.77 also reads
+         * that one-argument form upside down: 0.001f is brighter than 1f, not darker.
          */
         fun Camera.exposeForSunlight() = setExposure(16f, 1f / 125f, 100f)
 

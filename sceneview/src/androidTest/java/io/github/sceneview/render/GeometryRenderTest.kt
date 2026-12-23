@@ -37,7 +37,7 @@ import org.junit.runner.RunWith
  * A [MaterialLoader] is used to create coloured PBR materials, and a directional light
  * is added so PBR-lit meshes are actually visible (without a light, PBR materials render black).
  *
- * Camera exposure is set to 1.0 (unit-less) to avoid tone-mapping distortion.
+ * The camera is exposed for the sun that lights the scene.
  *
  * **Threading:** A single [RenderTestHarness] is shared across all tests (created once
  * in [setupClass], destroyed in [teardownClass]) to avoid the rapid Engine create/destroy

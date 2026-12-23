@@ -145,7 +145,7 @@ class LightingRenderTest {
             camera.setProjection(45.0, 1.0, 0.1, 100.0, Camera.Fov.VERTICAL)
             camera.lookAt(0.0, 0.0, 5.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
             // 50 000 lm at 2.5 m light a wall far less than the sun does.
-            camera.setExposure(0.003f)
+            camera.setExposure(4f, 1f / 60f, 400f)
             harness.view.camera = camera
 
             val material = materialLoader.createColorInstance(colorOf(1f, 1f, 1f, 1f))

@@ -92,8 +92,7 @@ class DemoParametersRenderTest {
         }
 
         private fun generateHtmlReport() {
-            val dir = InstrumentationRegistry.getInstrumentation()
-                .targetContext.getExternalFilesDir("render-test-output") ?: return
+            val dir = GoldenImageComparator.outputDir()
             val report = File(dir, "demo-parameters-report.html")
             val passed = screenshots.count { it.passed }
             val total = screenshots.size
@@ -211,9 +210,9 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
         // then flushAndWait + latch.await off-main so the backend thread can complete.
         val bmp = harness.capturePixels()
         val file = comparator.saveToDisk(bmp, "${group}_${name}")
-        val nonBg = countNonBackgroundPixels(bmp, bgColor)
+        val nonBg = countNonBackgroundPixels(bmp)
         val percent = nonBg * 100 / (bmp.width * bmp.height)
-        val passed = percent > 1
+        val passed = nonBg > 100
         screenshots.add(
             Entry(
                 group, name, description, file, passed,
@@ -221,20 +220,20 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             )
         )
         Log.i("DemoParams", "$group/$name: ${if (passed) "PASS" else "FAIL"} ($percent%)")
+        assertTrue("$group/$name drew nothing: $nonBg pixels differ from the sky", passed)
         return bmp
     }
 
-    private fun countNonBackgroundPixels(bmp: Bitmap, bg: FloatArray): Int {
-        val bgR = (bg[0] * 255).toInt()
-        val bgG = (bg[1] * 255).toInt()
-        val bgB = (bg[2] * 255).toInt()
+    /** Pixels that differ from the sky, read in a corner: tone mapping changes the skybox colour. */
+    private fun countNonBackgroundPixels(bmp: Bitmap): Int {
+        val sky = bmp.getPixel(2, 2)
         var count = 0
         for (x in 0 until bmp.width) {
             for (y in 0 until bmp.height) {
                 val p = bmp.getPixel(x, y)
-                val dr = kotlin.math.abs(Color.red(p) - bgR)
-                val dg = kotlin.math.abs(Color.green(p) - bgG)
-                val db = kotlin.math.abs(Color.blue(p) - bgB)
+                val dr = kotlin.math.abs(Color.red(p) - Color.red(sky))
+                val dg = kotlin.math.abs(Color.green(p) - Color.green(sky))
+                val db = kotlin.math.abs(Color.blue(p) - Color.blue(sky))
                 if (dr > 15 || dg > 15 || db > 15) count++
             }
         }
@@ -513,11 +512,11 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
         ) {
             setupLitCube()
         }
-        val g = Color.green(bmp.getPixel(20, 20))
-        val r = Color.red(bmp.getPixel(20, 20))
+        val g = Color.green(bmp.getPixel(128, 128))
+        val r = Color.red(bmp.getPixel(128, 128))
         assertTrue(
-            "Eerie green fog should tint corners green (g=$g r=$r)",
-            g >= r
+            "Eerie green fog should tint the white cube green (g=$g r=$r)",
+            g > r + 10
         )
     }
 
@@ -736,13 +735,12 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             }
             addAndTrack(light)
         }
-        // Each of the 5 shape X-centres should show green pixels
-        val xPixelCentres = listOf(52, 89, 128, 167, 204)
-        xPixelCentres.forEachIndexed { i, cx ->
-            val b = averageBrightness(bmp, cx, 128, 10)
+        // 6 m from the camera, a metre covers 51.5 pixels: each shape shows green at its centre.
+        listOf(97 to 128, 112 to 113, 128 to 128, 143 to 113, 159 to 128).forEachIndexed { i, (x, y) ->
+            val p = bmp.getPixel(x, y)
             assertTrue(
-                "Shape index $i at screen x=$cx must be visible (avg=$b) — fix regressed!",
-                b > 10
+                "Shape $i must be green at ($x, $y), not #${Integer.toHexString(p)}",
+                Color.green(p) > Color.red(p) + 10 && Color.green(p) > Color.blue(p) + 10
             )
         }
     }
