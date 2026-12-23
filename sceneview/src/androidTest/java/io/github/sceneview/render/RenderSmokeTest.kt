@@ -54,8 +54,7 @@ class RenderSmokeTest {
 
     @Before
     fun resetScene() {
-        // Run on a hardware-GPU runner; cleanly skip on the SwiftShader / Apple-Silicon
-        // emulator where Filament's async readPixels callback never fires (#803, #912).
+        // Skips unless the runner declares that it can read pixels back.
         RenderTestCapabilities.assumeGpuReadbackAvailable()
         harness.resetScene()
     }

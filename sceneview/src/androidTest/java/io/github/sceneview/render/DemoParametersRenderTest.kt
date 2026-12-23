@@ -20,6 +20,7 @@ import io.github.sceneview.node.CubeNode
 import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.ShapeNode
 import io.github.sceneview.node.SphereNode
+import io.github.sceneview.render.RenderTestHarness.Companion.exposeForSunlight
 import org.junit.AfterClass
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -91,8 +92,7 @@ class DemoParametersRenderTest {
         }
 
         private fun generateHtmlReport() {
-            val dir = InstrumentationRegistry.getInstrumentation()
-                .targetContext.getExternalFilesDir("render-test-output") ?: return
+            val dir = GoldenImageComparator.outputDir()
             val report = File(dir, "demo-parameters-report.html")
             val passed = screenshots.count { it.passed }
             val total = screenshots.size
@@ -151,8 +151,7 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
 
     @Before
     fun resetScene() {
-        // Run on a hardware-GPU runner; cleanly skip on the SwiftShader / Apple-Silicon
-        // emulator where Filament's async readPixels callback never fires (#803, #912).
+        // Skips unless the runner declares that it can read pixels back.
         RenderTestCapabilities.assumeGpuReadbackAvailable()
         // Destroy every node created in the previous test so its Renderable releases the
         // MaterialInstance reference. Otherwise materialLoader.destroy() (or the next material
@@ -185,7 +184,7 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
         val cam = harness.engine.createCamera(harness.engine.entityManager.create())
         cam.setProjection(45.0, 1.0, 0.1, 100.0, Camera.Fov.VERTICAL)
         cam.lookAt(eyeX, eyeY, eyeZ, targetX, targetY, targetZ, 0.0, 1.0, 0.0)
-        cam.setExposure(1.0f)
+        cam.exposeForSunlight()
         return cam
     }
 
@@ -211,9 +210,9 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
         // then flushAndWait + latch.await off-main so the backend thread can complete.
         val bmp = harness.capturePixels()
         val file = comparator.saveToDisk(bmp, "${group}_${name}")
-        val nonBg = countNonBackgroundPixels(bmp, bgColor)
+        val nonBg = countNonBackgroundPixels(bmp)
         val percent = nonBg * 100 / (bmp.width * bmp.height)
-        val passed = percent > 1
+        val passed = nonBg > 100
         screenshots.add(
             Entry(
                 group, name, description, file, passed,
@@ -221,21 +220,21 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             )
         )
         Log.i("DemoParams", "$group/$name: ${if (passed) "PASS" else "FAIL"} ($percent%)")
+        assertTrue("$group/$name drew nothing: $nonBg pixels differ from the sky", passed)
         return bmp
     }
 
-    private fun countNonBackgroundPixels(bmp: Bitmap, bg: FloatArray): Int {
-        val bgR = (bg[0] * 255).toInt()
-        val bgG = (bg[1] * 255).toInt()
-        val bgB = (bg[2] * 255).toInt()
+    /** Pixels that differ from the sky, read in a corner: tone mapping changes the skybox colour. */
+    private fun countNonBackgroundPixels(bmp: Bitmap): Int {
+        val sky = bmp.getPixel(2, 2)
         var count = 0
         for (x in 0 until bmp.width) {
             for (y in 0 until bmp.height) {
                 val p = bmp.getPixel(x, y)
-                val dr = kotlin.math.abs(Color.red(p) - bgR)
-                val dg = kotlin.math.abs(Color.green(p) - bgG)
-                val db = kotlin.math.abs(Color.blue(p) - bgB)
-                if (dr > 15 || dg > 15 || db > 15) count++
+                val dr = kotlin.math.abs(Color.red(p) - Color.red(sky))
+                val dg = kotlin.math.abs(Color.green(p) - Color.green(sky))
+                val db = kotlin.math.abs(Color.blue(p) - Color.blue(sky))
+                if (dr > 5 || dg > 5 || db > 5) count++
             }
         }
         return count
@@ -268,7 +267,7 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             val mat = materialLoader.createColorInstance(colorOf(1f, 1f, 1f, 1f))
             val cube = CubeNode(
                 harness.engine, Cube.DEFAULT_SIZE, Position(0f),
-                materialInstances = listOf(mat)
+                materialInstance = mat
             )
             addAndTrack(cube)
             val light = LightNode(harness.engine, LightManager.Type.DIRECTIONAL) {
@@ -298,7 +297,7 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             val mat = materialLoader.createColorInstance(colorOf(1f, 1f, 1f, 1f))
             val cube = CubeNode(
                 harness.engine, Cube.DEFAULT_SIZE, Position(0f),
-                materialInstances = listOf(mat)
+                materialInstance = mat
             )
             addAndTrack(cube)
             val light = LightNode(harness.engine, LightManager.Type.DIRECTIONAL) {
@@ -327,7 +326,7 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             val mat = materialLoader.createColorInstance(colorOf(0.8f, 0.8f, 0.8f, 1f))
             val cube = CubeNode(
                 harness.engine, Cube.DEFAULT_SIZE, Position(0f),
-                materialInstances = listOf(mat)
+                materialInstance = mat
             )
             addAndTrack(cube)
             val light = LightNode(harness.engine, LightManager.Type.DIRECTIONAL) {
@@ -354,7 +353,7 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             val mat = materialLoader.createColorInstance(colorOf(0.8f, 0.8f, 0.8f, 1f))
             val cube = CubeNode(
                 harness.engine, Cube.DEFAULT_SIZE, Position(0f),
-                materialInstances = listOf(mat)
+                materialInstance = mat
             )
             addAndTrack(cube)
             val light = LightNode(harness.engine, LightManager.Type.DIRECTIONAL) {
@@ -381,7 +380,7 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             val mat = materialLoader.createColorInstance(colorOf(1f, 1f, 1f, 1f))
             val cube = CubeNode(
                 harness.engine, Cube.DEFAULT_SIZE, Position(0f),
-                materialInstances = listOf(mat)
+                materialInstance = mat
             )
             addAndTrack(cube)
             val light = LightNode(harness.engine, LightManager.Type.SPOT) {
@@ -400,11 +399,18 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
 
     // ── 2. FogDemo variations — poking View.fogOptions directly ───────────────
 
+    private fun addFrontLight() {
+        addAndTrack(LightNode(harness.engine, LightManager.Type.DIRECTIONAL) {
+            direction(0f, -0.3f, -1f)
+            intensity(100_000f)
+        })
+    }
+
     private fun setupLitCube() {
         val mat = materialLoader.createColorInstance(colorOf(0.9f, 0.9f, 0.9f, 1f))
         val cube = CubeNode(
             harness.engine, Cube.DEFAULT_SIZE, Position(0f),
-            materialInstances = listOf(mat)
+            materialInstance = mat
         )
         addAndTrack(cube)
         val light = LightNode(harness.engine, LightManager.Type.DIRECTIONAL) {
@@ -486,12 +492,12 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
         ) {
             setupLitCube()
         }
-        // Warm haze should tint pixels (red channel elevated)
-        val r = Color.red(bmp.getPixel(20, 20))
-        val b = Color.blue(bmp.getPixel(20, 20))
+        // The haze tints what stands in it. The sky is past cutOffDistance and keeps its colour.
+        val r = Color.red(bmp.getPixel(128, 128))
+        val b = Color.blue(bmp.getPixel(128, 128))
         assertTrue(
-            "Warm haze fog should tint corners warm (r=$r b=$b)",
-            r >= b
+            "Warm haze fog should tint the white cube warm (r=$r b=$b)",
+            r > b + 10
         )
     }
 
@@ -513,11 +519,11 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
         ) {
             setupLitCube()
         }
-        val g = Color.green(bmp.getPixel(20, 20))
-        val r = Color.red(bmp.getPixel(20, 20))
+        val g = Color.green(bmp.getPixel(128, 128))
+        val r = Color.red(bmp.getPixel(128, 128))
         assertTrue(
-            "Eerie green fog should tint corners green (g=$g r=$r)",
-            g >= r
+            "Eerie green fog should tint the white cube green (g=$g r=$r)",
+            g > r + 10
         )
     }
 
@@ -525,7 +531,7 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
 
     @Test
     fun shape_triangle() {
-        render(
+        val bmp = render(
             group = "shape",
             name = "triangle_cyan",
             description = "ShapeDemo — triangle polygon, cyan fill"
@@ -541,12 +547,15 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
                 materialInstance = mat
             ).apply { position = Position(0f, 0f, -1f) }
             addAndTrack(tri)
+            addFrontLight()
         }
+        val p = bmp.getPixel(128, 128)
+        assertTrue("The shape should be cyan, not #${Integer.toHexString(p)}", Color.green(p) > Color.red(p) + 50 && Color.blue(p) > Color.red(p) + 50)
     }
 
     @Test
     fun shape_star() {
-        render(
+        val bmp = render(
             group = "shape",
             name = "star_yellow",
             description = "ShapeDemo — 5-point star, yellow fill"
@@ -567,12 +576,15 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
                 materialInstance = mat
             ).apply { position = Position(0f, 0f, -1f) }
             addAndTrack(star)
+            addFrontLight()
         }
+        val p = bmp.getPixel(128, 128)
+        assertTrue("The shape should be yellow, not #${Integer.toHexString(p)}", Color.red(p) > Color.blue(p) + 50 && Color.green(p) > Color.blue(p) + 50)
     }
 
     @Test
     fun shape_hexagon() {
-        render(
+        val bmp = render(
             group = "shape",
             name = "hexagon_magenta",
             description = "ShapeDemo — regular hexagon, magenta fill"
@@ -591,7 +603,10 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
                 materialInstance = mat
             ).apply { position = Position(0f, 0f, -1f) }
             addAndTrack(hex)
+            addFrontLight()
         }
+        val p = bmp.getPixel(128, 128)
+        assertTrue("The shape should be magenta, not #${Integer.toHexString(p)}", Color.red(p) > Color.green(p) + 50 && Color.blue(p) > Color.green(p) + 50)
     }
 
     // ── 4. CustomMeshDemo fix validation ──────────────────────────────────────
@@ -610,7 +625,7 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             val core = SphereNode(
                 harness.engine, Sphere.DEFAULT_RADIUS * scale,
                 Position(0f, 0f, 0f),
-                materialInstances = listOf(mat)
+                materialInstance = mat
             )
             addAndTrack(core)
             // 6 axial atoms
@@ -625,7 +640,7 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             offsets.forEach { pos ->
                 val atom = SphereNode(
                     harness.engine, Sphere.DEFAULT_RADIUS * scale * 0.5f, pos,
-                    materialInstances = listOf(mat)
+                    materialInstance = mat
                 )
                 addAndTrack(atom)
             }
@@ -635,9 +650,10 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             }
             addAndTrack(light)
         }
-        // Top and bottom atoms should be IN the viewport (not cropped at scale 0.5)
-        val topPixel = averageBrightness(bmp, 128, 40, 10)
-        val bottomPixel = averageBrightness(bmp, 128, 216, 10)
+        // Top and bottom atoms should be IN the viewport (not cropped at scale 0.5): 0.75 m from
+        // the centre, seen from 4 m with a 45° field, is 58 px.
+        val topPixel = averageBrightness(bmp, 128, 70, 10)
+        val bottomPixel = averageBrightness(bmp, 128, 186, 10)
         assertTrue(
             "Top atom must be visible in viewport at scale 0.5 (brightness=$topPixel)",
             topPixel > 5
@@ -664,12 +680,12 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             val left = CubeNode(
                 harness.engine, Size(0.3f, 0.15f, 0.01f),
                 Position(-0.25f, 0f, -1.5f),
-                materialInstances = listOf(greenMat)
+                materialInstance = greenMat
             )
             val right = CubeNode(
                 harness.engine, Size(0.3f, 0.15f, 0.01f),
                 Position(0.25f, 0f, -1.5f),
-                materialInstances = listOf(blueMat)
+                materialInstance = blueMat
             )
             addAndTrack(left)
             addAndTrack(right)
@@ -679,11 +695,12 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             }
             addAndTrack(light)
         }
-        // Left half should be greener than blue; right half bluer than green
-        val leftG = Color.green(bmp.getPixel(64, 128))
-        val leftB = Color.blue(bmp.getPixel(64, 128))
-        val rightB = Color.blue(bmp.getPixel(192, 128))
-        val rightG = Color.green(bmp.getPixel(192, 128))
+        // Left quad greener than blue, right quad bluer than green: 0.25 m from the centre, seen
+        // from 5.5 m with a 45° field, is 14 px.
+        val leftG = Color.green(bmp.getPixel(114, 128))
+        val leftB = Color.blue(bmp.getPixel(114, 128))
+        val rightB = Color.blue(bmp.getPixel(142, 128))
+        val rightG = Color.green(bmp.getPixel(142, 128))
         assertTrue(
             "Left quad must be visible and green-dominant (g=$leftG b=$leftB)",
             leftG > leftB
@@ -718,12 +735,12 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
                 val node = if (isSphere) {
                     SphereNode(
                         harness.engine, 0.12f, pos,
-                        materialInstances = listOf(mat)
+                        materialInstance = mat
                     )
                 } else {
                     CubeNode(
                         harness.engine, Size(0.25f), pos,
-                        materialInstances = listOf(mat)
+                        materialInstance = mat
                     )
                 }
                 addAndTrack(node)
@@ -734,13 +751,12 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             }
             addAndTrack(light)
         }
-        // Each of the 5 shape X-centres should show green pixels
-        val xPixelCentres = listOf(52, 89, 128, 167, 204)
-        xPixelCentres.forEachIndexed { i, cx ->
-            val b = averageBrightness(bmp, cx, 128, 10)
+        // 6 m from the camera, a metre covers 51.5 pixels: each shape shows green at its centre.
+        listOf(97 to 128, 112 to 113, 128 to 128, 143 to 113, 159 to 128).forEachIndexed { i, (x, y) ->
+            val p = bmp.getPixel(x, y)
             assertTrue(
-                "Shape index $i at screen x=$cx must be visible (avg=$b) — fix regressed!",
-                b > 10
+                "Shape $i must be green at ($x, $y), not #${Integer.toHexString(p)}",
+                Color.green(p) > Color.red(p) + 10 && Color.green(p) > Color.blue(p) + 10
             )
         }
     }
