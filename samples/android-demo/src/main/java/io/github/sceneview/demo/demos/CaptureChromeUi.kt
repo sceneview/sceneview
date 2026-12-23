@@ -84,6 +84,7 @@ internal fun ScanInstructionLine(
         ScanInstruction.FaceTop -> R.string.scan_capture_face_top
         ScanInstruction.Slower -> R.string.scan_capture_slower
         ScanInstruction.MoreLight -> R.string.scan_capture_more_light
+        ScanInstruction.NoDepth -> R.string.scan_capture_no_depth
         ScanInstruction.Sweep -> when (scope) {
             ScanScope.Object -> R.string.scan_capture_sweep_object
             ScanScope.Space -> R.string.scan_capture_sweep_space

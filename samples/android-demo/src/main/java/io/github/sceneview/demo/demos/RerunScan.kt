@@ -201,6 +201,14 @@ internal class ScanCapture(
     val depthStarved: Boolean
         get() = dense != null && depthWindow.starved
 
+    /**
+     * What the phone films now is not measured (#4963): no depth for a while, and the phone has
+     * moved on from where the last came ([DepthWindow.unmeasured]). The capture line says it, and
+     * the turn does not count.
+     */
+    val unmeasured: Boolean
+        get() = dense != null && depthWindow.unmeasured
+
     /** What the coaching line says of the dense map now: fine, adjusting its detail, or full. */
     val denseDetail: ScanDetail get() = dense?.detail() ?: ScanDetail.Fine
 
@@ -309,9 +317,10 @@ internal class ScanCapture(
      */
     fun acquireDepth(frame: Frame): ScanDepth? {
         if (closed.get()) return null
-        depthWindow.frame(frame.timestamp)
+        depthWindow.frame(frame.timestamp, frame.camera.pose.toScanPose())
         if (dense == null || !depthGate.isDue(frame.timestamp)) return null
         if (fusing.get()) {
+            depthWindow.busy(frame.timestamp)
             intake.count(Outcome.Busy)
             depthGate.mark(frame.timestamp)
             frameCounters.busyDepth()
