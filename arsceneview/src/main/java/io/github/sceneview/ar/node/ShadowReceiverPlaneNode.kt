@@ -2,6 +2,7 @@ package io.github.sceneview.ar.node
 
 import com.google.android.filament.Box
 import com.google.android.filament.Engine
+import com.google.android.filament.Material.CullingMode
 import com.google.ar.core.Plane
 import com.google.ar.core.TrackingState
 import io.github.sceneview.loaders.MaterialLoader
@@ -83,6 +84,9 @@ open class ShadowReceiverPlaneNode(
      */
     val materialInstance = material.defaultInstance.apply {
         setParameter(MATERIAL_SHADOW_INTENSITY, shadowIntensity.coerceIn(0.0f, 1.0f))
+        // Under soft shadows Filament draws every receiver into the shadow map, castShadows(false)
+        // or not: a table would lay a dark slab on the floor below it (#6001).
+        setCullingMode(cullingMode, CullingMode.FRONT_AND_BACK)
     }
 
     /**
