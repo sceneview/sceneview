@@ -632,8 +632,8 @@ private fun curatedSamplesForExplore(): List<DemoEntry> {
     return ids.mapNotNull { id -> ALL_DEMOS.firstOrNull { it.id == id } }
 }
 
-internal fun Context.openAboutLink(url: String) {
-    logOutboundLink(url)
+internal fun Context.openAboutLink(url: String, sampleId: String? = null) {
+    logOutboundLink(url, sampleId)
     runCatching {
         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url).normalizeScheme()))
     }.onFailure {
@@ -667,7 +667,7 @@ internal fun AboutTabContent(
     statusBand: Dp = 0.dp,
 ) {
     val context = LocalContext.current
-    val openLink = context::openAboutLink
+    val openLink: (String) -> Unit = { context.openAboutLink(it) }
     // The Play Store app first — it opens on the listing with no chooser — then the same
     // listing through `openLink`, which carries the no-browser fallback. Logged once either
     // way, as a `store` outbound link like every other one on this screen.
