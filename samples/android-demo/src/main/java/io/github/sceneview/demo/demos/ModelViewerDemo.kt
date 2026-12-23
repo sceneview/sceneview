@@ -1374,9 +1374,9 @@ private fun SingleModelSection(
         sceneReady = if (homeState != null) homeSceneReady else firstModelFrame,
         onSamples = onSamples,
         homeLiveFps = if (homeState != null) liveFps else null,
-        homeCodePill = !snippetShown,
+        homeCodePill = !snippetShown || !homeLockupFits(),
         modeSwitch = if (homeState != null) null else io.github.sceneview.demo.LocalDemoModeSwitch.current,
-        topOverlay = if (homeState != null) {
+        topOverlay = if (homeState != null && homeLockupFits()) {
             {
                 AnimatedVisibility(visible = !gestureSeen && !homeError, enter = fadeIn(), exit = fadeOut()) {
                     HomeComposeLockup(onSnippetShown = { snippetShown = it })
@@ -3116,7 +3116,11 @@ private const val HOME_VIEWER_HORIZONTAL_FILL = 0.84f
 
 /** Large text puts the gesture hint over the model: it leaves, and the scene stays clear. */
 @Composable
-internal fun homeGestureHintFits(): Boolean = LocalDensity.current.fontScale < 1.5f
+internal fun homeGestureHintFits(): Boolean = homeLockupFits() && LocalDensity.current.fontScale < 1.5f
+
+/** Sideways, a phone has no room above the model: the headline leaves, and "Code" opens the recipe. */
+@Composable
+internal fun homeLockupFits(): Boolean = !isDemoCompactHeight()
 
 /**
  * Compact editorial headline + tappable one-line Compose snippet floating cleanly above the Phoenix.

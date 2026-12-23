@@ -109,7 +109,7 @@ private val SIDE_BY_SIDE_CONTROLS_MIN_WIDTH = 560.dp
  *   empty; nothing else moves and the camera stays where it is.
  * - **Animate** (dock) starts and stops the spin; **Recenter** (dock) brings the camera home.
  * - The shapes open in **studio finishes**, one material each — chrome, gold, copper, satin
- *   aluminium, glazed ceramic, two clear-coated lacquers ([studioFinish]) — lit by the warm
+ *   aluminium, glazed ceramic, two anodised metals ([studioFinish]) — lit by the warm
  *   studio HDR, so what reads first is the light they reflect, not a flat tint.
  * - **Settings** switches them to **one material** they all share: Metallic and Roughness, the
  *   whole PBR range from chalk to mirror. Dragging either slider makes that switch on its own.
@@ -362,8 +362,8 @@ internal val GeometryShape.labelRes: Int
  * shape's stage tone. The instances live as long as the screen; a change only rewrites their
  * parameters, on the main thread.
  *
- * `studio_pbr` rather than `materialLoader.createColorInstance`: SceneView's colour material has
- * no clear coat, and a lacquer without its coat is the flat plastic this screen used to show.
+ * `studio_pbr` rather than `materialLoader.createColorInstance`: the finishes are those of the
+ * *Materials* demo, written for that material.
  */
 @Composable
 private fun rememberShapeMaterials(

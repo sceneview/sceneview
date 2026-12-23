@@ -78,6 +78,7 @@ import io.github.sceneview.demo.DemoRecipeButton
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.productPageVariantColor
+import io.github.sceneview.demo.theme.Atelier
 import io.github.sceneview.demo.ui.ArCoreAvailabilityMemory
 import io.github.sceneview.demo.common.placement.PlacementHandoff
 import io.github.sceneview.demo.common.placement.extentScaledTo
@@ -97,9 +98,11 @@ import io.github.sceneview.demo.theme.StageChrome
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
+import io.github.sceneview.math.Size
 import io.github.sceneview.model.animationEnvelope
 import io.github.sceneview.model.model
 import io.github.sceneview.model.restPoseBoundingBox
+import io.github.sceneview.node.ContactShadowContext
 import io.github.sceneview.node.Node
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
@@ -177,8 +180,12 @@ fun ProductPageDemo(onBack: () -> Unit) {
             }
             val fontScale = LocalDensity.current.fontScale
             // Retain the original cool stage ground rather than Atelier's warm surfaceDim.
-            val ground = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f)
-                StageChrome.Media.ground else StageChrome.Light.ground
+            val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+            val ground = if (dark) StageChrome.Media.ground else StageChrome.Light.ground
+            // A pool of light behind the product: its dark sole and laces stand off a dark ground.
+            val backdrop = remember(dark, ground) {
+                Brush.radialGradient(listOf(if (dark) Atelier.InkSurfaceHigh else Color.White, ground))
+            }
             if (showDimensions) {
                 val dimensions = remember(bounds, aspect, heroHeight, fontScale) {
                     val normalisedSize = bounds?.let(::productPagePlacement)?.size ?: Position(1f, 0.5f, 0.4f)
@@ -187,12 +194,12 @@ fun ProductPageDemo(onBack: () -> Unit) {
                 }
                 // CinematicHero has no initial azimuth/target API. A demo-owned SceneView uses
                 // its public camera API to park at three quarters and centre above the fade.
-                ProductPageDimensionsHero(listState, heroHeight, ground, dimensions) {
+                ProductPageDimensionsHero(listState, heroHeight, backdrop, dimensions) {
                     ProductPageHero(variant, true, length, dimensions.labelScale) { modelState = it }
                 }
             } else {
                 CinematicHero(listState = listState, height = heroHeight, profile = profile, contentRadius = radius,
-                    backdrop = Brush.verticalGradient(listOf(ground, ground))) {
+                    backdrop = backdrop) {
                     ProductPageHero(variant, false, length, 1.25f) { modelState = it }
                 }
             }
@@ -231,10 +238,14 @@ fun ProductPageDemo(onBack: () -> Unit) {
     }
 }
 
+/** The sneaker's contact shadow, as multiples of its own length and width: the edge fades past the sole. */
+private const val PRODUCT_SHADOW_LENGTH = 1.3f
+private const val PRODUCT_SHADOW_WIDTH = 1.7f
+
 /** Parked dimensions share the hero's spacer, fade and scroll parallax, with no idle camera loop. */
 @Composable
 private fun ProductPageDimensionsHero(
-    listState: LazyListState, height: Dp, ground: Color, framing: ProductPageDimensionsFraming,
+    listState: LazyListState, height: Dp, backdrop: Brush, framing: ProductPageDimensionsFraming,
     content: @Composable SceneScope.() -> Unit,
 ) {
     val engine = rememberEngine()
@@ -254,7 +265,7 @@ private fun ProductPageDimensionsHero(
             translationY = top + listState.firstVisibleItemScrollOffset * 0.4f
             clip = true
             compositingStrategy = CompositingStrategy.Offscreen
-        }.background(ground).drawWithContent {
+        }.background(backdrop).drawWithContent {
             drawContent()
             drawRect(Brush.verticalGradient(PRODUCT_PAGE_VISIBLE_FRACTION to Color.Black,
                 1f to Color.Transparent), blendMode = BlendMode.DstIn)
@@ -313,6 +324,10 @@ private fun SceneScope.ProductPageHero(
         if (instance != null && placement != null) {
             ModelNode(modelInstance = instance, scale = placement.modelScale,
                 position = placement.modelPosition, autoAnimate = false)
+            ContactShadow(
+                size = Size(placement.size.x * PRODUCT_SHADOW_LENGTH, 0f, placement.size.z * PRODUCT_SHADOW_WIDTH),
+                context = ContactShadowContext.TableTop,
+            )
         }
     }
     if (showDimensions && placement != null) key(labelScale) {

@@ -1,2 +1,2 @@
 <!-- category: Fixed -->
-- **Android demo:** when the camera does not start in Pool, Depth occlusion, People occlusion or Image stabilization, the message and its "Try again" button sit above the dock instead of under the title row.
+- **Android demo:** when the camera does not start in Pool, Depth occlusion, People occlusion or Image stabilization, the message and its "Try again" button sit above the dock instead of under the title row. Its "Try again" button is white on the black card in both themes. Home on a phone held sideways no longer draws its headline under the dock: the samples rail and the headline leave, and "Code" opens the recipe.
