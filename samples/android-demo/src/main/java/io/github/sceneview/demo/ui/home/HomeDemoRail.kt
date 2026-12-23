@@ -100,7 +100,6 @@ internal fun HomeDemoRail(
         HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
         Row(
             Modifier.fillMaxWidth().heightIn(min = 24.dp).padding(horizontal = RailInset),
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -111,16 +110,6 @@ internal fun HomeDemoRail(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
-            )
-            Text(
-                stringResource(R.string.home_rail_browse),
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clickable(role = Role.Button, onClick = onSamples)
-                    .padding(start = 8.dp).testTag("home-rail-browse"),
             )
         }
         val moreLabel = if (catalogue.moreCount > 0) {

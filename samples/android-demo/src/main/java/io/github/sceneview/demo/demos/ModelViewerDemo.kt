@@ -14,6 +14,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -38,6 +40,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.RestartAlt
@@ -65,6 +68,7 @@ import io.github.sceneview.environment.Environment
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -76,6 +80,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -90,6 +95,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -111,6 +120,7 @@ import io.github.sceneview.demo.demos.internal.Presented
 import io.github.sceneview.demo.demos.internal.ReleaseRetiredStudioResources
 import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.LocalDemoFullScreen
+import io.github.sceneview.demo.LocalDemoOpenRecipe
 import io.github.sceneview.demo.LocalDemoSceneCover
 import io.github.sceneview.demo.LocalDemoSheetCover
 import io.github.sceneview.demo.demoSceneSheetCover
@@ -137,7 +147,10 @@ import io.github.sceneview.demo.hdpack.hdPackSize
 import io.github.sceneview.demo.hdpack.rememberHdAssetStatus
 import io.github.sceneview.demo.hdpack.rememberHdPackStore
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
+import io.github.sceneview.demo.theme.LocalMotionEnabled
+import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.theme.withAtelierMono
 import io.github.sceneview.demo.ui.GlassActionPill
 import io.github.sceneview.demo.ui.viewer.BundledViewerModel
 import io.github.sceneview.demo.ui.viewer.CatalogueShelf
@@ -1070,10 +1083,11 @@ private fun SingleModelSection(
     // effect below claims the progress for it: before, it read the PREVIOUS model's `1f` for the
     // frame(s) until `snapTo(0f)` ran, so the camera showed the resting pose, then jumped wide.
     val entranceOwner = remember { java.util.concurrent.atomic.AtomicReference<Any?>(null) }
+    val motionEnabled = LocalMotionEnabled.current
     val modelYaw = rememberHeroYaw(
-        trigger = spinScene && activeModelInstance != null && homeVisible &&
+        trigger = spinScene && motionEnabled && activeModelInstance != null && homeVisible &&
             (homeState == null || homeStagePresented.value),
-        durationMillis = 20_000,
+        durationMillis = 24_000,
         staticYaw = 0f,
         resumePhase = homeState != null,
         initialYaw = homeState?.yaw ?: 0f,
@@ -1114,13 +1128,32 @@ private fun SingleModelSection(
     // for that whole link time and a BACK press behind it raised an ANR (#3799).
     // Latched — a later model swap must not bring the helmet preview back.
     val modelFramesSeen = remember { mutableStateOf(0) }
+    val liveFps = remember { mutableIntStateOf(0) }
+    val fpsWindow = remember { LongArray(3) } // [windowStartNanos, frameCount, lastFrameNanos]
     val hasModelRef = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     hasModelRef.set(activeModelInstance != null)
     val modelDrain = rememberBackendDrainWait(engine)
-    val onFrame: (Long) -> Unit = remember(firstFrame, modelLoader, modelDrain, renderInvalidator) {
+    val onFrame: (Long) -> Unit = remember(firstFrame, modelLoader, modelDrain, renderInvalidator, liveFps, fpsWindow) {
         { nanos ->
             firstFrame.onFrame(nanos)
             HdPackPerfProbe.onFrame { runCatching { modelLoader.progress >= 1f }.getOrDefault(true) }
+            if (homeState != null && !DemoSettings.qaMode) {
+                val last = fpsWindow[2]
+                if (fpsWindow[0] == 0L || (last > 0L && nanos - last > 1_000_000_000L)) {
+                    fpsWindow[0] = nanos
+                    fpsWindow[1] = 0L
+                } else {
+                    fpsWindow[1]++
+                    val elapsed = nanos - fpsWindow[0]
+                    if (elapsed >= 500_000_000L) {
+                        val measured = ((fpsWindow[1] * 1_000_000_000L) / elapsed).toInt().coerceIn(1, 120)
+                        if (liveFps.intValue != measured) liveFps.intValue = measured
+                        fpsWindow[0] = nanos
+                        fpsWindow[1] = 0L
+                    }
+                }
+                fpsWindow[2] = nanos
+            }
             if (hasModelRef.get() && modelFramesSeen.value < MODEL_COVER_FRAMES &&
                 runCatching { modelLoader.progress >= 1f }.getOrDefault(true)
             ) {
@@ -1186,6 +1219,14 @@ private fun SingleModelSection(
     val homeError = homeState != null && homeStage == HomeStage.Error
     val renderReady = homeState == null || (homeVisible && homeStage == HomeStage.Ready)
     val homeSceneReady = remember(homeStage) { mutableStateOf(homeStage == HomeStage.Ready) }
+    LaunchedEffect(homeVisible, spinScene, animationPlaying, animationNames.isNotEmpty()) {
+        if (!homeVisible || (!spinScene && !(animationNames.isNotEmpty() && animationPlaying))) {
+            liveFps.intValue = 0
+            fpsWindow[0] = 0L
+            fpsWindow[1] = 0L
+            fpsWindow[2] = 0L
+        }
+    }
     // Lit by the showroom's own studio map: tone-mapped with PBR Neutral and without the SDK's
     // sun, whose hard overhead glint the studio's softbox replaces.
     val showroomLit = ShowroomMath.isShowroom(litEnvironmentPath)
@@ -1298,7 +1339,15 @@ private fun SingleModelSection(
         firstFrameRendered = firstModelFrame.takeIf { homeState == null }.takeUnless { fileRejected },
         sceneReady = if (homeState != null) homeSceneReady else firstModelFrame,
         onSamples = onSamples,
+        homeLiveFps = if (homeState != null) liveFps else null,
         modeSwitch = if (homeState != null) null else io.github.sceneview.demo.LocalDemoModeSwitch.current,
+        topOverlay = if (homeState != null) {
+            {
+                AnimatedVisibility(visible = !gestureSeen && !homeError, enter = fadeIn(), exit = fadeOut()) {
+                    HomeComposeLockup()
+                }
+            }
+        } else null,
         // A demo keeps its existing loading cover. The home scene uses the supplied full-frame
         // model poster inside the scene slot, gated by the textured model's backend presentation.
         loadingLabel = stringResource(R.string.demo_model_viewer_loading),
@@ -1343,14 +1392,30 @@ private fun SingleModelSection(
             DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {
                 environmentSheetOpen = true; logControl("lighting")
             }),
-        ) + (if (homeState != null || animationNames.isNotEmpty()) listOf(DockItem(Icons.Outlined.PlayCircle, stringResource(R.string.viewer_dock_animate), {
-            animationBarOpen = !animationBarOpen; logControl("animate")
-        }, selected = panels.animationBarVisible, enabled = renderReady && animationNames.isNotEmpty(),
-            caption = if (homeState != null) homeAnimateCaption() else stringResource(R.string.viewer_dock_animate))) else emptyList()) +
+        ) + (if (animationNames.isNotEmpty()) listOf(
+            DockItem(
+                icon = Icons.Outlined.PlayCircle,
+                label = stringResource(R.string.viewer_dock_animate),
+                onClick = { animationBarOpen = !animationBarOpen; logControl("animate") },
+                selected = panels.animationBarVisible,
+                enabled = renderReady,
+                caption = if (homeState != null) homeAnimateCaption() else stringResource(R.string.viewer_dock_animate),
+            ),
+        ) else if (homeState != null) listOf(
+            DockItem(
+                icon = Icons.Outlined.PlayCircle,
+                label = stringResource(R.string.home_dock_spin),
+                onClick = { spinScene = !spinScene; logControl("spin") },
+                selected = spinScene,
+                enabled = renderReady,
+                caption = stringResource(R.string.home_dock_spin),
+            ),
+        ) else emptyList()) +
             listOf(DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.viewer_dock_recenter), {
                 logControl("recenter")
                 roundTripRef.value?.recenter()
                 recenterGeneration++
+                if (homeState != null && motionEnabled && !DemoSettings.qaMode) spinScene = true
                 // The controller's flight starts outside composition; wake the on-demand loop.
                 renderInvalidator.requestRender()
             }, enabled = renderReady)),
@@ -1437,15 +1502,25 @@ private fun SingleModelSection(
                     })
             }
         },
-        dockAccent = DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {
-            val handoff = placement ?: return@DockItem
-            logControl("view_in_ar")
-            if (homeState != null) {
-                io.github.sceneview.demo.telemetry.Telemetry.nextOpenSource = io.github.sceneview.demo.telemetry.OpenSource.HomeScene
-            }
-            DemoSettings.requestPlacement(handoff)
-        }, enabled = canViewInAr(renderReady, arSupported, placement != null),
-            inlineLabel = homeState != null),
+        dockAccent = if (homeState != null && arSupported == false) {
+            DockItem(
+                icon = Icons.Filled.Shuffle,
+                label = stringResource(R.string.home_dock_surprise),
+                onClick = { logControl("surprise"); rollSurprise() },
+                enabled = renderReady,
+                inlineLabel = true,
+            )
+        } else {
+            DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {
+                val handoff = placement ?: return@DockItem
+                logControl("view_in_ar")
+                if (homeState != null) {
+                    io.github.sceneview.demo.telemetry.Telemetry.nextOpenSource = io.github.sceneview.demo.telemetry.OpenSource.HomeScene
+                }
+                DemoSettings.requestPlacement(handoff)
+            }, enabled = canViewInAr(renderReady, arSupported, placement != null),
+                inlineLabel = homeState != null)
+        },
         chromeToggleOnTap = homeState == null,
         qaCleanHomeFrame = homeState != null && DemoSettings.qaCleanHomeFrame,
         // The Lighting sheet is opaque (`surfaceContainer`) with no dimming scrim; on Home, Settings
@@ -1502,15 +1577,18 @@ private fun SingleModelSection(
                 null
             }
             val restingAspect = sceneFrame?.restingAspect
-            val framing = remember(bounds, maxWidth, maxHeight, topInset, bottomInset, restingAspect) {
+            val homeFramingTop = if (homeState != null) topInset + HOME_LOCKUP_TOP_RESERVE else topInset
+            val framing = remember(bounds, maxWidth, maxHeight, homeFramingTop, bottomInset, restingAspect, homeState != null) {
                 val extents = bounds?.extents ?: return@remember null
                 viewerHomeFraming(
                     extents = extents,
                     viewportWidth = maxWidth.value,
                     viewportHeight = maxHeight.value,
-                    topInset = topInset.value,
+                    topInset = homeFramingTop.value,
                     bottomInset = bottomInset.value,
                     restingAspect = restingAspect,
+                    fill = if (homeState != null) HOME_VIEWER_FILL else DemoMath.VIEWER_FILL,
+                    horizontalFill = if (homeState != null) HOME_VIEWER_HORIZONTAL_FILL else DemoMath.VIEWER_HORIZONTAL_FILL,
                 )
             }
             // Published for the "Camera distance" slider. A `SideEffect`, not a
@@ -2962,6 +3040,8 @@ internal fun viewerHomeFraming(
     topInset: Float,
     bottomInset: Float,
     restingAspect: Float?,
+    fill: Float = DemoMath.VIEWER_FILL,
+    horizontalFill: Float = DemoMath.VIEWER_HORIZONTAL_FILL,
 ): DemoMath.ViewerFraming {
     // Low for a car, higher for a watch: the pitch follows the subject's longest side.
     val pitch = ShowroomMath.pitchDegrees(maxOf(extents.x, extents.y, extents.z))
@@ -2971,6 +3051,8 @@ internal fun viewerHomeFraming(
             viewportWidth = restingAspect, viewportHeight = 1f,
             topInset = 0f, bottomInset = 0f,
             verticalFovDegrees = verticalFovDegreesForFocalLength(VIEWER_FOCAL_LENGTH_MM),
+            fill = fill,
+            horizontalFill = horizontalFill,
             pitchDegrees = pitch,
         )
     } else {
@@ -2979,8 +3061,65 @@ internal fun viewerHomeFraming(
             viewportWidth = viewportWidth, viewportHeight = viewportHeight,
             topInset = topInset, bottomInset = bottomInset,
             verticalFovDegrees = verticalFovDegreesForFocalLength(VIEWER_FOCAL_LENGTH_MM),
+            fill = fill,
+            horizontalFill = horizontalFill,
             pitchDegrees = pitch,
         )
+    }
+}
+
+private val HOME_LOCKUP_TOP_RESERVE = 44.dp
+private const val HOME_VIEWER_FILL = 0.78f
+private const val HOME_VIEWER_HORIZONTAL_FILL = 0.88f
+private val HomeSnippetEmeraldLight = Color(0xFF0E9F6E)
+private val HomeSnippetEmeraldDark = Color(0xFF2CE094)
+
+/** Compact editorial headline + tappable one-line Compose snippet floating cleanly above the Phoenix. */
+@Composable
+private fun HomeComposeLockup() {
+    val openRecipe = LocalDemoOpenRecipe.current
+    val snippetCd = stringResource(R.string.home_hero_compose_snippet_cd)
+    val accentColor = if (LocalStageChrome.current.lightStatusIcons) HomeSnippetEmeraldLight else HomeSnippetEmeraldDark
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SceneViewTokens.Space.md),
+    ) {
+        Text(
+            text = stringResource(R.string.home_hero_headline),
+            style = MaterialTheme.typography.titleLarge,
+            color = LocalStageChrome.current.onGlass,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        GlassPill(
+            modifier = Modifier
+                .clip(RoundedCornerShape(SceneViewTokens.Radius.full))
+                .then(
+                    if (openRecipe != null) {
+                        Modifier.clickable(role = Role.Button, onClick = openRecipe)
+                    } else Modifier,
+                )
+                .semantics { contentDescription = snippetCd }
+                .testTag("home-compose-snippet-pill"),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Code,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.size(6.dp))
+            Text(
+                text = stringResource(R.string.home_hero_compose_snippet),
+                style = MaterialTheme.typography.labelSmall.withAtelierMono(),
+                color = LocalStageChrome.current.onGlass,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

@@ -44,6 +44,7 @@ import io.github.sceneview.demo.demos.HomeModelViewerState
 import io.github.sceneview.demo.demos.ModelViewerDemo
 import io.github.sceneview.demo.demos.posterFrame
 import io.github.sceneview.demo.resolveQaCleanHomeFrame
+import io.github.sceneview.demo.telemetry.LocalSampleId
 import io.github.sceneview.demo.telemetry.OpenSource
 import io.github.sceneview.demo.telemetry.SampleTelemetry
 import io.github.sceneview.demo.theme.LocalMotionEnabled
@@ -77,31 +78,33 @@ internal fun HomeScene(
                 viewer(owner.lifecycle)
             } else {
                 // Same chrome while Navigation owns the transition, without a second live engine.
-                DemoScaffold(
-                    title = stringResource(R.string.demo_model_viewer_screen_title),
-                    onBack = {},
-                    onSamples = onSamples,
-                    modeSwitch = null,
-                    qaCleanHomeFrame = DemoSettings.qaCleanHomeFrame,
-                    hasScene = false,
-                    bottomOverlay = if (!state.gestureSeen) {{
-                        Text(
-                            stringResource(R.string.home_scene_gesture_hint),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = LocalStageChrome.current.onGlassMuted,
-                            modifier = Modifier.testTag("home-scene-gesture-hint"),
-                        )
-                    }} else null,
-                    themedStage = true,
-                    dock = listOf(
-                        DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), {}, enabled = false),
-                        DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {}, enabled = false),
-                        DockItem(Icons.Outlined.PlayCircle, stringResource(R.string.viewer_dock_animate), {},
-                            enabled = false, caption = homeAnimateCaption()),
-                        DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.viewer_dock_recenter), {}, enabled = false),
-                    ),
-                    dockAccent = DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {}, enabled = false, inlineLabel = true),
-                ) { HomeScenePoster(presented = false, frame = state.posterFrame(showroomIsDark())) }
+                CompositionLocalProvider(LocalSampleId provides "model-viewer") {
+                    DemoScaffold(
+                        title = stringResource(R.string.demo_model_viewer_screen_title),
+                        onBack = {},
+                        onSamples = onSamples,
+                        modeSwitch = null,
+                        qaCleanHomeFrame = DemoSettings.qaCleanHomeFrame,
+                        hasScene = false,
+                        bottomOverlay = if (!state.gestureSeen) {{
+                            Text(
+                                stringResource(R.string.home_scene_gesture_hint),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = LocalStageChrome.current.onGlassMuted,
+                                modifier = Modifier.testTag("home-scene-gesture-hint"),
+                            )
+                        }} else null,
+                        themedStage = true,
+                        dock = listOf(
+                            DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), {}, enabled = false),
+                            DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {}, enabled = false),
+                            DockItem(Icons.Outlined.PlayCircle, stringResource(R.string.viewer_dock_animate), {},
+                                enabled = false, caption = homeAnimateCaption()),
+                            DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.viewer_dock_recenter), {}, enabled = false),
+                        ),
+                        dockAccent = DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {}, enabled = false, inlineLabel = true),
+                    ) { HomeScenePoster(presented = false, frame = state.posterFrame(showroomIsDark())) }
+                }
             }
         }
     }
