@@ -185,11 +185,27 @@ describe("keyless public catalogs", () => {
     ["car low poly", "Car"],
     ["iphone 15", "iphone"],
     ["comfortable armchair", "armchair"],
+    ["3d model of a car", "Car"],
+    ["model of a chair", "hair"],
   ])("finds the subject of %j wherever it stands", async (query, name) => {
     const fetch = vi.fn(async (_url: string) => new Response(null, { status: 404 }));
     vi.stubGlobal("fetch", fetch);
     await searchModels({ query, maxResults: 1 });
     expect(fetch.mock.calls[0][0]).toContain(name);
+  });
+
+  it("never searches for a filler word, and does not take an armchair for hair", async () => {
+    const asked: string[] = [];
+    const fetch = vi.fn(async (url: string) => {
+      const keywords = new URL(url).searchParams.get("keywords");
+      if (keywords) asked.push(keywords);
+      return new Response(JSON.stringify(keywords ? { assets: [] } : {}));
+    });
+    vi.stubGlobal("fetch", fetch);
+    await searchModels({ query: "a 3d model of the red zeppelin", maxResults: 1 });
+    await searchModels({ query: "hair", maxResults: 1 });
+    expect(asked).toEqual(["red zeppelin", "zeppelin", "hair"]);
+    expect(fetch.mock.calls.some(([url]) => url.includes("armchair"))).toBe(false);
   });
 
   it("does not keep an answer that misses a catalog", async () => {

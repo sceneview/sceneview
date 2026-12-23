@@ -126,14 +126,14 @@ async function json<T>(budget: SearchBudget, url: string): Promise<T> {
 }
 
 /** An armchair is a chair, but a chair is not hair, and "portable" is not a table. */
-const COMPOUNDS = new Set(
-  "armchair wheelchair deckchair spaceship starship airship airplane seaplane motorbike minibus bookshelf nightstand".split(
-    " "
-  )
+const COMPOUNDS = new Map(
+  "arm+chair wheel+chair deck+chair space+ship star+ship air+ship air+plane sea+plane motor+bike mini+bus book+shelf night+stand"
+    .split(" ")
+    .map((word) => [word.replace("+", ""), word.split("+")[1]])
 );
 /** Words that describe a thing without naming it, whatever their place in the query. */
 const DESCRIPTIONS =
-  /^(?:\d+|3d|models?|low|high|poly|lowpoly|small|big|large|old|new|modern|vintage|simple|realistic|stylized|animated|free|red|green|blue|black|white|yellow|orange|pink|purple|brown|gr[ae]y|gold|silver)$/i;
+  /^(?:.|\d+|an|the|some|3d|models?|low|high|poly|lowpoly|small|big|large|old|new|modern|vintage|simple|realistic|stylized|animated|free|red|green|blue|black|white|yellow|orange|pink|purple|brown|gr[ae]y|gold|silver)$/i;
 
 function score(query: string, text: string): number {
   const tokens = (value: string) =>
@@ -150,14 +150,20 @@ function score(query: string, text: string): number {
     .map(singular);
   const haystack = tokens(text).map(singular);
   return words.filter((word) =>
-    haystack.some((term) => term === word || (COMPOUNDS.has(term) && term.endsWith(word)))
+    haystack.some((term) => term === word || COMPOUNDS.get(term) === word)
   ).length;
 }
 
-/** What the query is about: "car" in "red sports car", "chair" in "chair with wheels". */
+/**
+ * What the query is about: "car" in "red sports car" and in "3d model of a car", "chair" in
+ * "chair with wheels". The whole query when no word names a thing.
+ */
 function subject(query: string): string {
-  const words = query.split(/\s+(?:with|in|on|for|of|from|and)\s+/i)[0].match(/[a-z0-9]+/gi) ?? [];
-  return words.filter((word) => !DESCRIPTIONS.test(word)).at(-1) ?? words.at(-1) ?? query;
+  for (const part of query.split(/\s+(?:with|in|on|for|of|from|and)\s+/i)) {
+    const names = part.match(/[a-z0-9]+/gi)?.filter((word) => !DESCRIPTIONS.test(word));
+    if (names?.length) return names[names.length - 1];
+  }
+  return query;
 }
 
 interface GltfDocument {
@@ -501,9 +507,14 @@ async function searchCatalogs(
 
   // If a remote source is unavailable, the other sources still contribute.
   const remaining = count - own.length;
-  let ico = await icosa(budget, query, remaining).catch(unavailable);
   // Icosa matches every word: "sci-fi spaceship" finds nothing, "spaceship" does.
-  if (!ico.length && !own.length && subject(query) !== query) {
+  const words =
+    query
+      .replace(/\b(?:an?|the|of|3d|models?)\b/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim() || query;
+  let ico = await icosa(budget, words, remaining).catch(unavailable);
+  if (!ico.length && !own.length && subject(query) !== words) {
     ico = await icosa(budget, subject(query), remaining).catch(unavailable);
   }
   const fromIcosa = await collect(budget, ico, remaining);

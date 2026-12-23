@@ -104,7 +104,8 @@ export const ModelViewer = forwardRef(function ModelViewer(props, ref) {
         setState({ status: "ready", error: null });
         callbacks.current.onLoad?.(viewer);
       })
-      .catch((error) => { if (!stale) fail(error); });
+      // Aborted: this viewer was replaced, and the next one loads the model.
+      .catch((error) => { if (!stale && error?.name !== "AbortError") fail(error); });
     return () => { stale = true; };
   }, [viewer, src, frontYaw]);
 
