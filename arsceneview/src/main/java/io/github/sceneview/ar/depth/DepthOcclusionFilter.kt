@@ -13,7 +13,7 @@ import kotlin.math.abs
  * ("no depth") for a frame. Written straight into the z-buffer, each swing flips the virtual
  * model in front of or behind the occluder: the mask flickers at the depth rate.
  *
- * The filter keeps one value per texel and applies three rules on every **new** depth image:
+ * The filter keeps one value per texel and applies these rules on every **new** depth image:
  *  - **Same image, no work.** A depth image whose timestamp did not change returns `false` and
  *    the texture keeps what it holds — never cleared, never reset.
  *  - **Small changes are averaged** (relative change ≤ [jumpRatio]): an exponential moving
@@ -40,6 +40,7 @@ internal class DepthOcclusionFilter(
         require(alpha in 0f..1f) { "alpha must be in 0..1, was $alpha" }
         require(jumpRatio > 0f) { "jumpRatio must be > 0, was $jumpRatio" }
         require(holdFrames >= 0) { "holdFrames must be >= 0, was $holdFrames" }
+        require(maxGapNs >= 0) { "maxGapNs must be >= 0, was $maxGapNs" }
     }
 
     /** Width of the current state, in texels. `0` before the first image. */
@@ -194,8 +195,11 @@ internal class DepthOcclusionFilter(
         /** Depth images a hole keeps its last value for: 4, ~130 ms at 30 Hz. */
         const val DEFAULT_HOLD_FRAMES = 4
 
-        /** Time between two depth images beyond which the first says nothing of the second: 250 ms. */
-        const val DEFAULT_MAX_GAP_NS = 250_000_000L
+        /**
+         * Time between two depth images beyond which the first says nothing of the second: 400 ms.
+         * ARCore updates raw depth about ten times a second: a few missed updates must not reset.
+         */
+        const val DEFAULT_MAX_GAP_NS = 400_000_000L
 
         /**
          * What [output] holds where there is no depth: 65.535 m, read by the camera materials

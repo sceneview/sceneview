@@ -163,6 +163,14 @@ class DepthOcclusionFilterTest {
     }
 
     @Test
+    fun `raw depth at 10 Hz with two missed updates still ignores a single swing`() {
+        val filter = DepthOcclusionFilter()
+        filter.feed(0, 400)
+        filter.feed(300_000_000, 5000)
+        assertEquals(400, filter.out())
+    }
+
+    @Test
     fun `a clock that goes back starts over`() {
         val filter = DepthOcclusionFilter()
         filter.feed(1_000, 1500)
