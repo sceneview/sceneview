@@ -2845,7 +2845,7 @@ hidden while the ray misses); tap-to-place itself already ships. **Web** — not
 
 ### ShadowReceiverPlane — invisible AR shadow catcher (#2241, v4.19+)
 
-In ARSceneView a tracked ARCore plane is required. The 3D ground helper is for SceneView only.
+It needs a tracked ARCore plane. In `SceneView`, use `ShadowGround()`.
 
 An invisible surface bound to a detected `Plane` that renders NOTHING except the darkening of
 shadows cast onto it — placed models read as grounded on the real floor instead of floating.
@@ -5459,7 +5459,7 @@ fun PanoramaModel() {
     val fallback = rememberEnvironment(loader)
     val panorama = rememberEquirectEnvironment(loader, "environments/panorama.jpg")
     SceneView(engine = engine, environmentLoader = loader, environment = panorama ?: fallback) {
-        ShadowReceiverPlane()
+        ShadowGround()
         rememberModelInstance(modelLoader, "models/model.glb")?.let { model ->
             ModelNode(modelInstance = model, scaleToUnits = 1f, centerOrigin = Position(0f, -1f, 0f))
         }
@@ -5477,9 +5477,9 @@ this estimate for its default main light and omits the default fill light for pa
 Omit both light parameters to get this automatic behaviour.
 Keep the default camera exposure for matching midtones and colours. Clipped whites
 are compressed to keep bloom from spilling onto the model.
-`ShadowReceiverPlane(size = Size(10f, 0f, 10f), position = Position(0f), shadowIntensity = 0.6f)`
-can also be used with ordinary HDR environments. Models must cast shadows. Declare this 3D helper at the root of SceneView. It
-is excluded from automatic framing. In ARSceneView use `ShadowReceiverPlane(plane = plane)` instead.
+`ShadowGround(size = Size(10f, 0f, 10f), position = Position(0f), shadowIntensity = 0.6f)`
+can also be used with ordinary HDR environments. Models must cast shadows. The ground is excluded
+from automatic framing. In ARSceneView use `ShadowReceiverPlane(plane = plane)` instead: it follows the real floor.
 
 | Helper | Returns | Purpose |
 |--------|---------|---------|

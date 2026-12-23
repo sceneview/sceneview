@@ -7,7 +7,7 @@ import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Size
 
 /** Ground surface that displays only received shadows. */
-internal class ShadowReceiverPlaneNode private constructor(
+internal class ShadowGroundNode private constructor(
     engine: Engine,
     private val materialLoader: MaterialLoader,
     size: Size,

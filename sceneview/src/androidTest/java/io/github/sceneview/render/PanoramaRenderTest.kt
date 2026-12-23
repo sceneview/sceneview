@@ -13,7 +13,7 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.node.LightNode
-import io.github.sceneview.node.ShadowReceiverPlaneNode
+import io.github.sceneview.node.ShadowGroundNode
 import io.github.sceneview.node.SphereNode
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
@@ -36,7 +36,7 @@ class PanoramaRenderTest {
         lateinit var defaultPose: DoubleArray
         var ball: SphereNode? = null
         var light: LightNode? = null
-        var ground: ShadowReceiverPlaneNode? = null
+        var ground: ShadowGroundNode? = null
         val image = Bitmap.createBitmap(512, 256, Bitmap.Config.ARGB_8888)
         val base = Color.rgb(90, 110, 125)
         image.eraseColor(base)
@@ -92,7 +92,7 @@ class PanoramaRenderTest {
                     intensity(source.intensity)
                     castShadows(true)
                 }
-                ground = ShadowReceiverPlaneNode(harness.engine, materials, Size(10f, 0f, 10f)).apply {
+                ground = ShadowGroundNode(harness.engine, materials, Size(10f, 0f, 10f)).apply {
                     position = Position(0f, -0.5f, 0f)
                 }
                 harness.scene.addEntity(checkNotNull(ball).entity)

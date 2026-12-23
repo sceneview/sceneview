@@ -1097,12 +1097,6 @@ class ARSceneScope internal constructor(
         NodeLifecycle(node, content)
     }
 
-    @Deprecated("Use ShadowReceiverPlane(plane = plane) in ARSceneView.", level = DeprecationLevel.ERROR)
-    @Composable
-    override fun ShadowReceiverPlane(size: Size, position: Position, shadowIntensity: Float) {
-        error("Use a tracked AR plane for shadow reception.")
-    }
-
     // ── ShadowReceiverPlane ───────────────────────────────────────────────────────────────────────
 
     /**

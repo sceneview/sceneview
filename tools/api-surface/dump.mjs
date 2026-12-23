@@ -38,8 +38,6 @@ export function parseDumps(dumps) {
         name,
         arity,
         synthetic: line.includes(" synthetic "),
-        // Compose adds it beside an open member that has default values.
-        bridge: name !== "<init>" && /^\s+public synthetic fun /.test(line),
         returns: method[3],
       });
     }

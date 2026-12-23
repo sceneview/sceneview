@@ -48,7 +48,7 @@ Artifact versions: `io.github.sceneview:sceneview:{{ sceneview_version }}` and `
 - [TorusNode](#torusnode) — torus
 - [CapsuleNode](#capsulenode) — capsule
 - [PlaneNode](#planenode) — quad / plane
-- [ShadowReceiverPlane](#shadowreceiverplane) — invisible shadow-receiving ground
+- [ShadowGround](#shadowground) — invisible shadow-receiving ground
 - [TubeNode](#tubenode) — line, route or stroke with a width
 - [LineNode](#linenode) — one-pixel segment, for debugging
 - [PathNode](#pathnode) — one-pixel polyline, for debugging
@@ -695,14 +695,14 @@ Read once by `PlaneNode`: `uvScale`.
 
 ---
 
-## ShadowReceiverPlane
+## ShadowGround
 
-At the root of Android SceneView (experimental). In ARSceneView use `ShadowReceiverPlane(plane = plane)`. A horizontal surface that darkens the scene only where a model casts a
+Experimental, for `SceneView`; in `ARSceneView`, use `ShadowReceiverPlane(plane = plane)`. A horizontal surface that darkens the scene only where a model casts a
 directional-light shadow. Place it at the model's floor height. It does not intercept touches.
 
 ```kotlin
 SceneView {
-    ShadowReceiverPlane(
+    ShadowGround(
         size = Size(10f, 0f, 10f),
         position = Position(0f),
         shadowIntensity = 0.6f
@@ -713,7 +713,7 @@ SceneView {
 With a JPEG, PNG or WebP panorama loaded by
 `rememberEquirectEnvironment(environmentLoader, url)`, SceneView automatically
 uses the estimated directional light when the image contains a concentrated source,
-or a weak overhead light for soft shadows otherwise. The plane is excluded from automatic framing.
+or a weak overhead light for soft shadows otherwise. The ground is excluded from automatic framing.
 The surface also works with HDR environments and your own shadow-casting light.
 
 
