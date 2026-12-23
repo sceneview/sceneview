@@ -111,6 +111,8 @@ data class DemoEntry(
     // (DemoRegistryIntegrityTest).
     val sourcePath: String? = null,
     val recipe: String? = null,
+    // The modes of a card with a `DemoModeHost`. The recipe of each is its own (DemoModeCodeTest).
+    val modes: List<DemoMode> = emptyList(),
 ) {
     /** The recipe's page on the site: the dependency, a prompt and one Kotlin file to paste. */
     val recipeUrl: String?

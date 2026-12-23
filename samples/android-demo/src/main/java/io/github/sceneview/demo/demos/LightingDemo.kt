@@ -65,6 +65,7 @@ import io.github.sceneview.RenderQuality
 import io.github.sceneview.SceneView
 import io.github.sceneview.createEnvironment
 import io.github.sceneview.demo.DemoPreviewPlaceholder
+import io.github.sceneview.demo.DemoModeCode
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
@@ -443,6 +444,7 @@ fun LightingDemo(onBack: () -> Unit) {
 
     DemoScaffold(
         title = stringResource(R.string.demo_lighting_title),
+        modeCode = rig.code,
         onBack = onBack,
         firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
@@ -887,10 +889,21 @@ internal enum class LightingRig(
     @StringRes val labelRes: Int,
     @StringRes val explainerRes: Int,
     val analyticsMode: String,
+    /** The recipe lights with an HDR file: no recipe has the studio lights or the moving sun. */
+    val code: DemoModeCode,
 ) {
-    Image(R.string.demo_lighting_rig_image, R.string.demo_lighting_rig_image_explainer, "image"),
-    Studio(R.string.demo_lighting_rig_studio, R.string.demo_lighting_rig_studio_explainer, "studio"),
-    Sun(R.string.demo_lighting_rig_sun, R.string.demo_lighting_rig_sun_explainer, "sun"),
+    Image(
+        R.string.demo_lighting_rig_image, R.string.demo_lighting_rig_image_explainer, "image",
+        DemoModeCode("environment-lighting"),
+    ),
+    Studio(
+        R.string.demo_lighting_rig_studio, R.string.demo_lighting_rig_studio_explainer, "studio",
+        DemoModeCode(recipe = null),
+    ),
+    Sun(
+        R.string.demo_lighting_rig_sun, R.string.demo_lighting_rig_sun_explainer, "sun",
+        DemoModeCode(recipe = null),
+    ),
 }
 
 @Composable

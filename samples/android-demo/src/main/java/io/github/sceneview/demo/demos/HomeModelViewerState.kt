@@ -9,9 +9,13 @@ import io.github.sceneview.demo.ui.viewer.BundledViewerModel
 import io.github.sceneview.demo.ui.viewer.ViewerEnvironment
 import io.github.sceneview.math.Position
 
+/** Home's hero subject: vibrant PBR plumage with built-in wingbeat animation, bundled offline. */
+internal val HOME_DEFAULT_MODEL: BundledViewerModel =
+    BUNDLED_VIEWER_MODELS.first { it.assetPath == "models/phoenix_bird.glb" }
+
 /** Activity-owned values only: native resources are released on another tab or demo destination. */
 class HomeModelViewerState {
-    var selectedModel: BundledViewerModel = BUNDLED_VIEWER_MODELS.first()
+    var selectedModel: BundledViewerModel = HOME_DEFAULT_MODEL
     var environment: ViewerEnvironment? = null
     var intensity = 1f
     var showEnvironment = false
@@ -22,7 +26,9 @@ class HomeModelViewerState {
     internal var cameraSnapshotModelKey: Any? = null
     var eye: Position? = null
     var pivot: Position? = null
-    var spin = false
+    var spin = true
+    /** The user's own choice: a drag pauses [spin] and leaves this one alone. */
+    var spinWanted = true
     var yaw = 0f
     var animationSelection: Any? = null
     var animationPlaying = true

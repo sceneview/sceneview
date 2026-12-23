@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import io.github.sceneview.demo.telemetry.LocalSampleId
@@ -23,8 +24,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * "Get the code" opens the demo's recipe page. `tools/test-recipe-pages.mjs` checks that each page
- * exists and that its recipe names the same demo.
+ * "Get the code" opens the demo's code sheet, and the sheet opens the recipe's page.
+ * `tools/test-recipe-pages.mjs` checks that each page exists and that its recipe names the same demo.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "en-rUS-w411dp-h891dp-xhdpi")
@@ -38,7 +39,7 @@ class DemoRecipeLinkTest {
         showScaffold("rolling-balls", actionsMenu = false)
         rule.onNodeWithTag(DemoScaffoldTestTags.SETTINGS_FAB).performClick()
         rule.onNodeWithTag(DemoScaffoldTestTags.GET_CODE_ACTION).performScrollTo().performClick()
-        assertOpened("https://sceneview.dev/docs/recipes/physics/")
+        assertSheetOpens("https://sceneview.dev/docs/recipes/physics/")
     }
 
     @Test
@@ -46,8 +47,11 @@ class DemoRecipeLinkTest {
         showScaffold("ar-face", actionsMenu = true)
         rule.onNodeWithTag(DemoScaffoldTestTags.ACTIONS_MENU).performClick()
         rule.onNodeWithTag(DemoScaffoldTestTags.GET_CODE_ACTION)
-            .assertTextEquals("Get the code").performClick()
-        assertOpened("https://sceneview.dev/docs/recipes/ar-face/")
+            .assertTextEquals("Get the code")
+        // The sheet links the full source itself, so the menu does not repeat it.
+        rule.onNodeWithText("View source").assertDoesNotExist()
+        rule.onNodeWithTag(DemoScaffoldTestTags.GET_CODE_ACTION).performClick()
+        assertSheetOpens("https://sceneview.dev/docs/recipes/ar-face/")
     }
 
     @Test
@@ -58,7 +62,7 @@ class DemoRecipeLinkTest {
             }
         }
         rule.onNodeWithContentDescription("Get the code").performClick()
-        assertOpened("https://sceneview.dev/docs/recipes/product-page/")
+        assertSheetOpens("https://sceneview.dev/docs/recipes/product-page/")
     }
 
     @Test
@@ -81,7 +85,10 @@ class DemoRecipeLinkTest {
         }
     }
 
-    private fun assertOpened(url: String) {
+    private fun assertSheetOpens(url: String) {
+        rule.waitForIdle()
+        rule.onNodeWithTag(DemoScaffoldTestTags.CODE_SHEET).assertExists()
+        rule.onNodeWithTag(DemoScaffoldTestTags.CODE_OPEN_DOCS).performScrollTo().performClick()
         rule.waitForIdle()
         val intent = shadowOf(rule.activity).nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, intent.action)

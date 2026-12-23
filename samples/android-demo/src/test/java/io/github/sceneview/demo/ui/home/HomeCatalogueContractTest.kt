@@ -14,13 +14,14 @@ class HomeCatalogueContractTest {
     private fun read(path: String) = File(source, path).readText()
 
     @Test
-    fun `the home catalogue pill counts the same device list as Samples`() {
+    fun `the home top bar shows the live badge and recipe shortcut instead of duplicating Samples`() {
         val scaffold = read("DemoScaffold.kt")
-        val pill = scaffold.substringAfter("if (onSamples != null) {\n            GlassActionPill(")
-            .substringBefore("Spacer(Modifier.weight(1f))")
-        assertTrue(pill.contains("rememberListedDemos().size"))
-        assertTrue(pill.contains("pluralStringResource(R.plurals.home_all_demos, count, count)"))
-        assertFalse(pill.contains("R.string.home_samples"))
+        val homeRow = scaffold.substringAfter("if (onSamples != null) {")
+            .substringBefore("} else {")
+        assertTrue(homeRow.contains("HomeLiveBadge("))
+        assertTrue(homeRow.contains("R.string.home_code_pill"))
+        assertFalse(homeRow.contains("R.string.home_samples"))
+        assertFalse(homeRow.contains("home-scene-samples"))
         val root = read("ui/RootScreen.kt")
         assertTrue(root.contains("homeDemoCatalogue(listedDemos)"))
         assertTrue(root.contains("demos = listedDemos"))

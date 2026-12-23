@@ -156,15 +156,18 @@ class HomeSceneNavigationTest {
         rule.onNodeWithText("Sponsors").assertDoesNotExist()
     }
 
-    @Test fun `All demos opens the catalogue and system Back returns to the scene with tabs`() {
+    @Test fun `Home shows live badge, code shortcut and Samples tab opens the catalogue`() {
         setUp()
         val count = listedDemos(ALL_DEMOS, xrDevice = false).size
         val resources = ApplicationProvider.getApplicationContext<Application>().resources
-        rule.onNodeWithText(resources.getQuantityString(R.plurals.home_all_demos, count, count)).assertIsDisplayed()
+        rule.onNodeWithTag("home-live-badge").assertIsDisplayed()
+        // One way to the code: the snippet under the headline, not a second pill above it.
+        rule.onNodeWithTag("home-compose-snippet-pill").assertIsDisplayed()
+        rule.onNodeWithTag(DemoScaffoldTestTags.CODE_BUTTON).assertDoesNotExist()
         rule.onNodeWithText(resources.getQuantityString(R.plurals.home_rail_explore, count, count)).assertIsDisplayed()
         rule.onNodeWithTag("home-model-viewer").assertIsDisplayed()
         rule.onNodeWithTag("root-tabs").assertIsDisplayed()
-        rule.onNodeWithTag("home-scene-samples").performClick()
+        rule.onNodeWithTag("root-tab-Samples").performClick()
         rule.onNodeWithTag("home-demo-rail").assertDoesNotExist()
         rule.onNodeWithTag(HomeTestTags.FEATURED_SECTION).assertIsDisplayed()
         rule.runOnIdle { back.onBackPressed() }
@@ -191,9 +194,13 @@ class HomeSceneNavigationTest {
     // Exercise AR discovery through the Samples filter, without binding Play Services.
     @Test
     @Config(shadows = [TelemetryArCoreShadow::class])
-    fun `Browse catalog opens Samples and AR is a filter in the same catalogue`() {
+    fun `rail more card opens Samples and AR is a filter in the same catalogue`() {
         setUp()
-        rule.onNodeWithTag("home-rail-browse").performClick()
+        rule.onNodeWithTag("home-demo-rail").let {
+            rule.onNode(androidx.compose.ui.test.hasScrollToIndexAction())
+                .performScrollToNode(hasTestTag("home-rail-more"))
+        }
+        rule.onNodeWithTag("home-rail-more").performClick()
         rule.onNodeWithTag(HomeTestTags.FEATURED_SECTION).assertIsDisplayed()
         rule.onNodeWithTag("home-demo-rail").assertDoesNotExist()
         rule.runOnIdle { back.onBackPressed() }
@@ -224,7 +231,7 @@ class HomeSceneNavigationTest {
 
     @Test fun `a Featured shortcut returns to Samples then to the scene`() {
         setUp()
-        rule.onNodeWithTag("home-scene-samples").performClick()
+        rule.onNodeWithTag("root-tab-Samples").performClick()
         rule.onNodeWithTag(HomeTestTags.GRID).performScrollToNode(hasTestTag(HomeTestTags.row("cosmos")))
         rule.onNodeWithTag(HomeTestTags.row("cosmos")).performClick()
         rule.onNodeWithText("Opened cosmos").assertIsDisplayed()

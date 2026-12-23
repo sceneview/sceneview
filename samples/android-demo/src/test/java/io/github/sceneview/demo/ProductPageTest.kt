@@ -102,6 +102,30 @@ class ProductPageTest {
     }
 
     @Test
+    fun `AR button is disabled with an explanation when the device does not support AR`() {
+        compose.setContent {
+            MaterialTheme {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    ProductPageDetails(
+                        variants = listOf("beach", "street"),
+                        selectedVariant = "beach",
+                        onVariantChange = {},
+                        showDimensions = false,
+                        onDimensionsChange = {},
+                        measurements = "1 ft",
+                        ready = true,
+                        loadFailed = false,
+                        onViewInAr = {},
+                        arSupported = false,
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("AR is not supported on this device.").assertExists()
+        compose.onNodeWithText("See it in your room").performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
     fun `AR receives the bundled sneaker and each colourway once without previous file metadata`() {
         val route = DemoSettings.requestedRoute
         val openedSize = DemoSettings.openedModelSizeMeters

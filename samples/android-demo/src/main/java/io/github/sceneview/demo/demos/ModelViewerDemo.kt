@@ -1,6 +1,10 @@
 package io.github.sceneview.demo.demos
 
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalLocale
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import androidx.annotation.StringRes
@@ -14,6 +18,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -38,6 +44,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.RestartAlt
@@ -65,6 +72,7 @@ import io.github.sceneview.environment.Environment
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -76,6 +84,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -90,6 +99,11 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -105,12 +119,14 @@ import io.github.sceneview.Aabb
 import io.github.sceneview.toAabb
 import io.github.sceneview.verticalFovDegreesForFocalLength
 import io.github.sceneview.demo.AssetSourceState
+import io.github.sceneview.demo.DemoModeCode
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.FIRST_FRAME_SCRIM_TIMEOUT_MS
 import io.github.sceneview.demo.demos.internal.Presented
 import io.github.sceneview.demo.demos.internal.ReleaseRetiredStudioResources
 import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.LocalDemoFullScreen
+import io.github.sceneview.demo.LocalDemoOpenRecipe
 import io.github.sceneview.demo.LocalDemoSceneCover
 import io.github.sceneview.demo.LocalDemoSheetCover
 import io.github.sceneview.demo.demoSceneSheetCover
@@ -137,7 +153,10 @@ import io.github.sceneview.demo.hdpack.hdPackSize
 import io.github.sceneview.demo.hdpack.rememberHdAssetStatus
 import io.github.sceneview.demo.hdpack.rememberHdPackStore
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
+import io.github.sceneview.demo.theme.LocalMotionEnabled
+import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.theme.withAtelierMono
 import io.github.sceneview.demo.ui.GlassActionPill
 import io.github.sceneview.demo.ui.viewer.BundledViewerModel
 import io.github.sceneview.demo.ui.viewer.CatalogueShelf
@@ -192,6 +211,7 @@ import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.VIEWER_MAX_ZOOM_FACTOR
 import io.github.sceneview.demo.VIEWER_MIN_ZOOM_FACTOR
 import io.github.sceneview.demo.rememberHeroYaw
+import io.github.sceneview.demo.rememberHeroYawState
 import io.github.sceneview.demo.sketchfab.AssetSourceProbe
 import io.github.sceneview.demo.sketchfab.SampleAssets
 import io.github.sceneview.demo.sketchfab.SketchfabConfig
@@ -216,6 +236,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
@@ -457,7 +478,13 @@ internal val BUNDLED_VIEWER_MODELS = listOf(
     bundledSubject("models/khronos_sunglasses.glb", "Sunglasses", R.string.demo_model_desc_sunglasses),
     bundledSubject("models/khronos_materials_variants_shoe.glb", "Materials Variants Shoe", R.string.demo_model_desc_shoe),
     bundledSubject("models/khronos_diffuse_transmission_plant.glb", "Diffuse Transmission Plant", R.string.demo_model_desc_plant),
-    bundledSubject("models/phoenix_bird.glb", "Phoenix", R.string.demo_model_desc_phoenix),
+    bundledSubject(
+        "models/phoenix_bird.glb",
+        "Phoenix",
+        R.string.demo_model_desc_phoenix,
+        frontYaw = -135f,
+        scale = 0.001f,
+    ),
 ) + DemoSubjects.surprise.filter { subject ->
     subject.assetPath !in setOf(
         DemoSubjects.modelViewer.assetPath, "models/khronos_chronograph_watch.glb",
@@ -481,11 +508,13 @@ private fun bundledSubject(
     title: String,
     @StringRes description: Int,
     frontYaw: Float = CATALOGUE_FRONT_YAW,
+    scale: Float = 1f,
 ) = BundledViewerModel(
     assetPath = assetPath,
     displayName = title,
     description = description,
     frontYaw = frontYaw,
+    scale = scale,
 )
 
 /** Bundled subjects open three-quarter like their picker thumbnails. */
@@ -615,9 +644,13 @@ internal class EasedFraming {
     }
 }
 
-internal enum class ModelViewerMode(@StringRes val label: Int, val analyticsMode: String) {
-    Single(R.string.ui_single_model, "single_model"),
-    Multi(R.string.ui_multi_model, "multi_model");
+internal enum class ModelViewerMode(
+    @StringRes val label: Int,
+    val analyticsMode: String,
+    val code: DemoModeCode,
+) {
+    Single(R.string.ui_single_model, "single_model", DemoModeCode("model-viewer")),
+    Multi(R.string.ui_multi_model, "multi_model", DemoModeCode("multi-model"));
 
     companion object {
         /** Keep launch-tab indices stable. All scenes are available through the proxy. */
@@ -738,6 +771,18 @@ private fun SingleModelSection(
     var animationPlaying by remember { mutableStateOf(homeState?.animationPlaying ?: true) }
     var selectedAnimation by remember { mutableStateOf(homeState?.selectedAnimation ?: 0) }
     var animationProgress by remember { mutableStateOf(homeState?.animationProgress ?: 0f) }
+    // Reduced motion and QA mode hold the turntable and the clip that start by themselves. A tap on
+    // Spin or Play still moves the model: the user asked for that motion.
+    val motionEnabled = LocalMotionEnabled.current
+    var spinAsked by remember(motionEnabled) { mutableStateOf(false) }
+    var animationAsked by remember(motionEnabled) { mutableStateOf(false) }
+    val spinning = spinScene && (motionEnabled || spinAsked)
+    val clipPlaying = animationPlaying && (motionEnabled || animationAsked)
+    val setSpin: (Boolean) -> Unit = {
+        spinScene = it
+        spinAsked = it
+        homeState?.spinWanted = it
+    }
 
     SideEffect {
         homeState?.let {
@@ -747,7 +792,6 @@ private fun SingleModelSection(
             it.spin = spinScene
             it.animationPlaying = animationPlaying
             it.selectedAnimation = selectedAnimation
-            it.animationProgress = animationProgress
         }
     }
 
@@ -950,7 +994,7 @@ private fun SingleModelSection(
         }
     }
     val stagePresented = activeModelInstance != null && activeModelInstance === presentedInstance
-    LaunchedEffect(activeModelInstance, selectedAnimation, animationPlaying, homeVisible, homeStagePresented.value) {
+    LaunchedEffect(activeModelInstance, selectedAnimation, clipPlaying, homeVisible, homeStagePresented.value) {
         if (!homeVisible) return@LaunchedEffect
         val animator = activeModelInstance?.animator ?: return@LaunchedEffect
         // gltfio's Animator has no bounds check: querying a clip on a model
@@ -958,7 +1002,7 @@ private fun SingleModelSection(
         if (selectedAnimation !in 0 until animator.animationCount) return@LaunchedEffect
         val duration = animator.getAnimationDuration(selectedAnimation).takeIf { it > 0f } ?: return@LaunchedEffect
         // Paused: hold the clip's current pose (its first frame on a model that opens still).
-        if (!animationPlaying || (homeState != null && !homeStagePresented.value)) {
+        if (!clipPlaying || (homeState != null && !homeStagePresented.value)) {
             animator.applyAnimation(selectedAnimation, animationProgress * duration)
             animator.updateBoneMatrices()
             renderInvalidator.requestRender()
@@ -1070,15 +1114,23 @@ private fun SingleModelSection(
     // effect below claims the progress for it: before, it read the PREVIOUS model's `1f` for the
     // frame(s) until `snapTo(0f)` ran, so the camera showed the resting pose, then jumped wide.
     val entranceOwner = remember { java.util.concurrent.atomic.AtomicReference<Any?>(null) }
-    val modelYaw = rememberHeroYaw(
-        trigger = spinScene && activeModelInstance != null && homeVisible &&
+    // A `State`, read only inside the scene: the turntable moves on every frame, and a read here would
+    // recompose this whole screen with it.
+    val modelYaw = rememberHeroYawState(
+        trigger = spinning && activeModelInstance != null && homeVisible &&
             (homeState == null || homeStagePresented.value),
-        durationMillis = 20_000,
+        durationMillis = 24_000,
         staticYaw = 0f,
         resumePhase = homeState != null,
         initialYaw = homeState?.yaw ?: 0f,
     )
-    SideEffect { homeState?.yaw = modelYaw }
+    LaunchedEffect(homeState) {
+        val home = homeState ?: return@LaunchedEffect
+        snapshotFlow { modelYaw.value to animationProgress }.collect { (yaw, progress) ->
+            home.yaw = yaw
+            home.animationProgress = progress
+        }
+    }
 
     // Camera-distance slider state. Wired directly to [DemoSettings.cameraDistance]
     // — the SAME global override that `rememberHeroOrbitCameraManipulator` reads
@@ -1114,13 +1166,18 @@ private fun SingleModelSection(
     // for that whole link time and a BACK press behind it raised an ANR (#3799).
     // Latched — a later model swap must not bring the helmet preview back.
     val modelFramesSeen = remember { mutableStateOf(0) }
+    val liveFps = remember { mutableIntStateOf(0) }
+    val fpsMeter = remember { LiveFpsMeter() }
     val hasModelRef = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     hasModelRef.set(activeModelInstance != null)
     val modelDrain = rememberBackendDrainWait(engine)
-    val onFrame: (Long) -> Unit = remember(firstFrame, modelLoader, modelDrain, renderInvalidator) {
+    val onFrame: (Long) -> Unit = remember(firstFrame, modelLoader, modelDrain, renderInvalidator, liveFps, fpsMeter) {
         { nanos ->
             firstFrame.onFrame(nanos)
             HdPackPerfProbe.onFrame { runCatching { modelLoader.progress >= 1f }.getOrDefault(true) }
+            if (homeState != null && !DemoSettings.qaMode) {
+                fpsMeter.onFrame(nanos)?.let { if (liveFps.intValue != it) liveFps.intValue = it }
+            }
             if (hasModelRef.get() && modelFramesSeen.value < MODEL_COVER_FRAMES &&
                 runCatching { modelLoader.progress >= 1f }.getOrDefault(true)
             ) {
@@ -1186,6 +1243,15 @@ private fun SingleModelSection(
     val homeError = homeState != null && homeStage == HomeStage.Error
     val renderReady = homeState == null || (homeVisible && homeStage == HomeStage.Ready)
     val homeSceneReady = remember(homeStage) { mutableStateOf(homeStage == HomeStage.Ready) }
+    // No frame reports that the scene has come to rest, so the clock takes the rate off the badge.
+    LaunchedEffect(liveFps, fpsMeter) {
+        snapshotFlow { liveFps.intValue > 0 }.collectLatest { shown ->
+            while (shown) {
+                delay(LIVE_FPS_CHECK_MILLIS)
+                if (fpsMeter.isStale(System.nanoTime())) liveFps.intValue = 0
+            }
+        }
+    }
     // Lit by the showroom's own studio map: tone-mapped with PBR Neutral and without the SDK's
     // sun, whose hard overhead glint the studio's softbox replaces.
     val showroomLit = ShowroomMath.isShowroom(litEnvironmentPath)
@@ -1287,6 +1353,8 @@ private fun SingleModelSection(
     var gestureSeen by remember { mutableStateOf(homeState?.gestureSeen ?: true) }
     val gestureStart = remember { floatArrayOf(0f, 0f) }
     val touchSlop = androidx.compose.ui.platform.LocalViewConfiguration.current.touchSlop
+    var snippetShown by remember { mutableStateOf(!gestureSeen) }
+    val hintFits = homeGestureHintFits()
 
     DemoScaffold(
         // An opened file is titled with its own name: the user came here from their file
@@ -1298,7 +1366,16 @@ private fun SingleModelSection(
         firstFrameRendered = firstModelFrame.takeIf { homeState == null }.takeUnless { fileRejected },
         sceneReady = if (homeState != null) homeSceneReady else firstModelFrame,
         onSamples = onSamples,
+        homeLiveFps = if (homeState != null) liveFps else null,
+        homeCodePill = !snippetShown,
         modeSwitch = if (homeState != null) null else io.github.sceneview.demo.LocalDemoModeSwitch.current,
+        topOverlay = if (homeState != null) {
+            {
+                AnimatedVisibility(visible = !gestureSeen && !homeError, enter = fadeIn(), exit = fadeOut()) {
+                    HomeComposeLockup(onSnippetShown = { snippetShown = it })
+                }
+            }
+        } else null,
         // A demo keeps its existing loading cover. The home scene uses the supplied full-frame
         // model poster inside the scene slot, gated by the textured model's backend presentation.
         loadingLabel = stringResource(R.string.demo_model_viewer_loading),
@@ -1331,9 +1408,9 @@ private fun SingleModelSection(
                 valueRange = (autoFitRadius * VIEWER_MIN_ZOOM_FACTOR)..(autoFitRadius * VIEWER_MAX_ZOOM_FACTOR),
                 valueText = "%.1f×".format(LocalLocale.current.platformLocale, clampedSliderDistance / autoFitRadius.coerceAtLeast(0.001f)),
             )
-            Row(Modifier.fillMaxWidth().toggleable(spinScene) { spinScene = it }, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().toggleable(spinning) { setSpin(it) }, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.viewer_spin_scene))
-                Switch(spinScene, null)
+                Switch(spinning, null)
             }
         },
         dock = listOf(
@@ -1343,14 +1420,31 @@ private fun SingleModelSection(
             DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {
                 environmentSheetOpen = true; logControl("lighting")
             }),
-        ) + (if (homeState != null || animationNames.isNotEmpty()) listOf(DockItem(Icons.Outlined.PlayCircle, stringResource(R.string.viewer_dock_animate), {
-            animationBarOpen = !animationBarOpen; logControl("animate")
-        }, selected = panels.animationBarVisible, enabled = renderReady && animationNames.isNotEmpty(),
-            caption = if (homeState != null) homeAnimateCaption() else stringResource(R.string.viewer_dock_animate))) else emptyList()) +
+        ) + (if (animationNames.isNotEmpty()) listOf(
+            DockItem(
+                icon = Icons.Outlined.PlayCircle,
+                label = stringResource(R.string.viewer_dock_animate),
+                onClick = { animationBarOpen = !animationBarOpen; logControl("animate") },
+                selected = panels.animationBarVisible,
+                enabled = renderReady,
+                caption = if (homeState != null) homeAnimateCaption() else stringResource(R.string.viewer_dock_animate),
+            ),
+        ) else if (homeState != null) listOf(
+            DockItem(
+                icon = Icons.Outlined.PlayCircle,
+                label = stringResource(R.string.home_dock_spin),
+                onClick = { setSpin(!spinning); logControl("spin") },
+                selected = spinning,
+                enabled = renderReady,
+                caption = stringResource(R.string.home_dock_spin),
+            ),
+        ) else emptyList()) +
             listOf(DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.viewer_dock_recenter), {
                 logControl("recenter")
                 roundTripRef.value?.recenter()
                 recenterGeneration++
+                // A drag pauses the turntable and Reset brings it back, unless the user turned it off.
+                if (homeState?.spinWanted == true) spinScene = true
                 // The controller's flight starts outside composition; wake the on-demand loop.
                 renderInvalidator.requestRender()
             }, enabled = renderReady)),
@@ -1359,7 +1453,7 @@ private fun SingleModelSection(
         // between frames (#3406). An `AnimatedVisibility` that is not visible measures
         // zero, so the scaffold's measured bottom band is unchanged while it is closed.
         bottomOverlay = {
-            AnimatedVisibility(visible = !gestureSeen && !homeError, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(visible = !gestureSeen && !homeError && hintFits, enter = fadeIn(), exit = fadeOut()) {
                 Text(
                     stringResource(R.string.home_scene_gesture_hint),
                     style = MaterialTheme.typography.labelSmall,
@@ -1424,8 +1518,8 @@ private fun SingleModelSection(
                 exit = fadeOut(SceneViewTokens.Motion.fade()) +
                     shrinkVertically(SceneViewTokens.Motion.spring(), shrinkTowards = Alignment.Bottom),
             ) {
-                AnimationBar(animationNames, selectedAnimation, animationPlaying, animationProgress,
-                    onPlayingChange = { animationPlaying = it },
+                AnimationBar(animationNames, selectedAnimation, clipPlaying, animationProgress,
+                    onPlayingChange = { animationPlaying = it; animationAsked = it },
                     onClipChange = { selectedAnimation = it; animationProgress = 0f },
                     onProgressChange = {
                         animationProgress = it
@@ -1437,15 +1531,25 @@ private fun SingleModelSection(
                     })
             }
         },
-        dockAccent = DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {
-            val handoff = placement ?: return@DockItem
-            logControl("view_in_ar")
-            if (homeState != null) {
-                io.github.sceneview.demo.telemetry.Telemetry.nextOpenSource = io.github.sceneview.demo.telemetry.OpenSource.HomeScene
-            }
-            DemoSettings.requestPlacement(handoff)
-        }, enabled = canViewInAr(renderReady, arSupported, placement != null),
-            inlineLabel = homeState != null),
+        dockAccent = if (homeState != null && arSupported == false) {
+            DockItem(
+                icon = Icons.Filled.Shuffle,
+                label = stringResource(R.string.home_dock_surprise),
+                onClick = { logControl("surprise"); rollSurprise() },
+                enabled = renderReady,
+                inlineLabel = true,
+            )
+        } else {
+            DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {
+                val handoff = placement ?: return@DockItem
+                logControl("view_in_ar")
+                if (homeState != null) {
+                    io.github.sceneview.demo.telemetry.Telemetry.nextOpenSource = io.github.sceneview.demo.telemetry.OpenSource.HomeScene
+                }
+                DemoSettings.requestPlacement(handoff)
+            }, enabled = canViewInAr(renderReady, arSupported, placement != null),
+                inlineLabel = homeState != null)
+        },
         chromeToggleOnTap = homeState == null,
         qaCleanHomeFrame = homeState != null && DemoSettings.qaCleanHomeFrame,
         // The Lighting sheet is opaque (`surfaceContainer`) with no dimming scrim; on Home, Settings
@@ -1502,15 +1606,18 @@ private fun SingleModelSection(
                 null
             }
             val restingAspect = sceneFrame?.restingAspect
-            val framing = remember(bounds, maxWidth, maxHeight, topInset, bottomInset, restingAspect) {
+            val homeFramingTop = if (homeState != null) topInset + HOME_LOCKUP_TOP_RESERVE else topInset
+            val framing = remember(bounds, maxWidth, maxHeight, homeFramingTop, bottomInset, restingAspect, homeState != null) {
                 val extents = bounds?.extents ?: return@remember null
                 viewerHomeFraming(
                     extents = extents,
                     viewportWidth = maxWidth.value,
                     viewportHeight = maxHeight.value,
-                    topInset = topInset.value,
+                    topInset = homeFramingTop.value,
                     bottomInset = bottomInset.value,
                     restingAspect = restingAspect,
+                    fill = if (homeState != null) HOME_VIEWER_FILL else DemoMath.VIEWER_FILL,
+                    horizontalFill = if (homeState != null) HOME_VIEWER_HORIZONTAL_FILL else DemoMath.VIEWER_HORIZONTAL_FILL,
                 )
             }
             // Published for the "Camera distance" slider. A `SideEffect`, not a
@@ -1750,24 +1857,6 @@ private fun SingleModelSection(
             }
             val settleLift = fitRadius * 0.02f * (1f - fitProgress.value).coerceAtLeast(0f)
             val reflectionOn = reflectionAllowed && showroomStaged
-            SideEffect {
-                val pose = if (reflectionOn && bounds != null && footprint != null) {
-                    ShowroomReflection.Pose(
-                        center = modelCenter,
-                        floorY = stageFloorY - ShowroomMath.FLOOR_DROP_RADII * stageRadius,
-                        radius = stageRadius,
-                        halfWidth = footprint.x,
-                        halfDepth = footprint.z,
-                        height = 2f * bounds.halfExtent.y,
-                        yawDegrees = modelYaw + frontYaw,
-                        lift = settleLift,
-                        isDark = showroomDark,
-                    )
-                } else {
-                    null
-                }
-                if (showroomReflection.set(showroom.floorMaterial, pose)) renderInvalidator.requestRender()
-            }
             val stageOnFrame: (Long) -> Unit = remember(
                 onFrame,
                 homeCapture,
@@ -1859,6 +1948,28 @@ private fun SingleModelSection(
                         false // Observe without consuming orbit/pinch input.
                     },
                 ) {
+                    // Read here and nowhere above: only the scene's content follows the turntable.
+                    // A bundled asset authored facing -Z turns to face the camera first (#3828);
+                    // a streamed or opened file is shown as authored.
+                    val yaw = modelYaw.value + frontYaw
+                    SideEffect {
+                        val pose = if (reflectionOn && bounds != null && footprint != null) {
+                            ShowroomReflection.Pose(
+                                center = modelCenter,
+                                floorY = stageFloorY - ShowroomMath.FLOOR_DROP_RADII * stageRadius,
+                                radius = stageRadius,
+                                halfWidth = footprint.x,
+                                halfDepth = footprint.z,
+                                height = 2f * bounds.halfExtent.y,
+                                yawDegrees = yaw,
+                                lift = settleLift,
+                                isDark = showroomDark,
+                            )
+                        } else {
+                            null
+                        }
+                        if (showroomReflection.set(showroom.floorMaterial, pose)) renderInvalidator.requestRender()
+                    }
                     // The showroom floor and the contact shadows that ground the subject on it.
                     if (bounds != null && footprint != null) {
                         ShowroomFloor(
@@ -1868,7 +1979,7 @@ private fun SingleModelSection(
                             radius = stageRadius,
                             halfWidth = footprint.x,
                             halfDepth = footprint.z,
-                            yawDegrees = modelYaw + frontYaw,
+                            yawDegrees = yaw,
                             showFloor = showroomStaged,
                             shadowAlpha = fitProgress.value,
                         )
@@ -1893,9 +2004,6 @@ private fun SingleModelSection(
                         // that pairing: the pivot no longer cancelled out, so the whole model swam off
                         // its centre as it spun — at a glance this read as the environment orbiting
                         // rather than a clean model-only spin.
-                        // A bundled asset authored facing -Z turns to face the camera first (#3828);
-                        // a streamed or opened file is shown as authored.
-                        val yaw = modelYaw + frontYaw
                         val (rx, rz) = DemoMath.rotateAroundCentre(modelCenter.x, modelCenter.z, yaw)
                         ModelNode(
                             modelInstance = instance,
@@ -1945,8 +2053,8 @@ private fun SingleModelSection(
                 // Even the watch's seconds hand redraws the entire showroom. Let Filament
                 // scale its internal targets under load, then redraw at native size on pause.
                 val hasClips = animationNames.isNotEmpty()
-                LaunchedEffect(view, hasClips, animationPlaying, spinScene) {
-                    view.dynamicResolutionOptions = homeResolutionOptions(hasClips, animationPlaying, spinScene)
+                LaunchedEffect(view, hasClips, clipPlaying, spinning) {
+                    view.dynamicResolutionOptions = homeResolutionOptions(hasClips, clipPlaying, spinning)
                     renderInvalidator.requestRender()
                 }
             }
@@ -2603,6 +2711,7 @@ private fun MultiModelSection(
 
     DemoScaffold(
         title = stringResource(R.string.demo_multi_model_title),
+        modeCode = ModelViewerMode.Multi.code,
         onBack = navigateBack,
         assetSource = assetSource,
         firstFrameRendered = firstFrame.rendered,
@@ -2962,6 +3071,8 @@ internal fun viewerHomeFraming(
     topInset: Float,
     bottomInset: Float,
     restingAspect: Float?,
+    fill: Float = DemoMath.VIEWER_FILL,
+    horizontalFill: Float = DemoMath.VIEWER_HORIZONTAL_FILL,
 ): DemoMath.ViewerFraming {
     // Low for a car, higher for a watch: the pitch follows the subject's longest side.
     val pitch = ShowroomMath.pitchDegrees(maxOf(extents.x, extents.y, extents.z))
@@ -2971,6 +3082,8 @@ internal fun viewerHomeFraming(
             viewportWidth = restingAspect, viewportHeight = 1f,
             topInset = 0f, bottomInset = 0f,
             verticalFovDegrees = verticalFovDegreesForFocalLength(VIEWER_FOCAL_LENGTH_MM),
+            fill = fill,
+            horizontalFill = horizontalFill,
             pitchDegrees = pitch,
         )
     } else {
@@ -2979,8 +3092,91 @@ internal fun viewerHomeFraming(
             viewportWidth = viewportWidth, viewportHeight = viewportHeight,
             topInset = topInset, bottomInset = bottomInset,
             verticalFovDegrees = verticalFovDegreesForFocalLength(VIEWER_FOCAL_LENGTH_MM),
+            fill = fill,
+            horizontalFill = horizontalFill,
             pitchDegrees = pitch,
         )
+    }
+}
+
+private const val LIVE_FPS_CHECK_MILLIS = 250L
+private val HOME_LOCKUP_TOP_RESERVE = 48.dp
+private const val HOME_VIEWER_FILL = 0.76f
+private const val HOME_VIEWER_HORIZONTAL_FILL = 0.84f
+
+/** Large text puts the gesture hint over the model: it leaves, and the scene stays clear. */
+@Composable
+internal fun homeGestureHintFits(): Boolean = LocalDensity.current.fontScale < 1.5f
+
+/**
+ * Compact editorial headline + tappable one-line Compose snippet floating cleanly above the Phoenix.
+ * [onSnippetShown] says whether the snippet is there to open the code; the "Code" pill is, otherwise.
+ */
+@Composable
+internal fun HomeComposeLockup(onSnippetShown: (Boolean) -> Unit = {}) {
+    // Large text on a narrow window: the headline wraps, and the snippet, a preview of the code
+    // that it opens, leaves to the "Code" pill rather than being cut.
+    var snippetCut by remember(LocalDensity.current.fontScale, LocalWindowInfo.current.containerSize) {
+        mutableStateOf(false)
+    }
+    val openRecipe = LocalDemoOpenRecipe.current
+    val snippetCd = stringResource(R.string.home_hero_compose_snippet_cd)
+    val opensCode = !snippetCut && openRecipe != null
+    val reportShown by rememberUpdatedState(onSnippetShown)
+    DisposableEffect(opensCode) {
+        reportShown(opensCode)
+        onDispose { reportShown(false) }
+    }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SceneViewTokens.Space.md),
+    ) {
+        Text(
+            text = stringResource(R.string.home_hero_headline),
+            style = MaterialTheme.typography.titleLarge,
+            color = LocalStageChrome.current.onGlass,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (!snippetCut) GlassPill(
+            modifier = Modifier
+                .heightIn(min = SceneViewTokens.Layout.touchTarget)
+                .clip(RoundedCornerShape(SceneViewTokens.Radius.full))
+                .then(
+                    if (openRecipe != null) {
+                        Modifier.clickable(role = Role.Button, onClick = openRecipe)
+                    } else Modifier,
+                )
+                .semantics { contentDescription = snippetCd }
+                .testTag("home-compose-snippet-pill"),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Code,
+                contentDescription = null,
+                tint = LocalStageChrome.current.liveAccent,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.size(6.dp))
+            Text(
+                text = stringResource(R.string.home_hero_compose_snippet),
+                style = MaterialTheme.typography.labelSmall.withAtelierMono(),
+                color = LocalStageChrome.current.onGlass,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { if (it.hasVisualOverflow || it.isLineEllipsized(0)) snippetCut = true },
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (openRecipe != null) Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = LocalStageChrome.current.onGlass,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 

@@ -24,12 +24,13 @@ import io.github.sceneview.demo.demos.CameraAndGesturesDemo
  */
 object CameraAndGesturesFragment : DemoFragment {
     val modes = listOf(
-        DemoMode("camera", R.string.demo_mode_camera),
-        DemoMode("pip", R.string.demo_mode_pip),
+        DemoMode("camera", R.string.demo_mode_camera, recipe = "editable-model"),
+        DemoMode("pip", R.string.demo_mode_pip, sourcePath = "src/main/java/io/github/sceneview/demo/demos/SecondaryCameraDemo.kt"),
     )
 
     override val entry: DemoEntry = DemoEntry(
         id = "camera-gestures",
+        modes = modes,
         sourcePath = "src/main/java/io/github/sceneview/demo/demos/CameraAndGesturesDemo.kt",
         recipe = "editable-model",
         titleRes = R.string.demo_camera_and_gestures_title,

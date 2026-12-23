@@ -2,6 +2,7 @@ package io.github.sceneview.demo.ui.home
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,6 +54,7 @@ private val CardPadding = 8.dp
 private val DemoEntry.railSubtitleRes: Int
     get() = when (id) {
         "cosmos" -> R.string.home_rail_cosmos_subtitle
+        "camera-path" -> R.string.home_rail_drone_subtitle
         "rolling-balls", "matter" -> R.string.home_rail_physics_subtitle
         "lighting" -> R.string.home_rail_lighting_subtitle
         "product-page" -> R.string.home_rail_product_subtitle
@@ -98,7 +100,6 @@ internal fun HomeDemoRail(
         HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
         Row(
             Modifier.fillMaxWidth().heightIn(min = 24.dp).padding(horizontal = RailInset),
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -109,16 +110,6 @@ internal fun HomeDemoRail(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
-            )
-            Text(
-                stringResource(R.string.home_rail_browse),
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clickable(role = Role.Button, onClick = onSamples)
-                    .padding(start = 8.dp).testTag("home-rail-browse"),
             )
         }
         val moreLabel = if (catalogue.moreCount > 0) {
@@ -135,9 +126,11 @@ internal fun HomeDemoRail(
                 }
                 if (moreLabel != null) {
                     item(key = "more") {
+                        val cardShape = RoundedCornerShape(14.dp)
                         Box(
-                            Modifier.size(cardWidth, CardHeight).clip(RoundedCornerShape(14.dp))
+                            Modifier.size(cardWidth, CardHeight).clip(cardShape)
                                 .background(MaterialTheme.colorScheme.surfaceContainer)
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), cardShape)
                                 .clickable(role = Role.Button, onClick = onSamples)
                                 .testTag("home-rail-more").padding(CardPadding),
                             contentAlignment = Alignment.CenterStart,
@@ -160,8 +153,10 @@ internal fun HomeDemoRail(
 
 @Composable
 private fun HomeDemoRailCard(demo: DemoEntry, dark: Boolean, cardWidth: Dp, onClick: () -> Unit) {
+    val cardShape = RoundedCornerShape(14.dp)
+    val rimColor = if (dark) Color.White.copy(alpha = 0.14f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
     Box(
-        Modifier.size(cardWidth, CardHeight).clip(RoundedCornerShape(14.dp))
+        Modifier.size(cardWidth, CardHeight).clip(cardShape)
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(role = Role.Button, onClick = onClick)
             .testTag("home-rail-${demo.id}"),
@@ -179,7 +174,11 @@ private fun HomeDemoRailCard(demo: DemoEntry, dark: Boolean, cardWidth: Dp, onCl
             Modifier.align(Alignment.BottomStart).fillMaxWidth()
                 .testTag("home-rail-${demo.id}-gradient")
                 .background(
-                    Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF080A0E).copy(alpha = 0.82f))),
+                    Brush.verticalGradient(
+                        0.0f to Color.Transparent,
+                        0.38f to Color(0xFF080A0E).copy(alpha = 0.42f),
+                        1.0f to Color(0xFF080A0E).copy(alpha = 0.86f),
+                    ),
                 )
                 .padding(start = CardPadding, end = CardPadding, bottom = CardPadding),
         ) {
@@ -192,9 +191,10 @@ private fun HomeDemoRailCard(demo: DemoEntry, dark: Boolean, cardWidth: Dp, onCl
                 maxLines = titleLines, overflow = TextOverflow.Ellipsis,
             )
             Text(
-                stringResource(demo.railSubtitleRes), color = Color.White,
+                stringResource(demo.railSubtitleRes), color = Color.White.copy(alpha = 0.9f),
                 style = subtitleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
+        Box(Modifier.matchParentSize().border(1.dp, rimColor, cardShape))
     }
 }

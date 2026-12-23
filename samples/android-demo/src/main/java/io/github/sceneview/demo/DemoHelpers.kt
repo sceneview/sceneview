@@ -907,7 +907,20 @@ fun rememberHeroYaw(
     staticYaw: Float = 45f,
     resumePhase: Boolean = false,
     initialYaw: Float = 0f,
-): Float {
+): Float = rememberHeroYawState(trigger, durationMillis, staticYaw, resumePhase, initialYaw).value
+
+/**
+ * [rememberHeroYaw] as a [State][androidx.compose.runtime.State]. The yaw changes on every frame:
+ * read it inside the scene's content, so that only the scene recomposes, not the screen around it.
+ */
+@Composable
+fun rememberHeroYawState(
+    trigger: Boolean,
+    durationMillis: Int = 20_000,
+    staticYaw: Float = 45f,
+    resumePhase: Boolean = false,
+    initialYaw: Float = 0f,
+): androidx.compose.runtime.State<Float> {
     val anim = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(initialYaw) }
     androidx.compose.runtime.LaunchedEffect(trigger, DemoSettings.qaMode) {
         if (trigger && !DemoSettings.qaMode) {
@@ -927,7 +940,9 @@ fun rememberHeroYaw(
             }
         }
     }
-    return if (DemoSettings.qaMode) staticYaw else anim.value
+    return androidx.compose.runtime.remember(staticYaw) {
+        androidx.compose.runtime.derivedStateOf { if (DemoSettings.qaMode) staticYaw else anim.value }
+    }
 }
 
 /**

@@ -30,13 +30,14 @@ import io.github.sceneview.demo.demos.RollingBallsTableDemo
  */
 object RollingBallsFragment : DemoFragment {
     val modes = listOf(
-        DemoMode("balls", R.string.demo_mode_balls),
-        DemoMode("pendulum", R.string.demo_mode_pendulum),
-        DemoMode("table", R.string.demo_mode_table),
+        DemoMode("balls", R.string.demo_mode_balls, recipe = "physics"),
+        DemoMode("pendulum", R.string.demo_mode_pendulum, sourcePath = "src/main/java/io/github/sceneview/demo/demos/DoublePendulumDemo.kt"),
+        DemoMode("table", R.string.demo_mode_table, sourcePath = "src/main/java/io/github/sceneview/demo/demos/RollingBallsTableDemo.kt"),
     )
 
     override val entry: DemoEntry = DemoEntry(
         id = "rolling-balls",
+        modes = modes,
         sourcePath = "src/main/java/io/github/sceneview/demo/demos/RollingBallsDemo.kt",
         recipe = "physics",
         titleRes = R.string.demo_rolling_balls_title,

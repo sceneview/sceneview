@@ -151,7 +151,8 @@ import io.github.sceneview.demo.ui.home.HomeScreen
 import io.github.sceneview.demo.ui.home.HomeScene
 import io.github.sceneview.demo.ui.home.SamplesFilter
 import io.github.sceneview.demo.ui.home.HomeChromeState
-import io.github.sceneview.demo.ui.home.HomeChromeTheme
+import io.github.sceneview.demo.ui.home.HomeChromeOverlayTheme
+import io.github.sceneview.demo.ui.home.SyncHomeStudioTheme
 import io.github.sceneview.demo.ui.home.HomeDemoRail
 import io.github.sceneview.demo.ui.home.homeDemoCatalogue
 import io.github.sceneview.demo.demos.HomeModelViewerState
@@ -384,7 +385,7 @@ internal fun RootScreen(
 
     val bottomChromeVisible = homeChrome.bottomChromeVisible(homeVisible)
     val liveScene = sceneActive && lifecycleState == Lifecycle.State.RESUMED && !inspectionMode
-    HomeChromeTheme(homeSceneState.studioTheme, liveHome = homeVisible && liveScene) {
+    SyncHomeStudioTheme(homeSceneState.studioTheme, liveHome = homeVisible && liveScene) {
     Scaffold(
         contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
         snackbarHost = {
@@ -397,6 +398,9 @@ internal fun RootScreen(
             }
         },
         bottomBar = {
+            // Recompose only the rail and navigation bar when Home's studio releases a palette
+            // switch (#5867), leaving HomeScene, ModelViewerDemo and the other tabs untouched.
+            HomeChromeOverlayTheme {
             // Fade both home discovery surfaces together, then release their layout space.
             // The rail is outside SceneView's bounds, so horizontal drags cannot orbit it.
             AnimatedVisibility(
@@ -445,6 +449,7 @@ internal fun RootScreen(
                     }
                 }
             }
+            }
         },
     ) { padding ->
         // Edge to edge at the top: the status-bar band is the tab's own. About draws its
@@ -473,6 +478,17 @@ internal fun RootScreen(
                 onSamples = openSamples,
                 chromeState = homeChrome,
             )
+            // Opaque backdrop between the parked Home scene and non-Home tabs (#5810):
+            // Samples ↔ About (and Samples ↔ Gallery) fade-through and scale to 0.96, so
+            // without this layer the frozen Home model shows through mid-transition.
+            if (!homeVisible) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.surface)
+                        .testTag("root-tab-backdrop"),
+                )
+            }
             // AnimatedContent disposes the screen it leaves, and every `rememberSaveable`
             // in it — the home list's scroll position among them: back from "Browse
             // online models" or from another tab, the Home always reopened on its hero.

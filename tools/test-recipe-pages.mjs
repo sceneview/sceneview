@@ -1,16 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 import { readRecipes } from './generate-recipes-index.mjs';
 import {
+  APP_RECIPES,
   dropRetiredColumns,
   dropRetiredSections,
   HANDWRITTEN,
+  FRAGMENTS_DIR,
   navLabel,
+  readDemos,
   renderRecipePage,
   syncRecipePages,
   tableCells,
@@ -24,7 +27,7 @@ const firstKotlin = (text) => text.match(/^```kotlin\n[\s\S]*?^```/m)?.[0];
 function sandbox(run) {
   const root = mkdtempSync(join(tmpdir(), 'recipe-pages-'));
   try {
-    for (const path of ['samples/recipes', 'docs/docs/recipes', 'docs/docs/recipes.md', 'docs/mkdocs.yml', 'website-static/open/index.html', 'gradle.properties', 'gradle/libs.versions.toml']) {
+    for (const path of ['samples/recipes', 'docs/docs/recipes', 'docs/docs/recipes.md', 'docs/mkdocs.yml', 'website-static/open/index.html', 'gradle.properties', 'gradle/libs.versions.toml', APP_RECIPES, FRAGMENTS_DIR]) {
       cpSync(join(repoRoot, path), join(root, path), { recursive: true });
     }
     const sync = (check) => syncRecipePages({ repoRoot: root, recipes: readRecipes(join(root, 'samples/recipes')), check });
@@ -62,20 +65,35 @@ function recipeLinkErrors(demos, all) {
   return errors;
 }
 
-/** Each demo of the Android app, with the recipe that "Get the code" opens. */
-function readDemos() {
-  const dir = join(repoRoot, 'samples/android-demo/src/main/java/io/github/sceneview/demo/fragments');
-  return readdirSync(dir).filter((name) => name.endsWith('Fragment.kt') && name !== 'DemoFragment.kt').map((name) => {
-    const source = readFileSync(join(dir, name), 'utf8');
-    const field = (key) => source.match(new RegExp(`^\\s*${key} = "([^"]+)",$`, 'm'))?.[1];
-    assert.ok(field('id'), `${name} declares no id`);
-    assert.ok(field('recipe') || !/\brecipe\s*=/.test(source), `${name}: write the link as recipe = "<id>",`);
-    return { id: field('id'), recipe: field('recipe') };
-  });
-}
-
 test('"Get the code" in each demo opens the recipe that names this demo', () => {
-  assert.deepEqual(recipeLinkErrors(readDemos(), recipes), []);
+  assert.deepEqual(recipeLinkErrors(readDemos(repoRoot), recipes), []);
+});
+
+test('the code sheet of the Android demo carries the code and the prompt of each linked recipe', () => {
+  const bundled = JSON.parse(readFileSync(join(repoRoot, APP_RECIPES), 'utf8'));
+  assert.deepEqual(bundled.map((r) => r.slug), recipes.filter((r) => r.demo).map((r) => r.id).sort());
+  const extras = bundled.filter((r) => r.extraDependencies.length).map((r) => [r.slug, ...r.extraDependencies]);
+  assert.deepEqual(extras, [['point-and-ask', 'implementation("com.google.mlkit:genai-prompt:1.0.0")']]);
+  for (const { slug, prompt, kotlinCode } of bundled) {
+    const recipe = readFileSync(join(repoRoot, `samples/recipes/${slug}.md`), 'utf8');
+    assert.equal(firstKotlin(recipe), `\`\`\`kotlin\n${kotlinCode}\n\`\`\``, slug);
+    assert.equal(prompt, recipes.find((r) => r.id === slug).prompt, slug);
+  }
+});
+
+test('a recipe enters the app when a demo links to it, and a malformed link stops the generator', () => {
+  sandbox((root, sync) => {
+    const slugs = () => JSON.parse(readFileSync(join(root, APP_RECIPES), 'utf8')).map((r) => r.slug);
+    const fragment = join(root, FRAGMENTS_DIR, 'RollingBallsFragment.kt');
+    assert.ok(slugs().includes('physics'));
+    // The card's link and its mode's: a mode never keeps a recipe that its card does not have.
+    edit(fragment, (s) => s.replace(', recipe = "physics")', ')').replace('recipe = "physics",', ''));
+    assert.deepEqual(sync(true).drifted, [APP_RECIPES]);
+    sync(false);
+    assert.ok(!slugs().includes('physics'));
+    edit(fragment, (s) => s.replace('id = "rolling-balls",', 'id = "rolling-balls",\n    recipe = RECIPE,'));
+    assert.throws(() => sync(true), /RollingBallsFragment\.kt: write the link as/);
+  });
 });
 
 test('a demo link to a missing recipe, to the wrong one, or none at all is an error', () => {
@@ -97,16 +115,17 @@ test('an edited page, an edited recipe, a missing page and a page without a reci
     sync(false);
 
     edit(join(root, 'samples/recipes/model-viewer.md'), (s) => s.replace('scaleToUnits = 1f', 'scaleToUnits = 3f'));
-    assert.deepEqual(sync(true).drifted, [page]);
+    assert.deepEqual(sync(true).drifted, [page, APP_RECIPES]);
     sync(false);
     assert.match(readFileSync(join(root, page), 'utf8'), /scaleToUnits = 3f/);
+    assert.match(readFileSync(join(root, APP_RECIPES), 'utf8'), /scaleToUnits = 3f/);
 
     rmSync(join(root, page));
     assert.deepEqual(sync(true).drifted, [page]);
     sync(false);
 
     rmSync(join(root, 'samples/recipes/model-viewer.md'));
-    assert.deepEqual(sync(true).drifted, ['docs/docs/recipes.md', 'docs/mkdocs.yml', page]);
+    assert.deepEqual(sync(true).drifted, [APP_RECIPES, 'docs/docs/recipes.md', 'docs/mkdocs.yml', page]);
     assert.ok(existsSync(join(root, page)));
     sync(false);
     assert.ok(!existsSync(join(root, page)));

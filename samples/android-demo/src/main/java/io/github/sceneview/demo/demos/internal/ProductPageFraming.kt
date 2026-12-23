@@ -10,6 +10,7 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.model.AnimationEnvelope
 import io.github.sceneview.toAabb
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -46,6 +47,10 @@ internal fun productPageHeroRadius(
 /** CinematicHero's fade begins here; dimensions occupy only the fully visible area above it. */
 internal const val PRODUCT_PAGE_VISIBLE_FRACTION = 0.78f
 internal const val PRODUCT_PAGE_DIMENSIONS_YAW_DEGREES = 35f
+
+/** Turn of the product, in degrees, that shows [eye] its front three quarters: the toe is on +X. */
+internal fun productPageOpeningYaw(eye: Position): Float =
+    Math.toDegrees(atan2(eye.x.toDouble(), eye.z.toDouble())).toFloat() - PRODUCT_PAGE_DIMENSIONS_YAW_DEGREES
 
 internal data class ProductPageDimensionsFraming(
     val fit: CameraFit,

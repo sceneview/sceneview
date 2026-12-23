@@ -52,9 +52,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -66,7 +66,6 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Feedback
 import androidx.compose.material.icons.outlined.Fullscreen
-import androidx.compose.material.icons.outlined.IntegrationInstructions
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.BottomSheetDefaults
@@ -144,8 +143,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -175,15 +174,19 @@ import io.github.sceneview.demo.recording.shareCapture
 import io.github.sceneview.demo.telemetry.LocalSampleId
 import io.github.sceneview.demo.telemetry.logSampleInteraction
 import io.github.sceneview.demo.theme.LocalStageChrome
+import io.github.sceneview.demo.ui.home.HomeChromeOverlayTheme
 import io.github.sceneview.demo.ui.home.HomeViewerDock
 import io.github.sceneview.demo.ui.openAboutLink
 import io.github.sceneview.demo.ui.home.LocalHomeChromeState
+import io.github.sceneview.demo.ui.home.LocalHomeStudioTheme
 import io.github.sceneview.demo.ui.home.homeFramingHeight
 import io.github.sceneview.demo.ui.home.rememberHomeSettingsMotion
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.StageChrome
 import io.github.sceneview.demo.theme.motionFade
 import io.github.sceneview.demo.theme.themedStageChrome
+import io.github.sceneview.demo.ui.DemoCodeSheet
+import io.github.sceneview.demo.ui.DemoRecipes
 import io.github.sceneview.demo.ui.GlassActionPill
 import io.github.sceneview.demo.ui.GlassIconButton
 import io.github.sceneview.demo.ui.GlassPill
@@ -635,6 +638,9 @@ private fun ProvideDemoSceneCover(
     )
 }
 
+/** "Get the code" of the current demo, for any scaffold slot or overlay; null without a recipe. */
+internal val LocalDemoOpenRecipe = androidx.compose.runtime.compositionLocalOf<(() -> Unit)?> { null }
+
 @Composable
 fun DemoScaffold(
     title: String,
@@ -662,6 +668,9 @@ fun DemoScaffold(
     actionsMenu: Boolean = false,
     loadingLabel: String? = null,
     onSamples: (() -> Unit)? = null,
+    homeLiveFps: androidx.compose.runtime.State<Int>? = null,
+    // Home's "Code" pill: off while the snippet under the headline is the way to the code.
+    homeCodePill: Boolean = true,
     chromeToggleOnTap: Boolean = false,
     // The demo's own overlays leave with the chrome on a scene tap (#4379). Off by default: a
     // status pill or a capture button is not chrome, and stays when the dock goes.
@@ -685,6 +694,8 @@ fun DemoScaffold(
     // The consolidated card's mode pill. A demo with screens of its own passes `null` on the ones
     // past its landing: the pill switches the whole demo, which is not on offer mid-replay.
     modeSwitch: DemoModeSwitch? = LocalDemoModeSwitch.current,
+    // The recipe of the mode on screen, for a demo that switches scenes without a `DemoModeHost`.
+    modeCode: DemoModeCode? = LocalDemoModeCode.current,
     // `FirstFrameState.contentIssue`: a model or environment the scene is held for failed to
     // load, or is taking long. Said over the stage, so neither is just an empty one (#4459).
     contentIssue: androidx.compose.runtime.State<DemoContentIssue?>? = null,
@@ -835,13 +846,26 @@ fun DemoScaffold(
     // A demo that opted in (#4379) loses its overlays with the chrome: the scene gets the window.
     val overlaysShown = !overlaysFollowChrome || chromeVisible
 
+    val syncHomeChromeTheme = onSamples != null && themedStage && LocalHomeStudioTheme.current != null
     // The system bar keeps its own ground when a scene tap hides the controls. Its icon
     // request must live just as long; full screen hides the bar and releases both.
-    RequestLightStatusBarIcons(active = !focused && stage.lightStatusIcons)
+    // On Home, the request lives inside [HomeStageChromeOverlay] so status bar icons flip in
+    // lockstep with the studio without recomposing the scene (#5867).
+    if (!syncHomeChromeTheme) {
+        RequestLightStatusBarIcons(active = !focused && stage.lightStatusIcons)
+    }
 
     var settingsExpanded by rememberSaveable { mutableStateOf(false) }
+    var codeSheetOpen by rememberSaveable { mutableStateOf(false) }
     // `sample_interaction` / `settings`: every sample's settings sheet, logged in one place.
     val telemetrySampleId = LocalSampleId.current
+    val demoEntry = remember(telemetrySampleId, modeCode) {
+        ALL_DEMOS.find { it.id == telemetrySampleId }?.showing(modeCode)
+    }
+    val onGetCode = demoCodeAction(demoEntry) {
+        settingsExpanded = false
+        codeSheetOpen = true
+    }
     LaunchedEffect(settingsExpanded) {
         if (settingsExpanded) logSampleInteraction(telemetrySampleId, "settings")
     }
@@ -940,8 +964,13 @@ fun DemoScaffold(
             val restored = DemoSheetDetentStore.lastDetent(context, title)
             // Read the state, not the composition-time `settingsPeekPx`: this coroutine
             // outlives the composition that launched it.
+            // On Home the rail and the tabs leave as the sheet opens, and the root grows with them.
+            // Judge the detents at that final height: a sheet that only fits the peek once they are
+            // gone would lose its PartiallyExpanded anchor on the way there, and Material 3 then
+            // sets the offset to NaN, which crashes the next layout.
+            val settledHeightPx = maxOf(rootHeightPx, homeChrome?.windowHeightPx ?: 0)
             val hasExpandedDetent =
-                settingsContentPx > rootHeightPx * SceneViewTokens.Glass.sheetPeekFraction
+                settingsContentPx > settledHeightPx * SceneViewTokens.Glass.sheetPeekFraction
             // #4539: a sheet no taller than the peek (a demo with no `controls`: Send
             // feedback and QA mode only) has ONE open detent. Material 3 drops the
             // PartiallyExpanded anchor when the peek equals the sheet height and keeps
@@ -996,6 +1025,8 @@ fun DemoScaffold(
         LocalMotionSensorSilent provides motionSensorSilent,
         LocalStageChrome provides chrome,
         LocalGlassGround provides chrome.scrimDock,
+        LocalDemoOpenRecipe provides onGetCode,
+        LocalDemoModeCode provides modeCode,
     ) {
         // Measured by the dock, read by the scene's bottom stack and by the snackbar.
         var dockBandPx by remember { mutableIntStateOf(0) }
@@ -1060,6 +1091,7 @@ fun DemoScaffold(
                             },
                             onReset = onResetConfirmed,
                             onResetSettings = onResetSettings,
+                            onGetCode = onGetCode,
                             onClose = {
                                 haptic.selection()
                                 settingsExpanded = false
@@ -1338,145 +1370,161 @@ fun DemoScaffold(
                         }
                     }
 
-                    // Protect only the actual status bar. Extending this ground into the
-                    // scene darkens its overlay text; removing it leaves white icons on a
-                    // bright camera. This stays independent of the controls' visibility, and
-                    // fades with full screen rather than cutting in and out.
-                    AnimatedVisibility(
-                        visible = !focused,
-                        enter = fadeIn(SceneViewTokens.Motion.fade()),
-                        exit = fadeOut(SceneViewTokens.Motion.fade()),
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth(),
-                    ) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .windowInsetsTopHeight(WindowInsets.statusBars)
-                                .background(stage.scrim),
-                        )
-                    }
+                    HomeStageChromeOverlay(
+                        syncHomeTheme = syncHomeChromeTheme,
+                        themedStage = themedStage,
+                        sceneChrome = sceneChrome,
+                        modifier = Modifier.matchParentSize(),
+                    ) { overlayStage ->
+                        if (syncHomeChromeTheme) {
+                            RequestLightStatusBarIcons(active = !focused && overlayStage.lightStatusIcons)
+                        }
+                        // Protect only the actual status bar. Extending this ground into the
+                        // scene darkens its overlay text; removing it leaves white icons on a
+                        // bright camera. This stays independent of the controls' visibility, and
+                        // fades with full screen rather than cutting in and out.
+                        AnimatedVisibility(
+                            visible = !focused,
+                            enter = fadeIn(SceneViewTokens.Motion.fade()),
+                            exit = fadeOut(SceneViewTokens.Motion.fade()),
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth(),
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .windowInsetsTopHeight(WindowInsets.statusBars)
+                                    .background(overlayStage.scrim),
+                            )
+                        }
 
-                    // Top band: the demo's own overlays below the identity row, then the
-                    // chrome on top so scaffold controls always win the z-order.
-                    if (topOverlay != null && !arSessionFailed && arOverlaysEnabled && !motionSensorSilent) {
+                        // Top band: the demo's own overlays below the identity row, then the
+                        // chrome on top so scaffold controls always win the z-order.
+                        if (topOverlay != null && !arSessionFailed && arOverlaysEnabled && !motionSensorSilent) {
+                            Box(
+                                Modifier.matchParentSize()
+                                    .cleanHomeFrameOverlay(cleanHomeFrame)
+                                    .hiddenInFullScreen { focusAlpha },
+                            ) {
+                                DemoTopOverlay(
+                                    reservedTop = identityRow,
+                                    reservedBottom = dockBandClearance + navigationBarInset,
+                                    shown = overlaysShown,
+                                    onBandHeightChanged = { topOverlayBandPx = it },
+                                    content = topOverlay,
+                                )
+                            }
+                        }
+
+                        // Bottom band: status pill + demo overlays stacked above the dock.
+                        // The record pill and the consolidated card's mode pill close the stack,
+                        // in that order, so the mode pill always sits just above the dock.
                         Box(
                             Modifier.matchParentSize()
                                 .cleanHomeFrameOverlay(cleanHomeFrame)
                                 .hiddenInFullScreen { focusAlpha },
                         ) {
-                            DemoTopOverlay(
-                                reservedTop = identityRow,
-                                reservedBottom = dockBandClearance + navigationBarInset,
-                                shown = overlaysShown,
-                                onBandHeightChanged = { topOverlayBandPx = it },
-                                content = topOverlay,
-                            )
-                        }
-                    }
-
-                    // Bottom band: status pill + demo overlays stacked above the dock.
-                    // The record pill and the consolidated card's mode pill close the stack,
-                    // in that order, so the mode pill always sits just above the dock.
-                    Box(
-                        Modifier.matchParentSize()
-                            .cleanHomeFrameOverlay(cleanHomeFrame)
-                            .hiddenInFullScreen { focusAlpha },
-                    ) {
-                        if (pinnedMotionSensorCard || (!arSessionFailed && arOverlaysEnabled && bottomStackShown)) {
-                            DemoBottomOverlay(
-                                reservedBottom = dockClearance,
-                                dockGap = dockClearance - dockBandClearance,
-                                // Same rule as the dock (#3827): a floating pill seen through a glass
-                                // sheet reads as a live button inside it (#3985).
-                                faded = hideBottomChrome,
-                                shown = overlaysShown,
-                                onBandHeightChanged = { bottomOverlayBandPx = it },
-                                status = if (motionSensorSilent) null else peekHeader,
-                                content = if (motionSensorSilent) {
-                                    {
-                                        PlacementActionCard(
-                                            PlacementCard.MOTION_SENSOR_SILENT,
-                                            null, {}, {}, null,
-                                        )
-                                    }
-                                } else bottomOverlay,
-                                footer = if (modeSwitch != null || recordPillShown) {
-                                    {
-                                        if (recorder != null && recordPillShown) {
-                                            RecordPill(recorder, onClick = toggleRecording)
+                            if (pinnedMotionSensorCard || (!arSessionFailed && arOverlaysEnabled && bottomStackShown)) {
+                                DemoBottomOverlay(
+                                    reservedBottom = dockClearance,
+                                    dockGap = dockClearance - dockBandClearance,
+                                    // Same rule as the dock (#3827): a floating pill seen through a glass
+                                    // sheet reads as a live button inside it (#3985).
+                                    faded = hideBottomChrome,
+                                    shown = overlaysShown,
+                                    onBandHeightChanged = { bottomOverlayBandPx = it },
+                                    status = if (motionSensorSilent) null else peekHeader,
+                                    content = if (motionSensorSilent) {
+                                        {
+                                            PlacementActionCard(
+                                                PlacementCard.MOTION_SENSOR_SILENT,
+                                                null, {}, {}, null,
+                                            )
                                         }
-                                        if (modeSwitch != null) DemoModePill(modeSwitch)
-                                    }
-                                } else {
-                                    null
-                                },
-                                onFooterWidthChanged = { bandFooterWidthPx = it },
-                                onContentHeightChanged = { bottomOverlayContentPx = it },
-                            )
-                        } else if (modeSwitch != null && arSessionFailed) {
-                            // An AR mode whose session failed still offers the way to the other mode.
-                            DemoBottomOverlay(
-                                reservedBottom = dockClearance,
-                                dockGap = dockClearance - dockBandClearance,
-                                faded = hideBottomChrome,
-                                shown = true,
-                                onBandHeightChanged = { bottomOverlayBandPx = it },
-                                status = null,
-                                content = null,
-                                footer = { DemoModePill(modeSwitch) },
-                                onFooterWidthChanged = { bandFooterWidthPx = it },
-                                onContentHeightChanged = { bottomOverlayContentPx = it },
-                            )
-                        }
-                    }
-
-                    DemoChrome(
-                        modifier = Modifier.cleanHomeFrameOverlay(cleanHomeFrame),
-                        visible = chromeVisible,
-                        dockVisible = !hideBottomChrome,
-                        title = title,
-                        assetSource = assetSource,
-                        onBack = onBack,
-                        onSamples = onSamples,
-                        haptic = haptic,
-                        dock = dock,
-                        dockAccent = dockAccent,
-                        menu = if (actionsMenu || onSamples != null) {
-                            {
-                                DemoActionsMenu(
-                                    haptic = haptic,
-                                    onReset = onResetConfirmed,
-                                    onRecord = recorder?.let { { toggleRecording() } },
-                                    recording = recorder?.isRecording == true,
-                                    onPhoto = recorder?.takeUnless { it.isRecording }?.let { { takePhoto() } },
-                                    onSettings = if (onSamples != null) ({ settingsExpanded = true }) else null,
+                                    } else bottomOverlay,
+                                    footer = if (modeSwitch != null || recordPillShown) {
+                                        {
+                                            if (recorder != null && recordPillShown) {
+                                                RecordPill(recorder, onClick = toggleRecording)
+                                            }
+                                            if (modeSwitch != null) DemoModePill(modeSwitch)
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    onFooterWidthChanged = { bandFooterWidthPx = it },
+                                    onContentHeightChanged = { bottomOverlayContentPx = it },
+                                )
+                            } else if (modeSwitch != null && arSessionFailed) {
+                                // An AR mode whose session failed still offers the way to the other mode.
+                                DemoBottomOverlay(
+                                    reservedBottom = dockClearance,
+                                    dockGap = dockClearance - dockBandClearance,
+                                    faded = hideBottomChrome,
+                                    shown = true,
+                                    onBandHeightChanged = { bottomOverlayBandPx = it },
+                                    status = null,
+                                    content = null,
+                                    footer = { DemoModePill(modeSwitch) },
+                                    onFooterWidthChanged = { bandFooterWidthPx = it },
+                                    onContentHeightChanged = { bottomOverlayContentPx = it },
                                 )
                             }
-                        } else {
-                            null
-                        },
-                        controlsItem = if (actionsMenu || onSamples != null) null else DockItem(
-                            icon = Icons.Outlined.Tune,
-                            // The content description stays "Demo settings" verbatim —
-                            // `DemoInteractionTest` and the band tests key on it. Only the
-                            // visible caption is shortened, so the dock stays one word wide.
-                            label = stringResource(R.string.demo_settings_fab_cd),
-                            onClick = {
-                                haptic.selection()
-                                settingsExpanded = true
-                            },
-                            caption = stringResource(R.string.demo_settings_title),
-                        ),
-                        onFullScreen = { setFocused(true) },
-                        onIdentityRowHeight = { identityRowPx = maxOf(identityRowPx, it) },
-                        onDockBandHeight = { dockBandPx = maxOf(dockBandPx, it) },
-                        onDockWidth = { dockWidthPx = it },
-                    )
+                        }
 
-                    DemoFullScreenExit(visible = focused, onExit = { setFocused(false) })
+                        DemoChrome(
+                            modifier = Modifier.cleanHomeFrameOverlay(cleanHomeFrame),
+                            visible = chromeVisible,
+                            dockVisible = !hideBottomChrome,
+                            title = title,
+                            assetSource = assetSource,
+                            onBack = onBack,
+                            onSamples = onSamples,
+                            homeLiveFps = homeLiveFps,
+                            haptic = haptic,
+                            dock = dock,
+                            dockAccent = dockAccent,
+                            menu = if (actionsMenu || onSamples != null) {
+                                {
+                                    DemoActionsMenu(
+                                        haptic = haptic,
+                                        onReset = onResetConfirmed,
+                                        onRecord = recorder?.let { { toggleRecording() } },
+                                        recording = recorder?.isRecording == true,
+                                        onPhoto = recorder?.takeUnless { it.isRecording }?.let { { takePhoto() } },
+                                        onSettings = if (onSamples != null) ({ settingsExpanded = true }) else null,
+                                        onGetCode = onGetCode,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            controlsItem = if (actionsMenu || onSamples != null) null else DockItem(
+                                icon = Icons.Outlined.Tune,
+                                // The content description stays "Demo settings" verbatim —
+                                // `DemoInteractionTest` and the band tests key on it. Only the
+                                // visible caption is shortened, so the dock stays one word wide.
+                                label = stringResource(R.string.demo_settings_fab_cd),
+                                onClick = {
+                                    haptic.selection()
+                                    settingsExpanded = true
+                                },
+                                caption = stringResource(R.string.demo_settings_title),
+                            ),
+                            onCode = onGetCode.takeIf { onSamples == null || homeCodePill },
+                            onFullScreen = { setFocused(true) },
+                            onIdentityRowHeight = { identityRowPx = maxOf(identityRowPx, it) },
+                            onDockBandHeight = { dockBandPx = maxOf(dockBandPx, it) },
+                            onDockWidth = { dockWidthPx = it },
+                        )
+
+                        DemoFullScreenExit(visible = focused, onExit = { setFocused(false) })
+                    }
                 }
+            }
+            if (codeSheetOpen && demoEntry != null) {
+                DemoCodeSheet(demoEntry, onDismiss = { codeSheetOpen = false })
             }
             // Above the sheet, not in the scaffold's content (#4019): the content is drawn
             // under the sheet, so a snackbar raised from it — "Demo reset" always is, its
@@ -1762,10 +1810,12 @@ private fun BoxScope.DemoChrome(
     assetSource: AssetSourceState?,
     onBack: () -> Unit,
     onSamples: (() -> Unit)?,
+    homeLiveFps: androidx.compose.runtime.State<Int>? = null,
     haptic: SceneViewHaptic,
     dock: List<DockItem>,
     dockAccent: DockItem?,
     controlsItem: DockItem?,
+    onCode: (() -> Unit)? = null,
     onFullScreen: () -> Unit,
     onIdentityRowHeight: (Int) -> Unit,
     menu: (@Composable () -> Unit)? = null,
@@ -1785,7 +1835,9 @@ private fun BoxScope.DemoChrome(
                 assetSource = assetSource,
                 onBack = onBack,
                 onSamples = onSamples,
+                homeLiveFps = homeLiveFps,
                 haptic = haptic,
+                onCode = onCode,
                 onFullScreen = onFullScreen,
                 onHeightChanged = onIdentityRowHeight,
                 menu = menu,
@@ -1828,7 +1880,9 @@ private fun BoxScope.DemoIdentityRow(
     assetSource: AssetSourceState?,
     onBack: () -> Unit,
     onSamples: (() -> Unit)?,
+    homeLiveFps: androidx.compose.runtime.State<Int>? = null,
     haptic: SceneViewHaptic,
+    onCode: (() -> Unit)? = null,
     onFullScreen: () -> Unit,
     onHeightChanged: (Int) -> Unit,
     menu: (@Composable () -> Unit)? = null,
@@ -1852,21 +1906,32 @@ private fun BoxScope.DemoIdentityRow(
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
     ) {
         if (onSamples != null) {
-            GlassActionPill(
-                icon = Icons.Outlined.GridView,
-                label = rememberListedDemos().size.let { count ->
-                    pluralStringResource(R.plurals.home_all_demos, count, count)
-                },
-                onClick = onSamples,
-                modifier = Modifier.testTag("home-scene-samples"),
-            )
-            Spacer(Modifier.weight(1f))
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HomeLiveBadge(liveFps = homeLiveFps)
+            }
+            if (onCode != null) {
+                GlassActionPill(
+                    icon = Icons.Outlined.Code,
+                    label = stringResource(R.string.home_code_pill),
+                    onClick = onCode,
+                    contentDescription = stringResource(R.string.demo_get_code),
+                    modifier = Modifier.testTag(DemoScaffoldTestTags.CODE_BUTTON),
+                )
+            }
         } else {
             GlassIconButton(
                 icon = Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = stringResource(R.string.cd_back_button),
                 onClick = onBack,
             )
+            // The title is the screen's name: when it needs the room of the code button (a 320 dp
+            // window, 200 % text), the button goes and "Get the code" stays in the settings or the menu.
+            var titleCut by remember(title, LocalDensity.current.fontScale, LocalWindowInfo.current.containerSize) {
+                mutableStateOf(false)
+            }
             // Title and QA pill share what the back and full-screen buttons leave, so the
             // full-screen button keeps the trailing corner on every demo (#4558).
             Row(
@@ -1902,6 +1967,7 @@ private fun BoxScope.DemoIdentityRow(
                         color = LocalStageChrome.current.onGlass,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { if (it.hasVisualOverflow || it.isLineEllipsized(0)) titleCut = true },
                         // Measured first, so the title — the screen's name — takes the room it needs
                         // and the source label gets what is left. The other way round, a 14-letter
                         // label at 200 % text left "AR …" for a title on a 320 dp window (#4503).
@@ -1959,6 +2025,14 @@ private fun BoxScope.DemoIdentityRow(
                     }
                 }
             }
+            if (onCode != null && !titleCut) {
+                GlassIconButton(
+                    icon = Icons.Outlined.Code,
+                    contentDescription = stringResource(R.string.demo_get_code),
+                    onClick = onCode,
+                    modifier = Modifier.testTag(DemoScaffoldTestTags.CODE_BUTTON),
+                )
+            }
             GlassIconButton(
                 icon = Icons.Outlined.Fullscreen,
                 contentDescription = stringResource(R.string.demo_full_screen_cd),
@@ -1971,31 +2045,98 @@ private fun BoxScope.DemoIdentityRow(
     }
 }
 
-/** Shared by both app-action surfaces; the route supplies the canonical sample id. */
+private const val MIN_LIVE_FPS_DISPLAY = 15
+
+/**
+ * Compact live-render telemetry badge for Home's top-start corner. Reads [liveFps] only inside
+ * this leaf composable so periodic FPS updates never recompose the 3D scene or scaffold.
+ */
 @Composable
-private fun demoSourceAction(): (() -> Unit)? {
-    val sampleId = LocalSampleId.current
-    val sourceUrl = remember(sampleId) { ALL_DEMOS.find { it.id == sampleId }?.sourceUrl }
-    val uriHandler = LocalUriHandler.current
-    return sourceUrl?.let { { uriHandler.openUri(it) } }
+private fun HomeLiveBadge(
+    liveFps: androidx.compose.runtime.State<Int>?,
+    modifier: Modifier = Modifier,
+) {
+    val fps = if (DemoSettings.qaMode) 0 else (liveFps?.value ?: 0)
+    // Large text on a narrow window: the badge says less, then leaves, rather than cut a word.
+    var labelsCut by remember(LocalDensity.current.fontScale, LocalWindowInfo.current.containerSize) {
+        mutableIntStateOf(0)
+    }
+    val cutBefore = labelsCut
+    val label = when {
+        cutBefore > 1 -> return
+        cutBefore == 1 -> stringResource(R.string.home_live_badge_short)
+        fps >= MIN_LIVE_FPS_DISPLAY -> stringResource(R.string.home_live_badge_fps, fps)
+        else -> stringResource(R.string.home_live_badge_engine)
+    }
+    GlassPill(modifier = modifier.testTag("home-live-badge")) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(LocalStageChrome.current.liveAccent),
+        )
+        Spacer(Modifier.size(SceneViewTokens.Space.sm))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = LocalStageChrome.current.onGlass,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (it.hasVisualOverflow || it.isLineEllipsized(0)) labelsCut = cutBefore + 1 },
+        )
+    }
 }
 
-/** Opens the page of the demo's recipe; null when no recipe shows this demo. */
+/** The current demo, with the code of the mode on screen. */
 @Composable
-private fun demoRecipeAction(): (() -> Unit)? {
+private fun rememberShownDemo(): DemoEntry? {
     val sampleId = LocalSampleId.current
-    val recipeUrl = remember(sampleId) { ALL_DEMOS.find { it.id == sampleId }?.recipeUrl }
+    val modeCode = LocalDemoModeCode.current
+    return remember(sampleId, modeCode) { ALL_DEMOS.find { it.id == sampleId }?.showing(modeCode) }
+}
+
+/**
+ * Shared by both app-action surfaces; the route supplies the canonical sample id. Null when the
+ * demo's code sheet opens, since that sheet links the source itself.
+ */
+@Composable
+private fun demoSourceAction(): (() -> Unit)? {
+    val demo = rememberShownDemo()
+    val uriHandler = LocalUriHandler.current
+    if (DemoRecipes.forDemo(demo) != null) return null
+    return demo?.sourceUrl?.let { { uriHandler.openUri(it) } }
+}
+
+/**
+ * "Get the code": [showSheet] when the app carries the demo's recipe, else the recipe's page on the
+ * site. Null when no recipe shows this demo, or the mode of it on screen ([DemoMode.recipe]).
+ */
+@Composable
+private fun demoCodeAction(demo: DemoEntry?, showSheet: () -> Unit): (() -> Unit)? {
+    val pageUrl = demo?.recipeUrl ?: return null
     val context = LocalContext.current
-    return recipeUrl?.let { { context.openAboutLink(it, sampleId) } }
+    val haptic = rememberHapticFeedback()
+    return {
+        haptic.selection()
+        if (DemoRecipes.forDemo(demo) != null) {
+            logSampleInteraction(demo.id, "code")
+            showSheet()
+        } else {
+            context.openAboutLink(pageUrl, demo.id)
+        }
+    }
 }
 
 /** "Get the code" for a screen that draws its own top bar instead of a [DemoScaffold]. */
 @Composable
 internal fun DemoRecipeButton() {
-    val onGetCode = demoRecipeAction() ?: return
-    IconButton(onClick = onGetCode) {
-        Icon(Icons.Outlined.IntegrationInstructions, stringResource(R.string.demo_get_code))
+    val demo = rememberShownDemo()
+    var sheetOpen by rememberSaveable { mutableStateOf(false) }
+    val onGetCode = demoCodeAction(demo) { sheetOpen = true } ?: return
+    IconButton(onClick = onGetCode, modifier = Modifier.testTag(DemoScaffoldTestTags.CODE_BUTTON)) {
+        Icon(Icons.Outlined.Code, stringResource(R.string.demo_get_code))
     }
+    if (sheetOpen && demo != null) DemoCodeSheet(demo, onDismiss = { sheetOpen = false })
 }
 
 /**
@@ -2012,9 +2153,9 @@ private fun DemoActionsMenu(
     recording: Boolean,
     onPhoto: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
+    onGetCode: (() -> Unit)? = null,
 ) {
     val settingsLabel = stringResource(R.string.demo_settings_fab_cd)
-    val onGetCode = demoRecipeAction()
     val onViewSource = demoSourceAction()
     var menuOpen by remember { mutableStateOf(false) }
     Box {
@@ -2082,10 +2223,9 @@ private fun DemoActionsMenu(
             if (onGetCode != null) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.demo_get_code)) },
-                    leadingIcon = { Icon(Icons.Outlined.IntegrationInstructions, null) },
+                    leadingIcon = { Icon(Icons.Outlined.Code, null) },
                     onClick = {
                         menuOpen = false
-                        haptic.selection()
                         onGetCode()
                     },
                     modifier = Modifier.testTag(DemoScaffoldTestTags.GET_CODE_ACTION),
@@ -2533,6 +2673,17 @@ object DemoScaffoldTestTags {
     /** The snackbar's layout box: Material's container plus the 12 dp margin it carries. */
     const val SNACKBAR = "demo-snackbar"
     const val TOP_OVERLAY = "demo-top-overlay"
+    /** In-app Compose recipe sheet entry and controls. */
+    const val CODE_BUTTON = "demo-code-button"
+    const val CODE_SHEET = "demo-code-sheet"
+    const val CODE_CLOSE = "demo-code-close"
+    const val CODE_DEPENDENCY = "demo-code-dependency"
+    const val CODE_COPY_DEPENDENCY = "demo-code-copy-dependency"
+    const val CODE_COPY = "demo-code-copy"
+    const val CODE_SNIPPET = "demo-code-snippet"
+    const val CODE_COPY_PROMPT = "demo-code-copy-prompt"
+    const val CODE_OPEN_DOCS = "demo-code-open-docs"
+    const val CODE_OPEN_SOURCE = "demo-code-open-source"
 }
 
 /**
@@ -2862,6 +3013,7 @@ private fun DemoSettingsSheet(
     recording: Boolean = false,
     onRecord: (() -> Unit)? = null,
     onPhoto: (() -> Unit)? = null,
+    onGetCode: (() -> Unit)? = null,
 ) {
     // #4504: the sheet's glass runs down to the window's bottom edge at every detent, but its
     // content only ends above the navigation bar once the sheet is fully up (the
@@ -2896,6 +3048,7 @@ private fun DemoSettingsSheet(
             recording = recording,
             onRecord = onRecord,
             onPhoto = onPhoto,
+            onGetCode = onGetCode,
             modifier = Modifier.drawWithContent {
                 clipRect(bottom = clearBottomPx) { this@drawWithContent.drawContent() }
             },
@@ -2928,6 +3081,7 @@ private fun DemoSettingsSheetColumn(
     recording: Boolean,
     onRecord: (() -> Unit)?,
     onPhoto: (() -> Unit)?,
+    onGetCode: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -3050,17 +3204,13 @@ private fun DemoSettingsSheetColumn(
                     modifier = Modifier.testTag(DemoScaffoldTestTags.RESET_ACTION),
                 )
             }
-            val onGetCode = demoRecipeAction()
             if (onGetCode != null) {
                 val codeLabel = stringResource(R.string.demo_get_code)
                 SheetActionRow(
-                    icon = Icons.Outlined.IntegrationInstructions,
+                    icon = Icons.Outlined.Code,
                     label = codeLabel,
                     contentDescription = codeLabel,
-                    onClick = {
-                        haptic.selection()
-                        onGetCode()
-                    },
+                    onClick = onGetCode,
                     modifier = Modifier.testTag(DemoScaffoldTestTags.GET_CODE_ACTION),
                 )
             }
@@ -3149,5 +3299,35 @@ private fun SheetActionRow(
             modifier = Modifier.weight(1f),
         )
         trailing?.invoke()
+    }
+}
+
+/**
+ * Isolates Home's palette-synchronised chrome overlay (top pills, gesture hint, dock, status bar
+ * icons) inside [HomeChromeOverlayTheme] so releasing a light/dark switch recomposes only those
+ * small chrome surfaces without touching the 3D scene slot underneath (#5867).
+ */
+@Composable
+private fun HomeStageChromeOverlay(
+    syncHomeTheme: Boolean,
+    themedStage: Boolean,
+    sceneChrome: StageChrome?,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.(stage: StageChrome) -> Unit,
+) {
+    if (syncHomeTheme) {
+        HomeChromeOverlayTheme {
+            val chrome = if (themedStage) themedStageChrome() else StageChrome.Media
+            val stage = sceneChrome ?: chrome
+            CompositionLocalProvider(
+                LocalStageChrome provides chrome,
+                LocalGlassGround provides chrome.scrimDock,
+            ) {
+                Box(modifier = modifier) { content(stage) }
+            }
+        }
+    } else {
+        val stage = sceneChrome ?: LocalStageChrome.current
+        Box(modifier = modifier) { content(stage) }
     }
 }

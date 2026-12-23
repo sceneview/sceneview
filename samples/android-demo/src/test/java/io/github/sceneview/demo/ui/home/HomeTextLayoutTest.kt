@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.sceneview.demo.ALL_DEMOS
+import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.listedDemos
@@ -80,6 +81,46 @@ class HomeTextLayoutTest {
     @Test
     @Config(qualifiers = "en-w851dp-h393dp-land-notnight-440dpi")
     fun englishDockInLandscape() = checkDock(1.5f, "View in AR")
+
+    /** Without AR the accent is "Surprise", which has no short form: only its icon stays. */
+    @Test
+    @Config(qualifiers = "en-w320dp-h640dp-notnight-440dpi")
+    fun englishDockWithoutArAtMaximumTextIn320dp() {
+        checkDockWithoutAr(2f)
+        rule.onNodeWithText("Surprise", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "en-w411dp-h891dp-notnight-440dpi")
+    fun englishDockWithoutArAtMaximumText() {
+        checkDockWithoutAr(2f)
+        rule.onNodeWithText("Surprise", useUnmergedTree = true).assertTextFits()
+    }
+
+    private fun checkDockWithoutAr(fontScale: Float) {
+        val captions = listOf("Models", "Light", "Anim", "Reset")
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                SceneViewDemoTheme(dynamicColor = false) {
+                    HomeViewerDock(
+                        items = captions.map { DockItem(Icons.Outlined.Category, it, {}) },
+                        accent = DockItem(Icons.Filled.ViewInAr, "Surprise", {}),
+                    )
+                }
+            }
+        }
+        rule.onNodeWithContentDescription("Surprise").assertIsDisplayed()
+        val dock = rule.onNodeWithTag(DemoScaffoldTestTags.DOCK).getUnclippedBoundsInRoot()
+        captions.forEach { caption ->
+            val text = rule.onNodeWithText(caption, useUnmergedTree = true).assertTextFits()
+            val tool = rule.onNodeWithContentDescription(caption).getUnclippedBoundsInRoot()
+            val bounds = text.getUnclippedBoundsInRoot()
+            assertTrue("$caption is wider than its slot", bounds.left >= tool.left && bounds.right <= tool.right)
+            // Two rows of tools keep off the rounded edge of the dock.
+            assertTrue("$caption touches the edge of the dock",
+                tool.top - dock.top >= 7.dp && dock.bottom - tool.bottom >= 7.dp)
+        }
+    }
 
     private fun checkDock(fontScale: Float, expectedAction: String, rows: Int = 1) {
         rule.setContent {
@@ -173,11 +214,9 @@ class HomeTextLayoutTest {
         val catalogue = setRail { 2f }
         val resources = ApplicationProvider.getApplicationContext<Context>().resources
         val explore = resources.getQuantityString(R.plurals.home_rail_explore, catalogue.totalCount, catalogue.totalCount)
-        for (text in listOf(explore, resources.getString(R.string.home_rail_browse))) {
-            val layout = rule.onNodeWithText(text, useUnmergedTree = true).textLayout()
-            assertEquals(1, layout.lineCount)
-            assertTrue("$text must fit vertically", layout.getLineBottom(0) <= layout.size.height)
-        }
+        val exploreLayout = rule.onNodeWithText(explore, useUnmergedTree = true).textLayout()
+        assertEquals(1, exploreLayout.lineCount)
+        assertTrue("$explore must fit vertically", exploreLayout.getLineBottom(0) <= exploreLayout.size.height)
         rule.onNode(hasScrollToIndexAction()).performScrollToKey("rolling-balls")
         val card = rule.onNodeWithTag("home-rail-rolling-balls", useUnmergedTree = true)
         assertEquals(with(rule.density) { 84.dp.roundToPx() }, card.fetchSemanticsNode().size.height)

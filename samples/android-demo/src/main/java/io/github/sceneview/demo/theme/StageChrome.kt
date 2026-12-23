@@ -62,6 +62,10 @@ class ShowroomPalette(
     val pool: Color,
 )
 
+// 3:1 or more on the glass of each ground, as an icon needs.
+private val LiveEmeraldOnDark = Color(0xFF2CE094)
+private val LiveEmeraldOnLight = Color(0xFF0E9F6E)
+
 /**
  * `DESIGN.md` — Themed stage (#4080): the ground a [io.github.sceneview.demo.DemoScaffold] stage
  * is drawn on, and the chrome that floats over it.
@@ -101,6 +105,8 @@ class StageChrome(
     /** The one filled accent (the dock's accent disc, a primary action) and its foreground. */
     val accent: Color,
     val onAccent: Color,
+    /** The green of "live": the dot of Home's render badge and the icon of its code line. */
+    val liveAccent: Color,
     /** Whether the status bar needs white icons over this chrome. */
     val lightStatusIcons: Boolean,
     /** The 3D view's palette on this ground. */
@@ -123,6 +129,7 @@ class StageChrome(
             track = SceneViewTokens.ArOverlay.meterTrack,
             accent = SceneViewTokens.ArOverlay.accentProgress,
             onAccent = SceneViewTokens.ArOverlay.onAccentProgress,
+            liveAccent = LiveEmeraldOnDark,
             lightStatusIcons = true,
             debug = SceneViewTokens.DebugView.Dark,
         )
@@ -147,6 +154,7 @@ class StageChrome(
             track = md_theme_light_onSurface.copy(alpha = 0.08f),
             accent = md_theme_light_primary,
             onAccent = md_theme_light_onPrimary,
+            liveAccent = LiveEmeraldOnLight,
             lightStatusIcons = false,
             debug = SceneViewTokens.DebugView.Light,
         )
@@ -167,6 +175,7 @@ class StageChrome(
             track = colors.onSurface.copy(alpha = 0.08f),
             accent = colors.primary,
             onAccent = colors.onPrimary,
+            liveAccent = LiveEmeraldOnLight,
             lightStatusIcons = false,
             debug = SceneViewTokens.DebugView.Light,
         )

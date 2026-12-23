@@ -135,7 +135,8 @@ class SamplesRootNavigationTest {
             rule.onNodeWithText(label).assertIsDisplayed()
         }
         rule.onNodeWithTag("root-tab-Home").assertIsSelected()
-        rule.onNodeWithTag("home-scene-samples").performClick()
+        rule.onNodeWithTag("home-live-badge").assertIsDisplayed()
+        rule.onNodeWithTag("root-tab-Samples").performClick()
         rule.onNodeWithTag("root-tab-Samples").assertIsSelected()
         rule.onNodeWithTag(HomeTestTags.SEARCH_FIELD).assertIsDisplayed()
         val resources = ApplicationProvider.getApplicationContext<android.content.Context>().resources
@@ -176,6 +177,27 @@ class SamplesRootNavigationTest {
         showRoot(true, arRequested = true)
         rule.onNodeWithTag("root-tab-Samples").assertIsSelected()
         rule.onNodeWithTag(HomeTestTags.filter(SamplesFilter.Ar)).assertIsSelected()
+    }
+
+    @Test fun `opaque backdrop shields HomeScene during Samples and About tabs`() {
+        showRoot(dark = false)
+        // Home is visible: no opaque backdrop should cover the 3D studio.
+        rule.onNodeWithTag("root-tab-backdrop").assertDoesNotExist()
+
+        // Switching to Samples mounts the opaque surface backdrop over the parked Home scene.
+        rule.onNodeWithTag("root-tab-Samples").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("root-tab-backdrop").assertIsDisplayed()
+
+        // Switching Samples -> About keeps the opaque backdrop mounted so Home never bleeds through.
+        rule.onNodeWithTag("root-tab-About").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("root-tab-backdrop").assertIsDisplayed()
+
+        // Returning to Home removes the backdrop so the 3D studio is exposed again.
+        rule.onNodeWithTag("root-tab-Home").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("root-tab-backdrop").assertDoesNotExist()
     }
 
     private fun showRoot(dark: Boolean, arRequested: Boolean = false) {

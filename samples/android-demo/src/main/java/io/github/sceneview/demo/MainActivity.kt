@@ -244,8 +244,14 @@ class MainActivity : ComponentActivity() {
         // NavHost restores the stack. Retry only a link interrupted before navigation.
         // Recents can also return the old intent after Back, even without saved state.
         val linkConsumed = savedInstanceState?.getBoolean(KEY_DEMO_LINK_CONSUMED, true) ?: false
-        if (!linkConsumed && !launchedFromHistory(intent)) {
+        val fromHistory = launchedFromHistory(intent)
+        if (!linkConsumed && !fromHistory) {
             routeLaunch(intent)
+            applyLaunchExtras(intent)
+        } else if (savedInstanceState == null && fromHistory) {
+            // Relaunched from Recents after Back in the same process: clear any stale
+            // one-shot launch extras instead of re-reading the old intent (#5810).
+            applyLaunchExtras(null)
         }
         // "Open with SceneView": a supported model file handed over by another app (#3482).
         // A recreated activity gets the same intent back: a file already handed to the UI is not
@@ -253,6 +259,57 @@ class MainActivity : ComponentActivity() {
         // short is staged again.
         openedDelivery = OpenedFileDelivery.restore(savedInstanceState)
         if (openedDelivery.consumed) redeliverUnreadScan(intent) else stageOpenedModel(intent)
+        configureReplay(intent)
+        setContent {
+            SceneViewDemoTheme {
+                // The only writer of the status-bar icon appearance: screens request light
+                // icons, this applies the result (#3984).
+                ProvideStatusBarIcons {
+                    // Debug AR QA: one replay/fault probe for every ARSceneView of every demo.
+                    // Null, so no effect at all, for a normal launch.
+                    CompositionLocalProvider(
+                        LocalARSessionProbe provides DemoSettings.arSessionProbe,
+                        LocalSupportPreview provides donationPreview,
+                    ) {
+                        SceneViewDemoApp(activity = this)
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // A recreation reads this intent again (opened file, replay), and parseAnswer reads the
+        // current URI when the UI handles a spatial-answer link.
+        setIntent(intent)
+        if (BuildConfig.DEBUG && (donationPreview != null || intent.hasExtra("support_qa"))) {
+            configureDonations(intent, showQaPrompt = true)
+        }
+        // A new intent is a new delivery, the same file opened a second time included.
+        openedDelivery.rearm()
+        // `--es push_qa` reaches a debug activity already on top here (singleTop), not onCreate.
+        if (BuildConfig.DEBUG) intent.getStringExtra("push_qa")?.let { DemoPushNotifier.postQa(this, sample = it) }
+        // The demo on screen may take it in place (Ask in AR's next question): no navigation
+        // and no reset below, so its AR session and any replay keep running.
+        if (DemoSettings.inPlaceIntentHandler?.invoke(intent) == true) {
+            demoLinkConsumed = true
+            return
+        }
+        routeLaunch(intent)
+        stageOpenedModel(intent)
+        applyLaunchExtras(intent)
+        configureReplay(intent)
+        if (BuildConfig.DEBUG) Telemetry.applyDebugConsent(this, intent.getStringExtra("telemetry_consent"))
+    }
+
+    /**
+     * Applies one-shot launch extras (`qa_*`, `ar_playback_file`, `camera_distance`) when a
+     * launch link is routed or a fresh intent arrives, and clears them when passed `null`.
+     * Skipping this on activity recreation prevents stale launch extras from re-applying to
+     * whatever demo the user navigated to since (#5810).
+     */
+    internal fun applyLaunchExtras(intent: Intent?) {
         // QA mode ingress: `--ez qa_mode true` freezes auto-rotation / orbit / animations
         // so screenshot tests get a deterministic frame. Same setting reachable via the
         // long-press gesture on the demo title bar (see DemoScaffold). Off by default.
@@ -275,7 +332,6 @@ class MainActivity : ComponentActivity() {
         // `ARRecordPlaybackDemo` then nulled.
         DemoSettings.arPendingPlaybackFile = intent?.getStringExtra("ar_playback_file")
             ?.takeIf { isWithinAppFilesDir(it) }
-        configureReplay(intent)
         // Optional camera-to-model distance (zoom level). Maestro has no pinch gesture, so
         // the device-QA flows drive 3D zoom by deep link instead (#1571). Same dual-ingress
         // policy: the `camera_distance` QA extra (any Bundle type — Float from `adb --ef`,
@@ -283,56 +339,6 @@ class MainActivity : ComponentActivity() {
         // Both go through the DeepLinkRouter clamp, so a non-finite, unparseable, or
         // out-of-range value is dropped to null (default framing) rather than crashing.
         DemoSettings.cameraDistance = resolveCameraDistance(intent)
-        setContent {
-            SceneViewDemoTheme {
-                // The only writer of the status-bar icon appearance: screens request light
-                // icons, this applies the result (#3984).
-                ProvideStatusBarIcons {
-                    // Debug AR QA: one replay/fault probe for every ARSceneView of every demo.
-                    // Null, so no effect at all, for a normal launch.
-                    CompositionLocalProvider(
-                        LocalARSessionProbe provides DemoSettings.arSessionProbe,
-                        LocalSupportPreview provides donationPreview,
-                    ) {
-                        SceneViewDemoApp(activity = this)
-                    }
-                }
-            }
-        }
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        // onCreate rereads QA extras on every recreation, and parseAnswer reads the
-        // current URI when the UI handles a spatial-answer link.
-        setIntent(intent)
-        if (BuildConfig.DEBUG && (donationPreview != null || intent.hasExtra("support_qa"))) {
-            configureDonations(intent, showQaPrompt = true)
-        }
-        // A new intent is a new delivery, the same file opened a second time included.
-        openedDelivery.rearm()
-        // `--es push_qa` reaches a debug activity already on top here (singleTop), not onCreate.
-        if (BuildConfig.DEBUG) intent.getStringExtra("push_qa")?.let { DemoPushNotifier.postQa(this, sample = it) }
-        // The demo on screen may take it in place (Ask in AR's next question): no navigation
-        // and no reset below, so its AR session and any replay keep running.
-        if (DemoSettings.inPlaceIntentHandler?.invoke(intent) == true) {
-            demoLinkConsumed = true
-            return
-        }
-        routeLaunch(intent)
-        stageOpenedModel(intent)
-        DemoSettings.qaMode = intent.getBooleanExtra("qa_mode", false)
-        DemoSettings.qaMotion = BuildConfig.DEBUG && intent.getBooleanExtra("qa_motion", false)
-        DemoSettings.qaCleanHomeFrame = resolveQaCleanHomeFrame(
-            intent.getBooleanExtra("qa_clean_home_frame", false),
-        )
-        DemoSettings.qaBackdrop = resolveQaBackdrop(intent)
-        DemoSettings.qaDemoState = resolveQaDemoState(intent)
-        DemoSettings.arPendingPlaybackFile = intent.getStringExtra("ar_playback_file")
-            ?.takeIf { isWithinAppFilesDir(it) }
-        configureReplay(intent)
-        DemoSettings.cameraDistance = resolveCameraDistance(intent)
-        if (BuildConfig.DEBUG) Telemetry.applyDebugConsent(this, intent.getStringExtra("telemetry_consent"))
     }
 
     private fun routeLaunch(intent: Intent?) {
