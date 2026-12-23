@@ -70,6 +70,23 @@ class ShadowFloorsTest {
         assertEquals(5, shared.size)
     }
 
+    @Test fun `a bed and a desk stay clear of the shadow of an object on the floor`() {
+        // Measured in a recorded session: the shoes stood on the floor.
+        val planes = mapOf(
+            "floor" to plane(1.7f, -1.24f, -1.43f, 4.52f, 1.64f),
+            "bed" to plane(0.51f, -0.69f, -2.2f, 3.5f, 1.34f),
+            "desk" to plane(2.13f, -0.57f, -0.83f, 2.92f, 0.79f),
+            "wall" to plane(0f, 0f, 0f, 1f, 1f, type = Plane.Type.VERTICAL),
+        )
+        assertEquals(setOf("floor", "wall"), floors.share(planes, standing = setOf("floor")).keys)
+        // On the bed, the floor below still receives what falls off its edge.
+        assertEquals(setOf("floor", "bed", "desk", "wall"), floors.share(planes, standing = setOf("bed")).keys)
+        // With an object on each, everything below the highest one receives.
+        assertEquals(4, floors.share(planes, standing = setOf("floor", "desk")).size)
+        // No object yet, or one anchored to no plane: nothing says what is too high.
+        assertEquals(4, floors.share(planes).size)
+    }
+
     @Test fun `a floor that grows over a third plane takes it in too`() {
         // Turned by 45°, the second plane widens the rectangle of the first until it reaches the third.
         val shared = floors.share(mapOf(

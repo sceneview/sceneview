@@ -13,7 +13,10 @@ package io.github.sceneview.ar.scene
  * since two readings can be 12 cm apart and a shadow that low would slide away from the feet.
  * Then the largest.
  *
- * Surfaces at different heights, a table over a floor, stay apart.
+ * Surfaces at different heights, a table over a floor, stay apart. One higher than every surface
+ * that carries an object receives nothing: the light comes from above, and Filament's soft shadow
+ * filter paints a receiver that lies before everything that casts entirely dark. On recorded
+ * sessions the top of a bed and of a desk turned into dark slabs over an object on the floor.
  */
 internal class ShadowFloors<K : Any> {
     private class Floor<K>(val reference: K, val surface: PlaneSurface, val rank: Float, val past: Set<K>)
@@ -26,13 +29,17 @@ internal class ShadowFloors<K : Any> {
      * @param standing Planes that carry an object.
      */
     fun share(planes: Map<K, PlaneSurface>, standing: Set<K> = emptySet()): Map<K, PlaneSurface> {
-        val floors = planes.mapTo(ArrayList()) { (key, surface) ->
+        val top = standing.mapNotNull { planes[it] }.filter { it.isHorizontal }.maxOfOrNull { it.center.y }
+        val low = if (top == null) planes else planes.filterValues {
+            !it.isHorizontal || it.center.y <= top + PlaneSurfaceMerger.KEEP_HEIGHT_M
+        }
+        val floors = low.mapTo(ArrayList()) { (key, surface) ->
             val past = references[key]
             // Two planes growing side by side must not swap heights at every update.
             val size = if (past == key) surface.area * PlaneSurfaceMerger.REFERENCE_ADVANTAGE else surface.area
             Floor(key, surface, if (key in standing) size + STANDING_RANK else size, setOfNotNull(past))
         }
-        val members = planes.keys.associateWithTo(HashMap()) { it }
+        val members = low.keys.associateWithTo(HashMap()) { it }
         // A floor grows as it takes a plane in, and may then reach another one: start over.
         while (true) {
             val (kept, taken) = findPair(floors) ?: break

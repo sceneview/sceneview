@@ -25,6 +25,8 @@ internal class PlaneSurface(val type: Plane.Type, val pose: Pose, val outline: F
     private val axisX: Float3 = pose.xDirection
     private val axisZ: Float3 = pose.zDirection
 
+    val isHorizontal get() = type == Plane.Type.HORIZONTAL_UPWARD_FACING
+
     /** Square metres. */
     val area: Float = polygonArea(outline)
 
