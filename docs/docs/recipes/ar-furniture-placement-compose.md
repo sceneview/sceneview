@@ -61,8 +61,12 @@ fun PlaceChair() {
 
 ### Contact shadows
 
-`AutoPlacementScene` draws a soft contact shadow under the chair by default. It follows the
-chair beyond a detected floor's edge if you also set `allowsOffPolygonFloorDrag = true`.
+`AutoPlacementScene` draws a soft contact shadow under the chair by default. It captures the
+static model's lowest opaque and masked surfaces once, giving the feet dark patches and the raised seat a paler pool.
+The fade extends up to 12 cm across the real floor as the chair is resized, with a shorter
+fade for small models. For a model whose file holds an animation, a skin or a morph target, or when the footprint cannot be captured, a soft rounded rectangle
+grounds the chair. It follows the chair beyond a detected floor's edge if you also set
+`allowsOffPolygonFloorDrag = true`.
 Only enable that extension for floors. A low table can look like the floor until ARCore sees
 the room's floor.
 

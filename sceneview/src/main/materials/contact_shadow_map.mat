@@ -1,0 +1,63 @@
+// contact_shadow_map.mat — see CONTRIBUTING.md "Filament runtime ↔ .filamat ABI invariant"
+//
+// Purpose:    A captured contact shadow, and the offscreen depth-to-color pass that builds it.
+// Used by:    ContactShadowCapture (decodeDepth = true) and ContactShadowNode.followModelFootprint.
+// matc profile: the one of contact_shadow.mat, see tools/GenerateFilamat.sh.
+//
+// Depth is reversed in Filament. Encode it into two bytes since readPixels only guarantees
+// RGBA color readback. The decode pass uses a sampleable depth attachment and no post processing.
+material {
+    name : "Contact Shadow Map",
+    parameters : [
+        { type : sampler2d, name : map, precision : high },
+        { type : bool, name : decodeDepth },
+        { type : float, name : intensity },
+        { type : float2, name : mapSize },
+        { type : float4, name : footprint },
+        { type : float, name : mapMix },
+        { type : float, name : poolFloor }
+    ],
+    requires : [ uv0 ],
+    variables : [ modelPosition ],
+    shadingModel : unlit,
+    blending : transparent
+}
+
+vertex {
+    void materialVertex(inout MaterialVertexInputs material) {
+        float3 pos = getPosition().xyz;
+        if (!materialParams.decodeDepth) pos.y += 0.005;
+        material.worldPosition = mulMat4x4Float3(getWorldFromModelMatrix(), pos);
+        material.modelPosition = float4(pos, 0.0);
+    }
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        if (materialParams.decodeDepth) {
+            highp float depth = texture(materialParams_map, uvToRenderTargetUV(variable_modelPosition.xy * 0.5 + 0.5)).r;
+            highp float packed = floor(depth * 65535.0 + 0.5);
+            highp float hi = floor(packed / 256.0);
+            highp float lo = packed - hi * 256.0;
+            // The blue/alpha marker verifies the readback covered the whole plane.
+            material.baseColor = float4(hi / 255.0, lo / 255.0, 64.0 / 255.0, 1.0);
+        } else {
+            // Texture rows run from +Z to -Z in the model's grounded frame.
+            highp float2 uv = variable_modelPosition.xz * float2(1.0, -1.0) /
+                materialParams.mapSize + 0.5;
+            float a = texture(materialParams_map, uv).r;
+            float2 edge = min(getUV0(), 1.0 - getUV0());
+            a *= smoothstep(0.0, 0.015, min(edge.x, edge.y));
+            highp float2 box = materialParams.footprint.xy;
+            float radius = materialParams.footprint.z;
+            highp float2 k = abs(variable_modelPosition.xz) - (box - radius);
+            float sd = length(max(k, float2(0.0))) + min(max(k.x, k.y), 0.0) - radius;
+            float pool = 1.0 - smoothstep(0.0, max(0.0001, materialParams.footprint.w), sd);
+            // The AR quad leaves a clear margin beyond the pool's fade.
+            a = mix(pool, max(a, pool * materialParams.poolFloor), materialParams.mapMix);
+            // The outer texels are zero; clamp-to-edge remains transparent when the quad grows.
+            material.baseColor = float4(0.0, 0.0, 0.0, a * materialParams.intensity);
+        }
+    }
+}

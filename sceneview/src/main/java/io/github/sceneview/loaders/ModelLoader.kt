@@ -1085,7 +1085,7 @@ class ModelLoader(
      * decoders, and the [updateLoad] that precedes this call uploaded what they produced.
      */
     @MainThread
-    private fun textureProgress(model: Model): Float =
+    internal fun textureProgress(model: Model): Float =
         if (asyncLoad.inFlight === model) resourceLoader.asyncGetLoadProgress() else 1f
 
     /**

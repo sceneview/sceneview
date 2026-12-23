@@ -236,9 +236,11 @@ class AutoPlacementState {
 
     /**
      * Draw a soft contact shadow under a placed [AutoPlacementModel], or an [AutoPlacementNode]
-     * given a `size`, when it stands on a floor or a table, so it reads as resting on the surface rather than hovering above it — whatever
-     * the estimated light, as Scene Viewer and AR Quick Look do. It follows the object past the
-     * edge of the detected surface. On by default; set `false` to draw your own shadow, or when
+     * given a `size`, when it stands on a floor or a table, so it reads as resting on the surface
+     * whatever the estimated light. The lowest opaque and masked surfaces of a static model shape
+     * it, darker under its feet; a model with an animation, a skin or a morph target, and any
+     * failed capture, get a rounded rectangle on their bounds. It follows the object past the edge
+     * of the detected surface. On by default; set `false` to draw your own shadow, or when
      * `groundShadows` alone should ground the object. Never drawn for a wall placement.
      */
     var showsContactShadow: Boolean by mutableStateOf(true)
