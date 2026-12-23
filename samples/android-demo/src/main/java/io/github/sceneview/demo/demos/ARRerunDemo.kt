@@ -2183,6 +2183,8 @@ private fun RerunLiveScreen(
     )
     val completeHaptic = rememberHapticFeedback()
     LaunchedEffect(scanComplete) { if (scanComplete && recording && !DemoSettings.qaMode) completeHaptic.success() }
+    // Nothing measured for a while (#4963): said, or the user goes on filming for nothing.
+    val noDepth = phase.integrates && scan?.depthStarved == true
     val instruction = instructionState.update(
         nowMs = nowMs,
         started = recording,
@@ -2193,8 +2195,10 @@ private fun RerunLiveScreen(
             trackingFailureReason == TrackingFailureReason.EXCESSIVE_MOTION,
         tooDark = dark,
         strayed = strayed,
+        noDepth = noDepth,
         saving = phase == ScanPhase.Saving,
-        complete = scanComplete,
+        // A full circle round a scan that measured nothing is not a scan to keep.
+        complete = scanComplete && !(noDepth && scan?.denseCount == 0),
         whenReady = ScanCompletion.whenReady(scanScope, scanSeconds, facesAsked = spaceFaces.asked),
         face = spaceFace,
         floorOnly = scanScope.hasFloorPlan && !scanCoverage.facingWall,

@@ -312,6 +312,7 @@ internal class ScanCapture(
         depthWindow.frame(frame.timestamp)
         if (dense == null || !depthGate.isDue(frame.timestamp)) return null
         if (fusing.get()) {
+            depthWindow.busy(frame.timestamp)
             intake.count(Outcome.Busy)
             depthGate.mark(frame.timestamp)
             frameCounters.busyDepth()

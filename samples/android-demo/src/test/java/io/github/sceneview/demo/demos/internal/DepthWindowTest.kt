@@ -156,6 +156,28 @@ class DepthWindowTest {
     }
 
     @Test
+    fun `a fusion longer than two seconds is not depth lost, and no depth after it is`() {
+        val window = DepthWindow()
+        window.frame(boot)
+        assertTrue(window.take(Verdict.FRESH, boot, boot))
+        // The map compacts for three seconds: every frame finds the fusion busy.
+        var t = boot
+        while (t < boot + 3_000_000_000L) {
+            t += frame
+            window.frame(t)
+            window.busy(t)
+            assertFalse("ARCore was not even asked", window.starved)
+        }
+        val freed = t
+        while (t <= freed + DepthFreshness.STARVED_AFTER_NANOS) {
+            assertFalse(window.starved)
+            t += frame
+            window.frame(t)
+        }
+        assertTrue("asked again for two seconds, ARCore gives nothing", window.starved)
+    }
+
+    @Test
     fun `a scan with points that loses its depth says it was lost, not that none came yet`() {
         assertEquals(
             englishScanCopy.COACH_NO_DEPTH,

@@ -21,6 +21,12 @@ enum class ScanInstruction {
     Stuck,
 
     /**
+     * ARCore gives no depth: the phone films, and nothing is added to the scan
+     * ([DepthWindow.starved]).
+     */
+    NoDepth,
+
+    /**
      * A cupboard or a shelf is filmed from before its opening, and the phone has walked off
      * ([SpaceStay]): stay there, or pick a room.
      */
@@ -66,7 +72,8 @@ enum class ScanInstruction {
  * ([hole]) — until the scan is [complete], then "tap the red button to finish". A cupboard or a
  * shelf is asked for one face at a time instead ([face]). A scan with no
  * full turn to wait for asks instead whether it has everything ([whenReady]). A problem — lost,
- * too fast, too dark — takes the line while it lasts. Saving is a terminal status and takes
+ * too fast, too dark — takes the line while it lasts; so does a scan that gets no depth
+ * ([noDepth]), once the opening line has had its time and unless it is [complete]. Saving is a terminal status and takes
  * precedence over coaching, with the same minimum time between changes.
  *
  * A line that names an empty area never outlives it: that area filled, or another one named, the
@@ -95,6 +102,8 @@ class ScanLiveInstruction {
         tooDark: Boolean = false,
         /** The phone has walked away from the space it films ([SpaceStay.strayed]). */
         strayed: Boolean = false,
+        /** No depth has come for a while: what is filmed now adds nothing ([DepthWindow.starved]). */
+        noDepth: Boolean = false,
         saving: Boolean = false,
         complete: Boolean = false,
         /** No full turn to wait for, and long enough to hold something ([ScanCompletion.whenReady]). */
@@ -129,6 +138,8 @@ class ScanLiveInstruction {
             elapsed < INTRO_MS && (shown == ScanInstruction.Sweep || elapsed <= INTRO_MS - HOLD_MS) ->
                 ScanInstruction.Sweep
             complete -> ScanInstruction.Complete
+            // Before any place to go next: filmed without depth, it would still be missing.
+            noDepth -> ScanInstruction.NoDepth
             faceLine != null -> faceLine
             // An empty area named where it is beats a general line (2026-11-13, Thomas's
             // workshop: « Raise your phone to the walls » all the way through, no wall named).

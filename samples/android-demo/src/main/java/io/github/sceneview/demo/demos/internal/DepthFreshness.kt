@@ -125,6 +125,7 @@ class DepthWindow(
 
     private var lastFrameNanos = 0L
     private var waitingFromNanos = 0L
+    private var busyNanos = 0L
 
     /**
      * Notes a tracked frame at [frameNanos]. After a gap longer than [frameGapNanos] — a pause, a
@@ -135,6 +136,15 @@ class DepthWindow(
         val gap = lastFrameNanos != 0L && frameNanos - lastFrameNanos > frameGapNanos
         lastFrameNanos = frameNanos
         if (waitingFromNanos == 0L || gap) waitingFromNanos = frameNanos
+    }
+
+    /**
+     * Notes that the frame at [frameNanos] was not asked for its depth: the last one taken is still
+     * being fused, or the map is being compacted. A fusion longer than [starvedAfterNanos] on a
+     * big map is this scan's own delay, not ARCore giving no depth (#4963).
+     */
+    fun busy(frameNanos: Long) {
+        busyNanos = frameNanos
     }
 
     /**
@@ -158,8 +168,9 @@ class DepthWindow(
 
     /**
      * Whether the scan has gone [starvedAfterNanos] without a depth estimate to take, at the last
-     * frame seen: ARCore gives none, so nothing is fused whatever the phone points at.
+     * frame seen: ARCore gives none, so nothing is fused whatever the phone points at. Not counted
+     * from before the last frame the scan was [busy] at.
      */
     val starved: Boolean
-        get() = waitingFromNanos != 0L && lastFrameNanos - waitingFromNanos > starvedAfterNanos
+        get() = waitingFromNanos != 0L && lastFrameNanos - maxOf(waitingFromNanos, busyNanos) > starvedAfterNanos
 }
