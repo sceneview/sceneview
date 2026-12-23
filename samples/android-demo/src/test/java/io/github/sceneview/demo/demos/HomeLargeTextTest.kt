@@ -3,6 +3,7 @@ package io.github.sceneview.demo.demos
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +90,18 @@ class HomeLargeTextTest {
         rule.onNodeWithTag("home-compose-snippet-pill").assertDoesNotExist()
         rule.onNodeWithTag(DemoScaffoldTestTags.CODE_BUTTON).assertIsDisplayed()
         assertNoTextIsCut()
+    }
+
+    @Test
+    fun theSnippetComesBackWithTheRoom() {
+        // A rotation measures the headline once in the window it is leaving.
+        var width by mutableStateOf(140.dp)
+        rule.setContent {
+            SceneViewDemoTheme(darkTheme = false) { Box(Modifier.requiredWidth(width)) { HomeComposeLockup() } }
+        }
+        rule.onNodeWithTag("home-compose-snippet-pill").assertDoesNotExist()
+        rule.runOnIdle { width = 400.dp }
+        rule.onNodeWithTag("home-compose-snippet-pill").assertIsDisplayed()
     }
 
     private var lockup by mutableStateOf(true)

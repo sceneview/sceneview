@@ -134,6 +134,7 @@ import io.github.sceneview.demo.demoSceneSheetCover
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.SETTINGS_FAB_RESERVED_SPACE
 import io.github.sceneview.demo.common.CatalogueProducts
@@ -1602,12 +1603,23 @@ private fun SingleModelSection(
                 label = "lightingCover",
             )
             val sceneFrame = if (compactHeight) {
-                demoSceneFrame(cover = viewerSceneCover(LocalDemoSceneCover.current, lightingCover.value))
+                demoSceneFrame(
+                    cover = viewerSceneCover(
+                        chrome = LocalDemoSceneCover.current,
+                        lightingCover = lightingCover.value,
+                        // Home's pills sit in the corners: the subject has the middle up to the clock.
+                        maxTop = if (homeState != null) {
+                            WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                        } else {
+                            Dp.Infinity
+                        },
+                    ),
+                )
             } else {
                 null
             }
             val restingAspect = sceneFrame?.restingAspect
-            val homeFramingTop = if (homeState != null) topInset + HOME_LOCKUP_TOP_RESERVE else topInset
+            val homeFramingTop = if (homeState != null && homeLockupFits()) topInset + HOME_LOCKUP_TOP_RESERVE else topInset
             val framing = remember(bounds, maxWidth, maxHeight, homeFramingTop, bottomInset, restingAspect, homeState != null) {
                 val extents = bounds?.extents ?: return@remember null
                 viewerHomeFraming(
@@ -3049,10 +3061,11 @@ internal fun homeResolutionOptions(hasClips: Boolean, playing: Boolean, spinning
 /**
  * What covers the viewer's scene on a phone held sideways: the scaffold's [chrome], and the
  * Lighting sheet where it is taller than the dock — a sheet the scaffold does not know about.
+ * [maxTop] caps the top for a title row that leaves the middle of the scene free.
  */
-internal fun viewerSceneCover(chrome: PaddingValues, lightingCover: Dp): PaddingValues =
+internal fun viewerSceneCover(chrome: PaddingValues, lightingCover: Dp, maxTop: Dp = Dp.Infinity): PaddingValues =
     PaddingValues(
-        top = chrome.calculateTopPadding(),
+        top = minOf(chrome.calculateTopPadding(), maxTop),
         bottom = maxOf(chrome.calculateBottomPadding(), lightingCover),
     )
 
@@ -3129,68 +3142,70 @@ internal fun homeCodePillShown(snippetShown: Boolean): Boolean = !snippetShown |
  */
 @Composable
 internal fun HomeComposeLockup(onSnippetShown: (Boolean) -> Unit = {}) {
-    // Large text on a narrow window: the headline wraps, and the snippet, a preview of the code
-    // that it opens, leaves to the "Code" pill rather than being cut.
-    var snippetCut by remember(LocalDensity.current.fontScale, LocalWindowInfo.current.containerSize) {
-        mutableStateOf(false)
-    }
-    val openRecipe = LocalDemoOpenRecipe.current
-    val snippetCd = stringResource(R.string.home_hero_compose_snippet_cd)
-    val opensCode = !snippetCut && openRecipe != null
-    val reportShown by rememberUpdatedState(onSnippetShown)
-    DisposableEffect(opensCode) {
-        reportShown(opensCode)
-        onDispose { reportShown(false) }
-    }
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = SceneViewTokens.Space.md),
-    ) {
-        Text(
-            text = stringResource(R.string.home_hero_headline),
-            style = MaterialTheme.typography.titleLarge,
-            color = LocalStageChrome.current.onGlass,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (!snippetCut) GlassPill(
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Large text on a narrow window: the headline wraps, and the snippet, a preview of the code
+        // that it opens, leaves to the "Code" pill rather than being cut.
+        // Asked again for every room it gets: while a phone turns back upright, the headline is first
+        // measured in the sideways window, and "cut" has to end with that window.
+        var snippetCut by remember(LocalDensity.current.fontScale, constraints) { mutableStateOf(false) }
+        val openRecipe = LocalDemoOpenRecipe.current
+        val snippetCd = stringResource(R.string.home_hero_compose_snippet_cd)
+        val opensCode = !snippetCut && openRecipe != null
+        val reportShown by rememberUpdatedState(onSnippetShown)
+        DisposableEffect(opensCode) {
+            reportShown(opensCode)
+            onDispose { reportShown(false) }
+        }
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
-                .heightIn(min = SceneViewTokens.Layout.touchTarget)
-                .clip(RoundedCornerShape(SceneViewTokens.Radius.full))
-                .then(
-                    if (openRecipe != null) {
-                        Modifier.clickable(role = Role.Button, onClick = openRecipe)
-                    } else Modifier,
-                )
-                .semantics { contentDescription = snippetCd }
-                .testTag("home-compose-snippet-pill"),
+                .fillMaxWidth()
+                .padding(horizontal = SceneViewTokens.Space.md),
         ) {
-            Icon(
-                imageVector = Icons.Outlined.Code,
-                contentDescription = null,
-                tint = LocalStageChrome.current.liveAccent,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(Modifier.size(6.dp))
             Text(
-                text = stringResource(R.string.home_hero_compose_snippet),
-                style = MaterialTheme.typography.labelSmall.withAtelierMono(),
+                text = stringResource(R.string.home_hero_headline),
+                style = MaterialTheme.typography.titleLarge,
                 color = LocalStageChrome.current.onGlass,
-                maxLines = 1,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                onTextLayout = { if (it.hasVisualOverflow || it.isLineEllipsized(0)) snippetCut = true },
-                modifier = Modifier.weight(1f, fill = false),
             )
-            if (openRecipe != null) Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = LocalStageChrome.current.onGlass,
-                modifier = Modifier.size(20.dp),
-            )
+            if (!snippetCut) GlassPill(
+                modifier = Modifier
+                    .heightIn(min = SceneViewTokens.Layout.touchTarget)
+                    .clip(RoundedCornerShape(SceneViewTokens.Radius.full))
+                    .then(
+                        if (openRecipe != null) {
+                            Modifier.clickable(role = Role.Button, onClick = openRecipe)
+                        } else Modifier,
+                    )
+                    .semantics { contentDescription = snippetCd }
+                    .testTag("home-compose-snippet-pill"),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Code,
+                    contentDescription = null,
+                    tint = LocalStageChrome.current.liveAccent,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.size(6.dp))
+                Text(
+                    text = stringResource(R.string.home_hero_compose_snippet),
+                    style = MaterialTheme.typography.labelSmall.withAtelierMono(),
+                    color = LocalStageChrome.current.onGlass,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { if (it.hasVisualOverflow || it.isLineEllipsized(0)) snippetCut = true },
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (openRecipe != null) Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = LocalStageChrome.current.onGlass,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }
