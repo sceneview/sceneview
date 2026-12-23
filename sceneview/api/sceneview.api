@@ -638,6 +638,7 @@ public class io/github/sceneview/SceneScope {
 	public final fun PlaneNode (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float2;Lcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final fun ReflectionProbeNode (Lcom/google/android/filament/Scene;Lio/github/sceneview/environment/Environment;Ldev/romainguy/kotlin/math/Float3;FILdev/romainguy/kotlin/math/Float3;Landroidx/compose/runtime/Composer;II)V
 	public final fun SecondaryCamera (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+	public final fun ShadowGround (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;FLandroidx/compose/runtime/Composer;II)V
 	public final fun ShapeNode (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float2;Ldev/romainguy/kotlin/math/Float4;Lcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final fun SphereNode (FLdev/romainguy/kotlin/math/Float3;IILcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final fun SplatNode (Lio/github/sceneview/core/splat/SplatCloud;Lkotlin/jvm/functions/Function0;I[ZLdev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
@@ -1702,6 +1703,7 @@ public final class io/github/sceneview/environment/Environment {
 	public static synthetic fun copy$default (Lio/github/sceneview/environment/Environment;Lcom/google/android/filament/IndirectLight;Lcom/google/android/filament/Skybox;Ljava/util/List;ILjava/lang/Object;)Lio/github/sceneview/environment/Environment;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getIndirectLight ()Lcom/google/android/filament/IndirectLight;
+	public final fun getPanoramaLight ()Lio/github/sceneview/environment/PanoramaLight;
 	public final fun getSkybox ()Lcom/google/android/filament/Skybox;
 	public final fun getSphericalHarmonics ()Ljava/util/List;
 	public fun hashCode ()I
@@ -1715,6 +1717,7 @@ public final class io/github/sceneview/environment/EnvironmentPresets {
 }
 
 public final class io/github/sceneview/environment/EnvironmentPresetsKt {
+	public static final fun rememberEquirectEnvironment (Lio/github/sceneview/loaders/EnvironmentLoader;Ljava/lang/String;Landroidx/compose/runtime/Composer;I)Lio/github/sceneview/environment/Environment;
 	public static final fun rememberHDREnvironment (Lio/github/sceneview/loaders/EnvironmentLoader;Ljava/lang/String;ZLandroidx/compose/runtime/Composer;II)Lio/github/sceneview/environment/Environment;
 	public static final fun rememberKTXEnvironment (Lio/github/sceneview/loaders/EnvironmentLoader;Ljava/lang/String;Ljava/lang/String;Landroidx/compose/runtime/Composer;II)Lio/github/sceneview/environment/Environment;
 }
@@ -1726,6 +1729,22 @@ public final class io/github/sceneview/environment/IBLPrefilter {
 	public final fun equirectangularToCubemap (Lcom/google/android/filament/Texture;)Lcom/google/android/filament/Texture;
 	public final fun getContext ()Lcom/google/android/filament/utils/IBLPrefilterContext;
 	public final fun specularFilter (Lcom/google/android/filament/Texture;)Lcom/google/android/filament/Texture;
+}
+
+public final class io/github/sceneview/environment/PanoramaLight {
+	public static final field $stable I
+	public fun <init> (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float4;F)V
+	public final fun component1 ()Ldev/romainguy/kotlin/math/Float3;
+	public final fun component2 ()Ldev/romainguy/kotlin/math/Float4;
+	public final fun component3 ()F
+	public final fun copy (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float4;F)Lio/github/sceneview/environment/PanoramaLight;
+	public static synthetic fun copy$default (Lio/github/sceneview/environment/PanoramaLight;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float4;FILjava/lang/Object;)Lio/github/sceneview/environment/PanoramaLight;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getColor ()Ldev/romainguy/kotlin/math/Float4;
+	public final fun getDirection ()Ldev/romainguy/kotlin/math/Float3;
+	public final fun getIntensity ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class io/github/sceneview/geometries/Capsule : io/github/sceneview/geometries/Geometry {
@@ -2824,6 +2843,9 @@ public final class io/github/sceneview/loaders/EnvironmentLoader {
 	public final fun destroyEnvironment (Lio/github/sceneview/environment/Environment;)V
 	public final fun getEngine ()Lcom/google/android/filament/Engine;
 	public final fun getIblPrefilter ()Lio/github/sceneview/environment/IBLPrefilter;
+	public final fun loadEquirectEnvironment (Landroid/graphics/Bitmap;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun loadEquirectEnvironment (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun loadEquirectEnvironment (Ljava/nio/ByteBuffer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun loadHDREnvironment (Ljava/lang/String;ZLkotlin/jvm/functions/Function1;Lcom/google/android/filament/utils/HDRLoader$Options;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun loadHDREnvironment$default (Lio/github/sceneview/loaders/EnvironmentLoader;Ljava/lang/String;ZLkotlin/jvm/functions/Function1;Lcom/google/android/filament/utils/HDRLoader$Options;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun loadKTX1Environment (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

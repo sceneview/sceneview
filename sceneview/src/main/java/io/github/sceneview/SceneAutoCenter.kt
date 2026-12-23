@@ -6,6 +6,7 @@ import io.github.sceneview.math.Transform
 import io.github.sceneview.math.times
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.RenderableNode
+import io.github.sceneview.node.ShadowGroundNode
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sqrt
@@ -132,7 +133,7 @@ internal fun computeContentBounds(roots: List<Node>, worldToLocal: Transform? = 
     val acc = BoundsAccumulator()
     fun visit(n: Node) {
         if (!n.isVisible) return
-        if (n is RenderableNode) {
+        if (n is RenderableNode && n !is ShadowGroundNode) {
             val box = runCatching { n.axisAlignedBoundingBox }.getOrNull()?.toAabb()
             if (box != null && !box.isEmpty) {
                 val world = n.worldTransform

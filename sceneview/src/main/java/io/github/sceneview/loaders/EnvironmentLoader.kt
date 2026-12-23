@@ -1,6 +1,8 @@
 package io.github.sceneview.loaders
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.RawRes
@@ -15,6 +17,8 @@ import io.github.sceneview.environment.IBLPrefilter
 import io.github.sceneview.isValid
 import io.github.sceneview.logDeferredTeardown
 import io.github.sceneview.safeDestroyEnvironment
+import io.github.sceneview.safeDestroyIndirectLight
+import io.github.sceneview.safeDestroySkybox
 import io.github.sceneview.safeDestroyTexture
 import io.github.sceneview.texture.use
 import io.github.sceneview.utils.loadFileBuffer
@@ -410,6 +414,147 @@ class EnvironmentLoader(
         textureOptions = textureOptions,
         createSkybox = createSkybox
     )
+
+    /**
+     * Loads an ordinary JPEG, PNG or WebP panorama from an asset, file, content URI or URL.
+     *
+     * The image must be a full equirectangular panorama, twice as wide as high (within 5 %): a
+     * partial or cylindrical one gives `null` and a log line, because nothing says which part of
+     * the sphere it covers. Its centre is seen towards -Z.
+     *
+     * [Environment.panoramaLight] is an estimate, not a measure: the strongest source of the
+     * photo gives its direction, raised to at least 15° above the horizon. When that source is wide,
+     * overhead or below the horizon it is `null`, a weaker one is never used instead, and the default
+     * main light is a soft overhead one.
+     */
+    @io.github.sceneview.ExperimentalSceneViewApi
+    suspend fun loadEquirectEnvironment(url: String): Environment? = panoramaOrNull {
+        val buffer = context.loadFileBuffer(url) ?: return@panoramaOrNull null
+        loadEquirectEnvironment(buffer)
+    }
+
+    /** Decodes a 2:1 panorama off Main and creates its sky and lighting on Main. `null` for any other shape. */
+    @io.github.sceneview.ExperimentalSceneViewApi
+    suspend fun loadEquirectEnvironment(buffer: ByteBuffer): Environment? = panoramaOrNull {
+        val image = withContext(Dispatchers.Default) {
+            fun decode(options: BitmapFactory.Options): Bitmap? =
+                if (buffer.hasArray()) {
+                    BitmapFactory.decodeByteArray(buffer.array(), buffer.arrayOffset() + buffer.position(),
+                        buffer.remaining(), options)
+                } else {
+                    val input = buffer.duplicate()
+                    BitmapFactory.decodeStream(object : java.io.InputStream() {
+                        override fun read(): Int = if (input.hasRemaining()) input.get().toInt() and 255 else -1
+                        override fun read(bytes: ByteArray, offset: Int, length: Int): Int {
+                            if (length == 0) return 0
+                            if (!input.hasRemaining()) return -1
+                            val count = minOf(length, input.remaining())
+                            input.get(bytes, offset, count)
+                            return count
+                        }
+                    }, null, options)
+                }
+            val options = BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+            }
+            decode(options)
+            if (options.outWidth <= 0 || options.outHeight <= 0) return@withContext null
+            requireFullPanorama(options.outWidth, options.outHeight)
+            options.inJustDecodeBounds = false
+            options.inPreferredConfig = Bitmap.Config.ARGB_8888
+            options.inSampleSize = 1
+            while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 4096) {
+                options.inSampleSize *= 2
+            }
+            val bitmap = decode(options)
+                ?: return@withContext null
+            try {
+                val caller = currentCoroutineContext()
+                prepareEquirectImage(bitmap, recycleBitmap = true) { caller.ensureActive() }
+            } finally {
+                if (!bitmap.isRecycled) bitmap.recycle()
+            }
+        } ?: return@panoramaOrNull null
+        buildPanorama(image)
+    }
+
+    /**
+     * Uses a caller-owned 2:1 bitmap; `null` for any other shape. The bitmap must remain valid until
+     * this call returns.
+     */
+    @io.github.sceneview.ExperimentalSceneViewApi
+    suspend fun loadEquirectEnvironment(bitmap: Bitmap): Environment? = panoramaOrNull {
+        requireFullPanorama(bitmap.width, bitmap.height)
+        val image = withContext(Dispatchers.Default) {
+            val caller = currentCoroutineContext()
+            prepareEquirectImage(bitmap) { caller.ensureActive() }
+        }
+        buildPanorama(image)
+    }
+
+    private suspend fun panoramaOrNull(block: suspend () -> Environment?): Environment? =
+        try {
+            block()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: OutOfMemoryError) {
+            Log.w(TAG, "Panorama ran out of memory", error)
+            null
+        } catch (error: Exception) {
+            Log.w(TAG, "Panorama load failed", error)
+            null
+        }
+
+    private suspend fun buildPanorama(image: EquirectImage): Environment? = buildOnMainUnlessGone(
+        isEngineValid = { engine.isValid },
+        canBuild = { !isDestroyed },
+        destroy = ::destroyEnvironment
+    ) {
+        fun cubemap(source: PanoramaCube, mipmaps: Boolean): Texture {
+            val texture = Texture.Builder().width(source.size).height(source.size)
+                .levels(if (mipmaps) ALL_MIP_LEVELS else 1).sampler(Texture.Sampler.SAMPLER_CUBEMAP)
+                .usage(if (mipmaps) Texture.Usage.DEFAULT or Texture.Usage.GEN_MIPMAPPABLE else Texture.Usage.DEFAULT)
+                .format(Texture.InternalFormat.R11F_G11F_B10F).build(engine)
+            try {
+                texture.setImage(engine, 0, 0, 0, 0, source.size, source.size, 6,
+                    Texture.PixelBufferDescriptor(source.pixels, Texture.Format.RGB,
+                        Texture.Type.UINT_10F_11F_11F_REV))
+                if (mipmaps) texture.generateMipmaps(engine)
+                return texture
+            } catch (error: Throwable) {
+                engine.safeDestroyTexture(texture)
+                throw error
+            }
+        }
+        val lighting = cubemap(image.lighting, true)
+        val reflections = try {
+            iblPrefilter.specularFilter(lighting)
+        } finally {
+            engine.safeDestroyTexture(lighting)
+        }
+        var sky: Texture? = null
+        var indirectLight: IndirectLight? = null
+        var skybox: Skybox? = null
+        try {
+            sky = cubemap(image.sky, false)
+            indirectLight = IndirectLight.Builder().reflections(reflections)
+                .intensity(PANORAMA_IBL_INTENSITY).build(engine)
+            skybox = Skybox.Builder().environment(sky).intensity(PANORAMA_IBL_INTENSITY).build(engine)
+            createEnvironment(
+                indirectLight = indirectLight,
+                skybox = skybox,
+                textures = listOf(reflections, sky)
+            ).also {
+                it.markPanorama(image.light)
+            }
+        } catch (error: Throwable) {
+            indirectLight?.let { engine.safeDestroyIndirectLight(it) }
+            skybox?.let { engine.safeDestroySkybox(it) }
+            sky?.let { engine.safeDestroyTexture(it) }
+            engine.safeDestroyTexture(reflections)
+            throw error
+        }
+    }
 
     /**
      * Utility for producing environment resources from precompiled cmgen generated KTX files.
