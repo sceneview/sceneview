@@ -1099,8 +1099,8 @@ fun AutoPlacementScene(
  * - **Shadow**: a soft contact shadow grounds the object on the surface; opt out with
  *   [AutoPlacementState.showsContactShadow]. `groundShadows = true` adds the light-driven shadow,
  *   which the edges of the detected surfaces cut.
- * - **Walking into it** hides the object until the phone has left it
- *   ([AutoPlacementState.hidesWhenInside]).
+ * - **Walking into it** can hide the object until the phone has left its bounding box: opt in
+ *   with [AutoPlacementState.hidesWhenInside].
  */
 @Composable
 fun ARSceneScope.AutoPlacementModel(
@@ -1424,7 +1424,7 @@ fun ARSceneScope.AutoPlacementNode(
  * As with [AutoPlacementModel], SceneView draws the contact shadow
  * ([AutoPlacementState.showsContactShadow]) and the manipulation
  * ring ([AutoPlacementState.showsSelectionRing], shown when [AutoPlacementState.guide] says so),
- * and hides the object while the phone is inside it ([AutoPlacementState.hidesWhenInside]).
+ * and can hide the object while the phone is inside its box ([AutoPlacementState.hidesWhenInside]).
  * Draw neither yourself. [content] may still be loading its model: shadow and dimensions wait
  * until it draws something.
  */

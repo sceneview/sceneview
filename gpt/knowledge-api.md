@@ -17,7 +17,7 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
 
 - [Quickstart (Android)](https://sceneview.dev/docs/quickstart/): add the dependency and render a first model with Jetpack Compose
 - [Quickstart (Apple)](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/quickstart-ios.md): end-of-life SceneViewSwift 4.68.0
-- [Quickstart (Web)](https://sceneview.dev/docs/quickstart-web/): the `sceneview-web` npm package — Alpha
+- [Quickstart (Web)](https://sceneview.dev/docs/quickstart-web/): a model on a page from two script tags, from React or from any bundler — Alpha
 - [Nodes reference](https://sceneview.dev/docs/nodes/): the most-used node composables, each with an example and the mistakes it invites
 - [API cheatsheet](https://sceneview.dev/docs/cheatsheet/): the declarative API on one page
 - [Model formats](https://sceneview.dev/docs/formats/): glTF, GLB, USDZ, and what converts into what
@@ -30,7 +30,7 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
 - [AR product viewer: Unity or native?](https://sceneview.dev/docs/recipes/ar-product-viewer-unity-or-native/): SceneView `AutoPlacementScene` in Compose, the Scene Viewer intent (closes on open since late October 2026), and when Unity + AR Foundation or raw ARCore fits better
 - Copyable samples (compiled in CI):
   <!-- recipes-index:start -->
-  - [Animated Model with Controls](https://github.com/sceneview/sceneview/blob/main/samples/recipes/animated-model.md): Display an animated 3D GLB model in Jetpack Compose with a button to stop and restart its animations. (demo: `animation-physics`)
+  - [Animated Model with Controls](https://github.com/sceneview/sceneview/blob/main/samples/recipes/animated-model.md): Display an animated 3D GLB model in Jetpack Compose with a button to pause and resume one animation. (demo: `animation-physics`)
   - [AR Face Filter](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-face.md): Build an Android AR face filter screen in Jetpack Compose using the front camera and ARCore face mesh tracking to render a translucent lit mask on the user's face. (demo: `ar-face`)
   - [AR Placement (automatic)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-tap-to-place.md): Build an Android AR screen in Jetpack Compose that detects a real surface and places a 3D GLB model at real size so the user can move and rotate it. (demo: `ar-placement`)
   - [Blender → SceneView Asset Pipeline](https://github.com/sceneview/sceneview/blob/main/samples/recipes/blender-to-sceneview.md): Export a 3D model from Blender as a GLB file and display it in an interactive Jetpack Compose viewer.
@@ -100,7 +100,10 @@ The home page carries live 3D, but every word on it is static HTML: an agent rea
 ## Start here — complete Android screens
 
 These examples compile as they are against `io.github.sceneview:arsceneview:4.82.1` (CI builds every
-Kotlin block of this file). Put the `.glb` under `src/main/assets/models/`.
+Kotlin block of this file). For a blank app, use the hosted Toy Car (Guido Odendahl
+and Eric Chadwick, CC0 1.0) over HTTPS. For your own file, put the `.glb` under
+`src/main/assets/models/` and use the relative asset path. MCP `search_models` returns
+reachable GLB/glTF URLs with author, license and loading code; no key is needed.
 
 **A 3D model the user turns with a finger.** The default camera orbits on one-finger drag, zooms on
 pinch and pans on two-finger drag: no gesture code is needed.
@@ -124,7 +127,7 @@ fun ModelViewerScreen() {
     ) {
         // ModelNode is a member of this block: no import for it
         // null while the file loads, then the model appears
-        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1f)
         }
     }
@@ -158,7 +161,7 @@ fun ModelViewerWithLoading() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     var retry by remember { mutableIntStateOf(0) }
-    val state = key(retry) { rememberModelLoadState(modelLoader, "models/helmet.glb") }
+    val state = key(retry) { rememberModelLoadState(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb") }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         SceneView(modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = modelLoader) {
             if (state is ModelLoadState.Ready) {
@@ -202,7 +205,7 @@ import io.github.sceneview.rememberModelLoader
 fun ARPlacementScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val instance = rememberModelInstance(modelLoader, "models/toy_car.glb")
+    val instance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")
     val state = rememberAutoPlacementState()
 
     AutoPlacementScene(
@@ -971,8 +974,7 @@ when the node is created. A later value is ignored without an error or a log: a 
 wired to one compiles and does nothing. `apply` runs once too (`SpatialAudioNode` alone runs it at
 every recomposition). To change such a value later:
 - rebuild the node: `key(value) { ModelNode(…) }`;
-- or keep the node (`apply = { modelNode = this }`) and change it there, as in "Animated model with
-  play and stop";
+- or keep the node in a plain remembered holder (`apply = { nodeRef[0] = this }`) and change it from a click or effect, as in "Animated model with pause and resume";
 - to resize a model, scale a parent: `Node(scale = Scale(factor)) { ModelNode(modelInstance = it, scaleToUnits = 1f) }`.
 
 ### Node — empty pivot/group
@@ -1027,16 +1029,16 @@ Key behaviors:
 - `animationName = "Walk"`: plays only that named animation (stops previous). Follows Compose state: a new name starts with the `animationLoop` and `animationSpeed` of that moment.
 - **One `ModelInstance` per `ModelNode`.** Two nodes on one instance move the same entities and draw a ghost; SceneView logs a warning when it sees it. For several copies, call `rememberModelInstance` once per node, or `modelLoader.createInstancedModel(assetFileLocation, count)` and give each node its own element of the list.
 
-Reactive animation example:
+Reactive animation example (Fox, CC BY 4.0, by PixelMannen, tomkranis, AsoboStudio and scurest):
 ```kotlin
 var isWalking by remember { mutableStateOf(false) }
 
 SceneView {
-    rememberModelInstance(modelLoader, "models/character.glb")?.let {
+    rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/Fox.glb")?.let {
         ModelNode(
             modelInstance = it,
             autoAnimate = false,
-            animationName = if (isWalking) "Walk" else "Idle",
+            animationName = if (isWalking) "Walk" else "Survey",
             animationLoop = true,
             animationSpeed = 1f
         )
@@ -1074,7 +1076,7 @@ ModelNode class properties (available via `apply` block):
   `clear`, or a `rememberModelInstance` that left the composition first). Also on the model and the
   instance: `Model.isDestroyed`, `ModelInstance.isDestroyed`.
 
-Recolor one part, pause or scrub a clip, from the class instance (`apply = { modelNode = this }`):
+Recolor one part, pause or scrub a clip from the class instance. Keep the node in a plain remembered holder, e.g. `apply = { nodeRef[0] = this }`. Call these functions from a click or effect on the main thread.
 
 ```kotlin
 import io.github.sceneview.material.setBaseColorFactor
@@ -1101,6 +1103,11 @@ fun resumeFrom(node: ModelNode, clip: Int, seconds: Float) {
     node.playingAnimations[clip] = ModelNode.PlayingAnimation(startTime = start)
 }
 ```
+
+For a single looping clip at speed 1, use `autoAnimate = false` and `playAnimation(clip)`.
+On Pause, compute seconds from `(System.nanoTime() - node.playingAnimations.getValue(clip).startTime) / 1_000_000_000f`
+and call `pauseAt`; keep those seconds for `resumeFrom`. Clearing the map alone stops playback;
+calling `playAnimation` again restarts the clip. See `get_sample("animated-model")`.
 
 To show the clip's name and progress: `val animation = rememberModelAnimationState(modelNode)`
 (`@ExperimentalSceneViewApi`), then `animation.currentAnimationName`, `animation.progress` (0..1) and `animation.isPlaying`.
@@ -2017,12 +2024,13 @@ The placed object is right without any setting:
   animation, a skin or a morph target, for a failed capture and for sized `AutoPlacementNode`
   content. `state.showsContactShadow = false` removes it.
   `groundShadows = true` adds the light-driven shadow, which stops at the edges of detected planes.
-- It hides while the phone is inside it: closer than 15 cm to its bounds (30% of its longest
-  side for a small object), until twice that distance. An object a person
-  fits in (a car, a room) never hides, nor does one being dragged. `state.hidesWhenInside = false`
-  turns this off; `state.isCameraInside` tells when the phone is there.
-- Both need the object's bounds: `AutoPlacementNode` without `size`, or content on your own
-  `AnchorNode`, gets neither. Pass `groundShadows = true` there.
+  It needs the object's bounds: `AutoPlacementNode` without `size`, or content on your own
+  `AnchorNode`, gets none. Pass `groundShadows = true` there.
+- `state.isCameraInside` tells when the phone is closer than 15 cm to the object's bounding box
+  (30% of its longest side for a small object) or inside it, until twice that distance; never for
+  an object a person fits in (a car, a room). `state.hidesWhenInside = true` hides the object
+  meanwhile, except while it is dragged. Off by default: use it only for an object that fills its
+  box (a washing machine, a wardrobe). The air above a sofa's seat is inside the sofa's box.
 - `AutoPlacementNode` content that is still loading its model shows no shadow, ring or
   dimensions. They start when the model appears.
 
@@ -2233,6 +2241,9 @@ tracked): content placed on a table that must stand on the floor drops by
 `floorHeight - pose.ty()`.
 
 `AutoPlacementModel` keeps the model in contact with the surface as it rotates and scales.
+It creates a ModelNode with the default `autoAnimate = true`, so all embedded animations play
+when its model node is created. For individual clip control, use a custom ARSceneView and AnchorNode
+with a ModelNode configured for one clip.
 
 ```kotlin
 @Composable fun ARSceneScope.AutoPlacementModel(
@@ -2346,7 +2357,7 @@ that same gesture hierarchy. Supply content already sized (demo: 0.3 m longest d
 with bottom at y=0 and back at z=0. Mark selectable children editable, but disable their
 individual position/rotation/scale editing so gestures reach the contact pivot. Apply
 `opacity` to transparent materials for the 300 ms placement/tracking fade. It is also `0`
-while the phone is inside the object (`state.hidesWhenInside`).
+while the phone is inside the object's box, with `state.hidesWhenInside = true`.
 Pass its box, `AutoPlacementNode(result, state, size = Size(w, h, d)) { opacity -> … }`
 (meters, bottom at y=0, centered on X and Z), to get the same adjustment ring and contact
 shadow as `AutoPlacementModel` (#5209).
@@ -6838,9 +6849,68 @@ Package: `sceneview-web` v4.82.1 — npm `sceneview-web`
 Renderer: **Filament.js (WebGL2/WASM)** — same Filament engine as SceneView Android, compiled to WebAssembly.
 Requires: Chrome 79+, Edge 79+, Firefox 78+ (WebGL2). Safari 15+ (WebGL2).
 
-**Write JavaScript or TypeScript.** The package exposes the functions below and nothing else. The Kotlin/JS
-classes behind it (builder DSL, WebXR, spatial audio) are repository sources on no registry: an app cannot
-depend on them, so do not write Kotlin for the web. The package has no AR and no VR.
+**Write JavaScript or TypeScript.** The Kotlin/JS classes behind the main entry (builder DSL, WebXR, spatial
+audio) are repository sources on no registry: an app cannot depend on them, so do not write Kotlin for the web.
+The package has no AR and no VR: for "view in your space" from a page, use `<model-viewer>` with
+`ar ar-modes="webxr quick-look"`.
+
+Which one:
+
+| You have | Use |
+|---|---|
+| An HTML page, no build step | [`sceneview.js`](#one-html-page-with-sceneviewjs), two script tags |
+| React, Next.js | `sceneview-web/react`, from 4.83 |
+| Vue, Svelte, plain modules with Vite, webpack or Next.js | `sceneview-web/viewer`, from 4.83: the methods of `sceneview.js` |
+| Gaussian splats, 3MF files or picking | the main entry, `sceneview-web` |
+
+`npm view sceneview-web version` prints the current version. Before 4.83, load the two script tags from the app.
+
+### React: `sceneview-web/react`
+
+```tsx
+import { useRef } from "react";
+import { ModelViewer } from "sceneview-web/react";
+import type { SceneView } from "sceneview-web/viewer";
+
+export function Product() {
+  const viewer = useRef<SceneView>(null);
+  return (
+    <>
+      <ModelViewer
+        ref={viewer}
+        src="https://sceneview.dev/models/platforms/SheenChair.glb"
+        alt="Velvet armchair"
+        studio="light"
+        style={{ height: 480 }}
+        loading="Loading…"
+        error="This model cannot be shown."
+        onLoad={(it) => console.log(it.getMaterialNames())}
+      />
+      <input type="color" onChange={(e) => viewer.current?.setMaterial("wood Brown", { baseColor: e.target.value })} />
+    </>
+  );
+}
+```
+
+- Props: `src`, `alt`, `studio`, `background` (`"#RRGGBB"`), `transparent`, `autoRotate` (default `true`), `frontYaw`, `loading`, `error` (a node or `(error) => node`), `onLoad(viewer)`, `onError(error)`, `renderMode`, `fov`, `iblUrl`, `iblIntensity`, `lightIntensity`, and any `<div>` attribute. The element needs a height.
+- A new `src` replaces the model; the viewer and its WebGL context are released on unmount. Several viewers can share a page. No `useEffect`, no canvas and no `dispose()` to write.
+
+### Any framework: `sceneview-web/viewer`
+
+```js
+import { modelViewer } from "sceneview-web/viewer";
+
+const viewer = await modelViewer(document.querySelector("canvas"), "/models/chair.glb", { studio: "light" });
+viewer.setMaterial("wood Brown", { baseColor: "#E8D9B5" });
+await viewer.loadModel("/models/table.glb");  // replaces the chair
+viewer.dispose();                             // when the canvas leaves the page
+```
+
+It exports `create`, `modelViewer`, `deviceTier`, `setAssetsUrl` and `version`, with TypeScript declarations. The first
+argument is the canvas or its id. Vite, webpack 5 and Next.js emit `filament.wasm`; for another bundler, serve
+the `.wasm` and `.ktx` files of `node_modules/sceneview-web/viewer/` from one folder and call `setAssetsUrl("/folder/")` first.
+
+### The main entry: `sceneview-web`
 
 A page without a bundler. Filament comes first, at the version the package was built against:
 ```html
@@ -6874,7 +6944,8 @@ The script registers the same functions on `window.sceneview`. TypeScript declar
 | Camera | `CameraNode(...)` | an orbit: `setCameraOrbit`, `setCameraTarget`, `setZoomLimits`, `fitToModels` |
 | Animation | `animationName`, `autoAnimate` | the model's first animation plays; there is no control |
 
-Colors, materials and animations come from the GLB: nothing sets them afterwards.
+Colors, materials and animations come from the GLB: nothing sets them afterwards. `viewer.loadModel(url)` adds a
+model, it does not replace the one before. Both are what `sceneview-web/viewer` is for.
 
 ---
 
@@ -6920,7 +6991,7 @@ sceneview.createViewer(canvasId)
 
 SceneViewer instance methods. They return nothing unless noted: do not chain them. The factories start the render loop.
 ```js
-sv.loadModel(url)           // → Promise<url>
+sv.loadModel(url)           // → Promise<url>; adds the model, the ones before stay
 sv.setEnvironment(iblUrl)
 sv.setEnvironmentWithSkybox(iblUrl, skyboxUrl)
 sv.setCameraOrbit(theta, phi, distance)  // radians — sceneview-web only; the hand-written sceneview.js takes an object, setCameraOrbit({ angle, height, radius }), see above
