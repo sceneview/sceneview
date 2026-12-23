@@ -470,7 +470,13 @@ internal val BUNDLED_VIEWER_MODELS = listOf(
     bundledSubject("models/khronos_sunglasses.glb", "Sunglasses", R.string.demo_model_desc_sunglasses),
     bundledSubject("models/khronos_materials_variants_shoe.glb", "Materials Variants Shoe", R.string.demo_model_desc_shoe),
     bundledSubject("models/khronos_diffuse_transmission_plant.glb", "Diffuse Transmission Plant", R.string.demo_model_desc_plant),
-    bundledSubject("models/phoenix_bird.glb", "Phoenix", R.string.demo_model_desc_phoenix),
+    bundledSubject(
+        "models/phoenix_bird.glb",
+        "Phoenix",
+        R.string.demo_model_desc_phoenix,
+        frontYaw = -135f,
+        scale = 0.001f,
+    ),
 ) + DemoSubjects.surprise.filter { subject ->
     subject.assetPath !in setOf(
         DemoSubjects.modelViewer.assetPath, "models/khronos_chronograph_watch.glb",
@@ -494,11 +500,13 @@ private fun bundledSubject(
     title: String,
     @StringRes description: Int,
     frontYaw: Float = CATALOGUE_FRONT_YAW,
+    scale: Float = 1f,
 ) = BundledViewerModel(
     assetPath = assetPath,
     displayName = title,
     description = description,
     frontYaw = frontYaw,
+    scale = scale,
 )
 
 /** Bundled subjects open three-quarter like their picker thumbnails. */
@@ -3068,9 +3076,9 @@ internal fun viewerHomeFraming(
     }
 }
 
-private val HOME_LOCKUP_TOP_RESERVE = 44.dp
-private const val HOME_VIEWER_FILL = 0.78f
-private const val HOME_VIEWER_HORIZONTAL_FILL = 0.88f
+private val HOME_LOCKUP_TOP_RESERVE = 48.dp
+private const val HOME_VIEWER_FILL = 0.76f
+private const val HOME_VIEWER_HORIZONTAL_FILL = 0.84f
 private val HomeSnippetEmeraldLight = Color(0xFF0E9F6E)
 private val HomeSnippetEmeraldDark = Color(0xFF2CE094)
 

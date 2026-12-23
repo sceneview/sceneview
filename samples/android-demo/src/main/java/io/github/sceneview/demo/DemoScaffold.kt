@@ -1901,11 +1901,12 @@ private fun BoxScope.DemoIdentityRow(
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
     ) {
         if (onSamples != null) {
-            HomeLiveBadge(
-                liveFps = homeLiveFps,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Spacer(Modifier.weight(1f))
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HomeLiveBadge(liveFps = homeLiveFps)
+            }
             if (onCode != null) {
                 GlassActionPill(
                     icon = Icons.Outlined.Code,
