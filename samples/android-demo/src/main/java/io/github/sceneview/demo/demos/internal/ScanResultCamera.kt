@@ -234,6 +234,9 @@ internal class ScanResultCamera(
      */
     fun startFilm() {
         val from = start ?: return
+        // A finger still down when Video is tapped lets go: the film moves the camera now.
+        grabbing = false
+        turning = false
         // A fly under way is where it was going: the view it was asked for.
         beforeFilm = View((move as? Move.Fly)?.to ?: pose, plan, beforePlan)
         plan = false
