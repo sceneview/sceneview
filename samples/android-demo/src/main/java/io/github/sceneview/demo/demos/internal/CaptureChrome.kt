@@ -22,7 +22,7 @@ enum class ScanInstruction {
 
     /**
      * ARCore gives no depth: the phone films, and nothing is added to the scan
-     * ([DepthWindow.starved]).
+     * ([DepthWindow.unmeasured]).
      */
     NoDepth,
 
@@ -102,7 +102,7 @@ class ScanLiveInstruction {
         tooDark: Boolean = false,
         /** The phone has walked away from the space it films ([SpaceStay.strayed]). */
         strayed: Boolean = false,
-        /** No depth has come for a while: what is filmed now adds nothing ([DepthWindow.starved]). */
+        /** No depth has come for a while: what is filmed now adds nothing ([DepthWindow.unmeasured]). */
         noDepth: Boolean = false,
         saving: Boolean = false,
         complete: Boolean = false,

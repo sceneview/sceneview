@@ -16,7 +16,7 @@
     <string name="scan_capture_stuck">Toujours perdu. Appuyez sur le bouton rouge pour conserver ce scan ou revenez en arrière pour redémarrer</string>
     <string name="scan_capture_slower">Déplacez-vous un peu plus lentement</string>
     <string name="scan_capture_more_light">Plus de lumière nécessaire</string>
-    <string name="scan_capture_no_depth">Rien n\'est mesuré. Dégagez l\'objectif et déplacez-vous lentement</string>
+    <string name="scan_capture_no_depth">Rien n\'est mesuré. Gardez l\'objectif dégagé et déplacez-vous lentement</string>
     <string name="scan_capture_sweep">Filmer le sol et les murs, lentement</string>
     <string name="scan_capture_keep_going">Continuez à tourner lentement jusqu\'à ce que le cercle soit plein</string>
     <string name="scan_capture_keep_going_object">Continuez à en faire le tour jusqu\'à ce que le cercle soit rempli</string>

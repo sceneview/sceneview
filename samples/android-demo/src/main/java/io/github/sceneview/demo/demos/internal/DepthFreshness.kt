@@ -127,12 +127,18 @@ class DepthWindow(
     private var waitingFromNanos = 0L
     private var busyNanos = 0L
 
+    /** Where the last depth was taken from: a photo's step or turn away from it is a new view. */
+    private val views = KeyframeGate(maxPhotos = Int.MAX_VALUE)
+    private var pose: DebugPose? = null
+
     /**
-     * Notes a tracked frame at [frameNanos]. After a gap longer than [frameGapNanos] — a pause, a
+     * Notes a tracked frame at [frameNanos], seen from [pose].
+     * After a gap longer than [frameGapNanos] — a pause, a
      * lost track: no frame came, so no depth could — the wait for depth starts again, and "No
      * depth" does not flash on resuming.
      */
-    fun frame(frameNanos: Long) {
+    fun frame(frameNanos: Long, pose: DebugPose? = null) {
+        this.pose = pose
         val gap = lastFrameNanos != 0L && frameNanos - lastFrameNanos > frameGapNanos
         lastFrameNanos = frameNanos
         if (waitingFromNanos == 0L || gap) waitingFromNanos = frameNanos
@@ -163,6 +169,7 @@ class DepthWindow(
         if (late) lateTaken++
         lastTakenNanos = depthNanos
         waitingFromNanos = frameNanos
+        pose?.let(views::accept)
         return true
     }
 
@@ -173,4 +180,12 @@ class DepthWindow(
      */
     val starved: Boolean
         get() = waitingFromNanos != 0L && lastFrameNanos - maxOf(waitingFromNanos, busyNanos) > starvedAfterNanos
+
+    /**
+     * Whether the phone films something it gets no depth of: [starved], and a photo's step or turn
+     * ([KeyframeGate]) away from where the last depth was taken. A phone held still loses nothing
+     * by it: depth from motion has nothing new to give there.
+     */
+    val unmeasured: Boolean
+        get() = starved && pose?.let(views::wants) != false
 }
