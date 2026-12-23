@@ -23,6 +23,9 @@ import kotlin.math.abs
  *    measurement across camera frames cannot confirm its own jump.
  *  - **Holes are held.** A texel that comes back `0` keeps its last value for [holdFrames]
  *    images before it is released to `0`.
+ *  - **Old history is dropped.** Texels are compared at the same place on screen. After
+ *    [maxGapNs] without an image (a slow device, a stall, a resume) the camera has moved on, and
+ *    the held depth belongs to another view: it would hide a model nothing stands in front of.
  *
  * Pure Kotlin, no ARCore or Filament: [ARCameraStream][io.github.sceneview.ar.camera.ARCameraStream]
  * feeds it the ARCore image buffer and uploads [output].
@@ -31,6 +34,7 @@ internal class DepthOcclusionFilter(
     val alpha: Float = DEFAULT_ALPHA,
     val jumpRatio: Float = DEFAULT_JUMP_RATIO,
     val holdFrames: Int = DEFAULT_HOLD_FRAMES,
+    val maxGapNs: Long = DEFAULT_MAX_GAP_NS,
 ) {
     init {
         require(alpha in 0f..1f) { "alpha must be in 0..1, was $alpha" }
@@ -103,7 +107,8 @@ internal class DepthOcclusionFilter(
         if (timestampNs == lastTimestampNs && width == this.width && height == this.height) {
             return false
         }
-        val fresh = width != this.width || height != this.height
+        val fresh = width != this.width || height != this.height ||
+            timestampNs - lastTimestampNs !in 0..maxGapNs
         if (fresh) resize(width, height)
         lastTimestampNs = timestampNs
         val newMeasurement = measurementTimestampNs != lastMeasurementTimestampNs
@@ -188,6 +193,9 @@ internal class DepthOcclusionFilter(
 
         /** Depth images a hole keeps its last value for: 4, ~130 ms at 30 Hz. */
         const val DEFAULT_HOLD_FRAMES = 4
+
+        /** Time between two depth images beyond which the first says nothing of the second: 250 ms. */
+        const val DEFAULT_MAX_GAP_NS = 250_000_000L
 
         /**
          * What [output] holds where there is no depth: 65.535 m, read by the camera materials
