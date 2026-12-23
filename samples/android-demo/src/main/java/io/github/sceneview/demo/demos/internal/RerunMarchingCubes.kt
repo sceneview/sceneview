@@ -74,16 +74,6 @@ object RerunMarchingCubes {
     const val MIN_COMPONENT_TRIANGLES = 500
 
     /**
-     * [MIN_COMPONENT_TRIANGLES] for a field of [voxelM]: the same piece of surface, about 0.15 m²,
-     * whatever the cells it is meshed with. The fill's 5 cm grid makes a quarter of the triangles,
-     * and a whole small niche fell under the count of a 2.5 cm one.
-     */
-    fun minComponentTriangles(voxelM: Float): Int {
-        val coarser = (voxelM / RerunTsdf.VOXEL_M).coerceAtLeast(1f)
-        return (MIN_COMPONENT_TRIANGLES / (coarser * coarser)).toInt()
-    }
-
-    /**
      * 1 M triangles: ~26 MB of vertices and indices, held three times while the result opens (the
      * mesh, its `.glb`, the renderer's copy) next to the TSDF's 48 MB — what a Pixel 4a-class
      * phone's heap takes. A full 48 MB TSDF meshes to about this much, so a room is rarely cut.
@@ -189,7 +179,6 @@ object RerunMarchingCubes {
         tsdf: RerunTsdf,
         minWeight: Float = DEFAULT_MIN_WEIGHT,
         maxTriangles: Int = MAX_TRIANGLES,
-        minComponentTriangles: Int = MIN_COMPONENT_TRIANGLES,
         progress: (Float) -> Unit = {},
     ): MeshExtraction {
         var done = 0f
@@ -201,10 +190,10 @@ object RerunMarchingCubes {
             }
         }
         var stride = 1
-        var extraction = extract(tsdf, minWeight, minComponentTriangles, maxTriangles = maxTriangles, stride = stride, progress = monotone)
+        var extraction = extract(tsdf, minWeight, maxTriangles = maxTriangles, stride = stride, progress = monotone)
         while (extraction.capped && stride < MAX_STRIDE) {
             stride *= 2
-            extraction = extract(tsdf, minWeight, minComponentTriangles, maxTriangles = maxTriangles, stride = stride, progress = monotone)
+            extraction = extract(tsdf, minWeight, maxTriangles = maxTriangles, stride = stride, progress = monotone)
         }
         return extraction
     }

@@ -554,8 +554,9 @@ private class Meshed(
  * finish's peak — the cleaning and the photos — never sits on top of its up to
  * [RerunTsdf.MAX_BYTES]. A live TSDF past half its cap is also let go from its slot: a retry
  * without one meshes the scan's surfels instead. A smaller one stays for a retry with another
- * method; the owning demo releases it on Save, Discard and exit. A fill that draws nothing — a
- * scan of a few scattered surfels — is fused instead.
+ * method; the owning demo releases it on Save, Discard and exit. A fill that keeps nothing — a
+ * small niche alone is under [RerunMarchingCubes.MIN_COMPONENT_TRIANGLES] on its coarser grid — is
+ * fused instead.
  *
  * The surface is meshed within what the heap's finish takes ([CleanModel.maxRawTriangles]): on a
  * Pixel 4a's 192 MB, a scan past it meshes with cells twice as coarse, and finishes.
@@ -590,8 +591,7 @@ private fun mesh(
         val minWeight = if (reconstructed != null || source is RerunModelSource.Surfels) RerunMarchingCubes.DEFAULT_MIN_WEIGHT else FRAMES_MIN_WEIGHT
         val base = if (source is RerunModelSource.Live && reconstructed == null) 0f else FUSE_SHARE
         val maxTriangles = CleanModel.maxRawTriangles(Runtime.getRuntime().maxMemory())
-        val minPiece = RerunMarchingCubes.minComponentTriangles(tsdf.voxelM)
-        val extraction = RerunMarchingCubes.extractWhole(tsdf, minWeight, maxTriangles, minPiece) { progress(base + (MESH_SHARE - base) * it) }
+        val extraction = RerunMarchingCubes.extractWhole(tsdf, minWeight, maxTriangles) { progress(base + (MESH_SHARE - base) * it) }
         if (reconstructed != null && extraction.mesh.triangleCount == 0) return mesh(source, progress)
         // Only a big live volume is let go here, so a retry with another method still meshes a small
         // one; the owning demo releases the rest on Save, Discard and exit (RerunLiveModels.Owner).

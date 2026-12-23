@@ -62,7 +62,7 @@ internal fun objectReconstruction(source: RerunModelSource, aims: List<ScanSubje
  * A space and an area kept the fused surface until pipeline 10, and came out in shreds (#5059):
  * depth misses most of a plain cupboard door, a tiled floor or a terrace, and the fused surface
  * has a hole wherever it did. The fill cannot draw a board thinner than its grid that depth
- * measured on both faces; no real scan of a shelf or a cupboard held one.
+ * measured on both faces: under 1 % of the surfels of the real scans.
  */
 internal fun finishReconstruction(
     scope: ScanScope,

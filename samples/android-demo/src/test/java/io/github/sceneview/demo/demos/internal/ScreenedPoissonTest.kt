@@ -48,17 +48,6 @@ class ScreenedPoissonTest {
     }
 
     @Test
-    fun `a small piece alone is kept on the fill's coarser grid, as it is on the fused one`() {
-        val tsdf = assertNotNull(ScreenedPoisson.reconstruct(ball(), voxelM = 2 * RerunTsdf.VOXEL_M)).tsdf
-        val piece = RerunMarchingCubes.minComponentTriangles(tsdf.voxelM)
-        assertEquals("a quarter of the triangles for the same surface", RerunMarchingCubes.MIN_COMPONENT_TRIANGLES / 4, piece)
-        val mesh = RerunMarchingCubes.extractWhole(tsdf, minComponentTriangles = piece).mesh
-        assertTrue("${mesh.triangleCount} triangles", mesh.triangleCount >= piece)
-        assertEquals(RerunMarchingCubes.MIN_COMPONENT_TRIANGLES, RerunMarchingCubes.minComponentTriangles(RerunTsdf.VOXEL_M))
-        assertEquals(RerunMarchingCubes.MIN_COMPONENT_TRIANGLES, RerunMarchingCubes.minComponentTriangles(RerunTsdf.VOXEL_M / 2))
-    }
-
-    @Test
     fun `the field is positive in front of a wall and negative behind, as the TSDF's`() {
         val tsdf = assertNotNull(ScreenedPoisson.reconstruct(wall())).tsdf
         val k = 0 // the wall at z = 0, facing +z
