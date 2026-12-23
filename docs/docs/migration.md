@@ -42,24 +42,49 @@ pointer moves: read the camera with `getTransform()`, not with `manipulator.getL
 |---|---|---|---|
 | Double tap | zooms x2 on every tap | goes to a close-up, or back to the initial framing | `doubleTapPolicy = DoubleTapPolicy.ZoomByFactor` |
 | Two-finger tap | zooms out x2 | does nothing | the same setting |
-| Orbit | can go under the floor | stops between 5° and 85° above the horizon | `orbitPitchLimit = OrbitPitchLimit.FreeOrbit` |
+| Orbit | can go under the floor | stops between 5° and 85° above the horizon | `orbitPitchLimit = OrbitPitchLimit.FreeOrbit` (under the floor again, up to 85° either way) |
 | Zoom | 0.15 to 8 times the initial distance | 0.2 to 6 times | `minZoomDistanceFactor = 0.15f`, `maxZoomDistanceFactor = 8f` |
-| Pinch, once the fingers lift | glides with a 0.35 s time constant | 0.25 s | `inertia = Inertia()` |
+| Pinch, once the fingers lift | glides with a 0.35 s time constant | 0.25 s | `inertia = Inertia()`, set on the manipulator |
 
-Set them on the manipulator:
+To keep the previous behavior, set the five values on the manipulator:
 
 ```kotlin
+import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneView
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.gesture.DoubleTapPolicy
+import io.github.sceneview.gesture.Inertia
 import io.github.sceneview.gesture.OrbitPitchLimit
+import io.github.sceneview.math.Position
 import io.github.sceneview.rememberCameraManipulator
 
-val cameraManipulator = rememberCameraManipulator()
-(cameraManipulator as? CameraGestureDetector.DefaultCameraManipulator)?.apply {
-    doubleTapPolicy = DoubleTapPolicy.ZoomByFactor
-    orbitPitchLimit = OrbitPitchLimit.FreeOrbit
+@Composable
+fun SceneWithPreviousGestures() {
+    // Where SceneView starts when you pass neither a manipulator nor a cameraNode.
+    val cameraManipulator = rememberCameraManipulator(orbitHomePosition = Position(0f, 0.4f, 2.75f))
+    (cameraManipulator as? CameraGestureDetector.DefaultCameraManipulator)?.apply {
+        doubleTapPolicy = DoubleTapPolicy.ZoomByFactor
+        orbitPitchLimit = OrbitPitchLimit.FreeOrbit
+        minZoomDistanceFactor = 0.15f
+        maxZoomDistanceFactor = 8f
+        inertia = Inertia()
+    }
+    SceneView(cameraManipulator = cameraManipulator) {
+        // your content
+    }
 }
 ```
+
+- **Keep your own starting point.** If you already call `rememberCameraManipulator(...)`, keep your
+  call. If you pass your own `cameraNode`, give its starting position as a constant, not
+  `cameraNode.worldPosition`, which changes on every orbit. With no position at all,
+  `rememberCameraManipulator()` starts 1 m from the center instead of 2.8 m.
+- **Set `inertia` as a property, and write `Inertia()`.** Passing it to
+  `rememberCameraManipulator(inertia = Inertia())` changes nothing, because it equals the default,
+  and the `Inertia.Default` object keeps the shorter pinch.
+- **`FovZoomCameraManipulator`:** set the values on the manipulator you give it as `inner`. Its own
+  pinch now glides for 0.25 s, with no setting.
+- When system animations are off, a double tap now jumps instead of animating.
 
 ### Placed objects look right without settings ([#5272](https://github.com/sceneview/sceneview/issues/5272))
 
