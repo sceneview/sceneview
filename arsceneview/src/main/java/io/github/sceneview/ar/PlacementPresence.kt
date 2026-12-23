@@ -6,8 +6,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import com.google.android.filament.Engine
 import io.github.sceneview.math.Position
 import io.github.sceneview.node.Node
@@ -33,19 +34,18 @@ internal fun PlacementProbe(
     corners: List<Position>?,
     content: Node? = null,
 ) {
-    val currentCorners by rememberUpdatedState(corners)
+    val bounds by rememberUpdatedState(remember(corners) { corners?.let(::PlacementBounds) })
     DisposableEffect(engine, state, frame, content) {
         val probe: (Position) -> Unit = { camera ->
             // Once it has drawn it is there: content may stop drawing at an opacity of 0.
             if (state.isContentPending && content?.drawsSomething(engine) != false) {
                 state.isContentPending = false
             }
-            val bounds = currentCorners
-            if (bounds != null) {
+            bounds?.let { box ->
                 val scale = frame.worldScale.x
-                val gap = PlacementProximity.gap(frame.getLocalPosition(camera), bounds) * scale
-                state.isCameraInside = PlacementProximity.isInside(
-                    state.isCameraInside, gap, PlacementProximity.hideDistance(bounds, scale),
+                val hideDistance = PlacementProximity.hideDistance(box, scale)
+                state.isCameraInside = hideDistance > 0f && PlacementProximity.isInside(
+                    state.isCameraInside, box.gap(frame.getLocalPosition(camera)) * scale, hideDistance,
                 )
             }
         }
@@ -61,10 +61,13 @@ internal fun PlacementProbe(
     }
 }
 
-/** The object's visibility: `1`, down to `0` while the phone is inside it. */
+/**
+ * The object's visibility: `1`, down to `0` while the phone is inside it. An object in the hand
+ * stays: dragged towards the phone, it must not vanish from under the finger.
+ */
 @Composable
 internal fun animatePlacementPresence(state: AutoPlacementState): State<Float> = animateFloatAsState(
-    targetValue = if (state.isCameraInside && state.hidesWhenInside) 0f else 1f,
+    targetValue = if (state.isCameraInside && state.hidesWhenInside && !state.isAdjusting) 0f else 1f,
     animationSpec = tween(PlacementProximity.FADE_MS, easing = LinearEasing),
     label = "placementPresence",
 )
@@ -95,26 +98,26 @@ internal object PlacementProximity {
     const val WALK_IN_HEIGHT_M = 1.2f
 
     /** Metres; `0` for an object made to be entered, which never hides. */
-    fun hideDistance(corners: List<Position>, scale: Float = 1f): Float {
-        val x = corners.extent { it.x } * scale
-        val y = corners.extent { it.y } * scale
-        val z = corners.extent { it.z } * scale
+    fun hideDistance(bounds: PlacementBounds, scale: Float = 1f): Float {
+        val (x, y, z) = (bounds.max - bounds.min) * scale
         if (minOf(x, z) >= WALK_IN_WIDTH_M && y >= WALK_IN_HEIGHT_M) return 0f
         return minOf(HIDE_M, HIDE_FRACTION * maxOf(x, y, z))
     }
 
-    /** Distance from [camera] to the box around [corners]; `0` inside it. */
-    fun gap(camera: Position, corners: List<Position>): Float {
-        fun axis(value: Float, of: (Position) -> Float): Float =
-            max(0f, max(corners.minOf(of) - value, value - corners.maxOf(of)))
-        val x = axis(camera.x) { it.x }
-        val y = axis(camera.y) { it.y }
-        val z = axis(camera.z) { it.z }
-        return sqrt(x * x + y * y + z * z)
-    }
-
     fun isInside(wasInside: Boolean, gap: Float, hideDistance: Float): Boolean =
         hideDistance > 0f && gap < if (wasInside) hideDistance * RETURN_FACTOR else hideDistance
+}
 
-    private inline fun List<Position>.extent(of: (Position) -> Float) = maxOf(of) - minOf(of)
+/** The box around a placed object's corners, computed once per object. */
+internal class PlacementBounds(corners: List<Position>) {
+    val min = Position(corners.minOf { it.x }, corners.minOf { it.y }, corners.minOf { it.z })
+    val max = Position(corners.maxOf { it.x }, corners.maxOf { it.y }, corners.maxOf { it.z })
+
+    /** Distance from [point] to the box; `0` inside it. */
+    fun gap(point: Position): Float {
+        val x = max(0f, max(min.x - point.x, point.x - max.x))
+        val y = max(0f, max(min.y - point.y, point.y - max.y))
+        val z = max(0f, max(min.z - point.z, point.z - max.z))
+        return sqrt(x * x + y * y + z * z)
+    }
 }

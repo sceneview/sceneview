@@ -2354,7 +2354,10 @@ The placed object is right without any setting:
   the detected planes.
 - It hides while the phone is inside it: closer than 15 cm to its bounds (30% of its longest
   side for a small object), until twice that distance. An object a person
-  fits in (a car, a room) never hides. `state.hidesWhenInside = false` turns this off.
+  fits in (a car, a room) never hides, nor does one being dragged. `state.hidesWhenInside = false`
+  turns this off; `state.isCameraInside` tells when the phone is there.
+- Both need the object's bounds: `AutoPlacementNode` without `size`, or content on your own
+  `AnchorNode`, gets neither. Pass `groundShadows = true` there.
 - `AutoPlacementNode` content that is still loading its model shows no shadow, ring or
   dimensions. They start when the model appears.
 

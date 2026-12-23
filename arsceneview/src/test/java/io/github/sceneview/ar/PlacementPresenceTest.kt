@@ -10,15 +10,15 @@ import org.junit.Test
 
 /** Walking into the placed object hides it, looking at it closely does not (#5272). */
 class PlacementPresenceTest {
-    private val washer = sizedContentCorners(Size(0.6f, 0.85f, 0.6f), Rotation())
-    private val mug = sizedContentCorners(Size(0.08f, 0.1f, 0.08f), Rotation())
+    private val washer = PlacementBounds(sizedContentCorners(Size(0.6f, 0.85f, 0.6f), Rotation()))
+    private val mug = PlacementBounds(sizedContentCorners(Size(0.08f, 0.1f, 0.08f), Rotation()))
 
     @Test
     fun `the gap is measured to the nearest face, and is zero inside`() {
-        assertEquals(0f, PlacementProximity.gap(Position(0.1f, 0.4f, -0.2f), washer), 1e-6f)
-        assertEquals(0.7f, PlacementProximity.gap(Position(1f, 0.4f, 0f), washer), 1e-6f)
-        assertEquals(0.5f, PlacementProximity.gap(Position(0f, 1.35f, 0f), washer), 1e-6f)
-        assertEquals(0.5f, PlacementProximity.gap(Position(0.6f, 0.4f, 0.7f), washer), 1e-6f)
+        assertEquals(0f, washer.gap(Position(0.1f, 0.4f, -0.2f)), 1e-6f)
+        assertEquals(0.7f, washer.gap(Position(1f, 0.4f, 0f)), 1e-6f)
+        assertEquals(0.5f, washer.gap(Position(0f, 1.35f, 0f)), 1e-6f)
+        assertEquals(0.5f, washer.gap(Position(0.6f, 0.4f, 0.7f)), 1e-6f)
     }
 
     @Test
@@ -46,7 +46,9 @@ class PlacementPresenceTest {
     @Test
     fun `an object made to be entered never hides, a corner sofa does`() {
         fun hides(w: Float, h: Float, d: Float, scale: Float = 1f) = PlacementProximity.isInside(
-            false, 0f, PlacementProximity.hideDistance(sizedContentCorners(Size(w, h, d), Rotation()), scale),
+            false, 0f, PlacementProximity.hideDistance(
+                PlacementBounds(sizedContentCorners(Size(w, h, d), Rotation())), scale,
+            ),
         )
         assertFalse("car", hides(1.8f, 1.45f, 4.4f))
         assertFalse("room", hides(4f, 2.5f, 5f))

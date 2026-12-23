@@ -1458,8 +1458,11 @@ private fun ARSceneScope.PlacedNodeContent(
         Node(
             rotation = rotation,
             scale = Scale(PlacementEntrance.scaleFraction(entrance.value)),
+            // Opaque content ignores the opacity it is given.
+            isVisible = presence.value > 0f && !state.isContentPending,
         ) {
-            content(opacity.value * presence.value)
+            // Content may compose its model only above 0: while it loads, it is hidden, not faded.
+            content(if (state.isContentPending) 1f else opacity.value * presence.value)
             PlacementProbe(engine, state, frame = pivot, corners = corners, content = parentNode)
         }
         if (corners != null && !state.isContentPending) {
@@ -1744,11 +1747,11 @@ private fun rememberPlacementProgress(
     val progress = remember(placement) { Animatable(0f) }
     val visible = state.phase == PlacementPhase.PLACED || state.phase == PlacementPhase.ADJUSTING
     val pending = state.isContentPending
-    val waited = remember(placement) { booleanArrayOf(false) }
     LaunchedEffect(progress, visible, pending) {
-        if (waited[0] && !pending) progress.snapTo(0f)
-        waited[0] = pending
-        progress.animateTo(if (visible) 1f else 0f, if (visible) enter else exit)
+        // Held at 0 while there is nothing to show, so a model that loads late never flashes at
+        // full size before its entrance.
+        if (pending) progress.snapTo(0f)
+        else progress.animateTo(if (visible) 1f else 0f, if (visible) enter else exit)
     }
     return progress
 }

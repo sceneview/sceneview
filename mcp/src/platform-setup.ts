@@ -133,7 +133,8 @@ With no usable surface after 600 ms of tracked search, the horizontal flow tries
 (\`state.estimatedFallbackMillis = null\` waits for a detected surface). \`state.recenter()\` returns
 true when it queues a move in front of the camera. Read \`result.planeOrNull\` on the placement
 result (\`placement.planeOrNull\` below). Even a settled placement can lack a plane.
-Enable \`state.showsContactShadow = true\` for a soft shadow under floor or tabletop models.
+From SceneView 4.83.0 a soft contact shadow is on by default; on 4.81 and 4.82, set
+\`state.showsContactShadow = true\`.
 
 \`\`\`kotlin
 ${SAMPLES["ar-model-viewer"].code}

@@ -235,8 +235,8 @@ class AutoPlacementState {
     var showsSelectionRing: Boolean by mutableStateOf(true)
 
     /**
-     * Draw a soft contact shadow under the placed [AutoPlacementModel] when it stands on a floor
-     * or a table, so it reads as resting on the surface rather than hovering above it — whatever
+     * Draw a soft contact shadow under a placed [AutoPlacementModel], or an [AutoPlacementNode]
+     * given a `size`, when it stands on a floor or a table, so it reads as resting on the surface rather than hovering above it — whatever
      * the estimated light, as Scene Viewer and AR Quick Look do. It follows the object past the
      * edge of the detected surface. On by default; set `false` to draw your own shadow, or when
      * `groundShadows` alone should ground the object. Never drawn for a wall placement.
@@ -246,9 +246,10 @@ class AutoPlacementState {
     /**
      * Hide the placed object while the phone is inside it: closer than 15 cm to its bounds (less
      * for a small object), until the phone is twice as far. Its back faces would otherwise fill
-     * the screen. An [AutoPlacementModel] shrinks away; [AutoPlacementNode] content receives an
-     * opacity of `0`. On by default. An object a person fits in, such as a car or a room, never
-     * hides, and dimension marks are not affected.
+     * the screen. On by default, for an [AutoPlacementModel] and an [AutoPlacementNode] given a
+     * `size`. An object a person fits in, such as a car or a room, never hides, and neither does
+     * one being dragged. Set `false` for an object to look through, such as a door frame.
+     * [isCameraInside] tells when the phone is there, to say "step back".
      */
     var hidesWhenInside: Boolean by mutableStateOf(true)
 
@@ -475,8 +476,9 @@ class AutoPlacementState {
     /** The placed content draws nothing yet: its model is still loading. */
     internal var isContentPending: Boolean by mutableStateOf(false)
 
-    /** The phone is inside the placed object. */
-    internal var isCameraInside: Boolean by mutableStateOf(false)
+    /** `true` while the phone is inside the placed object, whatever [hidesWhenInside] says. */
+    var isCameraInside: Boolean by mutableStateOf(false)
+        internal set
 
     /** The tracked camera's position this frame ([cameraHeight]); `null` while it does not track. */
     internal fun onCamera(position: Position?) {

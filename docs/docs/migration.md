@@ -45,6 +45,11 @@ still compiles.
 You can delete `groundShadows = false` and `state.showsContactShadow = true` if you set them
 by hand. `PlacementScene` keeps its defaults.
 
+**Content without a known size keeps no shadow by default.** The contact shadow and the hiding need
+the object's bounds: `AutoPlacementModel` has them, `AutoPlacementNode` takes them as `size`. If you
+pass no `size`, or draw with your own `AnchorNode`, set `groundShadows = true` to keep the shadow
+you had.
+
 While `AutoPlacementNode` content is still loading its model, the shadow, the ring and
 `state.guide.dimensions` now wait for it. The 3 s of dimension marks start when it appears.
 
