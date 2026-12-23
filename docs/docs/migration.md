@@ -29,6 +29,36 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.82.x → 4.83.0 (Android)
+
+### One camera rule for `SceneView` ([#5694](https://github.com/sceneview/sceneview/pull/5694))
+
+**Breaking change in behavior.** Your code still compiles; the default camera answers differently.
+A scene with its own `CameraManipulator` is not affected.
+
+| Gesture | Before | Now | To keep the previous behavior |
+|---|---|---|---|
+| Double tap | zooms x2 on every tap | goes to a close-up, or back to the initial framing | `doubleTapPolicy = DoubleTapPolicy.ZoomByFactor` |
+| Two-finger tap | zooms out x2 | does nothing | the same setting |
+| Orbit | can go under the floor | stops between 5° and 85° above the horizon | `orbitPitchLimit = OrbitPitchLimit.FreeOrbit` |
+
+Set them on the manipulator:
+
+```kotlin
+import io.github.sceneview.gesture.CameraGestureDetector
+import io.github.sceneview.gesture.DoubleTapPolicy
+import io.github.sceneview.gesture.OrbitPitchLimit
+import io.github.sceneview.rememberCameraManipulator
+
+val cameraManipulator = rememberCameraManipulator()
+(cameraManipulator as? CameraGestureDetector.DefaultCameraManipulator)?.apply {
+    doubleTapPolicy = DoubleTapPolicy.ZoomByFactor
+    orbitPitchLimit = OrbitPitchLimit.FreeOrbit
+}
+```
+
+---
+
 ## SceneView 4.80.x → 4.81.0 (Android)
 
 ### Plane marks, depth and shadows ([#5605](https://github.com/sceneview/sceneview/pull/5605))

@@ -1,0 +1,161 @@
+package io.github.sceneview.gesture
+
+import android.util.Log
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.google.android.filament.utils.Utils
+import dev.romainguy.kotlin.math.distance
+import dev.romainguy.kotlin.math.length
+import io.github.sceneview.math.Position
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.BeforeClass
+import org.junit.Test
+import org.junit.runner.RunWith
+import kotlin.math.asin
+import kotlin.math.max
+
+/**
+ * The default camera through a whole hand sequence, on the real Filament manipulator (#5694):
+ * orbit, pan, pinch, fling, then double taps. The JVM tests pin the arithmetic; this one pins that
+ * the pose the arithmetic produces and the native input it is measured from never disagree on
+ * screen. It reads the camera transform, so it needs no GPU readback.
+ */
+@RunWith(AndroidJUnit4::class)
+class CameraGestureSequenceTest {
+    private val home = Position(0f, 1f, 3f)
+    private val homeRadius = length(home)
+    private var clockNanos = 0L
+
+    private fun camera() = CameraGestureDetector.DefaultCameraManipulator(
+        eyePosition = home, targetPosition = Position(0f),
+    ).apply {
+        nanoTime = { clockNanos }
+        setViewport(WIDTH, HEIGHT)
+    }
+
+    private fun CameraGestureDetector.CameraManipulator.eye() = getTransform().position
+
+    /** One rendered frame: returns how far the eye went. */
+    private fun CameraGestureDetector.CameraManipulator.frame(input: () -> Unit = {}): Float {
+        val before = eye()
+        clockNanos += FRAME_NANOS
+        input()
+        update(FRAME_NANOS / 1e9f)
+        return distance(before, eye())
+    }
+
+    /** Drags in [frames] frames; returns the longest and the mean step of the eye. */
+    private fun CameraGestureDetector.CameraManipulator.drag(
+        dx: Int, dy: Int, strafe: Boolean = false, frames: Int = 30, hold: Boolean = true,
+    ): Pair<Float, Float> {
+        val steps = ArrayList<Float>()
+        grabBegin(WIDTH / 2, HEIGHT / 2, strafe)
+        for (i in 1..frames) {
+            steps += frame { grabUpdate(WIDTH / 2 + dx * i / frames, HEIGHT / 2 + dy * i / frames) }
+        }
+        // A finger that rests before lifting does not fling.
+        if (hold) repeat(20) { frame { grabUpdate(WIDTH / 2 + dx, HEIGHT / 2 + dy) } }
+        grabEnd()
+        return steps.max() to steps.average().toFloat()
+    }
+
+    private fun CameraGestureDetector.CameraManipulator.settle(): Int {
+        var frames = 0
+        while (isFrameActive && frames < 600) {
+            frame()
+            frames++
+        }
+        assertTrue("the camera must come to rest", frames < 600)
+        return frames
+    }
+
+    private fun onMain(block: () -> Unit) = InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
+
+    private fun log(step: String, eye: Position) = Log.i("CameraSequence", "$step eye=$eye")
+
+    @Test
+    fun orbitKeepsTheRadiusMovesSmoothlyAndStaysAboveTheFloor() = onMain {
+        val camera = camera()
+        assertEquals("starts verbatim at home", 0f, distance(home, camera.eye()), 1e-3f)
+
+        val (longest, mean) = camera.drag(dx = 400, dy = 0)
+        log("orbit", camera.eye())
+        assertTrue("a 400 px drag turns the camera", distance(home, camera.eye()) > 0.5f)
+        assertTrue("no jump: longest step $longest, mean $mean", longest < 2f * mean)
+        assertEquals("orbit keeps the radius", homeRadius, length(camera.eye()), 1e-2f)
+
+        for (dy in listOf(3000, -3000)) {
+            camera.drag(dx = 0, dy = dy)
+            val elevation = Math.toDegrees(asin(camera.eye().y / length(camera.eye())).toDouble())
+            log("pitch dy=$dy elevation=$elevation", camera.eye())
+            assertTrue("elevation $elevation stays above the floor", elevation in 4.9..85.1)
+            assertEquals(homeRadius, length(camera.eye()), 1e-2f)
+        }
+    }
+
+    @Test
+    fun doubleTapComesBackHomeFromAnywhereThenToggles() = onMain {
+        val camera = camera()
+        camera.drag(dx = 300, dy = 80)
+        camera.drag(dx = 150, dy = -60, strafe = true)
+        val panned = camera.eye()
+        assertTrue("panned off the origin's sphere", distance(home, panned) > 0.1f)
+        camera.scrollBegin(WIDTH / 2, HEIGHT / 2, 200f)
+        for (i in 1..20) camera.frame { camera.scrollUpdate(WIDTH / 2, HEIGHT / 2, 190f + 10f * i, 200f + 10f * i) }
+        camera.scrollEnd()
+        camera.settle()
+        log("orbit+pan+pinch", camera.eye())
+        assertTrue("the pinch dollied", distance(panned, camera.eye()) > 0.05f)
+
+        camera.doubleTapZoom(WIDTH / 2, HEIGHT / 2, zoomIn = true)
+        camera.settle()
+        log("double tap 1", camera.eye())
+        assertEquals("back home exactly", 0f, distance(home, camera.eye()), 1e-3f)
+
+        camera.doubleTapZoom(WIDTH / 2, HEIGHT / 2, zoomIn = true)
+        camera.settle()
+        log("double tap 2", camera.eye())
+        assertTrue("then a close-up", length(camera.eye()) < 0.9f * homeRadius)
+
+        camera.doubleTapZoom(WIDTH / 2, HEIGHT / 2, zoomIn = true)
+        camera.settle()
+        assertEquals("and home again", 0f, distance(home, camera.eye()), 1e-3f)
+
+        // The next drag starts from the pose on screen, not from the one Filament remembers.
+        val (longest, mean) = camera.drag(dx = 200, dy = 0)
+        assertTrue("no jump after a double tap: longest $longest, mean $mean", longest < 2f * mean)
+    }
+
+    @Test
+    fun aFlingCoastsToAStopAndATouchHoldsIt() = onMain {
+        val camera = camera()
+        camera.drag(dx = 300, dy = 0, frames = 10, hold = false)
+        assertTrue("a flick coasts", camera.isFrameActive)
+        var previous = Float.MAX_VALUE
+        var fastest = 0f
+        repeat(10) {
+            val step = camera.frame()
+            assertTrue("slows down: $step after $previous", step <= previous * 1.05f)
+            previous = step
+            fastest = max(fastest, step)
+        }
+        assertTrue("the coast moves", fastest > 0f)
+        val held = camera.eye()
+        camera.stopInertia()
+        repeat(5) { camera.frame() }
+        assertEquals("a touch holds the camera", 0f, distance(held, camera.eye()), 1e-4f)
+        assertEquals("at rest, no frame is owed", false, camera.isFrameActive)
+    }
+
+    private companion object {
+        const val WIDTH = 1080
+        const val HEIGHT = 1920
+        const val FRAME_NANOS = 16_666_667L
+
+        /** The manipulator is JNI: load the library the way `SceneView` does. */
+        @JvmStatic
+        @BeforeClass
+        fun loadNatives() = Utils.init()
+    }
+}
