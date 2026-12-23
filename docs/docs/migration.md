@@ -118,6 +118,7 @@ that first. To make the shadow softer, or to keep the previous look, set the siz
 
 ```kotlin
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMainLightNode
@@ -125,12 +126,14 @@ import io.github.sceneview.rememberMainLightNode
 @Composable
 fun SoftShadowScene() {
     val engine = rememberEngine()
+    val mainLight = rememberMainLightNode(engine)
+    LaunchedEffect(mainLight) {
+        // 0.05 by default, 0.15 for a softbox, 1f for the previous look
+        mainLight.updateShadowOptions { shadowBulbRadius = 0.15f }
+    }
     SceneView(
         engine = engine,
-        // 0.05 by default, 0.15 for a softbox, 1f for the previous look
-        mainLightNode = rememberMainLightNode(engine) {
-            updateShadowOptions { shadowBulbRadius = 0.15f }
-        },
+        mainLightNode = mainLight,
     )
 }
 ```

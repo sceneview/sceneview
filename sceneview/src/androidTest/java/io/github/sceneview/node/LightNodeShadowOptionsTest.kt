@@ -87,6 +87,8 @@ class LightNodeShadowOptionsTest {
             LightNode(engine, LightManager.Type.DIRECTIONAL) {
                 shadowOptions(LightManager.ShadowOptions().apply { mapSize = 2048 })
             },
+            LightNode(engine, builder = LightManager.Builder(LightManager.Type.DIRECTIONAL).castShadows(true)),
+            DynamicSkyNodeImpl(engine),
         )
         val chosen = LightNode(engine, LightManager.Type.DIRECTIONAL) {
             shadowOptions(LightManager.ShadowOptions().apply { shadowBulbRadius = 0.3f })

@@ -107,13 +107,12 @@ open class LightNode(
         // `shadowOptions(...)` given to a `LightNode(type) { … }` block was held back from the
         // broken Filament 1.77 binding (google/filament#10565): write it now, merged with the
         // native defaults and with the quaternion checked. The same write gives a directional
-        // light a shadow that can be seen (see `DIRECTIONAL_SHADOW_SOFTNESS`). A caller-built
-        // `LightManager.Builder` reaches Filament as is.
-        if (builder is ShadowSafeLightBuilder) {
-            val instance = lightInstance
+        // light, whoever built it, a shadow that can be seen (`DIRECTIONAL_SHADOW_SOFTNESS`).
+        val instance = lightInstance
+        if (instance != 0) {
             initialShadowOptions(
                 type = lightManager.getType(instance),
-                requested = builder.requestedShadowOptions,
+                requested = (builder as? ShadowSafeLightBuilder)?.requestedShadowOptions,
                 native = lightManager.getShadowOptions(instance)
             )?.let { lightManager.writeShadowOptions(instance, it) }
         }

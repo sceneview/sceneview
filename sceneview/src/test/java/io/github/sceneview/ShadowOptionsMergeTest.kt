@@ -61,11 +61,13 @@ class ShadowOptionsMergeTest {
 
     @Test
     fun a_directional_light_left_to_its_default_gets_a_visible_shadow() {
-        val native = nativeDefaults().apply { shadowBulbRadius = -1f }
-        val untouched = initialShadowOptions(Type.DIRECTIONAL, null, native)!!
+        fun native() = nativeDefaults().apply { shadowBulbRadius = -1f }
+        // Filament 1.77 blurs an edge by this much per meter: past about 0.3 no shadow is left.
+        assertTrue(DIRECTIONAL_SHADOW_SOFTNESS in 0.005f..0.2f)
+        val untouched = initialShadowOptions(Type.DIRECTIONAL, null, native())!!
         assertEquals(DIRECTIONAL_SHADOW_SOFTNESS, untouched.shadowBulbRadius, 0f)
-        assertEquals(native.mapSize, untouched.mapSize)
-        val partly = initialShadowOptions(Type.DIRECTIONAL, ShadowOptions().apply { mapSize = 2048 }, native)!!
+        assertEquals(1024, untouched.mapSize)
+        val partly = initialShadowOptions(Type.DIRECTIONAL, ShadowOptions().apply { mapSize = 2048 }, native())!!
         assertEquals(DIRECTIONAL_SHADOW_SOFTNESS, partly.shadowBulbRadius, 0f)
         assertEquals(2048, partly.mapSize)
     }
