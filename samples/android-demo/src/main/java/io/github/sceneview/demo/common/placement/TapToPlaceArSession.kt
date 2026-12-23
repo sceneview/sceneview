@@ -108,6 +108,7 @@ import io.github.sceneview.demo.common.qaCameraBackdropEnabled
 import io.github.sceneview.demo.common.qaCameraBackdropSurfaceType
 import io.github.sceneview.demo.common.rememberQaCameraBackdropActive
 import io.github.sceneview.demo.rememberArPlaybackDataset
+import io.github.sceneview.demo.theme.Atelier
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.overMediaEdge
 import io.github.sceneview.loaders.MaterialLoader
@@ -778,8 +779,9 @@ internal fun PlacementActionCard(
                             onClick = onSecondary,
                             shape = buttonShape,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                // The card is black in both themes: so is `primary` in the light one.
+                                containerColor = SceneViewTokens.ArOverlay.onScrim,
+                                contentColor = Atelier.Ink,
                             ),
                             modifier = Modifier
                                 .heightIn(min = SceneViewTokens.Layout.touchTarget)
@@ -806,8 +808,9 @@ internal fun PlacementActionCard(
                             onClick = onPrimary,
                             shape = buttonShape,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                // The card is black in both themes: so is `primary` in the light one.
+                                containerColor = SceneViewTokens.ArOverlay.onScrim,
+                                contentColor = Atelier.Ink,
                             ),
                             modifier = Modifier
                                 .heightIn(min = SceneViewTokens.Layout.touchTarget)
