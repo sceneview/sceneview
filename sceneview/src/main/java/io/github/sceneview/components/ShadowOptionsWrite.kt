@@ -97,7 +97,7 @@ internal fun mergeWithNativeDefaults(requested: ShadowOptions, native: ShadowOpt
  *
  * Filament's own default went from 0.02 to 1.0 in 1.75, a light as wide as half the sky. On a
  * real GPU the soft filter every view gets (`CREATION_SHADOW_TYPE`) then
- * spreads the shadow until nothing of it is left on the ground. Software renderers, CI included,
+ * spreads the shadow until almost nothing of it is left on the ground. Software renderers, CI included,
  * still draw one.
  */
 internal const val DIRECTIONAL_SHADOW_SOFTNESS = 0.05f
