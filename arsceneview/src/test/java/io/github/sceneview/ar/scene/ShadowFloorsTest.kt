@@ -2,6 +2,7 @@ package io.github.sceneview.ar.scene
 
 import com.google.ar.core.Plane
 import com.google.ar.core.Pose
+import io.github.sceneview.ar.node.ShadowReceiverPlaneNode
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -30,6 +31,18 @@ class ShadowFloorsTest {
         // From -1.5 to 3 along x, in the frame of the large plane and at its height.
         assertArrayEquals(floatArrayOf(-1.5f, -1f, 3f, -1f, 3f, 1f, -1.5f, 1f), floor.outline, 1e-4f)
         assertEquals(-1.20f, floor.worldPoint(1).y, 1e-4f)
+        // The quad drawn for it.
+        val size = ShadowReceiverPlaneNode.rectangleSize(floor.outline)
+        val center = ShadowReceiverPlaneNode.rectangleCenter(floor.outline)
+        assertArrayEquals(floatArrayOf(4.5f, 0f, 2f), floatArrayOf(size.x, size.y, size.z), 1e-4f)
+        assertArrayEquals(floatArrayOf(0.75f, 0f, 0f), floatArrayOf(center.x, center.y, center.z), 1e-4f)
+    }
+
+    @Test fun `when the reference goes, the other plane takes the floor back`() {
+        val large = plane(0f, 0f, 0f, 3f, 3f)
+        val small = plane(1f, 0.05f, 0f, 2f, 2f)
+        assertEquals(setOf("large"), floors.share(mapOf("large" to large, "small" to small)).keys)
+        assertArrayEquals(small.outline, floors.share(mapOf("small" to small)).getValue("small").outline, 0f)
     }
 
     @Test fun `a lone plane keeps its own rectangle`() {

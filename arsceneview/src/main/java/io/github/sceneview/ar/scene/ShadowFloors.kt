@@ -45,6 +45,10 @@ internal class ShadowFloors<K : Any> {
         return floors.associate { it.reference to it.surface }
     }
 
+    fun clear() {
+        references = emptyMap()
+    }
+
     /** Two readings of one floor, the reference first. */
     private fun findPair(floors: List<Floor<K>>): Pair<Floor<K>, Floor<K>>? {
         for (i in floors.indices) for (j in i + 1 until floors.size) {

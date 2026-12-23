@@ -142,7 +142,7 @@ BoxWithConstraints(Modifier.fillMaxSize()) {
 
 Plain `ARSceneView` marks receive no shadows. Add one `ShadowReceiverPlane` per tracked plane
 with or without visible marks. `PlacementScene` supplies receivers by default, `AutoPlacementScene`
-with `groundShadows = true`, including during drags. Duplicate receivers can double-darken shadows (#2657).
+with `groundShadows = true`, including during drags. Planes that overlap on one floor share a single shadow.
 To occlude models, explicitly request `depthMode = Config.DepthMode.AUTOMATIC` and set
 `sceneUnderstanding = SceneUnderstanding(occlusion = true)`. Implicit depth affects marks
 and ARCore hit tests, so filter for `Plane` when placing on planes.

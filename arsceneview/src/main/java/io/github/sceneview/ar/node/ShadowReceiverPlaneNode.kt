@@ -30,6 +30,10 @@ import kotlin.math.abs
  * [center pose][Plane.getCenterPose] every frame (via [PlaneNode]) and resizes its quad to the
  * plane's refined [extents][Plane.getExtentX] as ARCore grows the plane.
  *
+ * Declared with the `ShadowReceiverPlane` composable, the receivers of a scene share each floor
+ * that ARCore tracks as several planes: one of them grows over the others, whose quads are hidden,
+ * so the shadow does not add up. Nodes you build yourself each keep their own plane.
+ *
  * The mesh **receives** shadows and never **casts** them, and — because the material is unlit —
  * it never occludes or lights anything by itself.
  *
@@ -110,8 +114,9 @@ open class ShadowReceiverPlaneNode(
      * The child quad that actually receives the shadows — an XZ plane (up-facing) sized to the
      * tracked plane's extents, `receiveShadows = true` / `castShadows = false`.
      *
-     * Exposed for advanced use (e.g. swapping the geometry); its size is owned by this node and
-     * follows [Plane.getExtentX] / [Plane.getExtentZ] while the plane is tracking.
+     * Exposed for advanced use; this node owns its size, center and visibility. It follows
+     * [Plane.getExtentX] / [Plane.getExtentZ] while the plane is tracking, and may be hidden or
+     * cover more than its plane when several receivers of a scene share one floor.
      */
     val meshNode = PlaneMeshNode(
         engine = engine,
@@ -137,6 +142,13 @@ open class ShadowReceiverPlaneNode(
     /** The receivers of the same scene: together they shade each floor once (#6001). */
     internal var group: Group? = null
     private var isCovered = false
+    private var wasShading = false
+
+    /** Whether this receiver can shade a floor now. `null` once its session is gone. */
+    private val shadingPlane: Plane?
+        get() = trackable?.takeIf {
+            isVisible && shadowIntensity > 0f && it.trackingState == TrackingState.TRACKING
+        }
 
     // The base PlaneNode's init runs `trackable = plane`, whose setter calls update(trackable) —
     // dispatched to THIS override — BEFORE the subclass properties above (meshNode, lastMeshSize)
@@ -182,11 +194,7 @@ open class ShadowReceiverPlaneNode(
             meshNode.isVisible = floor != null
         }
         val outline = floor?.outline ?: return
-        // A rectangle by its corners, the first at the minimum and the third at the maximum.
-        resize(
-            size = Size(outline[4] - outline[0], 0f, outline[5] - outline[1]),
-            center = Position((outline[0] + outline[4]) / 2f, 0f, (outline[1] + outline[5]) / 2f),
-        )
+        resize(size = rectangleSize(outline), center = rectangleCenter(outline))
     }
 
     private fun resize(size: Size, center: Position) {
@@ -209,8 +217,14 @@ open class ShadowReceiverPlaneNode(
 
         // Follow ARCore's refined plane extents — but only re-upload the quad's vertex buffer
         // when the extents actually changed, not on every frame update. In a scene, [Group] does it.
-        if (group == null && plane.trackingState == TrackingState.TRACKING) {
-            resize(plane.meshSize(), Position())
+        val group = group
+        if (group == null) {
+            if (plane.trackingState == TrackingState.TRACKING) resize(plane.meshSize(), Position())
+        } else {
+            // ARCore merged this plane into another, or lost it: another receiver takes over at once.
+            val isShading = shadingPlane != null
+            if (isShading != wasShading) group.invalidate()
+            wasShading = isShading
         }
     }
 
@@ -226,13 +240,19 @@ open class ShadowReceiverPlaneNode(
         fun add(node: ShadowReceiverPlaneNode) {
             nodes += node
             node.group = this
-            lastTimestamp = 0L // It may double a floor already shaded: do not wait.
+            invalidate()
         }
 
         fun remove(node: ShadowReceiverPlaneNode) {
             nodes -= node
             node.group = null
-            lastTimestamp = 0L // It may have shaded the floor of others.
+            if (nodes.isEmpty()) floors.clear()
+            invalidate()
+        }
+
+        /** The receivers changed: share the floors on the next update rather than at the interval. */
+        fun invalidate() {
+            lastTimestamp = 0L
         }
 
         /** Called by every receiver on every frame; planes change far less often. */
@@ -240,17 +260,21 @@ open class ShadowReceiverPlaneNode(
             if (lastTimestamp != 0L && abs(timestamp - lastTimestamp) < UPDATE_INTERVAL_NANOS) return
             lastTimestamp = timestamp
             // A receiver that shows nothing must not answer for the others.
-            val shading = nodes.filter {
-                it.isVisible && it.shadowIntensity > 0f && it.plane.trackingState == TrackingState.TRACKING
+            val planes = LinkedHashMap<ShadowReceiverPlaneNode, Plane>()
+            for (node in nodes) node.shadingPlane?.let { planes[node] = it }
+            // An anchor stays on its plane when ARCore merges that plane into another.
+            val held = nodes.mapNotNullTo(HashSet()) { node ->
+                node.trackable?.takeIf { it.anchors.isNotEmpty() }
+                    ?.let { plane -> generateSequence(plane) { it.subsumedBy }.last() }
             }
             val shared = floors.share(
-                planes = shading.associateWith { node ->
-                    val size = node.plane.meshSize()
-                    PlaneSurface.rectangle(node.plane.type, node.plane.centerPose, size.x, size.z)
+                planes = planes.mapValues { (_, plane) ->
+                    val size = plane.meshSize()
+                    PlaneSurface.rectangle(plane.type, plane.centerPose, size.x, size.z)
                 },
-                standing = shading.filterTo(HashSet()) { it.plane.anchors.isNotEmpty() },
+                standing = planes.keys.filterTo(HashSet()) { planes[it] in held },
             )
-            shading.forEach { it.shade(shared[it]) }
+            planes.keys.forEach { it.shade(shared[it]) }
         }
 
         private companion object {
@@ -297,6 +321,13 @@ open class ShadowReceiverPlaneNode(
 
         /** Y centre (metres) of the overridden AABB — see [SHADOW_AABB_HALF_HEIGHT]. */
         const val SHADOW_AABB_CENTER_Y = 0.5f
+
+        // The corners of a [PlaneSurface.rectangle]: the first at its minimum, the third at its maximum.
+        internal fun rectangleSize(outline: FloatArray) =
+            Size(outline[4] - outline[0], 0f, outline[5] - outline[1])
+
+        internal fun rectangleCenter(outline: FloatArray) =
+            Position((outline[0] + outline[4]) / 2f, 0f, (outline[1] + outline[5]) / 2f)
 
         /** Up-facing XZ quad sized to the plane's bounding extents. */
         private fun Plane.meshSize() = Size(
