@@ -14,6 +14,7 @@ import io.github.sceneview.math.colorOf
 import io.github.sceneview.node.CubeNode
 import io.github.sceneview.node.LightNode
 import io.github.sceneview.render.RenderTestHarness.Companion.colorsMatch
+import io.github.sceneview.render.RenderTestHarness.Companion.exposeForSunlight
 import org.junit.AfterClass
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -80,8 +81,7 @@ class LightingRenderTest {
             val camera = harness.engine.createCamera(harness.engine.entityManager.create())
             camera.setProjection(45.0, 1.0, 0.1, 100.0, Camera.Fov.VERTICAL)
             camera.lookAt(0.0, 0.0, 5.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
-            // Disable auto-exposure so lighting differences are visible
-            camera.setExposure(1.0f)
+            camera.exposeForSunlight()
             harness.view.camera = camera
 
             val material = materialLoader.createColorInstance(colorOf(0.8f, 0.8f, 0.8f, 1f))
@@ -145,7 +145,8 @@ class LightingRenderTest {
             val camera = harness.engine.createCamera(harness.engine.entityManager.create())
             camera.setProjection(45.0, 1.0, 0.1, 100.0, Camera.Fov.VERTICAL)
             camera.lookAt(0.0, 0.0, 5.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
-            camera.setExposure(1.0f)
+            // 50 000 lm at 2.5 m light a wall far less than the sun does.
+            camera.setExposure(0.003f)
             harness.view.camera = camera
 
             val material = materialLoader.createColorInstance(colorOf(1f, 1f, 1f, 1f))

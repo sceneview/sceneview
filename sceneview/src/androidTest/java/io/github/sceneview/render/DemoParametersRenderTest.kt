@@ -20,6 +20,7 @@ import io.github.sceneview.node.CubeNode
 import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.ShapeNode
 import io.github.sceneview.node.SphereNode
+import io.github.sceneview.render.RenderTestHarness.Companion.exposeForSunlight
 import org.junit.AfterClass
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -185,7 +186,7 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
         val cam = harness.engine.createCamera(harness.engine.entityManager.create())
         cam.setProjection(45.0, 1.0, 0.1, 100.0, Camera.Fov.VERTICAL)
         cam.lookAt(eyeX, eyeY, eyeZ, targetX, targetY, targetZ, 0.0, 1.0, 0.0)
-        cam.setExposure(1.0f)
+        cam.exposeForSunlight()
         return cam
     }
 
@@ -635,9 +636,10 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             }
             addAndTrack(light)
         }
-        // Top and bottom atoms should be IN the viewport (not cropped at scale 0.5)
-        val topPixel = averageBrightness(bmp, 128, 40, 10)
-        val bottomPixel = averageBrightness(bmp, 128, 216, 10)
+        // Top and bottom atoms should be IN the viewport (not cropped at scale 0.5): 0.75 m from
+        // the centre, seen from 4 m with a 45° field, is 58 px.
+        val topPixel = averageBrightness(bmp, 128, 70, 10)
+        val bottomPixel = averageBrightness(bmp, 128, 186, 10)
         assertTrue(
             "Top atom must be visible in viewport at scale 0.5 (brightness=$topPixel)",
             topPixel > 5
@@ -679,11 +681,12 @@ h1{border-bottom:1px solid #30363d;padding-bottom:12px}
             }
             addAndTrack(light)
         }
-        // Left half should be greener than blue; right half bluer than green
-        val leftG = Color.green(bmp.getPixel(64, 128))
-        val leftB = Color.blue(bmp.getPixel(64, 128))
-        val rightB = Color.blue(bmp.getPixel(192, 128))
-        val rightG = Color.green(bmp.getPixel(192, 128))
+        // Left quad greener than blue, right quad bluer than green: 0.25 m from the centre, seen
+        // from 5.5 m with a 45° field, is 14 px.
+        val leftG = Color.green(bmp.getPixel(114, 128))
+        val leftB = Color.blue(bmp.getPixel(114, 128))
+        val rightB = Color.blue(bmp.getPixel(142, 128))
+        val rightG = Color.green(bmp.getPixel(142, 128))
         assertTrue(
             "Left quad must be visible and green-dominant (g=$leftG b=$leftB)",
             leftG > leftB

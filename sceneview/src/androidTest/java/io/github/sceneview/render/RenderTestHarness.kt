@@ -3,6 +3,7 @@ package io.github.sceneview.render
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.test.platform.app.InstrumentationRegistry
+import com.google.android.filament.Camera
 import com.google.android.filament.Engine
 import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
@@ -94,10 +95,11 @@ class RenderTestHarness(
     fun renderFrames(count: Int = 3) {
         val frameTimeNanos = System.nanoTime()
         repeat(count) { i ->
-            if (renderer.beginFrame(swapChain, frameTimeNanos + i * 16_666_667L)) {
-                renderer.render(view)
-                renderer.endFrame()
-            }
+            // beginFrame returns false to advise skipping a frame, most often here because the
+            // frames are asked back to back. A test wants the frames it asked for: draw them all.
+            renderer.beginFrame(swapChain, frameTimeNanos + i * 16_666_667L)
+            renderer.render(view)
+            renderer.endFrame()
         }
     }
 
@@ -221,6 +223,13 @@ class RenderTestHarness(
     }
 
     companion object {
+        /**
+         * The exposure `SceneView` gives its camera (f/16, 1/125 s, ISO 100), made for a sun of
+         * about 100 000 lux. `setExposure(1.0f)` is not neutral: it is absolute and some 40 000
+         * times brighter, so a sunlit surface comes out white whatever its colour (#5100).
+         */
+        fun Camera.exposeForSunlight() = setExposure(16f, 1f / 125f, 100f)
+
         /**
          * Checks whether two colors are within [tolerance] per channel (0–255 scale).
          *
