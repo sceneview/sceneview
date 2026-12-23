@@ -2,7 +2,7 @@
 - **Demo app: In-app Jetpack Compose recipe sheet.** Demos backed by a SceneView recipe now offer a one-tap code sheet with syntax-highlighted Jetpack Compose code, Gradle dependency copy, AI coding prompt copy, and direct links to the recipe docs on `sceneview.dev`.
 
 <!-- category: Changed -->
-- **Demo app: Canyon drone preview cards, smoother FPV gates, and Home rail polish.** Updated the Camera paths light and dark cards to match the red-rock river gorge drone chase, doubled FPV gate ring resolution (`GATE_POINTS = 96`), added Camera paths to the Home rail, refined rail card framing, and aligned discovery previews with the active Compose theme.
+- **Demo app: Live animated Home showcase, canyon drone cards, and rail polish.** Home now launches directly into a live, gently orbiting animated Phoenix (`phoenix_bird.glb`) with matching light/dark showroom posters, a real-time `Live 3D` telemetry badge, a one-tap `Code` recipe pill and `SceneView { ModelNode(phoenix) }` lockup, active dock controls (`Animate`/`Spin`, and `Surprise` on non-AR devices), and a streamlined rail leading with the red-rock canyon FPV drone chase (with doubled gate ring resolution, `GATE_POINTS = 96`).
 
 <!-- category: Fixed -->
 - **Demo app: Samples ↔ About transitions and launch extras ([#5810](https://github.com/sceneview/sceneview/issues/5810)).** Added an opaque surface backdrop behind non-Home tabs so the parked Home scene never shows through mid-transition, and ensured one-shot launch extras (`cameraDistance`, `arPendingPlaybackFile`, `qaMode`) are not re-applied on activity recreation or Recents relaunch.

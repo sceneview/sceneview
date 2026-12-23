@@ -59,7 +59,8 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
         val iconSize = 18.dp
         val gap = 4.dp
         val buttonPadding = 12.dp
-        val shortLabel = stringResource(R.string.demo_mode_ar)
+        val arLabel = stringResource(R.string.scan_result_view_ar)
+        val shortLabel = if (accent.label == arLabel) stringResource(R.string.demo_mode_ar) else accent.caption
         val toolGap = with(LocalDensity.current) { ceil(3.dp.toPx()).toInt().toDp() }
         val singleRow = items.size.coerceAtLeast(1)
         val twoRows = (singleRow + 1) / 2

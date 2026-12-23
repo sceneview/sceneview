@@ -173,11 +173,9 @@ class HomeTextLayoutTest {
         val catalogue = setRail { 2f }
         val resources = ApplicationProvider.getApplicationContext<Context>().resources
         val explore = resources.getQuantityString(R.plurals.home_rail_explore, catalogue.totalCount, catalogue.totalCount)
-        for (text in listOf(explore, resources.getString(R.string.home_rail_browse))) {
-            val layout = rule.onNodeWithText(text, useUnmergedTree = true).textLayout()
-            assertEquals(1, layout.lineCount)
-            assertTrue("$text must fit vertically", layout.getLineBottom(0) <= layout.size.height)
-        }
+        val exploreLayout = rule.onNodeWithText(explore, useUnmergedTree = true).textLayout()
+        assertEquals(1, exploreLayout.lineCount)
+        assertTrue("$explore must fit vertically", exploreLayout.getLineBottom(0) <= exploreLayout.size.height)
         rule.onNode(hasScrollToIndexAction()).performScrollToKey("rolling-balls")
         val card = rule.onNodeWithTag("home-rail-rolling-balls", useUnmergedTree = true)
         assertEquals(with(rule.density) { 84.dp.roundToPx() }, card.fetchSemanticsNode().size.height)

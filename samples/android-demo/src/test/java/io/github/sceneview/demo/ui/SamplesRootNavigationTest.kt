@@ -135,7 +135,8 @@ class SamplesRootNavigationTest {
             rule.onNodeWithText(label).assertIsDisplayed()
         }
         rule.onNodeWithTag("root-tab-Home").assertIsSelected()
-        rule.onNodeWithTag("home-scene-samples").performClick()
+        rule.onNodeWithTag("home-live-badge").assertIsDisplayed()
+        rule.onNodeWithTag("root-tab-Samples").performClick()
         rule.onNodeWithTag("root-tab-Samples").assertIsSelected()
         rule.onNodeWithTag(HomeTestTags.SEARCH_FIELD).assertIsDisplayed()
         val resources = ApplicationProvider.getApplicationContext<android.content.Context>().resources

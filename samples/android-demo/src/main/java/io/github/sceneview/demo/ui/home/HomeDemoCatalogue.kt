@@ -17,8 +17,8 @@ internal fun homeDemoCatalogue(listed: List<DemoEntry>): HomeDemoCatalogue {
     return HomeDemoCatalogue(
         totalCount = listed.size,
         demos = listOfNotNull(
-            byId["cosmos"],
             byId["camera-path"],
+            byId["cosmos"],
             byId["product-page"],
             physics,
             generator,

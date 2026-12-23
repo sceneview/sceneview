@@ -52,9 +52,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -144,7 +144,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -638,6 +637,9 @@ private fun ProvideDemoSceneCover(
     )
 }
 
+/** "Get the code" of the current demo, for any scaffold slot or overlay; null without a recipe. */
+internal val LocalDemoOpenRecipe = androidx.compose.runtime.compositionLocalOf<(() -> Unit)?> { null }
+
 @Composable
 fun DemoScaffold(
     title: String,
@@ -665,6 +667,7 @@ fun DemoScaffold(
     actionsMenu: Boolean = false,
     loadingLabel: String? = null,
     onSamples: (() -> Unit)? = null,
+    homeLiveFps: androidx.compose.runtime.State<Int>? = null,
     chromeToggleOnTap: Boolean = false,
     // The demo's own overlays leave with the chrome on a scene tap (#4379). Off by default: a
     // status pill or a capture button is not chrome, and stays when the dock goes.
@@ -1010,6 +1013,7 @@ fun DemoScaffold(
         LocalMotionSensorSilent provides motionSensorSilent,
         LocalStageChrome provides chrome,
         LocalGlassGround provides chrome.scrimDock,
+        LocalDemoOpenRecipe provides onGetCode,
     ) {
         // Measured by the dock, read by the scene's bottom stack and by the snackbar.
         var dockBandPx by remember { mutableIntStateOf(0) }
@@ -1464,6 +1468,7 @@ fun DemoScaffold(
                             assetSource = assetSource,
                             onBack = onBack,
                             onSamples = onSamples,
+                            homeLiveFps = homeLiveFps,
                             haptic = haptic,
                             dock = dock,
                             dockAccent = dockAccent,
@@ -1494,7 +1499,7 @@ fun DemoScaffold(
                                 },
                                 caption = stringResource(R.string.demo_settings_title),
                             ),
-                            onCode = if (onSamples == null) onGetCode else null,
+                            onCode = onGetCode,
                             onFullScreen = { setFocused(true) },
                             onIdentityRowHeight = { identityRowPx = maxOf(identityRowPx, it) },
                             onDockBandHeight = { dockBandPx = maxOf(dockBandPx, it) },
@@ -1792,6 +1797,7 @@ private fun BoxScope.DemoChrome(
     assetSource: AssetSourceState?,
     onBack: () -> Unit,
     onSamples: (() -> Unit)?,
+    homeLiveFps: androidx.compose.runtime.State<Int>? = null,
     haptic: SceneViewHaptic,
     dock: List<DockItem>,
     dockAccent: DockItem?,
@@ -1816,6 +1822,7 @@ private fun BoxScope.DemoChrome(
                 assetSource = assetSource,
                 onBack = onBack,
                 onSamples = onSamples,
+                homeLiveFps = homeLiveFps,
                 haptic = haptic,
                 onCode = onCode,
                 onFullScreen = onFullScreen,
@@ -1860,6 +1867,7 @@ private fun BoxScope.DemoIdentityRow(
     assetSource: AssetSourceState?,
     onBack: () -> Unit,
     onSamples: (() -> Unit)?,
+    homeLiveFps: androidx.compose.runtime.State<Int>? = null,
     haptic: SceneViewHaptic,
     onCode: (() -> Unit)? = null,
     onFullScreen: () -> Unit,
@@ -1885,15 +1893,21 @@ private fun BoxScope.DemoIdentityRow(
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
     ) {
         if (onSamples != null) {
-            GlassActionPill(
-                icon = Icons.Outlined.GridView,
-                label = rememberListedDemos().size.let { count ->
-                    pluralStringResource(R.plurals.home_all_demos, count, count)
-                },
-                onClick = onSamples,
-                modifier = Modifier.testTag("home-scene-samples"),
-            )
-            Spacer(Modifier.weight(1f))
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HomeLiveBadge(liveFps = homeLiveFps)
+            }
+            if (onCode != null) {
+                GlassActionPill(
+                    icon = Icons.Outlined.Code,
+                    label = stringResource(R.string.home_code_pill),
+                    onClick = onCode,
+                    contentDescription = stringResource(R.string.demo_get_code),
+                    modifier = Modifier.testTag(DemoScaffoldTestTags.CODE_BUTTON),
+                )
+            }
         } else {
             GlassIconButton(
                 icon = Icons.AutoMirrored.Filled.ArrowBack,
@@ -2009,6 +2023,43 @@ private fun BoxScope.DemoIdentityRow(
         }
         // The ⋮ menu ends the row, where Android puts a screen's overflow (#4807).
         menu?.invoke()
+    }
+}
+
+private val LiveStatusEmeraldLight = Color(0xFF0E9F6E)
+private val LiveStatusEmeraldDark = Color(0xFF2CE094)
+
+/**
+ * Compact live-render telemetry badge for Home's top-start corner. Reads [liveFps] only inside
+ * this leaf composable so periodic FPS updates never recompose the 3D scene or scaffold.
+ */
+@Composable
+private fun HomeLiveBadge(
+    liveFps: androidx.compose.runtime.State<Int>?,
+    modifier: Modifier = Modifier,
+) {
+    val fps = if (DemoSettings.qaMode) 0 else (liveFps?.value ?: 0)
+    val label = if (fps > 0) {
+        stringResource(R.string.home_live_badge_fps, fps)
+    } else {
+        stringResource(R.string.home_live_badge_engine)
+    }
+    val dotColor = if (LocalStageChrome.current.lightStatusIcons) LiveStatusEmeraldLight else LiveStatusEmeraldDark
+    GlassPill(modifier = modifier.testTag("home-live-badge")) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(dotColor),
+        )
+        Spacer(Modifier.size(SceneViewTokens.Space.sm))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = LocalStageChrome.current.onGlass,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
