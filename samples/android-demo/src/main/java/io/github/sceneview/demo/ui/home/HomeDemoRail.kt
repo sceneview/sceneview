@@ -14,20 +14,25 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -42,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.previewPainter
-import io.github.sceneview.demo.theme.Atelier
 import io.github.sceneview.demo.theme.demoDarkTheme
 import kotlin.math.ceil
 
@@ -51,6 +55,8 @@ private val CardSpacing = 10.dp
 private val CardPeek = 24.dp
 private val CardHeight = 84.dp
 private val CardPadding = 8.dp
+private val RailLap = 24.dp
+private val RailTitleLift = 6.dp
 
 /** From this text size a card holds two lines: the whole title is worth more than half of each label. */
 private const val TITLE_ONLY_FONT_SCALE = 1.5f
@@ -91,6 +97,21 @@ private fun railCardWidth(demos: List<DemoEntry>, moreLabel: String?, railWidthP
     }
 }
 
+/**
+ * The rail's ground: a sheet whose rounded top laps over the scene. Drawn above the rail's own
+ * bounds, so the scene keeps its size, its framing and its launch poster.
+ */
+private fun Modifier.railSheet(ground: Color, edge: Color): Modifier = drawBehind {
+    val lap = RailLap.toPx()
+    val line = 1.dp.toPx()
+    val corner = CornerRadius(lap)
+    // Taller than the rail by its radius: the bottom corners fall outside, under the clip.
+    clipRect(top = -lap) {
+        drawRoundRect(edge, Offset(0f, -lap), Size(size.width, size.height + 2 * lap), corner)
+        drawRoundRect(ground, Offset(0f, line - lap), Size(size.width, size.height + 2 * lap), corner)
+    }
+}
+
 /** A separate root bottom-bar slot: a drag here can never reach the SceneView surface. */
 @Composable
 internal fun HomeDemoRail(
@@ -102,12 +123,11 @@ internal fun HomeDemoRail(
     val dark = MaterialTheme.demoDarkTheme
     Column(
         modifier.fillMaxWidth().heightIn(min = 114.dp)
-            .background(if (dark) Color(0xFF191F2A).copy(alpha = 0.78f) else Atelier.Surface.copy(alpha = 0.88f))
+            .railSheet(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.outlineVariant)
             .testTag("home-demo-rail"),
     ) {
-        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 24.dp).padding(horizontal = RailInset),
+            Modifier.fillMaxWidth().offset(y = -RailTitleLift).heightIn(min = 25.dp).padding(horizontal = RailInset),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(

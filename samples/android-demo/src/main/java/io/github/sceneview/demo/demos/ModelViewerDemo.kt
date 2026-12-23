@@ -484,6 +484,8 @@ internal val BUNDLED_VIEWER_MODELS = listOf(
         R.string.demo_model_desc_phoenix,
         frontYaw = -135f,
         scale = 0.001f,
+        restFill = 0.84f,
+        airborne = true,
     ),
 ) + DemoSubjects.surprise.filter { subject ->
     subject.assetPath !in setOf(
@@ -509,12 +511,16 @@ private fun bundledSubject(
     @StringRes description: Int,
     frontYaw: Float = CATALOGUE_FRONT_YAW,
     scale: Float = 1f,
+    restFill: Float = 1f,
+    airborne: Boolean = false,
 ) = BundledViewerModel(
     assetPath = assetPath,
     displayName = title,
     description = description,
     frontYaw = frontYaw,
     scale = scale,
+    restFill = restFill,
+    airborne = airborne,
 )
 
 /** Bundled subjects open three-quarter like their picker thumbnails. */
@@ -1071,6 +1077,7 @@ private fun SingleModelSection(
                 )
             }
     }
+    val restFill = stageOwner?.restFill ?: 1f
     val modelCenter = bounds?.center ?: Position(0f, 0f, 0f)
     // The showroom under the subject: its floor at the box's base, its contact shadows on the
     // UNTURNED footprint (the shadow quads turn with the model), every size in its radius.
@@ -1420,7 +1427,9 @@ private fun SingleModelSection(
             DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {
                 environmentSheetOpen = true; logControl("lighting")
             }),
-        ) + (if (animationNames.isNotEmpty()) listOf(
+        ) + (
+            // Until its model is in, Home shows the dock of its poster: the same words, disabled.
+            if (animationNames.isNotEmpty() || (homeState != null && activeModelInstance == null)) listOf(
             DockItem(
                 icon = Icons.Outlined.PlayCircle,
                 label = stringResource(R.string.viewer_dock_animate),
@@ -1608,7 +1617,7 @@ private fun SingleModelSection(
             val restingAspect = sceneFrame?.restingAspect
             val homeFramingTop = if (homeState != null) topInset + HOME_LOCKUP_TOP_RESERVE else topInset
             val framing = remember(bounds, maxWidth, maxHeight, homeFramingTop, bottomInset, restingAspect, homeState != null) {
-                val extents = bounds?.extents ?: return@remember null
+                val extents = bounds?.extents?.times(restFill) ?: return@remember null
                 viewerHomeFraming(
                     extents = extents,
                     viewportWidth = maxWidth.value,
@@ -1982,6 +1991,7 @@ private fun SingleModelSection(
                             yawDegrees = yaw,
                             showFloor = showroomStaged,
                             shadowAlpha = fitProgress.value,
+                            contactCore = stageOwner?.airborne != true,
                         )
                     }
                     // The ground grid every viewer shares (#4651), on the floor the model settles onto.
