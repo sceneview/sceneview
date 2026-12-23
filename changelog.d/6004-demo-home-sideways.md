@@ -1,2 +1,4 @@
 <!-- category: Fixed -->
-- **Android demo:** Home on a phone held sideways no longer draws its headline under the dock around a tiny Phoenix: the headline and the samples rail leave the height to the scene, and "Code" opens the recipe. The "Try again" button of the AR camera card is white on its black card in the light theme too.
+- **Android demo:** Home on a phone held sideways no longer draws its headline under the dock around a tiny Phoenix ([#6004](https://github.com/sceneview/sceneview/pull/6004)). The headline and the samples rail leave the height to the scene, and "Code" opens the recipe.
+- **Android demo:** models with cut-out leaves or edges no longer leave a black shape in the viewer's floor reflection ([#6004](https://github.com/sceneview/sceneview/pull/6004)). The Diffuse Transmission Plant and the Iridescent Dish were the two bundled ones.
+- **Android demo:** the filled button of the AR cards, such as "Try again", is white on the black card in both themes ([#6004](https://github.com/sceneview/sceneview/pull/6004)).

@@ -66,7 +66,7 @@ class SamplesRootNavigationTest {
     fun `three tabs, Home pill, gallery Back and Samples root Back in light`() = checkNavigation(false)
 
     @Test @Config(qualifiers = "w851dp-h393dp-land-notnight-440dpi")
-    fun `sideways the samples rail leaves its height to the scene and Samples stays one tab away`() {
+    fun `sideways the samples rail leaves and Samples stays one tab away`() {
         showRoot(false)
         rule.onNodeWithTag("home-demo-rail").assertDoesNotExist()
         rule.onNodeWithTag("home-model-viewer").assertIsDisplayed()

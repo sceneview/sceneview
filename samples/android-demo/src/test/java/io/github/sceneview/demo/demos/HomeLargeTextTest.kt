@@ -105,7 +105,7 @@ class HomeLargeTextTest {
                         title = "Model Viewer",
                         onBack = {},
                         onSamples = {},
-                        homeCodePill = !snippetShown,
+                        homeCodePill = homeCodePillShown(snippetShown),
                         topOverlay = { if (lockup) HomeComposeLockup(onSnippetShown = { snippetShown = it }) },
                     ) { Box(Modifier.fillMaxSize()) }
                 }

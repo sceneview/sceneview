@@ -96,7 +96,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.demos.homeLockupFits
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -412,8 +412,7 @@ internal fun RootScreen(
                 Column(Modifier.onSizeChanged { size ->
                     if (homeVisible) homeChrome.railAndTabsPx = size.height
                 }) {
-                    // A phone held sideways keeps its height for the scene; Samples is one tab away.
-                    if (homeVisible && !isDemoCompactHeight()) {
+                    if (homeVisible && homeLockupFits()) {
                         HomeDemoRail(
                             catalogue = homeCatalogue,
                             onDemoClick = { id ->

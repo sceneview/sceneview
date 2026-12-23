@@ -3,6 +3,7 @@ package io.github.sceneview.demo.ui.home
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.demos.HomeModelViewerState
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
@@ -28,12 +29,21 @@ class HomeSidewaysTest {
         show()
         rule.onNodeWithTag("home-compose-snippet-pill").assertDoesNotExist()
         rule.onNodeWithTag("home-scene-gesture-hint").assertDoesNotExist()
+        rule.onNodeWithTag(DemoScaffoldTestTags.CODE_BUTTON).assertIsDisplayed().performClick()
+        rule.onNodeWithTag(DemoScaffoldTestTags.CODE_SNIPPET).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-w915dp-h527dp-land-notnight-440dpi")
+    fun `a small display size sideways has no room for the headline either`() {
+        show()
+        rule.onNodeWithTag("home-compose-snippet-pill").assertDoesNotExist()
         rule.onNodeWithTag(DemoScaffoldTestTags.CODE_BUTTON).assertIsDisplayed()
     }
 
     @Test
     @Config(qualifiers = "en-w393dp-h851dp-port-notnight-440dpi")
-    fun `upright the snippet is there and opens the code`() {
+    fun `upright the snippet is there instead of the code pill`() {
         show()
         rule.onNodeWithTag("home-compose-snippet-pill").assertIsDisplayed()
         rule.onNodeWithTag(DemoScaffoldTestTags.CODE_BUTTON).assertDoesNotExist()

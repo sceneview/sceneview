@@ -89,6 +89,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -1367,7 +1368,7 @@ private fun SingleModelSection(
         sceneReady = if (homeState != null) homeSceneReady else firstModelFrame,
         onSamples = onSamples,
         homeLiveFps = if (homeState != null) liveFps else null,
-        homeCodePill = !snippetShown || !homeLockupFits(),
+        homeCodePill = homeCodePillShown(snippetShown),
         modeSwitch = if (homeState != null) null else io.github.sceneview.demo.LocalDemoModeSwitch.current,
         topOverlay = if (homeState != null && homeLockupFits()) {
             {
@@ -3108,9 +3109,19 @@ private const val HOME_VIEWER_HORIZONTAL_FILL = 0.84f
 @Composable
 internal fun homeGestureHintFits(): Boolean = homeLockupFits() && LocalDensity.current.fontScale < 1.5f
 
-/** Sideways, a phone has no room above the model: the headline leaves, and "Code" opens the recipe. */
+/**
+ * Home's headline, dock, samples rail and tabs take about 460 dp. A window under 600 dp high — a
+ * phone held sideways, half of a split screen — left the model a strip: there the headline, the
+ * hint and the rail leave, "Code" opens the recipe, and Samples is one tab away.
+ */
 @Composable
-internal fun homeLockupFits(): Boolean = !isDemoCompactHeight()
+internal fun homeLockupFits(): Boolean = LocalConfiguration.current.screenHeightDp >= HOME_LOCKUP_MIN_HEIGHT_DP
+
+private const val HOME_LOCKUP_MIN_HEIGHT_DP = 600
+
+/** The "Code" pill is there whenever the snippet that opens the same recipe is not. */
+@Composable
+internal fun homeCodePillShown(snippetShown: Boolean): Boolean = !snippetShown || !homeLockupFits()
 
 /**
  * Compact editorial headline + tappable one-line Compose snippet floating cleanly above the Phoenix.
