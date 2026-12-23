@@ -70,12 +70,11 @@ still compiles.
 |---|---|---|---|
 | Soft contact shadow | off | on | `state.showsContactShadow = false` |
 | Shadow cast by the estimated light | on | off | `groundShadows = true` |
-| Phone inside the object | its back faces fill the screen | the object hides | `state.hidesWhenInside = false` |
 
 You can delete `groundShadows = false` and `state.showsContactShadow = true` if you set them
 by hand. `PlacementScene` keeps its defaults.
 
-**Content without a known size keeps no shadow by default.** The contact shadow and the hiding need
+**Content without a known size keeps no shadow by default.** The contact shadow needs
 the object's bounds: `AutoPlacementModel` has them, `AutoPlacementNode` takes them as `size`. If you
 pass no `size`, or draw with your own `AnchorNode`, set `groundShadows = true` to keep the shadow
 you had.
