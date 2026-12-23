@@ -108,12 +108,12 @@ class WallPlacementMathTest {
     fun `a floor drag keeps its range when the user crouches before release`() {
         val state = AutoPlacementState()
         state.onFloor(0f)
-        state.onCamera(1.5f)
+        state.onCamera(Position(y = 1.5f))
         assertEquals(3f, DragRange(state, isWall = false).distanceLimit(0f), eps)
         state.allowsOffPolygonFloorDrag = true
         assertEquals(3f, DragRange(state, isWall = true).distanceLimit(0f), eps)
         val drag = DragRange(state, isWall = false)
-        state.onCamera(0.7f)
+        state.onCamera(Position(y = 0.7f))
         assertEquals(5f, drag.distanceLimit(0f), eps)
         assertEquals(3f, drag.distanceLimit(0.75f), eps)
         assertEquals(3f, DragRange(state, isWall = false).distanceLimit(0f), eps)

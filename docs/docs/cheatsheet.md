@@ -177,10 +177,15 @@ past the edge at the same height up to 5 m away on the lowest tracked upward-fac
 plane at least 1 m below the camera. A low table can qualify before the floor is visible.
 An estimated floor has no polygon and allows dragging up to 5 m either way.
 
-**Shadows and depth.** `groundShadows = true` supplies one `ShadowReceiverPlane` per
-tracked plane after placement, including during adjustment. The marks receive no shadows.
-Set `state.showsContactShadow = true` for a soft shadow under floor or tabletop models,
-including beyond the polygon. This is off by default.
+**Shadows and depth.** A soft contact shadow grounds floor and tabletop models by default,
+including beyond the polygon. `state.showsContactShadow = false` removes it. Pass
+`groundShadows = true` to add the light-driven shadow: one `ShadowReceiverPlane` per tracked
+plane after placement, including during adjustment. The marks receive no shadows.
+
+**Walking into the object.** It hides while the phone is closer than 15 cm to its bounds (less
+for a small object) and returns at twice that distance. A car or a room, which a person fits
+in, never hides. Set `state.hidesWhenInside = false` to
+keep it visible.
 
 On supported devices, `state.showsPlaneGuide = true` requests depth for surface marks
 throughout the session. Fading the marks stops sampling without changing ARCore depth.

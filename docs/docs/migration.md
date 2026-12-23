@@ -61,6 +61,28 @@ val cameraManipulator = rememberCameraManipulator()
 }
 ```
 
+### Placed objects look right without settings ([#5272](https://github.com/sceneview/sceneview/issues/5272))
+
+**Breaking change in the look of `AutoPlacementScene`.** No signature changed, so your code
+still compiles.
+
+| | Before | Now | To keep the previous look |
+|---|---|---|---|
+| Soft contact shadow | off | on | `state.showsContactShadow = false` |
+| Shadow cast by the estimated light | on | off | `groundShadows = true` |
+| Phone inside the object | its back faces fill the screen | the object hides | `state.hidesWhenInside = false` |
+
+You can delete `groundShadows = false` and `state.showsContactShadow = true` if you set them
+by hand. `PlacementScene` keeps its defaults.
+
+**Content without a known size keeps no shadow by default.** The contact shadow and the hiding need
+the object's bounds: `AutoPlacementModel` has them, `AutoPlacementNode` takes them as `size`. If you
+pass no `size`, or draw with your own `AnchorNode`, set `groundShadows = true` to keep the shadow
+you had.
+
+While `AutoPlacementNode` content is still loading its model, the shadow, the ring and
+`state.guide.dimensions` now wait for it. The 3 s of dimension marks start when it appears.
+
 ---
 
 ## SceneView 4.80.x → 4.81.0 (Android)
@@ -99,10 +121,10 @@ fun SceneWithGroundShadows() {
 }
 ```
 
-`AutoPlacementScene` and `PlacementScene` already provide receivers with the default
-`groundShadows = true`. Adding another receiver can darken the same shadow twice.
-The separate soft shadow under a floor or tabletop model is now off by default.
-To restore it, set `state.showsContactShadow = true` on the state shared by
+`AutoPlacementScene` and `PlacementScene` already provided receivers with the default
+`groundShadows = true` (since 4.83.0, only `PlacementScene` does by default). Adding another receiver can darken the same shadow twice.
+The separate soft shadow under a floor or tabletop model became off by default in 4.81
+and is on again since 4.83.0. On 4.81 and 4.82, set `state.showsContactShadow = true` on the state shared by
 `AutoPlacementScene` and `AutoPlacementModel`. Wall placements never draw it.
 
 **Check your session settings.** With no `depthMode` or `sessionConfiguration`,
@@ -181,7 +203,7 @@ Detected surfaces limit drags to tracked polygons within 3 m. If you know the su
 is the floor, set `state.allowsOffPolygonFloorDrag = true` to slide past its edge at
 the same height, up to 5 m away. The floor must be the lowest tracked upward-facing
 plane at least 1 m below the camera. A low table can qualify before ARCore detects
-the floor. Enable `state.showsContactShadow` for a soft shadow beyond the edge.
+the floor. `state.showsContactShadow` draws a soft shadow beyond the edge (on by default since 4.83.0).
 An estimated floor has no polygon and allows dragging up to 5 m with either setting.
 
 **Recenter queues a move.** `state.recenter()` returns `true` when queued and `false`
