@@ -19,6 +19,7 @@ import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.PlaneNode
 import io.github.sceneview.node.SphereNode
 import io.github.sceneview.render.RenderTestHarness.Companion.colorsMatch
+import io.github.sceneview.render.RenderTestHarness.Companion.exposeForSunlight
 import org.junit.After
 import org.junit.AfterClass
 import org.junit.Assert.assertNotNull
@@ -36,7 +37,7 @@ import org.junit.runner.RunWith
  * A [MaterialLoader] is used to create coloured PBR materials, and a directional light
  * is added so PBR-lit meshes are actually visible (without a light, PBR materials render black).
  *
- * Camera exposure is set to 1.0 (unit-less) to avoid tone-mapping distortion.
+ * The camera is exposed for the sun that lights the scene.
  *
  * **Threading:** A single [RenderTestHarness] is shared across all tests (created once
  * in [setupClass], destroyed in [teardownClass]) to avoid the rapid Engine create/destroy
@@ -73,8 +74,7 @@ class GeometryRenderTest {
 
     @Before
     fun setup() {
-        // Run on a hardware-GPU runner; cleanly skip on the SwiftShader / Apple-Silicon
-        // emulator where Filament's async readPixels callback never fires (#803, #912).
+        // Skips unless the runner declares that it can read pixels back.
         RenderTestCapabilities.assumeGpuReadbackAvailable()
         harness.resetScene()
         harness.runOnMain {
@@ -104,7 +104,7 @@ class GeometryRenderTest {
         val camera = harness.engine.createCamera(harness.engine.entityManager.create())
         camera.setProjection(45.0, 1.0, 0.1, 100.0, Camera.Fov.VERTICAL)
         camera.lookAt(0.0, 0.0, 5.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
-        camera.setExposure(1.0f)
+        camera.exposeForSunlight()
         return camera
     }
 
@@ -124,7 +124,7 @@ class GeometryRenderTest {
                 engine = harness.engine,
                 size = Cube.DEFAULT_SIZE,
                 center = Position(0f, 0f, 0f),
-                materialInstances = listOf(redMaterial)
+                materialInstance = redMaterial
             )
             harness.scene.addEntity(cubeNode.entity)
 
@@ -173,7 +173,7 @@ class GeometryRenderTest {
                 engine = harness.engine,
                 size = Cube.DEFAULT_SIZE,
                 center = Position(0f, 0f, 0f),
-                materialInstances = listOf(redMaterial)
+                materialInstance = redMaterial
             )
             harness.scene.addEntity(redCube.entity)
             harness.renderFrames(5)
@@ -187,7 +187,7 @@ class GeometryRenderTest {
                 engine = harness.engine,
                 size = Cube.DEFAULT_SIZE,
                 center = Position(0f, 0f, 0f),
-                materialInstances = listOf(blueMaterial)
+                materialInstance = blueMaterial
             )
             harness.scene.addEntity(blueCube.entity)
             harness.renderFrames(5)
@@ -226,7 +226,7 @@ class GeometryRenderTest {
                 engine = harness.engine,
                 radius = Sphere.DEFAULT_RADIUS,
                 center = Position(0f, 0f, 0f),
-                materialInstances = listOf(greenMaterial)
+                materialInstance = greenMaterial
             )
             harness.scene.addEntity(sphereNode.entity)
 
@@ -270,7 +270,7 @@ class GeometryRenderTest {
             val camera = harness.engine.createCamera(harness.engine.entityManager.create())
             camera.setProjection(45.0, 1.0, 0.1, 100.0, Camera.Fov.VERTICAL)
             camera.lookAt(0.0, 5.0, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0)
-            camera.setExposure(1.0f)
+            camera.exposeForSunlight()
             harness.view.camera = camera
 
             val yellowMaterial = materialLoader.createColorInstance(colorOf(1f, 1f, 0f, 1f))
@@ -279,7 +279,7 @@ class GeometryRenderTest {
                 size = Size(2f, 2f),
                 center = Position(0f, 0f, 0f),
                 normal = Direction(0f, 1f, 0f),
-                materialInstances = listOf(yellowMaterial)
+                materialInstance = yellowMaterial
             )
             harness.scene.addEntity(planeNode.entity)
 
@@ -333,7 +333,7 @@ class GeometryRenderTest {
                 engine = harness.engine,
                 size = Cube.DEFAULT_SIZE,
                 center = Position(0f, 0f, 0f),
-                materialInstances = listOf(material)
+                materialInstance = material
             )
             harness.scene.addEntity(cubeNode.entity)
 
