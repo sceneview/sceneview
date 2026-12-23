@@ -8,6 +8,7 @@ import io.github.sceneview.model.isFullySkinnedForAnimationEnvelope
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.RenderableNode
+import io.github.sceneview.node.ShadowGroundNode
 
 internal const val MAX_AUTO_FIT_CLIPS = 8
 private const val AUTO_FIT_SAMPLES = 24
@@ -208,7 +209,7 @@ internal fun resolveAutoFraming(
         val qualifies = qualifyingModel != null
         if (qualifyingModel != null) qualifying += qualifyingModel
 
-        if (!qualifies && node is RenderableNode) {
+        if (!qualifies && node is RenderableNode && node !is ShadowGroundNode) {
             val hasBounds = runCatching { !node.axisAlignedBoundingBox.toAabb().isEmpty }
                 .getOrDefault(false)
             if (hasBounds) hasStaticContent = true

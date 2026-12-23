@@ -53,7 +53,7 @@ contributors.
 arsceneview/src/main/res/drawable-xxxhdpi/sceneview_fit_to_scan.png is adapted
 from the augmented_image_java sample of the ARCore SDK for Android.
 
-arsceneview/src/main/materials/shadow_receiver.mat is a port of ARCore Depth
+sceneview/src/main/materials/shadow_receiver.mat is a port of ARCore Depth
 Lab's ShadowReceiverMeshShader (Copyright 2020 Google LLC, Apache License 2.0,
 https://github.com/googlesamples/arcore-depth-lab). PlaneDiscoveryGuide in
 arsceneview is a port of ARCore Elements' PlaneDiscoveryGuide (arcore-unity-sdk,

@@ -48,6 +48,7 @@ Artifact versions: `io.github.sceneview:sceneview:{{ sceneview_version }}` and `
 - [TorusNode](#torusnode) — torus
 - [CapsuleNode](#capsulenode) — capsule
 - [PlaneNode](#planenode) — quad / plane
+- [ShadowGround](#shadowground) — invisible shadow-receiving ground
 - [TubeNode](#tubenode) — line, route or stroke with a width
 - [LineNode](#linenode) — one-pixel segment, for debugging
 - [PathNode](#pathnode) — one-pixel polyline, for debugging
@@ -693,6 +694,29 @@ Read once by `PlaneNode`: `uvScale`.
 - `Size(1f)` sets the three axes and gives a quad tilted by 45 degrees.
 
 ---
+
+## ShadowGround
+
+Experimental, for `SceneView`; in `ARSceneView`, use `ShadowReceiverPlane(plane = plane)`. A horizontal surface that darkens the scene only where a model casts a
+directional-light shadow. Place it at the model's floor height. It does not intercept touches.
+
+```kotlin
+SceneView {
+    ShadowGround(
+        size = Size(10f, 0f, 10f),
+        position = Position(0f),
+        shadowIntensity = 0.6f
+    )
+}
+```
+
+With a JPEG, PNG or WebP panorama loaded by
+`rememberEquirectEnvironment(environmentLoader, url)`, SceneView automatically
+uses the estimated directional light when the image contains a concentrated source,
+or a weak overhead light for soft shadows otherwise. The photo must be a full 2:1 panorama;
+its light is an estimate, never lower than 15° above the horizon. The ground is excluded from automatic framing.
+The surface also works with HDR environments and your own shadow-casting light.
+
 
 ## TubeNode
 

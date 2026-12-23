@@ -98,4 +98,15 @@ class EnvironmentTextureOwnershipTest {
         assertSame(indirectLight, destroyed[0])
         assertSame(skybox, destroyed[1])
     }
+
+    @Test
+    fun `copy retains panorama metadata through the indirect light`() {
+        val light = PanoramaLight(io.github.sceneview.math.Direction(0f, -1f, 0f),
+            io.github.sceneview.math.colorOf(1f, 1f, 1f), 1000f)
+        val environment = Environment(indirectLight, skybox).apply { markPanorama(light) }
+        val copy = environment.copy(skybox = null)
+        assertTrue(copy.isPanorama)
+        assertSame(light, copy.panoramaLight)
+        assertTrue(!copy.copy(indirectLight = null).isPanorama)
+    }
 }
