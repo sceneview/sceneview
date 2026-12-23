@@ -7,7 +7,8 @@ import com.google.ar.core.TrackingState
  *
  * ARCore can hand out an anchor that tracks when it is created, pauses within a second or so and
  * never tracks again, while the camera keeps tracking the room. The object the user just placed
- * then never shows. Such an anchor is replaced, at the last pose it tracked.
+ * then never shows. Such an anchor is replaced, at the last pose it tracked. So is one ARCore
+ * reports as stopped, however long it held, since a stopped anchor never resumes.
  *
  * Every other loss is left to ARCore and to the usual recovery:
  * - an anchor that has held for [HOLD_MS] and pauses can resume where it was, for example when the
@@ -37,6 +38,7 @@ internal class LostAnchorWatch {
     private var lostSince: Long? = null
     private var sameWorld = true
     private var replacements = 0
+    private var refused = false
     private val retry = AnchorRetryPolicy()
 
     /** Called on every frame whose camera tracks. */
@@ -50,10 +52,9 @@ internal class LostAnchorWatch {
             }
             return Verdict.TRACKING
         }
-        // A stopped anchor never resumes, however long it held.
         val stopped = anchor == TrackingState.STOPPED
-        if (!sameWorld || replacements >= MAX_REPLACEMENTS || (held && !stopped)) return Verdict.LEAVE
         val lost = now - (lostSince ?: now.also { lostSince = it })
+        if (!sameWorld || replacements >= MAX_REPLACEMENTS || (held && !stopped)) return Verdict.LEAVE
         return when {
             lost >= AutoPlacementState.RECOVERY_TIMEOUT_MS -> Verdict.LEAVE
             !stopped && lost < GRACE_MS -> Verdict.WAIT
@@ -74,6 +75,7 @@ internal class LostAnchorWatch {
         held = false
         sameWorld = true
         lostSince = null
+        refused = false
         retry.reset()
     }
 
@@ -83,7 +85,11 @@ internal class LostAnchorWatch {
         replacements++
     }
 
-    fun onReplaceFailed(now: Long) = retry.failed(now)
+    /** Returns `true` the first time ARCore refuses to replace this anchor. */
+    fun onReplaceFailed(now: Long): Boolean {
+        retry.failed(now)
+        return !refused.also { refused = true }
+    }
 
     companion object {
         /** How long an anchor may stay paused before it counts as dead. */

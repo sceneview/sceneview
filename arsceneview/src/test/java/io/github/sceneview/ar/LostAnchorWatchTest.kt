@@ -7,6 +7,8 @@ import io.github.sceneview.ar.LostAnchorWatch.Verdict.LEAVE
 import io.github.sceneview.ar.LostAnchorWatch.Verdict.REPLACE
 import io.github.sceneview.ar.LostAnchorWatch.Verdict.WAIT
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LostAnchorWatchTest {
@@ -43,6 +45,14 @@ class LostAnchorWatchTest {
         watch.check(0L, TRACKING)
         watch.check(60_000L, TRACKING)
         assertEquals(REPLACE, watch.check(60_016L, STOPPED))
+    }
+
+    @Test
+    fun `an anchor that stops after a long pause is not put back at an old pose`() {
+        watch.check(0L, TRACKING)
+        watch.check(LostAnchorWatch.HOLD_MS, TRACKING)
+        watch.check(4_000L, PAUSED)
+        assertEquals(LEAVE, watch.check(60_000L, STOPPED))
     }
 
     @Test
@@ -83,9 +93,10 @@ class LostAnchorWatchTest {
     fun `a refused replacement is tried again, until recovery gives up`() {
         watch.check(0L, PAUSED)
         assertEquals(REPLACE, watch.check(1_000L, PAUSED))
-        watch.onReplaceFailed(1_000L)
+        assertTrue(watch.onReplaceFailed(1_000L))
         assertEquals(LEAVE, watch.check(1_099L, PAUSED))
         assertEquals(REPLACE, watch.check(1_100L, PAUSED))
+        assertFalse(watch.onReplaceFailed(1_100L))
         assertEquals(LEAVE, watch.check(AutoPlacementState.RECOVERY_TIMEOUT_MS, PAUSED))
     }
 }

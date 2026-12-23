@@ -186,7 +186,9 @@ class AutoPlacementResult internal constructor(
         val next = AutoPlacementCandidate(support, trackedPose, kind, offPolygonFloor = kind == null)
             .createAnchor(session)
         if (next == null) {
-            lostAnchor.onReplaceFailed(now)
+            if (lostAnchor.onReplaceFailed(now)) {
+                Log.i("SceneView", "Placement anchor lost ($anchorState), its surface is ${support?.trackingState}")
+            }
             return false
         }
         Log.i("SceneView", "Placement anchor lost ($anchorState), replaced where it stood")
