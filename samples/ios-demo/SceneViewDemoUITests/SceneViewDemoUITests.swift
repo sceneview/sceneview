@@ -212,9 +212,7 @@ final class SceneViewDemoUITests: XCTestCase {
         app.launch()
         let pause = app.buttons["Pause"]
         XCTAssertTrue(pause.waitForExistence(timeout: 30))
-        let ready = NSPredicate(format: "enabled == true")
-        let loaded = XCTNSPredicateExpectation(predicate: ready, object: pause)
-        XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 30), .completed)
+        XCTAssertTrue(wait(for: pause, "enabled == true", timeout: 30), "Pause never became active")
         Thread.sleep(forTimeInterval: 2)
 
         func stagePixels() throws -> [UInt8] { try self.stagePixels(of: app) }
@@ -241,9 +239,14 @@ final class SceneViewDemoUITests: XCTestCase {
 
         for clip in ["Walk", "Run"] {
             let button = app.buttons[clip]
-            button.tap()
-            XCTAssertTrue(wait(for: button, "selected == true"),
-                          "\(clip) did not become selected")
+            // A starved simulator can drop a tap (December 23: Walk never lit up, Run did).
+            // Picking a clip twice is harmless, and a button that does not work still fails.
+            var picked = false
+            for _ in 0..<3 where !picked {
+                button.tap()
+                picked = wait(for: button, "selected == true")
+            }
+            XCTAssertTrue(picked, "\(clip) did not become selected")
             Thread.sleep(forTimeInterval: 0.5)
             try assertMoves("\(clip) must visibly animate")
         }
