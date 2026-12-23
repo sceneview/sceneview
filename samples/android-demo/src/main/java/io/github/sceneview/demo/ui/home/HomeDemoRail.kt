@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.previewPainter
+import io.github.sceneview.demo.theme.Atelier
 import io.github.sceneview.demo.theme.demoDarkTheme
 import kotlin.math.ceil
 
@@ -50,6 +51,12 @@ private val CardSpacing = 10.dp
 private val CardPeek = 24.dp
 private val CardHeight = 84.dp
 private val CardPadding = 8.dp
+
+/** From this text size a card holds two lines: the whole title is worth more than half of each label. */
+private const val TITLE_ONLY_FONT_SCALE = 1.5f
+
+@Composable
+private fun railShowsSubtitles(): Boolean = LocalDensity.current.fontScale < TITLE_ONLY_FONT_SCALE
 
 private val DemoEntry.railSubtitleRes: Int
     get() = when (id) {
@@ -67,12 +74,13 @@ private fun railCardWidth(demos: List<DemoEntry>, moreLabel: String?, railWidthP
     val titleStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
     val subtitleStyle = MaterialTheme.typography.labelSmall
     var widest = moreLabel?.let { measurer.measure(it, titleStyle, softWrap = false).size.width } ?: 0
+    val subtitles = railShowsSubtitles()
     for (demo in demos) {
-        widest = maxOf(
-            widest,
-            measurer.measure(stringResource(demo.titleRes), titleStyle, softWrap = false).size.width,
-            measurer.measure(stringResource(demo.railSubtitleRes), subtitleStyle, softWrap = false).size.width,
-        )
+        widest = maxOf(widest, measurer.measure(stringResource(demo.titleRes), titleStyle, softWrap = false).size.width)
+        if (subtitles) {
+            val subtitle = stringResource(demo.railSubtitleRes)
+            widest = maxOf(widest, measurer.measure(subtitle, subtitleStyle, softWrap = false).size.width)
+        }
     }
     return with(LocalDensity.current) {
         // The third card starts after two gaps. Round down only after reserving the full peek.
@@ -94,7 +102,7 @@ internal fun HomeDemoRail(
     val dark = MaterialTheme.demoDarkTheme
     Column(
         modifier.fillMaxWidth().heightIn(min = 114.dp)
-            .background(if (dark) Color(0xFF191F2A).copy(alpha = 0.78f) else Color(0xFFF7F5F1).copy(alpha = 0.88f))
+            .background(if (dark) Color(0xFF191F2A).copy(alpha = 0.78f) else Atelier.Surface.copy(alpha = 0.88f))
             .testTag("home-demo-rail"),
     ) {
         HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
@@ -166,7 +174,8 @@ private fun HomeDemoRailCard(demo: DemoEntry, dark: Boolean, cardWidth: Dp, onCl
         }
         val titleStyle = MaterialTheme.typography.labelMedium
         val subtitleStyle = MaterialTheme.typography.labelSmall
-        val titleLines = with(LocalDensity.current) {
+        val showSubtitle = railShowsSubtitles()
+        val titleLines = if (!showSubtitle) 2 else with(LocalDensity.current) {
             val threeLines = 2 * titleStyle.lineHeight.roundToPx() + subtitleStyle.lineHeight.roundToPx()
             if (threeLines <= CardHeight.roundToPx() - CardPadding.roundToPx()) 2 else 1
         }
@@ -190,10 +199,12 @@ private fun HomeDemoRailCard(demo: DemoEntry, dark: Boolean, cardWidth: Dp, onCl
                 style = titleStyle, fontWeight = FontWeight.Bold,
                 maxLines = titleLines, overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                stringResource(demo.railSubtitleRes), color = Color.White.copy(alpha = 0.9f),
-                style = subtitleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            if (showSubtitle) {
+                Text(
+                    stringResource(demo.railSubtitleRes), color = Color.White.copy(alpha = 0.9f),
+                    style = subtitleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Box(Modifier.matchParentSize().border(1.dp, rimColor, cardShape))
     }

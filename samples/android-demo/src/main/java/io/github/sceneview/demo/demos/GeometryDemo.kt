@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -30,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
@@ -71,6 +68,7 @@ import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
 import io.github.sceneview.demo.ui.GlassChip
 import io.github.sceneview.demo.ui.GlassChipStyle
+import io.github.sceneview.demo.ui.ScrollingChipRow
 import io.github.sceneview.demo.ui.viewer.ViewerBackdrop
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Direction
@@ -159,8 +157,8 @@ fun GeometryDemo(onBack: () -> Unit) {
 
     val spinDegrees = rememberSpinDegrees(spinning = state.spinning)
 
-    // Height of the chip block, measured: one row in landscape, two in portrait, more at 200 %
-    // text. The framing below clears whatever it turns out to be.
+    // Height of the chip row, measured: it grows with the text size. The framing below clears
+    // whatever it turns out to be.
     var chipsHeightPx by remember { mutableIntStateOf(0) }
 
     DemoScaffold(
@@ -190,9 +188,7 @@ fun GeometryDemo(onBack: () -> Unit) {
                 visibleShapes = state.visibleShapes,
                 finish = state.finish,
                 onToggle = state::toggle,
-                modifier = Modifier
-                    .padding(horizontal = SceneViewTokens.Space.md)
-                    .onSizeChanged { chipsHeightPx = it.height },
+                modifier = Modifier.onSizeChanged { chipsHeightPx = it.height },
             )
         },
         controls = {
@@ -558,7 +554,6 @@ private fun SceneScope.GeometryShapes(
  * is glass: shown, it carries a dot of its shape's colour ([swatch]); hidden, the dot is a hollow ring and
  * the name is struck through.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun GeometryShapeChips(
     visibleShapes: Set<GeometryShape>,
@@ -566,14 +561,7 @@ internal fun GeometryShapeChips(
     onToggle: (GeometryShape) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    FlowRow(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(
-            SceneViewTokens.Space.sm,
-            Alignment.CenterHorizontally,
-        ),
-        verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-    ) {
+    ScrollingChipRow(modifier) {
         GeometryShape.entries.forEach { shape ->
             GlassChip(
                 label = stringResource(shape.labelRes),

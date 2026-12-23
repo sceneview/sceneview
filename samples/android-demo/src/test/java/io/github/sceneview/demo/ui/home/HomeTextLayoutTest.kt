@@ -210,7 +210,7 @@ class HomeTextLayoutTest {
     }
 
     @Test
-    fun frenchRailEllipsizesAtMaximumText() {
+    fun frenchRailShowsWholeTitlesWithoutSubtitlesAtMaximumText() {
         val catalogue = setRail { 2f }
         val resources = ApplicationProvider.getApplicationContext<Context>().resources
         val explore = resources.getQuantityString(R.plurals.home_rail_explore, catalogue.totalCount, catalogue.totalCount)
@@ -220,13 +220,9 @@ class HomeTextLayoutTest {
         rule.onNode(hasScrollToIndexAction()).performScrollToKey("rolling-balls")
         val card = rule.onNodeWithTag("home-rail-rolling-balls", useUnmergedTree = true)
         assertEquals(with(rule.density) { 84.dp.roundToPx() }, card.fetchSemanticsNode().size.height)
-        val labels = railGradient("rolling-balls").onChildren().filter(hasLayout).assertCountEquals(2)
-        for (index in 0..1) {
-            val layout = labels[index].textLayout()
-            assertEquals(1, layout.lineCount)
-            assertTrue("${layout.layoutInput.text} must end in an ellipsis", layout.isLineEllipsized(0))
-            assertTrue("The line must fit vertically", layout.getLineBottom(0) <= layout.size.height)
-        }
+        // The subtitle leaves its line to the title: both used to end in an ellipsis.
+        railGradient("rolling-balls").onChildren().filter(hasLayout).assertCountEquals(1)[0]
+            .assertTextEquals("Balles en mouvement").assertTextFits(maxLines = 2)
         rule.onNode(hasScrollToIndexAction()).performScrollToKey("more")
         val more = rule.onNodeWithTag("home-rail-more", useUnmergedTree = true)
             .onChildren().filter(hasLayout).assertCountEquals(1)[0].textLayout()

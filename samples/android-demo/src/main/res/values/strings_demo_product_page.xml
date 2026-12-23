@@ -5,6 +5,8 @@
     <string name="demo_product_page_subtitle">A 3D product that turns as you scroll</string>
     <string name="product_page_name">Materials Variants Shoe</string>
     <string name="product_page_description">One sneaker, three colourways. Scroll to explore every angle.</string>
+    <string name="product_page_spin_hint">360° · Scroll to spin</string>
+    <string name="product_page_variants_badge">glTF variants</string>
     <string name="product_page_colour">Colour</string>
     <string name="product_page_size">Size</string>
     <string name="product_page_dimensions">Show dimensions</string>

@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Android demo:** surfaces, text and borders move from warm grey to the cool slate of the 3D stages, and the main button is the same brand blue in light and dark. The Product page shows the colour of each colourway and says that a scroll spins the shoe. "Get the code" opens on the code, with its imports folded but still copied. At large text sizes, Home cards show whole titles and the Camera and Geometry chips stay on one scrolling row.

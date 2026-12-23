@@ -1,5 +1,9 @@
 package io.github.sceneview.demo.demos
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import androidx.compose.ui.platform.LocalLocale
 import androidx.activity.compose.BackHandler
@@ -73,6 +77,7 @@ import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoRecipeButton
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.demos.internal.productPageVariantColor
 import io.github.sceneview.demo.ui.ArCoreAvailabilityMemory
 import io.github.sceneview.demo.common.placement.PlacementHandoff
 import io.github.sceneview.demo.common.placement.extentScaledTo
@@ -193,7 +198,11 @@ fun ProductPageDemo(onBack: () -> Unit) {
             }
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                 // Must stay transparent and first: all hero drags belong to the list.
-                item { Spacer(Modifier.fillMaxWidth().height(heroHeight)) }
+                item {
+                    Box(Modifier.fillMaxWidth().height(heroHeight), contentAlignment = Alignment.BottomEnd) {
+                        if (instance != null && !showDimensions) ProductPageSpinHint()
+                    }
+                }
                 item {
                     ProductPageDetails(
                         variants = variants, selectedVariant = selectedVariant,
@@ -327,6 +336,30 @@ private fun SceneScope.ProductPageHero(
     }
 }
 
+/** Says what a scroll does to the sneaker. It scrolls away with the page, and never takes a touch. */
+@Composable
+private fun ProductPageSpinHint() {
+    ProductPagePill(stringResource(R.string.product_page_spin_hint), Modifier.padding(SceneViewTokens.Space.md))
+}
+
+@Composable
+private fun ProductPagePill(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .padding(horizontal = SceneViewTokens.Space.sm, vertical = SceneViewTokens.Space.xs),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** The colour of the upper. Its ring keeps the near-black one visible on the dark theme. */
+@Composable
+private fun ProductPageSwatch(color: Color) {
+    Box(Modifier.size(SceneViewTokens.Space.md).clip(CircleShape).background(color)
+        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
+}
+
 /** Hoisted controls can be exercised on the JVM without creating a Filament engine. */
 @Composable
 internal fun ProductPageDetails(
@@ -341,7 +374,14 @@ internal fun ProductPageDetails(
         verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.lg),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
-            Text(stringResource(R.string.product_page_name), style = MaterialTheme.typography.headlineMedium)
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.product_page_name), style = MaterialTheme.typography.headlineMedium)
+                ProductPagePill(stringResource(R.string.product_page_variants_badge))
+            }
             Text(stringResource(R.string.product_page_description), style = MaterialTheme.typography.bodyLarge)
         }
         if (!ready) Text(stringResource(if (loadFailed) R.string.product_page_load_failed else R.string.product_page_loading))
@@ -350,7 +390,8 @@ internal fun ProductPageDetails(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
                 variants.forEach { name ->
                     FilterChip(selected = name == selectedVariant, onClick = { onVariantChange(name) },
-                        label = { Text(productPageVariantLabel(name)) })
+                        label = { Text(productPageVariantLabel(name)) },
+                        leadingIcon = productPageVariantColor(name)?.let { color -> { ProductPageSwatch(color) } })
                 }
             }
         }
