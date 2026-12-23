@@ -1429,8 +1429,7 @@ private fun SingleModelSection(
                 environmentSheetOpen = true; logControl("lighting")
             }),
         ) + (
-            // Until its model is in, Home shows the dock of its poster: the same words, disabled.
-            if (animationNames.isNotEmpty() || (homeState != null && activeModelInstance == null)) listOf(
+            if (dockAnimates(animationNames, home = homeState != null, presented = presentedInstance != null)) listOf(
             DockItem(
                 icon = Icons.Outlined.PlayCircle,
                 label = stringResource(R.string.viewer_dock_animate),
@@ -2384,6 +2383,13 @@ internal fun viewerBackAction(
 
 internal fun animationBarOpenAfterPresentation(wasOpen: Boolean, animationNames: List<String>): Boolean =
     wasOpen && animationNames.isNotEmpty()
+
+/**
+ * Whether the dock offers Animate. The clips are only known once the model is on screen: until
+ * then Home keeps the word of its poster, or the item reads Animate, Spin, then Animate again.
+ */
+internal fun dockAnimates(animationNames: List<String>, home: Boolean, presented: Boolean): Boolean =
+    animationNames.isNotEmpty() || (home && !presented)
 
 /** The question disappears with the suggestion, even if the user never dismissed it. */
 internal fun unitSheetSuggestion(
