@@ -1979,5 +1979,12 @@
     "version": "8.5.1",
     "reason": "Android Gradle Plugin minimum version for 16 KB uncompressed .so alignment.",
     "context": "In both cases, use Android Gradle Plugin 8.5.1 or newer, and check your other native libraries locally with the free [Android 16 KB readiness checker](/16kb/) (zero upload)."
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 32,
+    "version": "4.83.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "## SceneView 4.82.x → 4.83.0 (Android)"
   }
 ]
