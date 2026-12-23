@@ -11,6 +11,7 @@ import org.json.JSONArray
 internal data class DemoRecipe(
     val slug: String,
     val artifact: String,
+    val extraDependencies: List<String>,
     val prompt: String,
     val kotlinCode: String,
 ) {
@@ -18,6 +19,10 @@ internal data class DemoRecipe(
         val version = versionName.substringBefore('-').ifBlank { "4.82.1" }
         return "implementation(\"io.github.sceneview:$artifact:$version\")"
     }
+
+    /** Every line that the Kotlin file needs in Gradle, one per line: SceneView, then the extras. */
+    fun dependencyBlock(versionName: String): String =
+        (listOf(dependencyLine(versionName)) + extraDependencies).joinToString("\n")
 }
 
 internal object DemoRecipes {
@@ -38,6 +43,9 @@ internal object DemoRecipes {
             DemoRecipe(
                 slug = obj.getString("slug"),
                 artifact = obj.getString("artifact"),
+                extraDependencies = obj.getJSONArray("extraDependencies").let { lines ->
+                    List(lines.length()) { lines.getString(it) }
+                },
                 prompt = obj.getString("prompt"),
                 kotlinCode = obj.getString("kotlinCode"),
             )

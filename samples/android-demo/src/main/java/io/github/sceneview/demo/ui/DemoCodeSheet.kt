@@ -90,7 +90,7 @@ internal fun DemoCodeSheet(
     val context = LocalContext.current
     val haptic = rememberHapticFeedback()
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val dependency = remember(recipe) { recipe.dependencyLine(BuildConfig.VERSION_NAME) }
+    val dependency = remember(recipe) { recipe.dependencyBlock(BuildConfig.VERSION_NAME) }
     val lineCount = remember(recipe.kotlinCode) { recipe.kotlinCode.count { it == '\n' } + 1 }
     val highlighted = remember(recipe.kotlinCode, isDark) {
         highlightKotlin(recipe.kotlinCode, isDark = isDark)
@@ -193,8 +193,7 @@ internal fun DemoCodeSheet(
                             text = dependency,
                             style = MaterialTheme.typography.bodySmall.withAtelierMono(),
                             color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            softWrap = false,
                             modifier = Modifier
                                 .horizontalScroll(rememberScrollState())
                                 .testTag(DemoScaffoldTestTags.CODE_DEPENDENCY),

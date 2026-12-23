@@ -50,6 +50,12 @@ class DemoCodeSheetTest {
             val dep = recipe.dependencyLine("4.82.1-debug")
             assertEquals("implementation(\"io.github.sceneview:${recipe.artifact}:4.82.1\")", dep)
         }
+        val pointAndAsk = DemoRecipes.all.single { it.slug == "point-and-ask" }
+        assertEquals(
+            "implementation(\"io.github.sceneview:arsceneview:4.82.1\")\n" +
+                "implementation(\"com.google.mlkit:genai-prompt:1.0.0\")",
+            pointAndAsk.dependencyBlock("4.82.1-debug"),
+        )
         val demo = linked.first()
         assertNull(DemoRecipes.forDemo(demo.copy(recipe = null)))
         assertNull("Get the code opens the page then", DemoRecipes.forDemo(demo.copy(recipe = "not-bundled")))

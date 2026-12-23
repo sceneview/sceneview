@@ -72,6 +72,8 @@ test('"Get the code" in each demo opens the recipe that names this demo', () => 
 test('the code sheet of the Android demo carries the code and the prompt of each linked recipe', () => {
   const bundled = JSON.parse(readFileSync(join(repoRoot, APP_RECIPES), 'utf8'));
   assert.deepEqual(bundled.map((r) => r.slug), readDemos(repoRoot).flatMap((demo) => demo.recipe ?? []).sort());
+  const extras = bundled.filter((r) => r.extraDependencies.length).map((r) => [r.slug, ...r.extraDependencies]);
+  assert.deepEqual(extras, [['point-and-ask', 'implementation("com.google.mlkit:genai-prompt:1.0.0")']]);
   for (const { slug, prompt, kotlinCode } of bundled) {
     const recipe = readFileSync(join(repoRoot, `samples/recipes/${slug}.md`), 'utf8');
     assert.equal(firstKotlin(recipe), `\`\`\`kotlin\n${kotlinCode}\n\`\`\``, slug);

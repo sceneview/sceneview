@@ -143,6 +143,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -1914,6 +1915,11 @@ private fun BoxScope.DemoIdentityRow(
                 contentDescription = stringResource(R.string.cd_back_button),
                 onClick = onBack,
             )
+            // The title is the screen's name: when it needs the room of the code button (a 320 dp
+            // window, 200 % text), the button goes and "Get the code" stays in the settings or the menu.
+            var titleCut by remember(title, LocalDensity.current.fontScale, LocalWindowInfo.current.containerSize) {
+                mutableStateOf(false)
+            }
             // Title and QA pill share what the back and full-screen buttons leave, so the
             // full-screen button keeps the trailing corner on every demo (#4558).
             Row(
@@ -1949,6 +1955,7 @@ private fun BoxScope.DemoIdentityRow(
                         color = LocalStageChrome.current.onGlass,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { if (it.hasVisualOverflow || it.isLineEllipsized(0)) titleCut = true },
                         // Measured first, so the title — the screen's name — takes the room it needs
                         // and the source label gets what is left. The other way round, a 14-letter
                         // label at 200 % text left "AR …" for a title on a 320 dp window (#4503).
@@ -2006,7 +2013,7 @@ private fun BoxScope.DemoIdentityRow(
                     }
                 }
             }
-            if (onCode != null) {
+            if (onCode != null && !titleCut) {
                 GlassIconButton(
                     icon = Icons.Outlined.Code,
                     contentDescription = stringResource(R.string.demo_get_code),
@@ -2026,8 +2033,6 @@ private fun BoxScope.DemoIdentityRow(
     }
 }
 
-private val LiveStatusEmeraldLight = Color(0xFF0E9F6E)
-private val LiveStatusEmeraldDark = Color(0xFF2CE094)
 private const val MIN_LIVE_FPS_DISPLAY = 15
 
 /**
@@ -2045,13 +2050,12 @@ private fun HomeLiveBadge(
     } else {
         stringResource(R.string.home_live_badge_engine)
     }
-    val dotColor = if (LocalStageChrome.current.lightStatusIcons) LiveStatusEmeraldLight else LiveStatusEmeraldDark
     GlassPill(modifier = modifier.testTag("home-live-badge")) {
         Box(
             modifier = Modifier
                 .size(7.dp)
                 .clip(CircleShape)
-                .background(dotColor),
+                .background(LocalStageChrome.current.liveAccent),
         )
         Spacer(Modifier.size(SceneViewTokens.Space.sm))
         Text(

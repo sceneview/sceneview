@@ -143,6 +143,14 @@ function kotlinSample(markdown) {
   return { code: code.trimEnd(), artifact };
 }
 
+/** What the Kotlin file needs beside SceneView: the `implementation(...)` lines of the Gradle block. */
+function extraDependencies(markdown) {
+  const gradle = [...markdown.matchAll(/^```gradle\n([\s\S]*?)^```/gm)].map(([, block]) => block).join('');
+  return [...gradle.matchAll(/^\s*(implementation\(.+\))\s*$/gm)]
+    .map(([, line]) => line)
+    .filter((line) => !line.includes('io.github.sceneview:'));
+}
+
 /** Each demo of the Android app, with the recipe that its "Get the code" opens. */
 export function readDemos(repoRoot) {
   const dir = resolve(repoRoot, FRAGMENTS_DIR);
@@ -159,9 +167,10 @@ export function readDemos(repoRoot) {
 function renderAppRecipes(repoRoot, recipes, readRecipe) {
   const linked = new Set(readDemos(repoRoot).map((demo) => demo.recipe));
   const entries = recipes.filter(({ id }) => linked.has(id)).map(({ id, prompt }) => {
-    const { code, artifact } = kotlinSample(readRecipe(id).replace(/\r\n/g, '\n'));
+    const markdown = readRecipe(id).replace(/\r\n/g, '\n');
+    const { code, artifact } = kotlinSample(markdown);
     if (!code) throw new Error(`samples/recipes/${id}.md is linked from a demo but has no Kotlin file`);
-    return { slug: id, artifact, prompt, kotlinCode: code };
+    return { slug: id, artifact, extraDependencies: extraDependencies(markdown), prompt, kotlinCode: code };
   });
   return `${JSON.stringify(entries, null, 2)}\n`;
 }

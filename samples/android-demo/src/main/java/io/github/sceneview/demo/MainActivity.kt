@@ -280,7 +280,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // onCreate rereads QA extras on every recreation, and parseAnswer reads the
+        // A recreation reads this intent again (opened file, replay), and parseAnswer reads the
         // current URI when the UI handles a spatial-answer link.
         setIntent(intent)
         if (BuildConfig.DEBUG && (donationPreview != null || intent.hasExtra("support_qa"))) {

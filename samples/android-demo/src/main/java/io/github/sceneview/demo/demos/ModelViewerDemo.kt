@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos
 
 
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalLocale
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import androidx.annotation.StringRes
@@ -205,6 +206,7 @@ import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.VIEWER_MAX_ZOOM_FACTOR
 import io.github.sceneview.demo.VIEWER_MIN_ZOOM_FACTOR
 import io.github.sceneview.demo.rememberHeroYaw
+import io.github.sceneview.demo.rememberHeroYawState
 import io.github.sceneview.demo.sketchfab.AssetSourceProbe
 import io.github.sceneview.demo.sketchfab.SampleAssets
 import io.github.sceneview.demo.sketchfab.SketchfabConfig
@@ -229,6 +231,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
@@ -759,6 +762,18 @@ private fun SingleModelSection(
     var animationPlaying by remember { mutableStateOf(homeState?.animationPlaying ?: true) }
     var selectedAnimation by remember { mutableStateOf(homeState?.selectedAnimation ?: 0) }
     var animationProgress by remember { mutableStateOf(homeState?.animationProgress ?: 0f) }
+    // Reduced motion and QA mode hold the turntable and the clip that start by themselves. A tap on
+    // Spin or Play still moves the model: the user asked for that motion.
+    val motionEnabled = LocalMotionEnabled.current
+    var spinAsked by remember(motionEnabled) { mutableStateOf(false) }
+    var animationAsked by remember(motionEnabled) { mutableStateOf(false) }
+    val spinning = spinScene && (motionEnabled || spinAsked)
+    val clipPlaying = animationPlaying && (motionEnabled || animationAsked)
+    val setSpin: (Boolean) -> Unit = {
+        spinScene = it
+        spinAsked = it
+        homeState?.spinWanted = it
+    }
 
     SideEffect {
         homeState?.let {
@@ -768,7 +783,6 @@ private fun SingleModelSection(
             it.spin = spinScene
             it.animationPlaying = animationPlaying
             it.selectedAnimation = selectedAnimation
-            it.animationProgress = animationProgress
         }
     }
 
@@ -971,7 +985,7 @@ private fun SingleModelSection(
         }
     }
     val stagePresented = activeModelInstance != null && activeModelInstance === presentedInstance
-    LaunchedEffect(activeModelInstance, selectedAnimation, animationPlaying, homeVisible, homeStagePresented.value) {
+    LaunchedEffect(activeModelInstance, selectedAnimation, clipPlaying, homeVisible, homeStagePresented.value) {
         if (!homeVisible) return@LaunchedEffect
         val animator = activeModelInstance?.animator ?: return@LaunchedEffect
         // gltfio's Animator has no bounds check: querying a clip on a model
@@ -979,7 +993,7 @@ private fun SingleModelSection(
         if (selectedAnimation !in 0 until animator.animationCount) return@LaunchedEffect
         val duration = animator.getAnimationDuration(selectedAnimation).takeIf { it > 0f } ?: return@LaunchedEffect
         // Paused: hold the clip's current pose (its first frame on a model that opens still).
-        if (!animationPlaying || (homeState != null && !homeStagePresented.value)) {
+        if (!clipPlaying || (homeState != null && !homeStagePresented.value)) {
             animator.applyAnimation(selectedAnimation, animationProgress * duration)
             animator.updateBoneMatrices()
             renderInvalidator.requestRender()
@@ -1091,16 +1105,23 @@ private fun SingleModelSection(
     // effect below claims the progress for it: before, it read the PREVIOUS model's `1f` for the
     // frame(s) until `snapTo(0f)` ran, so the camera showed the resting pose, then jumped wide.
     val entranceOwner = remember { java.util.concurrent.atomic.AtomicReference<Any?>(null) }
-    val motionEnabled = LocalMotionEnabled.current
-    val modelYaw = rememberHeroYaw(
-        trigger = spinScene && motionEnabled && activeModelInstance != null && homeVisible &&
+    // A `State`, read only inside the scene: the turntable moves on every frame, and a read here would
+    // recompose this whole screen with it.
+    val modelYaw = rememberHeroYawState(
+        trigger = spinning && activeModelInstance != null && homeVisible &&
             (homeState == null || homeStagePresented.value),
         durationMillis = 24_000,
         staticYaw = 0f,
         resumePhase = homeState != null,
         initialYaw = homeState?.yaw ?: 0f,
     )
-    SideEffect { homeState?.yaw = modelYaw }
+    LaunchedEffect(homeState) {
+        val home = homeState ?: return@LaunchedEffect
+        snapshotFlow { modelYaw.value to animationProgress }.collect { (yaw, progress) ->
+            home.yaw = yaw
+            home.animationProgress = progress
+        }
+    }
 
     // Camera-distance slider state. Wired directly to [DemoSettings.cameraDistance]
     // — the SAME global override that `rememberHeroOrbitCameraManipulator` reads
@@ -1137,32 +1158,16 @@ private fun SingleModelSection(
     // Latched — a later model swap must not bring the helmet preview back.
     val modelFramesSeen = remember { mutableStateOf(0) }
     val liveFps = remember { mutableIntStateOf(0) }
-    val fpsWindow = remember { LongArray(3) } // [windowStartNanos, frameCount, lastFrameNanos]
+    val fpsMeter = remember { LiveFpsMeter() }
     val hasModelRef = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     hasModelRef.set(activeModelInstance != null)
     val modelDrain = rememberBackendDrainWait(engine)
-    val onFrame: (Long) -> Unit = remember(firstFrame, modelLoader, modelDrain, renderInvalidator, liveFps, fpsWindow) {
+    val onFrame: (Long) -> Unit = remember(firstFrame, modelLoader, modelDrain, renderInvalidator, liveFps, fpsMeter) {
         { nanos ->
             firstFrame.onFrame(nanos)
             HdPackPerfProbe.onFrame { runCatching { modelLoader.progress >= 1f }.getOrDefault(true) }
             if (homeState != null && !DemoSettings.qaMode) {
-                val last = fpsWindow[2]
-                if (fpsWindow[0] == 0L || (last > 0L && nanos - last > 1_000_000_000L)) {
-                    fpsWindow[0] = nanos
-                    fpsWindow[1] = 0L
-                } else {
-                    fpsWindow[1]++
-                    val elapsed = nanos - fpsWindow[0]
-                    if (elapsed >= 500_000_000L) {
-                        val measured = if (fpsWindow[1] >= 5L) {
-                            ((fpsWindow[1] * 1_000_000_000L) / elapsed).toInt().coerceIn(1, 120)
-                        } else 0
-                        if (liveFps.intValue != measured) liveFps.intValue = measured
-                        fpsWindow[0] = nanos
-                        fpsWindow[1] = 0L
-                    }
-                }
-                fpsWindow[2] = nanos
+                fpsMeter.onFrame(nanos)?.let { if (liveFps.intValue != it) liveFps.intValue = it }
             }
             if (hasModelRef.get() && modelFramesSeen.value < MODEL_COVER_FRAMES &&
                 runCatching { modelLoader.progress >= 1f }.getOrDefault(true)
@@ -1229,12 +1234,13 @@ private fun SingleModelSection(
     val homeError = homeState != null && homeStage == HomeStage.Error
     val renderReady = homeState == null || (homeVisible && homeStage == HomeStage.Ready)
     val homeSceneReady = remember(homeStage) { mutableStateOf(homeStage == HomeStage.Ready) }
-    LaunchedEffect(homeVisible, spinScene, animationPlaying, animationNames.isNotEmpty()) {
-        if (!homeVisible || (!spinScene && !(animationNames.isNotEmpty() && animationPlaying))) {
-            liveFps.intValue = 0
-            fpsWindow[0] = 0L
-            fpsWindow[1] = 0L
-            fpsWindow[2] = 0L
+    // No frame reports that the scene has come to rest, so the clock takes the rate off the badge.
+    LaunchedEffect(liveFps, fpsMeter) {
+        snapshotFlow { liveFps.intValue > 0 }.collectLatest { shown ->
+            while (shown) {
+                delay(LIVE_FPS_CHECK_MILLIS)
+                if (fpsMeter.isStale(System.nanoTime())) liveFps.intValue = 0
+            }
         }
     }
     // Lit by the showroom's own studio map: tone-mapped with PBR Neutral and without the SDK's
@@ -1390,9 +1396,9 @@ private fun SingleModelSection(
                 valueRange = (autoFitRadius * VIEWER_MIN_ZOOM_FACTOR)..(autoFitRadius * VIEWER_MAX_ZOOM_FACTOR),
                 valueText = "%.1f×".format(LocalLocale.current.platformLocale, clampedSliderDistance / autoFitRadius.coerceAtLeast(0.001f)),
             )
-            Row(Modifier.fillMaxWidth().toggleable(spinScene) { spinScene = it }, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().toggleable(spinning) { setSpin(it) }, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.viewer_spin_scene))
-                Switch(spinScene, null)
+                Switch(spinning, null)
             }
         },
         dock = listOf(
@@ -1415,8 +1421,8 @@ private fun SingleModelSection(
             DockItem(
                 icon = Icons.Outlined.PlayCircle,
                 label = stringResource(R.string.home_dock_spin),
-                onClick = { spinScene = !spinScene; logControl("spin") },
-                selected = spinScene,
+                onClick = { setSpin(!spinning); logControl("spin") },
+                selected = spinning,
                 enabled = renderReady,
                 caption = stringResource(R.string.home_dock_spin),
             ),
@@ -1425,7 +1431,8 @@ private fun SingleModelSection(
                 logControl("recenter")
                 roundTripRef.value?.recenter()
                 recenterGeneration++
-                if (homeState != null && motionEnabled && !DemoSettings.qaMode) spinScene = true
+                // A drag pauses the turntable and Reset brings it back, unless the user turned it off.
+                if (homeState?.spinWanted == true) spinScene = true
                 // The controller's flight starts outside composition; wake the on-demand loop.
                 renderInvalidator.requestRender()
             }, enabled = renderReady)),
@@ -1499,8 +1506,8 @@ private fun SingleModelSection(
                 exit = fadeOut(SceneViewTokens.Motion.fade()) +
                     shrinkVertically(SceneViewTokens.Motion.spring(), shrinkTowards = Alignment.Bottom),
             ) {
-                AnimationBar(animationNames, selectedAnimation, animationPlaying, animationProgress,
-                    onPlayingChange = { animationPlaying = it },
+                AnimationBar(animationNames, selectedAnimation, clipPlaying, animationProgress,
+                    onPlayingChange = { animationPlaying = it; animationAsked = it },
                     onClipChange = { selectedAnimation = it; animationProgress = 0f },
                     onProgressChange = {
                         animationProgress = it
@@ -1838,24 +1845,6 @@ private fun SingleModelSection(
             }
             val settleLift = fitRadius * 0.02f * (1f - fitProgress.value).coerceAtLeast(0f)
             val reflectionOn = reflectionAllowed && showroomStaged
-            SideEffect {
-                val pose = if (reflectionOn && bounds != null && footprint != null) {
-                    ShowroomReflection.Pose(
-                        center = modelCenter,
-                        floorY = stageFloorY - ShowroomMath.FLOOR_DROP_RADII * stageRadius,
-                        radius = stageRadius,
-                        halfWidth = footprint.x,
-                        halfDepth = footprint.z,
-                        height = 2f * bounds.halfExtent.y,
-                        yawDegrees = modelYaw + frontYaw,
-                        lift = settleLift,
-                        isDark = showroomDark,
-                    )
-                } else {
-                    null
-                }
-                if (showroomReflection.set(showroom.floorMaterial, pose)) renderInvalidator.requestRender()
-            }
             val stageOnFrame: (Long) -> Unit = remember(
                 onFrame,
                 homeCapture,
@@ -1947,6 +1936,28 @@ private fun SingleModelSection(
                         false // Observe without consuming orbit/pinch input.
                     },
                 ) {
+                    // Read here and nowhere above: only the scene's content follows the turntable.
+                    // A bundled asset authored facing -Z turns to face the camera first (#3828);
+                    // a streamed or opened file is shown as authored.
+                    val yaw = modelYaw.value + frontYaw
+                    SideEffect {
+                        val pose = if (reflectionOn && bounds != null && footprint != null) {
+                            ShowroomReflection.Pose(
+                                center = modelCenter,
+                                floorY = stageFloorY - ShowroomMath.FLOOR_DROP_RADII * stageRadius,
+                                radius = stageRadius,
+                                halfWidth = footprint.x,
+                                halfDepth = footprint.z,
+                                height = 2f * bounds.halfExtent.y,
+                                yawDegrees = yaw,
+                                lift = settleLift,
+                                isDark = showroomDark,
+                            )
+                        } else {
+                            null
+                        }
+                        if (showroomReflection.set(showroom.floorMaterial, pose)) renderInvalidator.requestRender()
+                    }
                     // The showroom floor and the contact shadows that ground the subject on it.
                     if (bounds != null && footprint != null) {
                         ShowroomFloor(
@@ -1956,7 +1967,7 @@ private fun SingleModelSection(
                             radius = stageRadius,
                             halfWidth = footprint.x,
                             halfDepth = footprint.z,
-                            yawDegrees = modelYaw + frontYaw,
+                            yawDegrees = yaw,
                             showFloor = showroomStaged,
                             shadowAlpha = fitProgress.value,
                         )
@@ -1981,9 +1992,6 @@ private fun SingleModelSection(
                         // that pairing: the pivot no longer cancelled out, so the whole model swam off
                         // its centre as it spun — at a glance this read as the environment orbiting
                         // rather than a clean model-only spin.
-                        // A bundled asset authored facing -Z turns to face the camera first (#3828);
-                        // a streamed or opened file is shown as authored.
-                        val yaw = modelYaw + frontYaw
                         val (rx, rz) = DemoMath.rotateAroundCentre(modelCenter.x, modelCenter.z, yaw)
                         ModelNode(
                             modelInstance = instance,
@@ -2033,8 +2041,8 @@ private fun SingleModelSection(
                 // Even the watch's seconds hand redraws the entire showroom. Let Filament
                 // scale its internal targets under load, then redraw at native size on pause.
                 val hasClips = animationNames.isNotEmpty()
-                LaunchedEffect(view, hasClips, animationPlaying, spinScene) {
-                    view.dynamicResolutionOptions = homeResolutionOptions(hasClips, animationPlaying, spinScene)
+                LaunchedEffect(view, hasClips, clipPlaying, spinning) {
+                    view.dynamicResolutionOptions = homeResolutionOptions(hasClips, clipPlaying, spinning)
                     renderInvalidator.requestRender()
                 }
             }
@@ -3078,18 +3086,16 @@ internal fun viewerHomeFraming(
     }
 }
 
+private const val LIVE_FPS_CHECK_MILLIS = 250L
 private val HOME_LOCKUP_TOP_RESERVE = 48.dp
 private const val HOME_VIEWER_FILL = 0.76f
 private const val HOME_VIEWER_HORIZONTAL_FILL = 0.84f
-private val HomeSnippetEmeraldLight = Color(0xFF0E9F6E)
-private val HomeSnippetEmeraldDark = Color(0xFF2CE094)
 
 /** Compact editorial headline + tappable one-line Compose snippet floating cleanly above the Phoenix. */
 @Composable
 private fun HomeComposeLockup() {
     val openRecipe = LocalDemoOpenRecipe.current
     val snippetCd = stringResource(R.string.home_hero_compose_snippet_cd)
-    val accentColor = if (LocalStageChrome.current.lightStatusIcons) HomeSnippetEmeraldLight else HomeSnippetEmeraldDark
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -3118,7 +3124,7 @@ private fun HomeComposeLockup() {
             Icon(
                 imageVector = Icons.Outlined.Code,
                 contentDescription = null,
-                tint = accentColor,
+                tint = LocalStageChrome.current.liveAccent,
                 modifier = Modifier.size(16.dp),
             )
             Spacer(Modifier.size(6.dp))

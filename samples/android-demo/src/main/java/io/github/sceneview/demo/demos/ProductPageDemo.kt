@@ -98,6 +98,7 @@ import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.toAabb
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -140,7 +141,7 @@ fun ProductPageDemo(onBack: () -> Unit) {
             }
             ArCoreAvailabilityMemory.keep(verdict)
             value = verdict
-        }
+        }.onFailure { if (it is CancellationException) throw it }
     }
     val arUnsupported = arAvailability == ArCoreApk.Availability.UNSUPPORTED_DEVICE_NOT_CAPABLE
     val locale = LocalLocale.current.platformLocale

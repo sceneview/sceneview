@@ -27,6 +27,8 @@ class HomeModelViewerState {
     var eye: Position? = null
     var pivot: Position? = null
     var spin = true
+    /** The user's own choice: a drag pauses [spin] and leaves this one alone. */
+    var spinWanted = true
     var yaw = 0f
     var animationSelection: Any? = null
     var animationPlaying = true
