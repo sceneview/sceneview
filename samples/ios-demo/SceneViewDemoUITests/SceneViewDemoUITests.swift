@@ -714,14 +714,18 @@ final class SceneViewDemoUITests: XCTestCase {
     }
 
     /// Waits until `element` matches `format`, instead of a fixed sleep.
+    ///
+    /// One query of the app can outlast the whole timeout on a busy runner (9 s and 20 s seen):
+    /// the waiter then gives up without having read a single answer. So the last word goes to the
+    /// screen as it is after the wait, as `waitForExistence` does.
     private func wait(for element: XCUIElement, _ format: String, _ args: CVarArg..., timeout: TimeInterval = 5) -> Bool {
-        let met = XCTNSPredicateExpectation(predicate: NSPredicate(format: format, argumentArray: args), object: element)
-        return XCTWaiter().wait(for: [met], timeout: timeout) == .completed
+        let predicate = NSPredicate(format: format, argumentArray: args)
+        let met = XCTNSPredicateExpectation(predicate: predicate, object: element)
+        return XCTWaiter().wait(for: [met], timeout: timeout) == .completed || predicate.evaluate(with: element)
     }
 
     private func waitForDisappearance(of element: XCUIElement, timeout: TimeInterval) -> Bool {
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
-        return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
+        wait(for: element, "exists == false", timeout: timeout)
     }
 
     private func capture(_ app: XCUIApplication, _ name: String, screenshot: XCUIScreenshot? = nil) {
@@ -833,7 +837,6 @@ final class SceneViewDemoUITests: XCTestCase {
     }
 
     private func waitUntilHittable(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
-        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: element)
-        return XCTWaiter().wait(for: [hittable], timeout: timeout) == .completed
+        wait(for: element, "hittable == true", timeout: timeout)
     }
 }
