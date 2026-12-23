@@ -554,7 +554,8 @@ private class Meshed(
  * finish's peak — the cleaning and the photos — never sits on top of its up to
  * [RerunTsdf.MAX_BYTES]. A live TSDF past half its cap is also let go from its slot: a retry
  * without one meshes the scan's surfels instead. A smaller one stays for a retry with another
- * method; the owning demo releases it on Save, Discard and exit.
+ * method; the owning demo releases it on Save, Discard and exit. A fill that draws nothing — a
+ * scan of a few scattered surfels — is fused instead.
  *
  * The surface is meshed within what the heap's finish takes ([CleanModel.maxRawTriangles]): on a
  * Pixel 4a's 192 MB, a scan past it meshes with cells twice as coarse, and finishes.
@@ -589,10 +590,13 @@ private fun mesh(
         val minWeight = if (reconstructed != null || source is RerunModelSource.Surfels) RerunMarchingCubes.DEFAULT_MIN_WEIGHT else FRAMES_MIN_WEIGHT
         val base = if (source is RerunModelSource.Live && reconstructed == null) 0f else FUSE_SHARE
         val maxTriangles = CleanModel.maxRawTriangles(Runtime.getRuntime().maxMemory())
-        val extraction = RerunMarchingCubes.extractWhole(tsdf, minWeight, maxTriangles) { progress(base + (MESH_SHARE - base) * it) }
+        val minPiece = RerunMarchingCubes.minComponentTriangles(tsdf.voxelM)
+        val extraction = RerunMarchingCubes.extractWhole(tsdf, minWeight, maxTriangles, minPiece) { progress(base + (MESH_SHARE - base) * it) }
+        if (reconstructed != null && extraction.mesh.triangleCount == 0) return mesh(source, progress)
         // Only a big live volume is let go here, so a retry with another method still meshes a small
         // one; the owning demo releases the rest on Save, Discard and exit (RerunLiveModels.Owner).
-        val release = source is RerunModelSource.Live && reconstructed == null && tsdf.bytes >= tsdf.maxBytes / 2
+        val held = if (reconstructed == null) tsdf else (source as? RerunModelSource.Live)?.tsdf
+        val release = source is RerunModelSource.Live && held != null && held.bytes >= held.maxBytes / 2
         if (release) (source as RerunModelSource.Live).release()
         return Meshed(
             surface = RawSurface(extraction.mesh),
@@ -880,10 +884,7 @@ internal fun RerunModelScreen(
                 runCatching {
                     buildScanModel(from, raw, retry?.glb,
                         reconstruction = reconstruction,
-                        // Depth is sparse: a 5 cm grid bridges small gaps and costs less than the
-                        // fine solve, which shows less of every real scan. Small objects keep
-                        // the fused detail.
-                        reconstructionVoxelM = 0.05f,
+                        reconstructionVoxelM = FILL_VOXEL_M,
                         progress = report)
                 }
                     .onFailure { if (it is CancellationException) throw it }
@@ -1627,10 +1628,10 @@ internal enum class ModelStatus(@StringRes val text: Int) {
     Finished(R.string.scan_result_finished),
     ;
 
-    /** The line said for [scope]: an object and an outdoor area have no walls to speak of. */
+    /** The line said for [scope]: only a room has walls and a floor to speak of. */
     @StringRes
     fun text(scope: ScanScope): Int =
-        if (this == Finishing && (scope == ScanScope.Object || scope == ScanScope.Area)) R.string.scan_result_finishing_surface else text
+        if (this == Finishing && !scope.hasFloorPlan) R.string.scan_result_finishing_surface else text
 
     companion object {
         /**

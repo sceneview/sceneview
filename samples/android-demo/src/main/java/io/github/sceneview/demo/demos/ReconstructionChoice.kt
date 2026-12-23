@@ -59,11 +59,10 @@ internal fun objectReconstruction(source: RerunModelSource, aims: List<ScanSubje
  * filled ([ReconstructionMethod.Poisson]); an object only when it is big enough
  * ([objectReconstruction]).
  *
- * A space and an area kept the fused surface until pipeline 10, and came out in shreds: depth
- * misses most of a plain cupboard door, a tiled floor or a terrace, and the fused surface has a
- * hole wherever it did. On the real scans the fill shows more of what the photos show for every
- * one of them: 53 % to 76 % of a kitchen, 39 % to 80 % of a second room filmed as a space, 21 % to
- * 36 % of a cupboard, 77 % to 84 % of a terrace, whose dropped pieces go from 3083 to 49 (#5059).
+ * A space and an area kept the fused surface until pipeline 10, and came out in shreds (#5059):
+ * depth misses most of a plain cupboard door, a tiled floor or a terrace, and the fused surface
+ * has a hole wherever it did. The fill cannot draw a board thinner than its grid that depth
+ * measured on both faces; no real scan of a shelf or a cupboard held one.
  */
 internal fun finishReconstruction(
     scope: ScanScope,
@@ -79,10 +78,11 @@ internal fun finishReconstruction(
  * Whether a kept model finish pipeline [pipeline] built ([RerunScanModel.stalePipeline]) is built
  * again from its reopened scan, [source]: only where this pipeline finishes it differently — an
  * object filled since pipeline 9 ([objectReconstruction]), a space or an outdoor area filled since
- * pipeline 10 ([finishReconstruction]). Anywhere else a rebuild could only lose: a model meshed at
- * capture from the raw depth (1.25 cm for an object) would be meshed again from the surfels the
- * recording keeps, coarser for good, and a room would come out the same. A pipeline that changes
- * another finish says so here.
+ * pipeline 10 ([finishReconstruction]), unless it is so big that the fill's budget doubles its
+ * grid ([FILL_VOXEL_M]) and with it loses the detail kept. Anywhere else a rebuild could only
+ * lose: a model meshed at capture from the raw depth (1.25 cm for an object) would be meshed again
+ * from the surfels the recording keeps, coarser for good, and a room would come out the same. A
+ * pipeline that changes another finish says so here.
  */
 internal fun rebuildsStale(
     scope: ScanScope,
@@ -92,9 +92,16 @@ internal fun rebuildsStale(
     voxelM: Float?,
 ): Boolean = when (scope) {
     ScanScope.Object -> pipeline < OBJECTS_FILLED_SINCE && objectReconstruction(source, aims, voxelM) == ReconstructionMethod.Poisson
-    ScanScope.Space, ScanScope.Area -> pipeline < SPACES_FILLED_SINCE
+    ScanScope.Space, ScanScope.Area -> pipeline < SPACES_FILLED_SINCE &&
+        reconstructionCloud(source)?.let { ScreenedPoisson.spacing(it, FILL_VOXEL_M) } == FILL_VOXEL_M
     ScanScope.Room, ScanScope.Home -> false
 }
+
+/**
+ * The grid a scan is filled on, 5 cm: depth is sparse, and this bridges its small gaps for less than
+ * the fused voxel would, which shows less of every real scan.
+ */
+internal const val FILL_VOXEL_M = 0.05f
 
 /** The first finish pipeline that fills a big object, and the first that fills a space or an area. */
 private const val OBJECTS_FILLED_SINCE = 9
