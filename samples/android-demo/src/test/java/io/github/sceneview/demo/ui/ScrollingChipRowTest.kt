@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,8 +50,11 @@ class ScrollingChipRowTest {
             val layouts = mutableListOf<TextLayoutResult>()
             rule.onNodeWithText(label, useUnmergedTree = true)
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-            assertEquals(1, layouts.single().lineCount)
-            assertFalse("$label is cut", layouts.single().hasVisualOverflow)
+            // Not `hasVisualOverflow`: the semantics paragraph is as wide as its slot, endless in a scroll.
+            val layout = layouts.single()
+            assertEquals(1, layout.lineCount)
+            assertFalse("$label is cut", layout.isLineEllipsized(0) || layout.didOverflowHeight)
+            assertTrue("$label is cut", layout.getLineRight(0) <= layout.size.width)
             chip.getUnclippedBoundsInRoot().top
         }
         assertEquals(1, tops.distinct().size)
