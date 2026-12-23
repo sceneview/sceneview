@@ -37,7 +37,7 @@ class EquirectImageTest {
     }
 
     @Test
-    fun polarAndBroadWhiteRegionsDoNotInventSun() {
+    fun polarAndBroadWhiteRegionsDoNotInventSunNorPromoteALesserLamp() {
         val bitmap = Bitmap.createBitmap(256, 128, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(Color.GRAY)
         for (y in 0..4) for (x in 0 until 256) bitmap.setPixel(x, y, Color.WHITE)
@@ -45,9 +45,27 @@ class EquirectImageTest {
         for (y in 30..60) for (x in 30..100) bitmap.setPixel(x, y, Color.WHITE)
         assertNull(prepareEquirectImage(bitmap) {}.light)
         for (y in 28..32) for (x in 190..194) bitmap.setPixel(x, y, Color.WHITE)
+        assertNull(prepareEquirectImage(bitmap) {}.light)
+    }
+
+    @Test
+    fun aSmallSunBeatsAWidePaleCloudAndAWhiteTripodPatch() {
+        val bitmap = Bitmap.createBitmap(1024, 512, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.GRAY)
+        for (y in 150..200) for (x in 200..260) bitmap.setPixel(x, y, Color.rgb(240, 240, 240))
+        for (y in 490..511) for (x in 0 until 1024) bitmap.setPixel(x, y, Color.WHITE)
+        for (y in 124..133) for (x in 763..772) bitmap.setPixel(x, y, Color.WHITE)
         val light = checkNotNull(prepareEquirectImage(bitmap) {}.light)
-        assertTrue(light.direction.x < -0.5f)
-        assertTrue(light.direction.y < -0.3f)
+        assertTrue("the sun is at +X, 45 degrees up", light.direction.x < -0.6f && light.direction.y < -0.6f)
+    }
+
+    @Test
+    fun aSourceBelowTheHorizonGivesNoDirection() {
+        val bitmap = Bitmap.createBitmap(1024, 512, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.rgb(30, 30, 30))
+        for (y in 290..310) for (x in 100..160) bitmap.setPixel(x, y, Color.WHITE)
+        for (y in 200..206) for (x in 600..606) bitmap.setPixel(x, y, Color.WHITE)
+        assertNull(prepareEquirectImage(bitmap) {}.light)
     }
 
     @Test

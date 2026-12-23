@@ -21,6 +21,15 @@ import kotlin.math.sqrt
 
 internal const val PANORAMA_IBL_INTENSITY = 13_500f
 private const val MAX_PANORAMA_LIGHT = 20_000f
+
+/**
+ * How many times its white a burnt pixel counts when the sources of a photo are compared: a sun
+ * burns a few pixels and is worth far more than a wide pale cloud.
+ */
+private const val BURNT_WEIGHT = 50.0
+
+/** Burnt area, in steradians (1.3 degrees across), from which a source counts as a real one. */
+private const val SOLID_SOURCE = 4e-4
 internal val PANORAMA_SKY_SCALE = 1.2f * DefaultCameraNode.DEFAULT_APERTURE *
     DefaultCameraNode.DEFAULT_APERTURE * 100f /
     (DefaultCameraNode.DEFAULT_SHUTTER_SPEED * DefaultCameraNode.DEFAULT_ISO * PANORAMA_IBL_INTENSITY)
@@ -60,7 +69,7 @@ internal fun prepareEquirectImage(
         // Oversample the cube centre slightly so a 2048-wide photo retains its detail.
         val skySize = Integer.highestOneBit((width / 2).coerceIn(1, 1024))
         return EquirectImage(
-            buildCube(pixels, width, height, min(128, skySize), false, checkCancelled),
+            buildCube(pixels, width, height, min(256, skySize), false, checkCancelled),
             buildCube(pixels, width, height, skySize, true, checkCancelled),
             light
         )
@@ -156,8 +165,7 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
     val threshold = maxOf(0.15, mean + 0.12 * (1 - mean), levels.max() * 0.75).toFloat()
     val seen = BooleanArray(colors.size)
     val queue = IntArray(colors.size)
-    var bestPeak = 0f
-    var bestEnergy = 0.0
+    var bestScore = 0.0
     var light: PanoramaLight? = null
     val unit = 2 * PI * PI / (w * h)
     for (start in colors.indices) {
@@ -176,8 +184,7 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
         var green = 0.0
         var blue = 0.0
         var polar = false
-        var blobPeak = 0f
-        var clipped = false
+        var burnt = 0.0
         while (index < count) {
             if (index % 1024 == 0) checkCancelled()
             val i = queue[index++]
@@ -186,8 +193,8 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
             val latitude = PI * (0.5 - (y + 0.5) / h)
             val longitude = 2 * PI * ((x + 0.5) / w - 0.5)
             val weight = cos(latitude) * unit
-            blobPeak = max(blobPeak, levels[i])
-            clipped = clipped || maxOf(colors[i] shr 16 and 255, colors[i] shr 8 and 255, colors[i] and 255) >= 250
+            // Red and green at their top, whatever the blue: a low sun is burnt and still yellow.
+            if (min(colors[i] shr 16 and 255, colors[i] shr 8 and 255) >= 250 || levels[i] >= 0.95f) burnt += weight
             val excess = (levels[i] - mean).coerceAtLeast(0.0) * weight
             polar = polar || y < h * 0.04 || y >= h * 0.96
             area += weight
@@ -212,17 +219,24 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
             visit(x, y + 1)
         }
         val length = sqrt(dx * dx + dy * dy + dz * dz)
-        if (polar || area > 0.25 || dy <= 0 || length < energy * 0.97 || energy <= 0) continue
-        if (blobPeak < bestPeak || (blobPeak == bestPeak && energy <= bestEnergy)) continue
-        bestPeak = blobPeak
-        bestEnergy = energy
+        // Straight down is the tripod, or the patch that hides it.
+        if (energy <= 0 || dy < -0.985 * length) continue
+        val score = energy + BURNT_WEIGHT * burnt
+        if (score <= bestScore) continue
+        bestScore = score
+        // Only the strongest source gives the direction. When it is no sun or lamp (too wide,
+        // overhead, below the horizon, in pieces), a lesser one would cast shadows the photo
+        // contradicts: no direction at all, and the soft overhead light takes over.
+        light = null
+        if (polar || area > 0.25 || dy <= 0 || length < energy * 0.97) continue
         val elevation = max(asin(dy / length), PI / 12)
         val azimuth = atan2(dx, -dz)
         val color = maxOf(red, green, blue)
         // A clipped source was brighter than the photo can say: a sun covers so few pixels that
         // they alone would give a few hundred lux. Assume it lights the scene about as much as
-        // its surroundings do (pi * mean), less for a broad source, already in the ambient light.
-        val hidden = if (clipped) PI * mean * (1 - area / 0.25) else 0.0
+        // its surroundings do (pi * mean), less for a broad source, already in the ambient light,
+        // and less for a speck.
+        val hidden = PI * mean * (1 - area / 0.25) * min(1.0, burnt / SOLID_SOURCE)
         light = PanoramaLight(
             Direction((-sin(azimuth) * cos(elevation)).toFloat(), -sin(elevation).toFloat(),
                 (cos(azimuth) * cos(elevation)).toFloat()),
@@ -233,6 +247,9 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
     return light
 }
 
+/** What the tone mapper makes of a scene white of 1, just below the bloom threshold. */
+private const val SKY_WHITE = 0.869f
+
 /**
  * CPU counterpart of materials/include/view_tone_map_inverse.fs for the default 3D view.
  * The inverse is bounded at white, and out-of-gamut highlights use the Rec.709 fallback.
@@ -241,9 +258,11 @@ private fun inverseSkyColor(
     r: Float, g: Float, b: Float,
     inverse: FloatArray, fallback: FloatArray, out: FloatArray
 ) {
-    val wr = 0.627404f * r + 0.329282f * g + 0.0433136f * b
-    val wg = 0.069097f * r + 0.919540f * g + 0.0113612f * b
-    val wb = 0.0163916f * r + 0.0880132f * g + 0.895595f * b
+    // Above SKY_WHITE the inverse only adds saturation, which the bloom cap would then darken: a
+    // blue sky whose blue is burnt would come out dull.
+    val wr = (0.627404f * r + 0.329282f * g + 0.0433136f * b).coerceAtMost(SKY_WHITE)
+    val wg = (0.069097f * r + 0.919540f * g + 0.0113612f * b).coerceAtMost(SKY_WHITE)
+    val wb = (0.0163916f * r + 0.0880132f * g + 0.895595f * b).coerceAtMost(SKY_WHITE)
     inverseNeutral(wr, wg, wb, inverse)
     val cr = 1.660491f * inverse[0] - 0.5876411f * inverse[1] - 0.0728499f * inverse[2]
     val cg = -0.1245505f * inverse[0] + 1.1328999f * inverse[1] - 0.0083494f * inverse[2]
