@@ -212,9 +212,7 @@ final class SceneViewDemoUITests: XCTestCase {
         app.launch()
         let pause = app.buttons["Pause"]
         XCTAssertTrue(pause.waitForExistence(timeout: 30))
-        let ready = NSPredicate(format: "enabled == true")
-        let loaded = XCTNSPredicateExpectation(predicate: ready, object: pause)
-        XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 30), .completed)
+        XCTAssertTrue(wait(for: pause, "enabled == true", timeout: 30), "Pause never became active")
         Thread.sleep(forTimeInterval: 2)
 
         func stagePixels() throws -> [UInt8] { try self.stagePixels(of: app) }
@@ -241,9 +239,14 @@ final class SceneViewDemoUITests: XCTestCase {
 
         for clip in ["Walk", "Run"] {
             let button = app.buttons[clip]
-            button.tap()
-            XCTAssertTrue(wait(for: button, "selected == true"),
-                          "\(clip) did not become selected")
+            // A starved simulator can drop a tap (December 23: Walk never lit up, Run did).
+            // Picking a clip twice is harmless, and a button that does not work still fails.
+            var picked = false
+            for _ in 0..<3 where !picked {
+                button.tap()
+                picked = wait(for: button, "selected == true")
+            }
+            XCTAssertTrue(picked, "\(clip) did not become selected")
             Thread.sleep(forTimeInterval: 0.5)
             try assertMoves("\(clip) must visibly animate")
         }
@@ -714,14 +717,18 @@ final class SceneViewDemoUITests: XCTestCase {
     }
 
     /// Waits until `element` matches `format`, instead of a fixed sleep.
+    ///
+    /// One query of the app can outlast the whole timeout on a busy runner (9 s and 20 s seen):
+    /// the waiter then gives up without having read a single answer. So the last word goes to the
+    /// screen as it is after the wait, as `waitForExistence` does.
     private func wait(for element: XCUIElement, _ format: String, _ args: CVarArg..., timeout: TimeInterval = 5) -> Bool {
-        let met = XCTNSPredicateExpectation(predicate: NSPredicate(format: format, argumentArray: args), object: element)
-        return XCTWaiter().wait(for: [met], timeout: timeout) == .completed
+        let predicate = NSPredicate(format: format, argumentArray: args)
+        let met = XCTNSPredicateExpectation(predicate: predicate, object: element)
+        return XCTWaiter().wait(for: [met], timeout: timeout) == .completed || predicate.evaluate(with: element)
     }
 
     private func waitForDisappearance(of element: XCUIElement, timeout: TimeInterval) -> Bool {
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
-        return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
+        wait(for: element, "exists == false", timeout: timeout)
     }
 
     private func capture(_ app: XCUIApplication, _ name: String, screenshot: XCUIScreenshot? = nil) {
@@ -817,7 +824,7 @@ final class SceneViewDemoUITests: XCTestCase {
         app.launch()
         let settings = app.descendants(matching: .any)["demo-settings-fab"]
         XCTAssertTrue(settings.waitForExistence(timeout: 30), "Demo settings never appeared")
-        XCTAssertTrue(waitUntilHittable(settings, timeout: 10), "Demo settings never became tappable")
+        XCTAssertTrue(waitUntilHittable(settings, timeout: 30), "Demo settings never became tappable")
         settings.tap()
 
         let label = app.descendants(matching: .any)["ar-scale-label"]
@@ -832,8 +839,19 @@ final class SceneViewDemoUITests: XCTestCase {
         capture(app, "placement-controls")
     }
 
+    /// Waits until `element` can take a tap.
+    ///
+    /// On a busy simulator the app can be drawn before accessibility places its window: every
+    /// frame is then `CGRect.null`, and asking `isHittable` fails the test on the spot instead of
+    /// answering false. So the frame is read first. As in `wait`, the screen gets a last look
+    /// after the timeout.
     private func waitUntilHittable(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
-        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: element)
-        return XCTWaiter().wait(for: [hittable], timeout: timeout) == .completed
+        func isHittable() -> Bool { element.exists && !element.frame.isEmpty && element.isHittable }
+        let deadline = Date(timeIntervalSinceNow: timeout)
+        while Date() < deadline {
+            if isHittable() { return true }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return isHittable()
     }
 }
