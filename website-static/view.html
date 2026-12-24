@@ -22,12 +22,12 @@
   <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH).
        Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
   <script src="/assets/analytics.js"></script>
-  <title>Open a 3D model from a link — SceneView</title>
-  <meta name="description" content="Open a .glb, .gltf or .3mf model from any https link, in 3D in the browser, then in AR on Android with the free 3D AR Viewer app. Free, no upload, no account.">
+  <title>3D Model Viewer, Print Checker &amp; Converter — SceneView</title>
+  <meta name="description" content="Open STL, 3MF, OBJ, PLY, glTF, GLB, or ZIP 3D files locally in your browser with zero upload. Check dimensions, volume, watertightness and 3D printer bed fit, or convert between GLB and STL.">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://sceneview.dev/view">
-  <meta property="og:title" content="SceneView 3D Viewer — open a 3D model from a link">
-  <meta property="og:description" content="Paste the link of a .glb, .gltf or .3mf file and see it in 3D, then in AR on an Android phone with 3D AR Viewer.">
+  <meta property="og:title" content="SceneView 3D Viewer — Inspect &amp; Convert STL, 3MF, OBJ &amp; GLB">
+  <meta property="og:description" content="Drop a local 3D file or paste an https link. Measure dimensions, check print readiness, convert GLB ↔ STL, and open in 3D AR Viewer on your phone. Zero upload.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://sceneview.dev/view">
   <meta property="og:image" content="https://sceneview.dev/og-image.png">
@@ -36,18 +36,35 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta property="og:site_name" content="SceneView">
   <meta property="og:locale" content="en_US">
+  <link rel="llms" href="/llms.txt" type="text/plain" title="SceneView API Index">
+  <link rel="llms-full" href="/llms-full.txt" type="text/plain" title="SceneView Full API Reference">
 
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "SceneView 3D Model Viewer, Print Checker and Converter",
+    "url": "https://sceneview.dev/view",
+    "applicationCategory": "DesignApplication",
+    "operatingSystem": "Web, Android, iOS",
+    "isAccessibleForFree": true,
+    "description": "Open, inspect, measure, check 3D printer build-plate fit, and convert STL, 3MF, OBJ, PLY, glTF, GLB, and ZIP files 100% locally in your browser with zero file upload.",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
 
 <script src="/assets/theme.js"></script><script src="/assets/v2.js?v=5.7" defer></script><script src="/assets/scene-gate.js?v=5.7"></script><link rel="stylesheet" href="/assets/v2.css?v=5.13">
 
 <script src="/assets/site-data.js?v=5.7" defer></script>
+<script src="/assets/model-tools.js" defer></script>
+<script src="/assets/view-tools.js" defer></script>
 <meta name="twitter:image" content="https://sceneview.dev/og-image.png">
 </head>
-<body data-sheet-view>
+<body data-sheet-view data-tool-mode="view">
 
   <header class="masthead">
 <div class="nav-shell">
@@ -65,29 +82,56 @@
   <main class="vp-page">
     <div class="vp-container">
 
-      <!-- ── Empty state: no ?url= ─────────────────────────────────── -->
+      <!-- ── Empty state: local file drop or ?url= ─────────────────── -->
       <section id="vp-empty" class="vp-empty" aria-labelledby="vp-empty-title" hidden>
         <div class="page-intro">
           <p class="crumbs"><a href="/demos/">All demos</a></p>
-          <h1 id="vp-empty-title" class="vp-title">Open a 3D model from a link</h1>
-          <p class="vp-lead lead">Paste the https link of a <strong>.glb</strong>, <strong>.gltf</strong> or <strong>.3mf</strong> file. It opens here in 3D. On Android, open it in AR with the free 3D AR Viewer app; iPhone and iPad need a USDZ copy.</p>
+          <div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Zero Upload · 100% Local in Your Browser</span></div>
+          <h1 id="vp-empty-title" class="vp-title">Open, inspect &amp; convert any 3D model</h1>
+          <p class="vp-lead lead">Drop a local <strong>.stl</strong>, <strong>.3mf</strong>, <strong>.obj</strong>, <strong>.ply</strong>, <strong>.glb</strong>, <strong>.gltf</strong>, or <strong>.zip</strong> file — or paste an https link. Check dimensions, volume, watertightness and 3D printer bed fit, convert between GLB and STL, or continue in 1:1 AR on your phone.</p>
 
-          <form id="vp-form" class="vp-form" novalidate>
-            <label for="vp-input" class="vp-sr">Link to a 3D model</label>
-            <input id="vp-input" class="vp-input field" type="url" inputmode="url" name="url"
-                   placeholder="https://example.com/model.glb"
-                   autocomplete="off" autocapitalize="off" spellcheck="false"
-                   aria-describedby="vp-form-error">
-            <button type="submit" class="vp-btn vp-btn--primary button btn btn--primary">Open in 3D</button>
-          </form>
-          <p id="vp-form-error" class="vp-form-error" role="alert" hidden>
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-2h2v2Zm0-4h-2V7h2v6Z"/></svg>
-            <span id="vp-form-error-text"></span>
-          </p>
-          <p class="vp-privacy">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-            <span>Your browser loads the file straight from where it is hosted. Nothing is uploaded to SceneView.</span>
-          </p>
+          <div class="vt-entry-grid">
+            <div class="card vt-panel">
+              <h2>1. Open local 3D file(s)</h2>
+              <p class="note">Drop one model, a <code>.zip</code> archive, or a <code>.gltf</code> + <code>.bin</code> + textures together. Nothing is ever uploaded.</p>
+              <div class="vt-drop" id="vt-drop">
+                <span class="vt-drop-formats">.STL · .3MF · .OBJ (+MTL) · .PLY · .GLB · .GLTF · .ZIP</span>
+                <label class="btn btn--primary" for="vt-file">Choose 3D file(s)</label>
+                <input id="vt-file" class="file-input" type="file" multiple accept=".glb,.gltf,.3mf,.stl,.obj,.ply,.zip,.bin,.mtl,.png,.jpg,.jpeg,.webp">
+              </div>
+              <div class="vt-sample-row">
+                <span class="note">Try instantly:</span>
+                <button type="button" class="vt-sample-pill" data-vt-sample="bracket-stl">Sample STL bracket (40×30×20 mm)</button>
+                <button type="button" class="vt-sample-pill" data-vt-sample="icosahedron-3mf">Sample 3MF print</button>
+                <button type="button" class="vt-sample-pill" data-vt-sample="printer-glb">Desktop 3D Printer (.glb)</button>
+              </div>
+            </div>
+
+            <div class="card vt-panel">
+              <h2>2. Or open from an https link</h2>
+              <p class="note">Load any public model URL directly in your browser. On Android and iPhone, open the same link at 1:1 scale in 3D AR Viewer.</p>
+              <form id="vp-form" class="vp-form" novalidate>
+                <label for="vp-input" class="vp-sr">Link to a 3D model</label>
+                <input id="vp-input" class="vp-input field" type="url" inputmode="url" name="url"
+                       placeholder="https://example.com/model.glb"
+                       autocomplete="off" autocapitalize="off" spellcheck="false"
+                       aria-describedby="vp-form-error">
+                <button type="submit" class="vp-btn vp-btn--primary button btn btn--primary">Open link</button>
+              </form>
+              <p id="vp-form-error" class="vp-form-error" role="alert" hidden>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-2h2v2Zm0-4h-2V7h2v6Z"/></svg>
+                <span id="vp-form-error-text"></span>
+              </p>
+              <p class="vp-privacy">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                <span>Files dropped here stay strictly inside your browser's memory. Remote links fetch straight from their host.</span>
+              </p>
+              <div class="vt-tools-nav">
+                <a class="vt-sample-pill" href="/stl-viewer/">STL &amp; 3MF Print Checker →</a>
+                <a class="vt-sample-pill" href="/convert/">GLB ↔ STL Converter →</a>
+              </div>
+            </div>
+          </div>
         </div>
 
         <h2 class="vp-section-title">Or open a sample model</h2>
@@ -272,57 +316,167 @@
         </div>
       </section>
 
-      <!-- ── Viewer state: ?url= given ─────────────────────────────── -->
+      <!-- ── Viewer state: local file or ?url= given ───────────────── -->
       <section id="vp-viewer" aria-labelledby="vp-name" hidden>
-        <div class="vp-stage" id="vp-stage">
-          <canvas id="vp-canvas" aria-label="3D model — drag to orbit, Ctrl + scroll to zoom"></canvas>
-          <div id="vp-hint" class="vp-hint" hidden>Drag to orbit · Ctrl + scroll to zoom</div>
+        <div class="vt-viewer-head">
+          <div class="vp-meta">
+            <h1 id="vp-name" class="vp-name">3D model</h1>
+            <p id="vp-source" class="vp-source"></p>
+            <div class="vt-pills">
+              <span class="vt-pill" id="vt-format-pill">3D</span>
+              <span class="vt-pill" id="vt-size-pill"></span>
+            </div>
+          </div>
+          <button type="button" class="btn btn--secondary" id="vt-switch-file">Open another file</button>
+        </div>
 
-          <div id="vp-loading" class="vp-overlay" role="status" aria-live="polite">
-            <div class="vp-spinner" aria-hidden="true"></div>
-            <p id="vp-loading-text">Loading the model…</p>
+        <div class="vt-archive-bar" id="vt-archive-bar" hidden>
+          <label for="vt-archive-select">Archive model:</label>
+          <span class="select-control"><select id="vt-archive-select" class="field"></select></span>
+        </div>
+
+        <div class="vt-workspace-layout">
+          <div class="vt-stage-col">
+            <div class="vp-stage" id="vp-stage">
+              <canvas id="vp-canvas" aria-label="3D model — drag to orbit, Ctrl + scroll to zoom"></canvas>
+              <div id="vp-hint" class="vp-hint" hidden>Drag to orbit · Ctrl + scroll to zoom</div>
+
+              <div id="vp-loading" class="vp-overlay" role="status" aria-live="polite">
+                <div class="vp-spinner" aria-hidden="true"></div>
+                <p id="vp-loading-text">Loading the model…</p>
+              </div>
+
+              <div id="vp-error" class="vp-overlay" role="alert" hidden>
+                <svg class="vp-error-icon" viewBox="0 0 24 24" width="40" height="40" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-2h2v2Zm0-4h-2V7h2v6Z"/></svg>
+                <strong id="vp-error-title">This model could not be opened</strong>
+                <p id="vp-error-text"></p>
+                <code id="vp-error-url"></code>
+                <a class="vp-btn vp-btn--on-stage button btn btn--secondary" id="vp-error-back" href="?">Open another model</a>
+              </div>
+            </div>
+
+            <div class="vt-stage-tools" id="vt-stage-tools" hidden>
+              <button type="button" class="vt-sample-pill" id="vt-reset-view">Reset camera</button>
+              <button type="button" class="vt-sample-pill" id="vt-toggle-rotate" aria-pressed="true">Pause rotation</button>
+            </div>
+
+            <div class="vp-actions actions" id="vp-actions" hidden>
+              <button type="button" class="vp-btn vp-btn--primary button btn btn--secondary" id="vp-ar" hidden>
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>
+                View in AR
+              </button>
+              <button type="button" class="vp-btn vp-btn--tonal button btn btn--secondary" id="vp-copy">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+                Copy link
+              </button>
+              <a class="vp-btn vp-btn--tonal button btn btn--secondary" id="vp-armv" hidden>Open in 3D AR Viewer</a>
+            </div>
+            <p id="vp-ar-note" class="vp-ar-note" hidden></p>
+
+            <div id="vp-qr" class="vp-qr card" hidden>
+              <div class="vp-qr__code" id="vp-qr-code" aria-hidden="true"></div>
+              <p><strong>Scan with your phone</strong>This link opens the same model on your phone. On Android, the 3D AR Viewer app places it in your room in AR.</p>
+            </div>
           </div>
 
-          <div id="vp-error" class="vp-overlay" role="alert" hidden>
-            <svg class="vp-error-icon" viewBox="0 0 24 24" width="40" height="40" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-2h2v2Zm0-4h-2V7h2v6Z"/></svg>
-            <strong id="vp-error-title">This model could not be opened</strong>
-            <p id="vp-error-text"></p>
-            <code id="vp-error-url"></code>
-            <a class="vp-btn vp-btn--on-stage button btn btn--secondary" id="vp-error-back" href="?">Open another link</a>
+          <div class="vt-tool-col" id="vt-workbench" hidden>
+            <section class="card vt-box" aria-labelledby="vt-inspect-title">
+              <div class="vt-box-head">
+                <h2 id="vt-inspect-title">Dimensions &amp; print check</h2>
+                <div class="vt-seg" role="group" aria-label="Display units">
+                  <button type="button" data-vt-unit="mm" aria-pressed="true">mm</button>
+                  <button type="button" data-vt-unit="cm" aria-pressed="false">cm</button>
+                  <button type="button" data-vt-unit="m" aria-pressed="false">m</button>
+                  <button type="button" data-vt-unit="in" aria-pressed="false">in</button>
+                </div>
+              </div>
+              <p class="note" id="vt-unit-note"></p>
+              <div class="vt-dims-grid">
+                <div class="vt-kpi"><small>Width (X)</small><strong id="vt-dim-w">—</strong></div>
+                <div class="vt-kpi"><small>Depth</small><strong id="vt-dim-d">—</strong></div>
+                <div class="vt-kpi"><small>Height</small><strong id="vt-dim-h">—</strong></div>
+              </div>
+              <p class="note" id="vt-dims-alt"></p>
+
+              <div class="vt-metrics-grid">
+                <div class="vt-kpi"><small>Triangles</small><strong id="vt-tris">—</strong></div>
+                <div class="vt-kpi"><small>Vertices / info</small><strong id="vt-verts">—</strong></div>
+                <div class="vt-kpi"><small>Closed volume</small><strong id="vt-volume">—</strong></div>
+                <div class="vt-kpi"><small>Surface area</small><strong id="vt-area">—</strong></div>
+              </div>
+
+              <div>
+                <span class="kb16-pill" id="vt-topo-pill">Checking mesh…</span>
+                <p class="note" id="vt-topo-note"></p>
+              </div>
+
+              <div class="vt-plate-row">
+                <label for="vt-plate">Printer build plate</label>
+                <span class="select-control">
+                  <select id="vt-plate" class="field">
+                    <option value="bambu-a1-mini">Bambu Lab A1 Mini (180 × 180 × 180 mm)</option>
+                    <option value="ender-3">Creality Ender 3 / V3 (220 × 220 × 250 mm)</option>
+                    <option value="prusa-mk4">Prusa MK4 / CORE One (250 × 210 × 220 mm)</option>
+                    <option value="bambu-p1s" selected>Bambu Lab A1 / P1S / X1C (256 × 256 × 256 mm)</option>
+                    <option value="large-300">Large format (300 × 300 × 300 mm)</option>
+                  </select>
+                </span>
+                <div><span class="kb16-pill" id="vt-plate-verdict">—</span></div>
+                <p class="note" id="vt-plate-sub"></p>
+                <div><button type="button" class="vt-sample-pill" id="vt-apply-fit" hidden>Scale to fit</button></div>
+              </div>
+            </section>
+
+            <section class="card vt-box" aria-labelledby="vt-convert-title">
+              <div class="vt-box-head">
+                <h2 id="vt-convert-title">Convert &amp; download</h2>
+              </div>
+              <div class="vt-scale-row">
+                <label for="vt-scale-pct" class="note">Export scale (%)</label>
+                <input id="vt-scale-pct" class="vt-scale-num" type="number" min="1" max="10000" step="0.1" value="100">
+                <button type="button" class="vt-sample-pill" data-vt-scale="50">50%</button>
+                <button type="button" class="vt-sample-pill" data-vt-scale="100">100%</button>
+                <button type="button" class="vt-sample-pill" data-vt-scale="114.29">28→32 mm</button>
+                <button type="button" class="vt-sample-pill" data-vt-scale="234.38">32→75 mm</button>
+              </div>
+              <label class="vt-check-label" id="vt-glb-center-wrap">
+                <input type="checkbox" id="vt-glb-center" checked>
+                <span>Center on floor origin &amp; convert to meters for AR/web GLB</span>
+              </label>
+              <div class="vt-export-actions">
+                <button type="button" class="btn btn--primary" id="vt-export-glb">Download .glb</button>
+                <button type="button" class="btn btn--secondary" id="vt-export-stl">Download .stl</button>
+              </div>
+              <p class="note" id="vt-export-note"></p>
+            </section>
+
+            <section class="card vt-box vt-armv-bridge" id="vt-armv-bridge" aria-labelledby="vt-armv-title">
+              <p class="vt-armv-kicker">Continue on your phone · 3D AR Viewer</p>
+              <h2 id="vt-armv-title">Measure holes &amp; walls, or place 1:1 in AR</h2>
+              <p class="note" id="vt-armv-lead"></p>
+              <div class="vt-armv-actions">
+                <a class="btn vt-armv-primary" id="vt-armv-open-url" data-vt-armv-track="open_url" href="#" hidden>Open in 3D AR Viewer</a>
+                <a class="btn btn--primary" id="vt-armv-play" data-vt-armv-track="play_store" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&amp;referrer=utm_source%3Dsceneview%26utm_medium%3Dweb_tools%26utm_campaign%3Dchristmas_tools" target="_blank" rel="noopener">Google Play</a>
+                <a class="btn btn--secondary" id="vt-armv-ios" data-vt-armv-track="app_store" href="https://apps.apple.com/app/id6790808866" target="_blank" rel="noopener">App Store</a>
+                <button type="button" class="vt-sample-pill" id="vt-armv-qr-toggle">QR for phone</button>
+              </div>
+              <div class="vt-armv-qr" id="vt-armv-qr-wrap" hidden>
+                <div class="vp-qr__code" id="vt-armv-qr-code" aria-hidden="true"></div>
+                <p class="note" id="vt-armv-qr-caption"></p>
+              </div>
+            </section>
           </div>
-        </div>
-
-        <div class="vp-meta">
-          <h1 id="vp-name" class="vp-name">3D model</h1>
-          <p id="vp-source" class="vp-source"></p>
-        </div>
-
-        <div class="vp-actions actions" id="vp-actions" hidden>
-          <button type="button" class="vp-btn vp-btn--primary button btn btn--secondary" id="vp-ar" hidden>
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>
-            View in AR
-          </button>
-          <button type="button" class="vp-btn vp-btn--tonal button btn btn--secondary" id="vp-copy">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
-            Copy link
-          </button>
-          <a class="vp-btn vp-btn--tonal button btn btn--secondary" id="vp-armv" hidden>Open in 3D AR Viewer</a>
-        </div>
-        <p id="vp-ar-note" class="vp-ar-note" hidden></p>
-
-        <div id="vp-qr" class="vp-qr card" hidden>
-          <div class="vp-qr__code" id="vp-qr-code" aria-hidden="true"></div>
-          <p><strong>Scan with your phone</strong>This link opens the same model on your phone. On Android, the 3D AR Viewer app places it in your room in AR.</p>
         </div>
 
         <div class="vp-footnote">
-          <span>Fetched directly from <span id="vp-host">its host</span> by your browser. Nothing is uploaded to SceneView.</span>
+          <span>Processed locally in your browser from <span id="vp-host">its host</span>. Nothing is uploaded to SceneView.</span>
           <a href="?">Open another model</a>
         </div>
       </section>
     </div>
   </main>
 
+  <div id="vt-drop-overlay" class="vt-drop-overlay" hidden>Drop .stl, .3mf, .obj, .ply, .glb, .gltf, or .zip files to open locally</div>
   <div id="vp-toast" class="vp-toast" role="status" aria-live="polite"></div>
 
   <footer class="site-footer">
@@ -357,8 +511,8 @@
     var ARMV_PACKAGE = 'com.gorisse.thomas.arcamera';
     var ARMV_LINK_HOST = 'ar.sceneview.dev';
     var MAX_URL_LENGTH = 2048;
-    var SUPPORTED = { glb: true, gltf: true, '3mf': true };
-    var KNOWN_UNSUPPORTED = { usdz: 1, usd: 1, obj: 1, stl: 1, fbx: 1, ply: 1, dae: 1, '3ds': 1, blend: 1, step: 1, stp: 1 };
+    var SUPPORTED = { glb: true, gltf: true, '3mf': true, stl: true, obj: true, ply: true, zip: true };
+    var KNOWN_UNSUPPORTED = { usdz: 1, usd: 1, fbx: 1, dae: 1, '3ds': 1, blend: 1, step: 1, stp: 1 };
 
     var params = new URLSearchParams(location.search);
     var rawUrl = (params.get('url') || params.get('model') || '').trim();
@@ -630,6 +784,7 @@
         if (!kmp.isThreeMf(buffer)) throw fail('parse');
         var glb;
         try { glb = kmp.threeMfToGlb(buffer); } catch (e) { throw fail('parse'); }
+        lastUrlViewableBuffer = glb instanceof ArrayBuffer ? glb : glb.buffer.slice(glb.byteOffset || 0, (glb.byteOffset || 0) + glb.byteLength);
         return blobUrl(glb, 'model/gltf-binary');
       });
     }
@@ -786,6 +941,10 @@
       return;
     }
 
+    var lastUrlRawBuffer = null;
+    var lastUrlViewableBuffer = null;
+    var lastUrlFormat = '';
+
     // The engine starts while the file downloads — the two are independent.
     var engineReady = loadViewerScripts()
       .then(function () {
@@ -802,6 +961,7 @@
       .catch(function () { throw fail('engine'); });
     // Silence an unhandled rejection until the download settles and we await it.
     engineReady.catch(function () {});
+    if (typeof window !== 'undefined') window.__SVActiveViewerPromise = engineReady;
 
     var format = SUPPORTED[ext] ? ext : '';
     SVSceneGate.wait('vp-canvas').then(function () {
@@ -813,13 +973,28 @@
       });
     })
       .then(function (buffer) {
+        lastUrlRawBuffer = buffer;
         var detected = sniff(buffer);
         if (!format || (format === 'glb' && detected && detected !== 'glb')) format = detected;
+        if (!format && typeof window !== 'undefined' && window.SVModelTools) {
+          format = window.SVModelTools.sniffFormat(buffer, modelUrl.pathname);
+        }
         if (!format) throw fail('format');
+        lastUrlFormat = format;
         $('vp-loading-text').textContent = 'Preparing the 3D view…';
-        if (format === 'glb') return blobUrl(buffer, 'model/gltf-binary');
+        if (format === 'glb') {
+          lastUrlViewableBuffer = buffer;
+          return blobUrl(buffer, 'model/gltf-binary');
+        }
         if (format === 'gltf') return gltfToBlobUrl(buffer, modelUrl.href);
-        return threeMfToBlobUrl(buffer);
+        if (format === '3mf') return threeMfToBlobUrl(buffer);
+        if (typeof window !== 'undefined' && window.SVModelTools) {
+          return window.SVModelTools.inspectAndPrepare({ name: fileName, buffer: buffer }).then(function (res) {
+            lastUrlViewableBuffer = res.previewGlbBytes.buffer;
+            return blobUrl(res.previewGlbBytes, 'model/gltf-binary');
+          });
+        }
+        throw fail('format');
       })
       .then(function (viewable) {
         return engineReady.then(function (viewer) {
@@ -846,6 +1021,19 @@
         $('vp-canvas').classList.add('is-drawn');
         hideLoading();
         onLoaded(viewer);
+        var notifyTools = function () {
+          if (typeof window !== 'undefined' && window.SVViewTools && lastUrlRawBuffer) {
+            window.SVViewTools.renderMetricsForUrlBuffer({
+              buffer: lastUrlRawBuffer,
+              viewableBuffer: lastUrlViewableBuffer,
+              url: modelUrl.href,
+              fileName: fileName,
+              format: lastUrlFormat
+            });
+          }
+        };
+        if (typeof window !== 'undefined' && window.SVViewTools) notifyTools();
+        else if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('DOMContentLoaded', notifyTools, { once: true });
       })
       .catch(function (err) {
         console.warn('view: could not open the model', err);
