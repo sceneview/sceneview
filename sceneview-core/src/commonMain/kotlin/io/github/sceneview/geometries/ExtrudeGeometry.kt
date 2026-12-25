@@ -98,10 +98,10 @@ private fun computeFrenetFrames(path: List<Float3>, closed: Boolean): List<Frene
     var normal = normalize(cross(t0, initial))
     return tangents.mapIndexed { i, tangent ->
         if (i > 0) {
-            val axis = normalize(cross(tangents[i - 1], tangent))
-            if (!(length(axis) < 1e-6f)) {
+            val turn = cross(tangents[i - 1], tangent)
+            if (length(turn) > 1e-6f) {
                 val theta = acos(dot(tangents[i - 1], tangent).coerceIn(-1f, 1f))
-                normal = rotateVector(normal, axis, theta)
+                normal = rotateVector(normal, normalize(turn), theta)
             }
         }
         FrenetFrame(normal, cross(tangent, normal))
