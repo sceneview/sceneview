@@ -3,7 +3,8 @@
 
 Each row of PINS says which version some files must show and where: a pattern whose one group is
 the text to compare. --fix replaces that group and nothing else. So a pin cannot be checked
-without being fixable, and a bump cannot change any other digit of a file.
+without being fixable, and a bump cannot change any other digit of a file. A file where the
+pattern finds nothing is an error: its version would go stale unseen.
 
 Left out on purpose:
 - mcp/package.json: the MCP server has its own release track.
@@ -52,23 +53,20 @@ PINS = [  # what it is, the text it must show, where the text is, in which files
         sceneview-core/gradle.properties sceneview-compose/gradle.properties"""),
     ("consumer floor", RELEASE, r"^sv=(.*)", "tools/consumer-floor/gradle.properties"),
     ("Maven coordinate", RELEASE, rf"io\.github\.sceneview:[\w.-]+:{V}", """
-        README.md CLAUDE.md llms.txt docs/docs/llms-full.txt docs/prompts/cinematic-hero.md
+        README.md llms.txt docs/docs/llms-full.txt docs/prompts/cinematic-hero.md
         sceneview/Module.md arsceneview/Module.md gpt/system-prompt.md pro/gpt-store/gpt-instructions.md
         .cursorrules .windsurfrules .github/copilot-instructions.md context7.json
         agents/OPENAI-PLUGIN.md agents/AGENTS-snippet.md agents/cursor/sceneview.mdc
         agents/sceneview/SKILL.md agents/sceneview/references/cheatsheet.md
         agents/sceneview/references/migration.md
-        website-static/index.html website-static/web.html website-static/geometry-demo.html"""),
+        website-static/*.html"""),
     # A 2.x or 3.x coordinate in these guides is a "before" example.
     ("Maven coordinate", RELEASE, rf"io\.github\.sceneview:[\w.-]+:(?![23]\.){V}",
      "docs/docs/quickstart.md docs/docs/upgrading-from-2-3.md"),
     ("release label", RELEASE, rf"\*\*SceneView {V}\*\*",
      "docs/docs/quickstart.md docs/docs/upgrading-from-2-3.md"),
-    ("npm or CDN pin", RELEASE, rf"sceneview-web@{V}", """
-        README.md llms.txt sceneview-web/README.md samples/recipes/multi-model.md
-        agents/sceneview/SKILL.md agents/sceneview-web/SKILL.md
-        agents/sceneview-web/references/cheatsheet.md agents/sceneview-web/references/recipes.md
-        website-static/index.html website-static/web.html"""),
+    ("npm or CDN pin", RELEASE, rf"sceneview-web@{V}",
+     "llms.txt sceneview-web/README.md samples/recipes/multi-model.md"),
     ("cache-buster", RELEASE, rf"sceneview\.js\?v={V}", "website-static/**/*.html"),
     ("version", RELEASE, JSON_VERSION, """
         sceneview-web/package.json sceneview-web/package-lock.json
@@ -122,13 +120,13 @@ PINS = [  # what it is, the text it must show, where the text is, in which files
      "agents/sceneview/SKILL.md agents/sceneview-ios/SKILL.md"),
     # A range would resolve to a later Android tag of this same repository.
     ("SwiftPM pin", f'exact: "{EOL}"', rf"{SWIFTPM}.*?({SWIFTPM_RULE})", """
-        README.md CLAUDE.md llms.txt Package.swift SceneViewSwift/README.md gpt/system-prompt.md
+        llms.txt Package.swift SceneViewSwift/README.md gpt/system-prompt.md
         .cursorrules .windsurfrules .github/copilot-instructions.md pro/gpt-store/gpt-instructions.md
         mcp/src/guides.ts mcp/src/platform-setup.ts mcp/src/samples.ts mcp/src/tools/handler.ts
         agents/sceneview-ios/SKILL.md agents/sceneview-ios/references/migration.md"""),
     ("Xcode version rule", f"Exact Version {EOL}",
      rf"Set version rule to.*?({SWIFTPM_RULE}|Exact Version \d+\.\d+\.\d+[\w.-]*)",
-     "mcp/src/platform-setup.ts mcp/src/tools/handler.ts"),
+     "mcp/src/platform-setup.ts"),
 ]
 
 # Committed files built from the ones above.
@@ -151,22 +149,21 @@ def scan(fix):
     """Return (location, text found, status) rows; with fix, also rewrite what is stale."""
     rows = []
     for kind, wanted, pattern, names in PINS:
-        found = False
         for name in names.split():
             paths = sorted(ROOT.glob(name))
-            if not paths:
-                rows.append((f"{name} ({kind})", "NO SUCH FILE", "SKIP"))
+            before = len(rows)
             for path in paths:
                 text = read(path)
                 for value in sorted({match[1] for match in re.finditer(pattern, text, re.M)}):
-                    found = True
                     rows.append((f"{path.relative_to(ROOT)} ({kind})", value,
                                  "OK" if value == wanted else "MISMATCH"))
                 fixed = put(pattern, wanted, text)
                 if fix and fixed != text:
                     path.write_bytes(fixed.encode())
-        if not found:
-            rows.append((f"{kind}: {pattern}", "NOT FOUND", "SKIP"))
+            if not paths:
+                rows.append((f"{name} ({kind})", "NO SUCH FILE", "SKIP"))
+            elif len(rows) == before:
+                rows.append((f"{name} ({kind})", "NOT FOUND", "MISMATCH"))
     return rows
 
 

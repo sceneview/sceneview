@@ -108,13 +108,18 @@ class CopyTest(unittest.TestCase):
     def test_a_right_coordinate_does_not_hide_a_stale_one(self):
         good = f"io.github.sceneview:sceneview:{sync.RELEASE} io.github.other:sceneview:4.51.0\n"
         stale = ("9.8.7-rc.2", "1.2.3", "2.3.4-alpha-1", "3.4.5+build.7")
-        self.edit(".cursorrules", lambda _: good * 5)
+        self.edit(".cursorrules", lambda text: text + good * 5)
         self.aligned = self.files()
-        self.edit(".cursorrules", lambda _: good + "".join(good.replace(sync.RELEASE, v) for v in stale))
+        self.edit(".cursorrules", lambda text: text.replace(
+            good * 5, good + "".join(good.replace(sync.RELEASE, v) for v in stale)))
         report = self.check(1)
         for version in stale:
             self.assertRegex(report, rf"\.cursorrules .*{re.escape(version)} +MISMATCH")
         self.fix()
+
+    def test_a_pin_that_no_longer_matches_is_an_error(self):
+        self.edit("sceneview-web/package.json", lambda text: json.dumps(json.loads(text), indent=4))
+        self.assertRegex(self.check(1), r"sceneview-web/package\.json \(version\) +NOT FOUND +MISMATCH")
 
     def test_a_missing_node_does_not_stop_the_fix(self):
         for name in ("mcp/scripts/generate-version.js", "tools/sync-antigravity-plugin.sh"):
