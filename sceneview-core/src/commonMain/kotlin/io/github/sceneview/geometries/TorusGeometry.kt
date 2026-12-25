@@ -58,22 +58,8 @@ fun generateTorus(
         }
     }
 
-    val indices = buildList {
-        for (i in 0 until majorSegments) {
-            for (j in 0 until minorSegments) {
-                val a = i * (minorSegments + 1) + j
-                val b = a + minorSegments + 1
-                val c = a + 1
-                val d = b + 1
-
-                // Counter-clockwise (outward-facing) winding so the front face matches the
-                // outward shading normal under the default single-sided material (Filament /
-                // Filament.js back-face-cull clockwise triangles). See issues #2469 / #2475.
-                add(a); add(d); add(b)
-                add(a); add(c); add(d)
-            }
-        }
-    }
-
-    return GeometryData(vertices, indices)
+    // Counter-clockwise (outward-facing) winding so the front face matches the outward shading normal
+    // under the default single-sided material (Filament / Filament.js back-face-cull clockwise
+    // triangles). See issues #2469 / #2475.
+    return GeometryData(vertices, gridIndices(majorSegments, minorSegments, flipped = true))
 }

@@ -4,6 +4,7 @@ import dev.romainguy.kotlin.math.Float2
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.rendering.Vertex
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -28,23 +29,18 @@ fun generateRoundedCube(
 ): GeometryData {
     val halfSize = size * 0.5f
     val clampedRadius = radius.coerceIn(0f, minOf(halfSize.x, halfSize.y, halfSize.z))
-    val inner = Float3(
-        halfSize.x - clampedRadius,
-        halfSize.y - clampedRadius,
-        halfSize.z - clampedRadius
-    )
+    val inner = halfSize - clampedRadius
 
     val vertices = mutableListOf<Vertex>()
-    val indices = mutableListOf<Int>()
 
     val stacks = segments * 2 + 1
     val slices = segments * 4
 
     // Generate vertices as a modified sphere
     for (stack in 0..stacks) {
-        val phi = kotlin.math.PI.toFloat() * stack.toFloat() / stacks.toFloat()
+        val phi = PI.toFloat() * stack.toFloat() / stacks.toFloat()
         for (slice in 0..slices) {
-            val theta = 2f * kotlin.math.PI.toFloat() * slice.toFloat() / slices.toFloat()
+            val theta = 2f * PI.toFloat() * slice.toFloat() / slices.toFloat()
 
             // Sphere direction
             val sx = sin(phi) * cos(theta)
@@ -69,21 +65,7 @@ fun generateRoundedCube(
         }
     }
 
-    // Generate indices
-    for (stack in 0 until stacks) {
-        for (slice in 0 until slices) {
-            val row = slices + 1
-            val a = stack * row + slice
-            val b = a + row
-            val c = a + 1
-            val d = b + 1
-
-            indices.add(a); indices.add(b); indices.add(d)
-            indices.add(a); indices.add(d); indices.add(c)
-        }
-    }
-
-    return GeometryData(vertices, indices)
+    return GeometryData(vertices, gridIndices(stacks, slices))
 }
 
 private fun sign(v: Float): Float = when {

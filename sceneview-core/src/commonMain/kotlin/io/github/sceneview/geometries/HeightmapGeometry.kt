@@ -3,6 +3,7 @@ package io.github.sceneview.geometries
 import dev.romainguy.kotlin.math.Float2
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.normalize
+import io.github.sceneview.math.Noise
 import io.github.sceneview.rendering.Vertex
 
 /**
@@ -74,28 +75,13 @@ fun generateHeightmap(
         }
     }
 
-    val indices = buildList {
-        val cols = segmentsZ + 1
-        for (x in 0 until segmentsX) {
-            for (z in 0 until segmentsZ) {
-                val a = x * cols + z
-                val b = a + cols
-                val c = a + 1
-                val d = b + 1
-
-                add(a); add(b); add(d)
-                add(a); add(d); add(c)
-            }
-        }
-    }
-
-    return GeometryData(vertices, indices)
+    return GeometryData(vertices, gridIndices(segmentsX, segmentsZ))
 }
 
 /**
  * Generates a heightmap terrain using Perlin noise.
  *
- * Convenience function that combines [generateHeightmap] with [io.github.sceneview.math.Noise].
+ * Convenience function that combines [generateHeightmap] with [Noise].
  *
  * @param width Width of the terrain. Default 10.
  * @param depth Depth of the terrain. Default 10.
@@ -122,9 +108,6 @@ fun generatePerlinTerrain(
     segmentsX = segmentsX,
     segmentsZ = segmentsZ,
     heightFunction = { x, z ->
-        io.github.sceneview.math.Noise.fbm2D(
-            x * noiseScale, z * noiseScale,
-            octaves = octaves
-        ) * heightScale
+        Noise.fbm2D(x * noiseScale, z * noiseScale, octaves = octaves) * heightScale
     }
 )
