@@ -83,8 +83,8 @@ data class SmoothTransformResult(
  * Pure function — no mutation, no side effects.
  *
  * - If no target is set, returns the state unchanged with `arrived = false`.
- * - If the interpolated transform is within [SmoothTransformState.convergenceDelta]
- *   of the target, snaps to the target and clears it (`arrived = true`).
+ * - If this step moves the transform by less than [SmoothTransformState.convergenceDelta],
+ *   snaps to the target and clears it (`arrived = true`).
  * - Otherwise, returns the slerp'd intermediate transform.
  *
  * @param state Current interpolation state.

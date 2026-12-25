@@ -79,8 +79,7 @@ internal object Intersections {
     /**
      * Returns `true` if the point `(px, py, pz)` is within [radius] of [box]
      * (i.e. the squared distance from the point to the closest point on the oriented
-     * box does not exceed `radius²`). Allocation-free — used by the sphere/box and
-     * capsule/box tests.
+     * box does not exceed `radius²`).
      */
     fun pointWithinBoxDistance(
         px: Float, py: Float, pz: Float, radius: Float, box: Box

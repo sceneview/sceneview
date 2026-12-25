@@ -68,10 +68,6 @@ class Vector3 {
         set(0f, 0f, 0f)
     }
 
-    internal fun setUp() {
-        set(0f, 1f, 0f)
-    }
-
     /** Returns the squared length (magnitude) of this vector. Cheaper than [length] — avoids the square root. */
     fun lengthSquared(): Float = x * x + y * y + z * z
 
@@ -158,8 +154,6 @@ class Vector3 {
             Vector3(max(lhs.x, rhs.x), max(lhs.y, rhs.y), max(lhs.z, rhs.z))
 
         internal fun componentMax(a: Vector3): Float = max(max(a.x, a.y), a.z)
-
-        internal fun componentMin(a: Vector3): Float = min(min(a.x, a.y), a.z)
 
         /**
          * Linearly interpolates between [a] and [b].

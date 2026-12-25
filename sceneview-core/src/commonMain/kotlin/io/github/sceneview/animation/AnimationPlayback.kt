@@ -24,7 +24,7 @@ data class PlaybackState(
 /**
  * Result of computing the current animation time for a single animation.
  *
- * @param animationTime The time in seconds to apply to the animation (clamped to duration).
+ * @param animationTime The time in seconds to apply to the animation, neither wrapped nor clamped to its duration.
  * @param finished True if the animation has completed (non-looping only).
  */
 data class AnimationFrame(

@@ -46,9 +46,6 @@ object MathHelper {
     /** Clamps a value between a minimum and maximum range. */
     fun clamp(value: Float, min: Float, max: Float): Float = value.coerceIn(min, max)
 
-    /** Clamps a value between a range of 0 and 1. */
-    internal fun clamp01(value: Float): Float = value.coerceIn(0.0f, 1.0f)
-
     /**
      * Linearly interpolates between a and b by a ratio.
      *

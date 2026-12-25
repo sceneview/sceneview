@@ -240,8 +240,9 @@ object DoublePendulum {
 
         // Standard point-mass double-pendulum angular accelerations.
         // (See e.g. https://en.wikipedia.org/wiki/Double_pendulum — Lagrangian form.)
-        val den1 = l1 * (2f * m1 + m2 - m2 * cos(2f * delta))
-        val den2 = l2 * (2f * m1 + m2 - m2 * cos(2f * delta))
+        val den = 2f * m1 + m2 - m2 * cos(2f * delta)
+        val den1 = l1 * den
+        val den2 = l2 * den
 
         // Guard against the degenerate zero-length / zero-mass case.
         if (den1 == 0f || den2 == 0f) return state

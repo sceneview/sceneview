@@ -42,41 +42,9 @@ object Preconditions {
         }
     }
 
-    private fun badElementIndex(index: Int, size: Int, desc: String): String {
-        return if (index < 0) {
-            format("%s (%s) must not be negative", desc, index)
-        } else if (size < 0) {
-            throw IllegalArgumentException("negative size: $size")
-        } else {
-            format("%s (%s) must be less than size (%s)", desc, index, size)
-        }
-    }
-
-    private fun format(template: String, vararg args: Any?): String {
-        val builder = StringBuilder(template.length + 16 * args.size)
-        var templateStart = 0
-        var i = 0
-        while (i < args.size) {
-            val placeholderStart = template.indexOf("%s", templateStart)
-            if (placeholderStart == -1) {
-                break
-            }
-            builder.append(template, templateStart, placeholderStart)
-            builder.append(args[i++])
-            templateStart = placeholderStart + 2
-        }
-        builder.append(template, templateStart, template.length)
-
-        if (i < args.size) {
-            builder.append(" [")
-            builder.append(args[i++])
-            while (i < args.size) {
-                builder.append(", ")
-                builder.append(args[i++])
-            }
-            builder.append(']')
-        }
-
-        return builder.toString()
+    private fun badElementIndex(index: Int, size: Int, desc: String): String = when {
+        index < 0 -> "$desc ($index) must not be negative"
+        size < 0 -> throw IllegalArgumentException("negative size: $size")
+        else -> "$desc ($index) must be less than size ($size)"
     }
 }
