@@ -67,7 +67,9 @@ python rerun-bridge.py --save           # writes to ~/.sceneview/recordings/<ts>
 python rerun-bridge.py --save out.rrd   # custom path
 ```
 
-In the Android demo, tap **Save & Share** while streaming. The bridge sends a `{"type":"control","cmd":"save_now"}` line over the same TCP socket; the sidecar flushes a `.rrd` and replies with `{"type":"control","ack":"saved","path":"…"}`. The app shows the local path with a **Copy path** button and instructions. No viewer link is returned for a local save (`ShareResult.viewerUrl` stays nullable). Drop the `.rrd` onto https://sceneview.dev/rerun/ to view it locally.
+The sidecar writes the `.rrd` when the app disconnects. To write one while still streaming, call `RerunBridge.requestSaveAndShare` from your app: the bridge sends a `{"type":"control","cmd":"save_now"}` line over the same TCP socket, the sidecar flushes a `.rrd` and replies with `{"type":"control","ack":"saved","path":"…"}`, and your callback gets the local path. No viewer link is returned for a local save (`ShareResult.viewerUrl` stays nullable). Drop the `.rrd` onto https://sceneview.dev/rerun/ to view it locally.
+
+No computer at hand? The 3D Scan demo of the SceneView app exports a scan's recording as an `.rrd` from the phone.
 
 Host the `.rrd` at a public https address that ends in `.rrd` and open:
 

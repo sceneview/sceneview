@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="scan_capture_back">Retour</string>
-    <string name="scan_capture_done">Terminé</string>
     <string name="scan_capture_next_room">Pièce suivante</string>
     <string name="scan_capture_pause">Pause</string>
     <string name="scan_capture_resume">Reprendre</string>

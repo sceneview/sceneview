@@ -12,9 +12,6 @@
     <string name="demo_ar_rerun_object_too_large_caption">Tap a single piece of furniture</string>
     <string name="demo_ar_rerun_title">3D Scan</string>
     <string name="demo_ar_rerun_subtitle">Move around a space and watch it take shape in 3D</string>
-    <!-- 3D Scan live view (#4628): it follows the phone; after a drag or pinch, this brings it back. -->
-    <string name="demo_ar_rerun_recenter">Back to your position</string>
-    <string name="demo_ar_rerun_recenter_description">Follow your position again</string>
     <!-- The marker for the phone in the live view, read out by TalkBack. -->
     <!-- A scan's floor plan (#4540): the room's survey and its dimensioned plan, opened from the
          export sheet and shared as a PDF. -->

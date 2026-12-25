@@ -69,7 +69,7 @@ val RERUN_SETUP_STEPS: List<RerunSetupStep> = listOf(
         "From a SceneView checkout, start the recorder:",
         "python3 samples/android-demo/tools/rerun-bridge.py --save recording.rrd",
     ),
-    RerunSetupStep("Come back here. The status turns green and Save appears."),
+    RerunSetupStep("Start scanning. When you leave the camera, the computer writes recording.rrd."),
 )
 
 /**

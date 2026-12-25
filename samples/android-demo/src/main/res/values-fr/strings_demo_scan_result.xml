@@ -93,15 +93,6 @@
     <string name="scan_rescan_missing_wall">Mur manquant</string>
     <string name="scan_rescan_floor_hole">Trou dans le sol</string>
     <string name="scan_rescan_low_density">Zone clairsemée</string>
-    <string name="scan_rescan_action">Scanner à nouveau cette zone</string>
-    <string name="scan_rescan_unavailable">Chaque zone est encadrée en ambre sur le modèle et le plan. Le scan d\'une seule zone n\'est pas encore disponible : scannez à nouveau la pièce pour compléter ces zones.</string>
-    <string name="scan_rescan_close">Fermer</string>
-    <string name="scan_rescan_how">Chaque zone est encadrée en ambre sur le modèle. Scannez-en une à nouveau : elle est ajoutée à une copie de ce scan, qui reste tel quel.</string>
-    <string name="scan_rescan_lining_up">Visez une zone déjà scannée pour aligner le scan.</string>
-    <string name="scan_rescan_fill">Remplissez le cadre orange : %1$d%%</string>
-    <string name="scan_rescan_covered">Cette zone est couverte. Enregistrez pour l\'ajouter à votre scan.</string>
-    <string name="scan_rescan_refused">Impossible d\'aligner cette zone avec votre scan.</string>
-    <string name="scan_fix_covered">Couvert. Je vérifie à nouveau votre scan…</string>
     <string name="scan_rescan_inferred">Le scan a manqué %1$s de mur. Sa position est déduite des murs voisins.</string>
     <string name="scan_rescan_unseen">Le scan a manqué %1$s de ce mur.</string>
     <string name="scan_rescan_hole">Le scan a manqué environ %1$s de sol dégagé.</string>
