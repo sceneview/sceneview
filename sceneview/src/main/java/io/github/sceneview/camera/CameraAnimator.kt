@@ -31,10 +31,15 @@ class CameraAnimator(initial: CameraShot) {
     var velocity: CameraShotVelocity = CameraShotVelocity.Zero
         private set
 
-    private var path: CameraPath? = null
-    private var transition: CameraTransition? = null
+    /** What plays, a path or a transition, and whom to tell when it ends. */
+    private class Move(
+        val shotAt: (Float) -> CameraShot,
+        val isFinishedAt: (Float) -> Boolean,
+        val onFinished: (() -> Unit)?,
+    )
+
+    private var move: Move? = null
     private var elapsedSeconds = 0f
-    private var onFinished: (() -> Unit)? = null
 
     /** Bumped by every [snapTo]: how a [CinematicCameraManipulator] notices a cut it must hand on. */
     internal var snapCount: Int = 0
@@ -56,20 +61,15 @@ class CameraAnimator(initial: CameraShot) {
     private fun changed() = changeListeners.forEach { it() }
 
     /** `true` while a move plays. */
-    val isPlaying: Boolean get() = path != null || transition != null
+    val isPlaying: Boolean get() = move != null
 
     /** Seconds into the current move, `0` at rest. */
     val elapsed: Float get() = elapsedSeconds
 
     /** Starts [path] from its own first keyframe, dropping any move in progress. */
     fun play(path: CameraPath, onFinished: (() -> Unit)? = null) {
-        this.transition = null
-        this.path = path
-        this.onFinished = onFinished
-        elapsedSeconds = 0f
-        velocity = CameraShotVelocity.Zero
         path.start?.let { shot = it }
-        changed()
+        start(Move(path::shotAt, path::isFinishedAt, onFinished))
     }
 
     /**
@@ -84,9 +84,12 @@ class CameraAnimator(initial: CameraShot) {
         flyOver: Float = CameraTransition.DEFAULT_FLY_OVER,
         onFinished: (() -> Unit)? = null,
     ) {
-        this.path = null
-        this.transition = CameraTransition(shot, to, durationSeconds, easing, flyOver)
-        this.onFinished = onFinished
+        val transition = CameraTransition(shot, to, durationSeconds, easing, flyOver)
+        start(Move(transition::shotAt, transition::isFinishedAt, onFinished))
+    }
+
+    private fun start(move: Move) {
+        this.move = move
         elapsedSeconds = 0f
         velocity = CameraShotVelocity.Zero
         changed()
@@ -123,25 +126,18 @@ class CameraAnimator(initial: CameraShot) {
      */
     fun advance(deltaSeconds: Float): CameraShot {
         val step = deltaSeconds.takeIf { it.isFinite() }?.coerceIn(0f, MAX_STEP_SECONDS) ?: 0f
-        val playingPath = path
-        val playingTransition = transition
-        if (playingPath == null && playingTransition == null) {
+        val playing = move
+        if (playing == null) {
             velocity = CameraShotVelocity.Zero
             return shot
         }
         val previous = shot
         elapsedSeconds += step
-        val finished: Boolean
-        shot = if (playingPath != null) {
-            finished = playingPath.isFinishedAt(elapsedSeconds)
-            playingPath.shotAt(elapsedSeconds)
-        } else {
-            finished = checkNotNull(playingTransition).isFinishedAt(elapsedSeconds)
-            playingTransition.shotAt(elapsedSeconds)
-        }
+        val finished = playing.isFinishedAt(elapsedSeconds)
+        shot = playing.shotAt(elapsedSeconds)
         velocity = CameraShotVelocity.between(previous, shot, step)
         if (finished) {
-            val callback = onFinished
+            val callback = move?.onFinished
             clear()
             callback?.invoke()
         }
@@ -149,9 +145,7 @@ class CameraAnimator(initial: CameraShot) {
     }
 
     private fun clear() {
-        path = null
-        transition = null
-        onFinished = null
+        move = null
         elapsedSeconds = 0f
     }
 
