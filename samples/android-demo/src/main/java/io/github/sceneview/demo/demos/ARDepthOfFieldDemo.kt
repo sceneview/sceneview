@@ -68,7 +68,6 @@ import io.github.sceneview.demo.common.rememberBundledSubject
 import io.github.sceneview.demo.demos.internal.PortraitFocus
 import io.github.sceneview.demo.demos.internal.PortraitFocusStatus
 import io.github.sceneview.demo.demos.internal.PortraitFocusTarget
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
@@ -105,10 +104,6 @@ fun ARDepthOfFieldDemo(onBack: () -> Unit) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-
-    // Replay a recorded ARCore dataset when the device-QA harness deep-links this demo with
-    // `--es ar_playback_file <path>` (#1576). `null` for every normal launch.
-    val arPlaybackDataset = rememberArPlaybackDataset()
 
     // A real desktop fan, placed on the desk before the portrait comparison begins.
     val subject = rememberBundledSubject(modelLoader, SUBJECT_ASSET, SUBJECT_SIZE_METRES)
@@ -229,7 +224,6 @@ fun ARDepthOfFieldDemo(onBack: () -> Unit) {
                 engine = engine,
                 modelLoader = modelLoader,
                 materialLoader = materialLoader,
-                playbackDataset = arPlaybackDataset,
                 view = view,
                 cameraNode = cameraNode,
                 planeRenderer = subjectAnchor == null,
@@ -253,8 +247,7 @@ fun ARDepthOfFieldDemo(onBack: () -> Unit) {
                     if (frame.camera.trackingState == TrackingState.TRACKING) {
                         subjectAnchor?.takeIf { it.trackingState == TrackingState.TRACKING }?.let { anchor ->
                             val measured = PortraitFocus.distance(frame.camera.pose.translation, anchor.pose.translation)
-                            val next = PortraitFocus.follow(subjectDistance, measured)
-                            if (next != subjectDistance) subjectDistance = next
+                            subjectDistance = PortraitFocus.follow(subjectDistance, measured)
                         }
                     }
                 },
@@ -274,9 +267,9 @@ fun ARDepthOfFieldDemo(onBack: () -> Unit) {
                             // The desktop fan is the only node: back to following it.
                             target = PortraitFocusTarget.Subject
                         } else {
-                            frame.depthFocusDistance(event.x, event.y)?.let { d ->
-                                target = PortraitFocusTarget.Point(d)
-                            } ?: return@rememberOnGestureListener
+                            val distance = frame.depthFocusDistance(event.x, event.y)
+                                ?: return@rememberOnGestureListener
+                            target = PortraitFocusTarget.Point(distance)
                         }
                         ringAt = Offset(event.x, event.y)
                         ringTap++

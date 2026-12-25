@@ -5,11 +5,7 @@ import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import androidx.compose.ui.res.pluralStringResource
 import io.github.sceneview.demo.demos.internal.ArDebugFormat
 import androidx.compose.ui.platform.LocalLocale
-import android.content.Context
 import android.graphics.Paint
-import android.os.Build
-import android.view.Surface
-import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -38,7 +34,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -46,6 +41,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.google.ar.core.Config
 import com.google.ar.core.Frame
 import com.google.ar.core.Session
@@ -58,10 +54,9 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoStatusBanner
 import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.common.ForceTrackingFailureMenu
-import io.github.sceneview.demo.common.ForcedTrackingFailure
 import io.github.sceneview.demo.demos.internal.DepthVisualization
+import io.github.sceneview.demo.demos.internal.PointCloudFeedback
 import io.github.sceneview.demo.demos.internal.RawDepthCloud
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
@@ -97,23 +92,11 @@ import kotlinx.coroutines.delay
 fun ARRawDepthPointCloudDemo(onBack: () -> Unit) {
     val locale = LocalLocale.current.platformLocale
     val context = LocalContext.current
-    // Resolved once: the Display *object* is stable for the lifetime of this context, while
-    // `rotation` on it is live — so the per-frame read below stays cheap. Mirrors
-    // ARDepthVisualizationDemo / ARMLObjectLabelDemo (#3184).
-    val display = remember(context) {
-        runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                context.display
-            } else {
-                @Suppress("DEPRECATION")
-                (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay
-            }
-        }.getOrNull()
-    }
+    // Resolved once: the Display is stable, and the `rotation` read on every frame is live.
+    val display = remember(context) { ContextCompat.getDisplayOrDefault(context) }
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    val arPlaybackDataset = rememberArPlaybackDataset()
 
     // Slider in [0..1] mapped to confidence threshold in [0..255]. Default 32/255
     // (≈ 0.1255) is permissive enough for motion-stereo's noisy first frames on
@@ -130,7 +113,6 @@ fun ARRawDepthPointCloudDemo(onBack: () -> Unit) {
     // `hasShownHint` flips true once the hint dismisses (first non-zero frame or
     // 8 s elapsed) and stays true — we never re-show it.
     var hasShownHint by rememberSaveable { mutableStateOf(false) }
-    var hintVisible by remember { mutableStateOf(!hasShownHint) }
 
     // Passive "still no points after >2 s" chip — recomputed each frame from
     // `zeroPointsSince`. `now` is bumped by a 1 Hz tick so the chip surfaces
@@ -152,7 +134,6 @@ fun ARRawDepthPointCloudDemo(onBack: () -> Unit) {
     LaunchedEffect(hasShownHint) {
         if (!hasShownHint) {
             delay(8.seconds)
-            hintVisible = false
             hasShownHint = true
         }
     }
@@ -167,10 +148,7 @@ fun ARRawDepthPointCloudDemo(onBack: () -> Unit) {
     }
 
     val zeroPointsStuck = depthSupported == true &&
-        isTracking &&
-        visiblePointCount == 0 &&
-        zeroPointsSince != null &&
-        (now - (zeroPointsSince ?: now)) > 2000L
+        PointCloudFeedback.zeroPointsStuck(isTracking, visiblePointCount, zeroPointsSince, now)
 
     DemoScaffold(
         monitorArMotionSensors = true,
@@ -308,7 +286,7 @@ fun ARRawDepthPointCloudDemo(onBack: () -> Unit) {
             // re-show it. Co-exists with the top-centre warm-up surface during the
             // first frames.
             AnimatedVisibility(
-                visible = hintVisible && depthSupported == true,
+                visible = !hasShownHint && depthSupported == true,
                 enter = fadeIn(),
                 exit = fadeOut(),
             ) {
@@ -320,38 +298,7 @@ fun ARRawDepthPointCloudDemo(onBack: () -> Unit) {
                 )
             }
 
-            // Tracking-failure banner.
-            // ForcedTrackingFailure.override shadows the real ARCore-reported reason
-            // when a developer has picked one in the debug menu (#1881). Read it here
-            // so flipping the override re-renders the overlay immediately.
-            val effectiveReason = ForcedTrackingFailure.override ?: trackingFailureReason
-            AnimatedVisibility(
-                visible = (!isTracking && trackingFailureReason != null) ||
-                    ForcedTrackingFailure.override != null,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                // Tone comes from the same branch that picks the sentence: light,
-                // motion and texture are things the user fixes by moving; a lost
-                // camera or a bad session state is broken until they act outside
-                // the demo; no reason at all is plain scanning.
-                val (statusText, statusTone) = when (effectiveReason) {
-                    TrackingFailureReason.INSUFFICIENT_LIGHT ->
-                        stringResource(R.string.ui_not_enough_light) to DemoStatusTone.Guidance
-                    TrackingFailureReason.EXCESSIVE_MOTION ->
-                        stringResource(R.string.ui_moving_too_fast) to DemoStatusTone.Guidance
-                    TrackingFailureReason.INSUFFICIENT_FEATURES ->
-                        stringResource(R.string.ui_not_enough_detail_point_at_a_textured_surface) to
-                            DemoStatusTone.Guidance
-                    TrackingFailureReason.CAMERA_UNAVAILABLE ->
-                        stringResource(R.string.ui_camera_unavailable) to DemoStatusTone.Blocked
-                    TrackingFailureReason.BAD_STATE ->
-                        stringResource(R.string.ui_ar_session_error) to DemoStatusTone.Blocked
-                    else -> stringResource(R.string.ar_status_scanning) to
-                        DemoStatusTone.Progress
-                }
-                DemoStatusBanner(text = statusText, tone = statusTone)
-            }
+            TrackingFailureBanner(isTracking, trackingFailureReason)
         },
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -361,7 +308,6 @@ fun ARRawDepthPointCloudDemo(onBack: () -> Unit) {
                 engine = engine,
                 modelLoader = modelLoader,
                 materialLoader = materialLoader,
-                playbackDataset = arPlaybackDataset,
                 sessionConfiguration = { session: Session, config: Config ->
                     val supported = session.isDepthModeSupported(Config.DepthMode.RAW_DEPTH_ONLY)
                     depthSupported = supported
@@ -380,8 +326,10 @@ fun ARRawDepthPointCloudDemo(onBack: () -> Unit) {
                         val confidenceImage = runCatching {
                             frame.acquireRawDepthConfidenceImage()
                         }.getOrNull()
-                        if (depthImage != null && confidenceImage != null) {
-                            try {
+                        try {
+                            // Null until raw depth is ready, about a second into the session: the
+                            // previous cloud stays on screen until the next frame.
+                            if (depthImage != null && confidenceImage != null) {
                                 val depthPlane = depthImage.planes[0]
                                 val confidencePlane = confidenceImage.planes[0]
                                 val w = depthImage.width
@@ -393,10 +341,8 @@ fun ARRawDepthPointCloudDemo(onBack: () -> Unit) {
                                 // which does not follow the display — without this the points
                                 // land 90° off in portrait and mostly scatter outside the
                                 // visible view (#3271 / #3184).
-                                val rotation = DepthVisualization.displayRotationToDegrees(
-                                    display?.rotation ?: Surface.ROTATION_0
-                                )
-                                cloudPacked = RawDepthCloud.buildCloud(
+                                val rotation = DepthVisualization.displayRotationToDegrees(display.rotation)
+                                val cloud = RawDepthCloud.buildCloud(
                                     depthBytes = depthPlane.buffer,
                                     depthRowStrideBytes = depthPlane.rowStride,
                                     confidenceBytes = confidencePlane.buffer,
@@ -406,33 +352,24 @@ fun ARRawDepthPointCloudDemo(onBack: () -> Unit) {
                                     confidenceThreshold = confidenceThreshold,
                                     rotationDegrees = rotation,
                                 )
+                                cloudPacked = cloud
                                 // Post-rotation dimensions — swapped on a quarter turn, which
                                 // is the portrait case. The Canvas overlay below maps points
                                 // against these, not the raw sensor dimensions.
                                 depthWidth = DepthVisualization.rotatedWidth(w, h, rotation)
                                 depthHeight = DepthVisualization.rotatedHeight(w, h, rotation)
-                                visiblePointCount = RawDepthCloud.pointCount(cloudPacked!!)
+                                visiblePointCount = RawDepthCloud.pointCount(cloud)
                                 depthEverReceived = true
                                 // Onboarding hint dismisses on the first frame that
                                 // actually has points (motion-stereo has converged).
                                 if (visiblePointCount > 0) {
-                                    if (!hasShownHint) {
-                                        hintVisible = false
-                                        hasShownHint = true
-                                    }
+                                    hasShownHint = true
                                     zeroPointsSince = null
                                 } else if (zeroPointsSince == null) {
                                     zeroPointsSince = System.currentTimeMillis()
                                 }
-                            } finally {
-                                runCatching { depthImage.close() }
-                                runCatching { confidenceImage.close() }
                             }
-                        } else {
-                            // ARCore returns null when raw depth isn't ready yet — that's
-                            // normal in the first second after session start. Close anything
-                            // we got, leave the previous cloud on screen, and try again next
-                            // frame.
+                        } finally {
                             runCatching { depthImage?.close() }
                             runCatching { confidenceImage?.close() }
                         }

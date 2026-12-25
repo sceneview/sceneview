@@ -67,7 +67,6 @@ import io.github.sceneview.demo.demos.internal.WorldRay
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.overMediaEdge
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
@@ -115,10 +114,6 @@ fun ARMLObjectLabelDemo(onBack: () -> Unit) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-
-    // Replay a recorded ARCore dataset when the device-QA harness deep-links this demo
-    // with `--es ar_playback_file <path>`. `null` for every normal launch.
-    val arPlaybackDataset = rememberArPlaybackDataset()
 
     // ML Kit detector — bundled (offline) model. Configure once and reuse across frames.
     //   • STREAM_MODE: latency-optimised for live camera frames.
@@ -291,7 +286,6 @@ fun ARMLObjectLabelDemo(onBack: () -> Unit) {
                 engine = engine,
                 modelLoader = modelLoader,
                 materialLoader = materialLoader,
-                playbackDataset = arPlaybackDataset,
                 planeRenderer = false,
                 sessionConfiguration = { session: Session, config: Config ->
                     // Plane finding stays on so frame.hitTest has something to anchor to

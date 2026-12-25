@@ -56,7 +56,6 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoStatusBanner
 import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.common.ForceTrackingFailureMenu
-import io.github.sceneview.demo.common.ForcedTrackingFailure
 import io.github.sceneview.demo.common.QaCameraBackdrop
 import io.github.sceneview.demo.common.qaCameraBackdropEnabled
 import io.github.sceneview.demo.common.qaCameraBackdropSurfaceType
@@ -64,7 +63,6 @@ import io.github.sceneview.demo.common.rememberQaCameraBackdropActive
 import io.github.sceneview.demo.demos.internal.FeaturePointAccumulator
 import io.github.sceneview.demo.demos.internal.PointCloudFeedback
 import io.github.sceneview.demo.demos.internal.PointCloudSprites
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
@@ -109,9 +107,6 @@ fun ARPointCloudDemo(onBack: () -> Unit) {
     var arSessionUnavailable by remember { mutableStateOf(false) }
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
-    // Replay a recorded ARCore dataset when the device-QA harness deep-links this demo
-    // with `--es ar_playback_file <path>` (#1576). `null` for every normal launch.
-    val arPlaybackDataset = rememberArPlaybackDataset()
 
     var confidentOnly by rememberSaveable { mutableStateOf(false) }
     val minConfidence = if (confidentOnly) CONFIDENT_ONLY_THRESHOLD else ALL_POINTS_THRESHOLD
@@ -232,30 +227,7 @@ fun ARPointCloudDemo(onBack: () -> Unit) {
             ForceTrackingFailureMenu()
         },
         bottomOverlay = {
-            val effectiveReason = ForcedTrackingFailure.override ?: trackingFailureReason
-            AnimatedVisibility(
-                visible = (!isTracking && trackingFailureReason != null) ||
-                    ForcedTrackingFailure.override != null,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                val (statusText, statusTone) = when (effectiveReason) {
-                    TrackingFailureReason.INSUFFICIENT_LIGHT ->
-                        stringResource(R.string.ui_not_enough_light) to DemoStatusTone.Guidance
-                    TrackingFailureReason.EXCESSIVE_MOTION ->
-                        stringResource(R.string.ui_moving_too_fast) to DemoStatusTone.Guidance
-                    TrackingFailureReason.INSUFFICIENT_FEATURES ->
-                        stringResource(R.string.ui_not_enough_detail_point_at_a_textured_surface) to
-                            DemoStatusTone.Guidance
-                    TrackingFailureReason.CAMERA_UNAVAILABLE ->
-                        stringResource(R.string.ui_camera_unavailable) to DemoStatusTone.Blocked
-                    TrackingFailureReason.BAD_STATE ->
-                        stringResource(R.string.ui_ar_session_error) to DemoStatusTone.Blocked
-                    else -> stringResource(R.string.ar_status_scanning) to
-                        DemoStatusTone.Progress
-                }
-                DemoStatusBanner(text = statusText, tone = statusTone)
-            }
+            TrackingFailureBanner(isTracking, trackingFailureReason)
             AnimatedVisibility(
                 visible = zeroPointsStuck && trackingFailureReason == null,
                 enter = fadeIn(),
@@ -280,7 +252,6 @@ fun ARPointCloudDemo(onBack: () -> Unit) {
                 isOpaque = !qaCameraBackdropEnabled(),
                 surfaceType = qaCameraBackdropSurfaceType(),
                 cameraStream = if (qaBackdrop) null else cameraStream,
-                playbackDataset = arPlaybackDataset,
                 onSessionUpdated = { _: Session, frame: Frame ->
                     cameraReady = true
                     isTracking = frame.camera.trackingState == TrackingState.TRACKING

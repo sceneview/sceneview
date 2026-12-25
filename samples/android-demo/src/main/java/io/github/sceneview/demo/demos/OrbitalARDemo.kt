@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextAlign
@@ -51,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotateRad
 import androidx.compose.ui.graphics.nativeCanvas
@@ -70,13 +70,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.ar.core.Anchor
 import com.google.ar.core.Config
-import com.google.ar.core.Frame
 import com.google.ar.core.TrackingState
 import dev.romainguy.kotlin.math.Float4
 import io.github.sceneview.ar.ARCoreAvailability
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.demo.demos.internal.OrbitalSessionState
 import io.github.sceneview.ar.arcore.getProjectionTransform
+import io.github.sceneview.ar.arcore.position
 import io.github.sceneview.ar.arcore.transform
 import io.github.sceneview.ar.arcore.viewTransform
 import io.github.sceneview.ar.rememberARCameraStream
@@ -90,7 +90,6 @@ import io.github.sceneview.demo.common.qaCameraBackdropSurfaceType
 import io.github.sceneview.demo.common.rememberQaCameraBackdropActive
 import io.github.sceneview.demo.demos.internal.CameraStartAction
 import io.github.sceneview.demo.demos.internal.cameraStartAction
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
@@ -179,43 +178,11 @@ private const val PROJECTION_FAR = 30f
 internal data class OffscreenTarget(val angleRad: Float, val distanceMeters: Float)
 
 /**
- * Pure projection of [targetWorld] into the camera described by [viewProjection] /
- * [cameraPosition]. Returns an [OffscreenTarget] with the screen-space direction and
- * distance toward it, or `null` when the target is inside the camera frustum.
- *
- * No ARCore types involved — [viewProjection] is `projection · view` and
- * [cameraPosition] is the camera's world-space translation — so this is plain JVM math,
- * unit-testable without a device or an ARCore mock (#3269, see
- * `OffscreenTargetProjectionTest`).
- *
- * The projection is the standard `clip = viewProjection · worldPoint`:
- *
- * - `clip.w <= 0` means the point is **behind** the camera. The perspective divide
- *   would mirror x/y, so we negate the clip x/y to recover the true direction and
- *   always treat the point as off-screen.
- * - otherwise `ndc = clip.xy / clip.w` is in `[-1, 1]` when on-screen. The point is
- *   considered visible only when both components are within `[-1, 1]`.
- *
- * The returned angle is in Compose screen space, where +Y points **down** — hence the
- * `-ndcY` (NDC / OpenGL Y points up).
- */
-internal fun projectOffscreenTarget(
-    viewProjection: Transform,
-    cameraPosition: Position,
-    targetWorld: Position,
-): OffscreenTarget? =
-    // Viewport size is irrelevant to the off-screen answer (it only scales screenX/Y),
-    // so a 1×1 viewport keeps this overload free of a size parameter it never needed.
-    projectTarget(viewProjection, cameraPosition, targetWorld, 1f, 1f).asOffscreenTarget()
-
-/**
  * Full screen-space state of one orbiting flyer: where it lands on the viewport, whether
  * it is visible at all, and the edge-arrow direction/distance to use when it is not.
  *
- * This is the superset [projectOffscreenTarget] used to return half of. The catch
- * mechanic (#3341) needs the *on-screen pixel position* to hit-test a tap against, and
- * the arrow overlay needs the direction/distance — both fall out of the same single
- * projection, so they are computed together, once per flyer per AR frame.
+ * A tap is tested against the pixel position, and the edge arrow uses the direction and the
+ * distance: one projection gives both, once per flyer per AR frame.
  *
  * @param screenX horizontal position in viewport pixels. Meaningless (and unused) when
  *   [onScreen] is false — a point behind the camera has no screen position.
@@ -257,6 +224,8 @@ internal fun projectTarget(
 ): ProjectedTarget {
     val clip = viewProjection * Float4(targetWorld, w = 1.0f)
 
+    // Behind the camera the perspective divide would mirror x and y: negate them instead, to keep
+    // the true direction.
     val behindCamera = clip.w <= 0f
     // Guard against a near-zero w (target almost exactly on the camera plane) which
     // would blow the divide up — treat it as "behind" and use raw clip x/y direction.
@@ -313,65 +282,6 @@ internal fun nearestCatchTarget(
     return bestIndex
 }
 
-/**
- * Orbit angle of a flyer at [seconds], in radians, wrapped to `[0, 2π)`.
- *
- * [angleOffsetRad] is the per-flyer phase shift accumulated by catch/release cycles (see
- * [releaseAngleOffset]); it is 0 for a flyer that has never been caught. The modulo
- * before the caller's `sin`/`cos` keeps Float precision over a long session (#978).
- */
-internal fun orbitAngleRad(
-    initialAngleRad: Float,
-    orbitSpeed: Float,
-    angleOffsetRad: Float,
-    seconds: Float,
-): Float {
-    val twoPi = 2f * PI.toFloat()
-    val raw = (initialAngleRad + angleOffsetRad + orbitSpeed * seconds) % twoPi
-    return if (raw < 0f) raw + twoPi else raw
-}
-
-/**
- * Phase offset that makes a released flyer resume from exactly where it was frozen.
- *
- * Catching a flyer stops it in place while the clock keeps running, so releasing it
- * naively would teleport it forward by however long it was held. Solving
- * `orbitAngleRad(initial, speed, offset, seconds) == frozenAngleRad` for `offset` gives
- * the shift that makes the release continuous.
- */
-internal fun releaseAngleOffset(
-    initialAngleRad: Float,
-    orbitSpeed: Float,
-    seconds: Float,
-    frozenAngleRad: Float,
-): Float {
-    val twoPi = 2f * PI.toFloat()
-    val raw = (frozenAngleRad - initialAngleRad - orbitSpeed * seconds) % twoPi
-    return if (raw < 0f) raw + twoPi else raw
-}
-
-/**
- * ARCore-facing wrapper around [projectTarget]: pulls the view/projection matrix and
- * camera position off [frame] and delegates the actual math.
- */
-private fun computeProjectedTarget(
-    frame: Frame,
-    targetWorld: Position,
-    viewportWidth: Float,
-    viewportHeight: Float,
-): ProjectedTarget? {
-    val camera = frame.camera
-    if (camera.trackingState != TrackingState.TRACKING) return null
-
-    val viewProjection =
-        camera.getProjectionTransform(PROJECTION_NEAR, PROJECTION_FAR) * camera.viewTransform
-    val cameraPose = camera.pose
-    val cameraPosition = Position(cameraPose.tx(), cameraPose.ty(), cameraPose.tz())
-    return projectTarget(
-        viewProjection, cameraPosition, targetWorld, viewportWidth, viewportHeight,
-    )
-}
-
 @Composable
 fun OrbitalARDemo(onBack: () -> Unit) {
     val engine = rememberEngine()
@@ -379,7 +289,6 @@ fun OrbitalARDemo(onBack: () -> Unit) {
     val materialLoader = rememberMaterialLoader(engine)
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val arPlaybackDataset = rememberArPlaybackDataset()
     val sessionState = remember { OrbitalSessionState<Anchor>() }
     var userAnchor by sessionState::userAnchor
     var isTracking by remember { mutableStateOf(false) }
@@ -567,7 +476,7 @@ fun OrbitalARDemo(onBack: () -> Unit) {
                     lifecycle = rememberHostLifecycle(), modifier = Modifier.fillMaxSize(),
                     engine = engine, modelLoader = modelLoader, materialLoader = materialLoader,
                     isOpaque = !qaCameraBackdropEnabled(), surfaceType = qaCameraBackdropSurfaceType(),
-                    cameraStream = if (qaBackdrop) null else cameraStream, playbackDataset = arPlaybackDataset,
+                    cameraStream = if (qaBackdrop) null else cameraStream,
                     planeRenderer = false,
                     onARCoreAvailability = { arCoreAvailability = it },
                     onSessionFailure = {
@@ -592,12 +501,17 @@ fun OrbitalARDemo(onBack: () -> Unit) {
                         }
                         val anchor = userAnchor
                         projectedTargets = if (isTracking && anchor != null && viewportSize != IntSize.Zero) {
+                            val camera = frame.camera
+                            val viewProjection =
+                                camera.getProjectionTransform(PROJECTION_NEAR, PROJECTION_FAR) * camera.viewTransform
+                            val cameraPosition = camera.pose.position
+                            val garden = anchor.pose.transform
                             loadedFlyers.associateWith { index ->
                                 val point = flyerPoint(index, caughtAt[index] ?: seconds)
-                                val world = anchor.pose.transform * Float4(Position(point.x, point.y, point.z), 1f)
-                                computeProjectedTarget(frame, Position(world.x, world.y, world.z),
+                                val world = garden * Float4(point.x, point.y, point.z, 1f)
+                                projectTarget(viewProjection, cameraPosition, world.xyz,
                                     viewportSize.width.toFloat(), viewportSize.height.toFloat())
-                            }.mapNotNull { (index, target) -> target?.let { index to it } }.toMap()
+                            }
                         } else emptyMap()
                     },
                 ) {
@@ -607,7 +521,7 @@ fun OrbitalARDemo(onBack: () -> Unit) {
                                 if (index !in caughtAt) key(modelGeneration, index) {
                                     val instance = rememberModelInstance(modelLoader, "procedural/cobalt-butterfly.glb")
                                     SideEffect { if (instance != null && index !in loadedFlyers) loadedFlyers = loadedFlyers + index }
-                                    val point = flyerPoint(index, caughtAt[index] ?: seconds)
+                                    val point = flyerPoint(index, seconds)
                                     instance?.let {
                                         ModelNode(
                                             modelInstance = it, scaleToUnits = 0.20f,
@@ -622,8 +536,10 @@ fun OrbitalARDemo(onBack: () -> Unit) {
                 }
             }
             ARCameraInitScrim(initializing = !cameraReady, arCoreAvailability = arCoreAvailability)
-            val offscreen = projectedTargets.filterKeys { it !in caughtAt }.values.mapNotNull { it.asOffscreenTarget() }
-            if (offscreen.isNotEmpty()) OffscreenTargetArrows(offscreen.take(1))
+            // One arrow at a time, to the first free butterfly out of view.
+            projectedTargets.filterKeys { it !in caughtAt }.values
+                .firstNotNullOfOrNull { it.asOffscreenTarget() }
+                ?.let { OffscreenTargetArrow(it) }
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onTap(it) } })
             catchFeedback?.let { feedback ->
                 val progress = (effectSeconds - feedback.startSeconds) / CATCH_FEEDBACK_SECONDS
@@ -721,48 +637,35 @@ private fun CatchFeedbackRing(feedback: CatchFeedback, progress: Float) {
 }
 
 /**
- * Full-screen [Canvas] overlay that draws one directional arrow per entry in [targets]
- * on the viewport edge, each pointing toward an off-screen orbiting object and labelled
- * with the live distance to it (issue #1482, #3269, #3304).
+ * An arrow on the viewport edge pointing at the off-screen [target], with the distance to it.
  *
- * Each arrow is placed by casting a ray from the screen centre in its target's
- * direction (Compose screen space: 0 = right, π/2 = down) and clamping the hit point to
- * a rounded-rectangle inset from the viewport edge, then rotating the glyph to that same
- * direction. The distance label sits behind the glyph, in its own scrim pill, formatted
- * with the device locale's decimal separator.
- *
- * **The glyph's silhouette is the whole point** (#3304). It is a shaft + head arrow,
- * ~2:1 long, so head and tail are told apart at a glance; every layer of it is
- * shape-following, because the previous version drew the triangle inside a
- * rotationally-symmetric translucent disc *wider than the triangle itself* — the disc
- * won the silhouette and the indicator read as a dot, with no readable direction. Never
- * put a symmetric shape behind a directional one.
- *
- * Colours come from `DESIGN.md`'s AR coaching overlay tokens, not from the Material
- * scheme, and deliberately do **not** flip with the app theme: what this is read against
- * is an arbitrary camera frame, never `surface`. `accentGuidance` is the token for
- * "waiting on the user to move the phone", which is exactly what this arrow says.
- *
- * @param targets one entry per currently off-screen object — arbitrary order, drawn
- *   independently so overlapping targets never hide one another's arrow.
+ * Every layer of the glyph follows the arrow's own shape. Never put a round one behind it: wider
+ * than the arrow, it wins the silhouette and the direction can no longer be read (#3304). The
+ * colours are `DESIGN.md`'s AR overlay tokens and do not follow the app theme, because what lies
+ * behind them is the camera and never `surface`.
  */
 @Composable
-internal fun OffscreenTargetArrows(targets: List<OffscreenTarget>) {
+private fun OffscreenTargetArrow(target: OffscreenTarget) {
     val locale = LocalLocale.current.platformLocale
     Canvas(modifier = Modifier.fillMaxSize()) {
-        val width = size.width
-        val height = size.height
-        if (width <= 0f || height <= 0f) return@Canvas
+        if (size.width <= 0f || size.height <= 0f) return@Canvas
 
-        val centerX = width / 2f
-        val centerY = height / 2f
-
-        // Keep every arrow fully inside the viewport: inset the clamp rectangle by
-        // enough to fit the glyph + a small margin, and never let the inset collapse
-        // past the centre on a very small surface.
+        // Keep the arrow fully inside the viewport: inset the clamp rectangle by enough to fit
+        // the glyph + a small margin, and never let the inset pass the centre on a small surface.
         val margin = SceneViewTokens.Space.x2l.toPx()
-        val halfW = max(1f, centerX - margin)
-        val halfH = max(1f, centerY - margin)
+        val halfW = max(1f, center.x - margin)
+        val halfH = max(1f, center.y - margin)
+
+        // Cast a ray from the centre towards the target, up to that rectangle.
+        val dirX = cos(target.angleRad)
+        val dirY = sin(target.angleRad)
+        val tX = if (dirX != 0f) halfW / abs(dirX) else Float.MAX_VALUE
+        val tY = if (dirY != 0f) halfH / abs(dirY) else Float.MAX_VALUE
+        val hit = if (tX <= tY) {
+            Offset(center.x + if (dirX >= 0f) halfW else -halfW, center.y + dirY * tX)
+        } else {
+            Offset(center.x + dirX * tY, center.y + if (dirY >= 0f) halfH else -halfH)
+        }
 
         val labelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             // `this.` is load-bearing: bare `color = ...` here resolves against a
@@ -772,145 +675,12 @@ internal fun OffscreenTargetArrows(targets: List<OffscreenTarget>) {
             textAlign = android.graphics.Paint.Align.CENTER
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         }
-
-        val placements = declutterOffscreenArrowPlacements(
-            targets = targets,
-            centerX = centerX,
-            centerY = centerY,
-            halfW = halfW,
-            halfH = halfH,
-            minSpacingPx = MIN_ARROW_SPACING_DP.dp.toPx(),
-        )
-
-        for (placement in placements) {
-            drawOffscreenTargetArrow(
-                target = placement.target,
-                arrowX = placement.x,
-                arrowY = placement.y,
-                labelPaint = labelPaint,
-                locale = locale,
-            )
-        }
+        drawOffscreenTargetArrow(target, hit.x, hit.y, labelPaint, locale)
     }
 }
 
-/**
- * Minimum on-screen gap, in dp, kept between two off-screen arrows landing on the same
- * viewport edge. Below this the triangle glyphs overlap into one illegible blob and the
- * distance labels print on top of each other. Two orbiting objects can transiently align
- * behind one another from the camera's viewpoint — their true bearings (`angleRad`) end
- * up a fraction of a degree apart, which used to place both arrows within a few px of
- * each other on the same edge (device QA on a Pixel 4a hit this live — #3296 follow-up,
- * see [declutterOffscreenArrowPlacements]).
- */
-private const val MIN_ARROW_SPACING_DP = 64
-
-/** Which viewport edge an off-screen arrow lands on. */
-private enum class ArrowEdge { LEFT, RIGHT, TOP, BOTTOM }
-
-/** Final screen-space position for one [OffscreenTarget]'s arrow + label. */
-private data class ArrowPlacement(val target: OffscreenTarget, val x: Float, val y: Float)
-
-/** A target's raw (pre-declutter) hit point on the clamp rectangle, decomposed by edge. */
-private data class RawArrowHit(
-    val target: OffscreenTarget,
-    val edge: ArrowEdge,
-    /** Position along the edge — the Y clamp for LEFT/RIGHT, the X clamp for TOP/BOTTOM. */
-    val along: Float,
-    /** The edge's fixed coordinate — X for LEFT/RIGHT, Y for TOP/BOTTOM. */
-    val fixed: Float,
-)
-
-/**
- * Casts every target's ray to the clamp rectangle (same math [drawOffscreenTargetArrow]
- * used to do inline), then spreads out any that land within [minSpacingPx] of another on
- * the *same* edge — the only case that can actually overlap, since the four edges never
- * touch except at corners. Arrow **rotation** stays exactly the target's true bearing;
- * only the drawn position is nudged, the standard trade-off radar-style HUDs make to keep
- * clustered indicators legible (issue #3296 follow-up).
- */
-private fun declutterOffscreenArrowPlacements(
-    targets: List<OffscreenTarget>,
-    centerX: Float,
-    centerY: Float,
-    halfW: Float,
-    halfH: Float,
-    minSpacingPx: Float,
-): List<ArrowPlacement> {
-    val rawHits = targets.map { target ->
-        val dirX = cos(target.angleRad)
-        val dirY = sin(target.angleRad)
-        val tX = if (dirX != 0f) halfW / abs(dirX) else Float.MAX_VALUE
-        val tY = if (dirY != 0f) halfH / abs(dirY) else Float.MAX_VALUE
-        if (tX <= tY) {
-            val edge = if (dirX >= 0f) ArrowEdge.RIGHT else ArrowEdge.LEFT
-            RawArrowHit(
-                target = target,
-                edge = edge,
-                along = centerY + dirY * tX,
-                fixed = centerX + if (dirX >= 0f) halfW else -halfW,
-            )
-        } else {
-            val edge = if (dirY >= 0f) ArrowEdge.BOTTOM else ArrowEdge.TOP
-            RawArrowHit(
-                target = target,
-                edge = edge,
-                along = centerX + dirX * tY,
-                fixed = centerY + if (dirY >= 0f) halfH else -halfH,
-            )
-        }
-    }
-
-    val placements = mutableListOf<ArrowPlacement>()
-    for (edge in ArrowEdge.entries) {
-        val bucket = rawHits.filter { it.edge == edge }.sortedBy { it.along }
-        if (bucket.isEmpty()) continue
-        val (lo, hi) = if (edge == ArrowEdge.LEFT || edge == ArrowEdge.RIGHT) {
-            (centerY - halfH) to (centerY + halfH)
-        } else {
-            (centerX - halfW) to (centerX + halfW)
-        }
-        val declutteredAlong = declutter1D(bucket.map { it.along }, minSpacingPx, lo, hi)
-        bucket.forEachIndexed { index, hit ->
-            val along = declutteredAlong[index]
-            placements += if (edge == ArrowEdge.LEFT || edge == ArrowEdge.RIGHT) {
-                ArrowPlacement(hit.target, x = hit.fixed, y = along)
-            } else {
-                ArrowPlacement(hit.target, x = along, y = hit.fixed)
-            }
-        }
-    }
-    return placements
-}
-
-/**
- * Spreads already-ascending [values] apart so consecutive entries are at least
- * [minSpacing] px apart, then keeps the whole run inside `[lo, hi]`: first pushing later
- * entries forward, then — only if that pushed the run past `hi` — sliding everything back
- * so it ends exactly on `hi` (and, if the run is wider than `[lo, hi]`, back further so
- * the first entry lands on `lo`, spacing still preserved even if a few entries spill past
- * the nominal edge — better than any two of them stacking exactly on top of each other).
- */
-private fun declutter1D(values: List<Float>, minSpacing: Float, lo: Float, hi: Float): List<Float> {
-    if (values.size <= 1) return values
-    val result = values.toMutableList()
-    for (i in 1 until result.size) {
-        val minAllowed = result[i - 1] + minSpacing
-        if (result[i] < minAllowed) result[i] = minAllowed
-    }
-    val overflow = result.last() - hi
-    if (overflow > 0f) {
-        for (i in result.indices) result[i] -= overflow
-        val deficit = lo - result.first()
-        if (deficit > 0f) {
-            for (i in result.indices) result[i] += deficit
-        }
-    }
-    return result
-}
-
-/** Draws a single off-screen arrow + distance label. See [OffscreenTargetArrows]. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawOffscreenTargetArrow(
+/** The glyph and its label, with the glyph's anchor point at ([arrowX], [arrowY]). */
+private fun DrawScope.drawOffscreenTargetArrow(
     target: OffscreenTarget,
     arrowX: Float,
     arrowY: Float,
@@ -921,12 +691,9 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawOffscreenTarget
     val dirX = cos(angleRad)
     val dirY = sin(angleRad)
 
-    // Glyph outline, drawn pointing along +X and spun to `angleRad` by `rotateRad`. The
-    // position (`arrowX`, `arrowY`) is the already-decluttered placement computed by
-    // [declutterOffscreenArrowPlacements] — the ray-cast to the clamp rectangle happens
-    // once there, not per draw call. Head is 22 dp long for 28 dp of base — a ~60° apex,
-    // pointed enough to read as a tip — and the shaft adds another 20 dp of unmistakable
-    // tail behind it.
+    // Glyph outline, drawn pointing along +X and spun to `angleRad` by `rotateRad`. Head is
+    // 22 dp long for 28 dp of base — a ~60° apex, pointed enough to read as a tip — and the
+    // shaft adds another 20 dp of unmistakable tail behind it.
     val tipX = ARROW_TIP_DP.dp.toPx()
     val headBackX = ARROW_HEAD_BACK_DP.dp.toPx()
     val headHalfBase = ARROW_HEAD_HALF_BASE_DP.dp.toPx()
