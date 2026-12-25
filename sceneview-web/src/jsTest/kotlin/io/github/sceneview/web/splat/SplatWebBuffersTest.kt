@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 /**
  * Pure Kotlin/JS pins for the [SplatWebBuffers] contracts consumed by the web `SplatNode`
  * (#2646 P2) — the jsTest mirror of the Android `SplatBuffersTest`: per-splat texel
- * layout, the 65535-instances/draw batch splitting, the painter's (back-to-front) sort
+ * layout, the 32767-instances/draw batch splitting, the painter's (back-to-front) sort
  * order, and the culling AABB.
  *
  * The GPU side (texture upload, instanced renderables, the actual pixels) needs a real
@@ -54,14 +54,14 @@ class SplatWebBuffersTest {
     fun batchRangesSplitAtInstanceCap() {
         assertEquals(emptyList(), SplatWebBuffers.batchRanges(0))
         assertEquals(listOf(0 until 8000), SplatWebBuffers.batchRanges(8000))
-        assertEquals(listOf(0 until 65535), SplatWebBuffers.batchRanges(65535))
+        assertEquals(listOf(0 until 32767), SplatWebBuffers.batchRanges(32767))
         assertEquals(
-            listOf(0 until 65535, 65535 until 65536),
-            SplatWebBuffers.batchRanges(65536)
+            listOf(0 until 32767, 32767 until 32768),
+            SplatWebBuffers.batchRanges(32768)
         )
         assertEquals(
-            listOf(0 until 65535, 65535 until 131070, 131070 until 150000),
-            SplatWebBuffers.batchRanges(150000)
+            listOf(0 until 32767, 32767 until 65534, 65534 until 98301, 98301 until 100000),
+            SplatWebBuffers.batchRanges(100000)
         )
     }
 
@@ -186,7 +186,7 @@ class SplatWebBuffersTest {
     fun orderDigitsAreExactAcrossRowsAndBatchBoundaries() {
         val count = 233808 // Raccoon scan count; exercises multi-batch indexing.
         val packed = SplatWebBuffers.packOrder(IntArray(count) { count - 1 - it }, 484)
-        for (slot in listOf(0, 1, 255, 256, 65534, 65535, count - 1)) {
+        for (slot in listOf(0, 1, 255, 256, 32766, 32767, 65535, 65536, count - 1)) {
             // Read back as the unsigned bytes the GPU sees.
             val digits = (0..2).map { packed.asDynamic()[slot * 4 + it].unsafeCast<Int>() }
             assertTrue(digits.all { it in 0..255 }, "digits out of byte range: $digits")

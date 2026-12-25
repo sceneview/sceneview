@@ -28,10 +28,11 @@ import { test, expect, sampleCanvas, assertCanvasContextAlive } from './helpers'
  *   4. COLOUR — one opaque splat of a known display colour reads back at the
  *      canvas centre within 2 levels: the material's sRGB + inverse-Filmic
  *      stage and the view's Filmic tone mapping cancel out.
- *   5. ORDER ACROSS BATCHES — a 70 000-splat cloud (two draw batches; indices
- *      above 65 535 need the order texture's third byte) shows its nearest
- *      splat on top from the front AND from the back, so the re-sort, the
- *      index decode, `instanceOffset` and the batch blend order all hold.
+ *   5. ORDER ACROSS BATCHES — clouds of 40 000 and 70 000 splats (two and three
+ *      draw batches; indices above 65 535 need the order texture's third byte)
+ *      show their nearest splat on top from the front AND from the back, so the
+ *      re-sort, the index decode, `instanceOffset` and the batch blend order all
+ *      hold.
  *
  * The bundle + a version-matched filament.js/.wasm are staged into
  * `site/kotlin-bundle/` by `.claude/scripts/web-bundle-smoke.sh`. When they are
@@ -304,7 +305,11 @@ test.describe('SceneView Kotlin/JS bundle — SplatNode (#2646)', () => {
     expect(pageErrors, `uncaught page errors: ${pageErrors.join(' | ')}`).toEqual([]);
   });
 
-  test('a 70 000-splat cloud draws its two batches in painter order, front and back', async ({ page }) => {
+  // Filament draws at most 32 767 instances per renderable: 40 000 splats take two draw
+  // batches, 70 000 take three, and an index above 65 535 only decodes with the order
+  // texture's third byte.
+  for (const COUNT of [40_000, 70_000]) {
+  test(`a ${COUNT}-splat cloud draws its batches in painter order, front and back`, async ({ page }) => {
     test.slow();
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
@@ -312,9 +317,7 @@ test.describe('SceneView Kotlin/JS bundle — SplatNode (#2646)', () => {
     // Index 0 is a red splat at z = +0.1, the last index a blue one at z = -0.1; both
     // are opaque and cover the canvas centre. Every splat in between is a small green
     // one on a ring in the z = 0 plane: off the centre, and between the two in depth
-    // from either side. 70 000 > 65 535, so the cloud takes two draw batches and the
-    // blue index (69 999) only decodes with the order texture's third byte.
-    const COUNT = 70_000;
+    // from either side.
     const RED: [number, number, number] = [0.9, 0.1, 0.1];
     const BLUE: [number, number, number] = [0.1, 0.1, 0.9];
     const ply = plyOf(COUNT, (i) => {
@@ -333,18 +336,18 @@ test.describe('SceneView Kotlin/JS bundle — SplatNode (#2646)', () => {
     const DISTANCE = 1.5;
     const to255 = (c: [number, number, number]): [number, number, number] => [c[0] * 255, c[1] * 255, c[2] * 255];
 
-    // Front (camera on +z): red is nearest, so it sits in the LAST slot — second batch —
+    // Front (camera on +z): red is nearest, so it sits in the LAST slot, in the last batch,
     // and must cover blue, which the first batch draws.
     await orbitTo(page, 0, Math.PI / 2, DISTANCE);
     await assertCanvasContextAlive(page, 'multi-batch front view');
     const front = await centreColour(page);
     expectColour(front, to255(RED), 2, 'front view, nearest splat (index 0, last slot)');
 
-    // Back (camera on -z): the re-sort puts blue (index 69 999) in the last slot.
+    // Back (camera on -z): the re-sort puts blue (the last index) in the last slot.
     await orbitTo(page, Math.PI, Math.PI / 2, DISTANCE);
     await assertCanvasContextAlive(page, 'multi-batch back view');
     const back = await centreColour(page);
-    expectColour(back, to255(BLUE), 2, 'back view, nearest splat (index 69 999, last slot)');
+    expectColour(back, to255(BLUE), 2, 'back view, nearest splat (last index, last slot)');
 
     console.log(
       `[splat-bundle] multi-batch order: front = (${front.map((v) => v.toFixed(1)).join(', ')}), ` +
@@ -352,4 +355,5 @@ test.describe('SceneView Kotlin/JS bundle — SplatNode (#2646)', () => {
     );
     expect(pageErrors, `uncaught page errors: ${pageErrors.join(' | ')}`).toEqual([]);
   });
+  }
 });
