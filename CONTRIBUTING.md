@@ -478,8 +478,8 @@ correct. Specifically:
   own `changes` job; they are now one workflow with one path-detection job.)
 - **`render-tests.yml`** has its own `pull_request` path filter, and its own
   `changes` job that gates each leg on its half of that filter. A PR touching
-  `sceneview/**`, `sceneview-core/**`, `arsceneview/**` or the Gradle build
-  files runs the `android-library-render` job
+  `sceneview/**`, `sceneview-core/**` or the Gradle build files runs the
+  `android-library-render` job
   (`:sceneview:connectedDebugAndroidTest` on the emulator, #3216); a PR
   touching `samples/web-demo/**` or `sceneview-web/**` runs the
   `web-render` Playwright job. The iOS leg is push-to-main + nightly +
@@ -511,11 +511,11 @@ to the merge rate; if the queue becomes a problem, the lever is the `paths:`
 filter on each workflow (and the per-job `changes` gate that both
 `render-tests.yml` and `device-qa.yml` carry), not `cancel-in-progress`. The
 web Playwright suite runs on `main` through `device-qa.yml`'s blocking web leg
-only, and only when the push touched `samples/web-demo/**` (or the harness);
-the Android legs likewise need `samples/android-demo/**`, `.maestro/**` or
-their scripts. `render-tests.yml`'s `web-render` job reports test failures and no
-longer repeats the web suite on push or at night. On `workflow_dispatch` and
-in the nightly every leg of both workflows still runs.
+only, and only when the push touched `samples/web-demo/**`, the website viewer
+or the harness. Its Android and iOS legs run in the nightly or by hand, never
+on a push. `render-tests.yml`'s `web-render` job reports test failures and no
+longer repeats the web suite on push or at night. A manual run of
+`nightly-ci.yml` runs every leg of both workflows.
 
 ### Other workflow triggers worth knowing
 

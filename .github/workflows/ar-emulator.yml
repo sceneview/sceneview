@@ -16,7 +16,8 @@ name: AR on the emulator
 # shard's contact-sheet.png. ci.yml calls this workflow on every PR that
 # touches arsceneview or an AR sample, with `-gpu guest` only: that is the
 # mode that draws the camera feed and the models, so the model checks and the
-# board mean something. The weekly run adds swiftshader_indirect.
+# board mean something. The weekly run adds swiftshader_indirect and the
+# rendering controls (video and captures of ar-depth-occlusion and ar-pool).
 
 on:
   push:
@@ -104,6 +105,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       AR_OVERLAY_PAUSE: ${{ matrix.gpu == 'guest' && contains(format(',{0},', matrix.plan.demos), ',ar-image,') && '1' || '0' }}
+      # Weekly run only, on its first guest shard. The nightly is a 'schedule' too, but sets inputs.gpus.
+      AR_CONTROLS: ${{ github.event_name == 'schedule' && !inputs.gpus && matrix.gpu == 'guest' && startsWith(matrix.plan.shard, '1/') && '1' || '0' }}
     # Six demos at 420 s each (ar-emulator-ci.sh) plus emulator boot and capture.
     timeout-minutes: 65
     strategy:

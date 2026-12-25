@@ -21,6 +21,7 @@
 #        brightness for the placement demos).
 #        AR_FINAL_HOLD_MS (default 25000) — each demo keeps replaying this long
 #        after grading; its last image goes into contact-sheet.png.
+#        AR_CONTROLS=1 — also film ar-depth-occlusion and ar-pool (weekly run).
 #        AR_MODEL_CHECKS_ADVISORY — read by ar-replay-qa.sh (model-only
 #        failures become `skipped` with their reason).
 #        APK_DIR — directory holding android-demo-debug.apk and
@@ -108,6 +109,7 @@ for f in $(adb shell 'ls /sdcard/ar-run-*.mp4 2>/dev/null' | tr -d '\r'); do
 done
 
 # 6. Verdict: the job is only green on a real replay.
+# Computed before the controls, so a control that hangs cannot hide it.
 SUM="$OUT/ar-qa-summary.json"
 VERDICT_RC=1
 if [[ ! -f "$SUM" ]]; then
@@ -227,6 +229,53 @@ kind("fail"); sys.exit(1)
 PY
 VERDICT_RC=$?
 python3 .claude/scripts/ar-contact-sheet.py "$OUT" "AR replay ${AR_MATRIX_LABEL:-} - last image of each demo" || true
+fi
+
+# 7. Rendering controls, to look at: the harness grades each demo at its first plane, so only the
+# 45 s capture and the video show an occlusion that gets worse. The captures are bounded: on
+# swiftshader_indirect they can block forever.
+if [[ "${AR_CONTROLS:-0}" == 1 ]]; then
+PKG=io.github.sceneview.demo.qa
+ACT="$PKG/io.github.sceneview.demo.MainActivity"
+CLIP="/storage/emulated/0/Android/data/$PKG/files/ar-recordings/bundled-pixel9-sample.mp4"
+mkdir -p "$OUT/controls"
+adb shell am force-stop "$PKG" >/dev/null 2>&1
+adb shell am start -n "$ACT" --es demo model-viewer >/dev/null 2>&1
+sleep 25; timeout 20 adb exec-out screencap -p > "$OUT/controls/3d-model-viewer-25s.png"
+adb shell am force-stop "$PKG" >/dev/null 2>&1
+# The harness deleted its clip, and without one a demo runs on the live scene, which has no depth.
+# The shell cannot write Android/data/<pkg> on this image, so the app does it: the session-mp4 tab
+# of ar-rerun extracts the clip bundled in the debug build.
+timeout 10 adb shell ls -ld "/sdcard/Android/data/$PKG" "/sdcard/Android/data/$PKG/files" 2>&1 | sed 's/^/[ar-emulator-ci] shell view: /'
+adb shell am start -n "$ACT" --es demo ar-rerun --es tab 1 >/dev/null 2>&1
+sleep 20
+adb shell am force-stop "$PKG" >/dev/null 2>&1
+control() { # <demo> <seconds before the second capture>
+  local demo="$1" late="$2" try
+  for try in 1 2 3; do
+    adb shell am force-stop "$PKG" >/dev/null 2>&1
+    adb logcat -c >/dev/null 2>&1
+    adb shell am start -n "$ACT" --es demo "$demo" --es ar_playback_file "$CLIP" >/dev/null 2>&1
+    timeout $((20 + late + 20)) adb shell screenrecord --bit-rate 4000000 --time-limit $((20 + late + 5)) "/sdcard/ar-control-$demo.mp4" >/dev/null 2>&1 &
+    local rec=$!
+    sleep 20; timeout 20 adb exec-out screencap -p > "$OUT/controls/$demo-20s.png"
+    timeout 30 adb shell uiautomator dump /sdcard/ar-control-ui.xml >/dev/null 2>&1
+    if timeout 15 adb shell cat /sdcard/ar-control-ui.xml 2>/dev/null | grep -q "available on this device"; then
+      log "control $demo: capability reported missing (try $try): is the clip on the device? relaunching"
+      timeout 10 adb shell pkill -INT screenrecord >/dev/null 2>&1; wait "$rec" 2>/dev/null
+      continue
+    fi
+    sleep "$late"; timeout 20 adb exec-out screencap -p > "$OUT/controls/$demo-$((20 + late))s.png"
+    wait "$rec" 2>/dev/null; sleep 2
+    timeout 60 adb pull "/sdcard/ar-control-$demo.mp4" "$OUT/controls/$demo.mp4" >/dev/null 2>&1 || true
+    [[ -s "$OUT/controls/$demo-$((20 + late))s.png" ]] || log "control $demo: the late capture is EMPTY (0 bytes)"
+    log "control $demo: captured (try $try)"
+    break
+  done
+  adb shell am force-stop "$PKG" >/dev/null 2>&1
+}
+control ar-depth-occlusion 25
+control ar-pool 25
 fi
 
 exit $VERDICT_RC

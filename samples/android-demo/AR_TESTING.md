@@ -328,10 +328,10 @@ anchored model over an empty room (ARMV#447).
   touches `arsceneview/`, an AR demo or fragment, the debug replay wiring, the harness or
   its scripts, or the version catalog. The required check is **AR replay on the emulator**;
   it passes on its own for a PR that touches none of those paths.
-- **Every Monday**: both GPU modes, plus control captures and a video (`controls/`).
+- **Every Monday**: both GPU modes. The first `guest` shard also adds to `controls/` a video and
+  the 20 s and 45 s captures of `ar-depth-occlusion` and `ar-pool`. Nothing grades them: look at
+  them to see an occlusion that gets worse after the first plane.
 - **By hand**: `gh workflow run ar-emulator.yml -f demos=ar-pool,ar-measure`.
-
-The `ar` leg of `device-qa.yml` uses the same camera flag.
 
 **Other apps (ARMV, Will It Fit)** call the reusable `ar-emulator-bench.yml` with their
 debug APK. The emulator, the camera check, ARCore and the vetted clip (`$AR_CLIP`) are
