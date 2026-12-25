@@ -10,7 +10,9 @@ import com.google.ar.core.Session
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -251,9 +253,32 @@ class DeferredCameraPauseTest {
         assertEquals(listOf("pause", "close"), native.calls)
     }
 
+    @Test
+    fun `a recording session closes inline, so its file is final when destroy returns`() {
+        arCore.resume(context, null)
+        val native = Shadow.extract<NativeSession>(arCore.session!!)
+        native.nativeRecordingStatus = RecordingStatus.OK
+        arCore.destroy()
+        assertEquals(listOf("pause", "close"), native.calls)
+        assertSame(Thread.currentThread(), native.closedOn)
+    }
+
+    @Test
+    fun `any other session pauses and closes on the teardown thread`() {
+        arCore.resume(context, null)
+        val native = Shadow.extract<NativeSession>(arCore.session!!)
+        arCore.destroy()
+        assertTrue(sessionTeardown.awaitIdle())
+        assertEquals(listOf("pause", "close"), native.calls)
+        assertNotSame(Thread.currentThread(), native.closedOn)
+    }
+
     @Implements(Session::class)
     class NativeSession {
         val calls = mutableListOf<String>()
+        var pauseFailure: RuntimeException? = null
+        var nativeRecordingStatus = RecordingStatus.NONE
+        var closedOn: Thread? = null
 
         @Suppress("FunctionName", "UNUSED_PARAMETER")
         @Implementation
@@ -264,8 +289,14 @@ class DeferredCameraPauseTest {
         protected fun setDisplayGeometry(rotation: Int, width: Int, height: Int) = Unit
 
         @Implementation protected fun resume() = Unit
-        @Implementation protected fun pause() { calls += "pause" }
-        @Implementation protected fun close() { calls += "close" }
-        @Implementation protected fun getRecordingStatus(): RecordingStatus = RecordingStatus.NONE
+        @Implementation protected fun pause() {
+            calls += "pause"
+            pauseFailure?.let { throw it }
+        }
+        @Implementation protected fun close() {
+            calls += "close"
+            closedOn = Thread.currentThread()
+        }
+        @Implementation protected fun getRecordingStatus(): RecordingStatus = nativeRecordingStatus
     }
 }

@@ -33,9 +33,6 @@ internal class SessionTeardown(
     private val idle = lock.newCondition()
     private var pending = 0
 
-    /** Teardowns submitted and not finished yet. */
-    val pendingCount: Int get() = lock.withLock { pending }
-
     /**
      * Runs [teardown] on the executor, then [onDone] on the main thread. A teardown that throws
      * is logged: the session is gone either way, and [onDone] still runs.

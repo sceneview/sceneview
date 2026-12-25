@@ -108,8 +108,7 @@ class ARCore(
      * `true` after the user denied the camera permission and until it is granted — while
      * set, session creation is held back so `resume()` never throws for a missing camera.
      */
-    var isCameraPermissionDenied: Boolean = false
-        private set
+    val isCameraPermissionDenied: Boolean get() = cameraPermissionRecovery != null
 
     /** The last verdict sent to [onCameraPermissionDenied]; `null` while nothing is denied. */
     private var publishedCameraDenial: Boolean? = null
@@ -128,12 +127,8 @@ class ARCore(
     /** Refusals in a row that came back with no rationale flag — see [cameraPermissionRecovery]. */
     private var unexplainedCameraRefusals = 0
 
-    /** `true` between [resume] and [pause]. */
-    private var isHostResumed = false
-
     /** Observable by [ARSceneView]: another resumed scene currently owns the camera (#4491). */
-    internal var isCameraInUseByAnotherSession by mutableStateOf(false)
-        private set
+    internal val isCameraInUseByAnotherSession: Boolean get() = cameraClient.isWaitingForCamera
 
     /** `true` from [detachHost] until the next [create]: nothing may start or publish. */
     private var isHostDetached = false
@@ -187,8 +182,10 @@ class ARCore(
     /** Last context a session was created from, so a retry can create another one. */
     private var lastContext: Context? = null
 
-    /** Context of the last [resume], so a grant that arrives while resumed can start AR. */
+    /** Context of the current host resume, `null` while paused: a late grant can start AR with it. */
     private var resumeContext: Context? = null
+
+    private val isHostResumed: Boolean get() = resumeContext != null
 
     private var sessionNeedsRecreation = false
 
@@ -229,15 +226,9 @@ class ARCore(
         this.permissionHandler = handler
         isHostDetached = false
         // A host that comes back after [detachHost] finds its registration released (#4467).
-        (handler as? ActivityARPermissionHandler)?.register()
+        (handler as? ActivityARPermissionHandler)?.registration?.register()
 
-        if (handler != null) {
-            if (checkPermissionAndInstall(handler)) {
-                createSession(context)
-            }
-        } else {
-            createSession(context)
-        }
+        if (handler == null || checkPermissionAndInstall(handler)) createSession(context)
     }
 
     /**
@@ -251,12 +242,9 @@ class ARCore(
         // Cancel before reclaiming the camera. The arbiter skips start for a still-running
         // session, but can reacquire it if another scene took over during the overlay.
         session?.pendingHostPause?.cancelForResume()
-        isHostResumed = true
         resumeContext = context
-        if (session == null) {
-            if (handler == null || checkPermissionAndInstall(handler)) {
-                createSession(context)
-            }
+        if (session == null && (handler == null || checkPermissionAndInstall(handler))) {
+            createSession(context)
         }
         resumeSession()
     }
@@ -270,7 +258,7 @@ class ARCore(
         val running = session ?: return pause()
         if (running.pendingHostPause != null) return
         if (!running.isResumed) return pause()
-        isHostResumed = false
+        resumeContext = null
         cameraRequest?.hostPausedSince = true
         DeferredCameraPause(running, drain) {
             if (session === running) pause()
@@ -286,7 +274,7 @@ class ARCore(
      */
     @MainThread
     fun pause() {
-        isHostResumed = false
+        resumeContext = null
         cameraRequest?.hostPausedSince = true
         cameraArbiter.pause(cameraClient)
     }
@@ -305,7 +293,7 @@ class ARCore(
      */
     private fun resumeSession() {
         if (sessionNeedsRecreation) {
-            val context = lastContext ?: resumeContext ?: return
+            val context = lastContext ?: return
             destroy()
             createSession(context)
         }
@@ -319,26 +307,19 @@ class ARCore(
         // deferred (#4493). A session started outside a host resume can still run.
         override val canRun: Boolean
             get() = session?.let { !it.isClosed && it.pendingHostPause == null } == true
-        override var isWaitingForCamera: Boolean
-            get() = isCameraInUseByAnotherSession
-            set(value) { isCameraInUseByAnotherSession = value }
+        override var isWaitingForCamera by mutableStateOf(false)
         override fun start(): Exception? {
             val session = session ?: return null
-            var failure: Exception? = null
-            // A session closed a moment ago may still be releasing the camera (#4771). Past the
-            // wait, this session stays next in line and the close resumes it when done.
-            resumeOnceCameraFree(
-                awaitTeardowns = { sessionTeardown.awaitIdle() },
-                resume = { failure = session.resumeReportingFailure() },
-                onStillClosing = {
-                    Log.w(
-                        "ARCore",
-                        "A closing ARCore session still holds the camera after " +
-                            "${SessionTeardown.AWAIT_TIMEOUT_MS} ms; resuming once it is closed",
-                    )
-                },
+            // A session closed a moment ago may still be releasing the camera. Past the wait, resuming
+            // would only throw CameraNotAvailableException and drop this session from the queue: it
+            // stays next in line, and the close resumes it when done.
+            if (sessionTeardown.awaitIdle()) return session.resumeReportingFailure()
+            Log.w(
+                "ARCore",
+                "A closing ARCore session still holds the camera after " +
+                    "${SessionTeardown.AWAIT_TIMEOUT_MS} ms; resuming once it is closed",
             )
-            return failure
+            return null
         }
         override fun stop() { session?.takeIf { it.isResumed }?.pause() }
         override fun onStartFailed(exception: Exception) {
@@ -366,7 +347,6 @@ class ARCore(
      */
     internal fun detachHost() {
         isHostDetached = true
-        isHostResumed = false
         resumeContext = null
         cameraRequest?.let {
             it.isAbandoned = true
@@ -376,7 +356,7 @@ class ARCore(
         cameraRequest = null
         // The registration of the view's own handler goes with the view (#4467): what the
         // activity's registry keeps under a key is never collected otherwise.
-        (permissionHandler as? ActivityARPermissionHandler)?.releaseRegistration()
+        (permissionHandler as? ActivityARPermissionHandler)?.registration?.release()
     }
 
     /**
@@ -493,7 +473,8 @@ class ARCore(
         // The dialog of a request made before the activity was recreated is already up, or
         // was answered while the activity was gone (#4467). The handler takes that request
         // over; here it must not read as "answered at once", which means a blocked dialog.
-        val inherited = (handler as? ActivityARPermissionHandler)?.inheritsCameraRequest == true
+        val registration = (handler as? ActivityARPermissionHandler)?.registration
+        val inherited = registration?.inheritsCameraRequest == true
         val shownForNanos =
             if (inherited) CAMERA_PROMPT_INSTANT_RETURN_MS * NANOS_PER_MILLI else 0L
         val request = CameraRequest(
@@ -506,7 +487,7 @@ class ARCore(
         cameraRequest = request
         // Android cancels a request it cannot show — another permission is being asked, the
         // activity is being recreated — with an empty result. That is not an answer.
-        (handler as? ActivityARPermissionHandler)?.onCameraRequestCancelled = {
+        registration?.onCameraRequestCancelled = {
             if (cameraRequest === request) cancelPendingCameraRequest()
         }
         handler.requestCameraPermission { granted ->
@@ -540,7 +521,7 @@ class ARCore(
             elapsedMs = (nanoTime() - request.startedAtNanos) / NANOS_PER_MILLI,
             earlierUnexplainedRefusals = unexplainedCameraRefusals,
         )
-        unexplainedCameraRefusals = if (rationaleAfter) 0 else (unexplainedCameraRefusals + 1).coerceAtMost(2)
+        unexplainedCameraRefusals = if (rationaleAfter) 0 else unexplainedCameraRefusals + 1
         publishCameraDenial(recovery)
     }
 
@@ -559,7 +540,7 @@ class ARCore(
     /** Creates and resumes the session now when no host resume is coming to do it. */
     private fun startSessionIfHostResumed() {
         val context = resumeContext ?: return
-        if (isHostDetached || !isHostResumed || session != null) return
+        if (isHostDetached || session != null) return
         startSession(context)
     }
 
@@ -567,7 +548,6 @@ class ARCore(
     private fun onCameraPermissionAvailable() {
         cameraRequest = null
         unexplainedCameraRefusals = 0
-        isCameraPermissionDenied = false
         val hadRecovery = cameraPermissionRecovery != null
         val hadLegacyDenial = publishedCameraDenial != null
         cameraPermissionRecovery = null
@@ -581,7 +561,6 @@ class ARCore(
 
     /** Publishes full recovery changes independently of the legacy boolean. */
     private fun publishCameraDenial(recovery: ARCameraPermissionRecovery) {
-        isCameraPermissionDenied = true
         if (isHostDetached || cameraPermissionRecovery == recovery) return
         cameraPermissionRecovery = recovery
         onCameraPermissionRecoveryChanged?.invoke(recovery)
@@ -608,14 +587,10 @@ class ARCore(
         }
         val availability = handler.checkARCoreAvailability()
         val unavailable = availability.toARCoreAvailability()
-        if (unavailable == null) {
-            publishAvailability(null)
-            // Still `UNKNOWN_CHECKING`? ARCore has not answered yet: hold the session back
-            // and let the next resume ask again, rather than requesting an install for a
-            // device we have not classified.
-            return availability == Availability.SUPPORTED_INSTALLED
-        }
         publishAvailability(unavailable)
+        // Still `UNKNOWN_CHECKING`? ARCore has not answered yet: hold the session back and let the
+        // next resume ask again, rather than requesting an install for an unclassified device.
+        if (unavailable == null) return availability == Availability.SUPPORTED_INSTALLED
         // Only the install / update states have a Play Store flow to launch.
         // `UNSUPPORTED_DEVICE_NOT_CAPABLE` makes `requestInstall` throw, and a failed check
         // has nothing to install — both are surfaced, not retried behind the user's back.
@@ -754,12 +729,15 @@ class ARCore(
             val recording = closing != null && !closing.isClosed && runCatching {
                 closing.recordingStatus == RecordingStatus.OK
             }.getOrDefault(false)
-            runSessionClose(
-                teardown = closing?.beginClose(),
-                isRecording = recording,
-                runInBackground = sessionTeardown::run,
-                onClosed = onClosed,
-            )
+            val teardown = closing?.beginClose()
+            when {
+                teardown == null -> onClosed()
+                recording -> {
+                    teardown()
+                    onClosed()
+                }
+                else -> sessionTeardown.run(teardown, onClosed)
+            }
         }
     }
 
@@ -777,12 +755,8 @@ class ARCore(
         "Use create(context, handler, features) instead",
         ReplaceWith("create(context, (context as? androidx.activity.ComponentActivity)?.let { ActivityARPermissionHandler(it) }, features)")
     )
-    fun create(context: Context, features: Set<Session.Feature>) {
-        val handler = (context as? androidx.activity.ComponentActivity)?.let {
-            ActivityARPermissionHandler(it)
-        }
-        create(context, handler, features)
-    }
+    fun create(context: Context, features: Set<Session.Feature>) =
+        create(context, activityPermissionHandler(context), features)
 
     /**
      * @deprecated Use [resume] with an [ARPermissionHandler] instead.
@@ -791,12 +765,10 @@ class ARCore(
         "Use resume(context, handler) instead",
         ReplaceWith("resume(context, (context as? androidx.activity.ComponentActivity)?.let { ActivityARPermissionHandler(it) })")
     )
-    fun resume(context: Context) {
-        val handler = (context as? androidx.activity.ComponentActivity)?.let {
-            ActivityARPermissionHandler(it)
-        }
-        resume(context, handler)
-    }
+    fun resume(context: Context) = resume(context, activityPermissionHandler(context))
+
+    private fun activityPermissionHandler(context: Context) =
+        (context as? androidx.activity.ComponentActivity)?.let { ActivityARPermissionHandler(it) }
 }
 
 /**
@@ -833,27 +805,3 @@ private const val NANOS_PER_MILLI = 1_000_000L
  * the ARCore session calls they make.
  */
 private val cameraArbiter = CameraArbiter { block -> Handler(Looper.getMainLooper()).post(block) }
-
-/**
- * Pause-then-close for an ARCore session (#4026), split out so the order is a JVM test.
- *
- * A failing `pause()` must not keep the session from being closed: the caller is tearing it
- * down either way, and leaking the native session is worse than a pause that did not happen.
- */
-internal fun closeSessionInOrder(
-    isResumed: Boolean,
-    pause: () -> Unit,
-    close: () -> Unit,
-    onPauseFailed: (RuntimeException) -> Unit = {
-        android.util.Log.w("ARCore", "Session pause before close failed", it)
-    },
-) {
-    if (isResumed) {
-        try {
-            pause()
-        } catch (e: RuntimeException) {
-            onPauseFailed(e)
-        }
-    }
-    close()
-}

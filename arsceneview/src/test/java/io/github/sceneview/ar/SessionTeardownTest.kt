@@ -48,7 +48,6 @@ class SessionTeardownTest {
             synchronized(order) { order += "closed" }
         }, onDone = {})
 
-        assertEquals(1, teardown.pendingCount)
         assertFalse(teardown.awaitIdle(timeoutMs = 50))
 
         Thread { Thread.sleep(50); release.countDown() }.start()
@@ -56,7 +55,6 @@ class SessionTeardownTest {
         synchronized(order) { order += "resumed" }
 
         assertEquals(listOf("closed", "resumed"), order)
-        assertEquals(0, teardown.pendingCount)
     }
 
     @Test
@@ -68,7 +66,6 @@ class SessionTeardownTest {
         val start = System.nanoTime()
         assertFalse(teardown.awaitIdle(timeoutMs = 100))
         assertTrue(System.nanoTime() - start >= TimeUnit.MILLISECONDS.toNanos(100))
-        assertEquals(1, teardown.pendingCount)
 
         release.countDown()
         assertTrue(teardown.awaitIdle(timeoutMs = 5_000))

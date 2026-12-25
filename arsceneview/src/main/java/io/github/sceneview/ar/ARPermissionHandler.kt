@@ -100,7 +100,7 @@ class ActivityARPermissionHandler private constructor(
         registry: ActivityResultRegistry = activity.activityResultRegistry,
     ) : this(activity, state, isOwnedByView = true, registry = registry)
 
-    private val registration = ARPermissionRegistration(
+    internal val registration = ARPermissionRegistration(
         registry = registry,
         state = state,
         isOwnedByView = isOwnedByView,
@@ -110,19 +110,6 @@ class ActivityARPermissionHandler private constructor(
         if (!isOwnedByView) it.register()
     }
 
-    /**
-     * Called instead of the request's `onResult` when Android cancelled the request without
-     * showing it to the user (#4452) — see [cameraPermissionAnswer].
-     */
-    internal var onCameraRequestCancelled: (() -> Unit)?
-        get() = registration.onCameraRequestCancelled
-        set(value) { registration.onCameraRequestCancelled = value }
-
-    /** See [ARPermissionRegistration.inheritsCameraRequest]. */
-    internal val inheritsCameraRequest: Boolean get() = registration.inheritsCameraRequest
-
-    internal val isRegistered: Boolean get() = registration.isRegistered
-
     /** Launcher for the camera permission dialog. */
     val cameraPermissionLauncher: ActivityResultLauncher<String>
         get() = registration.cameraPermissionLauncher
@@ -130,12 +117,6 @@ class ActivityARPermissionHandler private constructor(
     /** Launcher that opens the app settings and clears the "settings requested" flag. */
     val appSettingsLauncher: ActivityResultLauncher<Intent>
         get() = registration.appSettingsLauncher
-
-    /** Registers the launchers again after [releaseRegistration]; otherwise a no-op. */
-    internal fun register() = registration.register()
-
-    /** See [ARPermissionRegistration.release]. */
-    internal fun releaseRegistration() = registration.release()
 
     override fun hasCameraPermission(): Boolean =
         ContextCompat.checkSelfPermission(

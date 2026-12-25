@@ -238,7 +238,7 @@ internal fun rememberActivityARPermissionHandler(): ARPermissionHandler? {
  * registered, so it has nothing to release.
  */
 private class ViewPermissionHandler(val handler: ActivityARPermissionHandler) : RememberObserver {
-    override fun onRemembered() = handler.register()
-    override fun onForgotten() = handler.releaseRegistration()
+    override fun onRemembered() = handler.registration.register()
+    override fun onForgotten() = handler.registration.release()
     override fun onAbandoned() = Unit
 }

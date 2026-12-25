@@ -97,7 +97,7 @@ internal class DeferredCameraPause(
     @MainThread
     fun force(reason: String) = finish(drained = false, forcedBy = reason)
 
-    /** As in beginSessionClose, a host callback failure must not prevent native close. */
+    /** As in [ARSession.beginClose], a host callback failure must not prevent native close. */
     @MainThread
     fun forceBeforeClose(reason: String) {
         try {

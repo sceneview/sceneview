@@ -18,8 +18,6 @@ import com.google.ar.core.exceptions.CameraNotAvailableException
 import com.google.ar.core.exceptions.MissingGlContextException
 import com.google.ar.core.exceptions.SessionPausedException
 import io.github.sceneview.ar.DeferredCameraPause
-import io.github.sceneview.ar.beginSessionClose
-import io.github.sceneview.ar.closeSessionInOrder
 import io.github.sceneview.ar.node.ARCameraNode
 
 class ARSession(
@@ -269,41 +267,56 @@ class ARSession(
         val needsPause = pending != null && isResumed
         isResumed = false
         frame = null
-        closeSessionInOrder(needsPause, pause = { super.pause() }, close = { super.close() })
+        closeNative(pauseFirst = needsPause)
     }
 
     /**
-     * Closes the session in two halves, so the main thread does not wait for ARCore (#4771).
+     * Closes the session in two halves, so the main thread does not wait for ARCore: pausing a
+     * running session closes the camera, and with the close it takes about 350 ms on a Pixel 4a.
      *
-     * On a Pixel 4a, pausing a running session (the camera closing) and closing it take about
-     * 350 ms, 290 of them in the pause. Run on the main thread when an `ARSceneView` leaves the
-     * composition, that froze the screen being navigated to for twenty frames. This half runs on
-     * the main thread and returns at once: [onPaused] runs while the session is still valid,
-     * then [isClosed] turns `true`, so no reader on the main thread enters the session again.
-     * The order is [beginSessionClose].
+     * This half runs on the main thread. [onPaused] runs while the session is still valid, then
+     * [isClosed] turns `true`, so no reader on the main thread enters the session again, and the
+     * last [frame] is dropped.
      *
-     * The returned block is the native half — `pause()` if the session was running, then
-     * `close()` — and `ARCore.destroy()` runs it off the main thread, pause included. ARCore's
-     * reference for `Session.close()` suggests "call pause() on the main thread, and then call
-     * close() on a background thread" to keep the main thread free; it does not require the
-     * pause there, and the pause is the cost this change removes. The pause makes no GL call
-     * that needs the app's context (the camera texture names stay alive: `ARCameraStream`
-     * imports them into Filament and nothing deletes them), and nothing else calls into this
-     * session once [isClosed] is set. A new session waits for both halves before it is created
-     * or resumed (`SessionTeardown.awaitIdle`).
+     * The returned block is the native half, for `ARCore.destroy()` to run off the main thread:
+     * `pause()` if the session was running, then `close()`. ARCore's reference suggests the pause on
+     * the main thread and the close on another one; it does not require it, and the pause is most of
+     * the cost. The pause makes no GL call that needs the app's context (nothing deletes the camera
+     * textures), and nothing else calls into this session once [isClosed] is set. A new session waits
+     * for both halves before it is created or resumed (`SessionTeardown.awaitIdle`).
      * https://developers.google.com/ar/reference/java/com/google/ar/core/Session#close()
      *
-     * @return the native teardown to run, or `null` when the session was already closed.
+     * @return the native half, or `null` when the session was already closed, including by its own
+     * [onPaused].
      */
-    internal fun beginClose(): (() -> Unit)? = beginSessionClose(
-        gate = closeGate,
-        isResumed = isResumed,
-        markPaused = { isResumed = false },
-        onPaused = { onPaused(this) },
-        dropFrame = { frame = null },
-        pause = { super.pause() },
-        close = { super.close() },
-    )
+    internal fun beginClose(): (() -> Unit)? {
+        val wasResumed = isResumed
+        if (isClosed) return null
+        if (wasResumed) {
+            isResumed = false
+            // A throwing host callback does not keep the session from closing.
+            try {
+                onPaused(this)
+            } catch (e: RuntimeException) {
+                android.util.Log.w("ARCore", "onSessionPaused failed while closing the session", e)
+            }
+        }
+        if (!closeGate.tryClose()) return null
+        frame = null
+        return { closeNative(pauseFirst = wasResumed) }
+    }
+
+    /** ARCore's order. A failing pause must not leak the native session: it is closed all the same. */
+    private fun closeNative(pauseFirst: Boolean) {
+        if (pauseFirst) {
+            try {
+                super.pause()
+            } catch (e: RuntimeException) {
+                android.util.Log.w("ARCore", "Session pause before close failed", e)
+            }
+        }
+        super.close()
+    }
 
     /**
      * Updates the state of the ARCore system. This includes: receiving a new camera frame, updating

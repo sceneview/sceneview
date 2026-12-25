@@ -182,9 +182,9 @@ class ARPermissionRegistrationTest {
 
         // Built during composition: an abandoned composition must leave no key behind.
         assertFalse(built.isRegistered)
-        assertFalse(viewHandler.isRegistered)
+        assertFalse(viewHandler.registration.isRegistered)
         // The public constructor is not tied to composition and registers at once, as before.
-        assertTrue(ActivityARPermissionHandler(activity()).isRegistered)
+        assertTrue(ActivityARPermissionHandler(activity()).registration.isRegistered)
     }
 
     @Test
@@ -421,17 +421,17 @@ class ARPermissionRegistrationTest {
             ActivityARPermissionHandler(activity, ARPermissionRegistrationState.create(), registry)
         val arCore = arCore()
         arCore.create(activity, handler, emptySet())
-        assertTrue(handler.isRegistered)
+        assertTrue(handler.registration.isRegistered)
         // The camera is denied: creating asked for it, through this view's registration.
         assertEquals(1, registry.launchedRequestCodes.size)
 
         arCore.detachHost()
-        assertFalse(handler.isRegistered)
+        assertFalse(handler.registration.isRegistered)
 
         // The same view attached again (its lifecycle changed): `create()` registers again,
         // and its request is answered.
         arCore.create(activity, handler, emptySet())
-        assertTrue(handler.isRegistered)
+        assertTrue(handler.registration.isRegistered)
         assertEquals(2, registry.launchedRequestCodes.size)
         nowMs += 5_000
         registry.answer(registry.launchedRequestCodes.last(), granted = false)
@@ -446,13 +446,13 @@ class ARPermissionRegistrationTest {
             ActivityARPermissionHandler(activity, ARPermissionRegistrationState.create(), registry)
         val arCore = arCore()
         arCore.permissionHandler = handler
-        handler.register()
+        handler.registration.register()
 
         arCore.detachHost()
         arCore.openAppSettings()
 
         assertTrue(registry.launchedRequestCodes.isEmpty())
-        assertFalse(handler.isRegistered)
+        assertFalse(handler.registration.isRegistered)
     }
 
     @Test
@@ -490,6 +490,6 @@ class ARPermissionRegistrationTest {
 
         arCore.detachHost()
 
-        assertTrue(handler.isRegistered)
+        assertTrue(handler.registration.isRegistered)
     }
 }
