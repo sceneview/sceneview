@@ -130,6 +130,40 @@ class NodeGestureDelegate(
             bubbledOwners[kind]?.let { it.gestureDelegate.claimedNode(kind) ?: it }
         }
 
+    /**
+     * Opens [kind] on this node when it [claimed] the gesture, or lets the parent decide.
+     * [bubble] calls the parent's own method, so that an override of it runs.
+     */
+    private inline fun beginEdit(
+        kind: NodeEditingKind,
+        claimed: Boolean,
+        bubble: (parent: Node) -> Boolean
+    ): Boolean {
+        if (claimed) {
+            claimedKinds += kind
+            notifyEditingListeners { onEditingBegin(node, kind) }
+            return true
+        }
+        val owner = node.parent?.takeIf(bubble)
+        if (owner != null) bubbledOwners[kind] = owner else bubbledOwners -= kind
+        return owner != null
+    }
+
+    /** Closes [kind] where [beginEdit] opened it: on this node, or up the parent chain. */
+    private inline fun endEdit(
+        kind: NodeEditingKind,
+        edited: KProperty1<Node, Any>,
+        bubble: (parent: Node) -> Unit
+    ) {
+        if (claimedKinds.remove(kind)) {
+            editingTransforms = editingTransforms - edited
+            notifyEditingListeners { onEditingEnd(node, kind) }
+        } else {
+            bubbledOwners -= kind
+            node.parent?.let(bubble)
+        }
+    }
+
     /** The set of [Node] transform properties currently being edited by a gesture. */
     var editingTransforms = setOf<KProperty1<Node, Any>>()
         set(value) {
@@ -185,22 +219,9 @@ class NodeGestureDelegate(
     // ---- MoveGestureDetector.OnMoveListener ----
 
     override fun onMoveBegin(detector: MoveGestureDetector, e: MotionEvent): Boolean {
-        return if (node.isPositionEditable && onMoveBegin?.invoke(detector, e) != false) {
-            editingTransforms = editingTransforms + Node::position
-            claimedKinds += NodeEditingKind.Move
-            notifyEditingListeners { onEditingBegin(node, NodeEditingKind.Move) }
-            true
-        } else {
-            // Delegate to parent via its virtual method to preserve polymorphic overrides
-            val parent = node.parent
-            val accepted = parent?.onMoveBegin(detector, e) ?: false
-            if (accepted && parent != null) {
-                bubbledOwners[NodeEditingKind.Move] = parent
-            } else {
-                bubbledOwners -= NodeEditingKind.Move
-            }
-            accepted
-        }
+        val claimed = node.isPositionEditable && onMoveBegin?.invoke(detector, e) != false
+        if (claimed) editingTransforms = editingTransforms + Node::position
+        return beginEdit(NodeEditingKind.Move, claimed) { it.onMoveBegin(detector, e) }
     }
 
     override fun onMove(detector: MoveGestureDetector, e: MotionEvent): Boolean {
@@ -234,33 +255,15 @@ class NodeGestureDelegate(
     }
 
     override fun onMoveEnd(detector: MoveGestureDetector, e: MotionEvent) {
-        if (claimedKinds.remove(NodeEditingKind.Move)) {
-            editingTransforms = editingTransforms - Node::position
-            notifyEditingListeners { onEditingEnd(node, NodeEditingKind.Move) }
-        } else {
-            bubbledOwners -= NodeEditingKind.Move
-            node.parent?.onMoveEnd(detector, e)
-        }
+        endEdit(NodeEditingKind.Move, Node::position) { it.onMoveEnd(detector, e) }
     }
 
     // ---- RotateGestureDetector.OnRotateListener ----
 
     override fun onRotateBegin(detector: RotateGestureDetector, e: MotionEvent): Boolean {
-        return if (node.isRotationEditable && onRotateBegin?.invoke(detector, e) != false) {
-            editingTransforms = editingTransforms + Node::quaternion
-            claimedKinds += NodeEditingKind.Rotate
-            notifyEditingListeners { onEditingBegin(node, NodeEditingKind.Rotate) }
-            true
-        } else {
-            val parent = node.parent
-            val accepted = parent?.onRotateBegin(detector, e) ?: false
-            if (accepted && parent != null) {
-                bubbledOwners[NodeEditingKind.Rotate] = parent
-            } else {
-                bubbledOwners -= NodeEditingKind.Rotate
-            }
-            accepted
-        }
+        val claimed = node.isRotationEditable && onRotateBegin?.invoke(detector, e) != false
+        if (claimed) editingTransforms = editingTransforms + Node::quaternion
+        return beginEdit(NodeEditingKind.Rotate, claimed) { it.onRotateBegin(detector, e) }
     }
 
     override fun onRotate(detector: RotateGestureDetector, e: MotionEvent): Boolean {
@@ -295,34 +298,16 @@ class NodeGestureDelegate(
     }
 
     override fun onRotateEnd(detector: RotateGestureDetector, e: MotionEvent) {
-        if (claimedKinds.remove(NodeEditingKind.Rotate)) {
-            editingTransforms = editingTransforms - Node::quaternion
-            notifyEditingListeners { onEditingEnd(node, NodeEditingKind.Rotate) }
-        } else {
-            bubbledOwners -= NodeEditingKind.Rotate
-            node.parent?.onRotateEnd(detector, e)
-        }
+        endEdit(NodeEditingKind.Rotate, Node::quaternion) { it.onRotateEnd(detector, e) }
     }
 
     // ---- ScaleGestureDetector.OnScaleListener ----
 
     override fun onScaleBegin(detector: ScaleGestureDetector, e: MotionEvent): Boolean {
-        return if (node.isScaleEditable && onScaleBegin?.invoke(detector, e) != false) {
-            // Note: `editingTransforms` only gains Node::scale on the first onScale delta,
-            // but feedback UIs want the badge up as soon as the pinch is recognized.
-            claimedKinds += NodeEditingKind.Scale
-            notifyEditingListeners { onEditingBegin(node, NodeEditingKind.Scale) }
-            true
-        } else {
-            val parent = node.parent
-            val accepted = parent?.onScaleBegin(detector, e) ?: false
-            if (accepted && parent != null) {
-                bubbledOwners[NodeEditingKind.Scale] = parent
-            } else {
-                bubbledOwners -= NodeEditingKind.Scale
-            }
-            accepted
-        }
+        // Note: `editingTransforms` only gains Node::scale on the first onScale delta,
+        // but feedback UIs want the badge up as soon as the pinch is recognized.
+        val claimed = node.isScaleEditable && onScaleBegin?.invoke(detector, e) != false
+        return beginEdit(NodeEditingKind.Scale, claimed) { it.onScaleBegin(detector, e) }
     }
 
     override fun onScale(detector: ScaleGestureDetector, e: MotionEvent): Boolean {
@@ -354,13 +339,7 @@ class NodeGestureDelegate(
     }
 
     override fun onScaleEnd(detector: ScaleGestureDetector, e: MotionEvent) {
-        if (claimedKinds.remove(NodeEditingKind.Scale)) {
-            editingTransforms = editingTransforms - Node::scale
-            notifyEditingListeners { onEditingEnd(node, NodeEditingKind.Scale) }
-        } else {
-            bubbledOwners -= NodeEditingKind.Scale
-            node.parent?.onScaleEnd(detector, e)
-        }
+        endEdit(NodeEditingKind.Scale, Node::scale) { it.onScaleEnd(detector, e) }
     }
 
     private companion object {
