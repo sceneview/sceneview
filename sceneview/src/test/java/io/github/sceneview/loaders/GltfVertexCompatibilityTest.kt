@@ -57,6 +57,66 @@ class GltfVertexCompatibilityTest {
     }
 
     @Test
+    fun a_second_uv_set_alone_takes_two_slots_like_the_first() {
+        fun colours(count: Int, skin: Boolean): Int {
+            val attributes = JSONObject().put("POSITION", 0).put("TEXCOORD_1", 1)
+            repeat(count) { attributes.put("COLOR_$it", 2) }
+            if (skin) attributes.put("JOINTS_0", 3).put("WEIGHTS_0", 4)
+            return preparedJson(text("""{"meshes":[{"primitives":[{"attributes":$attributes}]}]}"""))
+                .getJSONArray("meshes").getJSONObject(0).getJSONArray("primitives").getJSONObject(0)
+                .getJSONObject("attributes").keys().asSequence().count { it.startsWith("COLOR_") }
+        }
+        // POSITION, the generated normal frame, UV0 read from TEXCOORD_1 and a dummy UV1: four left.
+        assertEquals(4, colours(4, skin = false))
+        assertEquals(4, colours(5, skin = false))
+        assertEquals(2, colours(3, skin = true))
+    }
+
+    @Test
+    fun a_uv_set_gltfio_skips_is_neither_realigned_nor_refused() {
+        // Two-byte UVs in an external file cannot be realigned. FLOAT2 ones need nothing.
+        fun source(material: String, packedSet: Int) = text("""{
+            "buffers":[{"byteLength":30,"uri":"mesh.bin"}],
+            "bufferViews":[{"buffer":0,"byteLength":24},{"buffer":0,"byteOffset":24,"byteLength":6}],
+            "accessors":[{"bufferView":0,"componentType":5126,"type":"VEC2","count":3},
+                         {"bufferView":1,"componentType":5121,"normalized":true,"type":"VEC2","count":3}],
+            "materials":[$material],
+            "meshes":[{"primitives":[{"material":0,"attributes":{
+                "TEXCOORD_0":${1 - packedSet},"TEXCOORD_1":$packedSet}}]}]}""")
+
+        val readsNone = "{}"
+        val readsFirst = """{"normalTexture":{"index":0}}"""
+        val readsSecond = """{"occlusionTexture":{"index":0,"texCoord":1}}"""
+        val extensionReadsSecond =
+            """{"extensions":{"KHR_materials_clearcoat":{"clearcoatTexture":{"index":0,"texCoord":1}}}}"""
+        for ((material, packedSet) in listOf(readsNone to 1, readsFirst to 1, readsSecond to 0)) {
+            val source = source(material, packedSet)
+            assertSame("$material $packedSet", source, GltfMaterialCompatibility.prepare(source))
+        }
+        for ((material, packedSet) in listOf(readsNone to 0, readsFirst to 0, readsSecond to 1, extensionReadsSecond to 1)) {
+            assertThrows("$material $packedSet", GltfLimitException::class.java) {
+                GltfMaterialCompatibility.prepare(source(material, packedSet))
+            }
+        }
+    }
+
+    @Test
+    fun realignment_copies_every_vertex_of_a_mesh_larger_than_one_block() {
+        // Tightly packed, then interleaved with four other bytes. The data ends with the last vertex.
+        for ((stride, count) in listOf(6 to 10_000, 10 to 4_000)) {
+            val bin = ByteArray((count - 1) * stride + 6) { (it * 31 + it / 251).toByte() }
+            val source = glb("""{"buffers":[{"byteLength":${bin.size}}],
+                "bufferViews":[{"buffer":0,"byteLength":${bin.size},"byteStride":$stride}],
+                "accessors":[{"bufferView":0,"componentType":5122,"type":"VEC3","count":$count}],
+                "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}""", bin)
+            val result = (GltfMaterialCompatibility.prepare(source) as ByteBuffer).order(ByteOrder.LITTLE_ENDIAN)
+            val data = result.duplicate().apply { position(20 + result.getInt(12) + 8 + bin.size) }
+            val expected = ByteArray(count * 8) { if (it % 8 < 6) bin[it / 8 * stride + it % 8] else 0 }
+            assertArrayEquals("stride $stride", expected, ByteArray(expected.size).also { data.get(it) })
+        }
+    }
+
+    @Test
     fun realignment_preserves_values_other_views_and_trailing_chunks() {
         // Two primitives share the accessor. Both the view and the accessor have an offset.
         val bin = ByteArray(28) { (it + 1).toByte() }

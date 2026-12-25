@@ -116,9 +116,12 @@ internal object GltfLimits {
      *
      * Costs one pass over the JSON's bytes and one JSON parse of what is left once each `data:` URI
      * is cut to its head (see [reducedJson]): keep it off the main thread where the caller can.
+     *
+     * @param throwOutOfMemory for a caller that can free heap and try again: by default, running
+     * out of memory is one of the [Parsed.violations].
      */
     @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    fun parse(source: Buffer): Parsed {
+    fun parse(source: Buffer, throwOutOfMemory: Boolean = false): Parsed {
         val bytes = (source as? ByteBuffer)?.duplicate()?.order(ByteOrder.LITTLE_ENDIAN) ?: return Parsed.NOT_GLTF
         val chunks = glbChunks(bytes)
         val (jsonFrom, jsonLength) = chunks?.json ?: (bytes.position() to bytes.remaining())
@@ -126,7 +129,8 @@ internal object GltfLimits {
             Parsed(JSONObject(reducedJson(bytes, jsonFrom, jsonLength)), bytes, chunks?.bin, null)
         } catch (_: JSONException) {
             Parsed.NOT_GLTF
-        } catch (_: OutOfMemoryError) {
+        } catch (outOfMemory: OutOfMemoryError) {
+            if (throwOutOfMemory) throw outOfMemory
             Parsed(null, null, null, "its glTF JSON is too large to be checked (out of memory)")
         } catch (_: StackOverflowError) {
             Parsed(null, null, null, "its glTF JSON nests too deeply to be checked")
@@ -144,9 +148,15 @@ internal object GltfLimits {
     fun check(source: Buffer, maxTextureSize: Int, resource: (uri: String) -> Buffer? = { null }) =
         parse(source).check(maxTextureSize, resource)
 
-    /** A glTF read by [parse]. */
+    /**
+     * A glTF read by [parse].
+     *
+     * @property json its JSON, each `data:` URI cut to its head, or `null` when it could not be
+     * read. [GltfMaterialCompatibility] applies its fixes to it, so that it stays that of the buffer
+     * gltfio is handed.
+     */
     class Parsed internal constructor(
-        private val json: JSONObject?,
+        val json: JSONObject?,
         private val glb: ByteBuffer?,
         private val bin: Pair<Int, Int>?,
         private val unreadable: String?,
@@ -973,7 +983,7 @@ internal object GltfLimits {
     }
 
     /** Every texture reference of a material gltfio binds: core, then its extensions. */
-    private fun JSONObject.textureInfos(): List<JSONObject> {
+    fun JSONObject.textureInfos(): List<JSONObject> {
         val infos = mutableListOf<JSONObject>()
         optJSONObject("pbrMetallicRoughness")?.let { pbr ->
             pbr.optJSONObject("baseColorTexture")?.let(infos::add)

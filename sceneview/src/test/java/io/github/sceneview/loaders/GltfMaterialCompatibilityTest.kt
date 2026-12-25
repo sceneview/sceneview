@@ -169,6 +169,38 @@ class GltfMaterialCompatibilityTest {
     }
 
     @Test
+    fun a_model_that_needs_no_fix_is_decided_on_the_parse_the_limits_check_needs() {
+        // What a search of the text would stop at: component types, numbers that hold their digits,
+        // an escape, a sheen its shader supports.
+        val healthy = GltfLimits.parse(glb("""{"asset":{"version":"2.0","generator":"\u0041"},
+            "accessors":[{"componentType":5122,"type":"VEC4","count":3},{"componentType":5121,"type":"VEC4","count":3},
+                         {"componentType":5126,"type":"VEC2","count":51225120}],
+            "materials":[{"extensions":{"KHR_materials_sheen":{}}}],
+            "meshes":[{"primitives":[{"material":0,"attributes":{"JOINTS_0":1,"WEIGHTS_0":0,"TEXCOORD_0":2}}]}]}"""))
+        // These bytes need a fix. They come back as they are: nothing read them again.
+        val bytes = glb()
+        assertSame(bytes, GltfMaterialCompatibility.prepare(bytes, gltf = healthy))
+        assertTrue(GltfMaterialCompatibility.prepare(bytes) !== bytes)
+    }
+
+    @Test
+    fun embedded_data_is_whole_after_a_rewrite_and_the_shared_parse_follows_it() {
+        // Longer than the head GltfLimits.parse keeps of a data: URI.
+        val uri = "data:application/octet-stream;base64," + "AbCd".repeat(40_000)
+        val text = json.replace("\"images\"", "\"buffers\":[{\"byteLength\":120000,\"uri\":\"$uri\"}],\"images\"")
+        for (owned in listOf(true, false)) {
+            val source = ByteBuffer.wrap(text.toByteArray())
+            val gltf = GltfLimits.parse(source)
+            val prepared = GltfMaterialCompatibility.prepare(source, owned, gltf) as ByteBuffer
+            assertEquals(owned, prepared === source)
+            val result = JSONObject(GltfBufferUris.jsonText(prepared.duplicate().order(ByteOrder.LITTLE_ENDIAN))!!)
+            assertEquals(uri, result.getJSONArray("buffers").getJSONObject(0).getString("uri"))
+            assertFalse(result.has("extensionsRequired"))
+            assertEquals(GltfLimits.parse(prepared).json.toString(), gltf.json.toString())
+        }
+    }
+
+    @Test
     fun keeps_the_features_the_selected_ubershader_can_receive() {
         fun check(
             names: String,

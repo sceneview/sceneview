@@ -53,6 +53,14 @@ internal object GltfMaterialCompatibility {
         return strip(parse(readJson()) ?: return emptySet())
     }
 
+    /** Applies both fixes to [json], or returns `null` when it needs neither. */
+    private fun fix(json: JSONObject, bytes: ByteBuffer): GltfVertexCompatibility? {
+        // The materials first: they decide how many vertex buffers a primitive takes.
+        val removed = strip(json)
+        val vertices = GltfVertexCompatibility(json, bytes)
+        return vertices.takeIf { it.prepare() || removed.isNotEmpty() }
+    }
+
     private fun parse(text: String): JSONObject? = try {
         JSONObject(text)
     } catch (_: JSONException) {
@@ -101,6 +109,12 @@ internal object GltfMaterialCompatibility {
     /**
      * [source] with the unsupported extensions removed. [GltfVertexCompatibility] shares this
      * pass so a model needing both fixes only has its BIN chunk copied once.
+     *
+     * The fixes are decided on [gltf], the parse of [source] that [GltfLimits] needs anyway: a
+     * model that needs none (nearly all of them) is neither read nor parsed a second time, whatever
+     * its component types, and comes back as is. Otherwise they are applied to [gltf] too: it stays
+     * the parse of the result, unless that is a copy, whose BIN chunk moved.
+     *
      * When [ownsSource] is `true` (the loader read the file itself), the BIN needs no more space
      * and the rewritten JSON fits in the old one, the JSON is rewritten in place and padded with
      * spaces. A 5.8 MB GLB no longer needs
@@ -110,18 +124,20 @@ internal object GltfMaterialCompatibility {
      * (`1e9` becomes `1000000000`), so a minified file can grow: it then gets the copy. A buffer
      * the caller owns is never written to, and gets the copy as before.
      */
-    fun prepare(source: Buffer, ownsSource: Boolean = false): Buffer {
+    fun prepare(
+        source: Buffer,
+        ownsSource: Boolean = false,
+        gltf: GltfLimits.Parsed = GltfLimits.parse(source),
+    ): Buffer {
         val bytes = (source as? ByteBuffer)?.duplicate()?.order(ByteOrder.LITTLE_ENDIAN) ?: return source
+        var json = gltf.json ?: return source
+        var vertices = fix(json, bytes) ?: return source
         val text = GltfBufferUris.jsonText(bytes) ?: return source
-        // Most files need neither fix. Escaped keys must go through the JSON parser.
-        if (unsupported.none { it in text } && SHEEN !in text &&
-            "KHR_materials_pbrSpecularGlossiness" !in text && "\\u" !in text &&
-            !GltfVertexCompatibility.mayNeedRewrite(text)
-        ) return source
-        val json = parse(text) ?: return source
-        val removed = strip(json)
-        val vertices = GltfVertexCompatibility(json, bytes)
-        if (!vertices.prepare() && removed.isEmpty()) return source
+        if ("\"data:" in text) {
+            // [GltfLimits.parse] cut these strings: write the JSON that still has them whole.
+            json = parse(text) ?: return source
+            vertices = fix(json, bytes) ?: return source
+        }
         val encoded = unescapeSlashes(json.toString()).toByteArray(Charsets.UTF_8)
         val start = bytes.position()
         val writable = ownsSource && !bytes.isReadOnly
