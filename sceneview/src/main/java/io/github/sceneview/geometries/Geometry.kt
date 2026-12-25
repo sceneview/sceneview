@@ -258,9 +258,6 @@ open class Geometry internal constructor(
     /** What [vertexBuffer] and [indexBuffer] were sized for; a state that differs rebuilds them. */
     private var bufferLayout = GeometryBufferLayout.of(this.vertices, this.primitivesIndices)
 
-    /** Counts [rebuildBuffers] calls, so [update] knows one ran inside its own submission. */
-    private var rebuildCount = 0
-
     /**
      * Back-pressure on the uploads below, in place and rebuild alike: one in flight, the rest
      * collapsed into the latest — see [LatestWinsUploadGate] for why a geometry cannot simply
@@ -390,11 +387,9 @@ open class Geometry internal constructor(
         // Fits: these describe the buffers already bound, so they follow now even if the upload
         // waits. Does not fit: they wait for the buffers they describe — see [rebuildBuffers].
         if (fitsBuffers) describeBuffers()
-        val rebuildsBefore = rebuildCount
         uploads.submit(GeometryUpload(engine, streams))
-        // A rebuild that left during the call has re-pointed the nodes itself; one that waits
-        // has nothing to show them yet.
-        if (fitsBuffers && rebuildCount == rebuildsBefore) rebindConsumers(engine)
+        // A rebuild re-points the nodes itself, during the call or once it goes out.
+        if (fitsBuffers) rebindConsumers(engine)
     }
 
     /** [boundingBox] and [primitivesOffsets], from the state the bound buffers are sized for. */
@@ -449,7 +444,6 @@ open class Geometry internal constructor(
         vertexBuffer = newVertexBuffer
         indexBuffer = newIndexBuffer
         bufferLayout = layout
-        rebuildCount++
         describeBuffers()
         rebindConsumers(engine)
     }
