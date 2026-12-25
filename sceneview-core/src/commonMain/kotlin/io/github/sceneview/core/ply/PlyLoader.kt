@@ -159,6 +159,10 @@ private class PlyDataReader(
         val countType = property.countType ?: return doubleArrayOf(scalar(property.type))
         val count = integer(countType)
         if (count < 0 || count > Int.MAX_VALUE) plyError("Invalid PLY list count")
+        // More items than bytes left: reading on fails at the end of the file. The count comes from
+        // the file, so no memory is asked for before that.
+        val itemBytes = if (format == PlyFormat.ASCII) 1 else property.type.bytes
+        if (count * itemBytes > bytes.size - at) while (true) scalar(property.type)
         return DoubleArray(count.toInt()) { scalar(property.type) }
     }
 

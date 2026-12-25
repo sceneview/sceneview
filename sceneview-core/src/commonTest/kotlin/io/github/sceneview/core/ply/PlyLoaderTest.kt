@@ -90,4 +90,16 @@ class PlyLoaderTest {
         val truncated = PlyTestFixtures.binary(littleEndian = true).dropLast(2).toByteArray()
         assertFailsWith<PlyParseException> { PlyLoader.parse(truncated) }
     }
+
+    @Test
+    fun corruptCountsAreRefusedBeforeAllocating() {
+        val hugeList = PlyTestFixtures.ascii().decodeToString()
+            .replace("property list uchar int", "property list int double")
+            .replace("4 0 1 2 3", "${Int.MAX_VALUE} 0 1 2 3")
+        assertFailsWith<PlyParseException> { PlyLoader.parse(hugeList.encodeToByteArray()) }
+
+        val twoVertexElements = PlyTestFixtures.ascii().decodeToString()
+            .replace("element vertex 4", "element vertex 0\nproperty float x\nelement vertex 4")
+        assertFailsWith<PlyParseException> { PlyLoader.parse(twoVertexElements.encodeToByteArray()) }
+    }
 }
