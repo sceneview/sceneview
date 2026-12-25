@@ -4,19 +4,18 @@ import com.google.android.filament.Camera
 import com.google.android.filament.Camera.Projection
 import kotlin.math.pow
 import dev.romainguy.kotlin.math.Float2
-import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.Ray
-import dev.romainguy.kotlin.math.inverse
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
-import io.github.sceneview.math.almostEquals
 import io.github.sceneview.math.copyColumnsInto
 import io.github.sceneview.math.toColumnsDoubleArray
 import io.github.sceneview.math.toDirection
 import io.github.sceneview.math.toFloat4
 import io.github.sceneview.math.toTransform
+import io.github.sceneview.math.viewToRay as coreViewToRay
+import io.github.sceneview.math.viewToWorld as coreViewToWorld
 import io.github.sceneview.math.worldToView as coreWorldToView
 import io.github.sceneview.ClippedViewports
 import io.github.sceneview.postProjectionTransform
@@ -308,22 +307,13 @@ val Camera.forwardDirection: Direction
  *
  * @return The world position of the point.
  */
-fun Camera.viewToWorld(viewPosition: Float2, z: Float = 1.0f): Position {
-    val position = ClippedViewports.get(this)?.toViewportNormalized(viewPosition) ?: viewPosition
-    val clipSpacePosition = Float4(
-        // Normalize between -1 and 1.
-        Float3(x = position.x, y = position.y, z = z) * 2.0f - 1.0f,
-        w = 1.0f
-    )
-    // The *rendered* projection: Filament's getter leaves the scaling and the shift out, and a
-    // touch would otherwise be unprojected through a picture that is not the one on screen.
-    val worldPosition =
-        inverse(renderedCullingProjectionTransform * viewTransform) * clipSpacePosition
-    return when {
-        worldPosition.w almostEquals 0.0f -> Position()
-        else -> worldPosition.xyz / worldPosition.w
-    }
-}
+fun Camera.viewToWorld(viewPosition: Float2, z: Float = 1.0f): Position = coreViewToWorld(
+    toViewportNormalized(viewPosition), z, renderedCullingProjectionTransform, viewTransform
+)
+
+/** [point], normalized over the whole surface, as normalized over this camera's viewport. */
+private fun Camera.toViewportNormalized(point: Float2): Float2 =
+    ClippedViewports.get(this)?.toViewportNormalized(point) ?: point
 
 /**
  * Get a view space position from a world position.
@@ -358,9 +348,6 @@ fun Camera.worldToView(worldPosition: Position): Float2? =
  *
  *  @return A Ray from the camera near to far / infinity
  */
-fun Camera.viewToRay(viewPosition: Float2): Ray {
-    val startPosition = viewToWorld(viewPosition, z = 0.0f)
-    val endPosition = viewToWorld(viewPosition, z = 1.0f)
-    val direction = endPosition - startPosition
-    return Ray(origin = startPosition, direction = direction)
-}
+fun Camera.viewToRay(viewPosition: Float2): Ray = coreViewToRay(
+    toViewportNormalized(viewPosition), renderedCullingProjectionTransform, viewTransform
+)
