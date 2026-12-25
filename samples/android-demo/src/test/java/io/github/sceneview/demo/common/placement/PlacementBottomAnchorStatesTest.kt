@@ -245,8 +245,6 @@ class PlacementBottomAnchorStatesTest {
         val dock = composeRule.onNodeWithTag(DemoScaffoldTestTags.DOCK)
             .getUnclippedBoundsInRoot()
         val window = composeRule.onRoot().getUnclippedBoundsInRoot()
-        val stack = composeRule.onNodeWithTag(PlacementTestTags.COACH_STACK)
-            .getUnclippedBoundsInRoot()
 
         // The bottom edge of the bottom-most thing actually *on screen*. The anchor's
         // children are declared read-out, card, line — so the line wins whenever it is
@@ -266,16 +264,6 @@ class PlacementBottomAnchorStatesTest {
         }
         val clearance = dock.top - paintedBottom
 
-        println(
-            "MEASURE[$name] density=${composeRule.density.density} " +
-                "window=${window.bottom} dockTop=${dock.top} dockBottom=${dock.bottom} " +
-                "stackTop=${stack.top} stackBottom=${stack.bottom} " +
-                "readout=${boundsOrNull(PlacementTestTags.SCALE_READOUT)} " +
-                "card=${boundsOrNull(PlacementTestTags.PLACEMENT_CARD)} " +
-                "line=${boundsOrNull(PlacementTestTags.COACHING_LINE)} " +
-                "paintedBottom=$paintedBottom clearance=$clearance " +
-                "navInsetAsked=${navInsetDp}dp navInsetSeen=$observedNavInset"
-        )
         if (navInsetDp > 0) {
             assertTrue(
                 "asked for a $navInsetDp dp navigation inset, `safeDrawing` reports " +
@@ -299,12 +287,6 @@ class PlacementBottomAnchorStatesTest {
             dock.bottom <= window.bottom + TOLERANCE,
         )
     }
-
-    /** Bounds of a tagged node, or `null` when it is not on screen — a log helper. */
-    private fun boundsOrNull(tag: String): String = runCatching {
-        val b = composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
-        "[${b.top}..${b.bottom}]"
-    }.getOrDefault("absent")
 
     private companion object {
         val TOLERANCE = 0.75.dp

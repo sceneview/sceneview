@@ -22,20 +22,11 @@ import org.robolectric.annotation.GraphicsMode
 import org.junit.runner.RunWith
 
 /**
- * The pinch read-out's tap-to-reset affordance
- * ([#3830](https://github.com/sceneview/sceneview/issues/3830)).
- *
- * Before this, the read-out was pure display: it vanished the instant the fingers lifted
- * (`onScaleEnd` nulled `scalePercent` unconditionally), so a model pinched to 303 % had
- * *nothing* on screen to bring it back to 100 % short of pinching back through the ±6 %
- * detent by hand. `TapToPlaceStatusOverlays` now owns a short post-pinch lifetime for the
- * read-out instead — long enough to tap it, per [PLACEMENT_SCALE_RESET_WINDOW_MS] — and the
- * read-out itself is clickable, wired to `AutoPlacementState.scaleTo(1f)` via `onResetScale`.
- *
- * `AutoPlacementState.scaleTo`'s actual effect on a Filament node needs a real ARCore
- * session and is out of reach on the JVM — see the PR's `needs-device` note. What is pinned
- * here is everything above that: the read-out's own lifetime, and that a tap invokes the
- * callback exactly when there is something to reset.
+ * The pinch read-out outlives the pinch ([#3830](https://github.com/sceneview/sceneview/issues/3830)):
+ * long enough to tap it back to 100 % ([PLACEMENT_SCALE_RESET_WINDOW_MS]), or a brief confirmation
+ * when the model is already there ([PLACEMENT_SCALE_CONFIRM_MS]). A tap calls `onResetScale` only
+ * when there is something to reset. What `AutoPlacementState.scaleTo` then does to the node needs an
+ * ARCore session.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
