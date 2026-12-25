@@ -178,31 +178,22 @@ class Tube private constructor(
          * Must be called on the main thread.
          */
         override fun build(engine: Engine): Tube {
-            validate(points, radii, radialSegments, capacity)
-            val allocated = max(points.size, capacity.takeIf { it > 0 } ?: points.size)
-            val tubeVertices = getVertices(
-                points, radius, radialSegments, closed, capStyle, radii, allocated
-            )
-            val tubeIndices = getIndices(
-                points.size, radialSegments, closed, capStyle,
-                if (capacity > 0) allocated else 0,
-            )
-            vertices(tubeVertices)
-            primitivesIndices(tubeIndices)
+            vertices(getVertices(points, radius, radialSegments, closed, capStyle, radii, capacity))
+            primitivesIndices(getIndices(points.size, radialSegments, closed, capStyle, capacity))
             return build(engine) { vertexBuffer, indexBuffer, offsets, boundingBox ->
                 // Route legacy calls through the constructor whose synthetic accessor is public API.
                 if (radii == null && capacity == 0 && capStyle != CapStyle.Round) {
                     @Suppress("DEPRECATION")
                     Tube(
-                        primitiveType, tubeVertices, vertexBuffer, tubeIndices, indexBuffer,
+                        primitiveType, vertices, vertexBuffer, indices, indexBuffer,
                         offsets, boundingBox, points, radius, radialSegments, closed,
                         capStyle != CapStyle.None,
                     )
                 } else {
                     Tube(
-                        primitiveType, tubeVertices, vertexBuffer, tubeIndices, indexBuffer,
+                        primitiveType, vertices, vertexBuffer, indices, indexBuffer,
                         offsets, boundingBox, points, radius, radii, radialSegments, closed,
-                        capStyle, allocated, capacity > 0,
+                        capStyle, max(points.size, capacity), capacity > 0,
                         liveIndexCount(points.size, radialSegments, closed, capStyle),
                     )
                 }
