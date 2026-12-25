@@ -1,0 +1,2 @@
+<!-- category: Removed -->
+- **The Android sample stops shipping a 7.6 MB garden scan nothing opens ([#6026](https://github.com/sceneview/sceneview/pull/6026)).** 3D Scan's "See an example" has replayed the bundled room since [#5030](https://github.com/sceneview/sceneview/pull/5030), and the garden scan it replaced stayed in the APK for tests only. It leaves with its script, its strings and the result code no screen called. No screen changes.

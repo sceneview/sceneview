@@ -102,11 +102,6 @@
     <string name="scan_export_privacy">Everything stays on your phone until you save or share it.</string>
 
     <!-- Parts to scan again (#4736): the result's list of what the scan missed. -->
-    <plurals name="scan_rescan_count">
-        <item quantity="one">%d part to scan again</item>
-        <item quantity="other">%d parts to scan again</item>
-    </plurals>
-    <string name="scan_rescan_title">Parts to scan again</string>
     <string name="scan_rescan_missing_wall">Missing wall</string>
     <string name="scan_rescan_floor_hole">Hole in the floor</string>
     <string name="scan_rescan_low_density">Sparse area</string>

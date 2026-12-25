@@ -85,11 +85,6 @@
     <string name="scan_export_retry">Réessayez</string>
     <string name="scan_export_saved">Fichier enregistré</string>
     <string name="scan_export_privacy">Tout reste sur votre téléphone jusqu\'à ce que vous l\'enregistriez ou le partagiez.</string>
-    <plurals name="scan_rescan_count">
-        <item quantity="one">%d zone à scanner à nouveau</item>
-        <item quantity="other">%d zones à scanner à nouveau</item>
-    </plurals>
-    <string name="scan_rescan_title">Zones à scanner à nouveau</string>
     <string name="scan_rescan_missing_wall">Mur manquant</string>
     <string name="scan_rescan_floor_hole">Trou dans le sol</string>
     <string name="scan_rescan_low_density">Zone clairsemée</string>

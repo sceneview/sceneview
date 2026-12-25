@@ -124,9 +124,6 @@
     <string name="ui_room_from_walls">Pièce depuis les murs</string>
     <string name="ui_loading_the_recorded_session">Chargement de la session enregistrée…</string>
     <string name="ui_layers">Couches</string>
-    <string name="ui_planes">Plans</string>
-    <string name="ui_shown">Affiché</string>
-    <string name="ui_hidden">Masqué</string>
     <string name="ui_drag_to_orbit_pinch_to_zoom_double_tap_to_recenter">Faites glisser pour orbiter · pincez pour zoomer · appuyez deux fois pour recentrer</string>
     <string name="ui_nothing_mapped_yet_move_the_phone_slowly_around_the_room">Rien n\'est encore cartographié : déplacez lentement le téléphone dans la pièce.</string>
     <string name="ui_host">Héberger</string>
@@ -136,7 +133,6 @@
     <string name="ui_anchor_code">Code d\'ancrage</string>
     <string name="ui_copied_to_clipboard">Copié dans le presse-papiers</string>
     <string name="ui_asset_source_1_s">Source du modèle : %1$s</string>
-    <string name="ui_open_the_3d_view">Ouvrir la vue 3D</string>
     <string name="ui_session_timeline">Chronologie de la session</string>
     <string name="object_dimension_value">%1$s : %2$s</string>
     <string name="ui_manual">" · manuel"</string>

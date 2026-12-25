@@ -1104,9 +1104,6 @@ internal class RerunLandingOpens(
     }
 }
 
-/** The retained garden asset maps ground and has no walls for a floor plan. */
-internal val EXAMPLE_SCOPE = ScanScope.Area
-
 /**
  * Where Back from the floor plan goes: the screen whose export sheet opened it ([opener]), or —
  * opened with none, as QA does — the scan's result when it has one, else its replay.
