@@ -1,6 +1,8 @@
 package io.github.sceneview.demo.common.placement
 
 import com.google.android.filament.gltfio.FilamentAsset
+import io.github.sceneview.ar.FrameEffect
+import io.github.sceneview.ar.FrameInput
 import io.github.sceneview.model.ModelInstance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

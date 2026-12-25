@@ -171,7 +171,6 @@ class PlacementBottomAnchorStatesTest {
                 state.phase = PlacementPhase.PLACED
                 state.lastPlacedAtMillis = 0L
                 state.scalePercent = 120
-                state.scaleLabel = ScaleLabelMode.PREVIEW
             }
         }
         composeScreen(darkTheme, ground)

@@ -176,13 +176,8 @@ fun TapToPlaceArSession(
             }
         }
     }
-    // The overlays read the SDK state through this holder: its phase, and whether a gesture is
-    // under way (the gesture hint leaves, the resize read-out waits for the pinch to end).
-    SideEffect {
-        if (state.phase != controller.phase) state.phase = controller.phase
-        val adjusting = if (controller.phase == PlacementPhase.ADJUSTING) PlacementGesture.MOVING else null
-        if (state.activeGesture != adjusting) state.activeGesture = adjusting
-    }
+    // The overlays read the SDK's phase through this holder.
+    SideEffect { state.phase = controller.phase }
     LaunchedEffect(controller.phase) {
         if (controller.phase == PlacementPhase.TRACKING_LOST) {
             state.scalePercent = null
@@ -322,8 +317,9 @@ fun BoxScope.TapToPlaceStatusOverlays(
     }
     // The first drag, pinch or twist proves the hint was read: it leaves right away, as in
     // the 3D AR Model Viewer app, instead of talking over the gesture it described.
-    LaunchedEffect(state.activeGesture) {
-        if (state.activeGesture != null) gestureHintVisible = false
+    val adjusting = state.phase == PlacementPhase.ADJUSTING
+    LaunchedEffect(adjusting) {
+        if (adjusting) gestureHintVisible = false
     }
 
     // The resize read-out's own lifetime past the end of the live pinch (#3830): a window
@@ -331,10 +327,8 @@ fun BoxScope.TapToPlaceStatusOverlays(
     // already is. Restarts whenever `scalePercent` changes (a fresh pinch keeps nudging it,
     // a reset tap re-fires it with `isRealWorldSize = true`) and never fires while a pinch
     // is actually live, so it can never race the gesture that is still updating the number.
-    LaunchedEffect(state.scalePercent, state.activeGesture, state.isRealWorldSize) {
-        if (state.scalePercent == null || state.activeGesture != null) {
-            return@LaunchedEffect
-        }
+    LaunchedEffect(state.scalePercent, adjusting, state.isRealWorldSize) {
+        if (state.scalePercent == null || adjusting) return@LaunchedEffect
         delay(if (state.isRealWorldSize) PLACEMENT_SCALE_CONFIRM_MS else PLACEMENT_SCALE_RESET_WINDOW_MS)
         state.scalePercent = null
     }
@@ -478,7 +472,7 @@ private fun ColumnScope.CoachStackContent(
     PlacementScaleReadout(
         percent = state.scalePercent,
         isRealWorldSize = state.isRealWorldSize,
-        label = state.scaleLabel,
+        sizeIsMeasured = state.sizeIsMeasured,
         heightMeters = state.controller.placedSize?.y,
         onReset = onResetScale,
     )
@@ -794,7 +788,7 @@ private fun Modifier.scrollEdgeFade(scroll: ScrollState): Modifier = this
 private fun PlacementScaleReadout(
     percent: Int?,
     isRealWorldSize: Boolean,
-    label: ScaleLabelMode,
+    sizeIsMeasured: Boolean,
     heightMeters: Float?,
     onReset: () -> Unit,
 ) {
@@ -835,15 +829,14 @@ private fun PlacementScaleReadout(
             shape = RoundedCornerShape(50),
         ) {
             Text(
-                text = when (label) {
-                    // Only a real-size model's metres mean anything physical; a preview's
-                    // would just be the preview's own size.
-                    ScaleLabelMode.ACTUAL -> lastHeightMeters?.let { height ->
+                // Only a measured model's metres mean anything physical; a preview's would just be
+                // the preview's own size.
+                text = if (sizeIsMeasured) {
+                    lastHeightMeters?.let { height ->
                         stringResource(R.string.ar_scale_actual_size_height, lastPercent, formatMeasureLength(height, LocalLocale.current.platformLocale))
                     } ?: stringResource(R.string.ar_scale_actual_size_percent, lastPercent)
-
-                    ScaleLabelMode.PREVIEW ->
-                        stringResource(R.string.ar_scale_preview_size, lastPercent)
+                } else {
+                    stringResource(R.string.ar_scale_preview_size, lastPercent)
                 },
                 modifier = Modifier.padding(
                     horizontal = SceneViewTokens.Space.md,

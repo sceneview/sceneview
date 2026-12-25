@@ -76,7 +76,7 @@ internal data class PlacementHandoff(
  *    why the picker is a screen and not a sheet: a sheet over a black viewport is not a
  *    screenshot of anything.
  *  - [PlacementFlowPhase.PLACING] — the camera, already knowing its subject, placing it on
- *    the first usable surface by itself ([AutoPlacementController]).
+ *    the first usable surface by itself (`AutoPlacementState`).
  *
  * Everything in this file is a **pure function or a plain state holder**: no Compose UI, no
  * ARCore types, no Android types. That is deliberate and load-bearing — the emulator cannot
@@ -165,7 +165,7 @@ fun placementCtaState(
  *
  * There are no options any more. Snap-to-plane, the placement cursor and the instant mode
  * were the knobs of a tap-to-place flow; placement is automatic now
- * ([AutoPlacementController]) and the chooser only chooses.
+ * (`AutoPlacementState`) and the chooser only chooses.
  */
 @Stable
 class PlacementFlowState internal constructor(

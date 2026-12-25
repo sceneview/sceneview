@@ -6,20 +6,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.google.ar.core.TrackingFailureReason
 import io.github.sceneview.ar.ARCoreAvailability
+import io.github.sceneview.ar.AssetTicket
+import io.github.sceneview.ar.AutoPlacementState
 
-/** Which edit gesture is live on the placed model. */
-enum class PlacementGesture { MOVING, ROTATING, SCALING }
+/** The SDK's phase, under the name the placement demos import. */
+typealias PlacementPhase = io.github.sceneview.ar.PlacementPhase
 
 /**
  * Hoisted, Compose-observable mirror of the session: created by the host, written by the session,
  * read by the overlays and the dock.
  *
- * The *decisions* live in [AutoPlacementController] (pure, JVM-tested); this class only
+ * The *decisions* live in [AutoPlacementState] (pure, JVM-tested); this class only
  * exposes what the UI needs to draw. The SDK owns the anchor.
  */
 @Stable
 class TapToPlaceState internal constructor() {
-    internal val controller = AutoPlacementController()
+    internal val controller = AutoPlacementState()
 
     /** True once the first `onSessionUpdated` frame arrived (drives the init scrim). */
     var cameraReady: Boolean by mutableStateOf(false)
@@ -49,9 +51,6 @@ class TapToPlaceState internal constructor() {
     /** Demo presentation clock, independent of the SDK's ten-second timeout. */
     internal var searchStartedAtMillis: Long? by mutableStateOf(null)
 
-    var activeGesture: PlacementGesture? by mutableStateOf(null)
-        internal set
-
     /** Live pinch percentage of real-world size, `null` when no pinch is in flight (#3326). */
     var scalePercent: Int? by mutableStateOf(null)
         internal set
@@ -60,8 +59,8 @@ class TapToPlaceState internal constructor() {
     var isRealWorldSize: Boolean by mutableStateOf(false)
         internal set
 
-    /** Whether the placed asset's size is measured — "Actual size" — or a preview. */
-    var scaleLabel: ScaleLabelMode by mutableStateOf(ScaleLabelMode.PREVIEW)
+    /** The placed asset's size was measured: the read-out says "Actual size", not "Preview size". */
+    var sizeIsMeasured: Boolean by mutableStateOf(false)
         internal set
 
     /** A one-finger drag is off every usable surface: "Keep the object on a surface." */
@@ -95,7 +94,7 @@ class TapToPlaceState internal constructor() {
     internal fun offerAsset(ticket: AssetTicket, spec: PlacementModel): Boolean {
         if (!controller.acceptsAsset(ticket)) return false
         this.spec = spec
-        scaleLabel = scaleLabelMode(spec.sizeIsMeasured)
+        sizeIsMeasured = spec.sizeIsMeasured
         // A placed object swaps its asset in place.
         if (!controller.hasPlacement) controller.requestPlacement()
         return true
@@ -151,7 +150,6 @@ class TapToPlaceState internal constructor() {
     }
 
     private fun clearGestureFeedback() {
-        activeGesture = null
         scalePercent = null
         isRealWorldSize = false
         dragOffSurface = false

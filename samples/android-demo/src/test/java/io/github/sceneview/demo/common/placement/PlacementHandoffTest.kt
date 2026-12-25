@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.common.placement
 
+import io.github.sceneview.ar.FrameInput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame

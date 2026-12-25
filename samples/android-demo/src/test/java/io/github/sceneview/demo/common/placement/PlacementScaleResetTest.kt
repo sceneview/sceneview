@@ -68,7 +68,6 @@ class PlacementScaleResetTest {
     fun `tapping the read-out while off real-world size invokes the reset callback`() {
         state.scalePercent = 303
         state.isRealWorldSize = false
-        state.scaleLabel = ScaleLabelMode.PREVIEW
         settle(500)
 
         composeRule.onNodeWithTag(PlacementTestTags.SCALE_READOUT)
@@ -117,19 +116,8 @@ class PlacementScaleResetTest {
     fun `a live pinch never gets timed out from under the user's fingers`() {
         state.scalePercent = 303
         state.isRealWorldSize = false
-        state.activeGesture = PlacementGesture.SCALING
+        state.phase = PlacementPhase.ADJUSTING
         // Comfortably past both windows — the gesture is still live, so nothing hides it.
-        settle(PLACEMENT_SCALE_RESET_WINDOW_MS + 1_000)
-
-        composeRule.onNodeWithTag(PlacementTestTags.SCALE_READOUT).assertIsDisplayed()
-    }
-
-    @Test
-    fun `the read-out stays visible while the SDK reports an adjustment`() {
-        state.scalePercent = 100
-        state.isRealWorldSize = true
-        // TapToPlaceArSession mirrors the SDK's ADJUSTING phase as MOVING even for a pinch.
-        state.activeGesture = PlacementGesture.MOVING
         settle(PLACEMENT_SCALE_RESET_WINDOW_MS + 1_000)
 
         composeRule.onNodeWithTag(PlacementTestTags.SCALE_READOUT).assertIsDisplayed()
