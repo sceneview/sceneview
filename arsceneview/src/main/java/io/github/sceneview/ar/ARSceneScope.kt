@@ -1127,7 +1127,8 @@ class ARSceneScope internal constructor(
      *
      * [ARSceneView] draws marks without receiving shadows. Use one [ShadowReceiverPlane]
      * per tracked plane, even while the marks are visible. [PlacementScene] already provides
-     * these when `groundShadows` is true. Duplicates can z-fight and darken shadows twice (#2657).
+     * these when `groundShadows` is true. Where the receivers of several planes cover the same
+     * pixel, only the one in front darkens it (#6001).
      *
      * Shadows require a shadow-casting directional light — `ARSceneView`'s default
      * `ENVIRONMENTAL_HDR` light estimation provides one.

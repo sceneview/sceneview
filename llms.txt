@@ -3273,8 +3273,13 @@ ARSceneView(
 In a plain `ARSceneView`, marks no longer receive shadows. To restore light-driven shadows,
 declare one `ShadowReceiverPlane` per tracked plane as above. Its lifetime is independent of
 the marks. `PlacementScene(groundShadows = true)` already keeps one per plane, even while
-dragging or with `fadePlaneOnFirstPlacement = false`. Adding a second receiver can cause
-z-fighting and double-darken the shadow (#2657).
+dragging or with `fadePlaneOnFirstPlacement = false`.
+
+ARCore often tracks one floor as several overlapping planes, a few centimeters apart. Keep one
+receiver per plane all the same: where several cover a pixel, only the one in front darkens it,
+so the shadow never adds up. A table and the floor below it each keep their shadow. The
+receivers do this with their depth: leave the depth write and depth function of
+`ShadowReceiverPlaneNode.materialInstance` as they are.
 
 Shadows require a shadow-casting directional light — `ARSceneView`'s default
 `ENVIRONMENTAL_HDR` light estimation provides one; diagnose the estimated main light's
