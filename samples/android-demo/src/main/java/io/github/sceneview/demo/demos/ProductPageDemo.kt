@@ -208,7 +208,7 @@ fun ProductPageDemo(onBack: () -> Unit) {
                 // Must stay transparent and first: all hero drags belong to the list.
                 item {
                     Box(Modifier.fillMaxWidth().height(heroHeight), contentAlignment = Alignment.BottomEnd) {
-                        if (instance != null && !showDimensions) ProductPageSpinHint()
+                        if (instance != null && !showDimensions) ProductPageSpinHint(listState)
                     }
                 }
                 item {
@@ -352,11 +352,10 @@ private fun SceneScope.ProductPageHero(
     }
 }
 
-/** Says what a scroll does to the sneaker. It scrolls away with the page, and never takes a touch. */
+/** The list moves faster than the shoe. Only show the hint at the very top of a tall page. */
 @Composable
-internal fun ProductPageSpinHint() {
-    // In a short hero the list moves this label across the shoe. The description keeps the cue.
-    if (isDemoCompactHeight()) return
+internal fun ProductPageSpinHint(listState: LazyListState) {
+    if (isDemoCompactHeight() || listState.canScrollBackward) return
     ProductPagePill(stringResource(R.string.product_page_spin_hint), Modifier.padding(SceneViewTokens.Space.md))
 }
 
