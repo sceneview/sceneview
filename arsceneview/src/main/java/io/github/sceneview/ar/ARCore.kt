@@ -201,6 +201,7 @@ class ARCore(
      */
     @MainThread
     internal fun updateSessionOrNull(beforeUpdate: () -> Boolean = { true }): Frame? = try {
+        reopenOwedCamera()
         session?.takeIf { beforeUpdate() }?.updateOrNull()
     } catch (exception: FatalException) {
         // A fatal native session cannot recover on the next frame (#4501). Close it before
@@ -210,6 +211,17 @@ class ARCore(
         Log.e("ARCore", "ARCore session update failed; the session was closed", exception)
         onException(exception)
         null
+    }
+
+    /** Gives back the camera that a recorder could not switch on again: see [OwedCamera]. */
+    private fun reopenOwedCamera() {
+        val session = session?.takeUnless { it.isClosed } ?: return
+        val owed = session.owedCamera ?: return
+        if (!isHostResumed || isCameraInUseByAnotherSession || owed.tryAgain(nanoTime())) return
+        session.owedCamera = null
+        // From here it is a failed resume like any other: the host hears of it, and the built-in
+        // card offers to try again.
+        resumeSession()
     }
 
     /**
@@ -276,6 +288,8 @@ class ARCore(
     fun pause() {
         resumeContext = null
         cameraRequest?.hostPausedSince = true
+        // The next host resume switches the camera on: a recorder owes nothing any more.
+        session?.owedCamera = null
         cameraArbiter.pause(cameraClient)
     }
 

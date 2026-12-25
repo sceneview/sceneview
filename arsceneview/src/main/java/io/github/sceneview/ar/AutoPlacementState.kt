@@ -246,13 +246,13 @@ class AutoPlacementState {
     var showsContactShadow: Boolean by mutableStateOf(true)
 
     /**
-     * Hide the placed object while [isCameraInside] is `true`, so that its back faces never fill
+     * Hide the placed object while [isCameraTooClose] is `true`, so that its back faces never fill
      * the screen. Set it to `true` for an object that fills its box, such as a washing machine or
      * a wardrobe. Off by default: the test is made on the bounding box, not on the surface, so a
      * phone held above the seat of a sofa or a chair is inside the box and would hide it.
      * An object being dragged never hides.
      */
-    var hidesWhenInside: Boolean by mutableStateOf(false)
+    var hidesWhenTooClose: Boolean by mutableStateOf(false)
 
     /**
      * Draw the detected surfaces while the object looks for one and while it moves, then fade them
@@ -480,10 +480,11 @@ class AutoPlacementState {
     /**
      * `true` once the phone is closer than 15 cm to the placed object's bounding box, or inside it
      * (30 % of the longest side for a small object), until it is twice as far, whatever
-     * [hidesWhenInside] says. The box of a sofa includes the air above its seat. Always `false`
-     * for an object a person fits in, such as a car or a room, and for content without a `size`.
+     * [hidesWhenTooClose] says. The box of a sofa includes the air above its seat. Always `false`
+     * for an object a person fits in, such as a car or a room, even with the phone in it, and for
+     * content without a `size`.
      */
-    var isCameraInside: Boolean by mutableStateOf(false)
+    var isCameraTooClose: Boolean by mutableStateOf(false)
         internal set
 
     /** The tracked camera's position this frame ([cameraHeight]); `null` while it does not track. */

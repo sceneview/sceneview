@@ -142,7 +142,8 @@ jobs:
       - name: Web device-QA gate (BLOCKING)
         if: ${{ !inputs.skip_web_qa }}
         run: |
-          bash .claude/scripts/device-qa.sh --platform=web
+          # --ci: a skipped web leg (no Node, no Chromium) blocks like a failed one.
+          bash .claude/scripts/device-qa.sh --platform=web --ci
           VERDICT=$(python3 -c "import json; print(json.load(open('device-qa-report.json'))['releaseGate']['verdict'])")
           echo "releaseGate.verdict = $VERDICT"
           [ "$VERDICT" = "blocked" ] && { echo "::error::web leg BLOCKED — a demo breaks for real users, not tagging"; exit 1; }
