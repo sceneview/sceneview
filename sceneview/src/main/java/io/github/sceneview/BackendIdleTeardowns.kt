@@ -89,7 +89,6 @@ internal class BackendIdleTeardowns(
         schedule: (delayMs: Long, block: () -> Unit) -> Boolean,
         teardown: (deferred: Boolean) -> Unit,
         onEngineGone: () -> Unit = {},
-        intervalMs: Long = BACKEND_IDLE_POLL_MS,
         runsLast: Boolean = false,
         reclaimWithEngine: Boolean = false,
     ) {
@@ -123,8 +122,8 @@ internal class BackendIdleTeardowns(
             val delay = if (probe?.hasWarned == true) {
                 val shortPoll = !retiring && shortConfirmation
                 shortConfirmation = !shortPoll
-                if (shortPoll) intervalMs else BACKEND_IDLE_BACKOFF_MS
-            } else intervalMs
+                if (shortPoll) BACKEND_IDLE_POLL_MS else BACKEND_IDLE_BACKOFF_MS
+            } else BACKEND_IDLE_POLL_MS
             pollScheduled = schedule(delay) {
                 pollScheduled = false
                 polling = true
