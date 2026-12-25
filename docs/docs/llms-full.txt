@@ -2,6 +2,15 @@
 
 > Open-source 3D & AR SDK maintained for Android (Jetpack Compose, Filament + ARCore), web (Filament.js; WebXR is not in the published npm package yet), and Compose Multiplatform desktop (`sceneview-compose`).
 
+## Read first: code that compiles and still fails on screen (Android)
+
+- `SceneView` draws on demand and goes to sleep about half a second after the last change. Call `node.requestRender()` right after you write a material yourself (`setParameter`, `setBaseColorFactor`, `setRoughnessFactor`) or start a clip (`node.playAnimation(…)`). To move something on every frame, use `SceneView(onAnimationFrame = { … })`; `onFrame` only observes and does not keep the scene awake. `ARSceneView` always draws.
+- glTF clips play by themselves: `ModelNode(autoAnimate = false, apply = { playAnimation(0) })`. Pause with `node.playingAnimations.clear()`. Do not drive `animator.applyAnimation` in your own loop.
+- Gestures: `ModelNode(isEditable = true)` gives pinch and twist. In AR, one-finger drag belongs to the anchor: `AnchorNode(anchor = a, apply = { isEditable = true }) { … }`. `isPositionEditable`, `isRotationEditable` and `isScaleEditable` do nothing without `isEditable = true`.
+- An anchor kept in state: `key(a) { AnchorNode(anchor = a) { … } }`. Without `key`, a new anchor makes the model disappear. Do not write that state from `onAnchorChanged`. The node detaches its anchor: your own `detach()` in `onDispose` can crash the app when the screen closes.
+- glTF `baseColorFactor` is linear: `material.setBaseColorFactor(colorOf(composeColor).toLinearSpace())`.
+- `scaleToUnits`, `centerOrigin` and `apply` are read once, when the node is created. To resize later, change `scale` on a parent `Node`.
+
 ## Documentation
 
 - [Full API reference](https://sceneview.dev/llms-full.txt) — setup, signatures, node types and recipes in one file
@@ -25,7 +34,7 @@ dependencies {
 Use the 4.x Compose API for new code. Do not use 2.x or 3.x APIs such as
 `Scene`, `ARScene`, `rememberNodes` and `childNodes`.
 
-**3D model viewer** with `app/src/main/assets/models/helmet.glb`
+**3D model viewer** with a hosted CC0 model (your own file goes in `app/src/main/assets/models/`, path `"models/<name>.glb"`)
 
 ```kotlin
 import androidx.compose.runtime.Composable
@@ -35,7 +44,7 @@ import io.github.sceneview.rememberModelInstance
 @Composable
 fun ModelScreen() {
     SceneView {
-        rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
     }
@@ -170,7 +179,7 @@ fun My3DScreen() {
         engine = engine,
         modelLoader = modelLoader
     ) {
-        rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
     }
@@ -194,7 +203,7 @@ import io.github.sceneview.rememberModelLoader
 fun ARPlacementScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val instance = rememberModelInstance(modelLoader, "models/chair.glb")
+    val instance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
     val state = rememberAutoPlacementState()
 
     AutoPlacementScene(

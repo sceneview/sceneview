@@ -260,6 +260,8 @@ ARSceneView(
 )
 ```
 
+The state now goes from one anchor to another, so wrap the node of Step 5 in a `key`: `key(a) { AnchorNode(anchor = a) { … } }`. Without it, the model disappears when the new anchor replaces the old one.
+
 ---
 
 ## Step 8 — Add status UI
@@ -305,6 +307,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -361,13 +364,15 @@ fun ARViewerScreen() {
             )
         ) {
             anchor?.let { a ->
-                AnchorNode(anchor = a) {
-                    modelInstance?.let { instance ->
-                        ModelNode(
-                            modelInstance = instance,
-                            scaleToUnits = 0.3f,
-                            isEditable = true
-                        )
+                key(a) {
+                    AnchorNode(anchor = a) {
+                        modelInstance?.let { instance ->
+                            ModelNode(
+                                modelInstance = instance,
+                                scaleToUnits = 0.3f,
+                                isEditable = true
+                            )
+                        }
                     }
                 }
             }
