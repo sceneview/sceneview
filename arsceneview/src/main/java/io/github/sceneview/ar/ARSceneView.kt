@@ -433,9 +433,9 @@ internal fun planeDepthConfigurationKey(
  * tracking for a moment, and a depth mode that already runs does not change at once (see
  * [depthMode]).
  *
- * The rest ([sessionFeatures], [playbackDataset], [playbackDatasetUri], [sessionCameraConfig],
- * [sessionConfiguration]) is read once, when the session is created. To change it, wrap the
- * `ARSceneView` in `key(value) { … }`, which creates a new session.
+ * The rest is read once: [sessionFeatures], [playbackDataset] and [playbackDatasetUri] at the first
+ * composition, [sessionCameraConfig] and [sessionConfiguration] when the session is created. To
+ * change it, wrap the `ARSceneView` in `key(value) { … }`, which creates a new session.
  *
  * @param modifier                 Modifier for the underlying AR surface.
  * @param surfaceType              [SurfaceType.Surface] (SurfaceView, drawn behind Compose, best GPU
@@ -589,8 +589,8 @@ internal fun planeDepthConfigurationKey(
  *                                 intensity untouched.
  * @param cameraNode               AR camera node. Use [rememberARCameraNode].
  * @param cameraExposure           Optional **absolute exposure scaling** for the AR camera
- *                                 (Filament's single-`Float` `setExposure` overload — 1.0 ≈ ISO 100 ≈
- *                                 EV 0). **Not a signed EV-stop bias**: negative values clamp to zero
+ *                                 (Filament's single-`Float` `setExposure` overload: aperture 1.0,
+ *                                 shutter 1.2 s — 1.0 ≈ ISO 100 ≈ EV 0). **Not a signed EV-stop bias**: negative values clamp to zero
  *                                 (full black). Realistic range ~0.05 - ~16. Prefer leaving `null`:
  *                                 the [ARDefaultCameraNode] default (f/12, 1/200 s, ISO 200 ≈
  *                                 EV 11.6) matches the main and fill lights, on back and front
@@ -603,8 +603,8 @@ internal fun planeDepthConfigurationKey(
  *                                 `KHR_materials_emissive_strength`, down to a fifth in a dark room.
  *                                 Filament adds emissive after lighting, so without it a glow shines
  *                                 in a dim room as if in the dark. Pass `false` when the app sets
- *                                 `emissiveStrength` itself; turning it off puts the authored glow
- *                                 back.
+ *                                 `emissiveStrength` itself, which this overwrites each time the
+ *                                 room's light changes; turning it off puts the authored glow back.
  * @param collisionSystem          Hit-testing and collision system. Use [rememberCollisionSystem].
  * @param viewNodeWindowManager    Not used. Give the manager to each [SceneScope.ViewNode]: the one from
  *                                 [io.github.sceneview.rememberViewNodeManager] attaches its window itself.
@@ -676,11 +676,13 @@ internal fun planeDepthConfigurationKey(
  *                                 read [recovery][ARCameraPermissionState.recovery] to retain the
  *                                 request after an ambiguous answer. Anything the host stacks over the
  *                                 scene covers it: take that chrome down from
- *                                 [onCameraPermissionStateChanged]. Pass `null` to draw nothing.
+ *                                 [onCameraPermissionStateChanged]. Defaults to the built-in
+ *                                 [ARCameraPermissionOverlay]; pass `null` to draw nothing.
  * @param arCoreAvailabilityOverlay Drawn over the scene when ARCore cannot start here: device not
  *                                 capable, Google Play Services for AR missing or too old, or
  *                                 availability check failed. [ARCoreAvailabilityState.retry] launches
- *                                 the install or update, or runs the check again. Pass `null` to draw
+ *                                 the install or update, or runs the check again. Defaults to the
+ *                                 built-in [ARCoreAvailabilityOverlay]; pass `null` to draw
  *                                 nothing and handle [onARCoreAvailability] yourself: without either,
  *                                 the host's own "initializing" copy stays up forever.
  * @param onARCoreAvailability     Called when the ARCore availability verdict changes. `null` means AR
