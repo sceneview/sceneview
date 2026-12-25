@@ -21,11 +21,9 @@ import kotlin.math.min
  * up to 0.9 m, floor seen only ahead of the camera, a doorway the floor runs on through, one wall
  * seen twice, two walls of four, an L and a T seen on three quarters of their length, corners
  * hidden behind furniture, a headboard against a wall, a bedroom whose clutter outweighs its walls,
- * one wall seen along a stretch of it, a garage's storage fronts, walls the depth missed and ARCore
- * found as planes, an L's inner walls found as planes behind the walk's mean, a plane across a
- * doorway, a side open onto the next room, a wall returned only in shards out of line, a far
- * wall never seen, two walls not followed to their far corners, cupboard fronts out of line before
- * a wall never seen. When a figure is given it is
+ * one wall seen along a stretch of it, a garage's storage fronts, a side open onto the next room, a
+ * wall returned only in shards out of line, a far wall never seen, two walls not followed to their
+ * far corners, cupboard fronts out of line before a wall never seen. When a figure is given it is
  * within [MAX_ERROR] of the room's, or the case's own bound; where the walls seen do not close the
  * room, none is, and the plan is still drawn — but two adjacent walls alone give an area marked as
  * an estimate, the floor seen standing for the other two.
@@ -49,13 +47,11 @@ class RoomStructureRealScanTest {
 
     private fun capture(case: Case): SyntheticCapture = synchronized(captures) {
         captures.getOrPut(case.name) {
-            if (case.walk == null) {
-                SyntheticScan.capture(case.room, share = case.share)
-            } else {
-                SyntheticScan.capture(case.room, share = case.share, walk = case.walk)
-            }
+            SyntheticScan.capture(case.room, case.share, case.walk ?: SyntheticScan.stops(case.room))
         }
     }
+
+    private fun read(case: Case): RoomStructure = RoomStructure.read(capture(case).scan())
 
     /** One line a failure prints: what was read against the room. */
     private fun summary(case: Case, structure: RoomStructure): String {
@@ -88,10 +84,21 @@ class RoomStructureRealScanTest {
         }
     }
 
-    private fun check(case: Case) {
-        val structure = RoomStructure.read(capture(case).scan())
+    /** Reads [case], and fails with what is wrong with it. */
+    private fun check(case: Case): RoomStructure {
+        val structure = read(case)
         val problem = problem(case, structure)
         assertNull("${summary(case, structure)}: $problem", problem)
+        return structure
+    }
+
+    /** Each corner of [case]'s room has one of [structure]'s within [CORNER_NEAR_M]. */
+    private fun checkCorners(case: Case, structure: RoomStructure) {
+        val room = case.room
+        for (i in room.x.indices) {
+            val off = structure.walls.minOf { hypot(it.ax - room.x[i], it.az - room.z[i]) }
+            assertTrue("${summary(case, structure)}: corner $i ${"%.2f".format(off)} m off", off < CORNER_NEAR_M)
+        }
     }
 
     @Test
@@ -126,7 +133,7 @@ class RoomStructureRealScanTest {
     @Test
     fun `two adjacent walls trace the room's own sides, not the floor's edge`() {
         for (case in listOf(TWO_LOW, TWO, L_CORNER)) {
-            val structure = RoomStructure.read(capture(case).scan())
+            val structure = read(case)
             val reading = structure.reading
             val summary = "${summary(case, structure)}, traced ${reading?.traced}, missed ${reading?.miss}"
             assertTrue(summary, reading?.traced == true)
@@ -137,7 +144,7 @@ class RoomStructureRealScanTest {
 
     @Test
     fun `two facing walls of four give the width between them and no area`() {
-        val structure = RoomStructure.read(capture(FACING).scan())
+        val structure = read(FACING)
         val summary = summary(FACING, structure)
         assertTrue("$summary: no plan", structure.walls.isNotEmpty())
         assertNull(summary, structure.area)
@@ -174,14 +181,13 @@ class RoomStructureRealScanTest {
         val scan = capture(CLUTTERED).scan()
         val shares = intArrayOf(0, 90, 180, 270).map { facingShare(scan, it) }
         val summary = shares.joinToString { "%.2f %%".format(it * 100) }
-        println("RoomStructure cluttered bedroom, walls' shares $summary")
         assertTrue("walls' shares $summary", shares.all { it < CLUTTERED_WALL_SHARE })
         check(CLUTTERED)
     }
 
     @Test
     fun `one wall seen along 1,5 m of a 5 m side draws no plan`() {
-        val structure = RoomStructure.read(capture(STRETCH).scan())
+        val structure = read(STRETCH)
         val summary = summary(STRETCH, structure)
         assertTrue("$summary: a plan", structure.walls.isEmpty())
         assertEquals(summary, RoomGap.NoWalls, structure.gaps.first())
@@ -195,13 +201,8 @@ class RoomStructureRealScanTest {
     }
 
     @Test
-    fun `walls the depth missed and ARCore found as planes close the room`() {
-        check(PLANES)
-    }
-
-    @Test
     fun `two passes on one wall 15 cm apart are one wall`() {
-        val structure = RoomStructure.read(capture(APART).scan())
+        val structure = read(APART)
         val summary = summary(APART, structure)
         assertTrue("$summary: no plan", structure.walls.isNotEmpty())
         assertNull(summary, structure.area)
@@ -213,8 +214,7 @@ class RoomStructureRealScanTest {
     @Test
     fun `a side open onto the next room closes on the opening`() {
         for (case in listOf(OPEN, OPEN_WIDE)) {
-            check(case)
-            val structure = RoomStructure.read(capture(case).scan())
+            val structure = check(case)
             val summary = summary(case, structure)
             val beyond = structure.walls.count { max(it.az, it.bz) > RECTANGLE_Z.max() + PAST_OPENING_M }
             assertTrue("$summary: $beyond walls drawn into the next room", beyond == 0)
@@ -224,16 +224,14 @@ class RoomStructureRealScanTest {
 
     @Test
     fun `a wall returned only in shards out of line is one wall`() {
-        check(SHARDS)
-        val structure = RoomStructure.read(capture(SHARDS).scan())
+        val structure = check(SHARDS)
         assertTrue("${summary(SHARDS, structure)}: ${structure.seenWalls} walls seen", structure.seenWalls == 2)
     }
 
     @Test
     fun `a scan that stopped short of the fourth wall gives a plan and no figure`() {
-        val structure = RoomStructure.read(capture(STOPPED).scan())
+        val structure = read(STOPPED)
         val summary = summary(STOPPED, structure)
-        println("RoomStructure real-scan-like $summary, ${timings(STOPPED)}")
         assertTrue("$summary: no plan", structure.walls.isNotEmpty())
         assertNull(summary, structure.area)
         assertNull(summary, structure.perimeter)
@@ -244,9 +242,8 @@ class RoomStructureRealScanTest {
 
     @Test
     fun `a wardrobe against a wall seen only low does not stand for the wall`() {
-        val structure = RoomStructure.read(capture(WARDROBE).scan())
+        val structure = read(WARDROBE)
         val summary = summary(WARDROBE, structure)
-        println("RoomStructure real-scan-like $summary, ${timings(WARDROBE)}")
         val area = structure.area?.value
         assertTrue("$summary: area off", area == null || abs(area - WARDROBE.room.area) / WARDROBE.room.area < MAX_ERROR)
         val front = structure.walls.filter { abs(it.az - WARDROBE_DEPTH_M) < FRONT_NEAR_M && abs(it.bz - WARDROBE_DEPTH_M) < FRONT_NEAR_M }
@@ -256,7 +253,7 @@ class RoomStructureRealScanTest {
     @Test
     fun `a far wall never seen, the floor read 1,5 to 2 m out, is one side deduced from the floor's edge`() {
         for (case in listOf(FAR_SHORT, FAR)) {
-            val structure = RoomStructure.read(capture(case).scan())
+            val structure = read(case)
             val summary = summary(case, structure)
             assertEquals(summary, RECTANGLE_X.size, structure.walls.size)
             assertEquals(summary, 1, structure.walls.count { it.deduced })
@@ -269,37 +266,27 @@ class RoomStructureRealScanTest {
 
     @Test
     fun `an L's two walls never seen at the end of its stem are deduced as two sides`() {
-        val structure = RoomStructure.read(capture(L_STEM).scan())
+        val structure = check(L_STEM)
         val summary = summary(L_STEM, structure)
         assertTrue("$summary: ${structure.walls.size} sides", structure.walls.size <= L_STEM.room.x.size)
         assertTrue(summary, structure.walls.count { it.deduced } <= 2)
         // No side doubles back along the inner wall, and the area is the L's, as an estimate.
-        val room = L_STEM.room
-        for (i in room.x.indices) {
-            val off = structure.walls.minOf { hypot(it.ax - room.x[i], it.az - room.z[i]) }
-            assertTrue("$summary: corner $i ${"%.2f".format(off)} m off", off < CORNER_NEAR_M)
-        }
-        check(L_STEM)
+        checkCorners(L_STEM, structure)
     }
 
     @Test
     fun `an L's corner never seen gives its area as an estimate and its corners where they stand`() {
-        check(L_CORNER)
-        val structure = RoomStructure.read(capture(L_CORNER).scan())
+        val structure = check(L_CORNER)
         val summary = summary(L_CORNER, structure)
-        val room = L_CORNER.room
         // Its west and north walls never seen, both its spans stand on the floor's edge: estimates.
         assertTrue("$summary: a length not marked as an estimate", structure.length?.estimate == true)
         assertTrue("$summary: a width not marked as an estimate", structure.width?.estimate == true)
-        for (i in room.x.indices) {
-            val off = structure.walls.minOf { hypot(it.ax - room.x[i], it.az - room.z[i]) }
-            assertTrue("$summary: corner $i ${"%.2f".format(off)} m off", off < CORNER_NEAR_M)
-        }
+        checkCorners(L_CORNER, structure)
     }
 
     @Test
     fun `two walls not followed to their far corners give no area and say to walk on to the corner`() {
-        val structure = RoomStructure.read(capture(QUARTER).scan())
+        val structure = read(QUARTER)
         val summary = summary(QUARTER, structure)
         assertTrue("$summary: no plan", structure.walls.isNotEmpty())
         assertNull(summary, structure.area)
@@ -312,117 +299,23 @@ class RoomStructureRealScanTest {
     @Test
     fun `walls seen partway give no area, or one within 10 %`() {
         for (case in listOf(QUARTER_REACH, HALF_WALK)) {
-            val structure = RoomStructure.read(capture(case).scan())
+            val structure = read(case)
             val area = structure.area?.value
             assertTrue(summary(case, structure), area == null || abs(area - case.room.area) / case.room.area < PARTWAY_ERROR)
         }
     }
 
     @Test
-    fun `cupboard fronts in line before a wall never seen do not stand for it`() {
-        val structure = RoomStructure.read(capture(CUPBOARDS_IN_LINE).scan())
-        val summary = summary(CUPBOARDS_IN_LINE, structure)
-        val north = RECTANGLE_Z.max()
-        val fronts = structure.walls.filter {
-            abs(it.az - it.bz) < FRONT_NEAR_M && max(it.az, it.bz) < north - FRONT_NEAR_M && min(it.az, it.bz) > north - 1f
+    fun `cupboard fronts before a wall never seen, in line or far apart, do not stand for it`() {
+        for (case in listOf(CUPBOARDS_IN_LINE, CUPBOARDS)) {
+            // The floor seen stands for the wall unseen: the room's full 20 m², marked as an estimate.
+            val structure = check(case)
+            val north = RECTANGLE_Z.max()
+            val fronts = structure.walls.filter {
+                abs(it.az - it.bz) < FRONT_NEAR_M && max(it.az, it.bz) < north - FRONT_NEAR_M && min(it.az, it.bz) > north - 1f
+            }
+            assertTrue("${summary(case, structure)}: ${fronts.size} walls along the cupboards' fronts", fronts.isEmpty())
         }
-        assertTrue("$summary: ${fronts.size} walls along the cupboards' fronts", fronts.isEmpty())
-        // The floor seen stands for the wall unseen: the room's full 20 m², marked as an estimate.
-        check(CUPBOARDS_IN_LINE)
-    }
-
-    @Test
-    fun `the live area of two adjacent walls is marked as an estimate`() {
-        val live = RoomStructure.live(capture(TWO_LOW).scan())
-        assertTrue("live area ${live.area}", live.area?.estimate == true)
-    }
-
-    @Test
-    fun `cupboard fronts far apart before a wall never seen do not stand for it`() {
-        val structure = RoomStructure.read(capture(CUPBOARDS).scan())
-        val summary = summary(CUPBOARDS, structure)
-        val north = RECTANGLE_Z.max()
-        val fronts = structure.walls.filter {
-            abs(it.az - it.bz) < FRONT_NEAR_M && max(it.az, it.bz) < north - FRONT_NEAR_M && min(it.az, it.bz) > north - 1f
-        }
-        assertTrue("$summary: ${fronts.size} walls along the cupboards' fronts", fronts.isEmpty())
-        // The floor seen stands for the wall unseen: the room's full 20 m², marked as an estimate.
-        check(CUPBOARDS)
-    }
-
-    @Test
-    fun `an L's inner walls found only as planes face the room, the walk's mean standing behind them`() {
-        for (case in listOf(THIN_L_SOUTH, THIN_L_WEST, THIN_L_BOTH)) {
-            val capture = capture(case)
-            val steps = capture.trail.size / 3
-            val meanX = (0 until steps).sumOf { capture.trail[it * 3].toDouble() } / steps
-            val meanZ = (0 until steps).sumOf { capture.trail[it * 3 + 2].toDouble() } / steps
-            // The walk's mean stands outside the L, behind both its inner walls.
-            assertTrue("${case.name}: the walk's mean ($meanX, $meanZ)", meanX > THIN_L_WING_M && meanZ > THIN_L_WING_M)
-            val structure = RoomStructure.read(capture.scan())
-            val summary = summary(case, structure)
-            assertEquals(summary, case.room.x.size, structure.walls.size)
-            assertEquals("$summary: a wall found as a plane read as deduced", 0, structure.walls.count { it.deduced })
-            assertTrue("$summary: a wall not seen", structure.walls.all { it.seen })
-            assertTrue("$summary: an area marked as an estimate", structure.area?.estimate == false)
-            check(case)
-        }
-    }
-
-    @Test
-    fun `a wall plane across a doorway leaves the doorway out of the wall, and fills where the floor stops`() {
-        // The floor seen on through the doorway: the plane's columns there are not wall.
-        val through = RoomStructure.read(capture(PLANE_DOOR).scan())
-        val summary = summary(PLANE_DOOR, through)
-        val wall = through.walls.single { abs(it.az) < FRONT_NEAR_M && abs(it.bz) < FRONT_NEAR_M }
-        // Metres along the wall from x = 0, whichever way the wall is drawn.
-        val gaps = wall.unseen.map { min(wall.ax, wall.bx) + it.start to min(wall.ax, wall.bx) + it.endInclusive } +
-            wall.openings.map { min(wall.ax, wall.bx) + it.from to min(wall.ax, wall.bx) + it.from + it.width }
-        val doorway = gaps.filter { it.first < PLANE_DOOR_TO_M && it.second > PLANE_DOOR_FROM_M }
-        assertEquals("$summary: the doorway filled as wall, gaps $gaps", 1, doorway.size)
-        val (from, to) = doorway.single()
-        assertTrue(
-            "$summary: the doorway read $from..$to",
-            abs(from - PLANE_DOOR_FROM_M) <= DOORWAY_NEAR_M && abs(to - PLANE_DOOR_TO_M) <= DOORWAY_NEAR_M,
-        )
-        assertEquals("$summary: gaps $gaps", 1, gaps.size)
-        check(PLANE_DOOR)
-        // Nothing seen through it — glass, a mirror, wall the depth missed: the plane stands for the wall.
-        val blind = RoomStructure.read(capture(PLANE_BLIND).scan())
-        val blindWall = blind.walls.single { abs(it.az) < FRONT_NEAR_M && abs(it.bz) < FRONT_NEAR_M }
-        assertTrue("${summary(PLANE_BLIND, blind)}: unseen ${blindWall.unseen}", blindWall.unseen.isEmpty())
-        check(PLANE_BLIND)
-    }
-
-    /** A case's full reading's median and live reading's best run. */
-    private fun timings(case: Case): String {
-        val scan = capture(case).scan()
-        repeat(WARMUP) { RoomStructure.read(scan) }
-        val full = (0 until RUNS).map { timed { RoomStructure.read(scan) } }.sorted()
-        repeat(WARMUP) { RoomStructure.live(scan) }
-        val live = (0 until RUNS).map { timed { RoomStructure.live(scan) } }.sorted()
-        return "full ${"%.1f".format(full[RUNS / 2])} ms, live ${"%.2f".format(live.first())} ms"
-    }
-
-    @Test
-    fun `every case at once, with its timings`() {
-        val lines = ArrayList<String>()
-        var failed = false
-        for (case in CASES) {
-            val scan = capture(case).scan()
-            repeat(WARMUP) { RoomStructure.read(scan) }
-            val full = (0 until RUNS).map { timed { RoomStructure.read(scan) } }.sorted()
-            repeat(WARMUP) { RoomStructure.live(scan) }
-            val live = (0 until RUNS).map { timed { RoomStructure.live(scan) } }.sorted()
-            val structure = RoomStructure.read(scan)
-            val problem = problem(case, structure)
-            val slow = full[RUNS / 2] >= FULL_BUDGET_MS || live.first() >= LIVE_BUDGET_MS
-            if (problem != null || (BUDGETED && slow)) failed = true
-            lines += "${summary(case, structure)}, full ${"%.1f".format(full[RUNS / 2])} ms, " +
-                "live ${"%.2f".format(live.first())} ms, ${scan.positions.size / 3} points" + (problem?.let { " — $it" } ?: "")
-        }
-        lines.forEach { println("RoomStructure real-scan-like $it") }
-        assertTrue(lines.joinToString(" | "), !failed)
     }
 
     /**
@@ -463,12 +356,6 @@ class RoomStructureRealScanTest {
     private fun cellOf(x: Float, z: Float): Long =
         (floor(x / TRAIL_CELL_M).toLong() shl CELL_BITS) xor (floor(z / TRAIL_CELL_M).toLong() and CELL_MASK)
 
-    private inline fun timed(block: () -> Unit): Double {
-        val start = System.nanoTime()
-        block()
-        return (System.nanoTime() - start) / 1e6
-    }
-
     private companion object {
         const val MAX_ERROR = 0.03f
         const val MAX_TRAIL_OVER_FLOOR = 0.2f
@@ -477,18 +364,6 @@ class RoomStructureRealScanTest {
         const val TRAIL_CELL_M = 0.1f
         const val CELL_BITS = 32
         const val CELL_MASK = 0xffffffffL
-        const val WARMUP = 3
-        const val RUNS = 7
-
-        /** The budgets of [RoomStructureTest]: a full reading's median, a live reading's best run. */
-        const val FULL_BUDGET_MS = 1000.0
-        const val LIVE_BUDGET_MS = 20.0
-
-        /**
-         * Whether [FULL_BUDGET_MS] and [LIVE_BUDGET_MS] hold every case at once: on a developer's
-         * machine. A CI runner shares its cores with other jobs, so there the timings are printed only.
-         */
-        val BUDGETED = System.getenv("CI") == null
 
         /** A wall's peak of azimuths, as the engine smooths it: within this many degrees. */
         const val FACING_DEG = 3.5f
@@ -764,67 +639,6 @@ class RoomStructureRealScanTest {
             figures = true,
         )
 
-        /**
-         * The rectangle with two facing walls the depth never returned on, ARCore's planes found on
-         * them: from the depth alone, two facing walls and the width between them.
-         */
-        val PLANES = Case(
-            "two walls found only as planes",
-            SyntheticRoom(RECTANGLE_X, RECTANGLE_Z, planeOnly = setOf(1, 3)),
-            figures = true,
-        )
-
-        /** How wide the wings of [thinL] are. */
-        const val THIN_L_WING_M = 1.5f
-
-        /**
-         * A 6 × 6 m L with wings 1.5 m wide, 15.75 m², the inner walls in [planeOnly] never returned
-         * by the depth and found as planes: the walk's mean stands in neither wing, behind both.
-         */
-        fun thinL(name: String, planeOnly: Set<Int>) = Case(
-            name,
-            SyntheticRoom(
-                floatArrayOf(0f, 6f, 6f, THIN_L_WING_M, THIN_L_WING_M, 0f),
-                floatArrayOf(0f, 0f, THIN_L_WING_M, THIN_L_WING_M, 6f, 6f),
-                planeOnly = planeOnly,
-            ),
-            figures = true,
-        )
-
-        val THIN_L_SOUTH = thinL("thin L, one inner wall a plane", setOf(2))
-        val THIN_L_WEST = thinL("thin L, the other inner wall a plane", setOf(3))
-        val THIN_L_BOTH = thinL("thin L, both inner walls planes", setOf(2, 3))
-
-        /** Where the doorway of [PLANE_DOOR] stands along its wall, and how near it has to be read. */
-        const val PLANE_DOOR_FROM_M = 1f
-        const val PLANE_DOOR_TO_M = 1.9f
-        const val DOORWAY_NEAR_M = 0.25f
-        val PLANE_DOOR_OPENING =
-            SyntheticOpening(wall = 0, from = PLANE_DOOR_FROM_M, width = PLANE_DOOR_TO_M - PLANE_DOOR_FROM_M, sill = 0f, height = 2.05f)
-
-        /**
-         * The rectangle's south wall never returned by the depth and found as one plane from corner
-         * to corner, a doorway in it, the next room's floor seen a metre on through it.
-         */
-        val PLANE_DOOR = Case(
-            "a plane across a doorway",
-            SyntheticRoom(
-                RECTANGLE_X,
-                RECTANGLE_Z,
-                openings = listOf(PLANE_DOOR_OPENING),
-                planeOnly = setOf(0),
-                nextDoor = listOf(SyntheticFloor(-1f, 6f, -1f, 0f)),
-            ),
-            figures = true,
-        )
-
-        /** [PLANE_DOOR] with nothing seen through its doorway: the floor stops at the plane's line. */
-        val PLANE_BLIND = Case(
-            "a plane across a stretch nothing is seen through",
-            SyntheticRoom(RECTANGLE_X, RECTANGLE_Z, openings = listOf(PLANE_DOOR_OPENING), planeOnly = setOf(0)),
-            figures = true,
-        )
-
         /** The rectangle's north side open from wall to wall onto the next room, its floor seen 1.6 m on. */
         val OPEN = Case(
             "open onto the next room",
@@ -877,11 +691,6 @@ class RoomStructureRealScanTest {
 
         /** No wall of [OPEN] is drawn further into the next room than this. */
         const val PAST_OPENING_M = 0.3f
-
-        val CASES = listOf(
-            LOW_WALLS, FLOOR_AHEAD, DOOR, TWICE, TWO_LOW, TWO, L_PART, T_PART, CORNERS, HEADBOARD, CLUTTERED, GARAGE,
-            PLANES, OPEN, OPEN_WIDE, SHARDS,
-        )
 
         /** Two facing walls of four, one drawn in two passes 15 cm apart, each seeing half of it. */
         val APART = Case(

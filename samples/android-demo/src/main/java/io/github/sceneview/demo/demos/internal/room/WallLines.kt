@@ -18,7 +18,6 @@ import kotlin.math.sqrt
  * by its yaw), `h` above the floor, and each surfel's normal in that frame.
  */
 internal class FrameCloud(
-    val count: Int,
     val u: FloatArray,
     val v: FloatArray,
     val h: FloatArray,
@@ -26,11 +25,34 @@ internal class FrameCloud(
     val nv: FloatArray,
     val ny: FloatArray,
 ) {
+    val count: Int = u.size
+
+    /** What could stand behind a face seen low: surfels from [STANDING_FROM_M] to [STANDING_TO_M] above the floor. */
+    val standing: IntArray by lazy { indicesOf { h[it] in STANDING_FROM_M..STANDING_TO_M } }
+
+    /** The floor's surfels: level within [band] of it, facing up. */
+    fun floor(band: Float): IntArray = indicesOf { abs(h[it]) <= band && ny[it] >= RoomLevels.UP }
+
+    /** Where surfel [i] stands along a wall of normal ([wu], [wv])… */
+    fun tOf(i: Int, wu: Float, wv: Float): Float = u[i] * -wv + v[i] * wu
+
+    /** …and how far out along that normal. */
+    fun oOf(i: Int, wu: Float, wv: Float): Float = u[i] * wu + v[i] * wv
+
+    /** The surfels to [keep], by index. */
+    inline fun indicesOf(keep: (Int) -> Boolean): IntArray {
+        val kept = IntArrayList()
+        for (i in 0 until count) if (keep(i)) kept.add(i)
+        return kept.toArray()
+    }
+
     companion object {
-        /** [positions] and [normals] turned by [yaw] about +Y, heights from [floorY]; every [stride]th surfel. */
-        fun of(positions: FloatArray, normals: FloatArray, floorY: Float, yaw: Float, stride: Int = 1): FrameCloud {
-            val all = positions.size / 3
-            val n = (all + stride - 1) / stride
+        private const val STANDING_FROM_M = 0.25f
+        private const val STANDING_TO_M = 2f
+
+        /** [positions] and [normals] turned by [yaw] about +Y, heights from [floorY]. */
+        fun of(positions: FloatArray, normals: FloatArray, floorY: Float, yaw: Float): FrameCloud {
+            val n = positions.size / 3
             val c = cos(yaw)
             val s = sin(yaw)
             val u = FloatArray(n)
@@ -39,22 +61,18 @@ internal class FrameCloud(
             val nu = FloatArray(n)
             val nv = FloatArray(n)
             val ny = FloatArray(n)
-            var k = 0
-            var i = 0
-            while (i < all && k < n) {
+            for (i in 0 until n) {
                 stopIfInterrupted()
                 val x = positions[i * 3]
                 val z = positions[i * 3 + 2]
-                u[k] = c * x + s * z
-                v[k] = -s * x + c * z
-                h[k] = positions[i * 3 + 1] - floorY
-                nu[k] = c * normals[i * 3] + s * normals[i * 3 + 2]
-                nv[k] = -s * normals[i * 3] + c * normals[i * 3 + 2]
-                ny[k] = normals[i * 3 + 1]
-                k++
-                i += stride
+                u[i] = c * x + s * z
+                v[i] = -s * x + c * z
+                h[i] = positions[i * 3 + 1] - floorY
+                nu[i] = c * normals[i * 3] + s * normals[i * 3 + 2]
+                nv[i] = -s * normals[i * 3] + c * normals[i * 3 + 2]
+                ny[i] = normals[i * 3 + 1]
             }
-            return FrameCloud(k, u, v, h, nu, nv, ny)
+            return FrameCloud(u, v, h, nu, nv, ny)
         }
     }
 }
@@ -145,6 +163,15 @@ internal object WallLines {
     /** A family is squared when its surfels stack along the square normal at least this tightly, against their own. */
     const val SQUARE_STACK_SHARE = 0.9f
 
+    /** The columns a line is cut into: the cell a scan is read on. */
+    private const val COLUMN_M = RoomReader.CELL_M
+
+    /** A peak of offsets covering this many cells is a candidate line. */
+    private const val MIN_SUPPORT = 30
+
+    /** [MIN_WALL_SEEN_M] counted on whole columns: half a column over. */
+    private const val MIN_SEEN_M = MIN_WALL_SEEN_M + COLUMN_M / 2
+
     private const val STRIP_M = 1f
     private const val BEHIND_MIN_M = 0.1f
     private const val BIN_M = 0.02f
@@ -192,37 +219,26 @@ internal object WallLines {
     private const val MIN_HORIZONTAL = 0.5f
     private const val LOW_BEHIND_FROM_M = 0.15f
     private const val LOW_ALONG_M = 0.1f
-    private const val STANDING_FROM_M = 0.25f
-    private const val STANDING_TO_M = 2f
     private const val BEHIND_SHARE = 4
     private const val FACING_ALONG = 0.5f
     private const val ASIDE_M = 0.3f
 
-    /** Reads the wall lines of [cloud] on [column]-wide columns; [minSupport] cells make a candidate. */
-    @Suppress("LongMethod", "CyclomaticComplexMethod")
-    fun of(cloud: FrameCloud, column: Float, minSupport: Int): List<WallLine> {
-        val vertical = IntArray(cloud.count)
-        var nVertical = 0
-        for (i in 0 until cloud.count) {
-            if (abs(cloud.ny[i]) > RoomLevels.VERTICAL) continue
-            val h = cloud.h[i]
-            if (h < RoomLevels.WALL_FROM_M || h > RoomLevels.CEILING_MAX_M) continue
-            if (hypot(cloud.nu[i], cloud.nv[i]) < MIN_HORIZONTAL) continue
-            vertical[nVertical++] = i
+    /** The wall lines of [cloud], each with its pieces and its barrier. */
+    fun of(cloud: FrameCloud): List<WallLine> {
+        val vertical = cloud.indicesOf {
+            abs(cloud.ny[it]) <= RoomLevels.VERTICAL && cloud.h[it] in RoomLevels.WALL_FROM_M..RoomLevels.CEILING_MAX_M &&
+                hypot(cloud.nu[it], cloud.nv[it]) >= MIN_HORIZONTAL
         }
-        if (nVertical == 0) return emptyList()
-        val families = familiesOf(cloud, vertical, nVertical)
-        if (families.isEmpty()) return emptyList()
-        val standing = standingOf(cloud)
+        if (vertical.isEmpty()) return emptyList()
+        val facing = FloatArray(vertical.size) { degreesOf(cloud.nu[vertical[it]], cloud.nv[vertical[it]]) }
+        val families = familiesOf(cloud, vertical, facing)
         // Each vertical surfel joins the family it faces, if any is near enough.
         val assigned = Array(families.size) { IntArrayList() }
-        for (k in 0 until nVertical) {
-            val i = vertical[k]
-            val a = degreesOf(cloud.nu[i], cloud.nv[i])
+        for ((k, i) in vertical.withIndex()) {
             var best = -1
             var bestDiff = FAMILY_REACH_DEG
             for (f in families.indices) {
-                val d = angleDiff(a, families[f])
+                val d = angleDiff(facing[k], families[f])
                 if (d < bestDiff) {
                     bestDiff = d
                     best = f
@@ -230,65 +246,52 @@ internal object WallLines {
             }
             if (best >= 0) assigned[best].add(i)
         }
-        val candidates = ArrayList<WallLine>()
-        for (f in families.indices) {
-            val rad = families[f] * PI.toFloat() / HALF_TURN
-            val nu = cos(rad).let { if (abs(it) < EPSILON) 0f else it }
-            val nv = sin(rad).let { if (abs(it) < EPSILON) 0f else it }
-            candidates += linesOf(cloud, assigned[f].toArray(), f, nu, nv, column, minSupport, standing)
+        val candidates = families.flatMapIndexed { f, degrees ->
+            val (nu, nv) = normalAt(degrees)
+            linesOf(cloud, assigned[f].toArray(), f, nu, nv)
         }
-        val merged = mergeLayers(cloud, candidates, column, standing)
-        val joined = shardsJoined(cloud, merged, families, column, standing)
-        return withoutFurniture(cloud, withoutFarFronts(cloud, joined, column, standing), column, standing)
-    }
-
-    /** What could stand behind a face seen low: surfels from [STANDING_FROM_M] to [STANDING_TO_M] above the floor. */
-    private fun standingOf(cloud: FrameCloud): IntArray {
-        val standing = IntArrayList()
-        for (i in 0 until cloud.count) if (cloud.h[i] in STANDING_FROM_M..STANDING_TO_M) standing.add(i)
-        return standing.toArray()
+        val joined = shardsJoined(cloud, mergeLayers(cloud, candidates), families)
+        return withoutFurniture(cloud, withoutFarFronts(cloud, joined)).also { connect(it) }
     }
 
     /**
-     * For each of [columns] columns of a line at [offset], how many [standing] surfels that are
-     * not its [members] stand from [LOW_BEHIND_FROM_M] to [STRIP_M] behind it, within
-     * [LOW_ALONG_M] along. A face running away from the line — the next wall at a corner — does
-     * not count: only a top, or a face turned the line's way.
+     * For each of [columns] columns of a line at [offset], how many of the cloud's
+     * [FrameCloud.standing] surfels that are not its [members] stand from [LOW_BEHIND_FROM_M] to
+     * [STRIP_M] behind it, within [LOW_ALONG_M] along. A face running away from the line — the
+     * next wall at a corner — does not count: only a top, or a face turned the line's way.
      */
-    @Suppress("LongParameterList")
     private fun behindOf(
         cloud: FrameCloud,
         members: IntArray,
-        standing: IntArray,
         nu: Float,
         nv: Float,
         offset: Float,
         t0: Float,
-        column: Float,
         columns: Int,
     ): IntArray {
         val behind = IntArray(columns)
         val own = members.copyOf().also { it.sort() }
-        for (i in standing) {
-            val o = cloud.u[i] * nu + cloud.v[i] * nv
+        for (i in cloud.standing) {
+            val o = cloud.oOf(i, nu, nv)
             if (o > offset - LOW_BEHIND_FROM_M || o < offset - STRIP_M) continue
             if (abs(cloud.ny[i]) <= RoomLevels.VERTICAL && abs(cloud.nu[i] * nu + cloud.nv[i] * nv) < FACING_ALONG) continue
-            val t = cloud.u[i] * -nv + cloud.v[i] * nu
-            val k0 = max(0, floor((t - LOW_ALONG_M - t0) / column).toInt())
-            val k1 = min(columns - 1, floor((t + LOW_ALONG_M - t0) / column).toInt())
+            val t = cloud.tOf(i, nu, nv)
+            val k0 = max(0, floor((t - LOW_ALONG_M - t0) / COLUMN_M).toInt())
+            val k1 = min(columns - 1, floor((t + LOW_ALONG_M - t0) / COLUMN_M).toInt())
             if (k0 > k1 || own.binarySearch(i) >= 0) continue
             for (k in k0..k1) behind[k]++
         }
         return behind
     }
 
-    /** The directions the walls face, in degrees of the room's frame: the peaks of the vertical surfels' azimuths. */
-    private fun familiesOf(cloud: FrameCloud, vertical: IntArray, n: Int): List<Float> {
+    /**
+     * The directions the walls face, in degrees of the room's frame: the peaks of the azimuths
+     * ([facing]) of the [vertical] surfels.
+     */
+    private fun familiesOf(cloud: FrameCloud, vertical: IntArray, facing: FloatArray): List<Float> {
+        val n = vertical.size
         val hist = IntArray(DEGREES)
-        for (k in 0 until n) {
-            val i = vertical[k]
-            hist[(degreesOf(cloud.nu[i], cloud.nv[i]).toInt()).coerceIn(0, DEGREES - 1)]++
-        }
+        for (a in facing) hist[a.toInt().coerceIn(0, DEGREES - 1)]++
         val smooth = IntArray(DEGREES)
         for (b in 0 until DEGREES) {
             var sum = 0
@@ -308,9 +311,8 @@ internal object WallLines {
             var sy = 0.0
             val near = IntArrayList()
             for (k in 0 until n) {
+                if (angleDiff(facing[k], p + HALF) > FAMILY_REFINE_DEG) continue
                 val i = vertical[k]
-                val a = degreesOf(cloud.nu[i], cloud.nv[i])
-                if (angleDiff(a, p + HALF) > FAMILY_REFINE_DEG) continue
                 near.add(i)
                 val len = hypot(cloud.nu[i], cloud.nv[i])
                 sx += cloud.nu[i] / len
@@ -346,7 +348,7 @@ internal object WallLines {
         val rad = degrees * PI.toFloat() / HALF_TURN
         val nu = cos(rad)
         val nv = sin(rad)
-        val o = FloatArray(members.size) { cloud.u[members[it]] * nu + cloud.v[members[it]] * nv }
+        val o = FloatArray(members.size) { cloud.oOf(members[it], nu, nv) }
         val lo = o.min()
         val bins = min(MAX_BINS, ((o.max() - lo) / BIN_M).toInt() + 2)
         var sum = 0.0
@@ -359,38 +361,18 @@ internal object WallLines {
     }
 
     /** The candidate lines of one family: peaks of the surfels' offsets, weighed by the cells they cover. */
-    @Suppress("LongParameterList", "LongMethod", "CyclomaticComplexMethod")
-    private fun linesOf(
-        cloud: FrameCloud,
-        members: IntArray,
-        family: Int,
-        nu: Float,
-        nv: Float,
-        column: Float,
-        minSupport: Int,
-        standing: IntArray,
-    ): List<WallLine> {
+    private fun linesOf(cloud: FrameCloud, members: IntArray, family: Int, nu: Float, nv: Float): List<WallLine> {
         if (members.isEmpty()) return emptyList()
-        val o = FloatArray(members.size)
-        var oMin = Float.POSITIVE_INFINITY
-        var oMax = Float.NEGATIVE_INFINITY
-        for (k in members.indices) {
-            val i = members[k]
-            o[k] = cloud.u[i] * nu + cloud.v[i] * nv
-            oMin = min(oMin, o[k])
-            oMax = max(oMax, o[k])
-        }
-        val bins = min(MAX_BINS, ((oMax - oMin) / BIN_M).toInt() + 1)
+        val o = FloatArray(members.size) { cloud.oOf(members[it], nu, nv) }
+        val oMin = o.min()
+        val bins = min(MAX_BINS, ((o.max() - oMin) / BIN_M).toInt() + 1)
         // Support: how many (along, height) cells a bin's surfels cover — a wall seen closely
         // weighs no more than one seen from afar.
-        val keys = LongArray(members.size)
-        for (k in members.indices) {
-            val i = members[k]
+        val keys = LongArray(members.size) { k ->
             val ob = ((o[k] - oMin) / BIN_M).toInt().coerceIn(0, bins - 1)
-            val t = cloud.u[i] * -nv + cloud.v[i] * nu
-            val tc = floor(t / column).toInt() + KEY_SHIFT
-            val hc = (cloud.h[i] / H_CELL_M).toInt().coerceIn(0, KEY_H - 1)
-            keys[k] = (ob.toLong() shl KEY_O_BITS) or (tc.toLong() shl KEY_T_BITS) or hc.toLong()
+            val tc = floor(cloud.tOf(members[k], nu, nv) / COLUMN_M).toInt() + KEY_SHIFT
+            val hc = (cloud.h[members[k]] / H_CELL_M).toInt().coerceIn(0, KEY_H - 1)
+            (ob.toLong() shl KEY_O_BITS) or (tc.toLong() shl KEY_T_BITS) or hc.toLong()
         }
         keys.sort()
         val support = IntArray(bins)
@@ -398,14 +380,9 @@ internal object WallLines {
             if (k > 0 && keys[k] == keys[k - 1]) continue
             support[(keys[k] ushr KEY_O_BITS).toInt()]++
         }
-        val smooth = IntArray(bins)
-        for (b in 0 until bins) {
-            var sum = 0
-            for (d in -SMOOTH_BINS..SMOOTH_BINS) if (b + d in 0 until bins) sum += support[b + d]
-            smooth[b] = sum
-        }
+        val smooth = RoomLevels.windowsOf(support, SMOOTH_BINS)
         val order = (0 until bins).filter {
-            smooth[it] >= minSupport && (it == 0 || smooth[it] >= smooth[it - 1]) &&
+            smooth[it] >= MIN_SUPPORT && (it == 0 || smooth[it] >= smooth[it - 1]) &&
                 (it == bins - 1 || smooth[it] >= smooth[it + 1])
         }.sortedWith(compareBy({ -smooth[it] }, { it }))
         val peaks = ArrayList<Float>()
@@ -430,63 +407,47 @@ internal object WallLines {
             }
             if (best >= 0) groups[best].add(members[k])
         }
-        return groups.mapNotNull { lineOf(cloud, it.toArray(), family, nu, nv, column, null, standing) }
+        return groups.mapNotNull { lineOf(cloud, it.toArray(), family, nu, nv) }
     }
 
     /**
      * A line from its surfels: where they stand, how they spread, which columns they cover and how
      * high. A column is seen up to [WALL_MIN_TOP_M]; one seen only from [LOW_WALL_MIN_TOP_M] is
-     * when less than a [BEHIND_SHARE]th of its own surfels of [standing] stand behind it.
+     * when less than a [BEHIND_SHARE]th of its own surfels stand behind it ([behindOf]). Only the
+     * columns to [keep] count.
      */
-    @Suppress("LongParameterList", "CyclomaticComplexMethod")
-    fun lineOf(
+    private fun lineOf(
         cloud: FrameCloud,
         members: IntArray,
         family: Int,
         nu: Float,
         nv: Float,
-        column: Float,
-        keep: ((Int) -> Boolean)?,
-        standing: IntArray? = null,
+        keep: (Int) -> Boolean = { true },
     ): WallLine? {
         if (members.isEmpty()) return null
-        var tMin = Float.POSITIVE_INFINITY
-        var tMax = Float.NEGATIVE_INFINITY
-        var offsetSum = 0.0
-        for (i in members) {
-            val t = cloud.u[i] * -nv + cloud.v[i] * nu
-            tMin = min(tMin, t)
-            tMax = max(tMax, t)
-            offsetSum += cloud.u[i] * nu + cloud.v[i] * nv
-        }
-        val t0 = floor(tMin / column) * column
-        val columns = ((tMax - t0) / column).toInt() + 1
+        val t0 = floor(members.minOf { cloud.tOf(it, nu, nv) } / COLUMN_M) * COLUMN_M
+        val columns = ((members.maxOf { cloud.tOf(it, nu, nv) } - t0) / COLUMN_M).toInt() + 1
+        fun columnOf(i: Int) = ((cloud.tOf(i, nu, nv) - t0) / COLUMN_M).toInt().coerceIn(0, columns - 1)
         val counts = IntArray(columns)
         val tops = FloatArray(columns)
         for (i in members) {
-            val k = ((cloud.u[i] * -nv + cloud.v[i] * nu - t0) / column).toInt().coerceIn(0, columns - 1)
+            val k = columnOf(i)
             counts[k]++
             tops[k] = max(tops[k], cloud.h[i])
         }
-        val low = { k: Int -> counts[k] >= MIN_COLUMN_SURFELS && tops[k] >= LOW_WALL_MIN_TOP_M && tops[k] < WALL_MIN_TOP_M }
-        val behind = if (standing != null && (0 until columns).any(low)) {
-            behindOf(cloud, members, standing, nu, nv, (offsetSum / members.size).toFloat(), t0, column, columns)
-        } else {
-            null
-        }
+        val behind by lazy { behindOf(cloud, members, nu, nv, offsetOf(cloud, members, nu, nv), t0, columns) }
         val seen = BooleanArray(columns) {
-            val wall = tops[it] >= WALL_MIN_TOP_M ||
-                behind != null && low(it) && behind[it] < max(MIN_COLUMN_SURFELS, counts[it] / BEHIND_SHARE)
-            counts[it] >= MIN_COLUMN_SURFELS && wall && (keep == null || keep(it))
+            counts[it] >= MIN_COLUMN_SURFELS && keep(it) &&
+                (tops[it] >= WALL_MIN_TOP_M ||
+                    tops[it] >= LOW_WALL_MIN_TOP_M && behind[it] < max(MIN_COLUMN_SURFELS, counts[it] / BEHIND_SHARE))
         }
         val kept = IntArrayList()
         var sum = 0.0
         var squares = 0.0
         for (i in members) {
-            val k = ((cloud.u[i] * -nv + cloud.v[i] * nu - t0) / column).toInt().coerceIn(0, columns - 1)
-            if (!seen[k]) continue
+            if (!seen[columnOf(i)]) continue
             kept.add(i)
-            val o = (cloud.u[i] * nu + cloud.v[i] * nv).toDouble()
+            val o = cloud.oOf(i, nu, nv).toDouble()
             sum += o
             squares += o * o
         }
@@ -495,146 +456,124 @@ internal object WallLines {
         val spread = sqrt(max(0.0, squares / kept.size - mean * mean)).toFloat()
         val seenTops = (0 until columns).filter { seen[it] }.map { tops[it] }.sorted()
         val top = seenTops[min(seenTops.size - 1, (seenTops.size * TOP_SHARE).toInt())]
-        return WallLine(family, nu, nv, mean.toFloat(), spread, t0, column, seen, tops, top, kept.toArray())
+        return WallLine(family, nu, nv, mean.toFloat(), spread, t0, COLUMN_M, seen, tops, top, kept.toArray())
     }
 
-    /**
-     * Two layers of one wall, close and side by side and as high as each other, are one line —
-     * but a face standing against a wall seen only low, the wall seen beside it and hardly behind
-     * it, is furniture before the wall however near: a headboard is not a layer of its wall.
-     */
-    @Suppress("NestedBlockDepth")
-    private fun mergeLayers(cloud: FrameCloud, lines: List<WallLine>, column: Float, standing: IntArray): List<WallLine> {
-        val parent = IntArray(lines.size) { it }
-        fun root(i: Int): Int {
-            var r = i
-            while (parent[r] != r) r = parent[r]
-            return r
-        }
-        for (a in lines.indices) {
-            for (b in a + 1 until lines.size) {
-                val la = lines[a]
-                val lb = lines[b]
-                if (la.family != lb.family || abs(la.offset - lb.offset) > WALL_MERGE_M) continue
-                val overlap = min(la.to, lb.to) - max(la.from, lb.from)
-                if (overlap < OVERLAP_SHARE * min(la.to - la.from, lb.to - lb.from)) continue
-                if (abs(la.top - lb.top) > FURNITURE_UNDER_M) continue
-                val front = if (la.offset > lb.offset) la else lb
-                val back = if (front === la) lb else la
-                val standsAgainst = back.top < WALL_MIN_TOP_M && front.offset - back.offset >= BEHIND_MIN_M && against(front, back)
-                if (standsAgainst) continue
-                parent[root(b)] = root(a)
-            }
-        }
-        val groups = lines.indices.groupBy { root(it) }
-        return groups.values.mapNotNull { group ->
-            if (group.size == 1) return@mapNotNull lines[group[0]]
+    /** How far out along the normal ([nu], [nv]) the [members] stand, on average. */
+    private fun offsetOf(cloud: FrameCloud, members: IntArray, nu: Float, nv: Float): Float =
+        (members.sumOf { cloud.oOf(it, nu, nv).toDouble() } / members.size).toFloat()
+
+    /** Whether [line] was seen along a wall's length. */
+    private fun longEnough(line: WallLine): Boolean = line.seen.count { it } * COLUMN_M > MIN_SEEN_M
+
+    /** Two [layers] of one wall are one line. */
+    private fun mergeLayers(cloud: FrameCloud, lines: List<WallLine>): List<WallLine> =
+        linked(lines.size) { a, b -> layers(lines[a], lines[b]) }.mapNotNull { group ->
             val first = lines[group[0]]
+            if (group.size == 1) return@mapNotNull first
             val members = group.flatMap { lines[it].members.asList() }.sorted().toIntArray()
-            lineOf(cloud, members, first.family, first.nu, first.nv, column, null, standing)
+            lineOf(cloud, members, first.family, first.nu, first.nv)
         }
+
+    /**
+     * Whether [a] and [b] are two layers of one wall, close and side by side and as high as each
+     * other — but a face standing against a wall seen only low, the wall seen beside it and hardly
+     * behind it, is furniture before the wall however near: a headboard is not a layer of its wall.
+     */
+    private fun layers(a: WallLine, b: WallLine): Boolean {
+        if (a.family != b.family || abs(a.offset - b.offset) > WALL_MERGE_M) return false
+        val overlap = min(a.to, b.to) - max(a.from, b.from)
+        if (overlap < OVERLAP_SHARE * min(a.to - a.from, b.to - b.from)) return false
+        if (abs(a.top - b.top) > FURNITURE_UNDER_M) return false
+        val front = if (a.offset > b.offset) a else b
+        val back = if (front === a) b else a
+        return back.top >= WALL_MIN_TOP_M || front.offset - back.offset < BEHIND_MIN_M || !against(front, back)
     }
 
     /**
      * A wall the depth returned only in shards is one line: pieces each seen along too little to
      * be a wall, their normals turned up to [SHARD_REACH_DEG] apart — so in two families, which
      * [mergeLayers] never joins — and in layers up to [WALL_MERGE_M] out of line. Short lines are
-     * chained when two face within [SHARD_REACH_DEG] of each other and stand within [WALL_MERGE_M]
-     * along the normal they share, with at most [SHARD_GAP_M] between them along it. A chain is refitted on its pieces' mean normal, weighed by
+     * chained two [shards] at a time. A chain is refitted on its pieces' mean normal, weighed by
      * their surfels — squared when within [SNAP_DEG] of the room's square, the frame the walls
      * together were squared to — when its pieces all stand within [WALL_MERGE_M] along it and no
      * line facing its way stands behind it: what has something behind it is clutter, not the
      * room's edge. The line keeps only the columns its pieces saw, and is kept when they make a
      * wall's length together.
      */
-    @Suppress("LongMethod", "CyclomaticComplexMethod", "NestedBlockDepth")
-    private fun shardsJoined(
-        cloud: FrameCloud,
-        lines: List<WallLine>,
-        families: List<Float>,
-        column: Float,
-        standing: IntArray,
-    ): List<WallLine> {
-        val minSeen = MIN_WALL_SEEN_M + column / 2
-        val short = lines.filter { it.seen.count { s -> s } * column <= minSeen }
-        if (short.size < 2) return lines
-        val reach = cos(SHARD_REACH_DEG * PI.toFloat() / HALF_TURN)
-        val parent = IntArray(short.size) { it }
-        fun root(i: Int): Int {
-            var r = i
-            while (parent[r] != r) r = parent[r]
-            return r
-        }
-        fun middleAlong(line: WallLine, nu: Float, nv: Float): Float {
-            val t = (line.from + line.to) / 2
-            return line.pointU(t) * nu + line.pointV(t) * nv
-        }
-        for (a in short.indices) {
-            for (b in a + 1 until short.size) {
-                val la = short[a]
-                val lb = short[b]
-                if (la.nu * lb.nu + la.nv * lb.nv < reach) continue
-                val len = hypot(la.nu + lb.nu, la.nv + lb.nv)
-                val nu = (la.nu + lb.nu) / len
-                val nv = (la.nv + lb.nv) / len
-                if (abs(middleAlong(la, nu, nv) - middleAlong(lb, nu, nv)) > WALL_MERGE_M) continue
-                if (gapAlong(la, lb, nu, nv) > SHARD_GAP_M) continue
-                parent[root(b)] = root(a)
-            }
-        }
+    private fun shardsJoined(cloud: FrameCloud, lines: List<WallLine>, families: List<Float>): List<WallLine> {
+        val short = lines.filter { !longEnough(it) }
         val joined = ArrayList<WallLine>()
         val used = HashSet<WallLine>()
-        for (group in short.indices.groupBy { root(it) }.values) {
+        for (group in linked(short.size) { a, b -> shards(short[a], short[b]) }) {
             if (group.size < 2) continue
             val pieces = group.map { short[it] }
-            val members = IntArrayList()
+            val members = pieces.flatMap { it.members.asList() }.toIntArray()
             var su = 0f
             var sv = 0f
             for (piece in pieces) {
-                for (i in piece.members) members.add(i)
                 su += piece.nu * piece.members.size
                 sv += piece.nv * piece.members.size
             }
             val mean = degreesOf(su, sv)
             val square = round(mean / QUARTER) * QUARTER % DEGREES
             val best = if (angleDiff(mean, square) <= SNAP_DEG) square else mean
-            val rad = best * PI.toFloat() / HALF_TURN
-            val nu = cos(rad).let { if (abs(it) < EPSILON) 0f else it }
-            val nv = sin(rad).let { if (abs(it) < EPSILON) 0f else it }
-            val along = pieces.map { middleAlong(it, nu, nv) }
-            if (along.max() - along.min() > WALL_MERGE_M) continue
+            val (nu, nv) = normalAt(best)
+            val out = pieces.map { middleOut(it, nu, nv) }
+            if (out.max() - out.min() > WALL_MERGE_M) continue
             if (pieces.any { angleDiff(degreesOf(it.nu, it.nv), best) > SHARD_REACH_DEG }) continue
-            var tMin = Float.POSITIVE_INFINITY
-            var offsetSum = 0.0
-            for (k in 0 until members.size) {
-                val i = members[k]
-                tMin = min(tMin, cloud.u[i] * -nv + cloud.v[i] * nu)
-                offsetSum += cloud.u[i] * nu + cloud.v[i] * nv
-            }
-            val offset = (offsetSum / members.size).toFloat()
-            val t0 = floor(tMin / column) * column
-            val inLine = { t: Float -> pieces.any { it.seenAt(it.tOf(offset * nu + t * -nv, offset * nv + t * nu)) } }
-            val ends = pieces.flatMap { p -> listOf(p.from, p.to).map { t -> p.pointU(t) * -nv + p.pointV(t) * nu } }
-            val behind = lines.any { other ->
-                other !in pieces && angleDiff(degreesOf(other.nu, other.nv), best) <= SHARD_REACH_DEG &&
-                    run {
-                        val t = (other.from + other.to) / 2
-                        val o = other.pointU(t) * nu + other.pointV(t) * nv
-                        val a = other.pointU(other.from) * -nv + other.pointV(other.from) * nu
-                        val b = other.pointU(other.to) * -nv + other.pointV(other.to) * nu
-                        o in (offset - STRIP_M)..(offset - BEHIND_MIN_M) && max(a, b) > ends.min() && min(a, b) < ends.max()
-                    }
+            val offset = offsetOf(cloud, members, nu, nv)
+            val ends = pieces.flatMap { listOf(along(it, it.from, nu, nv), along(it, it.to, nu, nv)) }
+            val behind = lines.any {
+                val a = along(it, it.from, nu, nv)
+                val b = along(it, it.to, nu, nv)
+                it !in pieces && angleDiff(degreesOf(it.nu, it.nv), best) <= SHARD_REACH_DEG &&
+                    middleOut(it, nu, nv) in (offset - STRIP_M)..(offset - BEHIND_MIN_M) &&
+                    max(a, b) > ends.min() && min(a, b) < ends.max()
             }
             if (behind) continue
             val family = families.indices.minBy { angleDiff(families[it], best) }
-            val line = lineOf(cloud, members.toArray(), family, nu, nv, column, { k -> inLine(t0 + (k + HALF) * column) }, standing)
-                ?: continue
-            if (line.seen.count { it } * column <= minSeen) continue
+            val t0 = floor(members.minOf { cloud.tOf(it, nu, nv) } / COLUMN_M) * COLUMN_M
+            val line = lineOf(cloud, members, family, nu, nv) { k ->
+                val t = t0 + (k + HALF) * COLUMN_M
+                pieces.any { it.seenAt(it.tOf(offset * nu + t * -nv, offset * nv + t * nu)) }
+            }
+            if (line == null || !longEnough(line)) continue
             joined += line
             used += pieces
         }
-        if (joined.isEmpty()) return lines
         return lines.filter { it !in used } + joined
+    }
+
+    /**
+     * Whether [a] and [b] can be two shards of one wall: facing within [SHARD_REACH_DEG] of each
+     * other, within [WALL_MERGE_M] along the normal they share, at most [SHARD_GAP_M] between them
+     * along it.
+     */
+    private fun shards(a: WallLine, b: WallLine): Boolean {
+        if (a.nu * b.nu + a.nv * b.nv < cos(SHARD_REACH_DEG * PI.toFloat() / HALF_TURN)) return false
+        val len = hypot(a.nu + b.nu, a.nv + b.nv)
+        val nu = (a.nu + b.nu) / len
+        val nv = (a.nv + b.nv) / len
+        return abs(middleOut(a, nu, nv) - middleOut(b, nu, nv)) <= WALL_MERGE_M && gapAlong(a, b, nu, nv) <= SHARD_GAP_M
+    }
+
+    /** How far out along the normal ([nu], [nv]) the middle of [line] stands. */
+    private fun middleOut(line: WallLine, nu: Float, nv: Float): Float {
+        val t = (line.from + line.to) / 2
+        return line.pointU(t) * nu + line.pointV(t) * nv
+    }
+
+    /** Where the point of [line] at [t] stands along the wall of normal ([nu], [nv]). */
+    private fun along(line: WallLine, t: Float, nu: Float, nv: Float): Float = line.pointU(t) * -nv + line.pointV(t) * nu
+
+    /** How far apart [a] and [b] stand along the wall of normal ([nu], [nv]): 0 when they overlap. */
+    private fun gapAlong(a: WallLine, b: WallLine, nu: Float, nv: Float): Float {
+        val a0 = along(a, a.from, nu, nv)
+        val a1 = along(a, a.to, nu, nv)
+        val b0 = along(b, b.from, nu, nv)
+        val b1 = along(b, b.to, nu, nv)
+        return max(0f, max(min(a0, a1), min(b0, b1)) - min(max(a0, a1), max(b0, b1)))
     }
 
     /**
@@ -646,73 +585,43 @@ internal object WallLines {
      * thirteen 5 cm columns: one that is not is dropped, its columns no longer seen. A line cut
      * nowhere is left as it is.
      */
-    @Suppress("NestedBlockDepth", "CyclomaticComplexMethod", "LoopWithTooManyJumpStatements")
-    private fun withoutFarFronts(cloud: FrameCloud, lines: List<WallLine>, column: Float, standing: IntArray): List<WallLine> {
-        val minSeen = MIN_WALL_SEEN_M + column / 2
-        val gapColumns = (SHARD_GAP_M / column).toInt()
-        var floor: IntArray? = null
-        val result = ArrayList<WallLine>(lines.size)
-        for (line in lines) {
-            // The parts the line is cut into: [first, last] seen columns of each.
-            val parts = ArrayList<IntArray>()
+    private fun withoutFarFronts(cloud: FrameCloud, lines: List<WallLine>): List<WallLine> {
+        val gapColumns = (SHARD_GAP_M / COLUMN_M).toInt()
+        val floor by lazy { cloud.floor(FLOOR_BAND_M) }
+        return lines.mapNotNull { line ->
+            // The parts the line is cut into, each from its first seen column to its last.
+            val parts = ArrayList<IntRange>()
             var first = -1
             var last = -1
             for (k in line.seen.indices) {
                 if (!line.seen[k]) continue
-                if (first >= 0 && k - last - 1 > gapColumns) {
-                    val seenFloor = floor ?: floorOf(cloud).also { floor = it }
-                    if (floorBehind(cloud, seenFloor, line, last + 1, k)) {
-                        parts += intArrayOf(first, last)
-                        first = k
-                    }
+                if (first >= 0 && k - last - 1 > gapColumns && floorBehind(cloud, floor, line, last + 1, k)) {
+                    parts += first..last
+                    first = k
                 }
                 if (first < 0) first = k
                 last = k
             }
-            if (first >= 0) parts += intArrayOf(first, last)
-            if (parts.size < 2) {
-                result += line
-                continue
-            }
+            if (first >= 0) parts += first..last
+            if (parts.size < 2) return@mapNotNull line
             val kept = parts.filter { part ->
-                (part[0]..part[1]).count { line.seen[it] } * column > minSeen && extentOf(cloud, line, part[0], part[1]) > minSeen
+                part.count { line.seen[it] } * COLUMN_M > MIN_SEEN_M && extentOf(cloud, line, part) > MIN_SEEN_M
             }
-            if (kept.size == parts.size) {
-                result += line
-                continue
-            }
-            if (kept.isEmpty()) continue
-            val stretches = kept.map { (line.t0 + it[0] * column)..(line.t0 + (it[1] + 1) * column) }
+            if (kept.size == parts.size) return@mapNotNull line
+            val stretches = kept.map { (line.t0 + it.first * COLUMN_M)..(line.t0 + (it.last + 1) * COLUMN_M) }
             // The line's surfels start in its first seen column: the new line's columns count from there.
-            val from = line.from
-            lineOf(cloud, line.members, line.family, line.nu, line.nv, column, { k ->
-                val t = from + (k + HALF) * column
+            lineOf(cloud, line.members, line.family, line.nu, line.nv) { k ->
+                val t = line.from + (k + HALF) * COLUMN_M
                 stretches.any { t in it }
-            }, standing)?.let { result += it }
+            }
         }
-        return result
     }
 
-    /** How far along [line] its surfels in columns [first] to [last] reach, from the first of them to the last. */
-    private fun extentOf(cloud: FrameCloud, line: WallLine, first: Int, last: Int): Float {
-        val from = line.t0 + first * line.column
-        val to = line.t0 + (last + 1) * line.column
-        var lo = Float.POSITIVE_INFINITY
-        var hi = Float.NEGATIVE_INFINITY
-        for (i in line.members) {
-            val t = line.tOf(cloud.u[i], cloud.v[i])
-            if (t < from || t > to) continue
-            lo = min(lo, t)
-            hi = max(hi, t)
-        }
-        return if (lo <= hi) hi - lo else 0f
-    }
-
-    /** The floor's surfels: level within [FLOOR_BAND_M] of it, facing up. */
-    private fun floorOf(cloud: FrameCloud): IntArray {
-        val floor = IntArrayList()
-        for (i in 0 until cloud.count) if (abs(cloud.h[i]) <= FLOOR_BAND_M && cloud.ny[i] >= RoomLevels.UP) floor.add(i)
-        return floor.toArray()
+    /** How far along [line] its surfels in [columns] reach, from the first of them to the last. */
+    private fun extentOf(cloud: FrameCloud, line: WallLine, columns: IntRange): Float {
+        val stretch = (line.t0 + columns.first * line.column)..(line.t0 + (columns.last + 1) * line.column)
+        val at = line.members.map { cloud.tOf(it, line.nu, line.nv) }.filter { it in stretch }
+        return if (at.isEmpty()) 0f else at.max() - at.min()
     }
 
     /**
@@ -730,16 +639,6 @@ internal object WallLines {
         return behind.count { it } >= behind.size * FLOOR_BEHIND_SHARE
     }
 
-    /** How far apart [a] and [b] stand along the wall of normal ([nu], [nv]): 0 when they overlap. */
-    private fun gapAlong(a: WallLine, b: WallLine, nu: Float, nv: Float): Float {
-        fun along(line: WallLine, t: Float) = line.pointU(t) * -nv + line.pointV(t) * nu
-        val a0 = along(a, a.from)
-        val a1 = along(a, a.to)
-        val b0 = along(b, b.from)
-        val b1 = along(b, b.to)
-        return max(0f, max(min(a0, a1), min(b0, b1)) - min(max(a0, a1), max(b0, b1)))
-    }
-
     /**
      * Drops what is furniture: a column seen lower than a line of the same family standing
      * behind it (within [STRIP_M]) by [FURNITURE_UNDER_M] — a wardrobe's front before the wall
@@ -751,15 +650,14 @@ internal object WallLines {
      * [WallLine.screened] behind it. A chimney breast seen only low is taken for one: its
      * footprint is counted in the room.
      */
-    @Suppress("CyclomaticComplexMethod")
-    private fun withoutFurniture(cloud: FrameCloud, lines: List<WallLine>, column: Float, standing: IntArray): List<WallLine> {
+    private fun withoutFurniture(cloud: FrameCloud, lines: List<WallLine>): List<WallLine> {
+        // [other] faces as [line] does and stands right behind it, within [STRIP_M].
+        fun isBehind(other: WallLine, line: WallLine) = other !== line && other.family == line.family &&
+            other.offset <= line.offset - BEHIND_MIN_M && other.offset >= line.offset - STRIP_M
         val dropped = HashSet<WallLine>()
         val screens = HashMap<WallLine, ArrayList<ClosedFloatingPointRange<Float>>>()
         for (front in lines) {
-            val wall = lines.firstOrNull {
-                it !== front && it.family == front.family && it.offset <= front.offset - BEHIND_MIN_M &&
-                    it.offset >= front.offset - STRIP_M && it.top < WALL_MIN_TOP_M && against(front, it)
-            } ?: continue
+            val wall = lines.firstOrNull { isBehind(it, front) && it.top < WALL_MIN_TOP_M && against(front, it) } ?: continue
             dropped += front
             screens.getOrPut(wall) { ArrayList() } += front.from..front.to
             for (side in lines) if (!side.parallel(wall) && sideOf(side, front, wall)) dropped += side
@@ -767,22 +665,19 @@ internal object WallLines {
         val result = ArrayList<WallLine>()
         for (line in lines) {
             if (line in dropped) continue
-            val behind = lines.filter {
-                it !in dropped && it !== line && it.family == line.family && it.offset <= line.offset - BEHIND_MIN_M &&
-                    it.offset >= line.offset - STRIP_M
-            }
+            val behind = lines.filter { it !in dropped && isBehind(it, line) }
             val kept = if (behind.isEmpty()) {
                 line
             } else {
-                lineOf(cloud, line.members, line.family, line.nu, line.nv, column, { k ->
-                    val t = line.t0 + (k + HALF) * column
+                lineOf(cloud, line.members, line.family, line.nu, line.nv) { k ->
+                    val t = line.t0 + (k + HALF) * COLUMN_M
                     behind.none { other ->
-                        val j = floor((t - other.t0) / column).toInt()
+                        val j = floor((t - other.t0) / COLUMN_M).toInt()
                         j in other.seen.indices && other.seen[j] && other.tops[j] > line.tops[k] + FURNITURE_UNDER_M
                     }
-                }, standing)
+                }
             } ?: continue
-            if (kept.seen.count { it } * column > MIN_WALL_SEEN_M + column / 2) {
+            if (longEnough(kept)) {
                 screens[line]?.let { kept.screened = it }
                 result += kept
             }
@@ -801,7 +696,10 @@ internal object WallLines {
                 depth in (wall.offset - BEHIND_MIN_M)..(front.offset + BEHIND_MIN_M)
         }
 
-    /** Whether [front] stands against [wall]: the wall is seen right beside it, within [ASIDE_M] of one of its ends, and hardly behind it. */
+    /**
+     * Whether [front] stands against [wall]: the wall is seen right beside it, within [ASIDE_M] of
+     * one of its ends, and hardly behind it.
+     */
     private fun against(front: WallLine, wall: WallLine): Boolean {
         fun seenOver(from: Float, to: Float): Int {
             var count = 0
@@ -823,23 +721,19 @@ internal object WallLines {
      * at both its ends another wall sets off away from the room, as the walls of a T's stem or
      * of an alcove do — and its ends carried to the next wall when that is within [EXTEND_M].
      */
-    @Suppress("LongMethod", "CyclomaticComplexMethod", "NestedBlockDepth")
-    fun connect(lines: List<WallLine>) {
+    private fun connect(lines: List<WallLine>) {
         for (line in lines) {
             val pieces = ArrayList<ClosedFloatingPointRange<Float>>()
             var start = -1
             var lastSeen = -1
-            for (k in 0..line.seen.size) {
-                val s = k < line.seen.size && line.seen[k]
-                if (s) {
-                    if (start < 0) {
-                        start = k
-                    } else if ((k - lastSeen - 1) * line.column >= GAP_FILL_M) {
-                        pieces += (line.t0 + start * line.column)..(line.t0 + (lastSeen + 1) * line.column)
-                        start = k
-                    }
-                    lastSeen = k
+            for (k in line.seen.indices) {
+                if (!line.seen[k]) continue
+                if (start >= 0 && (k - lastSeen - 1) * line.column >= GAP_FILL_M) {
+                    pieces += (line.t0 + start * line.column)..(line.t0 + (lastSeen + 1) * line.column)
+                    start = k
                 }
+                if (start < 0) start = k
+                lastSeen = k
             }
             if (start >= 0) pieces += (line.t0 + start * line.column)..(line.t0 + (lastSeen + 1) * line.column)
             line.pieces = pieces
@@ -947,6 +841,13 @@ internal object WallLines {
         return best
     }
 
+    /** The normal facing [degrees] of the room's frame, exactly along an axis when it is square to the room. */
+    fun normalAt(degrees: Float): Pair<Float, Float> {
+        fun snapped(x: Float) = if (abs(x) < EPSILON) 0f else x
+        val rad = degrees * PI.toFloat() / HALF_TURN
+        return snapped(cos(rad)) to snapped(sin(rad))
+    }
+
     fun degreesOf(x: Float, y: Float): Float {
         var a = atan2(y, x) * HALF_TURN / PI.toFloat()
         if (a < 0f) a += DEGREES
@@ -966,6 +867,18 @@ internal object WallLines {
     private const val KEY_T_BITS = 20
     private const val KEY_H = 1 shl 20
     private const val KEY_SHIFT = 1 shl 19
+}
+
+/** The indices below [n] in groups, any two [joined] ones in the same: groups and members in index order. */
+internal fun linked(n: Int, joined: (Int, Int) -> Boolean): Collection<List<Int>> {
+    val parent = IntArray(n) { it }
+    fun root(i: Int): Int {
+        var r = i
+        while (parent[r] != r) r = parent[r]
+        return r
+    }
+    for (a in 0 until n) for (b in a + 1 until n) if (joined(a, b)) parent[root(b)] = root(a)
+    return (0 until n).groupBy { root(it) }.values
 }
 
 /** A growable list of ints, without boxing. */

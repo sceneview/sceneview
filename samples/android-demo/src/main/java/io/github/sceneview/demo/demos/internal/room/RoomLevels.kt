@@ -63,7 +63,6 @@ internal object RoomLevels {
      * drifting scan thickens, narrower than the lowest seat. `rival`: a denser layer lies above
      * it — a bed, a table — so the height read from it is an estimate.
      */
-    @Suppress("LoopWithTooManyJumpStatements", "CyclomaticComplexMethod", "ReturnCount")
     fun floorOf(positions: FloatArray, normals: FloatArray, trail: FloatArray): Floor? {
         val n = positions.size / 3
         var lo = Float.POSITIVE_INFINITY
@@ -119,7 +118,6 @@ internal object RoomLevels {
     }
 
     /** The turn that squares the room: the direction the vertical surfels face, folded over a quarter turn. */
-    @Suppress("LoopWithTooManyJumpStatements")
     fun yawOf(positions: FloatArray, normals: FloatArray, floorY: Float): Float {
         var sx = 0.0
         var sy = 0.0
@@ -143,7 +141,6 @@ internal object RoomLevels {
      * room has more than one to give — a second level [CEILING_LEVEL_M] away, or a floor that was
      * not the densest layer under the camera.
      */
-    @Suppress("LoopWithTooManyJumpStatements", "ReturnCount")
     fun ceilingOf(
         heights: FloatArray,
         cells: IntArray,

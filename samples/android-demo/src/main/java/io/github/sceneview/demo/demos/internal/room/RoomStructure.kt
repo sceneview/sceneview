@@ -11,26 +11,12 @@ package io.github.sceneview.demo.demos.internal.room
  *
  * What the scan did not see is not invented. A wall the scan never saw is "deduced": the outline
  * is closed along where the floor was seen to end, the wall marked as such, and every figure it
- * bounds an estimate. A figure is given only when the walls close the room — each side seen, or
- * deduced between two seen ones — on at least [RoomStructure.MIN_SEEN_WALLS] distinct walls (one
- * wall seen twice counts once). Two adjacent walls seen up to their corner give the area, the
- * perimeter and the volume as estimates, the floor seen standing for the other two; otherwise
- * what is left is an indicative plan.
+ * bounds an estimate. [RoomStructure] says which figures are given when the walls do not close
+ * the room.
  */
 
-/** A scan as the engine reads it: the dense cloud's surfels (a normal per point), the camera's path, ARCore's planes. */
-class RoomScan(
-    val positions: FloatArray,
-    val normals: FloatArray?,
-    val trail: FloatArray = FloatArray(0),
-    val planes: List<RoomPlane> = emptyList(),
-)
-
-/** What an ARCore plane is to the room. */
-enum class RoomPlaneKind { Floor, Ceiling, Wall, Other }
-
-/** An ARCore plane: its [kind] and its outline, `x, y, z` per vertex in the scan's frame. */
-class RoomPlane(val kind: RoomPlaneKind, val polygon: FloatArray)
+/** A scan as the engine reads it: the dense cloud's surfels (a normal per point) and the camera's path. */
+class RoomScan(val positions: FloatArray, val normals: FloatArray?, val trail: FloatArray = FloatArray(0))
 
 /**
  * One figure: its [value], the scatter of the surfels it was read from ([plusMinus] — not an
@@ -71,7 +57,6 @@ class RoomOpening(
  * @property unseen the stretches the scan saw no wall on, in metres from the wall's start.
  * @property height how high the wall was seen to stand, metres above the floor.
  */
-@Suppress("LongParameterList")
 class RoomWall(
     val ax: Float,
     val az: Float,
@@ -86,10 +71,7 @@ class RoomWall(
     val unseen: List<ClosedFloatingPointRange<Float>>,
     val height: Float,
     val openings: List<RoomOpening>,
-) {
-    /** How much the wall is trusted, 0..1: what was seen of it, nothing when it was deduced. */
-    val confidence: Float get() = if (deduced) 0f else seenShare
-}
+)
 
 /** What a scan lacks for a full reading, each a thing its owner can go and scan. */
 enum class RoomGap {
@@ -119,7 +101,6 @@ enum class RoomGap {
  * [floorArea] is the area of the floor the outline was read around, [tracedArea] the area the
  * traced sides held when they closed but were not kept.
  */
-@Suppress("LongParameterList")
 class RoomReading(
     val traced: Boolean,
     val closed: Boolean,
@@ -160,7 +141,6 @@ enum class TraceMiss {
  * @property confidence 0..1: the share of the outline's length a wall was seen along.
  * @property reading how its outline was read; `null` when no wall was seen.
  */
-@Suppress("LongParameterList")
 class RoomStructure(
     val walls: List<RoomWall>,
     val floorY: Float,
@@ -185,15 +165,8 @@ class RoomStructure(
     /** The doors and windows of every wall. */
     val openings: List<RoomOpening> get() = walls.flatMap { it.openings }
 
-    /** A clean, closed mesh of the room: floor, walls and ceiling, each flat, doors and windows cut out. */
-    fun mesh(): StructureMesh = StructureMesh.of(this)
-
     companion object {
-        /**
-         * Under this many distinct seen walls, the walls do not close the room: two adjacent ones
-         * give its figures only as estimates, two facing ones only the width between them — they
-         * leave its length to the floor's edge.
-         */
+        /** Fewer distinct seen walls than this do not close the room. */
         const val MIN_SEEN_WALLS = 3
 
         /** A wall seen on less than this share of its length is not seen: its length is an estimate. */
@@ -206,37 +179,7 @@ class RoomStructure(
                 listOfNotNull(gap, RoomGap.Ceiling.takeIf { ceiling == null }),
             )
 
-        /** Reads a whole scan: the full engine, a few hundred milliseconds for a room. */
+        /** Reads a whole scan: a few hundred milliseconds for a room, off the main thread. */
         fun read(scan: RoomScan): RoomStructure = RoomReader.read(scan)
-
-        /**
-         * The cheap reading for a scan in progress: ARCore's planes and the cloud fused so far,
-         * read coarse. A few milliseconds; call it off the main thread, about once a second.
-         */
-        fun live(scan: RoomScan): LiveRoom = RoomReader.live(scan)
     }
 }
-
-/** A wall as the live reading sees it: a segment in the scan's frame, how high it stands and how sure the reading is. */
-class LiveRoomWall(
-    val ax: Float,
-    val az: Float,
-    val bx: Float,
-    val bz: Float,
-    val height: Float,
-    val confidence: Float,
-)
-
-/**
- * What [RoomStructure.live] reads: the walls seen so far and the outline they suggest
- * ([outline], `x, z` per corner in the scan's frame; empty while there is none), with its area
- * once the walls seen close the room, as [RoomStructure.area] — marked as an estimate where the
- * floor seen stands for walls not seen. [millis] is how long the reading took.
- */
-class LiveRoom(
-    val walls: List<LiveRoomWall>,
-    val outline: FloatArray,
-    val area: RoomFigure?,
-    val floorY: Float?,
-    val millis: Float,
-)

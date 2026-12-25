@@ -2,7 +2,6 @@ package io.github.sceneview.demo.demos.internal.room
 
 import io.github.sceneview.demo.demos.RerunCaptureBuilder
 import io.github.sceneview.demo.demos.internal.ArDebugEvent
-import io.github.sceneview.demo.demos.internal.DebugPlaneKind
 import io.github.sceneview.demo.demos.internal.DenseFusion
 import io.github.sceneview.demo.demos.internal.FakeRerunImageCodec
 import io.github.sceneview.demo.demos.internal.ReplayManifest
@@ -35,8 +34,8 @@ import kotlin.math.abs
  *
  * Each `*.svscan`, `*.rrd` or kept session directory (the app's `rerun/sessions/<id>/`, pulled from a
  * phone) gets `<name>.json` (area, height, perimeter, walls with their lengths
- * and whether each was seen or deduced, openings; the old measures' figures beside the engine's;
- * timings) and `<name>.png` (the plan from above). Without the two variables the real-scan test is
+ * and whether each was seen or deduced, openings; the area measured from ARCore's planes beside the
+ * engine's; timings) and `<name>.png` (the plan from above). Without the two variables the real-scan test is
  * skipped; the synthetic one always runs the same path on a recording built here.
  */
 class RoomStructureCorpusTest {
@@ -66,8 +65,6 @@ class RoomStructureCorpusTest {
         assertNull(result.error)
         val structure = assertNotNull(result.structure).let { result.structure!! }
         val area = structure.area!!.value
-        println("RoomStructureCorpusTest synthetic: area $area for ${room.area}, before: measure ${result.beforeMeasureArea}, " +
-            "survey ${result.beforeSurvey?.area?.value}; full ${result.fullMs} ms, live ${result.liveMs} ms")
         assertTrue("area $area for ${room.area}", abs(area - room.area) / room.area < MAX_ERROR)
 
         val root = Json.parseToJsonElement(File(out, "synthetic-room.json").readText()).jsonObject
@@ -75,7 +72,6 @@ class RoomStructureCorpusTest {
         assertEquals(area, after["area"]!!.jsonObject["value"]!!.jsonPrimitive.float, 1e-4f)
         assertEquals(4, after["walls"]!!.jsonArray.size)
         assertEquals(2, after["openings"]!!.jsonArray.size)
-        assertNotNull(root["before"]!!.jsonObject["roomSurveyor"])
         val png = File(out, "synthetic-room.png").readBytes()
         assertTrue("a plan image", png.size > PlanCanvas.SIGNATURE.size && png.copyOf(PlanCanvas.SIGNATURE.size).contentEquals(PlanCanvas.SIGNATURE))
         assertEquals(1, Json.parseToJsonElement(File(out, "summary.json").readText()).jsonArray.size)
@@ -105,22 +101,9 @@ class RoomStructureCorpusTest {
         RerunCaptureBuilder.build(eventsOf(capture), lens, emptyList(), device, capture.cloud, DenseFusion.VOXEL_M)
     }
 
-    /** The journal a phone would keep of [capture]: its walk, then the planes ARCore found. */
-    private fun eventsOf(capture: SyntheticCapture): List<ArDebugEvent> {
-        val events = ArrayList<ArDebugEvent>()
-        for ((i, pose) in capture.poses.withIndex()) events += ArDebugEvent.CameraPose(i * FRAME_NANOS, pose)
-        val end = capture.poses.size * FRAME_NANOS
-        for ((i, plane) in capture.planes.withIndex()) {
-            val kind = when (plane.kind) {
-                RoomPlaneKind.Floor -> DebugPlaneKind.Floor
-                RoomPlaneKind.Ceiling -> DebugPlaneKind.Ceiling
-                RoomPlaneKind.Wall -> DebugPlaneKind.Wall
-                RoomPlaneKind.Other -> DebugPlaneKind.Unknown
-            }
-            events += ArDebugEvent.Plane(end, i + 1, kind, plane.polygon)
-        }
-        return events
-    }
+    /** The journal a phone would keep of [capture]: its walk. */
+    private fun eventsOf(capture: SyntheticCapture): List<ArDebugEvent> =
+        capture.poses.mapIndexed { i, pose -> ArDebugEvent.CameraPose(i * FRAME_NANOS, pose) }
 
     companion object {
         private const val CORPUS = "SCENEVIEW_SCAN_CORPUS"

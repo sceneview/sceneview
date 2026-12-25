@@ -113,17 +113,6 @@ class RoomStructureTest {
     }
 
     @Test
-    fun `the structure mesh is closed, the openings cut out`() {
-        for ((name, room) in listOf("rectangle" to RECTANGLE, "openings" to OPENINGS)) {
-            val mesh = RoomStructure.read(capture(name, room).scan()).mesh()
-            assertTrue("$name: a mesh", mesh.triangleCount > 0)
-            assertEquals("$name: no edge shared by more than two faces", 2, mesh.maxEdgeUse())
-            assertEquals("$name: no open edge off a hole", 0, mesh.leaks())
-            assertTrue(mesh.watertight)
-        }
-    }
-
-    @Test
     fun `one wall seen still draws the plan, with no figure`() {
         // Three walls out of four never seen: the plan is drawn, one wall alone measures nothing.
         val scan = capture("one wall", SyntheticRoom(RECTANGLE.x, RECTANGLE.z, hidden = setOf(1, 2, 3))).scan()
@@ -138,10 +127,6 @@ class RoomStructureTest {
         assertNull(structure.length)
         assertNull(structure.width)
         assertEquals("height kept", RECTANGLE.height, assertNotNull(structure.ceilingHeight).let { structure.ceilingHeight!!.value }, HEIGHT_M)
-        val live = RoomStructure.live(scan)
-        assertTrue("live walls", live.walls.isNotEmpty())
-        assertTrue("live outline", live.outline.size >= 6)
-        assertNull("no live area", live.area)
     }
 
     @Test
@@ -172,26 +157,17 @@ class RoomStructureTest {
     fun `stray and broken surfels change nothing`() {
         val clean = capture("rectangle", RECTANGLE).scan()
         for (trail in listOf(clean.trail, FloatArray(0))) {
-            val base = RoomScan(clean.positions, clean.normals, trail, clean.planes)
             val dirty = RoomScan(
                 clean.positions + floatArrayOf(Float.NaN, 1f, 1f, 2f, 1e7f, 2f, 1f, 1f, 1f),
                 clean.normals!! + floatArrayOf(0f, 1f, 0f, 0f, 1f, 0f, Float.NaN, 0f, 0f),
                 if (trail.isEmpty()) trail else trail + floatArrayOf(Float.NaN, 1f, 1f),
-                clean.planes + listOf(
-                    RoomPlane(RoomPlaneKind.Wall, floatArrayOf(0f, 0f, 0f, Float.NaN, 0f, 0f, 0f, 2f, 0f)),
-                    RoomPlane(RoomPlaneKind.Floor, floatArrayOf(0f, 0f, 0f, 1e7f, 0f, 0f, 0f, 0f, 1e7f)),
-                ),
             )
-            val want = RoomStructure.read(base)
+            val want = RoomStructure.read(RoomScan(clean.positions, clean.normals, trail))
             val got = RoomStructure.read(dirty)
             val what = if (trail.isEmpty()) "no trail" else "trail"
             assertEquals("$what: area", want.area?.value, got.area?.value)
             assertEquals("$what: walls", want.walls.size, got.walls.size)
             assertEquals("$what: floor", want.floorY, got.floorY)
-            val wantLive = RoomStructure.live(base)
-            val gotLive = RoomStructure.live(dirty)
-            assertEquals("$what: live walls", wantLive.walls.size, gotLive.walls.size)
-            assertEquals("$what: live area", wantLive.area!!.value, gotLive.area!!.value, wantLive.area!!.value * MAX_ERROR)
         }
     }
 
@@ -216,115 +192,15 @@ class RoomStructureTest {
         assertTrue("median ${millis[RUNS / 2]} ms", millis[RUNS / 2] < FULL_BUDGET_MS)
     }
 
-    @Test
-    fun `the live reading sees the walls of a scan in progress, in milliseconds`() {
-        val partial = SyntheticScan.capture(RECTANGLE, share = 0.4f)
-        val scan = partial.scan()
-        repeat(WARMUP) { RoomStructure.live(scan) }
-        val millis = (0 until RUNS).map {
-            val start = System.nanoTime()
-            RoomStructure.live(scan)
-            (System.nanoTime() - start) / 1e6
-        }.sorted()
-        val live = RoomStructure.live(scan)
-        println("RoomStructure live read: best ${"%.2f".format(millis.first())} ms, median ${"%.2f".format(millis[RUNS / 2])} ms, " +
-            "max ${"%.2f".format(millis.last())} ms, ${scan.positions.size / 3} points, ${live.walls.size} walls, area ${live.area}")
-        assertTrue("best ${millis.first()} ms", millis.first() < LIVE_BUDGET_MS)
-        assertTrue("walls seen", live.walls.isNotEmpty())
-        assertTrue("an outline", live.outline.size >= 6)
-        for (wall in live.walls) {
-            assertTrue(wall.height > 1f)
-            assertTrue(wall.confidence in 0f..1f)
-        }
-        liveArea("40 %", live, RECTANGLE)
-    }
-
-    @Test
-    fun `the live reading does without ARCore's planes`() {
-        val scan = SyntheticScan.capture(RECTANGLE, share = 0.4f).scan()
-        liveArea("no planes", RoomStructure.live(RoomScan(scan.positions, scan.normals, scan.trail)), RECTANGLE)
-    }
-
-    @Test
-    fun `the live reading copes with a cropped, shifted floor plane`() {
-        val scan = SyntheticScan.capture(RECTANGLE, share = 0.4f).scan()
-        val random = java.util.Random(3L)
-        val planes = scan.planes.map { plane ->
-            if (plane.kind != RoomPlaneKind.Floor) return@map plane
-            // ARCore's floor: two thirds of the room, 2 cm off the floor, its corners off by up to 10 cm.
-            val p = plane.polygon
-            val m = p.size / 3
-            val cx = (0 until m).map { p[it * 3] }.average().toFloat()
-            val cz = (0 until m).map { p[it * 3 + 2] }.average().toFloat()
-            RoomPlane(
-                RoomPlaneKind.Floor,
-                FloatArray(p.size) { k ->
-                    val jitter = (random.nextFloat() - 0.5f) * 0.2f
-                    when (k % 3) {
-                        0 -> cx + (p[k] - cx) * CROP + jitter
-                        1 -> p[k] + 0.02f
-                        else -> cz + (p[k] - cz) * CROP + jitter
-                    }
-                },
-            )
-        }
-        liveArea("cropped floor", RoomStructure.live(RoomScan(scan.positions, scan.normals, scan.trail, planes)), RECTANGLE)
-    }
-
-    /** A live area, when given, is within [LIVE_AREA_ERROR] of the room's: an estimate, not a measure. */
-    private fun liveArea(name: String, live: LiveRoom, room: SyntheticRoom) {
-        val area = live.area?.value
-        println("RoomStructure live $name: area $area for ${room.area}, ${live.walls.size} walls")
-        assertNotNull("$name: an area", area)
-        val error = abs(area!! - room.area) / room.area
-        assertTrue("$name: area $area for ${room.area} (${"%.1f".format(error * 100)} %)", error < LIVE_AREA_ERROR)
-    }
-
-    @Test
-    fun `two live readings at once on the same scan agree`() {
-        val scan = capture("rectangle", RECTANGLE).scan()
-        val want = RoomStructure.live(scan)
-        val start = java.util.concurrent.CountDownLatch(1)
-        val results = arrayOfNulls<LiveRoom>(THREADS * ROUNDS)
-        val threads = (0 until THREADS).map { t ->
-            Thread {
-                start.await()
-                repeat(ROUNDS) { results[t * ROUNDS + it] = RoomStructure.live(scan) }
-            }.apply { start() }
-        }
-        start.countDown()
-        threads.forEach { it.join() }
-        for (got in results) {
-            assertNotNull(got)
-            assertEquals(want.area, got!!.area)
-            assertEquals(want.walls.size, got.walls.size)
-            assertTrue(want.outline.contentEquals(got.outline))
-        }
-    }
-
     companion object {
         private const val MAX_ERROR = 0.01f
         private const val HEIGHT_M = 0.05f
         private const val LENGTH_M = 0.05f
         private const val OPENING_M = 0.05f
-        private const val WARMUP = 100
         private const val RUNS = 21
         private const val FULL_BUDGET_MS = 1000.0
         private const val FULL_WARMUP = 10
-
-        /**
-         * The live reading's ceiling: its best run of [RUNS], so a shared runner's stalls do not count, its CPU does.
-         * A laptop JVM reads in 2.5 ms, a GitHub-hosted runner in 8.7 ms: this catches a complexity regression, not a
-         * phone's frame budget, which wants a device.
-         */
-        private const val LIVE_BUDGET_MS = 20.0
-
-        /** A live area is read on a 10 cm grid: within this share of the room's (0.0 % measured here). */
-        private const val LIVE_AREA_ERROR = 0.02f
         private const val TURN_DEG = 1.0
-        private const val CROP = 0.8f
-        private const val THREADS = 4
-        private const val ROUNDS = 5
 
         val RECTANGLE = SyntheticRoom(floatArrayOf(0f, 5f, 5f, 0f), floatArrayOf(0f, 0f, 4f, 4f))
         val OPENINGS = SyntheticRoom(

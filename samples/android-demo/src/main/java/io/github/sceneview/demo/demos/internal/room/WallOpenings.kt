@@ -23,7 +23,7 @@ internal class FoundOpening(
  * not one either: it is an unseen stretch of the wall.
  */
 internal object WallOpenings {
-    private const val CELL_M = 0.05f
+    private const val CELL_M = RoomReader.CELL_M
     private const val FROM_M = RoomLevels.WALL_FROM_M
     private const val BELOW_TOP_M = 0.1f
     private const val MIN_SIDE_M = 0.4f
@@ -37,6 +37,7 @@ internal object WallOpenings {
     private const val DOOR_MAX_HIGH_M = 2.6f
     private const val DOOR_MIN_WIDE_M = 0.5f
     private const val DOOR_MAX_WIDE_M = 2.5f
+
     /** The lowest sill a window is given: a hole lower down that does not reach the floor is neither. */
     const val MIN_SILL_M = 0.3f
     private const val FILL_WEIGHT = 0.6f
@@ -50,11 +51,9 @@ internal object WallOpenings {
     fun belowWindowSill(bottom: Float): Boolean = bottom < MIN_SILL_M
 
     /**
-     * The openings of [line] between [lo] and [hi] along it, on a wall [height] tall. [front] are
-     * the cloud's surfels to check for something standing before a hole and for what was seen
-     * through it.
+     * The openings of [line] between [lo] and [hi] along it, on a wall [height] tall: [cloud] also
+     * tells what stands before a hole and what was seen through it.
      */
-    @Suppress("LongMethod", "CyclomaticComplexMethod", "NestedBlockDepth", "ReturnCount")
     fun of(cloud: FrameCloud, line: WallLine, lo: Float, hi: Float, height: Float): List<FoundOpening> {
         val top = min(height, line.top) - BELOW_TOP_M
         val nc = ceil((hi - lo) / CELL_M).toInt()
@@ -71,13 +70,12 @@ internal object WallOpenings {
         }
         val label = IntArray(nc * nr) { -1 }
         val queue = IntArray(nc * nr)
-        val found = ArrayList<IntArray>() // c0, c1, r0, r1, cells, label
-        var components = 0
+        val found = ArrayList<IntArray>() // c0, c1, r0, r1, cells
         for (start in 0 until nc * nr) {
             if (wall[start] || label[start] >= 0) continue
             var head = 0
             var tail = 0
-            label[start] = components
+            label[start] = found.size
             queue[tail++] = start
             var c0 = nc
             var c1 = -1
@@ -99,17 +97,15 @@ internal object WallOpenings {
                     if (r < nr - 1) k + nc else -1,
                 )) {
                     if (m < 0 || wall[m] || label[m] >= 0) continue
-                    label[m] = components
+                    label[m] = found.size
                     queue[tail++] = m
                 }
             }
-            found += intArrayOf(c0, c1, r0, r1, tail, components)
-            components++
+            found += intArrayOf(c0, c1, r0, r1, tail)
         }
         val result = ArrayList<FoundOpening>()
-        for (f in found) {
-            val (c0, c1, r0, r1) = f
-            val cells = f[4]
+        for ((hole, extent) in found.withIndex()) {
+            val (c0, c1, r0, r1, cells) = extent
             // Seen on both sides and above: a hole, not the end of what was seen.
             if (c0 == 0 || c1 == nc - 1 || r1 == nr - 1) continue
             val wide = (c1 - c0 + 1) * CELL_M
@@ -133,7 +129,7 @@ internal object WallOpenings {
                 val r = floor((h - FROM_M) / CELL_M).toInt()
                 if (c < c0 || c > c1 || r < r0 || r > r1) continue
                 val k = r * nc + c
-                if (label[k] != f[5]) continue
+                if (label[k] != hole) continue
                 if (isFront) front += k else through += k
             }
             if (front.size > MAX_FRONT_SHARE * cells) continue

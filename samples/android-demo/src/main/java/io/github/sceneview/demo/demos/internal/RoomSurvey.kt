@@ -3,8 +3,6 @@ package io.github.sceneview.demo.demos.internal
 import io.github.sceneview.demo.demos.internal.room.RoomFigure
 import io.github.sceneview.demo.demos.internal.room.RoomGap
 import io.github.sceneview.demo.demos.internal.room.RoomLevels
-import io.github.sceneview.demo.demos.internal.room.RoomPlane
-import io.github.sceneview.demo.demos.internal.room.RoomPlaneKind
 import io.github.sceneview.demo.demos.internal.room.RoomReader
 import io.github.sceneview.demo.demos.internal.room.RoomScan
 import io.github.sceneview.demo.demos.internal.room.RoomStructure
@@ -107,7 +105,7 @@ class RoomSurvey(
     val floorThickness: Float,
     /** The room's turn about +Y from the scan's axes: the plan is drawn squared to the walls. */
     val yaw: Float,
-    /** The engine's full reading — openings, ceiling, mesh — when the survey came from one. */
+    /** The engine's full reading — openings and ceiling included — when the survey came from one. */
     val structure: RoomStructure? = null,
 ) {
     val hasPlan: Boolean get() = walls.isNotEmpty()
@@ -265,18 +263,4 @@ object RoomSurveyor {
         val letter = ('A' + index % LETTERS).toString()
         return if (index < LETTERS) letter else ('A' + index / LETTERS - 1).toString() + letter
     }
-}
-
-/**
- * ARCore's [planes] as the room engine reads them: what a scan's frame hands
- * [RoomStructure.live] next to its dense cloud, so the engine itself needs nothing of the demo.
- */
-internal fun roomPlanesOf(planes: List<DebugPlane>): List<RoomPlane> = planes.map { plane ->
-    val kind = when (plane.kind) {
-        DebugPlaneKind.Floor -> RoomPlaneKind.Floor
-        DebugPlaneKind.Ceiling -> RoomPlaneKind.Ceiling
-        DebugPlaneKind.Wall -> RoomPlaneKind.Wall
-        DebugPlaneKind.Unknown -> RoomPlaneKind.Other
-    }
-    RoomPlane(kind, plane.polygon)
 }

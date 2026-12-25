@@ -12,7 +12,6 @@ import io.github.sceneview.demo.demos.internal.RoomMeasure
 import io.github.sceneview.demo.demos.internal.RoomSurvey
 import io.github.sceneview.demo.demos.internal.RoomSurveyor
 import io.github.sceneview.demo.demos.internal.SvpcCodec
-import io.github.sceneview.demo.demos.internal.roomPlanesOf
 import io.github.sceneview.demo.demos.stageFloorY
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -28,16 +27,14 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 
-/** One scan of the corpus, read: the figures before (the old measures) and after (the engine). */
+/** One scan of the corpus, read: the figures before (the room measured from ARCore's planes) and after (the engine). */
 class CorpusResult(
     val name: String,
     val points: Int,
     val structure: RoomStructure?,
     val beforeMeasureArea: Float?,
-    val beforeSurvey: RoomSurvey?,
     val afterSurvey: RoomSurvey?,
     val fullMs: Double?,
-    val liveMs: Double?,
     val error: String?,
 )
 
@@ -48,8 +45,6 @@ class CorpusResult(
  * before and after) and `<name>.png` (the plan from above), plus `summary.json` for the whole folder.
  */
 object RoomCorpus {
-    private const val LIVE_WARMUP = 30
-    private const val LIVE_RUNS = 11
     private const val FULL_RUNS = 3
     private const val IMAGE_PX = 1200
     private const val MARGIN_PX = 170
@@ -62,7 +57,7 @@ object RoomCorpus {
             .sortedBy { it.path }
             .toList()
         val results = files.map { file ->
-            val result = runCatching { read(file) }.getOrElse { CorpusResult(file.nameWithoutExtension, 0, null, null, null, null, null, null, it.toString()) }
+            val result = runCatching { read(file) }.getOrElse { CorpusResult(file.nameWithoutExtension, 0, null, null, null, null, it.toString()) }
             File(out, "${result.name}.json").writeText(json.encodeToString(JsonElement.serializer(), jsonOf(result)))
             result.structure?.let { File(out, "${result.name}.png").writeBytes(plan(it).png()) }
             println(line(result))
@@ -89,7 +84,7 @@ object RoomCorpus {
 
     private fun read(file: File): CorpusResult {
         val name = file.nameWithoutExtension
-        val opened = open(file) ?: return CorpusResult(name, 0, null, null, null, null, null, null, "unreadable")
+        val opened = open(file) ?: return CorpusResult(name, 0, null, null, null, null, "unreadable")
         val trace: ArDebugTrace = opened.trace
         val whole = trace.frameAt(trace.duration)
         val beforeMeasure = RoomMeasure.of(whole.planes, stageFloorY(whole))?.area
@@ -97,32 +92,25 @@ object RoomCorpus {
             ?.let { opened.bytesOf(it.path) }
             ?.let { SvpcCodec.decode(it) }
             ?.takeIf { it.count > 0 }
-            ?: return CorpusResult(name, 0, null, beforeMeasure, null, null, null, null, "no dense cloud")
-        val scan = RoomScan(cloud.positions, cloud.normals, whole.trail, roomPlanesOf(whole.planes))
-        val legacy = runCatching { LegacyRoomSurveyor.survey(RoomScan(cloud.positions, cloud.normals, whole.trail)) }.getOrNull()
+            ?: return CorpusResult(name, 0, null, beforeMeasure, null, null, "no dense cloud")
+        val scan = RoomScan(cloud.positions, cloud.normals, whole.trail)
         var structure = RoomStructure.read(scan)
         val full = (0 until FULL_RUNS).map {
             val start = System.nanoTime()
             structure = RoomStructure.read(scan)
             (System.nanoTime() - start) / 1e6
         }.sorted()[FULL_RUNS / 2]
-        repeat(LIVE_WARMUP) { RoomStructure.live(scan) }
-        val live = (0 until LIVE_RUNS).map {
-            val start = System.nanoTime()
-            RoomStructure.live(scan)
-            (System.nanoTime() - start) / 1e6
-        }.sorted()[LIVE_RUNS / 2]
-        return CorpusResult(name, cloud.count, structure, beforeMeasure, legacy, RoomSurveyor.of(structure), full, live, null)
+        return CorpusResult(name, cloud.count, structure, beforeMeasure, RoomSurveyor.of(structure), full, null)
     }
 
     private fun line(r: CorpusResult): String {
         val s = r.structure
         return "RoomCorpus ${r.name}: " + (
-            r.error ?: ("area ${s?.area?.value} (before: measure ${r.beforeMeasureArea}, survey ${r.beforeSurvey?.area?.value}), " +
+            r.error ?: ("area ${s?.area?.value} (before: measure ${r.beforeMeasureArea}), " +
                 "height ${s?.ceilingHeight?.value}, ${s?.walls?.size} walls (${s?.walls?.count { it.deduced }} deduced), " +
                 "traced ${s?.reading?.traced}${s?.reading?.miss?.let { " (missed: $it)" } ?: ""}, " +
                 "closed ${s?.reading?.closed}, ${s?.reading?.distinctWalls} distinct walls, " +
-                "${s?.openings?.size} openings, full ${"%.1f".format(r.fullMs)} ms, live ${"%.2f".format(r.liveMs)} ms, ${r.points} points")
+                "${s?.openings?.size} openings, full ${"%.1f".format(r.fullMs)} ms, ${r.points} points")
             )
     }
 
@@ -152,13 +140,7 @@ object RoomCorpus {
         put("name", r.name)
         put("points", r.points)
         r.error?.let { put("error", it) }
-        put(
-            "before",
-            buildJsonObject {
-                put("roomMeasureArea", num(r.beforeMeasureArea))
-                put("roomSurveyor", surveyJson(r.beforeSurvey))
-            },
-        )
+        put("before", buildJsonObject { put("roomMeasureArea", num(r.beforeMeasureArea)) })
         val s = r.structure
         put(
             "after",
@@ -227,13 +209,7 @@ object RoomCorpus {
                 }
             },
         )
-        put(
-            "timings",
-            buildJsonObject {
-                put("fullMs", num(r.fullMs))
-                put("liveMs", num(r.liveMs))
-            },
-        )
+        put("timings", buildJsonObject { put("fullMs", num(r.fullMs)) })
     }
 
     /**
