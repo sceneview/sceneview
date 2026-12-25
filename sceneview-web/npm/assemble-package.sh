@@ -75,13 +75,6 @@ cp "$REPO_ROOT/LICENSE" "$REPO_ROOT/NOTICE" "$OUT_DIR/"
 VERSION="$VERSION" FILAMENT_VERSION="$FILAMENT_VERSION" OUT_DIR="$OUT_DIR" node -e '
   const fs = require("fs");
   const path = require("path");
-  // The build with Filament and its .wasm address goes to browser bundlers, the plain one to
-  // Node. Vite 6/7 and esbuild skip the `browser` field below once `exports` names a file.
-  const bundle = {
-    types: "./sceneview-web.d.ts",
-    browser: "./sceneview-web-browser.js",
-    default: "./sceneview-web.js",
-  };
   const manifest = {
     name: "sceneview-web",
     version: process.env.VERSION,
@@ -107,8 +100,14 @@ VERSION="$VERSION" FILAMENT_VERSION="$FILAMENT_VERSION" OUT_DIR="$OUT_DIR" node 
       "./react": { types: "./viewer/react.d.mts", default: "./viewer/react.mjs" },
       // Deep imports worked before this map existed, with or without the extension.
       "./index": "./index.js",
-      "./sceneview-web": bundle,
-      "./sceneview-web.js": bundle,
+      // Vite 6/7 and esbuild skip the `browser` field above for a file named here, so say again
+      // that browsers take the build with Filament and the address of its .wasm.
+      "./sceneview-web": {
+        types: "./sceneview-web.d.ts", browser: "./sceneview-web-browser.js", default: "./sceneview-web.js",
+      },
+      "./sceneview-web.js": {
+        types: "./sceneview-web.d.ts", browser: "./sceneview-web-browser.js", default: "./sceneview-web.js",
+      },
       "./*": "./*",
     },
     // The same two entries for TypeScript projects that do not read `exports`.
