@@ -96,9 +96,9 @@ class Capsule : CollisionShape {
     internal fun writeSegmentEndpoints(bottom: Vector3, top: Vector3) {
         val halfSegment = max(0f, height / 2f - radius)
         // localUp = rotation column 1, read as scalars.
-        val upX = rotationMatrix.data[1]
+        val upX = rotationMatrix.data[4]
         val upY = rotationMatrix.data[5]
-        val upZ = rotationMatrix.data[9]
+        val upZ = rotationMatrix.data[6]
         bottom.set(
             center.x - upX * halfSegment,
             center.y - upY * halfSegment,

@@ -33,12 +33,12 @@ internal object Intersections {
         val r2 = box2.getRawRotationMatrix().data
 
         // 15 SAT axes packed as flat xyz triples: box1's 3 axes, box2's 3 axes,
-        // then the 9 cross products.
+        // then the 9 cross products. A box axis is a column of its rotation matrix.
         val axes = FloatArray(NUM_TEST_AXES * 3)
         for (axis in 0..2) {
             for (component in 0..2) {
-                axes[axis * 3 + component] = r1[axis + component * 4]
-                axes[(3 + axis) * 3 + component] = r2[axis + component * 4]
+                axes[axis * 3 + component] = r1[axis * 4 + component]
+                axes[(3 + axis) * 3 + component] = r2[axis * 4 + component]
             }
         }
 
@@ -98,7 +98,7 @@ internal object Intersections {
         // projection onto each box axis to ±extent (read axes as scalars).
         var resX = center.x; var resY = center.y; var resZ = center.z
         for (axis in 0..2) {
-            val axX = rot[axis]; val axY = rot[axis + 4]; val axZ = rot[axis + 8]
+            val axX = rot[axis * 4]; val axY = rot[axis * 4 + 1]; val axZ = rot[axis * 4 + 2]
             val extent = extents[axis]
             var d = diffX * axX + diffY * axY + diffZ * axZ
             if (d > extent) d = extent else if (d < -extent) d = -extent
@@ -151,9 +151,9 @@ internal object Intersections {
             val ey = if (vertex and 2 == 0) extents.y else -extents.y
             val ez = if (vertex and 4 == 0) extents.z else -extents.z
             val offset = vertex * 3
-            out[offset] = center.x + rot[0] * ex + rot[1] * ey + rot[2] * ez
-            out[offset + 1] = center.y + rot[4] * ex + rot[5] * ey + rot[6] * ez
-            out[offset + 2] = center.z + rot[8] * ex + rot[9] * ey + rot[10] * ez
+            out[offset] = center.x + rot[0] * ex + rot[4] * ey + rot[8] * ez
+            out[offset + 1] = center.y + rot[1] * ex + rot[5] * ey + rot[9] * ez
+            out[offset + 2] = center.z + rot[2] * ex + rot[6] * ey + rot[10] * ez
         }
     }
 }
