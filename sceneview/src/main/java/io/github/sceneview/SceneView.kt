@@ -1,7 +1,4 @@
-// File renamed Scene.kt -> SceneView.kt (the primary composable is `SceneView`; the bare `Scene`
-// is a deprecated backward-compat alias). `@file:JvmName("SceneKt")` pins the published JVM facade
-// class name so the rename is SOURCE-only — pre-compiled Kotlin consumers that reference the
-// `SceneKt` facade in their bytecode keep working without a recompile (no binary-compat break).
+// This file was `Scene.kt`: already compiled callers link to its published JVM facade, `SceneKt`.
 @file:JvmName("SceneKt")
 
 package io.github.sceneview
@@ -142,14 +139,15 @@ import io.github.sceneview.node.setEnvironmentLight
  * @param isOpaque              Whether the render target is opaque. Default `true`.
  * @param frameRatePolicy       How often the scene presents. Default [FrameRatePolicy.OnDemand]:
  *                              full cadence while anything moves, a short settle tail, then the
- *                              loop parks. [FrameRatePolicy.Continuous] restores the pre-1.0
- *                              "draw every vsync" behaviour, and [FrameRatePolicy.maxFps] caps
- *                              either of them. See the parameter's own KDoc.
+ *                              loop parks until the next change. [FrameRatePolicy.Continuous]
+ *                              draws every vsync, and [FrameRatePolicy.maxFps] caps either of them.
  * @param renderInvalidator     Escape hatch for scene changes the library cannot observe — a
  *                              Filament material or texture written directly. Use
  *                              [rememberRenderInvalidator] and call `requestRender()` after.
+ *                              A no-op under [FrameRatePolicy.Continuous].
  * @param renderQuality         One-line preset applied to `view` ([RenderQuality.Default],
  *                              [RenderQuality.Cinematic], or [RenderQuality.Performance]).
+ *                              Individual [view] settings can still be tweaked afterwards.
  * @param autoCenterContent     When `true` (default), the library translates all DSL [content]
  *                              nodes once — on the first frame their union bounding box is
  *                              non-empty — so the content centroid lands on the **world origin**
@@ -192,9 +190,20 @@ import io.github.sceneview.node.setEnvironmentLight
  * @param contentPadding        The part of this view covered by a sheet, a panel or a bar. The
  *                              camera projects into what is left — optical centre and field of
  *                              view — without resizing the surface or moving the camera, and
- *                              hit-testing follows. Animable. See the parameter's own KDoc.
- * @param clipToContentPadding  Opt in to rendering only the visible rectangle. Requires an opaque
- *                              cover over the padding; pixels outside it are undefined. Ignored by AR.
+ *                              hit-testing and [autoFitContent] follow. Keep the view full size and
+ *                              animate this padding (`animateDpAsState`), on the panel's own curve:
+ *                              resizing the composable rebuilds the swap chain and can expose a
+ *                              black band for a frame.
+ *                              Written to [cameraNode] as [CameraNode.contentPadding], which says
+ *                              which projections it rebuilds, and reset when the camera leaves this
+ *                              view. Left at its default, it writes nothing: a
+ *                              [CameraNode.contentPadding] set by hand is kept. The unclipped visible
+ *                              area never goes below a tenth of the view on either axis.
+ *                              `ARSceneView` has no such parameter: an AR camera is never re-framed.
+ * @param clipToContentPadding  Render only the rectangle left by [contentPadding], saving hidden
+ *                              fragment and post-processing work. Requires an opaque cover over the
+ *                              padding: pixels outside the rectangle are undefined. Rounds the padding
+ *                              to whole pixels and keeps at least 1 × 1. Ignored by AR.
  * @param renderer              Filament [Renderer]. Use [rememberRenderer].
  * @param scene                 Filament [Scene] graph, shareable across views. Use [rememberScene].
  * @param environment           IBL + skybox environment. Use [rememberEnvironment].
@@ -212,6 +221,7 @@ import io.github.sceneview.node.setEnvironmentLight
  * @param surfaceMirrorer       Mirrors every rendered frame to additional [android.view.Surface]s
  *                              — attach a `MediaRecorder` input surface for clean in-app video
  *                              recording (no MediaProjection). Use [rememberSurfaceMirrorer].
+ *                              Costs nothing while nothing is mirrored: pass it unconditionally.
  * @param onGestureListener     Gesture callbacks — tap, double-tap, drag, pinch, etc.
  * @param onTouchEvent          Raw touch event callback with optional hit-test result.
  * @param activity              Host [ComponentActivity] (auto-resolved from [LocalContext]).
@@ -263,272 +273,42 @@ import io.github.sceneview.node.setEnvironmentLight
 @Composable
 fun SceneView(
     modifier: Modifier = Modifier,
-    /**
-     * Selects whether the backing surface is SurfaceView-based ([SurfaceType.Surface], renders
-     * behind Compose, best performance) or TextureView-based ([SurfaceType.TextureSurface],
-     * renders inline, supports alpha blending).
-     */
     surfaceType: SurfaceType = SurfaceType.Surface,
-    /**
-     * Provide your own instance if you want to share Filament resources between multiple views.
-     */
     engine: Engine = rememberEngine(),
-    /**
-     * Consumes a blob of glTF 2.0 content (either JSON or GLB) and produces a [Model] object,
-     * which is a bundle of Filament textures, vertex buffers, index buffers, etc.
-     */
     modelLoader: ModelLoader = rememberModelLoader(engine),
-    /**
-     * A Filament Material defines the visual appearance of an object.
-     * Materials function as templates from which [MaterialInstance]s can be spawned.
-     */
     materialLoader: MaterialLoader = rememberMaterialLoader(engine),
-    /**
-     * Utility for decoding an HDR file or consuming KTX1 files and producing Filament textures,
-     * IBLs, and sky boxes.
-     */
     environmentLoader: EnvironmentLoader = rememberEnvironmentLoader(engine),
-    /**
-     * Encompasses all the state needed for rendering a [Scene].
-     * [View] instances are heavy objects that internally cache a lot of data needed for rendering.
-     */
     view: View = rememberView(engine),
-    /**
-     * Controls whether the render target is opaque or not. Default `true`.
-     */
     isOpaque: Boolean = true,
-    /**
-     * How often the scene presents a frame. Default [FrameRatePolicy.OnDemand].
-     *
-     * **The default is render-on-demand, and that is a behaviour change**: a `SceneView` no longer
-     * draws every vsync for as long as it is composed. It draws at the display's full cadence
-     * while something is happening — a finger on the screen, a camera fling, a playing animation,
-     * a video, a model still uploading its textures — then draws a short tail of settle frames and
-     * parks the loop until the next change. An idle 3D screen then costs neither GPU frames nor a
-     * periodic CPU wake-up (#3108), which on the reporting foldables was most of what made it run
-     * hot. The loop *suspends*; it does not spin.
-     *
-     * Nothing is asked of the caller for this to be correct. The library invalidates itself from
-     * every change it can observe: touch and gesture streams, every [Node] transform write (which
-     * covers the camera manipulators, physics and glTF animation), nodes added to or removed from
-     * the DSL, recomposition of this call, surface creation and resize, and lifecycle resume. A
-     * change it *cannot* observe — a parameter written straight onto a Filament
-     * `MaterialInstance`, a texture swapped behind its back — is what [renderInvalidator] is for.
-     *
-     * Choose another policy when the scene is driven from outside the library and a late frame is
-     * worse than the power it saves:
-     *
-     * The two questions the type asks — *when may a frame be drawn* and *how fast at most* — are
-     * independent, and [FrameRatePolicy.maxFps] answers the second one on either mode:
-     *
-     * ```kotlin
-     * // The pre-1.0 default, verbatim:
-     * SceneView(frameRatePolicy = FrameRatePolicy.Continuous()) { … }
-     * // A background scene drawn every vsync but held at 30 fps while the UI runs at 120:
-     * SceneView(frameRatePolicy = FrameRatePolicy.Continuous(maxFps = 30)) { … }
-     * // Render-on-demand, and even when it wakes, never faster than 30 fps:
-     * SceneView(frameRatePolicy = FrameRatePolicy.OnDemand(maxFps = 30)) { … }
-     * ```
-     */
     frameRatePolicy: FrameRatePolicy = FrameRatePolicy.OnDemand(),
-    /**
-     * Escape hatch for scene changes [frameRatePolicy] cannot observe. A no-op under
-     * [FrameRatePolicy.Continuous], where every vsync is drawn anyway.
-     *
-     * Everything the library owns already invalidates itself — see [frameRatePolicy]. This is for
-     * the frontier where you write to Filament directly: a `MaterialInstance` parameter, a texture
-     * swapped under a renderable, a light edited through its Filament entity. Under
-     * [FrameRatePolicy.OnDemand] such a write changes what *would* be drawn without touching
-     * anything the library watches, so on a settled scene it would sit invisible until the next
-     * touch. Call [RenderInvalidator.requestRender] after it.
-     *
-     * A call made before the scene is attached is not lost: it is replayed on attach.
-     *
-     * ```kotlin
-     * val invalidator = rememberRenderInvalidator()
-     * SceneView(renderInvalidator = invalidator) { … }
-     *
-     * materialInstance.setParameter("baseColorFactor", color)
-     * invalidator.requestRender()
-     * ```
-     */
     renderInvalidator: RenderInvalidator? = null,
-    /**
-     * One-line rendering quality preset applied to [view]. Default [RenderQuality.Default] matches
-     * the out-of-the-box `SceneView` settings. Use [RenderQuality.Cinematic] for hero shots on
-     * capable devices, or [RenderQuality.Performance] on low-end Android or AR backgrounds where
-     * the GPU budget is constrained. Individual [view] settings can still be tweaked after the
-     * preset is applied.
-     */
     renderQuality: RenderQuality = RenderQuality.Default,
-    /**
-     * When `true` (default), all DSL [content] nodes are parented to an intermediate content-root
-     * node which is translated once — on the first frame the content's union bounding box is
-     * non-empty — so the content centroid lands on the **world origin** and renders centred. Not
-     * on the manipulator's `targetPosition`: the two coincide only for the default target, which
-     * is why the camera-to-subject distance is `|orbitHomePosition|` (see
-     * [rememberCameraManipulator]). Mirrors the iOS library-level `autoCenterContent` feature
-     * (#1026 / PR #1038). Pass `false` to keep strict per-node placement semantics for scenes with
-     * intentional off-centre composition — authored world positions then survive.
-     */
     autoCenterContent: Boolean = true,
-    /**
-     * When `true`, the library moves [cameraNode] each frame the DSL [content]'s union bounds
-     * materially change so the content fills the viewport — regardless of the model's intrinsic
-     * glTF size, no per-model `scaleToUnits` tuning (#1439). The auto-fit pass latches once the
-     * content's union diagonal has settled across consecutive frames, then leaves the camera alone
-     * so the user's zoom / pan is never fought. An async model that finishes loading after a
-     * sibling already framed still triggers a re-frame. Default `false` so callers that position
-     * [cameraNode] explicitly keep full control — opt in for model-viewer style scenes.
-     */
     autoFitContent: Boolean = false,
-    /**
-     * Extra air the [autoFitContent] pass leaves around the content, as a *fraction* of the fit
-     * distance: `0.15` (the default, [DEFAULT_FRAMING_PADDING]) adds 15% of distance, `0` frames
-     * the bounds exactly tangent. Clamped to `>= 0`. Same unit as
-     * `CameraNode.frameToContent(padding = …)` — and **not** the iOS `framingMargin` multiplier
-     * (`margin == 1 + padding`, so iOS `1.15` is `0.15` here) (#2946). Ignored unless
-     * [autoFitContent] is `true`.
-     */
     framingPadding: Float = DEFAULT_FRAMING_PADDING,
-    /**
-     * `null` automatically uses silhouette fitting and sampled clip envelopes only when all
-     * rendered content is fully skinned and animated and its channels can be sampled;
-     * retained clip channels are composed. Otherwise it uses corners. Pass [FitMode.Corners]
-     * to opt out of automatic selection.
-     */
     fitMode: FitMode? = null,
-    /** Overrides the computed world-space envelope without disabling automatic mode selection. */
     animationEnvelope: AnimationEnvelope? = null,
-    /**
-     * The part of this view that something else covers — a bottom sheet, a side panel, a toolbar —
-     * measured inwards from its edges. **What is left is the camera's viewport**: the subject is
-     * projected into the visible area, centred on it, while the scene keeps drawing on the whole
-     * surface, under the panel too unless [clipToContentPadding] is enabled.
-     *
-     * To change the visible area, keep `SceneView(Modifier.fillMaxSize())` full size and animate
-     * this padding; never resize the composable for a full-screen toggle or an animated bar.
-     * Resizing rebuilds the surface/swap chain and can expose a black band for a frame.
-     *
-     * The surface is not resized and the camera is not moved: only the projection is offset, so
-     * an orbit the user dragged to is kept and no bounds have to be known. Because the mapping is
-     * linear, animating the padding on the curve the panel slides on moves the subject on that
-     * same curve:
-     *
-     * ```kotlin
-     * val cover by animateDpAsState(if (panelOpen) panelHeight else 0.dp)
-     * SceneView(contentPadding = PaddingValues(bottom = cover)) { … }
-     * ```
-     *
-     * Hit-testing follows: `View.screenToRay`, `viewToRay`, `worldToView` and the node gestures
-     * take the offset into account, so a tap still lands on what is drawn under it. Framing
-     * follows too — [autoFitContent], `frameToBounds` and [fitCameraToBounds] fit inside the
-     * visible area.
-     *
-     * Written to [cameraNode] as [CameraNode.contentPadding], which says which projections it
-     * rebuilds, and reset to nothing when the camera leaves this view. Left at its default, the
-     * parameter writes nothing at all — a [CameraNode.contentPadding] set by hand is kept. The
-     * unclipped visible area never goes below a tenth of the view on either axis. Clipping rounds
-     * padding to whole pixels and clamps the remaining rectangle to at least 1 × 1.
-     *
-     * `ARSceneView` has no such parameter: an AR camera's projection is the device camera's and
-     * is never re-framed.
-     */
     contentPadding: PaddingValues = PaddingValues(0.dp),
-    /**
-     * Render only the rectangle left by [contentPadding], saving hidden fragment and
-     * post-processing work. Dynamic resolution applies to that rectangle automatically.
-     *
-     * Keep this view full size, animate [contentPadding], and enable this only when the caller
-     * covers every padded pixel with opaque UI. Outside pixels are undefined: do not use it
-     * behind transparent sheets. No extra per-frame clear is added. `false` (the default) renders
-     * the whole surface with camera scaling/shift; `true` uses a viewport with an unshifted lens.
-     * Zero padding restores the whole viewport. AR cameras ignore both padding and clipping.
-     */
     clipToContentPadding: Boolean = false,
-    /**
-     * A [Renderer] instance represents an operating system's window.
-     * Typically, applications create a [Renderer] per window.
-     */
     renderer: Renderer = rememberRenderer(engine),
-    /**
-     * Provide your own instance if you want to share [Node]s' scene between multiple views.
-     */
     scene: Scene = rememberScene(engine),
-    /**
-     * Defines the lighting environment and the skybox of the scene.
-     */
     environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque),
-    /**
-     * Always add a direct light source since it is required for shadowing.
-     * We highly recommend adding an [IndirectLight] as well.
-     */
     mainLightNode: LightNode? = rememberEnvironmentMainLight(engine, environment),
-    /**
-     * Optional secondary "fill" directional light that softens the shadows produced by
-     * [mainLightNode]. Default mirrors iOS RealityKit's two-light setup (main + fill at 30%).
-     * Pass `null` for a single-light scene.
-     */
     fillLightNode: LightNode? = rememberEnvironmentFillLight(engine, environment),
-    /**
-     * Represents a virtual camera, which determines the perspective through which the scene is
-     * viewed.
-     */
     cameraNode: CameraNode = rememberCameraNode(engine),
-    /**
-     * Physics system to handle collision between nodes, hit testing on nodes, etc.
-     */
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
-    /**
-     * Helper that enables camera interaction similar to sketchfab or Google Maps.
-     */
     cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(
         initialEyePosition = cameraNode.worldPosition
     ),
-    /**
-     * Used for [SceneScope.ViewNode] composables — manages the off-screen window attachment.
-     * Obtain with [rememberViewNodeManager].
-     */
     viewNodeWindowManager: ViewNode.WindowManager? = null,
-    /**
-     * Mirrors every rendered frame to additional [android.view.Surface]s — the clean way to
-     * video-record the scene in-app (attach a `MediaRecorder` input surface; no MediaProjection
-     * consent dialog, no foreground service, no overlay UI in the frame).
-     * Obtain with [rememberSurfaceMirrorer], then call
-     * [SurfaceMirrorer.startMirroring][io.github.sceneview.utils.SurfaceMirrorer.startMirroring] /
-     * [SurfaceMirrorer.stopMirroring][io.github.sceneview.utils.SurfaceMirrorer.stopMirroring].
-     *
-     * Wiring a non-null `surfaceMirrorer` costs nothing while nothing is being mirrored: the
-     * window swap chain is untouched, and each mirrored surface is rendered a second time only
-     * between `startMirroring` and `stopMirroring`. Pass it unconditionally.
-     */
     surfaceMirrorer: SurfaceMirrorer? = null,
-    /**
-     * The listener invoked for all gesture detector callbacks.
-     */
     onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
     onTouchEvent: ((e: MotionEvent, hitResult: HitResult?) -> Boolean)? = null,
     activity: ComponentActivity? = LocalContext.current as? ComponentActivity,
     lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
-    /**
-     * Observes each presented frame after rendering; does not keep the loop awake.
-     */
     onFrame: ((frameTimeNanos: Long) -> Unit)? = null,
-    /**
-     * Drives animation before scene updates. A non-null callback keeps on-demand rendering awake;
-     * pass `null` to stop. Unlike [onFrame], it also runs on ticks that are not presented.
-     */
     onAnimationFrame: ((frameTimeNanos: Long) -> Unit)? = null,
-    /**
-     * When `true`, claims touches on either surface type from scrolling or draggable parents on
-     * ACTION_DOWN and releases them after ACTION_UP or ACTION_CANCEL. Default `false`: the parent
-     * keeps scrolling. Changes apply to the next touch stream. Editable nodes still absorb their
-     * gestures instead of moving the camera.
-     */
     disallowParentIntercept: Boolean = false,
-    /**
-     * Declare scene nodes using the [SceneScope] DSL.
-     */
     content: (@Composable SceneScope.() -> Unit)? = null
 ) {
     if (LocalInspectionMode.current) {
@@ -550,26 +330,17 @@ fun SceneView(
     //
     // "Does the surface still owe a frame?", in one object shared by every invalidation source. Its
     // dirty flag is snapshot state, not a plain boolean, because the parked render loop suspends on
-    // it — see [awaitRenderingEnabled] and the `shouldRender` gate below (#3108, #3109). Declared
-    // first, above everything that writes Filament state, because every one of those writes is an
-    // invalidation source and reaches the gate from here down.
+    // it — see [awaitRenderingEnabled] and the `shouldRender` gate below (#3108, #3109).
     //
-    // Why it starts dirty, and why it owes a *run* of frames rather than one: a swap chain holds
-    // no pixels of its own. `SceneRenderer`'s `onNativeWindowChanged` creates a brand-new one and
-    // presents nothing into it, so every surface generation — first attach, app foregrounded,
-    // foldable folded or unfolded, split-screen resize — starts blank, and a gate that parked
-    // straight away would leave it blank (black, or transparent with `isOpaque = false`) until
-    // something unrelated woke it. One frame is not enough either: Filament finalises texture
-    // uploads and compiles material variants from inside the frame loop, so the first frame after
-    // a change is routinely not yet the finished picture — the Materials demo needs ~4 presented
-    // frames over 6.3 s before the ToyCar's clearcoat variants are warm. [SETTLE_DURATION_NANOS] is
-    // that tail, and it is what makes "stops drawing" mean "stops drawing the finished picture".
+    // It starts dirty and owes a *run* of frames rather than one: a new swap chain holds no pixels,
+    // and Filament finalises texture uploads and compiles material variants from inside the frame
+    // loop, so the first frame is routinely not yet the finished picture. [SETTLE_DURATION_NANOS] is
+    // that tail.
     val frameRateGate = remember(engine, view, renderer) { FrameRateGate() }
 
-    // Publish the gate to every [Node] in this scene. Nodes reach it through a registry keyed on
-    // the Filament [Scene] they are attached to (see [SceneRenderInvalidators]) rather than a
-    // back-reference threaded down the tree, because glTF sub-nodes are created by the loader and
-    // never see the composable — `Node.attachedScene` is the one handle they all have.
+    // Publish the gate to every [Node] in this scene, through a registry keyed on the Filament
+    // [Scene] they are attached to (see [SceneRenderInvalidators]): glTF sub-nodes are created by
+    // the loader and never see the composable.
     val sceneInvalidator = remember(engine, view, renderer) { RenderInvalidator() }
     DisposableEffect(frameRateGate, sceneInvalidator, scene) {
         sceneInvalidator.attach(frameRateGate)
@@ -598,37 +369,19 @@ fun SceneView(
 
     // ── Filament wiring — one keyed effect per parameter, each asking for the frame it needs ──────
     //
-    // These six writes used to be a single *unkeyed* `SideEffect`, paired with an equally unkeyed
-    // `SideEffect { frameRateGate.requestRender() }` a few hundred lines below. That pair is the
-    // reason an idle scene stayed awake: it made "a recomposition happened" an invalidation source
-    // in its own right, so any state change anywhere in the enclosing composition — a text field, a
-    // slider label, a clock ticking in a corner — asked the scene for a frame whether or not
-    // anything in it had moved. It also hid every genuinely missing invalidation behind itself,
-    // which is why removing it is the correction and not merely an optimisation.
+    // **An invalidation comes from what changed, never from the fact that a recomposition
+    // happened**: an unkeyed effect here would redraw the scene for a text field next to it.
     //
-    // The rule they now follow: **an invalidation comes from what changed, never from the fact that
-    // a recomposition happened.** Each parameter that writes Filament state gets a `LaunchedEffect`
-    // keyed on exactly that parameter (the pattern `renderQuality` already used since #1078), and
-    // each asks for the frame its own write needs. Parameters that write nothing visible ask for
-    // nothing, and are listed — with the reason — in the pull request's parameter table.
-    //
-    // The environment is the one exception to "a `LaunchedEffect` per parameter": it is a
-    // `DisposableEffect`, because the scene has to let go of an environment before its owner
-    // destroys it (#4330). `rememberEnvironment(key = …)` destroys the previous environment in the
-    // same pass that hands this composable the next one; a `LaunchedEffect` only gave the scene
-    // the new skybox a dispatch later, and Filament's `Scene.setSkybox` reads the skybox it
-    // replaces — by then freed memory (SIGSEGV on a dark/light toggle). This effect is remembered
-    // after the caller's, so its `onDispose` runs first: the scene is already empty-handed when
-    // the old environment dies, and the swap completes before any frame can be drawn.
+    // The environment is a `DisposableEffect`, not a `LaunchedEffect`, because the scene has to let
+    // go of an environment before its owner destroys it (#4330): Filament's `Scene.setSkybox` reads
+    // the skybox it replaces. This effect is remembered after the caller's `rememberEnvironment`,
+    // so its `onDispose` runs first.
     DisposableEffect(scene, environment) {
         // Through the scene's probe registry: an active `ReflectionProbeNode` keeps the scene's
         // light, and this one comes back when the last probe lets go (#4928).
         scene.setEnvironmentLight(environment.indirectLight)
         scene.skybox = environment.skybox
-        // The first frozen image anyone would have hit: a dark/light toggle that swaps the
-        // environment while the scene is parked. The IBL and skybox are replaced in Filament and
-        // nothing else reports it, so without this the old sky stays on screen until something
-        // unrelated wakes the loop.
+        // Nothing else tells a parked scene that its IBL and skybox were replaced.
         frameRateGate.requestRender()
         onDispose {
             // Only what this effect put there: a `ReflectionProbeNode`, or the caller, may have
@@ -679,37 +432,17 @@ fun SceneView(
         view.blendMode = if (isOpaque) BlendMode.OPAQUE else BlendMode.TRANSLUCENT
         frameRateGate.requestRender()
     }
-    // Keyed `LaunchedEffect` so the preset is reapplied ONLY when `renderQuality`
-    // actually changes (#1078). The previous unkeyed `SideEffect` ran on every
-    // recomposition and silently overwrote any post-Scene `view.colorGrading`,
-    // `view.bloomOptions.strength`, etc. tweaks — breaking the contract documented
-    // at `RenderQuality.kt`'s "Apply additional View tweaks AFTER calling this —
-    // they will not be undone".
+    // Keyed so the preset is reapplied only when it changes: [applyRenderQuality] promises not to
+    // undo the `view.*` tweaks the app makes after it (#1078).
     LaunchedEffect(view, renderQuality) {
         view.applyRenderQuality(renderQuality)
         // MSAA, FXAA, bloom, dynamic resolution: the same scene renders differently from now on.
         frameRateGate.requestRender()
     }
 
-    // Force a per-frame color-buffer clear so stale renderable pixels never survive
-    // a scene change (#2400). Filament defaults to `Renderer.ClearOptions.clear =
-    // false` and relies on the skybox to repaint the background every frame. A
-    // SceneView whose environment has NO skybox (the model-viewer / gallery demos
-    // use `createSkybox = false` so the model floats on the surface background) then
-    // never clears the swap chain: when the rendered footprint SHRINKS — swapping a
-    // large model for a smaller one in a single slot — the previously-rendered
-    // pixels the new model does not cover are left on screen, so the old model
-    // appears "stacked" behind the new one even though its renderable entities were
-    // correctly removed from the Scene (verified on device: `Scene.getRenderableCount()`
-    // drops to the new model's count, yet the old pixels linger). Clearing every
-    // frame fixes it for both opaque (clear to opaque black) and translucent (clear
-    // to transparent so the surface background shows through) views; when a skybox
-    // IS present it simply overdraws the clear, so this is a no-op for skybox scenes.
-    //
-    // Keyed on (renderer, isOpaque) — the only inputs the clear depends on — so it
-    // applies once per change instead of allocating a `ClearOptions` + issuing a JNI
-    // `setClearOptions` on every recomposition (mirrors the `renderQuality` effect
-    // above rather than the per-recomposition `view.*` SideEffect).
+    // Clear the color buffer every frame (#2400): opaque black, or transparent so the surface
+    // background shows through. Filament's default is not to, and to let the skybox repaint the
+    // background — so without a skybox, the pixels a smaller model no longer covers stay on screen.
     LaunchedEffect(renderer, isOpaque) {
         renderer.clearOptions = Renderer.ClearOptions().apply {
             clear = true
@@ -717,64 +450,22 @@ fun SceneView(
         }
     }
 
-    // ── Camera node — registered so children (HUD nodes) are tracked by the scene manager ─────────
+    // ── Camera, main light and fill light ────────────────────────────────────────────────────────
     //
-    // The cameraNode entity itself has no renderable component so adding it to the Filament scene
-    // is harmless. What matters is that nodeManager.addNode() wires onChildAdded → ::addNode so
-    // any node parented to the camera (e.g. a compass arrow) is automatically added to the scene
-    // and rendered in camera/HUD space via Filament's TransformManager hierarchy.
-    //
-    // DisposableEffect (NOT SideEffect) so the camera is removed from the Filament Scene
-    // both on (a) key change and (b) composition disposal. See #1143 — same leak shape as
-    // #1122 lights for the documented "share scene between views" use case.
+    // The camera itself draws nothing: registering it makes the scene manager follow its children,
+    // so a node parented to it (a compass arrow) is rendered in camera/HUD space.
 
-    DisposableEffect(cameraNode) {
-        nodeManager.addNode(cameraNode)
-        frameRateGate.requestRender()
-        onDispose {
-            nodeManager.removeNode(cameraNode)
-            frameRateGate.requestRender()
-        }
-    }
+    SceneNodeEffect(cameraNode, nodeManager, frameRateGate)
+    SceneNodeEffect(mainLightNode, nodeManager, frameRateGate)
+    SceneNodeEffect(fillLightNode, nodeManager, frameRateGate)
 
-    // ── Main light node ───────────────────────────────────────────────────────────────────────────
-    //
-    // DisposableEffect (NOT SideEffect) so the light is removed from the Filament Scene
-    // both on (a) key change and (b) composition disposal. Pre-#1122 used SideEffect which
-    // only swapped on key change — a SceneView leaving composition cleanly would leak the
-    // 2 lights into a shared `rememberScene(engine)`. See #1122.
-
-    DisposableEffect(mainLightNode) {
-        mainLightNode?.let { nodeManager.addNode(it) }
-        // Adding or removing the sun relights every surface in the scene, and neither the node nor
-        // Filament reports it — `addNode` moves no transform, so `onTransformChanged` never fires.
-        frameRateGate.requestRender()
-        onDispose {
-            mainLightNode?.let { nodeManager.removeNode(it) }
-            frameRateGate.requestRender()
-        }
-    }
-
-    // ── Fill light node ───────────────────────────────────────────────────────────────────────────
-
-    DisposableEffect(fillLightNode) {
-        fillLightNode?.let { nodeManager.addNode(it) }
-        frameRateGate.requestRender()
-        onDispose {
-            fillLightNode?.let { nodeManager.removeNode(it) }
-            frameRateGate.requestRender()
-        }
-    }
-
-    // ── Auto-center content (#1026 — port of the iOS library-level autoCenterContent) ────────────
+    // ── Auto-center content ──────────────────────────────────────────────────────────────────────
     //
     // Intermediate content-root node. When `autoCenterContent` is on, every DSL `content` node is
     // parented to it instead of being added to the Filament scene directly — the `nodeManager`
     // propagates the children automatically via its `onChildAdded` hook. Translating this single
-    // node once recentres the whole scene without touching lights / camera (those are separate
-    // `SceneView` parameters, never DSL children, so they stay put — exactly like iOS keeping
-    // lights on `entities.root` rather than `contentRoot`). When `autoCenterContent` is off the
-    // content root is unused and nodes register directly, preserving pre-#1051 behaviour.
+    // node once recentres the whole scene without touching lights / camera, which are parameters,
+    // never DSL children. When it is off the content root is unused and nodes register directly.
 
     val contentRoot = remember(engine) { Node(engine) }.releaseOnExit { root ->
         // The 2.x childNodes list can leave caller-owned nodes parented here.
@@ -783,13 +474,11 @@ fun SceneView(
     }
     val autoCenterState = remember { SceneAutoCenterState() }
 
-    // ── Auto-fit camera framing (#1439 — drives the autoFitContent parameter) ────────────────────
+    // ── Auto-fit camera framing ──────────────────────────────────────────────────────────────────
     //
-    // One-shot-per-content auto-fit: each frame the content's union bounds materially change the
-    // camera is moved so the content fills the viewport, then the pass latches once that union has
-    // settled (diagonal-stability gate — #1596). When `autoCenterContent` is on, framing measures
-    // the single `contentRoot` subtree; when it is off the DSL nodes register directly so framing
-    // unions every registered child node instead.
+    // Each frame the content's union bounds materially change the camera is moved so the content
+    // fills the viewport, then the pass latches once that union has settled. Framing measures the
+    // `contentRoot` subtree, or every registered child node when `autoCenterContent` is off.
     val autoFitState = remember { SceneAutoFitState() }
 
     DisposableEffect(autoCenterContent, contentRoot) {
@@ -856,12 +545,8 @@ fun SceneView(
             prevNodes = newNodes
             childNodesRef.set(newNodes)
             frameActivity.setRoots(newNodes)
-            // A node was attached to (or detached from) the live scene — invalidate the same way
-            // a surface resize does (#3560). Under [FrameRatePolicy.OnDemand] the frame loop below
-            // parks on `shouldRender`, and only the gate can wake it. Before #3560 only
-            // `onSurfaceResized`/`onSurfaceReady` did, so a node added to a parked scene loaded
-            // and reported bounds but was never drawn until an unrelated resize (even 1px)
-            // incidentally woke the loop — recomposition alone never reached `withFrameNanos`.
+            // Attaching or detaching a node reports nothing by itself, and only the gate can wake a
+            // parked loop (#3560).
             frameRateGate.requestRender()
         }
     }
@@ -880,19 +565,12 @@ fun SceneView(
         val observer = object : DefaultLifecycleObserver {
             override fun onResume(owner: LifecycleOwner) {
                 isResumed.value = true
-                // Coming back to the foreground is a push invalidation, and it has to be written
-                // here: `isResumed` is a plain StateFlow, deliberately not Compose state — the
-                // loop parks on it, and it must not recompose the whole call on every flip.
-                // So nothing about the resume reaches the gate on its own. The blanket
-                // `SideEffect` used to cover this by accident (the activity usually recomposes on
-                // resume) and the surface usually gets re-created on top, which is why it never
-                // showed; on the paths where neither happens — a dialog dismissed over a still
-                // -attached surface — the scene stayed parked on a stale frame.
+                // `isResumed` is deliberately not Compose state, so nothing about the resume
+                // reaches the gate on its own: a dialog dismissed over a still-attached surface
+                // would leave the scene parked on a stale frame.
                 frameRateGate.requestRender()
-                // Attach the ViewNode off-screen window on resume. Without this, ViewNode instances
-                // render only a black rectangle because their backing Layout is never attached to
-                // android.view.WindowManager, meaning onLayout is never called and the
-                // SurfaceTexture stays at 0x0. See sceneview/sceneview#801.
+                // Attach the ViewNode off-screen window on resume. A ViewNode's layout is never
+                // laid out without a window, and renders only a black rectangle (#801).
                 ownerViewRef.get()?.let { ownerView ->
                     viewNodeWindowManager?.resume(ownerView)
                 }
@@ -926,15 +604,10 @@ fun SceneView(
     // until it ends (#2845). See `touchDispatcher` below.
     val capturedTouchNodeRef = remember { AtomicReference<Node?>(null) }
 
-    // Last surface size pushed to the manipulator, packed as (width.toLong() shl 32) or height.
-    // `0L` means "not sized yet". A manipulator's pan math is only correct once it has the real
-    // viewport (Filament's ORBIT pan divides screen pixels by the viewport: a stale 1×1 viewport
-    // explodes the pan delta by ~3 orders of magnitude, throwing the model off-screen on the
-    // slightest two-finger drag — #2514). The surface is sized once, but the manipulator can be
-    // swapped at runtime (e.g. the demo Explore viewer rebuilds it on auto-fit after the model
-    // loads). `onSurfaceResized` won't re-fire for a same-size surface, so a freshly-swapped
-    // manipulator would never receive a `setViewport`. We cache the last size here and re-apply
-    // it whenever the manipulator instance changes.
+    // Last viewport pushed to the manipulator, packed by [CameraViewportSeed]. Filament's pan divides
+    // screen pixels by it, so a stale 1×1 viewport throws the model off-screen on the slightest drag
+    // (#2514). `onSurfaceResized` won't re-fire for a same-size surface, so the size is kept here to
+    // seed a manipulator swapped in at runtime.
     val lastViewportRef = remember { AtomicLong(CameraViewportSeed.UNSET) }
     // The manipulator instance the cached viewport was last applied to. Used to re-seed only when
     // the manipulator actually changes, so the per-recomposition SideEffect doesn't make a
@@ -991,12 +664,9 @@ fun SceneView(
         onDispose { cameraNode.onViewportChanged = null }
     }
 
-    // A manipulator swapped at runtime (the Explore viewer rebuilds one after the model loads)
-    // holds its own camera transform, and the loop only reads it from inside a frame — so a parked
-    // scene would keep the old framing until a touch woke it. Keyed on the instance, not folded
-    // into the `SideEffect` above: that block runs on every recomposition by design (it rewires
-    // callbacks that are re-created each time), and asking for a frame from inside it would be the
-    // removed blanket `SideEffect` under another name.
+    // A manipulator swapped at runtime holds its own camera transform, and the loop only reads it
+    // from inside a frame — so a parked scene would keep the old framing until a touch woke it.
+    // Not folded into the `SideEffect` above, which runs on every recomposition.
     LaunchedEffect(cameraManipulator) {
         // A manipulator suspends auto-fit. Drop its node references without re-arming the gate.
         if (cameraManipulator != null) autoFitState.playbackTracker.clear()
@@ -1005,11 +675,8 @@ fun SceneView(
 
     // Common touch dispatcher — wired to both SurfaceView and TextureView via SceneRenderer.
     //
-    // Gesture isolation: when the touch lands on an editable node, the camera gesture
-    // detector is skipped so the gesture is fully absorbed by the node. Without this,
-    // dragging/twisting/pinching an editable helmet would also orbit/pan/zoom the camera
-    // simultaneously (because both detectors received every event), making per-node
-    // editing feel "leaky" and unresponsive.
+    // Gesture isolation: when the touch lands on an editable node, the camera gesture detector is
+    // skipped, so dragging or pinching the node never moves the camera too.
     val touchDispatcher: (MotionEvent) -> Unit = { event ->
         val hitResult = collisionSystem.hitTest(event).firstOrNull { it.node.isTouchable }
         val hitNode = hitResult?.node
@@ -1068,8 +735,6 @@ fun SceneView(
         }
         // Every touch event invalidates, whatever it turned out to hit: the camera detector may
         // have started a fling, a node may have moved, a listener may have changed a material.
-        // This is the cheapest possible over-approximation and it is the right one — a touch the
-        // user made is never a frame worth saving.
         frameRateGate.requestRender()
     }
 
@@ -1083,9 +748,6 @@ fun SceneView(
     val sceneRenderer = remember(engine, view, renderer) {
         SceneRenderer(engine, view, renderer)
     }
-
-    // `frameRateGate` (the render-on-demand gate) is declared at the top of this function, above
-    // everything that writes Filament state — see its doc comment there (#3108, #3560).
 
     // A mirrorer is a *pull* source (`isMirroring` in [isSceneFrameActive]), and a pull source is
     // only read from inside a frame. Attaching one to a parked scene therefore has to wake it once,
@@ -1137,50 +799,26 @@ fun SceneView(
 
     // ── Render loop ───────────────────────────────────────────────────────────────────────────────
 
-    // Keep the caller's onFrame lambda live across recompositions. LaunchedEffect captures its
-    // body at launch time and never re-runs while (engine, renderer, view, scene) are stable, so
-    // reading `onFrame` directly would pin the lambda from the very first composition — any caller
-    // that reads Compose state inside it (e.g. DebugOverlayDemo's `if (modelInstance != null) 1
-    // else 0`) would see only the initial null state, forever. rememberUpdatedState solves this by
-    // reading the ref inside the loop.
+    // The render loop below is keyed on (engine, renderer, view, scene) only and outlives every
+    // recomposition: it reads what the caller can change through these refs, or it would stay pinned
+    // to the values of the first composition.
     val currentOnFrame = rememberUpdatedState(onFrame)
     val currentOnAnimationFrame = rememberUpdatedState(onAnimationFrame)
     AnimationFrameInvalidationEffect(frameRateGate, onAnimationFrame != null)
-    // The frame loop captures `cameraManipulator` in its lambda. Without
-    // [rememberUpdatedState] the closure freezes on the manipulator that was active
-    // at LaunchedEffect launch time, so callers that swap manipulators at runtime
-    // (e.g. AnimationDemo's scripted → Free hand-off, or any custom mode picker)
-    // see grabBegin/grabUpdate land on the new manipulator via the gesture detector
-    // SideEffect above, but `getTransform()` keeps reading the old one and the camera
-    // never moves. Reading through a state ref here makes the frame loop pick up
-    // every recomposition without restarting.
     val currentCameraManipulator = rememberUpdatedState(cameraManipulator)
-    // Read through a state ref so swapping `frameRatePolicy` at runtime is picked up by the
-    // frame loop without restarting it.
     val currentFrameRatePolicy = rememberUpdatedState(frameRatePolicy)
-    // Read through a state ref so toggling `autoCenterContent` at runtime is picked up by the
-    // frame loop without restarting it (the loop's LaunchedEffect is keyed on engine/renderer/
-    // view/scene only).
     val currentAutoCenterContent = rememberUpdatedState(autoCenterContent)
-    // Same for `autoFitContent` — the auto-fit pass is read through this ref so toggling the
-    // parameter at runtime is picked up by the frame loop without restarting it.
     val currentAutoFitContent = rememberUpdatedState(autoFitContent)
-    // And `framingPadding` — a per-scene change re-arms the pass so the new air is applied
-    // instead of staying latched on the previous framing.
     val currentFramingPadding = rememberUpdatedState(framingPadding)
     val currentFitMode = rememberUpdatedState(fitMode)
     val currentAnimationEnvelope = rememberUpdatedState(animationEnvelope)
-    // The `reset()` and wake-up for these framing inputs live in one keyed effect next to the
-    // auto-fit state above.
 
     // Wake on a continuous policy, an invalidation, or an animation driver being installed.
     // The observer is deliberately absent: watching frames must not prevent parking.
     //
     // Only the gate's *dirty* flag is snapshot state; its settle debt is a plain counter, read
-    // directly at the park site below. That split is deliberate. The debt is written once per
-    // frame from inside the loop, so making it observable would apply a snapshot 60 times a second
-    // on every rendering scene — the exact per-frame cost this whole change exists to remove —
-    // and it would buy nothing, because the loop is by definition awake while it owes frames.
+    // directly at the park site below: it is written once per frame, and the loop is by definition
+    // awake while it owes frames.
     // Wake-ups also observe pending destroys: even a quiet scene must finish the queue's grace
     // frames before parking (#4436).
     val destroyQueue = remember(engine) { EngineDestroyQueue.of(engine) }
@@ -1201,30 +839,19 @@ fun SceneView(
             when {
                 // Not resumed — withdraw the cadence vote, then park until the lifecycle observer
                 // above flips the flag back. A paused view that is still attached never reaches
-                // `onDetachedFromSurface`, so without the withdrawal its last vote — the display
-                // maximum, if it paused while something was moving — would stay standing for as
-                // long as the app is in the background. Park, don't poll: this used to be a
-                // `delay(100)` loop, which woke the main thread 10x/s for the whole time the app
-                // sat in the background (#5330). The loop re-enters from the top on resume.
+                // `onDetachedFromSurface`, so its last vote would stay standing in the background.
                 !isResumed.value -> {
                     sceneRenderer.setFrameRateVote(0f)
                     awaitLifecycleResumed(isResumed)
                 }
 
-                // Rendering paused and the surface is not owed a frame — park, don't poll. A
-                // `delay(16)` spin would stop the GPU work and still wake the CPU ~60x/s on a
-                // scene that is idle by definition: on the Samsung foldables in #3108 that wake-up
-                // is a measurable share of the drain this parameter exists to remove, and it
-                // survives even with the GPU work gone. Suspending on the snapshot instead lets
-                // the thread idle until a recomposition flips the flag back — or until a new
-                // surface arrives and sets the debt. Both gates re-enter the loop from the top, so
-                // a park that lasts minutes still re-reads the lifecycle before the next frame.
+                // Rendering paused and the surface is not owed a frame — park, don't poll: a
+                // `delay` spin would keep waking the CPU for a scene that is idle (#3108). Both
+                // gates re-enter the loop from the top, so a park that lasts minutes still re-reads
+                // the lifecycle before the next frame.
                 !shouldRender.value && frameRateGate.isSettled -> {
-                    // Don't hand the first frame after a long park a delta covering the whole
-                    // park: `manipulator.update()` reads this as elapsed time. Zero means "no
-                    // previous frame", which is what a resumed loop actually has, and
-                    // [frameDeltaSeconds] turns it into one nominal frame — not into the time
-                    // since zero, which is what `intervalSeconds(null)` used to hand it.
+                    // Zero means "no previous frame": [frameDeltaSeconds] turns it into one nominal
+                    // frame, instead of handing `manipulator.update()` the whole park as elapsed time.
                     lastFrameTimeNanosRef.set(0L)
                     awaitRenderingEnabled(shouldRender)
                 }
@@ -1236,12 +863,8 @@ fun SceneView(
                     val presented = sceneRenderer.renderFrame(
                         frameTimeNanos,
                         // Evaluated *after* the update block below has run, so every pull source
-                        // reports post-tick state: an animation that ended on this very tick is
-                        // already inactive, and the settle tail starts from here rather than one
-                        // frame late. Gates the GPU submit only — `renderFrame` still drains the
-                        // engine destroy queue when it returns false, and the update block above
-                        // it always runs, so loads, node ticks and the manipulator keep advancing
-                        // whether or not the frame reaches the screen.
+                        // reports post-tick state. Gates the GPU submit only: the update block
+                        // always runs, and `renderFrame` still drains the engine destroy queue.
                         shouldPresent = {
                             val active = isSceneFrameActive(
                                 gestureInFlight = gestureInFlightRef.get(),
@@ -1251,15 +874,13 @@ fun SceneView(
                                 cameraPending = cameraPending || gestureDetector.isCoasting,
                                 hasActiveNode = frameActivity.hasActiveNode,
                                 // Not `progress < 1f`: Filament reports 0 for a loader that was
-                                // never asked for an async load, which read as "loading" for the
-                                // lifetime of every procedural scene. See [isAsyncLoadPending].
+                                // never asked for an async load. See [isAsyncLoadPending].
                                 isLoading = modelLoader.isLoading,
                                 isMirroring = surfaceMirrorer?.mirroredSurfaces?.isNotEmpty() == true,
                                 hasAnimationFrame = currentOnAnimationFrame.value != null,
                                 // Exactly the condition of the work this guard waits for — the
-                                // same `if`s the update block above runs the passes under. See
-                                // [isFramingPending] for the two ways a looser guard held every
-                                // default scene at full cadence with no visible symptom.
+                                // same `if`s the update block below runs the passes under. See
+                                // [isFramingPending].
                                 framingPending = isFramingPending(
                                     autoCenterContent = currentAutoCenterContent.value,
                                     autoCenterPending = autoCenterState.isFramingPending,
@@ -1270,14 +891,10 @@ fun SceneView(
                                 )
                             )
                             // The vote is a hint to the display, not a gate on this frame: it asks
-                            // the panel for the cadence the next few frames will want. Recomputed
-                            // every frame but only pushed across JNI on a change — see
-                            // [SceneRenderer.setFrameRateVote].
+                            // the panel for the cadence the next few frames will want.
                             sceneRenderer.setFrameRateVote(
                                 frameRateVote(policy, active, sceneRenderer.maxRefreshRate)
                             )
-                            // Both questions of [FrameRatePolicy] — the mode and the optional cap —
-                            // in the order that keeps them independent. See [shouldPresentFrame].
                             shouldPresentFrame(
                                 policy = policy,
                                 frameTimeNanos = frameTimeNanos,
@@ -1296,10 +913,8 @@ fun SceneView(
                         modelLoader.updateLoad()
                         frameDispatch.dispatch(childNodesRef.get(), frameTimeNanos)
 
-                        // One time step for everything this loop advances itself: capped, so a
-                        // stall does not spend an ease in one frame, and nominal after a park —
-                        // `intervalSeconds(null)` measured from time zero and handed the
-                        // manipulator the whole device uptime. See [frameDeltaSeconds].
+                        // One time step for everything this loop advances itself: capped after a
+                        // stall, nominal after a park. See [frameDeltaSeconds].
                         val frameDelta = frameDeltaSeconds(
                             frameTimeNanos,
                             lastFrameTimeNanosRef.get().takeIf { it != 0L }
@@ -1309,12 +924,8 @@ fun SceneView(
                         // here, with the same capped time step as the camera.
                         gestureDetector.advanceInertia(frameDelta)
 
-                        // Library-level auto-center (#1026). No-op once the content union has settled
-                        // and the gate latched, and skipped while the content bounds are still empty
-                        // (async model loads not finished). Runs here so it sees post-`updateLoad`
-                        // geometry, on the main render thread — Filament transform / renderable reads
-                        // require it. The diagonal-stability gate (#1596) re-runs the pass when an
-                        // async model grows the union, so deferred models still re-centre.
+                        // Runs here so it sees post-`updateLoad` geometry. No-op while the content
+                        // bounds are still empty, and once their union has settled.
                         if (currentAutoCenterContent.value) {
                             // A re-centre of content already on screen glides (a second model
                             // joined the scene); a first centring or a replacement snaps.
@@ -1322,15 +933,9 @@ fun SceneView(
                             autoCenterState.maybeCenter(contentRoot)
                         }
 
-                        // Library-level auto-fit camera framing (#1439). Drives the `autoFitContent`
-                        // parameter: moves the camera so the content fills the viewport. Only applied
-                        // when there is NO camera manipulator — an active orbit manipulator owns the
-                        // camera transform every frame (it is overwritten just below from
-                        // `manipulator.getTransform()`), so a static auto-fit reposition cannot
-                        // coexist with it without manipulator re-seeding. With no manipulator, this is
-                        // the canonical model-viewer one-shot framing. Runs after auto-center so it
-                        // frames the already-centred content; the diagonal-stability gate re-frames
-                        // when a deferred async model grows the union (#1596).
+                        // Only when there is NO camera manipulator: an active one owns the camera
+                        // transform, overwritten every frame just below. Runs after auto-center so it
+                        // frames the already-centred content.
                         // Not while a re-centre glide is moving the content: the fit gate latches
                         // on a stable diagonal within two frames and would frame a mid-glide pose.
                         val centreGliding =
@@ -1371,60 +976,29 @@ fun SceneView(
                             // A fling sends no MotionEvent while it decelerates, and Filament's
                             // manipulator exposes no "is still moving". Comparing the transform it
                             // produces against the previous frame's is the only signal there is —
-                            // and it is exact: the fling ends precisely when the camera stops
-                            // moving. `cameraNode.transform` also invalidates the gate through
-                            // `Node.onTransformChanged`, but that fires one frame *after* the
-                            // motion it reports, so the settle tail is what keeps the last frame
-                            // of a fling on screen rather than a frame behind.
+                            // and it is exact: the fling ends when the camera stops moving.
                             cameraMoved = transform != cameraNode.transform
                             // The manipulator's own answer for what motion cannot show: an ease in
-                            // flight, or a turntable counting down to take the camera back three
-                            // seconds after the last gesture. That countdown advances from
-                            // `update()` — which only runs while the loop runs — so without this
-                            // the scene would settle at ~0.5 s, park, and the automatic orbit
-                            // would never resume.
+                            // flight, or a turntable counting down to take the camera back, which
+                            // only advances while the loop runs.
                             cameraPending = manipulator.isFrameActive ||
                                 cameraSwapContinuity.isBlending
                             // Write only on a real change. `Node.transform`'s setter is itself a
-                            // *push* invalidation source (`onTransformChanged` → `requestRender`),
-                            // so re-writing an identical matrix every tick re-dirties the gate
-                            // from inside the render loop: the gate re-arms its whole settle
-                            // budget on the next tick, which writes again, forever. No scene
-                            // holding a camera manipulator — i.e. the default scene — could
-                            // settle, and render-on-demand degraded to render-always everywhere
-                            // while every unit test still passed, because the loop that closes
-                            // the cycle is the one thing they cannot run. Measured on
-                            // emulator-5554 before this line: 1201 frames presented over 20.02 s
-                            // of a scene nobody touched, on a screen whose turntable was paused
-                            // (`dumpsys SurfaceFlinger --latency` on the Filament BLAST layer).
-                            // Skipping the write also spares a `setTransform` JNI call and three
-                            // decompositions per frame on a camera that is standing still.
+                            // *push* invalidation source, so re-writing an identical matrix every
+                            // tick would re-arm the gate from inside the loop and no scene holding a
+                            // manipulator — i.e. the default scene — could ever settle.
                             if (cameraMoved) {
                                 cameraNode.transform = transform
                             }
                         }
                     }
 
-                    // `onFrame` fires only for a frame that actually reached the surface (#3444).
-                    // Everything above runs on every tick — `updateLoad`, the node ticks, the
-                    // framing passes and the manipulator must keep advancing or a stalled surface
-                    // would never recover — but the CALLER's callback means "a frame was
-                    // rendered", and `Renderer.beginFrame` refuses frames while the GPU is behind.
-                    // On emulator-5554 the Materials demo presents 4 frames in its first 6.3 s
-                    // (Filament warming the ToyCar's clearcoat / sheen / transmission variants)
-                    // and then runs at 60 fps; firing `onFrame` on the refused attempts told the
-                    // demo scaffold the scene was up while the surface was still black, so it
-                    // dropped its loading cover and every capture in that window — the Maestro
-                    // screenshot included — recorded a blank viewport.
+                    // Only for a frame that actually reached the surface: `renderFrame` returns early
+                    // when no swap chain is ready, and `Renderer.beginFrame` refuses frames while the
+                    // GPU is behind. `onFrame` means "a frame was rendered" (#3444), and settling on
+                    // the *attempt* would park with a blank surface (#3109).
                     if (presented) {
                         currentOnFrame.value?.invoke(frameTimeNanos)
-                    }
-
-                    // Pay down the settle debt only if a frame was really presented. `renderFrame`
-                    // returns early when no swap chain is ready, and `Renderer.beginFrame` can
-                    // refuse a frame for pacing — settling on the *attempt* would park with a
-                    // blank surface, which is the bug this guards (#3109).
-                    if (presented) {
                         frameRateGate.didRender(frameTimeNanos)
                         lastPresentNanosRef.set(frameTimeNanos)
                     }
@@ -1479,6 +1053,23 @@ fun SceneView(
             )
         }
         scope.content()
+    }
+}
+
+/**
+ * Keeps [node] in the scene for as long as it is composed. A `DisposableEffect`, not a `SideEffect`:
+ * the node must also leave when the view does, or it stays in a scene shared between views
+ * (#1122, #1143). Neither the node nor Filament reports either change, so both ask for a frame.
+ */
+@Composable
+private fun SceneNodeEffect(node: Node?, nodeManager: SceneNodeManager, frameRateGate: FrameRateGate) {
+    DisposableEffect(node) {
+        node?.let { nodeManager.addNode(it) }
+        frameRateGate.requestRender()
+        onDispose {
+            node?.let { nodeManager.removeNode(it) }
+            frameRateGate.requestRender()
+        }
     }
 }
 
@@ -1538,10 +1129,9 @@ fun rememberModelInstance(
     assetFileLocation: String
 ): ModelInstance? {
     // A positional `rememberModelInstance(modelLoader, "https://…")` resolves to THIS overload —
-    // Kotlin prefers the candidate with no defaulted parameter — and it only reads `assets/`, so
-    // the URL form llms.txt documents silently rendered nothing. Anything with a scheme is a
-    // location, not an asset path: hand it to the URL-capable overload (which sends scheme-less
-    // paths back here, so the two never loop).
+    // Kotlin prefers the candidate with no defaulted parameter — and it only reads `assets/`: hand
+    // anything with a scheme to the URL-capable overload (which sends scheme-less paths back here,
+    // so the two never loop).
     if (android.net.Uri.parse(assetFileLocation).scheme != null) {
         return rememberModelInstance(modelLoader, fileLocation = assetFileLocation)
     }
@@ -1625,20 +1215,12 @@ fun rememberModelInstance(
         key3 = unit,
     ) {
         // The `suspend` load: bytes read on IO, 3MF/STL/OBJ/PLY → GLB and WebP → PNG converted on
-        // Default, only the Filament calls on Main (produceState's context). Converting in this
-        // coroutine ran all of it on the main thread.
+        // Default, only the Filament calls on Main (produceState's context).
         value = modelLoader.loadModelInstanceOrNull(fileLocation, unit, resourceResolver)
     }.value
     // `produceState` only cancels the producer coroutine on a key change — it never destroys the
-    // previously produced [ModelInstance]/[Model], which otherwise stays in `ModelLoader.models`
-    // (GPU-resident) until the whole loader is torn down (#2459). Keying a [DisposableEffect] on the
-    // produced value fires `onDispose` for the *previous* instance on a key swap and on
-    // leave-composition. No ordering with the consuming `ModelNode`'s `NodeLifecycle.onDispose` is
-    // relied on: reverse-registration forgetting holds within ONE composition, and the node usually
-    // lives in a child one (a `SubcomposeLayout` slot), so it may detach after `destroyModel` ran.
-    // Safe either way — `Node.destroy()` is entity-id arithmetic and `safeDestroyModel` is
-    // `runCatching`-guarded (#2954). `onDispose` runs on the composition (main) thread, satisfying
-    // the Filament JNI contract.
+    // previously produced model, which would stay on the GPU until the loader is torn down (#2459).
+    // The consuming `ModelNode` may detach before or after this `onDispose`; either is safe (#2954).
     DisposableEffect(instance) {
         onDispose { instance?.let { modelLoader.destroyModel(it.model) } }
     }
@@ -1647,8 +1229,8 @@ fun rememberModelInstance(
 
 /**
  * [ModelLoader.loadModelInstance] for the `rememberModelInstance` overloads: a failed load is
- * `null`, as before, but no longer a silent one — it is logged with its cause. Cancellation (a key
- * change, leaving the composition) is rethrown, not reported as a failure.
+ * `null` and logged with its cause. Cancellation (a key change, leaving the composition) is
+ * rethrown, not reported as a failure.
  */
 private suspend fun ModelLoader.loadModelInstanceOrNull(
     fileLocation: String,
@@ -1934,10 +1516,8 @@ fun rememberCameraNode(
  *
  * The [apply] block is **reactive**: it is re-invoked on every recomposition, so light
  * properties driven by Compose state (e.g. `intensity = animatedIntensity`) propagate to the
- * Filament scene without re-keying the [remember]. This mirrors the iOS `RealityView.update:`
- * reactive light contract (#1031) and closes the cross-platform parity gap of #1306. The
- * underlying [LightComponent] setters write straight to Filament's `LightManager`, so the
- * re-apply only touches properties the caller actually mutated.
+ * Filament scene without re-keying the [remember]. The re-apply only touches the properties the
+ * block sets.
  *
  * @param engine The Filament [Engine] that owns the light.
  * @param apply  Configuration block applied after creation and re-applied on every recomposition
@@ -1950,23 +1530,27 @@ fun rememberMainLightNode(
     apply: LightNode.() -> Unit = {}
 ) = rememberNode {
     createMainLightNode(engine)
-}.also { node ->
-    // Re-apply on every recomposition so Compose-state-driven light properties stay reactive.
-    // SideEffect runs on the composition applier (main) thread — required for Filament JNI.
-    //
-    // The re-apply writes straight to Filament's `LightManager`, which reports nothing, so under
-    // [FrameRatePolicy.OnDemand] it has to ask for its own frame — a relit scene that is parked
-    // keeps the old lighting on screen. It asks only when the block itself changed: Compose hands
-    // back a *new* lambda instance exactly when the values it captures change, so a constant block
-    // (`rememberMainLightNode(engine)` with no arguments, the common case) never invalidates and a
-    // block reading an animated intensity invalidates once per value.
-    val lastApply = remember { AtomicReference<(LightNode.() -> Unit)?>(null) }
+}.reapply(apply)
+
+/**
+ * Runs [block] on this light on every recomposition, so properties driven by Compose state stay
+ * reactive.
+ *
+ * It writes straight to Filament's `LightManager`, which reports nothing, so it also asks for the
+ * frame that shows it — only when the block itself changed: Compose hands back a *new* lambda
+ * instance exactly when the values it captures change, so a constant block never wakes a parked
+ * scene. Returns the light, which also keeps this composable from being skipped.
+ */
+@Composable
+private fun LightNode.reapply(block: LightNode.() -> Unit): LightNode {
+    val lastBlock = remember { AtomicReference<(LightNode.() -> Unit)?>(null) }
     SideEffect {
-        node.apply(apply)
-        if (lastApply.getAndSet(apply) !== apply) {
-            node.requestRender()
+        block()
+        if (lastBlock.getAndSet(block) !== block) {
+            requestRender()
         }
     }
+    return this
 }
 
 @Composable
@@ -2018,7 +1602,7 @@ internal fun rememberEnvironmentFillLight(engine: Engine, environment: Environme
  *
  * The [apply] block is **reactive**: it is re-invoked on every recomposition, so light
  * properties driven by Compose state propagate to the Filament scene without re-keying the
- * [remember] — matching [rememberMainLightNode] and the iOS reactive light contract (#1306).
+ * [remember] — matching [rememberMainLightNode].
  *
  * @param engine The Filament [Engine] that owns the light.
  * @param apply  Configuration block applied after creation and re-applied on every recomposition
@@ -2031,24 +1615,7 @@ fun rememberFillLightNode(
     apply: LightNode.() -> Unit = {}
 ) = rememberNode {
     createFillLightNode(engine)
-}.also { node ->
-    // Re-apply on every recomposition so Compose-state-driven light properties stay reactive.
-    // SideEffect runs on the composition applier (main) thread — required for Filament JNI.
-    //
-    // The re-apply writes straight to Filament's `LightManager`, which reports nothing, so under
-    // [FrameRatePolicy.OnDemand] it has to ask for its own frame — a relit scene that is parked
-    // keeps the old lighting on screen. It asks only when the block itself changed: Compose hands
-    // back a *new* lambda instance exactly when the values it captures change, so a constant block
-    // (`rememberMainLightNode(engine)` with no arguments, the common case) never invalidates and a
-    // block reading an animated intensity invalidates once per value.
-    val lastApply = remember { AtomicReference<(LightNode.() -> Unit)?>(null) }
-    SideEffect {
-        node.apply(apply)
-        if (lastApply.getAndSet(apply) !== apply) {
-            node.requestRender()
-        }
-    }
-}
+}.reapply(apply)
 
 /**
  * Creates and remembers an [Environment] from an [EnvironmentLoader].
@@ -2191,10 +1758,7 @@ fun rememberOnGestureListener(
 
     // Default path: the listener instance must stay stable across recompositions (the
     // GestureDetector keeps a single reference), but the callbacks must NOT be frozen at first
-    // composition. The historical `remember(creator)` captured every lambda once, so any caller
-    // whose callback closed over a derived `val` got permanently-stale behaviour with no warning
-    // (#2506 / #2476). Route each callback through `rememberUpdatedState` and let the remembered
-    // object read the always-current snapshot — the idiomatic Compose pattern.
+    // composition (#2506): the remembered object reads each one through `rememberUpdatedState`.
     val currentOnDown by rememberUpdatedState(onDown)
     val currentOnShowPress by rememberUpdatedState(onShowPress)
     val currentOnSingleTapUp by rememberUpdatedState(onSingleTapUp)
@@ -2316,12 +1880,11 @@ fun rememberOnGestureListener(
  * ```
  *
  * Aiming `targetPosition` at where the content was authored does not push the subject away from
- * the camera; it only tilts the view. Both readings coincide whenever the target is the origin,
- * which is why every doc example looks fine and why this cost issue #2873 its diagnosis (the demo
- * was framed from 1.22 m while its own comment claimed 2.7 m). Pass `autoCenterContent = false`
- * to `SceneView` when authored world positions should survive; the framing distance is then
- * `|orbitHomePosition − contentCentre|`. The `orbitRadius` overload sidesteps all of this for the
- * common case: with the default (origin) target its value *is* the subject distance (#2932).
+ * the camera; it only tilts the view. Both readings coincide whenever the target is the origin.
+ * Pass `autoCenterContent = false` to `SceneView` when authored world positions should survive; the
+ * framing distance is then `|orbitHomePosition − contentCentre|`. The `orbitRadius` overload
+ * sidesteps all of this for the common case: with the default (origin) target its value *is* the
+ * subject distance (#2932).
  *
  * ### Changing the inputs
  *
@@ -2396,10 +1959,8 @@ fun rememberCameraManipulator(
         createDefaultCameraManipulator(orbitHomePosition, targetPosition)
     }
 ): CameraGestureDetector.CameraManipulator =
-    // Keyed on what the caller passes (#4838): the keyless `remember(creator)` this replaces built
-    // the manipulator once and ignored every later eye, target and creator. SceneView's own
-    // default, which passes the camera's live position, goes through the keyless
-    // `rememberDefaultCameraManipulator` instead.
+    // Keyed on what the caller passes (#4838). SceneView's own default passes the camera's live
+    // position, so it goes through the keyless `rememberDefaultCameraManipulator` instead.
     remember(orbitHomePosition, targetPosition, key) { creator() }.also { it.applyInertia(inertia) }
 
 /**
