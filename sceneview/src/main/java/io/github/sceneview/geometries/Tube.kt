@@ -523,24 +523,15 @@ class Tube private constructor(
                     }
                 }
             }
-            if (!closed) when (capStyle) {
-                CapStyle.None -> Unit
-                CapStyle.Flat -> {
-                    result += flatCapVertices(
-                        points.first(), frames.first(), values.first(), radialSegments, true
+            if (!closed) for (i in intArrayOf(0, points.lastIndex)) {
+                val start = i == 0
+                when (capStyle) {
+                    CapStyle.None -> Unit
+                    CapStyle.Flat -> result += flatCapVertices(
+                        points[i], frames[i], values[i], radialSegments, start
                     )
-                    result += flatCapVertices(
-                        points.last(), frames.last(), values.last(), radialSegments, false
-                    )
-                }
-                CapStyle.Round -> {
-                    result += roundCapVertices(
-                        points.first(), frames.first(), values.first(), slopes.first(),
-                        radialSegments, true
-                    )
-                    result += roundCapVertices(
-                        points.last(), frames.last(), values.last(), slopes.last(),
-                        radialSegments, false
+                    CapStyle.Round -> result += roundCapVertices(
+                        points[i], frames[i], values[i], slopes[i], radialSegments, start
                     )
                 }
             }
