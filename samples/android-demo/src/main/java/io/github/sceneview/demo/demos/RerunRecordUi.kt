@@ -372,7 +372,7 @@ internal fun ScanSaveFailedCard(
     val scanCopy = ScanCopy(demoStrings())
     OverlayCard(testTag = SCAN_SAVE_FAILED_TAG) {
         Text(
-            text = scanCopy.saveFailedTitle(failure),
+            text = scanCopy.SAVE_FAILED,
             style = SceneViewTokens.Type.title.copy(color = ArOverlay.accentGuidance),
         )
         Text(text = scanCopy.saveFailedDetail(failure, scanBytes), style = OnScrimBody)
@@ -381,7 +381,7 @@ internal fun ScanSaveFailedCard(
             FilledTonalButton(onClick = onDiscard, modifier = Modifier.weight(1f)) { Text(scanCopy.DISCARD) }
             if (failure != ScanSaveFailure.Empty) {
                 Button(onClick = onRetry, modifier = Modifier.weight(1f).testTag(SCAN_SAVE_RETRY_TAG)) {
-                    Text(scanCopy.saveFailedAction(failure))
+                    Text(scanCopy.TRY_AGAIN)
                 }
             }
         }
@@ -404,7 +404,6 @@ internal fun ScanSaveFailedCard(
 internal fun ScanLeaveDialog(
     saveFailed: Boolean,
     empty: Boolean,
-    saveFailure: ScanSaveFailure? = null,
     onKeepScanning: () -> Unit,
     onSave: () -> Unit,
     onDiscard: () -> Unit,
@@ -423,7 +422,7 @@ internal fun ScanLeaveDialog(
             if (empty) {
                 TextButton(onClick = onKeepScanning) { Text(scanCopy.KEEP_SCANNING) }
             } else {
-                TextButton(onClick = onSave) { Text(if (saveFailed) scanCopy.saveFailedAction(saveFailure) else scanCopy.SAVE_SCAN) }
+                TextButton(onClick = onSave) { Text(if (saveFailed) scanCopy.TRY_AGAIN else scanCopy.SAVE_SCAN) }
             }
         },
         dismissButton = {

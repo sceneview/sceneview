@@ -2248,7 +2248,6 @@ private fun RerunLiveScreen(
             if (leaveAsked) {
                 ScanLeaveDialog(
                     saveFailed = phase == ScanPhase.SaveFailed,
-                    saveFailure = saveFailure,
                     // A capture that caught nothing has nothing to save: Keep scanning or Discard.
                     empty = captureEmpty && builtPack == null,
                     onKeepScanning = {
