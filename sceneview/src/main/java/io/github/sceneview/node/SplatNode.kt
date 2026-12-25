@@ -250,22 +250,19 @@ open class SplatNode(
             if (visible == batchVisibleCounts[index]) return@forEachIndexed
             val entity = batchEntities[index]
             val renderableManager = engine.renderableManager
-            if (visible == 0) {
-                // Instanced draws need >= 1 instance — hide the whole batch instead.
-                renderableManager.setLayerMask(renderableManager.getInstance(entity), 0xff, 0x00)
-            } else {
-                if (visible != batchBuiltCounts[index]) {
-                    // Instance count is baked at build time (still no runtime setter in
-                    // Filament 1.72.1 — RenderableManager only exposes getInstanceCount) —
-                    // rebuild the renderable in place on the same entity. The
-                    // rebuild resets the layer mask, so re-assert visibility below.
-                    // Invalidate other nodes' cached slots before replacing this batch (#5805).
-                    engine.destroyRenderable(entity)
-                    buildBatchRenderable(entity, index, visible)
-                    batchBuiltCounts[index] = visible
-                }
-                renderableManager.setLayerMask(renderableManager.getInstance(entity), 0xff, 0xff)
+            // Instanced draws need >= 1 instance: an empty batch keeps its renderable, hidden.
+            if (visible != 0 && visible != batchBuiltCounts[index]) {
+                // The instance count is baked at build time, with no runtime setter: rebuild the
+                // renderable in place on the same entity. destroyRenderable first, so that other
+                // nodes drop the slots they cached (#5805).
+                engine.destroyRenderable(entity)
+                buildBatchRenderable(entity, index, visible)
+                batchBuiltCounts[index] = visible
             }
+            // After the rebuild, which resets the layer mask.
+            renderableManager.setLayerMask(
+                renderableManager.getInstance(entity), 0xff, if (visible == 0) 0x00 else 0xff
+            )
             batchVisibleCounts[index] = visible
         }
     }
