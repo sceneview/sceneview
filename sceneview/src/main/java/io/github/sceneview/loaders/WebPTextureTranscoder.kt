@@ -340,13 +340,8 @@ internal object WebPTextureTranscoder {
     }
 
     /** `RIFF` at 0 and `WEBP` at 8: the RIFF container header every WebP file starts with. */
-    private fun isWebP(bytes: ByteBuffer): Boolean {
-        val start = bytes.position()
-        if (bytes.remaining() < 12) return false
-        fun at(offset: Int, tag: String) =
-            tag.indices.all { bytes.get(start + offset + it) == tag[it].code.toByte() }
-        return at(0, "RIFF") && at(8, "WEBP")
-    }
+    private fun isWebP(bytes: ByteBuffer): Boolean =
+        bytes.hasAscii(bytes.position(), "RIFF") && bytes.hasAscii(bytes.position() + 8, "WEBP")
 
     private fun readDataUri(image: JSONObject): ByteArray? = runCatching {
         image.optString("uri").takeIf { it.startsWith("data:") }
