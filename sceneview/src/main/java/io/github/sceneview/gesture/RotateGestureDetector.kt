@@ -41,11 +41,6 @@ open class RotateGestureDetector(
     private var previousEvent: MotionEvent? = null
     private var currentEvent: MotionEvent? = null
 
-    private var previousFingerDiffX = 0f
-    private var previousFingerDiffY = 0f
-    private var currentFingerDiffX = 0f
-    private var currentFingerDiffY = 0f
-
     private var previousPressure = 0f
     private var currentPressure = 0f
 
@@ -217,12 +212,12 @@ open class RotateGestureDetector(
         currentEvent = MotionEvent.obtain(event)
 
         // Previous
-        previousFingerDiffX = previousEvent.getX(1) - previousEvent.getX(0)
-        previousFingerDiffY = previousEvent.getY(1) - previousEvent.getY(0)
+        val previousFingerDiffX = previousEvent.getX(1) - previousEvent.getX(0)
+        val previousFingerDiffY = previousEvent.getY(1) - previousEvent.getY(0)
 
         // Current
-        currentFingerDiffX = event.getX(1) - event.getX(0)
-        currentFingerDiffY = event.getY(1) - event.getY(0)
+        val currentFingerDiffX = event.getX(1) - event.getX(0)
+        val currentFingerDiffY = event.getY(1) - event.getY(0)
 
         focusX = event.getX(0) + currentFingerDiffX * 0.5f
         focusY = event.getY(0) + currentFingerDiffY * 0.5f
