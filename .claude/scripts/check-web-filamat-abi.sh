@@ -1,44 +1,17 @@
 #!/usr/bin/env bash
+# Checks, offline, that every web .filamat blob was compiled for the Filament runtime that loads
+# it: Filament only accepts a package whose MATERIAL_VERSION equals its own (v4.1.0 crashed on 10
+# demos). `tools/GenerateFilamat.sh --check` cannot see this: with a wrong pin in
+# libs.versions.toml it compiles a wrong blob and calls it in sync (#2783).
 #
-# check-web-filamat-abi.sh — the runtime↔blob ABI invariant for the two WEB
-# Filament tracks, checked offline (issue #2783).
+#   1. RUNTIME.json describes the vendored website runtime: version = `filamentWebsite`,
+#      sha256 of the committed files
+#   2. website-static/materials/*.filamat have the MATERIAL_VERSION of `filamentWebsite`
+#   3. sceneview-web/materials/*.filamat have the MATERIAL_VERSION of `filamentWeb`
+#   4. every "Filament.js v<x>" label of the website names the pinned version
 #
-# Filament parses a .filamat package only when its MATERIAL_VERSION matches the
-# runtime exactly; a mismatch is a load-time failure, never a compile-time one.
-# That is the invariant that made v4.1.0 SIGABRT on 10 demos.
-#
-# `tools/GenerateFilamat.sh --check` proves a blob still matches its *.mat
-# source. It cannot prove the blob matches the *runtime that loads it*: it
-# compiles with the pinned matc, so a wrong pin produces a wrong blob that
-# --check happily calls "in sync". #2783 fell exactly through that gap — the 3
-# website-static blobs rode the Android pin (v72) while the site vendors a v70
-# Filament.js. This script closes it, and needs no network (no matc download),
-# so it is a hard CI leg rather than an advisory one.
-#
-# What it asserts:
-#   1. website-static/js/filament/RUNTIME.json declares the vendored runtime,
-#      and its sha256 entries match the committed bytes  → the runtime cannot be
-#      swapped silently.
-#   2. RUNTIME.json's `version` == `filamentWebsite` in gradle/libs.versions.toml
-#      and its `materialVersion` == that version's minor digit.
-#   3. every website-static/materials/*.filamat has MATERIAL_VERSION ==
-#      minor(filamentWebsite).
-#   4. every sceneview-web/materials/*.filamat has MATERIAL_VERSION ==
-#      minor(filamentWeb) — the npm runtime the Kotlin/JS bundle loads.
-#   5. the "Filament.js v<x>" comments in website-static/*.html name the pinned
-#      version (the labels that said 1.70.2 for a 1.70.1 runtime).
-#
-# A .filamat header is: the chunk id "SREV_TAM" (8 bytes — 'MAT_VERS' stored
-# little-endian) + uint32 LE size (4) + uint32 LE MATERIAL_VERSION. Bytes 12..15
-# are read directly, so no Filament tooling and no network are needed.
-#
-# Usage:
-#   bash .claude/scripts/check-web-filamat-abi.sh
-#
-# Exit code: 0 if every web blob matches its own runtime, 1 on any mismatch,
-# 2 if the leg COULD NOT RUN — the repo layout is missing (not a checkout /
-# files absent) or a required tool (a sha256 hasher) is unavailable. 1 is
-# reserved for "the blobs are wrong"; it must never mean "the gate is broken".
+# Run it by hand after changing either pin (CLAUDE.md, CONTRIBUTING.md): no workflow calls it.
+# Exit: 0 all match, 1 mismatch, 2 could not run (not a checkout, missing file, no sha256 tool).
 
 set -u
 
@@ -81,13 +54,7 @@ blob_material_version() {
     od -A n -t u4 -j 12 -N 4 "$1" 2>/dev/null | tr -d ' \n'
 }
 
-# Resolve the hasher ONCE, up front. Doing it per call and falling through to
-# `sha256sum` unconditionally meant that on a host with neither hasher the
-# command printed `sha256sum: command not found`, `actual` came back EMPTY, and
-# every vendored runtime file was reported as "changed but RUNTIME.json was not
-# updated" — exit 1, i.e. "you broke the Filament runtime pin", for a host that
-# simply cannot hash. A gate that cannot run must say so (exit 2), never invent
-# a drift.
+# A machine without a hasher "could not run" (exit 2): it must not report changed files.
 if command -v shasum >/dev/null 2>&1; then
     HASHER="shasum -a 256"
 elif command -v sha256sum >/dev/null 2>&1; then
@@ -185,9 +152,7 @@ check_group() {
         fi
     done
     if [ "$found" -eq 0 ]; then
-        # NOT a silent pass. This leg promises to check *every* blob; a group that
-        # yields zero files means the blobs were deleted or moved, and reporting
-        # green would be the exact false-OK this script exists to prevent.
+        # An empty group means deleted or moved blobs, not "nothing to check".
         fail "no .filamat blobs under $dir/ — this group is declared in the pin table, so an empty directory is a missing-blob defect, not 'nothing to check'"
     fi
 }
@@ -196,10 +161,7 @@ check_group "website-static/materials" "$WEBSITE_MV" "filamentWebsite" "$FILAMEN
 check_group "sceneview-web/materials"  "$WEB_MV"     "filamentWeb"     "$FILAMENT_WEB"
 
 # ─── 5. The human-readable labels ──────────────────────────────────────
-# Three pages carried "Filament.js v1.70.2" for a 1.70.1 runtime. A label that
-# names the wrong version is how the v4.1.0 pair went wrong in the first place.
-# Scans .js as well as .html: sceneview.js's banner carried the same wrong label
-# and an html-only scan let it through (caught in review of #2783).
+# The .js files too: sceneview.js's banner carries the same label.
 for labelled_file in "$ROOT"/website-static/*.html "$ROOT"/website-static/js/*.js; do
     [ -f "$labelled_file" ] || continue
     while IFS= read -r labelled; do

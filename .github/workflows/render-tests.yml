@@ -40,7 +40,7 @@ on:
       - 'settings.gradle*'
       - 'gradle.properties'
       # The web Playwright suite (`samples/web-demo`) is reachable from no
-      # other PR-time workflow, and `check-test-suites-reachable.sh` (#3201)
+      # other PR-time workflow, and `check_test_suites_reachable.py` (#3201)
       # reads a `pull_request` trigger whose `paths:` exclude the package as
       # "runs its tests but never triggers on it". So web changes trigger
       # this workflow too, and the `web-render` job runs on PRs (ubuntu-only).
