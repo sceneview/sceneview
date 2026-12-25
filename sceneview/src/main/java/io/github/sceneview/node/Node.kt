@@ -881,15 +881,12 @@ open class Node protected constructor(
      * performs on every geometry change (#3194): the value set here survives any later
      * `updateGeometry`. Call `RenderableNode.updateCollisionShape()` to opt back in.
      */
-    var collisionShape: CollisionShape? = null
+    var collisionShape: CollisionShape?
         get() = collider?.getShape()
         set(value) {
             hasCustomCollisionShape = true
-            field = value
             if (value != null) {
-                val collider = collider ?: Collider(
-                    this
-                ).also { collider = it }
+                val collider = collider ?: Collider(this).also { collider = it }
                 collider.setShape(value)
             } else {
                 collider = null
