@@ -11,6 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.tan
 
@@ -32,6 +33,44 @@ class ViewerHomeFramingTest {
         bottomInset = bottomInset,
         restingAspect = restingAspect,
     )
+
+    // Rest bounds of the bundled Phoenix in metres after its -135 degree turn.
+    private val phoenix = Size(0.970633f, 0.673040f, 0.970633f)
+    private val halfTan = tan(Math.toRadians(verticalFovDegreesForFocalLength(VIEWER_FOCAL_LENGTH_MM)) / 2).toFloat()
+
+    @Test
+    fun `the animated wings keep the full horizontal fit after the portrait poster`() {
+        fun shot(scale: Float, poster: Boolean = false) = viewerHomeFraming(
+            phoenix, 411f, 696f, 128f, 104f, null,
+            fill = 0.76f, horizontalFill = 0.84f, restFill = scale, posterPose = poster,
+        )
+        val live = shot(0.84f)
+        assertEquals(shot(1f).distance, live.distance, 0.0001f)
+        val still = shot(0.84f, poster = true)
+        assertEquals(live.distance * 0.84f, still.distance, 0.0001f)
+
+        // Extremal visible wing tips from the skinned clip over one turn, in camera axes.
+        fun projectedX(distance: Float, x: Float, depth: Float) =
+            411f / 2 + x * 696f / (2 * halfTan * (distance - depth))
+        assertTrue(projectedX(still.distance, 0.589f, 0.067f) > 411f)
+        assertTrue(projectedX(live.distance, 0.589f, 0.067f) < 411f)
+        assertTrue(projectedX(live.distance, -0.587f, 0.077f) > 0f)
+    }
+
+    @Test
+    fun `a wide stage keeps the closer shot with room for both ends of a wingbeat`() {
+        fun shot(poster: Boolean) = viewerHomeFraming(
+            phoenix, 860f, 320f, 0f, 160f, restingAspect = 860f / 160f,
+            fill = 0.76f, horizontalFill = 0.84f, restFill = 0.84f, posterPose = poster,
+        )
+        val live = shot(poster = false)
+        assertEquals(shot(poster = true).distance, live.distance, 0.0001f)
+        val pitch = Math.toRadians(ShowroomMath.pitchDegrees(phoenix.x).toDouble())
+        val shift = live.targetOffset.second / kotlin.math.cos(pitch).toFloat()
+        fun fits(up: Float, depth: Float) = abs(up - shift) < halfTan * (live.distance - depth)
+        assertTrue(fits(0.2452f, 0.2536f))
+        assertTrue(fits(-0.4446f, 0.4018f))
+    }
 
     @Test
     fun `rotation uses the portrait watch fit immediately even during an inset animation`() {

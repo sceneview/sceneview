@@ -81,8 +81,8 @@ import kotlinx.coroutines.launch
  * @param scale metres per model unit, for a bundled file not authored in metres. The viewer
  *   frames the model at its glTF size, and its camera stops at 900 m: the Phoenix Bird, ~960
  *   units long, put the eye inside the bird until it was shown at a bird's size.
- * @param restFill how much of its rest-pose box the model fills once it moves. The Phoenix rests
- *   with its wings spread and never flies that wide: framed by the whole box, it opened small.
+ * @param restFill framing scale for the still opening pose. Once the Phoenix moves it keeps
+ *   the closer vertical fit, with the full width reserved for its outstretched wings.
  * @param airborne `true` for a model that never touches the floor: it drops the tight contact
  *   core, which is the shadow of something standing there, and keeps the broad one.
  */

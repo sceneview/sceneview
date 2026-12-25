@@ -53,7 +53,7 @@ internal object DemoMath {
      * - `dHorizontal = (extentX / 2) / (tan(vfov/2) · aspect · horizontalFill)`
      *
      * The larger wins (fit, not cover); the horizontal one is measured to the box's front face,
- * `extentZ / 2` closer than the centre. The distance is measured to the bbox centre and the
+     * `extentZ / 2` closer than the centre. The distance is measured to the bbox centre and the
      * height is the plain Y extent: an AABB is already looser than the silhouette, and folding
      * the depth into the height (`ey·cos p + ez·sin p`) shrank deep models like the Fox to a
      * third of the band; a [DEPTH_ALLOWANCE] share of the depth is added instead.
@@ -86,6 +86,7 @@ internal object DemoMath {
         fill: Float = VIEWER_FILL,
         horizontalFill: Float = VIEWER_HORIZONTAL_FILL,
         pitchDegrees: Float = VIEWER_PITCH_DEGREES,
+        verticalFitScale: Float = 1f,
     ): ViewerFraming {
         fun safe(v: Float) = if (v.isFinite() && v > 0f) v else 0f
         val ex = safe(extentX); val ey = safe(extentY); val ez = safe(extentZ)
@@ -114,14 +115,24 @@ internal object DemoMath {
         // model (a streamed treasure chest) projected past `horizontalFill` and the model ran
         // into both screen edges. At the front face, `horizontalFill` is the widest the box can
         // ever draw, so the margin it leaves is a real one.
-        val fit = max(dVertical + ez * DEPTH_ALLOWANCE, dHorizontal + ez / 2f)
+        // A closer shot of a flying subject may use less height. Its wings still need
+        // the full turned width and depth at the front of the box throughout the clip.
+        val scale = verticalFitScale.takeIf { it > 0f && it <= 1f } ?: 1f
+        val fit = max((dVertical + ez * DEPTH_ALLOWANCE) * scale, dHorizontal + ez / 2f)
         val distance = if (fit.isFinite() && fit > 0f) fit.coerceIn(MIN_VIEWER_DISTANCE, MAX_VIEWER_DISTANCE)
         else DEGENERATE_VIEWER_DISTANCE
 
         // Visible-band centre relative to the viewport centre, in half-viewport units; screen Y
         // grows downwards, so a band centred above the middle yields a negative value.
         val bandOffset = ((top - bottom) / 2f) / (height / 2f)
-        val shift = bandOffset * distance * halfTan
+        val bandShift = bandOffset * distance * halfTan
+        val shift = if (scale < 1f) {
+            // In a wide, shallow viewport a downstroke can reach the floor at the front
+            // of the box. Aim lower only when needed to keep that edge inside the shot.
+            val drop = (ey * cosP + ez * sinP) / 2f
+            val depth = (ez * cosP - ey * sinP) / 2f
+            min(bandShift, (distance - depth) * halfTan * 0.96f - drop)
+        } else bandShift
         // Camera up vector for an eye pitched `p` above the target, looking down at it.
         val targetOffset = Triple(0f, shift * cosP, -shift * sinP)
         val eyeOffset = Triple(0f, targetOffset.second + distance * sinP, targetOffset.third + distance * cosP)

@@ -1616,15 +1616,25 @@ private fun SingleModelSection(
             }
             val restingAspect = sceneFrame?.restingAspect
             val homeFramingTop = if (homeState != null && homeLockupFits()) topInset + HOME_LOCKUP_TOP_RESERVE else topInset
-            val framing = remember(bounds, maxWidth, maxHeight, homeFramingTop, bottomInset, restingAspect, homeState != null) {
-                val extents = bounds?.extents?.times(restFill) ?: return@remember null
+            // The bundled posters show the first, folded pose. Hold their exact shot while
+            // it is still, then let the existing framing settle make room for the wingbeat.
+            // A restored turn or clip position already needs the full span.
+            val posterPose = restFill < 1f && homeState != null &&
+                (!homeStagePresented.value || (!spinning && !clipPlaying)) &&
+                homeState.yaw == 0f && animationProgress == 0f
+            val framing = remember(
+                bounds, maxWidth, maxHeight, homeFramingTop, bottomInset, restingAspect,
+                homeState != null, restFill, posterPose,
+            ) {
                 viewerHomeFraming(
-                    extents = extents,
+                    extents = bounds?.extents ?: return@remember null,
                     viewportWidth = maxWidth.value,
                     viewportHeight = maxHeight.value,
                     topInset = homeFramingTop.value,
                     bottomInset = bottomInset.value,
                     restingAspect = restingAspect,
+                    restFill = restFill,
+                    posterPose = posterPose,
                     fill = if (homeState != null) HOME_VIEWER_FILL else DemoMath.VIEWER_FILL,
                     horizontalFill = if (homeState != null) HOME_VIEWER_HORIZONTAL_FILL else DemoMath.VIEWER_HORIZONTAL_FILL,
                 )
@@ -3090,30 +3100,22 @@ internal fun viewerHomeFraming(
     restingAspect: Float?,
     fill: Float = DemoMath.VIEWER_FILL,
     horizontalFill: Float = DemoMath.VIEWER_HORIZONTAL_FILL,
+    restFill: Float = 1f,
+    posterPose: Boolean = false,
 ): DemoMath.ViewerFraming {
-    // Low for a car, higher for a watch: the pitch follows the subject's longest side.
-    val pitch = ShowroomMath.pitchDegrees(maxOf(extents.x, extents.y, extents.z))
-    return if (restingAspect != null) {
-        DemoMath.viewerFraming(
-            extentX = extents.x, extentY = extents.y, extentZ = extents.z,
-            viewportWidth = restingAspect, viewportHeight = 1f,
-            topInset = 0f, bottomInset = 0f,
-            verticalFovDegrees = verticalFovDegreesForFocalLength(VIEWER_FOCAL_LENGTH_MM),
-            fill = fill,
-            horizontalFill = horizontalFill,
-            pitchDegrees = pitch,
-        )
-    } else {
-        DemoMath.viewerFraming(
-            extentX = extents.x, extentY = extents.y, extentZ = extents.z,
-            viewportWidth = viewportWidth, viewportHeight = viewportHeight,
-            topInset = topInset, bottomInset = bottomInset,
-            verticalFovDegrees = verticalFovDegreesForFocalLength(VIEWER_FOCAL_LENGTH_MM),
-            fill = fill,
-            horizontalFill = horizontalFill,
-            pitchDegrees = pitch,
-        )
-    }
+    val box = if (posterPose) extents * restFill else extents
+    return DemoMath.viewerFraming(
+        extentX = box.x, extentY = box.y, extentZ = box.z,
+        viewportWidth = restingAspect ?: viewportWidth,
+        viewportHeight = if (restingAspect == null) viewportHeight else 1f,
+        topInset = if (restingAspect == null) topInset else 0f,
+        bottomInset = if (restingAspect == null) bottomInset else 0f,
+        verticalFovDegrees = verticalFovDegreesForFocalLength(VIEWER_FOCAL_LENGTH_MM),
+        fill = fill,
+        horizontalFill = horizontalFill,
+        pitchDegrees = ShowroomMath.pitchDegrees(maxOf(box.x, box.y, box.z)),
+        verticalFitScale = if (posterPose) 1f else restFill,
+    )
 }
 
 private const val LIVE_FPS_CHECK_MILLIS = 250L
