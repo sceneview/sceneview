@@ -1,0 +1,12 @@
+<!-- category: Fixed -->
+- **An animation started on a scene at rest now plays ([#6061](https://github.com/sceneview/sceneview/pull/6061)).** `node.playAnimation(…)`, a write to `playingAnimations` or a new `animationName` did nothing on screen once the scene had been still for half a second, for example after a pause. Same for `node.onFrame = { … }`, `node.transform(…, smooth = true)` and a `PhysicsNode`. The scene now wakes up, draws while it moves and goes back to rest.
+- **A colour changed on a scene at rest now shows ([#6061](https://github.com/sceneview/sceneview/pull/6061)).** This covers the setters of `io.github.sceneview.material`: `setColor`, `setBaseColorFactor`, `setRoughnessFactor`… Writing the value that is already there draws nothing. Filament's own `setParameter`, and a pose written through `node.animator`, still need `node.requestRender()`: SceneView cannot see them.
+- **AR: the model stays when its anchor changes ([#6061](https://github.com/sceneview/sceneview/pull/6061)).** With `anchor?.let { AnchorNode(it) { ModelNode(…) } }`, the second tap made the model disappear for good. It now moves to the new anchor and keeps its size, rotation and animation. The same holds for `CloudAnchorNode`, and for `AnchorNode(anchor, onAnchorChanged = { anchor = it })` after a drag, with or without `key(anchor)`.
+- **A node keeps its children when its model changes ([#6061](https://github.com/sceneview/sceneview/pull/6061)).** A label or a light declared inside `ModelNode(…) { … }` disappeared when another model took the place of the first. This holds for every node composable with a content block.
+
+<!-- category: Changed -->
+- **What an existing app can notice from these fixes ([#6061](https://github.com/sceneview/sceneview/pull/6061)).** No signature changes and `requestRender()` calls stay valid.
+  - Content that used to vanish when its parent node was replaced is now on screen. If you relied on that, remove the content yourself, or wrap the parent in `key(value) { … }` to rebuild it.
+  - `AnchorNode(anchor, onAnchorChanged = { anchor = it })` keeps the same node after a drag, so its `apply` block does not run a second time.
+  - When two `AnchorNode` composables hold the same `Anchor`, it is detached when the last one leaves. The first one used to detach it for both.
+  - A scene that slept through a running animation, `onFrame` or `PhysicsNode` now draws it, and uses the battery that takes.
