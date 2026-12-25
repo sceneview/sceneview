@@ -181,14 +181,7 @@ internal fun resolveAutoFraming(
 
     fun visit(node: Node, skippedRenderables: Set<Node> = emptySet()) {
         if (!node.isVisible) return
-        // A qualifying model's own renderables are not classified again, but whatever an app
-        // parents under them (geometry, another model) still is: it renders too.
-        if (node in skippedRenderables) {
-            node.childNodes.forEach { visit(it, skippedRenderables) }
-            return
-        }
-        val model = node as? ModelNode
-        val qualifyingModel = model?.takeIf {
+        val qualifyingModel = (node as? ModelNode)?.takeIf {
             runCatching {
                 it.skinCount > 0 && it.animationCount > 0 &&
                     it.model.isFullySkinnedForAnimationEnvelope &&
@@ -197,10 +190,11 @@ internal fun resolveAutoFraming(
                     })
             }.getOrDefault(false)
         }
-        val qualifies = qualifyingModel != null
-        if (qualifyingModel != null) qualifying += qualifyingModel
-
-        if (!qualifies && node is RenderableNode && node !is ShadowGroundNode) {
+        // A qualifying model's own renderables are not classified again, but whatever an app
+        // parents under them (geometry, another model) still is: it renders too.
+        if (qualifyingModel != null) {
+            qualifying += qualifyingModel
+        } else if (node is RenderableNode && node !is ShadowGroundNode && node !in skippedRenderables) {
             val hasBounds = runCatching { !node.axisAlignedBoundingBox.toAabb().isEmpty }
                 .getOrDefault(false)
             if (hasBounds) hasStaticContent = true
