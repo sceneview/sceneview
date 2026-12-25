@@ -108,18 +108,14 @@ class RerunScanModel(
     fun finishedAgain(built: RerunScanModel?): RerunScanModel {
         if (built != null && built.finished) return built
         val heap = built?.outOfMemoryInHeap
-        return RerunScanModel(
-            kind = kind,
-            glb = glb,
-            bounds = bounds,
-            triangles = triangles,
-            vertices = vertices,
-            budgetReached = budgetReached,
+        return copy(
             finished = false,
             outOfMemoryInHeap = heap ?: outOfMemoryInHeap,
             outOfMemoryAttempts = outOfMemoryAttempts + 1,
             // Out of memory, it is this app's raw surface kept for it.
             earlierFormat = earlierFormat && heap == null,
+            pipeline = PIPELINE,
+            gapsFilled = false,
         )
     }
 
@@ -128,35 +124,25 @@ class RerunScanModel(
      * ([stalePipeline]) and the rebuild did not finish, so that it is not tried again at every
      * open — the attempts counted for a raw surface ([retriesFinish]) are not a finished model's.
      */
-    fun asCurrentPipeline(): RerunScanModel = RerunScanModel(
-        kind = kind,
-        glb = glb,
-        bounds = bounds,
-        triangles = triangles,
-        vertices = vertices,
-        budgetReached = budgetReached,
-        finished = finished,
-        outOfMemoryInHeap = outOfMemoryInHeap,
-        outOfMemoryAttempts = outOfMemoryAttempts,
-        earlierFormat = earlierFormat,
-        pipeline = PIPELINE,
-        gapsFilled = gapsFilled,
-    )
+    fun asCurrentPipeline(): RerunScanModel = copy(pipeline = PIPELINE)
 
     /** This finished model, [gapsFilled]. */
     fun withGapsFilled(): RerunScanModel {
         require(finished) { "only a finished model is completed" }
-        return RerunScanModel(
-            kind = kind,
-            glb = glb,
-            bounds = bounds,
-            triangles = triangles,
-            vertices = vertices,
-            budgetReached = budgetReached,
-            pipeline = pipeline,
-            gapsFilled = true,
-        )
+        return copy(gapsFilled = true)
     }
+
+    private fun copy(
+        finished: Boolean = this.finished,
+        outOfMemoryInHeap: Long? = this.outOfMemoryInHeap,
+        outOfMemoryAttempts: Int = this.outOfMemoryAttempts,
+        earlierFormat: Boolean = this.earlierFormat,
+        pipeline: Int = this.pipeline,
+        gapsFilled: Boolean = this.gapsFilled,
+    ) = RerunScanModel(
+        kind, glb, bounds, triangles, vertices, budgetReached,
+        finished, outOfMemoryInHeap, outOfMemoryAttempts, earlierFormat, pipeline, gapsFilled,
+    )
 
     /**
      * [glb] in a native buffer, for the renderer to read; `null` when the heap has no room left
@@ -251,7 +237,6 @@ class RerunScanModel(
          * smaller [heap] than this one: the scan then builds its model again. An earlier app's
          * raw surface (format 1) reads as it is, to be finished again ([earlierFormat]).
          */
-        @Suppress("ReturnCount") // one early return per required key
         fun parse(info: String, glb: ByteArray, heap: Long = Runtime.getRuntime().maxMemory()): RerunScanModel? {
             if (glb.size < GLB_HEADER || !glb.startsWithGlbMagic()) return null
             val root = runCatching { lenient.parseToJsonElement(info) as? JsonObject }.getOrNull() ?: return null
@@ -314,11 +299,10 @@ object RerunPointsMesh {
      * Two triangles a point, every `count / maxPoints`-th point when [cloud] holds more than
      * [maxPoints]; a kept square grows so the points left out leave no holes.
      */
-    @Suppress("LongMethod")
-    fun of(cloud: DenseCloud, voxelM: Float = DenseFusion.VOXEL_M, maxPoints: Int = MAX_POINTS): RerunMesh {
+    fun of(cloud: DenseCloud, maxPoints: Int = MAX_POINTS): RerunMesh {
         val stride = maxOf(1, (cloud.count + maxPoints - 1) / maxPoints)
         val n = (cloud.count + stride - 1) / stride
-        val half = voxelM * DenseSurfels.HALF_SIDE_VOXELS * sqrt(stride.toFloat())
+        val half = DenseFusion.VOXEL_M * DenseSurfels.HALF_SIDE_VOXELS * sqrt(stride.toFloat())
         val positions = FloatArray(n * QUAD * 3)
         val normals = FloatArray(n * QUAD * 3)
         val colors = IntArray(n * QUAD)
@@ -415,14 +399,10 @@ object RerunResultView {
 
     /** The pose that opens [bounds] on a view of [aspect] whose chrome covers [insets]: in its [area]. */
     fun home(bounds: FloatArray, verticalFovDegrees: Double, aspect: Float, insets: FramingInsets): OrbitPose =
-        ArDebugFraming.fit(
-            bounds = bounds,
-            azimuthDegrees = AZIMUTH,
-            elevationDegrees = ELEVATION,
-            verticalFovDegrees = verticalFovDegrees,
-            aspect = aspect,
-            insets = area(insets),
-        )
+        fitted(bounds, verticalFovDegrees, aspect, area(insets))
+
+    private fun fitted(bounds: FloatArray, verticalFovDegrees: Double, aspect: Float, insets: FramingInsets): OrbitPose =
+        ArDebugFraming.fit(bounds, AZIMUTH, ELEVATION, verticalFovDegrees, aspect, insets)
 
     /**
      * The box the result frames [mesh] by: per axis, from its vertices' [FRAMING_TAIL] quantile to
@@ -457,14 +437,7 @@ object RerunResultView {
     fun thumbnail(model: RerunScanModel, size: Int, verticalFovDegrees: Double): IntArray? {
         val mesh = RerunGlbMesh.read(model.glb) ?: return null
         val margin = FramingInsets(THUMBNAIL_MARGIN, THUMBNAIL_MARGIN, THUMBNAIL_MARGIN, THUMBNAIL_MARGIN)
-        val pose = ArDebugFraming.fit(
-            bounds = model.bounds,
-            azimuthDegrees = AZIMUTH,
-            elevationDegrees = ELEVATION,
-            verticalFovDegrees = verticalFovDegrees,
-            aspect = 1f,
-            insets = margin,
-        )
+        val pose = fitted(model.bounds, verticalFovDegrees, aspect = 1f, margin)
         return RerunModelThumbnail.render(mesh, pose, verticalFovDegrees, size, size)
     }
 
