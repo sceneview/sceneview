@@ -65,6 +65,7 @@ import {
 } from "../guides.js";
 import { formatMigrationResult, migrateCode } from "../migrate-code.js";
 import { MIGRATION_GUIDE } from "../migration.js";
+import { showModelFile } from "../model-file.js";
 import {
   androidSections,
   currentName,
@@ -975,6 +976,11 @@ export async function dispatchTool(
         _meta: { ui: { resourceUri: WIDGET_3D_VIEWER_URI } },
       };
     }
+
+    // ── view_3d_file, open_3d_file (a file of the user, read in the widget) ──
+    case "view_3d_file":
+    case "open_3d_file":
+      return showModelFile(toolName, args);
 
     default:
       return {
