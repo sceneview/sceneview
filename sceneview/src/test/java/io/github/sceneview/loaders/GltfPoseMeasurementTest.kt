@@ -199,7 +199,7 @@ class GltfPoseMeasurementTest {
             val scene = Scene(floatArrayOf(0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 10f, 0f, 0f, 11f, 0f, 0f, 10f, 1f, 0f))
             scene.accessor(0).put("min", JSONArray("[0,0,0]")).put("max", JSONArray("[11,1,0]"))
             for (first in listOf(0, 3)) {
-                val indices = ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN).position(4)
+                val indices = ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN).apply { position(4) }
                 for (i in first..first + 2) {
                     when (type) {
                         5121 -> indices.put(i.toByte())
@@ -311,7 +311,7 @@ class GltfPoseMeasurementTest {
             for (value in listOf(-max - 1, 0, 0, 0, max, 0, 0, 0, 0, max, 0, 0)) {
                 if (type == 5120) data.put(value.toByte()) else data.putShort(value.toShort())
             }
-            buffers["0.bin"] = data.flip()
+            buffers["0.bin"] = data.apply { flip() }
             json.getJSONArray("buffers").getJSONObject(0).put("byteLength", data.limit())
             json.getJSONArray("bufferViews").getJSONObject(0).put("byteLength", data.limit()).put("byteStride", stride)
             accessor(0).apply {
