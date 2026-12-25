@@ -260,12 +260,11 @@ class PlaneRenderer(
                 // Updated-trackables belongs to ONE frame. Throttling that stream loses plane
                 // discoveries and resumptions between polls, especially short wall updates.
                 session.getAllTrackables(Plane::class.java).forEach { ensureVisualizer(it) }
-                // A plane ARCore paused or merged into another keeps an outdated height: it must
-                // not set the height of the ones still drawn.
-                val drawn = visualizers.keys.filter { isPlaneRenderable(it.trackingState, it.subsumedBy != null) }
-                val surfaces = surfaceMerger.merge(drawn.associateWith(PlaneSurface::of))
+                // The clean-up above dropped the planes ARCore paused or merged into another: their
+                // outdated height must not set the height of the ones still drawn.
+                val surfaces = surfaceMerger.merge(visualizers.keys.associateWith(PlaneSurface::of))
                 visualizers.forEach { plane, visualizer ->
-                    surfaces[plane]?.let(visualizer::updatePlane) ?: visualizer.updatePlane()
+                    visualizer.updatePlane(surfaces.getValue(plane))
                 }
                 refreshFocusAndVisibility(frame)
             } catch (e: Exception) {
@@ -321,15 +320,11 @@ class PlaneRenderer(
 
     /** Creates the [PlaneVisualizer] of a [plane] that has none and is worth drawing. */
     private fun ensureVisualizer(plane: Plane) {
-        val exists = visualizers[plane] != null
-        val action = planeVisualizerAction(
-            trackingState = plane.trackingState,
-            isSubsumed = plane.subsumedBy != null,
-            hasVisualizer = exists,
-            // Only read the extents of a plane that has no visualizer yet.
-            isLargeEnough = exists || isPlaneLargeEnough(plane.type, plane.extentX, plane.extentZ),
-        )
-        if (action == PlaneVisualizerAction.CREATE) createVisualizer(plane)
+        if (visualizers[plane] != null) return
+        if (!isPlaneRenderable(plane.trackingState, plane.subsumedBy != null)) return
+        // The size only gates the creation: a plane that already has a visualizer keeps it when
+        // ARCore refines it back under the threshold, so a surface never flickers in and out.
+        if (isPlaneLargeEnough(plane.type, plane.extentX, plane.extentZ)) createVisualizer(plane)
     }
 
     private fun createVisualizer(plane: Plane) {
@@ -430,31 +425,6 @@ class PlaneRenderer(
         private val DEFAULT_MARK_TINT = Float3(1.0f, 1.0f, 1.0f)
         private const val DEFAULT_MARK_ALPHA = 0.85f
     }
-}
-
-/** What [PlaneRenderer] does with one plane ARCore reports as updated this frame. */
-internal enum class PlaneVisualizerAction { SKIP, CREATE, UPDATE }
-
-/**
- * Decides whether an updated plane gets a new visualizer, a refresh, or nothing.
- *
- * Only actively tracked, non-subsumed planes can create or update a visualizer. Every
- * frame, even while rendering is disabled, cleanup releases invalid planes immediately.
- * A resumed plane gets a fresh visualizer on the next geometry poll.
- *
- * [isLargeEnough] only gates the *creation*: a plane that already has a visualizer keeps it
- * when ARCore refines it back under the threshold, so a surface never flickers in and out.
- */
-internal fun planeVisualizerAction(
-    trackingState: TrackingState,
-    isSubsumed: Boolean,
-    hasVisualizer: Boolean,
-    isLargeEnough: Boolean = true,
-): PlaneVisualizerAction = when {
-    !isPlaneRenderable(trackingState, isSubsumed) -> PlaneVisualizerAction.SKIP
-    hasVisualizer -> PlaneVisualizerAction.UPDATE
-    isLargeEnough -> PlaneVisualizerAction.CREATE
-    else -> PlaneVisualizerAction.SKIP
 }
 
 /** Shared by the renderer and standalone plane visualizers: stale geometry is never drawn. */
