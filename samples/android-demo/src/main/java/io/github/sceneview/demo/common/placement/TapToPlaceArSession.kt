@@ -7,6 +7,7 @@ import io.github.sceneview.demo.telemetry.ArFunnelLog
 import io.github.sceneview.demo.telemetry.LocalSampleId
 import io.github.sceneview.demo.telemetry.arCoreVersionName
 import android.os.SystemClock
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -572,19 +574,49 @@ private fun coachingIcon(message: PlacementCoachingMessage?): ImageVector? = whe
     PlacementCoachingMessage.FINDING_PLACEMENT, null -> null
 }
 
+/** One button of a [PlacementActionCard]. */
+private class CardAction(val label: String, val onClick: () -> Unit)
+
+/** What a [PlacementActionCard] says and offers. */
+private class CardContent(
+    val title: String,
+    val detail: String? = null,
+    val primary: CardAction? = null,
+    val secondary: CardAction? = null,
+)
+
+/** `null` when the host gives no callback: the card then has no such button. */
+@Composable
+private fun cardAction(@StringRes label: Int, onClick: (() -> Unit)?): CardAction? =
+    onClick?.let { CardAction(stringResource(label), it) }
+
+@Composable
+private fun CardButton(action: CardAction, testTag: String, filled: Boolean) {
+    val modifier = Modifier.heightIn(min = SceneViewTokens.Layout.touchTarget).testTag(testTag)
+    val shape = RoundedCornerShape(SceneViewTokens.Radius.md)
+    val label: @Composable RowScope.() -> Unit = {
+        Text(action.label, style = MaterialTheme.typography.labelLarge)
+    }
+    if (filled) {
+        // The card is black in both themes: so is `primary` in the light one.
+        val colors = ButtonDefaults.buttonColors(
+            containerColor = SceneViewTokens.ArOverlay.onScrim,
+            contentColor = Atelier.Ink,
+        )
+        Button(action.onClick, modifier, shape = shape, colors = colors, content = label)
+    } else {
+        val colors = ButtonDefaults.textButtonColors(contentColor = SceneViewTokens.ArOverlay.onScrim)
+        TextButton(action.onClick, modifier, shape = shape, colors = colors, content = label)
+    }
+}
+
 /**
- * The §2.2 decision card: a title, an optional detail line, a filled primary action and an
- * optional secondary one, on the AR scrim like every other line the screen shows. Built
- * from the same `DESIGN.md` tokens as the coaching pill (`ar-scrim`, `radius-lg`,
- * `over-media-edge`, `dock-item` touch targets), with the primary action filled in the
- * theme's `primary` role.
+ * The decision card: a title, an optional detail line, a filled primary action and an optional
+ * secondary one, on the AR scrim.
  *
- * The card keeps its own side margin ([edgeMargin], `space-md`), like every AR Overlay Card
- * (`CardShell`): most callers put it in the scaffold's `bottomOverlay` band, which spans the
- * whole scene, and a card without a margin of its own went edge to edge there — Wall mode,
- * the room dollhouse, the pool, the Cloud Anchors and comparison screens (#4531). The Place
- * coach stack already pads its children by the same `space-md` and passes `0.dp`, so the
- * card sits at one distance from the screen edge wherever it is shown.
+ * It keeps its own side margin ([edgeMargin]), because the scaffold's `bottomOverlay` band, where most
+ * callers put it, spans the whole scene (#4531). A host that already pads its children, as the
+ * placement coach stack does, passes `0.dp`.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -605,7 +637,6 @@ internal fun PlacementActionCard(
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val scrim = if (dark) SceneViewTokens.ArOverlay.scrimDark else SceneViewTokens.ArOverlay.scrimLight
     val shape = RoundedCornerShape(SceneViewTokens.Radius.lg)
-    val buttonShape = RoundedCornerShape(SceneViewTokens.Radius.md)
 
     AnimatedVisibility(
         visible = card != null,
@@ -623,65 +654,40 @@ internal fun PlacementActionCard(
             targetOffsetY = { it / 3 },
         ),
     ) {
-        val title: String
-        val detail: String?
-        val primary: String?
-        val onPrimary: (() -> Unit)?
-        val secondary: String?
-        val onSecondary: (() -> Unit)?
-        when (lastCard) {
-            PlacementCard.NO_SURFACE -> {
-                title = stringResource(R.string.ar_place_no_surface_title)
-                detail = if (surface == PlacementSurface.WALL) {
-                    stringResource(R.string.ar_place_no_surface_detail_wall)
-                } else {
-                    stringResource(R.string.ar_place_no_surface_detail)
-                }
-                primary = stringResource(R.string.ar_place_view_in_3d)
-                onPrimary = onViewIn3D
-                secondary = stringResource(R.string.ar_place_keep_scanning)
-                onSecondary = onKeepScanning
-            }
+        val content = when (lastCard) {
+            PlacementCard.NO_SURFACE -> CardContent(
+                title = stringResource(R.string.ar_place_no_surface_title),
+                detail = stringResource(
+                    if (surface == PlacementSurface.WALL) R.string.ar_place_no_surface_detail_wall
+                    else R.string.ar_place_no_surface_detail,
+                ),
+                primary = cardAction(R.string.ar_place_view_in_3d, onViewIn3D),
+                secondary = cardAction(R.string.ar_place_keep_scanning, onKeepScanning),
+            )
 
-            PlacementCard.STILL_LOOKING_FOR_FLOOR -> {
-                title = stringResource(R.string.ar_place_handoff_no_floor_title)
-                detail = stringResource(R.string.ar_place_handoff_no_floor_detail)
-                primary = stringResource(R.string.ar_place_handoff_keep_scanning)
-                onPrimary = onKeepScanning
-                secondary = stringResource(R.string.ar_place_handoff_view_in_3d)
-                onSecondary = onViewIn3D
-            }
+            PlacementCard.STILL_LOOKING_FOR_FLOOR -> CardContent(
+                title = stringResource(R.string.ar_place_handoff_no_floor_title),
+                detail = stringResource(R.string.ar_place_handoff_no_floor_detail),
+                primary = cardAction(R.string.ar_place_handoff_keep_scanning, onKeepScanning),
+                secondary = cardAction(R.string.ar_place_handoff_view_in_3d, onViewIn3D),
+            )
 
-            PlacementCard.RECOVERY_FAILED -> {
-                title = stringResource(R.string.ar_place_recovery_failed_title)
-                detail = null
-                primary = stringResource(R.string.ar_place_scan_again)
-                onPrimary = onScanAgain
-                secondary = null
-                onSecondary = null
-            }
+            PlacementCard.RECOVERY_FAILED -> CardContent(
+                title = stringResource(R.string.ar_place_recovery_failed_title),
+                primary = cardAction(R.string.ar_place_scan_again, onScanAgain),
+            )
 
-            PlacementCard.CAMERA_ERROR -> {
-                title = stringResource(R.string.ar_place_camera_error_title)
-                detail = null
-                primary = stringResource(R.string.ar_place_try_again)
-                onPrimary = onRestartSession
-                secondary = null
-                onSecondary = null
-            }
+            PlacementCard.CAMERA_ERROR -> CardContent(
+                title = stringResource(R.string.ar_place_camera_error_title),
+                primary = cardAction(R.string.ar_place_try_again, onRestartSession),
+            )
 
             // No action: restarting the session, or the app, does not bring a gyroscope back.
-            PlacementCard.MOTION_SENSOR_SILENT -> {
-                title = stringResource(R.string.ar_place_motion_sensor_title)
-                detail = stringResource(R.string.ar_place_motion_sensor_detail)
-                primary = null
-                onPrimary = null
-                secondary = null
-                onSecondary = null
-            }
+            PlacementCard.MOTION_SENSOR_SILENT -> CardContent(
+                title = stringResource(R.string.ar_place_motion_sensor_title),
+                detail = stringResource(R.string.ar_place_motion_sensor_detail),
+            )
         }
-        val hasSecondary = secondary != null && onSecondary != null
-        val hasPrimary = primary != null && onPrimary != null
 
         Column(
             modifier = Modifier
@@ -707,13 +713,13 @@ internal fun PlacementActionCard(
                 verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
             ) {
                 Text(
-                    text = title,
+                    text = content.title,
                     style = MaterialTheme.typography.titleMedium,
                     color = SceneViewTokens.ArOverlay.onScrim,
                 )
-                if (detail != null) {
+                if (content.detail != null) {
                     Text(
-                        text = detail,
+                        text = content.detail,
                         style = MaterialTheme.typography.bodyMedium,
                         color = SceneViewTokens.ArOverlay.onScrimMuted,
                     )
@@ -721,7 +727,7 @@ internal fun PlacementActionCard(
             }
             // A FlowRow: at a large font size, or in the corner of a sideways phone, the two
             // buttons no longer fit one line, and a Row would squeeze the second one's label.
-            if (hasPrimary || hasSecondary) {
+            if (content.primary != null || content.secondary != null) {
                 FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -729,51 +735,12 @@ internal fun PlacementActionCard(
                     horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm, Alignment.End),
                     verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
                 ) {
-                    if (secondary != null && onSecondary != null && !hasPrimary) {
-                        // With no 3D fallback, give the only available action a filled button.
-                        Button(
-                            onClick = onSecondary,
-                            shape = buttonShape,
-                            colors = ButtonDefaults.buttonColors(
-                                // The card is black in both themes: so is `primary` in the light one.
-                                containerColor = SceneViewTokens.ArOverlay.onScrim,
-                                contentColor = Atelier.Ink,
-                            ),
-                            modifier = Modifier
-                                .heightIn(min = SceneViewTokens.Layout.touchTarget)
-                                .testTag(PlacementTestTags.PLACEMENT_CARD_SECONDARY),
-                        ) {
-                            Text(secondary, style = MaterialTheme.typography.labelLarge)
-                        }
-                    } else if (secondary != null && onSecondary != null) {
-                        TextButton(
-                            onClick = onSecondary,
-                            shape = buttonShape,
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = SceneViewTokens.ArOverlay.onScrim,
-                            ),
-                            modifier = Modifier
-                                .heightIn(min = SceneViewTokens.Layout.touchTarget)
-                                .testTag(PlacementTestTags.PLACEMENT_CARD_SECONDARY),
-                        ) {
-                            Text(secondary, style = MaterialTheme.typography.labelLarge)
-                        }
+                    content.secondary?.let {
+                        // With no 3D fallback, the only available action gets the filled button.
+                        CardButton(it, PlacementTestTags.PLACEMENT_CARD_SECONDARY, filled = content.primary == null)
                     }
-                    if (primary != null && onPrimary != null) {
-                        Button(
-                            onClick = onPrimary,
-                            shape = buttonShape,
-                            colors = ButtonDefaults.buttonColors(
-                                // The card is black in both themes: so is `primary` in the light one.
-                                containerColor = SceneViewTokens.ArOverlay.onScrim,
-                                contentColor = Atelier.Ink,
-                            ),
-                            modifier = Modifier
-                                .heightIn(min = SceneViewTokens.Layout.touchTarget)
-                                .testTag(PlacementTestTags.PLACEMENT_CARD_PRIMARY),
-                        ) {
-                            Text(primary, style = MaterialTheme.typography.labelLarge)
-                        }
+                    content.primary?.let {
+                        CardButton(it, PlacementTestTags.PLACEMENT_CARD_PRIMARY, filled = true)
                     }
                 }
             }
