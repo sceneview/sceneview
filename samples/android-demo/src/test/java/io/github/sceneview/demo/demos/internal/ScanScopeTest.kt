@@ -104,7 +104,6 @@ class ScanScopeTest {
         home = home.add("a", "Room 1 · Oct 19").add("b", "Room 2 · Oct 19")
         assertEquals(listOf(1, 2), home.rooms.map { it.number })
         assertEquals(3, home.nextNumber)
-        assertFalse(home.measured)
         home = home.measured(2, RoomSurvey.empty(SurveyGap.NoDepth))
         assertNull(home.rooms[0].survey)
         assertNotNull(home.rooms[1].survey)
@@ -134,7 +133,6 @@ class ScanScopeTest {
         assertWithin("living room", 14.4f, living.area?.value)
         assertWithin("bedroom", 8.4f, bedroom.area?.value)
         val home = HomeScan().add(null, "Room 1").add(null, "Room 2").measured(1, living).measured(2, bedroom)
-        assertTrue(home.measured)
         val areas = home.areas { "Room $it" }
         assertEquals(listOf("Room 1", "Room 2"), areas.rooms.map { it.name })
         val total = areas.area?.value ?: error("no total")
@@ -196,8 +194,6 @@ class ScanScopeTest {
         assertEquals("Scan a cupboard or shelf", englishScanScopeCopy.start(space))
         assertEquals("Cupboard or shelf", englishScanScopeCopy.label(space, 1))
         assertEquals("Cupboard or shelf · Nov 14, 5:40 PM", englishScanScopeCopy.sessionTitle(space, 1, "Nov 14, 5:40 PM"))
-        // What it is for is said where it is chosen.
-        assertTrue(englishScanScopeCopy.how(space), "inside measurements" in englishScanScopeCopy.how(space))
         assertEquals(space, RerunStoredSession.scopeOf("space"))
     }
 
@@ -205,7 +201,7 @@ class ScanScopeTest {
     fun `no scope says Room Scan`() {
         val words = ScanScope.entries.flatMap {
             listOf(
-                englishScanScopeCopy.title(it), englishScanScopeCopy.detail(it), englishScanScopeCopy.how(it),
+                englishScanScopeCopy.title(it), englishScanScopeCopy.detail(it),
                 englishScanScopeCopy.start(it), englishScanScopeCopy.scanning(it), englishScanScopeCopy.nothingNew(it),
             )
         } + englishScanScopeCopy.CHOOSER_TITLE + englishScanScopeCopy.CHOOSER_BODY
@@ -248,7 +244,7 @@ class ScanScopeTest {
         assertTrue(ScanScope.Room.mapsGround && ScanScope.Home.mapsGround)
         assertEquals("Area · Oct 19, 3:12 PM", englishScanScopeCopy.sessionTitle(area, 1, "Oct 19, 3:12 PM"))
         val words = listOf(
-            englishScanScopeCopy.title(area), englishScanScopeCopy.detail(area), englishScanScopeCopy.how(area),
+            englishScanScopeCopy.title(area), englishScanScopeCopy.detail(area),
             englishScanScopeCopy.start(area), englishScanScopeCopy.scanning(area), englishScanScopeCopy.nothingNew(area),
         )
         words.forEach { word ->

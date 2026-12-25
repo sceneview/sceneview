@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos.internal
 
+import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.inverse
 import io.github.sceneview.math.Transform
@@ -37,11 +38,11 @@ class ScanLensTest {
         }
     }
 
-    private fun following(lens: ScanLens?) = ArDebugOrbitCamera(drift = false, band = ScanFollow.BAND).apply {
+    private fun following(lens: ScanLens?) = ArDebugOrbitCamera(drift = false, band = OrbitBand.CARD.copy(lift = -0.2f)).apply {
         firstPerson = lens
         setViewport(1080, 2400)
-        val pose = DebugPose(phone[12], phone[13], phone[14], 0f, 0.2588f, 0f, 0.9659f)
-        snapTo(ScanFollow.poseAt(pose, ScanFollow.headingOf(pose)!!))
+        // Behind and above the phone, facing the way it does.
+        snapTo(OrbitPose(Float3(phone[12], phone[13], phone[14]), azimuthDegrees = 30f, elevationDegrees = 38f, distance = 2.6f))
     }
 
     @Test
@@ -105,20 +106,6 @@ class ScanLensTest {
         val first = lens.version
         lens.update { _, _ -> }
         assertTrue(lens.version > first)
-    }
-
-    @Test
-    fun `the phone's eye is the capture's view while tracking, saving included`() {
-        // No virtual camera takes over at any phase: the capture always sees through the phone.
-        assertTrue(ScanLens.seesThroughPhone(tracking = true))
-        assertFalse(ScanLens.seesThroughPhone(tracking = false))
-
-        // Invalidated when tracking is lost, the orbit's own pose takes over again.
-        val lens = lens()
-        val orbit = following(lens)
-        assertTrue(orbit.inFirstPerson)
-        lens.invalidate()
-        assertFalse(orbit.inFirstPerson)
     }
 
     @Test

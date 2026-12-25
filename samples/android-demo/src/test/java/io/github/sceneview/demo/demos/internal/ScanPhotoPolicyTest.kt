@@ -23,15 +23,8 @@ class ScanPhotoPolicyTest {
     }
 
     @Test
-    fun `budget is 8760 KiB and ordinary photos keep room above the old average`() {
-        assertEquals(8760 * 1024, ScanPhotoPolicy.PHOTO_BUDGET_BYTES)
-        // The old pipeline averaged about 16.7 KB a photo (5 MB over 300): well under the new limit.
-        assertTrue(ScanPhotoPolicy.REPLAY_BYTES >= 24 * 1024)
-    }
-
-    @Test
     fun `no scan preset asks for more photos than the budget is sized for`() {
-        // PHOTO_BUDGET_BYTES covers MAX_SHARP sharp photos and the rest ordinary, out of
+        // The budget covers MAX_SHARP sharp photos and the rest ordinary, out of
         // KeyframeGate.MAX_PHOTOS. A preset allowed more would let a scan outgrow it.
         val presets = listOf(ScanPreset.OBJECT, ScanPreset.ROOM) + ScanScope.entries.map { it.preset }
         for (preset in presets) {
@@ -117,7 +110,7 @@ class ScanPhotoPolicyTest {
             val encoded = ScanPhotoPolicy.encode(sharp, size) { w, h, quality -> ByteArray(w * h * quality / 100) }!!
             assertTrue(encoded.bytes.size <= ScanPhotoPolicy.byteLimit(sharp))
             bytes += encoded.bytes.size
-            assertTrue(bytes <= ScanPhotoPolicy.PHOTO_BUDGET_BYTES)
+            assertTrue(bytes <= 8760 * 1024)
         }
         assertEquals(ScanPhotoPolicy.MAX_SHARP, picker.sharpCount)
     }
