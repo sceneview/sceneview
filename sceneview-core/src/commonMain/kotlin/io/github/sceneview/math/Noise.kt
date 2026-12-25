@@ -137,20 +137,8 @@ object Noise {
         octaves: Int = 6,
         lacunarity: Float = 2f,
         persistence: Float = 0.5f
-    ): Float {
-        var value = 0f
-        var amplitude = 1f
-        var frequency = 1f
-        var maxAmplitude = 0f
-
-        for (i in 0 until octaves) {
-            value += perlin2D(x * frequency, y * frequency) * amplitude
-            maxAmplitude += amplitude
-            amplitude *= persistence
-            frequency *= lacunarity
-        }
-
-        return value / maxAmplitude
+    ): Float = fbm(octaves, lacunarity, persistence) { frequency ->
+        perlin2D(x * frequency, y * frequency)
     }
 
     /**
@@ -163,14 +151,23 @@ object Noise {
         octaves: Int = 6,
         lacunarity: Float = 2f,
         persistence: Float = 0.5f
+    ): Float = fbm(octaves, lacunarity, persistence) { frequency ->
+        perlin3D(x * frequency, y * frequency, z * frequency)
+    }
+
+    private inline fun fbm(
+        octaves: Int,
+        lacunarity: Float,
+        persistence: Float,
+        noise: (frequency: Float) -> Float
     ): Float {
         var value = 0f
         var amplitude = 1f
         var frequency = 1f
         var maxAmplitude = 0f
 
-        for (i in 0 until octaves) {
-            value += perlin3D(x * frequency, y * frequency, z * frequency) * amplitude
+        repeat(octaves) {
+            value += noise(frequency) * amplitude
             maxAmplitude += amplitude
             amplitude *= persistence
             frequency *= lacunarity

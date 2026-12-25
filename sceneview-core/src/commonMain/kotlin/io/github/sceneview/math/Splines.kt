@@ -2,7 +2,7 @@ package io.github.sceneview.math
 
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.distance
-import dev.romainguy.kotlin.math.normalize
+import dev.romainguy.kotlin.math.times
 import kotlin.math.pow
 
 /**
@@ -34,20 +34,10 @@ fun catmullRom(
         // Uniform Catmull-Rom matrix formulation.
         val t2 = t * t
         val t3 = t2 * t
-        return Float3(
-            x = 0.5f * ((2f * p1.x) +
-                    (-p0.x + p2.x) * t +
-                    (2f * p0.x - 5f * p1.x + 4f * p2.x - p3.x) * t2 +
-                    (-p0.x + 3f * p1.x - 3f * p2.x + p3.x) * t3),
-            y = 0.5f * ((2f * p1.y) +
-                    (-p0.y + p2.y) * t +
-                    (2f * p0.y - 5f * p1.y + 4f * p2.y - p3.y) * t2 +
-                    (-p0.y + 3f * p1.y - 3f * p2.y + p3.y) * t3),
-            z = 0.5f * ((2f * p1.z) +
-                    (-p0.z + p2.z) * t +
-                    (2f * p0.z - 5f * p1.z + 4f * p2.z - p3.z) * t2 +
-                    (-p0.z + 3f * p1.z - 3f * p2.z + p3.z) * t3)
-        )
+        return 0.5f * (2f * p1 +
+            (p2 - p0) * t +
+            (2f * p0 - 5f * p1 + 4f * p2 - p3) * t2 +
+            (-p0 + 3f * p1 - 3f * p2 + p3) * t3)
     }
 
     // Non-uniform (centripetal/chordal) parameterization via the Barry-Goldman
@@ -105,23 +95,15 @@ fun catmullRomSpline(
     require(points.size >= 4) { "Catmull-Rom spline requires at least 4 control points" }
     require(segments >= 1) { "segments must be >= 1" }
 
-    val result = mutableListOf<Float3>()
-    for (i in 0 until points.size - 3) {
-        val p0 = points[i]
-        val p1 = points[i + 1]
-        val p2 = points[i + 2]
-        val p3 = points[i + 3]
-        for (s in 0 until segments) {
-            val t = s.toFloat() / segments
-            result.add(catmullRom(p0, p1, p2, p3, t, alpha))
+    return buildList {
+        for ((p0, p1, p2, p3) in points.windowed(4)) {
+            for (s in 0 until segments) {
+                add(catmullRom(p0, p1, p2, p3, s.toFloat() / segments, alpha))
+            }
         }
+        val (p0, p1, p2, p3) = points.takeLast(4)
+        add(catmullRom(p0, p1, p2, p3, 1f, alpha))
     }
-    // Add the final point
-    result.add(catmullRom(
-        points[points.size - 4], points[points.size - 3],
-        points[points.size - 2], points[points.size - 1], 1f, alpha
-    ))
-    return result
 }
 
 /**
@@ -147,11 +129,7 @@ fun cubicBezier(
     val t2 = t * t
     val t3 = t2 * t
 
-    return Float3(
-        x = u3 * p0.x + 3f * u2 * t * p1.x + 3f * u * t2 * p2.x + t3 * p3.x,
-        y = u3 * p0.y + 3f * u2 * t * p1.y + 3f * u * t2 * p2.y + t3 * p3.y,
-        z = u3 * p0.z + 3f * u2 * t * p1.z + 3f * u * t2 * p2.z + t3 * p3.z
-    )
+    return u3 * p0 + 3f * u2 * t * p1 + 3f * u * t2 * p2 + t3 * p3
 }
 
 /**
@@ -167,11 +145,7 @@ fun cubicBezierTangent(
     val u2 = u * u
     val t2 = t * t
 
-    return Float3(
-        x = 3f * u2 * (p1.x - p0.x) + 6f * u * t * (p2.x - p1.x) + 3f * t2 * (p3.x - p2.x),
-        y = 3f * u2 * (p1.y - p0.y) + 6f * u * t * (p2.y - p1.y) + 3f * t2 * (p3.y - p2.y),
-        z = 3f * u2 * (p1.z - p0.z) + 6f * u * t * (p2.z - p1.z) + 3f * t2 * (p3.z - p2.z)
-    )
+    return 3f * u2 * (p1 - p0) + 6f * u * t * (p2 - p1) + 3f * t2 * (p3 - p2)
 }
 
 /**
@@ -208,9 +182,5 @@ fun quadraticBezier(
     t: Float
 ): Float3 {
     val u = 1f - t
-    return Float3(
-        x = u * u * p0.x + 2f * u * t * p1.x + t * t * p2.x,
-        y = u * u * p0.y + 2f * u * t * p1.y + t * t * p2.y,
-        z = u * u * p0.z + 2f * u * t * p1.z + t * t * p2.z
-    )
+    return u * u * p0 + 2f * u * t * p1 + t * t * p2
 }
