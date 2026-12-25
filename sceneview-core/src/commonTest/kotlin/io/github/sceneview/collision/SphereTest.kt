@@ -1,15 +1,10 @@
 package io.github.sceneview.collision
 
-import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SphereTest {
-
-    private fun assertClose(expected: Float, actual: Float, epsilon: Float = 0.001f) {
-        assertTrue(abs(expected - actual) < epsilon, "Expected $expected but got $actual")
-    }
 
     // ── Constructors ────────────────────────────────────────────────────────
 
@@ -132,14 +127,6 @@ class SphereTest {
     }
 
     @Test
-    fun rayMissesDistantSphere() {
-        val sphere = Sphere(1f, Vector3(1000f, 1000f, 1000f))
-        val ray = Ray(Vector3(0f, 0f, 0f), Vector3(1f, 0f, 0f))
-        val hit = RayHit()
-        assertFalse(sphere.rayIntersection(ray, hit))
-    }
-
-    @Test
     fun rayBehindSphereMisses() {
         val sphere = Sphere(1f, Vector3(0f, 0f, 5f))
         val ray = Ray(Vector3(0f, 0f, 0f), Vector3(0f, 0f, -1f))
@@ -162,15 +149,15 @@ class SphereTest {
     fun sphereIntersectionIsSymmetric() {
         val a = Sphere(1f, Vector3(0f, 0f, 0f))
         val b = Sphere(1f, Vector3(1.5f, 0f, 0f))
-        // a-vs-b and b-vs-a should agree
-        assertTrue(a.shapeIntersection(b) == b.shapeIntersection(a))
+        assertTrue(a.shapeIntersection(b))
+        assertTrue(b.shapeIntersection(a))
     }
 
     @Test
     fun sphereBoxIntersectionIsSymmetric() {
         val sphere = Sphere(1f, Vector3(0f, 0f, 0f))
         val box = Box(Vector3(2f, 2f, 2f), Vector3(1f, 0f, 0f))
-        // sphere.shapeIntersection(box) and box.shapeIntersection(sphere) should agree
-        assertTrue(sphere.shapeIntersection(box) == box.shapeIntersection(sphere))
+        assertTrue(sphere.shapeIntersection(box))
+        assertTrue(box.shapeIntersection(sphere))
     }
 }

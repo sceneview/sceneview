@@ -5,7 +5,6 @@ import dev.romainguy.kotlin.math.Mat4
 import dev.romainguy.kotlin.math.Quaternion
 import dev.romainguy.kotlin.math.translation
 import io.github.sceneview.math.Position
-import io.github.sceneview.math.Transform
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertTrue

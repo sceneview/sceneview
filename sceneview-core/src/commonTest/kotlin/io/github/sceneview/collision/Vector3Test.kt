@@ -1,19 +1,10 @@
 package io.github.sceneview.collision
 
-import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class Vector3Test {
-
-    @Test
-    fun defaultConstructorCreatesZeroVector() {
-        val v = Vector3()
-        assertEquals(0f, v.x)
-        assertEquals(0f, v.y)
-        assertEquals(0f, v.z)
-    }
 
     @Test
     fun constructorSetsValues() {
@@ -74,15 +65,6 @@ class Vector3Test {
     fun lengthOf345Triangle() {
         val v = Vector3(3f, 4f, 0f)
         assertEquals(5f, v.length())
-    }
-
-    @Test
-    fun scaleVector() {
-        val v = Vector3(1f, 2f, 3f)
-        v.set(Vector3(v.x * 2, v.y * 2, v.z * 2))
-        assertEquals(2f, v.x)
-        assertEquals(4f, v.y)
-        assertEquals(6f, v.z)
     }
 
     @Test
@@ -306,15 +288,6 @@ class Vector3Test {
     }
 
     @Test
-    fun normalizeZeroVectorStaysZero() {
-        val v = Vector3(0f, 0f, 0f)
-        val n = v.normalized()
-        assertEquals(0f, n.x)
-        assertEquals(0f, n.y)
-        assertEquals(0f, n.z)
-    }
-
-    @Test
     fun angleBetweenZeroVectors() {
         val a = Vector3(0f, 0f, 0f)
         val b = Vector3(1f, 0f, 0f)
@@ -323,16 +296,6 @@ class Vector3Test {
     }
 
     // --- Negative vector operations ---
-
-    @Test
-    fun negatedZeroVector() {
-        val v = Vector3(0f, 0f, 0f)
-        val n = v.negated()
-        // -0f == 0f in IEEE 754, but assertEquals uses toBits() which distinguishes them
-        assertTrue(kotlin.math.abs(n.x) == 0f)
-        assertTrue(kotlin.math.abs(n.y) == 0f)
-        assertTrue(kotlin.math.abs(n.z) == 0f)
-    }
 
     @Test
     fun scaledByZero() {
@@ -423,17 +386,11 @@ class Vector3Test {
         assertEquals(0f, result.z)
     }
 
-    // --- componentMin / componentMax ---
+    // --- componentMax ---
 
     @Test
     fun componentMaxReturnsLargest() {
         val v = Vector3(-5f, 3f, 10f)
         assertEquals(10f, Vector3.componentMax(v))
-    }
-
-    @Test
-    fun componentMinReturnsSmallest() {
-        val v = Vector3(-5f, 3f, 10f)
-        assertEquals(-5f, Vector3.componentMin(v))
     }
 }

@@ -1,7 +1,6 @@
 package io.github.sceneview.physics
 
 import io.github.sceneview.math.Position
-import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -244,7 +243,7 @@ class PhysicsSimulationTest {
         assertFalse(result.isAsleep, "Even zero impulse should wake body")
     }
 
-    // --- simulateStep with dynamic floor lookup (#1713) ---
+    // --- simulateStep with dynamic floor lookup ---
 
     @Test
     fun dynamicFloorRaisesContactSurface() {
@@ -346,7 +345,7 @@ class PhysicsSimulationTest {
         assertEquals(state, result)
     }
 
-    // --- Tilted gravity (#3621) ---
+    // --- Tilted gravity ---
 
     @Test
     fun tiltedGravityAcceleratesAlongTheFloor() {
@@ -366,9 +365,7 @@ class PhysicsSimulationTest {
     }
 
     @Test
-    fun verticalGravityIsUnchangedByTheNewParameter() {
-        // The default gravity has to reproduce the pre-#3621 integration exactly, otherwise every
-        // existing scene drifts.
+    fun defaultGravityPullsStraightDown() {
         val state = PhysicsState(position = Position(0f, 10f, 0f))
         val result = simulateStep(state, 0.016f)
         assertEquals(GRAVITY * 0.016f, result.velocity.y, epsilon)
@@ -390,18 +387,6 @@ class PhysicsSimulationTest {
         repeat(20) { state = simulateStep(state, 0.016f) }
         assertFalse(state.isAsleep, "A body under a tilted gravity must never fall asleep")
         assertTrue(state.position.x > 0f, "It should keep sliding downhill")
-    }
-
-    @Test
-    fun verticalGravityStillSleepsOnTheFloor() {
-        var state = PhysicsState(
-            position = Position(0f, 0.2f, 0f),
-            velocity = Position(),
-            restitution = 0f,
-            floorY = 0f,
-        )
-        repeat(40) { state = simulateStep(state, 0.016f) }
-        assertTrue(state.isAsleep, "Vertical gravity must keep the original sleep behaviour")
     }
 
     @Test

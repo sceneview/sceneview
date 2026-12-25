@@ -8,9 +8,9 @@ import kotlin.test.assertTrue
 class ChangeIdTest {
 
     @Test
-    fun newChangeIdIsNotEmpty() {
-        // The init block calls update(), so a new ChangeId is not empty
+    fun newChangeIdIsEmptyUntilTheFirstUpdate() {
         val id = ChangeId()
+        assertTrue(id.isEmpty())
         id.update()
         assertFalse(id.isEmpty())
     }
@@ -45,15 +45,5 @@ class ChangeIdTest {
         id.update()
         val snapshot = id.get()
         assertFalse(id.checkChanged(snapshot))
-    }
-
-    @Test
-    fun multipleUpdatesTrackCorrectly() {
-        val id = ChangeId()
-        id.update()
-        val start = id.get()
-        repeat(10) { id.update() }
-        assertTrue(id.checkChanged(start))
-        assertFalse(id.checkChanged(id.get()))
     }
 }

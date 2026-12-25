@@ -127,18 +127,11 @@ class SpringConfigTest {
         assertClose(1f, animator.value)
     }
 
-    // ── Regression: frame-rate independence (#1126) ──────────────────────────────
+    // ── Frame-rate independence ─────────────────────────────────────────────────
 
     @Test
     fun springAnimatorUnderdampedConvergesAcrossFrameRates() {
-        // Pre-#1126: the underdamped branch overwrote the analytical velocity with a
-        // finite-difference `(newDisplacement - displacement) / deltaSeconds`. The
-        // displacement formula then read this lagged velocity on the next tick, so
-        // the trajectory drifted as a function of frame rate. At 30 fps the spring
-        // settled to a visibly different value than at 120 fps over the same total
-        // time — exactly the "underdamped lags at 30 fps" symptom #1126 reported.
-        //
-        // Post-fix: both branches use the analytical velocity → frame-rate independent.
+        // The velocity is the analytical one: a finite difference would make the path depend on the rate.
         val config = SpringConfig.BOUNCY  // underdamped (dampingRatio = 0.4)
 
         val at30Hz = SpringAnimator(config)
@@ -148,9 +141,6 @@ class SpringConfigTest {
         repeat(30) { at30Hz.update(1f / 30f) }
         repeat(120) { at120Hz.update(1f / 120f) }
 
-        // Values should agree to within 5% after 1 s — the analytical solver is
-        // approximation-free for the underdamped DHO closed-form. Pre-fix this
-        // tolerance was exceeded.
         assertClose(at120Hz.value, at30Hz.value, epsilon = 0.05f)
     }
 }

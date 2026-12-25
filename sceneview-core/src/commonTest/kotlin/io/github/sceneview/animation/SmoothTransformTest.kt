@@ -121,22 +121,12 @@ class SmoothTransformTest {
         assertFalse(result.state.current.position.x.isNaN())
     }
 
-    // ── Regression: slerp frame-rate independence (#1126 item 2) ──────────────────
+    // ── Frame-rate independence ───────────────────────────────────────────────────
 
     @Test
     fun smoothTransformConvergesIndependentlyOfFrameRate() {
-        // Pre-#1126: lerpFactor = clamp(speed * dt, 0, 1) — linear approximation that
-        // diverges at low frame rates and even snaps to target when speed*dt >= 1.
-        // Post-fix: lerpFactor = 1 - exp(-speed * dt) is the standard frame-rate-
-        // independent exponential decay used by Unity's Lerp + every game-physics
-        // textbook (Glenn Fiedler, "Fix Your Timestep!").
-        //
-        // Pre-fix at speed=20 over 0.1s:
-        //   30 Hz (3 ticks of 0.667 each) → (1 - 0.667)^3 = 3.7% remaining → 96.3%
-        //   120 Hz (12 ticks of 0.167 each) → (1 - 0.167)^12 = 11.2% remaining → 88.8%
-        //   Divergence ≈ 7.5 % at the same wall-clock instant.
-        // Post-fix:
-        //   Both rates converge to 1 - exp(-2) ≈ 86.5 % — frame-rate-independent.
+        // The step is the exponential decay 1 - exp(-speed * dt): both rates reach 1 - exp(-2) ≈ 86.5 %.
+        // A linear speed * dt step would reach 96.3 % at 30 Hz and 88.8 % at 120 Hz.
         val speed = 20f
         val totalSeconds = 0.1
 
@@ -156,7 +146,7 @@ class SmoothTransformTest {
         assertTrue(
             deltaX < 0.2f,
             "30 Hz x=${at30Hz.current.position.x} vs 120 Hz x=${at120Hz.current.position.x} " +
-                    "diverged by $deltaX (>0.2 of the 0..10 range); pre-fix divergence was >0.75."
+                    "diverged by $deltaX (>0.2 of the 0..10 range)"
         )
 
         // And both should be near the analytical target of (1 - exp(-speed*total)) * 10.
@@ -169,10 +159,8 @@ class SmoothTransformTest {
 }
 
 /**
- * Coverage for the TRS-tuple variant ([SmoothTransformTRSState]) added to fix MED-1 of
- * #2668 — `updateSmoothTransform` was paying 6 `Mat4` decompositions per tick by round-
- * tripping through the `Transform` overload of `slerp`. Mirrors [SmoothTransformTest]'s
- * cases plus a direct trajectory-equivalence check against the `Transform` variant.
+ * The cases of [SmoothTransformTest] on [SmoothTransformTRSState], which spares the `Mat4`
+ * decompositions of the `Transform` overload, and a check that both follow the same trajectory.
  */
 class SmoothTransformTRSTest {
 
@@ -291,8 +279,6 @@ class SmoothTransformTRSTest {
 
     @Test
     fun smoothTransformConvergesIndependentlyOfFrameRate() {
-        // Same regression as SmoothTransformTest's Transform-variant case (#1126 item 2),
-        // exercised through the TRS-tuple `updateSmoothTransform` overload.
         val speed = 20f
         val totalSeconds = 0.1
 
@@ -311,7 +297,7 @@ class SmoothTransformTRSTest {
         assertTrue(
             deltaX < 0.2f,
             "30 Hz x=${at30Hz.position.x} vs 120 Hz x=${at120Hz.position.x} " +
-                "diverged by $deltaX (>0.2 of the 0..10 range); pre-fix divergence was >0.75."
+                "diverged by $deltaX (>0.2 of the 0..10 range)"
         )
 
         val expected = (1.0 - exp(-speed.toDouble() * totalSeconds)).toFloat() * 10f
@@ -325,9 +311,6 @@ class SmoothTransformTRSTest {
 
     @Test
     fun trsVariantMatchesTransformVariantTrajectory() {
-        // The TRS-tuple overload must produce the same trajectory as the Transform overload
-        // it exists alongside — proving the decomposition-avoidance is a pure perf win, not
-        // a behaviour change (MED-1 of #2668).
         val transformOrigin = Transform(
             position = Position(0f, 0f, 0f),
             rotation = Rotation(0f, 45f, 0f),

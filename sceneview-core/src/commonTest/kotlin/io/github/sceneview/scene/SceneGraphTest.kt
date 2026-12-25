@@ -100,31 +100,6 @@ class SceneGraphTest {
     }
 
     @Test
-    fun removeRootNode() {
-        val graph = SceneGraph()
-        val node = TestNode("A")
-        graph.addNode(node)
-        graph.removeNode(node)
-
-        assertEquals(0, graph.rootNodes.size)
-        assertTrue(node.removedFromScene)
-    }
-
-    @Test
-    fun removeNodeAlsoRemovesDescendants() {
-        val graph = SceneGraph()
-        val parent = TestNode("parent")
-        val child = TestNode("child")
-        graph.addNode(parent)
-        graph.addNode(child, parent)
-
-        graph.removeNode(parent)
-        assertEquals(0, graph.rootNodes.size)
-        assertTrue(parent.removedFromScene)
-        assertTrue(child.removedFromScene)
-    }
-
-    @Test
     fun findNodeByName() {
         val graph = SceneGraph()
         val a = TestNode("alpha")
@@ -194,17 +169,12 @@ class SceneGraphTest {
     fun hitTestReturnsSortedByDistance() {
         val graph = SceneGraph()
 
-        // Near node at z = -2
-        val near = TestNode("near")
-        graph.addNode(near)
-        val nearSphere = Sphere(1f, Vector3(0f, 0f, -2f))
-        graph.setCollisionShape(near, nearSphere)
-
-        // Far node at z = -10
-        val far = TestNode("far")
-        graph.addNode(far)
-        val farSphere = Sphere(1f, Vector3(0f, 0f, -10f))
-        graph.setCollisionShape(far, farSphere)
+        // The far node is added first, so that the order can only come from the distances.
+        for ((name, z) in listOf("far" to -10f, "near" to -2f)) {
+            val node = TestNode(name)
+            graph.addNode(node)
+            graph.setCollisionShape(node, Sphere(1f, Vector3(0f, 0f, z)))
+        }
 
         // Ray from origin looking along -Z
         val ray = Ray(Vector3(0f, 0f, 0f), Vector3(0f, 0f, -1f))

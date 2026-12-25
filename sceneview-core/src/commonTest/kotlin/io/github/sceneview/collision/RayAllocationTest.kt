@@ -7,15 +7,8 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
- * Behavioural pins for the #2276 hot-path fix: the collision math now reads the
- * ray's backing vectors through [Ray.originRef] / [Ray.directionRef] instead of
- * allocating a defensive [Vector3] copy per call (per *triangle* in
- * [MeshCollider.rayTriangleIntersection]).
- *
- * The allocation count itself is not portable to assert across KMP targets, so
- * these tests instead prove the migration preserved behaviour: the same hit
- * results, and — critically — the ray is not corrupted by the read-only refs
- * even after thousands of intersection calls reuse the same [Ray] instance.
+ * Intersection tests read the live vectors of a ray ([Ray.originRef], [Ray.directionRef]): they must
+ * find the right hits and leave the ray as it was, however many triangles share it.
  */
 class RayAllocationTest {
 
@@ -74,7 +67,6 @@ class RayAllocationTest {
 
     @Test
     fun originRefAndDirectionRefReturnLiveBackingVectors() {
-        // Strategy A contract: the refs are the live backing instances, not copies.
         val origin = Vector3(1f, 2f, 3f)
         val direction = Vector3(0f, 0f, 4f) // normalized on set → (0,0,1)
         val ray = Ray(origin, direction)
@@ -112,7 +104,6 @@ class RayAllocationTest {
             assertClose(3f, result.distance)
         }
 
-        // The ray must be byte-for-byte unchanged.
         assertEquals(originBefore.x, ray.getOrigin().x)
         assertEquals(originBefore.y, ray.getOrigin().y)
         assertEquals(originBefore.z, ray.getOrigin().z)
@@ -123,7 +114,6 @@ class RayAllocationTest {
 
     @Test
     fun shapeIntersectionsAgreeWithRefMigration() {
-        // Cross-check every migrated shape getter against a known hit.
         val ray = Ray(Vector3(0f, 0f, -5f), Vector3(0f, 0f, 1f))
 
         val box = Box(Vector3(2f, 2f, 2f))

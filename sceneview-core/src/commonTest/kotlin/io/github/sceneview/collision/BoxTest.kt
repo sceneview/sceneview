@@ -8,10 +8,6 @@ import kotlin.test.assertTrue
 
 class BoxTest {
 
-    private fun assertClose(expected: Float, actual: Float, epsilon: Float = 0.001f) {
-        assertTrue(abs(expected - actual) < epsilon, "Expected $expected but got $actual")
-    }
-
     // ── Constructors ────────────────────────────────────────────────────────
 
     @Test
@@ -211,22 +207,10 @@ class BoxTest {
         assertFalse(box.rayIntersection(ray, hit))
     }
 
-    // ── Parallel-ray epsilon regression pins (#1096) ────────────────────────
+    // ── Rays parallel to a face of a thin box ───────────────────────────────
     //
-    // Before the fix, the parallel-ray branch tested `abs(f) >= 1e-10f`, which
-    // is below FLT_EPSILON for typical normalised ray directions. That meant
-    // the "parallel" branch effectively never fired, and rays nearly aligned
-    // with a box axis fell through to the `(e + min)/f` slab math with
-    // `f` ≈ 0 — producing ±Inf t-values that false-passed or false-failed
-    // depending on rounding. Fixed by lifting the epsilon to `1e-6f` so the
-    // parallel branch correctly catches the degenerate case for flat (thin-slab)
-    // boxes commonly used as collision proxies for plane-like geometry.
-    //
-    // Naming convention: `rayParallelTo<X>AxisFace…` reads "ray's direction is
-    // parallel to the face whose normal is the X axis" (i.e. `f = 0` for that
-    // axis's slab). This exercises the parallel branch at Box.rayIntersection
-    // lines 85, 107, 129 — one test per axis to catch a regression that revives
-    // `1e-10f` on a single branch.
+    // The direction has a zero component along one box axis or more: dividing by it gives infinite
+    // distances, so the box needs its parallel branch, on each of the three axes.
 
     @Test
     fun rayPerpendicularToYFaceHits_exercisesParallelOnXAndZ() {
@@ -238,7 +222,7 @@ class BoxTest {
         val hit = RayHit()
         assertTrue(
             box.rayIntersection(ray, hit),
-            "Ray pointing down into a thin slab box should hit (pre-#1096 produced Inf/Inf and false-failed)"
+            "Ray pointing down into a thin slab box should hit"
         )
         // Box top face is at y = 0 + 0.001/2 = 0.0005, so distance from y=5 is ~4.9995.
         assertClose(4.9995f, hit.getDistance(), 0.01f)
@@ -247,9 +231,7 @@ class BoxTest {
     @Test
     fun rayParallelToXAxisFaceButOutsideYSlabMisses() {
         // Same flat slab, but ray travels along +x (parallel to top/bottom faces
-        // ⇒ f = 0 for x AND y axes) and origin is 5 m above the slab. Pre-#1096
-        // the parallel branch never fired so the slab math fell into divide-by-
-        // near-zero and accepted any ray whose y was outside the box.
+        // ⇒ f = 0 for the y axis) and its origin is 5 m above the slab.
         val box = Box(Vector3(2f, 0.001f, 2f), Vector3(0f, 0f, 0f))
         val ray = Ray(Vector3(0f, 5f, 0f), Vector3(1f, 0f, 0f))
         val hit = RayHit()
@@ -294,11 +276,11 @@ class BoxTest {
     fun rayParallelToZAxisFaceOutsideZSlabMisses() {
         // Same thin-z slab, but ray origin outside the z-extent.
         val box = Box(Vector3(2f, 2f, 0.001f), Vector3(0f, 0f, 0f))
-        val ray = Ray(Vector3(0f, 5f, 0f), Vector3(1f, 0f, 0f))
+        val ray = Ray(Vector3(0f, 0f, 5f), Vector3(1f, 0f, 0f))
         val hit = RayHit()
         assertFalse(
             box.rayIntersection(ray, hit),
-            "Ray outside the y-extent of a thin z-slab should miss"
+            "Ray outside the z-extent of a thin z-slab should miss"
         )
     }
 }

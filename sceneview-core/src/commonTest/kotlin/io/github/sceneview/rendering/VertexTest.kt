@@ -1,11 +1,8 @@
 package io.github.sceneview.rendering
 
 import dev.romainguy.kotlin.math.Float2
-import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Float4
-import io.github.sceneview.math.Color
 import io.github.sceneview.math.Direction
-import io.github.sceneview.math.Position
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -29,28 +26,6 @@ class VertexTest {
         assertEquals(null, v.normal)
         assertEquals(null, v.uvCoordinate)
         assertEquals(null, v.color)
-    }
-
-    @Test
-    fun vertexWithAllFields() {
-        val v = Vertex(
-            position = Position(1f, 2f, 3f),
-            normal = Direction(0f, 1f, 0f),
-            uvCoordinate = Float2(0.5f, 0.5f),
-            color = Color(1f, 0f, 0f, 1f)
-        )
-        assertEquals(1f, v.position.x)
-        assertEquals(1f, v.normal?.y)
-        assertEquals(0.5f, v.uvCoordinate?.x)
-        assertEquals(1f, v.color?.x)
-    }
-
-    @Test
-    fun vertexCopyModifiesField() {
-        val v = Vertex(position = Position(1f, 2f, 3f))
-        val v2 = v.copy(position = Position(4f, 5f, 6f))
-        assertEquals(1f, v.position.x)
-        assertEquals(4f, v2.position.x)
     }
 
     // ── Extension functions ─────────────────────────────────────────────────

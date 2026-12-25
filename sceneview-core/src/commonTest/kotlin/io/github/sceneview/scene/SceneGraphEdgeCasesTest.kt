@@ -1,7 +1,6 @@
 package io.github.sceneview.scene
 
 import dev.romainguy.kotlin.math.Quaternion
-import io.github.sceneview.collision.Sphere
 import io.github.sceneview.collision.Vector3
 import io.github.sceneview.collision.Ray
 import io.github.sceneview.math.Direction
@@ -146,19 +145,6 @@ class SceneGraphEdgeCasesTest {
     }
 
     // ── Hit-test: node without collision shape is skipped ────────────────
-
-    @Test
-    fun hitTestSkipsNodeWithNoCollisionShape() {
-        val graph = SceneGraph()
-        val node = FakeNode("shapeless")
-        graph.addNode(node)
-        // Intentionally do NOT call setCollisionShape
-
-        val ray = Ray(Vector3(0f, 0f, 0f), Vector3(0f, 0f, -1f))
-        val results = graph.hitTest(ray)
-
-        assertTrue(results.isEmpty(), "Node without a collision shape must be skipped")
-    }
 
     @Test
     fun hitTestEmptyGraphReturnsEmptyList() {

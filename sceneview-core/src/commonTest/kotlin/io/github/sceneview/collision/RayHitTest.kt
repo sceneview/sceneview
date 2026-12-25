@@ -1,14 +1,9 @@
 package io.github.sceneview.collision
 
-import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
 class RayHitTest {
-
-    private fun assertClose(expected: Float, actual: Float, epsilon: Float = 0.001f) {
-        assertTrue(abs(expected - actual) < epsilon, "Expected $expected but got $actual")
-    }
 
     @Test
     fun defaultDistanceIsMaxValue() {
@@ -23,23 +18,6 @@ class RayHitTest {
         assertClose(0f, point.x)
         assertClose(0f, point.y)
         assertClose(0f, point.z)
-    }
-
-    @Test
-    fun setDistanceUpdatesDistance() {
-        val hit = RayHit()
-        hit.setDistance(42f)
-        assertClose(42f, hit.getDistance())
-    }
-
-    @Test
-    fun setPointUpdatesPoint() {
-        val hit = RayHit()
-        hit.setPoint(Vector3(1f, 2f, 3f))
-        val point = hit.getPoint()
-        assertClose(1f, point.x)
-        assertClose(2f, point.y)
-        assertClose(3f, point.z)
     }
 
     @Test
@@ -101,20 +79,18 @@ class RayHitTest {
     fun getPointReturnsCopy() {
         val hit = RayHit()
         hit.setPoint(Vector3(5f, 5f, 5f))
-        val point1 = hit.getPoint()
-        val point2 = hit.getPoint()
-        // Both should be equal but different instances
-        assertClose(point1.x, point2.x)
-        assertClose(point1.y, point2.y)
-        assertClose(point1.z, point2.z)
+        hit.getPoint().set(0f, 0f, 0f)
+        assertClose(5f, hit.getPoint().x)
+        assertClose(5f, hit.getPoint().y)
+        assertClose(5f, hit.getPoint().z)
     }
 
-    // --- Ray direction (#3329) ---
+    // --- Ray direction ---
 
     @Test
     fun defaultDirectionLooksDownNegativeZ() {
         // A hit built outside CollisionSystem.hitTest still has to answer a facing test, and the
-        // front-facing answer is the safe one: it keeps the pre-#3329 mapping.
+        // front-facing answer is the safe one.
         val direction = RayHit().getDirection()
         assertClose(0f, direction.x)
         assertClose(0f, direction.y)

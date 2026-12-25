@@ -60,9 +60,8 @@ class MeshColliderTest {
             Vector3(-1f, 0f, 2f), Vector3(1f, 0f, 2f), Vector3(0f, 1f, 2f)
         )
         val ray = Ray(Vector3(0f, 0.3f, -1f), Vector3(0f, 0f, 1f))
-        val result = MeshCollider.rayMeshIntersection(ray, listOf(tri1, tri2))
-        assertTrue(result.hit)
-        assertEquals(0, result.triangleIndex)
+        assertEquals(0, MeshCollider.rayMeshIntersection(ray, listOf(tri1, tri2)).triangleIndex)
+        assertEquals(1, MeshCollider.rayMeshIntersection(ray, listOf(tri2, tri1)).triangleIndex)
     }
 
     @Test
@@ -142,13 +141,7 @@ class MeshColliderTest {
         assertTrue(abs(u.max.x - 1f) < 1e-5f)
     }
 
-    // ── AABB parallel-ray epsilon regression pins (#1100 — twin of #1096) ───
-    //
-    // `AABB.rayIntersection` had the same FLT_EPSILON bug as `Box.rayIntersection`:
-    // the parallel-ray branch tested `abs(d) < 1e-10f`, well below FLT_EPSILON,
-    // so the branch effectively never fired and near-parallel rays divided by
-    // near-zero `d`, producing ±Inf t-values that false-passed through the slab
-    // math. Fixed by lifting the epsilon to `1e-6f` to match `Box`.
+    // ── Rays parallel to a face of a thin AABB, see BoxTest ─────────────────
 
     @Test
     fun aabbRayParallelToFaceOnFlatSlabHits() {
@@ -157,15 +150,13 @@ class MeshColliderTest {
         val ray = Ray(Vector3(0f, 5f, 0f), Vector3(0f, -1f, 0f))
         assertTrue(
             aabb.rayIntersection(ray),
-            "Ray pointing down into a thin AABB slab should hit (pre-fix produced Inf/Inf false-fail)"
+            "Ray pointing down into a thin AABB slab should hit"
         )
     }
 
     @Test
     fun aabbRayParallelButOutsideMisses() {
-        // Same flat slab, ray along +x outside the y-extent — the parallel
-        // branch must catch this. Pre-fix, divide-by-near-zero false-passed
-        // any ray outside the slab.
+        // Same flat slab, ray along +x outside the y-extent.
         val aabb = AABB(Vector3(-1f, -0.0005f, -1f), Vector3(1f, 0.0005f, 1f))
         val ray = Ray(Vector3(0f, 5f, 0f), Vector3(1f, 0f, 0f))
         assertFalse(
@@ -188,9 +179,7 @@ class MeshColliderTest {
 
     @Test
     fun aabbRayParallelToZFaceInsideZSlabHits() {
-        // Z-axis variant — exercise the parallel branch on the z axis of the
-        // 0..2 loop in `AABB.rayIntersection`. A regression that revives the
-        // 1e-10f epsilon only for the z axis would slip past the x/y tests above.
+        // The same on the z axis.
         val aabb = AABB(Vector3(-1f, -1f, -0.0005f), Vector3(1f, 1f, 0.0005f))
         val ray = Ray(Vector3(0f, 0f, -5f), Vector3(0f, 0f, 1f))
         assertTrue(

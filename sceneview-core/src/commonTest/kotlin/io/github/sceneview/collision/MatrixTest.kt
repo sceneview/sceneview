@@ -1,17 +1,11 @@
 package io.github.sceneview.collision
 
 import kotlin.math.abs
-import kotlin.math.sqrt
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MatrixTest {
-
-    private fun assertClose(expected: Float, actual: Float, epsilon: Float = 0.001f) {
-        assertTrue(abs(expected - actual) < epsilon, "Expected $expected but got $actual")
-    }
 
     // --- Identity ---
 
@@ -32,16 +26,6 @@ class MatrixTest {
         assertClose(3f, result.x)
         assertClose(7f, result.y)
         assertClose(-2f, result.z)
-    }
-
-    @Test
-    fun identityTransformDirectionPreservesDirection() {
-        val m = Matrix()
-        val v = Vector3(1f, 0f, 0f)
-        val result = m.transformDirection(v)
-        assertClose(1f, result.x)
-        assertClose(0f, result.y)
-        assertClose(0f, result.z)
     }
 
     // --- Translation ---
@@ -146,15 +130,6 @@ class MatrixTest {
     // --- Multiply ---
 
     @Test
-    fun multiplyIdentityByIdentity() {
-        val a = Matrix()
-        val b = Matrix()
-        val result = Matrix()
-        Matrix.multiply(a, b, result)
-        assertTrue(Matrix.equals(result, Matrix()))
-    }
-
-    @Test
     fun multiplyTranslations() {
         val a = Matrix()
         a.makeTranslation(Vector3(1f, 0f, 0f))
@@ -169,15 +144,6 @@ class MatrixTest {
     }
 
     // --- Invert ---
-
-    @Test
-    fun invertIdentity() {
-        val m = Matrix()
-        val inv = Matrix()
-        val success = Matrix.invert(m, inv)
-        assertTrue(success)
-        assertTrue(Matrix.equals(m, inv))
-    }
 
     @Test
     fun invertTranslation() {
@@ -226,13 +192,6 @@ class MatrixTest {
     }
 
     // --- Equals ---
-
-    @Test
-    fun equalMatricesAreEqual() {
-        val a = Matrix()
-        val b = Matrix()
-        assertTrue(Matrix.equals(a, b))
-    }
 
     @Test
     fun differentMatricesAreNotEqual() {
@@ -417,16 +376,7 @@ class MatrixTest {
 
     @Test
     fun decomposeRotationLeavesDataUntouched() {
-        // Pre-#1126: decomposeRotation(scale, Quaternion) used `this` as scratch space,
-        // transiently writing the normalized rotation matrix into `this.data` before
-        // restoring the original. Any concurrent reader of `data` during those ~30
-        // instructions saw a normalized matrix instead of the full TRS — silently
-        // wrong matrices on hot frames where Compose and the render thread both touch
-        // the same node transform.
-        //
-        // Post-fix: `data` is now read-only within decomposeRotation(scale, Quaternion).
-        // This test pins that the method never mutates `data`, eliminating the
-        // visibility race.
+        // The render thread may read the matrix meanwhile: it must never be used as scratch space.
         val m = Matrix()
         val q = Quaternion.axisAngle(Vector3.up(), 45f)
         m.makeTrs(Vector3(1f, 2f, 3f), q, Vector3(2f, 2f, 2f))

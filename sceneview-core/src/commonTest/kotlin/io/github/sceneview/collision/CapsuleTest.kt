@@ -118,7 +118,7 @@ class CapsuleTest {
         assertTrue(abs(closest.y - 2f) < 1e-5f)
     }
 
-    // ── Regression: closestPointsBetweenSegments — Ericson §5.1.9 (#1126) ────
+    // ── closestPointsBetweenSegments — Ericson §5.1.9 ──────────────────────
 
     private fun assertVecClose(expected: Vector3, actual: Vector3, eps: Float = 1e-4f) {
         val dx = abs(expected.x - actual.x)
@@ -133,10 +133,8 @@ class CapsuleTest {
 
     @Test
     fun closestPointsBetweenSegmentsPerpendicular() {
-        // Canonical perpendicular skew case that pre-#1126 returned wildly wrong points:
         // AB lies on x-axis from 0..2, CD is vertical at x=1 from y=1..y=3.
         // Closest points are (1,0,0) on AB and (1,1,0) on CD (distance 1).
-        // Pre-fix: returned (0,0,0) and (1,2,0) — distance √5.
         val (p1, p2) = closestPointsBetweenSegments(
             a = Vector3(0f, 0f, 0f),
             b = Vector3(2f, 0f, 0f),
@@ -149,8 +147,7 @@ class CapsuleTest {
 
     @Test
     fun closestPointsBetweenSegmentsSymmetricUnderSwap() {
-        // Swapping the two segments must mirror the result pair. Pre-#1126 the
-        // sign error broke this symmetry on non-collinear inputs.
+        // Swapping the two segments must mirror the result pair.
         val a = Vector3(0f, 0f, 0f); val b = Vector3(2f, 0f, 0f)
         val c = Vector3(1f, 1f, 0f); val d = Vector3(1f, 3f, 0f)
         val (p1, p2) = closestPointsBetweenSegments(a, b, c, d)

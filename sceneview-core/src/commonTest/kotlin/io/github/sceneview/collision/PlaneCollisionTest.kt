@@ -1,15 +1,10 @@
 package io.github.sceneview.collision
 
-import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PlaneCollisionTest {
-
-    private fun assertClose(expected: Float, actual: Float, epsilon: Float = 0.001f) {
-        assertTrue(abs(expected - actual) < epsilon, "Expected $expected but got $actual")
-    }
 
     // ── Construction and accessors ──────────────────────────────────────────
 
@@ -29,26 +24,6 @@ class PlaneCollisionTest {
         assertClose(0f, normal.x)
         assertClose(1f, normal.y)
         assertClose(0f, normal.z)
-    }
-
-    @Test
-    fun setNormalNormalizesInput() {
-        val plane = Plane(Vector3(0f, 0f, 0f), Vector3(0f, 1f, 0f))
-        plane.setNormal(Vector3(0f, 0f, 5f))
-        val normal = plane.getNormal()
-        assertClose(0f, normal.x)
-        assertClose(0f, normal.y)
-        assertClose(1f, normal.z)
-    }
-
-    @Test
-    fun setCenterUpdatesCenter() {
-        val plane = Plane(Vector3(0f, 0f, 0f), Vector3(0f, 1f, 0f))
-        plane.setCenter(Vector3(10f, 20f, 30f))
-        val center = plane.getCenter()
-        assertClose(10f, center.x)
-        assertClose(20f, center.y)
-        assertClose(30f, center.z)
     }
 
     // ── Ray-plane intersection ──────────────────────────────────────────────

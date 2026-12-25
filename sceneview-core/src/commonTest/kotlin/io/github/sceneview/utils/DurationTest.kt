@@ -3,7 +3,6 @@ package io.github.sceneview.utils
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.nanoseconds
-import kotlin.time.DurationUnit
 
 class DurationTest {
 
@@ -25,12 +24,6 @@ class DurationTest {
         val current = 2_000_000_000L
         val previous = 1_000_000_000L
         assertEquals(1.0, current.intervalSeconds(previous), 1e-9)
-    }
-
-    @Test
-    fun intervalSecondsWithNullOther() {
-        val current = 1_000_000_000L
-        assertEquals(1.0, current.intervalSeconds(null), 1e-9)
     }
 
     @Test

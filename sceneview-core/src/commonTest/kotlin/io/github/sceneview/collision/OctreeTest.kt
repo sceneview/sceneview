@@ -7,15 +7,6 @@ import kotlin.test.assertTrue
 class OctreeTest {
 
     @Test
-    fun octreeInsertAndQuery() {
-        val bounds = AABB(Vector3(-10f, -10f, -10f), Vector3(10f, 10f, 10f))
-        val octree = Octree(bounds)
-        val objAabb = AABB(Vector3(-1f, -1f, -1f), Vector3(1f, 1f, 1f))
-        octree.insert(objAabb, 0)
-        assertEquals(1, octree.objectCount)
-    }
-
-    @Test
     fun octreeQueryFindsOverlap() {
         val bounds = AABB(Vector3(-10f, -10f, -10f), Vector3(10f, 10f, 10f))
         val octree = Octree(bounds)

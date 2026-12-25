@@ -1,7 +1,6 @@
 package io.github.sceneview.collision
 
 import kotlin.math.abs
-import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -59,7 +58,7 @@ class CollisionResponseTest {
         assertFalse(result.collided)
     }
 
-    /** Pinning #1097: contact point lands on the plane on either side. */
+    /** The contact point lands on the plane, on whichever side the sphere is. */
     @Test
     fun spherePlaneResponseContactPointLandsOnPlaneOnEitherSide() {
         // Sphere on POSITIVE side of the y=0 plane, halfway intersecting.
@@ -68,12 +67,9 @@ class CollisionResponseTest {
         // Contact point Y should be exactly 0 (on the plane).
         assertTrue(abs(above.contactPoint.y) < 0.01f)
 
-        // Same sphere on NEGATIVE side (below). Pre-#1097 the bug moved the contact
-        // AWAY from the plane (into negative Y), which made physics integrators
-        // push the sphere further down → ball clipping floor.
+        // Same sphere on the NEGATIVE side (below).
         val belowPlane = Sphere(1f, Vector3(0f, -0.3f, 0f))
         val below = spherePlaneResponse(belowPlane, Vector3(0f, 1f, 0f), 0f)
-        // Contact point should ALSO land on the plane (y=0), not at y=-0.6 (the buggy result).
         assertTrue(abs(below.contactPoint.y) < 0.01f)
     }
 

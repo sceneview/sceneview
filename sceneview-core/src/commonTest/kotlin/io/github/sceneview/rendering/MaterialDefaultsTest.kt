@@ -33,11 +33,6 @@ class MaterialDefaultsTest {
     }
 
     @Test
-    fun priorityFirstIsLessThanLast() {
-        assertTrue(PRIORITY_FIRST < PRIORITY_LAST)
-    }
-
-    @Test
     fun priorityFirstIsZero() {
         assertEquals(0, PRIORITY_FIRST)
     }
