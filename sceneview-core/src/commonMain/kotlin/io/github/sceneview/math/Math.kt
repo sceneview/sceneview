@@ -11,7 +11,7 @@ import dev.romainguy.kotlin.math.clamp
 import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.dot
 import dev.romainguy.kotlin.math.eulerAngles
-import dev.romainguy.kotlin.math.lookAt
+import dev.romainguy.kotlin.math.length
 import dev.romainguy.kotlin.math.lookTowards
 import dev.romainguy.kotlin.math.mix
 import dev.romainguy.kotlin.math.normalize
@@ -526,9 +526,14 @@ fun FloatArray.toLinearSpace() = FloatArray(size) { pow(this[it], 2.2f) }
 
 /**
  * Creates a view matrix looking from [eye] toward [target] with Y-up.
+ *
+ * Straight up or down, where Y gives no side to turn from, Z is up instead. A [target] on the [eye]
+ * gives no direction: the view then looks toward -Z.
  */
 fun lookAt(eye: Position, target: Position): Mat4 {
-    return lookAt(eye, target - eye, Direction(y = 1.0f))
+    val forward = (target - eye).takeIf { length(it) > 0f } ?: Direction(z = -1.0f)
+    val vertical = length(cross(normalize(forward), Direction(y = 1.0f))) == 0f
+    return lookTowards(eye, forward, if (vertical) Direction(z = 1.0f) else Direction(y = 1.0f))
 }
 
 /**

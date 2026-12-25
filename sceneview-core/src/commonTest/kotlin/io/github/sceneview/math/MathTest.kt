@@ -2,6 +2,9 @@ package io.github.sceneview.math
 
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Mat4
+import dev.romainguy.kotlin.math.dot
+import dev.romainguy.kotlin.math.length
+import dev.romainguy.kotlin.math.normalize
 import dev.romainguy.kotlin.math.pow
 import kotlin.math.abs
 import kotlin.test.Test
@@ -22,6 +25,29 @@ class MathTest {
         assertEquals(1f, pos.x)
         assertEquals(90f, rot.y)
         assertEquals(1f, scl.z)
+    }
+
+    @Test
+    fun lookAtAimsAtTheTargetWhereverItIs() {
+        val eye = Position(1f, 2f, 5f)
+        val atOrigin = lookAt(eye, target = Position())
+        val shift = Position(10f, -3f, 4f)
+        val shifted = lookAt(eye + shift, target = shift)
+        assertClose(1f, abs(dot(normalize(atOrigin.z.xyz), normalize(eye))))
+        for ((expected, actual) in listOf(atOrigin.x to shifted.x, atOrigin.y to shifted.y, atOrigin.z to shifted.z)) {
+            assertClose(0f, length(expected.xyz - actual.xyz))
+        }
+        assertClose(0f, length(shifted.w.xyz - (eye + shift)))
+    }
+
+    @Test
+    fun lookAtStaysFiniteStraightUpStraightDownAndOnTheEye() {
+        val eye = Position(1f, 0f, 0f)
+        for (target in listOf(Position(1f, 1f, 0f), Position(1f, -3f, 0f), eye)) {
+            val view = lookAt(eye, target)
+            assertTrue(view.toFloatArray().all { it.isFinite() }, "$target: $view")
+            for (axis in listOf(view.x, view.y, view.z)) assertClose(1f, length(axis.xyz))
+        }
     }
 
     /**
