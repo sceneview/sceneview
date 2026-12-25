@@ -416,9 +416,8 @@ class ViewNode(
         if (isDestroyed) return
         surfaceTexture.setOnFrameAvailableListener(null)
         windowManager.removeView(layout)
-        // Capture MI before super.destroy() removes the renderable component (after which
-        // getMaterialInstanceAt would fail). Order: renderable (via super) → MI → texture → stream
-        // → surface/surfaceTexture. The texture/stream destroys are frame-deferred via
+        // Order: renderable (via super) → MI → texture → stream → surface/surfaceTexture. The
+        // texture/stream destroys are frame-deferred via
         // EngineDestroyQueue to leave a teardown margin for any other instances still sampling
         // the external Texture (#874). Destroying the MI removes it from the engine's list
         // synchronously; the queue cannot make a binding left on a live instance safe. It keeps
@@ -431,9 +430,8 @@ class ViewNode(
         // could free the SurfaceTexture out from under a still-live Stream (sceneview/sceneview#3734).
         // Enqueuing the release on the same queue, after enqueueStream, guarantees it always runs
         // strictly after the Stream has actually been destroyed.
-        val mi = materialInstance
         super.destroy()
-        materialLoader.destroyMaterialInstance(mi)
+        materialLoader.destroyMaterialInstance(materialInstance)
         EngineDestroyQueue.of(engine).apply {
             enqueueTexture(texture)
             enqueueStream(stream)
