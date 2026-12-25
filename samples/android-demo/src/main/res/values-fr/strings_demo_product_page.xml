@@ -4,8 +4,8 @@
     <string name="product_page_back">Retour</string>
     <string name="demo_product_page_subtitle">Un produit 3D qui tourne au défilement</string>
     <string name="product_page_name">Materials Variants Shoe</string>
-    <string name="product_page_description">Une basket, trois coloris. Faites défiler pour la voir sous tous les angles.</string>
-    <string name="product_page_spin_hint">360° · Défilez pour tourner</string>
+    <string name="product_page_description">Une basket, trois coloris. Faites défiler pour la faire tourner.</string>
+    <string name="product_page_spin_hint">Défilez pour tourner</string>
     <string name="product_page_variants_badge">Variantes glTF</string>
     <string name="product_page_colour">Coloris</string>
     <string name="product_page_size">Taille</string>

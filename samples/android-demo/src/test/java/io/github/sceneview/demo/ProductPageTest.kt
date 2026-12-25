@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import io.github.sceneview.demo.demos.ProductPageDetails
+import io.github.sceneview.demo.demos.ProductPageSpinHint
 import io.github.sceneview.demo.demos.openProductPageInAr
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -35,6 +36,20 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class ProductPageTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    @Config(qualifiers = "fr-w640dp-h320dp-land")
+    fun compactHeroLeavesTheShoeClear() {
+        compose.setContent { ProductPageSpinHint() }
+        compose.onNodeWithText("Défilez pour tourner", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "fr-w320dp-h640dp")
+    fun tallHeroDescribesTheScrollGesture() {
+        compose.setContent { ProductPageSpinHint() }
+        compose.onNodeWithText("Défilez pour tourner").assertExists()
+    }
 
     @Test
     fun `product page is registered with its category, source, deep link and temporary preview`() {

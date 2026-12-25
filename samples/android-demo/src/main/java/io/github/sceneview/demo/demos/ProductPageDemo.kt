@@ -77,6 +77,7 @@ import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoRecipeButton
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.demos.internal.productPageVariantColor
 import io.github.sceneview.demo.theme.Atelier
 import io.github.sceneview.demo.ui.ArCoreAvailabilityMemory
@@ -353,7 +354,9 @@ private fun SceneScope.ProductPageHero(
 
 /** Says what a scroll does to the sneaker. It scrolls away with the page, and never takes a touch. */
 @Composable
-private fun ProductPageSpinHint() {
+internal fun ProductPageSpinHint() {
+    // In a short hero the list moves this label across the shoe. The description keeps the cue.
+    if (isDemoCompactHeight()) return
     ProductPagePill(stringResource(R.string.product_page_spin_hint), Modifier.padding(SceneViewTokens.Space.md))
 }
 
