@@ -88,8 +88,8 @@ fun SceneWithPreviousGestures() {
 - **Buttons that move the camera:** stop calling `scroll()` or `jumpToBookmark()` on the Filament
   `Manipulator` you gave to `DefaultCameraManipulator`, in a subclass too. Gestures no longer move
   it: after a drag, `scroll()` makes the camera jump back near its starting point, and after a pinch
-  or a double tap, `jumpToBookmark()` may do nothing. Zoom through the `CameraManipulator`, and
-  change `key` to go back to the start:
+  or a double tap, `jumpToBookmark()` may do nothing. Zoom through the `CameraManipulator`, then
+  ask for a frame, and change `key` to go back to the start:
 
 ```kotlin
 import androidx.compose.foundation.layout.Column
@@ -103,20 +103,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberRenderInvalidator
 
 @Composable
 fun SceneWithCameraButtons() {
     var resets by remember { mutableIntStateOf(0) }
     // If you build your own manipulator, do it in the `creator` lambda: a new key calls it again.
     val cameraManipulator = rememberCameraManipulator(orbitRadius = 3f, key = resets)
+    val renderInvalidator = rememberRenderInvalidator()
     Column {
-        SceneView(modifier = Modifier.weight(1f), cameraManipulator = cameraManipulator) {
+        SceneView(
+            modifier = Modifier.weight(1f),
+            cameraManipulator = cameraManipulator,
+            renderInvalidator = renderInvalidator,
+        ) {
             // your content
         }
         Button(onClick = {
             // Two fingers moving 100 px apart. No scrollEnd(): the zoom would glide on.
             cameraManipulator.scrollBegin(0, 0, 0f)
             cameraManipulator.scrollUpdate(0, 0, prevSeparation = 0f, currSeparation = 100f)
+            // Without this, a scene at rest shows the zoom only at the next touch.
+            renderInvalidator.requestRender()
         }) { Text("Zoom in") }
         Button(onClick = { resets++ }) { Text("Reset the view") }
     }
@@ -654,6 +662,10 @@ a projection, `focusDistance`, a node's transform, `materialInstance` / `setMate
 `setGeometry`, `setLayerVisible`, morph weights or bone matrices *through the node*, shadow flags,
 priority, culling, blend order — all of these invalidate on their own. You do not call
 `requestRender()` after them, and you do not need `Continuous()` to make them show.
+
+**One exception: a `CameraManipulator` you call yourself.** `scrollUpdate()`, `grabUpdate()` or
+`doubleTapZoom()` from a button, not from a touch on the scene, does not wake a scene at rest. Call
+`renderInvalidator.requestRender()` after it.
 
 **Anything you change on a raw Filament object does not.** The SDK hands these out and never sees
 them again, so nothing is left to observe the write:

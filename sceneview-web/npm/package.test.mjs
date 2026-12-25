@@ -173,6 +173,13 @@ console.log(JSON.stringify({ createViewer: typeof sceneview.createViewer, isThre
     }
   }
 
+  // Every file at the root answers to its full name and, as before `exports`, to its short one.
+  const names = fs.readdirSync(staged)
+    .filter((file) => /\.(js|json|d\.ts)$/.test(file))
+    .flatMap((file) => [file, file.replace(/\.(js|json|ts)$/, "")]);
+  assert.ok(names.includes("sceneview-web-browser") && names.includes("package"), names.join(", "));
+  run("node", ["-e", names.map((name) => `require.resolve("sceneview-web/${name}");`).join("\n")], consumer);
+
   // The main entry never asks for React: an app on any version of it still installs the package.
   for (const react of ["16.14.0", "17.0.2", "19.0.0-rc.1"]) {
     const app = path.join(work, `react-${react}`);

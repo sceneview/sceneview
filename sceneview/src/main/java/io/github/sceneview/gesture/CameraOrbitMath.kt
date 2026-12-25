@@ -1,6 +1,8 @@
 package io.github.sceneview.gesture
 
+import dev.romainguy.kotlin.math.lookTowards
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Transform
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -28,9 +30,22 @@ internal fun clampOrbitPitch(pitch: Float, limit: OrbitPitchLimit, homePitch: Fl
 
 private fun vectorLength(v: Position): Float = sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
 
-internal fun orbitPoseEye(pose: CameraOrbitPose): Position = pose.pivot + Position(
+/** Unit vector from the pivot to the eye. */
+private fun orbitPoseBack(pose: CameraOrbitPose) = Position(
     sin(pose.yaw) * cos(pose.pitch), sin(pose.pitch), cos(pose.yaw) * cos(pose.pitch),
-) * pose.distance
+)
+
+internal fun orbitPoseEye(pose: CameraOrbitPose): Position =
+    pose.pivot + orbitPoseBack(pose) * pose.distance
+
+/**
+ * The camera transform of [pose]. The view direction comes from the angles, not from `pivot - eye`:
+ * straight above a pivot away from the origin, that difference rounds to an exact vertical, which
+ * has no upright image (NaN).
+ */
+internal fun orbitPoseTransform(pose: CameraOrbitPose): Transform = lookTowards(
+    eye = orbitPoseEye(pose), forward = -orbitPoseBack(pose), up = Position(0f, 1f, 0f),
+)
 
 /**
  * The last float below a right angle. The next one is above it: its cosine is negative, which puts

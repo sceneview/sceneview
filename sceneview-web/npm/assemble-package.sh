@@ -98,8 +98,12 @@ VERSION="$VERSION" FILAMENT_VERSION="$FILAMENT_VERSION" OUT_DIR="$OUT_DIR" node 
       ".": { types: "./sceneview-web.d.ts", default: "./index.js" },
       "./viewer": { types: "./viewer/index.d.mts", default: "./viewer/index.mjs" },
       "./react": { types: "./viewer/react.d.mts", default: "./viewer/react.mjs" },
-      // Deep imports worked before this map existed, with or without the extension.
+      // Deep imports worked before this map existed, with or without the extension: "./*" serves
+      // the full names, and each file imported by its short name needs its own line.
       "./index": "./index.js",
+      "./package": "./package.json",
+      "./sceneview-web-browser": "./sceneview-web-browser.js",
+      "./sceneview-web.d": "./sceneview-web.d.ts",
       // Vite 6/7 and esbuild skip the `browser` field above for a file named here, so say again
       // that browsers take the build with Filament and the address of its .wasm.
       "./sceneview-web": {

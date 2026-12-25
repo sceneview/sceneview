@@ -567,9 +567,7 @@ open class CameraGestureDetector(
             currentOrbitDistance()
             val pose = orbitPose ?: return manipulator.transform
             if (pose == renderedPose) renderedTransform?.let { return it }
-            return dev.romainguy.kotlin.math.lookAt(
-                eye = orbitPoseEye(pose), target = pose.pivot, up = Position(0f, 1f, 0f),
-            ).also {
+            return orbitPoseTransform(pose).also {
                 renderedPose = pose
                 renderedTransform = it
             }

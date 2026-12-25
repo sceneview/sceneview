@@ -182,6 +182,18 @@ class CameraGestureSequenceTest {
     }
 
     @Test
+    fun aViewStraightDownHasAnImage() = onMain {
+        for (target in listOf(Position(0f), Position(-20f, 7f, 13f), Position(1000f, 0f, -1000f))) {
+            val camera = cameraFromAbove(offset = 0f, target)
+            assertEquals("target $target: right is right", 1f, camera.getTransform().right.x, 1e-3f)
+            assertEquals("target $target: in place", 0f, distance(target + Position(0f, 5f, 0f), camera.eye()), 1e-3f)
+            camera.drag(dx = 0, dy = 400)
+            assertEquals("target $target: tilted", 21f, camera.elevation(), 2f)
+            assertEquals("target $target: no flip once tilted", 1f, camera.getTransform().right.x, 1e-3f)
+        }
+    }
+
+    @Test
     fun aViewFromAboveTiltsAndComesBackUp() = onMain {
         for (offset in listOf(0.001f, 0.01f, 0.1f)) for (frames in listOf(7, 30, 100)) {
             val camera = cameraFromAbove(offset)
