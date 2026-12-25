@@ -100,7 +100,7 @@ class ARPlaneDepthModeDecisionTest {
     @Test
     fun `ARSceneView asks the running-session rule before it touches ARCore's depth`() {
         val source = File("src/main/java/io/github/sceneview/ar/ARSceneView.kt").readText()
-        val effect = source.substringAfter("LaunchedEffect(depthRequest) {").substringBefore("val instantPlacementModeGate")
+        val effect = source.substringAfter("LaunchedEffect(depthRequest) {").substringBefore("SessionModeEffect(")
         assertTrue(effect.contains("val change = depthRequest.onRunningSession(session.config.depthMode)"))
         assertTrue(effect.substringBefore("session.configure").trimEnd().endsWith("if (change.reconfigure) {"))
         assertTrue(effect.contains("session.planeOnlyDepth = change.planeOnly"))

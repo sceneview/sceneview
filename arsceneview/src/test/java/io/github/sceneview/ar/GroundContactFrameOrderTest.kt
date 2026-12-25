@@ -15,7 +15,7 @@ class GroundContactFrameOrderTest {
             .substringBefore("// Pay the surface's debt")
         val stages = listOf(
             "onARFrame(",
-            "notifyHostOfFrame(",
+            "dispatchHostFrameCallbacks(",
             "frameDispatch.dispatch(",
             "gestureDetector.advanceInertia(",
             "updateGroundContact(",

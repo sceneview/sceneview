@@ -74,7 +74,6 @@ import com.google.ar.core.Session
 import com.google.ar.core.Trackable
 import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
-import com.google.ar.core.exceptions.PlaybackFailedException
 import io.github.sceneview.EngineRenderInvalidators
 import io.github.sceneview.FrameRateGate
 import io.github.sceneview.RenderInvalidator
@@ -89,7 +88,7 @@ import io.github.sceneview.SurfaceType
 import io.github.sceneview.applyRenderQuality
 import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.arcore.configure
-import io.github.sceneview.ar.arcore.isTracking
+import io.github.sceneview.ar.arcore.imagePixels
 import io.github.sceneview.ar.arcore.readUnlessClosed
 import io.github.sceneview.ar.camera.ARCameraStream
 import io.github.sceneview.ar.camera.CAMERA_COVER_REVEAL_FRAMES
@@ -156,18 +155,10 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Allowed URI schemes for [playbackDatasetUri] (#1845).
- *
- * ARCore's [com.google.ar.core.Session.setPlaybackDatasetUri] is documented for
- * `content://` URIs from `MediaStore`, Storage Access Framework picker output, and
- * `FileProvider`s. `file://` is also accepted for symmetry with the legacy
- * [playbackDataset] [java.io.File] path. Anything else (`https://`, `data:`, custom schemes)
- * is rejected at the SceneView boundary — passing those silently to ARCore either no-ops or
- * fails with an opaque [com.google.ar.core.exceptions.PlaybackFailedException] from
- * `session.resume()`.
- *
- * Exposed as `internal` (not `private`) so the unit-test suite can pin the scheme set
- * without instantiating a full Composable host.
+ * URI schemes accepted for `playbackDatasetUri`: `content://`, which
+ * [com.google.ar.core.Session.setPlaybackDatasetUri] is documented for, and `file://`, like a
+ * `playbackDataset`. ARCore ignores any other scheme, or fails on it with an opaque
+ * [com.google.ar.core.exceptions.PlaybackFailedException] from `session.resume()`.
  */
 internal val PLAYBACK_DATASET_URI_ALLOWED_SCHEMES: Set<String> = setOf("content", "file")
 
@@ -177,14 +168,7 @@ internal val PLAYBACK_DATASET_URI_ALLOWED_SCHEMES: Set<String> = setOf("content"
  */
 internal val LocalEmptySpaceEditTarget = staticCompositionLocalOf<(() -> Node?)?> { null }
 
-/**
- * Returns true if [uri] is acceptable as a `playbackDatasetUri` (#1845).
- *
- * Extracted as a top-level pure function from the `require` inside [ARSceneView] so it can
- * be unit-tested without a Compose host. Mirrors the Composable's contract: `null` is OK
- * (no playback requested); a non-null URI must carry a [PLAYBACK_DATASET_URI_ALLOWED_SCHEMES]
- * scheme.
- */
+/** `null` means no playback; any other [uri] needs a [PLAYBACK_DATASET_URI_ALLOWED_SCHEMES] scheme. */
 internal fun isAllowedPlaybackDatasetUri(uri: android.net.Uri?): Boolean =
     uri == null || uri.scheme in PLAYBACK_DATASET_URI_ALLOWED_SCHEMES
 
@@ -201,12 +185,10 @@ internal fun canTickARScene(sessionIsClosed: Boolean?): Boolean = sessionIsClose
  * `true`. Returns `false` at once, without suspending or allocating, when the host is already
  * resumed (the per-frame hot path), and `true` after it had to wait.
  *
- * A paused host must **park** the loop, not poll it. The loop used to spin on
- * `if (!resumed) { delay(16); continue }`, which renders nothing yet wakes the main thread about
- * 60 times a second for as long as the app stays in the background: ~11 % CPU on a Pixel 3a,
- * until Android killed the process for excessive CPU. Suspending on the [StateFlow] schedules
- * nothing until the lifecycle observer writes `true`, and resumes on that write itself, so the
- * first frame after `ON_RESUME` is not delayed by a poll tick.
+ * A paused host must **park** the loop, not poll it: Android kills an app that keeps waking the main
+ * thread from the background for excessive CPU. Suspending on the [StateFlow] schedules nothing
+ * until the lifecycle observer writes `true`, and resumes on that write itself, so the first frame
+ * after `ON_RESUME` is not delayed by a poll tick.
  */
 internal suspend fun awaitHostResumed(isResumed: StateFlow<Boolean>): Boolean {
     if (isResumed.value) return false
@@ -309,20 +291,11 @@ internal class ARFramePresentGate(private val nanoTime: () -> Long = System::nan
 }
 
 /**
- * Tracks whether a `remember`ed value has genuinely changed since the last call, so a reactive
- * `LaunchedEffect(value) { ... }` can tell "the caller changed this parameter" apart from its own
- * mount-time execution (#2573).
+ * Tells "the caller changed this parameter" apart from the first run of a `LaunchedEffect(value)`,
+ * which entering composition always causes.
  *
- * `LaunchedEffect(key)` always runs once when the composable enters composition, using whatever
- * value the key starts with — not only on subsequent, genuine key changes. The typed `flashMode` /
- * `Config.*Mode` reactivity below used to compare the *live session config* against the parameter
- * directly; on mount, the session may already differ from the parameter's default (because
- * `sessionConfiguration` is applied afterward and can override it, by design — see the params'
- * KDoc). That first, spurious comparison silently reverted the callback's choice.
- *
- * A [ChangeGate] is seeded with the parameter's mount-time value, so [shouldApply] correctly
- * returns `false` for that first call (nothing has "changed" yet) and only `true` once the
- * caller actually recomposes with a different value.
+ * On that first run the session may rightly differ from the parameter: `sessionConfiguration` is
+ * applied after the typed parameters, and wins. Comparing the two then would undo its choice.
  */
 internal class ChangeGate<T>(initial: T) {
     private var last: T = initial
@@ -827,99 +800,50 @@ fun ARSceneView(
 
     // ── ARCore session lifecycle ──────────────────────────────────────────────────────────────────
 
-    // Mutable refs for callbacks — updated each recomposition so lambdas are always fresh.
-    val onSessionCreatedRef = remember { AtomicReference(onSessionCreated) }
-    val onSessionResumedRef = remember { AtomicReference(onSessionResumed) }
-    val onSessionPausedRef = remember { AtomicReference(onSessionPaused) }
-    val onSessionFailedRef = remember { AtomicReference(onSessionFailed) }
-    val onSessionFailureRef = remember { AtomicReference(onSessionFailure) }
-    val onPlaybackFailedRef = remember { AtomicReference(onPlaybackFailed) }
-    val onConfigDowngradedRef = remember { AtomicReference(onConfigDowngraded) }
-    val onSessionUpdatedRef = remember { AtomicReference(onSessionUpdated) }
-    val onTrackingFailureChangedRef = remember { AtomicReference(onTrackingFailureChanged) }
-    val sessionConfigurationRef = remember { AtomicReference(sessionConfiguration) }
-    val sessionCameraConfigRef = remember { AtomicReference(sessionCameraConfig) }
-    val flashModeRef = remember { AtomicReference(flashMode) }
+    // Read by the session callbacks and the frame loop, which outlive a composition.
+    val onSessionCreatedRef = rememberLatest(onSessionCreated)
+    val onSessionResumedRef = rememberLatest(onSessionResumed)
+    val onSessionPausedRef = rememberLatest(onSessionPaused)
+    val onSessionFailedRef = rememberLatest(onSessionFailed)
+    val onSessionFailureRef = rememberLatest(onSessionFailure)
+    val onPlaybackFailedRef = rememberLatest(onPlaybackFailed)
+    val onConfigDowngradedRef = rememberLatest(onConfigDowngraded)
+    val onSessionUpdatedRef = rememberLatest(onSessionUpdated)
+    val onTrackingFailureChangedRef = rememberLatest(onTrackingFailureChanged)
+    val sessionConfigurationRef = rememberLatest(sessionConfiguration)
+    val sessionCameraConfigRef = rememberLatest(sessionCameraConfig)
+    val flashModeRef = rememberLatest(flashMode)
     val planesVisible = resolvePlaneVisibility(planeRenderer, sceneUnderstanding)
     val depthRequest = planeDepthConfigurationKey(
         depthMode, planeDepthOcclusion, planesVisible, sessionConfiguration != null,
     )
-    val depthRequestRef = remember { AtomicReference(depthRequest) }
+    val depthRequestRef = rememberLatest(depthRequest)
+    val planeFindingModeRef = rememberLatest(planeFindingMode)
+    val instantPlacementModeRef = rememberLatest(instantPlacementMode)
+    val geospatialModeRef = rememberLatest(geospatialMode)
+    val streetscapeGeometryModeRef = rememberLatest(streetscapeGeometryMode)
+    val cloudAnchorModeRef = rememberLatest(cloudAnchorMode)
+    val augmentedFaceModeRef = rememberLatest(augmentedFaceMode)
+    val imageStabilizationModeRef = rememberLatest(imageStabilizationMode)
+    val semanticModeRef = rememberLatest(semanticMode)
+    val updateModeRef = rememberLatest(updateMode)
+    val focusModeRef = rememberLatest(focusMode)
+    val emissiveFollowsLightEstimateRef = rememberLatest(emissiveFollowsLightEstimate)
 
-    // Typed Config.*Mode params (#1766) — applied BEFORE sessionConfiguration so the callback
-    // still wins. Held in AtomicReferences for the same reactive update pattern as flashMode.
-    val planeFindingModeRef = remember { AtomicReference(planeFindingMode) }
-    val instantPlacementModeRef = remember { AtomicReference(instantPlacementMode) }
-    val geospatialModeRef = remember { AtomicReference(geospatialMode) }
-    val streetscapeGeometryModeRef = remember { AtomicReference(streetscapeGeometryMode) }
-    val cloudAnchorModeRef = remember { AtomicReference(cloudAnchorMode) }
-    val augmentedFaceModeRef = remember { AtomicReference(augmentedFaceMode) }
-    val imageStabilizationModeRef = remember { AtomicReference(imageStabilizationMode) }
-    val semanticModeRef = remember { AtomicReference(semanticMode) }
-    val updateModeRef = remember { AtomicReference(updateMode) }
-    val focusModeRef = remember { AtomicReference(focusMode) }
-
-    SideEffect {
-        onSessionCreatedRef.set(onSessionCreated)
-        onSessionResumedRef.set(onSessionResumed)
-        onSessionPausedRef.set(onSessionPaused)
-        onSessionFailedRef.set(onSessionFailed)
-        onSessionFailureRef.set(onSessionFailure)
-        onPlaybackFailedRef.set(onPlaybackFailed)
-        onConfigDowngradedRef.set(onConfigDowngraded)
-        onSessionUpdatedRef.set(onSessionUpdated)
-        onTrackingFailureChangedRef.set(onTrackingFailureChanged)
-        sessionConfigurationRef.set(sessionConfiguration)
-        sessionCameraConfigRef.set(sessionCameraConfig)
-        flashModeRef.set(flashMode)
-        depthRequestRef.set(depthRequest)
-        planeFindingModeRef.set(planeFindingMode)
-        instantPlacementModeRef.set(instantPlacementMode)
-        geospatialModeRef.set(geospatialMode)
-        streetscapeGeometryModeRef.set(streetscapeGeometryMode)
-        cloudAnchorModeRef.set(cloudAnchorMode)
-        augmentedFaceModeRef.set(augmentedFaceMode)
-        imageStabilizationModeRef.set(imageStabilizationMode)
-        semanticModeRef.set(semanticMode)
-        updateModeRef.set(updateMode)
-        focusModeRef.set(focusMode)
-    }
-
-    // Apply the optional `renderQuality` preset to the AR `view`, mirroring the 3D
-    // `SceneView` wiring but **only when the caller passes one**. `null` (default) leaves the
-    // camera-feed-tuned defaults from `createARView` untouched, so existing AR consumers are
-    // unchanged. A preset never re-enables SSAO/bloom on an AR view (#657): the AR usage is
-    // explicit even when the caller supplied the view. Keyed on (view, renderQuality) so the
-    // preset is reapplied only when it changes; the AR Filmic tone mapper (#1434) survives
-    // because `applyRenderQuality` never writes `view.colorGrading`.
+    // `null` leaves the settings `createARView` tuned for the camera feed. Never SSAO or bloom on an
+    // AR view, even one the caller supplied; the tone mapper is out of a preset's reach.
     LaunchedEffect(view, renderQuality) {
         renderQuality?.let { view.applyRenderQuality(it, isArView = true) }
     }
 
     val prevTrackingFailureRef = remember { AtomicReference<TrackingFailureReason?>(null) }
     val isFrontFaceWindingInvertedRef = remember { AtomicBoolean(false) }
-    // Read by the frame loop; `emissiveScaledRef` remembers that it scaled a glow, so turning
-    // the option off puts the authored glow back once (#4950).
-    val emissiveFollowsLightEstimateRef = remember { AtomicBoolean(emissiveFollowsLightEstimate) }
+    // The frame loop scaled a glow: turning the option off puts the authored glow back once.
     val emissiveScaledRef = remember { AtomicBoolean(false) }
 
-    // Tracks the per-frame [IndirectLight] this composable builds from
-    // light-estimation updates so the previous one can be destroyed
-    // independently of whatever currently sits on `scene.indirectLight` (#1756).
-    //
-    // The pre-fix path captured `previousIbl = scene.indirectLight` inside the
-    // rebuild block and destroyed it unless it equalled the environment's base
-    // IBL. That logic relied on the invariant "scene.indirectLight is either
-    // the environment's base or *our* previously-built IBL". A third party
-    // (custom node, app code) overwriting `scene.indirectLight` between two
-    // estimation updates broke that invariant — the IBL we previously built
-    // was then orphaned in native heap with no reference left to destroy it.
-    //
-    // Caching the IBL we own here makes destruction self-contained: each
-    // rebuild destroys exactly the IBL the previous rebuild produced, regardless
-    // of what `scene.indirectLight` looks like now. On dispose the cached IBL
-    // is freed too — closing the lifecycle leak that the umbrella audit flagged
-    // for long AR sessions with intermittent estimation.
+    // The [IndirectLight] last built from a light estimate, which this composable owns whatever
+    // sits on `scene.indirectLight` by now: a probe or app code may have replaced it there. Each
+    // rebuild destroys the one before, and leaving composition destroys the last.
     val builtIndirectLightRef = remember { AtomicReference<IndirectLight?>(null) }
     // Keyed on `environment` too (#4358): the light built from an estimate without reflections
     // samples the baseline's cubemap, and the baseline now releases that cubemap when it is
@@ -938,17 +862,9 @@ fun ARSceneView(
         }
     }
 
-    // Baseline mainLight color + intensity captured on the first frame the lightEstimator
-    // produces an estimate. Without this, ARScene's per-frame
-    // `light.color = light.color * estimate` reads back the PREVIOUS frame's value and
-    // multiplies by an already-absolute estimate → exponential decay to black within
-    // ~15 frames (#1062). With the baseline cached, the multiplication is
-    // `baseline * estimate` each frame, which is what the LightEstimator's docstring
-    // intends.
-    //
-    // Keyed on `mainLightNode` identity so swapping the light (e.g. via #1017's reactive
-    // `LightSlot` pattern) resets the baseline to the new light's defaults, not stale
-    // values from the previous light.
+    // The main light's own color and intensity, captured with the first estimate. An estimate is
+    // absolute: it multiplies this baseline every frame, not the previous frame's result, which
+    // would decay to black within a few frames. A new light gets a new baseline.
     val baselineMainLightColorRef = remember(mainLightNode) {
         AtomicReference<io.github.sceneview.math.Color?>(null)
     }
@@ -956,16 +872,9 @@ fun ARSceneView(
         AtomicReference<Float?>(null)
     }
 
-    // Mutually exclusive playback inputs (#1770): only one of File or Uri may be set.
     require(playbackDataset == null || playbackDatasetUri == null) {
         "ARSceneView: pass either playbackDataset (File) OR playbackDatasetUri (Uri), not both."
     }
-    // Scheme allowlist (#1845) — defense-in-depth. Only content:// and file:// URIs name a
-    // playable dataset. Reject any other scheme (https://, data:, …) at the SceneView
-    // boundary rather than handing it to ARCore where it would either silently fail or raise
-    // an opaque PlaybackFailedException after session.resume(). See the [playbackDatasetUri]
-    // KDoc for the caller-side permission requirements (FLAG_GRANT_READ_URI_PERMISSION /
-    // takePersistableUriPermission).
     require(isAllowedPlaybackDatasetUri(playbackDatasetUri)) {
         "ARSceneView: playbackDatasetUri scheme '${playbackDatasetUri?.scheme}' is not " +
             "allowed — expected one of $PLAYBACK_DATASET_URI_ALLOWED_SCHEMES."
@@ -991,11 +900,11 @@ fun ARSceneView(
     // otherwise why it cannot. Cleared when a session finally comes up.
     var arCoreAvailability by remember { mutableStateOf<ARCoreAvailability?>(null) }
     val arCore = remember {
-        // Snapshotted at first composition. ARCore requires setPlaybackDataset() to be called
-        // BEFORE the first resume(), so we capture the param value once when the session is
-        // built and ignore later recompositions that mutate it — toggling between live/playback
-        // at runtime requires the caller to recreate the ARSceneView (typically via
-        // `key(playbackDataset) { ARSceneView(...) }`).
+        val dispatchSessionFailure: (Exception) -> Unit = { exception ->
+            onSessionFailedRef.get()?.invoke(exception)
+            onSessionFailureRef.get()?.invoke(ARSessionFailure.from(exception))
+        }
+        // Read once: ARCore wants the playback source before the first resume.
         // A QA probe above this view (LocalARSessionProbe) supplies the dataset when the call
         // site passes none — one injection point for a whole app's replay run.
         val initialPlaybackDataset = playbackDataset
@@ -1008,150 +917,70 @@ fun ARSceneView(
                 // Permission may arrive after recomposition replaced the original stream.
                 val stream = cameraStreamRef.get()
                 stream?.let { session.setCameraTextureNames(it.cameraTextureIds) }
-                // Bind the playback source first — ARCore mandates the dataset is set before
-                // resume(), and configure() happens here, then resume() runs immediately
-                // after this callback returns. File path takes precedence over Uri (the
-                // mutually-exclusive `require` above prevents both from being set).
-                val dispatchPlaybackFailure: (Exception) -> Unit = { e ->
-                    // Prefer the dedicated playback callback when wired (audit #876).
-                    // Otherwise fan out to onSessionFailed (raw) + onSessionFailure (typed, #1759).
-                    if (onPlaybackFailedRef.get() != null) {
-                        onPlaybackFailedRef.get()?.invoke(e)
-                    } else {
-                        onSessionFailedRef.get()?.invoke(e)
-                        onSessionFailureRef.get()?.invoke(ARSessionFailure.from(e))
-                    }
+                // The first resume follows this callback. At most one of the two datasets is set.
+                try {
+                    initialPlaybackDataset?.let { session.setPlaybackDataset(it.absolutePath) }
+                    initialPlaybackDatasetUri?.let { session.setPlaybackDatasetUri(it) }
+                } catch (e: Exception) {
+                    // Not only PlaybackFailedException: ARCore may throw IllegalStateException when
+                    // the session has already been resumed elsewhere.
+                    (onPlaybackFailedRef.get() ?: dispatchSessionFailure)(e)
                 }
-                val bindFile: () -> Unit = {
-                    initialPlaybackDataset?.let { file ->
-                        try {
-                            session.setPlaybackDataset(file.absolutePath)
-                        } catch (e: PlaybackFailedException) {
-                            dispatchPlaybackFailure(e)
-                        } catch (e: Exception) {
-                            // Defensive — ARCore may throw IllegalStateException if the session
-                            // has already been resumed elsewhere. Don't crash; surface to caller.
-                            dispatchPlaybackFailure(e)
-                        }
-                    }
-                }
-                val bindUri: () -> Unit = {
-                    initialPlaybackDatasetUri?.let { uri ->
-                        try {
-                            session.setPlaybackDatasetUri(uri)
-                        } catch (e: PlaybackFailedException) {
-                            dispatchPlaybackFailure(e)
-                        } catch (e: Exception) {
-                            dispatchPlaybackFailure(e)
-                        }
-                    }
-                }
-                bindFile()
-                bindUri()
-                // Capture the requested camera config + depth mode so that — once the session is
-                // configured — we can diff them against the values ARCore actually applied and
-                // surface any silent support-gated downgrade to `onConfigDowngraded` (#2096).
                 val requestedCameraConfig = sessionCameraConfigRef.get()?.invoke(session)
                 requestedCameraConfig?.let { session.cameraConfig = it }
-                // Snapshot the requested depth mode AFTER the user `sessionConfiguration`
-                // callback runs, so a callback-driven override is captured (#2122 / #2096 gap 1).
-                // Initialise from the typed param; the configure lambda overwrites this after the
-                // callback executes.
+
                 val request = depthRequestRef.get()
-                var effectiveRequestedDepthMode: Config.DepthMode? = request.mode
-                session.configure { config ->
-                    // Apply the typed `*Mode` params (#1766) BEFORE the user callback so the
-                    // callback still wins. Each param defaults to ARCore's recommended value
-                    // (or SceneView's existing default for `updateMode` / `lightEstimationMode`
-                    // / `focusMode`), so passing nothing keeps existing behaviour.
-                    config.updateMode = updateModeRef.get() ?: Config.UpdateMode.LATEST_CAMERA_IMAGE
-                    // Default to ENVIRONMENTAL_HDR (#1063 acceptance). ARCore's stock default is
-                    // AMBIENT_INTENSITY which only returns a pixel-intensity scalar, so the IBL
-                    // baseline shipped by `rememberAREnvironment` would never be replaced by the
-                    // real environment estimate — PBR metals stay locked on the neutral baseline
-                    // even after the user pans across a real scene. ENVIRONMENTAL_HDR returns
-                    // mainLightDirection + spherical-harmonics irradiance + the HDR cubemap so
-                    // `onARFrame` can swap in the real-environment IBL. Front-camera sessions
-                    // still force DISABLED inside `ARSession.configure()` regardless. Set BEFORE
-                    // invoking the user callback so callers can opt back into another mode.
-                    config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
-                    // Set the requested flash mode first so sessionConfiguration can override it.
-                    config.flashMode = flashModeRef.get() ?: Config.FlashMode.OFF
-                    config.planeFindingMode = planeFindingModeRef.get()
-                        ?: Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
-                    config.depthMode = request.resolve {
-                        session.isDepthModeSupported(Config.DepthMode.AUTOMATIC)
-                    }
-                    config.instantPlacementMode = instantPlacementModeRef.get()
-                        ?: Config.InstantPlacementMode.DISABLED
-                    config.geospatialMode = geospatialModeRef.get() ?: Config.GeospatialMode.DISABLED
-                    config.streetscapeGeometryMode = streetscapeGeometryModeRef.get()
-                        ?: Config.StreetscapeGeometryMode.DISABLED
-                    config.cloudAnchorMode = cloudAnchorModeRef.get() ?: Config.CloudAnchorMode.DISABLED
-                    config.augmentedFaceMode = augmentedFaceModeRef.get()
-                        ?: Config.AugmentedFaceMode.DISABLED
-                    config.imageStabilizationMode = imageStabilizationModeRef.get()
-                        ?: Config.ImageStabilizationMode.OFF
-                    config.semanticMode = semanticModeRef.get() ?: Config.SemanticMode.DISABLED
-                    config.focusMode = focusModeRef.get() ?: Config.FocusMode.AUTO
-                    sessionConfigurationRef.get()?.invoke(session, config)
-                    // Capture the post-callback depth mode — this is what the consumer
-                    // ultimately requested (the callback may have overridden the typed param).
-                    effectiveRequestedDepthMode = config.depthMode.takeIf {
-                        it != Config.DepthMode.DISABLED
-                    }
+                val config = session.config
+                // The typed parameters first, so that `sessionConfiguration` wins.
+                config.updateMode = updateModeRef.get()
+                // ARCore's own default, AMBIENT_INTENSITY, only returns a brightness: metals would
+                // reflect the neutral baseline of `rememberAREnvironment` for good. This mode adds
+                // the direction of the main light, the ambient light and the reflections of the real
+                // room. `ARSession.configure` still forces DISABLED on a front-camera session.
+                config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
+                config.flashMode = flashModeRef.get()
+                config.planeFindingMode = planeFindingModeRef.get()
+                config.depthMode = request.resolve {
+                    session.isDepthModeSupported(Config.DepthMode.AUTOMATIC)
                 }
+                config.instantPlacementMode = instantPlacementModeRef.get()
+                config.geospatialMode = geospatialModeRef.get()
+                config.streetscapeGeometryMode = streetscapeGeometryModeRef.get()
+                config.cloudAnchorMode = cloudAnchorModeRef.get()
+                config.augmentedFaceMode = augmentedFaceModeRef.get()
+                config.imageStabilizationMode = imageStabilizationModeRef.get()
+                config.semanticMode = semanticModeRef.get()
+                config.focusMode = focusModeRef.get()
+                sessionConfigurationRef.get()?.invoke(session, config)
+                // Read before `configure`, which writes back what the device supports.
+                val requestedDepthMode = config.depthMode.takeIf { it != Config.DepthMode.DISABLED }
+                session.configure(config)
                 (session as? ARSession)?.planeOnlyDepth = request.planeOnly
-                // Surface any silent support-gated downgrade (#2096). The session has just been
-                // configured: diff the requested camera config / depth mode against what ARCore
-                // actually applied and notify the consumer once per downgrade. Runs on the same
-                // (main) thread as the sibling `onSessionCreated` dispatch below.
-                //
-                // `effectiveRequestedDepthMode` now reflects the post-callback requested value
-                // (#2122 gap 1). `session.cameraConfig` is what ARCore last committed; comparing
-                // it against `requestedCameraConfig` (the selector's return value, set before
-                // configure) detects a camera-config mismatch (#2122 gap 2 — limited to the
-                // selector-driven path; callback-driven camera config changes are not tracked
-                // because ARCore validates on assignment, not silently post-configure).
+                // What was asked for against what ARCore applied. A camera config that
+                // `sessionConfiguration` sets itself is not compared: ARCore validates it on assignment.
                 onConfigDowngradedRef.get()?.let { onDowngraded ->
                     detectConfigDowngrades(
-                        requestedDepthMode = effectiveRequestedDepthMode,
+                        requestedDepthMode = requestedDepthMode,
                         effectiveDepthMode = session.config.depthMode,
                         requestedCameraConfig = requestedCameraConfig,
                         effectiveCameraConfig = session.cameraConfig
                     ).forEach(onDowngraded)
                 }
-                // Record the scene here too, not only in the camera-stream SideEffect (#2877).
-                // This is the add-site the normal cold launch takes: session creation is
-                // deferred until the camera permission is granted, so the SideEffect runs
-                // while `arCore.session` is still null, skips its own add branch, and yet
-                // advances `prevCameraStreamRef` — every later SideEffect then takes the
-                // `prev == cameraStream` early-out. Leaving `attachedScene` null on that path
-                // would make `destroy()`'s removeEntity a no-op and recycle an entity id the
-                // scene still holds, which is the very hazard this tracking exists to close.
+                // A cold launch attaches the stream here: the camera-stream SideEffect below ran while
+                // there was no session yet, and does not run again for the same stream. Without
+                // `attachedScene`, the stream's `destroy()` would recycle an entity id the scene
+                // still holds.
                 stream?.let {
                     scene.addEntity(it.entity)
                     it.attachedScene = scene
                 }
                 onSessionCreatedRef.get()?.invoke(session)
             },
-            onSessionResumed = { session ->
-                // No focusMode reapply here (#2573): ARCore session config persists across
-                // pause/resume, the creation path already applies the typed param before
-                // `sessionConfiguration` (callback wins), and the gated LaunchedEffect covers
-                // genuine later changes. Reapplying here clobbered callback-only overrides
-                // milliseconds after creation — resume() invokes onResumed in the same call.
-                onSessionResumedRef.get()?.invoke(session)
-            },
-            onSessionPaused = { session ->
-                onSessionPausedRef.get()?.invoke(session)
-            },
-            onArSessionFailed = { exception ->
-                // Dual dispatch (#1759): raw callback first for backwards compat, then the
-                // typed one so apps can wire either or both.
-                onSessionFailedRef.get()?.invoke(exception)
-                onSessionFailureRef.get()?.invoke(ARSessionFailure.from(exception))
-            },
+            // The session keeps its config across a pause: applying the typed parameters again here
+            // would undo what `sessionConfiguration` chose.
+            onSessionResumed = { session -> onSessionResumedRef.get()?.invoke(session) },
+            onSessionPaused = { session -> onSessionPausedRef.get()?.invoke(session) },
+            onArSessionFailed = dispatchSessionFailure,
             onSessionConfigChanged = { session, _ ->
                 isFrontFaceWindingInvertedRef.set(
                     session.cameraConfig.facingDirection == CameraConfig.FacingDirection.FRONT
@@ -1231,42 +1060,10 @@ fun ARSceneView(
         }
     }
 
-    // ── Flash mode reactivity (#1732) ─────────────────────────────────────────────────────────────
-    //
-    // Reconfigure only when the new flashMode differs from the session's current mode.
-    //
-    // `flashModeGate` (and its siblings below) additionally guards against this `LaunchedEffect`'s
-    // own initial-composition run: `LaunchedEffect(key)` always executes once on mount, using
-    // whatever value the parameter starts with. Without the gate, that first run would compare
-    // the just-created session's config (which may differ, because `sessionConfiguration` is
-    // applied AFTER this param and can override it) against the mount-time param value, see a
-    // mismatch, and silently revert the callback's choice — see #2573.
-    val flashModeGate = remember { ChangeGate(flashMode) }
-    LaunchedEffect(flashMode) {
-        if (!flashModeGate.shouldApply(flashMode)) return@LaunchedEffect
-        val session = arCore.session ?: return@LaunchedEffect
-        if (session.config.flashMode != flashMode) {
-            session.configure { config -> config.flashMode = flashMode }
-        }
-    }
+    // ── Session modes ─────────────────────────────────────────────────────────────────────────────
 
-    // ── Typed Config.*Mode reactivity (#1766) ─────────────────────────────────────────────────────
-    //
-    // Apps that flip these via Compose state (e.g. a "toggle depth occlusion" switch) get a live
-    // reconfigure without having to recreate the ARSceneView. Each effect keys on a single param,
-    // and the equality guard skips a JNI `configure()` round-trip when the param re-emits with the
-    // same value (idempotent recompose).
-    //
-    // Each `*Gate` skips the effect's mount-time execution — see the `flashModeGate` note above
-    // and #2573.
-    val planeFindingModeGate = remember { ChangeGate(planeFindingMode) }
-    LaunchedEffect(planeFindingMode) {
-        if (!planeFindingModeGate.shouldApply(planeFindingMode)) return@LaunchedEffect
-        val session = arCore.session ?: return@LaunchedEffect
-        if (session.config.planeFindingMode != planeFindingMode) {
-            session.configure { config -> config.planeFindingMode = planeFindingMode }
-        }
-    }
+    SessionModeEffect(arCore, flashMode, Config::getFlashMode, Config::setFlashMode)
+    SessionModeEffect(arCore, planeFindingMode, Config::getPlaneFindingMode, Config::setPlaneFindingMode)
     val depthModeGate = remember { ChangeGate(depthRequest) }
     LaunchedEffect(depthRequest) {
         if (!depthModeGate.shouldApply(depthRequest)) return@LaunchedEffect
@@ -1283,94 +1080,22 @@ fun ARSceneView(
         // Switching implicit ↔ explicit AUTOMATIC changes who can use the same depth image.
         session.planeOnlyDepth = change.planeOnly
     }
-    val instantPlacementModeGate = remember { ChangeGate(instantPlacementMode) }
-    LaunchedEffect(instantPlacementMode) {
-        if (!instantPlacementModeGate.shouldApply(instantPlacementMode)) return@LaunchedEffect
-        val session = arCore.session ?: return@LaunchedEffect
-        if (session.config.instantPlacementMode != instantPlacementMode) {
-            session.configure { config -> config.instantPlacementMode = instantPlacementMode }
-        }
-    }
-    val geospatialModeGate = remember { ChangeGate(geospatialMode) }
-    LaunchedEffect(geospatialMode) {
-        if (!geospatialModeGate.shouldApply(geospatialMode)) return@LaunchedEffect
-        val session = arCore.session ?: return@LaunchedEffect
-        if (session.config.geospatialMode != geospatialMode) {
-            session.configure { config -> config.geospatialMode = geospatialMode }
-        }
-    }
-    val streetscapeGeometryModeGate = remember { ChangeGate(streetscapeGeometryMode) }
-    LaunchedEffect(streetscapeGeometryMode) {
-        if (!streetscapeGeometryModeGate.shouldApply(streetscapeGeometryMode)) return@LaunchedEffect
-        val session = arCore.session ?: return@LaunchedEffect
-        if (session.config.streetscapeGeometryMode != streetscapeGeometryMode) {
-            session.configure { config -> config.streetscapeGeometryMode = streetscapeGeometryMode }
-        }
-    }
-    val cloudAnchorModeGate = remember { ChangeGate(cloudAnchorMode) }
-    LaunchedEffect(cloudAnchorMode) {
-        if (!cloudAnchorModeGate.shouldApply(cloudAnchorMode)) return@LaunchedEffect
-        val session = arCore.session ?: return@LaunchedEffect
-        if (session.config.cloudAnchorMode != cloudAnchorMode) {
-            session.configure { config -> config.cloudAnchorMode = cloudAnchorMode }
-        }
-    }
-    val augmentedFaceModeGate = remember { ChangeGate(augmentedFaceMode) }
-    LaunchedEffect(augmentedFaceMode) {
-        if (!augmentedFaceModeGate.shouldApply(augmentedFaceMode)) return@LaunchedEffect
-        val session = arCore.session ?: return@LaunchedEffect
-        if (session.config.augmentedFaceMode != augmentedFaceMode) {
-            session.configure { config -> config.augmentedFaceMode = augmentedFaceMode }
-        }
-    }
-    val imageStabilizationModeGate = remember { ChangeGate(imageStabilizationMode) }
-    LaunchedEffect(imageStabilizationMode) {
-        if (!imageStabilizationModeGate.shouldApply(imageStabilizationMode)) return@LaunchedEffect
-        val session = arCore.session ?: return@LaunchedEffect
-        if (session.config.imageStabilizationMode != imageStabilizationMode) {
-            session.configure { config -> config.imageStabilizationMode = imageStabilizationMode }
-        }
-    }
-    val semanticModeGate = remember { ChangeGate(semanticMode) }
-    LaunchedEffect(semanticMode) {
-        if (!semanticModeGate.shouldApply(semanticMode)) return@LaunchedEffect
-        val session = arCore.session ?: return@LaunchedEffect
-        if (session.config.semanticMode != semanticMode) {
-            session.configure { config -> config.semanticMode = semanticMode }
-        }
-    }
-    val updateModeGate = remember { ChangeGate(updateMode) }
-    LaunchedEffect(updateMode) {
-        if (!updateModeGate.shouldApply(updateMode)) return@LaunchedEffect
-        val session = arCore.session ?: return@LaunchedEffect
-        if (session.config.updateMode != updateMode) {
-            session.configure { config -> config.updateMode = updateMode }
-        }
-    }
-    val focusModeGate = remember { ChangeGate(focusMode) }
-    LaunchedEffect(focusMode) {
-        if (!focusModeGate.shouldApply(focusMode)) return@LaunchedEffect
-        val session = arCore.session ?: return@LaunchedEffect
-        if (session.config.focusMode != focusMode) {
-            session.configure { config -> config.focusMode = focusMode }
-        }
-    }
+    SessionModeEffect(arCore, instantPlacementMode, Config::getInstantPlacementMode, Config::setInstantPlacementMode)
+    SessionModeEffect(arCore, geospatialMode, Config::getGeospatialMode, Config::setGeospatialMode)
+    SessionModeEffect(arCore, streetscapeGeometryMode, Config::getStreetscapeGeometryMode, Config::setStreetscapeGeometryMode)
+    SessionModeEffect(arCore, cloudAnchorMode, Config::getCloudAnchorMode, Config::setCloudAnchorMode)
+    SessionModeEffect(arCore, augmentedFaceMode, Config::getAugmentedFaceMode, Config::setAugmentedFaceMode)
+    SessionModeEffect(arCore, imageStabilizationMode, Config::getImageStabilizationMode, Config::setImageStabilizationMode)
+    SessionModeEffect(arCore, semanticMode, Config::getSemanticMode, Config::setSemanticMode)
+    SessionModeEffect(arCore, updateMode, Config::getUpdateMode, Config::setUpdateMode)
+    SessionModeEffect(arCore, focusMode, Config::getFocusMode, Config::setFocusMode)
 
     // ── Scene / camera / environment setup ───────────────────────────────────────────────────────
 
     val nodeManager = remember(scene, collisionSystem) { SceneNodeManager(scene, collisionSystem) }
 
-    // Baseline IBL + skybox setup. Applied ONCE per `environment` instance change,
-    // not on every recomposition (#1611). The per-frame `onARFrame` rebuild path
-    // updates the registry's fallback with a fresh IBL each time ARCore surfaces
-    // a new light estimate; running this initialiser inside `SideEffect` instead
-    // would reset the rebuilt IBL on the *next* recomposition (which fires every
-    // frame in demos that surface `latestFrame` / `isTracking` to UI state) and
-    // collapse the scene back to the neutral baseline — which on KTX1-loaded IBLs
-    // is reflections-mostly with limited diffuse SH, producing visible-but-dim
-    // metals at best and flat-black models at worst. Keying the effect on `environment`
-    // restores the baseline only when the env instance actually changes (initial
-    // composition, environment swap by the caller).
+    // The baseline light and skybox, set once per `environment` rather than on each recomposition:
+    // `onARFrame` replaces the light with each new estimate, which must survive a recomposition.
     //
     // A `DisposableEffect`, not a `LaunchedEffect` (#4330): the scene lets go of an
     // environment before its owner destroys it. `rememberEnvironment(key = …)` destroys the
@@ -1393,7 +1118,6 @@ fun ARSceneView(
         cameraNode.collisionSystem = collisionSystem
         cameraNode.setView(view)
         cameraExposure?.let { cameraNode.setExposure(it) }
-        emissiveFollowsLightEstimateRef.set(emissiveFollowsLightEstimate)
     }
 
     // ── Main light node ───────────────────────────────────────────────────────────────────────────
@@ -1409,20 +1133,12 @@ fun ARSceneView(
     }
 
     // ── Fill light node ───────────────────────────────────────────────────────────────────────────
+
+    // The light estimate drives `mainLightNode` only: the fill light keeps its own settings.
     //
-    // Mirrors the 3D `Scene` v4.1.0 two-light setup (main + fill at 30%) so the AR scene
-    // baseline matches the 3D demos. The light estimator only mutates `mainLightNode`
-    // (`onARFrame` reads back its color/intensity from `baselineMainLightColorRef`); the fill
-    // light keeps its `createFillLightNode` defaults each frame regardless of ARCore (#1063).
-    //
-    // `DisposableEffect` (not `SideEffect`) — same pattern as the 3D `SceneView.kt` `mainLight` /
-    // `fillLight` wiring landed in #1131. Removes the light from the Filament scene both on
-    // (a) key change AND (b) composable disposal so a shared `rememberScene(engine)` doesn't
-    // leak duplicates when the AR view leaves composition.
-    //
-    // If a caller passes the SAME `LightNode` instance for `mainLightNode` and `fillLightNode`,
-    // the duplicate `addNode` is a no-op (`SceneNodeManager.managedNodes` is a `Set`), and the
-    // shared instance is removed cleanly when whichever of the two effects disposes last.
+    // A `DisposableEffect`: a scene shared between views must not keep the light once this one
+    // leaves. When both parameters are the same `LightNode`, the second `addNode` does nothing
+    // (`SceneNodeManager.managedNodes` is a `Set`).
     DisposableEffect(fillLightNode) {
         fillLightNode?.let { nodeManager.addNode(it) }
         onDispose {
@@ -1488,11 +1204,9 @@ fun ARSceneView(
 
     // ── Plane renderer state ──────────────────────────────────────────────────────────────────────
 
-    // One write, one rule (#5134): planes show only when `planeRenderer` AND the grouped
-    // `sceneUnderstanding.planeVisualization` agree. Two separate writes used to let the
-    // grouped one silently turn planes back on over `planeRenderer = false`, and refreshed
-    // every plane renderable twice per recomposition when they disagreed.
-    // A placement gesture changes which marks are drawn, without changing the session depth key.
+    // The only write of `isEnabled`: planes show when `planeRenderer` AND the grouped
+    // `sceneUnderstanding.planeVisualization` agree. A placement gesture changes which marks are
+    // drawn, without changing the session depth key.
     val guideVisible = LocalPlacementGuideVisible.current
     val planeShadows = LocalPlaneShadowReceiver.current
     SideEffect {
@@ -1501,23 +1215,15 @@ fun ARSceneView(
         arPlaneRenderer.isDepthOcclusionEnabled = planeDepthOcclusion
     }
 
-    // ── Grouped scene-understanding flags (#1767) ────────────────────────────────────────────────
-    //
-    // When `sceneUnderstanding` is provided, fan out its occlusion and lighting flags to
-    // their scattered owners. Its `planeVisualization` is folded into the plane SideEffect
-    // above, which is the only writer of `arPlaneRenderer.isEnabled`.
-    //
-    // `physics` is reserved (no current backing implementation, see KDoc on
-    // [SceneUnderstanding.physics]). When the underlying ARCore Scene Semantics
-    // / Mesh path lands (#1760, #1761), this is the canonical place to wire it.
+    // ── Grouped scene-understanding flags ─────────────────────────────────────────────────────────
+
+    // `planeVisualization` is part of `planesVisible` above; `physics` has no implementation yet
+    // (see [SceneUnderstanding.physics]).
     SideEffect {
         applyModelDepthOcclusion(sceneUnderstanding) { enabled ->
             cameraStream?.isDepthOcclusionEnabled = enabled
         }
-        sceneUnderstanding?.let { su ->
-            lightEstimator.isEnabled = su.lighting
-            // su.physics: no-op today; wired when #1760/#1761 land.
-        }
+        sceneUnderstanding?.let { lightEstimator.isEnabled = it.lighting }
     }
 
     // ── Gesture detection ────────────────────────────────────────────────────────────────────────
@@ -1789,13 +1495,20 @@ fun ARSceneView(
                                     frame = frame
                                 )
                                 arFrame = frame
-                                notifyHostOfFrame(
+                                // Only now: a scene update that throws skips the host for this frame.
+                                dispatchHostFrameCallbacks(
+                                    newTrackingFailure = trackingFailureReason
+                                        .takeIf { it != TrackingFailureReason.NONE },
                                     prevTrackingFailureRef = prevTrackingFailureRef,
-                                    onTrackingFailureChangedRef = onTrackingFailureChangedRef,
-                                    onSessionUpdatedRef = onSessionUpdatedRef,
-                                    session = session,
-                                    frame = frame,
-                                    trackingFailureReason = trackingFailureReason
+                                    onTrackingFailureChanged = {
+                                        onTrackingFailureChangedRef.get()?.invoke(it)
+                                    },
+                                    onSessionUpdated = {
+                                        onSessionUpdatedRef.get()?.invoke(session, frame)
+                                    },
+                                    onThrow = { name, exception ->
+                                        android.util.Log.e("SceneView", "$name threw", exception)
+                                    }
                                 )
                                 sessionProbeRef.get()?.let { probe ->
                                     try {
@@ -1981,6 +1694,38 @@ fun ARSceneView(
     }
 }
 
+/**
+ * The latest [value], for code that outlives a composition. Unlike `rememberUpdatedState`, it changes
+ * once the composition is applied, after its `DisposableEffect`s.
+ */
+@Composable
+private fun <T> rememberLatest(value: T): AtomicReference<T> {
+    val latest = remember { AtomicReference(value) }
+    SideEffect { latest.set(value) }
+    return latest
+}
+
+/**
+ * Applies a changed session mode to the running session.
+ *
+ * The first [value] is left alone: the session was created with it, and `sessionConfiguration` may
+ * have overridden it since.
+ */
+@Composable
+private fun <T> SessionModeEffect(
+    arCore: ARCore,
+    value: T,
+    get: (Config) -> T,
+    set: (Config, T) -> Unit
+) {
+    val gate = remember { ChangeGate(value) }
+    LaunchedEffect(value) {
+        if (!gate.shouldApply(value)) return@LaunchedEffect
+        val session = arCore.session ?: return@LaunchedEffect
+        if (get(session.config) != value) session.configure { config -> set(config, value) }
+    }
+}
+
 // ── AR frame update helpers ───────────────────────────────────────────────────────────────────────
 
 /** Time step of the first node-edit coast frame after a start or a resume (one 60 Hz frame). */
@@ -2001,7 +1746,7 @@ private fun onARFrame(
     view: View,
     cameraNode: ARCameraNode,
     cameraStream: ARCameraStream?,
-    lightEstimator: LightEstimator?,
+    lightEstimator: LightEstimator,
     mainLightNode: LightNode?,
     environment: Environment,
     arPlaneRenderer: PlaneRenderer,
@@ -2022,9 +1767,9 @@ private fun onARFrame(
         EmissiveScale.apply(childNodes, 1f)
     }
 
-    lightEstimator?.update(session, frame, cameraNode.camera)?.let { estimation ->
-        // Emissive is added after lighting: scale it with the room, as the lights below are
-        // (#4950). Nodes already at this scale are skipped, so a steady room costs no call.
+    lightEstimator.update(session, frame, cameraNode.camera)?.let { estimation ->
+        // Emissive is added after lighting: scale it with the room, as the lights below are.
+        // Nodes already at this scale are skipped, so a steady room costs no call.
         if (emissiveFollowsLightEstimate) {
             estimation.emissiveScale?.let { scale ->
                 EmissiveScale.apply(childNodes, scale)
@@ -2032,21 +1777,10 @@ private fun onARFrame(
             }
         }
         mainLightNode?.let { light ->
-            // Capture the baseline light color + intensity on the first frame the
-            // estimator produces a value, so subsequent frames multiply
-            // `baseline * estimate` (NOT `previous-frame * estimate`, which causes
-            // exponential decay to black within ~15 frames — see #1062).
-            //
-            // Frame dispatch and Filament access run on the main thread. A null check
-            // snapshots once without identity-based CAS on a boxed Float (#5321).
-            if (baselineMainLightColorRef.get() == null) {
-                baselineMainLightColorRef.set(light.color)
-            }
-            if (baselineMainLightIntensityRef.get() == null) {
-                baselineMainLightIntensityRef.set(light.intensity)
-            }
-            val baselineColor = baselineMainLightColorRef.get() ?: light.color
-            val baselineIntensity = baselineMainLightIntensityRef.get() ?: light.intensity
+            val baselineColor = baselineMainLightColorRef.get()
+                ?: light.color.also { baselineMainLightColorRef.set(it) }
+            val baselineIntensity = baselineMainLightIntensityRef.get()
+                ?: light.intensity.also { baselineMainLightIntensityRef.set(it) }
             estimation.mainLightColor?.let { light.color = baselineColor * it }
             estimation.mainLightIntensity?.let { light.intensity = baselineIntensity * it }
             estimation.mainLightDirection?.let { light.lightDirection = it }
@@ -2094,37 +1828,18 @@ private fun onARFrame(
             // A probe overrides the entire estimated IBL. Keep estimates current behind it,
             // so leaving its zone immediately restores the latest one (#4939).
             scene.setEnvironmentLight(newIbl)
-            // #1756: destroy the IBL we built on the previous estimation update
-            // (tracked via [builtIndirectLightRef]) — independent of what
-            // `scene.indirectLight` happens to be now. The old path captured
-            // `scene.indirectLight` and destroyed it unless it matched the
-            // environment's base IBL; a third party overwriting `scene.indirectLight`
-            // between updates orphaned our previously-built IBL in native heap.
-            // Self-contained ownership tracking closes that leak (the previous
-            // IBL is always destroyed exactly once, when superseded or on dispose).
-            builtIndirectLightRef.getAndSet(newIbl)?.let { previousBuiltIbl ->
-                engine.safeDestroyIndirectLight(previousBuiltIbl)
-            }
+            builtIndirectLightRef.getAndSet(newIbl)?.let { engine.safeDestroyIndirectLight(it) }
         }
     }
 
     arPlaneRenderer.update(session, frame)
 
-    // Batched per-frame updated-sets (#2270): build the updated-trackables / updated-anchors
-    // membership sets ONCE per frame (see [buildFrameUpdatedSets]) instead of letting every
-    // TrackableNode / AnchorNode call `frame.getUpdatedTrackables(...)` / `frame.updatedAnchors`
-    // independently — that was O(N×M) work and N JNI allocations per frame.
     val (updatedTrackables, updatedAnchors) = buildFrameUpdatedSets(frame, childNodes)
 
-    // Single-pass dispatch (#1810): the previous `filterIsInstance<PoseNode>().forEach { }` +
-    // `filterIsInstance<DepthMeshNode>().forEach { }` allocated two fresh ArrayLists every frame
-    // (~240 list allocations/sec at 60 fps on the render thread). A single `for` loop with a
-    // `when` type-check is zero-allocation and walks the child list once.
+    // One pass and no intermediate list: this runs on every frame.
     for (n in childNodes) when (n) {
         is PoseNode -> {
-            // Hand the node the batched membership sets (#2270). A node only reads the set
-            // relevant to its kind; the other stays null. Both are cleared after update so a
-            // node never holds a stale cross-frame reference to a JNI-backed collection.
+            // Taken back after the update: a node never holds a JNI-backed collection across frames.
             n.frameUpdatedTrackables = updatedTrackables
             n.frameUpdatedAnchors = updatedAnchors
             n.update(session, frame)
@@ -2137,37 +1852,12 @@ private fun onARFrame(
 }
 
 /**
- * Hands the frame to the host's `onTrackingFailureChanged` / `onSessionUpdated`, once [onARFrame]
- * has updated the scene — a frame update that throws still skips them, as it always did. Each
- * callback runs in its own guard (#4510, [dispatchHostFrameCallbacks]): what the host's code
- * throws is logged under the callback's name instead of as an ARCore failure.
- */
-private fun notifyHostOfFrame(
-    prevTrackingFailureRef: AtomicReference<TrackingFailureReason?>,
-    onTrackingFailureChangedRef: AtomicReference<((TrackingFailureReason?) -> Unit)?>,
-    onSessionUpdatedRef: AtomicReference<((Session, Frame) -> Unit)?>,
-    session: Session,
-    frame: Frame,
-    trackingFailureReason: TrackingFailureReason
-) {
-    dispatchHostFrameCallbacks(
-        newTrackingFailure = trackingFailureReason.takeIf { it != TrackingFailureReason.NONE },
-        prevTrackingFailureRef = prevTrackingFailureRef,
-        onTrackingFailureChanged = { onTrackingFailureChangedRef.get()?.invoke(it) },
-        onSessionUpdated = { onSessionUpdatedRef.get()?.invoke(session, frame) },
-        onThrow = { name, exception -> android.util.Log.e("SceneView", "$name threw", exception) }
-    )
-}
-
-/**
- * Reads the camera's tracking state **once** for the frame — for the tracking log and for
- * [notifyHostOfFrame] alike — and returns why the camera is not tracking, `NONE` when it is.
+ * Reads the camera's tracking state **once** for the frame — for the tracking log and for the
+ * host's callbacks alike — and returns why the camera is not tracking, `NONE` when it is.
  *
- * Same ARCore calls per frame as before the log existed (#4510): one `Camera`, its state, and its
- * failure reason only while it is not tracking — ARCore documents that reason as `NONE` whenever
- * the camera tracks, so it is not asked then. The log itself is a few comparisons on a frame where
- * nothing changed: one line per transition, repeated every ten seconds while the camera is not
- * tracking, never one per frame — see [ARTrackingStateLog].
+ * ARCore documents the failure reason as `NONE` whenever the camera tracks, so it is not asked then.
+ * The log is one line per transition, repeated every ten seconds while the camera is not tracking,
+ * never one per frame — see [ARTrackingStateLog].
  *
  * Not skipped on a vsync that brings no new camera image: the values are read for the host's
  * callbacks anyway, and a session that stops delivering images is one the repeat has to report.
@@ -2193,20 +1883,11 @@ private fun readTrackingFailureReason(
 }
 
 /**
- * Build the per-frame batched membership sets used by [PoseNode]-derived nodes (#2270).
+ * What changed this frame, as sets: `(updatedTrackables, updatedAnchors)`.
  *
- * Before this batching existed, every [TrackableNode] called `frame.getUpdatedTrackables(...)`
- * and every [AnchorNode] called `frame.updatedAnchors` independently each frame — one JNI thunk
- * + one fresh JNI-allocated `List` + an O(n) linear `contains()` scan **per node**, i.e. O(N×M)
- * work and N JNI allocations per frame. Hashing each collection once here and handing the sets to
- * every node makes each node's membership check an O(1) `HashSet.contains()`, collapsing the cost
- * to O(N+M) with at most two JNI calls.
- *
- * Each set is built **lazily** — only when [childNodes] actually contains a node of that kind — so
- * a pure-3D-overlay AR scene (no anchor/trackable nodes) pays nothing. Returns `null` for an
- * unneeded set; nodes fall back to their own per-node JNI query when the relevant set is `null`.
- *
- * @return `(updatedTrackables, updatedAnchors)` — either may be `null` when no node needs it.
+ * Asked once and handed to every [PoseNode]: N nodes cost at most two JNI calls and one hash lookup
+ * each, instead of one JNI list and one linear scan per node. A set is `null` when no node in
+ * [childNodes] needs it; a node that finds `null` asks ARCore itself.
  */
 private fun buildFrameUpdatedSets(
     frame: Frame,
@@ -2339,11 +2020,8 @@ internal data class IndirectLightSources(
  *
  * This is the default value of [ARSceneView]'s `sessionCameraConfig`. ARCore's stock default
  * camera config is the **lowest** CPU-image resolution the device supports (often 640×480 on
- * Pixel-class devices) — fine for the tracking pipeline, but it means [ARRecorder] recordings,
- * which write the CPU image stream into the MP4, were capped at 640×480 regardless of the
- * physical camera ([#1065](https://github.com/sceneview/sceneview/issues/1065)). Selecting the
- * highest-resolution config makes every AR scene — and every recording — run at full camera
- * resolution without per-demo opt-in.
+ * Pixel-class devices): fine for the tracking pipeline, but [ARRecorder] writes the CPU image stream
+ * into the MP4, so recordings would be capped at 640×480 whatever the physical camera.
  *
  * Falls back to the session's current [CameraConfig][Session.getCameraConfig] when ARCore
  * exposes no matching config (degenerate device) or when [Session.getSupportedCameraConfigs]
@@ -2352,15 +2030,10 @@ internal data class IndirectLightSources(
  * @param session The ARCore [Session] being configured.
  * @return The chosen [CameraConfig]; never throws.
  */
-fun highestResolutionCameraConfig(session: Session): CameraConfig =
-    runCatching {
-        val filter = CameraConfigFilter(session)
-            .setFacingDirection(CameraConfig.FacingDirection.BACK)
-            .setTargetFps(EnumSet.of(CameraConfig.TargetFps.TARGET_FPS_30))
-        session.getSupportedCameraConfigs(filter).maxByOrNull {
-            it.imageSize.width.toLong() * it.imageSize.height.toLong()
-        }
-    }.getOrNull() ?: session.cameraConfig
+fun highestResolutionCameraConfig(session: Session): CameraConfig = largestCameraConfig(session) {
+    setFacingDirection(CameraConfig.FacingDirection.BACK)
+    setTargetFps(EnumSet.of(CameraConfig.TargetFps.TARGET_FPS_30))
+}
 
 /**
  * Picks a FRONT-facing [CameraConfig] for the [session].
@@ -2394,14 +2067,17 @@ fun highestResolutionCameraConfig(session: Session): CameraConfig =
  *                [Session.Feature.FRONT_CAMERA] for a FRONT config to be available.
  * @return The chosen FRONT-facing [CameraConfig]; never throws.
  */
-fun frontCameraConfig(session: Session): CameraConfig =
-    runCatching {
-        val filter = CameraConfigFilter(session)
-            .setFacingDirection(CameraConfig.FacingDirection.FRONT)
-        session.getSupportedCameraConfigs(filter).maxByOrNull {
-            it.imageSize.width.toLong() * it.imageSize.height.toLong()
-        }
-    }.getOrNull() ?: session.cameraConfig
+fun frontCameraConfig(session: Session): CameraConfig = largestCameraConfig(session) {
+    setFacingDirection(CameraConfig.FacingDirection.FRONT)
+}
+
+private inline fun largestCameraConfig(
+    session: Session,
+    filter: CameraConfigFilter.() -> Unit
+): CameraConfig = runCatching {
+    session.getSupportedCameraConfigs(CameraConfigFilter(session).apply(filter))
+        .maxByOrNull { it.imagePixels }
+}.getOrNull() ?: session.cameraConfig
 
 // ── Remember helpers ──────────────────────────────────────────────────────────────────────────────
 
