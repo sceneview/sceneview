@@ -84,6 +84,7 @@ private fun pauseAt(node: ModelNodeImpl, clip: Int, seconds: Float) {
 private fun resumeFrom(node: ModelNodeImpl, clip: Int, seconds: Float) {
     val start = System.nanoTime() - (seconds * 1_000_000_000L).toLong()
     node.playingAnimations[clip] = ModelNodeImpl.PlayingAnimation(startTime = start)
+    node.requestRender()
 }
 ```
 

@@ -156,6 +156,7 @@ empty space (`node == null`). Don't place on `ACTION_UP` in `onTouchEvent`: it a
 the end of every drag and pinch, and returning `true` there swallows the model's gestures.
 
 ```kotlin
+import androidx.compose.runtime.key
 import com.google.ar.core.Anchor
 import com.google.ar.core.Frame
 import com.google.ar.core.Plane
@@ -173,13 +174,13 @@ ARSceneView(
                 latestFrame[0]?.hitTest(event)
                     ?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }
                     ?.createAnchorOrNull()
-                    // Replacing the state key disposes the old AnchorNode, which detaches its anchor.
+                    // key(a) below: without it, the model disappears when a new anchor replaces the old one.
                     ?.let { anchor = it }
             }
         }
     )
 ) {
-    anchor?.let { a -> AnchorNode(anchor = a) { /* your ModelNode */ } }
+    anchor?.let { a -> key(a) { AnchorNode(anchor = a) { /* your ModelNode */ } } }
 }
 ```
 

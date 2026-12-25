@@ -29,7 +29,7 @@ import io.github.sceneview.rememberModelInstance
 @Composable
 fun ModelScreen() {
     SceneView {
-        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
     }
@@ -42,8 +42,8 @@ No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying
 Use the 4.x Compose API for new code. Do not use 2.x or 3.x APIs such as
 `Scene`, `ARScene`, `rememberNodes` and `childNodes`.
 
-Check the requirements below, then follow Steps 1 to 5. Step 3 supplies the Toy Car
-asset. Step 4 creates the engine and loaders explicitly so the screen can share them.
+Check the requirements below, then follow Steps 1 to 5. This screen loads the
+hosted Toy Car; Step 3 puts it in your app. Step 4 creates the engine and loaders explicitly so the screen can share them.
 
 ![The Khronos Toy Car rendered by SceneView](/assets/home/vp-car.webp){ width="480" height="240" }
 
