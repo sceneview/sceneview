@@ -453,62 +453,122 @@ internal fun planeDepthConfigurationKey(
  * When `anchor` is set, `AnchorNode` enters the composition and the model appears in AR.
  * When cleared, both are removed and destroyed automatically — no cleanup code needed.
  *
+ * ### Configuring the session
+ * The typed `*Mode` parameters, from [flashMode] to [focusMode], are written to the ARCore [Config]
+ * before [sessionConfiguration] runs, so the callback wins. They follow state: a new value
+ * reconfigures the running session. Most do it cheaply, but turning depth on can drop frames and
+ * tracking for a moment, and a depth mode that already runs does not change at once (see
+ * [depthMode]).
+ *
+ * The rest ([sessionFeatures], [playbackDataset], [playbackDatasetUri], [sessionCameraConfig],
+ * [sessionConfiguration]) is read once, when the session is created. To change it, wrap the
+ * `ARSceneView` in `key(value) { … }`, which creates a new session.
+ *
  * @param modifier                 Modifier for the underlying AR surface.
- * @param surfaceType              [SurfaceType.Surface] (SurfaceView, best GPU performance) or
- *                                 [SurfaceType.TextureSurface] (TextureView, supports alpha blending).
- * @param engine                   Shared Filament [Engine]. Use [rememberEngine].
+ * @param surfaceType              [SurfaceType.Surface] (SurfaceView, drawn behind Compose, best GPU
+ *                                 performance) or [SurfaceType.TextureSurface] (TextureView, drawn
+ *                                 inline, supports alpha blending).
+ * @param engine                   Filament [Engine]. Use [rememberEngine], or pass your own to share
+ *                                 Filament resources between views.
  * @param modelLoader              Loader for glTF/GLB models. Use [rememberModelLoader].
  * @param materialLoader           Loader for Filament material templates. Use [rememberMaterialLoader].
- * @param environmentLoader        Loader for HDR environments. Use [rememberEnvironmentLoader].
+ * @param environmentLoader        Loader for HDR and KTX1 environments. Use [rememberEnvironmentLoader].
  * @param sessionFeatures          ARCore [Session.Feature]s to enable (e.g. front camera).
- * @param playbackDataset          Optional MP4 dataset [File] previously written via
+ * @param playbackDataset          Optional MP4 dataset [File] recorded with
+ *                                 [ARRecorder][io.github.sceneview.ar.recording.ARRecorder] or
  *                                 [Session.startRecording][com.google.ar.core.Session.startRecording].
- *                                 When non-null, ARCore replays the dataset instead of using the
- *                                 live camera — the session re-runs as if you were there.
- *                                 Useful for record-replay debugging, deterministic AR tests, and
- *                                 sharing reproducers between developers without needing the
- *                                 original device or location.
- * @param playbackDatasetUri       Scoped-storage equivalent of [playbackDataset] (#1770).
- *                                 Accepts `content://` URIs on Android 10+ — mutually exclusive
- *                                 with [playbackDataset].
- * @param sessionCameraConfig      Selects the ARCore [CameraConfig] for the session. Defaults to
+ *                                 When non-null, ARCore replays its camera frames, IMU data, planes,
+ *                                 anchors and depth instead of using the live camera. Useful for
+ *                                 record-replay debugging, deterministic AR tests, and sharing
+ *                                 reproducers without the original device or location.
+ * @param playbackDatasetUri       Scoped-storage equivalent of [playbackDataset] (Android 10+).
+ *                                 Setting both throws an `IllegalArgumentException`, and so does any
+ *                                 scheme other than `content://` (`MediaStore`, Storage Access
+ *                                 Framework picker, `FileProvider`) and `file://`, which ARCore would
+ *                                 fail on silently. A `content://` URI needs a read grant: a picker's
+ *                                 lasts as long as the activity, call
+ *                                 [takePersistableUriPermission][android.content.ContentResolver.takePersistableUriPermission]
+ *                                 to keep it longer, and set
+ *                                 [FLAG_GRANT_READ_URI_PERMISSION][android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION]
+ *                                 on an `Intent` that forwards the URI. Without a grant, ARCore raises
+ *                                 `PlaybackFailedException`, routed to [onPlaybackFailed].
+ * @param sessionCameraConfig      Selects the ARCore [CameraConfig] for the session, among those of
+ *                                 [Session.getSupportedCameraConfigs]. Defaults to
  *                                 [highestResolutionCameraConfig], which picks the highest-resolution
- *                                 BACK-facing 30 FPS config the device exposes — so [ARRecorder]
+ *                                 BACK-facing 30 FPS config the device exposes, so [ARRecorder]
  *                                 recordings capture at full camera resolution instead of ARCore's
- *                                 low-res 640×480 CPU-stream default (#1065). Pass `null` to keep
- *                                 ARCore's stock default config.
+ *                                 low-res 640×480 CPU-stream default. Pass `null` to keep ARCore's
+ *                                 stock default config, [frontCameraConfig] for an Augmented Faces
+ *                                 session, or a custom selector (e.g. `cameraConfigFilter { … }`).
+ *                                 The new session a swap needs (e.g. BACK→FRONT) costs a black flash
+ *                                 and loses the anchors, planes and world frame: show a spinner over
+ *                                 it, as in the "Camera config swap" example in `llms.txt`.
+ *                                 Front-camera configs expose no ARCore Depth, so occlusion silently
+ *                                 downgrades.
  * @param flashMode                SceneView passes [Config.FlashMode.OFF] (default) or
- *                                 [Config.FlashMode.TORCH] directly to ARCore. Before offering
- *                                 the torch, check `CameraCharacteristics.FLASH_INFO_AVAILABLE`
- *                                 for the active camera (`session.cameraConfig.cameraId`).
- * @param planeFindingMode         Typed [Config.PlaneFindingMode] (#1766). Default
+ *                                 [Config.FlashMode.TORCH] directly to ARCore, which ignores it on a
+ *                                 device without flash hardware. Before offering the torch, check
+ *                                 `CameraCharacteristics.FLASH_INFO_AVAILABLE` for the active camera
+ *                                 (`session.cameraConfig.cameraId`).
+ * @param planeFindingMode         Which plane orientations the session tracks. Default
  *                                 `HORIZONTAL_AND_VERTICAL`.
  * @param depthMode                With no mode or [sessionConfiguration], visible plane marks
- *                                 request supported `AUTOMATIC` depth when [planeDepthOcclusion]
- *                                 is true, and keep it until the session closes. This adds
- *                                 compute and battery cost and can add `DepthPoint` hits to
- *                                 [Frame.hitTest]. Model occlusion needs an explicit depth mode
- *                                 plus the camera occlusion flag.
- * @param instantPlacementMode     Typed [Config.InstantPlacementMode] (#1766). Default `DISABLED`.
- * @param geospatialMode           Typed [Config.GeospatialMode] (#1766). Default `DISABLED`.
- *                                 Requires ARCore Cloud API key + `ACCESS_FINE_LOCATION`.
- * @param streetscapeGeometryMode  Typed [Config.StreetscapeGeometryMode] (#1766). Default
- *                                 `DISABLED`. Requires `geospatialMode = ENABLED`.
- * @param cloudAnchorMode          Typed [Config.CloudAnchorMode] (#1766). Default `DISABLED`.
- *                                 Requires ARCore Cloud API key.
- * @param augmentedFaceMode        Typed [Config.AugmentedFaceMode] (#1766). Default `DISABLED`.
- *                                 Requires `Session.Feature.FRONT_CAMERA`.
- * @param imageStabilizationMode   Typed [Config.ImageStabilizationMode] (#1766). Default `OFF`.
- * @param semanticMode             Typed [Config.SemanticMode] (#1766). Default `DISABLED`.
- * @param updateMode               Typed [Config.UpdateMode] (#1766). Default `LATEST_CAMERA_IMAGE`.
- * @param focusMode                Typed [Config.FocusMode] (#1766). Default `AUTO`.
- * @param sessionConfiguration     Callback to configure the ARCore [Session] and [Config].
+ *                                 ([planeRenderer], [sceneUnderstanding]) request supported
+ *                                 `AUTOMATIC` depth when [planeDepthOcclusion] is true, for the plane
+ *                                 material alone, and keep it until the session closes, marks hidden
+ *                                 or not. This adds compute and battery cost, and can add `DepthPoint`
+ *                                 hits to [Frame.hitTest], because ARCore depth is session-wide:
+ *                                 filter for `Plane`, or avoid it from the start with
+ *                                 [Config.DepthMode.DISABLED] or `planeDepthOcclusion = false`.
+ *                                 A [sessionConfiguration] callback receives the typed mode or
+ *                                 `DISABLED` and owns the final choice. Model occlusion needs an
+ *                                 explicit depth mode, here or in the callback, plus
+ *                                 [ARCameraStream.isDepthOcclusionEnabled] or
+ *                                 [SceneUnderstanding.occlusion]. A mode the device does not support
+ *                                 becomes `DISABLED` (see [onConfigDowngraded]). With
+ *                                 [geospatialMode] and [streetscapeGeometryMode] enabled, depth
+ *                                 reaches about 65 m (Geospatial Depth).
+ *                                 Once depth runs, ARCore keeps its mode until the session resumes
+ *                                 from a pause of at least a second, or closes ([ARSession.configure]
+ *                                 says why). Meanwhile, back to `DISABLED`, SceneView stops using
+ *                                 depth but ARCore computes it; from `RAW_DEPTH_ONLY` to `AUTOMATIC`,
+ *                                 SceneView uses raw depth. To switch for good at once, wrap the
+ *                                 `ARSceneView` in `key(depthMode) { … }`.
+ * @param instantPlacementMode     Places anchors before a plane has been found, by estimating the
+ *                                 surface from screen-space cues. Default `DISABLED`.
+ * @param geospatialMode           Earth-anchored tracking: Terrain and Rooftop anchors,
+ *                                 [GeospatialPose][com.google.ar.core.GeospatialPose], the VPS-backed
+ *                                 coordinate frame. Default `DISABLED`. Requires an ARCore Cloud API
+ *                                 key and `ACCESS_FINE_LOCATION`: without the permission, ARCore
+ *                                 throws `FineLocationPermissionNotGrantedException` on resume.
+ * @param streetscapeGeometryMode  Building and terrain meshes around the user. Default `DISABLED`.
+ *                                 Requires `geospatialMode = ENABLED`, or ARCore rejects the config.
+ * @param cloudAnchorMode          Hosts and resolves [CloudAnchorNode][io.github.sceneview.ar.node.CloudAnchorNode]s.
+ *                                 Default `DISABLED`. Requires an ARCore Cloud API key.
+ * @param augmentedFaceMode        Face mesh tracking, for
+ *                                 [AugmentedFaceNode][io.github.sceneview.ar.node.AugmentedFaceNode].
+ *                                 Default `DISABLED`. Requires `Session.Feature.FRONT_CAMERA` and
+ *                                 [frontCameraConfig].
+ * @param imageStabilizationMode   Electronic image stabilization of the camera stream. Default `OFF`.
+ * @param semanticMode             Scene Semantics labels, read with `Frame.acquireSemanticImage` and
+ *                                 `acquireSemanticConfidenceImage`. Default `DISABLED`.
+ * @param updateMode               Whether [Session.update] returns the latest camera frame at once
+ *                                 (`LATEST_CAMERA_IMAGE`, default) or waits for a new one
+ *                                 (`BLOCKING`). The render loop follows the display's vsync and is
+ *                                 built for the default: `BLOCKING` parks the main thread.
+ * @param focusMode                `AUTO` (default) lets the camera driver autofocus; `FIXED` turns it
+ *                                 off, for sharp far-field tracking: ARCore recommends it for most AR
+ *                                 experiences.
+ * @param sessionConfiguration     Callback to configure the ARCore [Session] and [Config]: the escape
+ *                                 hatch for any [Config] property without a typed parameter. It runs
+ *                                 once, when the session is created, so a state read inside it has no
+ *                                 effect later.
  *                                 SceneView pre-sets `config.lightEstimationMode = ENVIRONMENTAL_HDR`
- *                                 (replacing ARCore's `AMBIENT_INTENSITY` default) BEFORE invoking
+ *                                 (replacing ARCore's `AMBIENT_INTENSITY` default) before invoking
  *                                 this callback, so the IBL baseline shipped by [rememberAREnvironment]
  *                                 is replaced by ARCore's real-environment estimate once stable.
  *                                 Front-camera sessions still force `DISABLED` regardless. Override
- *                                 inside this callback to choose a different mode if needed (#1063).
+ *                                 inside this callback to choose a different mode if needed.
  * @param planeRenderer            Whether to draw the surfaces ARCore detects, with
  *                                 [PlaneRenderer]: round dots on floors, upright dashes on
  *                                 walls, hollow rings on ceilings. Turning it off fades the
@@ -516,61 +576,92 @@ internal fun planeDepthConfigurationKey(
  *                                 placed nodes keep working. Planes are drawn only when this
  *                                 AND `sceneUnderstanding?.planeVisualization` (when given)
  *                                 are `true`: `sceneUnderstanding` never turns planes back on
- *                                 over `planeRenderer = false` (#5134).
+ *                                 over `planeRenderer = false`.
  * @param planeRendererVersion     **Deprecated, ignored since 4.57.0.** There is one plane
  *                                 renderer, [PlaneRenderer]; `V1` and `V2` both draw with it.
  *                                 Kept so that existing calls compile and existing binaries
  *                                 link. Delete the argument.
- * @param sceneUnderstanding       Optional high-level [SceneUnderstanding] bundle (occlusion,
- *                                 lighting, plane visualization; `physics` is reserved) applied on
- *                                 top of session config. It does not enable ARCore's depth mode.
+ * @param sceneUnderstanding       Optional high-level [SceneUnderstanding] bundle, like RealityKit's
+ *                                 `sceneUnderstanding.options`. When non-null, `occlusion` and
+ *                                 `lighting` are applied on every recomposition, overriding
+ *                                 [ARCameraStream.isDepthOcclusionEnabled] and
+ *                                 [LightEstimator.isEnabled]; `planeVisualization` can only hide the
+ *                                 planes that [planeRenderer] draws; `physics` is reserved. It does
+ *                                 not enable ARCore's depth mode. `null` (default) leaves these flags
+ *                                 to you.
  * @param cameraStream             [ARCameraStream] for camera texture rendering and occlusion.
  * @param view                     Filament [View] for this scene. Use [rememberARView] (default),
  *                                 which is tuned so the live camera background round-trips back to
  *                                 the original camera pixels (see `createARView`).
- * @param renderQuality            Optional [RenderQuality] preset applied to [view].
+ * @param renderQuality            Optional [RenderQuality] preset applied to [view], e.g.
+ *                                 [RenderQuality.Performance] to save battery. `null` (default) keeps
+ *                                 the camera-feed-tuned settings of [rememberARView]: no SSAO, no
+ *                                 bloom, MEDIUM HDR buffer. No preset turns SSAO or bloom on over the
+ *                                 camera feed, nor changes the tone mapper that gives the camera
+ *                                 pixels back.
  * @param isOpaque                 Whether the render target is opaque. Default `true`.
  * @param renderer                 Filament [Renderer]. Use [rememberRenderer].
- * @param scene                    Filament [Scene] graph. Use [rememberScene].
- * @param environment              IBL + skybox environment. Use [rememberAREnvironment].
- * @param mainLightNode            Primary directional light. Use [rememberMainLightNode].
- * @param fillLightNode            Secondary fill light (softer ambient — opposite-side directional
- *                                 at ~30% main intensity). Mirrors the 3D [SceneView] v4.1.0 two-light
- *                                 setup so the AR scene baseline matches the 3D demos. Use
- *                                 [rememberFillLightNode] or pass `null` for a single-light setup.
- *                                 ARCore light estimation still drives `mainLightNode`; `fillLightNode`
- *                                 keeps its baseline color/intensity untouched (#1063).
+ * @param scene                    Filament [Scene] graph. Use [rememberScene], or pass your own to
+ *                                 share it between views.
+ * @param environment              IBL + skybox environment. Use [rememberAREnvironment], whose neutral
+ *                                 IBL gives PBR materials something to reflect until ARCore's light
+ *                                 estimate is stable.
+ * @param mainLightNode            Primary directional light, required for shadows. Use
+ *                                 [rememberMainLightNode]. ARCore's light estimate drives its color,
+ *                                 intensity and direction.
+ * @param fillLightNode            Secondary fill light (opposite-side directional at ~30% of the main
+ *                                 intensity) that softens the shadows of [mainLightNode], as in the 3D
+ *                                 [SceneView]. Use [rememberFillLightNode], or pass `null` for a
+ *                                 single-light setup. ARCore's light estimate leaves its color and
+ *                                 intensity untouched.
  * @param cameraNode               AR camera node. Use [rememberARCameraNode].
  * @param cameraExposure           Optional **absolute exposure scaling** for the AR camera
  *                                 (Filament's single-`Float` `setExposure` overload — 1.0 ≈ ISO 100 ≈
  *                                 EV 0). **Not a signed EV-stop bias**: negative values clamp to zero
- *                                 (full black, #1179). Realistic range ~0.05 - ~16. Prefer leaving
- *                                 `null` — the [ARDefaultCameraNode] default (f/12, 1/200 s, ISO 200 ≈
- *                                 EV 11.6) is correct for both back- and front-camera sessions after
- *                                 the #1088 + #1067 + #1063 / #1075 realignment.
+ *                                 (full black). Realistic range ~0.05 - ~16. Prefer leaving `null`:
+ *                                 the [ARDefaultCameraNode] default (f/12, 1/200 s, ISO 200 ≈
+ *                                 EV 11.6) matches the main and fill lights, on back and front
+ *                                 cameras. To darken or brighten by a number of stops, call
+ *                                 `setExposure(aperture, shutterSpeed, sensitivity)` on your own
+ *                                 [cameraNode].
  * @param emissiveFollowsLightEstimate Whether the glow of glTF emissive materials follows the room's
  *                                 brightness under `ENVIRONMENTAL_HDR` light estimation (default
- *                                 `true`, #4950): proportional to it, never above the authored
+ *                                 `true`): proportional to it, never above the authored
  *                                 `KHR_materials_emissive_strength`, down to a fifth in a dark room.
- *                                 Pass `false` when the app sets `emissiveStrength` itself.
+ *                                 Filament adds emissive after lighting, so without it a glow shines
+ *                                 in a dim room as if in the dark. Pass `false` when the app sets
+ *                                 `emissiveStrength` itself; turning it off puts the authored glow
+ *                                 back.
  * @param collisionSystem          Hit-testing and collision system. Use [rememberCollisionSystem].
  * @param viewNodeWindowManager    Not used. Give the manager to each [SceneScope.ViewNode]: the one from
  *                                 [io.github.sceneview.rememberViewNodeManager] attaches its window itself.
  * @param onSessionCreated         Called once when the ARCore [Session] is ready.
  * @param onSessionResumed         Called each time the session is resumed.
  * @param onSessionPaused          Called each time the session is paused.
- * @param onSessionFailed          Called if ARCore initialization fails or a fatal frame update closes
- *                                 the session. Discard app-held objects belonging to that session.
- *                                 Receives a raw [Exception]. **Soft-deprecated (#1844)** in favour
- *                                 of [onSessionFailure] for typed, exhaustive `when` matching
- *                                 (#1759). The legacy callback stays available indefinitely for
- *                                 backwards compatibility — both fire when set — but new code
- *                                 should wire [onSessionFailure] only.
- * @param onSessionFailure         Typed [ARSessionFailure] callback (#1759). Fires alongside
- *                                 [onSessionFailed]; pick the one that matches your codebase.
- * @param onPlaybackFailed         Called if configuring [playbackDataset] / [playbackDatasetUri] fails.
- * @param onConfigDowngraded       Called when an unsupported ARCore [Config] mode is downgraded.
- * @param onSessionUpdated         Called once per AR frame before the scene is updated. An
+ * @param onSessionFailed          Called with the raw [Exception] if the session cannot be created,
+ *                                 resumed or configured (missing ARCore install, permission denied,
+ *                                 unsupported device…), or, once per session, when a fatal frame
+ *                                 update closes it. SceneView releases its own anchors and caches
+ *                                 before the close: discard app-held session objects and placement
+ *                                 state, a retry creates a new session and needs fresh anchors.
+ *                                 Playback failures come here only when [onPlaybackFailed] is `null`.
+ *                                 Prefer [onSessionFailure] in new code: both fire when set, this one
+ *                                 first, and this one stays for backwards compatibility.
+ * @param onSessionFailure         Typed equivalent of [onSessionFailed]: a sealed [ARSessionFailure],
+ *                                 so an exhaustive `when` covers every failure mode.
+ * @param onPlaybackFailed         Called if binding [playbackDataset] / [playbackDatasetUri] fails:
+ *                                 typically `PlaybackFailedException`, when the MP4 cannot be opened
+ *                                 or parsed, or a recording is active. When `null`, the failure goes
+ *                                 to [onSessionFailed] and [onSessionFailure].
+ * @param onConfigDowngraded       Called when the device does not support a requested capability and
+ *                                 SceneView fell back to a working one: a [depthMode] that became
+ *                                 `DISABLED`, or a [sessionCameraConfig] ignored for ARCore's default.
+ *                                 The [ARConfigDowngrade] carries the requested and the effective
+ *                                 values, so the app can adapt its UI. Fires once per downgrade, on the
+ *                                 main thread, right after the session is configured at creation.
+ *                                 `null` keeps downgrades silent.
+ * @param onSessionUpdated         Called once per AR frame, after the camera, lights, planes and AR
+ *                                 nodes were updated with it and before it is drawn. An
  *                                 exception it throws is logged under its name (tag `SceneView`)
  *                                 and stays in that frame: the session and the frame loop carry on.
  * @param onTrackingFailureChanged Called when the camera [TrackingFailureReason] changes. An
@@ -580,13 +671,16 @@ internal fun planeDepthConfigurationKey(
  *                                 composited) to additional [android.view.Surface]s — attach a
  *                                 `MediaRecorder` input surface for clean in-app AR video
  *                                 recording (no MediaProjection). Use
- *                                 [rememberSurfaceMirrorer][io.github.sceneview.rememberSurfaceMirrorer].
+ *                                 [rememberSurfaceMirrorer][io.github.sceneview.rememberSurfaceMirrorer]
+ *                                 and pass it unconditionally: it costs nothing outside
+ *                                 [startMirroring][SurfaceMirrorer.startMirroring] /
+ *                                 [stopMirroring][SurfaceMirrorer.stopMirroring].
  * @param onGestureListener        Gesture callbacks — tap, double-tap, drag, pinch, etc.
  * @param onTouchEvent             Raw touch event callback with optional hit result.
  * @param permissionHandler        [ARPermissionHandler] for camera permission and ARCore install
  *                                 checks. Auto-created from the host [ComponentActivity][androidx.activity.ComponentActivity]
  *                                 when available, registered under a key of its own
- *                                 and released when this view leaves composition (#4467).
+ *                                 and released when this view leaves composition.
  *                                 Pass `null` to skip permission checks.
  * @param lifecycle                Lifecycle that binds the AR session resume/pause cycle.
  *                                 Defaults to `LocalLifecycleOwner`. For an AR screen inside a
@@ -601,12 +695,35 @@ internal fun planeDepthConfigurationKey(
  *                                 while it waits to draw a fresh camera image. While another
  *                                 `ARSceneView` holds the camera, nodes keep ticking but nothing
  *                                 is drawn until the camera is back.
- * @param cameraPermissionOverlay  Optional overlay shown when camera permission is denied; pass `null` to suppress.
- * @param arCoreAvailabilityOverlay Optional overlay shown when ARCore is missing or unsupported; pass `null` to suppress.
- * @param onARCoreAvailability     Callback invoked when ARCore availability state changes.
- * @param onCameraPermissionStateChanged Callback invoked when camera permission state changes.
+ * @param cameraPermissionOverlay  Drawn over the scene while the camera permission is denied. Its
+ *                                 [ARCameraPermissionState] shows the system dialog again
+ *                                 ([request][ARCameraPermissionState.request]) or opens App Info
+ *                                 ([openSettings][ARCameraPermissionState.openSettings], the way out
+ *                                 once [permanentlyDenied][ARCameraPermissionState.permanentlyDenied]);
+ *                                 read [recovery][ARCameraPermissionState.recovery] to retain the
+ *                                 request after an ambiguous answer. Anything the host stacks over the
+ *                                 scene covers it: take that chrome down from
+ *                                 [onCameraPermissionStateChanged]. Pass `null` to draw nothing.
+ * @param arCoreAvailabilityOverlay Drawn over the scene when ARCore cannot start here: device not
+ *                                 capable, Google Play Services for AR missing or too old, or
+ *                                 availability check failed. [ARCoreAvailabilityState.retry] launches
+ *                                 the install or update, or runs the check again. Pass `null` to draw
+ *                                 nothing and handle [onARCoreAvailability] yourself: without either,
+ *                                 the host's own "initializing" copy stays up forever.
+ * @param onARCoreAvailability     Called when the ARCore availability verdict changes. `null` means AR
+ *                                 can start, or the check is still running; any other value is terminal
+ *                                 until the user acts.
+ * @param onCameraPermissionStateChanged Called when the camera permission verdict changes. Non-null (the
+ *                                 instance [cameraPermissionOverlay] receives) means the session waits
+ *                                 for the camera: replace your own "initializing" chrome, which would
+ *                                 hide the built-in explanation. `null` means it is granted and AR is
+ *                                 starting. Not called once the scene has left composition: drop what
+ *                                 you keep from it along with the scene.
  * @param planeDepthOcclusion      Whether plane marks use available depth to hide behind real objects.
- *                                 Defaults to true. Model occlusion is configured separately.
+ *                                 Defaults to true. With no [depthMode] or [sessionConfiguration], the
+ *                                 first visible marks turn depth on for the rest of the session.
+ *                                 Turning it off leaves explicit depth and model occlusion alone.
+ *                                 Without a depth image, marks draw normally.
  * @param content                  Declare AR scene content using the [ARSceneScope] composable DSL.
  */
 // `planeRendererVersion` is deprecated and ignored; it only keeps old calls compiling.
@@ -614,528 +731,68 @@ internal fun planeDepthConfigurationKey(
 @Composable
 fun ARSceneView(
     modifier: Modifier = Modifier,
-    /**
-     * Selects whether the backing surface is SurfaceView-based ([SurfaceType.Surface], renders
-     * behind Compose, best performance) or TextureView-based ([SurfaceType.TextureSurface],
-     * renders inline, supports alpha blending).
-     */
     surfaceType: SurfaceType = SurfaceType.Surface,
-    /**
-     * Provide your own instance if you want to share Filament resources between multiple views.
-     */
     engine: Engine = rememberEngine(),
-    /**
-     * Consumes a blob of glTF 2.0 content (either JSON or GLB) and produces a [Model] object,
-     * which is a bundle of Filament textures, vertex buffers, index buffers, etc.
-     */
     modelLoader: ModelLoader = rememberModelLoader(engine),
-    /**
-     * A Filament Material defines the visual appearance of an object.
-     * Materials function as templates from which [MaterialInstance]s can be spawned.
-     */
     materialLoader: MaterialLoader = rememberMaterialLoader(engine),
-    /**
-     * Utility for decoding an HDR file or consuming KTX1 files and producing Filament textures,
-     * IBLs, and sky boxes.
-     */
     environmentLoader: EnvironmentLoader = rememberEnvironmentLoader(engine),
-    /**
-     * Fundamental session features that can be requested.
-     * @see Session.Feature
-     */
     sessionFeatures: Set<Session.Feature> = setOf(),
-    /**
-     * Optional MP4 dataset [File] to play back instead of the live camera feed.
-     *
-     * When non-null, ARCore is configured for **playback** mode: the session re-runs the
-     * recorded camera frames, IMU data, planes, anchors and depth from the dataset, exactly
-     * as captured by a previous call to
-     * [Session.startRecording][com.google.ar.core.Session.startRecording] (or via the
-     * [io.github.sceneview.ar.recording.ARRecorder] helper). This is the standard ARCore
-     * record-replay workflow — capture an outdoor session once, iterate at the desk against
-     * the recording, share the MP4 with teammates to reproduce bugs deterministically.
-     *
-     * The file must be passed before the session resumes; SceneView wires it on session
-     * creation. Switching between live and playback at runtime requires the [ARSceneView]
-     * to be fully recreated (e.g. via Compose `key(playbackDataset) { … }`), because ARCore
-     * binds the playback source to the [Session] for its entire lifetime.
-     *
-     * Default `null` (live camera mode).
-     */
     playbackDataset: File? = null,
-    /**
-     * Optional scoped-storage [android.net.Uri] dataset to play back instead of the live camera
-     * feed (Android 10+ / API 29+ alternative to [playbackDataset]).
-     *
-     * Wraps ARCore's [com.google.ar.core.Session.setPlaybackDatasetUri] (#1770), which accepts
-     * `content://` URIs (`MediaStore`, Storage Access Framework picker output, app-private
-     * file providers). The legacy `playbackDataset: File?` only accepts an absolute filesystem
-     * path — which on Android 10+ scoped storage means the app must copy the user-picked MP4
-     * into its sandbox before replay. With `playbackDatasetUri` the replay reads the original
-     * `Uri` directly.
-     *
-     * **Scheme allowlist (#1845).** Only `content://` and `file://` URIs are accepted —
-     * passing e.g. `https://`, `data:`, or any custom scheme triggers an
-     * `IllegalArgumentException` at session creation. ARCore would silently fail or hand the
-     * URI off to an arbitrary `ContentResolver` registration; we surface the misuse at the
-     * SceneView boundary where the caller can see it.
-     *
-     * **Caller-side permission requirement.** A `content://` URI is only readable by ARCore
-     * if the calling process has been granted read access to it. With a Storage Access Framework
-     * picker (`ACTION_OPEN_DOCUMENT`), the grant is implicit for the lifetime of the activity;
-     * to outlive process restarts call
-     * [ContentResolver.takePersistableUriPermission][android.content.ContentResolver.takePersistableUriPermission].
-     * When forwarding the URI to another component via [android.content.Intent], set
-     * [android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION] on the launcher intent. Without
-     * a read grant ARCore raises [PlaybackFailedException] which is routed to
-     * [onPlaybackFailed].
-     *
-     * **Mutually exclusive with [playbackDataset].** Setting both is a programming error and
-     * triggers an `IllegalArgumentException` at session creation. Default `null`.
-     *
-     * Same snapshot semantics as [playbackDataset] — the value is captured at first composition
-     * (ARCore requires the playback source to be set before the first resume). Switching
-     * between live and playback at runtime requires wrapping the `ARSceneView` in
-     * `key(playbackDatasetUri) { … }` so Compose rebuilds the session.
-     */
     playbackDatasetUri: android.net.Uri? = null,
-    /**
-     * Selects the camera config to use. The returned config must be one returned by
-     * [Session.getSupportedCameraConfigs].
-     *
-     * Defaults to [highestResolutionCameraConfig] so every AR scene — and in particular every
-     * [ARRecorder] recording — runs at the device's full back-camera resolution rather than
-     * ARCore's low-res 640×480 CPU-stream default ([#1065](https://github.com/sceneview/sceneview/issues/1065)).
-     * Pass `null` to keep ARCore's stock default config, [::frontCameraConfig] for an Augmented
-     * Faces session, or supply a custom selector (e.g. `cameraConfigFilter { … }`).
-     *
-     * **Read once, when the session is created:** a later value is ignored. To swap the config
-     * (e.g. BACK→FRONT for Augmented Faces), wrap the `ARSceneView` in `key(facing) { … }`, which
-     * creates a new session: a black flash, the anchors lost, and planes and world frame acquired
-     * again. Front-camera configs expose no ARCore Depth, so occlusion silently downgrades. Show a
-     * spinner over the flash — see the "Camera config swap" example in `llms.txt`.
-     */
     sessionCameraConfig: ((Session) -> CameraConfig)? = ::highestResolutionCameraConfig,
-    /**
-     * Requests a flash mode for the AR session (ARCore v1.45+, #1732).
-     *
-     * - [Config.FlashMode.OFF] (default): no torch.
-     * - [Config.FlashMode.TORCH]: requests continuous illumination for low-light scenes.
-     *
-     * SceneView passes the requested mode to ARCore without checking flash availability.
-     * On devices without flash hardware, ARCore's `setFlashMode` has no effect. Before
-     * offering the torch, check `CameraCharacteristics.FLASH_INFO_AVAILABLE` for
-     * `session.cameraConfig.cameraId`.
-     */
     flashMode: Config.FlashMode = Config.FlashMode.OFF,
-    /**
-     * ARCore [Config.PlaneFindingMode] — controls which plane orientations the session tracks.
-     * Defaults to [Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL] (ARCore's recommended value
-     * for surface-tap demos). Applied BEFORE [sessionConfiguration], so the callback still wins
-     * (#1766).
-     */
     planeFindingMode: Config.PlaneFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL,
-    /**
-     * With no typed mode or [sessionConfiguration], SceneView requests [Config.DepthMode.AUTOMATIC]
-     * once [planeRenderer], the grouped plane visibility flag and [planeDepthOcclusion] allow
-     * marks, and keeps it until the session closes, marks hidden or not. This implicit depth feeds
-     * the plane material alone. ARCore depth is session-wide, so [Frame.hitTest] can include
-     * `DepthPoint` hits. Filter for `Plane`, or pass [Config.DepthMode.DISABLED] or
-     * `planeDepthOcclusion = false` from the start to avoid depth processing and its battery cost.
-     *
-     * Once depth runs, ARCore keeps its mode until the session resumes from a pause of at least a
-     * second, or closes ([ARSession.configure] says why). Meanwhile, back to `DISABLED`, SceneView
-     * stops using depth but ARCore computes it; from `RAW_DEPTH_ONLY` to `AUTOMATIC`, SceneView
-     * uses raw depth. To switch for good at once, wrap the `ARSceneView` in
-     * `key(depthMode) { … }`, which gives it a new session.
-     *
-     * A [sessionConfiguration] callback receives the typed mode or `DISABLED` and owns the final
-     * choice. To occlude models, explicitly enable depth here or in the callback and enable
-     * [ARCameraStream.isDepthOcclusionEnabled] directly or via [SceneUnderstanding.occlusion].
-     * Support-gated — if the device does not support the requested mode, [ARSession.configure]
-     * silently downgrades to `DISABLED`. Pair with [Config.GeospatialMode.ENABLED] +
-     * [Config.StreetscapeGeometryMode.ENABLED] to unlock ARCore 1.54's Geospatial Depth (~65 m,
-     * see #1731). Applied BEFORE [sessionConfiguration] (#1766).
-     */
     depthMode: Config.DepthMode? = null,
-    /**
-     * ARCore [Config.InstantPlacementMode] — places anchors before a plane has been found by
-     * estimating the surface from screen-space cues. Defaults to
-     * [Config.InstantPlacementMode.DISABLED]. Applied BEFORE [sessionConfiguration] (#1766).
-     */
     instantPlacementMode: Config.InstantPlacementMode = Config.InstantPlacementMode.DISABLED,
-    /**
-     * ARCore [Config.GeospatialMode] — unlocks Earth-anchored tracking (Terrain/Rooftop
-     * anchors, [GeospatialPose], the VPS-backed coordinate frame). Requires the ARCore Cloud
-     * API key and `ACCESS_FINE_LOCATION` permission — without those, ARCore throws
-     * `FineLocationPermissionNotGrantedException` on resume. Defaults to
-     * [Config.GeospatialMode.DISABLED]. Applied BEFORE [sessionConfiguration] (#1766).
-     */
     geospatialMode: Config.GeospatialMode = Config.GeospatialMode.DISABLED,
-    /**
-     * ARCore [Config.StreetscapeGeometryMode] — exposes Geospatial Streetscape Geometry
-     * (buildings + terrain meshes around the user). Requires
-     * `geospatialMode = Config.GeospatialMode.ENABLED`; otherwise ARCore rejects the config.
-     * Defaults to [Config.StreetscapeGeometryMode.DISABLED]. Applied BEFORE
-     * [sessionConfiguration] (#1766).
-     */
     streetscapeGeometryMode: Config.StreetscapeGeometryMode = Config.StreetscapeGeometryMode.DISABLED,
-    /**
-     * ARCore [Config.CloudAnchorMode] — enables host/resolve of [CloudAnchorNode]s. Requires
-     * the ARCore Cloud API key. Defaults to [Config.CloudAnchorMode.DISABLED]. Applied BEFORE
-     * [sessionConfiguration] (#1766).
-     */
     cloudAnchorMode: Config.CloudAnchorMode = Config.CloudAnchorMode.DISABLED,
-    /**
-     * ARCore [Config.AugmentedFaceMode] — enables face mesh tracking through
-     * [AugmentedFaceNode][io.github.sceneview.ar.node.AugmentedFaceNode]. Requires a
-     * front-facing camera session feature (`Session.Feature.FRONT_CAMERA`). Defaults to
-     * [Config.AugmentedFaceMode.DISABLED]. Applied BEFORE [sessionConfiguration] (#1766).
-     */
     augmentedFaceMode: Config.AugmentedFaceMode = Config.AugmentedFaceMode.DISABLED,
-    /**
-     * ARCore [Config.ImageStabilizationMode] — enables EIS-aligned camera-stream rendering.
-     * Defaults to [Config.ImageStabilizationMode.OFF]. Applied BEFORE [sessionConfiguration]
-     * (#1766).
-     */
     imageStabilizationMode: Config.ImageStabilizationMode = Config.ImageStabilizationMode.OFF,
-    /**
-     * ARCore [Config.SemanticMode] — exposes Scene Semantics segmentation labels via
-     * `Frame.acquireSemanticImage` / `acquireSemanticConfidenceImage`. Defaults to
-     * [Config.SemanticMode.DISABLED]. Applied BEFORE [sessionConfiguration] (#1766).
-     */
     semanticMode: Config.SemanticMode = Config.SemanticMode.DISABLED,
-    /**
-     * ARCore [Config.UpdateMode] — controls whether [Session.update] blocks until a new camera
-     * frame is available (`BLOCKING`) or returns immediately with the latest one it already has
-     * (`LATEST_CAMERA_IMAGE`). Defaults to [Config.UpdateMode.LATEST_CAMERA_IMAGE], the value
-     * SceneView's render loop is built for: the loop is driven by the display's vsync, so
-     * `update` must hand back whatever frame is current rather than park the render thread
-     * waiting for the next one. Applied BEFORE [sessionConfiguration] (#1766).
-     */
     updateMode: Config.UpdateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE,
-    /**
-     * ARCore [Config.FocusMode] — `FIXED` to disable auto-focus (best for sharp far-field
-     * tracking — what ARCore recommends for most AR experiences), `AUTO` to let the camera
-     * driver autofocus. SceneView defaults to [Config.FocusMode.AUTO] for parity with previous
-     * behaviour. Applied BEFORE [sessionConfiguration] (#1766).
-     */
     focusMode: Config.FocusMode = Config.FocusMode.AUTO,
-    /**
-     * Configures the session and verifies that the enabled features in the specified session
-     * config are supported with the currently set camera config.
-     *
-     * **Precedence (#1766):** all typed `*Mode` params above are applied to the [Config]
-     * BEFORE this callback runs, so the callback still wins. Use the typed params for the
-     * common cases (AI codegen, demo boilerplate) and this callback as the escape hatch for
-     * any [Config] property without a dedicated param.
-     *
-     * **Runs once, when the session is created:** a state read inside it has no effect later. The
-     * typed params above do follow state, on the live session; most reconfigure cheaply, but
-     * turning depth on can drop frames and tracking for a moment, and a depth mode that already
-     * runs does not change at once (see [depthMode]). For any other [Config] property, or when in
-     * doubt, wrap the `ARSceneView` in `key(...) { … }` keyed on the changing value so Compose
-     * rebuilds the session cleanly.
-     */
     sessionConfiguration: ((session: Session, Config) -> Unit)? = null,
-    /**
-     * Draw the surfaces ARCore detects, with [PlaneRenderer]. Turning it off fades them out;
-     * plane detection, hit tests and gestures on placed nodes keep working.
-     *
-     * Planes are drawn only when this AND `sceneUnderstanding?.planeVisualization` (when
-     * [sceneUnderstanding] is non-null) are `true` (#5134). `false` here always hides them,
-     * even with `sceneUnderstanding = SceneUnderstanding(occlusion = true)`.
-     */
     planeRenderer: Boolean = true,
-    /**
-     * **Deprecated, ignored since 4.57.0** (#4307): there is one plane renderer,
-     * [PlaneRenderer], and both values draw with it. The parameter stays so that existing
-     * calls compile and binaries built against an earlier 4.x link. Delete the argument.
-     */
     planeRendererVersion: PlaneRendererBase.Version = PlaneRendererBase.Version.V2,
-    /**
-     * Grouped scene-understanding flags (#1767) — mirrors RealityKit's
-     * `ARView.environment.sceneUnderstanding.options`. When non-null, `occlusion` and
-     * `lighting` are applied on every recomposition, overriding
-     * [ARCameraStream.isDepthOcclusionEnabled] and
-     * [io.github.sceneview.ar.light.LightEstimator.isEnabled]; `physics` is reserved.
-     *
-     * `planeVisualization` does NOT override [planeRenderer]: the two are combined by AND
-     * (#5134). Planes are drawn only when both are `true`, so
-     * `SceneUnderstanding(occlusion = true)` with `planeRenderer = false` keeps planes
-     * hidden, and [SceneUnderstanding.Minimal] hides them on its own.
-     *
-     * Default `null` keeps every individual flag at its pre-#1767 default —
-     * the grouped knob is purely additive and opt-in. Use it when you want a
-     * single discoverable point of configuration; keep it null and mutate the
-     * individual flags directly if you need fine-grained control.
-     */
     sceneUnderstanding: SceneUnderstanding? = null,
-    /**
-     * The [ARCameraStream] to render the camera texture.
-     */
     cameraStream: ARCameraStream? = rememberARCameraStream(materialLoader),
-    /**
-     * Encompasses all the state needed for rendering a [SceneView].
-     */
     view: View = rememberARView(engine),
-    /**
-     * One-line Filament quality preset for the AR `view`, mirroring `SceneView(renderQuality = …)`.
-     *
-     * Unlike the 3D composable, this parameter is **nullable and defaults to `null`**: when `null`
-     * the AR `view` keeps the camera-feed-tuned defaults set up by [rememberARView] /
-     * [io.github.sceneview.createARView] (minimal post-processing over the live feed — no SSAO, no
-     * bloom, MEDIUM HDR buffer). Passing a preset explicitly opts into it instead — e.g.
-     * [RenderQuality.Performance] for battery-sensitive AR overlays, or [RenderQuality.Cinematic]
-     * for a hero placement showcase. The Filmic tone mapper that round-trips the AR camera
-     * background (#1434) is preserved across every preset — [applyRenderQuality] never writes
-     * `view.colorGrading` — and no preset turns SSAO or bloom on over the camera feed (#657).
-     * Reapplied only when the value changes (keyed effect).
-     */
     renderQuality: RenderQuality? = null,
-    /**
-     * Controls whether the render target is opaque or not. Default `true`.
-     */
     isOpaque: Boolean = true,
-    /**
-     * A [Renderer] instance represents an operating system's window.
-     */
     renderer: Renderer = rememberRenderer(engine),
-    /**
-     * Provide your own instance if you want to share [Node]s' scene between multiple views.
-     */
     scene: Scene = rememberScene(engine),
-    /**
-     * Defines the lighting environment and the skybox of the scene.
-     *
-     * Defaults to [rememberAREnvironment] with [engine], which ships
-     * the neutral IBL baseline so PBR materials reflect something sensible until
-     * ARCore's `ENVIRONMENTAL_HDR` light estimate stabilises (#1063).
-     */
     environment: Environment = rememberAREnvironment(engine),
-    /**
-     * Always add a direct light source since it is required for shadowing.
-     */
     mainLightNode: LightNode? = rememberMainLightNode(engine),
-    /**
-     * Optional secondary "fill" directional light that softens the shadows produced by
-     * [mainLightNode]. Default mirrors the 3D `Scene` two-light setup (main + fill at 30%)
-     * shipped in v4.1.0 — AR scenes now match the 3D demo baseline (#1063). Pass `null` for
-     * a single-light AR scene. ARCore's `ENVIRONMENTAL_HDR` estimate only drives
-     * [mainLightNode]; [fillLightNode] keeps its baseline color/intensity each frame.
-     */
     fillLightNode: LightNode? = rememberFillLightNode(engine),
     cameraNode: ARCameraNode = rememberARCameraNode(engine),
-    /**
-     * Optional **absolute exposure scaling** applied to the AR camera.
-     *
-     * When non-null, this value is forwarded to Filament's
-     * [io.github.sceneview.components.CameraComponent.setExposure] (single-`Float`
-     * overload), which sets the aperture to 1.0, the shutter speed to 1.2 s, and
-     * derives the sensitivity to match the requested **linear exposure value**
-     * (1.0 ≈ ISO 100 ≈ EV 0). This is **not** a signed EV-stop bias — negative
-     * values clamp the framebuffer to zero (full black, see #1179). Realistic
-     * values land between ~0.05 (very dark) and ~16 (very bright).
-     *
-     * In practice, prefer leaving this `null`. The default exposure set by
-     * [ARDefaultCameraNode] (f/12, 1/200 s, ISO 200 ≈ EV 11.6, after #1088)
-     * matches the v4.1.0 main+fill light setup (10k + 3k lux) and is correct
-     * for both back- and front-camera sessions on every device tested through
-     * Pixel 9. Override only when porting a legacy AR scene that depends on
-     * the linear-gain form.
-     *
-     * To darken / brighten by a number of stops instead, build a fresh
-     * [ARCameraNode] and call the 3-arg `setExposure(aperture, shutter, ISO)`
-     * on it (see [ARDefaultCameraNode] for the parity-correct values).
-     */
     cameraExposure: Float? = null,
-    /**
-     * Whether the glow of glTF emissive materials follows the room's brightness under
-     * `ENVIRONMENTAL_HDR` light estimation (#4950).
-     *
-     * Filament adds emissive after lighting, so the estimate that darkens a model in a dim room
-     * never reached its glow, which then shone as if in the dark. With this on, each emissive
-     * material's `emissiveStrength` is its authored `KHR_materials_emissive_strength` times a
-     * share of the room's ambient luminance: full in a daylit room, down to a fifth in a dark
-     * one, never brighter than authored. 3D scenes are never touched.
-     *
-     * Pass `false` when the app sets `emissiveStrength` itself: this would overwrite it every
-     * time the room's light changes. Turning it off puts the authored glow back.
-     */
     emissiveFollowsLightEstimate: Boolean = true,
-    /**
-     * Physics system to handle collision between nodes, hit testing on nodes, etc.
-     */
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
-    /**
-     * Used for [io.github.sceneview.node.ViewNode]s that can display an Android [android.view.View].
-     */
     viewNodeWindowManager: WindowManager? = null,
-    /**
-     * The session is ready to be accessed.
-     */
     onSessionCreated: ((session: Session) -> Unit)? = null,
-    /**
-     * The session has been resumed.
-     */
     onSessionResumed: ((session: Session) -> Unit)? = null,
-    /**
-     * The session has been paused.
-     */
     onSessionPaused: ((session: Session) -> Unit)? = null,
-    /**
-     * Invoked when an ARCore error occurred during session creation / resume / configuration
-     * (missing ARCore install, permission denied, device-unsupported, etc.), or when a fatal
-     * frame-update error closes the session. Fatal update failures are reported once per session.
-     * SDK-owned anchors and frame/plane caches are released before close. Discard app-held
-     * session objects and placement state; a retry creates a new session and needs fresh anchors.
-     *
-     * Playback-dataset failures (`PlaybackFailedException` or any exception thrown by
-     * [Session.setPlaybackDataset]) are routed here ONLY when [onPlaybackFailed] is `null`.
-     * Set [onPlaybackFailed] for fine-grained handling of "bad MP4 path" vs "AR unavailable".
-     *
-     * **Soft-deprecated (#1844):** prefer [onSessionFailure] which delivers a sealed
-     * [ARSessionFailure] subtype so the compiler enforces exhaustive `when` matching
-     * (#1759). The raw callback is kept un-deprecated at the Kotlin level for
-     * backwards compatibility — both fire when set — but new code should wire only
-     * [onSessionFailure].
-     */
     onSessionFailed: ((exception: Exception) -> Unit)? = null,
-    /**
-     * Typed equivalent of [onSessionFailed] (#1759). Receives an [ARSessionFailure] sealed-class
-     * instance instead of a raw [Exception], so the callback can do an exhaustive `when` over
-     * every ARCore failure mode (install, permission, camera, cloud-anchor, …) — the compiler
-     * catches the day a new failure category is added and the app forgot to handle it.
-     *
-     * **Both callbacks fire** when set — [onSessionFailed] runs first (raw `Exception`),
-     * [onSessionFailure] runs second (mapped). Apps migrating off the raw form can wire the
-     * typed callback alongside and gradually delete the legacy one; setting only
-     * [onSessionFailure] is the new recommended path.
-     */
     onSessionFailure: ((failure: ARSessionFailure) -> Unit)? = null,
-    /**
-     * Optional dedicated callback for failures that originate from the
-     * [playbackDataset] binding — typically `PlaybackFailedException` from ARCore when the
-     * MP4 cannot be opened, parsed, or already has an active recording.
-     *
-     * When `null` (default), playback failures fall through to [onSessionFailed] for
-     * backwards compatibility.
-     */
     onPlaybackFailed: ((exception: Exception) -> Unit)? = null,
-    /**
-     * Fires when a requested AR session capability is **not supported on the device** and
-     * SceneView silently downgraded it to a working fallback (#2096).
-     *
-     * Several `Config` knobs are support-gated inside the session pipeline — e.g. an unsupported
-     * [depthMode] is reconfigured to [Config.DepthMode.DISABLED], and a [sessionCameraConfig]
-     * selector returning a config absent from
-     * [Session.getSupportedCameraConfigs][com.google.ar.core.Session.getSupportedCameraConfigs]
-     * is ignored in favour of ARCore's default. That keeps the app running on every device, but
-     * without this callback the consumer has no way to detect that its request was not honoured —
-     * behaviour silently diverges across devices.
-     *
-     * Each callback delivers an [ARConfigDowngrade] subtype carrying both the `requested` and the
-     * `effective` value, so the app can adapt its UI (hide an occlusion toggle, warn the user,
-     * report to analytics). It fires once per downgrade detected, right after the session is
-     * configured at creation time, on the main thread (consistent with the sibling
-     * `onSession*` callbacks). When `null` (default) downgrades stay silent — the callback is
-     * purely additive and non-breaking.
-     */
     onConfigDowngraded: ((downgrade: ARConfigDowngrade) -> Unit)? = null,
-    /**
-     * Updates of the state of the ARCore system.
-     * Invoked once per [Frame] immediately before the Scene is updated.
-     */
     onSessionUpdated: ((session: Session, frame: Frame) -> Unit)? = null,
-    /**
-     * Listen for camera tracking failure.
-     */
     onTrackingFailureChanged: ((trackingFailureReason: TrackingFailureReason?) -> Unit)? = null,
-    /**
-     * Mirrors every rendered frame — camera feed + virtual content composited — to additional
-     * [android.view.Surface]s. The clean way to video-record the AR scene in-app: attach a
-     * `MediaRecorder` input surface; no MediaProjection consent dialog, no foreground service,
-     * no overlay UI in the frame.
-     * Obtain with [rememberSurfaceMirrorer][io.github.sceneview.rememberSurfaceMirrorer], then
-     * call [SurfaceMirrorer.startMirroring][io.github.sceneview.utils.SurfaceMirrorer.startMirroring] /
-     * [SurfaceMirrorer.stopMirroring][io.github.sceneview.utils.SurfaceMirrorer.stopMirroring].
-     *
-     * Wiring a non-null `surfaceMirrorer` costs nothing while nothing is being mirrored: the
-     * window swap chain is untouched, and each mirrored surface is rendered a second time only
-     * between `startMirroring` and `stopMirroring`. Pass it unconditionally.
-     */
     surfaceMirrorer: SurfaceMirrorer? = null,
-    /**
-     * The listener invoked for all the gesture detector callbacks.
-     */
     onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
     onTouchEvent: ((e: MotionEvent, hitResult: HitResult?) -> Boolean)? = null,
     permissionHandler: ARPermissionHandler? = rememberActivityARPermissionHandler(),
     lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
-    /**
-     * What to draw over the scene while the camera permission is denied (#3308). Receives an
-     * [ARCameraPermissionState] whose [ARCameraPermissionState.request] re-shows the system
-     * dialog and whose [ARCameraPermissionState.openSettings] sends the user to App Info —
-     * settings is recommended once [ARCameraPermissionState.permanentlyDenied]. Read
-     * [ARCameraPermissionState.recovery] to retain the request after an ambiguous answer.
-     * Defaults to the built-in [ARCameraPermissionOverlay]; pass `null` to draw nothing and
-     * handle the state yourself through [onCameraPermissionStateChanged].
-     *
-     * It is drawn inside the scene's own box, so anything the host stacks over the scene —
-     * an "initializing" card, a scanning hint — covers it. Take that chrome down from
-     * [onCameraPermissionStateChanged] while the camera is denied (#4452).
-     */
     cameraPermissionOverlay: (@Composable BoxScope.(ARCameraPermissionState) -> Unit)? = {
         ARCameraPermissionOverlay(it)
     },
-    /**
-     * What to draw over the scene when ARCore cannot start a session on this device (#3374):
-     * the device is not capable, Google Play Services for AR is missing or too old, or the
-     * availability check failed. Receives an [ARCoreAvailabilityState] whose
-     * [ARCoreAvailabilityState.retry] launches the install / update flow, or re-runs the check.
-     *
-     * Without it, an unsupported device produces no visible state at all and the host's own
-     * "initializing" copy stays up forever. Defaults to the built-in
-     * [ARCoreAvailabilityOverlay]; pass `null` to draw nothing and handle
-     * [onARCoreAvailability] yourself.
-     */
     arCoreAvailabilityOverlay: (@Composable BoxScope.(ARCoreAvailabilityState) -> Unit)? = {
         ARCoreAvailabilityOverlay(it)
     },
-    /**
-     * Called when the ARCore availability verdict changes (#3374). `null` means AR can start
-     * (or the check is still running); any other value is terminal until the user acts.
-     *
-     * Use it to replace your own "initializing" chrome with an explicit state — the built-in
-     * [arCoreAvailabilityOverlay] already explains the situation over the scene.
-     */
     onARCoreAvailability: ((availability: ARCoreAvailability?) -> Unit)? = null,
-    /**
-     * Called when the camera permission verdict changes (#4452). A non-null
-     * [ARCameraPermissionState] means the session is held back until the camera is granted —
-     * it is the very instance the [cameraPermissionOverlay] receives; `null` means the camera
-     * is granted again and AR is starting.
-     *
-     * It is not called when the scene leaves composition, nor after: drop what you keep from
-     * it along with the scene. A state kept past that point does nothing when invoked.
-     *
-     * Use it to replace your own "initializing" chrome while the camera is denied: without
-     * it a host has no way to tell "the session is on its way" from "the session is waiting
-     * for the user", and a loading card drawn over the scene hides the built-in explanation
-     * for good.
-     */
     onCameraPermissionStateChanged: ((state: ARCameraPermissionState?) -> Unit)? = null,
-    /**
-     * Hide marks behind real objects when depth is available. Defaults to true.
-     * With no [depthMode] or [sessionConfiguration], the first visible marks turn depth on for the
-     * rest of the session.
-     * Turning it off leaves explicit depth and model occlusion alone. Marks draw normally
-     * without a depth image.
-     */
     planeDepthOcclusion: Boolean = true,
-    /**
-     * DSL block for declaring AR nodes via [ARSceneScope].
-     */
     content: (@Composable ARSceneScope.() -> Unit)? = null
 ) {
     if (LocalInspectionMode.current) {
