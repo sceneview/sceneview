@@ -68,16 +68,22 @@ internal object ContactShadowCapture {
             }
         }.distinctBy { it.nativeObject }
         withTimeoutOrNull(BACKEND_TIMEOUT_MS) {
-            suspendCancellableCoroutine { continuation ->
+            awaitCallback(engine) { handler, callback ->
                 materials.forEach { it.compile(Material.CompilerPriorityQueue.LOW, UNLIT, null, null) }
                 // Same queue, last in: it answers once the others are compiled too.
-                decoder.compile(Material.CompilerPriorityQueue.LOW, UNLIT, Handler(Looper.getMainLooper())) {
-                    if (continuation.isActive) continuation.resume(Unit)
-                }
-                engine.flush()
+                decoder.compile(Material.CompilerPriorityQueue.LOW, UNLIT, handler, callback)
             }
         }
     }
+
+    /** Queues [submit]'s work, then suspends until the backend calls back, on the main thread. */
+    suspend fun awaitCallback(engine: Engine, submit: (Handler, Runnable) -> Unit): Unit =
+        suspendCancellableCoroutine { continuation ->
+            submit(Handler(Looper.getMainLooper()), Runnable {
+                if (continuation.isActive) continuation.resume(Unit)
+            })
+            engine.flush()
+        }
 
     /** No light, no shadow, no fog, no skinning: the only variant the capture draws. */
     private const val UNLIT = 0
@@ -225,21 +231,16 @@ internal object ContactShadowCapture {
             }
             releaseFront()
             val pixels = ByteBuffer.allocateDirect(SIZE * SIZE * 4)
-            val success = withTimeoutOrNull(BACKEND_TIMEOUT_MS) {
-                suspendCancellableCoroutine { continuation ->
+            withTimeoutOrNull(BACKEND_TIMEOUT_MS) {
+                awaitCallback(engine) { handler, callback ->
                     renderer.readPixels(readTarget, 0, 0, SIZE, SIZE, Texture.PixelBufferDescriptor(
-                        pixels, Texture.Format.RGBA, Texture.Type.UBYTE, 1, 0, 0, 0,
-                        Handler(Looper.getMainLooper()), Runnable {
-                            if (continuation.isActive) continuation.resume(true)
-                        }
-                    ))
-                    engine.flush()
+                        pixels, Texture.Format.RGBA, Texture.Type.UBYTE, handler, callback))
                 }
-            } ?: false
-            return if (success) withContext(Dispatchers.Default) {
+            } ?: return unavailable("the readback timed out")
+            return withContext(Dispatchers.Default) {
                 ContactShadowHeightMap.decode(pixels, width, depth, eyeY + near - groundY, eyeY + far - groundY)
                     ?: unavailable("the capture holds no contact (${summary(pixels)})")
-            } else unavailable("the readback timed out")
+            }
         } finally {
             // GPU commands and the readback may still be in flight on cancellation. The engine's
             // teardown drains this queue even if the visible scene closes before another frame.

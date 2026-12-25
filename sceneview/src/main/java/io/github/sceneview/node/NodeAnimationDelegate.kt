@@ -9,8 +9,6 @@ import io.github.sceneview.math.Transform
 import io.github.sceneview.math.equals
 import io.github.sceneview.math.quaternion
 import io.github.sceneview.math.slerp
-import io.github.sceneview.math.toColumnsFloatArray
-import io.github.sceneview.math.toTransform
 
 /** Rounding of a matrix rebuilt from the position, rotation and scale of the node. */
 private const val REACHED_DELTA = 1e-5f
@@ -96,44 +94,43 @@ class NodeAnimationDelegate(
         // A repeated timestamp advances nothing, and a zero step would look "converged" to the
         // test below and snap to the target.
         if (deltaSeconds <= 0.0) return
-        smoothTransform?.let { target ->
-            // #2265: read node.transform ONCE per frame (was 3 Filament JNI round-trips —
-            // the `target != node.transform` check, the slerp `start`, and the convergence
-            // `equals`). `current` is reused for both exact comparisons so behaviour is
-            // unchanged. (The single-read landed via #2280; this PR additionally feeds slerp
-            // the cached components below.)
-            val current = node.transform
-            if (target != current) {
-                // START operand: feed slerp the node's #2187-cached local TRS (Node.position /
-                // quaternion / scale return the pristine `_position` / `_quaternion` / `_scale`
-                // — no extra Mat4 decomposition). TARGET operand: feed slerp the #2324-cached
-                // target TRS ([SmoothTargetTRSCache] decomposes `target` only when its value
-                // changed, not every frame). Both sides are now decomposition-free while target is
-                // stable, taking the per-frame matrix decompositions from 6 (pre-#2289) → 3
-                // (#2289, only target) → 0. The TRS values are byte-identical to decomposing
-                // `current`/`target` each frame, so the trajectory is unchanged.
-                val (targetPosition, targetQuaternion, targetScale) = targetTRSCache.get(target)
-                val (slerpPosition, slerpQuaternion, slerpScale) = slerp(
-                    startPosition = node.position,
-                    startQuaternion = node.quaternion,
-                    startScale = node.scale,
-                    endPosition = targetPosition,
-                    endQuaternion = targetQuaternion,
-                    endScale = targetScale,
-                    deltaSeconds = deltaSeconds,
-                    speed = smoothTransformSpeed
-                )
-                val slerpTransform = Transform(slerpPosition, slerpQuaternion, slerpScale)
-                if (!slerpTransform.equals(current, delta = 0.001f)) {
-                    node.transform = slerpTransform
-                } else {
-                    node.transform = target
-                    smoothTransform = null
-                    onSmoothEnd?.invoke(node)
-                }
-            } else {
-                smoothTransform = null
-            }
+        val target = smoothTransform ?: return
+        // #2265: read node.transform ONCE per frame (was 3 Filament JNI round-trips —
+        // the `target != node.transform` check, the slerp `start`, and the convergence
+        // `equals`). `current` is reused for both exact comparisons so behaviour is
+        // unchanged. (The single-read landed via #2280; this PR additionally feeds slerp
+        // the cached components below.)
+        val current = node.transform
+        if (target == current) {
+            smoothTransform = null
+            return
+        }
+        // START operand: feed slerp the node's #2187-cached local TRS (Node.position /
+        // quaternion / scale return the pristine `_position` / `_quaternion` / `_scale`
+        // — no extra Mat4 decomposition). TARGET operand: feed slerp the #2324-cached
+        // target TRS ([SmoothTargetTRSCache] decomposes `target` only when its value
+        // changed, not every frame). Both sides are now decomposition-free while target is
+        // stable, taking the per-frame matrix decompositions from 6 (pre-#2289) → 3
+        // (#2289, only target) → 0. The TRS values are byte-identical to decomposing
+        // `current`/`target` each frame, so the trajectory is unchanged.
+        val (targetPosition, targetQuaternion, targetScale) = targetTRSCache.get(target)
+        val (slerpPosition, slerpQuaternion, slerpScale) = slerp(
+            startPosition = node.position,
+            startQuaternion = node.quaternion,
+            startScale = node.scale,
+            endPosition = targetPosition,
+            endQuaternion = targetQuaternion,
+            endScale = targetScale,
+            deltaSeconds = deltaSeconds,
+            speed = smoothTransformSpeed
+        )
+        val slerpTransform = Transform(slerpPosition, slerpQuaternion, slerpScale)
+        if (!slerpTransform.equals(current, delta = 0.001f)) {
+            node.transform = slerpTransform
+        } else {
+            node.transform = target
+            smoothTransform = null
+            onSmoothEnd?.invoke(node)
         }
     }
 }
@@ -160,9 +157,7 @@ class NodeAnimationDelegate(
  */
 internal class SmoothTargetTRSCache {
     private var source: Transform? = null
-    private var position: Position = Position()
-    private var quaternion: Quaternion = Quaternion()
-    private var scale: Scale = Scale(1.0f)
+    private lateinit var trs: Triple<Position, Quaternion, Scale>
 
     /**
      * Returns [target]'s decomposed TRS, recomputing (and re-caching) it only when [target]
@@ -174,14 +169,12 @@ internal class SmoothTargetTRSCache {
             // references): if the same `Mat4` instance — or one of its `Float4` columns — is
             // mutated in place after assignment, comparing the live target against a stored
             // reference (or a shallow copy that shares the column objects) would still be `==`
-            // and miss the change. Round-tripping through the column floats yields an
+            // and miss the change. The copy constructor yields an
             // independent snapshot, so the structural compare above detects any in-place
             // mutation and recomputes exactly once.
-            source = target.toColumnsFloatArray().toTransform()
-            position = target.position
-            quaternion = target.quaternion
-            scale = target.scale
+            source = Transform(target)
+            trs = Triple(target.position, target.quaternion, target.scale)
         }
-        return Triple(position, quaternion, scale)
+        return trs
     }
 }

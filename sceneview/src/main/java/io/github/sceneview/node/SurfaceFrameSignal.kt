@@ -9,20 +9,11 @@ package io.github.sceneview.node
  * [io.github.sceneview.FrameRatePolicy.OnDemand] nothing would invalidate and the scene would keep
  * presenting a stale frame with no error, no cadence anomaly and a correctly parked loop.
  *
- * Both nodes first answered this by never parking at all — `player.isPlaying`, or a flat `true`.
- * Both answers were wrong in the same direction, and silently:
- *
- *  * `isPlaying` misses a **seek** or a **frame-step** on a paused player: exactly one new frame,
- *    with `isPlaying` false from beginning to end, so the scene kept the picture from before it.
- *  * a flat `true` never misses a frame, but it also never lets a scene settle — a single decorative
- *    label hosted in a [ViewNode] held a whole scene at full cadence for as long as it existed.
- *
- * The signal that is neither is the **surface's own**: `setOnFrameAvailableListener` fires once per
+ * The signal is the **surface's own**: `setOnFrameAvailableListener` fires once per
  * buffer the producer queues, which is the definition of "there is a new picture to draw". It is
  * *latched*, because the callback can land at any point in a tick — including after the gate has
  * already been asked — and one frame must not be lost to that race. [onFrameAvailable] both wakes
- * the loop immediately (push) and arms one tick of [isActive] (pull), the belt-and-braces pairing
- * the rest of the gate uses.
+ * the loop immediately (push) and arms one tick of [isActive] (pull).
  *
  * [isActive]'s `forcedActive` is for what the latch alone would under-report: a playing video
  * produces frames continuously, and reading that from the player keeps the scene at full cadence

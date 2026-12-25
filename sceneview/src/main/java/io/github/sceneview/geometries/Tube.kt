@@ -81,11 +81,8 @@ class Tube private constructor(
     ) : this(
         primitiveType, vertices, vertexBuffer, indices, indexBuffer, primitivesOffsets,
         boundingBox, points, radius, null, radialSegments, closed,
-        if (caps) CapStyle.Flat else CapStyle.None, points.size, false,
-        liveIndexCount(
-            points.size, radialSegments, closed,
-            if (caps) CapStyle.Flat else CapStyle.None,
-        ),
+        legacyCapStyle(caps), points.size, false,
+        liveIndexCount(points.size, radialSegments, closed, legacyCapStyle(caps)),
     )
 
     /** How an open tube is closed. Closed tubes ignore this setting. */
@@ -178,31 +175,22 @@ class Tube private constructor(
          * Must be called on the main thread.
          */
         override fun build(engine: Engine): Tube {
-            validate(points, radii, radialSegments, capacity)
-            val allocated = max(points.size, capacity.takeIf { it > 0 } ?: points.size)
-            val tubeVertices = getVertices(
-                points, radius, radialSegments, closed, capStyle, radii, allocated
-            )
-            val tubeIndices = getIndices(
-                points.size, radialSegments, closed, capStyle,
-                if (capacity > 0) allocated else 0,
-            )
-            vertices(tubeVertices)
-            primitivesIndices(tubeIndices)
+            vertices(getVertices(points, radius, radialSegments, closed, capStyle, radii, capacity))
+            primitivesIndices(getIndices(points.size, radialSegments, closed, capStyle, capacity))
             return build(engine) { vertexBuffer, indexBuffer, offsets, boundingBox ->
                 // Route legacy calls through the constructor whose synthetic accessor is public API.
                 if (radii == null && capacity == 0 && capStyle != CapStyle.Round) {
                     @Suppress("DEPRECATION")
                     Tube(
-                        primitiveType, tubeVertices, vertexBuffer, tubeIndices, indexBuffer,
+                        primitiveType, vertices, vertexBuffer, indices, indexBuffer,
                         offsets, boundingBox, points, radius, radialSegments, closed,
                         capStyle != CapStyle.None,
                     )
                 } else {
                     Tube(
-                        primitiveType, tubeVertices, vertexBuffer, tubeIndices, indexBuffer,
+                        primitiveType, vertices, vertexBuffer, indices, indexBuffer,
                         offsets, boundingBox, points, radius, radii, radialSegments, closed,
-                        capStyle, allocated, capacity > 0,
+                        capStyle, max(points.size, capacity), capacity > 0,
                         liveIndexCount(points.size, radialSegments, closed, capStyle),
                     )
                 }
@@ -498,46 +486,39 @@ class Tube private constructor(
             val rings = ringCount(allocated, closed)
             val liveRings = ringCount(points.size, closed)
             val result = ArrayList<Vertex>()
+            // Every ring turns through the same angles.
+            val angles = FloatArray(radialSegments + 1) { it.toFloat() / radialSegments * TWO_PI }
+            val cosines = FloatArray(angles.size) { cos(angles[it]) }
+            val sines = FloatArray(angles.size) { sin(angles[it]) }
             for (i in 0 until rings) {
                 // The extra ring of a closed tube re-uses point 0's position AND frame, so
                 // the seam is geometrically identical to the start — only its UV differs.
-                val seam = closed && i == points.size
-                val live = i < points.size || seam
-                val source = if (seam) 0 else i.coerceAtMost(points.lastIndex)
-                val center = if (live) points[source] else points.last()
+                // Padding rings collapse onto the last point.
+                val source = if (closed && i == points.size) 0 else i.coerceAtMost(points.lastIndex)
+                val center = points[source]
                 val frame = frames[source]
                 val u = i.coerceAtMost(liveRings - 1).toFloat() / (liveRings - 1)
                 for (j in 0..radialSegments) {
                     val v = j.toFloat() / radialSegments
-                    if (!live) {
+                    if (i >= liveRings) {
                         result += Vertex(center, frame.normal, UvCoordinate(u, v))
                     } else {
-                        val angle = v * TWO_PI
-                        val outward = normalize(frame.normal * cos(angle) + frame.binormal * sin(angle))
+                        val outward = normalize(frame.normal * cosines[j] + frame.binormal * sines[j])
                         val slope = slopes[source]
                         val normal = if (slope == 0f) outward else normalize(outward - frame.tangent * slope)
                         result += Vertex(center + outward * values[source], normal, UvCoordinate(u, v))
                     }
                 }
             }
-            if (!closed) when (capStyle) {
-                CapStyle.None -> Unit
-                CapStyle.Flat -> {
-                    result += flatCapVertices(
-                        points.first(), frames.first(), values.first(), radialSegments, true
+            if (!closed) for (i in intArrayOf(0, points.lastIndex)) {
+                val start = i == 0
+                when (capStyle) {
+                    CapStyle.None -> Unit
+                    CapStyle.Flat -> result += flatCapVertices(
+                        points[i], frames[i], values[i], radialSegments, start
                     )
-                    result += flatCapVertices(
-                        points.last(), frames.last(), values.last(), radialSegments, false
-                    )
-                }
-                CapStyle.Round -> {
-                    result += roundCapVertices(
-                        points.first(), frames.first(), values.first(), slopes.first(),
-                        radialSegments, true
-                    )
-                    result += roundCapVertices(
-                        points.last(), frames.last(), values.last(), slopes.last(),
-                        radialSegments, false
+                    CapStyle.Round -> result += roundCapVertices(
+                        points[i], frames[i], values[i], slopes[i], radialSegments, start
                     )
                 }
             }
@@ -661,12 +642,8 @@ class Tube private constructor(
         /** Central-difference tangent, wrapping when [closed] and one-sided at open ends. */
         private fun tangentAt(points: List<Position>, i: Int, closed: Boolean): Direction {
             val count = points.size
-            return when {
-                closed -> points[(i + 1) % count] - points[(i - 1 + count) % count]
-                i == 0 -> points[1] - points[0]
-                i == count - 1 -> points[count - 1] - points[count - 2]
-                else -> points[i + 1] - points[i - 1]
-            }
+            return if (closed) points[(i + 1) % count] - points[(i - 1 + count) % count]
+            else points[minOf(i + 1, count - 1)] - points[max(i - 1, 0)]
         }
 
         /**
