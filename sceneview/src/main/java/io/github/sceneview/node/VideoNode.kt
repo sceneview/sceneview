@@ -69,7 +69,8 @@ open class VideoNode(
     builderApply: RenderableManager.Builder.() -> Unit = {}
 ) : PlaneNode(
     engine = materialLoader.engine,
-    size = size ?: videoNaturalSize(player),
+    // 16:9 while the player has no dimensions yet: OnVideoSizeChangedListener corrects it.
+    size = size ?: videoSize(player.videoWidth, player.videoHeight) ?: Size(1.0f, 9.0f / 16.0f),
     center = center,
     normal = normal,
     builderApply = builderApply
@@ -121,11 +122,7 @@ open class VideoNode(
             field = value
             value.setSurface(surface)
             if (size == null) {
-                val w = value.videoWidth
-                val h = value.videoHeight
-                if (w > 0 && h > 0) {
-                    updateGeometry(size = normalize(Size(w.toFloat(), h.toFloat())))
-                }
+                videoSize(value.videoWidth, value.videoHeight)?.let { updateGeometry(size = it) }
             }
             value.setOnVideoSizeChangedListener(onVideoSizeChanged)
         }
@@ -159,9 +156,7 @@ open class VideoNode(
     }
 
     private val onVideoSizeChanged = MediaPlayer.OnVideoSizeChangedListener { _, width, height ->
-        if (size == null && width > 0 && height > 0) {
-            updateGeometry(size = normalize(Size(width.toFloat(), height.toFloat())))
-        }
+        if (size == null) videoSize(width, height)?.let { updateGeometry(size = it) }
     }
 
     init {
@@ -228,16 +223,8 @@ open class VideoNode(
 }
 
 /**
- * Returns a normalised [Size] derived from [player]'s video dimensions, or a default 16:9 ratio
- * when the dimensions are not yet known (player not prepared, or no video track).
+ * The normalised plane [Size] of a [width] x [height] video, or `null` while the dimensions are
+ * unknown (player not prepared, or no video track).
  */
-private fun videoNaturalSize(player: MediaPlayer): Size {
-    val w = player.videoWidth
-    val h = player.videoHeight
-    return if (w > 0 && h > 0) {
-        normalize(Size(w.toFloat(), h.toFloat()))
-    } else {
-        // 16:9 default — will be corrected by OnVideoSizeChangedListener once the player is ready
-        Size(1.0f, 9.0f / 16.0f)
-    }
-}
+private fun videoSize(width: Int, height: Int): Size? =
+    if (width > 0 && height > 0) normalize(Size(width.toFloat(), height.toFloat())) else null
