@@ -3,7 +3,7 @@
 > **Declarative 3D & AR for Jetpack Compose — and the web.**
 
 **Current release: SceneView 4.x** — `implementation("io.github.sceneview:sceneview:4.82.1")`
-(`io.github.sceneview:arsceneview:4.82.1` for AR). Put `toy_car.glb` in `app/src/main/assets/models/`.
+(`io.github.sceneview:arsceneview:4.82.1` for AR). This screen loads a hosted model: no file to add.
 Drag to orbit, pinch to zoom and use two fingers to pan.
 
 ```kotlin
@@ -14,7 +14,7 @@ import io.github.sceneview.rememberModelInstance
 @Composable
 fun ModelScreen() {
     SceneView {
-        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
     }
@@ -112,17 +112,16 @@ import io.github.sceneview.rememberModelInstance
 @Composable
 fun ModelScreen() {
     SceneView(modifier = Modifier.fillMaxSize()) {          // orbit camera + default lighting
-        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
     }
 }
 ```
 
-Download the Khronos glTF Sample Assets **Toy Car** (CC0):
-[ToyCar.glb](https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb).
-Save it as `app/src/main/assets/models/toy_car.glb`, as in the
-[quickstart](docs/docs/quickstart.md#step-3-add-a-3d-model).
+The URL is the Khronos glTF Sample Assets **Toy Car** (CC0, 2 MB), hosted on sceneview.dev.
+To ship a model in your app, save it as `app/src/main/assets/models/toy_car.glb` and pass
+`"models/toy_car.glb"`, as in the [quickstart](docs/docs/quickstart.md#step-3-add-a-3d-model).
 
 `rememberModelInstance` returns `null` until the model is loaded, then recomposes.
 Never call `modelLoader.createModel*` from a background
@@ -158,7 +157,7 @@ import io.github.sceneview.rememberModelLoader
 fun ARPlacementScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val instance = rememberModelInstance(modelLoader, "models/toy_car.glb")
+    val instance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
     val state = rememberAutoPlacementState()
 
     AutoPlacementScene(

@@ -205,7 +205,7 @@ import io.github.sceneview.rememberModelLoader
 fun ARPlacementScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val instance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")
+    val instance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
     val state = rememberAutoPlacementState()
 
     AutoPlacementScene(
@@ -1026,7 +1026,7 @@ Key behaviors:
 - `scaleToUnits`: uniformly scales to fit within a cube of this size (meters). `null` = original size. **`scale` is ignored while `scaleToUnits` is set.**
 - `centerOrigin`: aligns the model's bounding box with the node origin — the AABB point selected by the normalized origin (`-1..1` per axis, `0` = AABB center) lands on the node origin, whatever the asset's authored pivot. `Position(0,0,0)` = center model. `Position(0,-1,0)` = center horizontal, bottom-aligned (model sits on the origin). `null` = keep the authored pivot. Composes **additively** with `position` — the alignment offset (`-(center + origin * halfExtent) * scale`) is added to `position`, so a non-zero `centerOrigin` takes effect even when `position` is left at its default, and the two can be combined (bottom-align *and* place at a point).
 - `autoAnimate = true` + `animationName = null`: plays ALL animations, looped, at normal speed: `animationLoop` and `animationSpeed` apply to `animationName` only.
-- `animationName = "Walk"`: plays only that named animation (stops previous). Follows Compose state: a new name starts with the `animationLoop` and `animationSpeed` of that moment.
+- `animationName = "Walk"`: plays only that named animation (stops previous). Follows Compose state: a new name starts with the `animationLoop` and `animationSpeed` of that moment. Going from `null` to a name does not wake a scene that sleeps: call `node.requestRender()` too.
 - **One `ModelInstance` per `ModelNode`.** Two nodes on one instance move the same entities and draw a ghost; SceneView logs a warning when it sees it. For several copies, call `rememberModelInstance` once per node, or `modelLoader.createInstancedModel(assetFileLocation, count)` and give each node its own element of the list.
 
 Reactive animation example (Fox, CC BY 4.0, by PixelMannen, tomkranis, AsoboStudio and scurest):
@@ -1101,6 +1101,7 @@ fun pauseAt(node: ModelNode, clip: Int, seconds: Float) {
 fun resumeFrom(node: ModelNode, clip: Int, seconds: Float) {
     val start = System.nanoTime() - (seconds * 1_000_000_000L).toLong()
     node.playingAnimations[clip] = ModelNode.PlayingAnimation(startTime = start)
+    node.requestRender() // a scene that sleeps does not see a new clip by itself
 }
 ```
 
@@ -1143,7 +1144,7 @@ Check `isModelDestroyed` first when the model's lifetime is not yours.
     intensity: Float? = null,              // lux (directional/sun) or lumens (point/spot)
     direction: Direction? = null,          // for directional/spot/sun
     position: Position = Position(x = 0f),
-    color: Color? = null,                  // SceneView's, linear: colorOf(1f, 0.9f, 0.8f) or colorOf(composeColor). null = white
+    color: Color? = null,                  // SceneView's, linear: colorOf(1f, 0.9f, 0.8f) or colorOf(composeColor).toLinearSpace(). null = white
     apply: LightManager.Builder.() -> Unit = {},   // falloff (POINT and SPOT reach 1 m without it), castShadows, spotLightCone, …
     nodeApply: LightNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
@@ -2654,6 +2655,9 @@ ARSceneView(
     }
 }
 ```
+
+If your state can go from one anchor to another, wrap the node: `key(a) { AnchorNode(anchor = a) { … } }`.
+Without `key`, the model disappears.
 
 `AnchorNode` owns its anchor and detaches it when it leaves the scene. To remove an object, drop its
 anchor from your state. Do not call `detach()` in `onDispose`: `ARSceneView` closes its session first,
@@ -4170,7 +4174,7 @@ fun resolve(session: Session, cloudAnchorId: String) {
 
 ARSceneView(cloudAnchorMode = Config.CloudAnchorMode.ENABLED) {
     anchor?.let {
-        CloudAnchorNode(anchor = it, apply = { cloudNode = this }) { CubeNode(size = Size(0.1f)) }
+        key(it) { CloudAnchorNode(anchor = it, apply = { cloudNode = this }) { CubeNode(size = Size(0.1f)) } }
     }
 }
 ```
@@ -6542,8 +6546,8 @@ fun Float.equals(other: Float, delta: Float): Boolean   // Float3 has its own, i
 
 ### Color utilities
 
-`io.github.sceneview.math`, on its own `Color`, the `Float4` above. `colorOf(composeColor)` converts a
-Compose color:
+`io.github.sceneview.math`, on its own `Color`, the `Float4` above. `colorOf(composeColor)` copies a
+Compose color as is, in sRGB. Lights and glTF factors are linear: `colorOf(composeColor).toLinearSpace()`.
 
 ```kotlin
 fun Color.toLinearSpace(): Color

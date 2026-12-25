@@ -878,13 +878,15 @@ fun TapToPlaceScreen() {
         )
     ) {
         anchor?.let { a ->
-            AnchorNode(anchor = a) {
-                instance?.let {
-                    ModelNode(
-                        modelInstance = it,
-                        scaleToUnits = 0.5f,
-                        isEditable = true
-                    )
+            key(a) { // without it, the model disappears when a new anchor replaces the old one
+                AnchorNode(anchor = a) {
+                    instance?.let {
+                        ModelNode(
+                            modelInstance = it,
+                            scaleToUnits = 0.5f,
+                            isEditable = true
+                        )
+                    }
                 }
             }
         }
