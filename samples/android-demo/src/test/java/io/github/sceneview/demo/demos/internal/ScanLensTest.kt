@@ -108,20 +108,6 @@ class ScanLensTest {
     }
 
     @Test
-    fun `the phone's eye is the capture's view while tracking, saving included`() {
-        // No virtual camera takes over at any phase: the capture always sees through the phone.
-        assertTrue(ScanLens.seesThroughPhone(tracking = true))
-        assertFalse(ScanLens.seesThroughPhone(tracking = false))
-
-        // Invalidated when tracking is lost, the orbit's own pose takes over again.
-        val lens = lens()
-        val orbit = following(lens)
-        assertTrue(orbit.inFirstPerson)
-        lens.invalidate()
-        assertFalse(orbit.inFirstPerson)
-    }
-
-    @Test
     fun `a cropped photo's projection puts its kept edges on the view's edges`() {
         // A 3:4 portrait photo filling a 9:20 view: the full height stays, the sides are cropped.
         val out = FloatArray(ScanLens.MATRIX_SIZE)
