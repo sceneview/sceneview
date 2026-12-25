@@ -1,13 +1,13 @@
 ---
 # Generated from samples/recipes/model-viewer.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/model-viewer.md
-title: "Model Viewer"
-description: "Show a 3D model that the user can orbit around. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+title: "Display a 3D GLB model in Jetpack Compose (Model Viewer)"
+description: "Show a 3D GLB or glTF model in Jetpack Compose that the user can orbit, zoom and pan, rendered by Google Filament. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
 ---
 
-# Model Viewer
+# Display a 3D GLB model in Jetpack Compose (Model Viewer)
 
-Show a 3D model that the user can orbit around.
+Show a 3D GLB or glTF model in Jetpack Compose that the user can orbit, zoom and pan, rendered by Google Filament.
 
 Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below. To see it running, open [Model Viewer](https://sceneview.dev/open/?demo=model-viewer) in the Android demo app.
 
@@ -16,7 +16,7 @@ Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to
 
 ## Android (Kotlin + Jetpack Compose)
 
-The hosted Toy Car (Guido Odendahl and Eric Chadwick, CC0 1.0) needs no local asset. To load your own GLB, put it in `src/main/assets/models/` and pass its asset path instead.
+The hosted Toy Car (Guido Odendahl and Eric Chadwick, CC0 1.0) needs no local asset. To load your own GLB, put it in `src/main/assets/models/` and pass its asset path instead. To change Filament's materials or post-processing, or to weigh using Filament without SceneView, read [Filament in Jetpack Compose](https://sceneview.dev/docs/filament-jetpack-compose/).
 
 ```kotlin
 import androidx.compose.foundation.layout.Box

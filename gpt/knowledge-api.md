@@ -39,7 +39,7 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
   - [Editable Model (Drag, Rotate, Scale)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/editable-model.md): Show a 3D model in Jetpack Compose that the user can drag, rotate with two fingers, and pinch to scale, with visual editing feedback. (demo: `camera-gestures`)
   - [Environment Lighting (HDR/IBL)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/environment-lighting.md): Render a 3D GLB model in Jetpack Compose lit by an HDR environment map for reflections and a shadow-casting directional light. (demo: `lighting`)
   - [Ground Shadow Catcher (3D scene)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ground-shadow-catcher.md): Display a 3D GLB model in Jetpack Compose on a transparent background with a soft real cast shadow underneath it and no visible floor.
-  - [Model Viewer](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-viewer.md): Build a Jetpack Compose screen that loads and displays a 3D GLB model the user can orbit, zoom, and pan with touch gestures. (demo: `model-viewer`)
+  - [Display a 3D GLB model in Jetpack Compose (Model Viewer)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-viewer.md): Build a Jetpack Compose screen that loads and displays a 3D GLB model the user can orbit, zoom, and pan with touch gestures. (demo: `model-viewer`)
   - [Multi-Model Scene](https://github.com/sceneview/sceneview/blob/main/samples/recipes/multi-model.md): Create a Jetpack Compose 3D scene that loads three GLB models and arranges them at different positions and scales under studio lighting. (demo: `model-viewer`)
   - [Physics Simulation](https://github.com/sceneview/sceneview/blob/main/samples/recipes/physics.md): Build a Jetpack Compose 3D scene where tapping drops spheres that fall under gravity and bounce off a floor. (demo: `rolling-balls`)
   - [Point & Ask — explain what the camera sees (on-device AI)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/point-and-ask.md): Build an offline Android AR screen in Jetpack Compose where tapping captures the camera frame and asks on-device Gemini Nano to describe what the camera sees. (demo: `point-and-ask`)
@@ -48,7 +48,9 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
   - [3D Text Labels](https://github.com/sceneview/sceneview/blob/main/samples/recipes/text-labels.md): Place floating 3D text labels in a Jetpack Compose 3D scene that always turn to face the camera as the user orbits. (demo: `two-d-in-three-d`)
   <!-- recipes-index:end -->
 - [“View in your space” does not open AR on Android](https://sceneview.dev/docs/web-ar-android/): Google's Scene Viewer closes on open since late October 2026 (model-viewer issue 5210), including Shopify's built-in AR button; WebXR in Chrome still works; `ar-modes="webxr quick-look"` and in-app placement as fixes
-- [3D in Compose Multiplatform](https://sceneview.dev/docs/compose-multiplatform/): `SceneViewer` in `commonMain`, Filament on Android and desktop (Alpha), what iOS gets, and Kool, KorGE, Korender or Filament compared
+- [3D in Kotlin and Compose Multiplatform](https://sceneview.dev/docs/compose-multiplatform/): `SceneViewer` in `commonMain`, Filament on Android and desktop (Alpha), what iOS gets, and filament-kmp, Kool, KorGE, Korender or Filament compared
+- [Filament in Jetpack Compose](https://sceneview.dev/docs/filament-jetpack-compose/): SceneView over Filament, changing materials and post-processing yourself, and when Filament's `ModelViewer` in an `AndroidView` fits better
+- [Phone AR: SceneView or ARCore for Jetpack XR?](https://sceneview.dev/docs/ar-android-phone-sceneview-or-jetpack-xr/): what ARCore for Jetpack XR (tracking only), Compose for XR, SceneCore and SceneView each draw on a phone
 - [Display a 3D model in an Android XR spatial app with Compose](https://sceneview.dev/docs/android-xr/): use Jetpack XR’s experimental `SpatialGltfModel` in a `Subspace` on the headset and SceneView `ModelNode` for the same GLB on a phone. SceneView has no native `Subspace` renderer. Hosting its viewport in a `SpatialPanel` remains unvalidated.
 - [Which 3D & AR library](https://sceneview.dev/docs/3d-ar-library/): the dependency and a minimal working example per platform — Compose, Views, Compose Multiplatform, SwiftUI, web
 - [Sceneform replacement](https://sceneview.dev/docs/sceneform-replacement/): moving from Sceneform, class by class, and from SceneView 2.x code
@@ -205,7 +207,7 @@ import io.github.sceneview.rememberModelLoader
 fun ARPlacementScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val instance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")
+    val instance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
     val state = rememberAutoPlacementState()
 
     AutoPlacementScene(
@@ -381,7 +383,7 @@ Three policies:
 
 **Read this before generating any code that changes a scene at runtime — it is the one way `OnDemand` goes wrong, and it fails silently.** Nothing crashes, logs or throws: the screen keeps showing the previous frame, and the user reads it as a dead control.
 
-- **Every public mutator of a SceneView type asks for its own frame.** `lightNode.intensity`, `.color`, `.lightDirection`, `.falloff`, `.isShadowCaster`, `setIntensityCandela`, `setSpotLightCone`; `cameraNode.setExposure(…)`, `setProjection`, `setLensProjection`, `focusDistance`, `lookAt`, `projectionTransform`; a node's `transform` / `position` / `quaternion` / `scale`, `isVisible`, `materialInstance`, `setMaterialInstanceAt`, `setGeometry`, `setPriority`, `setCulling`, `setLayerMask`, `setMorphWeights`, `setBonesAsMatrices`, `axisAlignedBoundingBox`, shadow and blend-order flags. Do **not** generate a `requestRender()` after these, and do not reach for `Continuous()` to make them show — they invalidate on their own (`Component.onComponentChanged()`).
+- **Every public mutator of a SceneView type asks for its own frame.** `lightNode.intensity`, `.color`, `.lightDirection`, `.falloff`, `.isShadowCaster`, `setIntensityCandela`, `setSpotLightCone`; `cameraNode.setExposure(…)`, `setProjection`, `setLensProjection`, `focusDistance`, `lookAt`, `projectionTransform`; a node's `transform` / `position` / `quaternion` / `scale`, `isVisible`, `materialInstance`, `setMaterialInstanceAt`, `setGeometry`, `setPriority`, `setCulling`, `setLayerMask`, `setMorphWeights`, `setBonesAsMatrices`, `axisAlignedBoundingBox`, shadow and blend-order flags. Do **not** generate a `requestRender()` after these, and do not reach for `Continuous()` to make them show — they invalidate on their own (`Component.onComponentChanged()`). **One exception: a `CameraManipulator` called from your own code** (`scrollUpdate`, `grabUpdate`, `doubleTapZoom` from a button, not from a touch on the scene) does not wake a parked scene: emit a `requestRender()` after it.
 - **Nothing written on a raw Filament object does.** The library hands the object out and never sees it again, so no bookkeeping is left to observe the write. Exhaustively: a `MaterialInstance` parameter written with `setParameter`; a light property written through `LightManager`; a `Skybox` or `IndirectLight` assigned or mutated (`intensity`, `setRotation`) straight on the Filament `Scene`; morph-target weights and bone transforms written through `RenderableManager`; an external `Stream` (camera, video) pushing content; runtime `View` options (bloom, AO, dynamic resolution, blend mode) on a `View` you own. **If the type you are writing to is in `com.google.android.filament`, emit a `requestRender()`.**
 
 Both escape hatches are main-thread and fire-and-forget, so before a `PixelCopy` or screenshot you request the frame and then wait for your next `onFrame`:
@@ -1026,7 +1028,7 @@ Key behaviors:
 - `scaleToUnits`: uniformly scales to fit within a cube of this size (meters). `null` = original size. **`scale` is ignored while `scaleToUnits` is set.**
 - `centerOrigin`: aligns the model's bounding box with the node origin — the AABB point selected by the normalized origin (`-1..1` per axis, `0` = AABB center) lands on the node origin, whatever the asset's authored pivot. `Position(0,0,0)` = center model. `Position(0,-1,0)` = center horizontal, bottom-aligned (model sits on the origin). `null` = keep the authored pivot. Composes **additively** with `position` — the alignment offset (`-(center + origin * halfExtent) * scale`) is added to `position`, so a non-zero `centerOrigin` takes effect even when `position` is left at its default, and the two can be combined (bottom-align *and* place at a point).
 - `autoAnimate = true` + `animationName = null`: plays ALL animations, looped, at normal speed: `animationLoop` and `animationSpeed` apply to `animationName` only.
-- `animationName = "Walk"`: plays only that named animation (stops previous). Follows Compose state: a new name starts with the `animationLoop` and `animationSpeed` of that moment.
+- `animationName = "Walk"`: plays only that named animation (stops previous). Follows Compose state: a new name starts with the `animationLoop` and `animationSpeed` of that moment. Going from `null` to a name does not wake a scene that sleeps: call `node.requestRender()` too.
 - **One `ModelInstance` per `ModelNode`.** Two nodes on one instance move the same entities and draw a ghost; SceneView logs a warning when it sees it. For several copies, call `rememberModelInstance` once per node, or `modelLoader.createInstancedModel(assetFileLocation, count)` and give each node its own element of the list.
 
 Reactive animation example (Fox, CC BY 4.0, by PixelMannen, tomkranis, AsoboStudio and scurest):
@@ -1101,6 +1103,7 @@ fun pauseAt(node: ModelNode, clip: Int, seconds: Float) {
 fun resumeFrom(node: ModelNode, clip: Int, seconds: Float) {
     val start = System.nanoTime() - (seconds * 1_000_000_000L).toLong()
     node.playingAnimations[clip] = ModelNode.PlayingAnimation(startTime = start)
+    node.requestRender() // a scene that sleeps does not see a new clip by itself
 }
 ```
 
@@ -1143,7 +1146,7 @@ Check `isModelDestroyed` first when the model's lifetime is not yours.
     intensity: Float? = null,              // lux (directional/sun) or lumens (point/spot)
     direction: Direction? = null,          // for directional/spot/sun
     position: Position = Position(x = 0f),
-    color: Color? = null,                  // SceneView's, linear: colorOf(1f, 0.9f, 0.8f) or colorOf(composeColor). null = white
+    color: Color? = null,                  // SceneView's, linear: colorOf(1f, 0.9f, 0.8f) or colorOf(composeColor).toLinearSpace(). null = white
     apply: LightManager.Builder.() -> Unit = {},   // falloff (POINT and SPOT reach 1 m without it), castShadows, spotLightCone, …
     nodeApply: LightNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
@@ -2028,13 +2031,14 @@ The placed object is right without any setting:
   `groundShadows = true` adds the light-driven shadow, which stops at the edges of detected planes.
   It needs the object's bounds: `AutoPlacementNode` without `size`, or content on your own
   `AnchorNode`, gets none. Pass `groundShadows = true` there.
-- `state.isCameraInside` tells when the phone is closer than 15 cm to the object's bounding box
+- `state.isCameraTooClose` tells when the phone is closer than 15 cm to the object's bounding box
   (30% of its longest side for a small object) or inside it, until twice that distance; never for
-  an object a person fits in (a car, a room). `state.hidesWhenInside = true` hides the object
+  an object a person fits in (a car, a room). `state.hidesWhenTooClose = true` hides the object
   meanwhile, except while it is dragged. Off by default: use it only for an object that fills its
   box (a washing machine, a wardrobe). The air above a sofa's seat is inside the sofa's box.
 - `AutoPlacementNode` content that is still loading its model shows no shadow, ring or
-  dimensions. They start when the model appears.
+  dimensions. They start when the model appears. A `Node` subclass of your own counts as drawn
+  from the start.
 
 Automatic placement has no reticle. The marks appear during discovery and adjustment,
 then fade over about 0.4 s from placement or release. The white footprint ring appears
@@ -2310,7 +2314,9 @@ removes the wrapper-owned anchor without restarting the camera. Interruption fre
 manipulation and recovers the existing placement; it does not arm a new request.
 When ARCore drops the object's anchor right after the placement while the camera keeps
 tracking, the scene puts a new anchor at the same spot on the same surface: no code needed,
-but read `result.anchor` at the point of use, never from a copy.
+but read `result.anchor` at the point of use, never from a copy. Around an `AnchorNode` of your
+own, write `key(result.anchor) { AnchorNode(anchor = result.anchor) { … } }`: a new anchor makes a
+new node, and without the `key` its content leaves with the old one.
 `onARCoreAvailability`, `onTrackingFailureChanged`, and `onSessionFailed` expose
 capability, tracking, and camera failures. A refused camera is explained by
 `ARSceneView`'s own card and the wrappers silence their coaching while it is up; on a
@@ -2362,7 +2368,7 @@ that same gesture hierarchy. Supply content already sized (demo: 0.3 m longest d
 with bottom at y=0 and back at z=0. Mark selectable children editable, but disable their
 individual position/rotation/scale editing so gestures reach the contact pivot. Apply
 `opacity` to transparent materials for the 300 ms placement/tracking fade. It is also `0`
-while the phone is inside the object's box, with `state.hidesWhenInside = true`.
+while the phone is within 15 cm of the object's box or inside it, with `state.hidesWhenTooClose = true`.
 Pass its box, `AutoPlacementNode(result, state, size = Size(w, h, d)) { opacity -> … }`
 (meters, bottom at y=0, centered on X and Z), to get the same adjustment ring and contact
 shadow as `AutoPlacementModel` (#5209).
@@ -2654,6 +2660,9 @@ ARSceneView(
     }
 }
 ```
+
+If your state can go from one anchor to another, wrap the node: `key(a) { AnchorNode(anchor = a) { … } }`.
+Without `key`, the model disappears.
 
 `AnchorNode` owns its anchor and detaches it when it leaves the scene. To remove an object, drop its
 anchor from your state. Do not call `detach()` in `onDispose`: `ARSceneView` closes its session first,
@@ -4170,7 +4179,7 @@ fun resolve(session: Session, cloudAnchorId: String) {
 
 ARSceneView(cloudAnchorMode = Config.CloudAnchorMode.ENABLED) {
     anchor?.let {
-        CloudAnchorNode(anchor = it, apply = { cloudNode = this }) { CubeNode(size = Size(0.1f)) }
+        key(it) { CloudAnchorNode(anchor = it, apply = { cloudNode = this }) { CubeNode(size = Size(0.1f)) } }
     }
 }
 ```
@@ -6542,8 +6551,8 @@ fun Float.equals(other: Float, delta: Float): Boolean   // Float3 has its own, i
 
 ### Color utilities
 
-`io.github.sceneview.math`, on its own `Color`, the `Float4` above. `colorOf(composeColor)` converts a
-Compose color:
+`io.github.sceneview.math`, on its own `Color`, the `Float4` above. `colorOf(composeColor)` copies a
+Compose color as is, in sRGB. Lights and glTF factors are linear: `colorOf(composeColor).toLinearSpace()`.
 
 ```kotlin
 fun Color.toLinearSpace(): Color

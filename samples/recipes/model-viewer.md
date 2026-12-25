@@ -1,6 +1,6 @@
-# Recipe: Model Viewer
+# Recipe: Display a 3D GLB model in Jetpack Compose (Model Viewer)
 
-**Intent:** "Show a 3D model that the user can orbit around"
+**Intent:** "Show a 3D GLB or glTF model in Jetpack Compose that the user can orbit, zoom and pan, rendered by Google Filament"
 
 **Prompt:** "Build a Jetpack Compose screen that loads and displays a 3D GLB model the user can orbit, zoom, and pan with touch gestures."
 
@@ -8,7 +8,7 @@
 
 ## Android (Kotlin + Jetpack Compose)
 
-The hosted Toy Car (Guido Odendahl and Eric Chadwick, CC0 1.0) needs no local asset. To load your own GLB, put it in `src/main/assets/models/` and pass its asset path instead.
+The hosted Toy Car (Guido Odendahl and Eric Chadwick, CC0 1.0) needs no local asset. To load your own GLB, put it in `src/main/assets/models/` and pass its asset path instead. To change Filament's materials or post-processing, or to weigh using Filament without SceneView, read [Filament in Jetpack Compose](https://sceneview.dev/docs/filament-jetpack-compose/).
 
 ```kotlin
 import androidx.compose.foundation.layout.Box

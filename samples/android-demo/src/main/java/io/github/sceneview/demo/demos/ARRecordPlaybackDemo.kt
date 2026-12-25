@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.google.ar.core.Anchor
 import com.google.ar.core.Config
 import com.google.ar.core.Frame
@@ -115,7 +117,8 @@ import java.time.LocalDateTime
  * - **Record** — a live camera with a shutter. While recording, a card shows what is being
  *   captured, live: time, file size, frames, how far the phone moved, surfaces found and
  *   placements. Stopping swaps the shutter for the saved take: its first frame, its length,
- *   how steady it was, and Replay / Share.
+ *   how steady it was, and Replay / Share. Leaving the app stops the take too: ARCore ends the
+ *   file there, so the saved take is what the user comes back to.
  * - **Recordings** — every take on the phone with a frame from it, its length, size and what
  *   it holds. Tapping one replays it in place: a progress bar and the replay's own numbers
  *   while it plays, then a report of how it went.
@@ -267,6 +270,12 @@ internal fun ARRecordPlaybackScreen(
             newestName = file.name
         }
         refreshRecordings()
+    }
+
+    // ARCore ends the file when its session pauses, and does not go on when it resumes. The recorder
+    // stays RECORDING until stop(): end the take now, or its clock would count the time away.
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        if (take.recorder.state == ARRecorder.State.RECORDING) stopRecording()
     }
 
     fun openReplay(file: File) {

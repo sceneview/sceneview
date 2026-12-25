@@ -49,6 +49,7 @@ on:
       - 'tools/test-website.cjs'
       - 'tools/test-hero-fit.cjs'
       - 'tools/test-model-input.cjs'
+      - 'tools/test-model-tools.cjs'
       - 'tools/test-site-viewer-api.cjs'
       - 'tools/generate-sitemap.py'
       - '.github/actions/fetch-assets/**'
@@ -185,7 +186,7 @@ jobs:
         env:
           SITE_ROOT: site
         run: |
-          node --test tools/test-website.cjs tools/test-hero-fit.cjs tools/test-model-input.cjs tools/test-site-viewer-api.cjs tools/test-home-journey.cjs tools/test-site-consistency.cjs
+          node --test tools/test-website.cjs tools/test-hero-fit.cjs tools/test-model-input.cjs tools/test-model-tools.cjs tools/test-site-viewer-api.cjs tools/test-home-journey.cjs tools/test-site-consistency.cjs
           python3 tools/test-docs-changelog.py
 
       # ── 2. Build MkDocs (technical docs — /docs/) ───────────────────────
