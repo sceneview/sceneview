@@ -100,6 +100,7 @@ class PlacementContentTest {
         companion object {
             private var lastEntity = 0
 
+            @Suppress("FunctionOnlyReturningConstant") // Robolectric shadows mirror native signatures
             @JvmStatic
             @Implementation
             fun nGet(): Long = 1L
