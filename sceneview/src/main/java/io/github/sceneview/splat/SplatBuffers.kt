@@ -104,11 +104,22 @@ object SplatBuffers {
     fun visibleInBatch(splatCount: Int, batch: IntRange): Int =
         (splatCount - batch.first).coerceIn(0, batch.count())
 
-    /** Allocates a direct, native-ordered float buffer for one `texWidth²` RGBA data texture. */
-    private fun allocateTexels(textureSize: Int): FloatBuffer =
-        ByteBuffer.allocateDirect(textureSize * textureSize * FLOATS_PER_TEXEL * Float.SIZE_BYTES)
+    /**
+     * Allocates a direct, native-ordered buffer for one `texWidth²` texture of [channels] 32-bit
+     * values per texel, which must hold [count] texels.
+     */
+    private fun allocateTexels(textureSize: Int, count: Int, channels: Int = FLOATS_PER_TEXEL): ByteBuffer {
+        require(textureSize * textureSize >= count) {
+            "textureSize $textureSize (${textureSize * textureSize} texels) < count $count"
+        }
+        return ByteBuffer.allocateDirect(textureSize * textureSize * channels * Int.SIZE_BYTES)
             .order(ByteOrder.nativeOrder())
-            .asFloatBuffer()
+    }
+
+    private fun requireOrderOf(cloud: SplatCloud, order: IntArray) =
+        require(order.size == cloud.count) {
+            "order must have one entry per splat: expected ${cloud.count}, was ${order.size}"
+        }
 
     /**
      * Packs the `splatPositionScale` texture: texel `i` = centre `xyz` of splat [order]`[i]`
@@ -125,13 +136,8 @@ object SplatBuffers {
      * @return a direct, native-ordered buffer of `textureSize² * 4` floats, positioned at 0.
      */
     fun packPositionScale(cloud: SplatCloud, order: IntArray, textureSize: Int): FloatBuffer {
-        require(order.size == cloud.count) {
-            "order must have one entry per splat: expected ${cloud.count}, was ${order.size}"
-        }
-        require(textureSize * textureSize >= cloud.count) {
-            "textureSize $textureSize (${textureSize * textureSize} texels) < count ${cloud.count}"
-        }
-        val buffer = allocateTexels(textureSize)
+        requireOrderOf(cloud, order)
+        val buffer = allocateTexels(textureSize, cloud.count).asFloatBuffer()
         for (i in 0 until cloud.count) {
             val s = order[i]
             val p = s * 3
@@ -149,13 +155,8 @@ object SplatBuffers {
      * [packPositionScale].
      */
     fun packColorOpacity(cloud: SplatCloud, order: IntArray, textureSize: Int): FloatBuffer {
-        require(order.size == cloud.count) {
-            "order must have one entry per splat: expected ${cloud.count}, was ${order.size}"
-        }
-        require(textureSize * textureSize >= cloud.count) {
-            "textureSize $textureSize (${textureSize * textureSize} texels) < count ${cloud.count}"
-        }
-        val buffer = allocateTexels(textureSize)
+        requireOrderOf(cloud, order)
+        val buffer = allocateTexels(textureSize, cloud.count).asFloatBuffer()
         for (i in 0 until cloud.count) {
             val s = order[i]
             val c = s * 3
@@ -179,13 +180,8 @@ object SplatBuffers {
      * @return a direct, native-ordered buffer of `textureSize² * 4` ints, positioned at 0.
      */
     fun packRotationScale(cloud: SplatCloud, order: IntArray, textureSize: Int): IntBuffer {
-        require(order.size == cloud.count) {
-            "order must have one entry per splat: expected ${cloud.count}, was ${order.size}"
-        }
-        require(textureSize * textureSize >= cloud.count) {
-            "textureSize $textureSize (${textureSize * textureSize} texels) < count ${cloud.count}"
-        }
-        val buffer = allocateUintTexels(textureSize, FLOATS_PER_TEXEL)
+        requireOrderOf(cloud, order)
+        val buffer = allocateTexels(textureSize, cloud.count).asIntBuffer()
         for (i in 0 until cloud.count) {
             val s = order[i]
             val q = s * 4
@@ -211,10 +207,7 @@ object SplatBuffers {
     /** [packOrder] of the first [count] entries of [order]; the texels past them stay 0. */
     internal fun packOrder(order: IntArray, count: Int, textureSize: Int): IntBuffer {
         require(count in 0..order.size) { "count $count outside 0..${order.size}" }
-        require(textureSize * textureSize >= count) {
-            "textureSize $textureSize (${textureSize * textureSize} texels) < count $count"
-        }
-        val buffer = allocateUintTexels(textureSize, 1)
+        val buffer = allocateTexels(textureSize, count, channels = 1).asIntBuffer()
         buffer.put(order, 0, count)
         buffer.rewind()
         return buffer
@@ -261,12 +254,6 @@ object SplatBuffers {
         if (remainder > 0x1000 || (remainder == 0x1000 && (half and 1) == 1)) half++
         return sign or half
     }
-
-    /** Allocates a direct, native-ordered int buffer for one `texWidth²` unsigned-int texture. */
-    private fun allocateUintTexels(textureSize: Int, channels: Int): IntBuffer =
-        ByteBuffer.allocateDirect(textureSize * textureSize * channels * Int.SIZE_BYTES)
-            .order(ByteOrder.nativeOrder())
-            .asIntBuffer()
 
     /**
      * Painter's sort: returns the splat indices ordered **back-to-front** (farthest first)
