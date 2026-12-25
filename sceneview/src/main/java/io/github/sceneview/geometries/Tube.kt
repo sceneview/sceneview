@@ -498,6 +498,10 @@ class Tube private constructor(
             val rings = ringCount(allocated, closed)
             val liveRings = ringCount(points.size, closed)
             val result = ArrayList<Vertex>()
+            // Every ring turns through the same angles.
+            val angles = FloatArray(radialSegments + 1) { it.toFloat() / radialSegments * TWO_PI }
+            val cosines = FloatArray(angles.size) { cos(angles[it]) }
+            val sines = FloatArray(angles.size) { sin(angles[it]) }
             for (i in 0 until rings) {
                 // The extra ring of a closed tube re-uses point 0's position AND frame, so
                 // the seam is geometrically identical to the start — only its UV differs.
@@ -512,8 +516,7 @@ class Tube private constructor(
                     if (!live) {
                         result += Vertex(center, frame.normal, UvCoordinate(u, v))
                     } else {
-                        val angle = v * TWO_PI
-                        val outward = normalize(frame.normal * cos(angle) + frame.binormal * sin(angle))
+                        val outward = normalize(frame.normal * cosines[j] + frame.binormal * sines[j])
                         val slope = slopes[source]
                         val normal = if (slope == 0f) outward else normalize(outward - frame.tangent * slope)
                         result += Vertex(center + outward * values[source], normal, UvCoordinate(u, v))
