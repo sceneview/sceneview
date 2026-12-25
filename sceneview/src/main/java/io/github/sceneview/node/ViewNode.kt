@@ -158,31 +158,6 @@ class ViewNode(
      */
     var isTouchForwardingEnabled: Boolean = true
 
-    /**
-     * An embedded Android [View] redraws on its own schedule — a ripple, a progress spinner, a
-     * blinking cursor, an inner `RecyclerView` fling — and pushes the result into this node's
-     * `SurfaceTexture` without going through anything the library can observe.
-     *
-     * This used to be a flat `true`, and it was never a frozen picture: it was the whole scene
-     * never settling. One decorative label hosted in a `ViewNode` held every other node at full
-     * cadence for as long as it existed — measured on emulator-5554 at **57 fps on a scene nobody
-     * was touching**, which is the entire saving [io.github.sceneview.FrameRatePolicy.OnDemand]
-     * exists for, spent on a label that had not changed a pixel since it was laid out.
-     *
-     * The view's own surface answers exactly the question the flat `true` was standing in for:
-     * [SurfaceFrameSignal] latches every buffer the view hierarchy queues, so an animating view
-     * keeps the loop at full cadence for as long as it animates, and a view that has finished
-     * drawing lets the scene park with it. Nothing about the embedded UI is frozen — the loop is
-     * simply not awake for frames the view is not producing.
-     */
-    private fun isViewFrameActive(): Boolean = frameSignal.isActive() || cameraFacing.isPending
-
-    init {
-        // The view draws and the camera moves without telling this node: registered as a provider,
-        // so the scene asks on every tick (#3724).
-        addFrameActivityProvider(::isViewFrameActive)
-    }
-
     private val cameraFacing = CameraFacing(NodeCameraFacingTarget(this), cameraPositionProvider)
 
     /**
@@ -264,8 +239,11 @@ class ViewNode(
             Handler(Looper.getMainLooper())
         )
         // The library's own frame hook, not the public `onFrame`: that one pins the render loop.
-        // the activity provider above answers for the activity instead.
+        // The activity provider below answers for the activity instead.
         internalOnFrame = { _ -> cameraFacing.onFrame() }
+        // The view draws and the camera moves without telling this node, so the scene asks on
+        // every tick (#3724). A view that has finished drawing lets the scene park.
+        addFrameActivityProvider { frameSignal.isActive() || cameraFacing.isPending }
     }
 
     constructor(
