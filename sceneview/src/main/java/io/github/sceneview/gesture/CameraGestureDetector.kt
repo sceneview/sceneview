@@ -816,16 +816,13 @@ open class CameraGestureDetector(
     private val tentativePairEvents = ArrayList<TouchPair>()
 
     private val kGestureConfidenceCount = 2
-    private val kPanConfidenceDistance = 10
-    private val kZoomConfidenceDistance = 10
 
     /**
      * How far, in pixels, the two-finger midpoint or the inter-finger separation may drift and
-     * still count as a tap. Matches [kPanConfidenceDistance] / [kZoomConfidenceDistance] on
-     * purpose: past that drift the stream is already being promoted to PAN or ZOOM, so the tap and
-     * the drag gestures can never both claim the same movement.
+     * still count as a tap. Past it the stream is a PAN or a ZOOM: one value for both, so the tap
+     * and the drag gestures can never both claim the same movement.
      */
-    private val kTwoFingerTapSlop = 10f
+    private val kTwoFingerSlop = 10f
 
     /**
      * How long, in milliseconds, two fingers may rest before lifting and still count as a tap.
@@ -1000,8 +997,8 @@ open class CameraGestureDetector(
     /** Disarms the two-finger tap once either finger has travelled past the tap slop. */
     private fun invalidateTwoFingerTapIfMoved(touch: TouchPair) {
         val down = twoFingerTapDown ?: return
-        val drifted = distance(touch.midpoint, down.midpoint) > kTwoFingerTapSlop
-        val pinched = abs(touch.separation - down.separation) > kTwoFingerTapSlop
+        val drifted = distance(touch.midpoint, down.midpoint) > kTwoFingerSlop
+        val pinched = abs(touch.separation - down.separation) > kTwoFingerSlop
         if (drifted || pinched) twoFingerTapDown = null
     }
 
@@ -1060,7 +1057,7 @@ open class CameraGestureDetector(
         }
         val oldest = tentativePairEvents.first().midpoint
         val newest = tentativePairEvents.last().midpoint
-        return distance(oldest, newest) > kPanConfidenceDistance
+        return distance(oldest, newest) > kTwoFingerSlop
     }
 
     private fun isZoomGesture(): Boolean {
@@ -1069,7 +1066,7 @@ open class CameraGestureDetector(
         }
         val oldest = tentativePairEvents.first().separation
         val newest = tentativePairEvents.last().separation
-        return kotlin.math.abs(newest - oldest) > kZoomConfidenceDistance
+        return abs(newest - oldest) > kTwoFingerSlop
     }
 
     companion object {
