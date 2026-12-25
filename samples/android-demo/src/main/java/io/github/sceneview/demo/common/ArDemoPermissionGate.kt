@@ -4,7 +4,7 @@ package io.github.sceneview.demo.common
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,8 +32,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.github.sceneview.ar.ARCameraPermissionRecovery
 import io.github.sceneview.demo.DemoScaffold
+import io.github.sceneview.demo.LocalDemoChromeBottomInset
 import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -90,7 +93,10 @@ internal fun ArCameraStagePermissionGate(
     ArCameraPermissionGate(
         permission = permission,
         blocked = { detail, action, onAction, onRequestAgain ->
-            ArPermissionStage(detail, action, onAction, modifier, onRequestAgain)
+            ArPermissionStage(
+                detail, action, onAction, modifier, onRequestAgain,
+                bottomInset = LocalDemoChromeBottomInset.current,
+            )
         },
         content = content,
     )
@@ -175,8 +181,9 @@ private fun ArPermissionStage(
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
     onRequestAgain: (() -> Unit)? = null,
+    bottomInset: Dp = 0.dp,
 ) {
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(SceneViewTokens.Stage.background)
@@ -184,17 +191,32 @@ private fun ArPermissionStage(
             .padding(horizontal = SceneViewTokens.Space.lg)
             .padding(
                 top = maxOf(LocalDemoChromeTopInset.current, SceneViewTokens.Space.lg),
-                bottom = SceneViewTokens.Space.lg,
+                bottom = maxOf(bottomInset, SceneViewTokens.Space.lg),
             ),
         contentAlignment = Alignment.Center,
     ) {
-        ArPermissionCard(
-            title = stringResource(R.string.ar_permission_required_title),
-            detail = detail,
-            action = action,
-            onAction = onAction,
-            onRequestAgain = onRequestAgain,
-        )
+        val title = stringResource(R.string.ar_permission_required_title)
+        if (maxHeight < SceneViewTokens.Layout.touchTarget * 4) {
+            CameraRecoveryRow(
+                title = title,
+                action = action,
+                onAction = onAction,
+                buttonModifier = Modifier.widthIn(max = maxWidth * 0.6f),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = SceneViewTokens.ArOverlay.accentProgress,
+                    contentColor = SceneViewTokens.ArOverlay.onAccentProgress,
+                ),
+            ) {
+                Text(detail, style = SceneViewTokens.Type.body, color = SceneViewTokens.ArOverlay.onScrimMuted)
+                if (onRequestAgain != null) {
+                    TextButton(onClick = onRequestAgain) {
+                        Text(stringResource(R.string.ar_permission_allow), color = SceneViewTokens.ArOverlay.onScrim)
+                    }
+                }
+            }
+        } else {
+            ArPermissionCard(title, detail, action, onAction, onRequestAgain)
+        }
     }
 }
 

@@ -75,6 +75,7 @@ import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.SETTINGS_FAB_RESERVED_SPACE
+import io.github.sceneview.demo.common.ArCameraPermission
 import io.github.sceneview.demo.common.ArCameraStagePermissionGate
 import io.github.sceneview.demo.common.DemoStatusBanner
 import io.github.sceneview.demo.common.DemoStatusTone
@@ -221,10 +222,12 @@ internal fun RoomDollhouseScreen(
     }
     // Only the AR view needs the camera: the 3D view, the list and the messages never ask.
     val camera = rememberArCameraPermission()
-    LaunchedEffect(state.phase, availability, inRoom, camera.granted, arPlaybackDataset) {
-        // No camera yet is a permission card, not a camera that failed to start.
-        val starting = inRoom && camera.granted
-        if (starting && state.phase == PlacementPhase.INITIALIZING && availability == null) {
+    if (inRoom && !camera.granted) {
+        DollhousePermissionScreen(camera, onBack, onViewIn3D = { previewChosen = true })
+        return
+    }
+    LaunchedEffect(state.phase, availability, inRoom, arPlaybackDataset) {
+        if (inRoom && state.phase == PlacementPhase.INITIALIZING && availability == null) {
             delay(AR_CAMERA_INIT_SCRIM_TIMEOUT_MS)
             state.onCameraStartupTimeout(replaying = arPlaybackDataset != null)
         }
@@ -293,8 +296,6 @@ internal fun RoomDollhouseScreen(
         title = stringResource(R.string.demo_ar_splat_room_title),
         onBack = onBack,
         firstFrameRendered = ready,
-        // The permission card stands where the camera view would be: no scene to call ready.
-        hasScene = !(inRoom && !camera.granted),
         loadingLabel = dollhouseCopy.OPENING,
         // The camera feed is media; the 3D view, the empty state and the error follow the theme.
         themedStage = !inRoom,
@@ -384,8 +385,7 @@ internal fun RoomDollhouseScreen(
         bottomOverlay = if (!compactHeight || stage == DollhouseStage.InRoom) {
             {
             when (stage) {
-                // Without the camera the stage is the permission card, which says it all.
-                DollhouseStage.InRoom -> if (camera.granted) {
+                DollhouseStage.InRoom -> {
                     val status = scanRoomStatus(
                         phase = state.phase,
                         scanReady = true,
@@ -458,7 +458,7 @@ internal fun RoomDollhouseScreen(
                     onShown = { previewShown = true },
                 )
             }
-            DollhouseStage.InRoom -> if (build != null && room != null) ArCameraStagePermissionGate(camera) {
+            DollhouseStage.InRoom -> if (build != null && room != null) {
                 key(ar.sceneKey) {
                 // Leaving AR (3D view, another recording) retires this placement state: its
                 // AutoPlacementScene dismisses it on the way out, and a dismissed state never
@@ -525,6 +525,33 @@ internal fun RoomDollhouseScreen(
                 }
             }
         }
+    }
+}
+
+/** Keep the way back to 3D while the recording chip and placement controls have no camera. */
+@Composable
+internal fun DollhousePermissionScreen(
+    camera: ArCameraPermission,
+    onBack: () -> Unit,
+    onViewIn3D: () -> Unit,
+) {
+    val copy = DollhouseCopy(demoStrings())
+    DemoScaffold(
+        title = stringResource(R.string.demo_ar_splat_room_title),
+        onBack = onBack,
+        hasScene = false,
+        modeSwitch = null,
+        actionsMenu = true,
+        dock = listOf(
+            DockItem(
+                icon = Icons.Rounded._3dRotation,
+                label = copy.VIEW_3D_LABEL,
+                caption = copy.VIEW_3D,
+                onClick = onViewIn3D,
+            ),
+        ),
+    ) {
+        ArCameraStagePermissionGate(camera) {}
     }
 }
 
