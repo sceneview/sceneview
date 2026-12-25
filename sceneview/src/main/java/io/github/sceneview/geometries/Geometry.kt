@@ -521,9 +521,7 @@ private class GeometryUpload(val engine: Engine, val streams: GeometryStreams) {
         val released = Runnable { countdown.release() }
         val handler = releaseThreadHandler()
         vertices?.let { vertexBuffer.uploadVertices(engine, it, handler, released) }
-        if (primitivesIndices != null) {
-            indexBuffer.uploadIndices(engine, streams.flatIndices.orEmpty(), handler, released)
-        }
+        streams.flatIndices?.let { indexBuffer.uploadIndices(engine, it, handler, released) }
     }
 }
 
