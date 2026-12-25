@@ -421,9 +421,7 @@ class CameraPosePath internal constructor(
             require(startAzimuthDegrees.isFinite()) { "startAzimuthDegrees must be finite" }
             require(padding.isFinite()) { "padding must be finite" }
             val center = bounds.center
-            require(center.x.isFinite() && center.y.isFinite() && center.z.isFinite()) {
-                "bounds must be finite"
-            }
+            require(isFinite(center)) { "bounds must be finite" }
             val elevation = elevationDegrees.coerceIn(-CameraShot.MAX_ELEVATION, CameraShot.MAX_ELEVATION)
             val radius = fitDistanceForBounds(
                 bounds = bounds,
@@ -431,7 +429,7 @@ class CameraPosePath internal constructor(
                 aspect = aspect,
                 padding = padding,
                 elevationDegrees = elevation.toDouble(),
-            ).takeIf { it.isFinite() && it > CameraPath.MIN_DISTANCE } ?: CameraPath.MIN_DISTANCE
+            ).coerceAtLeast(CameraPath.MIN_DISTANCE)
             val segments = maxOf(2, ceil(abs(turns) * keyframesPerTurn.coerceAtLeast(MIN_KEYFRAMES_PER_TURN)).toInt())
             val wholeTurns = turns == floor(turns)
             val keyframes = ArrayList<CameraPoseKeyframe>(segments + 1)
