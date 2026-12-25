@@ -1,10 +1,12 @@
 """Offline tests of sync-versions: the real agent rule files, then throwaway copies of every pinned file."""
 import json
+import os
 import re
 import shutil
 import subprocess
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 import sync_versions as sync
@@ -113,6 +115,19 @@ class CopyTest(unittest.TestCase):
         for version in stale:
             self.assertRegex(report, rf"\.cursorrules .*{re.escape(version)} +MISMATCH")
         self.fix()
+
+    def test_a_missing_node_does_not_stop_the_fix(self):
+        for name in ("mcp/scripts/generate-version.js", "tools/sync-antigravity-plugin.sh"):
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text("touch regenerated\n")
+        (self.root / "bin").mkdir()
+        for tool in ("bash", "dirname", "python3", "touch"):
+            (self.root / "bin" / tool).symlink_to(shutil.which(tool))
+        with unittest.mock.patch.dict(os.environ, PATH=str(self.root / "bin")):
+            result = self.run_sync("--fix")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("node mcp/scripts/generate-version.js failed, run it by hand", result.stderr)
+        self.assertTrue((self.root / "regenerated").exists())  # The next generator still ran.
 
     def test_what_it_cannot_run_exits_2(self):
         self.assertEqual(self.run_sync("--fxi").returncode, 2)

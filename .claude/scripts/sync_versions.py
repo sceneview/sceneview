@@ -14,6 +14,7 @@ Left out on purpose:
 Exit status: 0 aligned, 1 stale versions found (with --fix too: run again to verify), 2 could not run.
 """
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -198,8 +199,8 @@ def main(arguments):
             now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             version_json.write_bytes(put(r'"build": "(.*?)"', now, read(version_json)).encode())
         for command in GENERATORS:
-            if (ROOT / command[1]).exists() and subprocess.run(
-                    command, cwd=ROOT, stdout=subprocess.DEVNULL).returncode:
+            if (ROOT / command[1]).exists() and (not shutil.which(command[0]) or subprocess.run(
+                    command, cwd=ROOT, stdout=subprocess.DEVNULL).returncode):
                 print(f"WARNING: {' '.join(command)} failed, run it by hand", file=sys.stderr)
 
     # release-fast.yml reads the "Errors (MISMATCH)" line.
