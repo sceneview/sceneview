@@ -101,5 +101,19 @@ class PlyLoaderTest {
         val twoVertexElements = PlyTestFixtures.ascii().decodeToString()
             .replace("element vertex 4", "element vertex 0\nproperty float x\nelement vertex 4")
         assertFailsWith<PlyParseException> { PlyLoader.parse(twoVertexElements.encodeToByteArray()) }
+
+        // The limit applies to the count, before the corners are read.
+        val oversizedFace = PlyTestFixtures.ascii().decodeToString().replace("4 0 1 2 3", "4 0 1 2 unread")
+        val refused = assertFailsWith<PlyParseException> {
+            PlyLoader.parse(oversizedFace.encodeToByteArray(), maxTriangles = 1)
+        }
+        assertEquals("PLY exceeds 1 triangles", refused.message)
+    }
+
+    @Test
+    fun elementWithoutPropertiesIsSkippedWhateverItsCount() {
+        val emptyElement = PlyTestFixtures.ascii().decodeToString()
+            .replace("end_header", "element note ${Int.MAX_VALUE}\nend_header")
+        assertEquals(2, PlyLoader.parse(emptyElement.encodeToByteArray()).triangleCount)
     }
 }

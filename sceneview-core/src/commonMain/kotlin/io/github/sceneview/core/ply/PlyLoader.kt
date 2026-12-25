@@ -40,12 +40,10 @@ object PlyLoader {
         val builder = PlyBuilder(vertexElement.count, maxTriangles, unit)
         val reader = PlyDataReader(bytes, header.dataOffset, header.format)
         for (element in header.elements) {
-            repeat(element.count) {
-                when (element.name) {
-                    "vertex" -> builder.addVertex(element, reader)
-                    "face" -> builder.addFace(element, reader)
-                    else -> reader.skip(element)
-                }
+            when (element.name) {
+                "vertex" -> repeat(element.count) { builder.addVertex(element, reader) }
+                "face" -> repeat(element.count) { builder.addFace(element, reader) }
+                else -> reader.skip(element)
             }
         }
         reader.finish()
@@ -155,19 +153,20 @@ private class PlyDataReader(
         return value.toLong()
     }
 
-    fun values(property: PlyProperty): DoubleArray {
-        val countType = property.countType ?: return doubleArrayOf(scalar(property.type))
-        val count = integer(countType)
-        if (count < 0 || count > Int.MAX_VALUE) plyError("Invalid PLY list count")
-        // More items than bytes left: reading on fails at the end of the file. The count comes from
-        // the file, so no memory is asked for before that.
+    /** How many values [property] has here: one, or the count a list starts with. */
+    fun count(property: PlyProperty): Int {
+        val count = integer(property.countType ?: return 1)
+        if (count < 0) plyError("Invalid PLY list count")
         val itemBytes = if (format == PlyFormat.ASCII) 1 else property.type.bytes
-        if (count * itemBytes > bytes.size - at) while (true) scalar(property.type)
-        return DoubleArray(count.toInt()) { scalar(property.type) }
+        if (count > (bytes.size - at) / itemBytes) plyError("Truncated PLY body")
+        return count.toInt()
     }
 
+    fun skip(property: PlyProperty) = repeat(count(property)) { scalar(property.type) }
+
     fun skip(element: PlyElement) {
-        for (property in element.properties) values(property)
+        if (element.properties.isEmpty()) return // No bytes to read, whatever the count says.
+        repeat(element.count) { for (property in element.properties) skip(property) }
     }
 
     fun finish() {
@@ -224,9 +223,8 @@ private class PlyBuilder(
     fun addVertex(element: PlyElement, reader: PlyDataReader) {
         val values = HashMap<String, Double>()
         for (property in element.properties) {
-            val propertyValues = reader.values(property)
             if (property.countType != null) plyError("PLY vertex properties cannot be lists")
-            values[property.name] = propertyValues[0]
+            values[property.name] = reader.scalar(property.type)
         }
         addPosition(values)
         addNormal(values)
@@ -236,13 +234,16 @@ private class PlyBuilder(
     fun addFace(element: PlyElement, reader: PlyDataReader) {
         var face: DoubleArray? = null
         for (property in element.properties) {
-            val values = reader.values(property)
-            if (property.name == "vertex_indices" || property.name == "vertex_index") face = values
+            if (property.name == "vertex_indices" || property.name == "vertex_index") {
+                val count = reader.count(property)
+                if (count - 2 > maxTriangles - indices.size / 3) plyError("PLY exceeds $maxTriangles triangles")
+                face = DoubleArray(count) { reader.scalar(property.type) }
+            } else {
+                reader.skip(property)
+            }
         }
         val vertices = face ?: plyError("PLY face has no vertex_indices property")
         if (vertices.size < 3) plyError("PLY face must contain at least three vertices")
-        val added = vertices.size - 2
-        if (indices.size / 3 > maxTriangles - added) plyError("PLY exceeds $maxTriangles triangles")
         for (corner in 1 until vertices.lastIndex) {
             addIndex(vertices[0])
             addIndex(vertices[corner])
