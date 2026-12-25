@@ -123,9 +123,6 @@
     <string name="ui_room_from_walls">Room from walls</string>
     <string name="ui_loading_the_recorded_session">Loading the recorded session…</string>
     <string name="ui_layers">Layers</string>
-    <string name="ui_planes">Planes</string>
-    <string name="ui_shown">Shown</string>
-    <string name="ui_hidden">Hidden</string>
     <string name="ui_drag_to_orbit_pinch_to_zoom_double_tap_to_recenter">Drag to orbit · pinch to zoom · double-tap to recenter</string>
     <string name="ui_nothing_mapped_yet_move_the_phone_slowly_around_the_room">Nothing mapped yet — move the phone slowly around the room.</string>
     <string name="ui_host">Host</string>
@@ -135,7 +132,6 @@
     <string name="ui_anchor_code">Anchor code</string>
     <string name="ui_copied_to_clipboard">Copied to clipboard</string>
     <string name="ui_asset_source_1_s">Asset source: %1$s</string>
-    <string name="ui_open_the_3d_view">Open the 3D view</string>
     <string name="ui_session_timeline">Session timeline</string>
     <string name="object_dimension_value">%1$s: %2$s</string>
     <string name="ui_manual">" · manual"</string>

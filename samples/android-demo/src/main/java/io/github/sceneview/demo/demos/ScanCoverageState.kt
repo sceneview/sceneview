@@ -1,6 +1,5 @@
 package io.github.sceneview.demo.demos
 
-import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -661,10 +660,3 @@ private const val ARROW_HALF_WIDTH = 0.46f
 
 internal const val SCAN_COVERAGE_MAP_TAG = "scan_coverage_map"
 internal const val SCAN_COVERAGE_MAP_EXPANDED_TAG = "scan_coverage_map_expanded"
-
-/**
- * This saved scan's floor covered, in m² ([ScanFloorArea.ofSaved]): the figure its replay ends
- * on, which the result says too (#4734). Off the main thread: an old scan bins its whole cloud.
- */
-internal fun RerunReplayMedia.floorCoveredSquareMetres(): Float =
-    ScanFloorArea.ofSaved(trace, dense?.cloud?.positions, pointCountAt(trace.duration))
