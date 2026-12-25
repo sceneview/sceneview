@@ -10,6 +10,47 @@ import org.junit.Test
 
 class AutoPlacementResetTest {
     @Test
+    fun `a replacement session must deliver its own first frame`() {
+        val state = AutoPlacementState()
+        val asset = state.selectModel()
+        state.requestPlacement()
+        state.onFrame(FrameInput(0L, true, true))
+
+        // Fatal update: the closing session releases the placement, then the SDK offers retry.
+        state.resetPlacement(20L)
+        state.cameraFailed()
+        state.onSessionCreated()
+        state.cameraResumed()
+        assertTrue(state.acceptsAsset(asset))
+        assertTrue(state.wantsSurface)
+        assertFalse(state.hasCameraFrame)
+        assertEquals(PlacementPhase.INITIALIZING, state.phase)
+        state.cameraFailed() // No frame before the new deadline.
+        assertEquals(PlacementPhase.CAMERA_ERROR, state.phase)
+
+        state.onSessionCreated()
+        state.cameraResumed()
+        state.onFrame(FrameInput(30_000L, false, false))
+        state.cameraFailed()
+        assertTrue(state.hasCameraFrame)
+        assertEquals(PlacementPhase.INITIALIZING, state.phase)
+        state.onFrame(FrameInput(30_100L, true, false))
+        assertEquals(PlacementPhase.SCANNING, state.phase)
+    }
+
+    @Test
+    fun `scan again and resume in the same session keep the camera frame`() {
+        val state = AutoPlacementState()
+        state.requestPlacement()
+        state.onFrame(FrameInput(0L, true, true))
+        state.resetPlacement(20L)
+        state.cameraResumed()
+        state.cameraFailed()
+        assertTrue(state.hasCameraFrame)
+        assertEquals(PlacementPhase.SCANNING, state.phase)
+    }
+
+    @Test
     fun `reset notifies custom adapters even while tracking is lost`() {
         val state = AutoPlacementState()
         state.requestPlacement()

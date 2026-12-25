@@ -669,6 +669,17 @@ class AutoPlacementState {
         if (phase == PlacementPhase.INITIALIZING && !hasCameraFrame) phase = PlacementPhase.CAMERA_ERROR
     }
 
+    /** A new ARCore session has its own first frame and world, even when retry keeps the asset. */
+    internal fun onSessionCreated() {
+        hasCameraFrame = false
+        phase = PlacementPhase.INITIALIZING
+        cameraHeight = null
+        floorHeight = null
+        // The previous session closed with resetPlacement(). Time spent on the retry card
+        // must not count towards the new session's surface search.
+        searchStartedAt = null
+    }
+
     /** A successful session resume releases a cold-start error without losing the request. */
     fun cameraResumed() {
         if (phase == PlacementPhase.CAMERA_ERROR) phase = PlacementPhase.INITIALIZING
