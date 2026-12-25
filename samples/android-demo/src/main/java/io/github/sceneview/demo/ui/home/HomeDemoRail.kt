@@ -89,10 +89,15 @@ private fun railCardWidth(demos: List<DemoEntry>, moreLabel: String?, railWidthP
         }
     }
     return with(LocalDensity.current) {
+        val preferred = (widest + 2 * CardPadding.roundToPx()).toDp().coerceIn(138.dp, 240.dp)
+        // At large sizes even a single word can be wider than half the rail.
+        if (!subtitles) {
+            val oneCard = railWidthPx - 2 * RailInset.roundToPx()
+            return@with preferred.coerceAtMost(oneCard.coerceAtLeast(1).toDp())
+        }
         // The third card starts after two gaps. Round down only after reserving the full peek.
         val available = railWidthPx - RailInset.roundToPx() -
             2 * CardSpacing.roundToPx() - ceil(CardPeek.toPx()).toInt()
-        val preferred = (widest + 2 * CardPadding.roundToPx()).toDp().coerceIn(138.dp, 240.dp)
         preferred.coerceAtMost((available / 2).coerceAtLeast(1).toDp())
     }
 }
@@ -199,31 +204,34 @@ private fun HomeDemoRailCard(demo: DemoEntry, dark: Boolean, cardWidth: Dp, onCl
             val threeLines = 2 * titleStyle.lineHeight.roundToPx() + subtitleStyle.lineHeight.roundToPx()
             if (threeLines <= CardHeight.roundToPx() - CardPadding.roundToPx()) 2 else 1
         }
+        val ink = Color(0xFF080A0E)
+        val titleGround = ink.copy(alpha = 0.60f)
         Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                .testTag("home-rail-${demo.id}-gradient")
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to Color.Transparent,
-                        0.38f to Color(0xFF080A0E).copy(alpha = 0.42f),
-                        1.0f to Color(0xFF080A0E).copy(alpha = 0.86f),
-                    ),
-                )
-                .padding(start = CardPadding, end = CardPadding, bottom = CardPadding),
+                .testTag("home-rail-${demo.id}-gradient"),
         ) {
-            // Keep the original 15 dp of fade above a default-size title. Measure labels first
-            // so only this space shrinks when the text grows or wraps.
-            Spacer(Modifier.weight(1f, fill = false).height(15.dp))
-            Text(
-                stringResource(demo.titleRes), color = Color.White,
-                style = titleStyle, fontWeight = FontWeight.Bold,
-                maxLines = titleLines, overflow = TextOverflow.Ellipsis,
+            // Only the fade may shrink. Even on a white preview the first line starts on
+            // 60% ink, wherever the measured labels put it.
+            Spacer(
+                Modifier.weight(1f, fill = false).height(15.dp).fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, titleGround))),
             )
-            if (showSubtitle) {
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(titleGround, ink.copy(alpha = 0.86f))))
+                    .padding(start = CardPadding, end = CardPadding, bottom = CardPadding),
+            ) {
                 Text(
-                    stringResource(demo.railSubtitleRes), color = Color.White.copy(alpha = 0.9f),
-                    style = subtitleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    stringResource(demo.titleRes), color = Color.White,
+                    style = titleStyle, fontWeight = FontWeight.Bold,
+                    maxLines = titleLines, overflow = TextOverflow.Ellipsis,
                 )
+                if (showSubtitle) {
+                    Text(
+                        stringResource(demo.railSubtitleRes), color = Color.White.copy(alpha = 0.9f),
+                        style = subtitleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         Box(Modifier.matchParentSize().border(1.dp, rimColor, cardShape))

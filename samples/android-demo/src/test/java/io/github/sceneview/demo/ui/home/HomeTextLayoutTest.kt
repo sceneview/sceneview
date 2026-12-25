@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.ui.home
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.outlined.Category
@@ -25,7 +26,9 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.filter
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -39,11 +42,13 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.sceneview.demo.ALL_DEMOS
+import io.github.sceneview.demo.DemoPreviews
 import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.listedDemos
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -203,39 +208,68 @@ class HomeTextLayoutTest {
         setRail { 1.3f }
         rule.onNode(hasScrollToIndexAction()).performScrollToKey("rolling-balls")
         val gradient = railGradient("rolling-balls")
-        val title = gradient.onChildren().filter(hasLayout)[0].assertTextEquals("Balles en mouvement")
+        val title = railLabels("rolling-balls")[0].assertTextEquals("Balles en mouvement")
         assertEquals(2, title.textLayout().lineCount)
         assertTrue("The fade must start above the first line",
             gradient.getUnclippedBoundsInRoot().top < title.getUnclippedBoundsInRoot().top)
     }
 
     @Test
-    fun frenchRailShowsWholeTitlesWithoutSubtitlesAtMaximumText() {
+    fun frenchRailShowsWholeTitlesWithoutSubtitlesAtMaximumText() = checkLargeFrenchRail()
+
+    @Test
+    @Config(qualifiers = "fr-w320dp-h640dp-notnight-440dpi")
+    fun smallFrenchRailAtMaximumTextInLightTheme() = checkLargeFrenchRail()
+
+    @Test
+    @Config(qualifiers = "fr-w320dp-h640dp-night-440dpi")
+    fun smallFrenchRailAtMaximumTextInDarkTheme() = checkLargeFrenchRail()
+
+    private fun checkLargeFrenchRail() {
         val catalogue = setRail { 2f }
         val resources = ApplicationProvider.getApplicationContext<Context>().resources
         val explore = resources.getQuantityString(R.plurals.home_rail_explore, catalogue.totalCount, catalogue.totalCount)
         val exploreLayout = rule.onNodeWithText(explore, useUnmergedTree = true).textLayout()
         assertEquals(1, exploreLayout.lineCount)
         assertTrue("$explore must fit vertically", exploreLayout.getLineBottom(0) <= exploreLayout.size.height)
-        rule.onNode(hasScrollToIndexAction()).performScrollToKey("rolling-balls")
-        val card = rule.onNodeWithTag("home-rail-rolling-balls", useUnmergedTree = true)
-        assertEquals(with(rule.density) { 84.dp.roundToPx() }, card.fetchSemanticsNode().size.height)
-        // The subtitle leaves its line to the title: both used to end in an ellipsis.
-        railGradient("rolling-balls").onChildren().filter(hasLayout).assertCountEquals(1)[0]
-            .assertTextEquals("Balles en mouvement").assertTextFits(maxLines = 2)
+        for (demo in catalogue.demos) {
+            rule.onNode(hasScrollToIndexAction()).performScrollToKey(demo.id)
+            val card = rule.onNodeWithTag("home-rail-${demo.id}", useUnmergedTree = true)
+            assertEquals(with(rule.density) { 84.dp.roundToPx() }, card.fetchSemanticsNode().size.height)
+            val title = railLabels(demo.id).assertCountEquals(1)[0]
+                .assertTextEquals(resources.getString(demo.titleRes)).assertTextFits(maxLines = 2)
+            if (demo.id == "product-page" || demo.id == "rolling-balls") {
+                // Wait for the shipped image, including its fade from the placeholder.
+                val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+                    Configuration.UI_MODE_NIGHT_YES
+                val preview = checkNotNull(DemoPreviews.resourceFor(demo.id, dark))
+                rule.waitUntil { DemoPreviews.cachedBitmap(preview) != null }
+                rule.mainClock.advanceTimeBy(500)
+                // Sample the background at the top of the first line, above the glyphs.
+                val pixels = card.captureToImage().toPixelMap()
+                val y = (title.fetchSemanticsNode().boundsInRoot.top -
+                    card.fetchSemanticsNode().boundsInRoot.top).roundToInt()
+                val inset = with(rule.density) { 16.dp.roundToPx() }
+                val brightest = (inset until pixels.width - inset).maxOf { pixels[it, y].luminance() }
+                assertTrue("White title over ${demo.id}", 1.05f / (brightest + 0.05f) >= 4.5f)
+            }
+        }
         rule.onNode(hasScrollToIndexAction()).performScrollToKey("more")
         val more = rule.onNodeWithTag("home-rail-more", useUnmergedTree = true)
-            .onChildren().filter(hasLayout).assertCountEquals(1)[0].textLayout()
+            .onChildren().filter(hasLayout).assertCountEquals(1)[0].assertTextFits(maxLines = 2).textLayout()
         assertEquals(2, more.layoutInput.maxLines)
         assertEquals(TextOverflow.Ellipsis, more.layoutInput.overflow)
-        assertEquals(2, more.lineCount)
-        assertTrue("The second line must fit vertically", more.getLineBottom(1) <= more.size.height)
     }
 
     private val hasLayout = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
 
     private fun railGradient(id: String) =
         rule.onNodeWithTag("home-rail-$id-gradient", useUnmergedTree = true)
+
+    private fun railLabels(id: String) = rule.onAllNodes(
+        hasLayout and hasAnyAncestor(hasTestTag("home-rail-$id-gradient")),
+        useUnmergedTree = true,
+    )
 
     private fun setRail(scale: () -> Float): HomeDemoCatalogue {
         val catalogue = homeDemoCatalogue(listedDemos(ALL_DEMOS, xrDevice = false))
@@ -265,7 +299,7 @@ class HomeTextLayoutTest {
             val widths = catalogue.demos.map { demo ->
                 rule.onNode(hasScrollToIndexAction()).performScrollToKey(demo.id)
                 val card = rule.onNodeWithTag("home-rail-${demo.id}", useUnmergedTree = true)
-                val labels = railGradient(demo.id).onChildren().filter(hasLayout).assertCountEquals(2)
+                val labels = railLabels(demo.id).assertCountEquals(2)
                 labels[0].assertTextEquals(context.getString(demo.titleRes)).assertTextFits(maxLines = 2)
                 labels[1].assertTextFits()
                 card.fetchSemanticsNode().size.width
