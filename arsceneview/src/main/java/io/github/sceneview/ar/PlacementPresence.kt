@@ -23,7 +23,7 @@ import kotlin.math.sqrt
  * - **Is there anything to see yet?** [content] can be composed before its model has loaded. Until
  *   something in it draws ([drawsSomething]), its entrance, shadow, ring and dimension marks wait
  *   ([AutoPlacementState.isContentPending]). `null` for content that draws at once.
- * - **Is the phone inside it?** See [PlacementProximity].
+ * - **Is the phone too close to it, or inside?** See [PlacementProximity].
  *
  * @param corners the object's bounds in the frame of [frame], or `null` when unknown.
  */
@@ -45,8 +45,8 @@ internal fun PlacementProbe(
             bounds?.let { box ->
                 val scale = frame.worldScale.x
                 val hideDistance = PlacementProximity.hideDistance(box, scale)
-                state.isCameraInside = hideDistance > 0f && PlacementProximity.isInside(
-                    state.isCameraInside, box.gap(frame.getLocalPosition(camera)) * scale, hideDistance,
+                state.isCameraTooClose = hideDistance > 0f && PlacementProximity.isTooClose(
+                    state.isCameraTooClose, box.gap(frame.getLocalPosition(camera)) * scale, hideDistance,
                 )
             }
         }
@@ -56,19 +56,19 @@ internal fun PlacementProbe(
             if (state.contentProbe === probe) {
                 state.contentProbe = null
                 state.isContentPending = false
-                state.isCameraInside = false
+                state.isCameraTooClose = false
             }
         }
     }
 }
 
 /**
- * The object's visibility: `1`, down to `0` while the phone is inside it. An object in the hand
+ * The object's visibility: `1`, down to `0` while the phone is too close. An object in the hand
  * stays: dragged towards the phone, it must not vanish from under the finger.
  */
 @Composable
 internal fun animatePlacementPresence(state: AutoPlacementState): State<Float> = animateFloatAsState(
-    targetValue = if (state.isCameraInside && state.hidesWhenInside && !state.isAdjusting) 0f else 1f,
+    targetValue = if (state.isCameraTooClose && state.hidesWhenTooClose && !state.isAdjusting) 0f else 1f,
     animationSpec = tween(PlacementProximity.FADE_MS, easing = LinearEasing),
     label = "placementPresence",
 )
@@ -116,8 +116,8 @@ internal object PlacementProximity {
         return minOf(HIDE_M, HIDE_FRACTION * maxOf(x, y, z))
     }
 
-    fun isInside(wasInside: Boolean, gap: Float, hideDistance: Float): Boolean =
-        hideDistance > 0f && gap < if (wasInside) hideDistance * RETURN_FACTOR else hideDistance
+    fun isTooClose(wasTooClose: Boolean, gap: Float, hideDistance: Float): Boolean =
+        hideDistance > 0f && gap < if (wasTooClose) hideDistance * RETURN_FACTOR else hideDistance
 }
 
 /** The box around a placed object's corners, computed once per object. */

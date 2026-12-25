@@ -180,7 +180,8 @@ On detected planes, drags stay inside the plane polygons by default. If your app
 the object is on the floor, set `state.allowsOffPolygonFloorDrag = true` to let it slide
 past the edges at the same height, up to 5 m from the camera. An estimated floor has no
 polygon and allows dragging up to 5 m from the camera even with the flag off. A soft contact
-shadow follows the object everywhere, and the object hides while the phone is inside it.
+shadow follows the object everywhere. For a model that fills its box, `state.hidesWhenTooClose = true`
+hides it while the phone is within 15 cm or inside.
 
 After 600 ms of tracked search without a usable surface, the scene tries ARCore Instant
 Placement on an estimated floor. The model can ease onto a plane or a refined world anchor.

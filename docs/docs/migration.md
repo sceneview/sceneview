@@ -106,7 +106,9 @@ you had.
 
 While `AutoPlacementNode` content is still loading its model, the shadow, the ring and
 `state.guide.dimensions` now wait for it. The 3 s of dimension marks start when it appears.
-A `Node` subclass of your own counts as drawn from the start, whatever it draws with.
+A `Node` subclass of your own counts as drawn from the start, whatever it draws with. A plain `Node`
+with nothing under it waits forever: to draw with Filament entities of your own, use a subclass, or
+attach the entity to the transform of the `Node`.
 
 When ARCore drops the anchor right after the placement, the scene now replaces it
 ([#4907](https://github.com/sceneview/sceneview/issues/4907)). Around an `AnchorNode` of your own,
