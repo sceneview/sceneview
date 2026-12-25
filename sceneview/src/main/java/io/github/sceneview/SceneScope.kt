@@ -974,6 +974,11 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 normal = normal
             ).apply(apply)
         }
+        // The node was built with this bitmap; one that `apply` set must still give way to a new one.
+        OnChangeEffect(bitmap) {
+            node.bitmap = bitmap
+            node.requestRender()
+        }
         TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
@@ -1101,6 +1106,11 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 heightMeters = heightMeters,
                 cameraPositionProvider = cameraPositionProvider
             ).apply(apply)
+        }
+        // The node was built with this bitmap; one that `apply` set must still give way to a new one.
+        OnChangeEffect(bitmap) {
+            node.bitmap = bitmap
+            node.requestRender()
         }
         // Every recomposition, like the callbacks `SceneView` takes: the node was built with the
         // provider of the FIRST composition, and before #4387 kept it for good.
