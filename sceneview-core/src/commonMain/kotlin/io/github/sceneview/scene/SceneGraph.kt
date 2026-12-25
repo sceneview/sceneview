@@ -94,10 +94,7 @@ class SceneGraph {
 
     /**
      * Removes [node]'s collision shape, making it invisible to [hitTest]
-     * until a new shape is set. A no-op when the node has no shape. The
-     * clearing counterpart of [setCollisionShape] — without it a caller that
-     * nulls a node's shape after a hit test would leave the last world-space
-     * shape lingering in the graph (#2024 P5c review).
+     * until a new shape is set. A no-op when the node has no shape.
      */
     fun removeCollisionShape(node: SceneNode) {
         collisionShapes.remove(node)
@@ -106,22 +103,19 @@ class SceneGraph {
     /**
      * Returns the first node matching [predicate], searched depth-first from roots.
      */
-    fun findNode(predicate: (SceneNode) -> Boolean): SceneNode? {
-        for (root in _rootNodes) {
-            val found = findNodeRecursive(root, predicate)
-            if (found != null) return found
+    fun findNode(predicate: (SceneNode) -> Boolean): SceneNode? = findNode(_rootNodes, predicate)
+
+    private fun findNode(nodes: Iterable<SceneNode>, predicate: (SceneNode) -> Boolean): SceneNode? =
+        nodes.firstNotNullOfOrNull { node ->
+            node.takeIf(predicate) ?: findNode(node.childNodes, predicate)
         }
-        return null
-    }
 
     /**
      * Returns all nodes matching [predicate], searched depth-first from roots.
      */
     fun findAllNodes(predicate: (SceneNode) -> Boolean): List<SceneNode> {
         val results = mutableListOf<SceneNode>()
-        for (root in _rootNodes) {
-            findAllNodesRecursive(root, predicate, results)
-        }
+        visit(_rootNodes) { if (predicate(it)) results.add(it) }
         return results
     }
 
@@ -130,9 +124,13 @@ class SceneGraph {
      *
      * @param deltaTime Seconds elapsed since the previous frame.
      */
-    fun dispatchFrame(deltaTime: Float) {
-        for (root in _rootNodes) {
-            dispatchFrameRecursive(root, deltaTime)
+    fun dispatchFrame(deltaTime: Float) = visit(_rootNodes) { it.onFrame(deltaTime) }
+
+    /** Calls [action] on [nodes] and their descendants, depth-first. */
+    private fun visit(nodes: Iterable<SceneNode>, action: (SceneNode) -> Unit) {
+        for (node in nodes) {
+            action(node)
+            visit(node.childNodes, action)
         }
     }
 
@@ -154,34 +152,5 @@ class SceneGraph {
         }
         results.sortBy { it.distance }
         return results
-    }
-
-    // --- Private helpers ---
-
-    private fun findNodeRecursive(node: SceneNode, predicate: (SceneNode) -> Boolean): SceneNode? {
-        if (predicate(node)) return node
-        for (child in node.childNodes) {
-            val found = findNodeRecursive(child, predicate)
-            if (found != null) return found
-        }
-        return null
-    }
-
-    private fun findAllNodesRecursive(
-        node: SceneNode,
-        predicate: (SceneNode) -> Boolean,
-        results: MutableList<SceneNode>
-    ) {
-        if (predicate(node)) results.add(node)
-        for (child in node.childNodes) {
-            findAllNodesRecursive(child, predicate, results)
-        }
-    }
-
-    private fun dispatchFrameRecursive(node: SceneNode, deltaTime: Float) {
-        node.onFrame(deltaTime)
-        for (child in node.childNodes) {
-            dispatchFrameRecursive(child, deltaTime)
-        }
     }
 }

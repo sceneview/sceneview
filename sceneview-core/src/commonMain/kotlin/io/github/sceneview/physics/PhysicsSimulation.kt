@@ -107,51 +107,8 @@ internal val PhysicsState.isGravityVertical: Boolean
  * @param deltaSeconds Time step in seconds (clamped to 0..0.05 internally to avoid instability).
  * @return Updated physics state after one integration step.
  */
-fun simulateStep(state: PhysicsState, deltaSeconds: Float): PhysicsState {
-    if (state.isAsleep) return state
-
-    val dt = deltaSeconds.coerceIn(0f, 0.05f)
-
-    // Apply the gravity vector. It is vertical by default, but a tilted vector is what makes a
-    // body slide along a sloped floor (#3621) — hence all three axes, not just Y.
-    val newVelocity = Position(
-        x = state.velocity.x + state.gravity.x * dt,
-        y = state.velocity.y + state.gravity.y * dt,
-        z = state.velocity.z + state.gravity.z * dt
-    )
-
-    // Integrate position
-    var newPosition = Position(
-        x = state.position.x + newVelocity.x * dt,
-        y = state.position.y + newVelocity.y * dt,
-        z = state.position.z + newVelocity.z * dt
-    )
-
-    // Floor collision
-    val contactY = state.floorY + state.radius
-    if (newPosition.y < contactY) {
-        newPosition = Position(newPosition.x, contactY, newPosition.z)
-        val reboundVy = -newVelocity.y * state.restitution
-
-        // Sleep when rebound speed is negligible — but only under a vertical gravity. Under a
-        // tilted vector the body is still being accelerated along the plane, so falling asleep on
-        // first contact would freeze it halfway down the slope forever.
-        return if (state.isGravityVertical && abs(reboundVy) < SLEEP_THRESHOLD) {
-            state.copy(
-                position = newPosition,
-                velocity = Position(newVelocity.x, 0f, newVelocity.z),
-                isAsleep = true
-            )
-        } else {
-            state.copy(
-                position = newPosition,
-                velocity = Position(newVelocity.x, reboundVy, newVelocity.z)
-            )
-        }
-    }
-
-    return state.copy(position = newPosition, velocity = newVelocity)
-}
+fun simulateStep(state: PhysicsState, deltaSeconds: Float): PhysicsState =
+    step(state, deltaSeconds) { _, _, _, _ -> null }
 
 /**
  * Variant of [simulateStep] that consults a dynamic floor source — typically the depth-mesh
@@ -180,50 +137,35 @@ fun simulateStep(
     state: PhysicsState,
     deltaSeconds: Float,
     floorLookup: (x: Float, y: Float, z: Float, radius: Float) -> Float?,
+): PhysicsState = step(state, deltaSeconds, floorLookup)
+
+private inline fun step(
+    state: PhysicsState,
+    deltaSeconds: Float,
+    floorLookup: (x: Float, y: Float, z: Float, radius: Float) -> Float?
 ): PhysicsState {
     if (state.isAsleep) return state
 
     val dt = deltaSeconds.coerceIn(0f, 0.05f)
+    val velocity = state.velocity + state.gravity * dt
+    val position = state.position + velocity * dt
 
-    val newVelocity = Position(
-        x = state.velocity.x + state.gravity.x * dt,
-        y = state.velocity.y + state.gravity.y * dt,
-        z = state.velocity.z + state.gravity.z * dt
-    )
-
-    var newPosition = Position(
-        x = state.position.x + newVelocity.x * dt,
-        y = state.position.y + newVelocity.y * dt,
-        z = state.position.z + newVelocity.z * dt
-    )
-
-    val dynamicSurface = floorLookup(newPosition.x, newPosition.y, newPosition.z, state.radius)
-    val surfaceY = dynamicSurface ?: state.floorY
-    val contactY = surfaceY + state.radius
-
-    if (newPosition.y < contactY) {
-        newPosition = Position(newPosition.x, contactY, newPosition.z)
-        val reboundVy = -newVelocity.y * state.restitution
-
-        // Disable sleep when we're resting on a depth-driven surface: a 5 Hz mesh refresh can
-        // momentarily edge-cull the supporting triangles and an asleep body would freeze in
-        // mid-air. Only let the body sleep on the static plane.
-        val canSleep = dynamicSurface == null && state.isGravityVertical
-        return if (canSleep && abs(reboundVy) < SLEEP_THRESHOLD) {
-            state.copy(
-                position = newPosition,
-                velocity = Position(newVelocity.x, 0f, newVelocity.z),
-                isAsleep = true
-            )
-        } else {
-            state.copy(
-                position = newPosition,
-                velocity = Position(newVelocity.x, reboundVy, newVelocity.z)
-            )
-        }
+    val dynamicSurface = floorLookup(position.x, position.y, position.z, state.radius)
+    val contactY = (dynamicSurface ?: state.floorY) + state.radius
+    if (position.y < contactY) {
+        val reboundVy = -velocity.y * state.restitution
+        // Sleep only on the static floor (see [simulateStep]) and under a vertical gravity: a tilted
+        // one still accelerates the body along the plane, and sleeping would freeze it on the slope.
+        val fallsAsleep = dynamicSurface == null && state.isGravityVertical &&
+            abs(reboundVy) < SLEEP_THRESHOLD
+        return state.copy(
+            position = position.copy(y = contactY),
+            velocity = velocity.copy(y = if (fallsAsleep) 0f else reboundVy),
+            isAsleep = fallsAsleep
+        )
     }
 
-    return state.copy(position = newPosition, velocity = newVelocity)
+    return state.copy(position = position, velocity = velocity)
 }
 
 /**
@@ -233,13 +175,5 @@ fun simulateStep(
  * @param impulse Velocity change in m/s (world space).
  * @return Updated state with modified velocity, woken up if sleeping.
  */
-fun applyImpulse(state: PhysicsState, impulse: Position): PhysicsState {
-    return state.copy(
-        velocity = Position(
-            x = state.velocity.x + impulse.x,
-            y = state.velocity.y + impulse.y,
-            z = state.velocity.z + impulse.z
-        ),
-        isAsleep = false
-    )
-}
+fun applyImpulse(state: PhysicsState, impulse: Position): PhysicsState =
+    state.copy(velocity = state.velocity + impulse, isAsleep = false)
