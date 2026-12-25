@@ -398,7 +398,7 @@ class ARCore(
             )
         }
         try {
-            session = ARSession(
+            val created = ARSession(
                 context,
                 features,
                 onResumed = {
@@ -407,7 +407,16 @@ class ARCore(
                 },
                 onPaused = onSessionPaused,
                 onConfigChanged = onSessionConfigChanged
-            ).also(onSessionCreated)
+            )
+            try {
+                onSessionCreated(created)
+            } catch (failure: Throwable) {
+                // Configuration can fail after native allocation but before the session owns
+                // the camera. Close it before reporting the failure, which may trigger a retry.
+                closeSession(created) {}
+                throw failure
+            }
+            session = created
             // A recreated session has not acquired the camera yet. Keep a previous failure
             // visible until onResumed confirms success.
             if (arCoreAvailability != ARCoreAvailability.SessionFailed) publishAvailability(null)
@@ -741,26 +750,29 @@ class ARCore(
         cameraArbiter.destroy(cameraClient) { onClosed ->
             val closing = session
             session = null
-            if (closing != null) {
-                try {
-                    onSessionClosing?.invoke(closing)
-                } catch (exception: Exception) {
-                    Log.w("ARCore", "Could not release a closing session's scene", exception)
-                }
-                closing.releaseOwnedObjects()
-            }
-            // A session still recording finalizes its file when it pauses, and a recorder
-            // stopped by the same disposal returns that file at once: that one closes inline.
-            val recording = closing != null && !closing.isClosed && runCatching {
-                closing.recordingStatus == RecordingStatus.OK
-            }.getOrDefault(false)
-            runSessionClose(
-                teardown = closing?.beginClose(),
-                isRecording = recording,
-                runInBackground = sessionTeardown::run,
-                onClosed = onClosed,
-            )
+            closeSession(closing, onClosed)
         }
+    }
+
+    private fun closeSession(closing: ARSession?, onClosed: () -> Unit) {
+        if (closing == null) return onClosed()
+        try {
+            onSessionClosing?.invoke(closing)
+        } catch (exception: Exception) {
+            Log.w("ARCore", "Could not release a closing session's scene", exception)
+        }
+        closing.releaseOwnedObjects()
+        // A session still recording finalizes its file when it pauses, and a recorder
+        // stopped by the same disposal returns that file at once: that one closes inline.
+        val recording = !closing.isClosed && runCatching {
+            closing.recordingStatus == RecordingStatus.OK
+        }.getOrDefault(false)
+        runSessionClose(
+            teardown = closing.beginClose(),
+            isRecording = recording,
+            runInBackground = sessionTeardown::run,
+            onClosed = onClosed,
+        )
     }
 
     /** Forwards an exception to the [onArSessionFailed] callback. */

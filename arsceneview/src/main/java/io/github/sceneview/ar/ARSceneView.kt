@@ -1741,13 +1741,15 @@ fun ARSceneView(
 
     // ── Main light node ───────────────────────────────────────────────────────────────────────────
 
-    val prevMainLightRef = remember { AtomicReference<LightNode?>(null) }
-    SideEffect {
-        val prev = prevMainLightRef.get()
-        if (prev != mainLightNode) {
-            prev?.let { nodeManager.removeNode(it) }
-            mainLightNode?.let { nodeManager.addNode(it) }
-            prevMainLightRef.set(mainLightNode)
+    // A caller-owned light can outlive this view. Other views sharing the scene may be idle.
+    if (mainLightNode != null) {
+        DisposableEffect(nodeManager, mainLightNode) {
+            nodeManager.addNode(mainLightNode)
+            SceneRenderInvalidators.requestRender(scene)
+            onDispose {
+                nodeManager.removeNode(mainLightNode)
+                SceneRenderInvalidators.requestRender(scene)
+            }
         }
     }
 
@@ -2062,6 +2064,12 @@ fun ARSceneView(
         }
     }
 
+    // The loop outlives a lighting swap. The old environment may already be destroyed next
+    // frame, and a replacement light must use its own color and intensity baselines.
+    val currentEnvironment by rememberUpdatedState(environment)
+    val currentMainLightNode by rememberUpdatedState(mainLightNode)
+    val currentBaselineColor by rememberUpdatedState(baselineMainLightColorRef)
+    val currentBaselineIntensity by rememberUpdatedState(baselineMainLightIntensityRef)
     LaunchedEffect(engine, renderer, view, scene, cameraStream) {
         // Previous frame time for the node-edit coast's time step; 0 = none yet (or paused).
         var lastFrameTimeNanos = 0L
@@ -2118,12 +2126,12 @@ fun ARSceneView(
                                     cameraNode = cameraNode,
                                     cameraStream = cameraStreamRef.get(),
                                     lightEstimator = lightEstimator,
-                                    mainLightNode = mainLightNode,
-                                    environment = environment,
+                                    mainLightNode = currentMainLightNode,
+                                    environment = currentEnvironment,
                                     arPlaneRenderer = arPlaneRenderer,
                                     childNodes = childNodes,
-                                    baselineMainLightColorRef = baselineMainLightColorRef,
-                                    baselineMainLightIntensityRef = baselineMainLightIntensityRef,
+                                    baselineMainLightColorRef = currentBaselineColor,
+                                    baselineMainLightIntensityRef = currentBaselineIntensity,
                                     builtIndirectLightRef = builtIndirectLightRef,
                                     emissiveFollowsLightEstimate =
                                         emissiveFollowsLightEstimateRef.get(),
