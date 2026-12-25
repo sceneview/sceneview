@@ -206,11 +206,8 @@ data class AABB(
             val bMin = min[axis]
             val bMax = max[axis]
 
-            // 1e-6f matches the parallel-ray epsilon used in `Box.rayIntersection`
-            // after #1096. Pre-existing `1e-10f` was below FLT_EPSILON for typical
-            // normalised ray directions in [-1,1] → "parallel" branch effectively
-            // never fired, near-parallel rays divided by ~0 producing ±Inf t-values
-            // that false-passed through the slab math.
+            // Same parallel-ray epsilon as `Box.rayIntersection`. A smaller one lets near-parallel
+            // rays divide by almost 0, and the infinite t-values pass the slab test.
             if (abs(d) < 1.0E-6f) {
                 if (o < bMin || o > bMax) return false
             } else {

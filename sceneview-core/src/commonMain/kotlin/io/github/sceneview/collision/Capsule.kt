@@ -95,7 +95,7 @@ class Capsule : CollisionShape {
      */
     internal fun writeSegmentEndpoints(bottom: Vector3, top: Vector3) {
         val halfSegment = max(0f, height / 2f - radius)
-        // localUp = rotation column 1, read as scalars (was an allocated Vector3).
+        // localUp = rotation column 1, read as scalars.
         val upX = rotationMatrix.data[1]
         val upY = rotationMatrix.data[5]
         val upZ = rotationMatrix.data[9]
@@ -262,11 +262,8 @@ class Capsule : CollisionShape {
 /**
  * Considers one cylinder-body quadratic root for [Capsule.rayIntersection].
  *
- * Inlined scalar form of the original `for (t in listOf(t1, t2))` body: a non-negative
- * root whose projection onto the capsule axis falls within `[0,1]` and which beats the
- * current [bestT] becomes the new best. Returns the (possibly updated) best `t`. Pure
- * scalar math — no [Vector3] / list allocation. The hit-point projection is computed
- * directly from the ray origin/direction components rather than `ray.getPoint(t)`.
+ * Returns [t] when it is non-negative, beats [bestT] and projects onto the capsule axis
+ * within `[0,1]`, else [bestT]. Pure scalar math: this runs per ray test and allocates nothing.
  */
 private fun considerCylinderRoot(
     rayOrigin: Vector3,
@@ -288,8 +285,8 @@ private fun considerCylinderRoot(
 
 /**
  * Considers one hemispherical cap (treated as a sphere centered at the cap point) for
- * [Capsule.rayIntersection]. Inlined scalar form of the original cap loop: returns the
- * smallest non-negative root that beats [bestT], else [bestT] unchanged. No allocation.
+ * [Capsule.rayIntersection]: returns the smallest non-negative root that beats [bestT],
+ * else [bestT]. No allocation.
  */
 private fun considerCap(
     rayOrigin: Vector3,
@@ -333,15 +330,8 @@ internal fun closestPointOnSegment(
  * Closest points between two line segments AB and CD.
  * Returns (closest on AB, closest on CD).
  *
- * Implements Christer Ericson, *Real-Time Collision Detection* §5.1.9.
- *
- * Pre-#1126 this routine used `r = c - a` and inherited a consistent sign
- * flip on `d4`/`d5` (Ericson's `c`/`f`). The bug was masked for collinear
- * inputs (where `denom ≈ 0` and the degenerate branch dominates) but
- * surfaced as wildly wrong closest pairs on perpendicular / skew segments —
- * e.g. AB=(0,0,0)→(2,0,0), CD=(1,1,0)→(1,3,0) returned `(0,0,0)/(1,2,0)`
- * (distance √5) instead of the correct `(1,0,0)/(1,1,0)` (distance 1).
- * Fix: align with Ericson's convention `r = a - c`.
+ * Implements Christer Ericson, *Real-Time Collision Detection* §5.1.9, with its convention
+ * `r = a - c`.
  */
 internal fun closestPointsBetweenSegments(
     a: Vector3, b: Vector3, c: Vector3, d: Vector3

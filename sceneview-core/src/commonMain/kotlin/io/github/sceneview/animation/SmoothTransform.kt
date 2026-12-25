@@ -17,10 +17,8 @@ import kotlin.math.abs
  * **Hot-path note:** [updateSmoothTransform] feeds `current`/`target` to the
  * `slerp(start: Transform, end: Transform, …)` overload, which decomposes both operands
  * into position/quaternion/scale internally — 6 `Mat4` decompositions per tick. Callers
- * that already hold (or can cache) the decomposed components — e.g. a
- * [io.github.sceneview.node.Node]'s cached local TRS (#2187) — should prefer
- * [SmoothTransformTRSState] instead, which calls the pre-decomposed `slerp` overload
- * directly and pays zero decompositions per tick.
+ * that already hold the decomposed components should prefer [SmoothTransformTRSState],
+ * which decomposes nothing.
  *
  * @param current Current transform value.
  * @param target Target transform to interpolate toward (null = no active interpolation).
@@ -47,19 +45,9 @@ data class SmoothTransformTRSTarget(
  * Pre-decomposed TRS-tuple variant of [SmoothTransformState] — tracks the interpolated
  * position/quaternion/scale directly instead of a [Transform] (`Mat4`).
  *
- * [SmoothTransformState] stores `current`/`target` as `Transform`, so every
- * [updateSmoothTransform] tick round-trips through the `Transform` overload of
- * [io.github.sceneview.math.slerp], which decomposes both operands into position/
- * quaternion/scale internally (a polar decomposition plus 3 sqrt-based column-length
- * extractions, twice — 6 decompositions per tick). [SmoothTransformTRSState] stores the
- * components directly so [updateSmoothTransform] can call the pre-decomposed
- * `slerp(startPosition, startQuaternion, startScale, …)` overload with **zero**
- * decompositions per tick — the same pattern [io.github.sceneview.node.Node] uses for its
- * cached local TRS (#2187).
- *
  * Prefer this over [SmoothTransformState] on a per-frame hot path when the caller already
- * holds (or can cache) position/quaternion/scale. [SmoothTransformState] remains available
- * — unchanged — for callers that naturally work in `Transform`/`Mat4` terms.
+ * holds position/quaternion/scale: [updateSmoothTransform] then calls the pre-decomposed
+ * `slerp` overload and pays **zero** `Mat4` decompositions per tick instead of six.
  *
  * @param position Current position.
  * @param quaternion Current rotation.

@@ -21,7 +21,7 @@ import kotlin.math.abs
  *                straight down. Tilt it to simulate a sloped surface without moving the floor
  *                plane: express the slope's rotation in the floor's own frame and rotate this
  *                vector by its inverse, and a resting body accelerates along the slope while the
- *                `floorY` clamp keeps it on the plane (#3621). The magnitude is used as given, so
+ *                `floorY` clamp keeps it on the plane. The magnitude is used as given, so
  *                a zero vector means weightlessness.
  */
 data class PhysicsState(
@@ -59,8 +59,8 @@ data class PhysicsState(
     /**
      * Binary-compatibility shim for the pre-`gravity` `copy` descriptor. Same rationale as the
      * secondary constructor above; hidden from source so `copy(...)` always means the generated
-     * seven-parameter one. Carries [gravity] over, so an old-descriptor `copy` no longer silently
-     * resets a tilted gravity to straight down.
+     * seven-parameter one. Carries [gravity] over, so an old-descriptor `copy` keeps a
+     * tilted gravity.
      */
     @Deprecated(
         "Binary-compatibility overload. Use copy(), which also takes `gravity`.",
@@ -112,7 +112,7 @@ fun simulateStep(state: PhysicsState, deltaSeconds: Float): PhysicsState =
 
 /**
  * Variant of [simulateStep] that consults a dynamic floor source — typically the depth-mesh
- * collider in `arsceneview/` (#1713) — so virtual bodies bounce off real-world geometry.
+ * collider in `arsceneview/` — so virtual bodies bounce off real-world geometry.
  *
  * The lookup is invoked once per step at the **projected** XZ centre (after gravity + velocity
  * integration, before the floor clamp). When it returns `null`, the simulation falls back to the

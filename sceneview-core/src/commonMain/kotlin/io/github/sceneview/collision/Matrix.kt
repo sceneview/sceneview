@@ -50,18 +50,8 @@ class Matrix {
     }
 
     fun decomposeRotation(decomposedScale: Vector3, destRotation: Quaternion) {
-        // Pre-#1126 this method used `this` as scratch: called the destMatrix overload
-        // with `this` to normalize in-place, ran extractQuaternion off the now-normalized
-        // data, then restored from a 16-field snapshot. Any concurrent read of `data`
-        // during those ~30 instructions saw a normalized (rotation-only) matrix instead
-        // of the full TRS — silently wrong matrices on hot frames where Compose and the
-        // render thread both touch the same node transform.
-        //
-        // Fix: compute the normalized rotation values into immutable locals and run the
-        // quaternion extraction off those. `data` is now read-only within this method
-        // (single snapshot at call entry), so concurrent readers never observe a partial
-        // state. The destMatrix overload below is unchanged and remains safe as long as
-        // callers don't pass `this` (the only such caller was the buggy block above).
+        // `data` is only read, never used as scratch: Compose and the render thread can both
+        // read the same node transform, and must not see a half-normalized matrix.
         val sx = decomposedScale.x
         val sy = decomposedScale.y
         val sz = decomposedScale.z

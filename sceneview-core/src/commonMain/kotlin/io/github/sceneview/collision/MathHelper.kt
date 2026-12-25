@@ -24,7 +24,7 @@ object MathHelper {
      * to be classified as zero. Call sites that need a coarser epsilon for non-squared
      * floats (e.g. ray-direction parallelism in `Box.rayIntersection`) should use a
      * direct `abs(x) < epsilon` check at the call site instead of widening this
-     * constant. See #1096.
+     * constant.
      */
     internal const val MAX_DELTA = 1.0E-10f
 

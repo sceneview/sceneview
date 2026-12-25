@@ -83,11 +83,8 @@ class SpringAnimator(
                     displacement * cosT +
                             ((velocity + zeta * omega0 * displacement) / dampedOmega) * sinT
                     )
-            // Analytical velocity of the damped harmonic oscillator (derivative of the
-            // displacement closed-form solution). Use this — not a finite-difference
-            // `(newDisplacement - displacement) / deltaSeconds` — so the result is
-            // frame-rate-independent. The critically-damped and overdamped branches below
-            // already follow the analytical pattern; this brings underdamped in line (#1126).
+            // Derivative of the closed-form displacement, like the two branches below: a finite
+            // difference over deltaSeconds would make the result depend on the frame rate.
             velocity = envelope * (
                     velocity * cosT -
                             (displacement * dampedOmega + velocity * zeta * omega0 / dampedOmega +
