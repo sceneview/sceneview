@@ -175,7 +175,6 @@ open class SplatNode(
     /** The sort's two arrays, reused: at most one sort is in flight ([sortJob]). */
     private val sortKeys = LongArray(splatCloud.count)
     private val sortOrder = IntArray(splatCloud.count)
-    private var isSplatDestroyed = false
 
     /**
      * Number of splats rendered, `0..splatCloud.count`. Defaults to the full cloud.
@@ -197,7 +196,7 @@ open class SplatNode(
         upload = { value, onReleased -> uploadOrder(value, onReleased) },
         onDeferredUpload = { requestRender() },
         // A release can arrive after the engine went (imperative use): never upload on a dead one.
-        targetAlive = { !isSplatDestroyed && engine.isValid },
+        targetAlive = { engine.isValid },
     )
     private val orderReleaseHandler by lazy { Handler(Looper.getMainLooper()) }
 
@@ -414,7 +413,6 @@ open class SplatNode(
      * when the node moves between an AR and a non-AR view.
      */
     private fun syncToneMapInverse() {
-        if (isSplatDestroyed) return
         val view = collisionSystem?.view ?: return
         val filmic = view in io.github.sceneview.filmicViews
         if (filmic == invertsFilmic) return
@@ -428,7 +426,7 @@ open class SplatNode(
      * retries on the next one.
      */
     private fun maybeResort() {
-        if (isSplatDestroyed || sortJob?.isActive == true) return
+        if (sortJob?.isActive == true) return
         // Map the camera world position into this node's model space so parented/transformed
         // nodes sort correctly (the splat positions are model-space).
         val cameraWorld = sortCameraWorldPosition() ?: return
@@ -454,7 +452,6 @@ open class SplatNode(
             // GPU copy completes, so re-using one would race. 4 bytes per splat.
             val packedOrder = SplatBuffers.packOrder(sortOrder, sorted, textureSize)
             withContext(Dispatchers.Main) {
-                if (isSplatDestroyed) return@withContext
                 orderUploads.submit(SplatOrderUpload(packedOrder, sorted))
             }
         }
@@ -525,10 +522,9 @@ open class SplatNode(
      * the [EngineDestroyQueue] contract, see ImageNode / #874).
      */
     override fun destroy() {
-        // Re-entry guard: a second destroy() would re-enqueue the data textures
-        // on the EngineDestroyQueue (benign today, but future-proof it).
-        if (isSplatDestroyed) return
-        isSplatDestroyed = true
+        // Once only (#4259): a second call would free handles, material instances and
+        // entity ids that may already belong to another node.
+        if (isDestroyed) return
         orderUploads.destroy()
         hasOwnFrameWork = false
         coroutineScope.cancel()
