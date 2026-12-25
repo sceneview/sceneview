@@ -57,7 +57,7 @@
     "applicationCategory": "DesignApplication",
     "operatingSystem": "Web, Android, iOS",
     "isAccessibleForFree": true,
-    "description": "Free zero-upload STL, 3MF, OBJ, PLY, and ZIP viewer in your browser. Inspect exact dimensions in mm/cm/m/in, closed volume, surface area, watertightness, and 3D printer bed fit, or convert to GLB.",
+    "description": "Free zero-upload STL, 3MF, OBJ, PLY, and ZIP viewer in your browser. Check dimensions in mm/cm/m/in, closed volume, surface area, open edges, and 3D printer bed fit, or convert to GLB.",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
   </script>
@@ -79,7 +79,7 @@
         "name": "How does the 3D printer build-plate check work?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "The viewer measures your model's bounding box in millimeters (including checking a 90-degree horizontal rotation on the bed) against presets such as Bambu Lab A1 Mini (180 mm), Ender 3 (220x220x250 mm), Prusa MK4 (250x210x220 mm), Bambu Lab A1/P1S/X1C (256 mm), and 300 mm printers, and calculates the exact scale percentage if the part exceeds the bed."
+          "text": "The viewer compares your model's overall size, straight or turned 90 degrees on the bed, with the build volume of Bambu Lab, Creality and Prusa printers as their makers' slicer profiles give it, or of any 300 mm printer. If the part is too big, it suggests the largest scale that fits. It checks overall size only: supports, brim and placement stay with your slicer."
         }
       },
       {
@@ -87,7 +87,7 @@
         "name": "What STL, 3MF, and archive formats can I open here?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "You can open binary and ASCII STL files, 3MF packages, OBJ files (alongside matching MTL files), ASCII and binary PLY meshes with vertex colors, GLB/glTF scenes, and multi-file ZIP archives."
+          "text": "You can open binary and ASCII STL files, 3MF files, OBJ files (alongside matching MTL files), ASCII and binary PLY meshes with vertex colors, GLB/glTF scenes, and multi-file ZIP archives. 3MF projects that keep their parts in several files, as Bambu Studio and OrcaSlicer save them, open as a preview without measurements or downloads."
         }
       },
       {
@@ -133,14 +133,14 @@
       <section id="vp-empty" class="vp-empty" aria-labelledby="vp-empty-title">
         <div class="page-intro">
           <p class="crumbs"><a href="/demos/">Demos</a> / <a href="/view.html">3D Viewer</a></p>
-          <div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Zero Upload · Runs Offline in Memory</span></div>
+          <div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Zero Upload · Runs in Your Browser</span></div>
           <h1 id="vp-empty-title" class="vp-title">Free STL &amp; 3MF viewer and print checker</h1>
           <p class="vp-lead lead">Open <strong>.stl</strong>, <strong>.3mf</strong>, <strong>.obj</strong>, <strong>.ply</strong>, or <strong>.zip</strong> files locally to check mm/in dimensions, closed volume, watertightness, and printer bed fit.</p>
 
           <div class="vt-entry-grid">
             <div class="card vt-panel">
               <h2>Drop STL, 3MF, OBJ, or ZIP files</h2>
-              <p class="note">Binary &amp; ASCII STL, multi-part 3MF, OBJ + MTL, PLY, GLB, and ZIP packs.</p>
+              <p class="note">Binary &amp; ASCII STL, 3MF, OBJ + MTL, PLY, GLB, and ZIP packs.</p>
               <div class="vt-drop" id="vt-drop">
                 <span class="vt-drop-formats">.STL · .3MF · .OBJ (+MTL) · .PLY · .ZIP · .GLB</span>
                 <div><label class="btn btn--primary" for="vt-file">Select 3D file(s)</label></div>
@@ -183,15 +183,19 @@
           <div class="vt-faq-grid">
             <details>
               <summary>Do my STL or 3MF files get uploaded anywhere?</summary>
-              <p>No. Reading triangles, checking watertight edges, computing closed volume in cm³, rendering in Filament WebGL2, and exporting GLB/STL all happen locally inside your browser tab.</p>
+              <p>No. Reading triangles, checking for open edges, computing closed volume in cm³, rendering in Filament WebGL2, and exporting GLB/STL all happen locally inside your browser tab.</p>
             </details>
             <details>
               <summary>Why might an STL show the wrong scale in a slicer or AR viewer?</summary>
-              <p>Binary and ASCII STL headers do not record measurement units. Most 3D printers assume millimeters, whereas GLB and WebXR/AR use meters. Switch the unit toggle above between mm, cm, m, and inches to verify true physical dimensions before slicing or exporting.</p>
+              <p>STL files do not record a unit. Slicers assume millimeters, whereas GLB and AR use meters. If a size looks wrong once the file is open, set “Unit of the file” to cm, m, or inches: the dimensions, the printer check and the downloads follow. The display units only change how the numbers are written.</p>
             </details>
             <details>
               <summary>How can I check if a part fits on a smaller bed like an A1 Mini or Ender 3?</summary>
-              <p>Once a model opens, pick your printer preset from the build-plate selector. The checker tests both X/Y orientations (including a 90° bed turn) and calculates the exact scale factor needed if the model exceeds the build volume.</p>
+              <p>Once a model opens, pick your printer preset from the build-plate selector. The checker compares the overall size with the build volume, straight or turned 90°, and suggests the largest scale that fits if the part is too big. It does not try other orientations, and it leaves supports, brim and placement to your slicer.</p>
+            </details>
+            <details>
+              <summary>What does “closed mesh” mean here?</summary>
+              <p>Every edge is shared by exactly two triangles facing the same way round, so the surface has no hole and a volume can be computed. The check does not look for walls that cross each other or for walls too thin to print; where solids overlap, the shared space counts twice in the volume.</p>
             </details>
             <details>
               <summary>How do I preview a print at 1:1 scale on my desk?</summary>
@@ -250,14 +254,26 @@
             <section class="card vt-box" aria-labelledby="vt-inspect-title">
               <div class="vt-box-head">
                 <h2 id="vt-inspect-title">Dimensions &amp; print check</h2>
-                <div class="vt-seg" role="group" aria-label="Display units">
-                  <button type="button" data-vt-unit="mm" aria-pressed="true">mm</button>
-                  <button type="button" data-vt-unit="cm" aria-pressed="false">cm</button>
-                  <button type="button" data-vt-unit="m" aria-pressed="false">m</button>
-                  <button type="button" data-vt-unit="in" aria-pressed="false">in</button>
+                <div class="vt-scale-row">
+                  <span class="note" id="vt-unit-label">Show sizes in</span>
+                  <div class="vt-seg" role="group" aria-labelledby="vt-unit-label">
+                    <button type="button" data-vt-unit="mm" aria-pressed="true">mm</button>
+                    <button type="button" data-vt-unit="cm" aria-pressed="false">cm</button>
+                    <button type="button" data-vt-unit="m" aria-pressed="false">m</button>
+                    <button type="button" data-vt-unit="in" aria-pressed="false">in</button>
+                  </div>
                 </div>
               </div>
               <p class="note" id="vt-unit-note"></p>
+              <div class="vt-scale-row" id="vt-source-row" hidden>
+                <span class="note" id="vt-source-label">Unit of the file</span>
+                <div class="vt-seg" role="group" aria-labelledby="vt-source-label">
+                  <button type="button" data-vt-source-unit="mm" aria-pressed="true">mm</button>
+                  <button type="button" data-vt-source-unit="cm" aria-pressed="false">cm</button>
+                  <button type="button" data-vt-source-unit="m" aria-pressed="false">m</button>
+                  <button type="button" data-vt-source-unit="in" aria-pressed="false">in</button>
+                </div>
+              </div>
               <div class="vt-dims-grid">
                 <div class="vt-kpi"><small>Width (X)</small><strong id="vt-dim-w">—</strong></div>
                 <div class="vt-kpi"><small>Depth</small><strong id="vt-dim-d">—</strong></div>
@@ -281,11 +297,19 @@
                 <label for="vt-plate">Printer build plate</label>
                 <span class="select-control">
                   <select id="vt-plate" class="field">
-                    <option value="bambu-a1-mini">Bambu Lab A1 Mini (180 × 180 × 180 mm)</option>
-                    <option value="ender-3">Creality Ender 3 / V3 (220 × 220 × 250 mm)</option>
-                    <option value="prusa-mk4">Prusa MK4 / CORE One (250 × 210 × 220 mm)</option>
-                    <option value="bambu-p1s" selected>Bambu Lab A1 / P1S / X1C (256 × 256 × 256 mm)</option>
-                    <option value="large-300">Large format (300 × 300 × 300 mm)</option>
+                    <option value="bambu-a1-mini">Bambu Lab A1 mini (180 × 180 × 180 mm)</option>
+                    <option value="bambu-a1">Bambu Lab A1 / P2S (256 × 256 × 256 mm)</option>
+                    <option value="bambu-p1s" selected>Bambu Lab P1S / P1P / X1C (256 × 256 × 250 mm)</option>
+                    <option value="bambu-h2s">Bambu Lab H2S (340 × 320 × 340 mm)</option>
+                    <option value="ender-3">Creality Ender-3 V3 / V3 SE (220 × 220 × 250 mm)</option>
+                    <option value="ender-3-v3-ke">Creality Ender-3 V3 KE (220 × 220 × 240 mm)</option>
+                    <option value="creality-k1">Creality K1 / K1C (220 × 220 × 250 mm)</option>
+                    <option value="creality-k2">Creality K2 (260 × 260 × 260 mm)</option>
+                    <option value="prusa-mini">Prusa MINI+ (180 × 180 × 180 mm)</option>
+                    <option value="prusa-mk4">Prusa MK4 / MK4S (250 × 210 × 220 mm)</option>
+                    <option value="prusa-core-one">Prusa CORE One (250 × 220 × 270 mm)</option>
+                    <option value="prusa-xl">Prusa XL (360 × 360 × 360 mm)</option>
+                    <option value="large-300">Any 300 mm printer (300 × 300 × 300 mm)</option>
                   </select>
                 </span>
                 <div><span class="kb16-pill" id="vt-plate-verdict">—</span></div>
@@ -300,15 +324,16 @@
               </div>
               <div class="vt-scale-row">
                 <label for="vt-scale-pct" class="note">Export scale (%)</label>
-                <input id="vt-scale-pct" class="vt-scale-num" type="number" min="1" max="10000" step="0.1" value="100">
+                <input id="vt-scale-pct" class="vt-scale-num" type="number" inputmode="decimal" min="0.1" max="10000" step="any" value="100" aria-describedby="vt-scale-error">
                 <button type="button" class="vt-sample-pill" data-vt-scale="50">50%</button>
                 <button type="button" class="vt-sample-pill" data-vt-scale="100">100%</button>
                 <button type="button" class="vt-sample-pill" data-vt-scale="114.29">28→32 mm</button>
                 <button type="button" class="vt-sample-pill" data-vt-scale="234.38">32→75 mm</button>
               </div>
+              <p class="vp-form-error" id="vt-scale-error" role="alert" hidden>Enter a scale from 0.1 to 10000 %.</p>
               <label class="vt-check-label" id="vt-glb-center-wrap">
                 <input type="checkbox" id="vt-glb-center" checked>
-                <span>Center on floor origin &amp; convert to meters for AR/web GLB</span>
+                <span>Center the GLB on the floor origin</span>
               </label>
               <div class="vt-export-actions">
                 <button type="button" class="btn btn--primary" id="vt-export-glb">Download .glb</button>

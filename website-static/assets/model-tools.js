@@ -2,6 +2,9 @@
  * SceneView client-side 3D inspector, print readiness checker, and converter.
  * Pure JavaScript, zero external dependencies, runs 100% locally in the browser
  * (and in Node for unit tests). Visitor files never leave the device.
+ *
+ * The same file is its own Worker: openModel() starts it as one, so a large or hostile
+ * file is read off the page's thread and opening another file stops the work at once.
  */
 (function (root, factory) {
   const api = factory();
@@ -9,9 +12,13 @@
     module.exports = api;
   } else {
     root.SVModelTools = api;
+    if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) api.serveAsWorker(root);
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
+
+  // Rewritten to ?v=<commit> by tools/prepare-site.py, like every quoted local URL.
+  const SELF_URL = '/assets/model-tools.js';
 
   const UNIT_TO_MM = {
     mm: 1,
@@ -29,34 +36,128 @@
     in: 'in',
   };
 
-  const THREEMF_UNIT_MAP = {
-    micron: { unit: 'mm', factorToMm: 0.001, label: 'micron' },
-    millimeter: { unit: 'mm', factorToMm: 1, label: 'millimeter' },
-    centimeter: { unit: 'cm', factorToMm: 10, label: 'centimeter' },
-    inch: { unit: 'in', factorToMm: 25.4, label: 'inch' },
-    foot: { unit: 'in', factorToMm: 304.8, label: 'foot' },
-    meter: { unit: 'm', factorToMm: 1000, label: 'meter' },
-  };
-
+  /*
+   * Build volumes in millimeters, read on 25 December 2026 from the profiles each maker ships
+   * with its own slicer (`printable_area` and `printable_height`, or `bed_shape` and
+   * `max_print_height`), 0.4 mm nozzle:
+   *
+   * - Bambu Lab: github.com/bambulab/BambuStudio, commit 9d78c04efd9d, resources/profiles/BBL/machine.
+   *   P1P, P1S, X1 and X1 Carbon inherit a 250 mm height from fdm_machine_common, and an 18 x 28 mm
+   *   `bed_exclude_area` in the front left corner; A1 mini, A1, P2S and H2S declare none.
+   * - Prusa: github.com/prusa3d/PrusaSlicer-settings-prusa-fff, commit c2fb1ad2f3af, PrusaResearch/2.5.20.ini.
+   * - Creality: github.com/CrealityOfficial/CrealityPrint, commit 0ca06cbc37a2, resources/profiles/Creality/machine.
+   *
+   * `reserved` is that corner. The check is about overall size only: skirts, brims, supports and
+   * clips are the slicer's business. The pages' <select> options repeat these numbers, and
+   * tools/test-model-tools.cjs compares them.
+   */
   const PRINTER_PRESETS = [
-    { id: 'bambu-a1-mini', name: 'Bambu Lab A1 Mini', x: 180, y: 180, z: 180 },
-    { id: 'ender-3', name: 'Creality Ender 3 / V3', x: 220, y: 220, z: 250 },
-    { id: 'prusa-mk4', name: 'Prusa MK4 / CORE One', x: 250, y: 210, z: 220 },
-    { id: 'bambu-p1s', name: 'Bambu Lab A1 / P1S / X1C', x: 256, y: 256, z: 256 },
-    { id: 'large-300', name: 'Large format (300 mm)', x: 300, y: 300, z: 300 },
+    { id: 'bambu-a1-mini', name: 'Bambu Lab A1 mini', x: 180, y: 180, z: 180 },
+    { id: 'bambu-a1', name: 'Bambu Lab A1 / P2S', x: 256, y: 256, z: 256 },
+    { id: 'bambu-p1s', name: 'Bambu Lab P1S / P1P / X1C', x: 256, y: 256, z: 250, reserved: { x: 18, y: 28 } },
+    { id: 'bambu-h2s', name: 'Bambu Lab H2S', x: 340, y: 320, z: 340 },
+    { id: 'ender-3', name: 'Creality Ender-3 V3 / V3 SE', x: 220, y: 220, z: 250 },
+    { id: 'ender-3-v3-ke', name: 'Creality Ender-3 V3 KE', x: 220, y: 220, z: 240 },
+    { id: 'creality-k1', name: 'Creality K1 / K1C', x: 220, y: 220, z: 250 },
+    { id: 'creality-k2', name: 'Creality K2', x: 260, y: 260, z: 260 },
+    { id: 'prusa-mini', name: 'Prusa MINI+', x: 180, y: 180, z: 180 },
+    { id: 'prusa-mk4', name: 'Prusa MK4 / MK4S', x: 250, y: 210, z: 220 },
+    { id: 'prusa-core-one', name: 'Prusa CORE One', x: 250, y: 220, z: 270 },
+    { id: 'prusa-xl', name: 'Prusa XL', x: 360, y: 360, z: 360 },
+    { id: 'large-300', name: 'Any 300 mm printer', x: 300, y: 300, z: 300 },
   ];
+  // A length read from 32-bit floats and scaled from meters is off by a few nanometers: a 180 mm
+  // part must fit a 180 mm bed. A hundredth of a millimeter is far below what a printer resolves.
+  const FIT_TOLERANCE_MM = 0.01;
 
   const MAX_TOPOLOGY_TRIS = 2000000;
   const MAX_ZIP_ENTRIES = 2000;
   const MAX_ZIP_BYTES = 250 * 1024 * 1024;
+  const MAX_COMPONENT_DEPTH = 32;
+  const MAX_PART_INSTANCES = 100000;
+  const MAX_FACE_CORNERS = 4096;
+  const WORKER_TIMEOUT_MS = 120000;
   const MODEL_EXTENSIONS = new Set(['glb', 'gltf', '3mf', 'stl', 'obj', 'ply']);
+
+  // What one open may use, checked before memory is allocated. A phone gets a third.
+  const LIMITS = { maxFileBytes: 300 * 1024 * 1024, maxTriangles: 3000000 };
+  const COMPACT_LIMITS = { maxFileBytes: 120 * 1024 * 1024, maxTriangles: 1000000 };
+
+  /** An error whose message was written for the visitor; anything else is reported in general terms. */
+  function toolError(message) {
+    const err = new Error(message);
+    err.forVisitor = true;
+    return err;
+  }
+
+  function limitsOf(options) {
+    return (options && options.limits) || LIMITS;
+  }
+
+  function count(n) {
+    return Number(n).toLocaleString('en-US');
+  }
+
+  function checkTriangleBudget(triangles, limits) {
+    if (triangles > limits.maxTriangles) {
+      throw toolError(
+        'This model has ' + count(triangles) + ' triangles. This page stops at ' + count(limits.maxTriangles) +
+        (limits.maxTriangles < LIMITS.maxTriangles ? ' on a phone: open it on a computer, or simplify the mesh first.' : ': simplify the mesh first.')
+      );
+    }
+  }
+
+  function checkFileSize(bytes, limits) {
+    if (bytes > limits.maxFileBytes) {
+      throw toolError(
+        'This file is ' + Math.round(bytes / 1048576) + ' MB. This page stops at ' + Math.round(limits.maxFileBytes / 1048576) + ' MB' +
+        (limits.maxFileBytes < LIMITS.maxFileBytes ? ' on a phone: open it on a computer.' : '.')
+      );
+    }
+  }
+
+  /** A growing Float32Array: millions of coordinates without a boxed number each. */
+  class FloatList {
+    constructor(capacity) {
+      this.data = new Float32Array(capacity || 4096);
+      this.length = 0;
+    }
+    room(extra) {
+      if (this.length + extra <= this.data.length) return;
+      const grown = new Float32Array(Math.max(this.data.length * 2, this.length + extra));
+      grown.set(this.data.subarray(0, this.length));
+      this.data = grown;
+    }
+    push3(x, y, z) {
+      this.room(3);
+      this.data[this.length++] = x;
+      this.data[this.length++] = y;
+      this.data[this.length++] = z;
+    }
+    view() {
+      return this.data.subarray(0, this.length);
+    }
+  }
+
+  /** Each line of `text`, trimmed, without splitting the whole text into an array first. */
+  function eachLine(text, onLine) {
+    let at = 0;
+    while (at <= text.length) {
+      let end = text.indexOf('\n', at);
+      if (end < 0) end = text.length;
+      const line = text.slice(at, end).trim();
+      at = end + 1;
+      if (line && onLine(line) === false) return;
+    }
+  }
 
   function toArrayBuffer(input) {
     if (input instanceof ArrayBuffer) return input;
     if (ArrayBuffer.isView(input)) {
+      if (input.byteOffset === 0 && input.byteLength === input.buffer.byteLength) return input.buffer;
       return input.buffer.slice(input.byteOffset, input.byteOffset + input.byteLength);
     }
-    throw new Error('Expected binary buffer.');
+    throw toolError('Expected binary buffer.');
   }
 
   function extOf(name) {
@@ -118,13 +219,12 @@
     return '';
   }
 
-  // ─── Typed-Array Topology & Volume Analyzer ─────────────────────────────────
+  // ─── Triangle analysis: size, surface, volume, open edges ───────────────────
 
   function mixHash(h, k) {
     k = Math.imul(k, 0xcc9e2d51);
     k = (k << 15) | (k >>> 17);
-    k = Math.imul(k, 0x1b873593);
-    h ^= k;
+    h ^= Math.imul(k, 0x1b873593);
     h = (h << 13) | (h >>> 19);
     return (Math.imul(h, 5) + 0xe6546b64) | 0;
   }
@@ -143,28 +243,164 @@
     return p;
   }
 
+  /** Give one number to every distinct point: ids per corner, and where each point first appears. */
+  function numberPoints(positions, triCount) {
+    const corners = triCount * 3;
+    const ids = new Int32Array(corners);
+    const firstAt = new Int32Array(corners);
+    const mask = nextPow2(corners * 1.3) - 1;
+    const slots = new Int32Array(mask + 1);
+    const point = new Float32Array(3);
+    const bits = new Int32Array(point.buffer);
+    let total = 0;
+    for (let c = 0; c < corners; c++) {
+      const at = c * 3;
+      const x = positions[at] + 0, y = positions[at + 1] + 0, z = positions[at + 2] + 0; // -0 becomes 0
+      point[0] = x; point[1] = y; point[2] = z;
+      let slot = finishHash(mixHash(mixHash(mixHash(0, bits[0]), bits[1]), bits[2])) & mask;
+      let id;
+      for (;;) {
+        id = slots[slot] - 1;
+        if (id < 0) {
+          id = total++;
+          firstAt[id] = at;
+          slots[slot] = id + 1;
+          break;
+        }
+        const p = firstAt[id];
+        if (positions[p] === x && positions[p + 1] === y && positions[p + 2] === z) break;
+        slot = (slot + 1) & mask;
+      }
+      ids[c] = id;
+    }
+    return { ids, firstAt, total };
+  }
+
+  /** Join the points closer than `eps`, on a grid: for each point, the one that stands for it. */
+  function joinNearPoints(positions, points, eps) {
+    const { firstAt, total } = points;
+    const invCell = 1 / (eps * 2);
+    const epsSq = eps * eps;
+    const mask = nextPow2(total * 2) - 1;
+    const buckets = new Int32Array(mask + 1);
+    const next = new Int32Array(total);
+    const standsFor = new Int32Array(total);
+    const slotOf = (cx, cy, cz) => finishHash(mixHash(mixHash(mixHash(0, cx | 0), cy | 0), cz | 0)) & mask;
+    for (let id = 0; id < total; id++) {
+      const at = firstAt[id];
+      const x = positions[at], y = positions[at + 1], z = positions[at + 2];
+      const fx = x * invCell, fy = y * invCell, fz = z * invCell;
+      const cx = Math.floor(fx), cy = Math.floor(fy), cz = Math.floor(fz);
+      const sx = fx - cx < 0.5 ? -1 : 1, sy = fy - cy < 0.5 ? -1 : 1, sz = fz - cz < 0.5 ? -1 : 1;
+      let found = -1;
+      for (let k = 0; k < 8 && found < 0; k++) {
+        let other = buckets[slotOf(k & 1 ? cx + sx : cx, k & 2 ? cy + sy : cy, k & 4 ? cz + sz : cz)] - 1;
+        for (; other >= 0; other = next[other] - 1) {
+          const o = firstAt[other];
+          const dx = positions[o] - x, dy = positions[o + 1] - y, dz = positions[o + 2] - z;
+          if (dx * dx + dy * dy + dz * dz <= epsSq) { found = other; break; }
+        }
+      }
+      if (found >= 0) {
+        standsFor[id] = found;
+      } else {
+        standsFor[id] = id;
+        const slot = slotOf(cx, cy, cz);
+        next[id] = buckets[slot];
+        buckets[slot] = id + 1;
+      }
+    }
+    return standsFor;
+  }
+
   /**
-   * Analyze a flat Float32Array/Float64Array of triangle vertices (9 floats/triangle).
-   * Returns bounding box, surface area, vertex count, watertightness, and exact
-   * closed-mesh volume (when every edge is shared by two oppositely wound facets).
-   *
-   * Uses relative spatial-hash vertex welding (matching real 3D slicers such as
-   * Bambu Studio / PrusaSlicer) so floating-point rounding seams (e.g. pole vertices
-   * differing by 1e-9 mm) are stitched cleanly while genuine gaps remain open.
+   * Pair the edges. In a closed surface each edge is used by two triangles, once in each
+   * direction. Edges are filed under their smaller point, then each short list is sorted.
    */
-  function analyzeTriangleSoup(positions, opts) {
+  function pairEdges(ids, triCount, total, standsFor) {
+    const idOf = c => standsFor ? standsFor[ids[c]] : ids[c];
+    const start = new Int32Array(total + 1);
+    const shell = new Int32Array(total).fill(-1); // union-find, -1 = used by no triangle
+    const rootOf = (v) => {
+      if (shell[v] < 0) shell[v] = v;
+      while (shell[v] !== v) v = shell[v] = shell[shell[v]];
+      return v;
+    };
+    let collapsed = 0;
+    for (let t = 0; t < triCount; t++) {
+      const a = idOf(t * 3), b = idOf(t * 3 + 1), c = idOf(t * 3 + 2);
+      if (a === b || b === c || c === a) { collapsed++; continue; }
+      start[Math.min(a, b) + 1]++;
+      start[Math.min(b, c) + 1]++;
+      start[Math.min(c, a) + 1]++;
+      const root = rootOf(a);
+      shell[rootOf(b)] = root;
+      shell[rootOf(c)] = root;
+    }
+    for (let v = 0; v < total; v++) start[v + 1] += start[v];
+    const cursor = start.slice(0, total);
+    const edges = new Uint32Array(start[total]); // other end * 2, + 1 when walked backwards
+    const file = (from, to) => {
+      if (from < to) edges[cursor[from]++] = to * 2;
+      else edges[cursor[to]++] = from * 2 + 1;
+    };
+    for (let t = 0; t < triCount; t++) {
+      const a = idOf(t * 3), b = idOf(t * 3 + 1), c = idOf(t * 3 + 2);
+      if (a === b || b === c || c === a) continue;
+      file(a, b); file(b, c); file(c, a);
+    }
+    let openEdges = 0;
+    let nonManifoldEdges = 0;
+    let shells = 0;
+    let used = 0;
+    for (let v = 0; v < total; v++) {
+      if (shell[v] >= 0) used++;
+      if (shell[v] === v) shells++;
+      const from = start[v], to = start[v + 1];
+      if (to - from > 24) {
+        edges.subarray(from, to).sort();
+      } else {
+        for (let i = from + 1; i < to; i++) {
+          const value = edges[i];
+          let j = i - 1;
+          for (; j >= from && edges[j] > value; j--) edges[j + 1] = edges[j];
+          edges[j + 1] = value;
+        }
+      }
+      for (let i = from; i < to;) {
+        const other = edges[i] >>> 1;
+        let forward = 0, backward = 0;
+        for (; i < to && edges[i] >>> 1 === other; i++) if (edges[i] & 1) backward++; else forward++;
+        if (forward === 1 && backward === 1) continue;
+        if (forward + backward === 1) openEdges++; else nonManifoldEdges++;
+      }
+    }
+    return { openEdges, nonManifoldEdges, shells, collapsed, uniqueVertices: used };
+  }
+
+  /**
+   * Analyze a flat Float32Array of triangle vertices (9 floats/triangle).
+   * Returns bounding box, surface area, vertex count, open edges, separate shells, and the
+   * signed volume when every edge is shared by two oppositely wound facets. That is a check of
+   * edges, not of space: a shell that crosses itself or another one is not detected, and its
+   * overlap counts twice. The pages say so.
+   *
+   * Points are compared exactly first. When edges stay open, points that sit within a millionth,
+   * then a hundred-thousandth of the model's size are joined, as slicers do, so a rounding seam
+   * (a sphere's pole off by 1e-9 mm) closes while a real gap stays open.
+   */
+  function analyzeTriangleSoup(positions) {
     const triCount = Math.floor(positions.length / 9);
     const min = [Infinity, Infinity, Infinity];
     const max = [-Infinity, -Infinity, -Infinity];
     let surfaceArea = 0;
     let signedVolume = 0;
     let zeroAreaTriangles = 0;
-    let ox = 0, oy = 0, oz = 0, hasOrigin = false;
 
     for (let i = 0; i < triCount * 9; i += 3) {
       const x = positions[i], y = positions[i + 1], z = positions[i + 2];
       if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
-        throw new Error('Model contains non-finite vertex coordinates.');
+        throw toolError('Model contains non-finite vertex coordinates.');
       }
       if (x < min[0]) min[0] = x;
       if (y < min[1]) min[1] = y;
@@ -174,199 +410,176 @@
       if (z > max[2]) max[2] = z;
     }
 
-    const maxExtent = triCount > 0
-      ? Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2])
-      : 0;
-    const eps = (opts && typeof opts.weldEpsilon === 'number' && opts.weldEpsilon >= 0)
-      ? opts.weldEpsilon
-      : Math.max(maxExtent * 1e-5, 1e-6);
-    const epsSq = eps * eps;
-    const cell = eps > 0 ? eps * 2 : 1;
-    const invCell = 1 / cell;
-
-    const checkTopology = !(opts && opts.skipTopology) && triCount > 0 && triCount <= MAX_TOPOLOGY_TRIS;
-    let bucketCount = checkTopology ? nextPow2(Math.max(1024, Math.ceil(triCount * 1.2))) : 0;
-    let buckets = checkTopology ? new Int32Array(bucketCount) : null;
-    let vCap = checkTopology ? Math.max(1024, Math.ceil(triCount * 0.7)) : 0;
-    let vNext = checkTopology ? new Int32Array(vCap) : null;
-    let vXYZ = checkTopology ? new Float64Array(3 * vCap) : null;
-    let vCount = 0;
-
-    let eCap = checkTopology ? nextPow2(Math.max(2048, triCount * 2.2)) : 0;
-    let eSlots = checkTopology ? new Int32Array(2 * eCap) : null;
-    let eCount = 0;
-    let openEdges = 0;
-    let nonManifoldEdges = 0;
-
-    function hashCell(cx, cy, cz) {
-      return finishHash(mixHash(mixHash(mixHash(0, cx | 0), cy | 0), cz | 0));
-    }
-
-    function hashEdge(lo, hi) {
-      return finishHash(mixHash(mixHash(0, lo), hi));
-    }
-
-    function findInCell(cx, cy, cz, x, y, z) {
-      let id1 = buckets[hashCell(cx, cy, cz) & (bucketCount - 1)];
-      while (id1 > 0) {
-        const id = id1 - 1;
-        const dx = vXYZ[3 * id] - x;
-        const dy = vXYZ[3 * id + 1] - y;
-        const dz = vXYZ[3 * id + 2] - z;
-        if (dx * dx + dy * dy + dz * dz <= epsSq) return id;
-        id1 = vNext[id];
-      }
-      return -1;
-    }
-
-    function vertexId(x, y, z) {
-      const fx = x * invCell, fy = y * invCell, fz = z * invCell;
-      const cx = Math.floor(fx), cy = Math.floor(fy), cz = Math.floor(fz);
-
-      let hit = findInCell(cx, cy, cz, x, y, z);
-      if (hit >= 0) return hit;
-
-      if (eps > 0) {
-        const sx = (fx - cx) < 0.5 ? -1 : 1;
-        const sy = (fy - cy) < 0.5 ? -1 : 1;
-        const sz = (fz - cz) < 0.5 ? -1 : 1;
-        if ((hit = findInCell(cx + sx, cy, cz, x, y, z)) >= 0) return hit;
-        if ((hit = findInCell(cx, cy + sy, cz, x, y, z)) >= 0) return hit;
-        if ((hit = findInCell(cx, cy, cz + sz, x, y, z)) >= 0) return hit;
-        if ((hit = findInCell(cx + sx, cy + sy, cz, x, y, z)) >= 0) return hit;
-        if ((hit = findInCell(cx + sx, cy, cz + sz, x, y, z)) >= 0) return hit;
-        if ((hit = findInCell(cx, cy + sy, cz + sz, x, y, z)) >= 0) return hit;
-        if ((hit = findInCell(cx + sx, cy + sy, cz + sz, x, y, z)) >= 0) return hit;
-      }
-
-      const id = vCount++;
-      if (vCount > vCap) {
-        vCap *= 2;
-        const grownXYZ = new Float64Array(3 * vCap);
-        grownXYZ.set(vXYZ);
-        vXYZ = grownXYZ;
-        const grownNext = new Int32Array(vCap);
-        grownNext.set(vNext);
-        vNext = grownNext;
-      }
-      vXYZ[3 * id] = x;
-      vXYZ[3 * id + 1] = y;
-      vXYZ[3 * id + 2] = z;
-
-      const bIdx = hashCell(cx, cy, cz) & (bucketCount - 1);
-      vNext[id] = buckets[bIdx];
-      buckets[bIdx] = id + 1;
-
-      if (vCount > bucketCount) {
-        bucketCount *= 2;
-        buckets = new Int32Array(bucketCount);
-        const mask = bucketCount - 1;
-        for (let k = 0; k < vCount; k++) {
-          const kx = Math.floor(vXYZ[3 * k] * invCell);
-          const ky = Math.floor(vXYZ[3 * k + 1] * invCell);
-          const kz = Math.floor(vXYZ[3 * k + 2] * invCell);
-          const slot = hashCell(kx, ky, kz) & mask;
-          vNext[k] = buckets[slot];
-          buckets[slot] = k + 1;
-        }
-      }
-      return id;
-    }
-
-    function walkEdge(a, b) {
-      const mask = eCap - 1;
-      let slot = (a < b ? hashEdge(a, b) : hashEdge(b, a)) & mask;
-      for (let from; (from = eSlots[2 * slot] - 1) >= 0; slot = (slot + 1) & mask) {
-        const to = eSlots[2 * slot + 1];
-        const end = (to < 0 ? -to : to) - 1;
-        if ((from === a && end === b) || (from === b && end === a)) {
-          if (to > 0 && from === b) {
-            eSlots[2 * slot + 1] = -to;
-            openEdges--;
-          } else {
-            nonManifoldEdges++;
-          }
-          return;
-        }
-      }
-      eSlots[2 * slot] = a + 1;
-      eSlots[2 * slot + 1] = b + 1;
-      openEdges++;
-      if (4 * ++eCount > 3 * eCap) {
-        const old = eSlots;
-        eCap *= 2;
-        eSlots = new Int32Array(2 * eCap);
-        const grownMask = eCap - 1;
-        for (let at = 0; at < old.length; at += 2) {
-          if (!old[at]) continue;
-          const from = old[at] - 1;
-          const end = Math.abs(old[at + 1]) - 1;
-          let next = (from < end ? hashEdge(from, end) : hashEdge(end, from)) & grownMask;
-          while (eSlots[2 * next]) next = (next + 1) & grownMask;
-          eSlots[2 * next] = old[at];
-          eSlots[2 * next + 1] = old[at + 1];
-        }
-      }
-    }
-
-    for (let t = 0; t < triCount; t++) {
-      const base = t * 9;
+    const ox = positions[0], oy = positions[1], oz = positions[2];
+    for (let base = 0; base < triCount * 9; base += 9) {
       const x0 = positions[base], y0 = positions[base + 1], z0 = positions[base + 2];
-      const x1 = positions[base + 3], y1 = positions[base + 4], z1 = positions[base + 5];
-      const x2 = positions[base + 6], y2 = positions[base + 7], z2 = positions[base + 8];
-
-      const abx = x1 - x0, aby = y1 - y0, abz = z1 - z0;
-      const acx = x2 - x0, acy = y2 - y0, acz = z2 - z0;
+      const abx = positions[base + 3] - x0, aby = positions[base + 4] - y0, abz = positions[base + 5] - z0;
+      const acx = positions[base + 6] - x0, acy = positions[base + 7] - y0, acz = positions[base + 8] - z0;
       const nx = aby * acz - abz * acy;
       const ny = abz * acx - abx * acz;
       const nz = abx * acy - aby * acx;
-      const area2 = Math.hypot(nx, ny, nz);
-      if (area2 === 0) {
-        zeroAreaTriangles++;
-        continue;
-      }
+      const area2 = Math.sqrt(nx * nx + ny * ny + nz * nz);
+      if (area2 === 0) zeroAreaTriangles++;
       surfaceArea += 0.5 * area2;
-
-      if (!hasOrigin) {
-        ox = x0; oy = y0; oz = z0;
-        hasOrigin = true;
-      }
       signedVolume += ((x0 - ox) * nx + (y0 - oy) * ny + (z0 - oz) * nz) / 6;
+    }
 
-      if (checkTopology) {
-        const a = vertexId(x0, y0, z0);
-        const b = vertexId(x1, y1, z1);
-        const c = vertexId(x2, y2, z2);
-        // Ignore degenerate micro-sliver triangles collapsed by welding (e.g. UV sphere poles)
-        if (a === b || b === c || c === a) {
-          zeroAreaTriangles++;
-          continue;
-        }
-        walkEdge(a, b);
-        walkEdge(b, c);
-        walkEdge(c, a);
+    const topologyChecked = triCount > 0 && triCount <= MAX_TOPOLOGY_TRIS;
+    let edges = null;
+    if (topologyChecked) {
+      const points = numberPoints(positions, triCount);
+      edges = pairEdges(points.ids, triCount, points.total, null);
+      const extent = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
+      for (const share of [1e-6, 1e-5]) {
+        const left = edges.openEdges + edges.nonManifoldEdges;
+        if (!left || !(extent > 0)) break;
+        const joined = pairEdges(points.ids, triCount, points.total, joinNearPoints(positions, points, extent * share));
+        if (joined.openEdges + joined.nonManifoldEdges < left) edges = joined;
       }
     }
 
-    const topologyChecked = checkTopology;
-    const watertight = topologyChecked && nonManifoldEdges === 0 && openEdges === 0 && triCount > zeroAreaTriangles;
-    const rawVolume = watertight && Number.isFinite(signedVolume) && Math.abs(signedVolume) > 0
-      ? Math.abs(signedVolume)
-      : null;
+    // Two triangles back to back pair every edge and hold nothing: closed needs a volume too.
+    const encloses = Math.abs(signedVolume) > 1e-7 * Math.pow(surfaceArea, 1.5);
+    const watertight = topologyChecked && edges.nonManifoldEdges === 0 && edges.openEdges === 0 && encloses;
 
     return {
       triangles: triCount,
-      uniqueVertices: topologyChecked ? vCount : null,
+      uniqueVertices: topologyChecked ? edges.uniqueVertices : null,
       rawMin: triCount ? min : [0, 0, 0],
       rawMax: triCount ? max : [0, 0, 0],
       surfaceArea,
       topologyChecked,
       watertight,
-      openEdges: topologyChecked ? openEdges : null,
-      nonManifoldEdges: topologyChecked ? nonManifoldEdges : null,
+      shells: topologyChecked ? edges.shells : null,
+      openEdges: topologyChecked ? edges.openEdges : null,
+      nonManifoldEdges: topologyChecked ? edges.nonManifoldEdges : null,
       zeroAreaTriangles,
-      rawVolume,
+      rawVolume: watertight ? Math.abs(signedVolume) : null,
     };
+  }
+
+  /** For a model that is drawn but not measured: nothing here can be mistaken for a result. */
+  function unknownAnalysis(triangles) {
+    return {
+      triangles,
+      uniqueVertices: null,
+      rawMin: null,
+      rawMax: null,
+      surfaceArea: null,
+      topologyChecked: false,
+      watertight: false,
+      shells: null,
+      openEdges: null,
+      nonManifoldEdges: null,
+      zeroAreaTriangles: 0,
+      rawVolume: null,
+    };
+  }
+
+  // ─── Polygon triangulation (OBJ and PLY faces) ──────────────────────────────
+
+  /**
+   * Split one face into triangles. `corners` holds indices into the packed `xyz` coordinates.
+   * Calls emit(i, j, k) with positions in `corners`. Returns false when the outline crosses itself
+   * and no correct split exists, so the caller can say so.
+   *
+   * A fan from the first corner is right only when every fan triangle turns the same way as the
+   * face; a U or an L does not, and a fan would cover its hollow twice. Those are ear-clipped.
+   */
+  function triangulateFace(corners, xyz, emit) {
+    const n = corners.length;
+    if (n === 3) { emit(0, 1, 2); return true; }
+    if (n > MAX_FACE_CORNERS) throw toolError('A face of this model has ' + count(n) + ' corners. This page stops at ' + count(MAX_FACE_CORNERS) + ': triangulate the mesh first.');
+
+    // Newell's normal picks the plane to work in.
+    let nx = 0, ny = 0, nz = 0;
+    for (let i = 0; i < n; i++) {
+      const a = corners[i] * 3, b = corners[(i + 1) % n] * 3;
+      nx += (xyz[a + 1] - xyz[b + 1]) * (xyz[a + 2] + xyz[b + 2]);
+      ny += (xyz[a + 2] - xyz[b + 2]) * (xyz[a] + xyz[b]);
+      nz += (xyz[a] - xyz[b]) * (xyz[a + 1] + xyz[b + 1]);
+    }
+    const ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
+    let u = 0, v = 1, sign = nz;
+    if (ax >= ay && ax >= az) { u = 1; v = 2; sign = nx; } else if (ay >= az) { u = 2; v = 0; sign = ny; }
+    const flip = sign < 0 ? -1 : 1;
+    const turn = (i, j, k) => {
+      const a = corners[i] * 3, b = corners[j] * 3, c = corners[k] * 3;
+      return flip * ((xyz[b + u] - xyz[a + u]) * (xyz[c + v] - xyz[a + v]) - (xyz[b + v] - xyz[a + v]) * (xyz[c + u] - xyz[a + u]));
+    };
+    const total = Math.abs(sign);
+    const tiny = total * 1e-9;
+    const fan = () => { for (let k = 1; k < n - 1; k++) emit(0, k, k + 1); };
+    if (!(total > 0)) { fan(); return true; }
+
+    let fanArea = 0, convexEnough = true;
+    for (let k = 1; k < n - 1 && convexEnough; k++) {
+      const area = turn(0, k, k + 1);
+      if (area < -tiny) convexEnough = false;
+      fanArea += Math.max(0, area);
+    }
+    if (convexEnough && fanArea <= total * (1 + 1e-6)) { fan(); return true; }
+
+    const ring = [];
+    for (let i = 0; i < n; i++) ring.push(i);
+    const clipped = [];
+    let clippedArea = 0;
+    while (ring.length > 3) {
+      let best = -1;
+      for (let i = 0; i < ring.length; i++) {
+        const p = ring[(i + ring.length - 1) % ring.length], q = ring[i], r = ring[(i + 1) % ring.length];
+        const area = turn(p, q, r);
+        if (area <= tiny) continue;
+        let empty = true;
+        for (let j = 0; j < ring.length && empty; j++) {
+          const s = ring[j];
+          if (s === p || s === q || s === r) continue;
+          const a = turn(p, q, s), b = turn(q, r, s), c = turn(r, p, s);
+          if (a >= -tiny && b >= -tiny && c >= -tiny) {
+            // A corner that repeats one of the ear's own (a bridge to a hole) does not block it.
+            const at = corners[s] * 3;
+            const same = [p, q, r].some(o => {
+              const e = corners[o] * 3;
+              return xyz[e] === xyz[at] && xyz[e + 1] === xyz[at + 1] && xyz[e + 2] === xyz[at + 2];
+            });
+            if (!same) empty = false;
+          }
+        }
+        if (empty) { best = i; clippedArea += area; break; }
+      }
+      if (best < 0) {
+        // Only straight corners left to drop: keep them as flat triangles, so edges still pair up.
+        best = ring.findIndex((q, i) => Math.abs(turn(ring[(i + ring.length - 1) % ring.length], q, ring[(i + 1) % ring.length])) <= tiny);
+        if (best < 0) { fan(); return false; }
+      }
+      clipped.push(ring[(best + ring.length - 1) % ring.length], ring[best], ring[(best + 1) % ring.length]);
+      ring.splice(best, 1);
+    }
+    clippedArea += turn(ring[0], ring[1], ring[2]);
+    clipped.push(ring[0], ring[1], ring[2]);
+    if (Math.abs(clippedArea - total) > total * 1e-4) { fan(); return false; }
+    for (let i = 0; i < clipped.length; i += 3) emit(clipped[i], clipped[i + 1], clipped[i + 2]);
+    return true;
+  }
+
+  const CROSSED_FACES = 'Some faces cross over themselves, so their surface is not defined.';
+
+  /** What parseStl, parseObj and parsePly share: the model state read by the pages and the exports. */
+  function meshState(fields, analysis, unmeasured) {
+    const reasons = unmeasured || [];
+    return Object.assign({
+      defaultUnit: 'mm',
+      unitFixed: false,
+      materialGroups: null,
+      vertexColors: null,
+      materialsCount: 0,
+      imagesCount: 0,
+      animationsCount: 0,
+      compressed: false,
+      unmeasured: reasons,
+      analysis,
+      notes: reasons.length ? reasons.slice() : buildTopologyNotes(analysis, false),
+    }, fields);
   }
 
   // ─── STL Parser ─────────────────────────────────────────────────────────────
@@ -381,7 +594,8 @@
       (/^\s*solid\b/i.test(head) && /\bouter\s+loop\b/i.test(head));
   }
 
-  function parseStl(buffer, name) {
+  function parseStl(buffer, name, options) {
+    const limits = limitsOf(options);
     const buf = toArrayBuffer(buffer);
     const bytes = new Uint8Array(buf);
     const view = new DataView(buf);
@@ -389,12 +603,14 @@
     const asciiCandidate = !exactBinary && looksLikeAsciiStl(bytes);
     let binary = exactBinary;
     let positions;
+    let cutShort = false;
 
     if (exactBinary) {
-      const count = view.getUint32(80, true);
-      if (!count) throw new Error('This binary STL file declares 0 triangles.');
-      positions = new Float32Array(count * 9);
-      for (let i = 0; i < count; i++) {
+      const triangles = view.getUint32(80, true);
+      if (!triangles) throw toolError('This binary STL file declares 0 triangles.');
+      checkTriangleBudget(triangles, limits);
+      positions = new Float32Array(triangles * 9);
+      for (let i = 0; i < triangles; i++) {
         const off = 84 + i * 50 + 12; // skip 12-byte normal
         const dst = i * 9;
         for (let k = 0; k < 9; k++) {
@@ -403,64 +619,64 @@
       }
     } else if (asciiCandidate) {
       binary = false;
-      const text = decodeText(bytes);
-      const coords = [];
-      const re = /^\s*vertex\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/gm;
-      let match;
-      while ((match = re.exec(text)) !== null) {
-        coords.push(Number(match[1]), Number(match[2]), Number(match[3]));
-      }
+      const coords = new FloatList();
+      let ended = false;
+      eachLine(decodeText(bytes), (line) => {
+        if (/^vertex\s/i.test(line)) {
+          const parts = line.split(/\s+/);
+          const x = Number(parts[1]), y = Number(parts[2]), z = Number(parts[3]);
+          if (parts.length < 4 || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+            throw toolError('This ASCII STL file is incomplete or contains malformed triangle vertices.');
+          }
+          coords.push3(x, y, z);
+          if (coords.length % 9 === 0) checkTriangleBudget(coords.length / 9, limits);
+        } else if (/^endsolid\b/i.test(line)) {
+          ended = true;
+        }
+      });
       if (!coords.length || coords.length % 9 !== 0) {
-        throw new Error('This ASCII STL file is incomplete or contains malformed triangle vertices.');
+        throw toolError('This ASCII STL file is incomplete or contains malformed triangle vertices.');
       }
-      positions = new Float32Array(coords);
+      cutShort = !ended;
+      positions = coords.data.slice(0, coords.length);
     } else {
       if (buf.byteLength < 84) {
-        throw new Error('This binary STL file is truncated (fewer than 84 bytes for the STL header).');
+        throw toolError('This binary STL file is truncated (fewer than 84 bytes for the STL header).');
       }
       const declaredCount = view.getUint32(80, true);
       if (declaredCount === 0) {
-        throw new Error('This binary STL file declares 0 triangles.');
+        throw toolError('This binary STL file declares 0 triangles.');
       }
       const expectedBytes = 84 + declaredCount * 50;
       if (buf.byteLength < expectedBytes) {
         if (expectedBytes > 2e9 && buf.byteLength < 1024) {
-          throw new Error('This file does not appear to be a valid binary or ASCII STL.');
+          throw toolError('This file does not appear to be a valid binary or ASCII STL.');
         }
-        throw new Error(
+        throw toolError(
           'This binary STL file is truncated (header declares ' +
-          declaredCount.toLocaleString('en-US') + ' triangles / ' +
-          expectedBytes.toLocaleString('en-US') + ' bytes, but only ' +
-          buf.byteLength.toLocaleString('en-US') + ' bytes are present).'
+          count(declaredCount) + ' triangles / ' + count(expectedBytes) + ' bytes, but only ' +
+          count(buf.byteLength) + ' bytes are present).'
         );
       }
-      throw new Error(
+      throw toolError(
         'This binary STL file size does not match its header (header declares ' +
-        declaredCount.toLocaleString('en-US') + ' triangles / ' +
-        expectedBytes.toLocaleString('en-US') + ' bytes, file is ' +
-        buf.byteLength.toLocaleString('en-US') + ' bytes).'
+        count(declaredCount) + ' triangles / ' + count(expectedBytes) + ' bytes, file is ' +
+        count(buf.byteLength) + ' bytes).'
       );
     }
 
     const analysis = analyzeTriangleSoup(positions);
-    return {
+    const state = meshState({
       format: binary ? 'STL (Binary)' : 'STL (ASCII)',
       formatId: 'stl',
       name: name || 'model.stl',
       bytes: buf.byteLength,
-      defaultUnit: 'mm',
       upAxis: 'z',
-      unitNote: 'STL files store no unit; 3D printing slicers default to millimeters.',
+      unitNote: 'An STL stores no unit. Slicers read it in millimeters, and so does this page unless you change it.',
       rawPositions: positions,
-      analysis,
-      materialGroups: null,
-      vertexColors: null,
-      materialsCount: 0,
-      imagesCount: 0,
-      animationsCount: 0,
-      compressed: false,
-      notes: buildTopologyNotes(analysis, false),
-    };
+    }, analysis);
+    if (cutShort) state.notes.push('The file has no closing line, so its end may be missing.');
+    return state;
   }
 
   // ─── OBJ (+ optional MTL) Parser ────────────────────────────────────────────
@@ -469,9 +685,9 @@
     const materials = new Map();
     if (!mtlText) return materials;
     let current = null;
-    for (const rawLine of mtlText.split(/\r?\n/)) {
+    eachLine(mtlText, (rawLine) => {
       const line = rawLine.split('#')[0].trim();
-      if (!line) continue;
+      if (!line) return;
       const parts = line.split(/\s+/);
       const cmd = parts[0].toLowerCase();
       if (cmd === 'newmtl' && parts[1]) {
@@ -489,77 +705,91 @@
         const tr = Number(parts[1]);
         if (Number.isFinite(tr)) current.alpha = Math.min(1, Math.max(0, 1 - tr));
       }
-    }
+    });
     return materials;
   }
 
-  function parseObj(buffer, name, mtlText) {
+  function parseObj(buffer, name, mtlText, options) {
+    const limits = limitsOf(options);
     const buf = toArrayBuffer(buffer);
-    const text = decodeText(new Uint8Array(buf));
-    const vertices = [];
+    const vertices = new FloatList();
     const materials = parseMtl(mtlText);
     const groups = new Map();
     let activeMaterial = '__default__';
     let mtllibName = '';
+    let triangles = 0;
+    let crossed = false;
+    let curves = false;
+    let pending = '';
 
     function getGroup(matName) {
-      let arr = groups.get(matName);
-      if (!arr) {
-        arr = [];
-        groups.set(matName, arr);
+      let list = groups.get(matName);
+      if (!list) {
+        list = new FloatList();
+        groups.set(matName, list);
       }
-      return arr;
+      return list;
     }
 
-    for (const rawLine of text.split(/\r?\n/)) {
-      const line = rawLine.split('#')[0].trim();
-      if (!line) continue;
+    eachLine(decodeText(new Uint8Array(buf)), (rawLine) => {
+      let line = rawLine.split('#')[0].trim();
+      if (line.endsWith('\\')) { pending += line.slice(0, -1) + ' '; return; } // a statement goes on below
+      if (pending) { line = pending + line; pending = ''; }
+      if (!line) return;
       const parts = line.split(/\s+/);
       const kind = parts[0];
       if (kind === 'v') {
-        if (parts.length < 4) throw new Error('Invalid OBJ vertex.');
+        if (parts.length < 4) throw toolError('Invalid OBJ vertex.');
         const x = Number(parts[1]), y = Number(parts[2]), z = Number(parts[3]);
         if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
-          throw new Error('Invalid OBJ vertex coordinates.');
+          throw toolError('Invalid OBJ vertex coordinates.');
         }
-        vertices.push(x, y, z);
+        vertices.push3(x, y, z);
       } else if (kind === 'mtllib' && parts.length >= 2) {
         mtllibName = parts.slice(1).join(' ');
       } else if (kind === 'usemtl' && parts.length >= 2) {
         activeMaterial = parts.slice(1).join(' ');
+      } else if (kind === 'curv' || kind === 'surf') {
+        curves = true;
       } else if (kind === 'f') {
-        if (parts.length < 4) throw new Error('Incomplete OBJ face.');
+        if (parts.length < 4) throw toolError('Incomplete OBJ face.');
         const vCount = vertices.length / 3;
-        const faceIdx = [];
+        const face = [];
         for (let i = 1; i < parts.length; i++) {
-          const rawIdx = parseInt(parts[i].split('/')[0], 10);
-          if (!Number.isInteger(rawIdx) || rawIdx === 0) throw new Error('Invalid OBJ face index.');
+          const rawIdx = parseInt(parts[i], 10);
+          if (!Number.isInteger(rawIdx) || rawIdx === 0) throw toolError('Invalid OBJ face index.');
           const resolved = rawIdx < 0 ? vCount + rawIdx : rawIdx - 1;
-          if (resolved < 0 || resolved >= vCount) throw new Error('OBJ face index out of range.');
-          faceIdx.push(resolved);
+          if (resolved < 0 || resolved >= vCount) throw toolError('OBJ face index out of range.');
+          face.push(resolved);
         }
+        triangles += face.length - 2;
+        checkTriangleBudget(triangles, limits);
         const bucket = getGroup(activeMaterial);
-        for (let i = 1; i < faceIdx.length - 1; i++) {
-          const ia = faceIdx[0] * 3, ib = faceIdx[i] * 3, ic = faceIdx[i + 1] * 3;
-          bucket.push(
-            vertices[ia], vertices[ia + 1], vertices[ia + 2],
-            vertices[ib], vertices[ib + 1], vertices[ib + 2],
-            vertices[ic], vertices[ic + 1], vertices[ic + 2]
-          );
-        }
+        const xyz = vertices.data;
+        const whole = triangulateFace(face, xyz, (i, j, k) => {
+          for (const corner of [i, j, k]) {
+            const at = face[corner] * 3;
+            bucket.push3(xyz[at], xyz[at + 1], xyz[at + 2]);
+          }
+        });
+        if (!whole) crossed = true;
       }
-    }
+    });
 
     let totalCoords = 0;
     for (const bucket of groups.values()) totalCoords += bucket.length;
-    if (!totalCoords) throw new Error('No measurable OBJ triangles found.');
+    if (!totalCoords) {
+      throw toolError(curves
+        ? 'This OBJ holds curved surfaces, not triangles. Export it as a mesh first.'
+        : 'No measurable OBJ triangles found.');
+    }
 
     const positions = new Float32Array(totalCoords);
     const materialGroups = [];
     let offsetFloats = 0;
     for (const [matName, bucket] of groups.entries()) {
       if (!bucket.length) continue;
-      positions.set(bucket, offsetFloats);
+      positions.set(bucket.view(), offsetFloats);
       const matDef = materials.get(matName);
       materialGroups.push({
         name: matName === '__default__' ? 'Default' : matName,
@@ -571,29 +801,25 @@
       offsetFloats += bucket.length;
     }
 
+    const unmeasured = [];
+    if (crossed) unmeasured.push(CROSSED_FACES);
+    if (curves) unmeasured.push('Part of this OBJ is made of curved surfaces, which this page does not read.');
     const analysis = analyzeTriangleSoup(positions);
-    const notes = buildTopologyNotes(analysis, false);
-    if (mtllibName && !mtlText) {
-      notes.push('Sidecar material file (' + mtllibName + ') was not included — showing neutral shading.');
-    }
-    return {
+    const state = meshState({
       format: 'OBJ',
       formatId: 'obj',
       name: name || 'model.obj',
       bytes: buf.byteLength,
-      defaultUnit: 'mm',
       upAxis: 'y',
-      unitNote: 'OBJ files depend on the exporting app; switch between mm, cm, m, and in below.',
+      unitNote: 'An OBJ stores no unit. This page reads it in millimeters unless you change it, with Y as the vertical axis.',
       rawPositions: positions,
-      analysis,
       materialGroups: materialGroups.length > 1 || (materialGroups[0] && materialGroups[0].name !== 'Default') ? materialGroups : null,
-      vertexColors: null,
       materialsCount: materialGroups.length,
-      imagesCount: 0,
-      animationsCount: 0,
-      compressed: false,
-      notes,
-    };
+    }, analysis, unmeasured);
+    if (mtllibName && !mtlText) {
+      state.notes.push('Its material file (' + mtllibName + ') was not included, so the shading is neutral.');
+    }
+    return state;
   }
 
   // ─── PLY Parser (ASCII + Binary LE/BE, vertex colors) ───────────────────────
@@ -609,206 +835,170 @@
     double: [8, 'getFloat64'], float64: [8, 'getFloat64'],
   };
 
-  function parsePly(buffer, name) {
+  function parsePly(buffer, name, options) {
+    const limits = limitsOf(options);
     const buf = toArrayBuffer(buffer);
     const bytes = new Uint8Array(buf);
     // Find end_header in ASCII header (scan up to 64 KB)
     const headerScan = decodeText(bytes, Math.min(65536, bytes.length));
     const endMatch = /end_header(?:\r\n|\n|\r)/.exec(headerScan);
-    if (!endMatch) throw new Error('Invalid PLY header (missing end_header).');
+    if (!endMatch) throw toolError('Invalid PLY header (missing end_header).');
     const headerText = headerScan.slice(0, endMatch.index);
     const headerByteLen = new TextEncoder().encode(headerScan.slice(0, endMatch.index + endMatch[0].length)).length;
 
     let format = null;
     const elements = [];
     let currentEl = null;
+    const typeOf = (typeName) => {
+      const spec = PLY_TYPES[typeName];
+      if (!spec) throw toolError('Unsupported PLY property type: ' + typeName);
+      return spec;
+    };
 
-    for (const rawLine of headerText.split(/\r?\n/)) {
+    for (const rawLine of headerText.split(/\r\n|\n|\r/)) {
       const line = rawLine.trim();
       if (!line || line.startsWith('comment ') || line.startsWith('obj_info ')) continue;
       const parts = line.split(/\s+/);
       if (parts[0] === 'format') {
         format = parts[1];
       } else if (parts[0] === 'element') {
-        currentEl = { name: parts[1], count: parseInt(parts[2], 10), properties: [] };
+        currentEl = { name: parts[1], count: /^\d+$/.test(parts[2] || '') ? Number(parts[2]) : NaN, properties: [] };
         elements.push(currentEl);
       } else if (parts[0] === 'property' && currentEl) {
         if (parts[1] === 'list') {
-          currentEl.properties.push({ isList: true, countType: parts[2], itemType: parts[3], name: parts[4] });
+          currentEl.properties.push({ isList: true, countType: typeOf(parts[2]), itemType: typeOf(parts[3]), name: parts[4] });
         } else {
-          currentEl.properties.push({ isList: false, type: parts[1], name: parts[2] });
+          currentEl.properties.push({ isList: false, type: typeOf(parts[1]), isFloat: /^(float|double)/.test(parts[1]), name: parts[2] });
         }
       }
     }
 
     if (!['ascii', 'binary_little_endian', 'binary_big_endian'].includes(format)) {
-      throw new Error('Unsupported PLY format.');
+      throw toolError('Unsupported PLY format.');
     }
     const vertexEl = elements.find(e => e.name === 'vertex');
     const faceEl = elements.find(e => e.name === 'face');
-    if (!vertexEl || !vertexEl.count) throw new Error('PLY has no vertices.');
+    if (!vertexEl || !vertexEl.count) throw toolError('PLY has no vertices.');
     if (!faceEl || !faceEl.count) {
-      throw new Error('This PLY is a point cloud with no triangle faces. Mesh inspection and conversion require triangle faces.');
+      throw toolError('This PLY is a point cloud with no triangle faces. Mesh inspection and conversion require triangle faces.');
     }
 
+    // The header is only a claim. Every declared row takes a minimum of bytes: a header that
+    // promises more rows than the file can hold is refused before anything is allocated for it.
+    const bodyBytes = buf.byteLength - headerByteLen;
+    let leastBytes = 0;
+    for (const el of elements) {
+      if (!Number.isSafeInteger(el.count)) throw toolError('Invalid PLY header (element count).');
+      let row = 0;
+      for (const prop of el.properties) row += format === 'ascii' ? 2 : (prop.isList ? prop.countType : prop.type)[0];
+      if (!row && el.count) throw toolError('Invalid PLY header (element "' + el.name + '" has no property).');
+      leastBytes += row * el.count;
+    }
+    if (leastBytes > bodyBytes + 1) {
+      throw toolError('This PLY file is truncated: its header declares more data than the file holds.');
+    }
+    checkTriangleBudget(faceEl.count, limits);
+
     const vCount = vertexEl.count;
-    const vx = new Float32Array(vCount);
-    const vy = new Float32Array(vCount);
-    const vz = new Float32Array(vCount);
-    const propNames = vertexEl.properties.map(p => p.name);
-    const hasRgb = propNames.includes('red') && propNames.includes('green') && propNames.includes('blue');
+    const xyz = new Float32Array(vCount * 3);
+    const has = (propName) => vertexEl.properties.some(p => !p.isList && p.name === propName);
+    if (!has('x') || !has('y') || !has('z')) throw toolError('PLY vertices have no x, y and z.');
+    const hasRgb = has('red') && has('green') && has('blue');
     const vc = hasRgb ? new Float32Array(vCount * 3) : null;
+    const SLOT = { x: 0, y: 1, z: 2 };
+    const COLOR_SLOT = { red: 0, green: 1, blue: 2 };
 
-    const faces = [];
+    const positions = new FloatList(Math.min(faceEl.count, limits.maxTriangles) * 9);
+    const colors = vc ? new FloatList(positions.data.length) : null;
+    let triangles = 0;
+    let crossed = false;
+    const pendingFaces = [];
 
-    if (format === 'ascii') {
-      const body = decodeText(bytes.subarray(headerByteLen)).split(/\r?\n/);
-      let cursor = 0;
-      const nextTokens = () => {
-        while (cursor < body.length) {
-          const line = body[cursor++].trim();
-          if (line) return line.split(/\s+/);
-        }
-        return null;
-      };
-      for (const el of elements) {
-        for (let i = 0; i < el.count; i++) {
-          const toks = nextTokens();
-          if (!toks) throw new Error('Unexpected end of ASCII PLY data.');
-          if (el.name === 'vertex') {
-            let r = 0.78, g = 0.80, b = 0.84;
-            for (let p = 0; p < el.properties.length; p++) {
-              const prop = el.properties[p];
-              const val = Number(toks[p]);
-              if (prop.name === 'x') vx[i] = val;
-              else if (prop.name === 'y') vy[i] = val;
-              else if (prop.name === 'z') vz[i] = val;
-              else if (hasRgb && prop.name === 'red') r = prop.type.includes('float') ? val : val / 255;
-              else if (hasRgb && prop.name === 'green') g = prop.type.includes('float') ? val : val / 255;
-              else if (hasRgb && prop.name === 'blue') b = prop.type.includes('float') ? val : val / 255;
-            }
-            if (vc) {
-              vc[3 * i] = r; vc[3 * i + 1] = g; vc[3 * i + 2] = b;
-            }
-          } else if (el.name === 'face') {
-            const idxProp = el.properties.findIndex(p => p.isList && (p.name === 'vertex_indices' || p.name === 'vertex_index'));
-            if (idxProp >= 0) {
-              const n = parseInt(toks[idxProp], 10);
-              const poly = [];
-              for (let k = 0; k < n; k++) poly.push(parseInt(toks[idxProp + 1 + k], 10));
-              faces.push(poly);
-            }
-          }
-        }
+    function addFace(face) {
+      if (face.length < 3) return;
+      for (const at of face) {
+        if (!Number.isInteger(at) || at < 0 || at >= vCount) throw toolError('PLY face index out of range.');
       }
+      triangles += face.length - 2;
+      checkTriangleBudget(triangles, limits);
+      const whole = triangulateFace(face, xyz, (i, j, k) => {
+        for (const corner of [i, j, k]) {
+          const at = face[corner] * 3;
+          positions.push3(xyz[at], xyz[at + 1], xyz[at + 2]);
+          if (colors) colors.push3(vc[at], vc[at + 1], vc[at + 2]);
+        }
+      });
+      if (!whole) crossed = true;
+    }
+    function setVertex(i, prop, val) {
+      if (prop.name in SLOT) xyz[3 * i + SLOT[prop.name]] = val;
+      else if (vc && prop.name in COLOR_SLOT) vc[3 * i + COLOR_SLOT[prop.name]] = srgbToLinear(prop.isFloat ? val : val / 255);
+    }
+    const isFaceList = (el, prop) => el.name === 'face' && (prop.name === 'vertex_indices' || prop.name === 'vertex_index');
+
+    let read; // (type) => the next value
+    let left; // (n, type) => whether n more values can still be there
+    if (format === 'ascii') {
+      const text = decodeText(bytes.subarray(headerByteLen));
+      const token = /\S+/g;
+      read = () => {
+        const m = token.exec(text);
+        if (!m) throw toolError('Unexpected end of ASCII PLY data.');
+        return Number(m[0]);
+      };
+      left = (n) => n * 2 <= text.length - token.lastIndex + 1;
     } else {
       const little = format === 'binary_little_endian';
       const view = new DataView(buf);
       let off = headerByteLen;
-      const readScalar = (typeName) => {
-        const spec = PLY_TYPES[typeName];
-        if (!spec) throw new Error('Unsupported PLY property type: ' + typeName);
-        if (off + spec[0] > buf.byteLength) throw new Error('Truncated binary PLY file.');
-        const val = view[spec[1]](off, little);
-        off += spec[0];
+      read = (type) => {
+        if (off + type[0] > buf.byteLength) throw toolError('Truncated binary PLY file.');
+        const val = view[type[1]](off, little);
+        off += type[0];
         return val;
       };
-      for (const el of elements) {
-        for (let i = 0; i < el.count; i++) {
-          if (el.name === 'vertex') {
-            let r = 0.78, g = 0.80, b = 0.84;
-            for (const prop of el.properties) {
-              if (prop.isList) {
-                const n = readScalar(prop.countType);
-                for (let k = 0; k < n; k++) readScalar(prop.itemType);
-                continue;
-              }
-              const val = readScalar(prop.type);
-              if (prop.name === 'x') vx[i] = val;
-              else if (prop.name === 'y') vy[i] = val;
-              else if (prop.name === 'z') vz[i] = val;
-              else if (hasRgb && prop.name === 'red') r = prop.type.includes('float') ? val : val / 255;
-              else if (hasRgb && prop.name === 'green') g = prop.type.includes('float') ? val : val / 255;
-              else if (hasRgb && prop.name === 'blue') b = prop.type.includes('float') ? val : val / 255;
-            }
-            if (vc) {
-              vc[3 * i] = r; vc[3 * i + 1] = g; vc[3 * i + 2] = b;
-            }
-          } else if (el.name === 'face') {
-            for (const prop of el.properties) {
-              if (!prop.isList) {
-                readScalar(prop.type);
-                continue;
-              }
-              const n = readScalar(prop.countType);
-              const keep = prop.name === 'vertex_indices' || prop.name === 'vertex_index';
-              const poly = keep ? [] : null;
-              for (let k = 0; k < n; k++) {
-                const idx = readScalar(prop.itemType);
-                if (poly) poly.push(idx);
-              }
-              if (poly && poly.length >= 3) faces.push(poly);
-            }
-          } else {
-            for (const prop of el.properties) {
-              if (prop.isList) {
-                const n = readScalar(prop.countType);
-                for (let k = 0; k < n; k++) readScalar(prop.itemType);
-              } else {
-                readScalar(prop.type);
-              }
-            }
+      left = (n, type) => n * type[0] <= buf.byteLength - off;
+    }
+
+    let verticesRead = false;
+    for (const el of elements) {
+      for (let i = 0; i < el.count; i++) {
+        for (const prop of el.properties) {
+          if (!prop.isList) {
+            const val = read(prop.type);
+            if (el === vertexEl) setVertex(i, prop, val);
+            continue;
           }
+          const n = read(prop.countType);
+          if (!Number.isInteger(n) || n < 0 || !left(n, prop.itemType)) throw toolError('Truncated or damaged PLY list.');
+          const keep = isFaceList(el, prop);
+          if (keep && n > MAX_FACE_CORNERS) throw toolError('A face of this model has ' + count(n) + ' corners. This page stops at ' + count(MAX_FACE_CORNERS) + '.');
+          const face = keep ? [] : null;
+          for (let k = 0; k < n; k++) {
+            const at = read(prop.itemType);
+            if (keep) face.push(at);
+          }
+          if (!keep) continue;
+          if (verticesRead) addFace(face); else pendingFaces.push(face); // faces may come first
         }
       }
+      if (el === vertexEl) verticesRead = true;
     }
+    pendingFaces.forEach(addFace);
+    if (!positions.length) throw toolError('PLY has no measurable triangles.');
 
-    let triTotal = 0;
-    for (const poly of faces) {
-      if (poly.length >= 3) triTotal += poly.length - 2;
-    }
-    if (!triTotal) throw new Error('PLY has no measurable triangles.');
-
-    const positions = new Float32Array(triTotal * 9);
-    const vertexColors = vc ? new Float32Array(triTotal * 9) : null;
-    let pOut = 0;
-    for (const poly of faces) {
-      for (let k = 1; k < poly.length - 1; k++) {
-        const a = poly[0], b = poly[k], c = poly[k + 1];
-        if (a < 0 || a >= vCount || b < 0 || b >= vCount || c < 0 || c >= vCount) {
-          throw new Error('PLY face index out of range.');
-        }
-        positions[pOut] = vx[a]; positions[pOut + 1] = vy[a]; positions[pOut + 2] = vz[a];
-        positions[pOut + 3] = vx[b]; positions[pOut + 4] = vy[b]; positions[pOut + 5] = vz[b];
-        positions[pOut + 6] = vx[c]; positions[pOut + 7] = vy[c]; positions[pOut + 8] = vz[c];
-        if (vertexColors) {
-          vertexColors[pOut] = vc[3 * a]; vertexColors[pOut + 1] = vc[3 * a + 1]; vertexColors[pOut + 2] = vc[3 * a + 2];
-          vertexColors[pOut + 3] = vc[3 * b]; vertexColors[pOut + 4] = vc[3 * b + 1]; vertexColors[pOut + 5] = vc[3 * b + 2];
-          vertexColors[pOut + 6] = vc[3 * c]; vertexColors[pOut + 7] = vc[3 * c + 1]; vertexColors[pOut + 8] = vc[3 * c + 2];
-        }
-        pOut += 9;
-      }
-    }
-
-    const analysis = analyzeTriangleSoup(positions);
-    return {
+    const packed = positions.data.slice(0, positions.length);
+    const analysis = analyzeTriangleSoup(packed);
+    return meshState({
       format: 'PLY (' + format.replaceAll('_', ' ') + ')',
       formatId: 'ply',
       name: name || 'model.ply',
       bytes: buf.byteLength,
-      defaultUnit: 'mm',
       upAxis: 'z',
-      unitNote: 'PLY files do not declare physical units; defaulted to millimeters.',
-      rawPositions: positions,
-      analysis,
-      materialGroups: null,
-      vertexColors,
-      materialsCount: 0,
-      imagesCount: 0,
-      animationsCount: 0,
-      compressed: false,
-      notes: buildTopologyNotes(analysis, false),
-    };
+      unitNote: 'A PLY stores no unit. This page reads it in millimeters unless you change it.',
+      rawPositions: packed,
+      vertexColors: colors ? colors.data.slice(0, colors.length) : null,
+    }, analysis, crossed ? [CROSSED_FACES] : []);
   }
 
   // ─── GLB Inspector (pure-JS 4x4 matrix math + uncompressed triangle reader) ─
@@ -860,30 +1050,65 @@
     ];
   }
 
-  function inspectGlb(buffer, name, overrides) {
+  // Extensions that leave the triangles, their place and their size alone. A file that
+  // requires anything else may draw a shape this page does not know how to measure.
+  const HARMLESS_EXTENSION = /^(KHR_materials_\w+|KHR_texture_\w+|EXT_texture_\w+|KHR_lights_punctual|EXT_lights_\w+|KHR_mesh_quantization|KHR_draco_mesh_compression|(?:EXT|KHR)_meshopt_compression|KHR_animation_pointer|KHR_xmp\w*|EXT_mesh_gpu_instancing)$/;
+
+  function readGlbChunks(buffer) {
     const buf = toArrayBuffer(buffer);
     const view = new DataView(buf);
     if (buf.byteLength < 20 || view.getUint32(0, true) !== 0x46546c67 ||
         view.getUint32(4, true) !== 2 || view.getUint32(16, true) !== 0x4e4f534a) {
-      throw new Error('Expected a valid binary glTF 2.0 (.glb) file.');
+      throw toolError('Expected a valid binary glTF 2.0 (.glb) file.');
+    }
+    if (view.getUint32(8, true) > buf.byteLength) {
+      throw toolError('This GLB file is truncated: its header declares ' + count(view.getUint32(8, true)) + ' bytes, but only ' + count(buf.byteLength) + ' are present.');
     }
     const jsonLen = view.getUint32(12, true);
-    if (20 + jsonLen > buf.byteLength) throw new Error('Truncated GLB JSON chunk.');
-    const doc = JSON.parse(decodeText(new Uint8Array(buf, 20, jsonLen)));
+    if (20 + jsonLen > buf.byteLength) throw toolError('Truncated GLB JSON chunk.');
+    let doc;
+    try {
+      doc = JSON.parse(decodeText(new Uint8Array(buf, 20, jsonLen)));
+    } catch (_) {
+      throw toolError('This GLB file is damaged: its description could not be read.');
+    }
+    if (!doc || typeof doc !== 'object') throw toolError('This GLB file is damaged: its description could not be read.');
     const binHeaderOff = 20 + jsonLen;
     const hasBin = binHeaderOff + 8 <= buf.byteLength && view.getUint32(binHeaderOff + 4, true) === 0x004e4942;
-    const binLen = hasBin ? view.getUint32(binHeaderOff, true) : 0;
     const binStart = binHeaderOff + 8;
+    const binLen = hasBin ? Math.min(view.getUint32(binHeaderOff, true), buf.byteLength - binStart) : 0;
+    return { buf, view, doc, hasBin, binStart, binLen };
+  }
 
-    const nodes = doc.nodes || [];
-    const scene = doc.scenes && doc.scenes[doc.scene ?? 0];
-    const visited = new Set();
+  /** The files a GLB points to outside itself: the engine would request each one over the network. */
+  function externalFilesOf(doc) {
+    return [...(Array.isArray(doc.buffers) ? doc.buffers : []), ...(Array.isArray(doc.images) ? doc.images : [])]
+      .filter(item => item && typeof item.uri === 'string' && !/^data:/i.test(item.uri))
+      .map(item => item.uri);
+  }
+
+  /** Whether each axis stays parallel to an axis, so a transformed box is still its own bounding box. */
+  function keepsAxes(m) {
+    for (let col = 0; col < 3; col++) {
+      const c = [Math.abs(m[col * 4]), Math.abs(m[col * 4 + 1]), Math.abs(m[col * 4 + 2])];
+      const largest = Math.max(c[0], c[1], c[2]);
+      if (c.filter(value => value > largest * 1e-5).length > 1) return false;
+    }
+    return true;
+  }
+
+  function inspectGlb(buffer, name, overrides, options) {
+    const limits = limitsOf(options);
+    const { buf, view, doc, hasBin, binStart, binLen } = readGlbChunks(buffer);
+
+    const nodes = Array.isArray(doc.nodes) ? doc.nodes : [];
+    const accessors = Array.isArray(doc.accessors) ? doc.accessors : [];
+    const meshes = Array.isArray(doc.meshes) ? doc.meshes : [];
     const rawMin = [Infinity, Infinity, Infinity];
     const rawMax = [-Infinity, -Infinity, -Infinity];
-    const triChunks = [];
+    const unmeasured = new Set();
     let compressed = false;
-    let estTris = 0;
-    let instanced = false;
+    let triangles = 0;
 
     const COMPONENT_TYPES = {
       5120: [1, 'getInt8', 127],
@@ -895,137 +1120,186 @@
     };
 
     function createAccessorReader(accessorIndex, components) {
-      const acc = doc.accessors && doc.accessors[accessorIndex];
+      const acc = accessors[accessorIndex];
       if (!acc) return null;
       const bv = doc.bufferViews && doc.bufferViews[acc.bufferView];
-      if (!hasBin || !bv || (bv.buffer ?? 0) !== 0 || acc.sparse || (bv.extensions && bv.extensions.EXT_meshopt_compression)) {
-        return null;
-      }
+      if (!hasBin || !bv || (bv.buffer ?? 0) !== 0 || acc.sparse) return null;
       const type = COMPONENT_TYPES[acc.componentType];
       if (!type) return null;
       const stride = bv.byteStride || type[0] * components;
       const base = (bv.byteOffset || 0) + (acc.byteOffset || 0);
-      if (acc.count === 0) return () => 0;
-      const end = base + stride * (acc.count - 1) + type[0] * components;
-      if (end > binLen || binStart + end > buf.byteLength) return null;
+      if (!(acc.count > 0) || base + stride * (acc.count - 1) + type[0] * components > binLen) return null;
       return function (i, comp) {
         const val = view[type[1]](binStart + base + stride * i + type[0] * comp, true);
         return acc.normalized && acc.componentType !== 5126 ? Math.max(-1, val / type[2]) : val;
       };
     }
 
-    function includePoint(pt) {
-      for (let k = 0; k < 3; k++) {
-        if (Number.isFinite(pt[k])) {
-          if (pt[k] < rawMin[k]) rawMin[k] = pt[k];
-          if (pt[k] > rawMax[k]) rawMax[k] = pt[k];
-        }
+    // KHR_mesh_quantization: `min` and `max` are stored like the vertices, before normalization.
+    function declaredBound(acc, bound, k) {
+      const type = COMPONENT_TYPES[acc.componentType];
+      return acc.normalized && acc.componentType !== 5126 && type ? Math.max(-1, bound[k] / type[2]) : bound[k];
+    }
+
+    function includePoint(x, y, z) {
+      if (x < rawMin[0]) rawMin[0] = x;
+      if (y < rawMin[1]) rawMin[1] = y;
+      if (z < rawMin[2]) rawMin[2] = z;
+      if (x > rawMax[0]) rawMax[0] = x;
+      if (y > rawMax[1]) rawMax[1] = y;
+      if (z > rawMax[2]) rawMax[2] = z;
+    }
+
+    // 1. Walk the scene and list what it draws, before any triangle is read.
+    const draws = [];
+    const scene = Array.isArray(doc.scenes) ? doc.scenes[doc.scene ?? 0] : null;
+    let roots = scene && Array.isArray(scene.nodes) ? scene.nodes : null;
+    if (!roots) {
+      const children = new Set(nodes.flatMap(node => (node && Array.isArray(node.children)) ? node.children : []));
+      roots = nodes.map((_, i) => i).filter(i => !children.has(i));
+    }
+    const visited = new Set();
+    const stack = roots.map(id => [id, mat4Identity()]);
+    while (stack.length) {
+      const [nodeId, parentMat] = stack.pop();
+      const node = nodes[nodeId];
+      if (!node || visited.has(nodeId)) continue;
+      visited.add(nodeId);
+      const world = mat4Multiply(parentMat, mat4FromNode(node));
+      if (Array.isArray(node.children)) for (const child of node.children) stack.push([child, world]);
+      const mesh = node.mesh !== undefined ? meshes[node.mesh] : null;
+      if (!mesh || !Array.isArray(mesh.primitives)) continue;
+
+      if (node.extensions && node.extensions.EXT_mesh_gpu_instancing) {
+        unmeasured.add('This model repeats a part through GPU instancing, which this page draws but does not measure.');
+      }
+      if (node.skin !== undefined) {
+        unmeasured.add('This model is shaped by a skeleton, so its size depends on the pose.');
+      }
+      const weights = node.weights || mesh.weights;
+      if (Array.isArray(weights) && weights.some(w => w) && mesh.primitives.some(prim => prim.targets && prim.targets.length)) {
+        unmeasured.add('This model is reshaped by morph targets, which this page draws but does not measure.');
+      }
+
+      for (const prim of mesh.primitives) {
+        const posIdx = prim.attributes && prim.attributes.POSITION;
+        const posAcc = posIdx !== undefined ? accessors[posIdx] : null;
+        const mode = prim.mode === undefined ? 4 : prim.mode;
+        if (!posAcc || mode < 4) continue; // points and lines have no surface
+        const idxAcc = prim.indices !== undefined ? accessors[prim.indices] : null;
+        const corners = Number(idxAcc ? idxAcc.count : posAcc.count) || 0;
+        const tris = mode === 4 ? Math.floor(corners / 3) : Math.max(0, corners - 2);
+        const bufferViewOf = acc => (doc.bufferViews && doc.bufferViews[acc.bufferView]) || {};
+        const meshopt = [posAcc, idxAcc].some(acc => {
+          const ext = acc && bufferViewOf(acc).extensions;
+          return !!(ext && (ext.EXT_meshopt_compression || ext.KHR_meshopt_compression));
+        });
+        const packed = meshopt || !!(prim.extensions && prim.extensions.KHR_draco_mesh_compression);
+        if (packed) compressed = true;
+        triangles += tris;
+        draws.push({ posIdx, posAcc, idxIdx: idxAcc ? prim.indices : undefined, idxAcc, mode, tris, world, packed });
       }
     }
 
-    function visit(nodeId, parentMat) {
-      const node = nodes[nodeId];
-      if (!node || visited.has(nodeId)) return;
-      visited.add(nodeId);
-      const worldMat = mat4Multiply(parentMat, mat4FromNode(node));
-      if (node.extensions && node.extensions.EXT_mesh_gpu_instancing) instanced = true;
+    for (const ext of Array.isArray(doc.extensionsRequired) ? doc.extensionsRequired : []) {
+      if (!HARMLESS_EXTENSION.test(ext)) unmeasured.add('This model needs the glTF extension ' + String(ext).slice(0, 60) + ', which this page does not measure.');
+    }
+    if (!triangles) unmeasured.add('This model has no triangles to measure.');
 
-      const mesh = node.mesh !== undefined && doc.meshes && doc.meshes[node.mesh];
-      if (mesh && Array.isArray(mesh.primitives)) {
-        for (const prim of mesh.primitives) {
-          const posIdx = prim.attributes && prim.attributes.POSITION;
-          const posAcc = posIdx !== undefined && doc.accessors && doc.accessors[posIdx];
-          if (!posAcc) continue;
-          const idxAcc = prim.indices !== undefined && doc.accessors && doc.accessors[prim.indices];
-          const count = idxAcc ? idxAcc.count : posAcc.count;
-          const mode = prim.mode === undefined ? 4 : prim.mode;
-          const primTris = mode === 4 ? Math.floor(count / 3) : (mode === 5 || mode === 6) ? Math.max(0, count - 2) : 0;
-          estTris += primTris;
-
-          const hasDraco = !!(prim.extensions && prim.extensions.KHR_draco_mesh_compression);
-          const posRead = !hasDraco ? createAccessorReader(posIdx, 3) : null;
-          const idxRead = !hasDraco && idxAcc ? createAccessorReader(prim.indices, 1) : (i => i);
-
-          if (posRead && idxRead && primTris > 0 && !instanced) {
-            const chunk = new Float32Array(primTris * 9);
-            let out = 0;
-            for (let t = 0; t < primTris; t++) {
-              let i0, i1, i2;
-              if (mode === 4) {
-                i0 = idxRead(t * 3, 0); i1 = idxRead(t * 3 + 1, 0); i2 = idxRead(t * 3 + 2, 0);
-              } else if (mode === 5) {
-                if (t % 2 === 0) {
-                  i0 = idxRead(t, 0); i1 = idxRead(t + 1, 0); i2 = idxRead(t + 2, 0);
-                } else {
-                  i0 = idxRead(t + 1, 0); i1 = idxRead(t, 0); i2 = idxRead(t + 2, 0);
-                }
-              } else {
-                i0 = idxRead(0, 0); i1 = idxRead(t + 1, 0); i2 = idxRead(t + 2, 0);
-              }
-              const p0 = transformPoint(worldMat, posRead(i0, 0), posRead(i0, 1), posRead(i0, 2));
-              const p1 = transformPoint(worldMat, posRead(i1, 0), posRead(i1, 1), posRead(i1, 2));
-              const p2 = transformPoint(worldMat, posRead(i2, 0), posRead(i2, 1), posRead(i2, 2));
-              includePoint(p0); includePoint(p1); includePoint(p2);
-              chunk[out++] = p0[0]; chunk[out++] = p0[1]; chunk[out++] = p0[2];
-              chunk[out++] = p1[0]; chunk[out++] = p1[1]; chunk[out++] = p1[2];
-              chunk[out++] = p2[0]; chunk[out++] = p2[1]; chunk[out++] = p2[2];
-            }
-            triChunks.push(chunk);
+    // 2. Read the triangles when all of them can be read. Otherwise the size comes from the bounds
+    //    the file declares, which is exact unless a part is turned away from the axes.
+    const tooMany = triangles > limits.maxTriangles;
+    let rawPositions = null;
+    if (!unmeasured.size && !compressed && !tooMany) {
+      rawPositions = new Float32Array(triangles * 9);
+      let out = 0;
+      for (const draw of draws) {
+        const posRead = createAccessorReader(draw.posIdx, 3);
+        const idxRead = draw.idxAcc ? createAccessorReader(draw.idxIdx, 1) : (i => i);
+        if (!posRead || !idxRead) {
+          unmeasured.add(draw.posAcc.sparse
+            ? 'This model stores its points in a sparse form, which this page draws but does not measure.'
+            : 'Part of this model points outside the file, so its shape is incomplete.');
+          break;
+        }
+        const m = draw.world;
+        // A mirrored part keeps its outside outside: its triangles are read the other way round.
+        const mirrored =
+          m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]) < 0;
+        const total = draw.posAcc.count;
+        for (let t = 0; t < draw.tris && !unmeasured.size; t++) {
+          let i0, i1, i2;
+          if (draw.mode === 4) {
+            i0 = idxRead(t * 3, 0); i1 = idxRead(t * 3 + 1, 0); i2 = idxRead(t * 3 + 2, 0);
+          } else if (draw.mode === 5) {
+            const odd = t % 2;
+            i0 = idxRead(t + odd, 0); i1 = idxRead(t + 1 - odd, 0); i2 = idxRead(t + 2, 0);
           } else {
-            compressed = compressed || hasDraco || !posRead;
-            if (Array.isArray(posAcc.min) && Array.isArray(posAcc.max)) {
-              for (let corner = 0; corner < 8; corner++) {
-                includePoint(transformPoint(
-                  worldMat,
-                  (corner & 1 ? posAcc.max : posAcc.min)[0],
-                  (corner & 2 ? posAcc.max : posAcc.min)[1],
-                  (corner & 4 ? posAcc.max : posAcc.min)[2]
-                ));
-              }
+            i0 = idxRead(0, 0); i1 = idxRead(t + 1, 0); i2 = idxRead(t + 2, 0);
+          }
+          if (mirrored) { const swap = i1; i1 = i2; i2 = swap; }
+          for (let k = 0; k < 3; k++) {
+            const i = k === 0 ? i0 : k === 1 ? i1 : i2;
+            if (!(i < total)) {
+              unmeasured.add('Part of this model points outside the file, so its shape is incomplete.');
+              break;
             }
+            const x = posRead(i, 0), y = posRead(i, 1), z = posRead(i, 2);
+            const wx = m[0] * x + m[4] * y + m[8] * z + m[12];
+            const wy = m[1] * x + m[5] * y + m[9] * z + m[13];
+            const wz = m[2] * x + m[6] * y + m[10] * z + m[14];
+            includePoint(wx, wy, wz);
+            rawPositions[out++] = wx; rawPositions[out++] = wy; rawPositions[out++] = wz;
           }
         }
+        if (unmeasured.size) break;
       }
-      for (const childId of node.children || []) visit(childId, worldMat);
-    }
-
-    const roots = (scene && scene.nodes) || (nodes.length ? [0] : []);
-    for (const rootId of roots) visit(rootId, mat4Identity());
-
-    if (!Number.isFinite(rawMin[0])) {
-      throw new Error('No measurable geometry found in the default scene.');
-    }
-
-    let rawPositions = null;
-    let analysis;
-    if (!compressed && triChunks.length) {
-      let totalLen = 0;
-      for (const c of triChunks) totalLen += c.length;
-      rawPositions = new Float32Array(totalLen);
-      let at = 0;
-      for (const c of triChunks) {
-        rawPositions.set(c, at);
-        at += c.length;
+      if (unmeasured.size) rawPositions = null;
+    } else if (!unmeasured.size) {
+      for (const draw of draws) {
+        const { posAcc, world } = draw;
+        if (!Array.isArray(posAcc.min) || !Array.isArray(posAcc.max) || !keepsAxes(world)) {
+          unmeasured.add(compressed
+            ? 'This model is compressed and turned, so its exact size is not known without unpacking it.'
+            : 'This model has too many triangles to measure here.');
+          break;
+        }
+        for (let corner = 0; corner < 8; corner++) {
+          includePoint(...transformPoint(
+            world,
+            declaredBound(posAcc, corner & 1 ? posAcc.max : posAcc.min, 0),
+            declaredBound(posAcc, corner & 2 ? posAcc.max : posAcc.min, 1),
+            declaredBound(posAcc, corner & 4 ? posAcc.max : posAcc.min, 2)
+          ));
+        }
       }
-      analysis = analyzeTriangleSoup(rawPositions);
-    } else {
-      analysis = {
-        triangles: estTris,
-        uniqueVertices: null,
-        rawMin,
-        rawMax,
-        surfaceArea: null,
-        topologyChecked: false,
-        watertight: false,
-        openEdges: null,
-        nonManifoldEdges: null,
-        zeroAreaTriangles: 0,
-        rawVolume: null,
-      };
+    }
+    if (!unmeasured.size && ![...rawMin, ...rawMax].every(Number.isFinite)) {
+      unmeasured.add('This model declares positions that are not numbers.');
+      rawPositions = null;
     }
 
-    const notes = buildTopologyNotes(analysis, compressed);
-    if (instanced) notes.push('Uses GPU instancing; bounds show base mesh.');
+    const reasons = [...unmeasured];
+    const analysis = rawPositions ? analyzeTriangleSoup(rawPositions) : {
+      triangles,
+      uniqueVertices: null,
+      rawMin: reasons.length ? null : rawMin,
+      rawMax: reasons.length ? null : rawMax,
+      surfaceArea: null,
+      topologyChecked: false,
+      watertight: false,
+      shells: null,
+      openEdges: null,
+      nonManifoldEdges: null,
+      zeroAreaTriangles: 0,
+      rawVolume: null,
+    };
+    const animations = Array.isArray(doc.animations) ? doc.animations.length : 0;
+    const notes = reasons.length ? reasons.slice() : buildTopologyNotes(analysis, compressed);
+    if (!reasons.length && !rawPositions && !compressed) {
+      notes.unshift('With more than ' + count(limits.maxTriangles) + ' triangles, the dimensions come from the bounds declared in the file.');
+    }
+    if (!reasons.length && animations) notes.push('The model is animated: these numbers describe it at rest.');
 
     return Object.assign({
       format: 'GLB',
@@ -1035,7 +1309,7 @@
       defaultUnit: 'm',
       unitFixed: true,
       upAxis: 'y',
-      unitNote: 'glTF / GLB defines 1 unit as 1 meter; switch display units above at any time.',
+      unitNote: 'glTF and GLB files are in meters by definition.',
       rawPositions,
       glbBuffer: buf,
       analysis,
@@ -1043,8 +1317,9 @@
       vertexColors: null,
       materialsCount: Array.isArray(doc.materials) ? doc.materials.length : 0,
       imagesCount: Array.isArray(doc.images) ? doc.images.length : 0,
-      animationsCount: Array.isArray(doc.animations) ? doc.animations.length : 0,
+      animationsCount: animations,
       compressed,
+      unmeasured: reasons,
       notes,
     }, overrides || {});
   }
@@ -1052,16 +1327,20 @@
   function buildTopologyNotes(analysis, compressed) {
     const notes = [];
     if (compressed) {
-      notes.push('Draco or Meshopt compressed geometry: renders in 3D via Filament; uncompressed triangle inspection and STL export require an uncompressed GLB.');
+      notes.push('The mesh is compressed (Draco or Meshopt): it shows in 3D, and its dimensions come from the bounds declared in the file. Volume, printer check and STL export need an uncompressed GLB.');
     } else if (!analysis.topologyChecked) {
-      notes.push('Mesh exceeds 2M triangles: topology and watertight volume check skipped to stay responsive.');
+      notes.push('With more than 2 million triangles, open edges and volume are not checked.');
     } else if (analysis.watertight) {
-      notes.push('Watertight closed mesh: every edge is shared by two oppositely oriented triangles.');
+      notes.push(analysis.shells > 1
+        ? 'Every edge joins two triangles, in ' + count(analysis.shells) + ' separate shells. Their volumes are added up: where shells overlap, that part counts twice. Overlaps are not checked.'
+        : 'Every edge joins two triangles, so the surface is closed. Whether it crosses itself is not checked.');
+    } else if (analysis.openEdges === 0 && analysis.nonManifoldEdges === 0) {
+      notes.push('The triangles close on themselves without enclosing any space, so there is no volume to print.');
     } else {
       const parts = [];
-      if (analysis.openEdges > 0) parts.push(analysis.openEdges.toLocaleString('en-US') + ' open boundary edge' + (analysis.openEdges === 1 ? '' : 's'));
-      if (analysis.nonManifoldEdges > 0) parts.push(analysis.nonManifoldEdges.toLocaleString('en-US') + ' non-manifold edge' + (analysis.nonManifoldEdges === 1 ? '' : 's'));
-      notes.push('Not watertight (' + (parts.join(', ') || 'open shell') + '): slicers may repair or warn before printing, and volume cannot be measured reliably.');
+      if (analysis.openEdges > 0) parts.push(count(analysis.openEdges) + ' open edge' + (analysis.openEdges === 1 ? '' : 's'));
+      if (analysis.nonManifoldEdges > 0) parts.push(count(analysis.nonManifoldEdges) + ' edge' + (analysis.nonManifoldEdges === 1 ? '' : 's') + ' shared by more than two triangles or facing the wrong way');
+      notes.push('Not a closed surface (' + parts.join(', ') + '): a slicer may repair it or warn, and no volume can be given.');
     }
     return notes;
   }
@@ -1078,116 +1357,464 @@
     return -1;
   }
 
-  async function inflateRawBytes(compressed, expectedSize, inflateRawFn) {
+  const ZIP_LIES = 'This ZIP archive is damaged: a file inside it is not the size it declares.';
+
+  async function inflateRawBytes(compressed, declaredSize, inflateRawFn) {
+    let out;
     if (typeof inflateRawFn === 'function') {
-      const out = await inflateRawFn(compressed);
-      return out instanceof Uint8Array ? out : new Uint8Array(out);
-    }
-    if (typeof DecompressionStream !== 'function') {
-      throw new Error('This browser does not support built-in DEFLATE decompression for ZIP/3MF files.');
-    }
-    const ds = new DecompressionStream('deflate-raw');
-    const writer = ds.writable.getWriter();
-    const writePromise = writer.write(compressed).then(() => writer.close());
-    const reader = ds.readable.getReader();
-    const chunks = [];
-    let total = 0;
-    while (true) {
-      const step = await reader.read();
-      if (step.done) break;
-      total += step.value.byteLength;
-      if (total > MAX_ZIP_BYTES || (expectedSize > 0 && total > Math.max(expectedSize * 2, 1024 * 1024))) {
-        throw new Error('ZIP entry exceeds safe uncompressed size limit.');
+      const inflated = await inflateRawFn(compressed);
+      out = inflated instanceof Uint8Array ? inflated : new Uint8Array(inflated);
+    } else {
+      if (typeof DecompressionStream !== 'function') {
+        throw toolError('This browser cannot unpack ZIP and 3MF files. Update it, or open an STL or GLB instead.');
       }
-      chunks.push(step.value);
+      out = new Uint8Array(declaredSize);
+      let total = 0;
+      const ds = new DecompressionStream('deflate-raw');
+      const writer = ds.writable.getWriter();
+      const written = writer.write(compressed).then(() => writer.close());
+      written.catch(() => {}); // the reader below reports the failure
+      const reader = ds.readable.getReader();
+      try {
+        for (let step; !(step = await reader.read()).done;) {
+          // Counted as it comes out: nothing past the declared size is ever kept.
+          if (total + step.value.byteLength > declaredSize) throw toolError(ZIP_LIES);
+          out.set(step.value, total);
+          total += step.value.byteLength;
+        }
+        await written;
+      } catch (err) {
+        reader.cancel().catch(() => {});
+        throw err && err.forVisitor ? err : toolError('This ZIP archive is damaged: a file inside it could not be unpacked.');
+      }
+      if (total !== declaredSize) throw toolError(ZIP_LIES);
     }
-    await writePromise;
-    const out = new Uint8Array(total);
-    let offset = 0;
-    for (const c of chunks) {
-      out.set(c, offset);
-      offset += c.byteLength;
-    }
+    if (out.byteLength !== declaredSize) throw toolError(ZIP_LIES);
     return out;
   }
 
-  async function extractZipEntries(buffer, options) {
+  /**
+   * Read an archive's table of contents, and unpack entries only when asked. Every read counts
+   * against one budget for the whole archive.
+   */
+  function openZip(buffer, options) {
     const buf = toArrayBuffer(buffer);
     const bytes = new Uint8Array(buf);
     const view = new DataView(buf);
     const eocd = findEocd(bytes);
-    if (eocd < 0) throw new Error('Invalid or truncated ZIP archive.');
+    if (eocd < 0) throw toolError('Invalid or truncated ZIP archive.');
     const entryCount = view.getUint16(eocd + 10, true);
     const cdSize = view.getUint32(eocd + 12, true);
     const cdOffset = view.getUint32(eocd + 16, true);
-    if (entryCount > MAX_ZIP_ENTRIES) throw new Error('ZIP archive contains too many entries.');
-    if (cdOffset + cdSize > eocd) throw new Error('Corrupt ZIP central directory.');
+    if (entryCount === 0xffff || cdOffset === 0xffffffff) throw toolError('This ZIP archive uses the ZIP64 format, which this page does not read.');
+    if (entryCount > MAX_ZIP_ENTRIES) throw toolError('ZIP archive contains too many entries.');
+    if (cdOffset + cdSize > eocd) throw toolError('Corrupt ZIP central directory.');
 
     const inflateRawFn = options && options.inflateRaw;
-    const filterFn = options && options.filter;
-    const entries = new Map();
-    let totalOut = 0;
+    const maxUnpacked = Math.min(MAX_ZIP_BYTES, limitsOf(options).maxFileBytes);
+    const table = new Map();
     let at = cdOffset;
-
     for (let i = 0; i < entryCount; i++) {
       if (at + 46 > eocd || view.getUint32(at, true) !== 0x02014b50) {
-        throw new Error('Invalid ZIP central directory header.');
+        throw toolError('Invalid ZIP central directory header.');
       }
-      const flags = view.getUint16(at + 8, true);
-      const method = view.getUint16(at + 10, true);
-      const compSize = view.getUint32(at + 20, true);
-      const uncompSize = view.getUint32(at + 24, true);
       const nameLen = view.getUint16(at + 28, true);
-      const extraLen = view.getUint16(at + 30, true);
-      const commentLen = view.getUint16(at + 32, true);
-      const localOff = view.getUint32(at + 42, true);
-      const entryName = decodeText(bytes.subarray(at + 46, at + 46 + nameLen));
-      at += 46 + nameLen + extraLen + commentLen;
-
-      if (entryName.endsWith('/') || entryName.startsWith('__MACOSX/')) continue;
-      if (filterFn && !filterFn(entryName)) continue;
-      if (flags & 1) throw new Error('Encrypted ZIP archives are not supported.');
-      if (totalOut + uncompSize > MAX_ZIP_BYTES) throw new Error('ZIP archive exceeds 250 MB uncompressed limit.');
-
-      if (localOff + 30 > cdOffset || view.getUint32(localOff, true) !== 0x04034b50) {
-        throw new Error('Corrupt ZIP local file header.');
+      const entryName = decodeText(bytes.subarray(at + 46, at + 46 + nameLen)).replace(/\\/g, '/').replace(/^\.?\//, '');
+      if (entryName && !entryName.endsWith('/') && !entryName.startsWith('__MACOSX/')) {
+        table.set(entryName, {
+          flags: view.getUint16(at + 8, true),
+          method: view.getUint16(at + 10, true),
+          compSize: view.getUint32(at + 20, true),
+          size: view.getUint32(at + 24, true),
+          localOff: view.getUint32(at + 42, true),
+        });
       }
-      const lNameLen = view.getUint16(localOff + 26, true);
-      const lExtraLen = view.getUint16(localOff + 28, true);
-      const dataStart = localOff + 30 + lNameLen + lExtraLen;
-      const dataEnd = dataStart + compSize;
-      if (dataEnd > cdOffset) throw new Error('Truncated ZIP entry data.');
+      at += 46 + nameLen + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+    }
 
-      const rawSlice = bytes.subarray(dataStart, dataEnd);
-      let decoded;
-      if (method === 0) {
-        decoded = rawSlice.slice();
-      } else if (method === 8) {
-        decoded = await inflateRawBytes(rawSlice, uncompSize, inflateRawFn);
-      } else {
-        throw new Error('Unsupported ZIP compression method (' + method + ').');
+    let unpacked = 0;
+    async function read(name) {
+      const entry = table.get(name);
+      if (!entry) return null;
+      if (entry.flags & 1) throw toolError('Encrypted ZIP archives are not supported.');
+      if (unpacked + entry.size > maxUnpacked) {
+        throw toolError('This ZIP or 3MF file unpacks to more than ' + Math.round(maxUnpacked / 1048576) + ' MB, the most this page opens' + (maxUnpacked < MAX_ZIP_BYTES ? ' on a phone.' : '.'));
       }
-      totalOut += decoded.byteLength;
-      entries.set(entryName.replace(/^\.?\//, ''), decoded);
+      if (entry.localOff + 30 > cdOffset || view.getUint32(entry.localOff, true) !== 0x04034b50) {
+        throw toolError('Corrupt ZIP local file header.');
+      }
+      const dataStart = entry.localOff + 30 + view.getUint16(entry.localOff + 26, true) + view.getUint16(entry.localOff + 28, true);
+      const dataEnd = dataStart + entry.compSize;
+      if (dataEnd > cdOffset) throw toolError('Truncated ZIP entry data.');
+      const packed = bytes.subarray(dataStart, dataEnd);
+      unpacked += entry.size;
+      if (entry.method === 0) {
+        if (entry.compSize !== entry.size) throw toolError(ZIP_LIES);
+        return packed.slice();
+      }
+      if (entry.method === 8) {
+        return inflateRawBytes(packed, entry.size, inflateRawFn);
+      }
+      throw toolError('Unsupported ZIP compression method (' + entry.method + ').');
+    }
+    return { names: [...table.keys()], read };
+  }
+
+  async function extractZipEntries(buffer, options) {
+    const zip = openZip(buffer, options);
+    const filterFn = options && options.filter;
+    const entries = new Map();
+    for (const name of zip.names) {
+      if (!filterFn || filterFn(name)) entries.set(name, await zip.read(name));
     }
     return entries;
   }
 
-  async function readThreeMfUnit(buffer, options) {
-    try {
-      const entries = await extractZipEntries(buffer, {
-        inflateRaw: options && options.inflateRaw,
-        filter: name => name.toLowerCase() === '3d/3dmodel.model' || name.toLowerCase().endsWith('.model'),
-      });
-      const xmlEntry = entries.get('3D/3dmodel.model') || [...entries.values()][0];
-      if (!xmlEntry) return null;
-      const xmlHead = decodeText(xmlEntry, 2048);
-      const match = /<model\b[^>]*\bunit\s*=\s*["']([a-z]+)["']/i.exec(xmlHead);
-      const key = match ? match[1].toLowerCase() : 'millimeter';
-      return THREEMF_UNIT_MAP[key] || THREEMF_UNIT_MAP.millimeter;
-    } catch (_) {
-      return null;
+  // ─── 3MF Reader ─────────────────────────────────────────────────────────────
+
+  const isThreeMfPart = name => /^3d\/.*\.model$/i.test(name);
+
+  // The unit names of the 3MF core specification, as keys of UNIT_TO_MM.
+  const THREEMF_UNITS = { micron: 'um', millimeter: 'mm', centimeter: 'cm', inch: 'in', foot: 'ft', meter: 'm' };
+  const MAX_THREEMF_COLORS = 64;
+  const NO_COLOR = -1;
+
+  /**
+   * Walk an XML part tag by tag: onTag(name, attributes, closing), prefixes dropped. No entity,
+   * no DTD, no recursion: a 3MF model part needs none of them.
+   */
+  function eachXmlTag(text, onTag) {
+    let at = 0;
+    while ((at = text.indexOf('<', at)) >= 0) {
+      const c = text.charCodeAt(at + 1);
+      if (c === 63) { // <?xml … ?>
+        at = text.indexOf('?>', at);
+      } else if (text.startsWith('<!--', at)) {
+        at = text.indexOf('-->', at + 4);
+      } else if (text.startsWith('<![CDATA[', at)) {
+        at = text.indexOf(']]>', at);
+      } else if (c === 33) {
+        throw toolError('This 3MF declares its own document type, which the format does not allow.');
+      } else {
+        let end = at + 1;
+        let quote = 0;
+        for (; end < text.length; end++) {
+          const k = text.charCodeAt(end);
+          if (quote) { if (k === quote) quote = 0; } else if (k === 34 || k === 39) quote = k; else if (k === 62) break;
+        }
+        if (end >= text.length) at = -1;
+        else {
+          const closing = c === 47;
+          let nameEnd = at + 1 + (closing ? 1 : 0);
+          let nameStart = nameEnd;
+          for (; nameEnd < end; nameEnd++) {
+            const k = text.charCodeAt(nameEnd);
+            if (k === 58) nameStart = nameEnd + 1;
+            else if (k === 32 || k === 47 || k === 9 || k === 10 || k === 13) break;
+          }
+          onTag(text.slice(nameStart, nameEnd), closing ? '' : text.slice(nameEnd, end), closing);
+          at = end;
+          continue;
+        }
+      }
+      if (at < 0) throw toolError('This 3MF is damaged: its description stops in the middle.');
     }
+  }
+
+  function xmlAttributes(source) {
+    const out = {};
+    const re = /([^\s=:/]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+    for (let m; (m = re.exec(source));) out[m[1]] = m[2] !== undefined ? m[2] : m[3];
+    return out;
+  }
+
+  const IDENTITY_3X4 = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
+
+  function threeMfTransform(value) {
+    if (value === undefined) return IDENTITY_3X4;
+    const m = value.trim().split(/\s+/).map(Number);
+    if (m.length !== 12 || !m.every(Number.isFinite)) throw toolError('This 3MF is damaged: one of its placements is not a valid transform.');
+    return m;
+  }
+
+  /** Row vectors, as 3MF writes them: the result applies `a` first, then `b`. */
+  function composeThreeMf(a, b) {
+    const out = new Array(12);
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 3; col++) {
+        out[row * 3 + col] = a[row * 3] * b[col] + a[row * 3 + 1] * b[3 + col] + a[row * 3 + 2] * b[6 + col] + (row === 3 ? b[9 + col] : 0);
+      }
+    }
+    return out;
+  }
+
+  function srgbToLinear(value) {
+    return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+  }
+
+  /** `#RRGGBB` or `#RRGGBBAA`, in the linear space glTF colors are defined in. */
+  function threeMfColor(value) {
+    const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})?$/i.exec(String(value || '').trim());
+    if (!m) return null;
+    const channel = hex => srgbToLinear(parseInt(hex, 16) / 255);
+    return { color: [channel(m[1]), channel(m[2]), channel(m[3])], alpha: m[4] ? parseInt(m[4], 16) / 255 : 1 };
+  }
+
+  /** One `.model` part: its objects with their triangles and colors, its components, its build items. */
+  function readThreeMfPart(text, partName, palette, limits) {
+    const part = { unit: 'millimeter', objects: new Map(), items: [], requires: [], prefixes: {}, unread: false };
+    const colorGroups = new Map();
+    let colorGroup = null;
+    let object = null;
+    let triangles = 0;
+    const partPath = value => value === undefined ? partName : value.replace(/^\//, '');
+    const quick = {
+      vertex: /^\s+x="([^"]*)"\s+y="([^"]*)"\s+z="([^"]*)"/,
+      triangle: /^\s+v1="([^"]*)"\s+v2="([^"]*)"\s+v3="([^"]*)"/,
+    };
+    const three = (tag, source, a, b, c) => {
+      const m = quick[tag].exec(source);
+      if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
+      const attrs = xmlAttributes(source);
+      return [Number(attrs[a]), Number(attrs[b]), Number(attrs[c])];
+    };
+    const colorAt = (group, index) => {
+      const colors = colorGroups.get(group);
+      return (colors && colors[Number(index) || 0]) ?? NO_COLOR;
+    };
+    const addColor = (value) => {
+      if (!colorGroup) return;
+      const read = threeMfColor(value);
+      const key = String(value).toUpperCase();
+      if (read && !palette.has(key)) palette.set(key, Object.assign({ index: palette.size, name: key }, read));
+      colorGroup.push(read ? palette.get(key).index : NO_COLOR);
+    };
+
+    eachXmlTag(text, (tag, source, closing) => {
+      if (closing) {
+        if (tag === 'object') object = null;
+        else if (tag === 'basematerials' || tag === 'colorgroup') colorGroup = null;
+        return;
+      }
+      if (tag === 'vertex') {
+        if (!object) return;
+        const p = three('vertex', source, 'x', 'y', 'z');
+        if (!Number.isFinite(p[0]) || !Number.isFinite(p[1]) || !Number.isFinite(p[2])) throw toolError('This 3MF is damaged: one of its points is not a number.');
+        object.points.push3(p[0], p[1], p[2]);
+      } else if (tag === 'triangle') {
+        if (!object) return;
+        const t = three('triangle', source, 'v1', 'v2', 'v3');
+        const total = object.points.length / 3;
+        for (const i of t) {
+          if (!Number.isInteger(i) || i < 0 || i >= total) throw toolError('This 3MF is damaged: a triangle uses a point that does not exist.');
+        }
+        checkTriangleBudget(++triangles, limits);
+        object.corners.push3(t[0], t[1], t[2]);
+        let color = object.color;
+        const own = /\sp1\s*=\s*["'](\d+)["']/.exec(source);
+        if (own) {
+          const group = /\spid\s*=\s*["'](\d+)["']/.exec(source);
+          color = colorAt(group ? group[1] : object.pid, own[1]);
+          if (color === NO_COLOR) color = object.color;
+        }
+        // Colors are listed from the first triangle that differs from its object.
+        if (color !== object.color && !object.colors) object.colors = new Array(object.corners.length / 3 - 1).fill(object.color);
+        if (object.colors) object.colors.push(color);
+      } else if (tag === 'object') {
+        const attrs = xmlAttributes(source);
+        object = {
+          points: new FloatList(1024), corners: new FloatList(1024), components: [],
+          pid: attrs.pid, color: attrs.pid === undefined ? NO_COLOR : colorAt(attrs.pid, attrs.pindex), colors: null,
+        };
+        part.objects.set(attrs.id, object);
+        if (/\/\s*$/.test(source)) object = null;
+      } else if (tag === 'component' && object) {
+        const attrs = xmlAttributes(source);
+        object.components.push({ part: partPath(attrs.path), id: attrs.objectid, transform: threeMfTransform(attrs.transform) });
+        if (object.components.length > MAX_PART_INSTANCES) throw toolError(TOO_MANY_PARTS);
+      } else if (tag === 'item') {
+        const attrs = xmlAttributes(source);
+        part.items.push({ part: partPath(attrs.path), id: attrs.objectid, transform: threeMfTransform(attrs.transform), printable: attrs.printable !== '0' });
+        if (part.items.length > MAX_PART_INSTANCES) throw toolError(TOO_MANY_PARTS);
+      } else if (tag === 'basematerials' || tag === 'colorgroup') {
+        colorGroup = [];
+        colorGroups.set(xmlAttributes(source).id, colorGroup);
+      } else if (tag === 'base') {
+        addColor(xmlAttributes(source).displaycolor);
+      } else if (tag === 'color') {
+        addColor(xmlAttributes(source).color);
+      } else if (tag === 'model') {
+        const attrs = xmlAttributes(source);
+        const unit = String(attrs.unit || 'millimeter').toLowerCase();
+        if (!Object.hasOwn(THREEMF_UNITS, unit)) throw toolError('This 3MF uses an unknown unit (' + unit.slice(0, 40) + ').');
+        part.unit = unit;
+        for (const m of source.matchAll(/\bxmlns:([\w.-]+)\s*=\s*["']([^"']*)["']/g)) part.prefixes[m[1]] = m[2];
+        part.requires = String(attrs.requiredextensions || '').split(/\s+/).filter(Boolean);
+      } else if (/^(beamlattice|displacementmesh|slicestack|booleanshape|levelset)$/.test(tag)) {
+        part.unread = true;
+      }
+    });
+    return part;
+  }
+
+  const TOO_MANY_PARTS = 'This 3MF repeats its parts too many times to open here.';
+
+  /**
+   * Read a 3MF package: every triangle in place, in the file's own unit and Z-up axes, with one
+   * color per triangle. `unmeasured` lists what stands between this page and the whole printed
+   * shape: a project kept in several files or plates, parts that are missing, shapes that are not
+   * triangles. Components are counted before they are expanded, so a small file cannot ask for
+   * more than the budget.
+   */
+  async function readThreeMf(zip, limits) {
+    const byLower = new Map(zip.names.map(n => [n.toLowerCase(), n]));
+    const rootName = byLower.get('3d/3dmodel.model') || zip.names.find(isThreeMfPart);
+    if (!rootName) throw toolError('This 3MF file holds no 3D model.');
+    const palette = new Map();
+    const parts = new Map();
+    const unmeasured = new Set();
+
+    async function readPart(name) {
+      const key = name.toLowerCase();
+      if (parts.has(key)) return null;
+      const real = byLower.get(key);
+      const part = real ? readThreeMfPart(decodeText(await zip.read(real)), name, palette, limits) : null;
+      parts.set(key, part);
+      return part;
+    }
+    const root = await readPart(rootName);
+    const queue = [root];
+    for (let part; (part = queue.pop());) {
+      for (const ref of [...part.items, ...[...part.objects.values()].flatMap(o => o.components)]) {
+        const found = await readPart(ref.part);
+        if (found) queue.push(found);
+      }
+    }
+    if (parts.size > 1) {
+      unmeasured.add('This 3MF keeps its parts in several files, as Bambu Studio and OrcaSlicer projects do. The preview puts them together, but this page does not vouch for the result.');
+    }
+    const known = [...parts.values()].filter(Boolean);
+    if (!root.objects.size) {
+      throw toolError(zip.names.some(n => /\.gcode$/i.test(n))
+        ? 'This 3MF holds a sliced print (G-code), not a 3D model. Open the project file, or export the part as STL from the slicer.'
+        : 'This 3MF file holds no 3D object.');
+    }
+
+    // Add up what the file draws once every component is expanded: per object, once.
+    const totals = new Map();
+    const objectOf = ref => {
+      const part = parts.get(ref.part.toLowerCase());
+      return part ? part.objects.get(ref.id) : undefined;
+    };
+    function total(ref, depth) {
+      const object = objectOf(ref);
+      if (!object) {
+        unmeasured.add('This 3MF refers to a part that is not in the file.');
+        return { triangles: 0, instances: 0 };
+      }
+      const done = totals.get(object);
+      if (done === 'open') throw toolError('This 3MF is damaged: one of its parts contains itself.');
+      if (done) return done;
+      if (depth > MAX_COMPONENT_DEPTH) throw toolError('This 3MF nests its parts too deeply to open here.');
+      totals.set(object, 'open');
+      const sum = { triangles: object.corners.length / 3, instances: 1 };
+      for (const child of object.components) {
+        const inside = total(child, depth + 1);
+        sum.triangles += inside.triangles;
+        sum.instances += inside.instances;
+      }
+      totals.set(object, sum);
+      return sum;
+    }
+    const items = root.items.length ? root.items
+      : [...root.objects.keys()].map(id => ({ part: rootName, id, transform: IDENTITY_3X4, printable: true }));
+    let triangles = 0;
+    let instances = 0;
+    for (const item of items) {
+      const sum = total(item, 0);
+      triangles += sum.triangles;
+      instances += sum.instances;
+    }
+    if (instances > MAX_PART_INSTANCES) throw toolError(TOO_MANY_PARTS);
+    checkTriangleBudget(triangles, limits);
+    const unread = known.some(part => part.unread);
+    if (!triangles) {
+      throw toolError(unread
+        ? 'This 3MF is a lattice or another shape that is not made of triangles, which this page does not draw.'
+        : 'This 3MF file holds no triangles.');
+    }
+
+    if (unread) unmeasured.add('Part of this 3MF is a lattice or another shape that is not made of triangles, which this page does not draw.');
+    if (!root.items.length && root.objects.size > 1) unmeasured.add('This 3MF does not say where its parts go.');
+    if (items.some(item => !item.printable)) unmeasured.add('Some parts of this 3MF are marked as not printed.');
+    if (root.requires.some(prefix => !/\/(core|material|production)\//.test(root.prefixes[prefix] || ''))) {
+      unmeasured.add('This 3MF needs an extension this page does not read.');
+    }
+    const cutOuts = 'This 3MF holds modifiers or cut-outs that are not part of the printed shape.';
+    const bambu = byLower.get('metadata/model_settings.config');
+    if (bambu) {
+      const settings = decodeText(await zip.read(bambu));
+      const plates = (settings.match(/<plate>/g) || []).length;
+      if (plates > 1) unmeasured.add('This 3MF holds ' + plates + ' build plates, so one size would mix them.');
+      if (/\bsubtype\s*=\s*"(?!normal_part")[^"]*"/.test(settings)) unmeasured.add(cutOuts);
+    }
+    const prusa = byLower.get('metadata/slic3r_pe_model.config');
+    if (prusa) {
+      const settings = decodeText(await zip.read(prusa));
+      if (/key="volume_type"\s+value="(?!ModelPart")/.test(settings) || /key="modifier"\s+value="1"/.test(settings)) unmeasured.add(cutOuts);
+    }
+
+    function eachPlaced(visit) {
+      const stack = items.map(item => [item, item.transform]);
+      while (stack.length) {
+        const [ref, m] = stack.pop();
+        const object = objectOf(ref);
+        if (!object) continue;
+        if (object.corners.length) visit(object, m);
+        for (const child of object.components) stack.push([child, composeThreeMf(child.transform, m)]);
+      }
+    }
+    // One run of triangles per color, so each becomes one material.
+    const perColor = new Map();
+    const tally = (color, n) => perColor.set(color, (perColor.get(color) || 0) + n);
+    eachPlaced((object) => {
+      if (object.colors) for (const color of object.colors) tally(color, 1);
+      else tally(object.color, object.corners.length / 3);
+    });
+    const colored = perColor.size <= MAX_THREEMF_COLORS && (perColor.size > 1 || !perColor.has(NO_COLOR));
+    const swatches = [...palette.values()];
+    const groups = [];
+    const cursor = new Map();
+    let start = 0;
+    if (colored) {
+      for (const [color, n] of perColor) {
+        const swatch = swatches[color];
+        groups.push({ name: swatch ? swatch.name : 'Default', triStart: start, triCount: n, color: swatch ? swatch.color : [0.78, 0.80, 0.84], alpha: swatch ? swatch.alpha : 1 });
+        cursor.set(color, start * 9);
+        start += n;
+      }
+    }
+    const positions = new Float32Array(triangles * 9);
+    let at = 0;
+    eachPlaced((object, m) => {
+      const points = object.points.data;
+      const corners = object.corners.data;
+      const mirrored = m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6]) < 0;
+      const order = mirrored ? [0, 2, 1] : [0, 1, 2];
+      for (let t = 0; t < object.corners.length / 3; t++) {
+        const color = object.colors ? object.colors[t] : object.color;
+        if (colored) at = cursor.get(color);
+        for (const k of order) {
+          const v = corners[t * 3 + k] * 3;
+          const x = points[v], y = points[v + 1], z = points[v + 2];
+          positions[at++] = x * m[0] + y * m[3] + z * m[6] + m[9];
+          positions[at++] = x * m[1] + y * m[4] + z * m[7] + m[10];
+          positions[at++] = x * m[2] + y * m[5] + z * m[8] + m[11];
+        }
+        if (colored) cursor.set(color, at);
+      }
+    });
+    return { unit: root.unit, positions, materialGroups: colored ? groups : null, unmeasured: [...unmeasured] };
   }
 
   // ─── glTF Packing & Binary GLB Builder ──────────────────────────────────────
@@ -1198,7 +1825,7 @@
 
   function decodeDataUri(uri) {
     const m = /^data:([^;,]*)((?:;[^;,]*)*?)(;base64)?,(.*)$/i.exec(uri);
-    if (!m) throw new Error('Invalid data URI in glTF.');
+    if (!m) throw toolError('Invalid data URI in glTF.');
     if (!m[3]) return new TextEncoder().encode(decodeURIComponent(m[4]));
     const bin = atob(m[4]);
     const out = new Uint8Array(bin.length);
@@ -1214,46 +1841,78 @@
     return fallback || 'image/png';
   }
 
-  async function packGltfToGlb(buffer, resolveUri) {
-    const buf = toArrayBuffer(buffer);
-    let json;
-    try {
-      json = JSON.parse(decodeText(new Uint8Array(buf)));
-    } catch (_) {
-      throw new Error('Could not parse glTF JSON.');
+  function encodeGlb(json, bin) {
+    const jsonBytes = new TextEncoder().encode(JSON.stringify(json));
+    const jsonLen = pad4(jsonBytes.length);
+    const glb = new Uint8Array(20 + jsonLen + (bin.length ? 8 + bin.length : 0));
+    const dv = new DataView(glb.buffer);
+    dv.setUint32(0, 0x46546c67, true);
+    dv.setUint32(4, 2, true);
+    dv.setUint32(8, glb.length, true);
+    dv.setUint32(12, jsonLen, true);
+    dv.setUint32(16, 0x4e4f534a, true);
+    glb.fill(0x20, 20, 20 + jsonLen);
+    glb.set(jsonBytes, 20);
+    if (bin.length) {
+      dv.setUint32(20 + jsonLen, bin.length, true);
+      dv.setUint32(24 + jsonLen, 0x004e4942, true);
+      glb.set(bin, 28 + jsonLen);
     }
-    if (!json || typeof json !== 'object' || !json.asset) {
-      throw new Error('Invalid glTF 2.0 document.');
-    }
+    return glb;
+  }
+
+  /**
+   * Put every buffer and image of a glTF inside one GLB. `ownBin` is the binary chunk when the
+   * document comes from a GLB that points to outside files. A file that resolveUri cannot give
+   * is an error here, so the engine never has to ask the network for it.
+   */
+  async function packDocument(json, ownBin, resolveUri) {
     const buffers = Array.isArray(json.buffers) ? json.buffers : [];
     const images = Array.isArray(json.images) ? json.images : [];
     const imagesToPack = images.filter(img => img && typeof img.uri === 'string');
+    const missing = [];
 
     const getBytes = async (uri) => {
       if (/^data:/i.test(uri)) return decodeDataUri(uri);
       const res = await resolveUri(uri);
-      if (!res) throw new Error('Missing companion file: ' + uri);
+      if (!res) { missing.push(uri); return new Uint8Array(0); }
       return res instanceof Uint8Array ? res : new Uint8Array(toArrayBuffer(res));
     };
 
-    const bufferBytes = await Promise.all(buffers.map(b => {
-      if (!b || typeof b.uri !== 'string') throw new Error('glTF buffer is missing its uri.');
-      return getBytes(b.uri);
+    const bufferBytes = await Promise.all(buffers.map((b, i) => {
+      if (b && typeof b.uri === 'string') return getBytes(b.uri);
+      if (i === 0 && ownBin) return ownBin;
+      throw toolError('glTF buffer is missing its uri.');
     }));
     const imageBytes = await Promise.all(imagesToPack.map(img => getBytes(img.uri)));
+    if (missing.length) {
+      const names = missing.slice(0, 3).map(uri => '“' + String(uri).slice(0, 80) + '”').join(', ');
+      throw toolError(
+        'This model needs ' + (missing.length === 1 ? 'another file' : count(missing.length) + ' other files') + ' to open: ' + names +
+        (missing.length > 3 ? '…' : '') + '. Choose ' + (missing.length === 1 ? 'it' : 'them') + ' together with the model, or use a single .glb with everything inside.'
+      );
+    }
 
     let total = 0;
-    const bufferOffsets = bufferBytes.map(bytes => { const at = total; total = pad4(total + bytes.length); return at; });
-    const imageOffsets = imageBytes.map(bytes => { const at = total; total = pad4(total + bytes.length); return at; });
+    const place = bytes => { const at = total; total = pad4(total + bytes.length); return at; };
+    const bufferOffsets = bufferBytes.map(place);
+    const imageOffsets = imageBytes.map(place);
     const bin = new Uint8Array(total);
     bufferBytes.forEach((bytes, i) => bin.set(bytes, bufferOffsets[i]));
     imageBytes.forEach((bytes, i) => bin.set(bytes, imageOffsets[i]));
 
     json.bufferViews = json.bufferViews || [];
     json.bufferViews.forEach(view => {
-      if (!view || typeof view.buffer !== 'number' || view.buffer >= bufferOffsets.length) return;
-      view.byteOffset = (view.byteOffset || 0) + bufferOffsets[view.buffer];
-      view.buffer = 0;
+      if (!view) return;
+      const moved = item => {
+        if (typeof item.buffer !== 'number' || item.buffer >= bufferOffsets.length) return;
+        item.byteOffset = (item.byteOffset || 0) + bufferOffsets[item.buffer];
+        item.buffer = 0;
+      };
+      moved(view);
+      for (const ext of ['EXT_meshopt_compression', 'KHR_meshopt_compression']) {
+        if (view.extensions && view.extensions[ext]) moved(view.extensions[ext]);
+      }
     });
     imagesToPack.forEach((img, i) => {
       const bytes = imageBytes[i];
@@ -1264,25 +1923,33 @@
     });
     if (total > 0) json.buffers = [{ byteLength: total }];
     else delete json.buffers;
+    return encodeGlb(json, bin);
+  }
 
-    const jsonBytes = new TextEncoder().encode(JSON.stringify(json));
-    const jsonLen = pad4(jsonBytes.length);
-    const glbLen = 12 + 8 + jsonLen + (total > 0 ? 8 + total : 0);
-    const glb = new Uint8Array(glbLen);
-    const dv = new DataView(glb.buffer);
-    dv.setUint32(0, 0x46546c67, true);
-    dv.setUint32(4, 2, true);
-    dv.setUint32(8, glbLen, true);
-    dv.setUint32(12, jsonLen, true);
-    dv.setUint32(16, 0x4e4f534a, true);
-    glb.fill(0x20, 20, 20 + jsonLen);
-    glb.set(jsonBytes, 20);
-    if (total > 0) {
-      dv.setUint32(20 + jsonLen, total, true);
-      dv.setUint32(24 + jsonLen, 0x004e4942, true);
-      glb.set(bin, 28 + jsonLen);
+  async function packGltfToGlb(buffer, resolveUri) {
+    let json;
+    try {
+      json = JSON.parse(decodeText(new Uint8Array(toArrayBuffer(buffer))));
+    } catch (_) {
+      throw toolError('Could not parse glTF JSON.');
     }
-    return glb;
+    if (!json || typeof json !== 'object' || !json.asset) {
+      throw toolError('Invalid glTF 2.0 document.');
+    }
+    return packDocument(json, null, resolveUri);
+  }
+
+  /** Whether these bytes are a GLB that needs no other file, so a viewer can show them as they are. */
+  function isSelfContainedGlb(buffer) {
+    if (sniffFormat(buffer, '') !== 'glb') return false;
+    try { return !externalFilesOf(readGlbChunks(buffer).doc).length; } catch (_) { return false; }
+  }
+
+  /** A GLB with nothing left outside: the same bytes when it already is, else a packed copy. */
+  async function selfContainedGlb(buffer, resolveUri) {
+    const { buf, doc, hasBin, binStart, binLen } = readGlbChunks(buffer);
+    if (!externalFilesOf(doc).length) return new Uint8Array(buf);
+    return packDocument(doc, hasBin ? new Uint8Array(buf, binStart, binLen) : null, resolveUri);
   }
 
   function buildGlbFromTriangles(rawPositions, options) {
@@ -1386,7 +2053,7 @@
       name: 'Default',
       triStart: 0,
       triCount,
-      color: [0.78, 0.80, 0.84],
+      color: opts.vertexColors ? [1, 1, 1] : [0.78, 0.80, 0.84], // multiplied with the vertex colors
       alpha: 1,
     }];
 
@@ -1449,22 +2116,7 @@
       buffers: [{ byteLength: totalBin }],
     };
 
-    const jsonBytes = new TextEncoder().encode(JSON.stringify(gltf));
-    const jsonLen = pad4(jsonBytes.length);
-    const totalLen = 12 + 8 + jsonLen + 8 + totalBin;
-    const glb = new Uint8Array(totalLen);
-    const dv = new DataView(glb.buffer);
-    dv.setUint32(0, 0x46546c67, true);
-    dv.setUint32(4, 2, true);
-    dv.setUint32(8, totalLen, true);
-    dv.setUint32(12, jsonLen, true);
-    dv.setUint32(16, 0x4e4f534a, true);
-    glb.fill(0x20, 20, 20 + jsonLen);
-    glb.set(jsonBytes, 20);
-    dv.setUint32(20 + jsonLen, totalBin, true);
-    dv.setUint32(24 + jsonLen, 0x004e4942, true);
-    glb.set(bin, 28 + jsonLen);
-    return glb;
+    return encodeGlb(gltf, bin);
   }
 
   function scaleGlbRootNodes(glbBuffer, scaleFactor) {
@@ -1478,7 +2130,8 @@
 
     doc.nodes = doc.nodes || [];
     const scene = doc.scenes && doc.scenes[doc.scene ?? 0];
-    const rootIndices = (scene && scene.nodes) || [];
+    const inside = new Set(doc.nodes.flatMap(node => node.children || []));
+    const rootIndices = (scene && scene.nodes) || doc.nodes.map((_, i) => i).filter(i => !inside.has(i));
     const scaledWrapperIdx = doc.nodes.length;
     doc.nodes.push({
       name: 'ScaledRoot',
@@ -1486,6 +2139,7 @@
       children: rootIndices.slice(),
     });
     if (scene) scene.nodes = [scaledWrapperIdx];
+    else { doc.scenes = [{ nodes: [scaledWrapperIdx] }]; doc.scene = 0; }
 
     const newJson = new TextEncoder().encode(JSON.stringify(doc));
     const newJsonLen = pad4(newJson.length);
@@ -1502,13 +2156,16 @@
     return out;
   }
 
+  const NOT_EXPORTED = 'This page cannot rebuild the whole shape of this model, so it does not export it.';
+
   function exportGlbBytes(modelState, opts) {
-    if (!modelState) throw new Error('No model is loaded.');
+    if (!modelState) throw toolError('No model is loaded.');
+    if (!isMeasured(modelState)) throw toolError(NOT_EXPORTED);
     const scaleFactor = Number(opts && opts.scaleFactor) > 0 ? Number(opts.scaleFactor) : 1;
     if (modelState.glbBuffer) {
       return scaleGlbRootNodes(modelState.glbBuffer, scaleFactor);
     }
-    if (!modelState.rawPositions) throw new Error('No triangle data available to export.');
+    if (!modelState.rawPositions) throw toolError('No triangle data available to export.');
     const sourceUnit = (opts && opts.sourceUnit) || modelState.defaultUnit || 'mm';
     const convertToMeters = !(opts && opts.keepRawUnits);
     const baseScale = convertToMeters ? (UNIT_TO_MM[sourceUnit] || 1) / 1000 : 1;
@@ -1523,10 +2180,12 @@
   }
 
   function exportBinaryStlBytes(modelState, opts) {
-    if (!modelState) throw new Error('No model is loaded.');
-    if (modelState.compressed || !modelState.rawPositions) {
-      throw new Error('This model uses Draco or Meshopt geometry compression, which cannot be unpacked to STL in the browser.');
+    if (!modelState) throw toolError('No model is loaded.');
+    if (!isMeasured(modelState)) throw toolError(NOT_EXPORTED);
+    if (modelState.compressed) {
+      throw toolError('This model uses Draco or Meshopt geometry compression, which this page does not unpack to STL.');
     }
+    if (!modelState.rawPositions) throw toolError('This model has too many triangles to export as STL here.');
     const sourceUnit = (opts && opts.sourceUnit) || modelState.defaultUnit || 'm';
     const scaleFactor = Number(opts && opts.scaleFactor) > 0 ? Number(opts.scaleFactor) : 1;
     // Standard STL convention is millimeters and Z-up for 3D printers/slicers.
@@ -1542,9 +2201,9 @@
     const dv = new DataView(out.buffer);
     dv.setUint32(80, triCount, true);
 
+    const p = new Float32Array(9);
     for (let t = 0; t < triCount; t++) {
       const s = t * 9;
-      const p = new Float32Array(9);
       for (let k = 0; k < 3; k++) {
         const x = src[s + k * 3] * factor;
         const y = src[s + k * 3 + 1] * factor;
@@ -1573,103 +2232,157 @@
 
   // ─── Measurements & Print Bed Readiness ────────────────────────────────────
 
-  function computeMeasurements(modelState, unitOverride, scalePct) {
-    const unit = UNIT_LABELS[unitOverride] || modelState.defaultUnit || 'mm';
-    const sourceUnit = modelState.unitFixed ? (modelState.defaultUnit || 'm') : unit;
+  /** Whether the whole geometry is known, so that numbers and exports made from it are true. */
+  function isMeasured(modelState) {
+    return !(modelState.unmeasured && modelState.unmeasured.length);
+  }
+
+  /**
+   * Real size of a model. `sourceUnit` is what one unit of the FILE is worth, for the formats that
+   * do not say (STL, OBJ, PLY); a GLB or 3MF ignores it. How the numbers are displayed is a
+   * separate choice: every result comes in mm, cm, m and in, and none of them changes the part.
+   */
+  function computeMeasurements(modelState, sourceUnit, scalePct) {
+    const unit = modelState.unitFixed || !UNIT_LABELS[sourceUnit] ? (modelState.defaultUnit || 'mm') : sourceUnit;
     const scale = (Number(scalePct) > 0 ? Number(scalePct) : 100) / 100;
-    const rawMin = modelState.analysis.rawMin;
-    const rawMax = modelState.analysis.rawMax;
-    const dx = Math.max(0, rawMax[0] - rawMin[0]) * scale;
-    const dy = Math.max(0, rawMax[1] - rawMin[1]) * scale;
-    const dz = Math.max(0, rawMax[2] - rawMin[2]) * scale;
+    const a = modelState.analysis;
+    const known = isMeasured(modelState) && a.rawMin && a.rawMax;
+    const extent = k => known ? Math.max(0, a.rawMax[k] - a.rawMin[k]) * scale : NaN;
 
     // Normalize axes to Width (X), Depth (front-to-back horizontal), Height (vertical up)
-    const rawW = dx;
-    const rawD = modelState.upAxis === 'z' ? dy : dz;
-    const rawH = modelState.upAxis === 'z' ? dz : dy;
-
-    const factorToMm = UNIT_TO_MM[sourceUnit] || 1;
-    const mm = { w: rawW * factorToMm, d: rawD * factorToMm, h: rawH * factorToMm };
-    const cm = { w: mm.w / 10, d: mm.d / 10, h: mm.h / 10 };
-    const m = { w: mm.w / 1000, d: mm.d / 1000, h: mm.h / 1000 };
-    const inches = { w: mm.w / 25.4, d: mm.d / 25.4, h: mm.h / 25.4 };
-
-    const rawVol = modelState.analysis.rawVolume;
-    const volumeCm3 = rawVol !== null ? rawVol * Math.pow(scale, 3) * Math.pow(factorToMm / 10, 3) : null;
-    const rawArea = modelState.analysis.surfaceArea;
-    const areaCm2 = rawArea !== null ? rawArea * Math.pow(scale, 2) * Math.pow(factorToMm / 10, 2) : null;
+    const zUp = modelState.upAxis === 'z';
+    const factorToMm = UNIT_TO_MM[unit] || 1;
+    const mm = { w: extent(0) * factorToMm, d: extent(zUp ? 1 : 2) * factorToMm, h: extent(zUp ? 2 : 1) * factorToMm };
+    const as = divisor => ({ w: mm.w / divisor, d: mm.d / divisor, h: mm.h / divisor });
 
     return {
-      unit,
+      measured: !!known,
+      sourceUnit: unit,
       scalePct: scale * 100,
       mm,
-      cm,
-      m,
-      in: inches,
-      volumeCm3,
-      areaCm2,
+      cm: as(10),
+      m: as(1000),
+      in: as(25.4),
+      volumeCm3: known && a.rawVolume !== null ? a.rawVolume * Math.pow(scale, 3) * Math.pow(factorToMm / 10, 3) : null,
+      areaCm2: known && a.surfaceArea !== null ? a.surfaceArea * Math.pow(scale, 2) * Math.pow(factorToMm / 10, 2) : null,
     };
   }
 
-  function evaluatePrintReadiness(dimsMm, presetId) {
-    const plate = PRINTER_PRESETS.find(p => p.id === presetId) || PRINTER_PRESETS[3];
-    const w = dimsMm.w, d = dimsMm.d, h = dimsMm.h;
-    const fitsDirect = w <= plate.x && d <= plate.y && h <= plate.z;
-    const fitsRotated = d <= plate.x && w <= plate.y && h <= plate.z;
-    const fits = fitsDirect || fitsRotated;
+  /** One length in `unit`, with the decimals it deserves: a 0.4 mm wall is not "0.0 mm". */
+  function formatLength(value, unit) {
+    if (!Number.isFinite(value)) return '—';
+    if (value > 0 && value < 0.1) return String(Number(value.toPrecision(2)));
+    if (unit === 'm') return value.toFixed(value >= 10 ? 2 : 3);
+    if (unit === 'mm') return value.toFixed(value >= 1000 ? 0 : value >= 10 ? 1 : 2);
+    return value.toFixed(value >= 100 ? 1 : 2);
+  }
 
-    const marginDirect = Math.min(plate.x - w, plate.y - d, plate.z - h);
-    const marginRotated = Math.min(plate.x - d, plate.y - w, plate.z - h);
-    const minMarginMm = Math.max(marginDirect, marginRotated);
+  /** The unit a person would read this size in: meters for furniture, millimeters for a part. */
+  function displayUnitFor(measurements) {
+    return Math.max(measurements.mm.w, measurements.mm.d, measurements.mm.h) >= 1000 ? 'm' : 'mm';
+  }
 
-    const scaleDirect = Math.min(
-      w > 0 ? plate.x / w : Infinity,
-      d > 0 ? plate.y / d : Infinity,
-      h > 0 ? plate.z / h : Infinity
-    );
-    const scaleRotated = Math.min(
-      d > 0 ? plate.x / d : Infinity,
-      w > 0 ? plate.y / w : Infinity,
-      h > 0 ? plate.z / h : Infinity
-    );
-    const bestScale = Math.max(scaleDirect, scaleRotated);
-    const maxScalePctToFit = Number.isFinite(bestScale) ? Math.floor(bestScale * 1000) / 10 : 100;
+  /** One line for a page without an inspector: format, size, triangles. */
+  function describeModel(modelState) {
+    const parts = [modelState.format];
+    const m = computeMeasurements(modelState, null, 100);
+    if (m.measured) {
+      const unit = displayUnitFor(m);
+      parts.push([m[unit].w, m[unit].d, m[unit].h].map(v => formatLength(v, unit)).join(' × ') + ' ' + unit + (modelState.unitFixed ? '' : ' if the file is in millimeters'));
+    } else {
+      parts.push('size not measured');
+    }
+    if (modelState.analysis.triangles) parts.push(count(modelState.analysis.triangles) + ' triangles');
+    return parts.join(' · ');
+  }
+
+  /**
+   * Does the overall size fit the build volume, straight or turned 90°? `scalePct` is the scale
+   * `dimsMm` already includes: `maxScalePctToFit` is the percentage to type in the scale field,
+   * so it always refers to the original part.
+   */
+  function evaluatePrintReadiness(dimsMm, presetId, scalePct) {
+    const plate = PRINTER_PRESETS.find(p => p.id === presetId) || PRINTER_PRESETS.find(p => p.id === 'bambu-p1s');
+    const { w, d, h } = dimsMm;
+    const current = Number(scalePct) > 0 ? Number(scalePct) : 100;
+
+    // A rectangle clears a reserved corner by sliding past it one way or the other.
+    const whole = [{ x: plate.x, y: plate.y }];
+    const clear = plate.reserved
+      ? [{ x: plate.x - plate.reserved.x, y: plate.y }, { x: plate.x, y: plate.y - plate.reserved.y }]
+      : whole;
+    const margin = (area, turned) => Math.min(area.x - (turned ? d : w), area.y - (turned ? w : d), plate.z - h);
+    const best = (areas, turned) => Math.max(...areas.map(area => margin(area, turned)));
+    const fitsWhole = Math.max(best(whole, false), best(whole, true)) >= -FIT_TOLERANCE_MM;
+    const marginStraight = best(clear, false);
+    const marginTurned = best(clear, true);
+    const fits = Math.max(marginStraight, marginTurned) >= -FIT_TOLERANCE_MM;
+
+    const ratio = (room, size) => size > 0 ? room / size : Infinity;
+    let bestScale = 0;
+    for (const area of clear) {
+      for (const [x, y] of [[w, d], [d, w]]) {
+        bestScale = Math.max(bestScale, Math.min(ratio(area.x, x), ratio(area.y, y), ratio(plate.z, h)));
+      }
+    }
+    // Rounded down to a tenth of a percent: the suggested scale must fit once applied.
+    const maxScalePctToFit = Number.isFinite(bestScale) ? Math.floor(bestScale * current * 10 + 1e-4) / 10 : current;
 
     return {
       plate,
       fits,
-      rotatedToFit: !fitsDirect && fitsRotated,
-      minMarginMm,
+      cornerConflict: !fits && fitsWhole,
+      rotatedToFit: fits && marginStraight < -FIT_TOLERANCE_MM,
+      minMarginMm: Math.max(0, fits ? Math.max(marginStraight, marginTurned) : 0),
       maxScalePctToFit,
     };
   }
 
   // ─── Multi-File & Archive Resolver + Full Entry Point ───────────────────────
 
-  function indexFileMap(fileMap) {
-    const byLower = new Map();
-    for (const [key, val] of fileMap.entries()) {
-      const norm = key.replace(/^\.?\//, '');
-      byLower.set(norm.toLowerCase(), { key: norm, val });
+  /** `../textures/a%20b.png` next to `scene/model.gltf` → `textures/a b.png`. */
+  function companionPath(basePath, relUri) {
+    let clean = String(relUri || '');
+    try { clean = decodeURIComponent(clean); } catch (_) { /* a stray % is part of the name */ }
+    clean = clean.replace(/\\/g, '/');
+    const out = basePath.includes('/') ? basePath.slice(0, basePath.lastIndexOf('/')).split('/') : [];
+    for (const step of clean.split('/')) {
+      if (step === '..') out.pop();
+      else if (step && step !== '.') out.push(step);
     }
-    return byLower;
+    return out.join('/');
   }
 
-  function lookupCompanion(basePath, relUri, fileMap, byLower) {
-    const cleanRel = decodeURIComponent(String(relUri || '')).replace(/^\.?\//, '').replace(/\\/g, '/');
-    const dir = basePath.includes('/') ? basePath.slice(0, basePath.lastIndexOf('/') + 1) : '';
-    const joined = (dir + cleanRel).replace(/\/\.\//g, '/');
-    if (fileMap.has(joined)) return fileMap.get(joined);
-    const hit = byLower.get(joined.toLowerCase());
-    if (hit) return hit.val;
-    const baseOnly = cleanRel.slice(cleanRel.lastIndexOf('/') + 1).toLowerCase();
-    for (const entry of byLower.values()) {
-      if (entry.key.toLowerCase().endsWith('/' + baseOnly) || entry.key.toLowerCase() === baseOnly) {
-        return entry.val;
-      }
-    }
-    return null;
+  /** A companion among the dropped files or the archive's entries: same path, else the only file of that name. */
+  async function readCompanion(source, basePath, relUri) {
+    const wanted = companionPath(basePath, relUri);
+    if (source.names.includes(wanted)) return source.read(wanted);
+    const lower = wanted.toLowerCase();
+    const hit = source.names.find(n => n.toLowerCase() === lower);
+    if (hit) return source.read(hit);
+    const tail = lower.slice(lower.lastIndexOf('/') + 1);
+    const sameName = source.names.filter(n => n.toLowerCase() === tail || n.toLowerCase().endsWith('/' + tail));
+    return tail && sameName.length === 1 ? source.read(sameName[0]) : null;
   }
+
+  async function readDroppedFile(file, limits) {
+    if (!file) return null;
+    if (file.buffer) {
+      checkFileSize(file.buffer.byteLength, limits);
+      return new Uint8Array(toArrayBuffer(file.buffer));
+    }
+    if (Number.isFinite(file.size)) checkFileSize(file.size, limits);
+    let buffer;
+    try {
+      buffer = await file.arrayBuffer();
+    } catch (_) {
+      throw toolError('The browser could not read this file. It may have moved, or be a folder.');
+    }
+    checkFileSize(buffer.byteLength, limits);
+    return new Uint8Array(buffer);
+  }
+
+  const CANDIDATE_ORDER = ['glb', '3mf', 'stl', 'obj', 'gltf', 'ply'];
 
   /**
    * Inspect and prepare a model from:
@@ -1677,146 +2390,255 @@
    * - or a collection of dropped files (for gltf + bin + textures, or obj + mtl)
    * - or a .zip archive containing one or more 3D files.
    *
+   * `files` holds File objects, or { name, buffer }. Helpers: `limits`, `inflateRaw`, and
+   * `fetchCompanion(uri)`, given only for a model the visitor opened from a web address: without
+   * it nothing is ever requested over the network.
+   *
    * Returns {
    *   modelState,          // parsed dimensions, topology, notes, raw buffer
    *   previewGlbBytes,     // Uint8Array ready to pass as Blob URL to Filament SceneView
-   *   archiveModels,       // when a ZIP holds multiple 3D files, list of entry names
-   *   selectedEntry,       // selected entry name inside archive
+   *   archiveModels,       // when a ZIP or a drop holds several 3D files, the list of their names
+   *   selectedEntry,       // the one that was opened
    * }
    */
   async function inspectAndPrepare(input, helpers) {
-    const h = helpers || {};
-    let fileMap = new Map();
+    try {
+      return await prepareModel(input, helpers || {});
+    } catch (err) {
+      if (err && err.forVisitor) throw err;
+      const friendly = toolError(err instanceof RangeError
+        ? 'This file needs more memory than the browser can give it.'
+        : 'This file could not be read. It is damaged, or uses a feature this page does not support.');
+      friendly.cause = err;
+      throw friendly;
+    }
+  }
+
+  async function prepareModel(input, h) {
+    const limits = limitsOf(h);
+    let source = { names: [], read: async () => null };
     let primaryName = input.name || 'model';
-    let primaryBuffer = input.buffer ? toArrayBuffer(input.buffer) : null;
+    let primary = null;
     let archiveModels = null;
     let selectedEntry = null;
+    let archived = false;
 
-    if (Array.isArray(input.files) && input.files.length > 0) {
-      for (const f of input.files) {
-        fileMap.set(f.name, new Uint8Array(toArrayBuffer(f.buffer)));
+    if (Array.isArray(input.files) && input.files.length) {
+      const byName = new Map(input.files.map(f => [f.name, f]));
+      source = { names: [...byName.keys()], read: name => readDroppedFile(byName.get(name), limits) };
+      const models = source.names.filter(n => MODEL_EXTENSIONS.has(extOf(n)));
+      primaryName = byName.has(input.selectedEntry) ? input.selectedEntry
+        : models[0] || source.names.find(n => extOf(n) === 'zip') || source.names[0];
+      if (models.length > 1) {
+        archiveModels = models;
+        selectedEntry = primaryName;
       }
-      if (input.files.length === 1 && extOf(input.files[0].name) === 'zip') {
-        primaryName = input.files[0].name;
-        primaryBuffer = toArrayBuffer(input.files[0].buffer);
-      } else {
-        const picked = input.selectedEntry
-          ? input.files.find(f => f.name === input.selectedEntry)
-          : input.files.find(f => MODEL_EXTENSIONS.has(extOf(f.name))) || input.files[0];
-        primaryName = picked.name;
-        primaryBuffer = toArrayBuffer(picked.buffer);
-      }
+      primary = await source.read(primaryName);
+    } else {
+      primary = await readDroppedFile(input, limits);
     }
 
+    let primaryBuffer = toArrayBuffer(primary);
+    if (!primaryBuffer.byteLength) throw toolError('This file is empty.');
     let fmt = sniffFormat(primaryBuffer, primaryName);
     if (fmt === 'zip') {
-      const zipEntries = await extractZipEntries(primaryBuffer, { inflateRaw: h.inflateRaw });
-      const candidates = [...zipEntries.keys()].filter(k => MODEL_EXTENSIONS.has(extOf(k)));
-      if (!candidates.length) {
-        throw new Error('This ZIP archive does not contain a .glb, .gltf, .3mf, .stl, .obj, or .ply file.');
+      const zip = openZip(primaryBuffer, h);
+      const candidates = zip.names.filter(n => MODEL_EXTENSIONS.has(extOf(n)));
+      if (zip.names.some(isThreeMfPart) && zip.names.some(n => /^(\[content_types\]\.xml|_rels\/\.rels)$/i.test(n))) {
+        fmt = '3mf'; // a 3MF whose name or link does not say so
+      } else {
+        if (!candidates.length) {
+          throw toolError('This ZIP archive does not contain a .glb, .gltf, .3mf, .stl, .obj, or .ply file.');
+        }
+        candidates.sort((a, b) => CANDIDATE_ORDER.indexOf(extOf(a)) - CANDIDATE_ORDER.indexOf(extOf(b)));
+        archiveModels = candidates;
+        selectedEntry = candidates.includes(input.selectedEntry) ? input.selectedEntry : candidates[0];
+        source = zip;
+        archived = true;
+        primaryName = selectedEntry;
+        primaryBuffer = toArrayBuffer(await zip.read(selectedEntry));
+        fmt = sniffFormat(primaryBuffer, primaryName);
       }
-      candidates.sort((a, b) => {
-        const score = (n) => ({ glb: 0, '3mf': 1, stl: 2, obj: 3, gltf: 4, ply: 5 }[extOf(n)] ?? 9);
-        return score(a) - score(b);
-      });
-      archiveModels = candidates;
-      selectedEntry = (input.selectedEntry && zipEntries.has(input.selectedEntry)) ? input.selectedEntry : candidates[0];
-      fileMap = zipEntries;
-      primaryName = selectedEntry;
-      primaryBuffer = toArrayBuffer(zipEntries.get(selectedEntry));
-      fmt = sniffFormat(primaryBuffer, primaryName);
     }
 
-    const byLower = indexFileMap(fileMap);
+    const companion = async (uri) => {
+      const local = await readCompanion(source, primaryName, uri);
+      if (local) return local;
+      return typeof h.fetchCompanion === 'function' && !archived ? h.fetchCompanion(uri) : null;
+    };
+
+    // What cannot be measured cannot be exported either: its triangles stay out of reach.
+    const done = (modelState, previewGlbBytes) => {
+      if (!isMeasured(modelState)) {
+        modelState.rawPositions = null;
+        modelState.vertexColors = null;
+        modelState.glbBuffer = null;
+      }
+      return { modelState, previewGlbBytes, archiveModels, selectedEntry };
+    };
+    const preview = (modelState) => buildGlbFromTriangles(modelState.rawPositions, {
+      name: primaryName,
+      unitScale: UNIT_TO_MM[modelState.defaultUnit] / 1000,
+      zUpToYUp: modelState.upAxis === 'z',
+      centerAndGround: true,
+      materialGroups: modelState.materialGroups,
+      vertexColors: modelState.vertexColors,
+    });
 
     if (fmt === 'stl') {
-      const modelState = parseStl(primaryBuffer, primaryName);
-      const previewGlbBytes = buildGlbFromTriangles(modelState.rawPositions, {
-        name: primaryName,
-        unitScale: 0.001,
-        zUpToYUp: true,
-        centerAndGround: true,
-      });
-      return { modelState, previewGlbBytes, archiveModels, selectedEntry };
+      const modelState = parseStl(primaryBuffer, primaryName, h);
+      return done(modelState, preview(modelState));
     }
 
     if (fmt === 'obj') {
-      const objText = decodeText(new Uint8Array(primaryBuffer), 8192);
-      const mtlMatch = /^\s*mtllib\s+(.+)$/mi.exec(objText);
-      let mtlText = '';
-      if (mtlMatch) {
-        const mtlBytes = lookupCompanion(primaryName, mtlMatch[1].trim(), fileMap, byLower);
-        if (mtlBytes) mtlText = decodeText(mtlBytes);
-      } else {
-        const fallbackMtl = [...byLower.values()].find(e => e.key.toLowerCase().endsWith('.mtl'));
-        if (fallbackMtl) mtlText = decodeText(fallbackMtl.val);
-      }
-      const modelState = parseObj(primaryBuffer, primaryName, mtlText);
-      const previewGlbBytes = buildGlbFromTriangles(modelState.rawPositions, {
-        name: primaryName,
-        unitScale: 0.001,
-        zUpToYUp: false,
-        centerAndGround: true,
-        materialGroups: modelState.materialGroups,
-      });
-      return { modelState, previewGlbBytes, archiveModels, selectedEntry };
+      const mtlMatch = /^[ \t]*mtllib[ \t]+(.+)$/mi.exec(decodeText(new Uint8Array(primaryBuffer), 8192));
+      let mtl = mtlMatch ? await readCompanion(source, primaryName, mtlMatch[1].trim()) : null;
+      const sheets = source.names.filter(n => extOf(n) === 'mtl');
+      if (!mtl && sheets.length === 1) mtl = await source.read(sheets[0]);
+      const modelState = parseObj(primaryBuffer, primaryName, mtl ? decodeText(mtl) : '', h);
+      return done(modelState, preview(modelState));
     }
 
     if (fmt === 'ply') {
-      const modelState = parsePly(primaryBuffer, primaryName);
-      const previewGlbBytes = buildGlbFromTriangles(modelState.rawPositions, {
-        name: primaryName,
-        unitScale: 0.001,
-        zUpToYUp: true,
-        centerAndGround: true,
-        vertexColors: modelState.vertexColors,
-      });
-      return { modelState, previewGlbBytes, archiveModels, selectedEntry };
+      const modelState = parsePly(primaryBuffer, primaryName, h);
+      return done(modelState, preview(modelState));
     }
 
     if (fmt === '3mf') {
-      if (typeof h.threeMfToGlb !== 'function') {
-        throw new Error('3MF converter is not available.');
-      }
-      const unitInfo = await readThreeMfUnit(primaryBuffer, { inflateRaw: h.inflateRaw });
-      const rawGlb = h.threeMfToGlb(primaryBuffer);
-      const glbBuf = toArrayBuffer(rawGlb);
-      const glbBytes = new Uint8Array(glbBuf);
-      // ThreeMfLoader converts authored units -> meters & Z-up -> Y-up
-      const modelState = inspectGlb(glbBuf, primaryName, {
+      const read = await readThreeMf(openZip(primaryBuffer, h), limits);
+      const modelState = meshState({
         format: '3MF',
         formatId: '3mf',
+        name: primaryName,
         bytes: primaryBuffer.byteLength,
-        unitNote: unitInfo
-          ? '3MF declares ' + unitInfo.label + ' units; converted locally to meters and Y-up via SceneView ThreeMfLoader.'
-          : 'Converted locally from 3MF to GLB in your browser via SceneView ThreeMfLoader.',
-      });
-      return { modelState, previewGlbBytes: glbBytes, archiveModels, selectedEntry };
+        defaultUnit: THREEMF_UNITS[read.unit],
+        unitFixed: true,
+        upAxis: 'z',
+        unitNote: 'This 3MF states its own unit: ' + read.unit + '.',
+        rawPositions: read.positions,
+        materialGroups: read.materialGroups,
+        materialsCount: read.materialGroups ? read.materialGroups.length : 0,
+      }, read.unmeasured.length ? unknownAnalysis(read.positions.length / 9) : analyzeTriangleSoup(read.positions), read.unmeasured);
+      return done(modelState, preview(modelState));
     }
 
     if (fmt === 'gltf') {
-      const packedBytes = await packGltfToGlb(primaryBuffer, async (uri) => {
-        const local = lookupCompanion(primaryName, uri, fileMap, byLower);
-        if (local) return local;
-        if (typeof h.fetchCompanion === 'function') return h.fetchCompanion(uri);
-        return null;
-      });
-      const glbBuf = toArrayBuffer(packedBytes);
-      const modelState = inspectGlb(glbBuf, primaryName, {
-        format: 'glTF',
-        formatId: 'gltf',
-        bytes: primaryBuffer.byteLength,
-      });
-      return { modelState, previewGlbBytes: packedBytes, archiveModels, selectedEntry };
+      const packed = await packGltfToGlb(primaryBuffer, companion);
+      const modelState = inspectGlb(packed, primaryName, { format: 'glTF', formatId: 'gltf', bytes: primaryBuffer.byteLength }, h);
+      return done(modelState, packed);
     }
 
     if (fmt === 'glb') {
-      const glbBytes = new Uint8Array(primaryBuffer);
-      const modelState = inspectGlb(primaryBuffer, primaryName);
-      return { modelState, previewGlbBytes: glbBytes, archiveModels, selectedEntry };
+      const glb = await selfContainedGlb(primaryBuffer, companion);
+      return done(inspectGlb(glb, primaryName, { bytes: primaryBuffer.byteLength }, h), glb);
     }
 
-    throw new Error('Format not supported. Choose a .glb, .gltf, .3mf, .stl, .obj, .ply, or .zip file.');
+    throw toolError('Format not supported. Choose a .glb, .gltf, .3mf, .stl, .obj, .ply, or .zip file.');
+  }
+
+  // ─── Opening a file from a page: in a Worker, one at a time ─────────────────
+
+  function deviceLimits() {
+    const nav = typeof navigator !== 'undefined' ? navigator : {};
+    const phone = /Android|iPhone|iPad|iPod|Mobile/i.test(nav.userAgent || '') ||
+      (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1) || (nav.deviceMemory && nav.deviceMemory <= 4);
+    return phone ? COMPACT_LIMITS : LIMITS;
+  }
+
+  /** Files a web model names next to itself, for a model opened from a web address only. */
+  function companionFetcher(baseUrl) {
+    return async (uri) => {
+      let url;
+      try { url = new URL(uri, baseUrl); } catch (_) { return null; }
+      const fileName = url.pathname.slice(url.pathname.lastIndexOf('/') + 1);
+      if (url.protocol !== 'https:' && url.origin !== location.origin) {
+        throw toolError('This model points to a file over plain http, which the browser refuses to load.');
+      }
+      const response = await fetch(url.href, { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' }).catch(() => null);
+      if (!response || !response.ok) {
+        throw toolError('This model refers to “' + fileName.slice(0, 80) + '”, which could not be downloaded next to it. Check that every .bin and texture is online, or share a single .glb instead.');
+      }
+      return new Uint8Array(await response.arrayBuffer());
+    };
+  }
+
+  let activeOpen = null;
+
+  /**
+   * Open `input` (see inspectAndPrepare) off the page's thread. Starting another one stops the one
+   * before it. Returns { promise, cancel }; a stopped promise rejects with `cancelled`.
+   * Options: `baseUrl` for a model opened from a web address. Where the Worker cannot start, the
+   * work happens in the page, with a phone's limits.
+   */
+  function openModel(input, options) {
+    const o = options || {};
+    if (activeOpen) activeOpen.cancel();
+    let worker = null;
+    let timer = null;
+    let stop = null;
+    const opening = {};
+    opening.promise = new Promise((resolve, reject) => {
+      const settle = (how, value) => {
+        clearTimeout(timer);
+        if (worker) worker.terminate();
+        worker = null;
+        if (activeOpen === opening) activeOpen = null;
+        how(value);
+      };
+      stop = () => {
+        const err = new Error('Another file was opened.');
+        err.cancelled = true;
+        settle(reject, err);
+      };
+      const inPage = () => {
+        if (worker) worker.terminate();
+        worker = null;
+        inspectAndPrepare(input, {
+          limits: o.limits || COMPACT_LIMITS,
+          fetchCompanion: o.baseUrl ? companionFetcher(o.baseUrl) : undefined,
+        }).then(value => settle(resolve, value), err => settle(reject, err));
+      };
+      if (typeof Worker !== 'function') { inPage(); return; }
+      try { worker = new Worker(SELF_URL); } catch (_) { inPage(); return; }
+      let ready = false;
+      worker.onmessage = (event) => {
+        const answer = event.data || {};
+        if (answer.ready) ready = true;
+        else if (answer.result) settle(resolve, answer.result);
+        else settle(reject, toolError(answer.message));
+      };
+      worker.onerror = (event) => {
+        if (event && event.preventDefault) event.preventDefault();
+        if (ready) settle(reject, toolError('This file needs more memory than the browser can give it.'));
+        else inPage();
+      };
+      timer = setTimeout(() => settle(reject, toolError('This file took more than two minutes to read, so the page stopped. Simplify the mesh and try again.')), WORKER_TIMEOUT_MS);
+      try {
+        worker.postMessage({ input, limits: o.limits || deviceLimits(), baseUrl: o.baseUrl || null });
+      } catch (_) { inPage(); }
+    });
+    opening.cancel = () => stop();
+    activeOpen = opening;
+    return opening;
+  }
+
+  /** The other end of openModel(): this file, loaded as a Worker. */
+  function serveAsWorker(scope) {
+    scope.onmessage = async (event) => {
+      const { input, limits, baseUrl } = event.data;
+      try {
+        const result = await inspectAndPrepare(input, {
+          limits, fetchCompanion: baseUrl ? companionFetcher(baseUrl) : undefined,
+        });
+        const s = result.modelState;
+        const buffers = [result.previewGlbBytes, s.glbBuffer, s.rawPositions, s.vertexColors]
+          .filter(Boolean).map(item => item.buffer || item);
+        scope.postMessage({ result }, [...new Set(buffers)]);
+      } catch (err) {
+        scope.postMessage({ message: err.message });
+      }
+    };
+    scope.postMessage({ ready: true });
   }
 
   // ─── Built-in Watertight Sample STL (40 x 30 x 20 mm L-Bracket, 14.40 cm³) ───
@@ -1880,12 +2702,19 @@
     inspectGlb,
     extractZipEntries,
     packGltfToGlb,
+    isSelfContainedGlb,
     buildGlbFromTriangles,
     exportGlbBytes,
     exportBinaryStlBytes,
+    isMeasured,
     computeMeasurements,
     evaluatePrintReadiness,
+    formatLength,
+    displayUnitFor,
+    describeModel,
     inspectAndPrepare,
+    openModel,
+    serveAsWorker,
     createSampleBracketStl,
   };
 });

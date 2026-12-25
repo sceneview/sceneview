@@ -8,10 +8,9 @@ const vm = require('node:vm');
 const { test } = require('node:test');
 const { deflateRawSync, inflateRawSync } = require('node:zlib');
 
-const TOOLS = require('../website-static/assets/model-tools.js');
-
 const ROOT = path.resolve(__dirname, '..');
 const SITE = path.resolve(ROOT, process.env.SITE_ROOT || 'website-static');
+const TOOLS = require(path.join(SITE, 'assets/model-tools.js'));
 const readSite = (rel) => fs.readFileSync(path.join(SITE, rel), 'utf8');
 
 function makeZip(entries) {
@@ -247,9 +246,9 @@ test('GLB <-> STL conversion roundtrips preserve exact watertight geometry and s
   assert.ok(Math.abs(mFromGlb.mm.d - 30) < 1e-3);
   assert.ok(Math.abs(mFromGlb.mm.h - 20) < 1e-3);
   assert.ok(Math.abs(mFromGlb.volumeCm3 - 14.4) < 1e-2);
-  // Display-unit switch on a fixed-unit GLB/3MF converts readout cleanly without breaking source m scale
+  // A GLB is in meters whatever unit is asked for: only STL, OBJ and PLY take one
   const mAsMm = TOOLS.computeMeasurements(glbState, 'mm', 100);
-  assert.equal(mAsMm.unit, 'mm');
+  assert.equal(mAsMm.sourceUnit, 'm');
   assert.ok(Math.abs(mAsMm.mm.w - 40) < 1e-3);
   assert.ok(Math.abs(mAsMm.volumeCm3 - 14.4) < 1e-2);
 
@@ -572,4 +571,582 @@ test('view-tools scrolls to top on file open and clears stale metrics after an u
   assert.equal(getEl('vt-stage-tools').hidden, true, 'Stale stage controls must be hidden after error');
   assert.equal(getEl('vt-format-pill').hidden, true, 'Stale format pill must be hidden after error');
   assert.equal(getEl('vt-size-pill').hidden, true, 'Stale size pill must be hidden after error');
+});
+
+// ─── Numbers a print relies on ───────────────────────────────────────────────
+
+const near = (actual, expected, tolerance, message) =>
+  assert.ok(Math.abs(actual - expected) <= tolerance, `${message || 'value'}: expected ${expected}, got ${actual}`);
+const inflateRaw = (bytes) => inflateRawSync(bytes);
+const read = (files, options) => TOOLS.inspectAndPrepare({ files }, { inflateRaw, ...options });
+
+/** Triangles of an axis-aligned box, wound outwards. */
+function box(x0, y0, z0, x1, y1, z1) {
+  const v = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
+  const quads = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [3, 0, 4, 7]];
+  return quads.flatMap(([a, b, c, d]) => [a, b, c, a, c, d]).flatMap(i => v[i]);
+}
+
+/** A glTF whose only mesh is these positions; `patch` edits the document before it is packed. */
+function meshGlb(positions, nodes, patch) {
+  const bin = Buffer.from(new Float32Array(positions).buffer);
+  const axis = k => positions.filter((_, i) => i % 3 === k);
+  const gltf = {
+    asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: nodes.map((_, i) => i) }], nodes,
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: positions.length / 3, type: 'VEC3', min: [0, 1, 2].map(k => Math.min(...axis(k))), max: [0, 1, 2].map(k => Math.max(...axis(k))) }],
+    bufferViews: [{ buffer: 0, byteLength: bin.length }],
+    buffers: [{ byteLength: bin.length }],
+  };
+  if (patch) patch(gltf);
+  return makeGlb(gltf, bin);
+}
+
+const meshXml = (positions) => {
+  const vertices = [], triangles = [];
+  for (let i = 0; i < positions.length; i += 3) vertices.push(`<vertex x="${positions[i]}" y="${positions[i + 1]}" z="${positions[i + 2]}"/>`);
+  for (let i = 0; i < vertices.length; i += 3) triangles.push(`<triangle v1="${i}" v2="${i + 1}" v3="${i + 2}"/>`);
+  return `<mesh><vertices>${vertices.join('')}</vertices><triangles>${triangles.join('')}</triangles></mesh>`;
+};
+const modelXml = (resources, build, unit = 'millimeter') =>
+  `<?xml version="1.0"?><model unit="${unit}" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06"><resources>${resources}</resources><build>${build}</build></model>`;
+const threeMf = (root, extra = []) => makeZip([
+  { name: '[Content_Types].xml', data: '<Types/>' },
+  { name: '3D/3dmodel.model', data: root, compress: true },
+  ...extra,
+]);
+
+test('an STL is measured in the unit of the file, and the unit it is displayed in changes nothing', () => {
+  const part = TOOLS.parseStl(TOOLS.createSampleBracketStl(), 'bracket.stl');
+  const m = TOOLS.computeMeasurements(part, 'mm', 100);
+  near(m.in.w, 40 / 25.4, 1e-6, '40 mm read in inches');
+  near(m.mm.w, 40, 1e-6, 'and still 40 mm');
+  // Saying that the FILE is in inches is another matter.
+  near(TOOLS.computeMeasurements(part, 'in', 100).mm.w, 1016, 1e-3, 'a file drawn in inches');
+  assert.equal(TOOLS.formatLength(0.4, 'mm'), '0.40');
+  assert.equal(TOOLS.formatLength(0.04, 'mm'), '0.04', 'a thin wall is never shown as zero');
+});
+
+test('scale to fit is a percentage of the original part, whatever scale is already set', () => {
+  const part = TOOLS.parseStl(TOOLS.createSampleBracketStl(), 'bracket.stl');
+  const at500 = TOOLS.evaluatePrintReadiness(TOOLS.computeMeasurements(part, 'mm', 500).mm, 'bambu-a1-mini', 500);
+  assert.equal(at500.fits, false);
+  assert.equal(at500.maxScalePctToFit, 450, '40 mm at 450 % fills the 180 mm bed');
+  assert.equal(TOOLS.evaluatePrintReadiness(TOOLS.computeMeasurements(part, 'mm', 450).mm, 'bambu-a1-mini', 450).fits, true);
+  // A 400 mm part already at 50 % still has to go down to 45 % of the original.
+  assert.equal(TOOLS.evaluatePrintReadiness({ w: 200, d: 20, h: 20 }, 'bambu-a1-mini', 50).maxScalePctToFit, 45);
+});
+
+test('printer volumes are those of the makers, and a rounding error is not a verdict', () => {
+  const fits = (w, d, h, id) => TOOLS.evaluatePrintReadiness({ w, d, h }, id, 100);
+  assert.equal(fits(100, 100, 240, 'prusa-core-one').fits, true, 'the CORE One prints 270 mm high');
+  assert.equal(fits(100, 100, 240, 'prusa-mk4').fits, false, 'the MK4 stops at 220 mm');
+  assert.equal(fits(100, 100, 255, 'bambu-p1s').fits, false, 'the P1S profile stops at 250 mm');
+  assert.equal(fits(100, 100, 255, 'bambu-a1').fits, true, 'the A1 prints 256 mm high');
+  assert.equal(fits(180.00000715, 180, 180, 'bambu-a1-mini').fits, true, 'float noise on a 180 mm part');
+  assert.equal(fits(180.1, 180, 180, 'bambu-a1-mini').fits, false);
+  // Bambu Studio keeps the front-left corner of the P1S and X1C beds free: a full-bed part collides.
+  const corner = fits(256, 256, 20, 'bambu-p1s');
+  assert.equal(corner.fits, false);
+  assert.equal(corner.cornerConflict, true);
+  assert.equal(fits(250, 220, 20, 'bambu-p1s').fits, true);
+  // The suggested scale fits once applied, on every bed.
+  for (const plate of TOOLS.PRINTER_PRESETS) {
+    const big = { w: 733, d: 411, h: 512 };
+    const pct = TOOLS.evaluatePrintReadiness(big, plate.id, 100).maxScalePctToFit;
+    const at = p => TOOLS.evaluatePrintReadiness({ w: big.w * p / 100, d: big.d * p / 100, h: big.h * p / 100 }, plate.id, p).fits;
+    assert.equal(at(pct), true, `${plate.name} at ${pct} %`);
+    assert.equal(at(pct + 0.2), false, `${plate.name} at ${pct + 0.2} %`);
+  }
+});
+
+test('the printer lists in the pages are the volumes the check uses', () => {
+  const expected = TOOLS.PRINTER_PRESETS.map(p => `${p.id}|${p.name} (${p.x} × ${p.y} × ${p.z} mm)`);
+  for (const rel of ['view.html', 'stl-viewer/index.html', 'convert/index.html']) {
+    const select = /<select id="vt-plate"[^>]*>([\s\S]*?)<\/select>/.exec(readSite(rel))[1];
+    assert.deepEqual([...select.matchAll(/<option value="([^"]+)"[^>]*>([^<]+)</g)].map(m => `${m[1]}|${m[2]}`), expected, rel);
+  }
+});
+
+test('a GLB is measured with its mirrors and quantized positions, compressed or not', () => {
+  const cube = box(0, 0, 0, 0.04, 0.02, 0.03); // 24 cm3
+  // A second copy mirrored in X at half width: volumes add up, they do not cancel out.
+  const mirrored = TOOLS.inspectGlb(meshGlb(cube, [{ mesh: 0 }, { mesh: 0, translation: [-1, 0, 0], scale: [-0.5, 1, 1] }]), 'mirror.glb');
+  assert.equal(mirrored.analysis.watertight, true);
+  near(TOOLS.computeMeasurements(mirrored, null, 100).volumeCm3, 36, 1e-3, 'volume of a part and its mirrored half');
+  const back = TOOLS.parseStl(TOOLS.exportBinaryStlBytes(mirrored, { scaleFactor: 1 }), 'mirror.stl');
+  near(back.analysis.rawVolume, 36000, 1, 'volume of the STL written from it');
+
+  // KHR_mesh_quantization: normalized shorts, scaled back by the node. Bounds are in file units.
+  const quantized = compressed => makeGlb({
+    asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }],
+    extensionsUsed: ['KHR_mesh_quantization'], extensionsRequired: ['KHR_mesh_quantization'],
+    nodes: [{ mesh: 0, scale: [2, 2, 2] }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    accessors: [{ bufferView: 0, componentType: 5122, normalized: true, count: 3, type: 'VEC3', min: [-32767, 0, 0], max: [32767, 16384, 0] }],
+    bufferViews: [compressed
+      ? { buffer: 0, byteLength: 24, byteStride: 8, extensions: { EXT_meshopt_compression: { buffer: 0, byteLength: 24, byteStride: 8, count: 3, mode: 'ATTRIBUTES' } } }
+      : { buffer: 0, byteLength: 24, byteStride: 8 }],
+    buffers: [{ byteLength: 24 }],
+  }, Buffer.from(new Int16Array([-32767, 0, 0, 0, 32767, 0, 0, 0, 0, 16384, 0, 0]).buffer));
+  for (const compressed of [false, true]) {
+    const m = TOOLS.computeMeasurements(TOOLS.inspectGlb(quantized(compressed), 'q.glb'), null, 100);
+    near(m.m.w, 4, 1e-3, `width, compressed: ${compressed}`);
+    near(m.m.h, 1, 1e-3, `height, compressed: ${compressed}`);
+  }
+});
+
+test('a GLB this page cannot rebuild gets no measure, no verdict and no download', async () => {
+  const cube = box(0, 0, 0, 0.04, 0.02, 0.03);
+  const cases = {
+    'morph target': g => { g.meshes[0].weights = [1]; g.meshes[0].primitives[0].targets = [{ POSITION: 0 }]; },
+    'GPU instances': g => { g.nodes.push({ mesh: 0, extensions: { EXT_mesh_gpu_instancing: { attributes: { TRANSLATION: 0 } } } }); g.scenes[0].nodes.push(1); },
+    'skin': g => { g.skins = [{ joints: [0] }]; g.nodes[0].skin = 0; },
+  };
+  for (const [name, patch] of Object.entries(cases)) {
+    const { modelState, previewGlbBytes } = await read([{ name: 'part.glb', buffer: meshGlb(cube, [{ mesh: 0 }], patch) }]);
+    assert.equal(TOOLS.isMeasured(modelState), false, name);
+    assert.ok(modelState.unmeasured[0].length > 20, `${name}: says why`);
+    const m = TOOLS.computeMeasurements(modelState, null, 100);
+    assert.equal(m.measured, false, name);
+    assert.ok(Number.isNaN(m.mm.w), name);
+    assert.equal(m.volumeCm3, null, name);
+    assert.throws(() => TOOLS.exportGlbBytes(modelState, {}), undefined, name);
+    assert.throws(() => TOOLS.exportBinaryStlBytes(modelState, {}), undefined, name);
+    assert.ok(previewGlbBytes.length > 0, `${name}: still shown`);
+  }
+});
+
+test('a closed mesh needs a volume, and concave faces are cut as drawn', () => {
+  const sheet = TOOLS.analyzeTriangleSoup(new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0, 0, 0, 10, 0, 10, 0, 0]));
+  assert.equal(sheet.watertight, false, 'two triangles back to back hold nothing');
+  assert.equal(sheet.rawVolume, null);
+  const u = 'v 0 0 0\nv 40 0 0\nv 40 30 0\nv 30 30 0\nv 30 10 0\nv 10 10 0\nv 10 30 0\nv 0 30 0\nf 1 2 3 4 5 6 7 8\n';
+  near(TOOLS.parseObj(Buffer.from(u), 'u.obj').analysis.surfaceArea, 800, 1e-3, 'area of a U-shaped face in mm2');
+  const ply = ['ply', 'format ascii 1.0', 'element vertex 8', 'property float x', 'property float y', 'property float z', 'element face 1', 'property list uchar int vertex_indices', 'end_header',
+    '0 0 0', '40 0 0', '40 30 0', '30 30 0', '30 10 0', '10 10 0', '10 30 0', '0 30 0', '8 0 1 2 3 4 5 6 7'].join('\n');
+  near(TOOLS.parsePly(Buffer.from(ply), 'u.ply').analysis.surfaceArea, 800, 1e-3, 'the same face in a PLY');
+});
+
+test('a 3MF in one file is measured, colored and exported whole', async () => {
+  const half = box(0, 0, 0, 10, 10, 10);
+  // Two instances of one object, the second one mirrored and moved: 300 mm apart.
+  const xml = modelXml(`<object id="1" type="model">${meshXml(half)}</object><object id="2" type="model"><components><component objectid="1"/><component objectid="1" transform="-1 0 0 0 1 0 0 0 1 310 0 0"/></components></object>`, '<item objectid="2"/>');
+  const { modelState } = await read([{ name: 'pair.3mf', buffer: threeMf(xml) }]);
+  assert.equal(TOOLS.isMeasured(modelState), true);
+  const m = TOOLS.computeMeasurements(modelState, 'in', 100); // the 3MF states millimeters: "in" is ignored
+  near(m.mm.w, 310, 1e-3);
+  near(m.volumeCm3, 2, 1e-6);
+  assert.equal(modelState.analysis.shells, 2);
+  assert.equal(TOOLS.parseStl(TOOLS.exportBinaryStlBytes(modelState, { sourceUnit: 'mm', scaleFactor: 1 }), 'p.stl').analysis.triangles, 24);
+  const inches = await read([{ name: 'inch.3mf', buffer: threeMf(modelXml(`<object id="1">${meshXml(half)}</object>`, '<item objectid="1"/>', 'inch')) }]);
+  near(TOOLS.computeMeasurements(inches.modelState, null, 100).mm.w, 254, 1e-3);
+
+  // The sample the site ships: same triangles as the SDK's own converter, and centered on the floor.
+  const sample = await read([{ name: 'printed-icosahedron.3mf', buffer: fs.readFileSync(path.join(SITE, 'models/printed-icosahedron.3mf')) }]);
+  const kotlin = { Filament: {}, TextEncoder, TextDecoder, Uint8Array, ArrayBuffer, console: { log() {}, warn() {}, error() {} } };
+  kotlin.window = kotlin;
+  vm.runInNewContext(readSite('js/sceneview-web.js'), kotlin);
+  const bytes = fs.readFileSync(path.join(SITE, 'models/printed-icosahedron.3mf'));
+  const glb = kotlin.sceneview.threeMfToGlb(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+  const reference = TOOLS.inspectGlb(Buffer.from(glb.buffer || glb, glb.byteOffset || 0, glb.byteLength), 'reference.glb');
+  const ours = TOOLS.computeMeasurements(sample.modelState, null, 100), theirs = TOOLS.computeMeasurements(reference, null, 100);
+  assert.equal(sample.modelState.analysis.triangles, reference.analysis.triangles);
+  assert.equal(sample.modelState.materialsCount, reference.materialsCount);
+  for (const k of ['w', 'd', 'h']) near(ours.mm[k], theirs.mm[k], 1e-2, k);
+  near(ours.volumeCm3, theirs.volumeCm3, 1e-2);
+  const exported = TOOLS.inspectGlb(TOOLS.exportGlbBytes(sample.modelState, { centerAndGround: true }), 'out.glb');
+  near(exported.analysis.rawMin[1], 0, 1e-6, 'the exported part stands on the floor');
+  near(exported.analysis.rawMin[0] + exported.analysis.rawMax[0], 0, 1e-6, 'and is centered');
+});
+
+test('a 3MF this page cannot vouch for is shown without numbers', async () => {
+  const cube = box(0, 0, 0, 10, 10, 10);
+  const single = `<object id="1">${meshXml(cube)}</object>`;
+  const other = modelXml(`<object id="1">${meshXml(cube)}</object>`, '');
+  const cases = {
+    'parts in several files': [threeMf(modelXml(`${single}<object id="2"><components><component p:path="/3D/Objects/arm.model" objectid="1" transform="1 0 0 0 1 0 0 0 1 300 0 0"/></components></object>`, '<item objectid="1"/><item objectid="2"/>'), [{ name: '3D/Objects/arm.model', data: other, compress: true }]), 24, /several files/],
+    'a part that is missing': [threeMf(modelXml(`${single}<object id="2"><components><component objectid="7"/></components></object>`, '<item objectid="1"/><item objectid="2"/>')), 12, /not in the file/],
+    'several plates': [threeMf(modelXml(single, '<item objectid="1"/>'), [{ name: 'Metadata/model_settings.config', data: '<config><plate></plate><plate></plate></config>' }]), 12, /2 build plates/],
+    'a modifier': [threeMf(modelXml(single, '<item objectid="1"/>'), [{ name: 'Metadata/model_settings.config', data: '<config><part id="1" subtype="negative_part"></part></config>' }]), 12, /cut-outs/],
+  };
+  for (const [name, [buffer, triangles, reason]] of Object.entries(cases)) {
+    const { modelState, previewGlbBytes } = await read([{ name: 'project.3mf', buffer }]);
+    assert.equal(TOOLS.isMeasured(modelState), false, name);
+    assert.match(modelState.unmeasured.join(' '), reason, name);
+    assert.equal(modelState.analysis.watertight, false, name);
+    assert.throws(() => TOOLS.exportBinaryStlBytes(modelState, {}), undefined, name);
+    assert.equal(TOOLS.inspectGlb(previewGlbBytes, 'p.glb').analysis.triangles, triangles, `${name}: every part that could be read is shown`);
+    assert.match(TOOLS.describeModel(modelState), /not measured/, name);
+  }
+  await assert.rejects(read([{ name: 'sliced.gcode.3mf', buffer: threeMf(modelXml('', ''), [{ name: 'Metadata/plate_1.gcode', data: 'G1' }]) }]), /sliced print/);
+  await assert.rejects(read([{ name: 'loop.3mf', buffer: threeMf(modelXml('<object id="1"><components><component objectid="1"/></components></object>', '<item objectid="1"/>')) }]), /contains itself/);
+});
+
+// ─── Files that lie, swell or call home ──────────────────────────────────────
+
+test('counts are checked before memory is spent on them', async () => {
+  const before = process.memoryUsage().arrayBuffers;
+  const ply = Buffer.from('ply\nformat binary_little_endian 1.0\nelement vertex 300000000\nproperty float x\nproperty float y\nproperty float z\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n');
+  assert.throws(() => TOOLS.parsePly(ply, 'liar.ply'));
+  // One small mesh placed a million times over: refused from the count, never expanded.
+  const cube = box(0, 0, 0, 0.01, 0.01, 0.01);
+  const nodes = Array.from({ length: 60000 }, () => ({ mesh: 0 }));
+  const crowd = TOOLS.inspectGlb(meshGlb(cube, nodes), 'crowd.glb', null, { limits: { maxFileBytes: 1e9, maxTriangles: 100000 } });
+  assert.equal(crowd.rawPositions, null);
+  // 3MF: 12 levels of components, each holding the one below ten times.
+  let resources = `<object id="1">${meshXml(box(0, 0, 0, 1, 1, 1))}</object>`;
+  for (let id = 2; id <= 13; id++) resources += `<object id="${id}"><components>${`<component objectid="${id - 1}"/>`.repeat(10)}</components></object>`;
+  await assert.rejects(read([{ name: 'bomb.3mf', buffer: threeMf(modelXml(resources, '<item objectid="13"/>')) }]), /too many times|triangles/);
+  assert.ok(process.memoryUsage().arrayBuffers - before < 200e6, 'none of these files gets the memory it asks for');
+});
+
+test('an archive is judged on the bytes it really holds', async () => {
+  const many = makeZip(Array.from({ length: 2001 }, (_, i) => ({ name: `n${i}.txt`, data: '' })).concat([{ name: '3D/3dmodel.model', data: modelXml(`<object id="1">${meshXml(box(0, 0, 0, 1, 1, 1))}</object>`, '<item objectid="1"/>') }]));
+  await assert.rejects(read([{ name: 'many.3mf', buffer: many }]), /too many entries/, 'a refused archive is not converted all the same');
+  // 40 MB of zeros announced as 100 bytes.
+  const bomb = makeZip([{ name: 'part.stl', data: Buffer.alloc(40e6), compress: true }]);
+  bomb.writeUInt32LE(100, 22);
+  bomb.writeUInt32LE(100, bomb.lastIndexOf(Buffer.from([0x50, 0x4b, 1, 2])) + 24);
+  await assert.rejects(TOOLS.inspectAndPrepare({ files: [{ name: 'bomb.zip', buffer: bomb }] }), (err) => err.forVisitor && err.message.length > 20);
+});
+
+test('a dropped file never asks the network for anything', async () => {
+  const before = globalThis.fetch;
+  const asked = [];
+  globalThis.fetch = async (url) => { asked.push(String(url)); throw new Error('no network'); };
+  try {
+    const cube = box(0, 0, 0, 0.01, 0.01, 0.01);
+    const calling = meshGlb(cube, [{ mesh: 0 }], g => { g.images = [{ uri: 'https://tracker.example/pixel.png' }]; });
+    await assert.rejects(read([{ name: 'part.glb', buffer: calling }]), /pixel\.png/);
+    await assert.rejects(read([{ name: 'pack.zip', buffer: makeZip([{ name: 'part.glb', data: Buffer.from(calling) }]) }]), /pixel\.png/);
+    // With the texture dropped next to it, it opens, and what reaches the engine names no file.
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0]);
+    const whole = meshGlb(cube, [{ mesh: 0 }], g => { g.images = [{ uri: 'textures/pixel.png' }]; });
+    const { previewGlbBytes } = await read([{ name: 'part.glb', buffer: whole }, { name: 'pixel.png', buffer: png }]);
+    assert.equal(TOOLS.isSelfContainedGlb(previewGlbBytes), true);
+    assert.equal(TOOLS.isSelfContainedGlb(whole), false);
+  } finally { globalThis.fetch = before; }
+  assert.deepEqual(asked, []);
+});
+
+test('a ZIP holding a GLB or a 3MF opens as what is inside', async () => {
+  const glb = Buffer.from(TOOLS.exportGlbBytes(TOOLS.parseStl(TOOLS.createSampleBracketStl(), 'b.stl'), { sourceUnit: 'mm', centerAndGround: true }));
+  const zipped = await read([{ name: 'pack.zip', buffer: makeZip([{ name: 'a/bracket.glb', data: glb, compress: true }]) }]);
+  assert.equal(zipped.modelState.format, 'GLB');
+  assert.equal(TOOLS.describeModel(zipped.modelState), 'GLB · 40.0 × 30.0 × 20.0 mm · 20 triangles');
+  const inside = threeMf(modelXml(`<object id="1">${meshXml(box(0, 0, 0, 10, 20, 30))}</object>`, '<item objectid="1"/>'));
+  const nested = await read([{ name: 'pack.zip', buffer: makeZip([{ name: 'print.3mf', data: inside }]) }]);
+  assert.equal(TOOLS.describeModel(nested.modelState), '3MF · 10.0 × 20.0 × 30.0 mm · 12 triangles');
+  // Named .zip by its host, a 3MF is still a 3MF.
+  const renamed = await read([{ name: 'download.zip', buffer: inside }]);
+  assert.equal(renamed.modelState.formatId, '3mf');
+});
+
+// ─── The pages themselves ────────────────────────────────────────────────────
+
+/**
+ * Run a page's own scripts against a stub DOM built from its ids and data attributes:
+ * view-tools.js, preceded on /view.html by the inline link viewer.
+ */
+function openToolPage(rel, options = {}) {
+  const html = readSite(rel).replace(/<!--[\s\S]*?-->/g, '');
+  const listeners = {}, blobs = new Map(), log = { events: [], fetches: [], downloads: [], loaded: [], links: [] };
+  const on = target => (type, fn) => { (target[type] ||= []).push(fn); };
+  const element = (attributes = '') => {
+    const attrs = Object.fromEntries([...attributes.matchAll(/([\w-]+)(?:="([^"]*)")?/g)].map(m => [m[1], m[2] ?? '']));
+    const handlers = {}, classes = new Set();
+    const el = {
+      hidden: 'hidden' in attrs, disabled: false, checked: 'checked' in attrs, value: attrs.value || '', textContent: '', href: '', className: attrs.class || '', innerHTML: '', dataset: {}, children: [],
+      classList: { add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c) },
+      setAttribute(k, v) { attrs[k] = String(v); }, getAttribute: k => attrs[k] ?? null, removeAttribute(k) { delete attrs[k]; },
+      addEventListener: on(handlers), querySelectorAll: () => [], contains: () => false, remove() {},
+      appendChild(child) { el.children.push(child); }, append(...c) { el.children.push(...c); }, replaceChildren(...c) { el.children = c; },
+      fire(type, extra) { for (const fn of handlers[type] || []) fn.call(el, { preventDefault() {}, target: el, ...extra }); },
+      click() { if (el.download !== undefined) log.downloads.push({ name: el.download, blob: blobs.get(el.href) }); el.fire('click'); },
+    };
+    return el;
+  };
+  const ids = new Map([...html.matchAll(/<\w+\s([^>]*\bid="([^"]+)"[^>]*)>/g)].map(m => [m[2], element(m[1])]));
+  const byData = new Map();
+  for (const m of html.matchAll(/<\w+\s([^>]*\b(data-vt-[\w-]+)="([^"]*)"[^>]*)>/g)) {
+    if (!byData.has(m[2])) byData.set(m[2], []);
+    byData.get(m[2]).push(element(m[1]));
+  }
+  let title = 'The page title';
+  const titles = [];
+  const viewer = {
+    async loadModel(url) { if (options.engine === 'refuses') throw new Error('unreadable'); log.loaded.push(blobs.get(url) || url); },
+    whenReady: async () => {}, onFrame(cb) { cb(); cb(); return () => {}; }, requestRender() {}, setBackgroundColor() {}, setStudio() {},
+  };
+  const engine = { create: async () => { if (options.engine === 'missing') throw new Error('no WebGL 2'); return viewer; } };
+  const search = options.search || '';
+  const scope = {
+    URLSearchParams, Promise, Error, Uint8Array, Float32Array, DataView, TextDecoder, TextEncoder, setTimeout, clearTimeout,
+    URL: Object.assign(function (u, b) { return new URL(u, b); }, { createObjectURL(blob) { const key = `blob:${blobs.size}`; blobs.set(key, blob); return key; }, revokeObjectURL() {} }),
+    Blob: class { constructor(parts) { this.bytes = new Uint8Array(parts[0]); } },
+    console: { warn() {}, error() {}, log() {} },
+    navigator: { userAgent: options.userAgent || 'Desktop', platform: '', maxTouchPoints: 0 },
+    location: { origin: 'https://sceneview.dev', hostname: 'sceneview.dev', pathname: '/' + rel, search, href: 'https://sceneview.dev/' + rel + search },
+    matchMedia: () => ({ matches: false }), getComputedStyle: () => ({ getPropertyValue: () => '#0b0f1a' }),
+    MutationObserver: class { observe() {} },
+    SVModelTools: TOOLS, SVSceneGate: { wait: async () => {} }, SceneView: engine,
+    gtag: (...call) => log.events.push(call),
+    fetch: async (url) => { log.fetches.push(url); return options.fetch(url); },
+    scrollTo() {}, addEventListener: on(listeners),
+    document: {
+      readyState: 'loading', activeElement: null, head: element(), body: Object.assign(element(), { getAttribute: () => 'view' }), documentElement: { getAttribute: () => 'dark' },
+      getElementById: id => ids.get(id) || null, querySelector: () => null,
+      querySelectorAll: selector => byData.get((/^\[(data-vt-[\w-]+)\]$/.exec(selector) || [])[1]) || [],
+      createElement: () => { const el = element(); queueMicrotask(() => el.onload?.()); return el; }, createTextNode: text => ({ textContent: text }),
+      get title() { return title; }, set title(value) { title = value; titles.push(value); },
+    },
+  };
+  scope.window = scope.globalThis = scope;
+  vm.createContext(scope);
+  if (rel === 'view.html') vm.runInContext(readSite(rel).match(/<!-- 3D viewer by link[\s\S]*?<script>([\s\S]*?)<\/script>/)[1], scope);
+  vm.runInContext(readSite('assets/view-tools.js'), scope);
+  for (const fn of listeners.DOMContentLoaded || []) fn();
+  const el = id => ids.get(id);
+  return {
+    log, el, scope, titles, tools: scope.SVViewTools,
+    press: (name, value) => byData.get(name).find(b => b.getAttribute(name) === value).click(),
+    type: (id, value) => { el(id).value = value; el(id).fire('input'); },
+    choose: (id, value) => { el(id).value = value; el(id).fire('change'); },
+    async settle(until = () => false) { for (let i = 0; i < 200 && !until(); i++) await new Promise(r => setTimeout(r, 2)); },
+  };
+}
+
+const bracket = () => TOOLS.createSampleBracketStl();
+const file = (name, buffer) => ({ name, arrayBuffer: async () => buffer });
+const answer = buffer => ({ ok: true, status: 200, headers: { get: () => null }, arrayBuffer: async () => buffer });
+
+test('the name of a file, dropped or linked, reaches neither the page title nor analytics', async () => {
+  const secret = 'confidential-part';
+  for (const rel of ['view.html', 'stl-viewer/index.html', 'convert/index.html']) {
+    const page = openToolPage(rel);
+    await page.tools.openLocalFiles([file(`${secret}.stl`, bracket())]);
+    assert.equal(page.el('vp-name').textContent, `${secret}.stl`, `${rel}: the name is on the page`);
+    page.el('vt-export-glb').click();
+    await page.tools.openLocalFiles([file(`${secret}.zip`, makeZip([{ name: `${secret}/arm.stl`, data: Buffer.from(bracket()) }]))]);
+    await page.tools.openLocalFiles([file(`${secret}.stl`, bracket().slice(0, 500))]);
+    assert.equal(page.el('vp-error').hidden, false);
+    assert.deepEqual(page.titles, [], `${rel}: GA4 sends document.title with every event`);
+    assert.ok(page.log.events.length >= 3);
+    assert.doesNotMatch(JSON.stringify(page.log.events), new RegExp(`${secret}|arm|\\d{2}`), rel);
+    assert.deepEqual(page.log.fetches, [], `${rel}: nothing is requested because of a dropped file`);
+  }
+  const linked = openToolPage('view.html', { search: `?url=https%3A%2F%2Fexample.com%2F${secret}.stl`, fetch: () => answer(bracket()) });
+  await linked.settle(() => !linked.el('vp-actions').hidden);
+  assert.equal(linked.el('vp-name').textContent, 'Confidential Part');
+  assert.deepEqual(linked.titles, []);
+  assert.doesNotMatch(JSON.stringify(linked.log.events), /confidential|example\.com/i);
+});
+
+test('the unit buttons change how lengths are written, the unit of the file changes the part', async () => {
+  const page = openToolPage('stl-viewer/index.html');
+  await page.tools.openSample('bracket-stl');
+  const width = () => page.el('vt-dim-w').textContent;
+  const exported = () => { page.el('vt-export-stl').click(); return TOOLS.computeMeasurements(TOOLS.parseStl(page.log.downloads.at(-1).blob.bytes, 'x.stl'), 'mm', 100).mm.w; };
+  page.press('data-vt-unit', 'in');
+  assert.equal(width(), '1.57 in');
+  near(exported(), 40, 1e-3, 'STL exported while reading in inches');
+  assert.match(page.el('vt-plate-verdict').textContent, /Size fits/);
+  page.press('data-vt-source-unit', 'cm');
+  assert.equal(width(), '15.7 in'.replace('15.7', TOOLS.formatLength(400 / 25.4, 'in')));
+  near(exported(), 400, 1e-2, 'STL exported from a file drawn in centimeters');
+  assert.equal(page.el('vt-plate-verdict').textContent, 'Too big');
+  assert.equal(page.el('vt-source-row').hidden, false);
+  // A 3MF says its unit: there is nothing to choose.
+  await page.tools.openLocalFiles([file('box.3mf', threeMf(modelXml(`<object id="1">${meshXml(box(0, 0, 0, 10, 20, 30))}</object>`, '<item objectid="1"/>')))]);
+  assert.equal(page.el('vt-source-row').hidden, true);
+  assert.equal(width(), '10.0 mm');
+});
+
+test('the fit button and an impossible scale', async () => {
+  const page = openToolPage('stl-viewer/index.html');
+  await page.tools.openSample('bracket-stl');
+  page.choose('vt-plate', 'bambu-a1-mini');
+  page.type('vt-scale-pct', '500');
+  assert.equal(page.el('vt-plate-verdict').textContent, 'Too big');
+  assert.equal(page.el('vt-apply-fit').textContent, 'Scale export to 450%');
+  page.el('vt-apply-fit').click();
+  assert.equal(page.el('vt-dim-w').textContent, '180.0 mm');
+  assert.equal(page.el('vt-plate-verdict').textContent, 'Size fits');
+  for (const impossible of ['100000', '-5', '0', '']) {
+    page.type('vt-scale-pct', impossible);
+    assert.equal(page.el('vt-scale-error').hidden, false, `"${impossible}" is refused`);
+    assert.equal(page.el('vt-export-stl').disabled, true);
+    assert.equal(page.el('vt-plate-verdict').textContent, 'Not checked', 'no verdict for a scale that was refused');
+    page.el('vt-export-stl').click();
+    assert.equal(page.log.downloads.length, 0, 'nothing is exported at a scale the field does not show');
+  }
+  page.type('vt-scale-pct', '200');
+  assert.equal(page.el('vt-scale-error').hidden, true);
+  assert.equal(page.el('vt-export-stl').disabled, false);
+});
+
+test('a model this page cannot vouch for shows no number, no verdict and no download', async () => {
+  const page = openToolPage('convert/index.html');
+  await page.tools.openSample('bracket-stl');
+  const cube = meshXml(box(0, 0, 0, 10, 10, 10));
+  const project = threeMf(modelXml('<object id="1"><components><component p:path="/3D/Objects/a.model" objectid="1"/></components></object>', '<item objectid="1"/>'),
+    [{ name: '3D/Objects/a.model', data: modelXml(`<object id="1">${cube}</object>`, '') }]);
+  await page.tools.openLocalFiles([file('project.3mf', project)]);
+  assert.equal(page.log.loaded.length, 2, 'the preview is there');
+  for (const id of ['vt-dim-w', 'vt-dim-d', 'vt-dim-h', 'vt-volume', 'vt-area']) assert.equal(page.el(id).textContent, '—', id);
+  assert.equal(page.el('vt-plate-verdict').textContent, 'Not checked');
+  assert.equal(page.el('vt-export-glb').disabled, true);
+  assert.equal(page.el('vt-export-stl').disabled, true);
+  assert.match(page.el('vt-topo-note').textContent, /several files.*export the part as STL/);
+});
+
+test('the file opened last is the one shown, whatever finishes late', async () => {
+  const later = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
+  const slow = later();
+  const page = openToolPage('stl-viewer/index.html');
+  const first = page.tools.openLocalFiles([{ name: 'A.stl', arrayBuffer: () => slow.promise }]);
+  await page.tools.openLocalFiles([file('B.stl', bracket())]);
+  slow.resolve(TOOLS.exportBinaryStlBytes(TOOLS.parseStl(bracket(), 'a.stl'), { scaleFactor: 3 }));
+  await first;
+  assert.equal(page.el('vp-name').textContent, 'B.stl');
+  assert.equal(page.el('vt-dim-w').textContent, '40.0 mm');
+  assert.equal(page.log.loaded.length, 1);
+
+  // A link still downloading when a file is dropped: it succeeds, or fails, for nobody.
+  for (const outcome of [answer(Buffer.from('v 0 0 0\nv 900 0 0\nv 0 900 0\nf 1 2 3\n')), { ok: false, status: 404 }]) {
+    const download = later();
+    const view = openToolPage('view.html', { search: '?url=https%3A%2F%2Fexample.com%2Fslow.obj', fetch: () => download.promise });
+    await view.settle(() => view.log.fetches.length > 0);
+    await view.tools.openLocalFiles([file('B.stl', bracket())]);
+    download.resolve(outcome);
+    await view.settle();
+    assert.equal(view.el('vp-name').textContent, 'B.stl');
+    assert.equal(view.el('vt-dim-w').textContent, '40.0 mm');
+    assert.equal(view.el('vt-armv-open-url').hidden, true, 'the app is not handed the link of another model');
+    assert.equal(view.el('vp-actions').hidden, true);
+    assert.equal(view.el('vp-error').hidden, true);
+  }
+});
+
+test('a linked glTF or ZIP gets the inspector and the downloads too', async () => {
+  const bin = Buffer.from(new Float32Array(box(0, 0, 0, 0.04, 0.02, 0.03)).buffer);
+  const gltf = Buffer.from(JSON.stringify({
+    asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }], meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 36, type: 'VEC3', min: [0, 0, 0], max: [0.04, 0.02, 0.03] }],
+    bufferViews: [{ buffer: 0, byteLength: bin.length }], buffers: [{ byteLength: bin.length, uri: 'part.bin' }],
+  }));
+  const before = globalThis.fetch, companions = [];
+  globalThis.fetch = async (url, init) => { companions.push([url, init.credentials]); return answer(bin); };
+  try {
+    const page = openToolPage('view.html', { search: '?url=https%3A%2F%2Fexample.com%2Fa%2Fpart.gltf', fetch: () => answer(gltf) });
+    await page.settle(() => !page.el('vp-actions').hidden);
+    assert.equal(page.el('vt-dim-w').textContent, '40.0 mm');
+    assert.equal(page.el('vt-export-stl').disabled, false);
+    assert.deepEqual(companions, [['https://example.com/a/part.bin', 'omit']], 'resolved next to the .gltf, without cookies');
+  } finally { globalThis.fetch = before; }
+  const zip = makeZip([{ name: 'a.stl', data: Buffer.from(bracket()) }, { name: 'b.stl', data: Buffer.from(TOOLS.exportBinaryStlBytes(TOOLS.parseStl(bracket(), 'b.stl'), { scaleFactor: 2 })) }]);
+  const page = openToolPage('view.html', { search: '?url=https%3A%2F%2Fexample.com%2Fpack.zip', fetch: () => answer(zip) });
+  await page.settle(() => !page.el('vp-actions').hidden);
+  assert.equal(page.el('vt-archive-bar').hidden, false);
+  assert.equal(page.el('vt-dim-w').textContent, '40.0 mm');
+  page.choose('vt-archive-select', 'b.stl');
+  await page.settle(() => page.el('vt-dim-w').textContent === '80.0 mm');
+  assert.equal(page.el('vt-dim-w').textContent, '80.0 mm');
+  assert.equal(page.log.fetches.length, 1, 'the archive is not downloaded again');
+});
+
+test('only a GLB or STL link is handed to the app', async () => {
+  const obj = Buffer.from('v 0 0 0\nv 10 0 0\nv 0 10 0\nf 1 2 3\n');
+  const glb = Buffer.from(TOOLS.exportGlbBytes(TOOLS.parseStl(bracket(), 'b.stl'), { sourceUnit: 'mm' }));
+  for (const [name, buffer, direct] of [['part.stl', bracket(), true], ['part.glb', glb, true], ['part.obj', obj, false]]) {
+    const page = openToolPage('view.html', { search: `?url=https%3A%2F%2Fexample.com%2F${name}`, userAgent: 'Mozilla/5.0 (Linux; Android 16)', fetch: () => answer(buffer) });
+    await page.settle(() => !page.el('vp-actions').hidden);
+    await page.settle(() => page.el('vt-workbench').hidden === false);
+    assert.equal(page.el('vt-armv-open-url').hidden, !direct, name);
+    assert.equal(page.el('vp-armv').hidden, !direct, name);
+    if (!direct) assert.match(page.el('vt-armv-lead').textContent, /Download this model as \.glb above/);
+    if (name === 'part.stl') {
+      assert.match(page.el('vt-armv-open-url').href, /&unit=mm#/);
+      page.press('data-vt-unit', 'in');
+      assert.match(page.el('vt-armv-open-url').href, /&unit=mm#/, 'reading in inches does not resize the part in the app');
+      page.press('data-vt-source-unit', 'in');
+      assert.match(page.el('vt-armv-open-url').href, /&unit=in#/);
+    }
+  }
+});
+
+test('without a 3D engine the numbers and the downloads still work, and the next file tries again', async () => {
+  const options = { engine: 'missing' };
+  const page = openToolPage('stl-viewer/index.html', options);
+  await page.tools.openSample('bracket-stl');
+  assert.equal(page.el('vp-error').hidden, false);
+  assert.match(page.el('vp-error-title').textContent, /preview could not start/);
+  assert.equal(page.el('vt-workbench').hidden, false);
+  assert.equal(page.el('vt-dim-w').textContent, '40.0 mm');
+  page.el('vt-export-glb').click();
+  assert.equal(page.log.downloads[0].name, 'calibration-bracket-40mm.glb');
+  options.engine = '';
+  await page.tools.openSample('bracket-stl');
+  assert.equal(page.el('vp-error').hidden, true, 'a failed start is not remembered');
+  assert.equal(page.log.loaded.length, 1);
+});
+
+test('/open/ reads with the shared reader and drops the numbers of the file before', async () => {
+  const script = readSite('open/index.html').match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace("import('../js/qrcode-min.js')", 'Promise.resolve({})');
+  const page = openToolPage('open/index.html', { search: '?url=https%3A%2F%2Fexample.com%2Fpart.stl', fetch: () => answer(bracket()) });
+  const drops = [];
+  const { scope } = page;
+  scope.addEventListener = (type, fn) => { if (type === 'drop') drops.push(fn); };
+  scope.document.getElementById('viewer-status').querySelector = () => ({ hidden: false });
+  vm.runInContext(`(async () => {\n${script}\n})()`, scope);
+  const metrics = page.el('viewer-metrics'), status = page.el('viewer-status-text');
+  const drop = async (...files) => { drops[0]({ preventDefault() {}, dataTransfer: { files } }); await page.settle(() => page.el('viewer-status').hidden || status.className === 'err'); await page.settle(() => !metrics.hidden || status.className === 'err'); };
+  await page.settle(() => !metrics.hidden);
+  assert.match(metrics.textContent, /^STL \(Binary\) · 40\.0 × 30\.0 × 20\.0 mm if the file is in millimeters · 20 triangles/);
+  await drop(file('broken.stl', bracket().slice(0, 500)));
+  assert.equal(metrics.hidden, true, 'the numbers of the file before are gone');
+  assert.match(status.textContent, /binary STL file is truncated/i, 'and the reason is about the file, not its host');
+  const glb = Buffer.from(TOOLS.exportGlbBytes(TOOLS.parseStl(bracket(), 'b.stl'), { sourceUnit: 'mm' }));
+  await drop(file('pack.zip', makeZip([{ name: 'bracket.glb', data: glb }])));
+  assert.match(metrics.textContent, /^GLB · 40\.0 × 30\.0 × 20\.0 mm/);
+  assert.doesNotMatch(page.el('viewer-source').textContent, /3MF/);
+  // Every dropped file counts: the materials of an OBJ come with it.
+  await drop(file('red.mtl', Buffer.from('newmtl Red\nKd 1 0 0\n')), file('part.obj', Buffer.from('mtllib red.mtl\nusemtl Red\nv 0 0 0\nv 10 0 0\nv 0 10 0\nf 1 2 3\n')));
+  assert.match(metrics.textContent, /^OBJ/);
+  assert.deepEqual(TOOLS.inspectGlb(page.log.loaded.at(-1).bytes, 'x.glb').materialsCount, 1);
+  assert.equal(page.log.fetches.length, 1);
+});
+
+test('large files are read in a Worker that a newer file stops', async () => {
+  // The page side of openModel() talks to the module's own Worker side over a real message channel.
+  const { MessageChannel } = require('node:worker_threads');
+  const code = readSite('assets/model-tools.js');
+  const started = [];
+  const load = (extra) => { const scope = vm.createContext({ Promise, Error, TextDecoder, TextEncoder, Uint8Array, Uint16Array, Uint32Array, Int8Array, Int16Array, Int32Array, Float32Array, Float64Array, DataView, ArrayBuffer, Map, Set, URL, setTimeout, clearTimeout, console, DecompressionStream, Blob, Response, navigator: { userAgent: 'x' }, ...extra }); scope.self = scope.globalThis = scope; vm.runInContext(code, scope); return scope; };
+  class Worker {
+    constructor(url) {
+      const { port1, port2 } = new MessageChannel();
+      const worker = this;
+      started.push({ url, worker, stopped: false });
+      const entry = started.at(-1);
+      port1.on('message', data => { if (!entry.stopped) worker.onmessage({ data }); });
+      worker.postMessage = data => port1.postMessage(data);
+      worker.terminate = () => { entry.stopped = true; port1.close(); };
+      const scope = load({ WorkerGlobalScope: { [Symbol.hasInstance]: () => true }, postMessage: (data, transfer) => port2.postMessage(data, transfer) });
+      port2.on('message', data => scope.onmessage({ data }));
+    }
+  }
+  const tools = load({ Worker }).SVModelTools;
+  const first = tools.openModel({ files: [{ name: 'a.stl', buffer: bracket() }] }).promise.then(() => 'opened', err => err);
+  const second = await tools.openModel({ files: [{ name: 'b.stl', buffer: bracket() }] }).promise;
+  assert.equal((await first).cancelled, true);
+  assert.equal(second.modelState.analysis.triangles, 20);
+  assert.ok(second.previewGlbBytes.length > 0);
+  assert.equal(started.length, 2);
+  assert.match(started[0].url, /^\/assets\/model-tools\.js/);
+  assert.ok(started.every(s => s.stopped), 'no Worker is left running');
+  const broken = await tools.openModel({ files: [{ name: 'c.stl', buffer: bracket().slice(0, 500) }] }).promise.catch(err => err);
+  assert.equal(broken.forVisitor, true);
+  assert.match(broken.message, /truncated/);
 });

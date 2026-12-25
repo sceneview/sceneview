@@ -79,7 +79,7 @@
         "name": "Can I convert GLB or glTF to STL for 3D printing?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes, for any uncompressed glTF or GLB mesh (including glTF + .bin dropped together or inside a ZIP). The converter transforms node hierarchies, converts meters to millimeters, rotates Y-up into Z-up slicer orientation, and exports a binary STL. If a GLB uses Draco or Meshopt binary compression, the browser shows a clear notice because compressed vertex buffers cannot be unpacked by the pure-JS STL exporter here."
+          "text": "Yes, for any uncompressed glTF or GLB mesh (including glTF + .bin dropped together or inside a ZIP). The converter transforms node hierarchies, converts meters to millimeters, rotates Y-up into Z-up slicer orientation, and exports a binary STL. If a GLB uses Draco or Meshopt binary compression, the browser shows a clear notice because the STL exporter here cannot unpack compressed vertex buffers. 3MF projects that keep their parts in several files, as Bambu Studio and OrcaSlicer save them, open as a preview only: export the part as STL from the slicer first."
         }
       },
       {
@@ -87,7 +87,7 @@
         "name": "Does STL to GLB fix scale and origin placement?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes. When converting millimeter print files to GLB for web and AR, you can select source units (mm, cm, m, or inches), apply a custom percentage scale (such as 28 to 32 mm miniatures), and automatically center the model at floor level Y=0."
+          "text": "Yes. When converting millimeter print files to GLB for web and AR, you can set the unit of the file (mm, cm, m, or inches) when it does not state one, apply a custom percentage scale (such as 28 to 32 mm miniatures), and center STL, 3MF, OBJ and PLY models at floor level Y=0. A GLB keeps the origin it came with."
         }
       },
       {
@@ -157,7 +157,7 @@
             <div class="card vt-panel">
               <h2>What converts cleanly here</h2>
               <ul class="note">
-                <li><strong>STL / 3MF / OBJ / PLY → GLB</strong>: auto-scales mm/cm/in to meters, centers on the floor origin, and preserves vertex colors or OBJ material colors.</li>
+                <li><strong>STL / 3MF / OBJ / PLY → GLB</strong>: converts the unit of the file to meters, centers on the floor origin, and keeps vertex colors, 3MF colors or OBJ material colors.</li>
                 <li><strong>glTF + .bin + textures → GLB</strong>: packs every referenced buffer and image into one portable binary <code>.glb</code>.</li>
                 <li><strong>Uncompressed GLB / glTF / 3MF / OBJ / PLY → Binary STL</strong>: flattens node transforms and rotates Y-up scenes into millimeter Z-up STL for slicers. Draco/Meshopt <code>.glb</code> files are inspected in 3D and stay exportable as <code>.glb</code>.</li>
               </ul>
@@ -253,15 +253,16 @@
               </div>
               <div class="vt-scale-row">
                 <label for="vt-scale-pct" class="note">Export scale (%)</label>
-                <input id="vt-scale-pct" class="vt-scale-num" type="number" min="1" max="10000" step="0.1" value="100">
+                <input id="vt-scale-pct" class="vt-scale-num" type="number" inputmode="decimal" min="0.1" max="10000" step="any" value="100" aria-describedby="vt-scale-error">
                 <button type="button" class="vt-sample-pill" data-vt-scale="50">50%</button>
                 <button type="button" class="vt-sample-pill" data-vt-scale="100">100%</button>
                 <button type="button" class="vt-sample-pill" data-vt-scale="114.29">28→32 mm</button>
                 <button type="button" class="vt-sample-pill" data-vt-scale="234.38">32→75 mm</button>
               </div>
+              <p class="vp-form-error" id="vt-scale-error" role="alert" hidden>Enter a scale from 0.1 to 10000 %.</p>
               <label class="vt-check-label" id="vt-glb-center-wrap">
                 <input type="checkbox" id="vt-glb-center" checked>
-                <span>Center on floor origin &amp; convert to meters for AR/web GLB</span>
+                <span>Center the GLB on the floor origin</span>
               </label>
               <div class="vt-export-actions">
                 <button type="button" class="btn btn--primary" id="vt-export-glb">Download .glb</button>
@@ -273,14 +274,26 @@
             <section class="card vt-box" aria-labelledby="vt-inspect-title">
               <div class="vt-box-head">
                 <h2 id="vt-inspect-title">Dimensions &amp; print check</h2>
-                <div class="vt-seg" role="group" aria-label="Source &amp; display units">
-                  <button type="button" data-vt-unit="mm" aria-pressed="true">mm</button>
-                  <button type="button" data-vt-unit="cm" aria-pressed="false">cm</button>
-                  <button type="button" data-vt-unit="m" aria-pressed="false">m</button>
-                  <button type="button" data-vt-unit="in" aria-pressed="false">in</button>
+                <div class="vt-scale-row">
+                  <span class="note" id="vt-unit-label">Show sizes in</span>
+                  <div class="vt-seg" role="group" aria-labelledby="vt-unit-label">
+                    <button type="button" data-vt-unit="mm" aria-pressed="true">mm</button>
+                    <button type="button" data-vt-unit="cm" aria-pressed="false">cm</button>
+                    <button type="button" data-vt-unit="m" aria-pressed="false">m</button>
+                    <button type="button" data-vt-unit="in" aria-pressed="false">in</button>
+                  </div>
                 </div>
               </div>
               <p class="note" id="vt-unit-note"></p>
+              <div class="vt-scale-row" id="vt-source-row" hidden>
+                <span class="note" id="vt-source-label">Unit of the file</span>
+                <div class="vt-seg" role="group" aria-labelledby="vt-source-label">
+                  <button type="button" data-vt-source-unit="mm" aria-pressed="true">mm</button>
+                  <button type="button" data-vt-source-unit="cm" aria-pressed="false">cm</button>
+                  <button type="button" data-vt-source-unit="m" aria-pressed="false">m</button>
+                  <button type="button" data-vt-source-unit="in" aria-pressed="false">in</button>
+                </div>
+              </div>
               <div class="vt-dims-grid">
                 <div class="vt-kpi"><small>Width (X)</small><strong id="vt-dim-w">—</strong></div>
                 <div class="vt-kpi"><small>Depth</small><strong id="vt-dim-d">—</strong></div>
@@ -304,11 +317,19 @@
                 <label for="vt-plate">Printer build plate</label>
                 <span class="select-control">
                   <select id="vt-plate" class="field">
-                    <option value="bambu-a1-mini">Bambu Lab A1 Mini (180 × 180 × 180 mm)</option>
-                    <option value="ender-3">Creality Ender 3 / V3 (220 × 220 × 250 mm)</option>
-                    <option value="prusa-mk4">Prusa MK4 / CORE One (250 × 210 × 220 mm)</option>
-                    <option value="bambu-p1s" selected>Bambu Lab A1 / P1S / X1C (256 × 256 × 256 mm)</option>
-                    <option value="large-300">Large format (300 × 300 × 300 mm)</option>
+                    <option value="bambu-a1-mini">Bambu Lab A1 mini (180 × 180 × 180 mm)</option>
+                    <option value="bambu-a1">Bambu Lab A1 / P2S (256 × 256 × 256 mm)</option>
+                    <option value="bambu-p1s" selected>Bambu Lab P1S / P1P / X1C (256 × 256 × 250 mm)</option>
+                    <option value="bambu-h2s">Bambu Lab H2S (340 × 320 × 340 mm)</option>
+                    <option value="ender-3">Creality Ender-3 V3 / V3 SE (220 × 220 × 250 mm)</option>
+                    <option value="ender-3-v3-ke">Creality Ender-3 V3 KE (220 × 220 × 240 mm)</option>
+                    <option value="creality-k1">Creality K1 / K1C (220 × 220 × 250 mm)</option>
+                    <option value="creality-k2">Creality K2 (260 × 260 × 260 mm)</option>
+                    <option value="prusa-mini">Prusa MINI+ (180 × 180 × 180 mm)</option>
+                    <option value="prusa-mk4">Prusa MK4 / MK4S (250 × 210 × 220 mm)</option>
+                    <option value="prusa-core-one">Prusa CORE One (250 × 220 × 270 mm)</option>
+                    <option value="prusa-xl">Prusa XL (360 × 360 × 360 mm)</option>
+                    <option value="large-300">Any 300 mm printer (300 × 300 × 300 mm)</option>
                   </select>
                 </span>
                 <div><span class="kb16-pill" id="vt-plate-verdict">—</span></div>

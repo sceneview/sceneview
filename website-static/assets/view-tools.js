@@ -3,7 +3,8 @@
  * /view.html, /stl-viewer/, and /convert/
  *
  * All parsing, inspection, rendering, and conversion run 100% locally in the
- * browser. Dropped files never leave the visitor's device.
+ * browser. Dropped files never leave the visitor's device: no request is made because of
+ * one, and neither its name nor its numbers reach the page title or analytics.
  */
 (function () {
   'use strict';
@@ -12,7 +13,6 @@
   if (!TOOLS) return;
 
   var VIEWER_SCRIPTS = ['/js/filament/filament.js', '/js/sceneview.js?v=4.82.1'];
-  var THREEMF_SCRIPT = '/js/sceneview-web.js?v=4.79.0';
   var ARMV_PACKAGE = 'com.gorisse.thomas.arcamera';
   var ARMV_LINK_HOST = 'ar.sceneview.dev';
   var ARMV_PLAY_URL =
@@ -25,21 +25,26 @@
 
   var mode = (document.body && document.body.getAttribute('data-tool-mode')) || 'view';
   var currentState = null;
-  var currentSourceType = 'local'; // 'local' | 'url' | 'sample'
   var currentRemoteUrl = null;
-  var currentArchiveFiles = null;
-  var currentArchiveModels = null;
+  var currentJob = null; // what is open, so the archive selector can open its neighbour
   var currentBlobUrl = null;
-  var currentUnit = 'mm';
+  var currentDisplayUnit = 'mm'; // how lengths are written; never changes the part
+  var currentSourceUnit = 'mm'; // what one unit of an STL, OBJ or PLY is worth
   var currentScalePct = 100;
+  var scaleIsValid = true;
   var currentPlateId = 'bambu-p1s';
   var autoRotating = !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  var loadGen = 0;
+  var viewerScripts = null;
 
-  var scriptState = {
-    viewerPromise: null,
-    threeMfPromise: null,
-  };
+  // One number for every way to open something, shared with the link viewer inside /view.html:
+  // whatever finishes late checks it, and steps aside for the file opened after it.
+  function beginOpen() {
+    window.__SVOpenGeneration = (window.__SVOpenGeneration || 0) + 1;
+    return window.__SVOpenGeneration;
+  }
+  function isStale(generation) {
+    return generation !== window.__SVOpenGeneration;
+  }
 
   function trackToolEvent(name, params) {
     // Privacy guarantee: only count tool action and format category; never send file names, URLs, or dimensions.
@@ -56,7 +61,7 @@
       el.src = src;
       el.dataset.svSrc = src;
       el.onload = function () { el.dataset.loaded = '1'; resolve(); };
-      el.onerror = function () { reject(new Error('Failed to load ' + src)); };
+      el.onerror = function () { el.remove(); reject(new Error('Failed to load ' + src)); };
       document.head.appendChild(el);
     });
   }
@@ -65,30 +70,15 @@
     if (window.SceneView && typeof window.SceneView.create === 'function') {
       return Promise.resolve();
     }
-    if (!scriptState.viewerPromise) {
-      scriptState.viewerPromise = VIEWER_SCRIPTS.reduce(function (chain, src) {
+    if (!viewerScripts) {
+      viewerScripts = VIEWER_SCRIPTS.reduce(function (chain, src) {
         return chain.then(function () { return loadScript(src); });
-      }, Promise.resolve());
+      }, Promise.resolve()).catch(function (err) {
+        viewerScripts = null; // the next file tries again
+        throw err;
+      });
     }
-    return scriptState.viewerPromise;
-  }
-
-  function ensureThreeMfConverter() {
-    if (window.sceneview && typeof window.sceneview.threeMfToGlb === 'function') {
-      return Promise.resolve(window.sceneview);
-    }
-    if (!scriptState.threeMfPromise) {
-      // filament.js must load first because sceneview-web.js expects global Filament.
-      scriptState.threeMfPromise = ensureViewerScripts()
-        .then(function () { return loadScript(THREEMF_SCRIPT); })
-        .then(function () {
-          if (!window.sceneview || typeof window.sceneview.threeMfToGlb !== 'function') {
-            throw new Error('Could not initialize the 3MF converter.');
-          }
-          return window.sceneview;
-        });
-    }
-    return scriptState.threeMfPromise;
+    return viewerScripts;
   }
 
   function stageStudio() {
@@ -103,7 +93,14 @@
   }
 
   function ensureSharedViewer() {
-    if (window.__SVActiveViewerPromise) return window.__SVActiveViewerPromise;
+    var shared = window.__SVActiveViewerPromise;
+    if (shared) {
+      return shared.catch(function () {
+        // It failed for an earlier file: forget it and start again.
+        if (window.__SVActiveViewerPromise === shared) window.__SVActiveViewerPromise = null;
+        return ensureSharedViewer();
+      });
+    }
     window.__SVActiveViewerPromise = ensureViewerScripts().then(function () {
       return window.SceneView.create('vp-canvas', {
         autoRotate: autoRotating,
@@ -129,14 +126,6 @@
     if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
     if (bytes >= 1024) return (bytes / 1024).toFixed(1) + ' KB';
     return bytes + ' B';
-  }
-
-  function formatDimValue(val, unit) {
-    if (!Number.isFinite(val)) return '—';
-    if (unit === 'm') return val >= 10 ? val.toFixed(2) : val.toFixed(3);
-    if (unit === 'in') return val >= 100 ? val.toFixed(1) : val.toFixed(2);
-    if (unit === 'cm') return val >= 100 ? val.toFixed(1) : val.toFixed(2);
-    return val >= 1000 ? val.toFixed(0) : val >= 10 ? val.toFixed(1) : val.toFixed(2);
   }
 
   function toast(text) {
@@ -173,7 +162,6 @@
   function clearModelStateAndUi() {
     currentState = null;
     currentRemoteUrl = null;
-    currentArchiveModels = null;
     if (currentBlobUrl) {
       URL.revokeObjectURL(currentBlobUrl);
       currentBlobUrl = null;
@@ -219,6 +207,20 @@
     if (err) err.hidden = false;
   }
 
+  // The 3D preview failed, the file did not: its numbers and downloads stay.
+  function showPreviewError() {
+    if ($('vp-loading')) $('vp-loading').hidden = true;
+    if ($('vt-stage-tools')) $('vt-stage-tools').hidden = true;
+    if ($('vp-error-title')) $('vp-error-title').textContent = 'The 3D preview could not start';
+    if ($('vp-error-text')) {
+      $('vp-error-text').textContent = TOOLS.isMeasured(currentState)
+        ? 'The file was read: its dimensions and downloads work. The preview needs WebGL 2 and a connection for the 3D engine. Open the file again to retry.'
+        : 'The preview needs WebGL 2 and a connection for the 3D engine. Open the file again to retry.';
+    }
+    if ($('vp-error-url')) $('vp-error-url').hidden = true;
+    if ($('vp-error')) $('vp-error').hidden = false;
+  }
+
   function framesDrawn(viewer, count) {
     if (!viewer || typeof viewer.onFrame !== 'function') return Promise.resolve();
     return new Promise(function (resolve) {
@@ -230,14 +232,27 @@
     });
   }
 
+  function setText(id, text) {
+    if ($(id)) $(id).textContent = text;
+  }
+
+  function sizeText(m, unit) {
+    return ['w', 'd', 'h'].map(function (k) { return TOOLS.formatLength(m[unit][k], unit); }).join(' × ') + ' ' + unit;
+  }
+
+  function cubicText(value, unit) {
+    return (value >= 100 ? value.toFixed(1) : value >= 0.1 || value === 0 ? value.toFixed(2) : String(Number(value.toPrecision(2)))) + ' ' + unit;
+  }
+
   function renderInspector() {
     var panel = $('vt-workbench');
     if (!panel || !currentState) return;
     panel.hidden = false;
 
-    var m = TOOLS.computeMeasurements(currentState, currentUnit, currentScalePct);
-    var activeDims = m[currentUnit] || m.mm;
-    var uLabel = currentUnit;
+    var unit = currentDisplayUnit;
+    var m = TOOLS.computeMeasurements(currentState, currentSourceUnit, currentScalePct);
+    var measured = m.measured;
+    var wholeMesh = measured && !!currentState.rawPositions;
 
     if ($('vt-format-pill')) {
       $('vt-format-pill').textContent = currentState.format;
@@ -247,111 +262,104 @@
       $('vt-size-pill').textContent = formatBytes(currentState.bytes);
       $('vt-size-pill').hidden = !currentState.bytes;
     }
-    if ($('vt-unit-note')) $('vt-unit-note').textContent = currentState.unitNote || '';
+    setText('vt-unit-note', currentState.unitNote || '');
+    if ($('vt-source-row')) $('vt-source-row').hidden = !!currentState.unitFixed || !measured;
 
-    if ($('vt-dim-w')) $('vt-dim-w').textContent = formatDimValue(activeDims.w, uLabel) + ' ' + uLabel;
-    if ($('vt-dim-d')) $('vt-dim-d').textContent = formatDimValue(activeDims.d, uLabel) + ' ' + uLabel;
-    if ($('vt-dim-h')) $('vt-dim-h').textContent = formatDimValue(activeDims.h, uLabel) + ' ' + uLabel;
-
-    var dimsAlt = $('vt-dims-alt');
-    if (dimsAlt) {
-      if (currentUnit === 'mm') {
-        dimsAlt.textContent = formatDimValue(m.in.w, 'in') + ' × ' + formatDimValue(m.in.d, 'in') + ' × ' + formatDimValue(m.in.h, 'in') + ' in';
-      } else {
-        dimsAlt.textContent = formatDimValue(m.mm.w, 'mm') + ' × ' + formatDimValue(m.mm.d, 'mm') + ' × ' + formatDimValue(m.mm.h, 'mm') + ' mm';
-      }
-    }
+    ['w', 'd', 'h'].forEach(function (k) {
+      setText('vt-dim-' + k, measured ? TOOLS.formatLength(m[unit][k], unit) + ' ' + unit : '—');
+    });
+    setText('vt-dims-alt', !measured ? '' : sizeText(m, unit === 'mm' ? 'in' : 'mm') + (currentScalePct === 100 ? '' : ' · at ' + currentScalePct + '% scale'));
 
     var a = currentState.analysis;
-    if ($('vt-tris')) $('vt-tris').textContent = (a.triangles || 0).toLocaleString('en-US');
-    if ($('vt-verts')) {
-      $('vt-verts').textContent = a.uniqueVertices !== null
-        ? a.uniqueVertices.toLocaleString('en-US')
-        : (currentState.materialsCount ? currentState.materialsCount + ' materials' : '—');
-    }
-    if ($('vt-volume')) {
-      $('vt-volume').textContent = m.volumeCm3 !== null
-        ? (m.volumeCm3 >= 100 ? m.volumeCm3.toFixed(1) : m.volumeCm3.toFixed(2)) + ' cm³'
-        : 'Closed mesh needed';
-    }
-    if ($('vt-area')) {
-      $('vt-area').textContent = m.areaCm2 !== null
-        ? (m.areaCm2 >= 100 ? m.areaCm2.toFixed(1) : m.areaCm2.toFixed(2)) + ' cm²'
-        : '—';
-    }
+    setText('vt-tris', a.triangles ? a.triangles.toLocaleString('en-US') : '—');
+    setText('vt-verts', a.uniqueVertices !== null
+      ? a.uniqueVertices.toLocaleString('en-US')
+      : (currentState.materialsCount ? currentState.materialsCount + ' materials' : '—'));
+    setText('vt-volume', m.volumeCm3 !== null ? cubicText(m.volumeCm3, 'cm³') : a.topologyChecked ? 'Closed mesh needed' : '—');
+    setText('vt-area', m.areaCm2 !== null ? cubicText(m.areaCm2, 'cm²') : '—');
 
-    // Watertight / topology badge
+    // Mesh check: what was looked at, and what was not
     var topoPill = $('vt-topo-pill');
-    var topoNote = $('vt-topo-note');
     if (topoPill) {
-      topoPill.className = 'kb16-pill ' + (
-        currentState.compressed ? 'kb16-pill--muted' :
-        a.watertight ? 'kb16-pill--pass' :
-        !a.topologyChecked ? 'kb16-pill--warn' : 'kb16-pill--warn'
-      );
-      topoPill.textContent = currentState.compressed
-        ? 'Compressed mesh (Draco/Meshopt)'
-        : a.watertight
-          ? 'Watertight closed mesh'
-          : a.topologyChecked
-            ? 'Open edges / non-manifold'
-            : 'Large mesh (topology skipped)';
+      topoPill.className = 'kb16-pill ' + (a.watertight ? 'kb16-pill--pass' : a.topologyChecked ? 'kb16-pill--warn' : 'kb16-pill--muted');
+      topoPill.textContent = !measured ? 'Preview only'
+        : currentState.compressed ? 'Compressed mesh (Draco/Meshopt)'
+        : a.watertight ? (a.shells > 1 ? 'Closed mesh, ' + a.shells.toLocaleString('en-US') + ' shells' : 'Closed mesh')
+        : a.topologyChecked ? 'Not a closed mesh'
+        : 'Large mesh (edges not checked)';
     }
-    if (topoNote) {
-      topoNote.textContent = (currentState.notes || []).join(' ');
-    }
+    setText('vt-topo-note', (currentState.notes || []).join(' ') + (measured ? ''
+      : ' Dimensions, the printer check and downloads are off for this file: they could be wrong.' +
+        (currentState.formatId === '3mf' ? ' To measure it here, export the part as STL from your slicer.' : '')));
 
-    // Unit chips
     document.querySelectorAll('[data-vt-unit]').forEach(function (btn) {
-      btn.setAttribute('aria-pressed', String(btn.getAttribute('data-vt-unit') === currentUnit));
+      btn.setAttribute('aria-pressed', String(btn.getAttribute('data-vt-unit') === unit));
+    });
+    document.querySelectorAll('[data-vt-source-unit]').forEach(function (btn) {
+      btn.setAttribute('aria-pressed', String(btn.getAttribute('data-vt-source-unit') === currentSourceUnit));
     });
 
-    // Build plate readiness
-    var fit = TOOLS.evaluatePrintReadiness(m.mm, currentPlateId);
-    var plateVerdict = $('vt-plate-verdict');
-    var plateSub = $('vt-plate-sub');
-    var fitBtn = $('vt-apply-fit');
-    if (plateVerdict) {
-      plateVerdict.className = 'kb16-pill ' + (fit.fits ? 'kb16-pill--pass' : 'kb16-pill--fail');
-      plateVerdict.textContent = fit.fits
-        ? 'Fits ' + fit.plate.name + (fit.rotatedToFit ? ' (rotated 90°)' : '')
-        : 'Exceeds ' + fit.plate.name + ' (' + fit.plate.x + '×' + fit.plate.y + '×' + fit.plate.z + ' mm)';
-    }
-    if (plateSub) {
-      plateSub.textContent = fit.fits
-        ? 'Minimum clearance: ' + fit.minMarginMm.toFixed(1) + ' mm (' + formatDimValue(m.mm.w, 'mm') + ' × ' + formatDimValue(m.mm.d, 'mm') + ' × ' + formatDimValue(m.mm.h, 'mm') + ' mm).'
-        : 'Max uniform scale to fit this build volume: ' + fit.maxScalePctToFit + '%.';
-    }
-    if (fitBtn) {
-      fitBtn.hidden = fit.fits || !(fit.maxScalePctToFit > 0 && fit.maxScalePctToFit < 100);
-      if (!fitBtn.hidden) {
-        fitBtn.textContent = 'Scale export to ' + fit.maxScalePctToFit + '% to fit';
-        fitBtn.dataset.fitPct = String(fit.maxScalePctToFit);
-      }
-    }
-
-    // Converter controls
-    var scaleInput = $('vt-scale-pct');
-    if (scaleInput && document.activeElement !== scaleInput) {
-      scaleInput.value = String(currentScalePct);
-    }
-    var stlBtn = $('vt-export-stl');
-    var exportNote = $('vt-export-note');
-    var centerWrap = $('vt-glb-center-wrap');
-    if (centerWrap) {
-      centerWrap.hidden = !['stl', 'obj', 'ply'].includes(currentState.formatId);
-    }
-    if (stlBtn) {
-      var canStl = !currentState.compressed && !!currentState.rawPositions;
-      stlBtn.disabled = !canStl;
-      if (exportNote) {
-        exportNote.textContent = canStl
-          ? 'Exports are generated locally in memory — zero server upload. STL exports in millimeters (Z-up).'
-          : 'STL export requires uncompressed geometry; this GLB uses Draco or Meshopt compression. GLB export stays available.';
-      }
-    }
-
+    renderPlate(m, wholeMesh);
+    renderExports(measured, wholeMesh);
     renderArmvBridge();
+  }
+
+  // Overall size against the build volume. Nothing is said about a shape this page did not read.
+  function renderPlate(m, wholeMesh) {
+    var verdict = $('vt-plate-verdict');
+    var fitBtn = $('vt-apply-fit');
+    if (!wholeMesh || !scaleIsValid) {
+      if (verdict) { verdict.className = 'kb16-pill kb16-pill--muted'; verdict.textContent = 'Not checked'; }
+      setText('vt-plate-sub', wholeMesh ? 'Enter a valid export scale to check the size.' : 'The printer check needs the whole mesh, uncompressed.');
+      if (fitBtn) fitBtn.hidden = true;
+      return;
+    }
+    var fit = TOOLS.evaluatePrintReadiness(m.mm, currentPlateId, currentScalePct);
+    var plate = fit.plate;
+    var volume = plate.x + ' × ' + plate.y + ' × ' + plate.z + ' mm';
+    var corner = plate.reserved ? plate.reserved.x + ' × ' + plate.reserved.y + ' mm' : '';
+    if (verdict) {
+      verdict.className = 'kb16-pill ' + (fit.fits ? 'kb16-pill--pass' : fit.cornerConflict ? 'kb16-pill--warn' : 'kb16-pill--fail');
+      verdict.textContent = fit.fits ? 'Size fits' + (fit.rotatedToFit ? ', turned 90°' : '')
+        : fit.cornerConflict ? 'Overlaps the reserved corner' : 'Too big';
+    }
+    setText('vt-plate-sub', fit.fits
+      ? 'Overall size against ' + volume + ', with ' + fit.minMarginMm.toFixed(1) + ' mm to spare on the tightest side. Your slicer still decides on supports, brim and position.'
+      : (fit.cornerConflict
+        ? 'It fits in ' + volume + ', but Bambu Studio keeps a ' + corner + ' corner of this bed free. '
+        : 'Overall size against ' + volume + '. ') + 'It fits as it stands at ' + fit.maxScalePctToFit + '% of the original size.');
+    if (fitBtn) {
+      fitBtn.hidden = fit.fits || !(fit.maxScalePctToFit >= 0.1);
+      fitBtn.textContent = 'Scale export to ' + fit.maxScalePctToFit + '%';
+      fitBtn.dataset.fitPct = String(fit.maxScalePctToFit);
+    }
+  }
+
+  function renderExports(measured, wholeMesh) {
+    var scaleInput = $('vt-scale-pct');
+    if (scaleInput) {
+      if (scaleIsValid && document.activeElement !== scaleInput) scaleInput.value = String(currentScalePct);
+      scaleInput.setAttribute('aria-invalid', String(!scaleIsValid));
+      scaleInput.disabled = !measured;
+    }
+    if ($('vt-scale-error')) $('vt-scale-error').hidden = scaleIsValid;
+    // Centering rebuilds the file, which only happens for the formats this page converts itself.
+    if ($('vt-glb-center-wrap')) $('vt-glb-center-wrap').hidden = !measured || !!currentState.glbBuffer;
+    if ($('vt-export-glb')) $('vt-export-glb').disabled = !measured || !scaleIsValid;
+    if ($('vt-export-stl')) $('vt-export-stl').disabled = !wholeMesh || !scaleIsValid;
+    setText('vt-export-note', !measured
+      ? 'Downloads are off: this page cannot rebuild the whole shape of this model.'
+      : wholeMesh
+        ? 'Files are made in your browser; nothing is uploaded. STL is written in millimeters with Z up, GLB in meters with Y up.'
+        : currentState.compressed
+          ? 'STL needs an uncompressed mesh, and this GLB uses Draco or Meshopt. The GLB download still works.'
+          : 'This mesh is too large to write as STL here. The GLB download still works.');
+  }
+
+  // The app versions on sale open GLB and STL from a link. Anything else is converted here first.
+  function appOpensDirectly() {
+    return !!currentRemoteUrl && /^https:/i.test(currentRemoteUrl) && !!currentState &&
+      (currentState.formatId === 'glb' || currentState.formatId === 'stl') && !(currentJob && currentJob.archive);
   }
 
   function renderArmvBridge() {
@@ -362,43 +370,37 @@
     var ua = navigator.userAgent || '';
     var isAndroid = /Android/i.test(ua);
     var isIOS = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    var playBtn = $('vt-armv-play');
-    var iosBtn = $('vt-armv-ios');
     var openLinkBtn = $('vt-armv-open-url');
     var qrBtn = $('vt-armv-qr-toggle');
     var qrWrap = $('vt-armv-qr-wrap');
-    var bridgeLead = $('vt-armv-lead');
 
-    if (playBtn) playBtn.href = ARMV_PLAY_URL;
-    if (iosBtn) iosBtn.href = ARMV_APPSTORE_URL;
+    if ($('vt-armv-play')) $('vt-armv-play').href = ARMV_PLAY_URL;
+    if ($('vt-armv-ios')) $('vt-armv-ios').href = ARMV_APPSTORE_URL;
+    if (qrBtn) qrBtn.hidden = isAndroid || isIOS;
 
-    if (currentRemoteUrl && /^https:/i.test(currentRemoteUrl)) {
-      var arUrl = 'https://' + ARMV_LINK_HOST + '/open?url=' + encodeURIComponent(currentRemoteUrl) +
-        '&unit=' + encodeURIComponent(currentUnit) +
-        '&name=' + encodeURIComponent(currentState ? currentState.name : '');
-      var androidIntent = 'intent://' + ARMV_LINK_HOST + '/open?url=' + encodeURIComponent(currentRemoteUrl) +
-        '&unit=' + encodeURIComponent(currentUnit) +
-        '#Intent;scheme=https;package=' + ARMV_PACKAGE +
-        ';S.browser_fallback_url=' + encodeURIComponent(ARMV_PLAY_URL) + ';end';
-
+    var direct = appOpensDirectly();
+    if (openLinkBtn) openLinkBtn.hidden = !direct;
+    if (direct) {
+      var query = '/open?url=' + encodeURIComponent(currentRemoteUrl) +
+        (currentState.formatId === 'stl' ? '&unit=' + encodeURIComponent(currentSourceUnit) : '');
+      var arUrl = 'https://' + ARMV_LINK_HOST + query + '&name=' + encodeURIComponent(currentState.name);
       if (openLinkBtn) {
-        openLinkBtn.hidden = false;
-        openLinkBtn.href = isAndroid ? androidIntent : arUrl;
+        openLinkBtn.href = isAndroid
+          ? 'intent://' + ARMV_LINK_HOST + query + '#Intent;scheme=https;package=' + ARMV_PACKAGE +
+            ';S.browser_fallback_url=' + encodeURIComponent(ARMV_PLAY_URL) + ';end'
+          : arUrl;
         openLinkBtn.textContent = (isAndroid || isIOS)
           ? 'Open this model in 3D AR Viewer'
           : 'Open model link in 3D AR Viewer';
       }
-      if (bridgeLead) {
-        bridgeLead.textContent = 'Open this model on Android or iPhone in 3D AR Viewer to place it at true 1:1 scale in your room in AR, prepare it for 3D printing, export formats, or generate a 3D model from text or a photo.';
-      }
-      if (qrBtn) qrBtn.hidden = isAndroid || isIOS;
+      setText('vt-armv-lead', 'Open this model on Android or iPhone in 3D AR Viewer to place it at true 1:1 scale in your room in AR, prepare it for 3D printing, export formats, or generate a 3D model from text or a photo.');
       if (qrWrap && !qrWrap.hidden) renderArmvQr(arUrl);
     } else {
-      if (openLinkBtn) openLinkBtn.hidden = true;
-      if (bridgeLead) {
-        bridgeLead.textContent = 'Your browser inspects and converts the file here. On Android and iPhone, 3D AR Viewer opens GLB and STL files locally, places them at true 1:1 scale in AR, prepares models for 3D printing, exports formats, and creates 3D models from text or a photo.';
-      }
-      if (qrBtn) qrBtn.hidden = isAndroid || isIOS;
+      var converts = currentState && currentState.formatId !== 'glb' && currentState.formatId !== 'stl' && TOOLS.isMeasured(currentState);
+      setText('vt-armv-lead', (converts
+        ? 'Download this model as .glb above, then open that file on Android or iPhone. '
+        : 'Your browser reads the file here. ') +
+        '3D AR Viewer opens GLB and STL files on the phone, places them at true 1:1 scale in AR, prepares models for 3D printing, exports formats, and creates 3D models from text or a photo.');
       if (qrWrap && !qrWrap.hidden) renderArmvQr(ARMV_PLAY_URL);
     }
   }
@@ -408,9 +410,9 @@
     var labelHost = $('vt-armv-qr-caption');
     if (!codeHost) return;
     if (labelHost) {
-      labelHost.textContent = currentRemoteUrl
+      labelHost.textContent = targetUrl !== ARMV_PLAY_URL
         ? 'Scan with Android or iPhone to open this model in 3D AR Viewer.'
-        : 'Scan with your phone to get 3D AR Viewer (local files stay private on this device).';
+        : 'Scan with an Android phone to get 3D AR Viewer on Google Play. On iPhone, use the App Store button. Your file stays on this device.';
     }
     import('/js/qrcode-min.js')
       .then(function (mod) { return mod.renderQrSvg(targetUrl, { size: 128, padding: 0 }); })
@@ -438,172 +440,180 @@
     });
   }
 
-  function pickInitialDisplayUnit(state) {
-    if (!state) return 'mm';
-    if (!state.unitFixed) return state.defaultUnit || 'mm';
-    if (state.formatId === '3mf') return 'mm';
-    var m = TOOLS.computeMeasurements(state, 'm', 100);
-    var maxDimMm = Math.max(m.mm.w, m.mm.d, m.mm.h);
-    return maxDimMm > 0 && maxDimMm < 1000 ? 'mm' : 'm';
-  }
-
-  async function showPreparedResult(res, sourceType, remoteUrl) {
-    var myGen = ++loadGen;
+  // Show what was read: name, numbers, downloads. The 3D preview comes after, on its own.
+  function adoptResult(job, res) {
     currentState = res.modelState;
-    currentSourceType = sourceType;
-    currentRemoteUrl = remoteUrl || null;
-    currentArchiveModels = res.archiveModels || null;
-    currentUnit = pickInitialDisplayUnit(currentState);
+    currentRemoteUrl = job.remoteUrl || null;
+    currentJob = job;
+    job.archive = !!res.archiveModels;
+    if (job.displayName && !res.archiveModels) currentState.name = job.displayName;
+    currentSourceUnit = currentState.unitFixed ? 'mm' : (currentState.defaultUnit || 'mm');
+    var size = TOOLS.computeMeasurements(currentState, currentSourceUnit, 100);
+    currentDisplayUnit = size.measured ? TOOLS.displayUnitFor(size) : 'mm';
     currentScalePct = 100;
+    scaleIsValid = true;
 
-    if ($('vp-empty')) $('vp-empty').hidden = true;
-    if ($('vp-viewer')) $('vp-viewer').hidden = false;
-    window.scrollTo(0, 0);
-    if ($('vp-name')) $('vp-name').textContent = currentState.name;
-    if ($('vp-source')) {
-      $('vp-source').textContent = sourceType === 'url' && remoteUrl
-        ? new URL(remoteUrl).hostname
-        : 'Loaded locally in your browser · zero upload';
-    }
-    if ($('vp-host')) {
-      $('vp-host').textContent = sourceType === 'url' && remoteUrl ? new URL(remoteUrl).hostname : 'this device';
-    }
-    document.title = currentState.name + ' — SceneView 3D';
-
+    setText('vp-name', currentState.name);
     populateArchiveSelector(res.archiveModels, res.selectedEntry);
     renderInspector();
-
-    // Update share/copy actions visibility
-    if ($('vp-actions')) $('vp-actions').hidden = false;
-    if ($('vp-copy')) $('vp-copy').hidden = !(sourceType === 'url' && remoteUrl);
-    if ($('vp-ar')) $('vp-ar').hidden = !(sourceType === 'url' && remoteUrl);
-    if ($('vp-armv')) $('vp-armv').hidden = true; // unified in the ARMV bridge & toolbar
-
-    showLoadingVeil('Starting the 3D preview…');
-    try {
-      var viewer = await ensureSharedViewer();
-      if (myGen !== loadGen) return;
-
-      var nextBlobUrl = URL.createObjectURL(new Blob([res.previewGlbBytes], { type: 'model/gltf-binary' }));
-      if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
-      currentBlobUrl = nextBlobUrl;
-
-      await viewer.loadModel(nextBlobUrl);
-      if (myGen !== loadGen) return;
-
-      var dressed = typeof viewer.whenReady === 'function' ? viewer.whenReady() : null;
-      var cap = new Promise(function (resolve) { setTimeout(resolve, 4000); });
-      await Promise.race([dressed || Promise.resolve(), cap]);
-      if (myGen !== loadGen) return;
-
-      await framesDrawn(viewer, 2);
-      if (myGen !== loadGen) return;
-
-      var canvas = $('vp-canvas');
-      if (canvas) canvas.classList.add('is-drawn');
-      hideLoadingVeil();
-
-      var hint = $('vp-hint');
-      if (hint) {
-        hint.textContent = ('ontouchstart' in window) ? 'Drag to orbit · pinch to zoom' : 'Drag to orbit · Ctrl + scroll to zoom';
-        hint.hidden = false;
-        hint.classList.remove('is-faded');
-        if (canvas) canvas.addEventListener('pointerdown', function () { hint.classList.add('is-faded'); }, { once: true });
-        setTimeout(function () { hint.classList.add('is-faded'); }, 4000);
-      }
-
-      if ($('vt-stage-tools')) $('vt-stage-tools').hidden = false;
-      trackToolEvent('tool_file_opened', { format: currentState.formatId, source: sourceType });
-    } catch (err) {
-      if (myGen !== loadGen) return;
-      console.warn('view-tools: preview error', err);
-      showErrorPanel(
-        'Could not render 3D preview',
-        err && err.message ? err.message : 'Your browser could not start WebGL 2 or read this geometry.',
-        currentState.name
-      );
-    }
+    trackToolEvent('tool_file_opened', { format: currentState.formatId, source: job.source });
   }
 
-  async function openLocalFiles(fileList, selectedEntry) {
-    var arr = Array.prototype.slice.call(fileList || []);
-    if (!arr.length) return;
-    ++loadGen;
+  // Put a GLB on the stage. Resolves to the viewer, or null when another file took over.
+  async function preview(glbBytes, generation, options) {
+    var viewer = await ensureSharedViewer();
+    if (isStale(generation)) return null;
+    var url = URL.createObjectURL(new Blob([glbBytes], { type: 'model/gltf-binary' }));
+    if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
+    currentBlobUrl = url;
+    try {
+      await viewer.loadModel(url, options);
+    } catch (err) {
+      if (isStale(generation)) return null; // the engine drops a load that another one replaced
+      throw err;
+    }
+    if (isStale(generation)) return null;
+    var dressed = typeof viewer.whenReady === 'function' ? viewer.whenReady() : null;
+    var cap = new Promise(function (resolve) { setTimeout(resolve, 4000); });
+    await Promise.race([dressed || Promise.resolve(), cap]);
+    if (isStale(generation)) return null;
+    await framesDrawn(viewer, 2);
+    if (isStale(generation)) return null;
+
+    var canvas = $('vp-canvas');
+    if (canvas) canvas.classList.add('is-drawn');
+    hideLoadingVeil();
+    if ($('vp-error')) $('vp-error').hidden = true;
+    if ($('vt-stage-tools')) $('vt-stage-tools').hidden = false;
+    var hint = $('vp-hint');
+    if (hint) {
+      hint.textContent = ('ontouchstart' in window) ? 'Drag to orbit · pinch to zoom' : 'Drag to orbit · Ctrl + scroll to zoom';
+      hint.hidden = false;
+      hint.classList.remove('is-faded');
+      if (canvas) canvas.addEventListener('pointerdown', function () { hint.classList.add('is-faded'); }, { once: true });
+      setTimeout(function () { hint.classList.add('is-faded'); }, 4000);
+    }
+    return viewer;
+  }
+
+  /**
+   * Open a dropped file, a sample or one entry of an archive. `job.input` is what
+   * SVModelTools.openModel() takes. Every step after a wait asks whether another file was opened.
+   */
+  async function openJob(job, selectedEntry) {
+    var generation = beginOpen();
     clearModelStateAndUi();
     if ($('vp-empty')) $('vp-empty').hidden = true;
     if ($('vp-viewer')) $('vp-viewer').hidden = false;
     window.scrollTo(0, 0);
-    if ($('vp-name')) $('vp-name').textContent = arr[0].name;
-    if ($('vp-source')) $('vp-source').textContent = 'Reading locally in your browser…';
-    showLoadingVeil('Inspecting file locally…');
+    setText('vp-name', job.name);
+    setText('vp-source', job.remoteUrl ? new URL(job.remoteUrl).hostname : 'Read in your browser · nothing uploaded');
+    setText('vp-host', job.remoteUrl ? new URL(job.remoteUrl).hostname : 'this device');
+    showLoadingVeil('Reading the file in your browser…');
+    // Choosing a file is asking for 3D: a link still waiting for "View in 3D" must not hold it back.
+    var gate = document.querySelector('.scene-activate');
+    if (gate) gate.click();
 
+    var res;
     try {
-      var fileEntries = await Promise.all(arr.map(async function (f) {
-        return { name: f.name, buffer: await f.arrayBuffer() };
-      }));
-      currentArchiveFiles = fileEntries;
-      var res = await TOOLS.inspectAndPrepare(
-        { files: fileEntries, selectedEntry: selectedEntry },
-        {
-          threeMfToGlb: function (buf) {
-            // Will only be invoked if a .3mf is opened
-            throw new Error('__NEEDS_3MF__');
-          },
-        }
-      ).catch(async function (err) {
-        if (err && err.message === '__NEEDS_3MF__') {
-          var kmp = await ensureThreeMfConverter();
-          return TOOLS.inspectAndPrepare(
-            { files: fileEntries, selectedEntry: selectedEntry },
-            { threeMfToGlb: function (b) { return kmp.threeMfToGlb(b); } }
-          );
-        }
-        throw err;
-      });
-      await showPreparedResult(res, 'local', null);
+      if (job.load) job.input = await job.load();
+      if (isStale(generation)) return;
+      res = await TOOLS.openModel(Object.assign({}, job.input, { selectedEntry: selectedEntry })).promise;
+      if (isStale(generation)) return;
+      adoptResult(job, res);
     } catch (err) {
-      console.warn('view-tools: local file open failed', err);
+      if (isStale(generation)) return;
+      console.warn('view-tools: could not read the file', err);
       showErrorPanel(
         'Could not read this 3D file',
-        err && err.message ? err.message : 'Supported formats: .stl, .3mf, .obj, .ply, .glb, .gltf, and .zip.',
-        arr[0].name
+        err && err.forVisitor ? err.message : 'Supported formats: .stl, .3mf, .obj, .ply, .glb, .gltf, and .zip.',
+        job.name
       );
+      return;
+    }
+
+    showLoadingVeil('Starting the 3D preview…');
+    await previewOrExplain(res.previewGlbBytes, generation);
+  }
+
+  function openLocalFiles(fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    if (!files.length) return Promise.resolve();
+    return openJob({ input: { files: files }, name: files[0].name, source: 'local' });
+  }
+
+  function openSample(sampleId) {
+    if (sampleId === 'bracket-stl') {
+      var name = 'calibration-bracket-40mm.stl';
+      return openJob({ input: { files: [{ name: name, buffer: TOOLS.createSampleBracketStl() }] }, name: name, source: 'sample' });
+    }
+    var path = sampleId === 'icosahedron-3mf' ? '/models/printed-icosahedron.3mf' : '/models/platforms/desktop_3d_printer.glb';
+    var url = new URL(path, location.origin).href;
+    var fileName = path.split('/').pop();
+    return openJob({
+      name: fileName,
+      source: 'sample',
+      remoteUrl: url,
+      load: async function () {
+        var response = await fetch(url).catch(function () { return null; });
+        if (!response || !response.ok) {
+          var err = new Error('The sample could not be downloaded. Check the connection and try again.');
+          err.forVisitor = true;
+          throw err;
+        }
+        return { files: [{ name: fileName, buffer: await response.arrayBuffer() }] };
+      },
+    });
+  }
+
+  // The file is read; the stage may still refuse it. Then the numbers and downloads stay.
+  async function previewOrExplain(glbBytes, generation, options) {
+    try {
+      await preview(glbBytes, generation, options);
+    } catch (err) {
+      if (isStale(generation)) return;
+      console.warn('view-tools: preview error', err);
+      showPreviewError();
     }
   }
 
-  async function openSample(sampleId) {
-    ++loadGen;
-    clearModelStateAndUi();
-    if ($('vp-empty')) $('vp-empty').hidden = true;
-    if ($('vp-viewer')) $('vp-viewer').hidden = false;
-    window.scrollTo(0, 0);
-    showLoadingVeil('Preparing sample model…');
-
-    try {
-      if (sampleId === 'bracket-stl') {
-        var stlBuf = TOOLS.createSampleBracketStl();
-        var res = await TOOLS.inspectAndPrepare({ name: 'calibration-bracket-40mm.stl', buffer: stlBuf });
-        await showPreparedResult(res, 'sample', null);
-        return;
+  /**
+   * The link viewer in /view.html hands over what it downloaded. A GLB with everything inside goes
+   * on stage at once, while it is measured; any other format is read first. Resolves to the format
+   * once something is shown, or to null when another file took over; rejects when the file can be
+   * neither read nor shown.
+   */
+  async function openDownloaded(opts) {
+    var generation = opts.generation;
+    var job = {
+      input: { files: [{ name: opts.fileName, buffer: opts.buffer }] },
+      name: opts.displayName,
+      displayName: opts.displayName,
+      remoteUrl: opts.url,
+      source: 'url',
+    };
+    var reading = TOOLS.openModel(job.input, { baseUrl: opts.url }).promise.then(function (res) {
+      if (!isStale(generation)) adoptResult(job, res);
+      return res;
+    });
+    if (TOOLS.isSelfContainedGlb(opts.buffer)) {
+      reading.catch(function () {}); // looked at below
+      try {
+        await preview(opts.buffer, generation, opts.view);
+        return isStale(generation) ? null : 'glb';
+      } catch (err) {
+        if (isStale(generation)) return null;
+        console.warn('view-tools: preview error', err);
       }
-      var url = sampleId === 'icosahedron-3mf'
-        ? new URL('/models/printed-icosahedron.3mf', location.origin).href
-        : new URL('/models/platforms/desktop_3d_printer.glb', location.origin).href;
-      var response = await fetch(url);
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      var buf = await response.arrayBuffer();
-      var name = url.split('/').pop();
-      var res2;
-      if (name.endsWith('.3mf')) {
-        var kmp = await ensureThreeMfConverter();
-        res2 = await TOOLS.inspectAndPrepare({ name: name, buffer: buf }, { threeMfToGlb: function (b) { return kmp.threeMfToGlb(b); } });
-      } else {
-        res2 = await TOOLS.inspectAndPrepare({ name: name, buffer: buf });
-      }
-      await showPreparedResult(res2, 'sample', url);
-    } catch (err) {
-      showErrorPanel('Could not open sample', err && err.message ? err.message : 'Reload and try again.', '');
+      var numbers = await reading; // not readable either: this is the error to show
+      if (isStale(generation)) return null;
+      showPreviewError();
+      return numbers.modelState.formatId;
     }
+    var res = await reading;
+    if (isStale(generation)) return null;
+    await previewOrExplain(res.previewGlbBytes, generation, opts.view);
+    return isStale(generation) ? null : res.archiveModels ? 'zip' : res.modelState.formatId;
   }
 
   function downloadBlob(bytes, fileName, mime) {
@@ -612,14 +622,14 @@
     var a = document.createElement('a');
     a.href = url;
     a.download = fileName;
-    document.body.appendChild(a);
+    // Not in the page: a click there reaches the analytics tag, which reports link addresses.
     a.click();
-    document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(url); }, 2500);
   }
 
+  // "parts/left arm.stl" is saved as "left arm.glb".
   function baseStem(name) {
-    return String(name || 'model').replace(/\.[^.]+$/, '') || 'model';
+    return String(name || '').split('/').pop().replace(/\.(?:glb|gltf|3mf|stl|obj|ply|zip)$/i, '') || 'model';
   }
 
   function wireControls() {
@@ -685,7 +695,14 @@
 
     document.querySelectorAll('[data-vt-unit]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        currentUnit = btn.getAttribute('data-vt-unit') || 'mm';
+        currentDisplayUnit = btn.getAttribute('data-vt-unit') || 'mm';
+        renderInspector();
+      });
+    });
+
+    document.querySelectorAll('[data-vt-source-unit]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        currentSourceUnit = btn.getAttribute('data-vt-source-unit') || 'mm';
         renderInspector();
       });
     });
@@ -701,11 +718,10 @@
     var scaleInput = $('vt-scale-pct');
     if (scaleInput) {
       scaleInput.addEventListener('input', function () {
-        var val = parseFloat(this.value);
-        if (Number.isFinite(val) && val > 0 && val <= 10000) {
-          currentScalePct = val;
-          renderInspector();
-        }
+        var val = Number(this.value);
+        scaleIsValid = this.value !== '' && val >= 0.1 && val <= 10000;
+        if (scaleIsValid) currentScalePct = val;
+        renderInspector();
       });
     }
 
@@ -714,6 +730,7 @@
         var pct = parseFloat(btn.getAttribute('data-vt-scale'));
         if (Number.isFinite(pct) && pct > 0) {
           currentScalePct = pct;
+          scaleIsValid = true;
           renderInspector();
         }
       });
@@ -725,6 +742,7 @@
         var pct = parseFloat(this.dataset.fitPct);
         if (Number.isFinite(pct) && pct > 0) {
           currentScalePct = pct;
+          scaleIsValid = true;
           renderInspector();
           toast('Scale set to ' + pct + '%');
         }
@@ -734,11 +752,11 @@
     var exportGlbBtn = $('vt-export-glb');
     if (exportGlbBtn) {
       exportGlbBtn.addEventListener('click', function () {
-        if (!currentState) return;
+        if (!currentState || !scaleIsValid) return;
         try {
           var centerFloor = $('vt-glb-center') ? $('vt-glb-center').checked : true;
           var glbBytes = TOOLS.exportGlbBytes(currentState, {
-            sourceUnit: currentState.unitFixed ? (currentState.defaultUnit || 'm') : currentUnit,
+            sourceUnit: currentState.unitFixed ? currentState.defaultUnit : currentSourceUnit,
             scaleFactor: currentScalePct / 100,
             centerAndGround: centerFloor,
           });
@@ -754,10 +772,10 @@
     var exportStlBtn = $('vt-export-stl');
     if (exportStlBtn) {
       exportStlBtn.addEventListener('click', function () {
-        if (!currentState) return;
+        if (!currentState || !scaleIsValid) return;
         try {
           var stlBytes = TOOLS.exportBinaryStlBytes(currentState, {
-            sourceUnit: currentState.unitFixed ? (currentState.defaultUnit || 'm') : currentUnit,
+            sourceUnit: currentState.unitFixed ? currentState.defaultUnit : currentSourceUnit,
             scaleFactor: currentScalePct / 100,
             outputInMillimeters: true,
           });
@@ -773,11 +791,7 @@
     var archiveSel = $('vt-archive-select');
     if (archiveSel) {
       archiveSel.addEventListener('change', function () {
-        if (currentArchiveFiles && this.value) {
-          openLocalFiles(currentArchiveFiles.map(function (f) {
-            return { name: f.name, arrayBuffer: function () { return Promise.resolve(f.buffer); } };
-          }), this.value);
-        }
+        if (currentJob && this.value) openJob(currentJob, this.value);
       });
     }
 
@@ -806,10 +820,11 @@
     var switchBtn = $('vt-switch-file');
     if (switchBtn) {
       switchBtn.addEventListener('click', function () {
-        if (currentRemoteUrl && location.search) {
+        if (location.search) {
           location.href = location.pathname;
           return;
         }
+        beginOpen(); // whatever is still loading must not come back
         if ($('vp-viewer')) $('vp-viewer').hidden = true;
         if ($('vp-empty')) $('vp-empty').hidden = false;
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -859,44 +874,11 @@
     }
   }
 
-  // Called by view.html inline script once a remote URL has been downloaded.
-  function renderMetricsForUrlBuffer(opts) {
-    if (!opts || !opts.buffer) return;
-    currentSourceType = 'url';
-    currentRemoteUrl = opts.url || null;
-    try {
-      var fmt = opts.format || TOOLS.sniffFormat(opts.buffer, opts.fileName);
-      if (fmt === 'glb' || fmt === '3mf' || fmt === 'gltf') {
-        var glbBuf = opts.viewableBuffer || opts.buffer;
-        currentState = TOOLS.inspectGlb(glbBuf, opts.fileName || 'model.glb', {
-          format: fmt.toUpperCase(),
-          formatId: fmt,
-          bytes: opts.buffer.byteLength,
-        });
-      } else if (fmt === 'stl') {
-        currentState = TOOLS.parseStl(opts.buffer, opts.fileName);
-      } else if (fmt === 'obj') {
-        currentState = TOOLS.parseObj(opts.buffer, opts.fileName);
-      } else if (fmt === 'ply') {
-        currentState = TOOLS.parsePly(opts.buffer, opts.fileName);
-      } else {
-        return;
-      }
-      currentUnit = pickInitialDisplayUnit(currentState);
-      currentScalePct = 100;
-      renderInspector();
-      if ($('vt-stage-tools')) $('vt-stage-tools').hidden = false;
-    } catch (_) {
-      // Non-fatal: keep viewer open even if extra inspection fails (e.g. external .gltf buffers).
-    }
-  }
-
   wireControls();
 
   window.SVViewTools = {
     openLocalFiles: openLocalFiles,
     openSample: openSample,
-    renderMetricsForUrlBuffer: renderMetricsForUrlBuffer,
-    ensureThreeMfConverter: ensureThreeMfConverter,
+    openDownloaded: openDownloaded,
   };
 })();
