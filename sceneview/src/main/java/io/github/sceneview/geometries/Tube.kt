@@ -81,11 +81,8 @@ class Tube private constructor(
     ) : this(
         primitiveType, vertices, vertexBuffer, indices, indexBuffer, primitivesOffsets,
         boundingBox, points, radius, null, radialSegments, closed,
-        if (caps) CapStyle.Flat else CapStyle.None, points.size, false,
-        liveIndexCount(
-            points.size, radialSegments, closed,
-            if (caps) CapStyle.Flat else CapStyle.None,
-        ),
+        legacyCapStyle(caps), points.size, false,
+        liveIndexCount(points.size, radialSegments, closed, legacyCapStyle(caps)),
     )
 
     /** How an open tube is closed. Closed tubes ignore this setting. */
