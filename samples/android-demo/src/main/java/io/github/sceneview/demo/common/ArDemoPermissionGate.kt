@@ -6,12 +6,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +34,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import io.github.sceneview.ar.ARCameraPermissionRecovery
 import io.github.sceneview.demo.DemoScaffold
+import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.overMediaEdge
@@ -174,7 +180,12 @@ private fun ArPermissionStage(
         modifier = modifier
             .fillMaxSize()
             .background(SceneViewTokens.Stage.background)
-            .padding(SceneViewTokens.Space.lg),
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(horizontal = SceneViewTokens.Space.lg)
+            .padding(
+                top = maxOf(LocalDemoChromeTopInset.current, SceneViewTokens.Space.lg),
+                bottom = SceneViewTokens.Space.lg,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         ArPermissionCard(
@@ -214,17 +225,23 @@ internal fun ArPermissionCard(
             .padding(SceneViewTokens.Space.md),
         verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
     ) {
-        Text(
-            text = title,
-            style = SceneViewTokens.Type.card,
-            color = SceneViewTokens.ArOverlay.onScrim,
-        )
-        if (detail != null) {
+        // Measure the actions first. Only the explanation scrolls on a short screen.
+        Column(
+            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+        ) {
             Text(
-                text = detail,
-                style = SceneViewTokens.Type.body,
-                color = SceneViewTokens.ArOverlay.onScrimMuted,
+                text = title,
+                style = SceneViewTokens.Type.card,
+                color = SceneViewTokens.ArOverlay.onScrim,
             )
+            if (detail != null) {
+                Text(
+                    text = detail,
+                    style = SceneViewTokens.Type.body,
+                    color = SceneViewTokens.ArOverlay.onScrimMuted,
+                )
+            }
         }
         if (action != null) {
             Button(
