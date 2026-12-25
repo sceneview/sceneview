@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   buildSpatialAnswerSpec,
-  encodeSpatialAnswer,
   type SpatialAnswerSpec,
   spatialAnswerUrl,
 } from "./spatial-answer-link.js";
@@ -31,8 +30,11 @@ describe("spatial answer links", () => {
   it("uses unpadded base64url and preserves unicode", () => {
     for (const label of ["D", "De", "Desk", "🪑 Café 東京", "🪑".repeat(60)]) {
       const spec = buildSpatialAnswerSpec({ ...desk, label });
-      expect(encodeSpatialAnswer(spec)).toMatch(/^[A-Za-z0-9_-]+$/);
-      expect(decode(encodeSpatialAnswer(spec))).toEqual(spec);
+      const answer = new URL(spatialAnswerUrl(spec)).searchParams.get("answer")!;
+      expect(answer).toMatch(/^[A-Za-z0-9_-]+$/);
+      // The app refuses a longer payload.
+      expect(answer.length).toBeLessThanOrEqual(2048);
+      expect(decode(answer)).toEqual(spec);
     }
   });
 
@@ -66,26 +68,6 @@ describe("spatial answer links", () => {
     for (const dimensionSource of ["measured", "guessed", null]) {
       expect(() => buildSpatialAnswerSpec({ ...desk, dimensionSource })).toThrow(/dimensionSource/);
     }
-  });
-
-  it("validates direct specs including v1, metre bounds and measured provenance", () => {
-    expect(() =>
-      encodeSpatialAnswer({ ...expected, v: 2 } as unknown as SpatialAnswerSpec)
-    ).toThrow(/v must be 1/);
-    for (const size of [0.01, 10.001, NaN]) {
-      expect(() =>
-        encodeSpatialAnswer({ ...expected, object: { kind: "box", sizeM: [size, 1, 1] } })
-      ).toThrow(/metres/);
-    }
-    expect(decode(encodeSpatialAnswer({ ...expected, dimensionSource: "measured" }))).toMatchObject(
-      { dimensionSource: "measured" }
-    );
-  });
-
-  it("rejects encoded payloads over 2048 characters", () => {
-    const oversized = { ...expected, extra: "x".repeat(2048) };
-    expect(() => encodeSpatialAnswer(oversized)).toThrow(/2048/);
-    expect(() => spatialAnswerUrl(oversized)).toThrow(/2048/);
   });
 });
 

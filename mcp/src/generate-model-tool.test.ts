@@ -157,7 +157,7 @@ describe("generate_3d_model — save_to_path refusals", () => {
   it("is refused on the remote surface, before anything is generated", async () => {
     const r = await runGenerate3dModel(
       { ...CUBE, save_to_path: path.join(dir, "out.glb") },
-      { extras: { surface: "remote" } }
+      { surface: "remote" }
     );
     expect(r.isError).toBe(true);
     expect(r.content[0].text).toMatch(/only available in the local package/);

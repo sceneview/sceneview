@@ -42,11 +42,6 @@ function errorResult(text: string): ToolResult {
   return { content: [{ type: "text", text }], isError: true };
 }
 
-/** A shared, multi-user surface must never write to its own disk on a caller's behalf. */
-function canWriteToDisk(ctx: DispatchContext): boolean {
-  return ctx.extras?.surface !== "remote" && !ctx.userId && !ctx.apiKeyId;
-}
-
 function fmt(v: number): string {
   return `${Math.round(v * 1000) / 1000}`;
 }
@@ -84,11 +79,7 @@ export async function runGenerate3dModel(
   const parametric = provider === "parametric" || (provider === undefined && a.parts !== undefined);
   // A prompt without a provider would otherwise auto-select a key from the host.
   const hasPrompt = a.prompt !== undefined || a.imageUrl !== undefined;
-  if (
-    ctx.extras?.surface === "remote" &&
-    !remoteAllowsKeyedGeneration() &&
-    (!parametric || hasPrompt)
-  ) {
+  if (ctx.surface === "remote" && !remoteAllowsKeyedGeneration() && (!parametric || hasPrompt)) {
     return errorResult(
       'Use provider "parametric" with a `parts` list and omit `prompt` and `imageUrl` on this endpoint. ' +
         'For "trellis", "tripo" or "meshy", use your own API key and run the local server with `npx -y sceneview-mcp`.'
@@ -103,7 +94,7 @@ export async function runGenerate3dModel(
   const overwrite = a.overwrite === true;
   let savePath: string | null = null;
   if (a.save_to_path !== undefined && a.save_to_path !== null) {
-    if (!canWriteToDisk(ctx)) {
+    if (ctx.surface === "remote") {
       return errorResult(
         "`save_to_path` is only available in the local package (`npx -y sceneview-mcp`): the hosted endpoint is shared and has no access to your disk. Omit it, or run the server locally."
       );

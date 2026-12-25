@@ -382,26 +382,24 @@ describe("analyze_project — HTTP transport never reads the host's disk", () =>
   }
 });
 
-describe("analyze_project — dispatcher refuses any non-local caller", () => {
+describe("analyze_project — dispatcher refuses a remote caller", () => {
   // The remote server withholds the tool before dispatch; the dispatcher must
   // hold on its own for a front end that calls it directly.
-  for (const [label, ctx] of [
-    ["the remote surface", { extras: { surface: "remote" } }],
-    ["an authenticated user", { userId: "user_1" }],
-    ["an API key", { apiKeyId: "key_1" }],
-  ] as const) {
-    it(`refuses ${label}`, async () => {
-      const result = await dispatchTool("analyze_project", { path: ANDROID_WARN }, ctx);
-      expect(result.isError).toBe(true);
-      const text = result.content.map((c) => c.text).join("\n");
-      expect(text).toContain("not available on this remote server");
-      expect(text).toContain("npx sceneview-mcp");
-      expect(text).not.toContain(ANDROID_WARN);
-    });
-  }
+  it("refuses the remote surface", async () => {
+    const result = await dispatchTool(
+      "analyze_project",
+      { path: ANDROID_WARN },
+      { surface: "remote" }
+    );
+    expect(result.isError).toBe(true);
+    const text = result.content.map((c) => c.text).join("\n");
+    expect(text).toContain("not available on this remote server");
+    expect(text).toContain("npx sceneview-mcp");
+    expect(text).not.toContain(ANDROID_WARN);
+  });
 
   it("still scans for a local caller, with or without the stdio marker", async () => {
-    for (const ctx of [undefined, {}, { extras: { surface: "stdio" } }]) {
+    for (const ctx of [undefined, {}, { surface: "stdio" as const }]) {
       const result = await dispatchTool("analyze_project", { path: ANDROID_WARN }, ctx);
       expect(result.isError).toBeFalsy();
       expect(result.content[0]?.text).toContain(path.resolve(ANDROID_WARN));

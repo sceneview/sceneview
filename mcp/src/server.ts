@@ -1,23 +1,9 @@
 /**
- * The SceneView MCP `Server`, built once and shared by both transports.
+ * The SceneView MCP server, shared by every transport. `surface` decides the tools: "stdio" serves
+ * all of them, "remote" all but the local-only tools of `surfaces.ts`, which it refuses by name.
  *
- * `index.ts` (stdio, the `npx sceneview-mcp` path) and `http.ts` (Streamable
- * HTTP, the `--http` path for ChatGPT / Codex / the OpenAI API `mcp` tool)
- * used to be the same 200 lines of handler registration, so they now call
- * `createSceneViewServer()` and only differ by the `surface` option:
- *
- *   - `"stdio"`  — lists and runs every tool, in-process. Every tool is free
- *                  and nothing is forwarded anywhere.
- *   - `"remote"` — the anonymous public surface. Lists everything except the
- *                  local-only tools of `surfaces.ts` and refuses those names
- *                  at call time with a clear `isError` text.
- *
- * `listResources`, `readResource`, `listTools` and `callTool` hold the answers
- * themselves. `hosted.ts` calls them too, to serve MCP 2026-07-28.
- *
- * Resources (`sceneview://api`, `sceneview://api-surface`, `sceneview://known-issues`, the two
- * `examples://` patterns and the `ui://widget/3d-viewer.html` MCP Apps
- * widget) are identical on both surfaces.
+ * `hosted.ts` calls `listResources`, `readResource`, `listTools` and `callTool` directly, to serve
+ * MCP 2026-07-28.
  */
 
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
@@ -37,12 +23,13 @@ import {
 } from "./discover.js";
 import { DEMO_WITH_SETTINGS_EXAMPLE, SKETCHFAB_STREAMING_EXAMPLE } from "./examples.js";
 import { API_SURFACE } from "./generated/api-surface.js";
+import { LLMS_TXT } from "./generated/llms-txt.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
 import { fetchKnownIssues } from "./issues.js";
-import { isLocalOnlyTool, remoteAllowsKeyedGeneration } from "./surfaces.js";
+import { isLocalOnlyTool } from "./surfaces.js";
 import { recordClientInit, recordToolCall } from "./telemetry.js";
-import { API_DOCS, dispatchTool, TOOL_DEFINITIONS } from "./tools/index.js";
-import type { ToolDefinition } from "./tools/types.js";
+import { dispatchTool, TOOL_DEFINITIONS } from "./tools/index.js";
+import type { ServerSurface, ToolDefinition, ToolResult } from "./tools/types.js";
 import {
   listWidgetResources,
   readUiExtension,
@@ -50,68 +37,17 @@ import {
   serveWidgetsTo,
 } from "./widgets.js";
 
-/** Which transport the server is being built for. See the file header. */
-export type ServerSurface = "stdio" | "remote";
+export type { ServerSurface };
 
 export interface SceneViewServerOptions {
-  /** Defaults to `"stdio"`, the historical (and only pre-4.2) behaviour. */
+  /** Defaults to "stdio". */
   surface?: ServerSurface;
   /** The `server/discover` answer. Defaults to what this handshake server serves. */
   discover?: DiscoverResult;
 }
 
-/**
- * The SDK types a request handler's result as the zod-derived
- * `CallToolResult`, which SceneView's narrower `ToolResult` structurally
- * matches but TS cannot prove. One cast, in one place.
- */
-type SdkCallToolResult = {
-  content: Array<{ type: "text"; text: string }>;
-  isError?: boolean;
-  _meta?: Record<string, unknown>;
-};
-
-/** Keep the shared registry intact for stdio clients in the same process. */
-function remoteToolDefinition(tool: ToolDefinition): ToolDefinition {
-  if (tool.name !== "generate_3d_model" || remoteAllowsKeyedGeneration()) return tool;
-
-  // Reuse the local part and scale schemas without advertising provider or disk inputs.
-  const { parts, units, targetSize } = tool.inputSchema.properties ?? {};
-  return {
-    ...tool,
-    description:
-      'Build a real-scale GLB from a list of primitive `parts` using provider "parametric". ' +
-      "Use `units` for dimensions and positions, and `targetSize` to rescale the model. " +
-      "Returns the GLB as base64 in `structuredContent.glbBase64`.",
-    inputSchema: {
-      ...tool.inputSchema,
-      properties: {
-        provider: { type: "string", enum: ["parametric"] },
-        parts,
-        units,
-        targetSize,
-      },
-      required: ["parts"],
-    },
-    annotations: {
-      ...tool.annotations,
-      readOnlyHint: true,
-      destructiveHint: false,
-      openWorldHint: false,
-    },
-  };
-}
-
 export function remoteToolDefinitions(): ToolDefinition[] {
-  return TOOL_DEFINITIONS.filter((tool) => !isLocalOnlyTool(tool.name)).map(remoteToolDefinition);
-}
-
-/** The refusal a remote caller gets for a local-only tool name. Exported for tests. */
-export function remoteUnavailableRefusal(toolName: string): string {
-  return (
-    `\`${toolName}\` is not served by this remote endpoint. ` +
-    `Run the package locally (\`npx sceneview-mcp\`) to use it. It is free.`
-  );
+  return TOOL_DEFINITIONS.filter((tool) => !isLocalOnlyTool(tool.name));
 }
 
 /**
@@ -136,117 +72,74 @@ type ResourceContent = {
   _meta?: Record<string, unknown>;
 };
 
+const RESOURCES = [
+  {
+    uri: "sceneview://api",
+    name: "SceneView API Reference",
+    description: `Complete SceneView ${LATEST_SCENEVIEW_RELEASE} API — SceneView, ARSceneView, SceneScope DSL, ARSceneScope DSL, node types, resource loading, camera, gestures, math types, threading rules, and common patterns. Read the exact Kotlin signatures in sceneview://api-surface before writing code.`,
+    mimeType: "text/markdown",
+    read: () => LLMS_TXT,
+  },
+  {
+    uri: "sceneview://known-issues",
+    name: "SceneView Open GitHub Issues",
+    description:
+      "Live list of open issues from the SceneView GitHub repository. Check this before reporting a bug or when something isn't working — there may already be a known workaround.",
+    mimeType: "text/markdown",
+    read: fetchKnownIssues,
+  },
+  {
+    uri: "examples://demo-with-settings",
+    name: "Example — DemoScaffold v2 (full-screen scene + ModalBottomSheet)",
+    description:
+      "Pattern for full-screen 3D / AR scene + Material 3 ModalBottomSheet controls. The DemoScaffold v2 contract used by every demo in samples/android-demo (issue #1154, PR #1169). Read this before adding a new demo with settings.",
+    mimeType: "text/markdown",
+    read: () => DEMO_WITH_SETTINGS_EXAMPLE,
+  },
+  {
+    uri: "examples://sketchfab-streaming",
+    name: "Example — Stream Sketchfab CC-BY models into a SceneView demo",
+    description:
+      "Pattern for streaming CC-BY licensed glTF models from Sketchfab on demand instead of bundling 30 MB of GLBs in the APK. Uses SketchfabAssetResolver + SampleAssets registry + per-slug bundled fallback (Stage 2 of umbrella issue #1152). Read this before adding a streamed demo.",
+    mimeType: "text/markdown",
+    read: () => SKETCHFAB_STREAMING_EXAMPLE,
+  },
+  {
+    uri: "sceneview://api-surface",
+    name: "Published SceneView Kotlin signatures",
+    description:
+      "Android Compose calls, receivers, defaults, and selected public types. Use get_api_surface to filter by name or package.",
+    mimeType: "text/x-kotlin",
+    read: () => API_SURFACE,
+  },
+];
+
 /** `resources/list`, the same on every surface and protocol revision. */
 export function listResources(): ListedResource[] {
-  return [
-    {
-      uri: "sceneview://api",
-      name: "SceneView API Reference",
-      description: `Complete SceneView ${LATEST_SCENEVIEW_RELEASE} API — SceneView, ARSceneView, SceneScope DSL, ARSceneScope DSL, node types, resource loading, camera, gestures, math types, threading rules, and common patterns. Read the exact Kotlin signatures in sceneview://api-surface before writing code.`,
-      mimeType: "text/markdown",
-    },
-    {
-      uri: "sceneview://known-issues",
-      name: "SceneView Open GitHub Issues",
-      description:
-        "Live list of open issues from the SceneView GitHub repository. Check this before reporting a bug or when something isn't working — there may already be a known workaround.",
-      mimeType: "text/markdown",
-    },
-    {
-      uri: "examples://demo-with-settings",
-      name: "Example — DemoScaffold v2 (full-screen scene + ModalBottomSheet)",
-      description:
-        "Pattern for full-screen 3D / AR scene + Material 3 ModalBottomSheet controls. The DemoScaffold v2 contract used by every demo in samples/android-demo (issue #1154, PR #1169). Read this before adding a new demo with settings.",
-      mimeType: "text/markdown",
-    },
-    {
-      uri: "examples://sketchfab-streaming",
-      name: "Example — Stream Sketchfab CC-BY models into a SceneView demo",
-      description:
-        "Pattern for streaming CC-BY licensed glTF models from Sketchfab on demand instead of bundling 30 MB of GLBs in the APK. Uses SketchfabAssetResolver + SampleAssets registry + per-slug bundled fallback (Stage 2 of umbrella issue #1152). Read this before adding a streamed demo.",
-      mimeType: "text/markdown",
-    },
-    {
-      uri: "sceneview://api-surface",
-      name: "Published SceneView Kotlin signatures",
-      description:
-        "Android Compose calls, receivers, defaults, and selected public types. Use get_api_surface to filter by name or package.",
-      mimeType: "text/x-kotlin",
-    },
-    // MCP Apps widgets (`ui://…`), appended after the historical four so
-    // existing consumers see the same list prefix they always did.
-    ...listWidgetResources(),
-  ];
+  return [...RESOURCES.map(({ read, ...listed }) => listed), ...listWidgetResources()];
 }
 
 /** `resources/read`; `undefined` when nothing is served at `uri`. */
 export async function readResource(
   uri: string
 ): Promise<{ contents: ResourceContent[] } | undefined> {
-  switch (uri) {
-    case "sceneview://api-surface":
-      return {
-        contents: [{ uri, mimeType: "text/x-kotlin", text: API_SURFACE }],
-      };
-
-    case "sceneview://api":
-      return {
-        contents: [{ uri: "sceneview://api", mimeType: "text/markdown", text: API_DOCS }],
-      };
-
-    case "sceneview://known-issues": {
-      const issues = await fetchKnownIssues();
-      return {
-        contents: [{ uri: "sceneview://known-issues", mimeType: "text/markdown", text: issues }],
-      };
-    }
-
-    case "examples://demo-with-settings":
-      return {
-        contents: [
-          {
-            uri: "examples://demo-with-settings",
-            mimeType: "text/markdown",
-            text: DEMO_WITH_SETTINGS_EXAMPLE,
-          },
-        ],
-      };
-
-    case "examples://sketchfab-streaming":
-      return {
-        contents: [
-          {
-            uri: "examples://sketchfab-streaming",
-            mimeType: "text/markdown",
-            text: SKETCHFAB_STREAMING_EXAMPLE,
-          },
-        ],
-      };
-
-    default: {
-      const widget = readWidgetResource(uri);
-      if (widget) return { contents: [widget] };
-      return undefined;
-    }
+  const resource = RESOURCES.find((each) => each.uri === uri);
+  if (resource) {
+    return { contents: [{ uri, mimeType: resource.mimeType, text: await resource.read() }] };
   }
+  const widget = readWidgetResource(uri);
+  return widget ? { contents: [widget] } : undefined;
 }
 
 /**
- * Whether this client gets MCP Apps widget pointers.
- *
- * The client declares its mime types in the `initialize` handshake, or in each
- * request since MCP 2026-07-28. Declarations and results both ask here, so a
- * host that said it cannot render the widget is never handed a pointer to one
- * (#3485). Silence stays permissive: see `serveWidgetsTo`.
+ * Whether this client gets widget pointers. Declarations and results both ask here, so a host that
+ * said it cannot render the widget is never handed a pointer to it.
  */
 const widgetsEnabled = (clientCapabilities: unknown) =>
   serveWidgetsTo(readUiExtension(clientCapabilities));
 
 /** `tools/list` for a surface and the capabilities the client declared. */
 export function listTools(surface: ServerSurface, clientCapabilities: unknown): ToolDefinition[] {
-  // Remote surface: everything the shared endpoint can actually run.
-  // Listing a tool it has no credentials for would advertise a dead end.
-  // Local stdio: the whole tool list, unmodified. Every tool is free.
   const tools = surface === "remote" ? remoteToolDefinitions() : TOOL_DEFINITIONS;
   return widgetsEnabled(clientCapabilities) ? [...tools] : tools.map(withoutWidgetPointer);
 }
@@ -256,34 +149,21 @@ export async function callTool(
   surface: ServerSurface,
   params: { name: string; arguments?: Record<string, unknown> },
   clientCapabilities: unknown
-): Promise<SdkCallToolResult> {
-  const remote = surface === "remote";
+): Promise<ToolResult> {
   const { name: toolName, arguments: args } = params;
 
-  // Record anonymous telemetry (fire-and-forget, non-blocking, opt-out via
-  // SCENEVIEW_TELEMETRY=0). See `telemetry.ts` and `PRIVACY.md`.
-  // Keep local project scans offline, including the tool invocation itself.
+  // Keep project scans offline, their name included.
   if (toolName !== "analyze_project") recordToolCall(toolName);
 
-  // Remote surface: a local-only tool name is refused with an explanation.
-  // Unknown names fall through to `dispatchTool`, whose "Unknown tool"
-  // answer is the honest one for a typo. Locally, nothing is refused —
-  // every tool runs in-process.
-  if (remote && isLocalOnlyTool(toolName)) {
-    return {
-      content: [{ type: "text", text: remoteUnavailableRefusal(toolName) }],
-      isError: true,
-    };
+  // An unknown name goes on to `dispatchTool`, which answers "Unknown tool".
+  if (surface === "remote" && isLocalOnlyTool(toolName)) {
+    const text =
+      `\`${toolName}\` is not served by this remote endpoint. ` +
+      "Run the package locally (`npx sceneview-mcp`) to use it. It is free.";
+    return { content: [{ type: "text", text }], isError: true };
   }
 
-  // The dispatcher returns the narrower SceneView `ToolResult` shape, which
-  // structurally matches the MCP SDK's `CallToolResult` but TS can't prove
-  // it (the SDK's zod-derived type has additional optional members).
-  // `surface` lets a tool refuse what only makes sense on the user's own
-  // machine (`generate_3d_model`'s `save_to_path` writes to local disk).
-  const result = await dispatchTool(toolName, args, {
-    extras: { surface: remote ? "remote" : "stdio" },
-  });
+  const result = await dispatchTool(toolName, args, { surface });
   // Plugin directories prohibit paid service links on the remote surface.
   const size = result.structuredContent?.migrationSize;
   if (
@@ -295,45 +175,22 @@ export async function callTool(
     const last = result.content.at(-1);
     if (last) last.text += `\n\n${maintainerHelpLine(toolName)}`;
   }
-  // Same decision as the declarations, so a host that discovers widgets from
-  // RESULTS cannot be handed a pointer it negotiated away (#3485). The tool
-  // still runs and answers with its text content: degradation, not failure.
-  const answer = result as unknown as SdkCallToolResult;
-  return widgetsEnabled(clientCapabilities) ? answer : withoutWidgetPointer(answer);
+  return widgetsEnabled(clientCapabilities) ? result : withoutWidgetPointer(result);
 }
 
-export function createSceneViewServer(options: SceneViewServerOptions = {}): Server {
-  const surface = options.surface ?? "stdio";
-
-  // `SERVER_INFO` / `SERVER_CAPABILITIES` live in `./discover.ts` so the
-  // handshake and `server/discover` answer the identity/capability question the
-  // same way, from one source.
+export function createSceneViewServer({
+  surface = "stdio",
+  discover = buildDiscoverResult(),
+}: SceneViewServerOptions = {}): Server {
   const server = new Server(
     { ...SERVER_INFO },
     { capabilities: { ...SERVER_CAPABILITIES }, instructions: SERVER_INSTRUCTIONS }
   );
 
-  // ─── server/discover (MCP 2026-07-28) ──────────────────────────────────────
-  //
-  // Handshake-free discovery: answered before `initialize`, with no session and
-  // no negotiated version. The SDK routes on the method literal and imposes no
-  // pre-initialization gate, so registering the handler is enough. See
-  // `./discover.ts` for why this handshake server answers a 2026-07-28 method
-  // (issue #3349), and `./hosted.ts` for the endpoint that serves the revision.
-  server.setRequestHandler(
-    DiscoverRequestSchema,
-    async () => options.discover ?? buildDiscoverResult()
-  );
+  // Answered before `initialize`: the SDK routes on the method alone. See `./discover.ts`.
+  server.setRequestHandler(DiscoverRequestSchema, async () => discover);
 
-  // ─── Telemetry (anonymous, opt-out via SCENEVIEW_TELEMETRY=0) ──────────────
-  //
-  // Fire once when the client finishes the handshake. See `telemetry.ts` and
-  // `PRIVACY.md` for what's collected and how to opt out.
-  server.oninitialized = () => {
-    recordClientInit(server.getClientVersion());
-  };
-
-  // ─── Resources ─────────────────────────────────────────────────────────────
+  server.oninitialized = () => recordClientInit(server.getClientVersion());
 
   server.setRequestHandler(ListResourcesRequestSchema, async () => ({
     resources: listResources(),
@@ -344,8 +201,6 @@ export function createSceneViewServer(options: SceneViewServerOptions = {}): Ser
     if (!result) throw new Error(`Unknown resource: ${request.params.uri}`);
     return result;
   });
-
-  // ─── Tools ─────────────────────────────────────────────────────────────────
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: listTools(surface, server.getClientCapabilities()),
