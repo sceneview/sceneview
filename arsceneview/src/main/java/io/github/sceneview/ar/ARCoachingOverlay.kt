@@ -237,9 +237,6 @@ fun BoxScope.ARCoachingOverlay(
     modifier: Modifier = Modifier,
 ) = ARCoachingOverlay(cue = cue, surface = surface, modifier = modifier, hint = ArTrackingHint.NONE)
 
-private fun ArGuidanceCue.takesHint() =
-    this == ArGuidanceCue.INITIALIZING || this == ArGuidanceCue.TRACKING_LIMITED
-
 @Immutable
 private data class CardContent(
     val cue: ArGuidanceCue,

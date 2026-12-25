@@ -7,7 +7,6 @@
  */
 package io.github.sceneview.ar
 
-import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -49,7 +48,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.ar.core.TrackingFailureReason
-import kotlinx.coroutines.delay
 
 /**
  * Timing configuration for [PlaneDiscoveryGuide].
@@ -360,17 +358,8 @@ fun BoxScope.PlaneDiscoveryGuide(
     // Event-driven clock: recompute on any input change, then sleep exactly until the next
     // time-driven deadline (hand hint at 3 s, help at 8 s, fade-out end). No per-frame poll.
     LaunchedEffect(state, cameraReady, isTracking, anyPlaneTracked, trackingFailureReason) {
-        state.update(
-            cameraReady, isTracking, anyPlaneTracked, trackingFailureReason,
-            SystemClock.uptimeMillis()
-        )
-        while (true) {
-            val delayMs = state.nextTransitionDelayMillis(SystemClock.uptimeMillis()) ?: break
-            delay(delayMs)
-            state.update(
-                cameraReady, isTracking, anyPlaneTracked, trackingFailureReason,
-                SystemClock.uptimeMillis()
-            )
+        updateAtDeadlines(state::nextTransitionDelayMillis) { now ->
+            state.update(cameraReady, isTracking, anyPlaneTracked, trackingFailureReason, now)
         }
     }
 

@@ -192,11 +192,8 @@ internal fun ARSceneScope.Compat2xARChildNodes(nodes: List<Node>) {
     }
     DisposableEffect(Unit) {
         onDispose {
-            // Identity union: a node added in the frame the scene left was never composed here.
-            val release = Collections.newSetFromMap(IdentityHashMap<Node, Boolean>())
-            release += attached
-            release += current
-            releaseSessionNodes(release.toList())
+            // `current` too: a node added in the frame the scene left was never composed here.
+            releaseSessionNodes(attached.toList() + current)
             attached.clear()
         }
     }

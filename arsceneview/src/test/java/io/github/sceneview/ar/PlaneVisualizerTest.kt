@@ -1,7 +1,5 @@
 package io.github.sceneview.ar
 
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -16,9 +14,9 @@ class PlaneVisualizerTest {
 
     @Test
     fun `feather stays inside a polygon that does not contain the plane origin`() {
-        val polygon = FloatBuffer.wrap(floatArrayOf(2f, 3f, 4f, 3f, 2f, 5f))
+        val polygon = floatArrayOf(2f, 3f, 4f, 3f, 2f, 5f)
         val vertices = FloatBuffer.allocate(18)
-        writeFeatheredPlaneVertices(polygon, vertices, 0.2f, 0.2f)
+        writeFeatheredPlaneVertices(polygon, vertices)
         assertEquals(18, vertices.position())
         for (i in 0 until 6) {
             val x = vertices[i * 3]
@@ -165,7 +163,7 @@ class PlaneVisualizerTest {
         // origin sits at the centroid. A 2×2 square has corners at (±1, ±1); the
         // furthest corner is at distance √2 ≈ 1.4142. This is the brief's exact
         // example case (PR #3 row in the plan).
-        val polygon = floatBufferOf(
+        val polygon = floatArrayOf(
             -1f, -1f,
             1f, -1f,
             1f, 1f,
@@ -177,36 +175,23 @@ class PlaneVisualizerTest {
 
     @Test
     fun `scan radius for an empty polygon is 0`() {
-        // 0-vertex buffer → degenerate plane (no boundary yet). The helper returns
-        // 0 so the shader's `scanRadius * scanProgress` collapses to 0 and the
-        // ring never appears for a plane that hasn't yet grown a boundary.
-        val polygon = FloatBuffer.allocate(0)
-        assertEquals(0f, computeScanRadius(polygon), 0f)
+        // A degenerate plane, no boundary yet: at 0 the shader's `scanRadius * scanProgress`
+        // collapses and the ring never appears.
+        assertEquals(0f, computeScanRadius(FloatArray(0)), 0f)
     }
 
     @Test
     fun `scan radius for a single-vertex polygon equals that vertex distance`() {
         // Pathological but valid: a single (x, z) sample at (3, 4) → distance 5.
         // The helper must not crash and must produce the right scalar.
-        val polygon = floatBufferOf(3f, 4f)
-        assertEquals(5f, computeScanRadius(polygon), 1e-5f)
-    }
-
-    @Test
-    fun `scan radius restores the FloatBuffer position`() {
-        // ARCore reuses the polygon FloatBuffer across frames — the helper must
-        // leave the buffer's position unchanged so the caller can keep using it.
-        val polygon = floatBufferOf(-2f, 0f, 0f, 3f, 2f, 0f)
-        polygon.position(2) // simulate a partially-consumed buffer
-        computeScanRadius(polygon)
-        assertEquals(2, polygon.position())
+        assertEquals(5f, computeScanRadius(floatArrayOf(3f, 4f)), 1e-5f)
     }
 
     @Test
     fun `scan radius for an L-shaped polygon picks the outer corner`() {
         // A non-convex L: 6 corners, the outermost is (3, 3) → √18 ≈ 4.2426.
         // Verifies we walk every vertex and take the max — not the first / centroid.
-        val polygon = floatBufferOf(
+        val polygon = floatArrayOf(
             0f, 0f,
             3f, 0f,
             3f, 3f,
@@ -217,13 +202,4 @@ class PlaneVisualizerTest {
         val expected = kotlin.math.sqrt(18f)
         assertEquals(expected, computeScanRadius(polygon), 1e-5f)
     }
-
-    private fun floatBufferOf(vararg values: Float): FloatBuffer =
-        ByteBuffer.allocateDirect(values.size * Float.SIZE_BYTES)
-            .order(ByteOrder.nativeOrder())
-            .asFloatBuffer()
-            .apply {
-                put(values)
-                rewind()
-            }
 }

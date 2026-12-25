@@ -1,7 +1,10 @@
 package io.github.sceneview.ar
 
+import com.google.ar.core.FakeDepthPoint
+import com.google.ar.core.HitResult
 import com.google.ar.core.Plane
 import com.google.ar.core.Pose
+import com.google.ar.core.Trackable
 import com.google.ar.core.TrackingState
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Quaternion
@@ -15,7 +18,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.nio.FloatBuffer
 import kotlin.math.PI
+import kotlin.math.acos
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
@@ -347,90 +354,65 @@ class WallPlacementMathTest {
 
     // ── isWallPlacementHit ────────────────────────────────────────────────────────────────────
 
+    private fun hitOn(support: Trackable, pose: Pose, metres: Float) = object : HitResult() {
+        override fun getTrackable() = support
+        override fun getHitPose() = pose
+        override fun getDistance() = metres
+    }
+
+    /** Whether a tap accepts a hit on a 2 x 2 m plane, [outside] metres past its edge. */
+    private fun acceptsPlane(
+        kind: Plane.Type = Plane.Type.VERTICAL,
+        state: TrackingState = TrackingState.TRACKING,
+        distance: Float = 1.5f,
+        outside: Float = 0f,
+    ): Boolean {
+        val plane = object : Plane() {
+            override fun getType() = kind
+            override fun getTrackingState() = state
+            override fun getSubsumedBy(): Plane? = null
+            override fun getCenterPose() = Pose.IDENTITY
+            override fun getPolygon() = FloatBuffer.wrap(square)
+            override fun isPoseInPolygon(pose: Pose) = outside == 0f
+        }
+        return isWallPlacementHit(hitOn(plane, Pose.makeTranslation(1f + outside, 0f, 0f), distance))
+    }
+
+    /** Whether a tap accepts a depth hit whose surface normal has [normalY] as its world-Y. */
+    private fun acceptsDepthPoint(normalY: Float, distance: Float): Boolean {
+        val halfAngle = acos(normalY) / 2f
+        val pose = Pose.makeRotation(sin(halfAngle), 0f, 0f, cos(halfAngle))
+        return isWallPlacementHit(hitOn(FakeDepthPoint(), pose, distance))
+    }
+
     @Test
     fun `vertical plane hit inside polygon while tracking is accepted`() {
-        assertTrue(
-            isWallPlacementHit(
-                verticalPlaneInPolygon = true,
-                trackableTracking = true,
-                distance = 1.5f,
-            )
-        )
+        assertTrue(acceptsPlane())
     }
 
     @Test
     fun `non-vertical or out-of-polygon hit is rejected`() {
-        assertFalse(
-            isWallPlacementHit(
-                verticalPlaneInPolygon = false,
-                trackableTracking = true,
-                distance = 1.5f,
-            )
-        )
+        assertFalse(acceptsPlane(kind = Plane.Type.HORIZONTAL_UPWARD_FACING))
+        assertFalse(acceptsPlane(outside = 5f))
     }
 
     @Test
     fun `non-tracking or too-far wall hit is rejected`() {
-        assertFalse(
-            isWallPlacementHit(
-                verticalPlaneInPolygon = true,
-                trackableTracking = false,
-                distance = 1.5f,
-            )
-        )
-        assertFalse(
-            isWallPlacementHit(
-                verticalPlaneInPolygon = true,
-                trackableTracking = true,
-                distance = MAX_WALL_PLACEMENT_DISTANCE + 0.01f,
-            )
-        )
+        assertFalse(acceptsPlane(state = TrackingState.PAUSED))
+        assertFalse(acceptsPlane(distance = MAX_WALL_PLACEMENT_DISTANCE + 0.01f))
     }
 
     @Test
     fun `wall hit accepts a vertical plane just outside its polygon`() {
-        assertTrue(
-            isWallPlacementHit(
-                isVerticalPlane = true,
-                isPoseInPolygon = false,
-                trackableTracking = true,
-                distance = 1.5f,
-                outsidePolygonDistance = 0.8f,
-            )
-        )
-        assertFalse(
-            isWallPlacementHit(
-                isVerticalPlane = true,
-                isPoseInPolygon = false,
-                trackableTracking = true,
-                distance = 1.5f,
-                outsidePolygonDistance = 1.2f,
-            )
-        )
+        assertTrue(acceptsPlane(outside = 0.8f))
+        assertFalse(acceptsPlane(outside = 1.2f))
     }
 
     @Test
     fun `wall hit accepts a depth point facing sideways, up to the tap range`() {
-        assertTrue(
-            isWallPlacementHit(
-                isVerticalPlane = false,
-                isPoseInPolygon = false,
-                trackableTracking = true,
-                distance = 3.5f, // past the auto-placement band, inside the tap range
-                isDepthPoint = true,
-                normalY = 0.05f,
-            )
-        )
-        assertFalse(
-            isWallPlacementHit(
-                isVerticalPlane = false,
-                isPoseInPolygon = false,
-                trackableTracking = true,
-                distance = 1.5f,
-                isDepthPoint = true,
-                normalY = 0.9f,
-            )
-        )
+        // 3.5 m is past the auto-placement band, inside the tap range.
+        assertTrue(acceptsDepthPoint(normalY = 0.05f, distance = 3.5f))
+        assertFalse(acceptsDepthPoint(normalY = 0.9f, distance = 1.5f))
     }
 
     // ── Polygon geometry ──────────────────────────────────────────────────────────────────────
@@ -482,8 +464,6 @@ class WallPlacementMathTest {
         assertEquals(0f, wall.point.y, eps)
         assertEquals(floorHit.x, wall.point.x, eps)
         assertEquals(floorHit.z, wall.point.z, eps)
-        assertEquals(0f, wall.seam.direction.y, eps)
-        assertEquals(0f, dot(wall.seam.direction, wall.normal), eps)
     }
 
     @Test

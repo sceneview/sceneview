@@ -62,7 +62,16 @@ class ARMotionSensorSample(
      * - anything else — a negative count included — → [ARMotionSensorHealth.UNKNOWN].
      */
     val health: ARMotionSensorHealth
-        get() = arMotionSensorHealth(gyroscopeEvents, accelerometerEvents, windowMillis)
+        // The accelerometer is the control: same IMU, same sensor service, so a window in which it
+        // delivered is one in which a working gyroscope would have too. Lying still is not silence:
+        // a resting gyroscope still reports its near-zero rate.
+        get() = when {
+            gyroscopeEvents > 0 -> ARMotionSensorHealth.DELIVERING
+            gyroscopeEvents < 0 -> ARMotionSensorHealth.UNKNOWN
+            windowMillis < AR_MOTION_SENSOR_MIN_WINDOW_MS -> ARMotionSensorHealth.UNKNOWN
+            accelerometerEvents < AR_MOTION_SENSOR_MIN_REFERENCE_EVENTS -> ARMotionSensorHealth.UNKNOWN
+            else -> ARMotionSensorHealth.SILENT
+        }
 
     override fun equals(other: Any?): Boolean = other is ARMotionSensorSample &&
         gyroscopeEvents == other.gyroscopeEvents &&
@@ -77,34 +86,7 @@ class ARMotionSensorSample(
             "accelerometerEvents=$accelerometerEvents, windowMillis=$windowMillis)"
 }
 
-/**
- * The verdict behind [ARMotionSensorSample.health], over two event counts and the window they
- * were counted in. Pure: no Android object is read.
- *
- * - any gyroscope event → [ARMotionSensorHealth.DELIVERING];
- * - no gyroscope event while the accelerometer delivered at least 5 over a window of at least
- *   500 ms → [ARMotionSensorHealth.SILENT];
- * - anything else — a negative count included, which is how a sensor that was never listened
- *   to is reported — → [ARMotionSensorHealth.UNKNOWN].
- *
- * The accelerometer is the control: it sits in the same IMU and goes through the same sensor
- * service, so a window in which it delivered is a window in which a working gyroscope would
- * have delivered too. A phone lying still on a desk is not a silent gyroscope — a resting
- * gyroscope still reports its (near-zero) rotation rate at the requested rate.
- */
-internal fun arMotionSensorHealth(
-    gyroscopeEvents: Int,
-    accelerometerEvents: Int,
-    windowMillis: Long,
-): ARMotionSensorHealth = when {
-    gyroscopeEvents > 0 -> ARMotionSensorHealth.DELIVERING
-    gyroscopeEvents < 0 -> ARMotionSensorHealth.UNKNOWN
-    windowMillis < AR_MOTION_SENSOR_MIN_WINDOW_MS -> ARMotionSensorHealth.UNKNOWN
-    accelerometerEvents < AR_MOTION_SENSOR_MIN_REFERENCE_EVENTS -> ARMotionSensorHealth.UNKNOWN
-    else -> ARMotionSensorHealth.SILENT
-}
-
-/** The shortest window [arMotionSensorHealth] accepts a [ARMotionSensorHealth.SILENT] verdict on. */
+/** The shortest window a [ARMotionSensorHealth.SILENT] verdict needs. */
 internal const val AR_MOTION_SENSOR_MIN_WINDOW_MS: Long = 500L
 
 /**

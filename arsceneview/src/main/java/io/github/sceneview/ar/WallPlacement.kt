@@ -360,53 +360,6 @@ internal fun wallNormalOf(hit: HitResult): FloatArray {
 internal fun Plane.Type.isVertical(): Boolean = this == Plane.Type.VERTICAL
 
 /**
- * Pure-JVM acceptance rule for a single wall-placement hit — the testable core of
- * [isWallPlacementHit]. Accepts a tracking vertical-plane-in-polygon hit within
- * [MAX_WALL_PLACEMENT_DISTANCE].
- *
- * @param verticalPlaneInPolygon whether the hit is a vertical plane and its pose is inside the polygon.
- * @param trackableTracking      whether the trackable's state is `TRACKING`.
- * @param distance               camera-to-hit distance, meters.
- */
-internal fun isWallPlacementHit(
-    verticalPlaneInPolygon: Boolean,
-    trackableTracking: Boolean,
-    distance: Float,
-): Boolean = isWallPlacementHit(
-    isVerticalPlane = verticalPlaneInPolygon,
-    isPoseInPolygon = verticalPlaneInPolygon,
-    trackableTracking = trackableTracking,
-    distance = distance,
-)
-
-/**
- * Pure-JVM acceptance rule for one wall-placement hit, with the two ways past a missing polygon
- * (#4070): a vertical plane hit [outsidePolygonDistance] metres outside its polygon (up to
- * [UsableSurfacePolicy.WALL_POLYGON_TOLERANCE_M]), and a depth hit ([isDepthPoint]) whose
- * normal's world-Y ([normalY]) is horizontal enough to be a wall.
- */
-@Suppress("LongParameterList")
-internal fun isWallPlacementHit(
-    isVerticalPlane: Boolean,
-    isPoseInPolygon: Boolean,
-    trackableTracking: Boolean,
-    distance: Float,
-    isDepthPoint: Boolean = false,
-    normalY: Float = 0f,
-    outsidePolygonDistance: Float = Float.POSITIVE_INFINITY,
-): Boolean = UsableSurfacePolicy.wallHit(
-    isVerticalPlane = isVerticalPlane,
-    isDepthPoint = isDepthPoint,
-    isTrackableTracking = trackableTracking,
-    isPoseInPolygon = isPoseInPolygon,
-    outsidePolygonMeters = outsidePolygonDistance,
-    normalY = normalY,
-    distanceMeters = distance,
-    minDistance = 0f,
-    maxDistance = MAX_WALL_PLACEMENT_DISTANCE,
-) != null
-
-/**
  * Legacy wall placement scene for products that place several objects by tap.
  * Use `AutoPlacementScene(surface = PlacementSurface.WALL)` for automatic placement. See the
  * [migration guide](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene).

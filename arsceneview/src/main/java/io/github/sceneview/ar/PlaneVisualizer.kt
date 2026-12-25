@@ -8,7 +8,6 @@ import com.google.android.filament.RenderableManager
 import com.google.android.filament.Scene
 import com.google.android.filament.VertexBuffer
 import com.google.ar.core.Plane
-import com.google.ar.core.Pose
 import dev.romainguy.kotlin.math.Float3
 import io.github.sceneview.SceneRenderInvalidators
 import io.github.sceneview.ar.scene.PlaneRenderer
@@ -77,13 +76,9 @@ class PlaneVisualizer(
         private const val MAX_BOUNDARY_VERTS = 128
         private const val MAX_VERTS = MAX_BOUNDARY_VERTS * 2
         private const val MAX_INDICES = MAX_BOUNDARY_VERTS * 6 + (MAX_BOUNDARY_VERTS - 2) * 3
-        private const val FEATHER_LENGTH = 0.2f
-        private const val FEATHER_SCALE = 0.2f
 
-        private const val FLOAT_BYTES = 4
-        private const val INT_BYTES = 4
-        private const val POSITION_STRIDE = 3 * FLOAT_BYTES
-        private const val TANGENT_STRIDE = 4 * FLOAT_BYTES
+        private const val POSITION_STRIDE = 3 * Float.SIZE_BYTES
+        private const val TANGENT_STRIDE = 4 * Float.SIZE_BYTES
         private const val BUFFER_INDEX_POSITION = 0
         private const val BUFFER_INDEX_TANGENT = 1
         private const val BUFFER_COUNT = 2
@@ -135,18 +130,11 @@ class PlaneVisualizer(
         ByteBuffer.allocateDirect(MAX_VERTS * POSITION_STRIDE).order(ByteOrder.nativeOrder())
     private val positionFloats: FloatBuffer = positionData.asFloatBuffer()
     private val indexData: ByteBuffer =
-        ByteBuffer.allocateDirect(MAX_INDICES * INT_BYTES).order(ByteOrder.nativeOrder())
+        ByteBuffer.allocateDirect(MAX_INDICES * Int.SIZE_BYTES).order(ByteOrder.nativeOrder())
     private val indexInts = indexData.asIntBuffer()
 
-    private data class PlaneMesh(
-        val boundary: FloatArray,
-        val pose: Pose,
-        val type: Plane.Type,
-        val revealRadius: Float,
-    )
-
     private var isDestroyed = false
-    private val meshUploads = ArMeshUploads<PlaneMesh>(
+    private val meshUploads = ArMeshUploads<PlaneSurface>(
         label = "PlaneVisualizer",
         maxStreams = 2,
         targetAlive = { !isDestroyed && engine.isValid },
@@ -174,18 +162,12 @@ class PlaneVisualizer(
     init {
         // One constant tangent frame (plane-local up) for every vertex slot: the mesh is flat in
         // the plane's own frame and the pose rides on the entity transform. Uploaded once.
-        val tangent = normalToTangent(PLANE_LOCAL_UP)
+        val tangent = normalToTangent(PLANE_LOCAL_UP).toFloatArray()
         val tangentData = ByteBuffer
             .allocateDirect(MAX_VERTS * TANGENT_STRIDE)
             .order(ByteOrder.nativeOrder())
         val floats = tangentData.asFloatBuffer()
-        repeat(MAX_VERTS) {
-            floats.put(tangent.x)
-            floats.put(tangent.y)
-            floats.put(tangent.z)
-            floats.put(tangent.w)
-        }
-        tangentData.rewind()
+        repeat(MAX_VERTS) { floats.put(tangent) }
         vertexBuffer.setBufferAt(
             engine,
             BUFFER_INDEX_TANGENT,
@@ -267,8 +249,7 @@ class PlaneVisualizer(
             removePlaneFromScene()
             return
         }
-        val radius = computeScanRadius(FloatBuffer.wrap(surface.outline)) + REVEAL_MARGIN_M
-        meshUploads.submit(PlaneMesh(surface.outline, surface.pose, surface.type, radius))
+        meshUploads.submit(surface)
     }
 
     /**
@@ -324,13 +305,11 @@ class PlaneVisualizer(
      * outer ring at `y = 0`, then the same ring pulled towards its centroid at `y = 1`.
      * The shader reads that `y` as the edge ramp and flattens it.
      */
-    private fun rebuildMesh(mesh: PlaneMesh, upload: ArMeshUpload) {
-        val boundary = FloatBuffer.wrap(mesh.boundary)
-        val boundaryVertexCount = boundary.limit() / 2
+    private fun rebuildMesh(surface: PlaneSurface, upload: ArMeshUpload) {
+        val boundaryVertexCount = surface.pointCount
 
-        writeFeatheredPlaneVertices(boundary, positionFloats, FEATHER_LENGTH, FEATHER_SCALE)
+        writeFeatheredPlaneVertices(surface.outline, positionFloats)
         val vertexCount = boundaryVertexCount * 2
-        positionData.rewind()
         upload.vertices(
             engine, vertexBuffer, BUFFER_INDEX_POSITION, positionData, vertexCount * POSITION_STRIDE
         )
@@ -346,21 +325,20 @@ class PlaneVisualizer(
             indexInts.put(firstInner + i).put(next).put(firstInner + next)
         }
         val indexCount = indexInts.position()
-        indexData.rewind()
-        upload.indices(engine, indexBuffer, indexData, indexCount * INT_BYTES)
+        upload.indices(engine, indexBuffer, indexData, indexCount * Int.SIZE_BYTES)
         currentIndexCount = indexCount
-        mesh.pose.toMatrix(planeMatrix.data, 0)
+        surface.pose.toMatrix(planeMatrix.data, 0)
         planeSubmeshMaterial?.let { instance ->
             val basis = PlanePattern.basis(Float3(planeMatrix.data[4], planeMatrix.data[5], planeMatrix.data[6]))
             instance.setParameter("patternU", basis.u.x, basis.u.y, basis.u.z)
             instance.setParameter("patternV", basis.v.x, basis.v.y, basis.v.z)
             lastAppliedPlaneType = applyTypePresetIfChanged(
                 instance = instance,
-                type = mesh.type,
+                type = surface.type,
                 lastAppliedType = lastAppliedPlaneType,
             )
         }
-        animation.targetRadius = mesh.revealRadius
+        animation.targetRadius = computeScanRadius(surface.outline) + REVEAL_MARGIN_M
         refreshRenderable()
     }
 
@@ -464,32 +442,31 @@ class PlaneVisualizer(
     }
 }
 
+/** The marks fade over 20 cm, or over a fifth of the way to the centre on a small plane. */
+private const val FEATHER_LENGTH = 0.2f
+private const val FEATHER_SCALE = 0.2f
+
 /** Both rings stay inside ARCore's convex polygon, even when it does not enclose local zero. */
-internal fun writeFeatheredPlaneVertices(
-    boundary: FloatBuffer,
-    out: FloatBuffer,
-    featherLength: Float,
-    featherScale: Float,
-) {
-    val count = boundary.limit() / 2
+internal fun writeFeatheredPlaneVertices(boundary: FloatArray, out: FloatBuffer) {
+    val count = boundary.size / 2
     var centerX = 0f
     var centerZ = 0f
     out.clear()
     for (i in 0 until count) {
-        val x = boundary.get(i * 2)
-        val z = boundary.get(i * 2 + 1)
+        val x = boundary[i * 2]
+        val z = boundary[i * 2 + 1]
         centerX += x
         centerZ += z
         out.put(x).put(0f).put(z)
     }
-    if (count == 0) return
     centerX /= count
     centerZ /= count
     for (i in 0 until count) {
-        val x = boundary.get(i * 2) - centerX
-        val z = boundary.get(i * 2 + 1) - centerZ
+        val x = boundary[i * 2] - centerX
+        val z = boundary[i * 2 + 1] - centerZ
         val magnitude = sqrt(x * x + z * z)
-        val scale = 1f - if (magnitude > 0f) min(featherLength / magnitude, featherScale) else featherScale
+        val scale = 1f -
+            if (magnitude > 0f) min(FEATHER_LENGTH / magnitude, FEATHER_SCALE) else FEATHER_SCALE
         out.put(centerX + x * scale).put(1f).put(centerZ + z * scale)
     }
 }
@@ -585,25 +562,17 @@ internal fun approach(current: Float, target: Float, maxDelta: Float): Float {
 }
 
 /**
- * Returns the max plane-local distance from origin to any vertex of [polygon]. ARCore
- * delivers the polygon as interleaved `[x0, z0, x1, z1, ...]` floats in plane-local
- * coordinates (Y is the plane normal). The reveal front sweeps from the plane origin out to
- * this radius.
- *
- * Empty buffer → 0. The buffer's position is restored before return.
+ * Distance from the plane's origin to the furthest vertex of [outline], interleaved
+ * `[x0, z0, x1, z1, ...]` in the plane's own frame: the reveal front sweeps out to there.
  */
-internal fun computeScanRadius(polygon: FloatBuffer): Float {
-    val savedPos = polygon.position()
-    polygon.rewind()
-    val vertexCount = polygon.remaining() / 2
+internal fun computeScanRadius(outline: FloatArray): Float {
     var maxSq = 0f
-    for (i in 0 until vertexCount) {
-        val x = polygon.get(i * 2)
-        val z = polygon.get(i * 2 + 1)
+    for (i in 0 until outline.size / 2) {
+        val x = outline[i * 2]
+        val z = outline[i * 2 + 1]
         val dSq = x * x + z * z
         if (dSq > maxSq) maxSq = dSq
     }
-    polygon.position(savedPos)
     return sqrt(maxSq)
 }
 

@@ -107,9 +107,9 @@ private const val SEAM_EDGE_MIN_FACING = 0.5f
 
 /**
  * A wall inferred from the floor↔wall seam: [point] on the seam at floor height, [normal] the
- * horizontal wall normal facing the room, [seam] the full [floorWallSeam].
+ * horizontal wall normal facing the room.
  */
-internal data class SeamWall(val point: Position, val normal: Direction, val seam: FloorWallSeam)
+internal data class SeamWall(val point: Position, val normal: Direction)
 
 /**
  * Infers a wall from where the tracked floor ends, for walls ARCore never grows a plane on — a
@@ -158,8 +158,7 @@ internal fun seamWallCandidate(
         ?.let { horizontalFacing(Direction(it.z, 0f, -it.x), towardCamera) }
         ?.takeIf { dev.romainguy.kotlin.math.dot(it, towardCamera) >= SEAM_EDGE_MIN_FACING }
     val normal = fromDepth ?: fromEdge ?: towardCamera
-    val seam = floorWallSeam(normal, rayHitOnFloor, floorY)
-    return SeamWall(seam.point, normal, seam)
+    return SeamWall(Position(rayHitOnFloor.x, floorY, rayHitOnFloor.z), normal)
 }
 
 /** [normal] flattened to the horizontal, unit length, turned toward [towardCamera]; null if vertical. */

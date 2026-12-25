@@ -11,7 +11,6 @@ import com.google.ar.core.ArCoreApk
 import com.google.ar.core.exceptions.UnavailableApkTooOldException
 import com.google.ar.core.exceptions.UnavailableArcoreNotInstalledException
 import com.google.ar.core.exceptions.UnavailableDeviceNotCompatibleException
-import com.google.ar.core.exceptions.UnavailableSdkTooOldException
 import com.google.ar.core.exceptions.UnavailableUserDeclinedInstallationException
 
 /**
@@ -94,9 +93,8 @@ fun Throwable.toARCoreAvailability(): ARCoreAvailability = when (this) {
     // The user backed out of the Play Store flow: the install is still the way forward,
     // so offer it again rather than pretending the check failed.
     is UnavailableUserDeclinedInstallationException -> ARCoreAvailability.NotInstalled
-    // The *app* was built against an ARCore SDK too old for the installed services. The
-    // user cannot fix that, but neither is the device incapable — say the check failed.
-    is UnavailableSdkTooOldException -> ARCoreAvailability.CheckFailed
+    // `UnavailableSdkTooOldException` too: this *app* was built against an ARCore SDK too old for the
+    // installed services. The user cannot fix that, but neither is the device incapable.
     else -> ARCoreAvailability.CheckFailed
 }
 

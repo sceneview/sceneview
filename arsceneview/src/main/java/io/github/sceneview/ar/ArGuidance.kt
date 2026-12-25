@@ -40,6 +40,10 @@ enum class ArGuidanceCue {
     RELOCALIZING,
 }
 
+/** The cues that can say why tracking struggles. */
+internal fun ArGuidanceCue.takesHint() =
+    this == ArGuidanceCue.INITIALIZING || this == ArGuidanceCue.TRACKING_LIMITED
+
 /**
  * Why tracking is poor, in words a user can act on — the reason chip of the coaching card.
  * Read from ARCore's [TrackingFailureReason] by [from]; only reasons the user can fix by
@@ -114,8 +118,7 @@ class ArGuidanceState(val surface: PlacementSurface = PlacementSurface.SURFACE) 
      * [cue] is [ArGuidanceCue.INITIALIZING] or [ArGuidanceCue.TRACKING_LIMITED]. Camera and
      * internal errors keep this [ArTrackingHint.NONE]; the built-in overlay handles them separately.
      */
-    var hint: ArTrackingHint by mutableStateOf(ArTrackingHint.NONE)
-        private set
+    val hint: ArTrackingHint get() = ArTrackingHint.from(trackingReason)
 
     /** Settled reason for the built-in card; recovery errors are not public enum hints. */
     internal var trackingReason: TrackingFailureReason? by mutableStateOf(null)
@@ -186,7 +189,7 @@ class ArGuidanceState(val surface: PlacementSurface = PlacementSurface.SURFACE) 
         started = true
         val deadlines = Deadlines(nowMillis)
 
-        initializingSince = if (phase == PlacementPhase.INITIALIZING) initializingSince ?: nowMillis else null
+        if (phase != PlacementPhase.INITIALIZING) initializingSince = null
         val placed = phase == PlacementPhase.PLACED || phase == PlacementPhase.ADJUSTING
         foundUntil = when {
             !placed || estimating -> null
@@ -195,9 +198,9 @@ class ArGuidanceState(val surface: PlacementSurface = PlacementSurface.SURFACE) 
         }
 
         val raw = when (phase) {
-            PlacementPhase.INITIALIZING -> initializingCue(nowMillis, deadlines)
+            PlacementPhase.INITIALIZING -> initializingCue(deadlines)
             PlacementPhase.SCANNING -> ArGuidanceCue.SCAN
-            PlacementPhase.PLACED, PlacementPhase.ADJUSTING -> foundCue(nowMillis, deadlines)
+            PlacementPhase.PLACED, PlacementPhase.ADJUSTING -> foundCue(deadlines)
             PlacementPhase.TRACKING_LOST -> ArGuidanceCue.TRACKING_LIMITED
             PlacementPhase.RECOVERING -> ArGuidanceCue.RELOCALIZING
             PlacementPhase.NO_SURFACE,
@@ -207,7 +210,7 @@ class ArGuidanceState(val surface: PlacementSurface = PlacementSurface.SURFACE) 
         val hideImmediately = (placed && estimating) || phase == PlacementPhase.NO_SURFACE ||
             phase == PlacementPhase.RECOVERY_FAILED ||
             phase == PlacementPhase.CAMERA_ERROR
-        val linger = lingering(raw, nowMillis, deadlines)
+        val linger = lingering(raw, deadlines)
         settle(raw, trackingFailureReason, linger, hideImmediately, deadlines)
     }
 
@@ -222,14 +225,8 @@ class ArGuidanceState(val surface: PlacementSurface = PlacementSurface.SURFACE) 
     ) {
         started = true
         val deadlines = Deadlines(nowMillis)
-        // Before the first tracked frame, a failure is still start-up: "Getting ready", with
-        // the reason as its chip (#4070), never "Keep looking around".
-        val starting = !hasTracked && (phase == PlaneDiscoveryPhase.WAITING || phase == PlaneDiscoveryPhase.LOST)
-        initializingSince = if (starting) {
-            initializingSince ?: nowMillis
-        } else {
-            null
-        }
+        if (phase != PlaneDiscoveryPhase.WAITING && phase != PlaneDiscoveryPhase.LOST) hasTracked = true
+        if (hasTracked) initializingSince = null
         val surfaceDone = phase == PlaneDiscoveryPhase.FADING_OUT || phase == PlaneDiscoveryPhase.DONE
         // The discovery guide skips its own fade when its hint was not up yet; the card is up
         // from the first scanning frame, so the found beat keys on what the card showed.
@@ -237,18 +234,18 @@ class ArGuidanceState(val surface: PlacementSurface = PlacementSurface.SURFACE) 
         if (!surfaceDone) foundUntil = null
 
         val raw = when (phase) {
-            PlaneDiscoveryPhase.WAITING ->
-                if (hasTracked) ArGuidanceCue.TRACKING_LIMITED else initializingCue(nowMillis, deadlines)
+            // Before the first tracked frame, a failure is still start-up: "Getting ready", with
+            // the reason as its chip, never "Keep looking around".
+            PlaneDiscoveryPhase.WAITING,
+            PlaneDiscoveryPhase.LOST ->
+                if (hasTracked) ArGuidanceCue.TRACKING_LIMITED else initializingCue(deadlines)
             PlaneDiscoveryPhase.SILENT,
             PlaneDiscoveryPhase.HAND_HINT,
             PlaneDiscoveryPhase.HELP_OFFERED -> ArGuidanceCue.SCAN
-            PlaneDiscoveryPhase.LOST ->
-                if (hasTracked) ArGuidanceCue.TRACKING_LIMITED else initializingCue(nowMillis, deadlines)
             PlaneDiscoveryPhase.FADING_OUT,
-            PlaneDiscoveryPhase.DONE -> foundCue(nowMillis, deadlines)
+            PlaneDiscoveryPhase.DONE -> foundCue(deadlines)
         }
-        if (phase != PlaneDiscoveryPhase.WAITING && phase != PlaneDiscoveryPhase.LOST) hasTracked = true
-        val linger = phase == PlaneDiscoveryPhase.HELP_OFFERED || lingering(raw, nowMillis, deadlines)
+        val linger = phase == PlaneDiscoveryPhase.HELP_OFFERED || lingering(raw, deadlines)
         settle(raw, trackingFailureReason, linger, hideImmediately = false, deadlines)
     }
 
@@ -259,16 +256,16 @@ class ArGuidanceState(val surface: PlacementSurface = PlacementSurface.SURFACE) 
     fun nextTransitionDelayMillis(nowMillis: Long): Long? =
         nextDeadline?.let { (it - nowMillis).coerceAtLeast(MIN_DELAY_MS) }
 
-    private fun initializingCue(nowMillis: Long, deadlines: Deadlines): ArGuidanceCue {
-        val since = initializingSince ?: nowMillis
+    private fun initializingCue(deadlines: Deadlines): ArGuidanceCue {
+        val since = initializingSince ?: deadlines.now.also { initializingSince = it }
         val due = since + INITIALIZING_DELAY_MS
         deadlines.add(due)
-        return if (nowMillis >= due) ArGuidanceCue.INITIALIZING else ArGuidanceCue.NONE
+        return if (deadlines.now >= due) ArGuidanceCue.INITIALIZING else ArGuidanceCue.NONE
     }
 
-    private fun foundCue(nowMillis: Long, deadlines: Deadlines): ArGuidanceCue {
+    private fun foundCue(deadlines: Deadlines): ArGuidanceCue {
         val until = foundUntil ?: return ArGuidanceCue.NONE
-        if (nowMillis >= until) {
+        if (deadlines.now >= until) {
             foundUntil = null
             return ArGuidanceCue.NONE
         }
@@ -276,14 +273,14 @@ class ArGuidanceState(val surface: PlacementSurface = PlacementSurface.SURFACE) 
         return ArGuidanceCue.SURFACE_FOUND
     }
 
-    private fun lingering(raw: ArGuidanceCue, nowMillis: Long, deadlines: Deadlines): Boolean {
+    private fun lingering(raw: ArGuidanceCue, deadlines: Deadlines): Boolean {
         if (raw != ArGuidanceCue.SCAN) {
             scanSince = null
             return false
         }
-        val since = scanSince ?: nowMillis.also { scanSince = it }
+        val since = scanSince ?: deadlines.now.also { scanSince = it }
         deadlines.add(since + SCAN_LINGER_MS)
-        return nowMillis - since >= SCAN_LINGER_MS
+        return deadlines.now - since >= SCAN_LINGER_MS
     }
 
     /** The steadiness layer: from what the inputs say to what the card shows. */
@@ -296,7 +293,6 @@ class ArGuidanceState(val surface: PlacementSurface = PlacementSurface.SURFACE) 
     ) {
         val next = settleCue(raw, hideImmediately, deadlines)
         trackingReason = settleReason(next, reason.takeUnless { it == TrackingFailureReason.NONE }, deadlines)
-        hint = ArTrackingHint.from(trackingReason)
         scanLingering = linger && next == ArGuidanceCue.SCAN
         nextDeadline = deadlines.earliest
     }
@@ -341,13 +337,12 @@ class ArGuidanceState(val surface: PlacementSurface = PlacementSurface.SURFACE) 
             rawReason = reason
             rawHintSince = now
         }
-        val hintAllowed = next == ArGuidanceCue.INITIALIZING || next == ArGuidanceCue.TRACKING_LIMITED
         val stable = now - rawHintSince >= HINT_STABLE_MS
         if (!stable && rawReason != trackingReason) {
             deadlines.add(rawHintSince + HINT_STABLE_MS)
         }
         val nextReason = when {
-            !hintAllowed -> null
+            !next.takesHint() -> null
             stable && rawReason == trackingReason -> trackingReason
             trackingReason != null && now - hintShownSince < HINT_MIN_SHOWN_MS ->
                 trackingReason.also { deadlines.add(hintShownSince + HINT_MIN_SHOWN_MS) }
@@ -403,6 +398,20 @@ class ArGuidanceState(val surface: PlacementSurface = PlacementSurface.SURFACE) 
 }
 
 /**
+ * Runs [update] now, then again after each delay [nextDelayMillis] asks for, until it asks for
+ * none: a state is recomputed at its own deadlines, never polled per frame.
+ */
+internal suspend fun updateAtDeadlines(
+    nextDelayMillis: (now: Long) -> Long?,
+    update: (now: Long) -> Unit,
+) {
+    while (true) {
+        update(SystemClock.uptimeMillis())
+        delay(nextDelayMillis(SystemClock.uptimeMillis()) ?: return)
+    }
+}
+
+/**
  * Coaching state for [placement], for a custom coaching UI or to hide your chrome while
  * the built-in [ARCoachingOverlay] is showing ([ArGuidanceState.isCoaching]).
  *
@@ -439,11 +448,8 @@ fun rememberArGuidanceState(
     val placedAt = placement.placedAtMillis
     val estimating = placement.isEstimated && !placement.isSettled
     LaunchedEffect(guidance, phase, placedAt, trackingFailureReason, estimating) {
-        guidance.update(phase, placedAt, trackingFailureReason, SystemClock.uptimeMillis(), estimating)
-        while (true) {
-            val wait = guidance.nextTransitionDelayMillis(SystemClock.uptimeMillis()) ?: break
-            delay(wait)
-            guidance.update(phase, placedAt, trackingFailureReason, SystemClock.uptimeMillis(), estimating)
+        updateAtDeadlines(guidance::nextTransitionDelayMillis) { now ->
+            guidance.update(phase, placedAt, trackingFailureReason, now, estimating)
         }
     }
     return guidance
@@ -511,19 +517,16 @@ fun rememberArGuidanceState(
     val guidance = remember(surface) { ArGuidanceState(surface) }
     val discovery = remember { PlaneDiscoveryGuideState() }
     LaunchedEffect(guidance, cameraReady, isTracking, surfaceFound, trackingFailureReason) {
-        fun step(now: Long) {
+        updateAtDeadlines(
+            nextDelayMillis = { now ->
+                listOfNotNull(
+                    discovery.nextTransitionDelayMillis(now),
+                    guidance.nextTransitionDelayMillis(now),
+                ).minOrNull()
+            },
+        ) { now ->
             val phase = discovery.update(cameraReady, isTracking, surfaceFound, trackingFailureReason, now)
             guidance.update(phase, trackingFailureReason, now)
-        }
-        step(SystemClock.uptimeMillis())
-        while (true) {
-            val now = SystemClock.uptimeMillis()
-            val wait = listOfNotNull(
-                discovery.nextTransitionDelayMillis(now),
-                guidance.nextTransitionDelayMillis(now),
-            ).minOrNull() ?: break
-            delay(wait)
-            step(SystemClock.uptimeMillis())
         }
     }
     return guidance
