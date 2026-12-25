@@ -431,6 +431,18 @@ custom-geometry, spatial-audio, ar-placement, ar-image, ar-cloud-anchor, ar-poin
 
 ---
 
+## Browser 3D Tools & 16 KB Checker (Zero Upload)
+
+Client-side utilities on sceneview.dev run strictly inside browser memory (dropped files never leave the visitor's device):
+
+- https://sceneview.dev/view — Open, inspect, measure, and convert `.stl`, `.3mf`, `.obj` (+ `.mtl`), `.ply`, `.glb`, `.gltf`, and `.zip` files (or load CORS-enabled `?url=`).
+- https://sceneview.dev/stl-viewer/ — Free online STL & 3MF viewer and 3D print checker: dimensions in mm/cm/m/in, closed volume, surface area, open-edge check, and overall size against the build volume of Bambu Lab, Creality and Prusa printers. 3MF projects that keep their parts in several files (Bambu Studio, OrcaSlicer) open as a preview without measurements or exports.
+- https://sceneview.dev/convert/ — Browser converter with `%` scaler: STL/3MF/OBJ/PLY → `.glb` (meters, optionally floor-centered), glTF → `.glb`, and uncompressed GLB/glTF/3MF/OBJ/PLY → millimeter Z-up binary `.stl`.
+- https://sceneview.dev/16kb/ — Android 16 KB page-size readiness & Sceneform dependency checker for `.apk`, `.aab`, `.aar`, or `build.gradle` before Google Play's February 1, 2027 deadline.
+- https://ar.sceneview.dev/open?url= — Verified mobile universal link for 3D AR Viewer (Android & iOS) to open a GLB or STL link at 1:1 scale in AR.
+
+---
+
 ## Links
 
 - Website: https://sceneview.dev

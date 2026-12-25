@@ -426,7 +426,9 @@ test('showcase pages exclude retired seating models', () => {
   }
   const featured = read('view.html').split('id="vp-featured"')[1].split('</section>')[0];
   assert.doesNotMatch(featured, /CarConcept|chair|sofa|aiden|wishbone/i);
-  assert.ok(featured.indexOf('ChronographWatch') < featured.indexOf('SunglassesKhronos'));
+  // The first tile opens with its dimensions on screen: the Khronos watch is drawn 6 m wide.
+  assert.doesNotMatch(featured, /ChronographWatch/);
+  assert.ok(featured.indexOf('WaterBottle') < featured.indexOf('SunglassesKhronos') && featured.includes('WaterBottle'));
   for (const file of ['scene-lab.html', 'web.html', 'ai-3d.html', 'platforms-showcase.html']) {
     assert.doesNotMatch(read(file), /SheenChair|VelvetSofa|rivet_|Fox\.glb|Car ?Concept/i, file);
   }
