@@ -37,7 +37,6 @@ import io.github.sceneview.ModelLoadState
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
-import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.theme.demoAccent
 import io.github.sceneview.demo.theme.demoDarkTheme

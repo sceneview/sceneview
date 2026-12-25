@@ -1,33 +1,17 @@
 package io.github.sceneview.demo.common.placement
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import com.google.ar.core.Plane
-import com.google.ar.core.Pose
-import com.google.ar.core.TrackingState
 import io.github.sceneview.NodeScope
 import io.github.sceneview.SceneScope
 import io.github.sceneview.ar.AutoPlacementModel
 import io.github.sceneview.ar.AutoPlacementResult
 import io.github.sceneview.ar.PlacementSize
 import io.github.sceneview.ar.ARSceneScope
-import io.github.sceneview.demo.demos.internal.ArPlacement
 import io.github.sceneview.demo.demos.internal.DemoMath
-import io.github.sceneview.demo.demos.internal.rememberTexturesSettled
-import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.math.Rotation
-import io.github.sceneview.math.Scale
 import io.github.sceneview.model.ModelInstance
-import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.math.Position
 import io.github.sceneview.node.ModelNode as ModelNodeImpl
-import io.github.sceneview.node.Node as NodeImpl
 
 /** Canonical app adapter for the SDK's grounded, surface-constrained model hierarchy. */
 @Composable
@@ -37,7 +21,7 @@ internal fun ARSceneScope.PlacedModelNode(
     modelInstance: ModelInstance?,
     controller: io.github.sceneview.ar.AutoPlacementState,
     onScaleChanged: (Int, Boolean, Boolean) -> Unit,
-    onDragOffSurface: (Boolean) -> Unit = {},
+    onDragOffSurface: (Boolean) -> Unit,
 ) {
     modelInstance?.let {
         AutoPlacementModel(
@@ -115,7 +99,6 @@ internal fun SceneScope.PivotedModelNode(
      */
     groundBase: Boolean = false,
     isVisible: Boolean = true,
-    applyPivot: NodeImpl.() -> Unit = {},
     applyContent: ModelNodeImpl.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null,
 ) {
@@ -132,7 +115,6 @@ internal fun SceneScope.PivotedModelNode(
             isPositionEditable = pivotRole.isPositionEditable
             isRotationEditable = pivotRole.isRotationEditable
             isScaleEditable = pivotRole.isScaleEditable
-            applyPivot()
         },
     ) {
         ModelNode(
@@ -151,17 +133,4 @@ internal fun SceneScope.PivotedModelNode(
             content = content,
         )
     }
-}
-
-/**
- * Mutable handle onto the placed model's runtime node.
- *
- * Deliberately a plain class and not snapshot state — see the `remember` call site.
- */
-internal class PlacedModelHandle {
-    /** The grounded pivot — the node the pinch scales. */
-    var node: NodeImpl? = null
-
-    /** The pivot scale that renders the model at real-world size, i.e. 100 % (`1f`). */
-    var baseScale: Float = 0f
 }

@@ -5,10 +5,6 @@ typealias PlacementPhase = io.github.sceneview.ar.PlacementPhase
 typealias AssetTicket = io.github.sceneview.ar.AssetTicket
 typealias FrameEffect = io.github.sceneview.ar.FrameEffect
 typealias FrameInput = io.github.sceneview.ar.FrameInput
-typealias UsableSurfacePolicy = io.github.sceneview.ar.UsableSurfacePolicy
-typealias FallbackCandidate<T> = io.github.sceneview.ar.FallbackCandidate<T>
-typealias Ndc = io.github.sceneview.ar.Ndc
-typealias ViewportProjection = io.github.sceneview.ar.ViewportProjection
 typealias AutoPlacementController = io.github.sceneview.ar.AutoPlacementState
 
 // ── Scale label (plan §2.3) ──────────────────────────────────────────────────────────────
