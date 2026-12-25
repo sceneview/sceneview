@@ -10,7 +10,10 @@ import com.google.ar.core.Frame
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
-import kotlin.math.sqrt
+import dev.romainguy.kotlin.math.distance
+import dev.romainguy.kotlin.math.max
+import dev.romainguy.kotlin.math.min
+import io.github.sceneview.math.Position
 
 /**
  * Replays an **AR Record** dataset and interprets what happened during the session —
@@ -300,27 +303,20 @@ public class ARRecordInterpreterCore {
 
     private var frameCount = 0
     private var trackedFrameCount = 0
-    private var firstTimestampNanos: Long? = null
+    private var firstTimestampNanos: Long = 0L
     private var lastTimestampNanos: Long = 0L
 
     private var trajectoryLength = 0f
-    private var hasPreviousTrackedPosition = false
-    private var prevX = 0f
-    private var prevY = 0f
-    private var prevZ = 0f
 
-    private var minX = Float.POSITIVE_INFINITY
-    private var minY = Float.POSITIVE_INFINITY
-    private var minZ = Float.POSITIVE_INFINITY
-    private var maxX = Float.NEGATIVE_INFINITY
-    private var maxY = Float.NEGATIVE_INFINITY
-    private var maxZ = Float.NEGATIVE_INFINITY
-    private var hasAnyTrackedPosition = false
+    /** Camera position in the last frame, `null` if it did not track: that gap is not travel. */
+    private var previousPosition: Position? = null
+    private var minPosition = Position(Float.POSITIVE_INFINITY)
+    private var maxPosition = Position(Float.NEGATIVE_INFINITY)
 
     private val failureCounts = LinkedHashMap<TrackingFailureReason, Int>()
 
     /** Per-plane-id largest observed extent, so a plane that grows is not double-counted. */
-    private val planeExtents = LinkedHashMap<Int, PlaneExtent>()
+    private val planeExtents = LinkedHashMap<Int, PlaneSample>()
 
     /**
      * Fold one [sample] into the running interpretation and return the updated snapshot.
@@ -329,18 +325,21 @@ public class ARRecordInterpreterCore {
      * straight into a Compose `State` without defensive copying.
      */
     public fun fold(sample: FrameSample): ARRecordInterpretation {
+        if (frameCount == 0) firstTimestampNanos = sample.timestampNanos
         frameCount++
-
-        if (firstTimestampNanos == null) firstTimestampNanos = sample.timestampNanos
         // Guard against a dataset whose timestamps are not monotonically increasing —
         // duration is the span of the extremes, never a negative diff.
         lastTimestampNanos = maxOf(lastTimestampNanos, sample.timestampNanos)
 
         if (sample.tracking) {
             trackedFrameCount++
-            accumulateTrajectory(sample.cameraX, sample.cameraY, sample.cameraZ)
+            val position = Position(sample.cameraX, sample.cameraY, sample.cameraZ)
+            previousPosition?.let { trajectoryLength += distance(position, it) }
+            previousPosition = position
+            minPosition = min(minPosition, position)
+            maxPosition = max(maxPosition, position)
         } else {
-            hasPreviousTrackedPosition = false
+            previousPosition = null
             sample.failureReason?.let { reason ->
                 failureCounts[reason] = (failureCounts[reason] ?: 0) + 1
             }
@@ -348,10 +347,9 @@ public class ARRecordInterpreterCore {
 
         for (plane in sample.planes) {
             val current = planeExtents[plane.id]
-            planeExtents[plane.id] = PlaneExtent(
+            planeExtents[plane.id] = plane.copy(
                 extentX = maxOf(current?.extentX ?: 0f, plane.extentX),
                 extentZ = maxOf(current?.extentZ ?: 0f, plane.extentZ),
-                vertical = plane.vertical,
             )
         }
 
@@ -362,46 +360,19 @@ public class ARRecordInterpreterCore {
     public fun reset() {
         frameCount = 0
         trackedFrameCount = 0
-        firstTimestampNanos = null
+        firstTimestampNanos = 0L
         lastTimestampNanos = 0L
         trajectoryLength = 0f
-        hasPreviousTrackedPosition = false
-        prevX = 0f; prevY = 0f; prevZ = 0f
-        minX = Float.POSITIVE_INFINITY; minY = Float.POSITIVE_INFINITY; minZ = Float.POSITIVE_INFINITY
-        maxX = Float.NEGATIVE_INFINITY; maxY = Float.NEGATIVE_INFINITY; maxZ = Float.NEGATIVE_INFINITY
-        hasAnyTrackedPosition = false
+        previousPosition = null
+        minPosition = Position(Float.POSITIVE_INFINITY)
+        maxPosition = Position(Float.NEGATIVE_INFINITY)
         failureCounts.clear()
         planeExtents.clear()
     }
 
-    private fun accumulateTrajectory(x: Float, y: Float, z: Float) {
-        if (hasPreviousTrackedPosition) {
-            val dx = x - prevX
-            val dy = y - prevY
-            val dz = z - prevZ
-            trajectoryLength += sqrt(dx * dx + dy * dy + dz * dz)
-        }
-        prevX = x; prevY = y; prevZ = z
-        hasPreviousTrackedPosition = true
-
-        minX = minOf(minX, x); minY = minOf(minY, y); minZ = minOf(minZ, z)
-        maxX = maxOf(maxX, x); maxY = maxOf(maxY, y); maxZ = maxOf(maxZ, z)
-        hasAnyTrackedPosition = true
-    }
-
     private fun snapshot(): ARRecordInterpretation {
-        val durationSeconds = firstTimestampNanos?.let { first ->
-            (lastTimestampNanos - first).coerceAtLeast(0L) / 1_000_000_000.0
-        } ?: 0.0
-
-        val extent = if (hasAnyTrackedPosition) {
-            val dx = maxX - minX
-            val dy = maxY - minY
-            val dz = maxZ - minZ
-            sqrt(dx * dx + dy * dy + dz * dz)
-        } else {
-            0f
-        }
+        val durationNanos = (lastTimestampNanos - firstTimestampNanos).coerceAtLeast(0L)
+        val extent = if (trackedFrameCount > 0) distance(maxPosition, minPosition) else 0f
 
         var horizontal = 0
         var vertical = 0
@@ -414,7 +385,7 @@ public class ARRecordInterpreterCore {
         return ARRecordInterpretation(
             frameCount = frameCount,
             trackedFrameCount = trackedFrameCount,
-            durationSeconds = durationSeconds,
+            durationSeconds = durationNanos / 1_000_000_000.0,
             trajectoryLengthMeters = trajectoryLength,
             trajectoryExtentMeters = extent,
             failureReasonFrameCounts = LinkedHashMap(failureCounts),
@@ -423,6 +394,4 @@ public class ARRecordInterpreterCore {
             planeAreaMeters2 = area,
         )
     }
-
-    private data class PlaneExtent(val extentX: Float, val extentZ: Float, val vertical: Boolean)
 }

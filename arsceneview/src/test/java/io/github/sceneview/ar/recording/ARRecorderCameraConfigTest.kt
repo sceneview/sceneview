@@ -540,33 +540,4 @@ class ARRecorderCameraConfigTest {
         assertSame(low, session.cameraConfig)
         assertTrue(session.isRunning)
     }
-
-    @Test
-    fun `known running session is paused before setter and saves the swap before resuming`() {
-        checkKnownLifecycleChange(initiallyRunning = true)
-    }
-
-    @Test
-    fun `known paused session applies the config without resuming`() {
-        checkKnownLifecycleChange(initiallyRunning = false)
-    }
-
-    private fun checkKnownLifecycleChange(initiallyRunning: Boolean) {
-        val session = ARRecorderTest.FakeSession(isRunning = initiallyRunning)
-        val selected = config(1920, 1080)
-        changeRecordingCameraConfig(
-            isResumed = initiallyRunning,
-            pause = session::pause,
-            resume = session::resume,
-            setCameraConfig = { session.cameraConfig = selected },
-            onChanged = { session.events += "saved" },
-        )
-        assertSame(selected, session.cameraConfig)
-        assertEquals(initiallyRunning, session.isRunning)
-        assertEquals(
-            if (initiallyRunning) listOf("pause", "camera:1920x1080", "saved", "resume")
-            else listOf("camera:1920x1080", "saved"),
-            session.events,
-        )
-    }
 }
