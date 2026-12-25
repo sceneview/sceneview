@@ -5,6 +5,8 @@
     <string name="demo_ar_rerun_object_too_large_caption">Appuyez sur un seul meuble</string>
     <string name="demo_ar_rerun_title">3D Scan</string>
     <string name="demo_ar_rerun_subtitle">Déplacez-vous dans un espace et regardez-le prendre forme en 3D</string>
+    <string name="demo_ar_rerun_recenter">Retour à votre position</string>
+    <string name="demo_ar_rerun_recenter_description">Suivez à nouveau votre position</string>
     <string name="demo_ar_rerun_plan_export_title">Plan de la pièce</string>
     <string name="demo_ar_rerun_plan_export_detail">PDF ou DXF · à l\'échelle, avec zones et volumes</string>
     <string name="demo_ar_rerun_plan_export_no_walls">Pas encore de plan : scannez les murs pour en obtenir un</string>
