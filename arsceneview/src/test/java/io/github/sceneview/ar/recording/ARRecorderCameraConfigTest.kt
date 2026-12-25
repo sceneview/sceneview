@@ -534,6 +534,10 @@ class ARRecorderCameraConfigTest {
         repeat(2) {
             assertFalse(recorder.start(session, outFile, recordingResolution = low.imageSize))
         }
+        // Nor does a start that fails before it can tell that a recording runs.
+        session.recordingStatusException = IllegalStateException("status unavailable")
+        assertFalse(recorder.start(session, outFile))
+        session.recordingStatusException = null
         assertTrue(session.events.isEmpty())
         assertSame(high, session.cameraConfig)
         recorder.stop()
