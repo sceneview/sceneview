@@ -1,5 +1,3 @@
-@file:Suppress("TooManyFunctions")
-
 package io.github.sceneview.demo.demos.internal
 
 import io.github.sceneview.math.Position
@@ -8,7 +6,7 @@ import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.sqrt
 
-/**
+/*
  * Pure geometry of the `ar-measure` demo: snapping, rising walls, floor polygons.
  *
  * World space is ARCore's: metres, `+Y` is gravity-up. Nothing here touches ARCore or
@@ -69,22 +67,15 @@ fun snapMeasureTarget(raw: Position, context: MeasureSnapContext, tolerance: Flo
         ?: MeasureSnap(raw, MeasureSnapKind.None)
 
 /** A placed point, then a plane corner, then a plane edge. */
-private fun snapToPlaced(raw: Position, context: MeasureSnapContext, tolerance: Float): MeasureSnap? {
-    val point = context.points.minByOrNull { distance(it, raw) }
-        ?.takeIf { distance(it, raw) <= tolerance * POINT_TOLERANCE_FACTOR }
-    val corner = context.corners.minByOrNull { distance(it, raw) }
-        ?.takeIf { distance(it, raw) <= tolerance }
-    val edge = context.edges
-        .map { (a, b) -> closestPointOnSegment(raw, a, b) }
-        .minByOrNull { distance(it, raw) }
-        ?.takeIf { distance(it, raw) <= tolerance }
-    return when {
-        point != null -> MeasureSnap(point, MeasureSnapKind.Point)
-        corner != null -> MeasureSnap(corner, MeasureSnapKind.Corner)
-        edge != null -> MeasureSnap(edge, MeasureSnapKind.Edge)
-        else -> null
-    }
-}
+private fun snapToPlaced(raw: Position, context: MeasureSnapContext, tolerance: Float): MeasureSnap? =
+    nearest(context.points, raw, tolerance * POINT_TOLERANCE_FACTOR)?.let { MeasureSnap(it, MeasureSnapKind.Point) }
+        ?: nearest(context.corners, raw, tolerance)?.let { MeasureSnap(it, MeasureSnapKind.Corner) }
+        ?: nearest(context.edges.map { (a, b) -> closestPointOnSegment(raw, a, b) }, raw, tolerance)
+            ?.let { MeasureSnap(it, MeasureSnapKind.Edge) }
+
+/** The one of [candidates] closest to [raw], within [reach] of it. */
+private fun nearest(candidates: List<Position>, raw: Position, reach: Float): Position? =
+    candidates.minByOrNull { measureDistanceMeters(it, raw) }?.takeIf { measureDistanceMeters(it, raw) <= reach }
 
 /** Plumb line or spirit level from the previous point. */
 private fun snapToGuide(raw: Position, previous: Position?, tolerance: Float): MeasureSnap? {
@@ -199,9 +190,14 @@ fun measureOutlineCorners(outline: List<Position>, minTurnDegrees: Float = 50f):
     return corners
 }
 
-/** The edges of a closed outline, as consecutive pairs. */
-fun measureOutlineEdges(outline: List<Position>): List<Pair<Position, Position>> =
-    if (outline.size < 2) emptyList() else outline.indices.map { outline[it] to outline[(it + 1) % outline.size] }
+/**
+ * The sides of [outline], from each point to the next and, when [closed], from the last one back to
+ * the first. Two points make one side, closed or not.
+ */
+fun measureOutlineEdges(outline: List<Position>, closed: Boolean = true): List<Pair<Position, Position>> {
+    val open = outline.zipWithNext()
+    return if (closed && outline.size >= MeasureBoard.MIN_OUTLINE_POINTS) open + (outline.last() to outline.first()) else open
+}
 
 /** Closest point to [p] on segment `a`–`b`. */
 fun closestPointOnSegment(p: Position, a: Position, b: Position): Position {
@@ -314,7 +310,6 @@ fun measureOnLevel(p: Position, y: Float): Position = Position(p.x, y, p.z)
  * 3° otherwise, so a room that is not square stays as it is traced. Without a [level] to stand a
  * wall on, nothing confirms it.
  */
-@Suppress("LongParameterList") // the reticle's whole input, one frame
 fun measureSnapAim(
     mode: MeasureMode,
     planes: List<MeasurePlane>,
@@ -429,17 +424,26 @@ fun measureWallHeightFromRay(
     a: Position,
     b: Position,
     spanSlack: Float = WALL_SPAN_SLACK,
-): Float? = wallRayHit(origin, direction, a, b, spanSlack)?.height
+): Float? = wallHeightHit(origin, direction, a, b, spanSlack)?.up?.coerceAtMost(WALL_MAX_HEIGHT)
 
-/** Where a camera ray crosses one wall: the height it reaches and how far along the ray. */
-private class WallRayHit(val height: Float, val rayDistance: Float)
+/** The hit on the wall itself, at most [spanSlack] past its ends. Under its foot the aim is on the floor, not on the wall (#4751). */
+private fun wallHeightHit(origin: Position, direction: Position, a: Position, b: Position, spanSlack: Float): MeasureWallHit? =
+    measureWallHit(origin, direction, a, b, minLength = EPSILON)
+        ?.takeUnless { it.along < -spanSlack || it.along > it.length + spanSlack || it.up < WALL_MIN_HEIGHT }
 
-private fun wallRayHit(origin: Position, direction: Position, a: Position, b: Position, spanSlack: Float): WallRayHit? {
+/** Where a ray meets the plane of a wall: how far along the ray, how far along the wall [length] long, how high above its foot. */
+internal class MeasureWallHit(val t: Float, val along: Float, val up: Float, val length: Float)
+
+/**
+ * Where a ray meets the vertical plane of the wall standing on floor line [a]–[b], past the wall's
+ * edges too. `null` when the wall is shorter than [minLength], or the ray runs along its plane or
+ * points away from it.
+ */
+internal fun measureWallHit(origin: Position, direction: Position, a: Position, b: Position, minLength: Float): MeasureWallHit? {
     val ex = b.x - a.x
     val ez = b.z - a.z
     val length = sqrt(ex * ex + ez * ez)
-    if (length < EPSILON) return null
-    // Horizontal normal of the vertical plane through a and b.
+    if (length < minLength) return null
     val nx = -ez / length
     val nz = ex / length
     val denominator = direction.x * nx + direction.z * nz
@@ -449,13 +453,7 @@ private fun wallRayHit(origin: Position, direction: Position, a: Position, b: Po
     val hx = origin.x + direction.x * t
     val hy = origin.y + direction.y * t
     val hz = origin.z + direction.z * t
-    val along = ((hx - a.x) * ex + (hz - a.z) * ez) / length
-    if (along < -spanSlack || along > length + spanSlack) return null
-    // At or under the foot the aim is on the floor, not on the wall: no height (#4751).
-    val height = hy - a.y
-    if (height < WALL_MIN_HEIGHT) return null
-    val directionLength = sqrt(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z)
-    return WallRayHit(height.coerceAtMost(WALL_MAX_HEIGHT), t * directionLength)
+    return MeasureWallHit(t, along = ((hx - a.x) * ex + (hz - a.z) * ez) / length, up = hy - a.y, length)
 }
 
 /**
@@ -468,34 +466,20 @@ fun measureRoomHeightFromRay(
     direction: Position,
     outline: List<Position>,
     closed: Boolean,
-): Float? {
-    if (outline.size < 2) return null
-    val segmentCount = if (closed && outline.size > 2) outline.size else outline.size - 1
-    return (0 until segmentCount)
-        .mapNotNull { i -> wallRayHit(origin, direction, outline[i], outline[(i + 1) % outline.size], spanSlack = 0f) }
-        .minByOrNull { it.rayDistance }
-        ?.height
-}
+): Float? = measureOutlineEdges(outline, closed)
+    .mapNotNull { (a, b) -> wallHeightHit(origin, direction, a, b, spanSlack = 0f) }
+    .minByOrNull { it.t }
+    ?.up?.coerceAtMost(WALL_MAX_HEIGHT)
 
 /**
  * Vertices of the walls standing on [outline], [height] metres tall: four per wall, in the
  * order bottom-start, bottom-end, top-end, top-start. The vertex count depends only on the
  * number of walls, so a rising wall updates its buffer in place every frame.
  */
-fun measureWallVertices(outline: List<Position>, closed: Boolean, height: Float): List<Position> {
-    if (outline.size < 2) return emptyList()
-    val segmentCount = if (closed && outline.size > 2) outline.size else outline.size - 1
-    val vertices = ArrayList<Position>(segmentCount * 4)
-    for (i in 0 until segmentCount) {
-        val a = outline[i]
-        val b = outline[(i + 1) % outline.size]
-        vertices += a
-        vertices += b
-        vertices += Position(b.x, b.y + height, b.z)
-        vertices += Position(a.x, a.y + height, a.z)
+fun measureWallVertices(outline: List<Position>, closed: Boolean, height: Float): List<Position> =
+    measureOutlineEdges(outline, closed).flatMap { (a, b) ->
+        listOf(a, b, Position(b.x, b.y + height, b.z), Position(a.x, a.y + height, a.z))
     }
-    return vertices
-}
 
 /** Triangle indices for [measureWallVertices]: two triangles per wall quad. */
 fun measureWallIndices(wallCount: Int): IntArray {
@@ -532,18 +516,23 @@ fun measurePolygonArea(points: List<Position>): Float {
 }
 
 /** Floor area of an outline seen from above (shoelace on x/z), square metres. */
-fun measureFloorArea(outline: List<Position>): Float = abs(signedAreaXZ(outline))
-
-/** Total wall area of the outline's walls at [height], square metres. */
-fun measureWallArea(outline: List<Position>, closed: Boolean, height: Float): Float =
-    measurePerimeterMeters(outline, closed) * height
+fun measureFloorArea(outline: List<Position>): Float {
+    if (outline.size < 3) return 0f
+    var sum = 0f
+    for (i in outline.indices) {
+        val c = outline[i]
+        val n = outline[(i + 1) % outline.size]
+        sum += c.z * n.x - n.z * c.x
+    }
+    return abs(sum / 2f)
+}
 
 /**
  * True when [candidate] lands on the outline's first point while at least three points are
  * down — the tap that closes a room.
  */
 fun measureClosesOutline(outline: List<Position>, candidate: Position, tolerance: Float): Boolean =
-    outline.size >= 3 && distance(outline.first(), candidate) <= tolerance * POINT_TOLERANCE_FACTOR
+    outline.size >= 3 && measureDistanceMeters(outline.first(), candidate) <= tolerance * POINT_TOLERANCE_FACTOR
 
 /**
  * Triangulation of a simple polygon seen from above (x/z), by SceneView's own
@@ -558,17 +547,6 @@ fun measureTriangulateXZ(outline: List<Position>): IntArray {
         flat[i * 2 + 1] = p.z.toDouble()
     }
     return Earcut.triangulate(flat).toIntArray()
-}
-
-private fun signedAreaXZ(outline: List<Position>): Float {
-    if (outline.size < 3) return 0f
-    var sum = 0f
-    for (i in outline.indices) {
-        val c = outline[i]
-        val n = outline[(i + 1) % outline.size]
-        sum += c.z * n.x - n.z * c.x
-    }
-    return sum / 2f
 }
 
 // ── Motion and labels ───────────────────────────────────────────────────────────────────────
@@ -592,8 +570,6 @@ private const val LABEL_SCALE_MAX = 3f
 
 private const val EPSILON = 1e-6f
 private const val PARALLEL_EPSILON = 1e-4f
-
-private fun distance(a: Position, b: Position): Float = measureDistanceMeters(a, b)
 
 private fun horizontalDistance(a: Position, b: Position): Float {
     val dx = b.x - a.x

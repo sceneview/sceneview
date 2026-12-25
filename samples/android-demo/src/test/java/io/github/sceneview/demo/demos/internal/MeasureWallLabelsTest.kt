@@ -25,18 +25,19 @@ class MeasureWallLabelsTest {
         val area: (Float) -> String = { formatMeasureArea(it, units, locale) }
     }
 
-    /** The card's words and the labels' words for [figure] along [outline], walls drawn [drawn] high. */
+    /** The card's words and the labels on the walls of [figure] along [outline], walls [drawn] high. */
     private fun read(
         figure: MeasureFigure<Position>,
         outline: List<Position>,
         height: Float?,
         drawn: Float,
         locale: Locale,
-    ): Pair<MeasureWallText, List<String>> {
+    ): Pair<MeasureWallText, List<MeasureLabelSpot>> {
         val f = Formats(locale)
         val numbers = measureFigureNumbers(figure, outline, liveHeight = height)
-        val labels = measureWallLabels(figure, outline, numbers, drawn, f.len, f.area)
-        return measureWallText(numbers, f.len, f.area) to labels.map { it.text }
+        val labels = measureFigureLabelSpots(0, figure, outline, numbers, drawn, f.len, f.area)
+            .filter { it.rank == MeasureLabelRank.Height || it.rank == MeasureLabelRank.WallArea }
+        return measureWallText(numbers, f.len, f.area) to labels
     }
 
     @Test
@@ -44,14 +45,14 @@ class MeasureWallLabelsTest {
         for (locale in listOf(Locale.US, Locale.FRANCE, Locale.UK)) {
             // The walls still rising from the floor: the labels already read the height.
             val (card, labels) = read(rising, narrow, read, drawn = WALL_MIN_HEIGHT, locale)
-            assertEquals(locale.toString(), listOf(card.height, card.area), labels)
+            assertEquals(locale.toString(), listOf(card.height, card.area), labels.map { it.text })
         }
     }
 
     @Test
     fun `under en-US the wall reads feet and inches, not the strip it rises from`() {
-        assertEquals(listOf("2 ft 7 in", "1.9 ft²"), read(rising, narrow, read, WALL_MIN_HEIGHT, Locale.US).second)
-        assertEquals(listOf("80 cm", "0,18 m²"), read(rising, narrow, read, WALL_MIN_HEIGHT, Locale.FRANCE).second)
+        assertEquals(listOf("2 ft 7 in", "1.9 ft²"), read(rising, narrow, read, WALL_MIN_HEIGHT, Locale.US).second.map { it.text })
+        assertEquals(listOf("80 cm", "0,18 m²"), read(rising, narrow, read, WALL_MIN_HEIGHT, Locale.FRANCE).second.map { it.text })
     }
 
     @Test
@@ -61,7 +62,7 @@ class MeasureWallLabelsTest {
         val wall = MeasureFigure(mode = MeasureMode.Wall, points = outline, height = 2.4f, openings = listOf(door))
         val (card, labels) = read(wall, outline, height = null, drawn = 1.2f, Locale.FRANCE)
         assertEquals("3,20 m²", card.net)
-        assertEquals(listOf(card.height, card.net), labels)
+        assertEquals(listOf(card.height, card.net), labels.map { it.text })
     }
 
     @Test
@@ -70,7 +71,7 @@ class MeasureWallLabelsTest {
         val room = MeasureFigure(mode = MeasureMode.Room, points = corners, closed = true, height = 2.5f)
         val (card, labels) = read(room, corners, height = null, drawn = 0.4f, Locale.US)
         assertEquals("8 ft 2 in", card.height)
-        assertEquals(listOf(card.height), labels)
+        assertEquals(listOf(card.height), labels.map { it.text })
     }
 
     @Test
@@ -82,11 +83,9 @@ class MeasureWallLabelsTest {
 
     @Test
     fun `the labels sit halfway up the walls as drawn`() {
-        val f = Formats(Locale.US)
-        val numbers = measureFigureNumbers(rising, narrow, liveHeight = read)
-        val labels = measureWallLabels(rising, narrow, numbers, drawn = 0.6f, f.len, f.area)
+        val labels = read(rising, narrow, read, drawn = 0.6f, Locale.US).second
         assertEquals(2, labels.size)
-        labels.forEach { assertEquals(floor + 0.3f, it.position.y, 1e-5f) }
+        labels.forEach { assertEquals(floor + 0.3f, it.anchor.y, 1e-5f) }
     }
 
     @Test

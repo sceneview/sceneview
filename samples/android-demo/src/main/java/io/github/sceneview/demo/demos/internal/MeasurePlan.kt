@@ -79,19 +79,17 @@ data class MeasurePlanOpening(val wall: String, val opening: MeasureOpening)
  */
 fun measurePlanOpenings(outline: List<Position>, openings: List<MeasureOpening>): List<MeasurePlanOpening> {
     val page = planCorners(outline) ?: return emptyList()
-    val n = outline.size
+    val walls = measureOutlineEdges(outline)
     return openings.mapNotNull { opening ->
-        val traced = measureOpeningWall(opening, outline, closed = true) ?: return@mapNotNull null
         val local = measureOpeningOnWall(opening, outline, closed = true) ?: return@mapNotNull null
         // The plan walks the room clockwise: traced the other way round, each wall runs backwards
         // there, from the corner it ended on.
-        val index = page.order.indexOf(if (page.reversed) (traced + 1) % n else traced)
-        val length = measureDistanceMeters(outline[traced], outline[(traced + 1) % n])
+        val index = page.order.indexOf(if (page.reversed) (opening.wall + 1) % walls.size else opening.wall)
+        val (a, b) = walls[opening.wall]
+        val length = measureDistanceMeters(a, b)
         val onPlan = if (page.reversed) local.copy(from = length - local.to, to = length - local.from) else local
-        index to MeasurePlanOpening(RoomSurveyor.tagOf(index), onPlan.copy(wall = index))
-    }
-        .sortedWith(compareBy({ it.first }, { it.second.opening.from }))
-        .map { it.second }
+        MeasurePlanOpening(RoomSurveyor.tagOf(index), onPlan.copy(wall = index))
+    }.sortedWith(compareBy({ it.opening.wall }, { it.opening.from }))
 }
 
 /**
@@ -169,7 +167,7 @@ sealed interface MeasurePlanTap {
 fun measurePlanTap(figures: List<MeasureFigure<*>>, outlines: List<List<Position>>): MeasurePlanTap {
     val room = measurePlanRoom(figures)
     if (room < 0) {
-        val traced = figures.lastOrNull { it.mode == MeasureMode.Room && it.points.isNotEmpty() }
+        val traced = figures.lastOrNull { it.mode == MeasureMode.Room }
         val missing = when {
             traced == null -> MeasureRefusal.PlanNeedsRoom
             !traced.closed -> MeasureRefusal.PlanNeedsClose
@@ -250,9 +248,7 @@ private fun squaringTurn(outline: List<Position>): Float {
     var best = 0f
     var bestArea = Float.MAX_VALUE
     var bestLength = 0f
-    for (i in outline.indices) {
-        val a = outline[i]
-        val b = outline[(i + 1) % outline.size]
+    for ((a, b) in measureOutlineEdges(outline)) {
         val dx = b.x - a.x
         val dz = b.z - a.z
         val length = sqrt(dx * dx + dz * dz)
