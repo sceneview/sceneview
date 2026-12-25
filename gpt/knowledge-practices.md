@@ -14,13 +14,17 @@
 ## Render Quality
 
 ```kotlin
-enum class RenderQuality { Cinematic, Default, Performance }
+enum class RenderQuality { Cinematic, Default, Performance, Adaptive }
+
+// What every SceneView below it uses when it is given no renderQuality. ARSceneView ignores it.
+val LocalRenderQuality: ProvidableCompositionLocal<RenderQuality>   // RenderQuality.Default
 ```
 
 | Preset | Shadows | SSAO | Bloom | AA | HDR buffer | Use case |
 |---|---|---|---|---|---|---|
 | `Cinematic` | soft, contact-hardening (PCSS) | HIGH, HIGH upsampling | 0.15 | MSAA 4x + FXAA | HIGH | hero shots on flagship GPUs |
 | `Default` | soft (DPCF), front key light | MEDIUM, bilateral upsampling | 0.10 | FXAA | MEDIUM | the SceneView default: a premium product shot at mid-range cost (Adreno 618 class, 60 fps) |
+| `Adaptive` | as `Default`, PCF at its last step | as `Default`, off at its last step | as `Default` | FXAA | MEDIUM, lower resolution on a slow phone | the `Default` look in an app that must stay fluid on weak phones |
 | `Performance` | off | OFF | OFF | FXAA | LOW + dynamic resolution | low-end devices, many-model scenes, battery-sensitive flows |
 
 In AR (`createARView` / `rememberARView`), every preset keeps SSAO and bloom off over the camera
@@ -41,6 +45,23 @@ val arView = rememberARView(engine)
 LaunchedEffect(arView) { arView.applyRenderQuality(RenderQuality.Performance) }
 ARSceneView(engine = engine, view = arView) { /* your nodes */ }
 ```
+
+**`Adaptive` measures, it does not guess from the phone model.** The picture is exactly `Default`
+as long as a frame costs under 33 ms, and always once the scene is at rest. After five late frames in
+a row, a scene that moves is drawn at 67 % of its width and height, then, if that is not enough for
+25 fps, at 50 % with PCF shadows and no SSAO. A step that saves nothing is undone, and the look comes
+back when frames are cheap again. An option you set yourself on the `View` (shadow type, SSAO,
+`dynamicResolutionOptions`) is never touched. `ARSceneView` and `applyRenderQuality(...)` treat
+`Adaptive` as `Default`. Use `Default` in screenshot tests. `adb logcat -s SceneView` shows each step.
+
+```kotlin
+// For a whole app: every SceneView without a renderQuality of its own.
+CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) { MyApp() }
+```
+
+`LocalAdaptiveSavings` (`@ExperimentalSceneViewApi`) holds chosen savings while a scene moves,
+whatever a frame costs, to see on a fast phone what a slow one shows:
+`LocalAdaptiveSavings provides AdaptiveSavings(resolutionScale = 0.5f, hardShadows = true, noAmbientOcclusion = true)`.
 
 **The preset overwrites options set when the view is created.** `SceneView` applies `renderQuality`
 when the scene starts and each time it changes, so a `bloomOptions.strength` written in

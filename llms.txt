@@ -701,7 +701,7 @@ fun SceneView(
     isOpaque: Boolean = true,
     frameRatePolicy: FrameRatePolicy = FrameRatePolicy.OnDemand(), // render-on-demand by default — see note below
     renderInvalidator: RenderInvalidator? = null,   // escape hatch for changes made below the library (direct Filament edits)
-    renderQuality: RenderQuality = RenderQuality.Default,   // Cinematic / Default / Performance — see "Render Quality"
+    renderQuality: RenderQuality = LocalRenderQuality.current,   // Default unless provided — Cinematic / Default / Performance / Adaptive, see "Render Quality"
     autoCenterContent: Boolean = true,   // library-level auto-center — see note below
     autoFitContent: Boolean = false,     // auto-frame camera to content — see "Auto-fit camera framing"
     framingPadding: Float = DEFAULT_FRAMING_PADDING,   // 0.15 — air around auto-fit content, additive fraction (NOT iOS's multiplier)
@@ -730,7 +730,7 @@ fun SceneView(
 )
 ```
 
-**Default look (premium product shot):** soft DPCF shadows from a high key light (`DEFAULT_MAIN_LIGHT_DIRECTION`, above and slightly right-front, so the shadow pools under the model), a neutral environment, SSAO at MEDIUM quality with bilateral upsampling, bloom 0.10, FXAA — `RenderQuality.Default`; override with `renderQuality = RenderQuality.Performance` / `Cinematic`, your own `mainLightNode`, or `view.*` options. **Defaults changed in v4.0.10+:** shadows ON for the main light, SSAO + bloom enabled, neutral exposure (~1.0). Tone mapper: Khronos PBR Neutral (#4595 — identity up to 0.76, so base colors display as authored; `rememberARView` keeps Filmic). Old look: `view.colorGrading = ColorGrading.Builder().toneMapper(ToneMapper.Filmic()).build(engine)`. No more "flat-lit chrome look" — drop a model in and it renders cinematic by default.
+**Default look (premium product shot):** soft DPCF shadows from a high key light (`DEFAULT_MAIN_LIGHT_DIRECTION`, above and slightly right-front, so the shadow pools under the model), a neutral environment, SSAO at MEDIUM quality with bilateral upsampling, bloom 0.10, FXAA — `RenderQuality.Default`; override with `renderQuality = RenderQuality.Performance` / `Cinematic` / `Adaptive` (the same look, kept fluid on a weak phone), your own `mainLightNode`, or `view.*` options. **Defaults changed in v4.0.10+:** shadows ON for the main light, SSAO + bloom enabled, neutral exposure (~1.0). Tone mapper: Khronos PBR Neutral (#4595 — identity up to 0.76, so base colors display as authored; `rememberARView` keeps Filmic). Old look: `view.colorGrading = ColorGrading.Builder().toneMapper(ToneMapper.Filmic()).build(engine)`. No more "flat-lit chrome look" — drop a model in and it renders cinematic by default.
 
 **`frameRatePolicy` (default `FrameRatePolicy.OnDemand()`, v4.38.0+ / #3108) — breaking change:** it replaces the `isRendering: Boolean` parameter, which is **removed, with no deprecated overload**. Before v4.38.0 a `SceneView` drew every vsync for as long as it was composed, whether or not anything had changed; a static 3D screen therefore kept the GPU redrawing an identical frame 60 or 120 times a second, which reads to the user as battery drain and thermal throttling on devices whose Choreographer keeps ticking a visually static UI.
 
@@ -6613,13 +6613,17 @@ these are time-driven. Pick the animator when the move has a beginning and an en
 ## Render Quality
 
 ```kotlin
-enum class RenderQuality { Cinematic, Default, Performance }
+enum class RenderQuality { Cinematic, Default, Performance, Adaptive }
+
+// What every SceneView below it uses when it is given no renderQuality. ARSceneView ignores it.
+val LocalRenderQuality: ProvidableCompositionLocal<RenderQuality>   // RenderQuality.Default
 ```
 
 | Preset | Shadows | SSAO | Bloom | AA | HDR buffer | Use case |
 |---|---|---|---|---|---|---|
 | `Cinematic` | soft, contact-hardening (PCSS) | HIGH, HIGH upsampling | 0.15 | MSAA 4x + FXAA | HIGH | hero shots on flagship GPUs |
 | `Default` | soft (DPCF), front key light | MEDIUM, bilateral upsampling | 0.10 | FXAA | MEDIUM | the SceneView default: a premium product shot at mid-range cost (Adreno 618 class, 60 fps) |
+| `Adaptive` | as `Default`, PCF at its last step | as `Default`, off at its last step | as `Default` | FXAA | MEDIUM, lower resolution on a slow phone | the `Default` look in an app that must stay fluid on weak phones |
 | `Performance` | off | OFF | OFF | FXAA | LOW + dynamic resolution | low-end devices, many-model scenes, battery-sensitive flows |
 
 In AR (`createARView` / `rememberARView`), every preset keeps SSAO and bloom off over the camera
@@ -6640,6 +6644,23 @@ val arView = rememberARView(engine)
 LaunchedEffect(arView) { arView.applyRenderQuality(RenderQuality.Performance) }
 ARSceneView(engine = engine, view = arView) { /* your nodes */ }
 ```
+
+**`Adaptive` measures, it does not guess from the phone model.** The picture is exactly `Default`
+as long as a frame costs under 33 ms, and always once the scene is at rest. After five late frames in
+a row, a scene that moves is drawn at 67 % of its width and height, then, if that is not enough for
+25 fps, at 50 % with PCF shadows and no SSAO. A step that saves nothing is undone, and the look comes
+back when frames are cheap again. An option you set yourself on the `View` (shadow type, SSAO,
+`dynamicResolutionOptions`) is never touched. `ARSceneView` and `applyRenderQuality(...)` treat
+`Adaptive` as `Default`. Use `Default` in screenshot tests. `adb logcat -s SceneView` shows each step.
+
+```kotlin
+// For a whole app: every SceneView without a renderQuality of its own.
+CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) { MyApp() }
+```
+
+`LocalAdaptiveSavings` (`@ExperimentalSceneViewApi`) holds chosen savings while a scene moves,
+whatever a frame costs, to see on a fast phone what a slow one shows:
+`LocalAdaptiveSavings provides AdaptiveSavings(resolutionScale = 0.5f, hardShadows = true, noAmbientOcclusion = true)`.
 
 **The preset overwrites options set when the view is created.** `SceneView` applies `renderQuality`
 when the scene starts and each time it changes, so a `bloomOptions.strength` written in

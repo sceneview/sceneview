@@ -149,7 +149,8 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              Filament material or texture written directly. Use
  *                              [rememberRenderInvalidator] and call `requestRender()` after.
  * @param renderQuality         One-line preset applied to `view` ([RenderQuality.Default],
- *                              [RenderQuality.Cinematic], or [RenderQuality.Performance]).
+ *                              [RenderQuality.Adaptive], [RenderQuality.Cinematic], or
+ *                              [RenderQuality.Performance]). [LocalRenderQuality] unless given.
  * @param autoCenterContent     When `true` (default), the library translates all DSL [content]
  *                              nodes once — on the first frame their union bounding box is
  *                              non-empty — so the content centroid lands on the **world origin**
@@ -354,13 +355,13 @@ fun SceneView(
      */
     renderInvalidator: RenderInvalidator? = null,
     /**
-     * One-line rendering quality preset applied to [view]. Default [RenderQuality.Default] matches
-     * the out-of-the-box `SceneView` settings. Use [RenderQuality.Cinematic] for hero shots on
-     * capable devices, or [RenderQuality.Performance] on low-end Android or AR backgrounds where
-     * the GPU budget is constrained. Individual [view] settings can still be tweaked after the
-     * preset is applied.
+     * One-line rendering quality preset applied to [view]. [RenderQuality.Default], the
+     * out-of-the-box look, unless you provide another one with [LocalRenderQuality]. Use
+     * [RenderQuality.Adaptive] to keep that look fluid on a weak phone, [RenderQuality.Cinematic]
+     * for hero shots on capable devices, or [RenderQuality.Performance] for the cheapest frame.
+     * Individual [view] settings can still be tweaked after the preset is applied.
      */
-    renderQuality: RenderQuality = RenderQuality.Default,
+    renderQuality: RenderQuality = LocalRenderQuality.current,
     /**
      * When `true` (default), all DSL [content] nodes are parented to an intermediate content-root
      * node which is translated once — on the first frame the content's union bounding box is
@@ -679,6 +680,22 @@ fun SceneView(
         view.blendMode = if (isOpaque) BlendMode.OPAQUE else BlendMode.TRANSLUCENT
         frameRateGate.requestRender()
     }
+    val adaptiveQuality = remember(view, renderer) {
+        AdaptiveQuality(view, readFrames = renderer::getFrameInfoHistory)
+    }
+    val heldSavings = LocalAdaptiveSavings.current
+    // A side effect runs before the launched one below: leaving Adaptive gives back what it had
+    // lowered, then the new preset is written.
+    SideEffect {
+        adaptiveQuality.isEnabled = renderQuality == RenderQuality.Adaptive
+        adaptiveQuality.held = heldSavings
+    }
+    // A caller's view may outlive this composable: it leaves with the options it came with. It may
+    // also be destroyed already.
+    DisposableEffect(adaptiveQuality) {
+        onDispose { runCatching { adaptiveQuality.isEnabled = false } }
+    }
+
     // Keyed `LaunchedEffect` so the preset is reapplied ONLY when `renderQuality`
     // actually changes (#1078). The previous unkeyed `SideEffect` ran on every
     // recomposition and silently overwrote any post-Scene `view.colorGrading`,
@@ -1269,6 +1286,13 @@ fun SceneView(
                                     autoFitPending = autoFitState.isFramingPending
                                 )
                             )
+                            // `Continuous` means the scene may move in ways the library cannot see.
+                            adaptiveQuality.beforeFrame(
+                                active = active || policy is FrameRatePolicy.Continuous,
+                                changed = frameRateGate.isDirty,
+                                isLoading = modelLoader.isLoading,
+                                frameTimeNanos = frameTimeNanos
+                            )
                             // The vote is a hint to the display, not a gate on this frame: it asks
                             // the panel for the cadence the next few frames will want. Recomputed
                             // every frame but only pushed across JNI on a change — see
@@ -1427,6 +1451,13 @@ fun SceneView(
                     if (presented) {
                         frameRateGate.didRender(frameTimeNanos)
                         lastPresentNanosRef.set(frameTimeNanos)
+                        // The picture a scene stops on always has its whole look.
+                        val changesNextFrame = adaptiveQuality.afterFrame(policy)
+                        if (changesNextFrame ||
+                            (frameRateGate.isSettled && adaptiveQuality.owesFullLook)
+                        ) {
+                            frameRateGate.requestRender()
+                        }
                     }
 
                     lastFrameTimeNanosRef.set(frameTimeNanos)
