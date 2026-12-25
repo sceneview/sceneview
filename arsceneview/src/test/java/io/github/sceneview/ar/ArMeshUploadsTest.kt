@@ -193,6 +193,7 @@ class ArMeshUploadsTest {
         val directUpload = Regex("""\b(?:setBufferAt|setBuffer|setIndices)\s*\(""")
         val comments = Regex("""/\*[\s\S]*?\*/|//[^\n]*""")
         for (path in listOf(
+            "node/GrowableMeshBuffers.kt",
             "node/DepthMeshNode.kt",
             "node/PointCloudNode.kt",
             "PlaneVisualizer.kt",

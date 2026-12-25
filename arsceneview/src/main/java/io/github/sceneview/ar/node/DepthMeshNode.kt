@@ -1,20 +1,16 @@
 package io.github.sceneview.ar.node
 
 import androidx.annotation.MainThread
-import com.google.android.filament.Box
 import com.google.android.filament.Engine
 import com.google.android.filament.IndexBuffer
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager
 import com.google.android.filament.RenderableManager.PrimitiveType
 import com.google.android.filament.VertexBuffer
-import com.google.android.filament.VertexBuffer.AttributeType
-import com.google.android.filament.VertexBuffer.VertexAttribute
 import com.google.ar.core.Config
 import com.google.ar.core.Frame
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
-import io.github.sceneview.ar.ArMeshUpload
 import io.github.sceneview.ar.ArMeshUploads
 import io.github.sceneview.ar.arcore.DEFAULT_DEPTH_EDGE_THRESHOLD_METERS
 import io.github.sceneview.ar.arcore.DEFAULT_DEPTH_MESH_STRIDE
@@ -25,11 +21,7 @@ import io.github.sceneview.ar.arcore.transform
 import io.github.sceneview.isValid
 import io.github.sceneview.math.Transform
 import io.github.sceneview.node.MeshNode
-import io.github.sceneview.safeDestroyIndexBuffer
-import io.github.sceneview.safeDestroyVertexBuffer
-import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.max
 
 /**
  * A renderable Filament mesh built from the live ARCore environment depth image, with
@@ -95,15 +87,10 @@ open class DepthMeshNode(
 ) : MeshNode(
     engine = engine,
     primitiveType = PrimitiveType.TRIANGLES,
-    vertexBuffer = createInitialVertexBuffer(engine),
-    indexBuffer = createInitialIndexBuffer(engine),
-    // Degenerate but non-empty AABB so Filament's precondition (#1783) passes before the first
-    // valid depth frame populates the real bounds. A zero-sized box at the origin trips the
-    // "AABB can't be empty, unless culling is disabled and the object is not a shadow caster/
-    // receiver" check and SIGABRTs the process. A 1 mm half-extent is small enough to be a no-op
-    // visually + for culling, large enough to satisfy Filament's `halfExtent > 0` precondition.
-    // See [computeAabb] which clamps the initial zero-positions case to the same value.
-    boundingBox = Box(0f, 0f, 0f, DEGENERATE_AABB_HALF_EXTENT_M, DEGENERATE_AABB_HALF_EXTENT_M, DEGENERATE_AABB_HALF_EXTENT_M),
+    vertexBuffer = createPositionBuffer(engine, INITIAL_VERTEX_CAPACITY),
+    indexBuffer = createIndexBuffer(engine, INITIAL_INDEX_CAPACITY),
+    // No vertex yet, and Filament aborts the process on an empty box.
+    boundingBox = computeAabb(FloatArray(0)),
     // MeshNode binds primitive 0 before build(). setGeometryAt keeps that binding on every upload.
     materialInstance = materialInstance,
     builder = builder,
@@ -134,18 +121,7 @@ open class DepthMeshNode(
      */
     private var lastRebuildTimestampMs: Long = 0L
 
-    /** Capacity (in vertices) of the currently-allocated [vertexBuffer]. Render-thread only. */
-    private var allocatedVertexCount: Int = INITIAL_VERTEX_CAPACITY
-
-    /** Capacity (in indices) of the currently-allocated [indexBuffer]. Render-thread only. */
-    private var allocatedIndexCount: Int = INITIAL_INDEX_CAPACITY
-
-    /**
-     * Track owned buffers so [destroy] can free them. (The base [MeshNode] only owns the
-     * renderable; reallocations done in [rebuildBuffersIfNeeded] would otherwise leak.)
-     */
-    private var ownedVertexBuffer: VertexBuffer = vertexBuffer
-    private var ownedIndexBuffer: IndexBuffer = indexBuffer
+    private val buffers = GrowableMeshBuffers(this, PrimitiveType.TRIANGLES)
 
     private val meshUploads = ArMeshUploads<Pair<DepthMeshGeometry, Transform?>>(
         label = "DepthMeshNode",
@@ -153,7 +129,9 @@ open class DepthMeshNode(
         targetAlive = { !isDestroyed && engine.isValid },
         onDeferredUpload = { requestRender() },
         upload = { (geometry, transform), upload ->
-            uploadGeometry(geometry, upload)
+            buffers.upload(geometry.positions, geometry.indices.size, upload) {
+                it.put(geometry.indices)
+            }
             if (transform != null) worldTransform = transform
         },
     )
@@ -169,7 +147,7 @@ open class DepthMeshNode(
      * must not be inspected from a background coroutine.
      */
     @get:MainThread
-    val currentVertexBuffer: VertexBuffer get() = ownedVertexBuffer
+    val currentVertexBuffer: VertexBuffer get() = buffers.vertexBuffer
 
     /**
      * Returns the current index buffer (live, may change across rebuilds when capacity grows).
@@ -177,7 +155,7 @@ open class DepthMeshNode(
      * Threading: render-thread only (#1811).
      */
     @get:MainThread
-    val currentIndexBuffer: IndexBuffer get() = ownedIndexBuffer
+    val currentIndexBuffer: IndexBuffer get() = buffers.indexBuffer
 
     /**
      * Per-rebuild callback. Setter is render-thread only (#1811) — swapping the callback from a
@@ -281,173 +259,6 @@ open class DepthMeshNode(
         meshUploads.submit(geometry to null)
     }
 
-    /**
-     * Uploads [geometry] to the Filament [vertexBuffer] / [indexBuffer]. Reallocates the
-     * underlying buffers when the new geometry exceeds the current capacity — Filament buffers
-     * have a fixed `vertexCount` / `indexCount` set at build time.
-     *
-     * Reallocation order is **build new → rebind via [RenderableManager.setGeometryAt] → destroy
-     * old** (see [rebuildBuffersIfNeeded] return value). Destroying first would leave the
-     * renderable referencing freed Filament native handles for a window between
-     * [com.google.android.filament.Engine.destroyVertexBuffer]/`destroyIndexBuffer` and
-     * `setGeometryAt` — a use-after-free if the render thread picks up the renderable mid-update
-     * (#1805).
-     */
-    @MainThread
-    private fun uploadGeometry(geometry: DepthMeshGeometry, upload: ArMeshUpload) {
-        // Build any newly-needed buffers WITHOUT swapping the owned* fields yet (#1840). If the
-        // upload below throws (engine teardown mid-frame, OOM, etc.) we still need a clean handle
-        // on every buffer this method allocated so we can free them — and we still need the OLD
-        // owned* fields intact so [destroy] can release them when the node is torn down.
-        val rebuild = rebuildBuffersIfNeeded(geometry.vertexCount, geometry.indices.size)
-        val targetVertexBuffer = rebuild.newVertexBuffer ?: ownedVertexBuffer
-        val targetIndexBuffer = rebuild.newIndexBuffer ?: ownedIndexBuffer
-        val newVertexAllocCount = rebuild.newVertexCount ?: allocatedVertexCount
-        val newIndexAllocCount = rebuild.newIndexCount ?: allocatedIndexCount
-
-        val positions = geometry.positions
-        val indicesCount = geometry.indices.size
-        try {
-            // Filament's setBufferAt / setBuffer capture a global ref to the direct ByteBuffer and
-            // copy ASYNCHRONOUSLY on the render command stream. Reusing the same ByteBuffer across
-            // uploads (cached for GC churn reasons in #1810) is unsafe: the next frame's clear() +
-            // overwrite can clobber bytes Filament has not yet consumed → torn vertex uploads,
-            // corrupted mesh frames (#1841). Allocating fresh each upload matches the standard
-            // pattern used by every other Geometry.kt caller and trades GC churn for correctness.
-            // The fresh buffer is unreferenced after this method returns; GC reclaims it once
-            // Filament's JNI global ref is dropped (or sooner if Filament has already copied).
-            val vertexBytesNeeded = positions.size * Float.SIZE_BYTES
-            val vertexBytes =
-                ByteBuffer.allocateDirect(vertexBytesNeeded).order(ByteOrder.nativeOrder())
-            vertexBytes.asFloatBuffer().put(positions)
-            // ByteBuffer position stays at 0 (we mutated the FloatBuffer view only); setBufferAt
-            // reads from the underlying ByteBuffer's position.
-            if (vertexBytesNeeded > 0) {
-                upload.vertices(engine, targetVertexBuffer, 0, vertexBytes, vertexBytesNeeded)
-            }
-
-            val indices = geometry.indices
-            val indexBytesNeeded = indices.size * Int.SIZE_BYTES
-            val indexBytes =
-                ByteBuffer.allocateDirect(indexBytesNeeded).order(ByteOrder.nativeOrder())
-            indexBytes.asIntBuffer().put(indices)
-            if (indexBytesNeeded > 0) {
-                upload.indices(engine, targetIndexBuffer, indexBytes, indexBytesNeeded)
-            }
-
-            // Tell Filament how many indices to actually render. We don't expose the offset/count
-            // overload publicly, but we can replace the renderable's geometry in-place.
-            // Rebinding the renderable to the NEW buffers BEFORE freeing the old ones closes the
-            // use-after-free window (#1805): for one frame between safeDestroy and setGeometryAt the
-            // renderable would otherwise reference freed Filament native handles.
-            renderableManager.setGeometryAt(
-                renderableInstance,
-                0,
-                PrimitiveType.TRIANGLES,
-                targetVertexBuffer,
-                targetIndexBuffer,
-                0,
-                indicesCount,
-            )
-        } catch (t: Throwable) {
-            // If an upload or rebind throws, the renderable still holds the previous buffers.
-            // Keep those reachable via the unchanged owned* fields and
-            // destroy the freshly-allocated buffers that nothing else owns now (#1840).
-            rebuild.newVertexBuffer?.let { engine.safeDestroyVertexBuffer(it) }
-            rebuild.newIndexBuffer?.let { engine.safeDestroyIndexBuffer(it) }
-            throw t
-        }
-
-        // Upload + rebind succeeded — commit the swap (#1840) and free the now-stale OLD buffers.
-        // Field updates are render-thread-only, mirror what the previous in-place swap did.
-        if (rebuild.newVertexBuffer != null) {
-            val stale = ownedVertexBuffer
-            ownedVertexBuffer = rebuild.newVertexBuffer
-            allocatedVertexCount = newVertexAllocCount
-            engine.safeDestroyVertexBuffer(stale)
-        }
-        if (rebuild.newIndexBuffer != null) {
-            val stale = ownedIndexBuffer
-            ownedIndexBuffer = rebuild.newIndexBuffer
-            allocatedIndexCount = newIndexAllocCount
-            engine.safeDestroyIndexBuffer(stale)
-        }
-        renderableManager.setAxisAlignedBoundingBox(renderableInstance, computeAabb(positions))
-    }
-
-    /**
-     * Allocate replacement [VertexBuffer] / [IndexBuffer] handles when the requested capacity
-     * exceeds the currently-allocated one. Grows in powers of two to amortise allocation churn
-     * across rebuilds — the depth image dimensions are constant, so this typically reallocates
-     * **once**.
-     *
-     * **Does NOT mutate** [ownedVertexBuffer] / [ownedIndexBuffer] / [allocatedVertexCount] /
-     * [allocatedIndexCount] (#1840). The caller is responsible for the **commit** step after
-     * [RenderableManager.setGeometryAt] returns successfully:
-     *
-     *   - swap the field to the new buffer
-     *   - update the allocated-count tracker
-     *   - destroy the old buffer
-     *
-     * If `setGeometryAt` (or any upload step) throws BEFORE the commit, the new buffer is the
-     * only reference and the caller must `safeDestroy` it. Mutating the owned* fields up-front,
-     * as the previous code did, would have left the OLD buffer unreachable AND undestroyed on
-     * any mid-upload exception (#1840).
-     *
-     * Rebuild → rebind → destroy-old still respects the #1805 ordering invariant — the new
-     * `setGeometryAt` happens BEFORE the old buffers are destroyed.
-     */
-    private fun rebuildBuffersIfNeeded(
-        requestedVertexCount: Int,
-        requestedIndexCount: Int,
-    ): BufferRebuild {
-        val plan = planBufferRebuild(
-            allocatedVertexCount = allocatedVertexCount,
-            allocatedIndexCount = allocatedIndexCount,
-            requestedVertexCount = requestedVertexCount,
-            requestedIndexCount = requestedIndexCount,
-        )
-        val newVertexBuffer = plan.newVertexCount?.let { count ->
-            VertexBuffer.Builder()
-                .bufferCount(1)
-                .vertexCount(count)
-                .attribute(VertexAttribute.POSITION, 0, AttributeType.FLOAT3)
-                .build(engine)
-        }
-        val newIndexBuffer = try {
-            plan.newIndexCount?.let { count ->
-                IndexBuffer.Builder()
-                    .bufferType(IndexBuffer.Builder.IndexType.UINT)
-                    .indexCount(count)
-                    .build(engine)
-            }
-        } catch (failure: Throwable) {
-            newVertexBuffer?.let { engine.safeDestroyVertexBuffer(it) }
-            throw failure
-        }
-        return BufferRebuild(
-            newVertexBuffer = newVertexBuffer,
-            newIndexBuffer = newIndexBuffer,
-            newVertexCount = plan.newVertexCount,
-            newIndexCount = plan.newIndexCount,
-        )
-    }
-
-    /**
-     * Freshly-allocated replacement buffers produced by [rebuildBuffersIfNeeded].
-     *
-     * The fields are **not yet owned** by the node — `uploadGeometry` commits them after a
-     * successful `setGeometryAt`, swapping the [ownedVertexBuffer] / [ownedIndexBuffer] fields
-     * and destroying the displaced old buffers. On any upload failure, the caller must destroy
-     * these new buffers to avoid leaking them (#1840).
-     */
-    private data class BufferRebuild(
-        val newVertexBuffer: VertexBuffer?,
-        val newIndexBuffer: IndexBuffer?,
-        val newVertexCount: Int?,
-        val newIndexCount: Int?,
-    )
-
     override fun destroy() {
         // Once only (#4259): a second call would free handles, material instances and an
         // entity id that may already belong to another node.
@@ -456,8 +267,7 @@ open class DepthMeshNode(
         // Destroy the renderable BEFORE the buffers — otherwise Filament's bookkeeping yelps
         // about a renderable still referencing a freed VertexBuffer (#1123 same pattern).
         super.destroy()
-        engine.safeDestroyVertexBuffer(ownedVertexBuffer)
-        engine.safeDestroyIndexBuffer(ownedIndexBuffer)
+        buffers.destroy()
     }
 
     /** Hook for tests — JVM monotonic time. */
@@ -472,30 +282,6 @@ open class DepthMeshNode(
 
         /** Initial capacity of the index buffer — 6 indices per quad for the same stride-4 grid. */
         internal const val INITIAL_INDEX_CAPACITY: Int = 6 * 1024
-
-        /**
-         * Half-extent (metres) for the degenerate AABB used before the first real depth frame.
-         *
-         * Filament SIGABRTs with `Precondition: AABB can't be empty, unless culling is disabled
-         * and the object is not a shadow caster/receiver` when the renderable's bounding box has
-         * any zero-half-extent and the renderable has culling enabled (the default) or casts /
-         * receives shadows. We pre-populate a 1 mm cube at the origin so the precondition passes
-         * even before [update] has run with valid camera tracking + depth data — see #1783.
-         */
-        internal const val DEGENERATE_AABB_HALF_EXTENT_M: Float = 1e-3f
-
-        private fun createInitialVertexBuffer(engine: Engine): VertexBuffer =
-            VertexBuffer.Builder()
-                .bufferCount(1)
-                .vertexCount(INITIAL_VERTEX_CAPACITY)
-                .attribute(VertexAttribute.POSITION, 0, AttributeType.FLOAT3)
-                .build(engine)
-
-        private fun createInitialIndexBuffer(engine: Engine): IndexBuffer =
-            IndexBuffer.Builder()
-                .bufferType(IndexBuffer.Builder.IndexType.UINT)
-                .indexCount(INITIAL_INDEX_CAPACITY)
-                .build(engine)
     }
 }
 
@@ -546,105 +332,4 @@ data class DepthMeshSnapshot(
         result = 31 * result + timestampMs.hashCode()
         return result
     }
-}
-
-/**
- * Computes an axis-aligned bounding box from a flat-packed `xyz` array.
- *
- * Filament rejects empty AABBs (any half-extent ≤ 0) with a `Precondition: AABB can't be empty`
- * SIGABRT when culling is enabled or the renderable casts/receives shadows. Two degenerate paths
- * trigger this:
- *  1. Empty `positions` (no depth samples this frame) — guarded since #1783.
- *  2. All samples share the same coordinate on at least one axis (e.g. a depth image where every
- *     pixel reports the same range, or the first frame after a scene reset where only one
- *     off-grid (0,0,0) vertex made it through). The min/max collapse and at least one half-extent
- *     comes out as 0 — same SIGABRT (#1806).
- *
- * The clamp below substitutes [DepthMeshNode.DEGENERATE_AABB_HALF_EXTENT_M] for any half-extent
- * below that threshold so the returned [Box] always satisfies Filament's `halfExtent > 0`
- * precondition. The centre is preserved so frustum culling still localises the renderable.
- */
-internal fun computeAabb(positions: FloatArray): Box {
-    // Same precondition guard as the initial AABB — Filament rejects empty boxes (#1783).
-    if (positions.isEmpty()) return Box(
-        0f, 0f, 0f,
-        DepthMeshNode.DEGENERATE_AABB_HALF_EXTENT_M,
-        DepthMeshNode.DEGENERATE_AABB_HALF_EXTENT_M,
-        DepthMeshNode.DEGENERATE_AABB_HALF_EXTENT_M,
-    )
-    var minX = Float.POSITIVE_INFINITY
-    var minY = Float.POSITIVE_INFINITY
-    var minZ = Float.POSITIVE_INFINITY
-    var maxX = Float.NEGATIVE_INFINITY
-    var maxY = Float.NEGATIVE_INFINITY
-    var maxZ = Float.NEGATIVE_INFINITY
-    var i = 0
-    while (i < positions.size) {
-        val x = positions[i]
-        val y = positions[i + 1]
-        val z = positions[i + 2]
-        if (x < minX) minX = x
-        if (y < minY) minY = y
-        if (z < minZ) minZ = z
-        if (x > maxX) maxX = x
-        if (y > maxY) maxY = y
-        if (z > maxZ) maxZ = z
-        i += 3
-    }
-    val centerX = (minX + maxX) * 0.5f
-    val centerY = (minY + maxY) * 0.5f
-    val centerZ = (minZ + maxZ) * 0.5f
-    // Clamp any half-extent below the degenerate threshold to the minimum half-extent so Filament
-    // never sees a zero-extent box (#1806). This catches the all-same-coordinate case that the
-    // empty-positions guard from #1783 misses.
-    val minHalf = DepthMeshNode.DEGENERATE_AABB_HALF_EXTENT_M
-    val halfX = ((maxX - minX) * 0.5f).coerceAtLeast(minHalf)
-    val halfY = ((maxY - minY) * 0.5f).coerceAtLeast(minHalf)
-    val halfZ = ((maxZ - minZ) * 0.5f).coerceAtLeast(minHalf)
-    return Box(centerX, centerY, centerZ, halfX, halfY, halfZ)
-}
-
-/**
- * Pure plan describing whether [DepthMeshNode.rebuildBuffersIfNeeded] needs to allocate fresh
- * buffers, and at what capacity. Extracted as a top-level `internal` so JVM unit tests can pin
- * the rebuild decision logic + the **build-new → rebind → destroy-old** ordering invariant
- * (#1805) without touching the Filament JNI surface.
- *
- * - `newVertexCount == null` means the existing vertex buffer is still large enough — no rebuild.
- * - `newIndexCount  == null` means the existing index buffer is still large enough — no rebuild.
- * - When non-null, both counts are guaranteed `≥ INITIAL_*_CAPACITY` and rounded up to the next
- *   power of two for allocation-churn amortisation.
- */
-internal data class BufferRebuildPlan(
-    val newVertexCount: Int?,
-    val newIndexCount: Int?,
-)
-
-/** See [BufferRebuildPlan] for the contract. */
-internal fun planBufferRebuild(
-    allocatedVertexCount: Int,
-    allocatedIndexCount: Int,
-    requestedVertexCount: Int,
-    requestedIndexCount: Int,
-    initialVertexCapacity: Int = DepthMeshNode.INITIAL_VERTEX_CAPACITY,
-    initialIndexCapacity: Int = DepthMeshNode.INITIAL_INDEX_CAPACITY,
-): BufferRebuildPlan {
-    val newVertexCount = if (requestedVertexCount > allocatedVertexCount) {
-        nextPowerOfTwo(max(requestedVertexCount, initialVertexCapacity))
-    } else null
-    val newIndexCount = if (requestedIndexCount > allocatedIndexCount) {
-        nextPowerOfTwo(max(requestedIndexCount, initialIndexCapacity))
-    } else null
-    return BufferRebuildPlan(newVertexCount, newIndexCount)
-}
-
-private fun nextPowerOfTwo(value: Int): Int {
-    if (value <= 1) return 1
-    var v = value - 1
-    v = v or (v ushr 1)
-    v = v or (v ushr 2)
-    v = v or (v ushr 4)
-    v = v or (v ushr 8)
-    v = v or (v ushr 16)
-    return v + 1
 }
