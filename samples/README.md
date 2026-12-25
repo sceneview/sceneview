@@ -163,6 +163,7 @@ fun AnimatedModel() {
         val node = modelNode?.takeIf { !it.isModelDestroyed } ?: return@LaunchedEffect
         if (isPlaying) {
             for (index in 0 until node.animationCount) node.playAnimation(index)
+            node.requestRender() // a paused scene sleeps, and a new clip does not wake it
         } else {
             node.playingAnimations.clear()
         }
