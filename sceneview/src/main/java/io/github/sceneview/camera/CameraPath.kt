@@ -158,36 +158,16 @@ class CameraPath(
     private fun tangentAt(index: Int): CameraShotVelocity {
         val frames = keyframes
         val last = frames.size - 1
-        val before: CameraKeyframe
-        val after: CameraKeyframe
-        var span: Float
-        when {
-            loop && frames.size > 2 && (index == 0 || index == last) -> {
-                // The seam: keyframe 0 and keyframe `last` are the same shot; look across it.
-                before = frames[last - 1]
-                after = frames[1]
-                span = (frames[last].seconds - before.seconds) + (after.seconds - frames[0].seconds)
-                return if (span <= 0f) {
-                    CameraShotVelocity.Zero
-                } else {
-                    CameraShotVelocity.between(before.shot, after.shot.shifted(frames[last].shot, frames[0].shot), span)
-                }
-            }
-            index == 0 -> {
-                before = frames[0]
-                after = frames[1]
-            }
-            index == last -> {
-                before = frames[last - 1]
-                after = frames[last]
-            }
-            else -> {
-                before = frames[index - 1]
-                after = frames[index + 1]
-            }
+        if (loop && frames.size > 2 && (index == 0 || index == last)) {
+            // The seam: keyframe 0 and keyframe `last` are the same shot; look across it.
+            val before = frames[last - 1]
+            val after = frames[1]
+            val span = (frames[last].seconds - before.seconds) + (after.seconds - frames[0].seconds)
+            return CameraShotVelocity.between(before.shot, after.shot.shifted(frames[last].shot, frames[0].shot), span)
         }
-        span = after.seconds - before.seconds
-        return CameraShotVelocity.between(before.shot, after.shot, span)
+        val before = frames[(index - 1).coerceAtLeast(0)]
+        val after = frames[(index + 1).coerceAtMost(last)]
+        return CameraShotVelocity.between(before.shot, after.shot, after.seconds - before.seconds)
     }
 
     /** This shot, moved by the offset from [seamStart] to [seamEnd]: a looped azimuth that turned. */
