@@ -730,63 +730,47 @@ class SceneAutoFitState {
         // Resolve automatic mode only after the gate admits this frame. In particular, do not
         // sample envelopes after a settled gate has latched, and never put the newly allocated
         // envelope in the re-arm key above: automatic mode is keyed on the caller's stable null.
-        val automatic = if (fitMode == null) {
+        val framing = if (fitMode == null) {
             resolveAutoFraming(contentRoots, computeEnvelope = animationEnvelope == null)
-        } else null
-        val resolvedFitMode = fitMode ?: automatic!!.fitMode
-        val resolvedEnvelope = animationEnvelope ?: automatic?.animationEnvelope
-        val includeMeasuredPose = animationEnvelope == null &&
-            automatic?.includeMeasuredPose == true
-        if (resolvedFitMode == FitMode.Silhouette || resolvedEnvelope != null || includeMeasuredPose) {
-            val framingEnvelope = if (includeMeasuredPose) {
-                val measured = AnimationEnvelope(listOf(Box(
-                    worldBounds.center.x,
-                    worldBounds.center.y,
-                    worldBounds.center.z,
-                    worldBounds.halfExtent.x,
-                    worldBounds.halfExtent.y,
-                    worldBounds.halfExtent.z,
-                )))
-                mergeEnvelopes(listOfNotNull(resolvedEnvelope, measured))
-            } else {
-                resolvedEnvelope
-            }
+        } else {
+            AutoFraming(fitMode, animationEnvelope = null)
+        }
+        var envelope = animationEnvelope ?: framing.animationEnvelope
+        if (animationEnvelope == null && framing.includeMeasuredPose) {
+            val measured = AnimationEnvelope(listOf(worldBounds.toBox()))
+            envelope = mergeEnvelopes(listOfNotNull(envelope, measured))
+        }
+        val diagonal = envelope?.bounds?.toAabb()?.diagonal ?: worldBounds.diagonal
+        val framed = gate.shouldFrame(diagonal)
+        if (framing.fitMode == FitMode.Silhouette || envelope != null) {
             val fill = 1f / (1f + max(0f, padding))
             val fit = cameraNode.fitToBounds(
-                worldBounds, widthFill = fill, heightFill = fill, fitMode = resolvedFitMode,
-                animationEnvelope = framingEnvelope
+                worldBounds, widthFill = fill, heightFill = fill, fitMode = framing.fitMode,
+                animationEnvelope = envelope
             )
             if (fit == null) {
                 gate.recordNoContent()
                 return false
             }
-            val diagonal = framingEnvelope?.bounds?.toAabb()?.diagonal ?: worldBounds.diagonal
-            val framed = gate.shouldFrame(diagonal)
             if (framed) {
                 cameraNode.frame(fit)
                 fitDistance = fit.distance
             }
-            gate.recordFraming(diagonal)
-            return framed
-        }
-        val distance = fitDistanceForBounds(
-            bounds = worldBounds,
-            verticalFovDegrees = framingVerticalFovDegrees(cameraNode.focalLength),
-            aspect = aspect,
-            padding = padding
-        )
-        if (distance <= 0f) {
-            gate.recordNoContent()
-            return false
-        }
-        val diagonal = worldBounds.diagonal
-        val framed = gate.shouldFrame(diagonal)
-        if (framed) {
-            if (!cameraNode.frameToBounds(worldBounds, padding = padding)) {
+        } else {
+            val distance = fitDistanceForBounds(
+                bounds = worldBounds,
+                verticalFovDegrees = framingVerticalFovDegrees(cameraNode.focalLength),
+                aspect = aspect,
+                padding = padding
+            )
+            if (distance <= 0f) {
                 gate.recordNoContent()
                 return false
             }
-            fitDistance = distance
+            if (framed) {
+                cameraNode.frameToBounds(worldBounds, padding = padding)
+                fitDistance = distance
+            }
         }
         gate.recordFraming(diagonal)
         return framed

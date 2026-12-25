@@ -73,7 +73,7 @@ internal fun mergeEnvelopes(envelopes: List<AnimationEnvelope>): AnimationEnvelo
     return AnimationEnvelope(poses.map { it.toBox() })
 }
 
-private fun Aabb.toBox() = com.google.android.filament.Box(
+internal fun Aabb.toBox() = com.google.android.filament.Box(
     center.x, center.y, center.z, halfExtent.x, halfExtent.y, halfExtent.z
 )
 
