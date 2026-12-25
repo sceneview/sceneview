@@ -198,27 +198,13 @@ class SceneRecorder internal constructor(
         settings: VideoSettings = VideoSettings(),
     ): Boolean {
         if (active != null) return false
-        val view = surfaceMirrorer.host?.renderView
-        val size = view?.let {
-            chooseVideoSize(
-                it.width,
-                it.height,
-                settings.maxLongEdge,
-                settings.maxShortEdge,
-                encoderSupports,
-            )
-        }
-        if (size == null) {
-            lastError = IllegalStateException(
-                if (view == null) {
-                    "No scene renders through this recorder's surfaceMirrorer: pass it to " +
-                        "SceneView(surfaceMirrorer = …) or ARSceneView(surfaceMirrorer = …)"
-                } else {
-                    "No video size for a ${view.width} x ${view.height} scene on this encoder"
-                }
-            )
-            return false
-        }
+        val view = surfaceMirrorer.host?.renderView ?: return refuse(
+            "No scene renders through this recorder's surfaceMirrorer: pass it to " +
+                "SceneView(surfaceMirrorer = …) or ARSceneView(surfaceMirrorer = …)"
+        )
+        val size = chooseVideoSize(
+            view.width, view.height, settings.maxLongEdge, settings.maxShortEdge, encoderSupports,
+        ) ?: return refuse("No video size for a ${view.width} x ${view.height} scene on this encoder")
         val wantsAudio = settings.recordAudio && appContext.checkSelfPermission(
             Manifest.permission.RECORD_AUDIO
         ) == PackageManager.PERMISSION_GRANTED
@@ -240,6 +226,12 @@ class SceneRecorder internal constructor(
             handler.postDelayed(maxDurationStop, settings.maxDurationMillis)
         }
         return true
+    }
+
+    /** What [startRecording] returns when it cannot start, with the [reason] in [lastError]. */
+    private fun refuse(reason: String): Boolean {
+        lastError = IllegalStateException(reason)
+        return false
     }
 
     /** Sets up and starts the encoder and the mirror; on failure releases both and says why. */
