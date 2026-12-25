@@ -37,7 +37,7 @@ class PlacementPresenceTest {
         val hide = PlacementProximity.hideDistance(washer)
         assertEquals(0.15f, hide, 1e-6f)
         var inside = false
-        fun at(gap: Float): Boolean = PlacementProximity.isInside(inside, gap, hide).also { inside = it }
+        fun at(gap: Float): Boolean = PlacementProximity.isTooClose(inside, gap, hide).also { inside = it }
         assertFalse(at(0.16f))
         assertTrue(at(0.14f))
         assertTrue("no flicker at the limit", at(0.16f))
@@ -50,8 +50,8 @@ class PlacementPresenceTest {
     fun `a mug can be looked at from 5 cm`() {
         val hide = PlacementProximity.hideDistance(mug)
         assertEquals(0.03f, hide, 1e-6f)
-        assertFalse(PlacementProximity.isInside(false, 0.05f, hide))
-        assertTrue(PlacementProximity.isInside(false, 0f, hide))
+        assertFalse(PlacementProximity.isTooClose(false, 0.05f, hide))
+        assertTrue(PlacementProximity.isTooClose(false, 0f, hide))
     }
 
     @Test
@@ -59,13 +59,13 @@ class PlacementPresenceTest {
         val sofa = PlacementBounds(sizedContentCorners(Size(2f, 0.85f, 0.9f), Rotation()))
         // 80 cm from the floor, 40 cm above the fabric.
         val gap = sofa.gap(Position(0f, 0.8f, 0.1f))
-        assertTrue(PlacementProximity.isInside(false, gap, PlacementProximity.hideDistance(sofa)))
-        assertFalse(AutoPlacementState().hidesWhenInside)
+        assertTrue(PlacementProximity.isTooClose(false, gap, PlacementProximity.hideDistance(sofa)))
+        assertFalse(AutoPlacementState().hidesWhenTooClose)
     }
 
     @Test
     fun `an object made to be entered never hides, a corner sofa does`() {
-        fun hides(w: Float, h: Float, d: Float, scale: Float = 1f) = PlacementProximity.isInside(
+        fun hides(w: Float, h: Float, d: Float, scale: Float = 1f) = PlacementProximity.isTooClose(
             false, 0f, PlacementProximity.hideDistance(
                 PlacementBounds(sizedContentCorners(Size(w, h, d), Rotation())), scale,
             ),

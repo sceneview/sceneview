@@ -11,6 +11,7 @@ import com.google.android.filament.utils.Bookmark
 import com.google.android.filament.utils.Float2
 import com.google.android.filament.utils.Manipulator
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import io.github.sceneview.math.Position
@@ -419,6 +420,54 @@ open class CameraGestureDetector(
                 Position(inputTarget[0], inputTarget[1], inputTarget[2]), distance)
         }
 
+        /** Filament's level pose: an orbit measured from there has a right angle of room both ways. */
+        private val levelBookmark by lazy(LazyThreadSafetyMode.NONE) { manipulator.homeBookmark }
+
+        /**
+         * `false` when Filament orbits with two fingers too (`Manipulator.Builder.panning`). The
+         * option has no getter and Filament 1.77.3 garbles it between Java and C++, so watch what
+         * it does: when it cannot pan, both grabs end on the very same look-at.
+         */
+        private val isNativePanEnabled by lazy(LazyThreadSafetyMode.NONE) {
+            fun lookAtAfterGrab(strafe: Boolean): List<Float> {
+                manipulator.jumpToBookmark(levelBookmark)
+                nativeGrab(0, 0, PROBE_GRAB_PX, PROBE_GRAB_PX, strafe)
+                manipulator.getLookAt(inputEye, inputTarget, inputUp)
+                return inputEye.asList() + inputTarget.asList()
+            }
+            lookAtAfterGrab(strafe = true) != lookAtAfterGrab(strafe = false)
+        }
+
+        /**
+         * Where pans are measured: the initial pose, or a few degrees off the vertical when it
+         * starts there. Filament scales a pan by the cosine of the elevation, so straight above
+         * the target only rounding is left to measure.
+         */
+        private val panBookmark by lazy(LazyThreadSafetyMode.NONE) {
+            fun canPanFrom(bookmark: Bookmark): Boolean {
+                manipulator.jumpToBookmark(bookmark)
+                return cos(readNativePose(1f).pitch) >= MIN_PAN_REFERENCE_COSINE
+            }
+            val home = checkNotNull(inputHome)
+            var tilted = home
+            var dy = 1
+            // The orbit speed has no getter and may be negative: drag further and further, both
+            // ways, until the camera has left the vertical.
+            while (!canPanFrom(tilted) && dy <= MAX_PROBE_GRAB_PX) {
+                manipulator.jumpToBookmark(home)
+                nativeGrab(0, 0, 0, dy, strafe = false)
+                tilted = manipulator.currentBookmark
+                dy = if (dy > 0) -dy else -2 * dy
+            }
+            if (canPanFrom(tilted)) tilted else home
+        }
+
+        private fun nativeGrab(fromX: Int, fromY: Int, toX: Int, toY: Int, strafe: Boolean) {
+            manipulator.grabBegin(fromX, fromY, strafe)
+            manipulator.grabUpdate(toX, toY)
+            manipulator.grabEnd()
+        }
+
         private fun syncNativePose() {
             if (!cachedNativeLookAt.hasSample) return
             manipulator.getLookAt(inputEye, inputTarget, inputUp)
@@ -509,9 +558,7 @@ open class CameraGestureDetector(
         override fun getTransform(): Transform {
             val pose = currentPose() ?: return manipulator.transform
             if (pose == renderedPose) renderedTransform?.let { return it }
-            return dev.romainguy.kotlin.math.lookAt(
-                eye = orbitPoseEye(pose), target = pose.pivot, up = Position(0f, 1f, 0f),
-            ).also {
+            return orbitPoseTransform(pose).also {
                 renderedPose = pose
                 renderedTransform = it
             }
@@ -553,20 +600,24 @@ open class CameraGestureDetector(
             }
             if (x == grabX && y == grabY) return
             // Filament's bookmarks are opaque: it cannot accept our animated pivot or pitch.
-            // Use a short native grab at its initial pose to measure this pointer delta, then
-            // apply it in our current camera basis. Rebase each sample so native pole limits
-            // never prevent an orbit after a home animation or a Kotlin pitch clamp.
-            manipulator.jumpToBookmark(bookmark)
-            val reference = readNativePose(referenceHome.distance)
-            manipulator.grabBegin(grabX, grabY, grabStrafe)
-            manipulator.grabUpdate(x, y)
-            manipulator.grabEnd()
-            val moved = readNativePose(reference.distance)
-            val next = applyOrbitInput(pose, reference, moved, grabStrafe, orbitPitchLimit, homePose?.pitch ?: pose.pitch)
+            // Use a short native grab to measure this pointer delta, then apply it in our current
+            // camera basis. Every sample starts again from a pose where Filament can measure it:
+            // a view from above starts at the native pole limit, where it cannot.
+            fun measure(from: Bookmark): Pair<CameraOrbitPose, CameraOrbitPose> {
+                manipulator.jumpToBookmark(from)
+                val start = readNativePose(referenceHome.distance)
+                nativeGrab(grabX, grabY, x, y, grabStrafe)
+                return start to readNativePose(referenceHome.distance)
+            }
+            val pan = grabStrafe && isNativePanEnabled
+            val (reference, moved) = measure(if (pan) panBookmark else levelBookmark)
+            val next = applyOrbitInput(pose, reference, moved, pan, orbitPitchLimit, homePose?.pitch ?: pose.pitch)
             if (next != pose) doubleTapState.reset()
             orbitPose = next
+            // Leave Filament next to the initial pose, wherever the measure started: a direct call
+            // on the manipulator moves the camera from there.
+            nativePose = measure(bookmark).second
             cachedNativeLookAt.update(inputEye, inputTarget, inputUp)
-            nativePose = moved
             grabX = x
             grabY = y
         }
@@ -776,6 +827,15 @@ open class CameraGestureDetector(
              * curve: small pinches stay 1:1, large pinches are progressively softened.
              */
             const val DEFAULT_PINCH_ZOOM_DAMPING: Float = 0.7f
+
+            /** Pointer move, in pixels, that tells a native pan from a native orbit. */
+            private const val PROBE_GRAB_PX = 64
+
+            /** Longest drag tried to leave the vertical: enough at a 200th of the default speed. */
+            private const val MAX_PROBE_GRAB_PX = 1 shl 13
+
+            /** Pans are measured at least this far off the vertical (0.1: about 6 degrees). */
+            private const val MIN_PAN_REFERENCE_COSINE = 0.1f
 
             /** Slowest orbit / pan release that coasts, in pixels per second (≈ a list fling). */
             internal const val GRAB_INERTIA_RELEASE_PX_PER_SECOND: Float = 150f
