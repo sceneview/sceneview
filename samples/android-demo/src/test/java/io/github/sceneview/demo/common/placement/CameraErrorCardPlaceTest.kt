@@ -1,19 +1,26 @@
 package io.github.sceneview.demo.common.placement
 
+import android.view.View
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import io.github.sceneview.ar.ARCoreAvailability
 import io.github.sceneview.ar.AutoPlacementState
 import io.github.sceneview.ar.FrameInput
@@ -21,6 +28,7 @@ import io.github.sceneview.ar.PlacementPhase
 import io.github.sceneview.demo.AR_CAMERA_INIT_SCRIM_TIMEOUT_MS
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoScaffoldTestTags
+import io.github.sceneview.demo.common.showCameraTestBars
 import io.github.sceneview.demo.demos.internal.PeopleOcclusionStatus
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import org.junit.Assert.assertEquals
@@ -42,10 +50,12 @@ class CameraErrorCardPlaceTest {
     private var state by mutableStateOf(AutoPlacementState())
     private var availability by mutableStateOf<ARCoreAvailability?>(null)
     private var restarts = 0
+    private lateinit var host: View
 
     private fun showCamera() {
         val depth = FeatureComparisonControl(initiallyEnabled = true).apply { confirmSupport(true) }
         rule.setContent {
+            host = LocalView.current
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
                 SceneViewDemoTheme {
                     DemoScaffold(
@@ -100,6 +110,31 @@ class CameraErrorCardPlaceTest {
         rule.onNodeWithText("Réessayez").assertIsDisplayed()
         rule.runOnIdle { availability = ARCoreAvailability.SessionFailed }
         rule.onNodeWithText("Réessayez").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "fr-w640dp-h320dp-land-xhdpi")
+    fun shortLandscapeShowsALineAndAFullRetryTargetBetweenSystemBars() {
+        showCamera()
+        rule.showCameraTestBars(host)
+        rule.mainClock.advanceTimeBy(AR_CAMERA_INIT_SCRIM_TIMEOUT_MS + 500)
+
+        val window = rule.onRoot().getUnclippedBoundsInRoot()
+        val title = rule.onNodeWithTag(DemoScaffoldTestTags.IDENTITY_ROW).getUnclippedBoundsInRoot()
+        val dock = rule.onNodeWithTag(DemoScaffoldTestTags.DOCK).getUnclippedBoundsInRoot()
+        assertTrue(title.top >= window.top + 24.dp && dock.bottom <= window.bottom - 24.dp)
+        val message = rule.onNodeWithText("La caméra n'a pas pu démarrer.").assertIsDisplayed()
+        val layouts = mutableListOf<TextLayoutResult>()
+        message.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val visibleHeight = message.fetchSemanticsNode().boundsInRoot.height
+        assertTrue("A whole line must be visible", visibleHeight >= layouts.single().getLineBottom(0))
+        val card = rule.onNodeWithTag(PlacementTestTags.PLACEMENT_CARD).getUnclippedBoundsInRoot()
+        assertTrue("Card $card between $title and $dock", card.top >= title.bottom && card.bottom <= dock.top)
+        val retry = rule.onNodeWithTag(PlacementTestTags.PLACEMENT_CARD_PRIMARY).assertIsDisplayed()
+        val action = retry.getUnclippedBoundsInRoot()
+        assertTrue(action.bottom - action.top >= 48.dp && action.right - action.left >= 48.dp)
+        retry.performTouchInput { click() }
+        rule.runOnIdle { assertEquals(1, restarts) }
     }
 
     @Test
