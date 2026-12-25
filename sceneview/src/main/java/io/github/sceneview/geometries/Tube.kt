@@ -496,15 +496,14 @@ class Tube private constructor(
             for (i in 0 until rings) {
                 // The extra ring of a closed tube re-uses point 0's position AND frame, so
                 // the seam is geometrically identical to the start — only its UV differs.
-                val seam = closed && i == points.size
-                val live = i < points.size || seam
-                val source = if (seam) 0 else i.coerceAtMost(points.lastIndex)
-                val center = if (live) points[source] else points.last()
+                // Padding rings collapse onto the last point.
+                val source = if (closed && i == points.size) 0 else i.coerceAtMost(points.lastIndex)
+                val center = points[source]
                 val frame = frames[source]
                 val u = i.coerceAtMost(liveRings - 1).toFloat() / (liveRings - 1)
                 for (j in 0..radialSegments) {
                     val v = j.toFloat() / radialSegments
-                    if (!live) {
+                    if (i >= liveRings) {
                         result += Vertex(center, frame.normal, UvCoordinate(u, v))
                     } else {
                         val outward = normalize(frame.normal * cosines[j] + frame.binormal * sines[j])
