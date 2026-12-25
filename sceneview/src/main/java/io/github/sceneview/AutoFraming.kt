@@ -34,31 +34,22 @@ internal fun autoFitClips(
     max: Int = MAX_AUTO_FIT_CLIPS,
 ): List<Int> {
     if (animationCount <= 0 || max <= 0) return emptyList()
+    val retained = listOfNotNull(retainedClip)
     val source = when {
         // Multi-clip compositions are sampled separately. If only the last active clip
         // survives, it has overwritten all earlier channels.
-        retainedClip != null && retainedClip == playing.lastOrNull() -> listOf(retainedClip)
+        retainedClip != null && retainedClip == playing.lastOrNull() -> retained
         playing.isNotEmpty() -> playing
         // A paused entry writes no transforms. Keep the pose Filament actually displays instead
         // of selecting the paused clip merely because it is present in the public map.
-        playbackPresent -> listOfNotNull(retainedClip?.takeIf { it in 0 until animationCount })
-        else -> buildList {
-            addAll(0 until animationCount)
-            // Filament keeps the last applied transforms after playback stops. Move that clip to
-            // the sampling tail so a capped idle fallback cannot discard the on-screen pose.
-            if (retainedClip in 0 until animationCount) {
-                remove(retainedClip)
-                add(retainedClip!!)
-            }
-        }
+        playbackPresent -> retained
+        // Filament keeps the last applied transforms after playback stops. Move that clip to
+        // the sampling tail so a capped idle fallback cannot discard the on-screen pose.
+        else -> (0 until animationCount) - retained.toSet() + retained
     }
-    val valid = source.asSequence()
-        .filter { it in 0 until animationCount }
-        .distinct()
-        .toList()
     // ModelNode applies clips in map iteration order, so later clips have the final say when
     // several clips target the same joints. Keep that tail when the sampling budget is capped.
-    return valid.takeLast(max)
+    return source.filter { it in 0 until animationCount }.distinct().takeLast(max)
 }
 
 internal fun mergeEnvelopes(envelopes: List<AnimationEnvelope>): AnimationEnvelope? {
