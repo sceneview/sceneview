@@ -162,7 +162,7 @@ Google's `filament-utils-android` includes [`ModelViewer`](https://github.com/go
 1. **The view.** Create the `SurfaceView` in an `AndroidView`, call `Utils.init()` first, and forward touch events to `ModelViewer`.
 2. **The frames.** Post a `Choreographer` callback that calls `ModelViewer.render`, and stop it when the screen pauses or leaves the composition. Skipping frames while nothing moves is up to you.
 3. **The lighting.** Load an `IndirectLight` and a `Skybox`, typically from KTX files made with Filament's `cmgen`.
-4. **The engine's lifetime.** `ModelViewer` creates an `Engine` unless you pass one. In our own demo app, a Pixel 4a once refused a new engine at the 19th quick opening of a 3D screen ([issue 5202](https://github.com/sceneview/sceneview/issues/5202)). `rememberEngine()` has shared one engine between screens since then; consider doing the same.
+4. **The engine's lifetime.** `ModelViewer` creates an `Engine` unless you pass one. Share one engine between your screens rather than creating one for each: `rememberEngine()` does it for you in SceneView.
 
 Start from [Google's Android samples](https://github.com/google/filament/tree/main/android/samples) and the [current Filament release](https://github.com/google/filament/releases).
 
@@ -174,7 +174,7 @@ Start from [Google's Android samples](https://github.com/google/filament/tree/ma
 | **Draw only when something changes** | Built in | Yours to write |
 | **AR on a phone** | [`arsceneview`](ar-android-phone-sceneview-or-jetpack-xr.md) draws the camera image and tracks with ARCore | You connect ARCore to Filament yourself |
 | **Your own render loop or multi-pass pipeline** | Not the right level | **Better fit** |
-| **One renderer for Android, iOS, desktop and web** | Android, plus an [alpha desktop viewer](compose-multiplatform.md) | **Better fit**, in C++ with a host per platform |
+| **One renderer for Android, iOS, desktop and web** | Android and [web](quickstart-web.md), plus an [alpha desktop viewer](compose-multiplatform.md) | **Better fit**, in C++ with a host per platform |
 | **Newest Filament features** | Arrive when SceneView updates its Filament version | **First**, with each release |
 | **Dependencies** | Filament plus SceneView's nodes, loaders and math | Filament only |
 | **`minSdk`** | 24 | 21 |
