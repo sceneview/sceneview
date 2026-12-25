@@ -125,25 +125,13 @@ internal object AnimationEnvelopes {
     fun forget(model: Model) { models.remove(model) }
 
     internal class Entry(val data: GltfAnimationData?, private val rest: AnimationEnvelope) {
-        private val cache by lazy { LinkedHashMap<Pair<Int, Int>, AnimationEnvelope>(8, 0.75f, true) }
-        private val composedCache by lazy {
+        private val cache = LinkedHashMap<Pair<Int, Int>, AnimationEnvelope>(8, 0.75f, true)
+        private val composedCache =
             LinkedHashMap<Pair<List<Int>, Int>, AnimationEnvelope>(8, 0.75f, true)
-        }
 
         @Synchronized
-        fun envelope(clip: Int, samples: Int): AnimationEnvelope {
-            if (data == null) return rest
-            val key = clip to samples.coerceIn(2, 120)
-            return cache.getOrPut(key) {
-                val result = try {
-                    data.sample(clip, key.second, rest.bounds) ?: rest
-                } catch (_: RuntimeException) {
-                    rest
-                }
-                if (cache.size >= 8) cache.remove(cache.keys.first())
-                result
-            }
-        }
+        fun envelope(clip: Int, samples: Int): AnimationEnvelope =
+            cache.getOrSample(clip, samples, GltfAnimationData::sample)
 
         @Synchronized
         fun envelope(clips: Collection<Int>, samples: Int): AnimationEnvelope {
@@ -156,16 +144,24 @@ internal object AnimationEnvelopes {
         }
 
         @Synchronized
-        fun composedEnvelope(clips: Collection<Int>, samples: Int): AnimationEnvelope {
+        fun composedEnvelope(clips: Collection<Int>, samples: Int): AnimationEnvelope =
+            composedCache.getOrSample(clips.distinct(), samples, GltfAnimationData::sampleComposed)
+
+        /** The envelope of [clips] from this cache of the eight most recent, sampled on a miss. */
+        private inline fun <K> LinkedHashMap<Pair<K, Int>, AnimationEnvelope>.getOrSample(
+            clips: K,
+            samples: Int,
+            sampler: (GltfAnimationData, K, Int, Box) -> AnimationEnvelope?
+        ): AnimationEnvelope {
             if (data == null) return rest
-            val key = clips.distinct() to samples.coerceIn(2, 120)
-            return composedCache.getOrPut(key) {
+            val key = clips to samples.coerceIn(2, 120)
+            return getOrPut(key) {
                 val result = try {
-                    data.sampleComposed(key.first, key.second, rest.bounds) ?: rest
+                    sampler(data, clips, key.second, rest.bounds) ?: rest
                 } catch (_: RuntimeException) {
                     rest
                 }
-                if (composedCache.size >= 8) composedCache.remove(composedCache.keys.first())
+                if (size >= 8) remove(keys.first())
                 result
             }
         }
