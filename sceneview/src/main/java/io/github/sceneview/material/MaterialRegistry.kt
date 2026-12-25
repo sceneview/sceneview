@@ -55,9 +55,6 @@ internal class NativeHandleRegistry<I : Any, M : Any>(
 ) {
     private val byInstance = ConcurrentHashMap<Long, M>()
 
-    private fun <T> handleOf(item: T, read: (T) -> Long): Long? =
-        runCatching { read(item) }.getOrNull()?.takeIf { it != 0L }
-
     /** Records that [instance] was created from [material]. Returns the instance's handle. */
     fun register(instance: I, material: M): Long? =
         handleOf(instance, instanceHandle)?.also { byInstance[it] = material }
@@ -84,6 +81,10 @@ internal class NativeHandleRegistry<I : Any, M : Any>(
 
     internal val size: Int get() = byInstance.size
 }
+
+/** The native handle [read] gives for [item], or `null` once its native object is destroyed. */
+internal fun <T> handleOf(item: T, read: (T) -> Long): Long? =
+    runCatching { read(item) }.getOrNull()?.takeIf { it != 0L }
 
 /**
  * Which recorded instance handles belong to which owner (a glTF asset), so they are forgotten

@@ -142,13 +142,11 @@ class SceneRecorder internal constructor(
         private set
 
     private class ActiveRecording(
-        val file: File,
-        val size: VideoSize,
+        val request: VideoSessionRequest,
         val session: VideoSession,
         val compositor: OverlayCompositor?,
         val mirroredSurface: Surface,
         val startedAt: Long,
-        val hasAudio: Boolean,
     )
 
     private var active: ActiveRecording? = null
@@ -198,35 +196,23 @@ class SceneRecorder internal constructor(
         settings: VideoSettings = VideoSettings(),
     ): Boolean {
         if (active != null) return false
-        val view = surfaceMirrorer.host?.renderView
-        val size = view?.let {
-            chooseVideoSize(
-                it.width,
-                it.height,
-                settings.maxLongEdge,
-                settings.maxShortEdge,
-                encoderSupports,
-            )
-        }
-        if (size == null) {
-            lastError = IllegalStateException(
-                if (view == null) {
-                    "No scene renders through this recorder's surfaceMirrorer: pass it to " +
-                        "SceneView(surfaceMirrorer = …) or ARSceneView(surfaceMirrorer = …)"
-                } else {
-                    "No video size for a ${view.width} x ${view.height} scene on this encoder"
-                }
-            )
-            return false
-        }
+        val view = surfaceMirrorer.host?.renderView ?: return refuse(
+            "No scene renders through this recorder's surfaceMirrorer: pass it to " +
+                "SceneView(surfaceMirrorer = …) or ARSceneView(surfaceMirrorer = …)"
+        )
+        val size = chooseVideoSize(
+            view.width, view.height, settings.maxLongEdge, settings.maxShortEdge, encoderSupports,
+        ) ?: return refuse("No video size for a ${view.width} x ${view.height} scene on this encoder")
         val wantsAudio = settings.recordAudio && appContext.checkSelfPermission(
             Manifest.permission.RECORD_AUDIO
         ) == PackageManager.PERMISSION_GRANTED
-        var failure = start(file, size, settings, hasAudio = wantsAudio)
+        val request =
+            VideoSessionRequest(file, size, settings.frameRate, settings.bitRate, wantsAudio)
+        var failure = start(request)
         if (failure != null && wantsAudio) {
             // The microphone may be held by another app (a call, a voice assistant): a silent
             // video beats no video.
-            failure = start(file, size, settings, hasAudio = false)
+            failure = start(request.copy(recordAudio = false))
         }
         if (failure != null) {
             lastError = failure
@@ -242,19 +228,19 @@ class SceneRecorder internal constructor(
         return true
     }
 
+    /** What [startRecording] returns when it cannot start, with the [reason] in [lastError]. */
+    private fun refuse(reason: String): Boolean {
+        lastError = IllegalStateException(reason)
+        return false
+    }
+
     /** Sets up and starts the encoder and the mirror; on failure releases both and says why. */
-    private fun start(
-        file: File,
-        size: VideoSize,
-        settings: VideoSettings,
-        hasAudio: Boolean,
-    ): Exception? {
+    private fun start(request: VideoSessionRequest): Exception? {
+        val size = request.size
         var session: VideoSession? = null
         var compositor: OverlayCompositor? = null
         return try {
-            file.parentFile?.mkdirs()
-            val request =
-                VideoSessionRequest(file, size, settings.frameRate, settings.bitRate, hasAudio)
+            request.file.parentFile?.mkdirs()
             session = sessionFactory.create(request)
             compositor = overlay?.let { compositorFactory?.create(size, session.inputSurface, it) }
             val mirroredSurface = compositor?.inputSurface ?: session.inputSurface
@@ -264,14 +250,12 @@ class SceneRecorder internal constructor(
                 width = size.width,
                 height = size.height,
             )
-            active = ActiveRecording(
-                file, size, session, compositor, mirroredSurface, now(), hasAudio
-            )
+            active = ActiveRecording(request, session, compositor, mirroredSurface, now())
             null
         } catch (e: Exception) {
             compositor?.release()
             session?.let { runCatching { it.release() } }
-            file.delete()
+            request.file.delete()
             e
         }
     }
@@ -301,18 +285,19 @@ class SceneRecorder internal constructor(
 
         isRecording = false
         elapsedMillis = duration
-        val result = if (stopped && recording.file.length() > 0) {
+        val request = recording.request
+        val result = if (stopped && request.file.length() > 0) {
             SceneRecording(
-                file = recording.file,
-                width = recording.size.width,
-                height = recording.size.height,
+                file = request.file,
+                width = request.size.width,
+                height = request.size.height,
                 durationMillis = duration,
-                hasAudio = recording.hasAudio,
+                hasAudio = request.recordAudio,
                 reachedMaxDuration = reachedMaxDuration,
                 hasOverlay = recording.compositor != null,
             ).also { lastRecording = it }
         } else {
-            recording.file.delete()
+            request.file.delete()
             lastError = IllegalStateException(
                 "The encoder produced no video — was the scene rendering while recording?"
             )

@@ -7,6 +7,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.After
@@ -112,6 +114,18 @@ class BuildOnMainUnlessGoneTest {
         }
         // Let Main drain whatever was queued before asserting nothing was built.
         withContext(main) {}
+        assertTrue(log.isEmpty())
+    }
+
+    @Test
+    fun `a caller already on Main, cancelled before the call, never builds`() = runBlocking {
+        // No thread change here, so nothing is queued that the cancellation could stop.
+        val job = launch(main) {
+            cancel()
+            load()
+        }
+        job.join()
+        assertTrue(job.isCancelled)
         assertTrue(log.isEmpty())
     }
 

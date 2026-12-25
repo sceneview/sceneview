@@ -46,10 +46,6 @@ class VideoMaterial(
 
     val instance: MaterialInstance = materialLoader.createVideoInstance(texture, chromaKeyColor)
 
-    init {
-        instance.setExternalTexture(texture)
-    }
-
     private val teardown = VideoMaterialTeardown(
         releaseSurface = { surface.release() },
         destroyInstance = { materialLoader.destroyMaterialInstance(instance) },
