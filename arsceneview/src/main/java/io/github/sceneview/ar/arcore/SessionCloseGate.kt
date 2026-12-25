@@ -1,5 +1,7 @@
 package io.github.sceneview.ar.arcore
 
+import androidx.compose.runtime.ProduceStateScope
+import androidx.compose.runtime.withFrameNanos
 import com.google.ar.core.Session
 
 /**
@@ -47,4 +49,27 @@ internal inline fun <T> readUnlessClosed(isClosed: Boolean, whenClosed: T, read:
     return runCatching(read).getOrElse { failure ->
         if (failure is RuntimeException) whenClosed else throw failure
     }
+}
+
+/**
+ * Calls [onFrame] on every Compose frame, on the main thread as ARCore requires, until [session]
+ * closes. The state is [whenClosed] before the first frame, without a session and after the close.
+ *
+ * The check runs in the frame, right before the read: a closed session, with its planes and its
+ * Earth, is freed native memory, and reading it kills the process instead of throwing.
+ */
+internal suspend fun <T> ProduceStateScope<T>.pollWhileOpen(
+    session: Session?,
+    whenClosed: T,
+    onFrame: (Session) -> Unit
+) {
+    value = whenClosed
+    if (session == null || isClosedSession(session)) return
+    do {
+        val wasOpen = withFrameNanos {
+            val isOpen = !isClosedSession(session)
+            if (isOpen) onFrame(session) else value = whenClosed
+            isOpen
+        }
+    } while (wasOpen)
 }

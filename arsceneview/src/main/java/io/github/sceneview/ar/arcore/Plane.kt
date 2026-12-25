@@ -173,27 +173,17 @@ fun rememberDetectedPlanes(
     onRemoved: ((List<Plane>) -> Unit)? = null
 ): State<List<Plane>> {
     return produceState<List<Plane>>(initialValue = emptyList(), key1 = session) {
-        value = emptyList()
         val arSession = session as? ARSession
-        if (session == null || arSession?.isClosed == true) {
-            return@produceState
-        }
         var previous: Set<Plane> = emptySet()
         // #2270: the incremental cache of currently-TRACKING planes, mutated frame-to-frame from
         // `frame.getUpdatedPlanes()` so we never recompute the whole set unless we must fall back.
         val tracked = LinkedHashSet<Plane>()
         var trackedSeeded = false
         var lastFrameTimestamp = 0L
-        while (true) {
-            val sessionIsOpen = withFrameNanos {
-                // All ARCore reads here run on the Compose frame callback (main thread),
-                // satisfying the ARCore main-thread contract.
-                if (arSession?.isClosed == true) {
-                    tracked.clear()
-                    previous = emptySet()
-                    value = emptyList()
-                    return@withFrameNanos false
-                }
+        pollWhileOpen(
+            session,
+            whenClosed = emptyList(),
+            onFrame = { openSession ->
                 val frame = arSession?.frame
                 val current: Set<Plane> = if (frame != null) {
                     // First time we get a frame, seed the cache from the full trackable list so a
@@ -201,7 +191,7 @@ fun rememberDetectedPlanes(
                     // observed here) doesn't spuriously report every plane as removed.
                     if (!trackedSeeded) {
                         trackedSeeded = true
-                        session.getAllTrackables(Plane::class.java)
+                        openSession.getAllTrackables(Plane::class.java)
                             .filterTo(tracked) { it.trackingState == TrackingState.TRACKING }
                     }
                     // Incremental path: apply only this frame's plane deltas to the cache.
@@ -217,7 +207,7 @@ fun rememberDetectedPlanes(
                     tracked
                 } else {
                     // Fallback: full rescan (plain Session, or no frame produced yet).
-                    session.getAllTrackables(Plane::class.java)
+                    openSession.getAllTrackables(Plane::class.java)
                         .filterTo(LinkedHashSet()) { it.trackingState == TrackingState.TRACKING }
                 }
                 if (current != previous) {
@@ -229,9 +219,7 @@ fun rememberDetectedPlanes(
                     previous = current.toSet()
                     value = current.toList()
                 }
-                true
             }
-            if (!sessionIsOpen) return@produceState
-        }
+        )
     }
 }

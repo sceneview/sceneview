@@ -2,10 +2,7 @@ package io.github.sceneview.ar.arcore
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import com.google.ar.core.Earth
 import com.google.ar.core.GeospatialPose
 import com.google.ar.core.Session
@@ -95,28 +92,10 @@ fun GeospatialPose.snapshot(): GeospatialPoseSnapshot = GeospatialPoseSnapshot(
 @Composable
 fun rememberCameraGeospatialPose(session: Session?): State<GeospatialPose?> {
     return produceState<GeospatialPose?>(initialValue = null, key1 = session) {
-        value = null
-        val arSession = session as? ARSession
-        if (session == null || arSession?.isClosed == true) {
-            return@produceState
-        }
-        while (true) {
-            val sessionIsOpen = withFrameNanos {
-                // A closed session (and its Earth) is freed native memory: reading it is a
-                // process-killing use-after-free, not an exception (#4026, #4501).
-                if (arSession?.isClosed == true) {
-                    value = null
-                    return@withFrameNanos false
-                }
-                val earth = session.earth
-                value = if (earth?.trackingState == TrackingState.TRACKING) {
-                    earth.cameraGeospatialPose
-                } else {
-                    null
-                }
-                true
-            }
-            if (!sessionIsOpen) return@produceState
+        pollWhileOpen(session, whenClosed = null) { openSession ->
+            value = openSession.earth
+                ?.takeIf { it.trackingState == TrackingState.TRACKING }
+                ?.cameraGeospatialPose
         }
     }
 }
@@ -147,22 +126,8 @@ fun rememberCameraGeospatialPose(session: Session?): State<GeospatialPose?> {
 @Composable
 fun rememberEarthState(session: Session?): State<Earth.EarthState?> {
     return produceState<Earth.EarthState?>(initialValue = null, key1 = session) {
-        value = null
-        val arSession = session as? ARSession
-        if (session == null || arSession?.isClosed == true) {
-            return@produceState
-        }
-        while (true) {
-            val sessionIsOpen = withFrameNanos {
-                // Same lifetime guard as [rememberCameraGeospatialPose]: never read a closed session.
-                if (arSession?.isClosed == true) {
-                    value = null
-                    return@withFrameNanos false
-                }
-                value = session.earth?.earthState
-                true
-            }
-            if (!sessionIsOpen) return@produceState
+        pollWhileOpen(session, whenClosed = null) { openSession ->
+            value = openSession.earth?.earthState
         }
     }
 }
