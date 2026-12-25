@@ -165,10 +165,16 @@ function view(
     setAttribute(name: string, value: string) {
       this.attributes[name] = value;
     },
+    getAttribute(name: string) {
+      return this.attributes[name] ?? null;
+    },
     removeAttribute: vi.fn(),
     querySelectorAll: () => [],
     append(...nodes: Loose[]) {
       this.textContent += nodes.map((n) => (typeof n === "string" ? n : n.textContent)).join("");
+    },
+    appendChild(node: Loose) {
+      this.children.push(node);
     },
     replaceChildren(...nodes: Loose[]) {
       this.children = nodes;
@@ -185,6 +191,8 @@ function view(
   const listeners: ((event: Loose) => void)[] = [];
   const messages: Loose[] = [];
   const scripts: string[] = [];
+  const blobs: Blob[] = [];
+  const revoked: string[] = [];
   const onDocument: Record<string, (event: Loose) => void> = {};
   const documentElement = make("html");
   const viewer = {
@@ -202,6 +210,7 @@ function view(
       fov: 30,
     }),
     setCameraOrbit: vi.fn(),
+    setStudio: vi.fn(),
     onFrame: vi.fn(),
   };
 
@@ -270,9 +279,13 @@ function view(
         observe() {}
         disconnect() {}
       },
-      URL: { createObjectURL: () => "blob:model", revokeObjectURL() {} },
+      URL: {
+        createObjectURL: (blob: Blob) => `blob:${blobs.push(blob)}`,
+        revokeObjectURL: (url: string) => revoked.push(url),
+      },
       URLSearchParams,
       Uint8Array,
+      TextDecoder,
       TextEncoder,
       Blob,
       AbortController,
@@ -291,11 +304,26 @@ function view(
     scripts,
     fetched,
     documentElement,
+    viewer,
+    blobs,
+    revoked,
     sent: (method: string) => messages.filter((m) => m.method === method).map((m) => m.params),
     notify: (method: string, params: unknown) => deliver({ jsonrpc: "2.0", method, params }),
     drop: (file: File) => onDocument.drop({ preventDefault() {}, dataTransfer: { files: [file] } }),
   };
 }
+
+/** The lengths written next to the dimension lines. */
+const lengthsOnPart = (v: ReturnType<typeof view>): string[] =>
+  v
+    .element("dims")
+    .children.filter((c: Loose) => c.id === "g")
+    .map((g: Loose) =>
+      g.children
+        .at(-1)
+        .children.map((t: Loose) => t.textContent)
+        .join("")
+    );
 
 const TOOL_INPUT = "ui/notifications/tool-input";
 const SIZE = "40.0 × 30.0 × 20.0 mm";
@@ -324,8 +352,7 @@ describe("a file opened from ChatGPT desktop", () => {
       closedMesh: true,
     });
     expect(v.element("fact-mesh").textContent).toContain("closed mesh");
-    const lengths = v.element("dims").children.filter((c: Loose) => c.id === "text");
-    expect(lengths.map((c: Loose) => c.textContent)).toEqual(["40.0 mm", "30.0 mm", "20.0 mm"]);
+    expect(lengthsOnPart(v)).toEqual(["W 40.0 mm", "D 30.0 mm", "H 20.0 mm"]);
     // The bytes stay in the view.
     expect(v.fetched).not.toHaveBeenCalled();
     expect(v.scripts).toContain(MODEL_TOOLS_JS_URL);
@@ -465,13 +492,14 @@ describe("a file chosen by the person", () => {
   });
 
   it("removes the size of the previous part when the next file is broken", async () => {
-    const v = view();
+    const v = view({ capabilities: { updateModelContext: {} } });
     v.drop(new File([bracket()], "bracket.stl"));
     await flush();
-    expect(v.element("dims").children.length).toBeGreaterThan(0);
+    expect(lengthsOnPart(v)).toHaveLength(3);
     v.drop(new File(["hello"], "part.3mf"));
     await flush();
     expect(v.element("dims").children).toEqual([]);
+    expect(v.sent("ui/update-model-context").at(-1)).toEqual({ content: [] });
     expect(v.element("facts").hidden).toBe(true);
   });
 
@@ -481,6 +509,57 @@ describe("a file chosen by the person", () => {
     await flush();
     expect(v.element("picker").hidden).toBe(false);
     expect(v.element("pick-note").textContent).toContain("not a 3MF file");
+  });
+});
+
+describe("how the part looks", () => {
+  const colorOf = async (blob: Blob) => {
+    const glb = Buffer.from(await blob.arrayBuffer());
+    const gltf = JSON.parse(glb.toString("utf8", 20, 20 + glb.readUInt32LE(12)));
+    return gltf.materials[0].pbrMetallicRoughness.baseColorFactor;
+  };
+
+  it("shades a part without color, and lets go of that copy once shown", async () => {
+    const v = view();
+    v.drop(new File([bracket()], "bracket.stl"));
+    await flush();
+    expect(v.blobs).toHaveLength(2);
+    expect(v.viewer.loadModel).toHaveBeenLastCalledWith("blob:2");
+    expect(await colorOf(v.blobs[1])).not.toEqual(await colorOf(v.blobs[0]));
+    expect(v.revoked).toEqual(["blob:2"]);
+  });
+
+  it("keeps the colors of the file", async () => {
+    const vertex = ["0 0 0 255 0 0", "10 0 0 255 0 0", "0 10 0 255 0 0", "0 0 10 255 0 0"];
+    const ply = [
+      "ply",
+      "format ascii 1.0",
+      "element vertex 4",
+      ...["x", "y", "z"].map((axis) => `property float ${axis}`),
+      ...["red", "green", "blue"].map((color) => `property uchar ${color}`),
+      "element face 4",
+      "property list uchar int vertex_indices",
+      "end_header",
+      ...vertex,
+      ...["3 0 2 1", "3 0 1 3", "3 0 3 2", "3 1 2 3"],
+      "",
+    ].join("\n");
+    const v = view();
+    v.drop(new File([ply], "red.ply"));
+    await flush();
+    expect(v.element("facts").hidden).toBe(false);
+    expect(v.blobs).toHaveLength(1);
+    expect(v.viewer.loadModel).toHaveBeenLastCalledWith("blob:1");
+  });
+
+  it("follows the theme of the app", async () => {
+    const v = view();
+    v.drop(new File([bracket()], "bracket.stl"));
+    await flush();
+    v.notify("ui/notifications/host-context-changed", { theme: "dark" });
+    expect(v.viewer.setStudio.mock.lastCall?.[0].theme).toBe("dark");
+    v.notify("ui/notifications/host-context-changed", { theme: "light" });
+    expect(v.viewer.setStudio.mock.lastCall?.[0].theme).toBe("light");
   });
 });
 

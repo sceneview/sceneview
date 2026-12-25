@@ -3,6 +3,7 @@
  *
  * `widgets.ts` keeps the renderer, the theme, the host handshake and the phone link. This file adds
  * what a file from the user needs: getting its bytes, reading them, and writing its real size.
+ * `widget-file-look.ts` holds the style, the markup and the studio of the view.
  *
  * The bytes come from one of three places, never through this server:
  *
@@ -28,69 +29,6 @@ export const MODEL_TOOLS_JS_URL = `https://sceneview.dev/assets/model-tools.js?v
 /** Where a person gets the phone app that opens an STL or a GLB in AR. */
 const PHONE_APP_URL = "https://ar.sceneview.dev/";
 
-export const FILE_CSS = String.raw`
-    /* What the host draws over the view: the floating composer of ChatGPT, a phone's insets. */
-    #stage { padding-top: var(--sv-covered-top, 0px); padding-bottom: var(--sv-covered-bottom, 0px); }
-    #dims { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-    #dims line { stroke: #adc6ff; stroke-width: 1.5; }
-    #dims text { fill: #f3f4f6; font-size: 13px; font-weight: 600; text-anchor: middle; dominant-baseline: middle;
-      paint-order: stroke; stroke: #0b0f16; stroke-width: 5px; stroke-linejoin: round; font-variant-numeric: tabular-nums; }
-    #picker { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
-      justify-content: center; gap: 12px; padding: 24px; text-align: center; color: #f3f4f6; background: var(--sv-stage); }
-    #picker.over { outline: 2px dashed #adc6ff; outline-offset: -12px; }
-    #picker p { color: #a4abb7; font-size: 0.8rem; max-width: 42ch; }
-    #picker #pick-note { color: #ffd8a8; }
-    .action { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 20px;
-      border: 0; border-radius: 9999px; background: var(--sv-primary); color: var(--sv-on-primary); font: inherit;
-      font-size: 0.875rem; font-weight: 600; cursor: pointer; }
-    #pick:focus-visible + label, .action:focus-visible, #facts button:focus-visible, #facts select:focus-visible {
-      outline: 2px solid var(--sv-link); outline-offset: 2px; }
-    #pick { position: absolute; width: 1px; height: 1px; opacity: 0; }
-    #facts { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 16px;
-      font-size: 0.8rem; color: var(--sv-on-surface-dim); border-top: 1px solid var(--sv-outline-subtle); }
-    #facts strong { color: var(--sv-on-surface); font-size: 0.95rem; font-variant-numeric: tabular-nums; }
-    #facts button, #facts select { min-height: 32px; padding: 4px 10px; border-radius: 8px; font: inherit;
-      border: 1px solid var(--sv-outline-subtle); background: var(--sv-chip); color: var(--sv-on-surface); }
-    #facts button[aria-pressed="true"] { background: var(--sv-primary); color: var(--sv-on-primary); }
-    #fact-note, #phone-note { flex: 1 1 100%; }
-    #phone-note a { color: var(--sv-link); }
-`;
-
-/** Drawn over the canvas: the dimension lines, and the picker shown while there is no file. */
-export const FILE_STAGE_HTML = String.raw`
-      <svg id="dims" aria-hidden="true"></svg>
-      <div id="picker" hidden>
-        <strong>Open a 3D file</strong>
-        <p id="pick-note" role="status" hidden></p>
-        <input id="pick" type="file" accept="${OPENABLE_EXTENSIONS.join(",")}" />
-        <label class="action" for="pick">Choose a file</label>
-        <p>STL, 3MF, GLB, OBJ or PLY. You can also drop it here. It is read on this device and is not uploaded.</p>
-      </div>`;
-
-/** Below the stage: size, unit, mesh facts and the way to the phone. */
-export const FILE_PANEL_HTML = String.raw`
-    <div id="facts" hidden>
-      <strong id="fact-size"></strong>
-      <span role="group" aria-label="Show lengths in">
-        <button type="button" data-unit="mm" aria-pressed="true">mm</button>
-        <button type="button" data-unit="cm" aria-pressed="false">cm</button>
-        <button type="button" data-unit="in" aria-pressed="false">in</button>
-      </span>
-      <label id="fact-source" hidden>Unit of the file
-        <select id="source-unit">
-          <option value="mm">millimeters</option>
-          <option value="cm">centimeters</option>
-          <option value="m">meters</option>
-          <option value="in">inches</option>
-        </select>
-      </label>
-      <span id="fact-mesh"></span>
-      <button type="button" id="open-other">Open another file</button>
-      <button type="button" id="save-glb" hidden>Save as GLB</button>
-      <span id="fact-note"></span>
-      <span id="phone-note"></span>
-    </div>`;
-
 export const FILE_JS = String.raw`
       // ── A file from the user ─────────────────────────────────────────────
       //
@@ -108,12 +46,19 @@ export const FILE_JS = String.raw`
       var shownUnit = "mm";     // how lengths are written; never changes the model
       var sourceUnit = "mm";    // what one unit of an STL, OBJ or PLY is worth
       var unitChosen = false;   // the person confirmed the unit of the file
+      var dimsVisible = true;
+      var stageEl = document.getElementById("stage");
       var dimsEl = document.getElementById("dims");
       var picker = document.getElementById("picker");
       var pickNote = document.getElementById("pick-note");
       var pickInput = document.getElementById("pick");
       var facts = document.getElementById("facts");
       var saveGlb = document.getElementById("save-glb");
+      var stageTools = document.getElementById("stage-tools");
+      var toggleDimsBtn = document.getElementById("toggle-dims");
+      var toggleSpinBtn = document.getElementById("toggle-spin");
+      var resetViewBtn = document.getElementById("reset-view");
+      var hintEl = document.getElementById("hint");
 
       // Requests whose answer matters, next to the yes/no ones of request(). Separate ids.
       var nextCallId = 100000;
@@ -280,6 +225,42 @@ export const FILE_JS = String.raw`
       });
       document.getElementById("open-other").addEventListener("click", function () { pickInput.click(); });
 
+      if (toggleDimsBtn) {
+        toggleDimsBtn.addEventListener("click", function () {
+          dimsVisible = !dimsVisible;
+          toggleDimsBtn.setAttribute("aria-pressed", String(dimsVisible));
+          if (dimsVisible) drawDims(); else clearDims();
+        });
+      }
+      if (toggleSpinBtn) {
+        toggleSpinBtn.addEventListener("click", function () {
+          if (!viewer || !viewer.setAutoRotate) return;
+          var next = toggleSpinBtn.getAttribute("aria-pressed") !== "true";
+          interacted = false;
+          viewer.setAutoRotate(next);
+          toggleSpinBtn.setAttribute("aria-pressed", String(next));
+        });
+      }
+      if (resetViewBtn) {
+        resetViewBtn.addEventListener("click", function () {
+          if (!viewer) return;
+          interacted = false;
+          if (file) file.camera = null;
+          if (viewer.setAutoRotate) viewer.setAutoRotate(false);
+          if (toggleSpinBtn) toggleSpinBtn.setAttribute("aria-pressed", "false");
+          framePreview();
+          drawDims();
+        });
+      }
+
+      // When user drags/zooms on canvas, reflect turntable off in the Spin button.
+      canvasWrap.addEventListener("pointerdown", function () {
+        if (toggleSpinBtn) toggleSpinBtn.setAttribute("aria-pressed", "false");
+      }, { capture: true, passive: true });
+      canvasWrap.addEventListener("wheel", function () {
+        if (toggleSpinBtn) toggleSpinBtn.setAttribute("aria-pressed", "false");
+      }, { capture: true, passive: true });
+
       var toolsPromise = null;
       function loadModelTools() {
         if (!toolsPromise) toolsPromise = loadScript(MODEL_TOOLS_URL).then(function () {
@@ -313,6 +294,7 @@ export const FILE_JS = String.raw`
           document.getElementById("source-unit").value = sourceUnit;
           var size = tools.computeMeasurements(read.modelState, sourceUnit, 100);
           shownUnit = size.measured && tools.displayUnitFor(size) === "m" ? "cm" : "mm";
+          if (toggleSpinBtn) toggleSpinBtn.setAttribute("aria-pressed", "false");
         }
         picker.hidden = true;
         // The numbers come from the file, so they are there before the picture and without it.
@@ -323,6 +305,9 @@ export const FILE_JS = String.raw`
       }
 
       function forgetFile() {
+        // The assistant must not go on answering about a part that left the screen.
+        if (file && hostCapabilities && hostCapabilities.updateModelContext)
+          hostCall("ui/update-model-context", { content: [] }).catch(function () { /* the host said no */ });
         if (file) URL.revokeObjectURL(file.blobUrl);
         file = null;
         formatEl.textContent = "3D";
@@ -342,6 +327,7 @@ export const FILE_JS = String.raw`
         canvas.style.opacity = "0";
         loader.hidden = false;
         titleEl.textContent = cleanTitle(name);
+        syncStageState("loading");
       }
 
       function showPicker(note) {
@@ -355,6 +341,7 @@ export const FILE_JS = String.raw`
         pickNote.hidden = !note;
         titleEl.textContent = "3D file viewer";
         picker.hidden = false;
+        syncStageState("empty");
         notifyReady();
       }
 
@@ -387,6 +374,7 @@ export const FILE_JS = String.raw`
           : "Width × depth × height. " + state.formatId.toUpperCase() + " files do not say their unit: read as millimeters.";
         showPhonePath(m);
         saveGlb.hidden = !(hostCapabilities && hostCapabilities.downloadFile) || state.formatId === "glb" || !m.measured;
+        syncStageState(pending ? "loading" : "ready");
         tellAssistant(m);
         if (viewer && !pending) drawDims();
       }
@@ -477,6 +465,7 @@ export const FILE_JS = String.raw`
       function fileShown() {
         if (file && file.camera && viewer.setCameraOrbit) viewer.setCameraOrbit(file.camera);
         if (viewer.onFrame && viewer !== followed) { followed = viewer; viewer.onFrame(drawDims); }
+        syncStageState("ready");
         drawDims();
       }
 
@@ -509,47 +498,118 @@ export const FILE_JS = String.raw`
         return project;
       }
 
+      function svgEl(tag, attrs) {
+        var el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+        for (var k in attrs) el.setAttribute(k, attrs[k]);
+        return el;
+      }
+
       function drawDims() {
-        if (!file || pending || disposed || !viewer || !viewer.getCameraOrbit) { clearDims(); return; }
+        if (!dimsVisible || !file || pending || disposed || !viewer || !viewer.getCameraOrbit) { clearDims(); return; }
         var m = measurements(), box = modelBounds();
         if (!m.measured || !box) { clearDims(); return; }
         var lo = box.min, hi = box.max;
         var width = canvas.clientWidth, height = canvas.clientHeight;
+        if (width < 40 || height < 40) { clearDims(); return; }
         var project = projector(viewer.getCameraOrbit(), width, height), eye = project.eye;
-        var extent = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]), gap = extent * 0.07;
-        // The two faces turned to the viewer, and the corner where the height stands clear.
-        var sx = eye[0] > (lo[0] + hi[0]) / 2 ? 1 : -1, sz = eye[2] > (lo[2] + hi[2]) / 2 ? 1 : -1;
+        var extent = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]), gap = extent * 0.09;
+        var center3 = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
+        var center2 = project(center3) || [width / 2, height / 2];
+
+        var sx = eye[0] > center3[0] ? 1 : -1, sz = eye[2] > center3[2] ? 1 : -1;
         var nearX = sx > 0 ? hi[0] : lo[0], farX = sx > 0 ? lo[0] : hi[0];
         var nearZ = sz > 0 ? hi[2] : lo[2], farZ = sz > 0 ? lo[2] : hi[2];
         var a = project([nearX, lo[1], farZ]), b = project([farX, lo[1], nearZ]);
         var first = a && b && a[0] < b[0];
-        var x = first ? nearX + sx * gap : farX - sx * gap, z = first ? farZ - sz * gap : nearZ + sz * gap;
-        var lines = [
-          ["w", [lo[0], lo[1], nearZ + sz * gap], [hi[0], lo[1], nearZ + sz * gap]],
-          ["d", [nearX + sx * gap, lo[1], lo[2]], [nearX + sx * gap, lo[1], hi[2]]],
-          ["h", [x, lo[1], z], [x, hi[1], z]],
+        var hx = first ? nearX + sx * gap : farX - sx * gap;
+        var hz = first ? farZ - sz * gap : nearZ + sz * gap;
+        var hxCorner = first ? nearX : farX;
+        var hzCorner = first ? farZ : nearZ;
+
+        // Each spec: [axisKey, axisTag, start3D, end3D, extStart3D, extEnd3D]
+        var specs = [
+          ["w", "W", [lo[0], lo[1], nearZ + sz * gap], [hi[0], lo[1], nearZ + sz * gap], [lo[0], lo[1], nearZ], [hi[0], lo[1], nearZ]],
+          ["d", "D", [nearX + sx * gap, lo[1], lo[2]], [nearX + sx * gap, lo[1], hi[2]], [nearX, lo[1], lo[2]], [nearX, lo[1], hi[2]]],
+          ["h", "H", [hx, lo[1], hz], [hx, hi[1], hz], [hxCorner, lo[1], hzCorner], [hxCorner, hi[1], hzCorner]],
         ];
+
         var shapes = [];
-        lines.forEach(function (line) {
-          var p = project(line[1]), q = project(line[2]);
+        var pills = [];
+        specs.forEach(function (spec) {
+          var p = project(spec[2]), q = project(spec[3]);
           if (!p || !q) return;
           var length = Math.hypot(q[0] - p[0], q[1] - p[1]);
-          // Seen end-on, a dimension says nothing: its number stays in the panel.
           if (length < 28) return;
-          var nx = -(q[1] - p[1]) / length * 5, ny = (q[0] - p[0]) / length * 5;
-          [[p, q], [[p[0] - nx, p[1] - ny], [p[0] + nx, p[1] + ny]], [[q[0] - nx, q[1] - ny], [q[0] + nx, q[1] + ny]]].forEach(function (s) {
-            var el = document.createElementNS("http://www.w3.org/2000/svg", "line");
-            el.setAttribute("x1", s[0][0].toFixed(1)); el.setAttribute("y1", s[0][1].toFixed(1));
-            el.setAttribute("x2", s[1][0].toFixed(1)); el.setAttribute("y2", s[1][1].toFixed(1));
-            shapes.push(el);
-          });
-          var text = document.createElementNS("http://www.w3.org/2000/svg", "text");
-          text.textContent = lengthText(m, line[0]);
-          var half = text.textContent.length * 4 + 6;
-          text.setAttribute("x", Math.min(width - half, Math.max(half, (p[0] + q[0]) / 2)).toFixed(1));
-          text.setAttribute("y", Math.min(height - 10, Math.max(10, (p[1] + q[1]) / 2)).toFixed(1));
-          shapes.push(text);
+
+          // Subtle dashed witness lines tying measurement endpoints to the part's real bounds.
+          var ep = project(spec[4]), eq = project(spec[5]);
+          if (ep) shapes.push(svgEl("line", { class: "dim-ext", x1: ep[0].toFixed(1), y1: ep[1].toFixed(1), x2: p[0].toFixed(1), y2: p[1].toFixed(1) }));
+          if (eq) shapes.push(svgEl("line", { class: "dim-ext", x1: eq[0].toFixed(1), y1: eq[1].toFixed(1), x2: q[0].toFixed(1), y2: q[1].toFixed(1) }));
+
+          // Main dimension line + crisp end caps.
+          var nx = -(q[1] - p[1]) / length, ny = (q[0] - p[0]) / length;
+          var tick = 4.5;
+          shapes.push(svgEl("line", { class: "dim-line", x1: p[0].toFixed(1), y1: p[1].toFixed(1), x2: q[0].toFixed(1), y2: q[1].toFixed(1) }));
+          shapes.push(svgEl("line", { class: "dim-tick", x1: (p[0] - nx * tick).toFixed(1), y1: (p[1] - ny * tick).toFixed(1), x2: (p[0] + nx * tick).toFixed(1), y2: (p[1] + ny * tick).toFixed(1) }));
+          shapes.push(svgEl("line", { class: "dim-tick", x1: (q[0] - nx * tick).toFixed(1), y1: (q[1] - ny * tick).toFixed(1), x2: (q[0] + nx * tick).toFixed(1), y2: (q[1] + ny * tick).toFixed(1) }));
+
+          // Push the pill cleanly outward from the projected model center so it never covers the mesh or line.
+          var midX = (p[0] + q[0]) / 2, midY = (p[1] + q[1]) / 2;
+          var sign = (midX - center2[0]) * nx + (midY - center2[1]) * ny >= 0 ? 1 : -1;
+          var ox = nx * sign, oy = ny * sign;
+          var offsetDist = 17;
+          var valStr = lengthText(m, spec[0]);
+          var pillW = Math.round(valStr.length * 7.2 + 28);
+          var pillH = 22;
+          var rawX = midX + ox * offsetDist;
+          var rawY = midY + oy * offsetDist;
+          // If pushing outward on a narrow screen would slam the pill back onto the model,
+          // keep it centered cleanly on the dimension line itself.
+          if (rawX < pillW / 2 + 6 && midX > rawX) rawX = midX;
+          if (rawX > width - pillW / 2 - 6 && midX < rawX) rawX = midX;
+          var cx = Math.min(width - pillW / 2 - 6, Math.max(pillW / 2 + 6, rawX));
+          var cy = Math.min(height - pillH / 2 - 6, Math.max(pillH / 2 + 6, rawY));
+          pills.push({ axis: spec[1], val: valStr, x: cx, y: cy, w: pillW, h: pillH });
         });
+
+        // De-overlap pills vertically if two sit close on narrow viewports.
+        for (var i = 0; i < pills.length; i++) {
+          for (var j = 0; j < i; j++) {
+            var aPill = pills[i], bPill = pills[j];
+            if (Math.abs(aPill.x - bPill.x) < (aPill.w + bPill.w) / 2 + 4 && Math.abs(aPill.y - bPill.y) < (aPill.h + bPill.h) / 2 + 4) {
+              var push = (aPill.y >= bPill.y ? 1 : -1) * (aPill.h + 5);
+              aPill.y = Math.min(height - aPill.h / 2 - 6, Math.max(aPill.h / 2 + 6, aPill.y + push));
+            }
+          }
+        }
+
+        pills.forEach(function (pill) {
+          var g = svgEl("g", {});
+          var left = pill.x - pill.w / 2;
+          var top = pill.y - pill.h / 2;
+          g.appendChild(svgEl("rect", {
+            class: "dim-pill-bg",
+            x: left.toFixed(1),
+            y: top.toFixed(1),
+            width: pill.w,
+            height: pill.h,
+            rx: 6,
+          }));
+          var labelEl = svgEl("text", {
+            class: "dim-label",
+            x: pill.x.toFixed(1),
+            y: pill.y.toFixed(1),
+          });
+          var axisSpan = svgEl("tspan", { class: "dim-axis" });
+          axisSpan.textContent = pill.axis + " ";
+          var valSpan = svgEl("tspan", { class: "dim-val" });
+          valSpan.textContent = pill.val;
+          labelEl.appendChild(axisSpan);
+          labelEl.appendChild(valSpan);
+          g.appendChild(labelEl);
+          shapes.push(g);
+        });
+
         dimsEl.replaceChildren.apply(dimsEl, shapes);
       }
 `;

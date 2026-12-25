@@ -30,13 +30,14 @@
  */
 
 import { LATEST_SCENEVIEW_RELEASE, PACKAGE_VERSION } from "./generated/version.js";
+import { FILE_BOOT_JS, FILE_JS } from "./widget-file.js";
 import {
-  FILE_BOOT_JS,
   FILE_CSS,
-  FILE_JS,
+  FILE_LOOK_JS,
+  FILE_MARK_SVG,
   FILE_PANEL_HTML,
   FILE_STAGE_HTML,
-} from "./widget-file.js";
+} from "./widget-file-look.js";
 import { SPACE_DRAWING_JS } from "./widget-space.js";
 
 /** Canonical MCP Apps mime type for widget resources. */
@@ -494,7 +495,7 @@ function buildWidgetHtml(kind: "model" | "space" | "file"): string {
 <body>
   <div id="stage">
     <div id="header">
-      <div id="heading"><strong id="title">${space ? "See it at real size" : file ? "3D file viewer" : "SceneView 3D Viewer"}</strong><span id="real-size" hidden></span></div>
+      <div id="heading">${file ? FILE_MARK_SVG : ""}<strong id="title">${space ? "See it at real size" : file ? "3D file viewer" : "SceneView 3D Viewer"}</strong><span id="real-size" hidden></span></div>
       <span id="brand">Powered by <a href="https://sceneview.dev" target="_blank" rel="noopener">SceneView</a></span>
     </div>
     <div id="preview">
@@ -523,7 +524,7 @@ function buildWidgetHtml(kind: "model" | "space" | "file"): string {
         <div id="ar-card">
           <div id="ar-qr" role="img" aria-label="QR code: scan with your phone to open this model in AR"></div>
           <div id="ar-copy">
-            <div id="ar-scan"><strong>${file ? "See its size in your room" : "See it in your room"}</strong><span>${file ? "Scan with an Android phone" : "Scan with your phone's camera"}</span></div>
+            <div id="ar-scan"><strong>${file ? "See its size in your room" : "See it in your room"}</strong><span>${file ? "Scan on Android · box at this size" : "Scan with your phone's camera"}</span></div>
             <a id="ar-open" href="${AR_OPEN_URL}" target="_blank" rel="noopener">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
@@ -908,7 +909,7 @@ ${file ? FILE_PANEL_HTML : ""}    <div id="footer">
         })();
       }
 
-      ${space ? SPACE_DRAWING_JS : file ? FILE_JS : ""}
+      ${space ? SPACE_DRAWING_JS : file ? FILE_JS + FILE_LOOK_JS : ""}
 
       // ── 3MF (#3482) ──────────────────────────────────────────────────────
       //
@@ -1033,6 +1034,13 @@ ${file ? FILE_PANEL_HTML : ""}    <div id="footer">
         });
       }
 
+      function studio() {
+        return {
+          theme: "dark", environment: IBL_URL, shadow: 0.9, reflection: 0.08,
+          top: "#0b0f16", horizon: "#0b0f16", floor: "#111722", pool: "#232d40",
+        };
+      }
+
       function createViewer(data, signal) {
         if (viewer) return Promise.resolve(viewer);
         var kind = rendererKind;
@@ -1045,10 +1053,7 @@ ${file ? FILE_PANEL_HTML : ""}    <div id="footer">
             backgroundColor: [0, 0, 0, 0],
             lightIntensity: 150000,
             autoRotate: data.autoRotate !== false && !reducedMotion && !interacted,
-            studio: {
-              theme: "dark", environment: IBL_URL, shadow: 0.9, reflection: 0.08,
-              top: "#0b0f16", horizon: "#0b0f16", floor: "#111722", pool: "#232d40",
-            },
+            studio: studio(),
             fov: 35,
             iblUrl: IBL_URL,
           })).then(function (value) {
