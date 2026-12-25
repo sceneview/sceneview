@@ -162,6 +162,12 @@ internal object GltfLimits {
         private val unreadable: String?,
     ) {
 
+        /** The same JSON, beside the BIN chunk of the copy [GltfMaterialCompatibility] wrote it to. */
+        fun movedTo(copy: Buffer): Parsed {
+            val bytes = copy.asLittleEndian()
+            return Parsed(json, bytes, bytes?.let { glbChunks(it) }?.bin, unreadable)
+        }
+
         /**
          * What exceeds Filament's limits, one sentence each.
          *

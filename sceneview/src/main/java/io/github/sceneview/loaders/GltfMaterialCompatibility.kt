@@ -112,8 +112,8 @@ internal object GltfMaterialCompatibility {
      *
      * The fixes are decided on [gltf], the parse of [source] that [GltfLimits] needs anyway: a
      * model that needs none (nearly all of them) is neither read nor parsed a second time, whatever
-     * its component types, and comes back as is. Otherwise they are applied to [gltf] too: it stays
-     * the parse of the result, unless that is a copy, whose BIN chunk moved.
+     * its component types, and comes back as is. Otherwise they are applied to [gltf] too, which
+     * stays the parse of the result: [GltfLimits.Parsed.movedTo] points it at a copy.
      *
      * When [ownsSource] is `true` (the loader read the file itself), the BIN needs no more space
      * and the rewritten JSON fits in the old one, the JSON is rewritten in place and padded with

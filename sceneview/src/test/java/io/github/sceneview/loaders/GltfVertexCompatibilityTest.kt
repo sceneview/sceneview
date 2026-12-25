@@ -132,6 +132,11 @@ class GltfVertexCompatibilityTest {
             .order(ByteOrder.LITTLE_ENDIAN)
         assertArrayEquals(original, source.array())
         assertEquals(4, source.position())
+        // The loader checks the copy with the parse it already has: it must be that of the copy.
+        val shared = GltfLimits.parse(source)
+        val copy = GltfMaterialCompatibility.prepare(source, gltf = shared)
+        assertEquals(GltfLimits.parse(copy).json.toString(), shared.json.toString())
+        assertEquals(emptyList<String>(), shared.movedTo(copy).violations(0))
         assertEquals(result.remaining(), result.getInt(8))
         val json = JSONObject(GltfBufferUris.jsonText(result)!!)
         val accessor = json.getJSONArray("accessors").getJSONObject(0)
