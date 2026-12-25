@@ -4,7 +4,6 @@ import io.github.sceneview.web.bindings.Camera
 import io.github.sceneview.web.bindings.float3
 import org.w3c.dom.HTMLCanvasElement
 import org.w3c.dom.events.Event
-import org.w3c.dom.events.EventListener
 import org.w3c.dom.events.MouseEvent
 import org.w3c.dom.events.WheelEvent
 import kotlin.math.PI
@@ -203,8 +202,7 @@ class OrbitCameraController(
     private var lastPinchDistance = -1.0
 
     /** Tracks every (type, handler) pair so [dispose] can detach all of them. */
-    private val listeners = mutableListOf<Pair<String, EventListener>>()
-    private var disposed = false
+    private val listeners = mutableListOf<Pair<String, (Event) -> Unit>>()
 
     // Reusable float3 scratch arrays for the per-frame [update] lookAt call (#2274).
     // Filament.js reads these synchronously inside lookAt, so mutating them in place
@@ -373,8 +371,6 @@ class OrbitCameraController(
      * keep mutating a dead controller (#1698).
      */
     fun dispose() {
-        if (disposed) return
-        disposed = true
         listeners.forEach { (type, handler) ->
             // Options must match the add call; `wheel`/`touch*` were registered
             // with {passive: false}. removeEventListener ignores a mismatch
@@ -431,9 +427,8 @@ class OrbitCameraController(
 
     /** Register [handler] on the canvas and record it for later removal. */
     private fun listen(type: String, handler: (Event) -> Unit) {
-        val listener = EventListener { handler(it) }
-        listeners.add(type to listener)
-        canvas.addEventListener(type, listener, js("{passive: false}"))
+        listeners.add(type to handler)
+        canvas.addEventListener(type, handler, js("{passive: false}"))
     }
 
     @Suppress("LongMethod") // event listener setup registers many event types — splitting would hurt cohesion
