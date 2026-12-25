@@ -37,10 +37,6 @@ internal class FeaturePointAccumulator(val capacity: Int = DEFAULT_CAPACITY) {
     var size: Int = 0
         private set
 
-    /** Total number of evictions since the last [clear]. */
-    var evicted: Long = 0
-        private set
-
     /**
      * Merges one frame's feature points.
      *
@@ -92,7 +88,6 @@ internal class FeaturePointAccumulator(val capacity: Int = DEFAULT_CAPACITY) {
     fun clear() {
         slotOf.clear()
         size = 0
-        evicted = 0
     }
 
     private fun allocateSlot(id: Int): Int {
@@ -119,7 +114,6 @@ internal class FeaturePointAccumulator(val capacity: Int = DEFAULT_CAPACITY) {
             slotOf[ids[stalest]] = stalest
         }
         size = last
-        evicted++
     }
 
     companion object {

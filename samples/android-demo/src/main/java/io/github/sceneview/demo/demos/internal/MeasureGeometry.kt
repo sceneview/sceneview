@@ -498,20 +498,7 @@ fun measureWallVertices(outline: List<Position>, closed: Boolean, height: Float)
 }
 
 /** Triangle indices for [measureWallVertices]: two triangles per wall quad. */
-fun measureWallIndices(wallCount: Int): IntArray {
-    val indices = IntArray(wallCount * 6)
-    for (w in 0 until wallCount) {
-        val base = w * 4
-        val o = w * 6
-        indices[o] = base
-        indices[o + 1] = base + 1
-        indices[o + 2] = base + 2
-        indices[o + 3] = base
-        indices[o + 4] = base + 2
-        indices[o + 5] = base + 3
-    }
-    return indices
-}
+fun measureWallIndices(wallCount: Int): IntArray = quadIndices(wallCount)
 
 // ── Lengths and areas ───────────────────────────────────────────────────────────────────────
 

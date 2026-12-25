@@ -113,7 +113,6 @@ class ArDebugTraceMemoryTest {
             assertTrue(replay.frameAt(seconds - 0.25f).planes.any { it.id == tombstone.id })
             assertTrue(replay.frameAt(seconds).planes.none { it.id == tombstone.id })
         }
-        println("capped journal: ${journal.size} events, ${journal.bytes} bytes; all 32 critical events replayed")
     }
 
     @Test

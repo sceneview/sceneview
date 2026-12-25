@@ -27,7 +27,7 @@ object WallMesh {
     /**
      * Emits the four corners of the wall standing on ([ax], [ay], [az]) → ([bx], [by], [bz]),
      * [height] metres tall, in the order bottom-start, bottom-end, top-end, top-start: the order
-     * [indices] triangulates.
+     * [quadIndices] triangulates.
      */
     inline fun quad(
         ax: Float, ay: Float, az: Float,
@@ -39,22 +39,6 @@ object WallMesh {
         emit(bx, by, bz)
         emit(bx, by + height, bz)
         emit(ax, ay + height, az)
-    }
-
-    /** Triangle indices for [wallCount] quads from [quad]: two triangles per wall. */
-    fun indices(wallCount: Int): IntArray {
-        val indices = IntArray(wallCount * INDICES_PER_WALL)
-        for (w in 0 until wallCount) {
-            val base = w * VERTICES_PER_WALL
-            val o = w * INDICES_PER_WALL
-            indices[o] = base
-            indices[o + 1] = base + 1
-            indices[o + 2] = base + 2
-            indices[o + 3] = base
-            indices[o + 4] = base + 2
-            indices[o + 5] = base + 3
-        }
-        return indices
     }
 
     /**
@@ -77,7 +61,20 @@ object WallMesh {
         if (a <= -(PI / 2).toFloat()) a += PI.toFloat()
         return a
     }
+}
 
-    const val VERTICES_PER_WALL = 4
-    const val INDICES_PER_WALL = 6
+/** Triangle indices of [count] quads, four vertices each: `0,1,2, 0,2,3` per quad. */
+internal fun quadIndices(count: Int): IntArray {
+    val indices = IntArray(count * 6)
+    for (q in 0 until count) {
+        val v = q * 4
+        val o = q * 6
+        indices[o] = v
+        indices[o + 1] = v + 1
+        indices[o + 2] = v + 2
+        indices[o + 3] = v
+        indices[o + 4] = v + 2
+        indices[o + 5] = v + 3
+    }
+    return indices
 }

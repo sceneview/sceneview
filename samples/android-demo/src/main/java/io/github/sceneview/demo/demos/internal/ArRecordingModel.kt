@@ -55,17 +55,8 @@ data class RigidPose(
         return RigidPose(x, y, z, -qx, -qy, -qz, qw)
     }
 
-    private fun rotate(vx: Float, vy: Float, vz: Float): Triple<Float, Float, Float> {
-        // v' = v + w·t + q×t, with t = 2·(q×v)
-        val cx = 2f * (qy * vz - qz * vy)
-        val cy = 2f * (qz * vx - qx * vz)
-        val cz = 2f * (qx * vy - qy * vx)
-        return Triple(
-            vx + qw * cx + (qy * cz - qz * cy),
-            vy + qw * cy + (qz * cx - qx * cz),
-            vz + qw * cz + (qx * cy - qy * cx),
-        )
-    }
+    private fun rotate(vx: Float, vy: Float, vz: Float): Vec3 =
+        DebugPose(0f, 0f, 0f, qx, qy, qz, qw).rotate(vx, vy, vz)
 
     val isFinite: Boolean
         get() = tx.isFinite() && ty.isFinite() && tz.isFinite() &&

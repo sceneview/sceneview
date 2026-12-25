@@ -125,7 +125,6 @@ class RerunScanV2Test {
                 ArDebugEvent.DepthStats(3_000_000_000L, 100, 100, 1_000),
             ),
         )
-        assertTrue(trace.hasDepthStats)
         assertEquals(0, trace.denseCountAt(1f))
         assertEquals(900, trace.denseCountAt(2.5f))
         assertEquals(1_000, trace.denseCountAt(9f))

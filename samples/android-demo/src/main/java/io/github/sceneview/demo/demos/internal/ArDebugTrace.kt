@@ -91,7 +91,7 @@ class DebugPlane(val id: Int, val kind: DebugPlaneKind, val polygon: FloatArray)
 }
 
 /** A placed anchor, and the model the demo put on it. */
-data class DebugAnchor(val id: Int, val pose: DebugPose, val placedAt: Float)
+data class DebugAnchor(val id: Int, val pose: DebugPose)
 
 /**
  * Everything the 3D view draws at one instant [time] of the trace.
@@ -166,7 +166,7 @@ class ArDebugTrace(
     private val voxelIndex = HashMap<Long, Int>()
 
     /** Each point-cloud observation: when, and which map points it saw. */
-    private val observationTimes = ArrayList<Float>()
+    private var observationTimes = FloatArray(256)
     private val observations = ArrayList<IntArray>()
     private var observationBytes = 0L
 
@@ -396,7 +396,8 @@ class ArDebugTrace(
             if (observations.size <= 1) break
             thinObservations()
         }
-        observationTimes.add(t)
+        if (observations.size == observationTimes.size) observationTimes = observationTimes.copyOf(observationTimes.size * 2)
+        observationTimes[observations.size] = t
         observations.add(observation)
         observationBytes += observation.size * 4L
         kept?.let { eventJournal?.append(it.event(nanos)) }
@@ -415,7 +416,6 @@ class ArDebugTrace(
             out++
         }
         observations.subList(out, observations.size).clear()
-        observationTimes.subList(out, observationTimes.size).clear()
     }
 
     /** Adds a snapshot of plane [id]. An empty [polygon] records that the plane went away. */
@@ -452,7 +452,7 @@ class ArDebugTrace(
         val history = anchorHistory.getOrPut(id) { mutableListOf() }
         val last = history.lastOrNull()?.second
         if (last != null && last.pose == pose) return
-        history.add(t to DebugAnchor(id, pose, placedAt = history.firstOrNull()?.first ?: t))
+        history.add(t to DebugAnchor(id, pose))
         eventJournal?.append(ArDebugEvent.Anchor(nanos, id, pose))
         touch(t)
     }
@@ -532,9 +532,6 @@ class ArDebugTrace(
 
     /** Recorded floor cell [index], in the order the scan covered them. */
     fun floorCell(index: Int): Long = floorCellKeys[index]
-
-    /** Whether the trace says how its dense map grew ([addDepthStats]). */
-    val hasDepthStats: Boolean get() = depthCount > 0
 
     /** Surfels of the dense map at [time]: `0` before the first depth frame, `-1` with no stats. */
     fun denseCountAt(time: Float): Int {
@@ -635,24 +632,12 @@ class ArDebugTrace(
         return out
     }
 
-    private fun distance(a: DebugPose, b: DebugPose): Float {
-        val dx = a.x - b.x
-        val dy = a.y - b.y
-        val dz = a.z - b.z
-        return sqrt(dx * dx + dy * dy + dz * dz)
-    }
+    private fun distance(a: DebugPose, b: DebugPose): Float = (a.position - b.position).length()
 
     /** Index of the observation in force at [t] — the latest at or before it, if recent — or -1. */
     private fun latestObservation(t: Float): Int {
-        var lo = 0
-        var hi = observationTimes.size
-        while (lo < hi) {
-            val mid = (lo + hi) ushr 1
-            if (observationTimes[mid] <= t) lo = mid + 1 else hi = mid
-        }
-        if (lo == 0) return -1
-        val at = observationTimes[lo - 1]
-        return if (t - at <= LIVE_POINTS_WINDOW_S) lo - 1 else -1
+        val i = upperBound(observationTimes, observations.size, t) - 1
+        return if (i >= 0 && t - observationTimes[i] <= LIVE_POINTS_WINDOW_S) i else -1
     }
 
     companion object {

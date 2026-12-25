@@ -4,7 +4,6 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sqrt
 
 /*
  * A room scan's planes, textured with the room: each plane gets a photo of itself painted from
@@ -66,8 +65,7 @@ object PlaneBake {
         val polygon = plane.polygon
         val n = polygon.size / 3
         if (n < 3) return null
-        var normal = newellNormal(polygon)
-        if (normal.length() < 1e-6f) return null
+        var normal = ArDebugGeometry.polygonNormalOrNull(polygon) ?: return null
         val first = Vec3(polygon[0], polygon[1], polygon[2])
         if (viewpoint != null && (viewpoint - first).dot(normal) < 0f) normal = normal * -1f
         val horizontal = when (plane.kind) {
@@ -276,24 +274,6 @@ object PlaneBake {
     }
 
     private fun opaque(r: Int, g: Int, b: Int): Int = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-
-    /** Newell's normal of a planar polygon, unit length, or zero for a degenerate one. */
-    private fun newellNormal(polygon: FloatArray): Vec3 {
-        val n = polygon.size / 3
-        var nx = 0f
-        var ny = 0f
-        var nz = 0f
-        for (i in 0 until n) {
-            val j = (i + 1) % n
-            val (xi, yi, zi) = Triple(polygon[i * 3], polygon[i * 3 + 1], polygon[i * 3 + 2])
-            val (xj, yj, zj) = Triple(polygon[j * 3], polygon[j * 3 + 1], polygon[j * 3 + 2])
-            nx += (yi - yj) * (zi + zj)
-            ny += (zi - zj) * (xi + xj)
-            nz += (xi - xj) * (yi + yj)
-        }
-        val length = sqrt(nx * nx + ny * ny + nz * nz)
-        return if (length < 1e-9f) Vec3.Zero else Vec3(nx / length, ny / length, nz / length)
-    }
 
     /**
      * One photo's camera: where a world point lands on its upright picture — the inverse of the
