@@ -70,15 +70,10 @@ class CameraPath(
         if (frames.isEmpty()) return CameraShot()
         if (frames.size == 1 || durationSeconds <= 0f) return frames.first().shot
         val startSeconds = frames.first().seconds
-        var local = seconds
-        var laps = 0f
-        if (loop && local !in 0f..durationSeconds) {
-            laps = kotlin.math.floor(local / durationSeconds)
-            local -= laps * durationSeconds
-            if (local < 0f) local += durationSeconds
-        } else {
-            local = local.coerceIn(0f, durationSeconds)
-        }
+        if (!loop || seconds in 0f..durationSeconds) return sample(startSeconds + seconds.coerceIn(0f, durationSeconds))
+        val laps = kotlin.math.floor(seconds / durationSeconds)
+        var local = seconds - laps * durationSeconds
+        if (local < 0f) local += durationSeconds
         val shot = sample(startSeconds + local)
         if (laps == 0f) return shot
         val turnPerLap = frames.last().shot.azimuthDegrees - frames.first().shot.azimuthDegrees
