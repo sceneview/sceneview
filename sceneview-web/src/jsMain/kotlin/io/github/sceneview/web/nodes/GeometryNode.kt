@@ -2,8 +2,8 @@ package io.github.sceneview.web.nodes
 
 import io.github.sceneview.web.bindings.Engine
 import io.github.sceneview.web.bindings.Entity
-import io.github.sceneview.web.bindings.EntityManager
 import io.github.sceneview.web.bindings.FilamentAsset
+import io.github.sceneview.web.bindings.newEntity
 
 /**
  * A [Node] whose subtree is a procedural geometry primitive — the web mirror
@@ -25,7 +25,7 @@ open class GeometryNode internal constructor(
 ) : Node(backend) {
 
     /** See [Node]'s secondary constructor. */
-    constructor(engine: Engine, entity: Entity = EntityManager.get().create()) :
+    constructor(engine: Engine, entity: Entity = newEntity()) :
         this(FilamentNodeBackend(engine, entity))
 
     /** The generated gltfio asset, `null` if building failed or the node was destroyed. */
@@ -49,7 +49,7 @@ open class GeometryNode internal constructor(
  * Create via `SceneView.addCubeNode(...)`.
  */
 class CubeNode internal constructor(backend: NodeBackend) : GeometryNode(backend) {
-    constructor(engine: Engine, entity: Entity = EntityManager.get().create()) :
+    constructor(engine: Engine, entity: Entity = newEntity()) :
         this(FilamentNodeBackend(engine, entity))
 }
 
@@ -58,7 +58,7 @@ class CubeNode internal constructor(backend: NodeBackend) : GeometryNode(backend
  * Create via `SceneView.addSphereNode(...)`.
  */
 class SphereNode internal constructor(backend: NodeBackend) : GeometryNode(backend) {
-    constructor(engine: Engine, entity: Entity = EntityManager.get().create()) :
+    constructor(engine: Engine, entity: Entity = newEntity()) :
         this(FilamentNodeBackend(engine, entity))
 }
 
@@ -67,7 +67,7 @@ class SphereNode internal constructor(backend: NodeBackend) : GeometryNode(backe
  * Create via `SceneView.addCylinderNode(...)`.
  */
 class CylinderNode internal constructor(backend: NodeBackend) : GeometryNode(backend) {
-    constructor(engine: Engine, entity: Entity = EntityManager.get().create()) :
+    constructor(engine: Engine, entity: Entity = newEntity()) :
         this(FilamentNodeBackend(engine, entity))
 }
 
@@ -76,6 +76,6 @@ class CylinderNode internal constructor(backend: NodeBackend) : GeometryNode(bac
  * Create via `SceneView.addPlaneNode(...)`.
  */
 class PlaneNode internal constructor(backend: NodeBackend) : GeometryNode(backend) {
-    constructor(engine: Engine, entity: Entity = EntityManager.get().create()) :
+    constructor(engine: Engine, entity: Entity = newEntity()) :
         this(FilamentNodeBackend(engine, entity))
 }

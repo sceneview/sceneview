@@ -5,7 +5,7 @@ import io.github.sceneview.math.copyColumnsInto
 import io.github.sceneview.web.bindings.Camera
 import io.github.sceneview.web.bindings.Engine
 import io.github.sceneview.web.bindings.Entity
-import io.github.sceneview.web.bindings.EntityManager
+import io.github.sceneview.web.bindings.newEntity
 
 /**
  * A [Node] that drives a Filament [Camera] from its scene-graph transform —
@@ -39,7 +39,7 @@ class CameraNode internal constructor(
 ) : Node(backend) {
 
     /** See [Node]'s secondary constructor. */
-    constructor(engine: Engine, entity: Entity = EntityManager.get().create()) :
+    constructor(engine: Engine, entity: Entity = newEntity()) :
         this(FilamentNodeBackend(engine, entity))
 
     /**
