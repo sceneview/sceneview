@@ -201,6 +201,6 @@ class Box : CollisionShape {
         result.size.z = size.z * worldScale.z
 
         modelMatrix.decomposeRotation(worldScale, result.rotationMatrix)
-        Matrix.multiply(rotationMatrix, result.rotationMatrix, result.rotationMatrix)
+        Matrix.multiply(result.rotationMatrix, rotationMatrix, result.rotationMatrix)
     }
 }

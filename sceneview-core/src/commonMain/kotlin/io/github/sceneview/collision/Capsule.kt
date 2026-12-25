@@ -253,7 +253,7 @@ class Capsule : CollisionShape {
         result.height = height * abs(worldScale.y)
 
         modelMatrix.decomposeRotation(worldScale, result.rotationMatrix)
-        Matrix.multiply(rotationMatrix, result.rotationMatrix, result.rotationMatrix)
+        Matrix.multiply(result.rotationMatrix, rotationMatrix, result.rotationMatrix)
     }
 }
 
