@@ -3,11 +3,13 @@ package io.github.sceneview.demo.common.placement
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 
 /** The incoming model and appearance, captured once for the lifetime of the AR demo. */
 internal data class PlacementHandoff(
@@ -169,13 +171,10 @@ fun placementCtaState(
  */
 @Stable
 class PlacementFlowState internal constructor(
-    private val phaseState: MutableState<PlacementFlowPhase>,
+    phaseState: MutableState<PlacementFlowPhase>,
 ) {
-    var phase: PlacementFlowPhase
-        get() = phaseState.value
-        set(value) {
-            phaseState.value = value
-        }
+    var phase: PlacementFlowPhase by phaseState
+        private set
 
     fun enterAr() {
         phase = PlacementFlowPhase.PLACING

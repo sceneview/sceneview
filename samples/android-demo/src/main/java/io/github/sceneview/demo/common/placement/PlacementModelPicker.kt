@@ -1,6 +1,5 @@
 @file:OptIn(
     ExperimentalMaterial3Api::class,
-    io.github.sceneview.ExperimentalSceneViewApi::class,
     ExperimentalMaterial3ExpressiveApi::class,
 )
 
@@ -55,11 +54,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.snapshot.ModelSnapshot
-import io.github.sceneview.snapshot.ModelThumbnailState
-import io.github.sceneview.snapshot.rememberModelSnapshot
-import io.github.sceneview.snapshot.rememberModelThumbnail
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -154,78 +148,50 @@ val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = DemoSubjects.arPicker.map {
     )
 }
 
-/**
- * Resolves the Model Viewer's "View in AR" handoff (#3493) — and "Open with SceneView"'s
- * (#3482) — into the extra picker row AR must arm immediately when the model it names is NOT
- * already in [catalogue]. Returns `null` when there is nothing to add: either no model was
- * handed off, or it already matches a catalogue row by full asset path or bare file stem (that
- * row's own curated name and size win instead).
- *
- * Before this existed, an uncatalogued handoff — the Model Viewer's Damaged Helmet, deliberately
- * left out of [BUNDLED_PLACEMENT_MODELS] by #2023 ("a helmet hovering over a floor reads as a
- * test payload") — silently produced no armed row at all: the caller's `requestedRow` stayed
- * `null`, `flow.enterAr()` never fired, and the user landed on the chooser instead of the camera
- * they explicitly asked for by tapping "View in AR" on a model they were already looking at. The
- * catalogue's curation is a rule about what the chooser offers a fresh visitor; it must never be
- * read as a veto over an explicit "take me to AR with THIS model" request.
- *
- * [requestedModel] is the raw route argument: a bundled asset path, its bare file stem, or a
- * `file://` location for an opened/streamed file (recognised by the scheme, not a flag). A
- * `file://` location prefers [openedDisplayName] for its label — the location's own basename is
- * the staged copy's fixed name (`opened-model`), which would tell the user nothing — and carries
- * whatever real-world size the viewer measured, in [openedSizeMeters] (the whole point for a
- * 3MF, which carries true manufacturing size). Any other unmatched location falls back to
- * [requestedDisplayName] (the viewer's own name for the model it was showing), then to a name
- * derived from the location itself — the full basename for a user's file (extension included,
- * because that is how they named it) and the bare stem for a bundled asset path (whose
- * extension is an implementation detail).
- *
- * [openedSizeMeters] is honoured for a `file://` location only: it is a measurement of the
- * file the viewer had loaded, and must never leak onto a bundled row whose catalogue size —
- * or the default — is the truthful one.
- */
-fun resolveRequestedExtraPlacementRow(
-    requestedModel: String?,
-    catalogue: List<PlacementModel> = BUNDLED_PLACEMENT_MODELS,
-    requestedDisplayName: String? = null,
-    openedDisplayName: String? = null,
-    openedSizeMeters: Float? = null,
-): PlacementModel? {
-    val location = requestedModel?.takeIf { it.isNotBlank() } ?: return null
-    val matchesCatalogue = catalogue.any { model ->
-        model.assetLocation == location ||
-            model.assetLocation.substringAfterLast('/').substringBeforeLast('.') == location
-    }
-    if (matchesCatalogue) return null
-    val isOpenedFile = location.startsWith("file://")
-    val basename = location.substringAfterLast('/')
-    val measuredSize = openedSizeMeters?.takeIf { isOpenedFile && it.isFinite() && it > 0f }
-    return PlacementModel(
-        id = if (isOpenedFile) OPENED_FILE_PLACEMENT_ROW_ID else REQUESTED_MODEL_PLACEMENT_ROW_ID,
-        displayName = (if (isOpenedFile) openedDisplayName else null)
-            ?: requestedDisplayName
-            ?: (if (isOpenedFile) basename else basename.substringBeforeLast('.'))
-                .ifBlank { "Your file" },
-        assetLocation = location,
-        realWorldSizeMeters = measuredSize ?: PlacementModel.DEFAULT_REAL_WORLD_SIZE_METERS,
-        sizeIsMeasured = measuredSize != null,
-    )
-}
+/** `models/phoenix_bird.glb` → `phoenix_bird`. */
+private fun String.assetStem(): String = substringAfterLast('/').substringBeforeLast('.')
 
-/** Resolve once, keeping the incoming appearance and file metadata local to the requested row. */
+/**
+ * The row to arm for a model handed over by another screen ("View in AR", "Open with SceneView").
+ *
+ * A location the catalogue knows, by asset path or by bare file stem, keeps that row's name and size.
+ * Any other location gets a row of its own: the catalogue is what a visitor is offered, not a veto on
+ * a model the user asked to see in AR (#3493).
+ */
 internal fun PlacementHandoff.placementRow(
     catalogue: List<PlacementModel> = BUNDLED_PLACEMENT_MODELS,
 ): PlacementModel? {
-    val row = resolveRequestedExtraPlacementRow(
-        location, catalogue, displayName, openedDisplayName, openedSizeMeters,
-    ) ?: catalogue.firstOrNull {
-        it.assetLocation == location || it.assetLocation.substringAfterLast('/').substringBeforeLast('.') == location
-    } ?: return null
+    if (location.isBlank()) return null
+    val row = catalogue.firstOrNull { it.assetLocation == location || it.assetLocation.assetStem() == location }
+        ?: requestedRow()
     return row.copy(
         materialVariant = materialVariant,
         usesStandIn = usesStandIn,
         realWorldSizeMeters = fitSizeMeters ?: row.realWorldSizeMeters,
         sizeIsFallback = row.sizeIsFallback && fitSizeMeters == null,
+    )
+}
+
+/**
+ * The row of a model the catalogue does not carry. Only a `file://` location, a file the user opened,
+ * takes its name and its measured size from the viewer: the staged copy's own file name says nothing,
+ * and that measurement must never reach a bundled model.
+ */
+private fun PlacementHandoff.requestedRow(): PlacementModel {
+    if (!location.startsWith("file://")) {
+        return PlacementModel(
+            id = REQUESTED_MODEL_PLACEMENT_ROW_ID,
+            displayName = displayName ?: location.assetStem().ifBlank { "Your file" },
+            assetLocation = location,
+        )
+    }
+    val measuredSize = openedSizeMeters?.takeIf { it.isFinite() && it > 0f }
+    return PlacementModel(
+        id = OPENED_FILE_PLACEMENT_ROW_ID,
+        displayName = openedDisplayName ?: displayName ?: location.substringAfterLast('/').ifBlank { "Your file" },
+        assetLocation = location,
+        realWorldSizeMeters = measuredSize ?: PlacementModel.DEFAULT_REAL_WORLD_SIZE_METERS,
+        sizeIsMeasured = measuredSize != null,
     )
 }
 
@@ -328,7 +294,6 @@ fun PlacementModelPickerSheet(
     if (!picker.isSheetOpen) return
 
     val armedId = models.armed(picker)?.id
-    val snapshot = rememberPlacementSnapshot(models)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
 
@@ -359,11 +324,9 @@ fun PlacementModelPickerSheet(
                     .fillMaxWidth()
                     .heightIn(max = PICKER_GRID_MAX_HEIGHT),
             ) {
-                items(models.size) { index ->
-                    val model = models[index]
+                items(models) { model ->
                     PlacementModelCard(
                         model = model,
-                        snapshot = snapshot,
                         selected = model.id == armedId,
                         onClick = {
                             picker.selectedId = model.id
@@ -395,7 +358,7 @@ fun PlacementModelPickerSheet(
 internal fun placementThumbnailResFor(model: PlacementModel): Int? =
     model.assetLocation
         .takeIf { model.source == PlacementModelSource.Bundled && !it.startsWith("file://") }
-        ?.let { ModelThumbnails.resourceFor(it.substringAfterLast('/').substringBeforeLast('.')) }
+        ?.let { ModelThumbnails.resourceFor(it.assetStem()) }
 
 /** Display-only compensation for extra whitespace in a bundled picker thumbnail. */
 internal fun placementThumbnailScaleFor(assetSlug: String): Float =
@@ -404,28 +367,9 @@ internal fun placementThumbnailScaleFor(assetSlug: String): Float =
         else -> 1f
     }
 
-/** Only this row's bundled asset may be rendered; a streamed fallback pictures another model. */
-internal fun placementThumbnailAssetFor(model: PlacementModel): String? =
-    model.assetLocation.takeIf {
-        model.source == PlacementModelSource.Bundled && !it.startsWith("file://") &&
-            placementThumbnailResFor(model) == null
-    }
-
-/**
- * The offscreen snapshot for a catalogue, or `null` when every model already has a picture: no
- * Filament engine is started for a catalogue that renders nothing (and none under Robolectric,
- * whose catalogues are empty).
- */
-@Composable
-internal fun rememberPlacementSnapshot(models: List<PlacementModel>): ModelSnapshot? {
-    val needed = remember(models) { models.any { placementThumbnailAssetFor(it) != null } }
-    return if (needed) rememberModelSnapshot(rememberEngine()) else null
-}
-
 @Composable
 internal fun PlacementModelCard(
     model: PlacementModel,
-    snapshot: ModelSnapshot?,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -463,12 +407,7 @@ internal fun PlacementModelCard(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                // Render missing bundled pictures through the same offscreen snapshot queue as
-                // Model Thumbnails. One snapshot belongs to the host, never to an individual card.
                 val thumbnail = placementThumbnailResFor(model)
-                val rendered = snapshot?.let { host ->
-                    placementThumbnailAssetFor(model)?.let { rememberModelThumbnail(host, it, size = 160.dp) }
-                }
                 val streamedThumbnail = model.thumbnailUrl
                     ?.takeIf { model.source == PlacementModelSource.Streamed }
                 if (streamedThumbnail != null) {
@@ -493,26 +432,7 @@ internal fun PlacementModelCard(
                             .fillMaxWidth()
                             .height(PICKER_CARD_MEDIA_HEIGHT)
                             .graphicsLayer {
-                                val scale = placementThumbnailScaleFor(
-                                    model.assetLocation.substringAfterLast('/').substringBeforeLast('.'),
-                                )
-                                scaleX = scale
-                                scaleY = scale
-                            },
-                    )
-                } else if (rendered is ModelThumbnailState.Ready) {
-                    // The Mavic has no bundled picture: its live snapshot needs the same scale.
-                    Image(
-                        bitmap = rendered.bitmap,
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(PICKER_CARD_MEDIA_HEIGHT)
-                            .graphicsLayer {
-                                val scale = placementThumbnailScaleFor(
-                                    model.assetLocation.substringAfterLast('/').substringBeforeLast('.'),
-                                )
+                                val scale = placementThumbnailScaleFor(model.assetLocation.assetStem())
                                 scaleX = scale
                                 scaleY = scale
                             },
