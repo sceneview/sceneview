@@ -253,7 +253,7 @@ class SceneViewJS {
     @JsName("addNode")
     fun addNode(): NodeHandle {
         val sv = _sceneView ?: throw IllegalStateException("SceneViewer not initialized")
-        val node = io.github.sceneview.web.nodes.Node(sv.engine, sv.newEntity())
+        val node = io.github.sceneview.web.nodes.Node(sv.engine, io.github.sceneview.web.bindings.newEntity())
         sv.addNode(node)
         return handleFor(node)
     }

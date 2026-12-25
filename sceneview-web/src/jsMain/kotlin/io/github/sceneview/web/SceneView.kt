@@ -1088,23 +1088,6 @@ class SceneView internal constructor(
     }
 
     /**
-     * Creates a fresh Filament entity through the runtime `Filament` global.
-     *
-     * `unsafeCast`, NOT the `external EntityManager.get()` companion: the
-     * `external class EntityManager` captures `$module$filament.EntityManager`
-     * at MODULE-LOAD — before `Filament.init()` attaches the embind classes —
-     * so `EntityManager.get()` is `undefined` during `create()`
-     * (→ "Cannot read properties of undefined (reading 'get')"). The `js(...)`
-     * global resolves lazily, the same fix `create()`'s camera-entity and
-     * [buildLightEntity]'s light-entity use. The retained node factories
-     * ([io.github.sceneview.web.addLightNode] / `addCameraNode`) go through
-     * this so a node built during init never trips the module-load hole
-     * (#2024 slice 2b).
-     */
-    internal fun newEntity(): Entity =
-        js("Filament.EntityManager.get().create()").unsafeCast<Entity>()
-
-    /**
      * Builds a Filament light from [config], adds its entity to the scene, and
      * tracks it in [lightEntities] for leak-free teardown (#1700) — the shared
      * body of [addLight] and the retained `addLightNode` factory (#2024 slice

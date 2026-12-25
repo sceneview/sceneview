@@ -3,6 +3,7 @@ package io.github.sceneview.web
 import io.github.sceneview.collision.Box as CollisionBox
 import io.github.sceneview.collision.Vector3
 import io.github.sceneview.web.bindings.FilamentAsset
+import io.github.sceneview.web.bindings.newEntity
 import io.github.sceneview.web.nodes.CameraNode
 import io.github.sceneview.web.nodes.CubeNode
 import io.github.sceneview.web.nodes.CylinderNode
