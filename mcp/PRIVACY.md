@@ -1,6 +1,6 @@
 # Privacy Policy — sceneview-mcp
 
-**Last updated:** November 30, 2026
+**Last updated:** December 25, 2026
 
 ## Summary
 
@@ -70,6 +70,15 @@ Telemetry is also automatically skipped when `CI=true` is set (continuous-integr
 
 - All MCP tool calls are processed in-memory and discarded immediately after the response is returned.
 - No data is persisted to disk, database, or cloud storage by the MCP server itself.
+
+### 3D files you open
+
+`open_3d_file` and `view_3d_file` show a 3D file of yours in the assistant's window.
+
+- **The file is not sent to SceneView.** The view inside the assistant reads it: from the app that opened it, from the temporary address the assistant created for the attachment, or from the file you choose. The code that reads it comes from sceneview.dev and runs in the view.
+- **What the server receives:** the file's name and that opaque or temporary address, because the assistant puts them in the call that opens the viewer. The server does not follow the address, does not repeat it in its answer, and keeps nothing.
+- **What the assistant receives from the view:** the file's name, format, dimensions, volume, triangle count and mesh state, so that you can ask about them.
+- **What the phone link and its QR code hold:** the three dimensions and the file format. Not the file, and not its name. Opening the link sends them to sceneview.dev as part of the address.
 
 ### Third-Party Services
 

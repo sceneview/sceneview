@@ -21,7 +21,7 @@ const FORMATS = "STL, 3MF, GLB, OBJ or PLY";
 export const MODEL_FILE_TOOLS: ToolDefinition[] = [
   {
     name: "view_3d_file",
-    description: `Shows a 3D file of the user (${FORMATS}) in the conversation: the part in 3D with its width, depth and height, volume and mesh state, and a way to see its size in AR on a phone. Pass the file attached to the conversation when there is one. Without a file, the view asks the user to choose or drop it, so call it with no arguments when someone wants to look at, measure or check a 3D file they have. The file is read inside the view and never uploaded to SceneView. For a public URL use \`view_3d_model\`.`,
+    description: `Shows a 3D file of the user (${FORMATS}) in the conversation: the part in 3D with its width, depth and height, its volume and the state of its mesh, and a way to see its size in AR on a phone. Takes the file attached to the conversation; without one, the view asks the user to choose or drop it. The file is read inside the view and is not uploaded to SceneView.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -56,7 +56,7 @@ export const MODEL_FILE_TOOLS: ToolDefinition[] = [
   },
   {
     name: "open_3d_file",
-    description: `Opens a ${FORMATS} file in the SceneView viewer when the user picks it in the app. The app calls this tool; to show a file from the conversation use \`view_3d_file\`.`,
+    description: `Opens a ${FORMATS} file in the SceneView viewer when the user picks it in the app. The app makes this call and hands the file to the view.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -136,13 +136,14 @@ export function showModelFile(
 
   const name = text(file?.file_name);
   const attached = Boolean(text(file?.download_url) || text(file?.file_id));
+  const state = attached
+    ? `The 3D viewer is opening ${name || "the attached file"}. The view reads the size from the file; this answer does not know it.`
+    : `The 3D viewer waits for the user to choose or drop a ${FORMATS} file. Nothing has been read yet.`;
   return {
     content: [
       {
         type: "text",
-        text: attached
-          ? `The 3D viewer is opening ${name || "the attached file"}. It reads the size from the file itself, so do not state dimensions until the view has reported them or the user has read them out.`
-          : `The 3D viewer is on screen and waits for the user to choose or drop a ${FORMATS} file. Nothing has been read yet.`,
+        text: `${state} If the user sees no viewer, this app does not show MCP views: the same viewer is at https://sceneview.dev/view, and it does not upload the file either.`,
       },
     ],
     _meta,

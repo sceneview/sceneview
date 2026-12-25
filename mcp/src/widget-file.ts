@@ -29,6 +29,8 @@ export const MODEL_TOOLS_JS_URL = `https://sceneview.dev/assets/model-tools.js?v
 const PHONE_APP_URL = "https://ar.sceneview.dev/";
 
 export const FILE_CSS = String.raw`
+    /* What the host draws over the view: the floating composer of ChatGPT, a phone's insets. */
+    #stage { padding-top: var(--sv-covered-top, 0px); padding-bottom: var(--sv-covered-bottom, 0px); }
     #dims { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
     #dims line { stroke: #adc6ff; stroke-width: 1.5; }
     #dims text { fill: #f3f4f6; font-size: 13px; font-weight: 600; text-anchor: middle; dominant-baseline: middle;
@@ -140,11 +142,32 @@ export const FILE_JS = String.raw`
         if (msg.method === "ui/notifications/tool-input" && msg.params) openFromHost(msg.params.arguments, true);
         else if (msg.method === "ui/notifications/tool-result" && msg.params) openFromHost(msg.params.structuredContent, false);
         else if (msg.method === "notifications/resources/updated" && msg.params) hostFileChanged(msg.params.uri);
+        else if (msg.method === "ui/notifications/host-context-changed") keepClear(msg.params);
+        else if (msg.id === INIT_ID && msg.result) {
+          keepClear(msg.result.hostContext);
+          // What the host can do decides what is offered: a file may already be open.
+          if (file) showFacts();
+        }
         else if (!msg.method && calls[msg.id]) calls[msg.id](msg);
       });
       window.addEventListener("openai:set_globals", function () {
         try { if (window.openai && window.openai.toolInput) openFromHost(window.openai.toolInput, true); } catch (e) { /* no host */ }
       });
+
+      // A change of context carries only what changed.
+      var insets = { top: 0, bottom: 0 }, composer = 0;
+      function keepClear(context) {
+        if (!context) return;
+        if (context.safeAreaInsets) insets = { top: Number(context.safeAreaInsets.top) || 0, bottom: Number(context.safeAreaInsets.bottom) || 0 };
+        var rects = context["openai/occludingRects"];
+        if (Array.isArray(rects)) composer = rects.reduce(function (most, rect) {
+          // Only what sits on the lower half: a banner at the top is not a composer.
+          return rect && rect.y > innerHeight / 2 ? Math.max(most, innerHeight - rect.y + 8) : most;
+        }, 0);
+        var style = document.documentElement.style;
+        style.setProperty("--sv-covered-top", insets.top + "px");
+        style.setProperty("--sv-covered-bottom", Math.max(insets.bottom, composer) + "px");
+      }
 
       // The same file is announced twice, by the tool's input and by its result.
       function openFromHost(args, isInput) {
@@ -400,10 +423,14 @@ export const FILE_JS = String.raw`
       }
 
       function showPhonePath(m) {
-        updateArAction({ url: sizeLink(m) });
+        // The app that draws the size exists on Android only: an iPhone gets no link that ends nowhere.
+        var iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent);
+        updateArAction({ url: iPhone ? null : sizeLink(m) });
         var note = document.getElementById("phone-note");
-        var opens = file.state.formatId === "glb" || file.state.formatId === "stl";
-        note.textContent = "To place the model itself in AR, send " + (opens ? "this file" : "a GLB or STL of it") + " to your phone and open it with ";
+        var what = file.state.formatId === "glb" || file.state.formatId === "stl" ? "this file" : "a GLB or STL of it";
+        note.textContent = "To place the model itself in AR, " + (matchMedia("(pointer: coarse)").matches
+          ? "open " + what + " in "
+          : "send " + what + " to your phone and open it in ");
         var link = document.createElement("a");
         link.href = PHONE_APP_URL;
         link.target = "_blank";

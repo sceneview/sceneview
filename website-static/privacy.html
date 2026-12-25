@@ -69,7 +69,7 @@
     <section class="privacy-hero page-intro">
       <div class="privacy-hero__container">
         <h1 class="privacy-hero__title reveal">Privacy policy</h1>
-        <p class="privacy-hero__updated reveal"><strong>SceneView SDK, SceneView Demo app, this website and the MCP server</strong> &mdash; Last updated: December 22, 2026</p>
+        <p class="privacy-hero__updated reveal"><strong>SceneView SDK, SceneView Demo app, this website and the MCP server</strong> &mdash; Last updated: December 25, 2026</p>
       </div>
     </section>
 
@@ -196,6 +196,9 @@
 
       <h3 id="mcp-hosted">The hosted server (mcp.sceneview.dev)</h3>
       <p>The same tools are available at <code>https://mcp.sceneview.dev/mcp</code>, the address used by the SceneView connector in Claude and other assistants. It needs no account and has telemetry turned off. It receives only what the assistant puts in a tool call, for example a code snippet to check or the address of a 3D model. It uses that to answer, and keeps neither the request nor the answer.</p>
+
+      <h3 id="mcp-files">3D files you open in an assistant</h3>
+      <p>The SceneView viewer in ChatGPT and other assistants reads your STL, 3MF, GLB, OBJ or PLY file inside its own window. The file is not sent to SceneView. The server receives the file&rsquo;s name and the temporary address the assistant created for it, because they are part of the call that opens the viewer; it does not follow that address and keeps neither. The viewer tells the assistant the file&rsquo;s name, format, dimensions, volume, triangle count and mesh state, so that you can ask about them. The link and QR code that show its size on a phone hold the three dimensions and the format, not the file and not its name.</p>
       <p>The server runs on Cloudflare, which handles your assistant&rsquo;s network request, including its IP address, to deliver it and protect the service (<a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare&rsquo;s privacy policy</a>). When a 3D preview is shown in a conversation, your browser loads the viewer from sceneview.dev and the model from the address given, so those sites see a normal web request. The assistant you use has its own privacy policy, which covers the conversation itself.</p>
 
       <h2>Children&rsquo;s privacy</h2>
