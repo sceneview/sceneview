@@ -10,6 +10,7 @@ import com.google.android.filament.TextureSampler
 import com.google.android.filament.gltfio.MaterialProvider.MaterialKey
 import com.google.android.filament.gltfio.UbershaderProvider
 import io.github.sceneview.isValid
+import io.github.sceneview.material.handleOf
 import io.github.sceneview.material.kMaterialDefaultMetallic
 import io.github.sceneview.material.kMaterialDefaultReflectance
 import io.github.sceneview.material.kMaterialDefaultRoughness
@@ -580,11 +581,10 @@ class MaterialLoader(
     }
 
     fun destroyMaterial(material: Material) {
-        if (material in materials) {
+        claimAndDestroy(materials, material) {
             // Filament destroys the material's default instance along with the material.
-            materialRegistry.forgetMaterial(material)
-            engine.safeDestroyMaterial(material)
-            materials -= material
+            materialRegistry.forgetMaterial(it)
+            engine.safeDestroyMaterial(it)
         }
     }
 
@@ -624,9 +624,9 @@ class MaterialLoader(
      * removes an instance from this list, right before it is destroyed.
      */
     internal fun tracks(materialInstance: MaterialInstance): Boolean {
-        val handle = runCatching { materialInstance.nativeObject }.getOrNull() ?: return false
+        val handle = handleOf(materialInstance) { it.nativeObject } ?: return false
         return synchronized(materialInstances) {
-            materialInstances.any { runCatching { it.nativeObject }.getOrNull() == handle }
+            materialInstances.any { tracked -> handleOf(tracked) { it.nativeObject } == handle }
         }
     }
 
@@ -643,9 +643,7 @@ class MaterialLoader(
         coroutineScope.cancel()
 
         materialInstances.toList().forEach { destroyMaterialInstance(it) }
-        materialInstances.clear()
         materials.toList().forEach { destroyMaterial(it) }
-        materials.clear()
 
         ubershaderProvider.destroyMaterials()
         ubershaderProvider.destroy()
@@ -670,12 +668,11 @@ class MaterialLoader(
  * library.
  */
 internal fun <T : Any> MutableList<T>.removeTracked(target: T, nativeHandle: (T) -> Long): T? {
-    fun handleOf(item: T): Long? = runCatching { nativeHandle(item) }.getOrNull()?.takeIf { it != 0L }
     synchronized(this) {
         var index = indexOfFirst { it === target }
         if (index < 0) {
-            val handle = handleOf(target) ?: return null
-            index = indexOfFirst { handleOf(it) == handle }
+            val handle = handleOf(target, nativeHandle) ?: return null
+            index = indexOfFirst { handleOf(it, nativeHandle) == handle }
         }
         return if (index < 0) null else removeAt(index)
     }

@@ -690,8 +690,7 @@ class EnvironmentLoader(
         // owner record. An environment this loader never registered — `createEnvironment(loader)`
         // builds one directly, and so can any caller — still has its handles destroyed here; the
         // safe destroys make a second call for the same handles a no-op.
-        val environmentIndex = environments.indexOfFirst { it === environment }
-        if (environmentIndex != -1) environments.removeAt(environmentIndex)
+        environments.removeAll { it === environment }
         // Light and skybox first, then the cubemaps they sample: one implementation, shared with
         // every caller of `Engine.safeDestroyEnvironment`.
         engine.safeDestroyEnvironment(environment)
