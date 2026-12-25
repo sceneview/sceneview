@@ -210,7 +210,6 @@
     <string name="demo_loading_retry">Réessayer</string>
     <string name="demo_content_slow">Toujours en train de charger une partie de cette scène…</string>
     <string name="demo_content_failed">Une partie de cette scène n\'a pas pu se charger. Revenez au catalogue et rouvrez cette démo pour réessayer.</string>
-    <string name="demo_loading_generic">Chargement…</string>
     <string name="demo_settings_title">Paramètres</string>
     <string name="demo_settings_fab_cd">Paramètres de la démo</string>
     <string name="demo_more_options_cd">Plus d\'options</string>

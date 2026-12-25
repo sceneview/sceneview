@@ -1,10 +1,13 @@
 package io.github.sceneview.demo
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.sceneview.ar.replay.LocalARSessionProbe
 import io.github.sceneview.demo.common.placement.PlacementHandoff
 import io.github.sceneview.demo.demos.internal.MeshyCaptureBand
+import java.io.File
 
 /**
  * Global demo-app settings that govern "showcase" behaviour vs deterministic "QA" behaviour.
@@ -321,3 +324,11 @@ fun <T> initialDemoMode(entries: List<T>, default: T): T {
     val index = DemoSettings.consumeInitialTab() ?: return default
     return entries.getOrNull(index) ?: default
 }
+
+/**
+ * The ARCore recording this screen replays, or `null` on a live camera. `ARSceneView` replays the
+ * dataset of [DemoSettings.arReplayProbe] by itself: read this only to *decide* something on a
+ * replay.
+ */
+@Composable
+fun rememberArPlaybackDataset(): File? = LocalARSessionProbe.current?.playbackDataset
