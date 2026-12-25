@@ -80,6 +80,8 @@ object ScreenedPoisson {
     private const val TILE_NODES = TILE * TILE * TILE
     private const val LAST = TILE - 1
     private const val REGULARIZATION = 1e-5f
+
+    /** A normal this close to ±Y takes +X, not +Y, to build its tangents from. */
     private const val TANGENT_SWITCH = 0.9f
     private val BOOLEANS = booleanArrayOf(false, true)
 
@@ -89,7 +91,7 @@ object ScreenedPoisson {
     /** The share of that disk the samples must cover: ½ is the edge of a seen surface. */
     private const val COVERED = 0.5f
 
-    /** A node [trimOpenEdges] leaves out, until its pass is over. */
+    /** A node [trimOpenEdges] leaves out: still a crossing's end in its pass, no voxel after it. */
     private const val DROPPED: Byte = -1
 
     /** Half a square's diagonal over its side. */
@@ -111,7 +113,6 @@ object ScreenedPoisson {
         /** The grid spacing solved at: the voxel asked for, or coarser to fit the budget. */
         val voxelM: Float,
         val nodes: Int,
-        val samples: Int,
         val iterations: Int,
         /** The solve's residual over the divergence's, at the end. */
         val residual: Double,
@@ -128,17 +129,16 @@ object ScreenedPoisson {
         cloud: DenseCloud,
         voxelM: Float = RerunTsdf.VOXEL_M,
         maxBytes: Long = MAX_BYTES,
-        screening: Float = SCREENING,
         progress: (Float) -> Unit = {},
     ): Result? {
         val normals = cloud.normals ?: return null
         val fit = fit(cloud, normals, voxelM, maxBytes) ?: return null
         progress(BAND_SHARE)
         // The solve's arrays go before the output's TSDF comes.
-        val field = solve(cloud, normals, fit.band, screening, progress)
+        val field = solve(cloud, normals, fit.band, progress)
         val tsdf = output(cloud, normals, fit.band, field.f, field.iso)
         progress(1f)
-        return Result(tsdf, fit.h, fit.band.nodes, cloud.count, field.iterations, field.residual, fit.bytes)
+        return Result(tsdf, fit.h, fit.band.nodes, field.iterations, field.residual, fit.bytes)
     }
 
     /**
@@ -170,12 +170,10 @@ object ScreenedPoisson {
     /** The solved field on [Band]'s nodes, and the level its samples sit at. */
     private class Field(val f: FloatArray, val iso: Float, val iterations: Int, val residual: Double)
 
-    @Suppress("LongMethod")
     private fun solve(
         cloud: DenseCloud,
         normals: FloatArray,
         band: Band,
-        screening: Float,
         progress: (Float) -> Unit,
     ): Field {
         val h = band.h
@@ -201,7 +199,7 @@ object ScreenedPoisson {
             }
         }
         progress(RHS_SHARE)
-        val alphas = FloatArray(cloud.count) { i -> screening * surfelArea(cloud, i) / (h * h) }
+        val alphas = FloatArray(cloud.count) { i -> SCREENING * surfelArea(cloud, i) / (h * h) }
         val invDiag = FloatArray(n)
         for (m in 0 until n) invDiag[m] = REGULARIZATION + band.degree(m)
         for (s in 0 until cloud.count) {
@@ -264,7 +262,6 @@ object ScreenedPoisson {
     }
 
     /** `A·p` into [ap]: the grid's Laplacian, the screening at the samples, and ε. */
-    @Suppress("LongParameterList")
     private fun apply(
         band: Band,
         cloud: DenseCloud,
@@ -322,7 +319,6 @@ object ScreenedPoisson {
      * metres (`(f − iso) · 2h`), and the samples' colours on their cells' corners. Nodes further
      * than [TRIM] from every sample are left out.
      */
-    @Suppress("NestedBlockDepth")
     private fun output(cloud: DenseCloud, normals: FloatArray, band: Band, f: FloatArray, iso: Float): RerunTsdf {
         val h = band.h
         val distance = ByteArray(band.nodes) { (TRIM + 1).toByte() }
@@ -351,7 +347,7 @@ object ScreenedPoisson {
         val scale = METRES_PER_UNIT_NODES * h
         val at = IntArray(3)
         for (m in 0 until band.nodes) {
-            if (distance[m] > TRIM) continue
+            if (distance[m] !in 0..TRIM) continue
             band.coordinates(m, at)
             tsdf.update(at[0], at[1], at[2], (f[m] - iso) * scale, 1f)
         }
@@ -379,7 +375,6 @@ object ScreenedPoisson {
      * carry the plane on for [TRIM] nodes, and the surface stops at the last samples instead. As
      * PoissonRecon's trimming by sample density, on the nodes that would make triangles.
      */
-    @Suppress("LongParameterList")
     private fun trimOpenEdges(cloud: DenseCloud, normals: FloatArray, band: Band, f: FloatArray, iso: Float, distance: ByteArray) {
         val coverage = Coverage(cloud, normals, band.h)
         val h = band.h
@@ -389,9 +384,6 @@ object ScreenedPoisson {
             if (d < 1 || d > TRIM || !crosses(band, f, iso, distance, m)) continue
             band.coordinates(m, at)
             if (coverage.of(at[0] * h, at[1] * h, at[2] * h) < COVERED) distance[m] = DROPPED
-        }
-        for (m in 0 until band.nodes) {
-            if (distance[m] == DROPPED) distance[m] = (TRIM + 1).toByte()
         }
     }
 
@@ -516,7 +508,6 @@ object ScreenedPoisson {
      * one (level L, 2^L × 2^L level-0 surfels, #4629) as a grid of samples across its square,
      * each standing for its share of the area. Non-finite surfels are skipped.
      */
-    @Suppress("LongParameterList")
     private inline fun forEachSample(
         cloud: DenseCloud,
         normals: FloatArray,
@@ -527,8 +518,7 @@ object ScreenedPoisson {
     }
 
     /** Surfel [i]'s samples at spacing [h], as [forEachSample] gives them. */
-    @Suppress("LongParameterList")
-    private inline fun forEachSampleOf(
+    internal inline fun forEachSampleOf(
         cloud: DenseCloud,
         normals: FloatArray,
         h: Float,
@@ -550,7 +540,7 @@ object ScreenedPoisson {
             visit(px, py, pz, nx, ny, nz, side * side, colour)
             return
         }
-        // Two tangents of the surfel's plane, a sub-sample apart, as RerunTsdf.integrateSurfels.
+        // Two tangents of the surfel's plane, a sub-sample apart.
         val ax = if (abs(ny) < TANGENT_SWITCH) 0f else 1f
         val ay = if (abs(ny) < TANGENT_SWITCH) 1f else 0f
         var tx = ay * nz
@@ -577,7 +567,7 @@ object ScreenedPoisson {
     }
 
     /** The side of surfel [i]'s square, in metres. */
-    private fun surfelSide(cloud: DenseCloud, i: Int): Float =
+    internal fun surfelSide(cloud: DenseCloud, i: Int): Float =
         DenseFusion.VOXEL_M * (1 shl cloud.levelOf(i).coerceAtMost(DenseFusion.LEVEL_LIMIT))
 
     /** The surface surfel [i] stands for, in square metres. */

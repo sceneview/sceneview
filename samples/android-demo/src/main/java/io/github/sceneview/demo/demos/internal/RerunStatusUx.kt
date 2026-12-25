@@ -5,10 +5,9 @@ import io.github.sceneview.demo.common.DemoStrings
 import java.util.Locale
 
 /*
- * On-screen copy of the Rerun Debug demo (#3831), kept pure so a JVM test can hold it to
- * the rule the QA walkthrough broke: someone who opens the demo from the Play Store, with
- * no computer attached, must read what the demo does — not an error about a service they
- * never heard of. Connection steps live in the settings sheet only.
+ * On-screen copy of the Rerun Debug demo (#3831): someone who opens it with no computer attached
+ * must read what the demo does, not an error about a service they never heard of. Connection
+ * steps live in the settings sheet only.
  */
 
 /** What streaming to a computer does, under the sheet's "Advanced" heading. */

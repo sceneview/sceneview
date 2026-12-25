@@ -20,7 +20,6 @@ import kotlin.math.tan
  * for any other file: this reads the one layout the scan writes, not glTF at large.
  */
 object RerunGlbMesh {
-    @Suppress("ReturnCount", "MagicNumber")
     fun read(glb: ByteArray): RerunMesh? = runCatching {
         val buffer = ByteBuffer.wrap(glb).order(ByteOrder.LITTLE_ENDIAN)
         if (buffer.getInt(0) != GLB_MAGIC) return null
@@ -80,7 +79,6 @@ object RerunGlbMesh {
  * background transparent so the sheet's own surface shows through.
  */
 object RerunModelThumbnail {
-    @Suppress("LongMethod", "CyclomaticComplexMethod", "NestedBlockDepth")
     fun render(mesh: RerunMesh, pose: OrbitPose, verticalFovDegrees: Double, width: Int, height: Int): IntArray {
         val pixels = IntArray(width * height)
         val depth = FloatArray(width * height) { Float.MAX_VALUE }
@@ -137,7 +135,6 @@ object RerunModelThumbnail {
         return pixels
     }
 
-    @Suppress("LongParameterList", "NestedBlockDepth")
     private fun fill(
         pixels: IntArray,
         depth: FloatArray,

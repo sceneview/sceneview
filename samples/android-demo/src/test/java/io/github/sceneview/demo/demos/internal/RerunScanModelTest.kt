@@ -3,7 +3,6 @@ package io.github.sceneview.demo.demos.internal
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.dot
-import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.demo.demos.RerunModelSource
 import io.github.sceneview.demo.demos.buildScanModel
 import kotlinx.coroutines.CancellationException
@@ -18,8 +17,6 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.tan
 
 /**
  * The 3D Scan result (#4597): the model kept next to its scan and read back on reopen, the
@@ -400,7 +397,7 @@ class RerunScanModelTest {
                     val pose = RerunResultView.home(bounds, fov, aspect, chrome)
                     assertEquals(RerunResultView.AZIMUTH, pose.azimuthDegrees, 1e-3f)
                     assertEquals(RerunResultView.ELEVATION, pose.elevationDegrees, 1e-3f)
-                    val seen = projected(bounds, pose, aspect)
+                    val seen = projected(bounds, pose, fov, aspect)
                     val where = "bounds ${bounds.toList()}, $chrome, aspect $aspect: seen ${seen.toList()}"
                     // The zone the chrome leaves, -1..1 across the screen, not the whole screen.
                     val free = chrome.bounded()
@@ -435,7 +432,7 @@ class RerunScanModelTest {
         // Four fifths of 0.92 of the width against four fifths of all of it: the camera stands
         // 1/0.92 as far, the room at the same share of the zone it would take of a bare screen.
         assertEquals(1f / zoneWidth, pose.distance / bare.distance, 0.03f)
-        val seen = projected(bounds, bare, 0.46f)
+        val seen = projected(bounds, bare, fov, 0.46f)
         assertEquals("a bare screen", 0.8f, (seen[2] - seen[0]) / 2f, 0.01f)
     }
 
@@ -475,45 +472,10 @@ class RerunScanModelTest {
         )
     }
 
-    /** The extent of [bounds] on screen from [pose], in NDC: `[minX, minY, maxX, maxY]`. */
-    private fun projected(bounds: FloatArray, pose: OrbitPose, aspect: Float): FloatArray {
-        val eye = CameraRig.eye(pose)
-        val forward = normalize(pose.target - eye)
-        val right = normalize(cross(forward, Float3(0f, 1f, 0f)))
-        val up = cross(right, forward)
-        val tanV = tan(Math.toRadians(fov / 2.0)).toFloat()
-        val tanH = tanV * aspect
-        val out = floatArrayOf(Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE)
-        for (corner in 0 until 8) {
-            val point = Float3(
-                bounds[if (corner and 1 == 0) 0 else 3],
-                bounds[if (corner and 2 == 0) 1 else 4],
-                bounds[if (corner and 4 == 0) 2 else 5],
-            ) - eye
-            val depth = dot(point, forward)
-            assertTrue("a corner is behind the lens", depth > 0f)
-            out[0] = min(out[0], dot(point, right) / (depth * tanH))
-            out[1] = min(out[1], dot(point, up) / (depth * tanV))
-            out[2] = max(out[2], dot(point, right) / (depth * tanH))
-            out[3] = max(out[3], dot(point, up) / (depth * tanV))
-        }
-        return out
-    }
-
     private fun <T> assertNotNull(value: T?): T {
         org.junit.Assert.assertNotNull(value)
         return value!!
     }
 
-    private fun bundled(): RerunCapturePack {
-        val dir = listOf(
-            File("src/main/assets/${RerunReplayAssets.DIR}"),
-            File("samples/android-demo/src/main/assets/${RerunReplayAssets.DIR}"),
-        ).first { it.isDirectory }
-        return RerunCapturePack(
-            manifest = File(dir, "showcase-manifest.json").readBytes(),
-            log = File(dir, "showcase-session.jsonl").readBytes(),
-            media = File(dir, "showcase-media.bin").readBytes(),
-        )
-    }
+    private fun bundled(): RerunCapturePack = FakeRerunImageCodec.showcase()
 }

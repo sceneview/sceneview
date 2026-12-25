@@ -1,12 +1,12 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.camera.CameraEasing
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlin.math.abs
 
 /*
  * The Rerun demo's bundled replay: one real session — a phone walking a room — shipped with the
@@ -312,39 +312,7 @@ object ReplayIntro {
 
     /** The shot at [progress] (0..1) of the way from [from] to [to]. */
     fun pose(from: OrbitPose, to: OrbitPose, progress: Float): OrbitPose =
-        CameraRig.lerp(from, to, ease(progress.coerceIn(0f, 1f)))
-
-    /**
-     * `ease-expressive` from DESIGN.md — cubic-bezier(0.2, 0, 0, 1): leaves gently, lands softly.
-     * Solved for x by Newton's method, then bisection if a step stalls.
-     */
-    @Suppress("MagicNumber") // the bezier's own control points
-    fun ease(t: Float): Float {
-        if (t <= 0f) return 0f
-        if (t >= 1f) return 1f
-        val x1 = 0.2f
-        val x2 = 0f
-        val y1 = 0f
-        val y2 = 1f
-        fun bx(s: Float) = 3f * (1 - s) * (1 - s) * s * x1 + 3f * (1 - s) * s * s * x2 + s * s * s
-        fun by(s: Float) = 3f * (1 - s) * (1 - s) * s * y1 + 3f * (1 - s) * s * s * y2 + s * s * s
-        fun dx(s: Float) = 3f * (1 - s) * (1 - s) * x1 + 6f * (1 - s) * s * (x2 - x1) + 3f * s * s * (1 - x2)
-        var s = t
-        repeat(8) {
-            val d = dx(s)
-            if (abs(d) < 1e-6f) return@repeat
-            s = (s - (bx(s) - t) / d).coerceIn(0f, 1f)
-        }
-        if (abs(bx(s) - t) > 1e-4f) {
-            var lo = 0f
-            var hi = 1f
-            repeat(30) {
-                s = (lo + hi) / 2f
-                if (bx(s) < t) lo = s else hi = s
-            }
-        }
-        return by(s).coerceIn(0f, 1f)
-    }
+        CameraRig.lerp(from, to, CameraEasing.Expressive(progress.coerceIn(0f, 1f)))
 }
 
 /**

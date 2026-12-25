@@ -1,6 +1,4 @@
 package io.github.sceneview.demo.demos.internal
-import io.github.sceneview.demo.demos.internal.EnglishDemoStrings
-
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -8,16 +6,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * JVM unit tests for [RerunSaveUx] — the headless-testable core of the Rerun
- * Debug demo's "Save & Share recording" gating (issue
- * [#2658](https://github.com/sceneview/sceneview/issues/2658)).
- *
- * Pins two behaviours a user hit on a real wireless-debugging device without a
- * sidecar, without needing an emulator:
- *   - the CTA is disabled until the bridge is connected, so it never leads
- *     straight to a failure dialog ([rerunSaveActionUx]);
- *   - a failure never surfaces the bridge's internal reason string
- *     ([rerunSaveFailureMessage]).
+ * Saving to a computer is disabled until one is connected ([rerunSaveActionUx]), and a failed save
+ * never shows the bridge's own reason ([rerunSaveFailureMessage]) (#2658).
  */
 class RerunSaveUxTest {
 
