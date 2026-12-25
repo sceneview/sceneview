@@ -62,8 +62,6 @@
             color-scheme: light;
             --md-sys-color-primary: #004494;
             --md-sys-color-on-primary: #FFFFFF;
-            --md-sys-color-primary-container: #005BC1;
-            --md-sys-color-on-primary-container: #C9D9FF;
             --md-sys-color-secondary-container: #BBCFFD;
             --md-sys-color-on-secondary-container: #44587F;
             --md-sys-color-error: #BA1A1A;
@@ -80,7 +78,6 @@
             --md-sys-color-inverse-surface: #2E3037;
             --md-sys-color-inverse-on-surface: #EFF0F9;
             --md-sys-color-inverse-primary: #ADC6FF;
-            --md-sys-color-scrim: #000000;
             /* The photo studio's horizon (sceneview.js _STUDIO_THEMES), so the stage
                never flashes another colour before the first frame. */
             --stage-color: #E7EAEF;
@@ -95,9 +92,8 @@
             --md-sys-typescale-body-small: 400 .75rem/1rem var(--font-sans);
             --md-sys-typescale-label-large: 500 .875rem/1.25rem var(--font-sans);
             --md-sys-typescale-label-medium: 500 .75rem/1rem var(--font-sans);
-            --md-sys-typescale-label-small: 500 .6875rem/1rem var(--font-sans);
 
-            --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px;
+            --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px;
             --md-sys-shape-corner-extra-small: 4px;
             --md-sys-shape-corner-small: 8px;
             --md-sys-shape-corner-medium: 12px;
@@ -122,8 +118,6 @@
                 color-scheme: dark;
                 --md-sys-color-primary: #ADC6FF;
                 --md-sys-color-on-primary: #002E69;
-                --md-sys-color-primary-container: #005BC1;
-                --md-sys-color-on-primary-container: #C9D9FF;
                 --md-sys-color-secondary-container: #33466D;
                 --md-sys-color-on-secondary-container: #A1B5E2;
                 --md-sys-color-error: #FFB4AB;
@@ -147,8 +141,6 @@
             color-scheme: dark;
             --md-sys-color-primary: #ADC6FF;
             --md-sys-color-on-primary: #002E69;
-            --md-sys-color-primary-container: #005BC1;
-            --md-sys-color-on-primary-container: #C9D9FF;
             --md-sys-color-secondary-container: #33466D;
             --md-sys-color-on-secondary-container: #A1B5E2;
             --md-sys-color-error: #FFB4AB;
@@ -185,10 +177,6 @@
         button, input, select { font: inherit; color: inherit; }
         :focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
         .icon { width: var(--icon); height: var(--icon); flex: none; fill: currentColor; }
-        .visually-hidden {
-            position: absolute; width: 1px; height: 1px; overflow: hidden;
-            clip: rect(0 0 0 0); white-space: nowrap;
-        }
         /* State layer: hover/press tint from the element's own content colour. */
         .state { position: relative; overflow: hidden; }
         .state::after {
@@ -229,7 +217,7 @@
             color: var(--md-sys-color-on-surface); text-decoration: none;
             border-radius: var(--md-sys-shape-corner-small);
         }
-        .logo-icon { width: 32px; height: 32px; color: var(--md-sys-color-on-surface); }
+        .logo-icon { width: 32px; height: 32px; }
         .logo-text { font: var(--md-sys-typescale-title-large); white-space: nowrap; }
         .page-title {
             display: flex; align-items: center; gap: var(--s-2); margin-top: 0; margin-bottom: 0;
@@ -259,21 +247,21 @@
             background: var(--md-sys-color-secondary-container);
             color: var(--md-sys-color-on-secondary-container);
         }
-        .btn {
+        .btn, .geo-add-btn, .geo-clear-btn, .search-btn {
             display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
-            height: 40px; padding: 0 var(--s-5);
+            height: 40px; padding: 0 var(--s-5); flex: none;
             border: 0; border-radius: var(--md-sys-shape-corner-full);
+            background: var(--md-sys-color-secondary-container);
+            color: var(--md-sys-color-on-secondary-container);
             font: var(--md-sys-typescale-label-large);
             text-decoration: none; white-space: nowrap; cursor: pointer;
         }
         .btn .icon { width: 18px; height: 18px; }
-        .btn-filled { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
-        .btn-tonal { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
-        .btn-outlined {
+        .btn-filled, .search-btn { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
+        .btn-outlined, .geo-clear-btn {
             background: transparent; color: var(--md-sys-color-primary);
             border: 1px solid var(--md-sys-color-outline);
         }
-        .btn-text { background: transparent; color: var(--md-sys-color-primary); padding: 0 var(--s-3); }
         .top-bar .btn-filled { margin-left: var(--s-2); }
 
         /* ---- Navigation rail (desktop) / chip row (compact) ---- */
@@ -321,7 +309,7 @@
         .panel { display: none; }
         .panel.active { display: flex; flex-direction: column; gap: var(--s-3); }
         .panel-head { padding: 0 var(--s-1) var(--s-1); }
-        .panel-title { margin: 0; font: var(--md-sys-typescale-title-large); color: var(--md-sys-color-on-surface); }
+        .panel-title { margin: 0; font: var(--md-sys-typescale-title-large); }
         .panel-sub { margin: var(--s-1) 0 0; color: var(--md-sys-color-on-surface-variant); }
         .panel-note {
             margin: var(--s-1) 0 0; padding: 0 var(--s-1);
@@ -351,7 +339,6 @@
         .field-row {
             display: flex; align-items: center; gap: var(--s-3);
             min-height: var(--target);
-            color: var(--md-sys-color-on-surface);
         }
         .field-row > .field-label { flex: none; width: 72px; color: var(--md-sys-color-on-surface-variant); }
         .field-row > input[type="range"] { flex: 1; min-width: 0; }
@@ -389,32 +376,12 @@
         .quality-select:focus, .text-field:focus, .search-input:focus {
             outline: none; border: 2px solid var(--md-sys-color-primary); padding: 0 calc(var(--s-4) - 1px);
         }
-        .geo-add-btn {
-            display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
-            height: 40px; padding: 0 var(--s-5); flex: none;
-            border: 0; border-radius: var(--md-sys-shape-corner-full);
-            background: var(--md-sys-color-secondary-container);
-            color: var(--md-sys-color-on-secondary-container);
-            font: var(--md-sys-typescale-label-large); cursor: pointer;
-        }
-        .geo-add-btn.btn-outlined {
-            background: transparent; color: var(--md-sys-color-primary);
-            border: 1px solid var(--md-sys-color-outline);
-        }
-        .geo-clear-btn {
-            height: 40px; padding: 0 var(--s-5);
-            border: 1px solid var(--md-sys-color-outline);
-            border-radius: var(--md-sys-shape-corner-full);
-            background: transparent; color: var(--md-sys-color-primary);
-            font: var(--md-sys-typescale-label-large); cursor: pointer;
-        }
         .btn-row { display: flex; gap: var(--s-2); flex-wrap: wrap; align-items: center; }
         .btn-row > .grow { flex: 1; }
         .status-line { font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant); }
 
         /* M3 switch, on the existing div toggles. */
         .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); min-height: var(--target); }
-        .toggle-label { color: var(--md-sys-color-on-surface); }
         .toggle-text { display: flex; flex-direction: column; }
         .toggle-text small { font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant); }
         .toggle-switch {
@@ -442,7 +409,6 @@
             border-radius: var(--md-sys-shape-corner-small);
             background: transparent; color: var(--md-sys-color-on-surface-variant);
             font: var(--md-sys-typescale-label-large); font-size: 13px; cursor: pointer;
-            position: relative;
         }
         .source-chip:hover { background: var(--md-sys-color-surface-container-high); }
         .source-chip.active {
@@ -451,14 +417,8 @@
             border-color: transparent;
         }
         .search-box { display: flex; gap: var(--s-2); align-items: center; }
-        .search-input { flex: 1; min-width: 0; border-radius: var(--md-sys-shape-corner-full); padding: 0 var(--s-5); height: 48px; }
+        .search-input { flex: 1; min-width: 0; border-radius: var(--md-sys-shape-corner-full); padding: 0 var(--s-5); }
         .search-input:focus { padding: 0 calc(var(--s-5) - 1px); }
-        .search-btn {
-            height: 40px; padding: 0 var(--s-5); flex: none;
-            border: 0; border-radius: var(--md-sys-shape-corner-full);
-            background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary);
-            font: var(--md-sys-typescale-label-large); cursor: pointer;
-        }
         .model-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
         .result-section-label {
             grid-column: 1 / -1;
@@ -471,8 +431,7 @@
         .search-status { grid-column: 1 / -1; padding: var(--s-4) var(--s-1); color: var(--md-sys-color-on-surface-variant); }
         .search-status.error { color: var(--md-sys-color-error); }
         .result-card {
-            appearance: none; -webkit-appearance: none; font: inherit; color: inherit;
-            text-align: left; padding: 0; width: 100%;
+            appearance: none; -webkit-appearance: none; text-align: left; padding: 0; width: 100%;
             display: flex; flex-direction: column; min-width: 0;
             background: var(--md-sys-color-surface-container-lowest);
             border: 1px solid var(--md-sys-color-outline-variant);
@@ -485,7 +444,6 @@
             transition: opacity var(--d-fast) var(--md-sys-motion-easing-standard); pointer-events: none;
         }
         .result-card:hover::after { opacity: var(--md-sys-state-hover-opacity); }
-        .result-card:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
         .result-card.active { border: 2px solid var(--md-sys-color-primary); }
         .result-thumb, .result-thumb-placeholder {
             display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover;
@@ -496,7 +454,7 @@
             color: var(--md-sys-color-on-surface-variant);
         }
         .result-thumb-placeholder .icon { width: 40px; height: 40px; opacity: .6; }
-        .result-info { display: block; padding: var(--s-2) var(--s-3) var(--s-3); min-width: 0; width: 100%; box-sizing: border-box; }
+        .result-info { display: block; padding: var(--s-2) var(--s-3) var(--s-3); min-width: 0; width: 100%; }
         .result-name {
             display: block;
             font: var(--md-sys-typescale-title-small); color: var(--md-sys-color-on-surface);
@@ -576,8 +534,7 @@
             transition: opacity var(--d-slow) var(--md-sys-motion-easing-standard);
         }
         .loading-overlay.hidden { opacity: 0; pointer-events: none; }
-        .loading-text { font: var(--md-sys-typescale-body-medium); }
-        .loading-model-name { font: var(--md-sys-typescale-title-medium); color: var(--md-sys-color-on-surface); }
+        .loading-model-name { font: var(--md-sys-typescale-title-medium); }
         .loading-bar-track {
             width: 160px; height: 4px; overflow: hidden;
             border-radius: var(--md-sys-shape-corner-full);
@@ -625,9 +582,7 @@
             transition: transform var(--d-slow) var(--md-sys-motion-easing-standard), visibility 0s linear var(--d-slow);
         }
         .update-snackbar.visible { transform: translate(-50%, 0); visibility: visible; transition-delay: 0s; }
-        .update-snackbar-icon { display: none; }
         .update-snackbar-text { flex: 1; min-width: 0; padding: var(--s-2) 0; }
-        .update-snackbar-title { font: var(--md-sys-typescale-body-medium); }
         .update-snackbar-version { font: var(--md-sys-typescale-body-small); opacity: .8; }
         .update-snackbar-btn {
             height: 40px; padding: 0 var(--s-3); border: 0; background: transparent; cursor: pointer;
@@ -648,7 +603,6 @@
         /* ---- Compact (phones, small tablets): the 3D view first, a bottom sheet under it ---- */
         @media (max-width: 839px) {
             :root { --bar-h: 56px; }
-            body { overflow: hidden; }
             .app {
                 grid-template-columns: minmax(0, 1fr);
                 grid-template-rows: var(--bar-h) minmax(240px, 52dvh) auto minmax(0, 1fr);
@@ -693,17 +647,15 @@
             }
             .tab-btn:focus-visible { outline: 2px solid var(--md-sys-color-primary); }
             .sheet { border-radius: 0; }
-            .sheet-scroll { padding: var(--s-2) var(--s-4) var(--s-4); }
+            .sheet-scroll { padding: var(--s-2) var(--s-4) calc(var(--s-4) + env(safe-area-inset-bottom)); }
             .panel-title { font: var(--md-sys-typescale-title-medium); }
             .model-results { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
-            .stage { margin-bottom: 0; }
             .controls-info { display: none; }
             .model-caption { top: var(--s-3); left: var(--s-3); }
             .loading-chip { top: auto; bottom: calc(var(--md-sys-shape-corner-extra-large) + var(--s-3)); }
             .update-snackbar { bottom: calc(var(--md-sys-shape-corner-extra-large) + var(--s-3)); }
             /* The catalog needs the height on a phone; the Credits tab carries the attribution. */
             .bottom-bar { display: none; }
-            .sheet-scroll { padding-bottom: calc(var(--s-4) + env(safe-area-inset-bottom)); }
         }
         @media (max-width: 440px) {
             .top-bar .btn-filled .label-long { display: none; }
@@ -1123,7 +1075,6 @@
             <!-- Update snackbar — shown when sceneview.dev/version.json reports
                  a newer build than the one stamped at compile time. -->
             <div id="update-snackbar" class="update-snackbar" role="status" aria-live="polite">
-                <svg class="update-snackbar-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 14h-2v-2h2v2zm0-4h-2V7h2v5z" transform="rotate(180 12 12)"/></svg>
                 <div class="update-snackbar-text">
                     <div class="update-snackbar-title">A new version is available</div>
                     <div class="update-snackbar-version" id="update-snackbar-version">Reload to get it</div>
@@ -1141,20 +1092,9 @@
       'use strict';
 
       // ---- Configuration ----
-      //
-      // Catalog models are SELF-HOSTED next to this page — SceneView policy is
-      // to never depend on a third-party CDN for demo assets. The GLB blobs in
-      // `models/` are committed under `samples/web-demo/site/models/`, served
-      // verbatim by the Playwright dev server and copied to `/web-demo/` by the
-      // docs.yml static-site deploy, so a relative `models/` path resolves
-      // identically for local runs, the deployed site, and the device-QA suite.
-      //
-      // Previously this pointed at jsDelivr's gh-proxy
-      // (`cdn.jsdelivr.net/gh/sceneview/sceneview@main/assets/models/glb/`),
-      // which returns HTTP 403 for the large GLB blobs under `assets/`. The
-      // initial-scene model never loaded, `initSceneView()` rejected, and the
-      // demo stayed stuck on its loading overlay — the deployed viewer and the
-      // whole Playwright device-QA suite were red (#1573, #1586).
+
+      // Models are served next to the page, never from a third-party CDN, so this relative path is
+      // the same for a local run, the tests and the deployed site.
       var MODEL_BASE = 'models/';
 
       // Curated, self-hosted model catalog. Every `file` MUST exist under
@@ -1163,6 +1103,7 @@
       // (scope `web-demo`) and fetched from the `assets-v1` release by
       // tools/fetch-assets.sh. Realistic, scanned or photogrammetry-grade models
       // only, each under ~10 MB, CC-BY or CC0 (no NC model on a demo surface).
+      // The Models tab shows the categories in the order of the list; the first model opens the page.
       // `author` and `license` feed the caption on the 3D view; credits.json
       // (generated from assets/catalog.json) stays the source of truth.
       // A `frontYaw` (degrees from glTF's +Z, as on /view's tiles, #4575) opens the
@@ -1174,7 +1115,6 @@
       // by tools/generate-hero-bounds.mjs.
       // Each card shows `thumbs/<file>.webp`, a 320 px square rendered from this page's
       // photo studio (light theme), so the previews match what a pick shows.
-      var DEFAULT_MODEL = { name: 'KitchenAid stand mixer', file: 'kitchenaid_stand_mixer.glb' };
       var CDN_MODELS = ([
         { name: 'KitchenAid stand mixer', file: 'kitchenaid_stand_mixer.glb', category: 'Products', author: 'MelissaVerdonck', license: 'CC BY 4.0' },
         { name: 'Canon EOS RP', file: 'canon_eos_rp_v2.glb', category: 'Products', author: 'fahadratul', license: 'CC BY 4.0' },
@@ -1194,27 +1134,22 @@
         { name: 'Phoenix', file: 'phoenix_bird.glb', category: 'Animated', author: 'NORBERTO-3D', license: 'CC BY 4.0' }
       ]).map(function(m) {
         m.thumb = 'thumbs/' + m.file.replace(/\.glb$/, '.webp');
+        m.credit = m.author + ' · ' + m.license;
         return m;
       });
+      var DEFAULT_MODEL = CDN_MODELS[0];
 
       // ---- State ----
       var sceneViewInstance = null;
-      var currentTab = 'models';
       var autoRotate = true;
       var bloomEnabled = false;
       var geometryCount = 0;
 
-      // ---- Explore (multi-source catalog) state ----
-      // The Explore/Models tab is source-agnostic (#2722): it browses whichever
-      // catalog the user picks — bundled samples, Icosa Gallery, Poly Haven, or
-      // (when an API key is configured) Sketchfab — via the `SceneViewSources`
-      // layer in js/model-sources.js. Selection is persisted; switching resets
-      // browse + search; a degraded source/feed never blanks the tab.
+      // Models tab: the catalogs of js/model-sources.js, and the one picked.
       var exploreSources = [];
       var selectedSource = null;
       var selectedSourceStore = null;
-      // Monotonic token: an async browse/search result is discarded if the user
-      // switched source (or typed a new query) while it was in flight.
+      // An answer that lands after a newer browse, search or source pick is dropped.
       var exploreRequestToken = 0;
 
       // ---- DOM references ----
@@ -1233,13 +1168,28 @@
       var modelCaptionCredit = document.getElementById('model-caption-credit');
       var studioToggle = document.getElementById('studio-toggle');
 
+      /** A new element with its class and, if any, its text. */
+      function el(tag, className, text) {
+        var element = document.createElement(tag);
+        element.className = className;
+        if (text !== undefined) element.textContent = text;
+        return element;
+      }
+
+      /** Writes a slider's value next to it as it moves. */
+      function labelSlider(slider, format) {
+        var label = slider.parentElement.querySelector('.slider-value');
+        slider.addEventListener('input', function() { label.textContent = format(parseFloat(slider.value)); });
+      }
+      function oneDecimal(value) { return value.toFixed(1); }
+
       // ---- Analytics ----
       // GA4 through the site's /assets/analytics.js, which defines window.gtag (and
       // already reports every `[data-tab]` click as `tab_click`). It is absent on a
       // local run and when the visitor opted out (DNT / GPC): then this is a no-op.
       function track(name, params) {
         try {
-          if (typeof window.gtag === 'function') window.gtag('event', name, params || {});
+          if (typeof window.gtag === 'function') window.gtag('event', name, params);
         } catch (e) { /* analytics never breaks the demo */ }
       }
 
@@ -1247,17 +1197,17 @@
       // The models open in sceneview.js's photo studio (setStudio): a seamless
       // backdrop with a contact shadow that follows the system light / dark theme.
       // Picking a background colour leaves it; the Settings switch brings it back.
-      // The physics and audio scenes build their own stage, so the studio steps
-      // aside while they are open and comes back after.
+      // The pendulum builds its own stage, so the studio steps aside while it is open.
       // Embedders can opt into the plain viewer with ?studio=false.
-      var studioOn = new URLSearchParams(window.location.search).get('studio') !== 'false';
+      var pageParams = new URLSearchParams(window.location.search);
+      var studioOn = pageParams.get('studio') !== 'false';
       var studioSuspended = false;
-      var darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      var darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
       function currentTheme() {
         var forced = document.documentElement.getAttribute('data-theme');
         if (forced === 'light' || forced === 'dark') return forced;
-        return darkQuery && darkQuery.matches ? 'dark' : 'light';
+        return darkQuery.matches ? 'dark' : 'light';
       }
 
       function applyStudio() {
@@ -1268,19 +1218,13 @@
       }
 
       function setStudioOn(on) {
-        studioOn = !!on;
-        if (studioToggle) {
-          studioToggle.classList.toggle('active', studioOn);
-          studioToggle.setAttribute('aria-checked', String(studioOn));
-        }
+        studioOn = on;
+        studioToggle.classList.toggle('active', on);
         applyStudio();
       }
 
-      if (darkQuery) {
-        var onThemeChange = function() { if (dpRunning) dpApplyTheme(); else if (studioOn && !studioSuspended) applyStudio(); };
-        if (darkQuery.addEventListener) darkQuery.addEventListener('change', onThemeChange);
-        else if (darkQuery.addListener) darkQuery.addListener(onThemeChange);
-      }
+      var onThemeChange = function() { if (dpRunning) dpApplyTheme(); else if (studioOn && !studioSuspended) applyStudio(); };
+      darkQuery.addEventListener('change', onThemeChange);
       // The pendulum's framing follows the stage's shape (a resize, a phone turned).
       window.addEventListener('resize', function() { if (dpRunning) dpFrame(true); });
 
@@ -1309,65 +1253,49 @@
 
       // ---- Deep linking ----
       //
-      // Honour a `#double-pendulum` URL fragment so the Physics demo is
-      // directly addressable, mirroring the `sceneview://demo/double-pendulum`
-      // deep link the Android and iOS demos respond to. The physics scene
-      // needs the engine ready, so the actual switch is deferred until the
-      // loading overlay clears (see flushPendingDeepLink).
+      // `#double-pendulum` (or `#physics`) and `#credits` open their tab, as the apps'
+      // `sceneview://demo/double-pendulum` does. The pendulum needs the engine, so the link the
+      // page was opened with waits until the loading overlay clears.
       var pendingDeepLink = null;
 
+      function deepLinkTab() {
+        return { '#double-pendulum': 'physics', '#physics': 'physics', '#credits': 'credits' }[location.hash.toLowerCase()];
+      }
+
       function setupDeepLink() {
-        var hash = (location.hash || '').replace('#', '').toLowerCase();
-        if (hash === 'double-pendulum' || hash === 'physics') {
-          pendingDeepLink = 'physics';
-        } else if (hash === 'credits') {
-          // #3214 — linkable attribution page (README, store listings).
-          pendingDeepLink = 'credits';
-        }
+        pendingDeepLink = deepLinkTab();
         window.addEventListener('hashchange', function() {
-          var h = (location.hash || '').replace('#', '').toLowerCase();
-          if (h === 'double-pendulum' || h === 'physics') switchTab('physics');
-          if (h === 'credits') switchTab('credits');
+          var tab = deepLinkTab();
+          if (tab) switchTab(tab);
         });
       }
 
       function flushPendingDeepLink() {
-        if (pendingDeepLink == null) return;
-        var tab = pendingDeepLink;
-        pendingDeepLink = null;
-        switchTab(tab);
+        if (pendingDeepLink) switchTab(pendingDeepLink);
       }
 
-      // The `.toggle-switch` divs act as M3 switches: Space / Enter flip them like a
-      // click, and aria-checked follows the `active` class whoever sets it.
+      /** Keeps an ARIA state on the `active` class, whoever sets it. */
+      function mirrorActive(element, attribute) {
+        var sync = function() { element.setAttribute(attribute, String(element.classList.contains('active'))); };
+        sync();
+        new MutationObserver(sync).observe(element, { attributes: true, attributeFilter: ['class'] });
+      }
+
+      // The `.toggle-switch` divs act as M3 switches: Space / Enter flip them like a click.
       function setupSwitches() {
-        var switches = document.querySelectorAll('.toggle-switch');
-        for (var i = 0; i < switches.length; i++) {
-          (function(sw) {
-            sw.addEventListener('keydown', function(e) {
-              if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); sw.click(); }
-            });
-            var sync = function() { sw.setAttribute('aria-checked', String(sw.classList.contains('active'))); };
-            sync();
-            if (window.MutationObserver) new MutationObserver(sync).observe(sw, { attributes: true, attributeFilter: ['class'] });
-          })(switches[i]);
-        }
-        setStudioOn(studioOn);
-        if (studioToggle) {
-          studioToggle.addEventListener('click', function() { setStudioOn(!studioOn); });
-        }
-        var autoRotateBtn = document.getElementById('auto-rotate-toggle');
-        if (autoRotateBtn && window.MutationObserver) {
-          new MutationObserver(function() {
-            autoRotateBtn.setAttribute('aria-pressed', String(autoRotateBtn.classList.contains('active')));
-          }).observe(autoRotateBtn, { attributes: true, attributeFilter: ['class'] });
-        }
-        var useInApp = document.getElementById('use-in-app');
-        if (useInApp) {
-          useInApp.addEventListener('click', function() {
-            track('cta_click', { link_url: useInApp.href, link_text: 'Use it in your app', cta_location: 'web_demo_top_bar' });
+        document.querySelectorAll('.toggle-switch').forEach(function(sw) {
+          sw.addEventListener('keydown', function(e) {
+            if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); sw.click(); }
           });
-        }
+          mirrorActive(sw, 'aria-checked');
+        });
+        mirrorActive(document.getElementById('auto-rotate-toggle'), 'aria-pressed');
+        setStudioOn(studioOn);
+        studioToggle.addEventListener('click', function() { setStudioOn(!studioOn); });
+        var useInApp = document.getElementById('use-in-app');
+        useInApp.addEventListener('click', function() {
+          track('cta_click', { link_url: useInApp.href, link_text: 'Use it in your app', cta_location: 'web_demo_top_bar' });
+        });
       }
 
       function setupCanvas() {
@@ -1379,26 +1307,24 @@
         });
       }
 
-      // filament.js and sceneview.js load `async` from the head (see there): resolves once both
-      // have run, whichever finished first. The tags are found by id: the deploy adds ?v= to
-      // their URLs (tools/prepare-site.py).
-      // Settles once both engine scripts have loaded or failed. The tags mark themselves as they
-      // settle, so one that settled before this runs is not waited for. A failure then surfaces
-      // exactly as it did with blocking tags: from SceneView.create, with its placeholder and the
-      // "Failed to initialize" chip.
+      // filament.js and sceneview.js load `async` from the head: resolves once both have loaded or
+      // failed. The tags are found by id (the deploy adds ?v= to their URLs, tools/prepare-site.py)
+      // and mark themselves as they settle, so one that settled before this runs is not waited for.
+      // A failure then surfaces from SceneView.create, with its placeholder and the "Failed to
+      // initialize" chip.
       function engineLoaded() {
         return Promise.all(['filament-js', 'sceneview-js'].map(function(id) {
           return new Promise(function(resolve) {
             var tag = document.getElementById(id);
-            if (!tag || tag.dataset.settled) { resolve(); return; }
-            tag.addEventListener('load', function() { resolve(); });
-            tag.addEventListener('error', function() { resolve(); });
+            if (tag.dataset.settled) { resolve(); return; }
+            tag.addEventListener('load', resolve);
+            tag.addEventListener('error', resolve);
           });
         }));
       }
 
       async function initSceneView(modelFile, modelName) {
-        loadingModelName.textContent = modelName || modelFile;
+        loadingModelName.textContent = modelName;
         try {
           await engineLoaded();
           // Keep the opaque loading surface until geometry, textures and lighting are ready.
@@ -1409,7 +1335,7 @@
           instance.setAutoRotate(autoRotate);
           instance.setQuality('medium');
           // Model failures remain recoverable through the gallery and geometry tabs.
-          await loadModel(MODEL_BASE + modelFile, modelName || modelFile);
+          await loadModel(MODEL_BASE + modelFile, modelName);
           await instance.whenReady();
         } catch (err) {
           console.error('SceneView init failed:', err);
@@ -1423,32 +1349,18 @@
 
       // ---- Load model ----
 
-      /** The front yaw a curated model declares for its own file, or undefined. */
-      function curatedFrontYaw(url) {
-        for (var i = 0; i < CDN_MODELS.length; i++) {
-          if (MODEL_BASE + CDN_MODELS[i].file === url) return CDN_MODELS[i].frontYaw;
-        }
-        return undefined;
-      }
-
-      /** The curated entry for a model URL, or null. */
+      /** The curated entry for a model URL, if it is one. */
       function curatedEntry(url) {
-        for (var i = 0; i < CDN_MODELS.length; i++) {
-          if (MODEL_BASE + CDN_MODELS[i].file === url) return CDN_MODELS[i];
-        }
-        return null;
+        return CDN_MODELS.find(function(m) { return MODEL_BASE + m.file === url; });
       }
 
-      // The name of the model on screen, for the caption.
-      var currentModelName = null;
       // The bounds of the clip the Animation tab frames whole (see setupAnimation), or null;
       // any other model load frames its own rest pose and clears it.
       var framedOnClip = null;
 
-      /** Name and credit on the 3D view. `credit` may be empty. */
+      /** Name and credit on the 3D view; an empty name hides them. */
       function setCaption(name, credit) {
-        if (!modelCaption) return;
-        modelCaptionName.textContent = name || '';
+        modelCaptionName.textContent = name;
         modelCaptionCredit.textContent = credit || '';
         modelCaptionCredit.style.display = credit ? '' : 'none';
         modelCaption.hidden = !name;
@@ -1457,28 +1369,20 @@
       function loadModel(url, name, credit) {
         if (!sceneViewInstance) return;
         framedOnClip = null;
-        showChip('Loading ' + (name || 'model') + '...');
-        var frontYaw = curatedFrontYaw(url);
+        showChip('Loading ' + name + '...');
         var entry = curatedEntry(url);
-        if (credit === undefined && entry) credit = entry.author + ' · ' + entry.license;
-        return sceneViewInstance.loadModel(url, frontYaw !== undefined ? { frontYaw: frontYaw } : undefined)
+        return sceneViewInstance.loadModel(url, { frontYaw: entry && entry.frontYaw })
           .then(function() {
             hideChip();
             sceneViewInstance.setAutoRotate(autoRotate);
-            currentModelName = name || '';
-            setCaption(name, credit);
+            setCaption(name, credit || (entry && entry.credit));
             console.log('Model loaded: ' + name);
           })
           .catch(function(err) {
             // A newer pick replaced this load before it showed: that pick owns the chip.
             if (err && err.name === 'AbortError') return;
-            hideChip();
-            showChip('Failed to load model');
-            setTimeout(hideChip, 3000);
-            // A miss on a best-effort model load is a recoverable, transient
-            // condition (offline, model removed) — not a demo bug. Log at warn
-            // level so it does not read as a hard script error; the viewer
-            // stays fully usable (issue #1586).
+            showChip('Failed to load model', 3000);
+            // Offline, or the model is gone: the viewer stays usable, so a warning, not an error.
             console.warn('Load error:', err);
           });
       }
@@ -1489,67 +1393,41 @@
 
       var creditsLoaded = false;
 
-      function creditIcon(sectionTitle) {
-        if (sectionTitle === '3D models') return '\u25A3';        // ▣ model
-        if (sectionTitle === 'HDR environments') return '\u2600'; // ☀ lighting
-        return '\u2691';                                          // ⚑ other
-      }
+      // The generator's section titles, as this tab writes them.
+      var CREDIT_SECTIONS = {
+        '3D models': { label: '3D Models', icon: '\u25A3' },               // ▣
+        'HDR environments': { label: 'HDR Environments', icon: '\u2600' }  // ☀
+      };
 
-      function sectionLabel(title) {
-        if (title === '3D models') return '3D Models';
-        if (title === 'HDR environments') return 'HDR Environments';
-        return title;
+      function decorative(className, character) {
+        var icon = el('span', className, character);
+        icon.setAttribute('aria-hidden', 'true');
+        return icon;
       }
 
       function renderCredits(doc) {
         var list = document.getElementById('credits-list');
-        list.textContent = '';
-        var frag = document.createDocumentFragment();
-        (doc.sections || []).forEach(function(section) {
-          var h = document.createElement('div');
-          h.className = 'credits-section-title';
-          h.textContent = sectionLabel(section.title) + ' (' + section.assets.length + ')';
-          frag.appendChild(h);
+        list.replaceChildren();
+        doc.sections.forEach(function(section) {
+          var look = CREDIT_SECTIONS[section.title] || { label: section.title, icon: '\u2691' };  // ⚑
+          list.append(el('div', 'credits-section-title', look.label + ' (' + section.assets.length + ')'));
           section.assets.forEach(function(asset) {
-            var card = document.createElement(asset.sourceUrl ? 'a' : 'div');
-            card.className = 'credit-card';
+            var card = el(asset.sourceUrl ? 'a' : 'div', 'credit-card');
+            var meta = el('div', 'credit-meta', 'by ' + asset.author + ' — ');
+            meta.append(el('span', 'credit-license', asset.license));
+            var body = el('div', 'credit-body');
+            body.append(el('div', 'credit-title', asset.name), meta);
+            card.append(decorative('credit-icon', look.icon), body);
             if (asset.sourceUrl) {
               card.href = asset.sourceUrl;
               card.target = '_blank';
               card.rel = 'noopener';
               card.title = asset.file;
+              card.append(decorative('credit-ext', '\u2197'));  // ↗
             }
-            var icon = document.createElement('span');
-            icon.className = 'credit-icon';
-            icon.setAttribute('aria-hidden', 'true');
-            icon.textContent = creditIcon(section.title);
-            var body = document.createElement('div');
-            body.className = 'credit-body';
-            var title = document.createElement('div');
-            title.className = 'credit-title';
-            title.textContent = asset.name;
-            var meta = document.createElement('div');
-            meta.className = 'credit-meta';
-            meta.appendChild(document.createTextNode('by ' + asset.author + ' \u2014 '));
-            var lic = document.createElement('span');
-            lic.className = 'credit-license';
-            lic.textContent = asset.license;
-            meta.appendChild(lic);
-            body.appendChild(title);
-            body.appendChild(meta);
-            card.appendChild(icon);
-            card.appendChild(body);
-            if (asset.sourceUrl) {
-              var ext = document.createElement('span');
-              ext.className = 'credit-ext';
-              ext.setAttribute('aria-hidden', 'true');
-              ext.textContent = '\u2197';
-              card.appendChild(ext);
-            }
-            frag.appendChild(card);
+            list.append(card);
           });
         });
-        list.appendChild(frag);
       }
 
       function loadCredits() {
@@ -1563,12 +1441,8 @@
           .then(renderCredits)
           .catch(function(err) {
             creditsLoaded = false;
-            var list = document.getElementById('credits-list');
-            list.textContent = '';
-            var msg = document.createElement('div');
-            msg.className = 'credits-intro';
-            msg.textContent = 'Credits could not be loaded (' + err.message + '). The full list lives in assets/CREDITS.md on GitHub.';
-            list.appendChild(msg);
+            document.getElementById('credits-list').replaceChildren(el('div', 'credits-intro',
+              'Credits could not be loaded (' + err.message + '). The full list lives in assets/CREDITS.md on GitHub.'));
             console.warn('credits.json unavailable:', err);
           });
       }
@@ -1576,46 +1450,23 @@
       // ---- Tab navigation ----
 
       function setupTabs() {
-        var buttons = document.querySelectorAll('.tab-btn');
-        for (var i = 0; i < buttons.length; i++) {
-          (function(btn) {
-            btn.addEventListener('click', function() {
-              var tab = btn.getAttribute('data-tab');
-              switchTab(tab);
-            });
-          })(buttons[i]);
-        }
+        document.querySelectorAll('.tab-btn').forEach(function(btn) {
+          btn.addEventListener('click', function() { switchTab(btn.dataset.tab); });
+        });
       }
 
       function switchTab(tab) {
-        currentTab = tab;
-        var buttons = document.querySelectorAll('.tab-btn');
-        for (var i = 0; i < buttons.length; i++) {
-          var btn = buttons[i];
-          btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
-        }
-        var panels = ['models', 'geometry', 'lighting', 'animation', 'text', 'environment', 'physics', 'audio', 'settings', 'credits'];
-        panels.forEach(function(p) {
-          var panel = document.getElementById('panel-' + p);
-          if (panel) {
-            if (p === tab) {
-              panel.classList.add('active');
-            } else {
-              panel.classList.remove('active');
-            }
-          }
+        document.querySelectorAll('.tab-btn').forEach(function(btn) {
+          btn.classList.toggle('active', btn.dataset.tab === tab);
+        });
+        document.querySelectorAll('.panel').forEach(function(panel) {
+          panel.classList.toggle('active', panel.id === 'panel-' + tab);
         });
         if (tab === 'credits') loadCredits();
-        // The Double Pendulum runs its own physics scene; entering or leaving
-        // the Physics tab swaps the scene in/out so it never lingers behind
-        // the model viewer.
-        if (tab === 'physics') {
-          startDoublePendulum();
-        } else {
-          stopDoublePendulum();
-        }
-        // Leaving the Spatial Audio tab stops the orbiting bell.
-        stopAudioIfHidden(tab);
+        // The pendulum runs in a scene of its own, built and cleared with its tab.
+        if (tab === 'physics') startDoublePendulum(); else stopDoublePendulum();
+        // The bell does not ring behind another panel.
+        if (tab !== 'audio') stopAudio();
       }
 
       // ---- Explore (multi-source catalog) ----
@@ -1858,7 +1709,7 @@
           var entry = curatedEntry(MODEL_BASE + model.id);
           var badge = document.createElement('span');
           badge.className = 'result-badge';
-          badge.textContent = entry ? entry.author + ' \u00B7 ' + entry.license : model.id.split('.').pop().toUpperCase();
+          badge.textContent = entry ? entry.credit : model.id.split('.').pop().toUpperCase();
           info.appendChild(badge);
         } else {
           var attrDiv = document.createElement('span');
@@ -1882,12 +1733,17 @@
         return card;
       }
 
+      function highlightCard(card) {
+        var all = document.querySelectorAll('.result-card');
+        for (var i = 0; i < all.length; i++) all[i].classList.remove('active');
+        card.classList.add('active');
+      }
+
       // ---- Download + render a gallery model ----
 
       function openGalleryModel(model) {
         if (model.downloadable === false) {
-          showChip('Not downloadable — view on ' + selectedSource.displayName);
-          setTimeout(hideChip, 3000);
+          showChip('Not downloadable — view on ' + selectedSource.displayName, 3000);
           if (model.externalUrl) window.open(model.externalUrl, '_blank', 'noopener');
           return;
         }
@@ -1909,8 +1765,7 @@
           .then(function(descriptor) {
             switch (descriptor.type) {
               case 'external':
-                showChip('Opening on ' + selectedSource.displayName);
-                setTimeout(hideChip, 2500);
+                showChip('Opening on ' + selectedSource.displayName, 2500);
                 if (descriptor.url) window.open(descriptor.url, '_blank', 'noopener');
                 break;
               case 'url':
@@ -1931,9 +1786,7 @@
             }
           })
           .catch(function(err) {
-            hideChip();
-            showChip("Couldn't load model");
-            setTimeout(hideChip, 3000);
+            showChip("Couldn't load model", 3000);
             // A miss on a network catalog is transient (offline, rate limit,
             // removed asset) — the tab stays fully usable and the picker + other
             // sources keep working. Warn, never a hard error.
@@ -1998,34 +1851,14 @@
       // ---- Geometry Showcase ----
 
       function setupGeometry() {
-        // Slider value display
-        var sliders = document.querySelectorAll('.geo-slider');
-        for (var i = 0; i < sliders.length; i++) {
-          (function(slider) {
-            var display = slider.parentElement.querySelector('.slider-value');
-            slider.addEventListener('input', function() {
-              if (display) display.textContent = parseFloat(slider.value).toFixed(1);
-            });
-          })(sliders[i]);
-        }
-
-        // Add buttons
-        var addBtns = document.querySelectorAll('.geo-add-btn');
-        for (var i = 0; i < addBtns.length; i++) {
-          (function(btn) {
-            var geoType = btn.getAttribute('data-geo');
-            btn.addEventListener('click', function() {
-              addGeometry(geoType);
-            });
-          })(addBtns[i]);
-        }
-
-        // Clear button
+        document.querySelectorAll('[data-geo-size]').forEach(function(slider) { labelSlider(slider, oneDecimal); });
+        document.querySelectorAll('.geo-add-btn').forEach(function(btn) {
+          btn.addEventListener('click', function() { addGeometry(btn.getAttribute('data-geo')); });
+        });
         document.getElementById('geo-clear').addEventListener('click', function() {
-          if (sceneViewInstance) {
-            sceneViewInstance.clearScene();
-            geometryCount = 0;
-          }
+          if (!sceneViewInstance) return;
+          sceneViewInstance.clearScene();
+          geometryCount = 0;
         });
       }
 
@@ -2034,11 +1867,8 @@
 
         var colorInput = document.querySelector('[data-geo-color="' + type + '"]');
         var sizeInput = document.querySelector('[data-geo-size="' + type + '"]');
-        var hex = colorInput ? colorInput.value : '#888888';
+        var color = hexToRgb(colorInput ? colorInput.value : '#888888').concat(1);
         var size = sizeInput ? parseFloat(sizeInput.value) : 1;
-
-        var rgb = hexToRgb(hex);
-        var color = [rgb[0], rgb[1], rgb[2], 1.0];
 
         // Offset each primitive so they don't overlap
         var col = geometryCount % 5;
@@ -2065,59 +1895,43 @@
         }
       }
 
+      /** `#rrggbb`, as a colour input gives it, to [r, g, b] from 0 to 1. */
       function hexToRgb(hex) {
-        var c = hex.replace('#', '');
-        return [
-          parseInt(c.substring(0, 2), 16) / 255,
-          parseInt(c.substring(2, 4), 16) / 255,
-          parseInt(c.substring(4, 6), 16) / 255
-        ];
+        return [1, 3, 5].map(function(i) { return parseInt(hex.substring(i, i + 2), 16) / 255; });
       }
 
-      // ---- Lighting (issue #1362) — addLight / removeNode ---------------
-      //
-      // Web face of Android's LightNode demos. Each light added through
-      // sceneview.js `addLight()` returns a Filament entity handle; we track
-      // the handles so `removeNode()` can clear them on demand.
+      /** Takes the lights or texts added from a tab off the scene. */
+      function removeNodes(handles) {
+        handles.forEach(function(handle) {
+          try { sceneViewInstance.removeNode(handle); } catch (e) { /* ignore */ }
+        });
+        handles.length = 0;
+      }
 
+      // ---- Lighting: addLight / removeNode ----
+
+      // Filament.js Entity objects, not numbers.
       var addedLights = [];
 
       function setupLighting() {
-        var addBtns = document.querySelectorAll('.geo-add-btn[data-light]');
-        for (var i = 0; i < addBtns.length; i++) {
-          (function(btn) {
-            btn.addEventListener('click', function() {
-              addSceneLight(btn.getAttribute('data-light'));
-            });
-          })(addBtns[i]);
-        }
-        // Intensity sliders show a compact "k" label.
-        var sliders = document.querySelectorAll('.geo-slider[data-light-intensity]');
-        for (var j = 0; j < sliders.length; j++) {
-          (function(slider) {
-            var display = slider.parentElement.querySelector('.slider-value');
-            slider.addEventListener('input', function() {
-              if (display) display.textContent = Math.round(slider.value / 1000) + 'k';
-            });
-          })(sliders[j]);
-        }
+        document.querySelectorAll('.geo-add-btn[data-light]').forEach(function(btn) {
+          btn.addEventListener('click', function() { addSceneLight(btn.dataset.light); });
+        });
+        document.querySelectorAll('[data-light-intensity]').forEach(function(slider) {
+          labelSlider(slider, function(value) { return Math.round(value / 1000) + 'k'; });
+        });
         document.getElementById('light-clear').addEventListener('click', function() {
-          if (!sceneViewInstance) return;
-          addedLights.forEach(function(handle) {
-            try { sceneViewInstance.removeNode(handle); } catch (e) { /* ignore */ }
-          });
-          addedLights = [];
+          if (sceneViewInstance) removeNodes(addedLights);
         });
       }
 
       function addSceneLight(type) {
         if (!sceneViewInstance) return;
-        var colorInput = document.querySelector('[data-light-color="' + type + '"]');
-        var intInput = document.querySelector('[data-light-intensity="' + type + '"]');
-        var rgb = hexToRgb(colorInput ? colorInput.value : '#ffffff');
-        var intensity = intInput ? parseFloat(intInput.value) : 80000;
-
-        var options = { type: type, color: rgb, intensity: intensity };
+        var options = {
+          type: type,
+          color: hexToRgb(document.querySelector('[data-light-color="' + type + '"]').value),
+          intensity: parseFloat(document.querySelector('[data-light-intensity="' + type + '"]').value)
+        };
         if (type === 'directional') {
           options.direction = [-0.5, -1.0, -0.5];
         } else if (type === 'point') {
@@ -2128,18 +1942,11 @@
           options.direction = [0, -1, 0];
           options.falloff = 12;
         }
-        var handle = sceneViewInstance.addLight(options);
-        // The handle is a Filament.js Entity object, not a number.
-        if (handle != null) addedLights.push(handle);
-        showChip(type.charAt(0).toUpperCase() + type.slice(1) + ' light added');
-        setTimeout(hideChip, 1500);
+        addedLights.push(sceneViewInstance.addLight(options));
+        showChip(type.charAt(0).toUpperCase() + type.slice(1) + ' light added', 1500);
       }
 
-      // ---- Animation (issue #1362) — playAnimation / stopAnimation ------
-      //
-      // Web face of Android's Animation demos. Loads an animated glTF model
-      // and drives its keyframe/skinning animation through sceneview.js.
-
+      // ---- Animation: playAnimation / stopAnimation ----
       // Point the camera at a box that holds every pose of a clip: eye level with its
       // centre, at the distance where the cylinder it sweeps over a full orbit fills
       // `fill` of the view in height and in width (website-static/assets/hero-fit.js), so the
@@ -2162,17 +1969,16 @@
 
         document.getElementById('anim-play').addEventListener('click', function() {
           if (!sceneViewInstance) return;
-          var file = modelSelect.value;
+          var url = MODEL_BASE + modelSelect.value;
+          var entry = curatedEntry(url);
           var loop = document.getElementById('anim-loop').checked;
           status.textContent = 'Loading ' + modelSelect.options[modelSelect.selectedIndex].text + '...';
-          sceneViewInstance.loadModel(MODEL_BASE + file)
+          sceneViewInstance.loadModel(url)
             .then(function() {
-              var entry = curatedEntry(MODEL_BASE + file);
-              currentModelName = entry ? entry.name : file;
-              setCaption(currentModelName, entry ? entry.author + ' · ' + entry.license : '');
+              setCaption(entry.name, entry.credit);
               sceneViewInstance.playAnimation(0, loop);
               // loadModel() framed the rest pose; a clip that travels gets its whole path.
-              framedOnClip = (entry && entry.animationBounds) || null;
+              framedOnClip = entry.animationBounds || null;
               if (framedOnClip) frameAnimationBounds(framedOnClip, 0.85);
               status.textContent = 'Playing — clip 0' + (loop ? ' (looping)' : '');
             })
@@ -2193,27 +1999,17 @@
       }
 
       // ---- Text (issue #1362) — createText ------------------------------
-      //
-      // Web face of Android's Text demo. Renders text as a textured quad
-      // through sceneview.js `createText()`; tracked handles allow removal.
 
       var addedText = [];
       var textCount = 0;
 
       function setupText() {
-        var sizeSlider = document.getElementById('text-size');
-        var sizeDisplay = sizeSlider.parentElement.querySelector('.slider-value');
-        sizeSlider.addEventListener('input', function() {
-          sizeDisplay.textContent = parseFloat(sizeSlider.value).toFixed(1);
-        });
+        labelSlider(document.getElementById('text-size'), oneDecimal);
 
         document.getElementById('text-add').addEventListener('click', function() {
           if (!sceneViewInstance) return;
           var text = (document.getElementById('text-input').value || 'SceneView').trim();
           if (!text) return;
-          var color = document.getElementById('text-color').value;
-          var scale = parseFloat(document.getElementById('text-size').value);
-          var billboard = document.getElementById('text-billboard').checked;
 
           // Stack successive text nodes vertically so they don't overlap.
           var y = 0.6 + (textCount % 4) * 0.7;
@@ -2221,37 +2017,29 @@
 
           sceneViewInstance.createText({
             text: text,
-            color: color,
+            color: document.getElementById('text-color').value,
             position: [0, y, 0],
-            billboard: billboard,
-            scale: scale
+            billboard: document.getElementById('text-billboard').checked,
+            scale: parseFloat(document.getElementById('text-size').value)
           }).then(function(handle) {
-            if (handle != null) addedText.push(handle);
+            addedText.push(handle);
           }).catch(function(err) {
             console.error('createText failed:', err);
           });
-          showChip('Text node added');
-          setTimeout(hideChip, 1500);
+          showChip('Text node added', 1500);
         });
 
         document.getElementById('text-clear').addEventListener('click', function() {
           if (!sceneViewInstance) return;
-          addedText.forEach(function(handle) {
-            try { sceneViewInstance.removeNode(handle); } catch (e) { /* ignore */ }
-          });
-          addedText = [];
+          removeNodes(addedText);
           textCount = 0;
         });
       }
 
-      // ---- Environment (issue #1362) — setEnvironmentSH / bloom ---------
-      //
-      // Web face of Android's Environment / Post-processing demos. Drives
-      // image-based lighting via spherical-harmonic presets (no asset
-      // download required), background color, and the bloom effect.
+      // ---- Environment: setEnvironmentSH / bloom ----
 
-      // SH lighting presets — 9 bands x RGB. Same coefficients used by the
-      // sceneview.dev playground; proven valid for `setEnvironmentSH`.
+      // Lighting presets as spherical harmonics (9 bands of RGB), so no file to download: the
+      // coefficients of the sceneview.dev playground.
       var ENV_SH = {
         warm: [
            1.40,  1.20,  0.95,   0.35,  0.28,  0.18,   0.40,  0.35,  0.28,
@@ -2272,65 +2060,40 @@
 
       function applyEnvironment() {
         if (!sceneViewInstance) return;
-        var preset = document.getElementById('env-preset').value;
-        var intensity = parseFloat(document.getElementById('env-intensity').value);
-        if (ENV_SH[preset]) {
-          sceneViewInstance.setEnvironmentSH(ENV_SH[preset], intensity);
-        }
+        sceneViewInstance.setEnvironmentSH(ENV_SH[document.getElementById('env-preset').value],
+          parseFloat(document.getElementById('env-intensity').value));
       }
 
       function setupEnvironment() {
         document.getElementById('env-preset').addEventListener('change', applyEnvironment);
         document.getElementById('env-intensity').addEventListener('input', applyEnvironment);
-
-        document.getElementById('env-bg-color').addEventListener('input', function() {
-          if (!sceneViewInstance) return;
-          var rgb = hexToRgb(document.getElementById('env-bg-color').value);
-          // A plain colour replaces the photo studio (its backdrop is the background).
-          if (studioOn) setStudioOn(false);
-          sceneViewInstance.setBackgroundColor(rgb[0], rgb[1], rgb[2], 1.0);
-          // Keep the Settings-tab background picker in sync.
-          var bgColor = document.getElementById('bg-color');
-          if (bgColor) bgColor.value = document.getElementById('env-bg-color').value;
+        var strength = document.getElementById('env-bloom-strength');
+        document.getElementById('env-bloom-toggle').addEventListener('click', function() {
+          setBloomOn(!bloomEnabled, { strength: parseFloat(strength.value) });
         });
-
-        var envBloomToggle = document.getElementById('env-bloom-toggle');
-        var envBloomStrength = document.getElementById('env-bloom-strength');
-        function applyBloom() {
-          if (!sceneViewInstance) return;
-          if (bloomEnabled) {
-            sceneViewInstance.setBloom({ strength: parseFloat(envBloomStrength.value) });
-          } else {
-            sceneViewInstance.setBloom(false);
-          }
-          // Keep the Settings-tab bloom toggle in sync.
-          var bloomToggle = document.getElementById('bloom-toggle');
-          if (bloomToggle) bloomToggle.classList.toggle('active', bloomEnabled);
-        }
-        envBloomToggle.addEventListener('click', function() {
-          bloomEnabled = !bloomEnabled;
-          envBloomToggle.classList.toggle('active', bloomEnabled);
-          applyBloom();
-        });
-        envBloomStrength.addEventListener('input', function() {
-          if (bloomEnabled) applyBloom();
+        strength.addEventListener('input', function() {
+          if (bloomEnabled) setBloomOn(true, { strength: parseFloat(strength.value) });
         });
       }
 
-      // ---- Physics: Double Pendulum (issue #1221) -----------------------
+      /** `options` is what the viewer's setBloom() takes when on: `true` for its own strength. */
+      function setBloomOn(on, options) {
+        bloomEnabled = on;
+        document.querySelectorAll('#bloom-toggle, #env-bloom-toggle').forEach(function(sw) {
+          sw.classList.toggle('active', on);
+        });
+        if (sceneViewInstance) sceneViewInstance.setBloom(on && options);
+      }
+
+      // ---- Physics: Double Pendulum ----
       //
-      // Web face of the cross-platform Double Pendulum demo. The integrator
-      // below is a 1:1 JavaScript port of the shared, platform-independent
-      // `DoublePendulum` simulation in `sceneview-core`
-      // (sceneview-core/.../physics/DoublePendulum.kt) — same symplectic
-      // (semi-implicit) Euler integrator, same Lagrangian angular-acceleration
-      // equations, same 1/240 s sub-stepping. The web demo runs on the CDN
-      // `sceneview.js` engine (plain JS, no Kotlin/JS), so the physics is
-      // mirrored here verbatim rather than imported; keep the two in sync.
+      // A 1:1 JavaScript port of the `DoublePendulum` simulation in `sceneview-core`
+      // (sceneview-core/.../physics/DoublePendulum.kt): same symplectic (semi-implicit) Euler
+      // integrator, same equations, same 1/240 s sub-steps. This page runs the plain JS
+      // `sceneview.js`, so the physics is mirrored here; keep the two in sync.
       // Adapted from @radcli14's MIT-licensed `twolinks`.
 
-      // Largest dt a single integration sub-step uses — mirrors
-      // `DoublePendulum.MAX_TIME_STEP`. A chaotic pendulum needs a fine dt
+      // Mirrors `DoublePendulum.MAX_TIME_STEP`: a chaotic pendulum needs a fine dt
       // to keep symplectic Euler's energy band tight.
       var DP_MAX_TIME_STEP = 1 / 240;
       var DP_HALF_PI = Math.PI / 2;
@@ -2341,9 +2104,8 @@
       var dpRunning = false;
       var dpRafId = null;
       var dpLastTimestamp = 0;
-      var dpLink1Asset = null;   // upper link box (CDN sceneview.js asset)
+      var dpLink1Asset = null;   // upper link box
       var dpLink2Asset = null;   // lower link box
-      var dpPivotAsset = null;   // fixed hinge marker
       var dpJointBob = null;     // the upper link's point mass, at its tip
       var dpTipBob = null;       // the lower link's point mass, at the free tip
       var dpGridAssets = [];     // the measuring grid, recoloured with the theme
@@ -2450,7 +2212,6 @@
       // scale Y by the segment length, centre the box at the midpoint, rotate
       // about Z so local +Y points from `from` toward `to`.
       function dpApplyLinkTransform(asset, from, to) {
-        if (!asset || !sceneViewInstance) return;
         var dx = to[0] - from[0];
         var dy = to[1] - from[1];
         var length = Math.max(Math.sqrt(dx * dx + dy * dy), 0.001);
@@ -2483,22 +2244,26 @@
         } catch (e) { /* swallow — don't crash the demo */ }
       }
 
+      /** Moves the four moving parts to where the simulation is. */
+      function dpPose() {
+        var pivot = [dpState.pivotX, dpState.pivotY, dpState.pivotZ];
+        var joint = dpJoint(dpState), tip = dpTip(dpState);
+        dpApplyLinkTransform(dpLink1Asset, pivot, joint);
+        dpApplyLinkTransform(dpLink2Asset, joint, tip);
+        dpSetTransform(dpJointBob, joint, 0, [1, 1, 1]);
+        dpSetTransform(dpTipBob, tip, 0, [1, 1, 1]);
+      }
+
       function dpRenderFrame(timestamp) {
         if (!dpRunning) return;
         var dt = dpLastTimestamp > 0 ? (timestamp - dpLastTimestamp) / 1000 : 0;
         dpLastTimestamp = timestamp;
         dpStep(dpState, dt);
-        var pivot = [dpState.pivotX, dpState.pivotY, dpState.pivotZ];
-        var joint = dpJoint(dpState);
-        var tip = dpTip(dpState);
-        dpApplyLinkTransform(dpLink1Asset, pivot, joint);
-        dpApplyLinkTransform(dpLink2Asset, joint, tip);
-        dpSetTransform(dpJointBob, joint, 0, [1, 1, 1]);
-        dpSetTransform(dpTipBob, tip, 0, [1, 1, 1]);
+        dpPose();
         dpRafId = requestAnimationFrame(dpRenderFrame);
       }
 
-      // ---- Staging: the Android demo's Orbital Pendulum (#4083) -----------
+      // ---- Staging: the Android demo's Orbital Pendulum ----
       // Two slender brand arms tipped with glossy bobs where the model puts the
       // masses, hanging from a brushed hinge on a stand over a measuring grid, on
       // the stage colour of the page. Sizes, palette and finishes are the Android
@@ -2518,18 +2283,15 @@
       function dpFinish(asset, metallic, roughness) {
         try {
           var rm = sceneViewInstance._engine.getRenderableManager();
-          var ents = asset.getRenderableEntities();
-          var n = ents.size ? ents.size() : ents.length;
-          for (var i = 0; i < n; i++) {
-            var e = ents.get ? ents.get(i) : ents[i];
-            if (!rm.hasComponent(e)) continue;
-            var inst = rm.getInstance(e);
+          asset.getRenderableEntities().forEach(function(entity) {
+            if (!rm.hasComponent(entity)) return;
+            var inst = rm.getInstance(entity);
             for (var p = 0; p < rm.getPrimitiveCount(inst); p++) {
               var mi = rm.getMaterialInstanceAt(inst, p);
               mi.setFloatParameter('metallicFactor', metallic);
               mi.setFloatParameter('roughnessFactor', roughness);
             }
-          }
+          });
         } catch (e) { /* an engine without the parameter keeps the default finish */ }
         return asset;
       }
@@ -2540,16 +2302,13 @@
         return { stage: dark ? '#222833' : '#E7EAEF', grid: dark ? '#424753' : '#727784' };
       }
       function dpApplyTheme() {
-        if (!sceneViewInstance || !dpRunning) return;
-        var colors = dpThemeColors(), n = parseInt(colors.stage.slice(1), 16);
-        sceneViewInstance.setBackgroundColor((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255, 1);
-        var grid = dpLinear(colors.grid);
+        var colors = dpThemeColors(), stage = hexToRgb(colors.stage), grid = dpLinear(colors.grid);
+        sceneViewInstance.setBackgroundColor(stage[0], stage[1], stage[2]);
         dpGridAssets.forEach(function(asset) {
           try {
             var rm = sceneViewInstance._engine.getRenderableManager();
-            var ents = asset.getRenderableEntities();
-            var e = ents.get ? ents.get(0) : ents[0];
-            rm.getMaterialInstanceAt(rm.getInstance(e), 0).setFloat4Parameter('baseColorFactor', grid);
+            rm.getMaterialInstanceAt(rm.getInstance(asset.getRenderableEntities()[0]), 0)
+              .setFloat4Parameter('baseColorFactor', grid);
           } catch (e) { /* keep the colour it was built with */ }
         });
         sceneViewInstance.requestRender();
@@ -2563,8 +2322,7 @@
         }, 0);
         var top = s.pivotY + reach, bottom = s.pivotY - DP_PIVOT_HEIGHT;
         var fov = 45, t = Math.tan(fov * Math.PI / 360);
-        var canvas = sceneViewInstance._canvas || document.getElementById('scene-canvas');
-        var aspect = canvas && canvas.clientHeight ? canvas.clientWidth / canvas.clientHeight : 4 / 3;
+        var aspect = canvas.clientHeight ? canvas.clientWidth / canvas.clientHeight : 4 / 3;
         var distance = Math.max((top - bottom) / 2 / t, reach / (t * aspect)) * 1.12;
         var centre = (top + bottom) / 2, elevation = 10 * Math.PI / 180;
         sceneViewInstance.setCameraOrbit({
@@ -2584,7 +2342,7 @@
         dpFinish(sceneViewInstance.createBox([0, floor + 0.015, DP_STAND_Z], [0.42, 0.03, 0.3], hinge), 0.9, 0.3);
         dpFinish(sceneViewInstance.createBox([0, floor + DP_PIVOT_HEIGHT / 2, DP_STAND_Z], [0.05, DP_PIVOT_HEIGHT, 0.05], hinge), 0.9, 0.3);
         dpFinish(sceneViewInstance.createBox([0, s.pivotY, DP_STAND_Z / 2], [0.03, 0.03, -DP_STAND_Z], hinge), 0.9, 0.3);
-        dpPivotAsset = dpFinish(sceneViewInstance.createSphere([s.pivotX, s.pivotY, s.pivotZ], 0.05, hinge), 0.9, 0.3);
+        dpFinish(sceneViewInstance.createSphere([s.pivotX, s.pivotY, s.pivotZ], 0.05, hinge), 0.9, 0.3);
       }
 
       // Build the two metallic links + pivot marker and start the loop.
@@ -2603,7 +2361,7 @@
         dpState = dpSeedState();
         // The camera is still framed on the last model (a tabletop product, through the
         // studio's long lens): frame the swing and the stand instead.
-        if (typeof sceneViewInstance.setCameraOrbit === 'function') dpFrame();
+        dpFrame();
         // The background to give back: one picked in Environment, or the viewer's default.
         dpSavedBackground = (sceneViewInstance._pageBackground || [0x33 / 255, 0x3C / 255, 0x57 / 255, 1]).slice();
         dpBuildStage(dpState);
@@ -2611,15 +2369,10 @@
         // bob in the brand blue, trailing ones in the brand violet; the bobs are glossier.
         dpLink1Asset = dpFinish(sceneViewInstance.createBox([0, 0, 0], [0.032, 1, 0.032], dpLinear('#005BC1')), 0.55, 0.35);
         dpLink2Asset = dpFinish(sceneViewInstance.createBox([0, 0, 0], [0.046, 1, 0.046], dpLinear('#6446CD')), 0.55, 0.35);
-        var pivot = [dpState.pivotX, dpState.pivotY, dpState.pivotZ];
-        var joint = dpJoint(dpState), tip = dpTip(dpState);
         dpJointBob = dpFinish(sceneViewInstance.createSphere([0, 0, 0], DP_JOINT_BOB, dpLinear('#3D7BD6')), 0.7, 0.18);
         dpTipBob = dpFinish(sceneViewInstance.createSphere([0, 0, 0], DP_TIP_BOB, dpLinear('#8A6FE0')), 0.7, 0.18);
         // The release pose from the first frame: nothing starts at the origin.
-        dpApplyLinkTransform(dpLink1Asset, pivot, joint);
-        dpApplyLinkTransform(dpLink2Asset, joint, tip);
-        dpSetTransform(dpJointBob, joint, 0, [1, 1, 1]);
-        dpSetTransform(dpTipBob, tip, 0, [1, 1, 1]);
+        dpPose();
         dpRunning = true;
         dpApplyTheme();
         dpLastTimestamp = 0;
@@ -2627,31 +2380,20 @@
         console.log('Double Pendulum started — physics mirrors sceneview-core DoublePendulum');
       }
 
-      // Stop the loop and clear the physics scene.
+      // Stop the loop, clear the physics scene and bring the default model back, so
+      // leaving the tab isn't an empty stage.
       function stopDoublePendulum() {
         dpWanted = false;
         if (!dpRunning) return;
         dpRunning = false;
-        if (dpRafId != null) { cancelAnimationFrame(dpRafId); dpRafId = null; }
-        dpLink1Asset = null;
-        dpLink2Asset = null;
-        dpPivotAsset = null;
-        dpJointBob = null;
-        dpTipBob = null;
-        dpGridAssets = [];
-        if (sceneViewInstance) {
-          sceneViewInstance.clearScene();
-          sceneViewInstance.setBackgroundColor.apply(sceneViewInstance, dpSavedBackground);
-          geometryCount = 0;
-          studioSuspended = false;
-          applyStudio();
-          // Restore the default model so leaving the tab isn't an empty stage.
-          var reload = loadModel(MODEL_BASE + DEFAULT_MODEL.file, DEFAULT_MODEL.name);
-          if (reload && typeof reload.then === 'function') {
-            var landed = function() { if (dpRestoring === restoring) dpRestoring = null; };
-            var restoring = dpRestoring = reload.then(landed, landed);
-          }
-        }
+        cancelAnimationFrame(dpRafId);
+        sceneViewInstance.clearScene();
+        sceneViewInstance.setBackgroundColor.apply(sceneViewInstance, dpSavedBackground);
+        geometryCount = 0;
+        studioSuspended = false;
+        applyStudio();
+        dpRestoring = loadModel(MODEL_BASE + DEFAULT_MODEL.file, DEFAULT_MODEL.name)
+          .then(function() { dpRestoring = null; });
       }
 
       // Reset (re-seed) the simulation in place — keeps the same boxes.
@@ -2662,185 +2404,103 @@
       }
 
       function setupPhysics() {
-        var l1 = document.getElementById('dp-length1');
-        var l2 = document.getElementById('dp-length2');
-        var g = document.getElementById('dp-gravity');
-        l1.addEventListener('input', function() {
-          document.getElementById('dp-length1-value').textContent =
-            parseFloat(l1.value).toFixed(2) + ' m';
-          if (dpRunning) dpReset();
-        });
-        l2.addEventListener('input', function() {
-          document.getElementById('dp-length2-value').textContent =
-            parseFloat(l2.value).toFixed(2) + ' m';
-          if (dpRunning) dpReset();
-        });
-        g.addEventListener('input', function() {
-          document.getElementById('dp-gravity-value').textContent =
-            parseFloat(g.value).toFixed(1) + ' m/s²';
-          if (dpRunning) dpReset();
+        var metres = function(value) { return value.toFixed(2) + ' m'; };
+        var formats = {
+          'dp-length1': metres, 'dp-length2': metres,
+          'dp-gravity': function(value) { return value.toFixed(1) + ' m/s²'; }
+        };
+        Object.keys(formats).forEach(function(id) {
+          var slider = document.getElementById(id);
+          labelSlider(slider, formats[id]);
+          slider.addEventListener('input', function() { if (dpRunning) dpReset(); });
         });
         document.getElementById('dp-reset').addEventListener('click', dpReset);
       }
 
       // ---- Spatial Audio ----
       //
-      // The Spatial Audio panel's Play/Stop buttons are wired HERE, in the
-      // inline-JS runtime, because that — not the Kotlin/JS bundle — is the
-      // shipped runtime for this page (see issue #1541: `index.html` loads
-      // `js/sceneview.js`, the hand-written plain-JS library, NOT the
-      // Kotlin/JS `web-model-viewer.js` output). `Main.kt::setupSpatialAudio()`
-      // never executes at runtime, so before this every click on `#audio-play`
-      // was a dead no-op — zero Web Audio API activity (issue #1944).
-      //
       // The graph mirrors `sceneview-web`'s `SpatialAudioNode`:
       //   AudioBufferSourceNode -> PannerNode("HRTF") -> GainNode -> speakers
-      // with the panner position orbiting the listener, so this maps 1:1 onto
-      // the Android and iOS Spatial Audio demos (#1900).
+      // with the panner orbiting the listener, which stays where Web Audio puts it: at the
+      // origin, facing -Z.
 
       var audioCtx = null;          // shared AudioContext, created on first Play
       var audioBuffer = null;       // decoded bell.wav, cached across plays
       var audioSource = null;       // current AudioBufferSourceNode (single-use)
       var audioPanner = null;       // PannerNode applying HRTF + distance falloff
-      var audioGain = null;         // master GainNode
       var audioOrbitFrame = null;   // requestAnimationFrame handle for the orbit
       var audioOrbitAngle = 0;      // current orbit angle, radians
       var audioLastTs = 0;          // last RAF timestamp, for dt
 
-      // Falloff presets map 1:1 onto the Web Audio PannerNode distance model,
-      // matching `sceneview-web`'s `AudioFalloff` (Inverse / Linear / None).
-      function applyAudioFalloff(panner, mode) {
-        if (mode === 'linear') {
-          panner.distanceModel = 'linear';
-          panner.refDistance = 0.2;
-          panner.maxDistance = 4;
-          panner.rolloffFactor = 1;
-        } else if (mode === 'none') {
-          // "linear" model with rolloffFactor 0 is provably flat at unity gain
-          // for every distance — see SpatialAudioNode.applyFalloff.
-          panner.distanceModel = 'linear';
-          panner.refDistance = 1;
-          panner.maxDistance = 2;
-          panner.rolloffFactor = 0;
-        } else {
-          panner.distanceModel = 'inverse';
-          panner.refDistance = 0.5;
-          panner.maxDistance = 6;
-          panner.rolloffFactor = 1;
-        }
+      // The PannerNode settings of each `AudioFalloff` of `sceneview-web`. A "linear" model with
+      // rolloffFactor 0 is flat at unity gain for every distance — see SpatialAudioNode.applyFalloff.
+      var AUDIO_FALLOFFS = {
+        inverse: { distanceModel: 'inverse', refDistance: 0.5, maxDistance: 6, rolloffFactor: 1 },
+        linear: { distanceModel: 'linear', refDistance: 0.2, maxDistance: 4, rolloffFactor: 1 },
+        none: { distanceModel: 'linear', refDistance: 1, maxDistance: 2, rolloffFactor: 0 }
+      };
+
+      function applyAudioFalloff() {
+        Object.assign(audioPanner, AUDIO_FALLOFFS[document.getElementById('audio-falloff').value]);
       }
 
-      function setAudioPosition(panner, x, y, z) {
-        var ctx = panner.context;
-        if (panner.positionX) {
-          panner.positionX.setValueAtTime(x, ctx.currentTime);
-          panner.positionY.setValueAtTime(y, ctx.currentTime);
-          panner.positionZ.setValueAtTime(z, ctx.currentTime);
-        } else if (panner.setPosition) {
-          panner.setPosition(x, y, z); // legacy Safari
-        }
+      /** Puts the bell on its orbit: 2 m around the listener, at ear height. */
+      function placeBell(angle) {
+        audioPanner.positionX.setValueAtTime(Math.cos(angle) * 2, audioCtx.currentTime);
+        audioPanner.positionZ.setValueAtTime(Math.sin(angle) * 2, audioCtx.currentTime);
       }
 
-      function startAudioOrbit() {
-        if (audioOrbitFrame != null) return;
-        audioLastTs = 0;
-        var step = function(ts) {
-          if (audioPanner == null) { audioOrbitFrame = null; return; }
-          var dt = audioLastTs ? (ts - audioLastTs) / 1000 : 0;
-          audioLastTs = ts;
-          // Quarter-revolution per second, 2 m orbit radius.
-          audioOrbitAngle = (audioOrbitAngle + dt * 2 * Math.PI * 0.25) % (2 * Math.PI);
-          var radius = 2;
-          setAudioPosition(
-            audioPanner,
-            Math.cos(audioOrbitAngle) * radius,
-            0,
-            Math.sin(audioOrbitAngle) * radius
-          );
-          audioOrbitFrame = requestAnimationFrame(step);
-        };
-        audioOrbitFrame = requestAnimationFrame(step);
+      function orbitBell(ts) {
+        var dt = audioLastTs ? (ts - audioLastTs) / 1000 : 0;
+        audioLastTs = ts;
+        // Quarter-revolution per second.
+        audioOrbitAngle = (audioOrbitAngle + dt * 2 * Math.PI * 0.25) % (2 * Math.PI);
+        placeBell(audioOrbitAngle);
+        audioOrbitFrame = requestAnimationFrame(orbitBell);
       }
 
       function stopAudio() {
-        if (audioOrbitFrame != null) {
-          cancelAnimationFrame(audioOrbitFrame);
-          audioOrbitFrame = null;
-        }
+        cancelAnimationFrame(audioOrbitFrame);
+        audioOrbitFrame = null;
         if (audioSource) {
-          try { audioSource.stop(0); } catch (e) { /* already stopped */ }
-          try { audioSource.disconnect(); } catch (e) { /* not connected */ }
+          audioSource.stop();
+          audioSource.disconnect();
           audioSource = null;
         }
       }
 
-      // Builds (or rebuilds) the Web Audio graph and starts the orbiting bell.
+      function playBell() {
+        // AudioBufferSourceNode is single-use — a fresh one per Play.
+        audioSource = audioCtx.createBufferSource();
+        audioSource.buffer = audioBuffer;
+        audioSource.loop = true;
+        audioSource.connect(audioPanner);
+        audioSource.start();
+        if (audioOrbitFrame == null) {
+          audioLastTs = 0;
+          audioOrbitFrame = requestAnimationFrame(orbitBell);
+        }
+        console.log('Spatial Audio demo started — bell.wav orbiting via PannerNode (HRTF)');
+      }
+
       // MUST be called from a user-gesture handler — browsers keep an
       // AudioContext suspended until then (autoplay policy).
       function startAudio() {
         stopAudio();
 
-        // The AudioContext is created lazily, inside this click handler, so it
-        // starts un-suspended under the browser autoplay policy.
-        if (audioCtx == null) {
-          var Ctx = window.AudioContext || window.webkitAudioContext;
-          if (!Ctx) {
-            console.error('Spatial Audio demo: Web Audio API is not supported in this browser.');
-            return;
-          }
-          audioCtx = new Ctx();
+        // The graph is built once: PannerNode (HRTF) -> GainNode -> speakers.
+        if (!audioCtx) {
+          audioCtx = new AudioContext();
+          audioPanner = audioCtx.createPanner();
+          audioPanner.panningModel = 'HRTF';
+          audioPanner.connect(audioCtx.createGain()).connect(audioCtx.destination);
         }
         // A context resumed from a prior Stop / tab-switch may be suspended.
         if (audioCtx.state === 'suspended') audioCtx.resume();
+        applyAudioFalloff();
+        placeBell(0);
 
-        // Park the listener at the origin facing -Z.
-        var listener = audioCtx.listener;
-        if (listener.positionX) {
-          var t = audioCtx.currentTime;
-          listener.positionX.setValueAtTime(0, t);
-          listener.positionY.setValueAtTime(0, t);
-          listener.positionZ.setValueAtTime(0, t);
-          listener.forwardX.setValueAtTime(0, t);
-          listener.forwardY.setValueAtTime(0, t);
-          listener.forwardZ.setValueAtTime(-1, t);
-          listener.upX.setValueAtTime(0, t);
-          listener.upY.setValueAtTime(1, t);
-          listener.upZ.setValueAtTime(0, t);
-        } else if (listener.setPosition) {
-          listener.setPosition(0, 0, 0);
-          listener.setOrientation(0, 0, -1, 0, 1, 0);
-        }
-
-        var falloffSelect = document.getElementById('audio-falloff');
-        var falloffMode = falloffSelect ? falloffSelect.value : 'inverse';
-
-        // PannerNode (HRTF) -> GainNode -> speakers. Built once, reused.
-        if (audioPanner == null) {
-          audioPanner = audioCtx.createPanner();
-          audioPanner.panningModel = 'HRTF';
-          audioGain = audioCtx.createGain();
-          audioGain.gain.value = 1;
-          audioPanner.connect(audioGain);
-          audioGain.connect(audioCtx.destination);
-        }
-        applyAudioFalloff(audioPanner, falloffMode);
-        setAudioPosition(audioPanner, 2, 0, 0); // orbit start
-
-        var playGraph = function() {
-          // AudioBufferSourceNode is single-use — a fresh one per Play.
-          audioSource = audioCtx.createBufferSource();
-          audioSource.buffer = audioBuffer;
-          audioSource.loop = true;
-          audioSource.connect(audioPanner);
-          audioSource.start(0);
-          startAudioOrbit();
-          console.log('Spatial Audio demo started — bell.wav orbiting via PannerNode (HRTF)');
-        };
-
-        if (audioBuffer) {
-          playGraph();
-          return;
-        }
+        if (audioBuffer) { playBell(); return; }
 
         // First Play: fetch + decode bell.wav, then start.
         fetch('audio/bell.wav')
@@ -2853,7 +2513,7 @@
           .then(function(bytes) { return audioCtx.decodeAudioData(bytes); })
           .then(function(decoded) {
             audioBuffer = decoded;
-            playGraph();
+            playBell();
           })
           .catch(function(error) {
             console.error('Failed to start Spatial Audio demo:', error);
@@ -2862,151 +2522,80 @@
       }
 
       function setupAudio() {
-        var playBtn = document.getElementById('audio-play');
-        var stopBtn = document.getElementById('audio-stop');
-        var falloffSelect = document.getElementById('audio-falloff');
-        if (!playBtn || !stopBtn) return;
-
-        playBtn.addEventListener('click', startAudio);
-        stopBtn.addEventListener('click', stopAudio);
-
+        document.getElementById('audio-play').addEventListener('click', startAudio);
+        document.getElementById('audio-stop').addEventListener('click', stopAudio);
         // Changing the falloff while playing re-applies it live.
-        if (falloffSelect) {
-          falloffSelect.addEventListener('change', function() {
-            if (audioPanner) applyAudioFalloff(audioPanner, falloffSelect.value);
-          });
-        }
-      }
-
-      // Leaving the Spatial Audio tab stops the bell so it does not keep
-      // orbiting (and ringing) behind another panel.
-      function stopAudioIfHidden(tab) {
-        if (tab !== 'audio') stopAudio();
+        document.getElementById('audio-falloff').addEventListener('change', function() {
+          if (audioPanner) applyAudioFalloff();
+        });
       }
 
       // ---- Settings ----
 
       function setupSettings() {
-        // Quality
         var qualitySelect = document.getElementById('quality-select');
         qualitySelect.addEventListener('change', function() {
-          if (sceneViewInstance) {
-            sceneViewInstance.setQuality(qualitySelect.value);
-          }
+          if (sceneViewInstance) sceneViewInstance.setQuality(qualitySelect.value);
         });
 
-        // Bloom toggle
-        var bloomToggle = document.getElementById('bloom-toggle');
-        bloomToggle.addEventListener('click', function() {
-          bloomEnabled = !bloomEnabled;
-          bloomToggle.classList.toggle('active', bloomEnabled);
-          if (sceneViewInstance) {
-            sceneViewInstance.setBloom(bloomEnabled);
-          }
-          // Keep the Environment-tab bloom toggle in sync.
-          var envBloomToggle = document.getElementById('env-bloom-toggle');
-          if (envBloomToggle) envBloomToggle.classList.toggle('active', bloomEnabled);
+        document.getElementById('bloom-toggle').addEventListener('click', function() { setBloomOn(!bloomEnabled, true); });
+
+        // Auto-rotate has two controls, Settings and the top bar.
+        var rotateToggles = document.querySelectorAll('#rotate-toggle, #auto-rotate-toggle');
+        rotateToggles.forEach(function(toggle) {
+          toggle.addEventListener('click', function() {
+            autoRotate = !autoRotate;
+            rotateToggles.forEach(function(t) { t.classList.toggle('active', autoRotate); });
+            if (sceneViewInstance) sceneViewInstance.setAutoRotate(autoRotate);
+          });
         });
 
-        // Rotate toggle (settings panel)
-        var rotateToggle = document.getElementById('rotate-toggle');
-        rotateToggle.addEventListener('click', function() {
-          autoRotate = !autoRotate;
-          rotateToggle.classList.toggle('active', autoRotate);
-          if (sceneViewInstance) {
-            sceneViewInstance.setAutoRotate(autoRotate);
-          }
-          // Sync the top-bar button
-          var topBtn = document.getElementById('auto-rotate-toggle');
-          topBtn.classList.toggle('active', autoRotate);
-        });
-
-        // Auto-rotate top-bar button
-        var autoRotateBtn = document.getElementById('auto-rotate-toggle');
-        autoRotateBtn.addEventListener('click', function() {
-          autoRotate = !autoRotate;
-          autoRotateBtn.classList.toggle('active', autoRotate);
-          if (sceneViewInstance) {
-            sceneViewInstance.setAutoRotate(autoRotate);
-          }
-          // Sync settings panel toggle
-          var rotateToggle2 = document.getElementById('rotate-toggle');
-          rotateToggle2.classList.toggle('active', autoRotate);
-        });
-
-        // Background color
-        var bgColor = document.getElementById('bg-color');
-        bgColor.addEventListener('input', function() {
-          if (sceneViewInstance) {
-            var rgb = hexToRgb(bgColor.value);
+        // The background has two too, Settings and Environment.
+        var bgColors = document.querySelectorAll('#bg-color, #env-bg-color');
+        bgColors.forEach(function(input) {
+          input.addEventListener('input', function() {
+            bgColors.forEach(function(i) { i.value = input.value; });
+            if (!sceneViewInstance) return;
+            // A plain colour replaces the photo studio (its backdrop is the background).
             if (studioOn) setStudioOn(false);
-            sceneViewInstance.setBackgroundColor(rgb[0], rgb[1], rgb[2], 1.0);
-          }
-          // Keep the Environment-tab background picker in sync.
-          var envBgColor = document.getElementById('env-bg-color');
-          if (envBgColor) envBgColor.value = bgColor.value;
+            var rgb = hexToRgb(input.value);
+            sceneViewInstance.setBackgroundColor(rgb[0], rgb[1], rgb[2]);
+          });
         });
       }
 
-      // ---- Loading UI helpers ----
+      // ---- Loading chip ----
 
-      function showChip(text) {
+      /** One line over the 3D view, until hideChip(), or for `ms`. */
+      function showChip(text, ms) {
         loadingChipText.textContent = text;
         loadingChip.classList.add('visible');
+        if (ms) setTimeout(hideChip, ms);
       }
       function hideChip() {
         loadingChip.classList.remove('visible');
       }
 
-      // ---- Utility ----
-
-      function highlightCard(card) {
-        var all = document.querySelectorAll('.result-card');
-        for (var i = 0; i < all.length; i++) all[i].classList.remove('active');
-        card.classList.add('active');
-      }
-
       // ---- Auto-update check ----
       //
-      // Pattern: compare the constant `BUILD_VERSION` stamped at build time
-      // against `https://sceneview.dev/version.json` (regenerated by CI
-      // at every release tag). Fired on app load AND on every
-      // `visibilitychange` → `document.visibilityState === 'visible'` so a
-      // user who left the tab open across a deploy sees the snackbar when
-      // they come back. Throttled to one network round-trip per 12h via
-      // localStorage.
-      //
-      // No-op if version.json is missing (dev mode, no deploy yet, fetch
-      // blocked by an ad-blocker, …) — the snackbar just stays hidden.
+      // Compares the version stamped in this page with /version.json (regenerated at every
+      // release) on load, and when the visitor comes back to a tab left open across a deploy, at
+      // most every 12 h. Without that file (local run, blocked request) nothing shows.
 
       var BUILD_VERSION = '4.82.1';
-      var VERSION_URL = '/version.json';
       var UPDATE_THROTTLE_MS = 12 * 60 * 60 * 1000;     // 12 hours
       var UPDATE_LAST_CHECK_KEY = 'sceneview.update.lastCheckAt';
       var UPDATE_SNOOZED_KEY = 'sceneview.update.snoozedVersion';
 
-      function shouldCheckUpdate() {
-        try {
-          var last = parseInt(localStorage.getItem(UPDATE_LAST_CHECK_KEY) || '0', 10);
-          return (Date.now() - last) >= UPDATE_THROTTLE_MS;
-        } catch (e) {
-          return true; // localStorage disabled — degrade open, network is cheap
-        }
-      }
+      var updateSnackbar = document.getElementById('update-snackbar');
+      var availableVersion = null;   // the newer build to announce
 
-      function markChecked() {
-        try { localStorage.setItem(UPDATE_LAST_CHECK_KEY, String(Date.now())); }
-        catch (e) { /* ignored */ }
+      // Without localStorage every check runs and a dismissed version comes back.
+      function stored(key) {
+        try { return localStorage.getItem(key); } catch (e) { return null; }
       }
-
-      function isSnoozed(version) {
-        try { return localStorage.getItem(UPDATE_SNOOZED_KEY) === version; }
-        catch (e) { return false; }
-      }
-
-      function snooze(version) {
-        try { localStorage.setItem(UPDATE_SNOOZED_KEY, version); }
-        catch (e) { /* ignored */ }
+      function store(key, value) {
+        try { localStorage.setItem(key, value); } catch (e) { /* ignored */ }
       }
 
       function compareVersions(a, b) {
@@ -3021,104 +2610,51 @@
         return 0;
       }
 
-      // Pending version to surface once the engine has finished initializing.
-      // The update snackbar (z-index 60) sits BELOW the loading overlay
-      // (z-index 100), so showing it while the overlay is still up would
-      // hide it behind the spinner. Gate on `loading-overlay.hidden` and
-      // defer if the version check resolves before engine init completes.
-      var pendingUpdateVersion = null;
-
-      function showUpdateSnackbar(version) {
-        var snack = document.getElementById('update-snackbar');
-        var versionLabel = document.getElementById('update-snackbar-version');
-        if (!snack) return;
-        var overlay = document.getElementById('loading-overlay');
-        if (overlay && !overlay.classList.contains('hidden')) {
-          // Engine still initializing — defer until the overlay is hidden so
-          // the snackbar isn't stranded behind the loading spinner.
-          pendingUpdateVersion = version;
-          return;
-        }
-        if (versionLabel) versionLabel.textContent = 'v' + version + ' is ready — reload to load it.';
-        snack.classList.add('visible');
-      }
-
-      // Called by the init path once the loading overlay is hidden — flushes
-      // any update snackbar deferred while the engine was still booting.
+      // The snackbar waits for the loading overlay to go; the init path calls this again then.
       function flushPendingUpdateSnackbar() {
-        if (pendingUpdateVersion == null) return;
-        var version = pendingUpdateVersion;
-        pendingUpdateVersion = null;
-        showUpdateSnackbar(version);
+        if (!availableVersion || !loadingOverlay.classList.contains('hidden')) return;
+        document.getElementById('update-snackbar-version').textContent = 'v' + availableVersion + ' is ready — reload to load it.';
+        updateSnackbar.classList.add('visible');
       }
 
-      function hideUpdateSnackbar() {
-        var snack = document.getElementById('update-snackbar');
-        if (snack) snack.classList.remove('visible');
-      }
-
-      function checkForUpdate(force) {
-        if (!force && !shouldCheckUpdate()) return;
+      function checkForUpdate() {
         // `cache: 'no-cache'` so a stale CDN copy doesn't pin us to an old
         // version after a deploy. The browser still uses ETag/If-Modified-Since
         // — 304s come back free.
-        fetch(VERSION_URL, { cache: 'no-cache' })
+        fetch('/version.json', { cache: 'no-cache' })
           .then(function(r) {
             if (!r.ok) throw new Error('HTTP ' + r.status);
             return r.json();
           })
           .then(function(data) {
-            // Mark checked ONLY after the JSON parses — a 503 / DNS fail
-            // leaves `lastCheckAt` untouched so the next visibilitychange
-            // can retry instead of burning the 12 h budget on a transient.
-            markChecked();
+            // Only once the JSON parses: after a 503 or a DNS failure the next return to the
+            // tab tries again instead of waiting 12 h.
+            store(UPDATE_LAST_CHECK_KEY, String(Date.now()));
             var latest = data && data.version;
-            if (!latest) return;
-            if (compareVersions(latest, BUILD_VERSION) <= 0) return;
-            if (isSnoozed(latest)) return;
-            showUpdateSnackbar(latest);
+            if (!latest || compareVersions(latest, BUILD_VERSION) <= 0 || stored(UPDATE_SNOOZED_KEY) === latest) return;
+            availableVersion = latest;
+            flushPendingUpdateSnackbar();
           })
-          .catch(function() { /* silent — see comment above */ });
+          .catch(function() { /* no version file: nothing to announce */ });
       }
 
       function setupUpdateSnackbar() {
-        var btn = document.getElementById('update-snackbar-btn');
-        var dismiss = document.getElementById('update-snackbar-dismiss');
-        if (btn) {
-          btn.addEventListener('click', function() {
-            // Cache-bust on reload so the new bundle actually downloads.
-            location.reload();
-          });
-        }
-        if (dismiss) {
-          dismiss.addEventListener('click', function() {
-            var snack = document.getElementById('update-snackbar');
-            var versionLabel = document.getElementById('update-snackbar-version');
-            // Pull the version out of the label so a future `checkForUpdate`
-            // with the same `latest` stays silent until a NEW version lands.
-            var match = versionLabel && /v(\d+\.\d+\.\d+)/.exec(versionLabel.textContent || '');
-            if (match) snooze(match[1]);
-            hideUpdateSnackbar();
-          });
-        }
+        document.getElementById('update-snackbar-btn').addEventListener('click', function() { location.reload(); });
+        document.getElementById('update-snackbar-dismiss').addEventListener('click', function() {
+          // Silent until a newer version lands.
+          store(UPDATE_SNOOZED_KEY, availableVersion);
+          updateSnackbar.classList.remove('visible');
+        });
         document.addEventListener('visibilitychange', function() {
-          if (document.visibilityState === 'visible') checkForUpdate(false);
+          var last = parseInt(stored(UPDATE_LAST_CHECK_KEY) || '0', 10);
+          if (document.visibilityState === 'visible' && Date.now() - last >= UPDATE_THROTTLE_MS) checkForUpdate();
         });
       }
 
       // ---- Boot ----
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function() {
-          init();
-          setupUpdateSnackbar();
-          checkForUpdate(true); // initial check on load
-        });
-      } else {
-        init();
-        setupUpdateSnackbar();
-        checkForUpdate(true);
-      }
-
+      init();
+      setupUpdateSnackbar();
+      checkForUpdate();
     })();
     </script>
 </body>
