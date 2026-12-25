@@ -21,20 +21,15 @@ internal class MeshTopology(val vertexCount: Int, val indices: IntArray) {
      * the one that runs that edge the other way. `-1` on a border, or where more than two
      * triangles share the edge.
      */
-    val neighbours = IntArray(indices.size)
+    val neighbours: IntArray by lazy(LazyThreadSafetyMode.NONE) {
+        IntArray(indices.size) { c -> across(c / 3, indices[c], indices[c - c % 3 + (c % 3 + 1) % 3]) }
+    }
 
     init {
         for (i in indices) vertexStart[i + 1]++
         for (v in 0 until vertexCount) vertexStart[v + 1] += vertexStart[v]
         val fill = vertexStart.copyOf(vertexCount)
         for (c in indices.indices) vertexTriangles[fill[indices[c]]++] = c / 3
-        for (t in 0 until triangleCount) {
-            for (k in 0 until 3) {
-                val a = indices[t * 3 + k]
-                val b = indices[t * 3 + (k + 1) % 3]
-                neighbours[t * 3 + k] = across(t, a, b)
-            }
-        }
     }
 
     /** The one triangle other than [t] that runs edge [a] → [b] the other way, `-1` for none or several. */
@@ -53,14 +48,12 @@ internal class MeshTopology(val vertexCount: Int, val indices: IntArray) {
         return found
     }
 
-    /** How many edges have no triangle across: 0 for a closed, consistently wound surface. */
-    fun borderEdges(): Int = neighbours.count { it < 0 }
-
     /**
-     * The connected piece of each vertex (triangles sharing a vertex are connected), numbered
-     * from 0; vertices no triangle uses get -1. Returns the piece of each vertex and the count.
+     * The connected piece of each vertex (triangles sharing a vertex are connected, through the
+     * ones [keep] marks alone when given), numbered from 0; vertices no triangle uses get -1.
+     * Returns the piece of each vertex and the count.
      */
-    fun components(): Pair<IntArray, Int> {
+    fun components(keep: BooleanArray? = null): Pair<IntArray, Int> {
         val parent = IntArray(vertexCount) { it }
         fun find(v: Int): Int {
             var r = v
@@ -74,6 +67,7 @@ internal class MeshTopology(val vertexCount: Int, val indices: IntArray) {
             return r
         }
         for (t in 0 until triangleCount) {
+            if (keep != null && !keep[t]) continue
             val a = find(indices[t * 3])
             val b = find(indices[t * 3 + 1])
             if (a != b) parent[a] = b
@@ -138,46 +132,4 @@ internal class FaceGeometry(private val positions: FloatArray, private val indic
 
     fun dot(t: Int, u: Int): Float =
         normals[t * 3] * normals[u * 3] + normals[t * 3 + 1] * normals[u * 3 + 1] + normals[t * 3 + 2] * normals[u * 3 + 2]
-}
-
-/**
- * Area-weighted vertex normals of the triangles [indices] over [positions]: what a renderer
- * shades with. A vertex no triangle uses gets +Y.
- */
-internal fun vertexNormals(positions: FloatArray, indices: IntArray): FloatArray {
-    val normals = FloatArray(positions.size)
-    for (t in 0 until indices.size / 3) {
-        val a = indices[t * 3] * 3
-        val b = indices[t * 3 + 1] * 3
-        val c = indices[t * 3 + 2] * 3
-        val ux = positions[b] - positions[a]
-        val uy = positions[b + 1] - positions[a + 1]
-        val uz = positions[b + 2] - positions[a + 2]
-        val vx = positions[c] - positions[a]
-        val vy = positions[c + 1] - positions[a + 1]
-        val vz = positions[c + 2] - positions[a + 2]
-        // The cross product's length is twice the area: the sum is area-weighted as it stands.
-        val nx = uy * vz - uz * vy
-        val ny = uz * vx - ux * vz
-        val nz = ux * vy - uy * vx
-        for (corner in intArrayOf(a, b, c)) {
-            normals[corner] += nx
-            normals[corner + 1] += ny
-            normals[corner + 2] += nz
-        }
-    }
-    for (v in 0 until positions.size / 3) {
-        val x = normals[v * 3]
-        val y = normals[v * 3 + 1]
-        val z = normals[v * 3 + 2]
-        val length = sqrt(x * x + y * y + z * z)
-        if (length > 0f) {
-            normals[v * 3] = x / length
-            normals[v * 3 + 1] = y / length
-            normals[v * 3 + 2] = z / length
-        } else {
-            normals[v * 3 + 1] = 1f
-        }
-    }
-    return normals
 }
