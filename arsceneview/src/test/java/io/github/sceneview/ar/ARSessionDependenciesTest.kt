@@ -35,6 +35,7 @@ import com.google.ar.core.RecordingStatus
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import com.google.ar.core.exceptions.FatalException
+import io.github.sceneview.NodeScope
 import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.arcore.rememberCameraGeospatialPose
 import io.github.sceneview.ar.arcore.rememberDetectedPlanes
@@ -44,6 +45,7 @@ import io.github.sceneview.ar.node.AugmentedFaceNode
 import io.github.sceneview.ar.node.ReticleNode
 import io.github.sceneview.ar.node.TrackableNode
 import io.github.sceneview.gesture.MoveGestureDetector
+import io.github.sceneview.math.Position
 import io.github.sceneview.ar.scene.OwnedVisualizers
 import io.github.sceneview.ar.scene.PlaneRenderer
 import io.github.sceneview.node.Node
@@ -1042,6 +1044,133 @@ class ARSessionDependenciesTest {
         assertFalse(state.isEstimated)
         result.releaseAnchor()
         assertEquals(listOf(resolved, held, retry), detached)
+    }
+
+    @Test
+    fun `an object drawn with the app's own AnchorNode stays under the finger that drags it`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val plane = nativeObject(Plane::class.java, session)
+        val state = AutoPlacementState()
+        val result = state.placeOn(session, frame(session, 0L), plane)
+        val placed = result.anchor
+        val node = AnchorNode(engine, placed).apply { isEditable = true }.also { nodes += it }
+        assertFalse(result.replaceLostAnchor(session, state, 0L))
+        assertFalse(result.replaceLostAnchor(session, state, 5_000L))
+        trackableAnchors[plane] = nativeObject(Anchor::class.java, session)
+
+        val event = MotionEvent.obtain(0L, 5_010L, MotionEvent.ACTION_MOVE, 0f, 0f, 0)
+        try {
+            assertTrue(node.onMoveBegin(
+                MoveGestureDetector(context, object : MoveGestureDetector.SimpleOnMoveListener {}), event,
+            ))
+        } finally {
+            event.recycle()
+        }
+        assertEquals("The drag detaches the anchor it shares with the placement", listOf(placed), detached)
+        anchorStates[placed] = TrackingState.STOPPED
+
+        // A new `result.anchor` recomposes the content around a new node: the finger loses its own.
+        for (now in 5_016L..20_000L step 1_000L) {
+            assertFalse(result.replaceLostAnchor(session, state, now))
+            assertSame("At $now ms", placed, result.anchor)
+        }
+    }
+
+    @Test
+    fun `an anchor ARCore drops is replaced, whichever node draws the object`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val plane = nativeObject(Plane::class.java, session)
+        val state = AutoPlacementState()
+        val result = state.placeOn(session, frame(session, 0L), plane)
+        val placed = result.anchor
+        fun next() = nativeObject(Anchor::class.java, session).also { trackableAnchors[plane] = it }
+
+        // No SceneView node holds the anchor: the app draws with its own.
+        val second = next()
+        assertFalse(result.replaceLostAnchor(session, state, 0L))
+        anchorStates[placed] = TrackingState.PAUSED
+        assertTrue("Too early to tell", result.replaceLostAnchor(session, state, 100L))
+        assertFalse(result.replaceLostAnchor(session, state, 1_100L))
+        assertSame(second, result.anchor)
+        assertSame(plane, result.planeOrNull)
+
+        // SceneView's own node never detaches its anchor to drag it: stopped means lost.
+        val node = AutomaticAnchorNode(engine, result, state) {}.also { nodes += it }
+        result.anchorNode = node
+        val third = next()
+        assertFalse(result.replaceLostAnchor(session, state, 1_116L))
+        anchorStates[second] = TrackingState.STOPPED
+        assertFalse(result.replaceLostAnchor(session, state, 1_132L))
+        assertSame(third, result.anchor)
+        assertSame(third, node.anchor)
+        assertEquals(1, state.placementsCreated)
+    }
+
+    @Test
+    fun `placed content that draws with its own entities grows to its full size`() {
+        val drawn = OwnEntitiesNode(engine)
+        composePlacedNode(content = { NodeLifecycle(drawn, null) }) { state, rule ->
+            rule.runOnIdle {
+                assertFalse(state.isContentPending)
+                assertEquals(1f, checkNotNull(drawn.parent).scale.x, 1e-5f)
+                assertTrue(drawn.isVisible)
+            }
+        }
+    }
+
+    @Test
+    fun `placed content that is still loading waits out of sight, then plays its entrance`() {
+        var loaded by mutableStateOf<Node?>(null)
+        lateinit var group: Node
+        composePlacedNode(
+            content = { Node(apply = { group = this }) { loaded?.let { NodeLifecycle(it, null) } } },
+        ) { state, rule ->
+            fun scale() = checkNotNull(group.parent).scale.x
+            rule.runOnIdle {
+                assertTrue(state.isContentPending)
+                assertFalse(group.isVisible)
+                assertEquals(PlacementEntrance.START_FRACTION, scale(), 1e-5f)
+                loaded = OwnEntitiesNode(engine)
+            }
+            // The next camera frame looks again.
+            rule.runOnIdle { state.onCamera(Position(0f, 1.5f, 0f)) }
+            rule.runOnIdle {
+                assertFalse(state.isContentPending)
+                assertTrue(group.isVisible)
+                assertEquals(1f, scale(), 1e-5f)
+            }
+        }
+    }
+
+    /** Like an app's own node, or `SplatNode`: SceneView sees nothing to draw on it. */
+    private class OwnEntitiesNode(engine: Engine) : Node(engine)
+
+    /** Composes [content] in an `AutoPlacementNode` standing on a plane, then runs [whilePlaced]. */
+    private fun composePlacedNode(
+        content: @Composable NodeScope.() -> Unit,
+        whilePlaced: (AutoPlacementState, ComposeContentTestRule) -> Unit,
+    ) {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val state = AutoPlacementState()
+        val result = state.placeOn(session, frame(session, 0L), nativeObject(Plane::class.java, session))
+        val roots = mutableStateListOf<Node>()
+        val scope = reticleScope(roots)
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app.packageManager).addActivityIfNotPresent(
+            ComponentName(app.packageName, ComponentActivity::class.java.name)
+        )
+        val rule = createComposeRule()
+        val body = object : Statement() {
+            override fun evaluate() {
+                rule.setContent { scope.AutoPlacementNode(result, state) { content() } }
+                whilePlaced(state, rule)
+            }
+        }
+        rule.apply(body, Description.createTestDescription(javaClass, "placed node")).evaluate()
+        assertTrue(roots.isEmpty())
     }
 
     @Test
