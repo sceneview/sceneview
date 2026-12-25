@@ -36,7 +36,6 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.math.Position
-import io.github.sceneview.node.Node
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
@@ -99,6 +98,9 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
     // How many of the captured points are drawn. 0 until the file is open, then the whole scan:
     // set with the scan, so the first frame that carries it carries all of it.
     var drawnPoints by remember { mutableIntStateOf(0) }
+    // How many are on screen: fewer than asked on a phone whose GPU cannot draw them all, where
+    // the node holds some back. The readout says this one, the slider keeps what was asked.
+    var pointsOnScreen by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         try {
             val bytes = withContext(Dispatchers.IO) {
@@ -147,9 +149,11 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
     // The node sorts its points for the camera on a background thread and starts from the file's
     // own order. Frames presented while a sort is in flight are not the scan's picture yet, so
     // they neither lift the loading cover nor count towards "Scene ready" (#4459).
-    val splatNode = remember { arrayOfNulls<Node>(1) }
+    val splatNode = remember { arrayOfNulls<io.github.sceneview.node.SplatNode>(1) }
     val onFrame = remember(firstFrame) {
         { frameTimeNanos: Long ->
+            // Read on each frame, written only when it changed: no recomposition per frame.
+            splatNode[0]?.drawnSplatCount?.let { if (it != pointsOnScreen) pointsOnScreen = it }
             val sorting = !firstFrame.sceneReady.value && splatNode[0]?.isFrameActive == true
             if (!sorting) firstFrame.onFrame(frameTimeNanos)
         }
@@ -168,6 +172,8 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
         controls = {
             SplatPreviewControls(
                 drawnPoints = drawnPoints,
+                // Until the node has drawn anything the readout follows the slider.
+                pointsOnScreen = if (firstFrame.sceneReady.value) pointsOnScreen else drawnPoints,
                 totalPoints = totalPoints,
                 fileBytes = scan?.fileBytes ?: 0,
                 decodeMillis = scan?.decodeMillis ?: 0,
@@ -223,6 +229,7 @@ internal fun SplatPreviewControls(
     fileBytes: Int,
     decodeMillis: Long,
     onDrawnPointsChange: (Int) -> Unit,
+    pointsOnScreen: Int = drawnPoints,
 ) {
     val strings = demoStrings()
     Text(
@@ -237,7 +244,7 @@ internal fun SplatPreviewControls(
         valueRange = 0f..totalPoints.coerceAtLeast(1).toFloat(),
         valueText = stringResource(
             R.string.demo_splat_preview_points_value,
-            ArDebugFormat.count(drawnPoints, strings.locale),
+            ArDebugFormat.count(pointsOnScreen, strings.locale),
             ArDebugFormat.count(totalPoints, strings.locale),
         ),
         enabled = totalPoints > 0,
