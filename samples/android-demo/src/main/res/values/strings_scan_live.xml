@@ -9,7 +9,6 @@
     <string name="scan_capture_finish">Finish scan</string>
     <string name="scan_capture_finish_short">Finish</string>
     <string name="scan_capture_paused">Paused · nothing is captured</string>
-    <string name="scan_capture_camera">What the camera sees</string>
     <string name="scan_capture_figures">%1$s · %2$s scanned</string>
     <string name="scan_capture_starting">Move your phone slowly to start</string>
     <string name="scan_capture_go_back">Go back to where you were</string>
@@ -40,7 +39,6 @@
     <string name="scan_capture_face_right">Now the right side: turn your phone right</string>
     <string name="scan_capture_face_top">Now the top: tilt your phone up</string>
     <string name="scan_capture_saving">Saving your scan…</string>
-    <string name="scan_capture_live_model">Your scan · Live 3D</string>
     <string name="scan_capture_sweep_object">Film the object slowly, from every side</string>
     <string name="scan_capture_sweep_outdoor">Film the ground slowly as you walk</string>
     <string name="scan_capture_between_rooms">Room saved. Move to the next room, then tap Start.</string>

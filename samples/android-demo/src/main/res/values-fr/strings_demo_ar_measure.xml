@@ -66,7 +66,6 @@
     <string name="demo_ar_measure_action_new">Nouvelle mesure</string>
     <string name="demo_ar_measure_action_done">Terminé</string>
     <string name="demo_ar_measure_action_undo">Annuler</string>
-    <string name="demo_ar_measure_action_clear">Effacer</string>
     <string name="demo_ar_measure_action_share">Partager</string>
     <string name="demo_ar_measure_action_capture">Partager la photo mesurée</string>
     <string name="demo_ar_measure_action_capture_short">Photo</string>
@@ -81,8 +80,4 @@
     <string name="demo_ar_measure_plan_opening">Mur %1$s %2$s × %3$s</string>
     <string name="demo_ar_measure_target_ready">Cible de mesure prête</string>
     <string name="demo_ar_measure_target_searching">Viser une surface mesurable</string>
-    <string name="demo_ar_measure_description">Mesurez un espace réel à la manière d\'un artisan. La distance chaîne les points sur n\'importe quelle surface et ferme les formes pour leur zone. Mur prend les deux extrémités d\'un mur au sol, puis le soulève jusqu\'à votre objectif ; La porte ou la fenêtre enlève alors chaque ouverture de sa surface. Room trace le sol coin par coin, puis élève chaque mur jusqu\'au plafond : surface au sol, périmètre, surface des murs et volume ; La porte ou la fenêtre supprime chaque ouverture des murs et Plan dessine la pièce à l\'échelle avec son PDF. Partager envoie les numéros sous forme de texte.</string>
-    <string name="demo_ar_measure_units">Unités</string>
-    <string name="demo_ar_measure_units_metric">Métrique</string>
-    <string name="demo_ar_measure_units_imperial">Impérial</string>
 </resources>

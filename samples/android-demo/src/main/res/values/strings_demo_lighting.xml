@@ -38,7 +38,6 @@
     <string name="demo_lighting_key_color">Key color</string>
     <string name="demo_lighting_fill">Fill light</string>
     <string name="demo_lighting_rim">Rim light</string>
-    <string name="demo_lighting_markers">Show the lights</string>
     <string name="demo_lighting_time_of_day">Time of day</string>
     <string name="demo_lighting_haze">Haze</string>
     <string name="demo_lighting_exposure">Exposure</string>
