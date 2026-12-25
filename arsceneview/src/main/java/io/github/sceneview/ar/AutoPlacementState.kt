@@ -26,7 +26,7 @@ enum class PlacementPhase {
     /** [AutoPlacementState.NO_SURFACE_TIMEOUT_MS] of scanning without a surface. */
     NO_SURFACE,
 
-    /** The object is anchored and its anchor is tracking, or has paused for less than a second. */
+    /** The object is anchored and its anchor is tracking, or was just placed and paused a moment ago. */
     PLACED,
 
     /** A surface-constrained gesture is active. */
