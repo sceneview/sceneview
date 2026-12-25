@@ -976,6 +976,30 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         NodeLifecycle(node, content)
     }
 
+    /**
+     * Invisible horizontal ground at [position]: only the shadow a directional light casts on it
+     * shows. It takes no touch and does not count when the camera frames the content.
+     *
+     * In AR, use one `ShadowReceiverPlane(plane)` per tracked plane instead: it follows the real floor.
+     */
+    @Composable
+    @ExperimentalSceneViewApi
+    fun ShadowGround(
+        size: Size = Size(10f, 0f, 10f),
+        position: Position = Position(0f),
+        shadowIntensity: Float = 0.6f
+    ) {
+        val node = remember(engine, materialLoader, size.x, size.z) {
+            io.github.sceneview.node.ShadowGroundNode(engine, materialLoader, size)
+        }
+        DisposableEffect(node, position.x, position.y, position.z, shadowIntensity) {
+            node.position = position
+            node.shadowIntensity = shadowIntensity
+            onDispose {}
+        }
+        NodeLifecycle(node, null)
+    }
+
     // ── ContactShadow ─────────────────────────────────────────────────────────────────────────────
 
     /**

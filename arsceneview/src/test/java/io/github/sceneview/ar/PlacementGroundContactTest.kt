@@ -34,6 +34,13 @@ class PlacementGroundContactTest {
     }
 
     @Test
+    fun `a captured map can reach every corner of the shadow quad`() {
+        val footprint = SelectionRing.Footprint(0f, 0f, 0.1f)
+        val quad = PlacementContactShadow.Quad(0f, 0f, 0.6f, 0.8f, 0.16f, 0.26f, 0.12f, 0.1f)
+        assertEquals(0.5f, PlacementGroundContact.radius(footprint, quad, modelFootprint = true), 1e-6f)
+    }
+
+    @Test
     fun `the contact follows the surface's world transform`() {
         // A surface frame scaled by 2 and moved to (1, 0.5, -3): the disc centre moves with it,
         // the radius scales, and the normal comes out unit length.

@@ -212,9 +212,7 @@ final class SceneViewDemoUITests: XCTestCase {
         app.launch()
         let pause = app.buttons["Pause"]
         XCTAssertTrue(pause.waitForExistence(timeout: 30))
-        let ready = NSPredicate(format: "enabled == true")
-        let loaded = XCTNSPredicateExpectation(predicate: ready, object: pause)
-        XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 30), .completed)
+        XCTAssertTrue(wait(for: pause, "enabled == true", timeout: 30), "Pause never became active")
         Thread.sleep(forTimeInterval: 2)
 
         func stagePixels() throws -> [UInt8] { try self.stagePixels(of: app) }
@@ -241,9 +239,14 @@ final class SceneViewDemoUITests: XCTestCase {
 
         for clip in ["Walk", "Run"] {
             let button = app.buttons[clip]
-            button.tap()
-            XCTAssertTrue(wait(for: button, "selected == true"),
-                          "\(clip) did not become selected")
+            // A starved simulator can drop a tap (December 23: Walk never lit up, Run did).
+            // Picking a clip twice is harmless, and a button that does not work still fails.
+            var picked = false
+            for _ in 0..<3 where !picked {
+                button.tap()
+                picked = wait(for: button, "selected == true")
+            }
+            XCTAssertTrue(picked, "\(clip) did not become selected")
             Thread.sleep(forTimeInterval: 0.5)
             try assertMoves("\(clip) must visibly animate")
         }
@@ -375,10 +378,8 @@ final class SceneViewDemoUITests: XCTestCase {
         app.launch()
         let hero = app.descendants(matching: .any)["home-hero"]
         XCTAssertTrue(hero.waitForExistence(timeout: 30), "Showcase hero never appeared")
-        hero.tap()
-
         let close = app.descendants(matching: .any)["demo-close"]
-        XCTAssertTrue(close.waitForExistence(timeout: 20), "the demo never opened")
+        XCTAssertTrue(tap(hero, toShow: close, timeout: 20), "the demo never opened")
         // Let the model land and the framing settle.
         Thread.sleep(forTimeInterval: 6)
         snapshot(app, "4008-01-before-pinch")
@@ -530,9 +531,7 @@ final class SceneViewDemoUITests: XCTestCase {
             assertTabsOnScreen("after scrolling to \(id)")
             let close = app.descendants(matching: .any)["demo-close"]
             // As in Explore, scroll momentum can consume the first tap.
-            card.tap()
-            if !close.waitForExistence(timeout: 10), card.exists, card.isHittable { card.tap() }
-            guard close.waitForExistence(timeout: 10) else {
+            guard tap(card, toShow: close) else {
                 XCTFail("\(id) never opened")
                 return
             }
@@ -561,8 +560,7 @@ final class SceneViewDemoUITests: XCTestCase {
         app.launch()
         let sparkle = app.buttons["home-whats-new"]
         XCTAssertTrue(sparkle.waitForExistence(timeout: 30), "the header's What's new button never appeared")
-        sparkle.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["whats-new-since-sheet"].waitForExistence(timeout: 10),
+        XCTAssertTrue(tap(sparkle, toShow: app.descendants(matching: .any)["whats-new-since-sheet"]),
                       "the since sheet never opened")
         let toggle = app.buttons
             .matching(NSPredicate(format: "identifier BEGINSWITH 'whats-new-more-'"))
@@ -608,11 +606,10 @@ final class SceneViewDemoUITests: XCTestCase {
         XCTAssertLessThan(row.frame.minY, featuredHeader.frame.minY,
                           "the What's new row is not above Featured")
 
-        row.tap()
         let sheet = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier IN %@", ["whats-new-sheet", "whats-new-title"]))
             .firstMatch
-        XCTAssertTrue(sheet.waitForExistence(timeout: 10), "the What's new sheet never opened")
+        XCTAssertTrue(tap(row, toShow: sheet), "the What's new sheet never opened")
         Thread.sleep(forTimeInterval: 1.5)
         capture(app, "whats-new-02-sheet")
 
@@ -688,9 +685,8 @@ final class SceneViewDemoUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 2)
         capture(app, "since-01-home-badged")
 
-        sparkle.tap()
         let title = app.descendants(matching: .any)["whats-new-since-title"]
-        XCTAssertTrue(title.waitForExistence(timeout: 10), "the since sheet never opened")
+        XCTAssertTrue(tap(sparkle, toShow: title), "the since sheet never opened")
         Thread.sleep(forTimeInterval: 1.5)
         capture(app, "since-02-sheet")
 
@@ -714,14 +710,18 @@ final class SceneViewDemoUITests: XCTestCase {
     }
 
     /// Waits until `element` matches `format`, instead of a fixed sleep.
+    ///
+    /// One query of the app can outlast the whole timeout on a busy runner (9 s and 20 s seen):
+    /// the waiter then gives up without having read a single answer. So the last word goes to the
+    /// screen as it is after the wait, as `waitForExistence` does.
     private func wait(for element: XCUIElement, _ format: String, _ args: CVarArg..., timeout: TimeInterval = 5) -> Bool {
-        let met = XCTNSPredicateExpectation(predicate: NSPredicate(format: format, argumentArray: args), object: element)
-        return XCTWaiter().wait(for: [met], timeout: timeout) == .completed
+        let predicate = NSPredicate(format: format, argumentArray: args)
+        let met = XCTNSPredicateExpectation(predicate: predicate, object: element)
+        return XCTWaiter().wait(for: [met], timeout: timeout) == .completed || predicate.evaluate(with: element)
     }
 
     private func waitForDisappearance(of element: XCUIElement, timeout: TimeInterval) -> Bool {
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
-        return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
+        wait(for: element, "exists == false", timeout: timeout)
     }
 
     private func capture(_ app: XCUIApplication, _ name: String, screenshot: XCUIScreenshot? = nil) {
@@ -757,13 +757,12 @@ final class SceneViewDemoUITests: XCTestCase {
                 XCTFail("settings FAB is covered")
                 return false
             }
-            fab.tap()
+            XCTAssertTrue(tap(fab, toShow: app.buttons["demo-photo"]), "Take photo row missing")
             return true
         }
 
         guard openViewerSettings() else { return }
         let photo = app.buttons["demo-photo"]
-        XCTAssertTrue(photo.waitForExistence(timeout: 10), "Take photo row missing")
         XCTAssertTrue(app.buttons["demo-record"].exists, "Record video row missing")
         snapshot(app, "capture-01-sheet")
         guard waitUntilHittable(photo, timeout: 10) else { return XCTFail("Take photo is not tappable") }
@@ -817,11 +816,9 @@ final class SceneViewDemoUITests: XCTestCase {
         app.launch()
         let settings = app.descendants(matching: .any)["demo-settings-fab"]
         XCTAssertTrue(settings.waitForExistence(timeout: 30), "Demo settings never appeared")
-        XCTAssertTrue(waitUntilHittable(settings, timeout: 10), "Demo settings never became tappable")
-        settings.tap()
-
+        XCTAssertTrue(waitUntilHittable(settings, timeout: 30), "Demo settings never became tappable")
         let label = app.descendants(matching: .any)["ar-scale-label"]
-        XCTAssertTrue(label.waitForExistence(timeout: 10), "the scale label never appeared")
+        XCTAssertTrue(tap(settings, toShow: label), "the scale label never appeared")
         let reset = app.descendants(matching: .any)["ar-scale-reset"]
         XCTAssertTrue(reset.waitForExistence(timeout: 5), "no Reset to 100% button")
         // Reset is intentionally disabled at 100%. Wait for the scale
@@ -832,8 +829,35 @@ final class SceneViewDemoUITests: XCTestCase {
         capture(app, "placement-controls")
     }
 
+    /// Taps `element`, which opens something, until `target` is there: a second tap, never a third.
+    ///
+    /// XCTest plugs a virtual touchscreen in for each tap. On a busy simulator the lift can go to
+    /// a second copy of it and be ignored: iOS then cancels the touch, and no button fires on a
+    /// cancelled touch (December 24: 1 tap in 58, the device log says "digitizer did disappear …
+    /// touching"). A control that does not work still fails, and the log names every second tap.
+    /// Do not use it where a lost tap is the defect looked for, as in `selectTab` (#5328).
+    private func tap(_ element: XCUIElement, toShow target: XCUIElement, timeout: TimeInterval = 10) -> Bool {
+        element.tap()
+        if target.waitForExistence(timeout: timeout) { return true }
+        guard element.exists, element.isHittable else { return false }
+        print("UI tests: the first tap on \(element) opened nothing, tapping once more")
+        element.tap()
+        return target.waitForExistence(timeout: timeout)
+    }
+
+    /// Waits until `element` can take a tap.
+    ///
+    /// On a busy simulator the app can be drawn before accessibility places its window: every
+    /// frame is then `CGRect.null`, and asking `isHittable` fails the test on the spot instead of
+    /// answering false. So the frame is read first. As in `wait`, the screen gets a last look
+    /// after the timeout.
     private func waitUntilHittable(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
-        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: element)
-        return XCTWaiter().wait(for: [hittable], timeout: timeout) == .completed
+        func isHittable() -> Bool { element.exists && !element.frame.isEmpty && element.isHittable }
+        let deadline = Date(timeIntervalSinceNow: timeout)
+        while Date() < deadline {
+            if isHittable() { return true }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return isHittable()
     }
 }

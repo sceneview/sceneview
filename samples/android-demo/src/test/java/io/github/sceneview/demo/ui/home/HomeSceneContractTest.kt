@@ -41,6 +41,24 @@ class HomeSceneContractTest {
         assertFalse(poster.contains("timedOut"))
     }
 
+    @Test fun `the turntable angle is read inside the scene, so Home does not recompose at rest`() {
+        val viewer = read("demos/ModelViewerDemo.kt").substringBefore("private fun MultiModelSection")
+        val scene = viewer.substringAfter("onTouchEvent = { event, hit ->").substringBefore("ReleaseRetiredViewerLighting(")
+        assertTrue(scene.contains("val yaw = modelYaw.value + frontYaw"))
+        // The other read is the snapshotFlow that keeps the angle for the next visit.
+        assertEquals(2, Regex("modelYaw\\.value").findAll(viewer).count())
+        assertTrue(viewer.contains("snapshotFlow { modelYaw.value to animationProgress }"))
+        assertFalse(viewer.contains("rememberHeroYaw("))
+    }
+
+    @Test fun `reduced motion and QA mode hold the turntable and the clip`() {
+        val viewer = read("demos/ModelViewerDemo.kt")
+        assertTrue(viewer.contains("val spinning = spinScene && (motionEnabled || spinAsked)"))
+        assertTrue(viewer.contains("val clipPlaying = animationPlaying && (motionEnabled || animationAsked)"))
+        assertTrue(viewer.contains("if (!clipPlaying || (homeState != null"))
+        assertTrue(viewer.contains("trigger = spinning &&"))
+    }
+
     @Test fun `every former page keeps a category row and a searchable registered demo`() {
         for (xr in listOf(false, true)) {
             val listed = listedDemos(ALL_DEMOS, xrDevice = xr)

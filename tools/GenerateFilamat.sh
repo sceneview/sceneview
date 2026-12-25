@@ -10,10 +10,10 @@
 # version than the runtime expected). See CLAUDE.md "Filament runtime ↔
 # .filamat ABI invariant" and CONTRIBUTING.md.
 #
-# Inventory (52 mats → 52 filamats), across THREE pinned toolchains:
-#   sceneview/src/main/materials/         (15) → sceneview/src/main/assets/materials/
+# Inventory (54 mats → 54 filamats), across THREE pinned toolchains:
+#   sceneview/src/main/materials/         (16) → sceneview/src/main/assets/materials/
 #   arsceneview/src/main/materials/        (8) → arsceneview/src/main/assets/materials/
-#   samples/android-demo/src/main/materials/ (25) → samples/android-demo/src/main/assets/materials/
+#   samples/android-demo/src/main/materials/ (26) → samples/android-demo/src/main/assets/materials/
 #   website-static/materials/              (3) → website-static/materials/     [filamentWebsite]
 #   sceneview-web/materials/               (1) → sceneview-web/materials/      [filamentWeb]
 #
@@ -35,8 +35,8 @@
 # fetch — both artifacts are committed and --check-diffed (#2646 P2).
 #
 # Usage:
-#   bash tools/GenerateFilamat.sh                 # regenerate all 52 filamats
-#   bash tools/GenerateFilamat.sh --check         # diff all 52 against committed blobs; exit 1 on drift
+#   bash tools/GenerateFilamat.sh                 # regenerate all 54 filamats
+#   bash tools/GenerateFilamat.sh --check         # diff all 54 against committed blobs; exit 1 on drift
 #   bash tools/GenerateFilamat.sh --mat <name>    # regenerate one (e.g. --mat opaque_colored)
 #   bash tools/GenerateFilamat.sh --ci-tolerant   # treat matc download failure as WARN, not FAIL
 #   bash tools/GenerateFilamat.sh --help
@@ -155,6 +155,7 @@ log "${CYAN}Filament version (pinned, website):${NC} $FILAMENT_WEBSITE_VERSION"
 # intentional, not drift; left as-is. See the audit summary in the #1918 PR.
 MATS=(
     "sceneview:contact_shadow:sceneview/src/main/materials/contact_shadow.mat:sceneview/src/main/assets/materials/contact_shadow.filamat:--optimize-size -p mobile -a opengl -a vulkan"
+    "sceneview:contact_shadow_map:sceneview/src/main/materials/contact_shadow_map.mat:sceneview/src/main/assets/materials/contact_shadow_map.filamat:--optimize-size -p mobile -a opengl -a vulkan"
     "sceneview:image_texture:sceneview/src/main/materials/image_texture.mat:sceneview/src/main/assets/materials/image_texture.filamat:-p all -a all"
     "sceneview:occlusion:sceneview/src/main/materials/occlusion.mat:sceneview/src/main/assets/materials/occlusion.filamat:-a vulkan -a opengl -p mobile"
     "sceneview:opaque_colored:sceneview/src/main/materials/opaque_colored.mat:sceneview/src/main/assets/materials/opaque_colored.filamat:-p all -a all"
@@ -202,7 +203,7 @@ MATS=(
     "arsceneview:face_mesh_occluder:arsceneview/src/main/materials/face_mesh_occluder.mat:arsceneview/src/main/assets/materials/face_mesh_occluder.filamat:--optimize-size -p mobile -a opengl -a vulkan"
     "arsceneview:plane_renderer:arsceneview/src/main/materials/plane_renderer.mat:arsceneview/src/main/assets/materials/plane_renderer.filamat:--optimize-size -p mobile -a opengl -a vulkan"
     "arsceneview:plane_renderer_shadow:arsceneview/src/main/materials/plane_renderer_shadow.mat:arsceneview/src/main/assets/materials/plane_renderer_shadow.filamat:--optimize-size -p mobile -a opengl -a vulkan"
-    "arsceneview:shadow_receiver:arsceneview/src/main/materials/shadow_receiver.mat:arsceneview/src/main/assets/materials/shadow_receiver.filamat:--optimize-size -p mobile -a opengl -a vulkan"
+    "sceneview:shadow_receiver:sceneview/src/main/materials/shadow_receiver.mat:sceneview/src/main/assets/materials/shadow_receiver.filamat:--optimize-size -p mobile -a opengl -a vulkan"
 )
 
 # ─── Website inventory (compiled with the filamentWebsite toolchain) ────

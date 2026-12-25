@@ -31,4 +31,13 @@
     <string name="home_samples">Démos</string>
     <string name="home_scene_gesture_hint">Glisser pour tourner · Pincer pour zoomer</string>
     <string name="home_scene_light">Lumière</string>
+    <string name="home_live_badge_engine">3D temps réel · Filament</string>
+    <string name="home_live_badge_fps">3D temps réel · %1$d ips</string>
+    <string name="home_live_badge_short">3D temps réel</string>
+    <string name="home_code_pill">Code</string>
+    <string name="home_hero_headline">3D et AR en Compose</string>
+    <string name="home_hero_compose_snippet">SceneView { ModelNode(phoenix) }</string>
+    <string name="home_hero_compose_snippet_cd">Voir le code Jetpack Compose de cette scène 3D</string>
+    <string name="home_dock_spin">Rotation</string>
+    <string name="home_dock_surprise">Surprise</string>
 </resources>

@@ -1,6 +1,7 @@
 package io.github.sceneview.ar
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import dev.romainguy.kotlin.math.Float4
@@ -22,9 +23,10 @@ import kotlin.math.hypot
  * look *on* the surface rather than floating a few millimetres above it, as Scene Viewer and AR
  * Quick Look both draw under a placed object.
  *
- * In AR the object hides its own footprint from almost any viewpoint, so the shadow a user
- * actually sees is the band just outside it. The pool is therefore a rounded rectangle on the
- * footprint, [PlacementContactShadow.EDGE_ALPHA] dark at the object's edge and fading out over
+ * The visible pool includes the band around the object and the gaps between its feet. Model
+ * placements use a captured height map;
+ * where a capture is unavailable the pool is a rounded rectangle on the footprint,
+ * [PlacementContactShadow.EDGE_ALPHA] dark at the object's edge and fading out over
  * [PlacementContactShadow.FADE_METERS] of real floor on every side, at any pinch — not an
  * ellipse whose dark core sat inside the footprint and whose pale fade scaled with each axis.
  * Only an object smaller than about half a metre gets a shorter fade, half its larger
@@ -33,17 +35,18 @@ import kotlin.math.hypot
  * It complements the real shadow the scene's [ShadowReceiverPlane][io.github.sceneview.ar.light.ShadowReceiverPlane]
  * catches: that one follows the estimated light and can fall away from the object, or vanish when
  * the light is straight overhead or no light is estimated; this one stays where the object touches
- * the surface, whatever the light. Sized from the object's own bounds, so the rectangle scales with
- * the pinch and turns with the twist like the selection ring, while the fade keeps its width on
+ * the surface, whatever the light. Sized from the object's own bounds, so the footprint scales
+ * with the pinch and turns with the twist like the selection ring, while the fade keeps its width on
  * the floor. Never touchable, never casts nor receives.
  *
- * On by default; opt out with [AutoPlacementState.showsContactShadow]. Not drawn for a wall placement: a framed
- * print or a TV hangs off the wall and does not press into it.
+ * On by default; opt out with [AutoPlacementState.showsContactShadow]. Wall placements do not
+ * draw this floor shadow.
  */
 @Composable
 internal fun NodeScope.PlacementContactShadowNode(
     state: AutoPlacementState,
     corners: List<Position>,
+    model: ModelNode? = null,
 ) {
     if (!state.showsContactShadow) return
     // The node sits under the pivot that carries the pinch, so the quad is rebuilt in the
@@ -77,6 +80,9 @@ internal fun NodeScope.PlacementContactShadowNode(
         shadow.position = Position(quad.centerX, 0f, quad.centerZ)
     }
     NodeLifecycle(shadow, null)
+    LaunchedEffect(shadow, model, state, modelLoader) {
+        model?.let { shadow.followModelFootprint(it, modelLoader) { state.scaleFactor } }
+    }
 }
 
 /** The model's eight bounds corners in its parent's frame: rotated, scaled and grounded. */
@@ -187,12 +193,18 @@ internal object PlacementGroundContact {
      * Disc radius in the surface frame, metres: the outer edge of the manipulation stroke, or the
      * contact shadow's [reach][PlacementContactShadow.Quad.reach] when that is farther.
      */
-    fun radius(footprint: SelectionRing.Footprint, quad: PlacementContactShadow.Quad?): Float {
+    fun radius(
+        footprint: SelectionRing.Footprint,
+        quad: PlacementContactShadow.Quad?,
+        modelFootprint: Boolean = false,
+    ): Float {
         // The outside of the held (widest) stroke.
         val ring = if (footprint.radius > 0f) {
             SelectionRing.bands(footprint, held = true).maxOf { it.radius + it.tube }
         } else 0f
-        val shadow = quad?.reach ?: 0f
+        // A sampled footprint can reach the corners of its quad, including texel feathering.
+        val shadow = if (modelFootprint && quad != null) hypot(quad.sizeX / 2f, quad.sizeZ / 2f)
+        else quad?.reach ?: 0f
         return maxOf(ring, shadow)
     }
 

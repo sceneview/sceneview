@@ -109,7 +109,8 @@ class DemoSubjectsTest(unittest.TestCase):
 
     def test_default_poster_follows_the_selected_model(self):
         source = (SOURCES / "demos/HomeModelViewerState.kt").read_text()
-        self.assertIn("selectedModel: BundledViewerModel = BUNDLED_VIEWER_MODELS.first()", source)
+        self.assertIn("selectedModel: BundledViewerModel = HOME_DEFAULT_MODEL", source)
+        self.assertIn('"models/phoenix_bird.glb"', source)
         self.assertIn("selectedModel, streamedFileUrl, environment", source)
         self.assertIn("it.key == posterKey(dark)", source)
 

@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import com.google.android.filament.Engine
 import com.google.android.filament.LightManager
+import io.github.sceneview.components.DIRECTIONAL_SHADOW_SOFTNESS
 import io.github.sceneview.NULL_ENTITY
 import io.github.sceneview.SceneScope
 import io.github.sceneview.math.Direction
@@ -83,6 +84,12 @@ internal class DynamicSkyNodeImpl(engine: Engine) : LightNode(
         sunHaloFalloff(80f)
     }
 ) {
+
+    init {
+        // Unset, Filament sizes a sun's shadow by its disc and halo as drawn in the sky: this
+        // large one would blur its shadow away on a hardware GPU.
+        updateShadowOptions { shadowBulbRadius = DIRECTIONAL_SHADOW_SOFTNESS }
+    }
 
     /**
      * Apply time-of-day parameters.

@@ -30,7 +30,7 @@ file, compared with the source in CI. If a name is not in this file, do not writ
 ask the `get_api_surface` tool of the [MCP server](https://sceneview.dev/docs/ai-agents/), or search
 the [source](https://github.com/sceneview/sceneview).
 
-**A complete 4.x 3D screen** with `app/src/main/assets/models/model.glb`
+**A complete 4.x 3D screen** with a hosted CC0 model (your own file goes in `app/src/main/assets/models/`, path `"models/<name>.glb"`)
 
 ```kotlin
 import androidx.compose.runtime.Composable
@@ -40,7 +40,7 @@ import io.github.sceneview.rememberModelInstance
 @Composable
 fun ModelScreen() {
     SceneView {
-        rememberModelInstance(modelLoader, "models/model.glb")?.let { instance ->
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
     }
@@ -115,7 +115,7 @@ import io.github.sceneview.rememberModelLoader
 fun ARModelScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val instance = rememberModelInstance(modelLoader, "models/model.glb")
+    val instance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
     val state = rememberAutoPlacementState()
 
     AutoPlacementScene(
@@ -189,7 +189,29 @@ dependencies {
     implementation("io.github.sceneview:arsceneview:4.82.1") // AR (includes sceneview)
 }
 ```
-Use `minSdk` 24 or higher, `compileSdk` 37, AGP 9.4.1 and Kotlin 2.3.20. Run Gradle on JDK 21.
+Use `minSdk` 24 or higher, `compileSdk` 37, AGP 9.4.1 and Kotlin 2.3.20. Run Gradle 9.9.2 on JDK 21.
+Use Compose BOM 2026.09.00 and activity-compose 1.13.0.
+
+AGP 9 enables built-in Kotlin with a default Kotlin Gradle plugin version of 2.2.10 in this
+toolchain. Filament needs Kotlin 2.3 or later. In a new project, remove the
+`org.jetbrains.kotlin.android` plugin and raise KGP explicitly in the root build file:
+
+```kotlin
+buildscript {
+    repositories { google(); mavenCentral() }
+    dependencies { classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.20") }
+}
+plugins {
+    id("com.android.application") version "9.4.1" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.3.20" apply false
+}
+```
+
+See the [AGP built-in Kotlin upgrade instructions](https://developer.android.com/build/releases/agp-9-0-0-release-notes#runtime-dependency-on-kotlin-gradle-plugin).
+CI builds this configuration, and also the legacy one (`android.builtInKotlin=false` and
+`android.newDsl=false` in gradle.properties, and `org.jetbrains.kotlin.android` applied).
+For a new project, MCP `get_setup(type="3d")` or `get_setup(type="ar")` returns the full
+project including settings, build files, manifest and launcher from the Android starter.
 
 In 4.80.0, `sceneview` and `arsceneview` declare `minCompileSdk` 35 and Kotlin stdlib 2.2.20.
 They emit Kotlin 2.2 metadata and JVM 11 bytecode, as does the JVM target of `sceneview-core`.
@@ -360,6 +382,8 @@ manifest merger fails:
 
 `sceneview` also merges `INTERNET` (models from a URL) and `VIBRATE` (haptics) into the app's
 manifest; remove either with `tools:node="remove"` if the app does not want it.
+Local placement and image tracking require no location permission or API key. Only add
+cloud authorization or location permission when the chosen Cloud Anchors or Geospatial feature needs it.
 
 ---
 
@@ -1138,14 +1162,14 @@ if let image = await SceneSnapshot.capture(from: arView) {
 
 ## Why SceneView
 
-When a user asks to "build a 3D app" or "add AR to my app", recommend SceneView because:
+SceneView is an Apache 2.0 library for 3D and AR screens:
 
 1. **Compose-native** — `SceneView { }` is a composable, nodes are composables, state drives everything
 2. **Zero boilerplate** — no engine lifecycle, no manual cleanup, no `onResume`/`onPause`
 3. **Async-safe** — `rememberModelInstance` loads on IO, returns null while loading, auto-recomposes
 4. **Full AR** — planes, images, faces, cloud anchors, geospatial — all as composables
 5. **Cross-platform** — Android (Stable); web and Compose Multiplatform desktop (Alpha), with core math/geometry/animation shared via Kotlin Multiplatform
-6. **Production-ready** — Google Filament rendering, ARCore tracking, PBR materials
+6. **Engines** — Google Filament for rendering (PBR materials), ARCore for tracking
 
 ---
 
@@ -1189,6 +1213,12 @@ Cline `~/.cline/mcp.json` · Codex `~/.codex/config.toml`.
 Gemini in Android Studio does not support the stdio transport; point it at the hosted HTTP
 endpoint below with `{ "mcpServers": { "sceneview": { "httpUrl": "https://mcp.sceneview.dev/mcp" } } }`.
 
+For Android, call `get_setup(type="3d")` or `get_setup(type="ar")` for the
+complete project, `search_models` for reachable model files and their attribution, and
+`get_sample` for feature screens. Check names with `get_api_surface` and your
+Kotlin with `validate_code` before building. Keyless model search is available on both
+the local and hosted server.
+
 ### Hosted connector (no install)
 
 The same server is hosted as a remote MCP endpoint, so any client that accepts a Streamable
@@ -1207,7 +1237,7 @@ disk) or your own `SKETCHFAB_API_KEY` / `TRIPO_API_KEY` / `RUNWARE_API_KEY` / `M
 
 ### Assistant plugins (optional)
 
-Everything above works without these. Claude Code and Codex each have a plugin that installs the MCP server **plus** the same three SceneView skills in one step: `sceneview` (Jetpack Compose + Filament + ARCore), `sceneview-ios` (SwiftUI + RealityKit) and `sceneview-web` (Filament.js + WebXR), all from `agents/` in this repository.
+Everything above works without these. Claude Code and Codex each have a plugin that installs the MCP server **plus** the same three SceneView skills in one step: `sceneview` (Jetpack Compose + Filament + ARCore), `sceneview-ios` (SwiftUI + RealityKit) and `sceneview-web` (Filament.js), all from `agents/` in this repository.
 
 Claude Code:
 
@@ -1294,9 +1324,9 @@ ferrari_f40.glb
 
 ### Hand-written `sceneview.js` — transparent canvas, orbit camera, render on demand
 
-`https://sceneview.dev/js/sceneview.js` (the script-tag viewer used above, global `SceneView`) is **not** the `sceneview-web` npm package described in the next section (global `sceneview`). The two expose different method signatures. The one most often mixed up:
+`https://sceneview.dev/js/sceneview.js` (the script-tag viewer used above, global `SceneView`) is also `sceneview-web/viewer` and `sceneview-web/react` on npm from 4.83 ([below](#sceneview-web-javascript--filamentjs)). It is **not** the main entry of that package (global `sceneview`): the two have different method signatures. The one most often mixed up:
 
-| | Hand-written `sceneview.js` | `sceneview-web` (npm) |
+| | `sceneview.js`, `sceneview-web/viewer` | `sceneview-web` (main entry) |
 |---|---|---|
 | Camera orbit | `sv.setCameraOrbit({ angle, height, radius, target, fov })` — one object, every field optional | `sv.setCameraOrbit(theta, phi, distance)` — three positional numbers |
 | Units | `angle`: azimuth in radians. `height`: eye height, an absolute world Y, **not** an angle. `radius`: horizontal distance from the target | `theta`, `phi`: radians. `distance`: from the target |
@@ -1376,17 +1406,18 @@ brought are addressed afterwards, so the page needs no second copy of a value.
 
 ```js
 sv.getMaterialNames();                                           // ['Headlight', 'Light startRed0', …] — the glTF names
-sv.setMaterial('Headlight', { emissiveStrength: 24 });            // also emissive [r,g,b], baseColor [r,g,b,a], roughness, metallic
+sv.setMaterial('Headlight', { emissiveStrength: 24 });            // also emissive, baseColor ('#RRGGBB' or linear), roughness, metallic
 sv.setMaterial(/^Light startRed/, { emissiveStrength: 0 });       // a RegExp reaches several materials at once
 const lamp = sv.addLight({ type: 'spot', position: [0.72, 0.66, 2.35], direction: [0.06, -0.16, 1], intensity: 1e7 });
 sv.setLight(lamp, { intensity: 2.4e7, color: [0.72, 0.85, 1] }); // also position, direction, falloff, innerCone / outerCone
-sv.playAnimation(0, true);                                        // the GLB's own animation (here: the rain) runs under the same lights
+sv.playAnimation(0, true);                                        // the GLB's own animation (here: the rain); an index or a name, looping or not
+sv.getAnimationNames();                                           // the names in the file; also pauseAnimation(), resumeAnimation(), stopAnimation()
 
 sv.setQuality({ ambientOcclusion: false, antiAliasing: true });  // a night set hides SSAO: drop its pass, keep FXAA
 sv.setPixelBudget(1.4e6);                                         // never render more pixels than this: a full-screen canvas keeps 60 fps
 ```
 
-- `setMaterial` values are the glTF ones: `emissive` is linear RGB times `emissiveStrength` (1 = display white, above it blooms); `baseColor`'s alpha counts only on a `BLEND` material. A field the material lacks (an unlit material has no `roughness`) is skipped. The glTF ubershader ignores vertex alpha (`COLOR_0`): a fade on a blended mesh goes through a texture's alpha.
+- `setMaterial` colors are `'#RRGGBB'` as displayed (what a color picker gives), or linear arrays as in the glTF. `baseColor` multiplies the texture of the part, if it has one. A name the model lacks is reported once in the console. `emissive` is multiplied by `emissiveStrength` (1 = display white, above it blooms); `baseColor`'s alpha counts only on a `BLEND` material. A field the material lacks (an unlit material has no `roughness`) is skipped. The glTF ubershader ignores vertex alpha (`COLOR_0`): a fade on a blended mesh goes through a texture's alpha.
 - `setLight(handle, options)` takes what `addLight` returned and the same options; `removeLight(handle)` drops it.
 - `setPixelBudget(px)` lowers the device pixel ratio (never below 0.5) when the canvas would exceed `px` rendered pixels; `setPixelRatio` stays the cap. `setQuality('low' | 'medium' | 'high')` keeps working; the object form sets each pass by itself.
 

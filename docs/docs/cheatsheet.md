@@ -182,10 +182,10 @@ including beyond the polygon. `state.showsContactShadow = false` removes it. Pas
 `groundShadows = true` to add the light-driven shadow: one `ShadowReceiverPlane` per tracked
 plane after placement, including during adjustment. The marks receive no shadows.
 
-**Walking into the object.** It hides while the phone is closer than 15 cm to its bounds (less
-for a small object) and returns at twice that distance. A car or a room, which a person fits
-in, never hides. Set `state.hidesWhenInside = false` to
-keep it visible.
+**Walking into the object.** `state.isCameraTooClose` is `true` once the phone is closer than 15 cm
+to the object's bounding box (less for a small object), until twice that distance; never for a car
+or a room, which a person fits in, even with the phone in it. Set `state.hidesWhenTooClose = true` to hide the object meanwhile.
+Keep it off for a sofa or a chair: the air above the seat is inside the box.
 
 On supported devices, `state.showsPlaneGuide = true` requests depth for surface marks
 throughout the session. Fading the marks stops sampling without changing ARCore depth.

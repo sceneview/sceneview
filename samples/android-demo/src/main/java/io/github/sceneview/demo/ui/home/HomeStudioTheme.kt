@@ -32,6 +32,9 @@ internal class HomeStudioTheme {
     var pendingSwitch by mutableStateOf<Int?>(null)
         private set
 
+    /** Whether Home's live 3D surface is currently on screen; read only by narrow chrome scopes (#5867). */
+    var liveHome by mutableStateOf(false)
+
     // A request can reverse while the old HDR is still rendering, before another frame arrives.
     fun onRequest(dark: Boolean) {
         requestedDark = dark

@@ -38,7 +38,7 @@ Shared display sites (relative to `src/main/java/io/github/sceneview/demo/`):
 - **X**: Explore’s “Try a sample” carousel, `ui/explore/ExploreTabScreen.kt:601` → `ui/home/DemoMediaCard.kt:120`. Its six ids come from `ui/RootScreen.kt:523`: Model Viewer, Geometry, Lighting, Place a model, Product page and Animation. It inherits the canonical images without another override.
 - **P**: `DemoPreviews.kt`; P line numbers below identify the old image mapping (light/dark pairs). L/A/N chose light or dark according to theme; H chose dark.
 - **Push**: `telemetry/DemoPushNotifier.kt:60-65`: notification glyph `ic_notification`, text only, **no demo picture** for any row. This remains unchanged.
-- **Home-only stage**: `ui/home/HomeHeroScene.kt` now reads `DemoSubjects.modelViewer` (Gothic Statue, #5758). Its `home_scene_poster_*` images were recaptured on 18/12 (Pixel 4a, Gothic Statue).
+- **Home-only stage**: `HomeModelViewerState` opens on `phoenix_bird.glb` (animated emerald/gold/crimson Phoenix, CC-BY-4.0), while standalone `Model Viewer` keeps `DemoSubjects.modelViewer` (Gothic Statue, #5758). `home_scene_poster_*` images match the Phoenix showroom in light and dark.
 - **Other**: Panels' framed Geometry image, `demos/TwoDInThreeDDemo.kt:424`, directly used `preview_geometry_light`. It now reads the same canonical table.
 
 N is conditional on headline matching; an image being listed does not mean every release contains that demo. A dash in H means the demo is not in the carousel. AR routing is determined by `DemoEntry.isArDemo`, including AR diagnostics outside the AR sections.
@@ -99,7 +99,8 @@ The card ids above use hyphens; their `preview_*` drawable names use underscores
 
 | Images | Subject and capture handoff |
 |---|---|
-| `home_scene_poster_*` (light and dark, 1080×1740) | **captured — 2026-12-18, Pixel 4a**, Gothic Statue (`DemoSubjects.modelViewer`, #5758), CI APK of main `7673088dce` with `qa_clean_home_frame` |
+| `home_scene_poster_*` (light and dark, 1080×1828) | **captured — 2026-12-23, emulator (1080×2400, 420 dpi)**, `phoenix_bird.glb`, APK of `88fcf42871a` with `qa_mode` + `qa_clean_home_frame`. Cropped to the whole `home-scene-viewport` (it starts under the status bar), so the first live frame lands on the poster. The 136 px under the status bar are the backdrop below them, mirrored: the capture has the clock there. WebP q85 |
+| `drawable-land-nodpi/home_scene_poster_*` (light and dark, 2264×807) | **captured — 2026-12-23, emulator (2400×1080, 420 dpi)**, `phoenix_bird.glb`, APK of `e01736f82ed` with `qa_mode` + `qa_clean_home_frame`, phone held sideways. The upright poster, cropped to a sideways window, showed a Phoenix eight times larger than the live one. Same crop and same treatment under the status bar (74 px). WebP q85 |
 
 ## Image provenance and decisions
 
@@ -199,7 +200,7 @@ Ten light/dark pairs (`800 × 640`, WebP q82) generated image-to-image from the 
 | `cosmos` | generated 2026-12-17 (light & dark pair) | `cosmos_galaxy.webp` — Refined observatory view of the real procedural 60,000-star spiral galaxy (warm ivory core, icy silver-blue star arms, velvety obsidian space, no planet and no purple neon) |
 | `ar-rerun` | generated 2026-12-17 (light & dark pair) | `ar_rerun_dollhouse.webp` — Floating scanned living-room dollhouse with cobalt orbit ring, sliced by a diagonal emerald scan wave revealing the triangulated wireframe mesh |
 | `animation-physics` | generated 2026-12-17 (light & dark pair) | `phoenix_animation.webp` — Exact `phoenix_bird.glb` mid-wingbeat with two subtle translucent chronophotographic motion-echo trails |
-| `camera-path` | generated 2026-12-17 (light & dark pair) | `camera_path_drone.webp` — Exact unbranded folding quadcopter banking over an urban rooftop (golden hour light / twilight dark) framed by a luminous cobalt flight spline |
+| `camera-path` | generated 2026-12-23 (light & dark pair) | Unbranded folding quadcopter banking through a red-rock sandstone river gorge under a natural stone arch toward luminous cobalt checkpoint gates and a glowing 3D flight spline above a turquoise river (daylight light / dusk with headlight & red tail lights dark, matching #5770) |
 | `matter` | generated 2026-12-17 (light & dark pair) | `matter_foam.webp` — Macro raking-light study of six satin charcoal lead shot pellets sinking into a pale warm-ivory cellular memory-foam block |
 | `ar-face` | generated 2026-12-17 (light & dark pair) | `ar_face_mesh.webp` — Preserves the exact generic synthetic face already merged on `main` (PR #5753, `4b0a1ecd`, 2026-12-12 Codex synthetic generation — no real person photographed), upgraded with a sculpted translucent emerald-jade filigree AR mask and tracked 3D mesh; promoted to full-width spotlight at the top of Featured / AR |
 | `contact-shadow-preview` | generated 2026-12-17 (light & dark pair) | `contact_shadow_lanterns.webp` — Exact two `khronos_lantern.glb` lamppost lanterns (left grounded with dense velvety contact shadow, right floating shadowless) and `polyhaven_wall_clock.glb`, with text pills removed |

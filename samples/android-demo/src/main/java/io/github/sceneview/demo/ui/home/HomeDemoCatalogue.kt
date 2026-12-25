@@ -16,8 +16,14 @@ internal fun homeDemoCatalogue(listed: List<DemoEntry>): HomeDemoCatalogue {
     val generator = listed.firstOrNull { !it.isArDemo && it.generates3d() }
     return HomeDemoCatalogue(
         totalCount = listed.size,
-        demos = listOfNotNull(byId["cosmos"], byId["product-page"], physics, generator, byId["lighting"])
-            .distinctBy { it.id },
+        demos = listOfNotNull(
+            byId["camera-path"],
+            byId["cosmos"],
+            byId["product-page"],
+            physics,
+            generator,
+            byId["lighting"],
+        ).distinctBy { it.id },
     )
 }
 

@@ -398,6 +398,7 @@ jobs:
               - 'tools/test-recipe-pages.mjs'
               # "Get the code" links a demo to its recipe.
               - 'samples/android-demo/src/main/java/io/github/sceneview/demo/fragments/**'
+              - 'samples/android-demo/src/main/resources/demo_recipes.json'
               - 'docs/docs/recipes/**'
               - 'website-static/open/index.html'
               - 'gradle/libs.versions.toml'

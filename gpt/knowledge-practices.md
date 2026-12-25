@@ -100,7 +100,7 @@ The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and 
 | Model too big/small | Model units mismatch | Use `scaleToUnits` parameter |
 | AR camera colors drift | Grading mismatches the camera materials | Use `rememberARView(engine)` or enable `.luminanceScaling(true)` on your custom Filmic grading (#1434, #5435) |
 | Crash on empty bounding box | Filament 1.70+ enforcement | SceneView auto-sanitizes; update to latest version |
-| Directional shadow gone after updating SceneView | `LightManager.ShadowOptions()` starts at 0 in Filament 1.77 (#10565) | Use `castShadows(true)` and edit `lightManager.getShadowOptions(instance)` instead of a new `ShadowOptions()` |
+| Directional shadow gone after updating SceneView | Filament 1.77: an unset directional light is half a sky wide and blurs its shadow away (fixed for `LightNode`, see its shadow softness), or a raw `setShadowOptions` stored wrong values (#10565) | Update SceneView, and change shadow options only with `updateShadowOptions { … }` on the `LightNode` |
 | Material crash on dispose | Entity still in scene | SceneView handles cleanup order automatically |
 
 ### `ARSessionFailure` — typed AR error taxonomy (#1759)
@@ -513,7 +513,22 @@ fun ARRecord() {
 
 `ARRecorder.state`, `recorder.errorMessage`, and `recorder.recordingFile` are all `MutableState`-backed under the hood — read them from a `@Composable` and Compose recomposes / `LaunchedEffect` re-keys when they change. The composable auto-stops on dispose. After `stop()`, `recorder.recordingFile` keeps pointing at the last MP4 so the caller can list / share / replay it.
 
-`ARRecorder.start(file, recordingRotation = null, recordingResolution = null)` — ARCore writes the **CPU image stream** into the MP4, whose stock default is the device's *lowest*-resolution config (often 640×480 on Pixels). `ARSceneView`'s `sessionCameraConfig` now defaults to `highestResolutionCameraConfig`, so every recording captures at the full back-camera resolution without opt-in. To force a specific size, pass `recorder.start(file, recordingResolution = android.util.Size(1920, 1080))` — the recorder applies the closest supported BACK-facing, 30 FPS `CameraConfig` before recording starts. The recorder pauses a running session for camera-config changes and restores the prior config on stop or detach, including disposal after native auto-stop. Release acquired camera images before starting or stopping. Recording errors remain visible until the next successful start or `clearError()`.
+`ARRecorder.start(file, recordingRotation = null, recordingResolution = null)` — ARCore writes the **CPU image stream** into the MP4, whose stock default is the device's *lowest*-resolution config (often 640×480 on Pixels). `ARSceneView`'s `sessionCameraConfig` now defaults to `highestResolutionCameraConfig`, so every recording captures at the full back-camera resolution without opt-in. To force a specific size, pass `recorder.start(file, recordingResolution = android.util.Size(1920, 1080))` — the recorder applies the closest supported 30 FPS `CameraConfig` of the camera in use, back or front, before recording starts. The recorder pauses a running session for camera-config changes and restores the prior config on stop or detach, including disposal after native auto-stop. That pause and resume call your `onSessionPaused` and `onSessionResumed`, and a `start()` made from there returns `false` without an error: the call that changes the camera goes on. Close acquired camera images before starting or stopping: ARCore keeps the camera off while one is open, and `ARSceneView` switches it on again once it is closed. Detach your anchors as well: ARCore warns that a camera-config change can leave tracking paused for good on some devices when anchors are in place. Recording errors remain visible until the next successful start or `clearError()`.
+
+### When the app is paused while recording
+
+ARCore ends the file when its session pauses (Home, a phone call, the screen turned off), and does not go on when the session resumes. The state stays `RECORDING` until you call `stop()`, which returns the file, so a Stop button that saves what `stop()` returns needs nothing more. ARCore does not report a failure to close that file: check `file.length() > 0` before you offer it. To save the take as the user leaves instead, stop from `onSessionPaused`:
+
+```kotlin
+ARSceneView(
+    onSessionUpdated = { session, _ -> recorder.recordFrame(session) },
+    onSessionPaused = {
+        if (recorder.state == ARRecorder.State.RECORDING) {
+            recorder.stop()?.let { take -> println("Saved ${take.name}") }
+        }
+    }
+)
+```
 
 ### Auto-stop after N seconds
 
@@ -577,7 +592,7 @@ Returns a content `Uri` on success, or `null` if the copy fails. Throws `FileNot
 - **MP4 file size.** A few tens of MB per minute depending on resolution. Store under `getExternalFilesDir("ar-recordings")` (no permission required, app-private).
 - **Switching live ↔ playback** requires a full `ARSceneView` recreation — wrap in `key(playbackDataset) { ARSceneView(...) }` so Compose discards and rebuilds the session. Mutating the param after first composition is silently ignored (the value is snapshotted at session creation).
 - **Recording while in playback mode is rejected.** `ARRecorder.start()` returns `false` and surfaces an error message if the session is currently bound to a playback dataset.
-- **`attach(newSession)` mid-RECORDING is a pointer swap, not a graceful handoff.** If the underlying `Session` instance changes while a recording is in flight (e.g. the user navigates away and back, or `key(...)` triggers a full ARSceneView teardown), the old session never receives `stopRecording()` — the in-flight MP4 is left dangling. `stop()` on the new session is a no-op for the orphaned recording. Mitigation: call `stop()` BEFORE any UI action that might dispose the ARSceneView; or hook `onSessionCreated` to detect the new-session event and stop+restart deliberately. Note that ARCore keeps the same `Session` instance across plain Activity pause/resume — you only need to worry about swap on composable disposal.
+- **A recording does not continue in another `Session`.** When the `Session` instance changes while recording (the user navigates away and back, or `key(...)` rebuilds the ARSceneView), the file ends with the old session. The state stays `RECORDING` until `stop()`, which returns that file. ARCore keeps the same `Session` instance across a plain Activity pause and resume, but the pause ends the file too (see above).
 
 ### Recording/playback completeness (#1770)
 
@@ -599,6 +614,7 @@ key(lap) { ARSceneView(playbackDataset = file, onSessionCreated = { arSession = 
 ```kotlin
 // 2. State.IO_ERROR: the disk filled up, the storage was detached or the permission revoked while
 //    recording. It is distinct from State.ERROR, so you can offer "free up space and retry".
+//    stop() returns the file with what was written until then, or null if it could not be closed.
 when (recorder.state) {
     ARRecorder.State.IDLE -> Unit
     ARRecorder.State.RECORDING -> Text("Recording")
@@ -616,7 +632,7 @@ val detections = remember(recorder) { recorder.addTrack(trackId, "application/te
 ARSceneView(
     onSessionUpdated = { session, frame ->
         recorder.recordFrame(session)
-        // Writes nothing, and returns false, unless the recorder is recording.
+        // Writes nothing, and returns false, unless ARCore is recording.
         recorder.recordTrack(detections, frame, ByteBuffer.wrap("""[{"label":"chair"}]""".toByteArray()))
     },
 )

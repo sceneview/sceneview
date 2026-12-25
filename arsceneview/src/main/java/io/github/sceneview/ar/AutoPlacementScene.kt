@@ -1,6 +1,7 @@
 package io.github.sceneview.ar
 
 import android.os.SystemClock
+import android.util.Log
 import android.view.MotionEvent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
@@ -64,7 +65,9 @@ private const val NO_PLANE_MESSAGE = "This placement has no ARCore plane. Read p
  * ARCore has grown a plane on, that is the [plane]. A plain painted wall often has no plane at
  * all (#4070): the placement then rides a depth hit or the tracked floor it was inferred from,
  * and [planeOrNull] is `null`. An estimated placement uses a world anchor. Its [anchor]
- * changes on resolution, drag and [AutoPlacementState.recenter]. Read it at the point of use.
+ * changes on resolution, drag, [AutoPlacementState.recenter] and when ARCore loses it right after
+ * the placement. Read it at the point of use, and wrap an `AnchorNode` of your own in
+ * `key(placement.anchor)`: a new anchor makes a new node, and the old one takes its content along.
  */
 class AutoPlacementResult internal constructor(
     anchor: Anchor,
@@ -86,6 +89,10 @@ class AutoPlacementResult internal constructor(
 
     private var isAnchorReleased = false
     private val resolutionRetry = AnchorRetryPolicy()
+    private val lostAnchor = LostAnchorWatch()
+
+    /** Where the anchor stood the last time it tracked. A lost anchor's own pose can be stale. */
+    private var trackedPose = pose
     private var lastRefinementFrame: Long? = null
     private var refinementMillis = 0L
     private var nextPlaneProbeAt = 0L
@@ -132,6 +139,8 @@ class AutoPlacementResult internal constructor(
         pose = next.pose
         estimateTarget = next.estimateTarget
         pendingPoint = next.pendingPoint
+        trackedPose = next.trackedPose
+        lostAnchor.onNewAnchor()
         resolutionRetry.reset()
         lastRefinementFrame = null
         refinementMillis = 0L
@@ -154,6 +163,50 @@ class AutoPlacementResult internal constructor(
     /** Keep time already spent searching, but never charge the gap across a pause. */
     internal fun pauseRefinement() {
         lastRefinementFrame = null
+    }
+
+    /** The camera stopped tracking or the session paused. */
+    internal fun onCameraLost() {
+        pauseRefinement()
+        lostAnchor.onCameraLost()
+    }
+
+    /**
+     * Puts the object back where it stood when its anchor died right after the placement, see
+     * [LostAnchorWatch]. Returns `true` while it is too early to call the anchor lost.
+     *
+     * Without an [anchorNode], the app draws with a node of its own, which shares this anchor and
+     * detaches it to move: a drag of an `AnchorNode` begins that way. ARCore then reports the
+     * anchor stopped, as if it had lost it, but a new one would take the object from the finger.
+     */
+    internal fun replaceLostAnchor(session: Session, state: AutoPlacementState, now: Long): Boolean {
+        if (isAnchorReleased) return false
+        val anchorState = anchor.trackingState
+        if (anchorNode == null && anchorState == TrackingState.STOPPED) return false
+        if (anchorState == TrackingState.TRACKING) trackedPose = anchor.pose
+        val verdict = lostAnchor.check(now, anchorState)
+        if (verdict != LostAnchorWatch.Verdict.REPLACE) return verdict == LostAnchorWatch.Verdict.WAIT
+        // The same support only: a bare world anchor would turn a measured placement into an
+        // estimate and drop its plane. A plane that is not tracked now is tried again later.
+        val support = generateSequence(trackable) { (it as? Plane)?.subsumedBy }.lastOrNull()
+        val next = AutoPlacementCandidate(support, trackedPose, kind, offPolygonFloor = kind == null)
+            .createAnchor(session)
+        if (next == null) {
+            if (lostAnchor.onReplaceFailed(now)) {
+                Log.i("SceneView", "Placement anchor lost ($anchorState), its surface is ${support?.trackingState}")
+            }
+            return false
+        }
+        Log.i("SceneView", "Placement anchor lost ($anchorState), replaced where it stood")
+        // Same spot, so an estimate goes on refining where it was.
+        next.estimateTarget = estimateTarget
+        next.pendingPoint = pendingPoint
+        val refined = refinementMillis
+        val node = anchorNode
+        if (node != null) node.reanchor(next) else relocateTo(next, state)
+        refinementMillis = refined
+        lostAnchor.onReplaced()
+        return false
     }
 
     /** Resolve once, even without an AutoPlacementModel. A failed allocation keeps the estimate. */
@@ -780,7 +833,7 @@ fun AutoPlacementScene(
                 },
                 onSessionPaused = { paused ->
                     recenter.onCameraTracking(false)
-                    placement?.pauseRefinement()
+                    placement?.onCameraLost()
                     state.restartTrackedSearch()
                     onSessionPaused?.invoke(paused)
                 },
@@ -800,7 +853,7 @@ fun AutoPlacementScene(
                 onSessionUpdated = { session, frame ->
                     val tracking = frame.camera.trackingState == TrackingState.TRACKING
                     recenter.onCameraTracking(tracking)
-                    if (!tracking) placement?.pauseRefinement()
+                    if (!tracking) placement?.onCameraLost()
                     val tracked = session.getAllTrackables(Plane::class.java)
                         .filter { it.trackingState == TrackingState.TRACKING && it.subsumedBy == null }
                     if (tracked != planes) planes = tracked
@@ -822,10 +875,15 @@ fun AutoPlacementScene(
                             }
                         }
                     }
+                    val anchorPending = tracking && current != null &&
+                        arSessionGuarded("AutoPlacement replace anchor", false) {
+                            current.replaceLostAnchor(session, state, now)
+                        }
                     val anchorState = placement?.anchor?.trackingState
                     val effect = state.onFrame(
                         FrameInput(now, tracking, candidate != null, anchorState?.let { it == TrackingState.TRACKING }),
                         anchorPaused = anchorState == TrackingState.PAUSED,
+                        anchorPending = anchorPending,
                         estimatedAvailable = searching && surface == PlacementSurface.SURFACE &&
                             candidate == null && state.estimatedFallbackMillis != null &&
                             session.config.instantPlacementMode != Config.InstantPlacementMode.DISABLED,
@@ -1099,8 +1157,8 @@ fun AutoPlacementScene(
  * - **Shadow**: a soft contact shadow grounds the object on the surface; opt out with
  *   [AutoPlacementState.showsContactShadow]. `groundShadows = true` adds the light-driven shadow,
  *   which the edges of the detected surfaces cut.
- * - **Walking into it** hides the object until the phone has left it
- *   ([AutoPlacementState.hidesWhenInside]).
+ * - **Walking into it** can hide the object until the phone has left its bounding box: opt in
+ *   with [AutoPlacementState.hidesWhenTooClose].
  */
 @Composable
 fun ARSceneScope.AutoPlacementModel(
@@ -1220,7 +1278,7 @@ private fun ARSceneScope.PlacedModelContent(
             isVisible = presence.value > 0f,
         ) {
             NodeLifecycle(model, null)
-            PlacementFootprint(state, corners, placement.isWall, groundContacts) {
+            PlacementFootprint(state, corners, placement.isWall, groundContacts, model) {
                 model.parent?.takeIf { !model.isDestroyed }
             }
         }
@@ -1240,6 +1298,7 @@ private fun io.github.sceneview.NodeScope.PlacementFootprint(
     corners: List<Position>,
     isWall: Boolean,
     groundContacts: io.github.sceneview.ar.depth.GroundContacts,
+    model: io.github.sceneview.node.ModelNode? = null,
     surface: () -> io.github.sceneview.node.Node?,
 ) {
     val footprint = remember(corners) { SelectionRing.footprint(corners) }
@@ -1247,10 +1306,11 @@ private fun io.github.sceneview.NodeScope.PlacementFootprint(
     // units changes with the scale: read through an updated state, not a re-registration.
     val pinch = state.scaleFactor
     val groundRadius by rememberUpdatedState(
-        remember(corners, footprint, pinch, state.showsContactShadow) {
+        remember(corners, footprint, pinch, state.showsContactShadow, model, isWall) {
             PlacementGroundContact.radius(
                 footprint,
                 if (state.showsContactShadow) PlacementContactShadow.quad(corners, pinch) else null,
+                modelFootprint = model != null && !isWall,
             )
         }
     )
@@ -1264,7 +1324,7 @@ private fun io.github.sceneview.NodeScope.PlacementFootprint(
         }
         onDispose { unregister() }
     }
-    if (!isWall) PlacementContactShadowNode(state, corners)
+    if (!isWall) PlacementContactShadowNode(state, corners, model)
     SelectionRingNode(state, footprint)
 }
 
@@ -1422,9 +1482,9 @@ fun ARSceneScope.AutoPlacementNode(
  * As with [AutoPlacementModel], SceneView draws the contact shadow
  * ([AutoPlacementState.showsContactShadow]) and the manipulation
  * ring ([AutoPlacementState.showsSelectionRing], shown when [AutoPlacementState.guide] says so),
- * and hides the object while the phone is inside it ([AutoPlacementState.hidesWhenInside]).
+ * and can hide the object while the phone is too close to its box, or inside ([AutoPlacementState.hidesWhenTooClose]).
  * Draw neither yourself. [content] may still be loading its model: shadow and dimensions wait
- * until it draws something.
+ * until it draws something. A node class of your own counts as drawn from the start.
  */
 @Composable
 fun ARSceneScope.AutoPlacementNode(
@@ -1947,6 +2007,13 @@ internal class AutomaticAnchorNode(
         } finally {
             super.releaseSessionAnchor()
         }
+    }
+
+    /** A new anchor at the same spot. Unlike [recenter], a drag waiting for an anchor still lands. */
+    fun reanchor(next: AutoPlacementResult) {
+        val held = pose
+        adopt(next)
+        if (interruptedMove) pose = held
     }
 
     fun recenter(next: AutoPlacementResult) {

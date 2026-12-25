@@ -42,22 +42,92 @@ pointer moves: read the camera with `getTransform()`, not with `manipulator.getL
 |---|---|---|---|
 | Double tap | zooms x2 on every tap | goes to a close-up, or back to the initial framing | `doubleTapPolicy = DoubleTapPolicy.ZoomByFactor` |
 | Two-finger tap | zooms out x2 | does nothing | the same setting |
-| Orbit | can go under the floor | stops between 5° and 85° above the horizon | `orbitPitchLimit = OrbitPitchLimit.FreeOrbit` |
+| Orbit | can go under the floor | stops between 5° and 85° above the horizon | `orbitPitchLimit = OrbitPitchLimit.FreeOrbit` (under the floor again, up to 85° either way) |
 | Zoom | 0.15 to 8 times the initial distance | 0.2 to 6 times | `minZoomDistanceFactor = 0.15f`, `maxZoomDistanceFactor = 8f` |
-| Pinch, once the fingers lift | glides with a 0.35 s time constant | 0.25 s | `inertia = Inertia()` |
+| Pinch, once the fingers lift | glides with a 0.35 s time constant | 0.25 s | `inertia = Inertia()`, set on the manipulator |
 
-Set them on the manipulator:
+To keep the previous behavior, set the five values on the manipulator:
 
 ```kotlin
+import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneView
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.gesture.DoubleTapPolicy
+import io.github.sceneview.gesture.Inertia
 import io.github.sceneview.gesture.OrbitPitchLimit
+import io.github.sceneview.math.Position
 import io.github.sceneview.rememberCameraManipulator
 
-val cameraManipulator = rememberCameraManipulator()
-(cameraManipulator as? CameraGestureDetector.DefaultCameraManipulator)?.apply {
-    doubleTapPolicy = DoubleTapPolicy.ZoomByFactor
-    orbitPitchLimit = OrbitPitchLimit.FreeOrbit
+@Composable
+fun SceneWithPreviousGestures() {
+    // Where SceneView starts when you pass neither a manipulator nor a cameraNode.
+    val cameraManipulator = rememberCameraManipulator(orbitHomePosition = Position(0f, 0.4f, 2.75f))
+    (cameraManipulator as? CameraGestureDetector.DefaultCameraManipulator)?.apply {
+        doubleTapPolicy = DoubleTapPolicy.ZoomByFactor
+        orbitPitchLimit = OrbitPitchLimit.FreeOrbit
+        minZoomDistanceFactor = 0.15f
+        maxZoomDistanceFactor = 8f
+        inertia = Inertia()
+    }
+    SceneView(cameraManipulator = cameraManipulator) {
+        // your content
+    }
+}
+```
+
+- **Keep your own starting point.** If you already call `rememberCameraManipulator(...)`, keep your
+  call. If you pass your own `cameraNode`, give its starting position as a constant, not
+  `cameraNode.worldPosition`, which changes on every orbit. With no position at all,
+  `rememberCameraManipulator()` starts 1 m from the center instead of 2.8 m.
+- **Set `inertia` as a property, and write `Inertia()`.** Passing it to
+  `rememberCameraManipulator(inertia = Inertia())` changes nothing, because it equals the default,
+  and the `Inertia.Default` object keeps the shorter pinch.
+- **`FovZoomCameraManipulator`:** set the values on the manipulator you give it as `inner`. Its own
+  pinch now glides for 0.25 s, with no setting.
+- When system animations are off, a double tap now jumps instead of animating.
+- **Buttons that move the camera:** stop calling `scroll()` or `jumpToBookmark()` on the Filament
+  `Manipulator` you gave to `DefaultCameraManipulator`, in a subclass too. Gestures no longer move
+  it: after a drag, `scroll()` makes the camera jump back near its starting point, and after a pinch
+  or a double tap, `jumpToBookmark()` may do nothing. Zoom through the `CameraManipulator`, then
+  ask for a frame, and change `key` to go back to the start:
+
+```kotlin
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberRenderInvalidator
+
+@Composable
+fun SceneWithCameraButtons() {
+    var resets by remember { mutableIntStateOf(0) }
+    // If you build your own manipulator, do it in the `creator` lambda: a new key calls it again.
+    val cameraManipulator = rememberCameraManipulator(orbitRadius = 3f, key = resets)
+    val renderInvalidator = rememberRenderInvalidator()
+    Column {
+        SceneView(
+            modifier = Modifier.weight(1f),
+            cameraManipulator = cameraManipulator,
+            renderInvalidator = renderInvalidator,
+        ) {
+            // your content
+        }
+        Button(onClick = {
+            // Two fingers moving 100 px apart. No scrollEnd(): the zoom would glide on.
+            cameraManipulator.scrollBegin(0, 0, 0f)
+            cameraManipulator.scrollUpdate(0, 0, prevSeparation = 0f, currSeparation = 100f)
+            // Without this, a scene at rest shows the zoom only at the next touch.
+            renderInvalidator.requestRender()
+        }) { Text("Zoom in") }
+        Button(onClick = { resets++ }) { Text("Reset the view") }
+    }
 }
 ```
 
@@ -70,18 +140,60 @@ still compiles.
 |---|---|---|---|
 | Soft contact shadow | off | on | `state.showsContactShadow = false` |
 | Shadow cast by the estimated light | on | off | `groundShadows = true` |
-| Phone inside the object | its back faces fill the screen | the object hides | `state.hidesWhenInside = false` |
 
 You can delete `groundShadows = false` and `state.showsContactShadow = true` if you set them
 by hand. `PlacementScene` keeps its defaults.
 
-**Content without a known size keeps no shadow by default.** The contact shadow and the hiding need
+**Content without a known size keeps no shadow by default.** The contact shadow needs
 the object's bounds: `AutoPlacementModel` has them, `AutoPlacementNode` takes them as `size`. If you
 pass no `size`, or draw with your own `AnchorNode`, set `groundShadows = true` to keep the shadow
 you had.
 
 While `AutoPlacementNode` content is still loading its model, the shadow, the ring and
 `state.guide.dimensions` now wait for it. The 3 s of dimension marks start when it appears.
+A `Node` subclass of your own counts as drawn from the start, whatever it draws with. A plain `Node`
+with nothing under it waits forever: to draw with Filament entities of your own, use a subclass, or
+attach the entity to the transform of the `Node`.
+
+When ARCore drops the anchor right after the placement, the scene now replaces it
+([#4907](https://github.com/sceneview/sceneview/issues/4907)). Around an `AnchorNode` of your own,
+write `key(placement.anchor) { AnchorNode(anchor = placement.anchor) { … } }`: a new anchor makes a
+new node, and without the `key` your model leaves with the old one.
+
+### Directional shadows show again ([#5996](https://github.com/sceneview/sceneview/pull/5996))
+
+**Change in rendering.** Your code still compiles. Since the move to Filament 1.77, a
+`DIRECTIONAL` light cast almost no visible shadow on a hardware GPU. It does again, the default main
+light included, on every surface that receives shadows and on the models themselves.
+
+If your app made up for the missing shadow, with a stronger light or a shadow drawn by hand, remove
+that first. The default shadow is rather crisp, so that it stays whole under a tall object. Under
+furniture or a small object, 0.15 to 0.2 looks softer and more natural. To change it, or to keep the
+previous look, set the size of the light:
+
+```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberMainLightNode
+
+@Composable
+fun SoftShadowScene() {
+    val engine = rememberEngine()
+    val mainLight = rememberMainLightNode(engine)
+    LaunchedEffect(mainLight) {
+        // 0.05 by default, 0.15 to 0.2 for a softer shadow, 1f for the previous look
+        mainLight.updateShadowOptions { shadowBulbRadius = 0.15f }
+    }
+    SceneView(
+        engine = engine,
+        mainLightNode = mainLight,
+    )
+}
+```
+
+On a `LightNode` in the scene, pass `nodeApply = { updateShadowOptions { shadowBulbRadius = 0.15f } }`.
 
 ---
 
@@ -558,6 +670,10 @@ a projection, `focusDistance`, a node's transform, `materialInstance` / `setMate
 `setGeometry`, `setLayerVisible`, morph weights or bone matrices *through the node*, shadow flags,
 priority, culling, blend order — all of these invalidate on their own. You do not call
 `requestRender()` after them, and you do not need `Continuous()` to make them show.
+
+**One exception: a `CameraManipulator` you call yourself.** `scrollUpdate()`, `grabUpdate()` or
+`doubleTapZoom()` from a button, not from a touch on the scene, does not wake a scene at rest. Call
+`renderInvalidator.requestRender()` after it.
 
 **Anything you change on a raw Filament object does not.** The SDK hands these out and never sees
 them again, so nothing is left to observe the write:

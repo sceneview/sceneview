@@ -35,10 +35,26 @@ import kotlinx.coroutines.flow.first
 // The viewer must receive the request even while the dock, rail and tabs still match the texture.
 internal val LocalHomeShowroomDark = compositionLocalOf<Boolean?> { null }
 
+/** Stable reference to Home's [HomeStudioTheme] so narrow chrome scopes observe palette flips alone (#5867). */
+internal val LocalHomeStudioTheme = staticCompositionLocalOf<HomeStudioTheme?> { null }
+
+/**
+ * Coordinates [theme] with the requested palette and arms its fallback timeout without wrapping
+ * the whole app in a nested [SceneViewDemoTheme]. Only leaf chrome surfaces wrapped in
+ * [HomeChromeOverlayTheme] observe [HomeStudioTheme.chromeDark], keeping `HomeScene`,
+ * `ModelViewerDemo`, `Samples`, and `About` out of the switch recomposition (#5867).
+ */
 @Composable
-internal fun HomeChromeTheme(theme: HomeStudioTheme, liveHome: Boolean, content: @Composable () -> Unit) {
+internal fun SyncHomeStudioTheme(
+    theme: HomeStudioTheme,
+    liveHome: Boolean,
+    content: @Composable () -> Unit,
+) {
     val requestedDark = MaterialTheme.demoDarkTheme
-    SideEffect { theme.onRequest(requestedDark) }
+    SideEffect {
+        theme.onRequest(requestedDark)
+        theme.liveHome = liveHome
+    }
     // Start the fallback at the first accepted frame. Further submissions keep the same
     // switch ID, so only a texture update or a reversal cancels this wait.
     LaunchedEffect(theme) {
@@ -49,8 +65,38 @@ internal fun HomeChromeTheme(theme: HomeStudioTheme, liveHome: Boolean, content:
             }
         }
     }
-    CompositionLocalProvider(LocalHomeShowroomDark provides requestedDark) {
-        SceneViewDemoTheme(darkTheme = theme.chromeDark(requestedDark, liveHome), content = content)
+    CompositionLocalProvider(
+        LocalHomeShowroomDark provides requestedDark,
+        LocalHomeStudioTheme provides theme,
+        content = content,
+    )
+}
+
+/**
+ * Narrow theme scope for Home's chrome surfaces (dock, top pills, demo rail, navigation bar).
+ * Reads [HomeStudioTheme.chromeDark] only inside this small subtree so releasing a palette switch
+ * never recomposes the 3D studio or hidden tabs (#5867).
+ */
+@Composable
+internal fun HomeChromeOverlayTheme(
+    theme: HomeStudioTheme? = LocalHomeStudioTheme.current,
+    content: @Composable () -> Unit,
+) {
+    if (theme == null) {
+        content()
+        return
+    }
+    val requestedDark = LocalHomeShowroomDark.current ?: MaterialTheme.demoDarkTheme
+    SceneViewDemoTheme(
+        darkTheme = theme.chromeDark(requestedDark, theme.liveHome),
+        content = content,
+    )
+}
+
+@Composable
+internal fun HomeChromeTheme(theme: HomeStudioTheme, liveHome: Boolean, content: @Composable () -> Unit) {
+    SyncHomeStudioTheme(theme, liveHome) {
+        HomeChromeOverlayTheme(theme, content)
     }
 }
 

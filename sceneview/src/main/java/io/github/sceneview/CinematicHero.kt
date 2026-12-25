@@ -266,6 +266,21 @@ internal class CinematicHeroClock {
     }
 }
 
+/**
+ * Writes the hero's camera only when its eye moved: every camera write asks for a frame, so writing
+ * the same pose from each frame would keep a parked scene drawing. It compares the eye itself, so a
+ * new profile or content radius moves a hero whose clock and scroll stand still (reduced motion).
+ */
+internal class CinematicHeroPose(private val write: (Position) -> Unit) {
+    private var last: Position? = null
+
+    fun show(eye: Position) {
+        if (eye == last) return
+        last = eye
+        write(eye)
+    }
+}
+
 @Composable
 private fun CinematicHeroStage(
     anchor: HeroAnchor,
@@ -291,17 +306,11 @@ private fun CinematicHeroStage(
         focalLength = focalLengthForVerticalFov(profile.fovDegrees)
     }
     val clock = remember { CinematicHeroClock() }
-    // Last pose written, so an unchanged pose is never re-written: every camera write asks for a
-    // frame, and re-writing the same pose from each frame would keep a parked scene drawing.
-    val lastPose = remember { floatArrayOf(Float.NaN, Float.NaN) }
-    val applyPose = remember(anchor, cameraNode, profile, contentRadius, heightPx) {
+    val pose = remember(cameraNode) { CinematicHeroPose { cameraNode.applyHeroEye(it) } }
+    val applyPose = remember(anchor, pose, profile, contentRadius, heightPx) {
         { seconds: Float ->
             val progress = heroScrollProgress(anchor.scrolled(), heightPx)
-            if (seconds != lastPose[0] || progress != lastPose[1]) {
-                lastPose[0] = seconds
-                lastPose[1] = progress
-                cameraNode.applyHeroEye(cinematicHeroEye(seconds, progress, profile, contentRadius))
-            }
+            pose.show(cinematicHeroEye(seconds, progress, profile, contentRadius))
         }
     }
     LaunchedEffect(cameraNode, profile) {

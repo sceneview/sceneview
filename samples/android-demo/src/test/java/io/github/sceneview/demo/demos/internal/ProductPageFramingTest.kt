@@ -7,6 +7,8 @@ import io.github.sceneview.demo.demos.ProductPageProfile
 import io.github.sceneview.math.Position
 import io.github.sceneview.model.AnimationEnvelope
 import io.github.sceneview.toAabb
+import kotlin.math.cos
+import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -69,6 +71,17 @@ class ProductPageFramingTest {
         assertEquals(35.0, Math.toDegrees(atan2(back.x.toDouble(), back.z.toDouble())), 1e-4)
         assertEquals(18.0, Math.toDegrees(atan2(back.y.toDouble(),
             sqrt((back.x * back.x + back.z * back.z).toDouble()))), 1e-4)
+    }
+
+    @Test
+    fun `the page opens on the front three quarters wherever the turntable is`() {
+        for (turned in listOf(0.0, 35.0, 90.0, 200.0, 310.0)) {
+            val a = Math.toRadians(turned)
+            val yaw = productPageOpeningYaw(Position(sin(a).toFloat(), 0.3f, cos(a).toFloat()))
+            // The camera seen from the turned product, whose toe is on +X and whose side is on +Z.
+            val seenFrom = ((turned - yaw) % 360 + 360) % 360
+            assertEquals("turntable at $turned", PRODUCT_PAGE_DIMENSIONS_YAW_DEGREES.toDouble(), seenFrom, 1e-3)
+        }
     }
 
     @Test

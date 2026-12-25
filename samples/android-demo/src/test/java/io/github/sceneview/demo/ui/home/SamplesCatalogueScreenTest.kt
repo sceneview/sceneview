@@ -93,6 +93,9 @@ class SamplesCatalogueScreenTest {
     }
 
     @Test
+    // Native graphics also puts the window in touch mode, as a finger does. Out of it, Android hands
+    // the cleared focus to the nearest focusable, which can be the field again.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `tapping below Clear dismisses search focus without clearing the query`() {
         showSamples()
         val field = rule.onNodeWithTag(HomeTestTags.SEARCH_FIELD)
@@ -134,6 +137,7 @@ class SamplesCatalogueScreenTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `tapping beside a result dismisses search without opening the gallery`() {
         showSamples()
         val field = rule.onNodeWithTag(HomeTestTags.SEARCH_FIELD)
@@ -290,7 +294,7 @@ class SamplesCatalogueScreenTest {
                     rule.onNodeWithTag("root-tab-$page").assertIsSelected()
                     assertEquals(0, frames.checkFrame("$page after cancelled Back"))
                     rule.onNodeWithTag("home-demo-rail").assertDoesNotExist()
-                    rule.onNodeWithTag("home-scene-samples").assertDoesNotExist()
+                    rule.onNodeWithTag("home-live-badge").assertDoesNotExist()
                     return
                 }
                 assertTrue("$page must slide towards $tab", predictive || sawSlide)
@@ -331,22 +335,22 @@ class SamplesCatalogueScreenTest {
         }
         rule.onNodeWithTag("root-tab-$page").assertIsSelected()
         rule.onNodeWithTag("home-demo-rail").assertIsDisplayed()
-        rule.onNodeWithTag("home-scene-samples").assertExists()
+        rule.onNodeWithTag("home-live-badge").assertExists()
     }
 
-    @Test fun `Home shortcuts reset search and filter while tab switches retain both`() {
+    @Test fun `Home rail more card resets search and filter while tab switches retain both`() {
         showSamples()
-        for (shortcut in listOf("home-rail-browse", "home-scene-samples")) {
-            rule.onNodeWithTag(HomeTestTags.SEARCH_FIELD).performTextInput("cosmos")
-            rule.onNodeWithTag(HomeTestTags.filter(SamplesFilter.Ar)).performClick()
-            rule.onNodeWithTag("root-tab-Home").performClick()
-            rule.onNodeWithTag("root-tab-Samples").performClick()
-            assertCatalogue("cosmos", SamplesFilter.Ar)
+        rule.onNodeWithTag(HomeTestTags.SEARCH_FIELD).performTextInput("cosmos")
+        rule.onNodeWithTag(HomeTestTags.filter(SamplesFilter.Ar)).performClick()
+        rule.onNodeWithTag("root-tab-Home").performClick()
+        rule.onNodeWithTag("root-tab-Samples").performClick()
+        assertCatalogue("cosmos", SamplesFilter.Ar)
 
-            rule.onNodeWithTag("root-tab-Home").performClick()
-            rule.onNodeWithTag(shortcut).performClick()
-            assertCatalogue("", SamplesFilter.All)
-        }
+        rule.onNodeWithTag("root-tab-Home").performClick()
+        rule.onNode(androidx.compose.ui.test.hasScrollToIndexAction())
+            .performScrollToNode(hasTestTag("home-rail-more"))
+        rule.onNodeWithTag("home-rail-more").performClick()
+        assertCatalogue("", SamplesFilter.All)
     }
 
     @Test fun `AR catalogue request clears the previous search and selects AR`() {

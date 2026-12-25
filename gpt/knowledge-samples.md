@@ -376,39 +376,88 @@ parallel-to-the-screen one, the card sits beside the rocket — or `null`. With 
 keeps the `rotation` it was given when its part was picked, and turns away as you orbit or spin
 the rocket.
 
-### Animated model with play and stop
+### Animated model with pause and resume
 
-`autoAnimate` is read once: keep the node, then start and stop its animations. Stopping leaves the
-model in its current pose; `playAnimation` starts the clip from its beginning.
+Select one looping clip at speed 1. This is the Android `animated-model` recipe.
+Fox is hosted by SceneView (CC BY 4.0; PixelMannen, tomkranis, AsoboStudio and scurest).
 
 ```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.github.sceneview.SceneView
 import io.github.sceneview.node.ModelNode as ModelNodeImpl
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 
 @Composable
-fun AnimatedModel() {
+fun AnimatedModelViewer() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val model = rememberModelInstance(modelLoader, "models/character.glb")
-    var modelNode by remember { mutableStateOf<ModelNodeImpl?>(null) }
-    var isPlaying by remember { mutableStateOf(true) }
+    // Fox: PixelMannen, tomkranis, AsoboStudio and scurest (CC BY 4.0).
+    val model = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/Fox.glb")
+    val clip = 1 // Walk (Survey = 0, Run = 2)
+    val nodeRef = remember(model) { arrayOfNulls<ModelNodeImpl>(1) }
+    var isPlaying by remember(model) { mutableStateOf(true) }
+    var pausedSeconds by remember(model) { mutableStateOf(0f) }
 
-    LaunchedEffect(modelNode, isPlaying) {
-        val node = modelNode?.takeIf { !it.isModelDestroyed } ?: return@LaunchedEffect
-        if (isPlaying) {
-            for (index in 0 until node.animationCount) node.playAnimation(index)
-        } else {
-            node.playingAnimations.clear()
+    Box(modifier = Modifier.fillMaxSize()) {
+        SceneView(modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = modelLoader) {
+            model?.let { instance ->
+                ModelNode(
+                    modelInstance = instance,
+                    scaleToUnits = 1.0f,
+                    autoAnimate = false,
+                    apply = {
+                        nodeRef[0] = this
+                        playAnimation(clip)
+                    },
+                )
+            }
+        }
+        Button(
+            enabled = model != null,
+            onClick = {
+                val node = nodeRef[0]?.takeIf { !it.isModelDestroyed } ?: return@Button
+                if (isPlaying) {
+                    val playing = node.playingAnimations[clip] ?: return@Button
+                    pausedSeconds = (System.nanoTime() - playing.startTime) / 1_000_000_000f
+                    pauseAt(node, clip, pausedSeconds)
+                } else {
+                    resumeFrom(node, clip, pausedSeconds)
+                }
+                isPlaying = !isPlaying
+            },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
+        ) {
+            Text(if (isPlaying) "Pause" else "Play")
         }
     }
+}
 
-    Column {
-        SceneView(modifier = Modifier.weight(1f).fillMaxWidth(), engine = engine, modelLoader = modelLoader) {
-            model?.let { ModelNode(modelInstance = it, autoAnimate = false, apply = { modelNode = this }) }
-        }
-        Button(onClick = { isPlaying = !isPlaying }) {
-            Text(if (isPlaying) "Stop" else "Play")
-        }
-    }
+// Single looping clip at normal speed. Call on the main thread.
+private fun pauseAt(node: ModelNodeImpl, clip: Int, seconds: Float) {
+    node.playingAnimations.clear()
+    node.animator.applyAnimation(clip, seconds)
+    node.animator.updateBoneMatrices()
+    node.requestRender()
+}
+
+private fun resumeFrom(node: ModelNodeImpl, clip: Int, seconds: Float) {
+    val start = System.nanoTime() - (seconds * 1_000_000_000L).toLong()
+    node.playingAnimations[clip] = ModelNodeImpl.PlayingAnimation(startTime = start)
+    node.requestRender()
 }
 ```
 
@@ -793,7 +842,7 @@ fun ARGeneratedModel() {
 
 Prototyping shortcut: `rememberModelInstance(modelLoader, "https://…/generated.glb")` loads straight
 from the URL — fine for a quick preview, but never ship it (the Tripo URL expires ~5 minutes after
-generation; bundle the file or re-host it yourself). Prefer `search_models` (free, Sketchfab) before
+generation; bundle the file or re-host it yourself). Prefer `search_models` (keyless SceneView, Icosa Gallery and Poly Haven catalogs, or Sketchfab with a key) before
 generating — generation consumes the user's own Tripo credits.
 
 ### Scan a room and replay it later
@@ -978,7 +1027,7 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 - `product-page` — Product page. A 3D product that turns as you scroll.
 - `model-viewer` — Model Viewer. Explore a model in 3D or in your room.
 - `animation-physics` — Animation. Play, pause, scrub and blend two clips on the Phoenix.
-- `camera-path` — Camera paths. Play, pause and scrub a cinematic camera move.
+- `camera-path` — Camera paths. Chase a drone through a canyon along a keyframed spline.
 - `camera-gestures` — Camera & object controls. Orbit with inertia, fly to a subject, named views.
 - `picking-collision` — Select objects. Tap objects to select and inspect them.
 - `splat-preview` — Photographic 3D. Explore a photographic capture made of Gaussian splats.
@@ -1003,10 +1052,10 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 
 ### Place in AR
 
-- `ar-placement` — Place a model. Place objects on a floor or mount a TV on a wall.
+- `ar-placement` — Place a model. Place a model on the floor or on a wall.
 - `ar-orbital` — Catch the flyers. A pocket butterfly garden. Catch all four..
 - `ar-pool` — Pool in your garden. Configure an in-ground pool at 1:1 or 1:10 tabletop scale.
-- `ar-image` — Bring a picture to life. Snap a poster or a book cover: butterflies fly out of it, every time.
+- `ar-image` — Bring a picture to life. Snap a poster: a swarm of butterflies bursts out and flies around you.
 - `spatial-answer` — Spatial answer. From dimensions to a 3D answer, then real-scale AR.
 - `ask-ar` — Ask in AR. Ask out loud, and the answer writes itself in the room.
 

@@ -32,7 +32,7 @@ import java.io.File
 class ShadowReceiverPlaneContractTest {
 
     // JVM tests run with the module directory as CWD.
-    private val filamatFile = File("src/main/assets/materials/shadow_receiver.filamat")
+    private val filamatFile = File("../sceneview/src/main/assets/materials/shadow_receiver.filamat")
     private val nodeFile = File("src/main/java/io/github/sceneview/ar/node/ShadowReceiverPlaneNode.kt")
     private val versionsToml = File("../gradle/libs.versions.toml")
 
@@ -52,7 +52,7 @@ class ShadowReceiverPlaneContractTest {
     @Test
     fun `shadow_receiver filamat blob is committed`() {
         assertTrue(
-            "materials/shadow_receiver.filamat must ship in arsceneview assets — " +
+            "materials/shadow_receiver.filamat must ship in sceneview assets — " +
                 "ShadowReceiverPlaneNode loads it at runtime.",
             filamatFile.exists() && filamatFile.length() > 0
         )

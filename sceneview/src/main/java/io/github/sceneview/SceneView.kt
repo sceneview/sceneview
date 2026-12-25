@@ -72,6 +72,8 @@ import io.github.sceneview.gesture.replayHandedBackDown
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.math.Direction
+import io.github.sceneview.math.colorOf
 import io.github.sceneview.math.Position
 import io.github.sceneview.model.AnimationEnvelope
 import io.github.sceneview.model.Model
@@ -461,13 +463,13 @@ fun SceneView(
      * Always add a direct light source since it is required for shadowing.
      * We highly recommend adding an [IndirectLight] as well.
      */
-    mainLightNode: LightNode? = rememberMainLightNode(engine),
+    mainLightNode: LightNode? = rememberEnvironmentMainLight(engine, environment),
     /**
      * Optional secondary "fill" directional light that softens the shadows produced by
      * [mainLightNode]. Default mirrors iOS RealityKit's two-light setup (main + fill at 30%).
      * Pass `null` for a single-light scene.
      */
-    fillLightNode: LightNode? = rememberFillLightNode(engine),
+    fillLightNode: LightNode? = rememberEnvironmentFillLight(engine, environment),
     /**
      * Represents a virtual camera, which determines the perspective through which the scene is
      * viewed.
@@ -1967,6 +1969,36 @@ fun rememberMainLightNode(
     }
 }
 
+@Composable
+internal fun rememberEnvironmentMainLight(engine: Engine, environment: Environment): LightNode? {
+    if (!environment.isPanorama) return rememberMainLightNode(engine)
+    val estimate = environment.panoramaLight
+    // A broad overhead key gives diffuse panoramas a short, soft grounding shadow.
+    val light = if (estimate == null) {
+        rememberMainLightNode(engine) {
+            lightDirection = Direction(0f, -1f, 0f)
+            color = colorOf(1f, 1f, 1f)
+            intensity = 1_500f
+        }
+    } else {
+        rememberMainLightNode(engine) {
+            lightDirection = estimate.direction
+            color = estimate.color
+            intensity = estimate.intensity
+        }
+    }
+    DisposableEffect(light, estimate == null) {
+        if (estimate == null) light.updateShadowOptions { shadowBulbRadius = 0.15f }
+        onDispose {}
+    }
+    return light
+}
+
+/** The default fill light; none with a panorama, whose own light already fills the shadows. */
+@Composable
+internal fun rememberEnvironmentFillLight(engine: Engine, environment: Environment): LightNode? =
+    if (environment.isPanorama) null else rememberFillLightNode(engine)
+
 /**
  * Creates and remembers a secondary "fill" [LightNode] that softens shadows produced by the
  * main directional light.
@@ -2335,9 +2367,9 @@ fun rememberOnGestureListener(
  *                          `autoCenterContent = true` — see above. Omitting it does **not** give
  *                          you Filament's `(0, 0, 1)`: `SceneView`'s own default manipulator
  *                          passes `cameraNode.worldPosition`, i.e. `(0, 0.4, 2.75)` ≈ 2.78 m for
- *                          the default [CameraNode]. No built-in gesture returns the camera to
- *                          this position either; change [key] to do it. A new value rebuilds
- *                          the manipulator (compared by value).
+ *                          the default [CameraNode]. The built-in double tap toggles between a
+ *                          close-up and this position; change [key] to go back to it from code.
+ *                          A new value rebuilds the manipulator (compared by value).
  * @param targetPosition    Point in world space the camera orbits around and initially looks at
  *                          (optional; defaults to the origin). Does not affect the distance.
  *                          A new value rebuilds the manipulator (compared by value).
@@ -2557,8 +2589,8 @@ fun SceneView(
     renderer: Renderer = rememberRenderer(engine),
     scene: Scene = rememberScene(engine),
     environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque),
-    mainLightNode: LightNode? = rememberMainLightNode(engine),
-    fillLightNode: LightNode? = rememberFillLightNode(engine),
+    mainLightNode: LightNode? = rememberEnvironmentMainLight(engine, environment),
+    fillLightNode: LightNode? = rememberEnvironmentFillLight(engine, environment),
     cameraNode: CameraNode = rememberCameraNode(engine),
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
     cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(
@@ -2643,8 +2675,8 @@ fun SceneView(
     renderer: Renderer = rememberRenderer(engine),
     scene: Scene = rememberScene(engine),
     environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque),
-    mainLightNode: LightNode? = rememberMainLightNode(engine),
-    fillLightNode: LightNode? = rememberFillLightNode(engine),
+    mainLightNode: LightNode? = rememberEnvironmentMainLight(engine, environment),
+    fillLightNode: LightNode? = rememberEnvironmentFillLight(engine, environment),
     cameraNode: CameraNode = rememberCameraNode(engine),
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
     cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(
@@ -2725,8 +2757,8 @@ fun Scene(
     renderer: Renderer = rememberRenderer(engine),
     scene: Scene = rememberScene(engine),
     environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque),
-    mainLightNode: LightNode? = rememberMainLightNode(engine),
-    fillLightNode: LightNode? = rememberFillLightNode(engine),
+    mainLightNode: LightNode? = rememberEnvironmentMainLight(engine, environment),
+    fillLightNode: LightNode? = rememberEnvironmentFillLight(engine, environment),
     cameraNode: CameraNode = rememberCameraNode(engine),
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
     cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(

@@ -32,9 +32,29 @@ import io.github.sceneview.demo.ui.ConnectedChoiceRow
  * ([DeepLinkRouter.TAB_NAMES]), the `sample_interaction` control (`mode_<key>`) and the pill's
  * test tag (`demo_mode_<key>`) — so the three never drift apart. A host that draws no switch
  * (`showSwitch = false`) has no pill, and so no such tag: its modes open by deep link only.
+ *
+ * [recipe] is the recipe of this mode's scene, like [DemoEntry.recipe]; [sourcePath] its file, when
+ * it is not the card's. Without a recipe the mode has no "Get the code": the card's recipe is never
+ * shown in its place, since it is not the code of what is on screen.
  */
 @Immutable
-data class DemoMode(val key: String, @StringRes val labelRes: Int)
+data class DemoMode(
+    val key: String,
+    @StringRes val labelRes: Int,
+    val recipe: String? = null,
+    val sourcePath: String? = null,
+)
+
+/** The code of the mode on screen, which replaces [DemoEntry.recipe] and [DemoEntry.sourcePath]. */
+@Immutable
+data class DemoModeCode(val recipe: String?, val sourcePath: String? = null)
+
+/** Set by [DemoModeHost]; null in a demo without modes, whose code is its card's. */
+val LocalDemoModeCode = compositionLocalOf<DemoModeCode?> { null }
+
+/** This demo with the code of the mode on screen: what "Get the code" and "View source" open. */
+internal fun DemoEntry.showing(mode: DemoModeCode?): DemoEntry =
+    if (mode == null) this else copy(recipe = mode.recipe, sourcePath = mode.sourcePath ?: sourcePath)
 
 /**
  * The mode switch a [DemoModeHost] hands to the [DemoScaffold] of whichever demo it is
@@ -93,7 +113,11 @@ fun DemoModeHost(
             }
         },
     )
-    CompositionLocalProvider(LocalDemoModeSwitch provides switch.takeIf { showSwitch }) {
+    val shown = modes[mode]
+    CompositionLocalProvider(
+        LocalDemoModeSwitch provides switch.takeIf { showSwitch },
+        LocalDemoModeCode provides DemoModeCode(shown.recipe, shown.sourcePath),
+    ) {
         key(mode) { content(mode) }
     }
 }

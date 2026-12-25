@@ -34,6 +34,7 @@ import io.github.sceneview.material.setExternalTexture
 import io.github.sceneview.material.setParameter
 import io.github.sceneview.material.setTexture
 import io.github.sceneview.math.Transform
+import io.github.sceneview.safeDestroyEntity
 import io.github.sceneview.safeDestroyIndexBuffer
 import io.github.sceneview.safeDestroyRenderable
 import io.github.sceneview.safeDestroyTexture
@@ -843,10 +844,11 @@ open class ARCameraStream(
      * [depthUploadBuffers] and handed back by the upload-completed callback.
      */
     private fun updateDepth(session: Session, frame: Frame) {
+        var isRaw = false
         val depthImage = runCatching {
             when (session.readableDepthMode(session.config)) {
                 Config.DepthMode.AUTOMATIC -> frame.acquireDepthImage16Bits()
-                Config.DepthMode.RAW_DEPTH_ONLY -> frame.acquireRawDepthImage16Bits()
+                Config.DepthMode.RAW_DEPTH_ONLY -> frame.acquireRawDepthImage16Bits().also { isRaw = true }
                 else -> {
                     clearModelDepth()
                     return
@@ -856,7 +858,13 @@ open class ARCameraStream(
         val changed = depthImage.use { image ->
             val plane = image.planes[0]
             image.width > 0 && image.height > 0 &&
-                depthFilter.update(image.timestamp, plane.buffer, image.width, image.height, plane.rowStride)
+                depthFilter.update(
+                    // ARCore reprojects raw depth, measured about ten times a second, to each camera
+                    // image: it is as recent as that image. Automatic depth keeps its own time.
+                    if (isRaw) frame.timestamp else image.timestamp,
+                    plane.buffer, image.width, image.height, plane.rowStride,
+                    measurementTimestampNs = image.timestamp,
+                )
         }
         if (!changed) return
         logDepthStats(frame.timestamp)
@@ -1010,6 +1018,9 @@ open class ARCameraStream(
         cameraTextures.values.forEach { engine.safeDestroyTexture(it) }
         engine.safeDestroyTexture(depthTexture)
         engine.safeDestroyTexture(personMaskTexture)
+        // Filament gave the entity a transform with its renderable. Left on a recycled id, it is
+        // collected frames later and moves other nodes' transforms (see `safeDestroyModel`, Engine.kt).
+        engine.safeDestroyEntity(entity)
         // Return the self-allocated entity id to the EntityManager (#2877). The stream always
         // owns its entity — it is created in the constructor above, never handed in — so there
         // is no borrowed-entity case to guard, unlike `Node.ownsEntity`.

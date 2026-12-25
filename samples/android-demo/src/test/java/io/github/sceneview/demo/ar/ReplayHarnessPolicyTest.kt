@@ -127,6 +127,21 @@ class ReplayHarnessPolicyTest {
         )) assertTrue(error, ReplayHarnessPolicy.hasRuntimeFailure("$startup\n$error"))
     }
 
+    @Test fun aSlowMethodOfAnExceptionClassIsNotACrash() {
+        val slow = """
+            W/eneview.demo.q( 7028): Verification of void androidx.compose.runtime.ForgottenCoroutineScopeException.<init>() took 143.786ms (62.59 bytecodes/s) (1472B approximate peak alloc)
+            I/eneview.demo.q( 7028): Compiler allocated 5112KB to compile void com.example.FatalErrorScreenKt.FatalErrorScreen(java.lang.String, int)
+        """.trimIndent()
+        assertFalse(ReplayHarnessPolicy.hasRuntimeFailure(slow))
+        for (error in listOf(
+            "E/AndroidRuntime( 7028): androidx.compose.runtime.ForgottenCoroutineScopeException",
+            "E/AndroidRuntime( 7028): FATAL EXCEPTION: main",
+            "W/System.err( 7028): java.lang.VerifyError: Verification of void a.B.c() failed: java.lang.RuntimeException",
+            "W/eneview.demo.q( 7028): Verification of void a.B.c() took 143.786ms, then java.lang.IllegalStateException",
+            "A/libc( 7028): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR)",
+        )) assertTrue(error, ReplayHarnessPolicy.hasRuntimeFailure("$slow\n$error"))
+    }
+
     private fun retry(
         o: ARReplayObservation,
         verdict: String = "failed",

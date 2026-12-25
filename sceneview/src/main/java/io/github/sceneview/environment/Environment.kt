@@ -48,6 +48,24 @@ data class Environment(
      */
     val sphericalHarmonics: List<Float>? = null
 ) {
+    /** Dominant light from an LDR panorama, or null when no concentrated source was found. */
+    @io.github.sceneview.ExperimentalSceneViewApi
+    val panoramaLight: PanoramaLight?
+        get() = indirectLight?.let { panoramas[it]?.light }
+
+    internal val isPanorama: Boolean
+        get() = indirectLight?.let { panoramas.containsKey(it) } == true
+
+    internal fun markPanorama(light: PanoramaLight?) {
+        indirectLight?.let { panoramas[it] = PanoramaMetadata(light) }
+    }
+
+    private class PanoramaMetadata(val light: PanoramaLight?)
+
+    private companion object {
+        val panoramas = java.util.Collections.synchronizedMap(java.util.WeakHashMap<IndirectLight, PanoramaMetadata>())
+    }
+
     /**
      * The cubemaps [indirectLight] and [skybox] sample, when this environment was handed them.
      *

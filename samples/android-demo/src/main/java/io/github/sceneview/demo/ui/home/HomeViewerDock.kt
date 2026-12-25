@@ -59,7 +59,8 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
         val iconSize = 18.dp
         val gap = 4.dp
         val buttonPadding = 12.dp
-        val shortLabel = stringResource(R.string.demo_mode_ar)
+        val arLabel = stringResource(R.string.scan_result_view_ar)
+        val shortLabel = if (accent.label == arLabel) stringResource(R.string.demo_mode_ar) else accent.caption
         val toolGap = with(LocalDensity.current) { ceil(3.dp.toPx()).toInt().toDp() }
         val singleRow = items.size.coerceAtLeast(1)
         val twoRows = (singleRow + 1) / 2
@@ -80,7 +81,10 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
                 fits(accent.label, singleRow) -> accent.label to singleRow
                 fits(shortLabel, singleRow) -> shortLabel to singleRow
                 fits(accent.label, twoRows) -> accent.label to twoRows
-                else -> shortLabel to twoRows
+                accent.label == arLabel -> shortLabel to twoRows
+                // "Surprise" has no shorter word: its icon alone leaves the tools their room.
+                fits(shortLabel, twoRows) -> shortLabel to twoRows
+                else -> "" to twoRows
             }
             // Round the button's equal share up so even the widest tool is no wider.
             val share = (usableWidth(count) + count) / (count + 1)
@@ -93,7 +97,10 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
             ),
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = dockPadding),
+                Modifier.fillMaxWidth().padding(
+                    horizontal = dockPadding,
+                    vertical = if (columns == singleRow) 0.dp else SceneViewTokens.Space.sm,
+                ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -116,8 +123,10 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
                     colors = ButtonDefaults.buttonColors(containerColor = chrome.accent, contentColor = chrome.onAccent),
                 ) {
                     Icon(accent.icon, contentDescription = null, modifier = Modifier.size(iconSize))
-                    Spacer(Modifier.size(gap))
-                    Text(label, maxLines = 1, softWrap = false)
+                    if (label.isNotEmpty()) {
+                        Spacer(Modifier.size(gap))
+                        Text(label, maxLines = 1, softWrap = false)
+                    }
                 }
             }
         }

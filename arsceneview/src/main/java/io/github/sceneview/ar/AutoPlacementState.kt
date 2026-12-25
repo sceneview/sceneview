@@ -26,7 +26,7 @@ enum class PlacementPhase {
     /** [AutoPlacementState.NO_SURFACE_TIMEOUT_MS] of scanning without a surface. */
     NO_SURFACE,
 
-    /** The object is anchored and its anchor is tracking. */
+    /** The object is anchored and its anchor is tracking, or has paused for less than a second. */
     PLACED,
 
     /** A surface-constrained gesture is active. */
@@ -236,22 +236,23 @@ class AutoPlacementState {
 
     /**
      * Draw a soft contact shadow under a placed [AutoPlacementModel], or an [AutoPlacementNode]
-     * given a `size`, when it stands on a floor or a table, so it reads as resting on the surface rather than hovering above it — whatever
-     * the estimated light, as Scene Viewer and AR Quick Look do. It follows the object past the
-     * edge of the detected surface. On by default; set `false` to draw your own shadow, or when
+     * given a `size`, when it stands on a floor or a table, so it reads as resting on the surface
+     * whatever the estimated light. The lowest opaque and masked surfaces of a static model shape
+     * it, darker under its feet; a model with an animation, a skin or a morph target, and any
+     * failed capture, get a rounded rectangle on their bounds. It follows the object past the edge
+     * of the detected surface. On by default; set `false` to draw your own shadow, or when
      * `groundShadows` alone should ground the object. Never drawn for a wall placement.
      */
     var showsContactShadow: Boolean by mutableStateOf(true)
 
     /**
-     * Hide the placed object while the phone is inside it: closer than 15 cm to its bounds (less
-     * for a small object), until the phone is twice as far. Its back faces would otherwise fill
-     * the screen. On by default, for an [AutoPlacementModel] and an [AutoPlacementNode] given a
-     * `size`. An object a person fits in, such as a car or a room, never hides, and neither does
-     * one being dragged. Set `false` for an object to look through, such as a door frame.
-     * [isCameraInside] tells when the phone is there, to say "step back".
+     * Hide the placed object while [isCameraTooClose] is `true`, so that its back faces never fill
+     * the screen. Set it to `true` for an object that fills its box, such as a washing machine or
+     * a wardrobe. Off by default: the test is made on the bounding box, not on the surface, so a
+     * phone held above the seat of a sofa or a chair is inside the box and would hide it.
+     * An object being dragged never hides.
      */
-    var hidesWhenInside: Boolean by mutableStateOf(true)
+    var hidesWhenTooClose: Boolean by mutableStateOf(false)
 
     /**
      * Draw the detected surfaces while the object looks for one and while it moves, then fade them
@@ -477,10 +478,13 @@ class AutoPlacementState {
     internal var isContentPending: Boolean by mutableStateOf(false)
 
     /**
-     * `true` while the phone is inside the placed object, whatever [hidesWhenInside] says. Always
-     * `false` for an object a person fits in, and for content without a `size`.
+     * `true` once the phone is closer than 15 cm to the placed object's bounding box, or inside it
+     * (30 % of the longest side for a small object), until it is twice as far, whatever
+     * [hidesWhenTooClose] says. The box of a sofa includes the air above its seat. Always `false`
+     * for an object a person fits in, such as a car or a room, even with the phone in it, and for
+     * content without a `size`.
      */
-    var isCameraInside: Boolean by mutableStateOf(false)
+    var isCameraTooClose: Boolean by mutableStateOf(false)
         internal set
 
     /** The tracked camera's position this frame ([cameraHeight]); `null` while it does not track. */
@@ -688,6 +692,7 @@ class AutoPlacementState {
         input: FrameInput,
         estimatedAvailable: Boolean,
         anchorPaused: Boolean,
+        anchorPending: Boolean = false,
         commit: (PlacementSource) -> PlacementAttempt,
     ): FrameEffect = when {
         dismissed || phase == PlacementPhase.CAMERA_ERROR -> FrameEffect.NONE
@@ -699,7 +704,7 @@ class AutoPlacementState {
             if (!hasCameraFrame) hasCameraFrame = true
             if (phase == PlacementPhase.TRACKING_LOST) phase = phaseBeforeLoss
             when {
-                hasPlacement -> followAnchor(input, anchorPaused)
+                hasPlacement -> followAnchor(input, anchorPaused, anchorPending)
                 !placementRequested -> idle()
                 else -> tryPlacement(input, estimatedAvailable, commit)
             }
@@ -724,7 +729,7 @@ class AutoPlacementState {
     }
 
     /** An object stands: mirror its anchor's tracking, never create a second one. */
-    private fun followAnchor(input: FrameInput, anchorPaused: Boolean): FrameEffect {
+    private fun followAnchor(input: FrameInput, anchorPaused: Boolean, anchorPending: Boolean): FrameEffect {
         val since = recoveringSince ?: input.nowMillis
         val timedOut = input.nowMillis - since >= RECOVERY_TIMEOUT_MS
         val activePhase = if (isAdjusting) PlacementPhase.ADJUSTING else PlacementPhase.PLACED
@@ -738,6 +743,8 @@ class AutoPlacementState {
                 recoveringSince = since
                 if (timedOut) phase = PlacementPhase.RECOVERY_FAILED
             }
+            // The scene is about to replace this anchor: "point back at your object" would be wrong.
+            anchorPending -> phase = activePhase
             // Give an unresolved world anchor one pause interval before normal recovery.
             anchorPaused && isEstimated && !isSettled && !timedOut -> {
                 recoveringSince = since

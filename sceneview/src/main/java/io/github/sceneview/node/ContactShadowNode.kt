@@ -1,13 +1,35 @@
 package io.github.sceneview.node
 
+import android.os.Handler
+import android.os.Looper
+import androidx.annotation.MainThread
+import androidx.annotation.RestrictTo
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import com.google.android.filament.Engine
 import com.google.android.filament.Material
 import com.google.android.filament.MaterialInstance
+import com.google.android.filament.Texture
+import com.google.android.filament.TextureSampler
 import dev.romainguy.kotlin.math.length
+import io.github.sceneview.EngineDestroyQueue
 import io.github.sceneview.geometries.Plane
+import io.github.sceneview.isValid
 import io.github.sceneview.loaders.MaterialLoader
+import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Size
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import java.nio.ByteBuffer
 
 /**
  * The kind of real-world surface a [ContactShadowNode] grounds an object against (#2740).
@@ -163,7 +185,8 @@ class ContactShadowFootprint(
  * ```
  *
  * @param engine         The Filament [Engine] shared with the parent scene.
- * @param materialLoader [MaterialLoader] used to load `contact_shadow.filamat`.
+ * @param materialLoader [MaterialLoader] used to load `contact_shadow.filamat`, and
+ *                       `contact_shadow_map.filamat` once a model footprint is captured.
  * @param size           Quad size in metres. Make it generously larger than the object —
  *                       the gradient fades out well before the edge.
  * @param context        Which surface this shadow grounds against; sets the gradient shape.
@@ -217,6 +240,11 @@ open class ContactShadowNode private constructor(
         intensity = intensity
     )
 
+    private var mapMaterial: Material? = null
+    private var mapInstance: MaterialInstance? = null
+    private var mapTexture: Texture? = null
+    private var footprintGeneration = 0L
+
     /** Peak opacity of the pool, in `0..1`. Updating it takes effect on the next frame. */
     var intensity: Float = intensity.coerceIn(0.0f, 1.0f)
         set(value) {
@@ -224,6 +252,7 @@ open class ContactShadowNode private constructor(
             if (field != coerced) {
                 field = coerced
                 shadowMaterialInstance.setParameter(MATERIAL_INTENSITY, coerced)
+                mapInstance?.setParameter(MATERIAL_INTENSITY, coerced)
             }
         }
 
@@ -276,6 +305,161 @@ open class ContactShadowNode private constructor(
         val instance = shadowMaterialInstance
         val params = footprintParameters(footprint)
         instance.setParameter(MATERIAL_FOOTPRINT, params[0], params[1], params[2], params[3])
+        mapInstance?.setParameter(MATERIAL_FOOTPRINT, params[0], params[1], params[2], params[3])
+    }
+
+    /**
+     * Capture the lowest visible surfaces of a grounded [model] once and use them as a soft
+     * contact shadow. The floor quad must be centered on the model's bounds in its parent's
+     * frame. [modelLoader] lets the capture wait for its model resources. [scaleFactor] is the
+     * observable uniform scale above that frame (such as an AR pinch).
+     * Set [footprint] first: it is the shadow shown until the capture is ready, and the shape the
+     * capture blends from.
+     * Run on the main thread in a composition-owned coroutine (it needs a frame clock), keyed by
+     * the model and this node. It keeps following [scaleFactor] and does not return until it is
+     * cancelled. Cancelling restores the procedural shadow. Unsupported or empty captures keep
+     * that shadow, and so does a model whose file holds an animation, a skin or a morph target.
+     */
+    @MainThread
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+    suspend fun followModelFootprint(model: ModelNode, modelLoader: ModelLoader, scaleFactor: () -> Float) {
+        if (isDestroyed || !engine.isValid) return
+        val generation = ++footprintGeneration
+        clearModelMask()
+        try {
+            fun isCurrent() = generation == footprintGeneration && !isDestroyed && engine.isValid &&
+                !model.isDestroyed && !model.isModelDestroyed
+            // The object grows into place first: nobody looks at its feet yet, and any work here
+            // would show in that animation.
+            if (!awaitShown(model, modelLoader, ENTRANCE_MS, ::isCurrent)) return
+            val decoder = mapMaterial
+                ?: materialLoader.createMaterial(ContactShadowCapture.MATERIAL).also { mapMaterial = it }
+            awake { ContactShadowCapture.compileShaders(model, decoder) }
+            // Tracking may have been lost meanwhile: a hidden model has no surface to capture.
+            if (!awaitShown(model, modelLoader, 0, ::isCurrent)) return
+            val captured = awake { ContactShadowCapture.capture(model, materialLoader, decoder) } ?: return
+            val pixels = ByteBuffer.allocateDirect(ContactShadowHeightMap.MASK_SIZE * ContactShadowHeightMap.MASK_SIZE)
+            // Many models leave out the faces nobody sees: seen from below, a sofa may show its feet
+            // alone. Little surface found, so keep some of the procedural pool under the rest.
+            val poolFloor = if (captured.coverage < 0.2f) 0.35f else 0f
+            var first = true
+            snapshotFlow { ContactShadowHeightMap.quantizedScale(scaleFactor()) }.takeWhile { isCurrent() }.collect { scale ->
+                val mask = withContext(Dispatchers.Default) { captured.mask(scale) } ?: return@collect
+                if (!isCurrent()) return@collect
+                applyModelMask(mask, pixels, first, poolFloor, generation)
+                if (!isCurrent()) return@collect
+                if (first) {
+                    // Start with the exact procedural pool, then blend to the captured shape.
+                    val start = withFrameNanos { it }
+                    var fraction = 0f
+                    while (fraction < 1f && generation == footprintGeneration && !isDestroyed && engine.isValid) {
+                        fraction = withFrameNanos { ((it - start) / 260_000_000f).coerceIn(0f, 1f) }
+                        if (generation != footprintGeneration || isDestroyed || !engine.isValid) break
+                        mapInstance?.setParameter("mapMix", fraction)
+                        requestRender()
+                    }
+                    first = false
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            android.util.Log.w("ContactShadowNode", "Could not capture model footprint", failure)
+        } finally {
+            if (generation == footprintGeneration && !isDestroyed && engine.isValid) clearModelMask()
+        }
+    }
+
+    /** Keeps an on-demand render loop drawing during [block], whose answer needs frames to arrive. */
+    private suspend fun <T> awake(block: suspend () -> T): T = coroutineScope {
+        val wake = launch {
+            while (isActive) {
+                requestRender()
+                withFrameNanos { }
+            }
+        }
+        try {
+            block()
+        } finally {
+            wake.cancel()
+        }
+    }
+
+    /**
+     * Waits until [model] has been on screen, with its textures, for [forMillis] in a row, at a low
+     * cadence: tracking may come back much later. `false` when there is nothing left to wait for.
+     */
+    private suspend fun awaitShown(
+        model: ModelNode, modelLoader: ModelLoader, forMillis: Long, isCurrent: () -> Boolean,
+    ): Boolean {
+        var needed = forMillis
+        var shownMillis = 0L
+        while (isCurrent()) {
+            if (model.animationCount > 0 || model.skinCount > 0) {
+                ContactShadowCapture.unavailable("the model is animated or skinned")
+                return false
+            }
+            val shown = model.parent != null && model.isVisible && modelLoader.textureProgress(model.model) >= 1f
+            if (shown && shownMillis >= needed) return true
+            // It comes back with its entrance: let that play first.
+            if (!shown) needed = maxOf(forMillis, ENTRANCE_MS)
+            delay(POLL_MS)
+            shownMillis = if (shown) shownMillis + POLL_MS else 0L
+        }
+        return false
+    }
+
+    private suspend fun applyModelMask(
+        mask: ContactShadowHeightMap.Mask, pixels: ByteBuffer, first: Boolean, poolFloor: Float,
+        generation: Long,
+    ) {
+        val texture = mapTexture ?: Texture.Builder()
+            .width(ContactShadowHeightMap.MASK_SIZE).height(ContactShadowHeightMap.MASK_SIZE)
+            .levels(1).format(Texture.InternalFormat.R8).build(engine).also { mapTexture = it }
+        // Filament owns the upload buffer until its callback; never overwrite it in flight.
+        pixels.clear()
+        pixels.put(mask.pixels)
+        pixels.flip()
+        suspendCancellableCoroutine { continuation ->
+            texture.setImage(engine, 0, Texture.PixelBufferDescriptor(
+                pixels, Texture.Format.R, Texture.Type.UBYTE, 1, 0, 0, 0,
+                Handler(Looper.getMainLooper()), Runnable {
+                    if (continuation.isActive) continuation.resume(Unit)
+                }
+            ))
+            requestRender()
+            engine.flush()
+        }
+        if (generation != footprintGeneration || isDestroyed || !engine.isValid) return
+        val material = mapMaterial ?: materialLoader.createMaterial(ContactShadowCapture.MATERIAL).also { mapMaterial = it }
+        val instance = mapInstance ?: materialLoader.createInstance(material).also { mapInstance = it }
+        instance.setParameter("map", texture, TextureSampler(TextureSampler.MagFilter.LINEAR))
+        instance.setParameter("decodeDepth", false)
+        instance.setParameter(MATERIAL_INTENSITY, intensity)
+        instance.setParameter("mapSize", mask.width, mask.depth)
+        instance.setParameter("mapMix", if (first) 0f else 1f)
+        instance.setParameter("poolFloor", poolFloor)
+        val params = footprintParameters(footprint)
+        instance.setParameter(MATERIAL_FOOTPRINT, params[0], params[1], params[2], params[3])
+        materialInstance = instance
+        requestRender()
+    }
+
+    private fun clearModelMask() {
+        mapInstance?.let { instance ->
+            // Restore the original binding before destroying the mapped instance.
+            if (!isDestroyed && materialLoader.tracks(instance) && materialLoader.tracks(shadowMaterialInstance) &&
+                materialInstance.nativeObject == instance.nativeObject) {
+                materialInstance = shadowMaterialInstance
+            }
+            materialLoader.destroyMaterialInstance(instance)
+        }
+        mapInstance = null
+        mapMaterial?.let(materialLoader::destroyMaterial)
+        mapMaterial = null
+        mapTexture?.let { EngineDestroyQueue.of(engine).enqueueTexture(it) }
+        mapTexture = null
+        if (!isDestroyed) requestRender()
     }
 
     override fun destroy() {
@@ -285,11 +469,16 @@ open class ContactShadowNode private constructor(
         // Children and the renderable first — never destroy a Material while an instance of it is
         // still bound to a live renderable.
         super.destroy()
+        clearModelMask()
         materialLoader.destroyMaterialInstance(shadowMaterialInstance)
         materialLoader.destroyMaterial(material)
     }
 
     companion object {
+        /** Longer than the entrance of a placed object (260 ms). */
+        private const val ENTRANCE_MS = 400L
+        private const val POLL_MS = 100L
+
         /** Asset location of the compiled contact-shadow material. */
         const val MATERIAL_FILE_LOCATION = "materials/contact_shadow.filamat"
 
