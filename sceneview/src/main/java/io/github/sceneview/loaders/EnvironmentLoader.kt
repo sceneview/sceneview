@@ -770,3 +770,13 @@ internal suspend fun <T : Any> buildOnMainUnlessGone(
     destroy = { orphan -> if (isEngineValid()) destroy(orphan) },
     dispatcher = mainDispatcher,
 ) { if (canBuild() && isEngineValid()) build() else null }
+
+/** What [load] returns, or `null` once its failure is logged. A cancellation is rethrown. */
+internal inline fun <T> loadOrNull(tag: String, failure: String, load: () -> T?): T? = try {
+    load()
+} catch (cancellation: CancellationException) {
+    throw cancellation
+} catch (error: Exception) {
+    Log.w(tag, failure, error)
+    null
+}

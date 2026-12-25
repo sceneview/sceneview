@@ -1,7 +1,6 @@
 package io.github.sceneview.loaders
 
 import android.content.Context
-import android.util.Log
 import androidx.annotation.MainThread
 import com.google.android.filament.Engine
 import com.google.android.filament.Material
@@ -32,7 +31,6 @@ import io.github.sceneview.safeDestroyMaterialInstance
 import io.github.sceneview.texture.TextureSampler2D
 import io.github.sceneview.utils.loadFileBuffer
 import io.github.sceneview.utils.readBuffer
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -220,14 +218,7 @@ class MaterialLoader(
      */
     fun loadMaterialAsync(fileLocation: String, onResult: (Material?) -> Unit): Job =
         coroutineScope.launch {
-            val material = try {
-                loadMaterial(fileLocation)
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                Log.w(TAG, "Could not load $fileLocation", error)
-                null
-            }
+            val material = loadOrNull(TAG, "Could not load $fileLocation") { loadMaterial(fileLocation) }
             withContext(Dispatchers.Main) { onResult(material) }
         }
 
