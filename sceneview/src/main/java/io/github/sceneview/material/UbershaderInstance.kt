@@ -40,13 +40,18 @@ fun MaterialInstance.setBaseColorMap(
 /**
  * Sets the `baseColorUvMatrix` parameter — the 3×3 UV transform applied to the base color map.
  *
- * The shader computes `(vec3(uv, 1) * matrix).xy`, so the first column of [value] makes the new
- * `u`, the second one the new `v`, and an offset goes in their third component. To repeat a texture
- * twice and shift it by half a tile along `u`:
+ * The shader computes `(vec3(uv, 1) * matrix).xy`: the column `x` of [value] makes the new `u`, the
+ * column `y` the new `v`, and `z` is never read. It is the transpose of the matrix of glTF's
+ * `KHR_texture_transform`, which holds the offset in its last column. Here the offset is the third
+ * component of `x` and `y`. For the scale, the rotation (in radians) and the offset of the extension:
  *
  * ```kotlin
  * material.setBaseColorUvMatrix(
- *     Mat3(x = Float3(2f, 0f, 0.5f), y = Float3(0f, 2f, 0f), z = Float3(0f, 0f, 1f))
+ *     Mat3(
+ *         x = Float3(scaleX * cos(angle), scaleY * sin(angle), offsetX),
+ *         y = Float3(-scaleX * sin(angle), scaleY * cos(angle), offsetY),
+ *         z = Float3(0f, 0f, 1f)
+ *     )
  * )
  * ```
  *

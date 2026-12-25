@@ -7,6 +7,7 @@ import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.Mat3
 import dev.romainguy.kotlin.math.Mat4
+import io.github.sceneview.math.toColumnsFloatArray
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
@@ -54,12 +55,34 @@ class MatrixParameterTest {
     }
 
     @Test
-    fun `a UV matrix repeats and shifts a texture`() {
-        material.setBaseColorUvMatrix(
-            Mat3(x = Float3(2f, 0f, 0.5f), y = Float3(0f, 2f, 0f), z = Float3(0f, 0f, 1f))
-        )
+    fun `a UV matrix scales, turns and shifts a texture, and its z column is not read`() {
+        // glTF scales, then turns, then shifts: three.js and Khronos' own renderer do the same.
+        val (scaleX, scaleY) = Float2(2f, 3f)
+        val (cos, sin) = Float2(0f, 1f) // A quarter turn.
+        for (z in listOf(Float3(0f, 0f, 1f), Float3(7f, 8f, 9f))) {
+            material.setBaseColorUvMatrix(
+                Mat3(
+                    x = Float3(scaleX * cos, scaleY * sin, 0.5f),
+                    y = Float3(-scaleX * sin, scaleY * cos, 0.125f),
+                    z = z
+                )
+            )
 
-        assertEquals(Float2(1f, 1.5f), sampledAt(Float2(0.25f, 0.75f)))
+            assertEquals(Float2(2.75f, -0.375f), sampledAt(Float2(0.25f, 0.75f)))
+        }
+    }
+
+    @Test
+    fun `the conversion in the release notes draws what the old write drew`() {
+        // Values that an app arranged for the four packed `float4` of the versions before 4.83.1.
+        val old = Mat3(x = Float3(2f, 0.1f, 0.5f), y = Float3(9f, 0.2f, 3f), z = Float3(0.25f, 9f, 9f))
+        material.setParameter("matrix", FloatElement.FLOAT4, old.toColumnsFloatArray(), 0, 4)
+        val drawn = sampledAt(Float2(0.25f, 0.75f))
+
+        material.setBaseColorUvMatrix(Mat3(x = old.x, y = Float3(old.y.y, old.y.z, old.z.x), z = old.z))
+
+        assertEquals(drawn, sampledAt(Float2(0.25f, 0.75f)))
+        assertEquals(Float2(1.075f, 2.55f), drawn)
     }
 
     @Test
