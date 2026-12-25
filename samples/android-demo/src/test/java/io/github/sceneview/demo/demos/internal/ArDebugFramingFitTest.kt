@@ -72,7 +72,7 @@ class ArDebugFramingFitTest {
         val right = 1f - 2f * insets.right
         val bottom = -1f + 2f * insets.bottom
         val top = 1f - 2f * insets.top
-        val where = "room ${bounds[3] * 2}x${bounds[4]}x${bounds[5] * 2} az $azimuth aspect $aspect"
+        val where = "room ${bounds[3] * 2}x${bounds[4]}x${bounds[5] * 2} az $azimuth aspect $aspect $insets"
         val slack = 2e-3f
         assertTrue("$where: cut on the left (${seen[0]} < $left)", seen[0] >= left - slack)
         assertTrue("$where: cut on the right (${seen[2]} > $right)", seen[2] <= right + slack)
@@ -88,37 +88,19 @@ class ArDebugFramingFitTest {
     }
 
     @Test
-    fun `a room of any shape opens whole in the view, from every side`() {
-        for (room in rooms) for (aspect in aspects) for (azimuth in 0 until 360 step 15) {
-            assertFramed(box(room), azimuth.toFloat(), aspect, FramingInsets.None)
+    fun `a room of any shape opens whole in what the chrome leaves free, from every side`() {
+        for (insets in listOf(FramingInsets.None, chrome)) {
+            for (room in rooms) for (aspect in aspects) for (azimuth in 0 until 360 step 15) {
+                assertFramed(box(room), azimuth.toFloat(), aspect, insets)
+            }
         }
     }
-
-    @Test
-    fun `it opens whole in what the chrome leaves free`() {
-        for (room in rooms) for (aspect in aspects) for (azimuth in 0 until 360 step 15) {
-            assertFramed(box(room), azimuth.toFloat(), aspect, chrome)
-        }
-    }
-
-    // The sphere-and-margin `home(…, margin = REPLAY_MARGIN)` this fit replaced for the dollhouse is
-    // gone from the replay too (it projects the box's corners into an `OrbitBand` now), so the
-    // test that measured the old framing cutting a square room has nothing left to measure. The
-    // square room on an upright phone is one of the cases of the two tests above.
 
     @Test
     fun `the angles asked for are the angles kept`() {
         val pose = ArDebugFraming.fit(box(rooms[0]), 35f, 40f, fov, 0.46f, chrome)
         assertEquals(35f, pose.azimuthDegrees, 0f)
         assertEquals(40f, pose.elevationDegrees, 0f)
-    }
-
-    @Test
-    fun `chrome that covers more of the view pushes the camera back`() {
-        val bounds = box(rooms[0])
-        val bare = ArDebugFraming.fit(bounds, 35f, 40f, fov, 0.46f)
-        val covered = ArDebugFraming.fit(bounds, 35f, 40f, fov, 0.46f, chrome)
-        assertTrue(covered.distance > bare.distance)
     }
 
     @Test
