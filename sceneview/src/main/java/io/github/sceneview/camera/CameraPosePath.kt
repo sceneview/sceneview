@@ -254,14 +254,11 @@ class CameraPosePath internal constructor(
         return CameraPose(position, rotation)
     }
 
-    private fun poseOf(pose: CameraPose, rotation: Quaternion = pose.quaternion): CameraPose {
-        val locked = lookAt?.let { CameraPose.lookRotation(pose.position, it, up) }
-        return when {
-            locked != null -> CameraPose(pose.position, locked)
-            rotation === pose.quaternion -> pose.copy(quaternion = normalizeOrIdentity(pose.quaternion))
-            else -> CameraPose(pose.position, rotation)
-        }
-    }
+    private fun poseOf(pose: CameraPose, rotation: Quaternion? = null): CameraPose = CameraPose(
+        pose.position,
+        lookAt?.let { CameraPose.lookRotation(pose.position, it, up) }
+            ?: rotation ?: normalizeOrIdentity(pose.quaternion),
+    )
 
     /**
      * Spline tangent at keyframe [index], in world units per second.
