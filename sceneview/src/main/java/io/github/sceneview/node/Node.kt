@@ -56,12 +56,13 @@ import io.github.sceneview.transformState
 import io.github.sceneview.safeRecycleEntity
 
 /**
- * The TRS a [Node] caches for its world matrix, plus the Euler reading of that rotation.
+ * The world matrix a [Node] caches, its TRS, and the Euler reading of that rotation.
  *
  * Kept out of [Node] so the decomposition can be pinned on the JVM: a [Node] needs a Filament
  * engine, this does not (`NodeRotationConventionTest`, #3745).
  */
 internal class WorldDecomposition(
+    val transform: Transform,
     val position: Position,
     val quaternion: Quaternion,
     val scale: Scale,
@@ -79,6 +80,7 @@ internal fun decomposeWorld(world: Transform): WorldDecomposition {
     // extracted rotation (#3738, #3744).
     val quaternion = world.quaternion
     return WorldDecomposition(
+        transform = world,
         position = world.position,
         quaternion = quaternion,
         scale = world.scale,
@@ -339,17 +341,14 @@ open class Node protected constructor(
 
     // World-space TRS cache (#2264, completes the #2187 fix for world-space getters).
     //
-    // `_worldTransform` is `null` whenever the cache is dirty (initially, after a
+    // `null` whenever the cache is dirty (initially, after a
     // local transform write, or after `onWorldTransformChanged()` propagates from a
     // moving ancestor). On the next world-space read we re-fetch the matrix from
-    // Filament once and decompose its TRS into the three pristine caches — so
+    // Filament once and decompose its TRS — so
     // subsequent reads of `worldPosition / worldQuaternion / worldScale / worldRotation`
     // never re-decompose the matrix or JNI back into TransformManager.
-    private var _worldTransform: Transform? = null
-    private var _worldPosition: Position = Position()
-    private var _worldQuaternion: Quaternion = Quaternion()
-    private var _worldScale: Scale = Scale(1.0f)
-    private var _worldRotation: Rotation = Rotation()
+    private var _world: WorldDecomposition? = null
+    private val world: WorldDecomposition get() = _world ?: refreshWorldCache()
 
     /**
      * Drops the cached mirror of this node's local Filament matrix.
@@ -375,16 +374,8 @@ open class Node protected constructor(
         _transform = null
     }
 
-    private fun refreshWorldCache(): Transform {
-        val world = transformManager.getWorldTransform(transformInstance)
-        _worldTransform = world
-        val decomposed = decomposeWorld(world)
-        _worldPosition = decomposed.position
-        _worldQuaternion = decomposed.quaternion
-        _worldScale = decomposed.scale
-        _worldRotation = decomposed.rotation
-        return world
-    }
+    private fun refreshWorldCache(): WorldDecomposition =
+        decomposeWorld(transformManager.getWorldTransform(transformInstance)).also { _world = it }
 
     /**
      * Pushes the pristine [_position] / [_quaternion] / [_scale] caches to Filament without
@@ -474,10 +465,7 @@ open class Node protected constructor(
      * @see worldTransform
      */
     open var worldPosition: Position
-        get() {
-            if (_worldTransform == null) refreshWorldCache()
-            return _worldPosition
-        }
+        get() = world.position
         set(value) {
             position = parent?.getLocalPosition(value) ?: value
         }
@@ -521,10 +509,7 @@ open class Node protected constructor(
      * @see worldTransform
      */
     open var worldQuaternion: Quaternion
-        get() {
-            if (_worldTransform == null) refreshWorldCache()
-            return _worldQuaternion
-        }
+        get() = world.quaternion
         set(value) {
             quaternion = parent?.getLocalQuaternion(value) ?: value
         }
@@ -580,10 +565,7 @@ open class Node protected constructor(
      * @see worldTransform
      */
     open var worldRotation: Rotation
-        get() {
-            if (_worldTransform == null) refreshWorldCache()
-            return _worldRotation
-        }
+        get() = world.rotation
         set(value) {
             worldQuaternion = Quaternion.fromEuler(value)
         }
@@ -623,10 +605,7 @@ open class Node protected constructor(
      * @see worldTransform
      */
     open var worldScale: Scale
-        get() {
-            if (_worldTransform == null) refreshWorldCache()
-            return _worldScale
-        }
+        get() = world.scale
         set(value) {
             val parentNode = parent
             if (parentNode == null) {
@@ -634,7 +613,7 @@ open class Node protected constructor(
                 return
             }
             // Live parent matrix, like the other world-space setters (#2392).
-            val basisLengths = (parentNode.refreshWorldCache() * Transform(quaternion = quaternion)).scale
+            val basisLengths = (parentNode.refreshWorldCache().transform * Transform(quaternion = quaternion)).scale
             val current = scale
             scale = Scale(
                 divideScaleAxis(value.x, basisLengths.x, current.x),
@@ -680,7 +659,7 @@ open class Node protected constructor(
      * @see TransformManager.getWorldTransform
      */
     var worldTransform: Transform
-        get() = _worldTransform ?: refreshWorldCache()
+        get() = world.transform
         set(value) {
             transform = parent?.getLocalTransform(value) ?: value
         }
@@ -1205,7 +1184,7 @@ open class Node protected constructor(
      * against the parent's live world transform to round-trip (#2392). Same live-matrix
      * read 4.15.2 did; the cached [worldTransform] getter stays the hot-path reader.
      */
-    private val freshWorldToLocal: Transform get() = inverse(refreshWorldCache())
+    private val freshWorldToLocal: Transform get() = inverse(refreshWorldCache().transform)
 
     /**
      * Converts a position in the world-space to a local-space of this node.
@@ -1224,7 +1203,7 @@ open class Node protected constructor(
      * @param localPosition the position in local-space to convert.
      * @return a new position that represents the local position in world-space.
      */
-    fun getWorldPosition(localPosition: Position) = refreshWorldCache() * localPosition
+    fun getWorldPosition(localPosition: Position) = refreshWorldCache().transform * localPosition
 
     /**
      * Converts a quaternion in the world-space to a local-space of this node.
@@ -1245,7 +1224,7 @@ open class Node protected constructor(
      * **live** Filament world transform — not a possibly-stale cache. It therefore
      * forces a [refreshWorldCache] first: an ancestor (or an engine-driven write) can
      * change this node's world transform without going through the [Node] setters that
-     * fire [onWorldTransformChanged], leaving `_worldQuaternion` decomposed from an
+     * fire [onWorldTransformChanged], leaving the cached quaternion decomposed from an
      * out-of-date matrix. Trusting that stale cache here broke `set worldQuaternion`
      * round-trips on parented nodes (#2392). Refreshing on this (write-time) path is
      * the same live-matrix read 4.15.2 did, and keeps the per-frame world-quaternion
@@ -1256,10 +1235,9 @@ open class Node protected constructor(
      */
     fun getLocalQuaternion(worldQuaternion: Quaternion): Quaternion {
         // Re-read the live world transform so the conversion never trusts a stale cache (#2392).
-        refreshWorldCache()
         return worldToLocalQuaternion(
             worldQuaternion = worldQuaternion,
-            parentWorldQuaternion = _worldQuaternion
+            parentWorldQuaternion = refreshWorldCache().quaternion
         )
     }
 
@@ -1272,15 +1250,17 @@ open class Node protected constructor(
      *
      * Like [getLocalQuaternion], this forces a [refreshWorldCache] first so the
      * conversion reflects this node's **live** Filament world transform rather than a
-     * possibly-stale `_worldQuaternion` (#2392).
+     * possibly-stale cache (#2392).
      *
      * @param quaternion the quaternion in local-space to convert.
      * @return a new quaternion that represents the local quaternion in world-space.
      */
     fun getWorldQuaternion(quaternion: Quaternion): Quaternion {
         // Re-read the live world transform so the conversion never trusts a stale cache (#2392).
-        refreshWorldCache()
-        return localToWorldQuaternion(localQuaternion = quaternion, parentWorldQuaternion = _worldQuaternion)
+        return localToWorldQuaternion(
+            localQuaternion = quaternion,
+            parentWorldQuaternion = refreshWorldCache().quaternion
+        )
     }
 
     /**
@@ -1342,7 +1322,7 @@ open class Node protected constructor(
     fun getLocalTransform(node: Node) = getLocalTransform(node.worldTransform)
     fun getLocalTransform(worldTransform: Transform) = freshWorldToLocal * worldTransform
     fun getWorldTransform(node: Node) = getWorldTransform(node.transform)
-    fun getWorldTransform(localTransform: Transform) = refreshWorldCache() * localTransform
+    fun getWorldTransform(localTransform: Transform) = refreshWorldCache().transform * localTransform
 
     // ---- Transform mutation ----
 
@@ -1727,7 +1707,7 @@ open class Node protected constructor(
         // Invalidate the world-space TRS cache (#2264). The next read of
         // worldTransform / worldPosition / worldQuaternion / worldScale /
         // worldRotation will re-fetch from Filament and refresh the caches.
-        _worldTransform = null
+        _world = null
         collider?.markWorldShapeDirty()
         childNodes.forEach { it.onWorldTransformChanged() }
     }
