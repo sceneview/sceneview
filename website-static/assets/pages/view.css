@@ -40,6 +40,7 @@
 .vp-overlay p{color:var(--text-dim);font:var(--web-body);max-width:440px;}
 .vp-overlay strong{font:var(--web-headline);}
 .vp-overlay code{font:var(--web-code);font-variant-ligatures:none;color:var(--text);background:var(--vp-studio-glass);padding:var(--space-8);border-radius:var(--radius-media);max-width:100%;word-break:break-all;}
+.vp-overlay>a{align-self:center!important;}
 .vp-overlay .vp-error-icon{color:var(--primary);}
 .vp-spinner{width:36px;height:36px;border-radius:var(--radius-card);border:3px solid var(--vp-studio-glass-ring);border-top-color:var(--text);animation:vp-spin 800ms linear infinite;}
 @keyframes vp-spin {to{transform:rotate(360deg);}}
@@ -140,6 +141,27 @@
 @media (min-width: 900px) {
   .vp-container{padding-top:calc(var(--space-4) * 8);}
   .vp-stage{height:min(64vh, 580px);}
+}
+@media (max-width: 600px) {
+  .vp-container{padding:var(--space-8) var(--gutter) calc(var(--space-4) * 12);}
+  .vp-empty{padding-top:0;}
+  .vp-empty .page-intro{margin-top:var(--space-8)!important;margin-bottom:var(--space-16)!important;padding:var(--space-16)!important;}
+  .vp-empty .crumbs{display:none;}
+  .vp-empty .hero-eyebrow{margin:0 0 var(--space-8)!important;padding:4px 12px!important;font-size:.72rem!important;}
+  .vp-title{font-size:1.65rem!important;line-height:1.12!important;margin:0 0 var(--space-8)!important;}
+  .vp-lead{font-size:.92rem!important;line-height:1.42!important;margin:0 0 var(--space-12)!important;}
+  .vt-entry-grid{gap:var(--space-12);margin-top:var(--space-12);}
+  .vt-panel{padding:var(--space-16)!important;gap:var(--space-8);}
+  .vt-panel h2{font-size:1.1rem!important;line-height:1.25!important;margin:0!important;}
+  .vt-panel .note{font-size:.86rem!important;line-height:1.4!important;margin:0!important;}
+  .vt-drop{padding:var(--space-12)!important;gap:var(--space-8);}
+  .vt-drop-formats{font-size:.7rem!important;}
+  .vt-viewer-head{gap:var(--space-8);margin-bottom:var(--space-12);align-items:center;}
+  .vt-viewer-head>button{padding:8px 14px!important;min-height:38px!important;font-size:.82rem!important;}
+  .vp-meta{margin:0!important;}
+  .vp-name{font-size:1.35rem!important;line-height:1.2!important;margin:0 0 2px!important;}
+  .vt-pills{margin-top:4px;gap:6px;}
+  .vp-stage{height:min(46vh,360px);min-height:280px;}
 }
 @media (max-width: 520px) {
   .vt-export-actions{grid-template-columns:minmax(0,1fr);}

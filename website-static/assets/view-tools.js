@@ -170,10 +170,46 @@
     }, 320);
   }
 
+  function clearModelStateAndUi() {
+    currentState = null;
+    currentRemoteUrl = null;
+    currentArchiveModels = null;
+    if (currentBlobUrl) {
+      URL.revokeObjectURL(currentBlobUrl);
+      currentBlobUrl = null;
+    }
+    var hideIds = [
+      'vt-workbench',
+      'vt-stage-tools',
+      'vt-archive-bar',
+      'vp-actions',
+      'vp-qr',
+      'vp-ar-note',
+      'vp-hint',
+      'vt-armv-qr-wrap',
+    ];
+    hideIds.forEach(function (id) {
+      var el = $(id);
+      if (el) el.hidden = true;
+    });
+    if ($('vt-format-pill')) {
+      $('vt-format-pill').textContent = '';
+      $('vt-format-pill').hidden = true;
+    }
+    if ($('vt-size-pill')) {
+      $('vt-size-pill').textContent = '';
+      $('vt-size-pill').hidden = true;
+    }
+    var canvas = $('vp-canvas');
+    if (canvas) canvas.classList.remove('is-drawn');
+  }
+
   function showErrorPanel(title, text, detail) {
+    clearModelStateAndUi();
     var loading = $('vp-loading');
     var err = $('vp-error');
     if (loading) loading.hidden = true;
+    if ($('vp-source')) $('vp-source').textContent = '';
     if ($('vp-error-title')) $('vp-error-title').textContent = title || 'Could not open this 3D file';
     if ($('vp-error-text')) $('vp-error-text').textContent = text || '';
     if ($('vp-error-url')) {
@@ -203,8 +239,14 @@
     var activeDims = m[currentUnit] || m.mm;
     var uLabel = currentUnit;
 
-    if ($('vt-format-pill')) $('vt-format-pill').textContent = currentState.format;
-    if ($('vt-size-pill')) $('vt-size-pill').textContent = formatBytes(currentState.bytes);
+    if ($('vt-format-pill')) {
+      $('vt-format-pill').textContent = currentState.format;
+      $('vt-format-pill').hidden = false;
+    }
+    if ($('vt-size-pill')) {
+      $('vt-size-pill').textContent = formatBytes(currentState.bytes);
+      $('vt-size-pill').hidden = !currentState.bytes;
+    }
     if ($('vt-unit-note')) $('vt-unit-note').textContent = currentState.unitNote || '';
 
     if ($('vt-dim-w')) $('vt-dim-w').textContent = formatDimValue(activeDims.w, uLabel) + ' ' + uLabel;
@@ -347,14 +389,14 @@
           : 'Open model link in 3D AR Viewer';
       }
       if (bridgeLead) {
-        bridgeLead.textContent = 'Open this model directly on Android or iPhone in 3D AR Viewer: place it at true 1:1 scale in your room, check print fit, or cut a 2D cross-section to tap hole diameters and wall thicknesses in mm (one full file inspection free on Android).';
+        bridgeLead.textContent = 'Open this model on Android or iPhone in 3D AR Viewer to place it at true 1:1 scale in your room in AR, prepare it for 3D printing, export formats, or generate a 3D model from text or a photo.';
       }
       if (qrBtn) qrBtn.hidden = isAndroid || isIOS;
       if (qrWrap && !qrWrap.hidden) renderArmvQr(arUrl);
     } else {
       if (openLinkBtn) openLinkBtn.hidden = true;
       if (bridgeLead) {
-        bridgeLead.textContent = 'Your browser shows the mesh and outer dimensions. 3D AR Viewer opens STL, OBJ, 3MF, ZIP, and GLB directly on your phone — place it at 1:1 scale in AR, export formats, or slice a flat 2D cross-section on Android to tap hole diameters and wall thickness in mm.';
+        bridgeLead.textContent = 'Your browser inspects and converts the file here. On Android and iPhone, 3D AR Viewer opens GLB and STL files locally, places them at true 1:1 scale in AR, prepares models for 3D printing, exports formats, and creates 3D models from text or a photo.';
       }
       if (qrBtn) qrBtn.hidden = isAndroid || isIOS;
       if (qrWrap && !qrWrap.hidden) renderArmvQr(ARMV_PLAY_URL);
@@ -416,6 +458,7 @@
 
     if ($('vp-empty')) $('vp-empty').hidden = true;
     if ($('vp-viewer')) $('vp-viewer').hidden = false;
+    window.scrollTo(0, 0);
     if ($('vp-name')) $('vp-name').textContent = currentState.name;
     if ($('vp-source')) {
       $('vp-source').textContent = sourceType === 'url' && remoteUrl
@@ -485,8 +528,11 @@
   async function openLocalFiles(fileList, selectedEntry) {
     var arr = Array.prototype.slice.call(fileList || []);
     if (!arr.length) return;
+    ++loadGen;
+    clearModelStateAndUi();
     if ($('vp-empty')) $('vp-empty').hidden = true;
     if ($('vp-viewer')) $('vp-viewer').hidden = false;
+    window.scrollTo(0, 0);
     if ($('vp-name')) $('vp-name').textContent = arr[0].name;
     if ($('vp-source')) $('vp-source').textContent = 'Reading locally in your browser…';
     showLoadingVeil('Inspecting file locally…');
@@ -526,8 +572,11 @@
   }
 
   async function openSample(sampleId) {
+    ++loadGen;
+    clearModelStateAndUi();
     if ($('vp-empty')) $('vp-empty').hidden = true;
     if ($('vp-viewer')) $('vp-viewer').hidden = false;
+    window.scrollTo(0, 0);
     showLoadingVeil('Preparing sample model…');
 
     try {

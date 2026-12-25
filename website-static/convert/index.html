@@ -92,10 +92,10 @@
       },
       {
         "@type": "Question",
-        "name": "Can I convert and inspect ZIP packs or large multi-format models on my phone?",
+        "name": "Can I view and export GLB or STL models in AR on my phone?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes. 3D AR Viewer on Android and iPhone opens STL, OBJ, 3MF, ZIP, and GLB files locally on your device, supports model exports, and places objects at 1:1 scale in AR."
+          "text": "Yes. 3D AR Viewer on Android and iPhone opens GLB and STL files locally, places objects at true 1:1 scale in AR, prepares models for 3D printing, exports formats, and creates 3D models from text or a photo."
         }
       }
     ]
@@ -104,6 +104,7 @@
 
   <script src="/assets/theme.js"></script>
   <script src="/assets/v2.js?v=5.7" defer></script>
+  <script src="/assets/scene-gate.js?v=5.7"></script>
   <link rel="stylesheet" href="/assets/v2.css?v=5.13">
   <script src="/assets/site-data.js?v=5.7" defer></script>
   <script src="/assets/model-tools.js" defer></script>
@@ -133,13 +134,13 @@
         <div class="page-intro">
           <p class="crumbs"><a href="/demos/">Demos</a> / <a href="/stl-viewer/">STL &amp; 3MF Viewer</a></p>
           <div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Zero Upload · Instant Browser Export</span></div>
-          <h1 id="vp-empty-title" class="vp-title">Convert &amp; rescale STL, 3MF, OBJ &amp; GLB files</h1>
-          <p class="vp-lead lead">Convert <strong>STL</strong>, <strong>3MF</strong>, <strong>OBJ</strong>, <strong>PLY</strong>, and <strong>glTF</strong> assemblies into self-contained <strong>.glb</strong> for web and AR, or convert uncompressed <strong>GLB</strong> / <strong>glTF</strong> / <strong>3MF</strong> models into millimeter <strong>.stl</strong> ready for your slicer — with live scaling and build-plate verification.</p>
+          <h1 id="vp-empty-title" class="vp-title">Convert &amp; rescale STL, 3MF, OBJ &amp; GLB</h1>
+          <p class="vp-lead lead">Convert <strong>STL</strong>, <strong>3MF</strong>, <strong>OBJ</strong>, <strong>PLY</strong>, and <strong>glTF</strong> to <strong>.glb</strong> — or uncompressed <strong>GLB</strong> / <strong>3MF</strong> to millimeter <strong>.stl</strong> — locally with % scaling.</p>
 
           <div class="vt-entry-grid">
             <div class="card vt-panel">
               <h2>Drop file(s) to convert</h2>
-              <p class="note">Drop any single file, a <code>.gltf</code> + <code>.bin</code> + textures folder, an <code>.obj</code> + <code>.mtl</code> pair, or a <code>.zip</code> pack.</p>
+              <p class="note">Single files, <code>.gltf</code> + <code>.bin</code>, <code>.obj</code> + <code>.mtl</code>, or <code>.zip</code> packs.</p>
               <div class="vt-drop" id="vt-drop">
                 <span class="vt-drop-formats">STL ↔ GLB · 3MF → GLB/STL · OBJ → GLB/STL · PLY → GLB/STL · glTF → GLB/STL</span>
                 <div><label class="btn btn--primary" for="vt-file">Choose file(s) to convert</label></div>
@@ -318,7 +319,7 @@
 
             <section class="card vt-box vt-armv-bridge" id="vt-armv-bridge" aria-labelledby="vt-armv-title">
               <p class="vt-armv-kicker">Continue on your phone · 3D AR Viewer</p>
-              <h2 id="vt-armv-title">Open ZIP packs, slice 2D sections, or view 1:1 in AR</h2>
+              <h2 id="vt-armv-title">View 1:1 in AR or prepare prints on your phone</h2>
               <p class="note" id="vt-armv-lead"></p>
               <div class="vt-armv-actions">
                 <a class="btn vt-armv-primary" id="vt-armv-open-url" data-vt-armv-track="open_url" href="#" hidden>Open in 3D AR Viewer</a>

@@ -92,10 +92,10 @@
       },
       {
         "@type": "Question",
-        "name": "How do I measure specific holes, wall thickness, or preview a print at 1:1 scale on my desk?",
+        "name": "How do I preview a print at 1:1 real-world scale in my room?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Use 3D AR Viewer on Android or iPhone. It opens STL, OBJ, 3MF, ZIP, and GLB directly on your phone, lets you place parts at real 1:1 scale on your desk in AR, and includes a flat 2D cross-section cut tool on Android to tap hole diameters and wall thickness in millimeters."
+          "text": "Use 3D AR Viewer on Android or iPhone. It opens GLB and STL models locally on your phone, lets you place parts at true 1:1 scale in AR, prepares models for 3D printing, exports formats, and creates 3D models from text or a photo."
         }
       }
     ]
@@ -104,6 +104,7 @@
 
   <script src="/assets/theme.js"></script>
   <script src="/assets/v2.js?v=5.7" defer></script>
+  <script src="/assets/scene-gate.js?v=5.7"></script>
   <link rel="stylesheet" href="/assets/v2.css?v=5.13">
   <script src="/assets/site-data.js?v=5.7" defer></script>
   <script src="/assets/model-tools.js" defer></script>
@@ -134,12 +135,12 @@
           <p class="crumbs"><a href="/demos/">Demos</a> / <a href="/view.html">3D Viewer</a></p>
           <div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Zero Upload · Runs Offline in Memory</span></div>
           <h1 id="vp-empty-title" class="vp-title">Free STL &amp; 3MF viewer and print checker</h1>
-          <p class="vp-lead lead">Open any <strong>.stl</strong>, <strong>.3mf</strong>, <strong>.obj</strong>, <strong>.ply</strong>, or <strong>.zip</strong> model pack locally before slicing. Verify bounding box dimensions in mm or inches, closed volume, watertight manifold edges, and exact fit on Bambu Lab, Prusa, or Ender build plates.</p>
+          <p class="vp-lead lead">Open <strong>.stl</strong>, <strong>.3mf</strong>, <strong>.obj</strong>, <strong>.ply</strong>, or <strong>.zip</strong> files locally to check mm/in dimensions, closed volume, watertightness, and printer bed fit.</p>
 
           <div class="vt-entry-grid">
             <div class="card vt-panel">
               <h2>Drop STL, 3MF, OBJ, or ZIP files</h2>
-              <p class="note">Supports Binary &amp; ASCII STL, multi-part 3MF packages, OBJ + MTL textures, PLY vertex colors, and ZIP archives downloaded from print repositories.</p>
+              <p class="note">Binary &amp; ASCII STL, multi-part 3MF, OBJ + MTL, PLY, GLB, and ZIP packs.</p>
               <div class="vt-drop" id="vt-drop">
                 <span class="vt-drop-formats">.STL · .3MF · .OBJ (+MTL) · .PLY · .ZIP · .GLB</span>
                 <div><label class="btn btn--primary" for="vt-file">Select 3D file(s)</label></div>
@@ -193,8 +194,8 @@
               <p>Once a model opens, pick your printer preset from the build-plate selector. The checker tests both X/Y orientations (including a 90° bed turn) and calculates the exact scale factor needed if the model exceeds the build volume.</p>
             </details>
             <details>
-              <summary>How do I measure specific holes, inner wall thickness, or preview a print 1:1 on my desk?</summary>
-              <p>Open the model in <a href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&amp;referrer=utm_source%3Dsceneview%26utm_medium%3Dstl_viewer%26utm_campaign%3Dchristmas_tools" target="_blank" rel="noopener">3D AR Viewer</a> on Android or <a href="https://apps.apple.com/app/id6790808866" target="_blank" rel="noopener">iPhone</a>. You can view parts at true 1:1 size in AR, extract ZIP archives directly on your phone, and use the 2D cross-section cut tool on Android to tap hole diameters and wall thickness in mm.</p>
+              <summary>How do I preview a print at 1:1 scale on my desk?</summary>
+              <p>Open your GLB or STL model in <a href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&amp;referrer=utm_source%3Dsceneview%26utm_medium%3Dstl_viewer%26utm_campaign%3Dchristmas_tools" target="_blank" rel="noopener">3D AR Viewer</a> on Android or <a href="https://apps.apple.com/app/id6790808866" target="_blank" rel="noopener">iPhone</a> to place it at true 1:1 size in AR, prepare it for 3D printing, export formats, or generate new 3D models from text or a photo.</p>
             </details>
           </div>
         </section>
@@ -318,7 +319,7 @@
 
             <section class="card vt-box vt-armv-bridge" id="vt-armv-bridge" aria-labelledby="vt-armv-title">
               <p class="vt-armv-kicker">Continue on your phone · 3D AR Viewer</p>
-              <h2 id="vt-armv-title">Place 1:1 on your desk or cut a 2D section</h2>
+              <h2 id="vt-armv-title">Place at 1:1 scale on your desk in AR</h2>
               <p class="note" id="vt-armv-lead"></p>
               <div class="vt-armv-actions">
                 <a class="btn vt-armv-primary" id="vt-armv-open-url" data-vt-armv-track="open_url" href="#" hidden>Open in 3D AR Viewer</a>

@@ -88,12 +88,12 @@
           <p class="crumbs"><a href="/demos/">All demos</a></p>
           <div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Zero Upload · 100% Local in Your Browser</span></div>
           <h1 id="vp-empty-title" class="vp-title">Open, inspect &amp; convert any 3D model</h1>
-          <p class="vp-lead lead">Drop a local <strong>.stl</strong>, <strong>.3mf</strong>, <strong>.obj</strong>, <strong>.ply</strong>, <strong>.glb</strong>, <strong>.gltf</strong>, or <strong>.zip</strong> file — or paste an https link. Check dimensions, volume, watertightness and 3D printer bed fit, convert between GLB and STL, or continue in 1:1 AR on your phone.</p>
+          <p class="vp-lead lead">Drop local <strong>.stl</strong>, <strong>.3mf</strong>, <strong>.obj</strong>, <strong>.ply</strong>, <strong>.glb</strong>, <strong>.gltf</strong>, or <strong>.zip</strong> files — or paste an https link — to measure, check bed fit, and convert GLB ↔ STL.</p>
 
           <div class="vt-entry-grid">
             <div class="card vt-panel">
               <h2>1. Open local 3D file(s)</h2>
-              <p class="note">Drop one model, a <code>.zip</code> archive, or a <code>.gltf</code> + <code>.bin</code> + textures together. Nothing is ever uploaded.</p>
+              <p class="note">Drop a model, <code>.zip</code> pack, or <code>.gltf</code> + <code>.bin</code>. Nothing is ever uploaded.</p>
               <div class="vt-drop" id="vt-drop">
                 <span class="vt-drop-formats">.STL · .3MF · .OBJ (+MTL) · .PLY · .GLB · .GLTF · .ZIP</span>
                 <div><label class="btn btn--primary" for="vt-file">Choose 3D file(s)</label></div>
@@ -452,7 +452,7 @@
 
             <section class="card vt-box vt-armv-bridge" id="vt-armv-bridge" aria-labelledby="vt-armv-title">
               <p class="vt-armv-kicker">Continue on your phone · 3D AR Viewer</p>
-              <h2 id="vt-armv-title">Measure holes &amp; walls, or place 1:1 in AR</h2>
+              <h2 id="vt-armv-title">Place at 1:1 scale in AR on your phone</h2>
               <p class="note" id="vt-armv-lead"></p>
               <div class="vt-armv-actions">
                 <a class="btn vt-armv-primary" id="vt-armv-open-url" data-vt-armv-track="open_url" href="#" hidden>Open in 3D AR Viewer</a>
@@ -861,6 +861,9 @@
       $('vp-ar-note').hidden = true;
       $('vp-qr').hidden = true;
       $('vp-hint').hidden = true;
+      if ($('vt-workbench')) $('vt-workbench').hidden = true;
+      if ($('vt-stage-tools')) $('vt-stage-tools').hidden = true;
+      if ($('vt-archive-bar')) $('vt-archive-bar').hidden = true;
       document.title = copy.title + ' — SceneView 3D Viewer';
     }
 

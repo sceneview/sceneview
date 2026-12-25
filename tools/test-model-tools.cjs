@@ -4,6 +4,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const { test } = require('node:test');
 const { deflateRawSync, inflateRawSync } = require('node:zlib');
 
@@ -356,14 +357,20 @@ test('printer build-plate evaluator checks direct fit, 90-degree bed rotation, a
   assert.equal(standardFit.rotatedToFit, false);
 });
 
-test('tool pages maintain privacy copy, canonical tags, and discovery links', () => {
+test('tool pages maintain privacy copy, wheel gate, honest ARMV claims, and discovery links', () => {
   for (const rel of ['view.html', 'stl-viewer/index.html', 'convert/index.html']) {
     const html = readSite(rel);
     assert.ok(html.includes('model-tools.js'), `${rel}: loads model-tools.js`);
     assert.ok(html.includes('view-tools.js'), `${rel}: loads view-tools.js`);
+    assert.ok(html.includes('scene-gate.js'), `${rel}: loads scene-gate.js for wheel guard`);
     assert.ok(html.includes('com.gorisse.thomas.arcamera'), `${rel}: Play Store ARMV bridge`);
     assert.ok(html.includes('https://apps.apple.com/app/id6790808866'), `${rel}: App Store ARMV bridge`);
     assert.match(html, /zero upload|never uploaded|nothing is uploaded/i, `${rel}: explicit zero-upload guarantee`);
+  }
+  // Honest claims for shipped 3D AR Viewer (no unshipped 2D cross-section, hole/wall measurement, free inspection, or app-side ZIP/OBJ/3MF promises)
+  const unshippedArmvPattern = /cross-section|hole diameter|wall thickness|slice 2D|cut a 2D|free on Android|extract ZIP archives directly on your phone|Open ZIP packs|3D AR Viewer opens STL, OBJ, 3MF, ZIP/i;
+  for (const rel of ['index.html', 'view.html', 'stl-viewer/index.html', 'convert/index.html', 'assets/view-tools.js']) {
+    assert.doesNotMatch(readSite(rel), unshippedArmvPattern, `${rel}: must only claim shipped 3D AR Viewer features`);
   }
   const openHtml = readSite('open/index.html');
   assert.ok(openHtml.includes('model-tools.js'), 'open/index.html loads model-tools.js');
@@ -377,4 +384,192 @@ test('tool pages maintain privacy copy, canonical tags, and discovery links', ()
   // Privacy guard in analytics instrumentation: tool events must not include url or fileName values
   const uiJs = readSite('assets/view-tools.js');
   assert.doesNotMatch(uiJs, /trackToolEvent\([^)]*(?:fileName|remoteUrl|currentState\.name)/);
+});
+
+test('vertex welding stitches floating-point pole/seam rounding on closed UV spheres while keeping real gaps open', () => {
+  const R = 25; // 25 mm radius -> analytic volume = 4/3 * pi * 2.5^3 = 65.45 cm3
+  const segsU = 32;
+  const segsV = 16;
+  const tris = [];
+  const pushTri = (a, b, c) => tris.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+
+  // Compute each triangle vertex independently with realistic 1e-8 mm rounding jitter at poles/seam
+  function spherePt(u, v, jitterSeed) {
+    const theta = (u / segsU) * Math.PI * 2;
+    const phi = (v / segsV) * Math.PI;
+    const sinPhi = Math.sin(phi);
+    const jitter = (jitterSeed % 7 - 3) * 1e-8;
+    return [
+      R * sinPhi * Math.cos(theta) + jitter,
+      R * sinPhi * Math.sin(theta) - jitter,
+      R * Math.cos(phi) + jitter * 0.5,
+    ];
+  }
+
+  for (let v = 0; v < segsV; v++) {
+    for (let u = 0; u < segsU; u++) {
+      const p00 = spherePt(u, v, u * 13 + v);
+      const p10 = spherePt(u + 1, v, (u + 1) * 17 + v);
+      const p01 = spherePt(u, v + 1, u * 19 + v + 1);
+      const p11 = spherePt(u + 1, v + 1, (u + 1) * 23 + v + 1);
+      if (v > 0) pushTri(p00, p01, p10);
+      if (v < segsV - 1) pushTri(p10, p01, p11);
+    }
+  }
+
+  const closedPos = new Float32Array(tris);
+  const closed = TOOLS.analyzeTriangleSoup(closedPos);
+  assert.equal(closed.watertight, true, 'Closed UV sphere with 1e-8 mm rounding jitter must be watertight');
+  assert.equal(closed.openEdges, 0);
+  assert.equal(closed.nonManifoldEdges, 0);
+  const volCm3 = closed.rawVolume / 1000;
+  assert.ok(volCm3 > 63 && volCm3 < 66, `Expected ~65 cm3 closed sphere volume, got ${volCm3}`);
+
+  // Genuine gap (shift one triangle's vertex by 0.5 mm) must still report open boundary edges
+  const gappedPos = new Float32Array(tris);
+  gappedPos[0] += 0.5;
+  const gapped = TOOLS.analyzeTriangleSoup(gappedPos);
+  assert.equal(gapped.watertight, false, 'Real 0.5 mm gap must remain non-watertight');
+  assert.ok(gapped.openEdges > 0);
+  assert.equal(gapped.rawVolume, null);
+});
+
+test('truncated or size-mismatched binary STL throws clear binary error instead of ASCII error', () => {
+  const validBuf = TOOLS.createSampleBracketStl(); // 1084 bytes, 20 triangles
+
+  // Truncated mid-data (500 of 1084 bytes)
+  const truncatedMid = validBuf.slice(0, 500);
+  assert.throws(
+    () => TOOLS.parseStl(truncatedMid, 'broken.stl'),
+    (err) => /binary STL file is truncated/i.test(err.message) && !/ASCII/i.test(err.message)
+  );
+
+  // Truncated inside 84-byte header
+  const truncatedHeader = validBuf.slice(0, 40);
+  assert.throws(
+    () => TOOLS.parseStl(truncatedHeader, 'tiny.stl'),
+    (err) => /binary STL file is truncated/i.test(err.message) && !/ASCII/i.test(err.message)
+  );
+
+  // Trailing unexpected bytes
+  const padded = Buffer.concat([Buffer.from(validBuf), Buffer.alloc(24)]);
+  assert.throws(
+    () => TOOLS.parseStl(padded, 'extra.stl'),
+    (err) => /binary STL file size does not match/i.test(err.message) && !/ASCII/i.test(err.message)
+  );
+});
+
+test('view-tools scrolls to top on file open and clears stale metrics after an unreadable file', async () => {
+  const uiCode = readSite('assets/view-tools.js');
+  const makeEl = (id) => ({
+    id,
+    hidden: id === 'vp-viewer' || id === 'vt-workbench' || id === 'vp-error',
+    textContent: '',
+    value: '100',
+    checked: true,
+    disabled: false,
+    className: '',
+    dataset: {},
+    attributes: {},
+    classList: {
+      _set: new Set(),
+      add(c) { this._set.add(c); },
+      remove(c) { this._set.delete(c); },
+      contains(c) { return this._set.has(c); },
+    },
+    addEventListener() {},
+    setAttribute(k, v) { this.attributes[k] = v; },
+    getAttribute(k) { return this.attributes[k] || null; },
+    replaceChildren() {},
+    appendChild() {},
+  });
+
+  const elements = new Map();
+  const getEl = (id) => {
+    if (!elements.has(id)) elements.set(id, makeEl(id));
+    return elements.get(id);
+  };
+
+  const scrollCalls = [];
+  const viewerStub = {
+    async loadModel() {},
+    whenReady: async () => {},
+    onFrame: (cb) => { cb(); cb(); return () => {}; },
+    requestRender() {},
+    setBackgroundColor() {},
+    setStudio() {},
+  };
+
+  const sandbox = {
+    SVModelTools: TOOLS,
+    URL: Object.assign(function (u, b) { return new URL(u, b); }, {
+      createObjectURL: () => 'blob:mock-1',
+      revokeObjectURL() {},
+    }),
+    Blob: class {},
+    Promise,
+    Error,
+    Number,
+    Math,
+    String,
+    Array,
+    Uint8Array,
+    Float32Array,
+    DataView,
+    setTimeout,
+    clearTimeout,
+    console: { warn() {}, error() {}, log() {} },
+    navigator: { userAgent: 'Desktop', platform: 'MacIntel', maxTouchPoints: 0 },
+    location: { origin: 'https://sceneview.dev', pathname: '/stl-viewer/', search: '' },
+    matchMedia: () => ({ matches: false }),
+    getComputedStyle: () => ({ getPropertyValue: () => '#0b0f1a' }),
+    MutationObserver: class { observe() {} },
+    SceneView: { async create() { return viewerStub; } },
+    document: {
+      documentElement: { getAttribute: () => 'dark' },
+      body: { getAttribute: () => 'stl', appendChild() {}, removeChild() {} },
+      head: { appendChild() {} },
+      activeElement: null,
+      title: '',
+      getElementById: getEl,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => makeEl('dyn'),
+    },
+    window: {
+      addEventListener() {},
+      scrollTo(x, y) { scrollCalls.push([x, y]); },
+      SVModelTools: TOOLS,
+      SceneView: { async create() { return viewerStub; } },
+    },
+  };
+  sandbox.window.window = sandbox.window;
+  sandbox.window.document = sandbox.document;
+  sandbox.globalThis = sandbox;
+
+  vm.runInNewContext(uiCode, sandbox);
+  assert.ok(sandbox.window.SVViewTools, 'SVViewTools mounted');
+
+  // 1. Open valid sample STL -> scrolls to (0, 0) and populates inspector workbench
+  await sandbox.window.SVViewTools.openSample('bracket-stl');
+  assert.ok(scrollCalls.some(([x, y]) => x === 0 && y === 0), 'Opening a sample must scroll to top');
+  assert.equal(getEl('vt-workbench').hidden, false);
+  assert.equal(getEl('vt-dim-w').textContent, '40.0 mm');
+  assert.equal(getEl('vt-format-pill').textContent, 'STL (Binary)');
+  assert.equal(getEl('vt-format-pill').hidden, false);
+
+  // 2. Open truncated binary STL -> scrolls to top, shows binary error, hides all stale metrics
+  scrollCalls.length = 0;
+  const badBuf = TOOLS.createSampleBracketStl().slice(0, 500);
+  await sandbox.window.SVViewTools.openLocalFiles([{
+    name: 'corrupt-part.stl',
+    arrayBuffer: async () => badBuf,
+  }]);
+  assert.ok(scrollCalls.some(([x, y]) => x === 0 && y === 0), 'Opening a local file must scroll to top');
+  assert.equal(getEl('vp-error').hidden, false, 'Error panel must be visible');
+  assert.match(getEl('vp-error-text').textContent, /binary STL file is truncated/i);
+  assert.equal(getEl('vt-workbench').hidden, true, 'Stale inspector workbench must be hidden after error');
+  assert.equal(getEl('vt-stage-tools').hidden, true, 'Stale stage controls must be hidden after error');
+  assert.equal(getEl('vt-format-pill').hidden, true, 'Stale format pill must be hidden after error');
+  assert.equal(getEl('vt-size-pill').hidden, true, 'Stale size pill must be hidden after error');
 });

@@ -147,6 +147,10 @@
    * Analyze a flat Float32Array/Float64Array of triangle vertices (9 floats/triangle).
    * Returns bounding box, surface area, vertex count, watertightness, and exact
    * closed-mesh volume (when every edge is shared by two oppositely wound facets).
+   *
+   * Uses relative spatial-hash vertex welding (matching real 3D slicers such as
+   * Bambu Studio / PrusaSlicer) so floating-point rounding seams (e.g. pole vertices
+   * differing by 1e-9 mm) are stitched cleanly while genuine gaps remain open.
    */
   function analyzeTriangleSoup(positions, opts) {
     const triCount = Math.floor(positions.length / 9);
@@ -157,10 +161,35 @@
     let zeroAreaTriangles = 0;
     let ox = 0, oy = 0, oz = 0, hasOrigin = false;
 
+    for (let i = 0; i < triCount * 9; i += 3) {
+      const x = positions[i], y = positions[i + 1], z = positions[i + 2];
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+        throw new Error('Model contains non-finite vertex coordinates.');
+      }
+      if (x < min[0]) min[0] = x;
+      if (y < min[1]) min[1] = y;
+      if (z < min[2]) min[2] = z;
+      if (x > max[0]) max[0] = x;
+      if (y > max[1]) max[1] = y;
+      if (z > max[2]) max[2] = z;
+    }
+
+    const maxExtent = triCount > 0
+      ? Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2])
+      : 0;
+    const eps = (opts && typeof opts.weldEpsilon === 'number' && opts.weldEpsilon >= 0)
+      ? opts.weldEpsilon
+      : Math.max(maxExtent * 1e-5, 1e-6);
+    const epsSq = eps * eps;
+    const cell = eps > 0 ? eps * 2 : 1;
+    const invCell = 1 / cell;
+
     const checkTopology = !(opts && opts.skipTopology) && triCount > 0 && triCount <= MAX_TOPOLOGY_TRIS;
-    let vCap = checkTopology ? nextPow2(Math.max(1024, triCount * 1.2)) : 0;
-    let vSlots = checkTopology ? new Int32Array(vCap) : null;
-    let vXYZ = checkTopology ? new Float64Array(3 * (vCap >> 1)) : null;
+    let bucketCount = checkTopology ? nextPow2(Math.max(1024, Math.ceil(triCount * 1.2))) : 0;
+    let buckets = checkTopology ? new Int32Array(bucketCount) : null;
+    let vCap = checkTopology ? Math.max(1024, Math.ceil(triCount * 0.7)) : 0;
+    let vNext = checkTopology ? new Int32Array(vCap) : null;
+    let vXYZ = checkTopology ? new Float64Array(3 * vCap) : null;
     let vCount = 0;
 
     let eCap = checkTopology ? nextPow2(Math.max(2048, triCount * 2.2)) : 0;
@@ -169,47 +198,76 @@
     let openEdges = 0;
     let nonManifoldEdges = 0;
 
-    const f64 = new Float64Array(1);
-    const u32 = new Uint32Array(f64.buffer);
-
-    function hashPoint(x, y, z) {
-      let h = 0;
-      f64[0] = x + 0; h = mixHash(mixHash(h, u32[0]), u32[1]);
-      f64[0] = y + 0; h = mixHash(mixHash(h, u32[0]), u32[1]);
-      f64[0] = z + 0; h = mixHash(mixHash(h, u32[0]), u32[1]);
-      return finishHash(h);
+    function hashCell(cx, cy, cz) {
+      return finishHash(mixHash(mixHash(mixHash(0, cx | 0), cy | 0), cz | 0));
     }
 
     function hashEdge(lo, hi) {
       return finishHash(mixHash(mixHash(0, lo), hi));
     }
 
-    function vertexId(x, y, z) {
-      const mask = vCap - 1;
-      let slot = hashPoint(x, y, z) & mask;
-      for (let known; (known = vSlots[slot] - 1) >= 0; slot = (slot + 1) & mask) {
-        if (vXYZ[3 * known] === x && vXYZ[3 * known + 1] === y && vXYZ[3 * known + 2] === z) {
-          return known;
-        }
+    function findInCell(cx, cy, cz, x, y, z) {
+      let id1 = buckets[hashCell(cx, cy, cz) & (bucketCount - 1)];
+      while (id1 > 0) {
+        const id = id1 - 1;
+        const dx = vXYZ[3 * id] - x;
+        const dy = vXYZ[3 * id + 1] - y;
+        const dz = vXYZ[3 * id + 2] - z;
+        if (dx * dx + dy * dy + dz * dz <= epsSq) return id;
+        id1 = vNext[id];
       }
+      return -1;
+    }
+
+    function vertexId(x, y, z) {
+      const fx = x * invCell, fy = y * invCell, fz = z * invCell;
+      const cx = Math.floor(fx), cy = Math.floor(fy), cz = Math.floor(fz);
+
+      let hit = findInCell(cx, cy, cz, x, y, z);
+      if (hit >= 0) return hit;
+
+      if (eps > 0) {
+        const sx = (fx - cx) < 0.5 ? -1 : 1;
+        const sy = (fy - cy) < 0.5 ? -1 : 1;
+        const sz = (fz - cz) < 0.5 ? -1 : 1;
+        if ((hit = findInCell(cx + sx, cy, cz, x, y, z)) >= 0) return hit;
+        if ((hit = findInCell(cx, cy + sy, cz, x, y, z)) >= 0) return hit;
+        if ((hit = findInCell(cx, cy, cz + sz, x, y, z)) >= 0) return hit;
+        if ((hit = findInCell(cx + sx, cy + sy, cz, x, y, z)) >= 0) return hit;
+        if ((hit = findInCell(cx + sx, cy, cz + sz, x, y, z)) >= 0) return hit;
+        if ((hit = findInCell(cx, cy + sy, cz + sz, x, y, z)) >= 0) return hit;
+        if ((hit = findInCell(cx + sx, cy + sy, cz + sz, x, y, z)) >= 0) return hit;
+      }
+
       const id = vCount++;
-      if (3 * vCount > vXYZ.length) {
-        const grown = new Float64Array(2 * vXYZ.length);
-        grown.set(vXYZ);
-        vXYZ = grown;
+      if (vCount > vCap) {
+        vCap *= 2;
+        const grownXYZ = new Float64Array(3 * vCap);
+        grownXYZ.set(vXYZ);
+        vXYZ = grownXYZ;
+        const grownNext = new Int32Array(vCap);
+        grownNext.set(vNext);
+        vNext = grownNext;
       }
       vXYZ[3 * id] = x;
       vXYZ[3 * id + 1] = y;
       vXYZ[3 * id + 2] = z;
-      vSlots[slot] = id + 1;
-      if (2 * vCount > vCap) {
-        vCap *= 2;
-        vSlots = new Int32Array(vCap);
-        const grownMask = vCap - 1;
+
+      const bIdx = hashCell(cx, cy, cz) & (bucketCount - 1);
+      vNext[id] = buckets[bIdx];
+      buckets[bIdx] = id + 1;
+
+      if (vCount > bucketCount) {
+        bucketCount *= 2;
+        buckets = new Int32Array(bucketCount);
+        const mask = bucketCount - 1;
         for (let k = 0; k < vCount; k++) {
-          let at = hashPoint(vXYZ[3 * k], vXYZ[3 * k + 1], vXYZ[3 * k + 2]) & grownMask;
-          while (vSlots[at]) at = (at + 1) & grownMask;
-          vSlots[at] = k + 1;
+          const kx = Math.floor(vXYZ[3 * k] * invCell);
+          const ky = Math.floor(vXYZ[3 * k + 1] * invCell);
+          const kz = Math.floor(vXYZ[3 * k + 2] * invCell);
+          const slot = hashCell(kx, ky, kz) & mask;
+          vNext[k] = buckets[slot];
+          buckets[slot] = k + 1;
         }
       }
       return id;
@@ -256,15 +314,6 @@
       const x0 = positions[base], y0 = positions[base + 1], z0 = positions[base + 2];
       const x1 = positions[base + 3], y1 = positions[base + 4], z1 = positions[base + 5];
       const x2 = positions[base + 6], y2 = positions[base + 7], z2 = positions[base + 8];
-      if (!Number.isFinite(x0 + y0 + z0 + x1 + y1 + z1 + x2 + y2 + z2)) {
-        throw new Error('Model contains non-finite vertex coordinates.');
-      }
-      min[0] = Math.min(min[0], x0, x1, x2);
-      min[1] = Math.min(min[1], y0, y1, y2);
-      min[2] = Math.min(min[2], z0, z1, z2);
-      max[0] = Math.max(max[0], x0, x1, x2);
-      max[1] = Math.max(max[1], y0, y1, y2);
-      max[2] = Math.max(max[2], z0, z1, z2);
 
       const abx = x1 - x0, aby = y1 - y0, abz = z1 - z0;
       const acx = x2 - x0, acy = y2 - y0, acz = z2 - z0;
@@ -288,6 +337,11 @@
         const a = vertexId(x0, y0, z0);
         const b = vertexId(x1, y1, z1);
         const c = vertexId(x2, y2, z2);
+        // Ignore degenerate micro-sliver triangles collapsed by welding (e.g. UV sphere poles)
+        if (a === b || b === c || c === a) {
+          zeroAreaTriangles++;
+          continue;
+        }
         walkEdge(a, b);
         walkEdge(b, c);
         walkEdge(c, a);
@@ -317,15 +371,28 @@
 
   // ─── STL Parser ─────────────────────────────────────────────────────────────
 
+  function looksLikeAsciiStl(bytes) {
+    const scanLen = Math.min(4096, bytes.length);
+    for (let i = 0; i < scanLen; i++) {
+      if (bytes[i] === 0) return false;
+    }
+    const head = decodeText(bytes, scanLen).replace(/^\uFEFF/, '');
+    return (/\bfacet\s+normal\b/i.test(head) && /\bvertex\s+/i.test(head)) ||
+      (/^\s*solid\b/i.test(head) && /\bouter\s+loop\b/i.test(head));
+  }
+
   function parseStl(buffer, name) {
     const buf = toArrayBuffer(buffer);
+    const bytes = new Uint8Array(buf);
     const view = new DataView(buf);
-    const binary = isBinaryStl(buf);
+    const exactBinary = isBinaryStl(buf);
+    const asciiCandidate = !exactBinary && looksLikeAsciiStl(bytes);
+    let binary = exactBinary;
     let positions;
 
-    if (binary) {
+    if (exactBinary) {
       const count = view.getUint32(80, true);
-      if (!count) throw new Error('This STL file contains 0 triangles.');
+      if (!count) throw new Error('This binary STL file declares 0 triangles.');
       positions = new Float32Array(count * 9);
       for (let i = 0; i < count; i++) {
         const off = 84 + i * 50 + 12; // skip 12-byte normal
@@ -334,8 +401,9 @@
           positions[dst + k] = view.getFloat32(off + k * 4, true);
         }
       }
-    } else {
-      const text = decodeText(new Uint8Array(buf));
+    } else if (asciiCandidate) {
+      binary = false;
+      const text = decodeText(bytes);
       const coords = [];
       const re = /^\s*vertex\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/gm;
       let match;
@@ -343,9 +411,35 @@
         coords.push(Number(match[1]), Number(match[2]), Number(match[3]));
       }
       if (!coords.length || coords.length % 9 !== 0) {
-        throw new Error('Could not read valid ASCII STL triangles.');
+        throw new Error('This ASCII STL file is incomplete or contains malformed triangle vertices.');
       }
       positions = new Float32Array(coords);
+    } else {
+      if (buf.byteLength < 84) {
+        throw new Error('This binary STL file is truncated (fewer than 84 bytes for the STL header).');
+      }
+      const declaredCount = view.getUint32(80, true);
+      if (declaredCount === 0) {
+        throw new Error('This binary STL file declares 0 triangles.');
+      }
+      const expectedBytes = 84 + declaredCount * 50;
+      if (buf.byteLength < expectedBytes) {
+        if (expectedBytes > 2e9 && buf.byteLength < 1024) {
+          throw new Error('This file does not appear to be a valid binary or ASCII STL.');
+        }
+        throw new Error(
+          'This binary STL file is truncated (header declares ' +
+          declaredCount.toLocaleString('en-US') + ' triangles / ' +
+          expectedBytes.toLocaleString('en-US') + ' bytes, but only ' +
+          buf.byteLength.toLocaleString('en-US') + ' bytes are present).'
+        );
+      }
+      throw new Error(
+        'This binary STL file size does not match its header (header declares ' +
+        declaredCount.toLocaleString('en-US') + ' triangles / ' +
+        expectedBytes.toLocaleString('en-US') + ' bytes, file is ' +
+        buf.byteLength.toLocaleString('en-US') + ' bytes).'
+      );
     }
 
     const analysis = analyzeTriangleSoup(positions);
