@@ -792,7 +792,8 @@ open class CameraGestureDetector(
         }
     }
 
-    private enum class Gesture { NONE, ORBIT, PAN, ZOOM }
+    /** The camera gesture under way, and how many fingers it takes. */
+    private enum class Gesture(val fingers: Int) { NONE(0), ORBIT(1), PAN(2), ZOOM(2) }
 
     // Simplified memento of MotionEvent, minimal but sufficient for our purposes.
     private data class TouchPair(var pt0: Float2, var pt1: Float2, var count: Int) {
@@ -954,58 +955,43 @@ open class CameraGestureDetector(
                 // stream promoted to PAN/ZOOM on this very event is already disqualified.
                 invalidateTwoFingerTapIfMoved(touch)
 
-                // CANCEL GESTURE DUE TO UNEXPECTED POINTER COUNT
-
-                if ((event.pointerCount != 1 && currentGesture == Gesture.ORBIT) ||
-                    (event.pointerCount != 2 && currentGesture == Gesture.PAN) ||
-                    (event.pointerCount != 2 && currentGesture == Gesture.ZOOM)
-                ) {
-                    endGesture()
-                    return
-                }
-
-                // UPDATE EXISTING GESTURE
-
-                if (currentGesture == Gesture.ZOOM) {
-                    val d0 = previousTouch.separation
-                    val d1 = touch.separation
-                    cameraManipulator?.scrollUpdate(touch.x, touch.y, d0, d1)
-                    previousTouch = touch
-                    return
-                }
+                // UPDATE THE GESTURE UNDER WAY, OR END IT ON AN UNEXPECTED POINTER COUNT
 
                 if (currentGesture != Gesture.NONE) {
-                    cameraManipulator?.grabUpdate(touch.x, touch.y)
+                    when {
+                        event.pointerCount != currentGesture.fingers -> endGesture()
+                        currentGesture == Gesture.ZOOM -> {
+                            cameraManipulator?.scrollUpdate(
+                                touch.x, touch.y, previousTouch.separation, touch.separation,
+                            )
+                            previousTouch = touch
+                        }
+                        else -> cameraManipulator?.grabUpdate(touch.x, touch.y)
+                    }
                     return
                 }
 
                 // DETECT NEW GESTURE
 
-                if (event.pointerCount == 1) {
-                    tentativeOrbitEvents.add(touch)
+                when (event.pointerCount) {
+                    1 -> tentativeOrbitEvents.add(touch)
+                    2 -> tentativePairEvents.add(touch)
                 }
 
-                if (event.pointerCount == 2) {
-                    tentativePairEvents.add(touch)
-                }
-
-                if (isOrbitGesture()) {
-                    cameraManipulator?.grabBegin(touch.x, touch.y, false)
-                    currentGesture = Gesture.ORBIT
-                    return
-                }
-
-                if (isZoomGesture()) {
-                    cameraManipulator?.scrollBegin(touch.x, touch.y, touch.separation)
-                    currentGesture = Gesture.ZOOM
-                    previousTouch = touch
-                    return
-                }
-
-                if (isPanGesture()) {
-                    cameraManipulator?.grabBegin(touch.x, touch.y, true)
-                    currentGesture = Gesture.PAN
-                    return
+                when {
+                    isOrbitGesture() -> {
+                        cameraManipulator?.grabBegin(touch.x, touch.y, false)
+                        currentGesture = Gesture.ORBIT
+                    }
+                    isZoomGesture() -> {
+                        cameraManipulator?.scrollBegin(touch.x, touch.y, touch.separation)
+                        currentGesture = Gesture.ZOOM
+                        previousTouch = touch
+                    }
+                    isPanGesture() -> {
+                        cameraManipulator?.grabBegin(touch.x, touch.y, true)
+                        currentGesture = Gesture.PAN
+                    }
                 }
             }
 
