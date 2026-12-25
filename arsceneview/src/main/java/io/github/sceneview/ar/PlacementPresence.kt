@@ -73,7 +73,7 @@ internal fun animatePlacementPresence(state: AutoPlacementState): State<Float> =
 )
 
 /** A renderable or a light anywhere below: what a loading model does not have yet. */
-private fun Node.drawsSomething(engine: Engine): Boolean =
+internal fun Node.drawsSomething(engine: Engine): Boolean =
     engine.renderableManager.hasComponent(entity) || engine.lightManager.hasComponent(entity) ||
         childNodes.any { it.drawsSomething(engine) }
 
