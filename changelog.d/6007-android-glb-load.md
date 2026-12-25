@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Android keeps the app open when a GLB combines sheen with transparency, has too many vertex buffers or uses an unaligned vertex stride ([#6007](https://github.com/sceneview/sceneview/issues/6007)).** The loader preserves supported materials, trims excess secondary vertex colours and realigns embedded vertex data where possible. It reports a load failure if it cannot safely realign the data. Strict loads also refuse a required material extension that would be removed.

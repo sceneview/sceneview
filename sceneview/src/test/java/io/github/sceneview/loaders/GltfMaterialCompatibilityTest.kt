@@ -4,6 +4,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -165,5 +166,83 @@ class GltfMaterialCompatibilityTest {
     fun unaffected_payload_is_returned_without_copying() {
         val source = ByteBuffer.wrap("""{"asset":{"version":"2.0"}}""".toByteArray())
         assertSame(source, GltfMaterialCompatibility.prepare(source))
+    }
+
+    @Test
+    fun keeps_the_features_the_selected_ubershader_can_receive() {
+        fun check(
+            names: String,
+            kept: String,
+            alpha: String = "OPAQUE",
+            sheenTexture: String? = null,
+        ) {
+            val extensions = JSONObject()
+            for (name in names.split(' ')) extensions.put("KHR_materials_$name", JSONObject())
+            if (sheenTexture != null) {
+                extensions.getJSONObject("KHR_materials_sheen").put(sheenTexture, JSONObject().put("index", 0))
+            }
+            val source = glb("""{"materials":[{"alphaMode":"$alpha","extensions":$extensions}]}""")
+            val prepared = GltfMaterialCompatibility.prepare(source) as ByteBuffer
+            if (names == kept) assertSame(source, prepared)
+            val json = JSONObject(GltfBufferUris.jsonText(prepared.order(ByteOrder.LITTLE_ENDIAN))!!)
+            val result = json.getJSONArray("materials").getJSONObject(0).getJSONObject("extensions")
+            assertEquals("$alpha $names $sheenTexture", kept.split(' ').filter { it.isNotEmpty() }.toSet(),
+                result.keys().asSequence().map { it.removePrefix("KHR_materials_") }.toSet())
+        }
+
+        check("sheen", "sheen")
+        check("sheen ior", "sheen")
+        check("sheen unlit", "unlit")
+        check("pbrSpecularGlossiness ior sheen transmission", "pbrSpecularGlossiness")
+        check("pbrSpecularGlossiness ior", "pbrSpecularGlossiness")
+        check("pbrSpecularGlossiness transmission", "pbrSpecularGlossiness")
+        check("clearcoat ior sheen transmission", "clearcoat ior sheen transmission", "BLEND")
+        for (alpha in listOf("MASK", "BLEND")) {
+            check("sheen", "", alpha)
+            check("sheen ior", "ior", alpha)
+            check("transmission sheen ior", "transmission sheen ior", alpha)
+        }
+        for (texture in listOf("sheenColorTexture", "sheenRoughnessTexture")) {
+            check("sheen", "sheen", sheenTexture = texture)
+            check("transmission sheen ior", "transmission ior", sheenTexture = texture)
+        }
+    }
+
+    @Test
+    fun one_blended_material_does_not_remove_sheen_from_an_opaque_sibling_or_the_file() {
+        val source = glb("""{
+            "extensionsUsed":["KHR_materials_sheen"],
+            "extensionsRequired":["KHR_materials_sheen"],
+            "materials":[
+                {"extensions":{"KHR_materials_sheen":{"sheenRoughnessFactor":0.5}}},
+                {"alphaMode":"BLEND","extensions":{"KHR_materials_sheen":{}}}
+            ]}""")
+        val refusal = assertThrows(UnsupportedGltfExtensionException::class.java) {
+            GltfRequiredExtensions.check(source)
+        }
+        assertEquals(listOf("KHR_materials_sheen"), refusal.extensions)
+        val prepared = GltfMaterialCompatibility.prepare(source, ownsSource = true) as ByteBuffer
+        val result = JSONObject(GltfBufferUris.jsonText(prepared)!!)
+        val materials = result.getJSONArray("materials")
+        assertTrue(materials.getJSONObject(0).getJSONObject("extensions").has("KHR_materials_sheen"))
+        assertFalse(materials.getJSONObject(1).getJSONObject("extensions").has("KHR_materials_sheen"))
+        assertEquals("KHR_materials_sheen", result.getJSONArray("extensionsUsed").getString(0))
+        assertSame(prepared, GltfMaterialCompatibility.prepare(prepared))
+    }
+
+    @Test
+    fun strict_checks_report_only_required_losses_in_file_order() {
+        val source = glb("""{
+            "extensionsRequired":["KHR_materials_transmission","KHR_materials_volume","KHR_materials_ior"],
+            "materials":[{"extensions":{
+                "KHR_materials_pbrSpecularGlossiness":{}, "KHR_materials_ior":{},
+                "KHR_materials_transmission":{}, "KHR_materials_sheen":{}
+            }}]}""")
+        assertEquals(listOf("KHR_materials_transmission", "KHR_materials_volume", "KHR_materials_ior"),
+            GltfRequiredExtensions.unsupported(source))
+        GltfRequiredExtensions.check(glb("""{"extensionsRequired":["KHR_materials_sheen"],
+            "materials":[{"extensions":{"KHR_materials_sheen":{},"KHR_materials_ior":{}}}]}"""))
+        GltfRequiredExtensions.check(glb("""{"extensionsUsed":["KHR_materials_sheen"],
+            "materials":[{"alphaMode":"BLEND","extensions":{"KHR_materials_sheen":{}}}]}"""))
     }
 }

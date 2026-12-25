@@ -1748,7 +1748,8 @@ class ModelLoader(
          * every other load logs it and loads the model anyway, without what the extension carries.
          * Extensions that are only *used* (`extensionsUsed`) do not trigger this check. SceneView
          * strips `KHR_materials_dispersion`, `KHR_materials_specular` and `KHR_materials_volume`
-         * before passing the model to Filament. gltfio ignores other extensions it does not know.
+         * before passing the model to Filament. Sheen, IOR and transmission depend on the material
+         * combination. [awaitModelInstance] also refuses a required feature lost on any material.
          */
         val SUPPORTED_GLTF_EXTENSIONS: Set<String> get() = GltfRequiredExtensions.SUPPORTED
 
@@ -2111,4 +2112,4 @@ private fun logUnsupported(unsupported: UnsupportedGltfExtensionException) {
 /** What [ModelLoader]'s `null`-returning loads log and turn into `null` rather than throw. */
 private fun RuntimeException.isUnreadableModel(): Boolean =
     this is UnsupportedModelFormat || this is StlParseException || this is ObjParseException ||
-        this is PlyParseException || this is ThreeMfParseException
+        this is PlyParseException || this is ThreeMfParseException || this is GltfLimitException
