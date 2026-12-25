@@ -433,28 +433,28 @@ test('vertex welding stitches floating-point pole/seam rounding on closed UV sph
   assert.equal(gapped.rawVolume, null);
 });
 
-test('truncated or size-mismatched binary STL throws clear binary error instead of ASCII error', () => {
+test('a binary STL that is cut or padded is called incomplete or damaged', () => {
   const validBuf = TOOLS.createSampleBracketStl(); // 1084 bytes, 20 triangles
 
   // Truncated mid-data (500 of 1084 bytes)
   const truncatedMid = validBuf.slice(0, 500);
   assert.throws(
     () => TOOLS.parseStl(truncatedMid, 'broken.stl'),
-    (err) => /binary STL file is truncated/i.test(err.message) && !/ASCII/i.test(err.message)
+    (err) => /download is incomplete/i.test(err.message)
   );
 
   // Truncated inside 84-byte header
   const truncatedHeader = validBuf.slice(0, 40);
   assert.throws(
     () => TOOLS.parseStl(truncatedHeader, 'tiny.stl'),
-    (err) => /binary STL file is truncated/i.test(err.message) && !/ASCII/i.test(err.message)
+    (err) => /not an STL file/i.test(err.message)
   );
 
   // Trailing unexpected bytes
   const padded = Buffer.concat([Buffer.from(validBuf), Buffer.alloc(24)]);
   assert.throws(
     () => TOOLS.parseStl(padded, 'extra.stl'),
-    (err) => /binary STL file size does not match/i.test(err.message) && !/ASCII/i.test(err.message)
+    (err) => /file is damaged/i.test(err.message)
   );
 });
 
@@ -557,7 +557,7 @@ test('view-tools scrolls to top on file open and clears stale metrics after an u
   assert.equal(getEl('vt-format-pill').textContent, 'STL (Binary)');
   assert.equal(getEl('vt-format-pill').hidden, false);
 
-  // 2. Open truncated binary STL -> scrolls to top, shows binary error, hides all stale metrics
+  // 2. Open truncated binary STL -> scrolls to top, says the download is incomplete, hides all stale metrics
   scrollCalls.length = 0;
   const badBuf = TOOLS.createSampleBracketStl().slice(0, 500);
   await sandbox.window.SVViewTools.openLocalFiles([{
@@ -566,7 +566,7 @@ test('view-tools scrolls to top on file open and clears stale metrics after an u
   }]);
   assert.ok(scrollCalls.some(([x, y]) => x === 0 && y === 0), 'Opening a local file must scroll to top');
   assert.equal(getEl('vp-error').hidden, false, 'Error panel must be visible');
-  assert.match(getEl('vp-error-text').textContent, /binary STL file is truncated/i);
+  assert.match(getEl('vp-error-text').textContent, /download is incomplete/i);
   assert.equal(getEl('vt-workbench').hidden, true, 'Stale inspector workbench must be hidden after error');
   assert.equal(getEl('vt-stage-tools').hidden, true, 'Stale stage controls must be hidden after error');
   assert.equal(getEl('vt-format-pill').hidden, true, 'Stale format pill must be hidden after error');
@@ -780,7 +780,7 @@ test('a 3MF this page cannot vouch for is shown without numbers', async () => {
     assert.match(TOOLS.describeModel(modelState), /not measured/, name);
   }
   await assert.rejects(read([{ name: 'sliced.gcode.3mf', buffer: threeMf(modelXml('', ''), [{ name: 'Metadata/plate_1.gcode', data: 'G1' }]) }]), /sliced print/);
-  await assert.rejects(read([{ name: 'loop.3mf', buffer: threeMf(modelXml('<object id="1"><components><component objectid="1"/></components></object>', '<item objectid="1"/>')) }]), /contains itself/);
+  await assert.rejects(read([{ name: 'loop.3mf', buffer: threeMf(modelXml('<object id="1"><components><component objectid="1"/></components></object>', '<item objectid="1"/>')) }]), /This file is damaged/);
 });
 
 // ─── Files that lie, swell or call home ──────────────────────────────────────
@@ -803,7 +803,7 @@ test('counts are checked before memory is spent on them', async () => {
 
 test('an archive is judged on the bytes it really holds', async () => {
   const many = makeZip(Array.from({ length: 2001 }, (_, i) => ({ name: `n${i}.txt`, data: '' })).concat([{ name: '3D/3dmodel.model', data: modelXml(`<object id="1">${meshXml(box(0, 0, 0, 1, 1, 1))}</object>`, '<item objectid="1"/>') }]));
-  await assert.rejects(read([{ name: 'many.3mf', buffer: many }]), /too many entries/, 'a refused archive is not converted all the same');
+  await assert.rejects(read([{ name: 'many.3mf', buffer: many }]), /more than 2,000 files/, 'a refused archive is not converted all the same');
   // 40 MB of zeros announced as 100 bytes.
   const bomb = makeZip([{ name: 'part.stl', data: Buffer.alloc(40e6), compress: true }]);
   bomb.writeUInt32LE(100, 22);
@@ -877,9 +877,9 @@ function openToolPage(rel, options = {}) {
   const titles = [];
   const viewer = {
     async loadModel(url) { if (options.engine === 'refuses') throw new Error('unreadable'); log.loaded.push(blobs.get(url) || url); },
-    whenReady: async () => {}, onFrame(cb) { cb(); cb(); return () => {}; }, requestRender() {}, setBackgroundColor() {}, setStudio() {},
+    _autoRotate: true, setAutoRotate(on) { viewer._autoRotate = on; }, whenReady: async () => {}, onFrame(cb) { cb(); cb(); return () => {}; }, requestRender() {}, setBackgroundColor() {}, setStudio() {},
   };
-  const engine = { create: async () => { if (options.engine === 'missing') throw new Error('no WebGL 2'); return viewer; } };
+  const engine = { create: async (id, setup) => { if (options.engine === 'missing') throw new Error('no WebGL 2'); viewer._autoRotate = setup.autoRotate !== false; return viewer; } };
   const search = options.search || '';
   const scope = {
     URLSearchParams, Promise, Error, Uint8Array, Float32Array, DataView, TextDecoder, TextEncoder, setTimeout, clearTimeout,
@@ -888,7 +888,7 @@ function openToolPage(rel, options = {}) {
     console: { warn() {}, error() {}, log() {} },
     navigator: { userAgent: options.userAgent || 'Desktop', platform: '', maxTouchPoints: 0 },
     location: { origin: 'https://sceneview.dev', hostname: 'sceneview.dev', pathname: '/' + rel, search, href: 'https://sceneview.dev/' + rel + search },
-    matchMedia: () => ({ matches: false }), getComputedStyle: () => ({ getPropertyValue: () => '#0b0f1a' }),
+    matchMedia: () => ({ matches: !!options.reducedMotion }), getComputedStyle: () => ({ getPropertyValue: () => '#0b0f1a' }),
     MutationObserver: class { observe() {} },
     SVModelTools: TOOLS, SVSceneGate: { wait: async () => {} }, SceneView: engine,
     gtag: (...call) => log.events.push(call),
@@ -909,7 +909,7 @@ function openToolPage(rel, options = {}) {
   for (const fn of listeners.DOMContentLoaded || []) fn();
   const el = id => ids.get(id);
   return {
-    log, el, scope, titles, tools: scope.SVViewTools,
+    log, el, scope, titles, viewer, tools: scope.SVViewTools,
     press: (name, value) => byData.get(name).find(b => b.getAttribute(name) === value).click(),
     type: (id, value) => { el(id).value = value; el(id).fire('input'); },
     choose: (id, value) => { el(id).value = value; el(id).fire('change'); },
@@ -984,6 +984,174 @@ test('the fit button and an impossible scale', async () => {
   page.type('vt-scale-pct', '200');
   assert.equal(page.el('vt-scale-error').hidden, true);
   assert.equal(page.el('vt-export-stl').disabled, false);
+});
+
+test('an OBJ stands the way a slicer reads it, and turns over in one tap', async () => {
+  // 200 x 150 x 240, tall along Z: `BambuStudio --info` answers size_z = 240 for this file.
+  const obj = triangles => { let text = ''; for (let i = 0; i < triangles.length; i += 3) text += `v ${triangles[i]} ${triangles[i + 1]} ${triangles[i + 2]}\n`; for (let i = 1; i <= triangles.length / 3; i += 3) text += `f ${i} ${i + 1} ${i + 2}\n`; return Buffer.from(text); };
+  const vase = obj(box(0, 0, 0, 200, 150, 240));
+  const page = openToolPage('stl-viewer/index.html');
+  page.el('vt-plate').value = 'prusa-mk4';
+  await page.tools.openLocalFiles([file('vase.obj', vase)]);
+  const sizes = () => ['vt-dim-w', 'vt-dim-d', 'vt-dim-h'].map(id => page.el(id).textContent);
+  const exportedStl = () => { page.el('vt-export-stl').click(); return TOOLS.computeMeasurements(TOOLS.parseStl(page.log.downloads.at(-1).blob.bytes, 'x.stl'), 'mm', 100).mm; };
+  const drawn = () => TOOLS.computeMeasurements(TOOLS.inspectGlb(page.log.loaded.at(-1).bytes, 'x.glb'), null, 100).mm;
+  assert.deepEqual(sizes(), ['200.0 mm', '150.0 mm', '240.0 mm']);
+  assert.equal(page.el('vt-plate-verdict').textContent, 'Too big', '240 mm does not stand in a printer that stops at 220');
+  near(exportedStl().h, 240, 1e-3);
+  near(drawn().h, 240, 1e-3, 'the preview stands like the numbers say');
+  assert.equal(page.el('vt-up-row').hidden, false);
+  assert.match(page.el('vt-unit-note').textContent, /Z up, as slicers do/);
+
+  page.press('data-vt-up', 'y');
+  await page.settle(() => page.log.loaded.length === 2);
+  assert.deepEqual(sizes(), ['200.0 mm', '240.0 mm', '150.0 mm']);
+  assert.match(page.el('vt-plate-verdict').textContent, /^Size fits/);
+  near(exportedStl().h, 150, 1e-3, 'the STL is turned too');
+  near(drawn().h, 150, 1e-3, 'and so is the preview');
+  assert.match(page.el('vt-unit-note').textContent, /download the STL/i, 'the OBJ itself still lies down in a slicer');
+  // The next file starts again from the rule.
+  await page.tools.openLocalFiles([file('vase.obj', vase)]);
+  assert.deepEqual(sizes(), ['200.0 mm', '150.0 mm', '240.0 mm']);
+
+  // An OBJ exported by 3D AR Viewer says on its first line that it is in meters, and stands along Y.
+  const ours = Buffer.concat([Buffer.from('# ARMV OBJ; metres\n'), obj(box(0, 0, 0, 0.2, 0.3, 0.1))]);
+  await page.tools.openLocalFiles([file('model.zip', makeZip([{ name: 'my-model.obj', data: ours }]))]);
+  assert.deepEqual(sizes(), ['200.0 mm', '100.0 mm', '300.0 mm']);
+  assert.equal(page.el('vt-up-row').hidden, true);
+  assert.equal(page.el('vt-source-row').hidden, true);
+  // An STL has one convention only: nothing to choose.
+  await page.tools.openSample('bracket-stl');
+  assert.equal(page.el('vt-up-row').hidden, true);
+});
+
+test('what the browser put back in the fields after "Back" is what the numbers use', async () => {
+  const page = openToolPage('stl-viewer/index.html');
+  // Restored by the browser: the fields change, and no event is sent.
+  page.el('vt-plate').value = 'bambu-a1-mini';
+  page.el('vt-scale-pct').value = '50';
+  await page.tools.openLocalFiles([file('cube.stl', TOOLS.exportBinaryStlBytes(TOOLS.parseStl(bracket(), 'b.stl'), { scaleFactor: 5 }))]);
+  assert.equal(page.el('vt-dim-w').textContent, '200.0 mm');
+  assert.equal(page.el('vt-scale-pct').value, '100', 'a new file starts at 100 %, and the field says so');
+  assert.equal(page.el('vt-plate-verdict').textContent, 'Too big');
+  assert.match(page.el('vt-plate-sub').textContent, /180 × 180 × 180/);
+  page.el('vt-scale-pct').value = '50';
+  page.el('vt-export-stl').click();
+  near(TOOLS.computeMeasurements(TOOLS.parseStl(page.log.downloads[0].blob.bytes, 'x.stl'), 'mm', 100).mm.w, 100, 1e-3, 'the STL is written at the scale on screen');
+  // Dropping a file while the scale field has the focus.
+  page.type('vt-scale-pct', '25');
+  page.scope.document.activeElement = page.el('vt-scale-pct');
+  await page.tools.openSample('bracket-stl');
+  assert.equal(page.el('vt-scale-pct').value, '100');
+  assert.equal(page.el('vt-dim-w').textContent, '40.0 mm');
+});
+
+test('in an archive an STL comes before a 3MF, and the choice stays when a file cannot be read', async () => {
+  const project = threeMf(modelXml('<object id="1"><components><component p:path="/3D/Objects/a.model" objectid="1"/></components></object>', '<item objectid="1"/>'));
+  const pack = await read([{ name: 'pack.zip', buffer: makeZip([{ name: 'project.3mf', data: project }, { name: 'part.stl', data: Buffer.from(bracket()) }]) }]);
+  assert.equal(pack.selectedEntry, 'part.stl');
+
+  const zip = makeZip([{ name: 'cut.stl', data: Buffer.from(bracket().slice(0, 500)) }, { name: 'good.stl', data: Buffer.from(bracket()) }]);
+  const linked = openToolPage('view.html', { search: '?url=https%3A%2F%2Fexample.com%2Fpack.zip', fetch: () => answer(zip) });
+  const local = openToolPage('stl-viewer/index.html');
+  await local.tools.openLocalFiles([file('pack.zip', zip)]);
+  await linked.settle(() => !linked.el('vp-error').hidden);
+  for (const page of [local, linked]) {
+    assert.match(page.el('vp-error-text').textContent, /incomplete/);
+    assert.equal(page.el('vp-error-url').textContent, 'cut.stl', 'which file of the archive');
+    assert.equal(page.el('vt-archive-bar').hidden, false);
+    assert.deepEqual(page.el('vt-archive-select').children.map(o => o.value), ['cut.stl', 'good.stl']);
+    page.choose('vt-archive-select', 'good.stl');
+    await page.settle(() => page.el('vt-dim-w').textContent === '40.0 mm');
+    assert.equal(page.el('vt-dim-w').textContent, '40.0 mm');
+    assert.equal(page.el('vp-error').hidden, true);
+  }
+});
+
+test('a file that cannot be read says what to do, in words anyone knows', async () => {
+  const whole = Buffer.from(bracket());
+  const glb = Buffer.from(TOOLS.exportGlbBytes(TOOLS.parseStl(bracket(), 'b.stl'), { sourceUnit: 'mm' }));
+  const page3 = Buffer.from('<!DOCTYPE html><html><head><title>Sign in</title></head><body>' + '<p>Please log in to download</p>'.repeat(400));
+  const noise = Buffer.from(Array.from({ length: 30000 }, (_, i) => i < 4 ? [0xff, 0xd8, 0xff, 0xe0][i] : (i * 7919 + (i >> 3) * 104729) & 255));
+  const ascii = 'solid a\n' + 'facet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 10 0 0\nvertex 0 10 0\nendloop\nendfacet\n'.repeat(4);
+  const cases = [
+    ['cut.stl', whole.subarray(0, 500), /download is incomplete/],
+    ['cut-text.stl', Buffer.from(ascii.slice(0, -60)), /download is incomplete/],
+    ['page.stl', page3, /web page, not a 3D file/],
+    ['page.3mf', page3, /web page, not a 3D file/],
+    ['photo.stl', noise, /not an STL file/],
+    ['photo.obj', noise, /not an OBJ file/],
+    ['photo.ply', noise, /not a PLY file/],
+    ['photo.glb', noise, /not a GLB file/],
+    ['notes.3mf', Buffer.from('not a zip'), /not a 3MF file/],
+    ['short.stl', Buffer.from('oops'), /not an STL file/],
+    ['cut.glb', glb.subarray(0, glb.length - 40), /download is incomplete/],
+    ['cut.zip', makeZip([{ name: 'a.stl', data: whole }]).subarray(0, 600), /download is incomplete/],
+  ];
+  for (const [name, buffer, wanted] of cases) {
+    const err = await read([{ name, buffer }]).then(() => null, e => e);
+    assert.ok(err, `${name} is refused`);
+    assert.match(err.message, wanted, name);
+    assert.doesNotMatch(err.message, /byte|triangle|header|binary|chunk|JSON|EOCD|declare/i, name);
+  }
+  // Old Mac line ends are only line ends.
+  const { modelState } = await read([{ name: 'mac.stl', buffer: Buffer.from((ascii + 'endsolid a\n').replace(/\n/g, '\r')) }]);
+  assert.equal(modelState.analysis.triangles, 4);
+});
+
+test('a model the engine refuses is not blamed on the connection', async () => {
+  const page = openToolPage('stl-viewer/index.html', { engine: 'refuses' });
+  await page.tools.openSample('bracket-stl');
+  const said = page.el('vp-error-title').textContent + ' ' + page.el('vp-error-text').textContent;
+  assert.match(said, /may be damaged/);
+  assert.doesNotMatch(said, /connection|WebGL/i);
+  assert.equal(page.el('vt-dim-w').textContent, '40.0 mm', 'its numbers and downloads stay');
+});
+
+test('a part of a few millimeters asks about the unit before it says "fits"', async () => {
+  const page = openToolPage('stl-viewer/index.html');
+  const toy = TOOLS.exportBinaryStlBytes(TOOLS.parseStl(bracket(), 'b.stl'), { scaleFactor: 0.05 }); // 2 x 1.5 x 1
+  await page.tools.openLocalFiles([file('toy.stl', toy)]);
+  assert.equal(page.el('vt-plate-verdict').textContent, 'Check the unit');
+  assert.match(page.el('vt-plate-sub').textContent, /2\.00 mm.*Unit of the file/);
+  page.press('data-vt-source-unit', 'in');
+  assert.equal(page.el('vt-plate-verdict').textContent, 'Size fits');
+  // A normal part made tiny on purpose is not a unit mistake.
+  await page.tools.openSample('bracket-stl');
+  page.type('vt-scale-pct', '5');
+  assert.equal(page.el('vt-plate-verdict').textContent, 'Size fits');
+  // A GLB states its unit, so there is nothing to choose: the file itself is to be checked.
+  await page.tools.openLocalFiles([file('toy.glb', TOOLS.exportGlbBytes(TOOLS.parseStl(toy, 't.stl'), { sourceUnit: 'mm' }))]);
+  assert.equal(page.el('vt-plate-verdict').textContent, 'Check the size');
+  assert.doesNotMatch(page.el('vt-plate-sub').textContent, /Unit of the file/);
+});
+
+test('the rotation button says what the model is doing', async () => {
+  const still = openToolPage('stl-viewer/index.html', { reducedMotion: true });
+  await still.tools.openSample('bracket-stl');
+  assert.equal(still.el('vt-toggle-rotate').textContent, 'Start rotation');
+  still.el('vt-toggle-rotate').click();
+  await still.settle(() => still.viewer._autoRotate);
+  assert.equal(still.el('vt-toggle-rotate').textContent, 'Pause rotation');
+  // Dragging the model stops the turntable inside the engine.
+  const page = openToolPage('stl-viewer/index.html');
+  await page.tools.openSample('bracket-stl');
+  assert.equal(page.el('vt-toggle-rotate').textContent, 'Pause rotation');
+  page.viewer._autoRotate = false;
+  page.el('vp-canvas').fire('pointerdown');
+  await page.settle(() => page.el('vt-toggle-rotate').textContent !== 'Pause rotation');
+  assert.equal(page.el('vt-toggle-rotate').textContent, 'Start rotation');
+  page.el('vt-toggle-rotate').click();
+  await page.settle(() => page.viewer._autoRotate);
+  assert.equal(page.viewer._autoRotate, true, 'one tap starts it again');
+});
+
+test('the pages say before a file is chosen that slicer projects are a preview only', () => {
+  for (const rel of ['stl-viewer/index.html', 'convert/index.html', 'view.html']) {
+    const lead = /<p class="vp-lead lead">([\s\S]*?)<\/p>/.exec(readSite(rel))[1].replace(/<[^>]+>/g, '');
+    assert.match(lead, /Bambu Studio and OrcaSlicer projects/, rel);
+    assert.match(lead, /export the part as STL/, rel);
+  }
 });
 
 test('a model this page cannot vouch for shows no number, no verdict and no download', async () => {
@@ -1106,7 +1274,7 @@ test('/open/ reads with the shared reader and drops the numbers of the file befo
   assert.match(metrics.textContent, /^STL \(Binary\) · 40\.0 × 30\.0 × 20\.0 mm if the file is in millimeters · 20 triangles/);
   await drop(file('broken.stl', bracket().slice(0, 500)));
   assert.equal(metrics.hidden, true, 'the numbers of the file before are gone');
-  assert.match(status.textContent, /binary STL file is truncated/i, 'and the reason is about the file, not its host');
+  assert.match(status.textContent, /download is incomplete/i, 'and the reason is about the file, not its host');
   const glb = Buffer.from(TOOLS.exportGlbBytes(TOOLS.parseStl(bracket(), 'b.stl'), { sourceUnit: 'mm' }));
   await drop(file('pack.zip', makeZip([{ name: 'bracket.glb', data: glb }])));
   assert.match(metrics.textContent, /^GLB · 40\.0 × 30\.0 × 20\.0 mm/);
@@ -1148,5 +1316,10 @@ test('large files are read in a Worker that a newer file stops', async () => {
   assert.ok(started.every(s => s.stopped), 'no Worker is left running');
   const broken = await tools.openModel({ files: [{ name: 'c.stl', buffer: bracket().slice(0, 500) }] }).promise.catch(err => err);
   assert.equal(broken.forVisitor, true);
-  assert.match(broken.message, /truncated/);
+  assert.match(broken.message, /incomplete/);
+  // What the archive holds comes back with the error, so the page can offer its other files.
+  const pack = await tools.openModel({ files: [{ name: 'pack.zip', buffer: makeZip([{ name: 'cut.stl', data: Buffer.from(bracket().slice(0, 500)) }, { name: 'good.stl', data: Buffer.from(bracket()) }]) }] }).promise.catch(err => err);
+  assert.match(pack.message, /incomplete/);
+  assert.deepEqual([...pack.archiveModels], ['cut.stl', 'good.stl']);
+  assert.equal(pack.selectedEntry, 'cut.stl');
 });

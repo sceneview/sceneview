@@ -135,7 +135,7 @@
           <p class="crumbs"><a href="/demos/">Demos</a> / <a href="/view.html">3D Viewer</a></p>
           <div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Zero Upload · Runs in Your Browser</span></div>
           <h1 id="vp-empty-title" class="vp-title">Free STL &amp; 3MF viewer and print checker</h1>
-          <p class="vp-lead lead">Open <strong>.stl</strong>, <strong>.3mf</strong>, <strong>.obj</strong>, <strong>.ply</strong>, or <strong>.zip</strong> files locally to check mm/in dimensions, closed volume, watertightness, and printer bed fit.</p>
+          <p class="vp-lead lead">Open <strong>.stl</strong>, <strong>.3mf</strong>, <strong>.obj</strong>, <strong>.ply</strong>, or <strong>.zip</strong> files locally to check mm/in dimensions, closed volume, watertightness, and printer bed fit. Bambu Studio and OrcaSlicer projects show in 3D only: export the part as STL to measure it here.</p>
 
           <div class="vt-entry-grid">
             <div class="card vt-panel">
@@ -272,6 +272,13 @@
                   <button type="button" data-vt-source-unit="cm" aria-pressed="false">cm</button>
                   <button type="button" data-vt-source-unit="m" aria-pressed="false">m</button>
                   <button type="button" data-vt-source-unit="in" aria-pressed="false">in</button>
+                </div>
+              </div>
+              <div class="vt-scale-row" id="vt-up-row" hidden>
+                <span class="note" id="vt-up-label">Which way is up</span>
+                <div class="vt-seg" role="group" aria-labelledby="vt-up-label">
+                  <button type="button" data-vt-up="z" aria-pressed="true">Z</button>
+                  <button type="button" data-vt-up="y" aria-pressed="false">Y</button>
                 </div>
               </div>
               <div class="vt-dims-grid">

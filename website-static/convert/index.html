@@ -135,7 +135,7 @@
           <p class="crumbs"><a href="/demos/">Demos</a> / <a href="/stl-viewer/">STL &amp; 3MF Viewer</a></p>
           <div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Zero Upload · Instant Browser Export</span></div>
           <h1 id="vp-empty-title" class="vp-title">Convert &amp; rescale STL, 3MF, OBJ &amp; GLB</h1>
-          <p class="vp-lead lead">Convert <strong>STL</strong>, <strong>3MF</strong>, <strong>OBJ</strong>, <strong>PLY</strong>, and <strong>glTF</strong> to <strong>.glb</strong> — or uncompressed <strong>GLB</strong> / <strong>3MF</strong> to millimeter <strong>.stl</strong> — locally with % scaling.</p>
+          <p class="vp-lead lead">Convert <strong>STL</strong>, <strong>3MF</strong>, <strong>OBJ</strong>, <strong>PLY</strong>, and <strong>glTF</strong> to <strong>.glb</strong> — or uncompressed <strong>GLB</strong> / <strong>3MF</strong> to millimeter <strong>.stl</strong> — locally with % scaling. Bambu Studio and OrcaSlicer projects show in 3D only: export the part as STL to convert it here.</p>
 
           <div class="vt-entry-grid">
             <div class="card vt-panel">
@@ -292,6 +292,13 @@
                   <button type="button" data-vt-source-unit="cm" aria-pressed="false">cm</button>
                   <button type="button" data-vt-source-unit="m" aria-pressed="false">m</button>
                   <button type="button" data-vt-source-unit="in" aria-pressed="false">in</button>
+                </div>
+              </div>
+              <div class="vt-scale-row" id="vt-up-row" hidden>
+                <span class="note" id="vt-up-label">Which way is up</span>
+                <div class="vt-seg" role="group" aria-labelledby="vt-up-label">
+                  <button type="button" data-vt-up="z" aria-pressed="true">Z</button>
+                  <button type="button" data-vt-up="y" aria-pressed="false">Y</button>
                 </div>
               </div>
               <div class="vt-dims-grid">

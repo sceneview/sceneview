@@ -88,7 +88,7 @@
           <p class="crumbs"><a href="/demos/">All demos</a></p>
           <div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Zero Upload · 100% Local in Your Browser</span></div>
           <h1 id="vp-empty-title" class="vp-title">Open, inspect &amp; convert any 3D model</h1>
-          <p class="vp-lead lead">Drop local <strong>.stl</strong>, <strong>.3mf</strong>, <strong>.obj</strong>, <strong>.ply</strong>, <strong>.glb</strong>, <strong>.gltf</strong>, or <strong>.zip</strong> files — or paste an https link — to measure, check bed fit, and convert GLB ↔ STL.</p>
+          <p class="vp-lead lead">Drop local <strong>.stl</strong>, <strong>.3mf</strong>, <strong>.obj</strong>, <strong>.ply</strong>, <strong>.glb</strong>, <strong>.gltf</strong>, or <strong>.zip</strong> files — or paste an https link — to measure, check bed fit, and convert GLB ↔ STL. Bambu Studio and OrcaSlicer projects show in 3D only: export the part as STL to measure or convert it here.</p>
 
           <div class="vt-entry-grid">
             <div class="card vt-panel">
@@ -139,7 +139,7 @@
         <section aria-labelledby="vp-featured">
           <h3 id="vp-featured" class="vp-cat-title">Featured models</h3>
           <ul class="vp-samples">
-            <li><a class="vp-sample card" data-sample="ChronographWatch.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2FChronographWatch.glb"><img src="/models/platforms/thumbnails/ChronographWatch.webp" alt="" width="256" height="256" loading="lazy"><span>Chronograph Watch</span></a></li>
+            <li><a class="vp-sample card" data-sample="WaterBottle.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2FWaterBottle.glb"><img src="/models/platforms/thumbnails/WaterBottle.webp" alt="" width="256" height="256" loading="lazy"><span>Water bottle</span></a></li>
             <li><a class="vp-sample card" data-sample="SunglassesKhronos.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2FSunglassesKhronos.glb"><img src="/models/platforms/thumbnails/SunglassesKhronos.webp" alt="" width="256" height="256" loading="lazy"><span>Sunglasses</span></a></li>
             <li><a class="vp-sample card" data-sample="MaterialsVariantsShoe.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2FMaterialsVariantsShoe.glb"><img src="/models/platforms/thumbnails/MaterialsVariantsShoe.webp" alt="" width="256" height="256" loading="lazy"><span>Shoe</span></a></li>
             <li><a class="vp-sample card" data-sample="GameBoyClassic.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2FGameBoyClassic.glb"><img src="/models/platforms/thumbnails/GameBoyClassic.webp" alt="" width="256" height="256" loading="lazy"><span>Game Boy</span></a></li>
@@ -401,6 +401,13 @@
                   <button type="button" data-vt-source-unit="cm" aria-pressed="false">cm</button>
                   <button type="button" data-vt-source-unit="m" aria-pressed="false">m</button>
                   <button type="button" data-vt-source-unit="in" aria-pressed="false">in</button>
+                </div>
+              </div>
+              <div class="vt-scale-row" id="vt-up-row" hidden>
+                <span class="note" id="vt-up-label">Which way is up</span>
+                <div class="vt-seg" role="group" aria-labelledby="vt-up-label">
+                  <button type="button" data-vt-up="z" aria-pressed="true">Z</button>
+                  <button type="button" data-vt-up="y" aria-pressed="false">Y</button>
                 </div>
               </div>
               <div class="vt-dims-grid">

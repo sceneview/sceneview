@@ -69,6 +69,8 @@
   // A length read from 32-bit floats and scaled from meters is off by a few nanometers: a 180 mm
   // part must fit a 180 mm bed. A hundredth of a millimeter is far below what a printer resolves.
   const FIT_TOLERANCE_MM = 0.01;
+  /** A whole part this small is more often inches or meters read as millimeters than a real print. */
+  const TINY_PART_MM = 3;
 
   const MAX_TOPOLOGY_TRIS = 2000000;
   const MAX_ZIP_ENTRIES = 2000;
@@ -89,6 +91,13 @@
     err.forVisitor = true;
     return err;
   }
+
+  // What a visitor can do about a file that does not open, without a word about its bytes.
+  const INCOMPLETE = 'The download is incomplete. Download the file again.';
+  const DAMAGED = 'This file is damaged. Download it again, or export it again.';
+  const NO_SHAPE = 'This file holds no 3D shape.';
+  const KIND = { stl: 'an STL', obj: 'an OBJ', ply: 'a PLY', glb: 'a GLB', gltf: 'a glTF', '3mf': 'a 3MF', zip: 'a ZIP' };
+  const notA = kind => 'This is not ' + KIND[kind] + ' file, even if its name says so. Download it again, or export it again.';
 
   function limitsOf(options) {
     return (options && options.limits) || LIMITS;
@@ -141,6 +150,7 @@
 
   /** Each line of `text`, trimmed, without splitting the whole text into an array first. */
   function eachLine(text, onLine) {
+    if (text.includes('\r') && !text.includes('\n')) text = text.replaceAll('\r', '\n'); // old Mac line ends
     let at = 0;
     while (at <= text.length) {
       let end = text.indexOf('\n', at);
@@ -400,7 +410,7 @@
     for (let i = 0; i < triCount * 9; i += 3) {
       const x = positions[i], y = positions[i + 1], z = positions[i + 2];
       if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
-        throw toolError('Model contains non-finite vertex coordinates.');
+        throw toolError(DAMAGED);
       }
       if (x < min[0]) min[0] = x;
       if (y < min[1]) min[1] = y;
@@ -594,6 +604,22 @@
       (/^\s*solid\b/i.test(head) && /\bouter\s+loop\b/i.test(head));
   }
 
+  /**
+   * Whether bytes that do not add up to an STL still look like one: the points of its first
+   * triangles are plausible lengths. Text, pictures and archives read as numbers are not.
+   */
+  function looksLikeBinaryStl(view) {
+    if (view.byteLength < 84) return false;
+    const present = Math.min(view.getUint32(80, true), Math.floor((view.byteLength - 84) / 50), 200);
+    for (let i = 0; i < present; i++) {
+      for (let k = 0; k < 9; k++) {
+        const value = Math.abs(view.getFloat32(84 + i * 50 + 12 + k * 4, true));
+        if (!(value < 1e9) || (value > 0 && value < 1e-20)) return false;
+      }
+    }
+    return present > 0 || view.getUint32(80, true) < 1e8;
+  }
+
   function parseStl(buffer, name, options) {
     const limits = limitsOf(options);
     const buf = toArrayBuffer(buffer);
@@ -607,7 +633,7 @@
 
     if (exactBinary) {
       const triangles = view.getUint32(80, true);
-      if (!triangles) throw toolError('This binary STL file declares 0 triangles.');
+      if (!triangles) throw toolError(NO_SHAPE);
       checkTriangleBudget(triangles, limits);
       positions = new Float32Array(triangles * 9);
       for (let i = 0; i < triangles; i++) {
@@ -620,13 +646,17 @@
     } else if (asciiCandidate) {
       binary = false;
       const coords = new FloatList();
+      const text = decodeText(bytes);
+      const broken = () => toolError(/\bendsolid\b/i.test(text.slice(-400)) ? DAMAGED : INCOMPLETE);
       let ended = false;
-      eachLine(decodeText(bytes), (line) => {
+      let last = '';
+      eachLine(text, (line) => {
+        last = line;
         if (/^vertex\s/i.test(line)) {
           const parts = line.split(/\s+/);
           const x = Number(parts[1]), y = Number(parts[2]), z = Number(parts[3]);
           if (parts.length < 4 || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
-            throw toolError('This ASCII STL file is incomplete or contains malformed triangle vertices.');
+            throw broken();
           }
           coords.push3(x, y, z);
           if (coords.length % 9 === 0) checkTriangleBudget(coords.length / 9, limits);
@@ -634,35 +664,14 @@
           ended = true;
         }
       });
-      if (!coords.length || coords.length % 9 !== 0) {
-        throw toolError('This ASCII STL file is incomplete or contains malformed triangle vertices.');
+      if (!coords.length || coords.length % 9 !== 0 || (!ended && !/\bendfacet$/i.test(last))) {
+        throw broken();
       }
       cutShort = !ended;
       positions = coords.data.slice(0, coords.length);
     } else {
-      if (buf.byteLength < 84) {
-        throw toolError('This binary STL file is truncated (fewer than 84 bytes for the STL header).');
-      }
-      const declaredCount = view.getUint32(80, true);
-      if (declaredCount === 0) {
-        throw toolError('This binary STL file declares 0 triangles.');
-      }
-      const expectedBytes = 84 + declaredCount * 50;
-      if (buf.byteLength < expectedBytes) {
-        if (expectedBytes > 2e9 && buf.byteLength < 1024) {
-          throw toolError('This file does not appear to be a valid binary or ASCII STL.');
-        }
-        throw toolError(
-          'This binary STL file is truncated (header declares ' +
-          count(declaredCount) + ' triangles / ' + count(expectedBytes) + ' bytes, but only ' +
-          count(buf.byteLength) + ' bytes are present).'
-        );
-      }
-      throw toolError(
-        'This binary STL file size does not match its header (header declares ' +
-        count(declaredCount) + ' triangles / ' + count(expectedBytes) + ' bytes, file is ' +
-        count(buf.byteLength) + ' bytes).'
-      );
+      throw toolError(!looksLikeBinaryStl(view) ? notA('stl')
+        : buf.byteLength < 84 + view.getUint32(80, true) * 50 ? INCOMPLETE : DAMAGED);
     }
 
     const analysis = analyzeTriangleSoup(positions);
@@ -731,7 +740,10 @@
       return list;
     }
 
-    eachLine(decodeText(new Uint8Array(buf)), (rawLine) => {
+    const text = decodeText(new Uint8Array(buf));
+    // The first line of an OBJ exported by 3D AR Viewer: it is in meters, and stands along Y.
+    const ours = /^\uFEFF?# ARMV OBJ; metres/.test(text);
+    eachLine(text, (rawLine) => {
       let line = rawLine.split('#')[0].trim();
       if (line.endsWith('\\')) { pending += line.slice(0, -1) + ' '; return; } // a statement goes on below
       if (pending) { line = pending + line; pending = ''; }
@@ -739,10 +751,10 @@
       const parts = line.split(/\s+/);
       const kind = parts[0];
       if (kind === 'v') {
-        if (parts.length < 4) throw toolError('Invalid OBJ vertex.');
+        if (parts.length < 4) throw toolError(DAMAGED);
         const x = Number(parts[1]), y = Number(parts[2]), z = Number(parts[3]);
         if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
-          throw toolError('Invalid OBJ vertex coordinates.');
+          throw toolError(DAMAGED);
         }
         vertices.push3(x, y, z);
       } else if (kind === 'mtllib' && parts.length >= 2) {
@@ -752,14 +764,14 @@
       } else if (kind === 'curv' || kind === 'surf') {
         curves = true;
       } else if (kind === 'f') {
-        if (parts.length < 4) throw toolError('Incomplete OBJ face.');
+        if (parts.length < 4) throw toolError(DAMAGED);
         const vCount = vertices.length / 3;
         const face = [];
         for (let i = 1; i < parts.length; i++) {
           const rawIdx = parseInt(parts[i], 10);
-          if (!Number.isInteger(rawIdx) || rawIdx === 0) throw toolError('Invalid OBJ face index.');
+          if (!Number.isInteger(rawIdx) || rawIdx === 0) throw toolError(DAMAGED);
           const resolved = rawIdx < 0 ? vCount + rawIdx : rawIdx - 1;
-          if (resolved < 0 || resolved >= vCount) throw toolError('OBJ face index out of range.');
+          if (resolved < 0 || resolved >= vCount) throw toolError(DAMAGED);
           face.push(resolved);
         }
         triangles += face.length - 2;
@@ -781,7 +793,7 @@
     if (!totalCoords) {
       throw toolError(curves
         ? 'This OBJ holds curved surfaces, not triangles. Export it as a mesh first.'
-        : 'No measurable OBJ triangles found.');
+        : vertices.length ? NO_SHAPE : notA('obj'));
     }
 
     const positions = new Float32Array(totalCoords);
@@ -810,8 +822,13 @@
       formatId: 'obj',
       name: name || 'model.obj',
       bytes: buf.byteLength,
-      upAxis: 'y',
-      unitNote: 'An OBJ stores no unit. This page reads it in millimeters unless you change it, with Y as the vertical axis.',
+      defaultUnit: ours ? 'm' : 'mm',
+      unitFixed: ours,
+      // An OBJ does not say which way is up. Slicers read it with Z up, so its height is along Z here too.
+      upAxis: ours ? 'y' : 'z',
+      upAxisOpen: !ours,
+      unitNote: ours ? 'This OBJ comes from 3D AR Viewer: it is in meters, with Y up.'
+        : 'An OBJ stores no unit and no up direction. This page reads it in millimeters with Z up, as slicers do.',
       rawPositions: positions,
       materialGroups: materialGroups.length > 1 || (materialGroups[0] && materialGroups[0].name !== 'Default') ? materialGroups : null,
       materialsCount: materialGroups.length,
@@ -842,7 +859,7 @@
     // Find end_header in ASCII header (scan up to 64 KB)
     const headerScan = decodeText(bytes, Math.min(65536, bytes.length));
     const endMatch = /end_header(?:\r\n|\n|\r)/.exec(headerScan);
-    if (!endMatch) throw toolError('Invalid PLY header (missing end_header).');
+    if (!endMatch) throw toolError(headerScan.startsWith('ply') ? INCOMPLETE : notA('ply'));
     const headerText = headerScan.slice(0, endMatch.index);
     const headerByteLen = new TextEncoder().encode(headerScan.slice(0, endMatch.index + endMatch[0].length)).length;
 
@@ -851,7 +868,7 @@
     let currentEl = null;
     const typeOf = (typeName) => {
       const spec = PLY_TYPES[typeName];
-      if (!spec) throw toolError('Unsupported PLY property type: ' + typeName);
+      if (!spec) throw toolError(DAMAGED);
       return spec;
     };
 
@@ -874,13 +891,13 @@
     }
 
     if (!['ascii', 'binary_little_endian', 'binary_big_endian'].includes(format)) {
-      throw toolError('Unsupported PLY format.');
+      throw toolError(DAMAGED);
     }
     const vertexEl = elements.find(e => e.name === 'vertex');
     const faceEl = elements.find(e => e.name === 'face');
-    if (!vertexEl || !vertexEl.count) throw toolError('PLY has no vertices.');
+    if (!vertexEl || !vertexEl.count) throw toolError(NO_SHAPE);
     if (!faceEl || !faceEl.count) {
-      throw toolError('This PLY is a point cloud with no triangle faces. Mesh inspection and conversion require triangle faces.');
+      throw toolError('This PLY is a point cloud: points with no surface between them. Export it as a mesh first.');
     }
 
     // The header is only a claim. Every declared row takes a minimum of bytes: a header that
@@ -888,21 +905,21 @@
     const bodyBytes = buf.byteLength - headerByteLen;
     let leastBytes = 0;
     for (const el of elements) {
-      if (!Number.isSafeInteger(el.count)) throw toolError('Invalid PLY header (element count).');
+      if (!Number.isSafeInteger(el.count)) throw toolError(DAMAGED);
       let row = 0;
       for (const prop of el.properties) row += format === 'ascii' ? 2 : (prop.isList ? prop.countType : prop.type)[0];
-      if (!row && el.count) throw toolError('Invalid PLY header (element "' + el.name + '" has no property).');
+      if (!row && el.count) throw toolError(DAMAGED);
       leastBytes += row * el.count;
     }
     if (leastBytes > bodyBytes + 1) {
-      throw toolError('This PLY file is truncated: its header declares more data than the file holds.');
+      throw toolError(INCOMPLETE);
     }
     checkTriangleBudget(faceEl.count, limits);
 
     const vCount = vertexEl.count;
     const xyz = new Float32Array(vCount * 3);
     const has = (propName) => vertexEl.properties.some(p => !p.isList && p.name === propName);
-    if (!has('x') || !has('y') || !has('z')) throw toolError('PLY vertices have no x, y and z.');
+    if (!has('x') || !has('y') || !has('z')) throw toolError(DAMAGED);
     const hasRgb = has('red') && has('green') && has('blue');
     const vc = hasRgb ? new Float32Array(vCount * 3) : null;
     const SLOT = { x: 0, y: 1, z: 2 };
@@ -917,7 +934,7 @@
     function addFace(face) {
       if (face.length < 3) return;
       for (const at of face) {
-        if (!Number.isInteger(at) || at < 0 || at >= vCount) throw toolError('PLY face index out of range.');
+        if (!Number.isInteger(at) || at < 0 || at >= vCount) throw toolError(DAMAGED);
       }
       triangles += face.length - 2;
       checkTriangleBudget(triangles, limits);
@@ -943,7 +960,7 @@
       const token = /\S+/g;
       read = () => {
         const m = token.exec(text);
-        if (!m) throw toolError('Unexpected end of ASCII PLY data.');
+        if (!m) throw toolError(INCOMPLETE);
         return Number(m[0]);
       };
       left = (n) => n * 2 <= text.length - token.lastIndex + 1;
@@ -952,7 +969,7 @@
       const view = new DataView(buf);
       let off = headerByteLen;
       read = (type) => {
-        if (off + type[0] > buf.byteLength) throw toolError('Truncated binary PLY file.');
+        if (off + type[0] > buf.byteLength) throw toolError(INCOMPLETE);
         const val = view[type[1]](off, little);
         off += type[0];
         return val;
@@ -970,7 +987,7 @@
             continue;
           }
           const n = read(prop.countType);
-          if (!Number.isInteger(n) || n < 0 || !left(n, prop.itemType)) throw toolError('Truncated or damaged PLY list.');
+          if (!Number.isInteger(n) || n < 0 || !left(n, prop.itemType)) throw toolError(DAMAGED);
           const keep = isFaceList(el, prop);
           if (keep && n > MAX_FACE_CORNERS) throw toolError('A face of this model has ' + count(n) + ' corners. This page stops at ' + count(MAX_FACE_CORNERS) + '.');
           const face = keep ? [] : null;
@@ -985,7 +1002,7 @@
       if (el === vertexEl) verticesRead = true;
     }
     pendingFaces.forEach(addFace);
-    if (!positions.length) throw toolError('PLY has no measurable triangles.');
+    if (!positions.length) throw toolError(NO_SHAPE);
 
     const packed = positions.data.slice(0, positions.length);
     const analysis = analyzeTriangleSoup(packed);
@@ -995,7 +1012,8 @@
       name: name || 'model.ply',
       bytes: buf.byteLength,
       upAxis: 'z',
-      unitNote: 'A PLY stores no unit. This page reads it in millimeters unless you change it.',
+      upAxisOpen: true,
+      unitNote: 'A PLY stores no unit and no up direction. This page reads it in millimeters with Z up.',
       rawPositions: packed,
       vertexColors: colors ? colors.data.slice(0, colors.length) : null,
     }, analysis, crossed ? [CROSSED_FACES] : []);
@@ -1057,22 +1075,18 @@
   function readGlbChunks(buffer) {
     const buf = toArrayBuffer(buffer);
     const view = new DataView(buf);
-    if (buf.byteLength < 20 || view.getUint32(0, true) !== 0x46546c67 ||
-        view.getUint32(4, true) !== 2 || view.getUint32(16, true) !== 0x4e4f534a) {
-      throw toolError('Expected a valid binary glTF 2.0 (.glb) file.');
-    }
-    if (view.getUint32(8, true) > buf.byteLength) {
-      throw toolError('This GLB file is truncated: its header declares ' + count(view.getUint32(8, true)) + ' bytes, but only ' + count(buf.byteLength) + ' are present.');
-    }
+    if (buf.byteLength < 4 || view.getUint32(0, true) !== 0x46546c67) throw toolError(notA('glb'));
+    if (buf.byteLength < 20 || view.getUint32(8, true) > buf.byteLength) throw toolError(INCOMPLETE);
+    if (view.getUint32(4, true) === 1) throw toolError('This GLB uses glTF 1, an old version this page does not read. Export it again as glTF 2.');
     const jsonLen = view.getUint32(12, true);
-    if (20 + jsonLen > buf.byteLength) throw toolError('Truncated GLB JSON chunk.');
+    if (view.getUint32(4, true) !== 2 || view.getUint32(16, true) !== 0x4e4f534a || 20 + jsonLen > buf.byteLength) throw toolError(DAMAGED);
     let doc;
     try {
       doc = JSON.parse(decodeText(new Uint8Array(buf, 20, jsonLen)));
     } catch (_) {
-      throw toolError('This GLB file is damaged: its description could not be read.');
+      throw toolError(DAMAGED);
     }
-    if (!doc || typeof doc !== 'object') throw toolError('This GLB file is damaged: its description could not be read.');
+    if (!doc || typeof doc !== 'object') throw toolError(DAMAGED);
     const binHeaderOff = 20 + jsonLen;
     const hasBin = binHeaderOff + 8 <= buf.byteLength && view.getUint32(binHeaderOff + 4, true) === 0x004e4942;
     const binStart = binHeaderOff + 8;
@@ -1357,8 +1371,6 @@
     return -1;
   }
 
-  const ZIP_LIES = 'This ZIP archive is damaged: a file inside it is not the size it declares.';
-
   async function inflateRawBytes(compressed, declaredSize, inflateRawFn) {
     let out;
     if (typeof inflateRawFn === 'function') {
@@ -1378,18 +1390,18 @@
       try {
         for (let step; !(step = await reader.read()).done;) {
           // Counted as it comes out: nothing past the declared size is ever kept.
-          if (total + step.value.byteLength > declaredSize) throw toolError(ZIP_LIES);
+          if (total + step.value.byteLength > declaredSize) throw toolError(DAMAGED);
           out.set(step.value, total);
           total += step.value.byteLength;
         }
         await written;
       } catch (err) {
         reader.cancel().catch(() => {});
-        throw err && err.forVisitor ? err : toolError('This ZIP archive is damaged: a file inside it could not be unpacked.');
+        throw err && err.forVisitor ? err : toolError(DAMAGED);
       }
-      if (total !== declaredSize) throw toolError(ZIP_LIES);
+      if (total !== declaredSize) throw toolError(DAMAGED);
     }
-    if (out.byteLength !== declaredSize) throw toolError(ZIP_LIES);
+    if (out.byteLength !== declaredSize) throw toolError(DAMAGED);
     return out;
   }
 
@@ -1402,13 +1414,13 @@
     const bytes = new Uint8Array(buf);
     const view = new DataView(buf);
     const eocd = findEocd(bytes);
-    if (eocd < 0) throw toolError('Invalid or truncated ZIP archive.');
+    if (eocd < 0) throw toolError(bytes[0] === 0x50 && bytes[1] === 0x4b ? INCOMPLETE : notA(options && options.kind || 'zip'));
     const entryCount = view.getUint16(eocd + 10, true);
     const cdSize = view.getUint32(eocd + 12, true);
     const cdOffset = view.getUint32(eocd + 16, true);
-    if (entryCount === 0xffff || cdOffset === 0xffffffff) throw toolError('This ZIP archive uses the ZIP64 format, which this page does not read.');
-    if (entryCount > MAX_ZIP_ENTRIES) throw toolError('ZIP archive contains too many entries.');
-    if (cdOffset + cdSize > eocd) throw toolError('Corrupt ZIP central directory.');
+    if (entryCount === 0xffff || cdOffset === 0xffffffff) throw toolError('This archive is made for very large files, which this page does not read. Unpack it, then open the model itself.');
+    if (entryCount > MAX_ZIP_ENTRIES) throw toolError('This archive holds more than ' + count(MAX_ZIP_ENTRIES) + ' files, the most this page opens. Unpack it, then open the model itself.');
+    if (cdOffset + cdSize > eocd) throw toolError(DAMAGED);
 
     const inflateRawFn = options && options.inflateRaw;
     const maxUnpacked = Math.min(MAX_ZIP_BYTES, limitsOf(options).maxFileBytes);
@@ -1416,7 +1428,7 @@
     let at = cdOffset;
     for (let i = 0; i < entryCount; i++) {
       if (at + 46 > eocd || view.getUint32(at, true) !== 0x02014b50) {
-        throw toolError('Invalid ZIP central directory header.');
+        throw toolError(DAMAGED);
       }
       const nameLen = view.getUint16(at + 28, true);
       const entryName = decodeText(bytes.subarray(at + 46, at + 46 + nameLen)).replace(/\\/g, '/').replace(/^\.?\//, '');
@@ -1436,26 +1448,26 @@
     async function read(name) {
       const entry = table.get(name);
       if (!entry) return null;
-      if (entry.flags & 1) throw toolError('Encrypted ZIP archives are not supported.');
+      if (entry.flags & 1) throw toolError('This archive is locked with a password. Unpack it, then open the model itself.');
       if (unpacked + entry.size > maxUnpacked) {
         throw toolError('This ZIP or 3MF file unpacks to more than ' + Math.round(maxUnpacked / 1048576) + ' MB, the most this page opens' + (maxUnpacked < MAX_ZIP_BYTES ? ' on a phone.' : '.'));
       }
       if (entry.localOff + 30 > cdOffset || view.getUint32(entry.localOff, true) !== 0x04034b50) {
-        throw toolError('Corrupt ZIP local file header.');
+        throw toolError(DAMAGED);
       }
       const dataStart = entry.localOff + 30 + view.getUint16(entry.localOff + 26, true) + view.getUint16(entry.localOff + 28, true);
       const dataEnd = dataStart + entry.compSize;
-      if (dataEnd > cdOffset) throw toolError('Truncated ZIP entry data.');
+      if (dataEnd > cdOffset) throw toolError(DAMAGED);
       const packed = bytes.subarray(dataStart, dataEnd);
       unpacked += entry.size;
       if (entry.method === 0) {
-        if (entry.compSize !== entry.size) throw toolError(ZIP_LIES);
+        if (entry.compSize !== entry.size) throw toolError(DAMAGED);
         return packed.slice();
       }
       if (entry.method === 8) {
         return inflateRawBytes(packed, entry.size, inflateRawFn);
       }
-      throw toolError('Unsupported ZIP compression method (' + entry.method + ').');
+      throw toolError('This archive is packed in a way this page does not read. Unpack it, then open the model itself.');
     }
     return { names: [...table.keys()], read };
   }
@@ -1517,7 +1529,7 @@
           continue;
         }
       }
-      if (at < 0) throw toolError('This 3MF is damaged: its description stops in the middle.');
+      if (at < 0) throw toolError(DAMAGED);
     }
   }
 
@@ -1533,7 +1545,7 @@
   function threeMfTransform(value) {
     if (value === undefined) return IDENTITY_3X4;
     const m = value.trim().split(/\s+/).map(Number);
-    if (m.length !== 12 || !m.every(Number.isFinite)) throw toolError('This 3MF is damaged: one of its placements is not a valid transform.');
+    if (m.length !== 12 || !m.every(Number.isFinite)) throw toolError(DAMAGED);
     return m;
   }
 
@@ -1599,14 +1611,14 @@
       if (tag === 'vertex') {
         if (!object) return;
         const p = three('vertex', source, 'x', 'y', 'z');
-        if (!Number.isFinite(p[0]) || !Number.isFinite(p[1]) || !Number.isFinite(p[2])) throw toolError('This 3MF is damaged: one of its points is not a number.');
+        if (!Number.isFinite(p[0]) || !Number.isFinite(p[1]) || !Number.isFinite(p[2])) throw toolError(DAMAGED);
         object.points.push3(p[0], p[1], p[2]);
       } else if (tag === 'triangle') {
         if (!object) return;
         const t = three('triangle', source, 'v1', 'v2', 'v3');
         const total = object.points.length / 3;
         for (const i of t) {
-          if (!Number.isInteger(i) || i < 0 || i >= total) throw toolError('This 3MF is damaged: a triangle uses a point that does not exist.');
+          if (!Number.isInteger(i) || i < 0 || i >= total) throw toolError(DAMAGED);
         }
         checkTriangleBudget(++triangles, limits);
         object.corners.push3(t[0], t[1], t[2]);
@@ -1713,7 +1725,7 @@
         return { triangles: 0, instances: 0 };
       }
       const done = totals.get(object);
-      if (done === 'open') throw toolError('This 3MF is damaged: one of its parts contains itself.');
+      if (done === 'open') throw toolError(DAMAGED);
       if (done) return done;
       if (depth > MAX_COMPONENT_DEPTH) throw toolError('This 3MF nests its parts too deeply to open here.');
       totals.set(object, 'open');
@@ -1825,7 +1837,7 @@
 
   function decodeDataUri(uri) {
     const m = /^data:([^;,]*)((?:;[^;,]*)*?)(;base64)?,(.*)$/i.exec(uri);
-    if (!m) throw toolError('Invalid data URI in glTF.');
+    if (!m) throw toolError(DAMAGED);
     if (!m[3]) return new TextEncoder().encode(decodeURIComponent(m[4]));
     const bin = atob(m[4]);
     const out = new Uint8Array(bin.length);
@@ -1882,7 +1894,7 @@
     const bufferBytes = await Promise.all(buffers.map((b, i) => {
       if (b && typeof b.uri === 'string') return getBytes(b.uri);
       if (i === 0 && ownBin) return ownBin;
-      throw toolError('glTF buffer is missing its uri.');
+      throw toolError(DAMAGED);
     }));
     const imageBytes = await Promise.all(imagesToPack.map(img => getBytes(img.uri)));
     if (missing.length) {
@@ -1931,10 +1943,10 @@
     try {
       json = JSON.parse(decodeText(new Uint8Array(toArrayBuffer(buffer))));
     } catch (_) {
-      throw toolError('Could not parse glTF JSON.');
+      throw toolError(DAMAGED);
     }
     if (!json || typeof json !== 'object' || !json.asset) {
-      throw toolError('Invalid glTF 2.0 document.');
+      throw toolError(notA('gltf'));
     }
     return packDocument(json, null, resolveUri);
   }
@@ -2288,7 +2300,7 @@
     const m = computeMeasurements(modelState, null, 100);
     if (m.measured) {
       const unit = displayUnitFor(m);
-      parts.push([m[unit].w, m[unit].d, m[unit].h].map(v => formatLength(v, unit)).join(' × ') + ' ' + unit + (modelState.unitFixed ? '' : ' if the file is in millimeters'));
+      parts.push([m[unit].w, m[unit].d, m[unit].h].map(v => formatLength(v, unit)).join(' × ') + ' ' + unit + (modelState.unitFixed ? '' : ' if the file is in millimeters' + (modelState.upAxisOpen ? ' with Z up' : '')));
     } else {
       parts.push('size not measured');
     }
@@ -2333,6 +2345,8 @@
       fits,
       cornerConflict: !fits && fitsWhole,
       rotatedToFit: fits && marginStraight < -FIT_TOLERANCE_MM,
+      // Small in the file itself: one scaled down on purpose is not a mistake about its unit.
+      suspiciouslySmall: Math.max(w, d, h) * Math.max(1, 100 / current) <= TINY_PART_MM + FIT_TOLERANCE_MM,
       minMarginMm: Math.max(0, fits ? Math.max(marginStraight, marginTurned) : 0),
       maxScalePctToFit,
     };
@@ -2382,7 +2396,9 @@
     return new Uint8Array(buffer);
   }
 
-  const CANDIDATE_ORDER = ['glb', '3mf', 'stl', 'obj', 'gltf', 'ply'];
+  // Which model of an archive opens first. An STL before a 3MF: the 3MF next to it is usually the
+  // slicer project, which this page can only show.
+  const CANDIDATE_ORDER = ['glb', 'stl', '3mf', 'obj', 'gltf', 'ply'];
 
   /**
    * Inspect and prepare a model from:
@@ -2400,27 +2416,46 @@
    *   archiveModels,       // when a ZIP or a drop holds several 3D files, the list of their names
    *   selectedEntry,       // the one that was opened
    * }
+   * An error carries `archiveModels` and `selectedEntry` too: the next file may well open.
    */
   async function inspectAndPrepare(input, helpers) {
+    const choice = { archiveModels: null, selectedEntry: null };
     try {
-      return await prepareModel(input, helpers || {});
+      return await prepareModel(input, helpers || {}, choice);
     } catch (err) {
-      if (err && err.forVisitor) throw err;
+      if (err && err.forVisitor) throw Object.assign(err, choice);
       const friendly = toolError(err instanceof RangeError
         ? 'This file needs more memory than the browser can give it.'
         : 'This file could not be read. It is damaged, or uses a feature this page does not support.');
       friendly.cause = err;
-      throw friendly;
+      throw Object.assign(friendly, choice);
     }
   }
 
-  async function prepareModel(input, h) {
+  /** Sites answer a download with their sign-in page, saved under the name of the model. */
+  function refuseWebPage(buffer) {
+    if (/^\uFEFF?\s*<(?:!doctype\s+html|html)\b/i.test(decodeText(new Uint8Array(buffer), 512))) {
+      throw toolError('This is a web page, not a 3D file. Download the model again: the site may ask you to sign in first.');
+    }
+  }
+
+  /** The GLB the stage shows for a mesh read by this page: in meters, standing on the floor. */
+  function buildPreview(modelState) {
+    return buildGlbFromTriangles(modelState.rawPositions, {
+      name: modelState.name,
+      unitScale: UNIT_TO_MM[modelState.defaultUnit] / 1000,
+      zUpToYUp: modelState.upAxis === 'z',
+      centerAndGround: true,
+      materialGroups: modelState.materialGroups,
+      vertexColors: modelState.vertexColors,
+    });
+  }
+
+  async function prepareModel(input, h, choice) {
     const limits = limitsOf(h);
     let source = { names: [], read: async () => null };
     let primaryName = input.name || 'model';
     let primary = null;
-    let archiveModels = null;
-    let selectedEntry = null;
     let archived = false;
 
     if (Array.isArray(input.files) && input.files.length) {
@@ -2430,8 +2465,8 @@
       primaryName = byName.has(input.selectedEntry) ? input.selectedEntry
         : models[0] || source.names.find(n => extOf(n) === 'zip') || source.names[0];
       if (models.length > 1) {
-        archiveModels = models;
-        selectedEntry = primaryName;
+        choice.archiveModels = models;
+        choice.selectedEntry = primaryName;
       }
       primary = await source.read(primaryName);
     } else {
@@ -2440,6 +2475,7 @@
 
     let primaryBuffer = toArrayBuffer(primary);
     if (!primaryBuffer.byteLength) throw toolError('This file is empty.');
+    refuseWebPage(primaryBuffer);
     let fmt = sniffFormat(primaryBuffer, primaryName);
     if (fmt === 'zip') {
       const zip = openZip(primaryBuffer, h);
@@ -2451,12 +2487,13 @@
           throw toolError('This ZIP archive does not contain a .glb, .gltf, .3mf, .stl, .obj, or .ply file.');
         }
         candidates.sort((a, b) => CANDIDATE_ORDER.indexOf(extOf(a)) - CANDIDATE_ORDER.indexOf(extOf(b)));
-        archiveModels = candidates;
-        selectedEntry = candidates.includes(input.selectedEntry) ? input.selectedEntry : candidates[0];
+        primaryName = candidates.includes(input.selectedEntry) ? input.selectedEntry : candidates[0];
+        choice.archiveModels = candidates;
+        choice.selectedEntry = primaryName;
         source = zip;
         archived = true;
-        primaryName = selectedEntry;
-        primaryBuffer = toArrayBuffer(await zip.read(selectedEntry));
+        primaryBuffer = toArrayBuffer(await zip.read(primaryName));
+        refuseWebPage(primaryBuffer);
         fmt = sniffFormat(primaryBuffer, primaryName);
       }
     }
@@ -2474,20 +2511,12 @@
         modelState.vertexColors = null;
         modelState.glbBuffer = null;
       }
-      return { modelState, previewGlbBytes, archiveModels, selectedEntry };
+      return { modelState, previewGlbBytes, ...choice };
     };
-    const preview = (modelState) => buildGlbFromTriangles(modelState.rawPositions, {
-      name: primaryName,
-      unitScale: UNIT_TO_MM[modelState.defaultUnit] / 1000,
-      zUpToYUp: modelState.upAxis === 'z',
-      centerAndGround: true,
-      materialGroups: modelState.materialGroups,
-      vertexColors: modelState.vertexColors,
-    });
 
     if (fmt === 'stl') {
       const modelState = parseStl(primaryBuffer, primaryName, h);
-      return done(modelState, preview(modelState));
+      return done(modelState, buildPreview(modelState));
     }
 
     if (fmt === 'obj') {
@@ -2496,16 +2525,16 @@
       const sheets = source.names.filter(n => extOf(n) === 'mtl');
       if (!mtl && sheets.length === 1) mtl = await source.read(sheets[0]);
       const modelState = parseObj(primaryBuffer, primaryName, mtl ? decodeText(mtl) : '', h);
-      return done(modelState, preview(modelState));
+      return done(modelState, buildPreview(modelState));
     }
 
     if (fmt === 'ply') {
       const modelState = parsePly(primaryBuffer, primaryName, h);
-      return done(modelState, preview(modelState));
+      return done(modelState, buildPreview(modelState));
     }
 
     if (fmt === '3mf') {
-      const read = await readThreeMf(openZip(primaryBuffer, h), limits);
+      const read = await readThreeMf(openZip(primaryBuffer, { ...h, kind: '3mf' }), limits);
       const modelState = meshState({
         format: '3MF',
         formatId: '3mf',
@@ -2519,7 +2548,7 @@
         materialGroups: read.materialGroups,
         materialsCount: read.materialGroups ? read.materialGroups.length : 0,
       }, read.unmeasured.length ? unknownAnalysis(read.positions.length / 9) : analyzeTriangleSoup(read.positions), read.unmeasured);
-      return done(modelState, preview(modelState));
+      return done(modelState, buildPreview(modelState));
     }
 
     if (fmt === 'gltf') {
@@ -2605,7 +2634,7 @@
         const answer = event.data || {};
         if (answer.ready) ready = true;
         else if (answer.result) settle(resolve, answer.result);
-        else settle(reject, toolError(answer.message));
+        else settle(reject, Object.assign(toolError(answer.message), answer.choice));
       };
       worker.onerror = (event) => {
         if (event && event.preventDefault) event.preventDefault();
@@ -2635,7 +2664,7 @@
           .filter(Boolean).map(item => item.buffer || item);
         scope.postMessage({ result }, [...new Set(buffers)]);
       } catch (err) {
-        scope.postMessage({ message: err.message });
+        scope.postMessage({ message: err.message, choice: { archiveModels: err.archiveModels, selectedEntry: err.selectedEntry } });
       }
     };
     scope.postMessage({ ready: true });
@@ -2712,6 +2741,7 @@
     formatLength,
     displayUnitFor,
     describeModel,
+    buildPreview,
     inspectAndPrepare,
     openModel,
     serveAsWorker,

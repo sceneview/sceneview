@@ -111,7 +111,7 @@
 .vt-check-label input[type="checkbox"]{width:18px!important;height:18px!important;flex:none!important;padding:0!important;margin:0!important;border-radius:4px!important;accent-color:var(--primary);cursor:pointer;}
 .vt-export-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-8);}
 .vt-export-actions button{justify-content:center!important;text-align:center!important;width:100%!important;}
-.vt-export-actions button:disabled{opacity:.45;cursor:not-allowed;}
+.vt-export-actions button:disabled{opacity:.45!important;border-color:var(--outline)!important;box-shadow:none!important;cursor:not-allowed;}
 
 .vt-armv-bridge{border-color:color-mix(in srgb,var(--brand-armv) 45%,var(--hairline));background:radial-gradient(85% 120% at 100% 0%,color-mix(in srgb,var(--brand-armv) 14%,transparent),transparent 65%),var(--surface);}
 .vt-armv-kicker{font:var(--web-small);font-weight:600;color:var(--brand-armv-text);margin:0;}

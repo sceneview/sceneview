@@ -30,9 +30,9 @@
   var currentBlobUrl = null;
   var currentDisplayUnit = 'mm'; // how lengths are written; never changes the part
   var currentSourceUnit = 'mm'; // what one unit of an STL, OBJ or PLY is worth
-  var currentScalePct = 100;
+  var currentScalePct = 100; // the last valid scale of the field: see readScaleField()
   var scaleIsValid = true;
-  var currentPlateId = 'bambu-p1s';
+  var stageTurn = 0; // which preview is on its way: a newer one replaces it
   var autoRotating = !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   var viewerScripts = null;
 
@@ -207,15 +207,18 @@
     if (err) err.hidden = false;
   }
 
-  // The 3D preview failed, the file did not: its numbers and downloads stay.
-  function showPreviewError() {
+  // The 3D preview failed: the numbers and downloads of a file that was read stay. The engine that
+  // cannot start and the model the engine refuses are two different things to do about it.
+  function showPreviewError(err) {
+    var refused = !!(err && err.modelRefused);
+    var measured = TOOLS.isMeasured(currentState);
     if ($('vp-loading')) $('vp-loading').hidden = true;
     if ($('vt-stage-tools')) $('vt-stage-tools').hidden = true;
-    if ($('vp-error-title')) $('vp-error-title').textContent = 'The 3D preview could not start';
+    if ($('vp-error-title')) $('vp-error-title').textContent = refused ? 'This model could not be drawn' : 'The 3D preview could not start';
     if ($('vp-error-text')) {
-      $('vp-error-text').textContent = TOOLS.isMeasured(currentState)
-        ? 'The file was read: its dimensions and downloads work. The preview needs WebGL 2 and a connection for the 3D engine. Open the file again to retry.'
-        : 'The preview needs WebGL 2 and a connection for the 3D engine. Open the file again to retry.';
+      $('vp-error-text').textContent = (measured ? 'The file was read: its dimensions and downloads work. ' : '') + (refused
+        ? 'The 3D engine could not draw it, so the file may be damaged. Download it again, or export it again.'
+        : 'The preview needs WebGL 2 and a connection for the 3D engine. Open the file again to retry.');
     }
     if ($('vp-error-url')) $('vp-error-url').hidden = true;
     if ($('vp-error')) $('vp-error').hidden = false;
@@ -244,10 +247,27 @@
     return (value >= 100 ? value.toFixed(1) : value >= 0.1 || value === 0 ? value.toFixed(2) : String(Number(value.toPrecision(2)))) + ' ' + unit;
   }
 
+  // The browser fills the fields again after "Back" without telling the page, so what is on
+  // screen is read at the moment it is used, never remembered.
+  function readScaleField() {
+    var field = $('vt-scale-pct');
+    if (!field) return;
+    var val = Number(field.value);
+    scaleIsValid = field.value !== '' && val >= 0.1 && val <= 10000;
+    if (scaleIsValid) currentScalePct = val;
+  }
+
+  function setScale(pct) {
+    currentScalePct = pct;
+    scaleIsValid = true;
+    if ($('vt-scale-pct')) $('vt-scale-pct').value = String(pct);
+  }
+
   function renderInspector() {
     var panel = $('vt-workbench');
     if (!panel || !currentState) return;
     panel.hidden = false;
+    readScaleField();
 
     var unit = currentDisplayUnit;
     var m = TOOLS.computeMeasurements(currentState, currentSourceUnit, currentScalePct);
@@ -262,8 +282,11 @@
       $('vt-size-pill').textContent = formatBytes(currentState.bytes);
       $('vt-size-pill').hidden = !currentState.bytes;
     }
-    setText('vt-unit-note', currentState.unitNote || '');
+    var turned = currentState.upAxisOpen && currentState.upAxis === 'y';
+    setText('vt-unit-note', !turned ? (currentState.unitNote || '') + (currentState.upAxisOpen && measured ? ' If the model lies down here, choose Y.' : '')
+      : 'Read with Y up. A slicer still opens this ' + currentState.formatId.toUpperCase() + ' lying down: download the STL from this page to keep it standing.');
     if ($('vt-source-row')) $('vt-source-row').hidden = !!currentState.unitFixed || !measured;
+    if ($('vt-up-row')) $('vt-up-row').hidden = !currentState.upAxisOpen || !wholeMesh;
 
     ['w', 'd', 'h'].forEach(function (k) {
       setText('vt-dim-' + k, measured ? TOOLS.formatLength(m[unit][k], unit) + ' ' + unit : '—');
@@ -298,6 +321,9 @@
     document.querySelectorAll('[data-vt-source-unit]').forEach(function (btn) {
       btn.setAttribute('aria-pressed', String(btn.getAttribute('data-vt-source-unit') === currentSourceUnit));
     });
+    document.querySelectorAll('[data-vt-up]').forEach(function (btn) {
+      btn.setAttribute('aria-pressed', String(btn.getAttribute('data-vt-up') === currentState.upAxis));
+    });
 
     renderPlate(m, wholeMesh);
     renderExports(measured, wholeMesh);
@@ -314,7 +340,15 @@
       if (fitBtn) fitBtn.hidden = true;
       return;
     }
-    var fit = TOOLS.evaluatePrintReadiness(m.mm, currentPlateId, currentScalePct);
+    var fit = TOOLS.evaluatePrintReadiness(m.mm, $('vt-plate') ? $('vt-plate').value : '', currentScalePct);
+    if (fit.suspiciouslySmall) {
+      if (verdict) { verdict.className = 'kb16-pill kb16-pill--warn'; verdict.textContent = currentState.unitFixed ? 'Check the size' : 'Check the unit'; }
+      setText('vt-plate-sub', 'The longest side is only ' + TOOLS.formatLength(Math.max(m.mm.w, m.mm.d, m.mm.h), 'mm') + ' mm. ' + (currentState.unitFixed
+        ? 'If that is too small, check the scale in the app that made this file.'
+        : 'If that is too small, change “Unit of the file” above: it may be drawn in inches, centimeters or meters.'));
+      if (fitBtn) fitBtn.hidden = true;
+      return;
+    }
     var plate = fit.plate;
     var volume = plate.x + ' × ' + plate.y + ' × ' + plate.z + ' mm';
     var corner = plate.reserved ? plate.reserved.x + ' × ' + plate.reserved.y + ' mm' : '';
@@ -338,7 +372,6 @@
   function renderExports(measured, wholeMesh) {
     var scaleInput = $('vt-scale-pct');
     if (scaleInput) {
-      if (scaleIsValid && document.activeElement !== scaleInput) scaleInput.value = String(currentScalePct);
       scaleInput.setAttribute('aria-invalid', String(!scaleIsValid));
       scaleInput.disabled = !measured;
     }
@@ -450,8 +483,7 @@
     currentSourceUnit = currentState.unitFixed ? 'mm' : (currentState.defaultUnit || 'mm');
     var size = TOOLS.computeMeasurements(currentState, currentSourceUnit, 100);
     currentDisplayUnit = size.measured ? TOOLS.displayUnitFor(size) : 'mm';
-    currentScalePct = 100;
-    scaleIsValid = true;
+    setScale(100);
 
     setText('vp-name', currentState.name);
     populateArchiveSelector(res.archiveModels, res.selectedEntry);
@@ -459,32 +491,53 @@
     trackToolEvent('tool_file_opened', { format: currentState.formatId, source: job.source });
   }
 
+  // The turntable stops by itself when the visitor takes the model in hand, and never starts for a
+  // visitor who asked for less motion: the button says what the model does, not what it was told.
+  function showRotation(viewer) {
+    var btn = $('vt-toggle-rotate');
+    if (!btn) return;
+    if (viewer && typeof viewer._autoRotate === 'boolean') autoRotating = viewer._autoRotate;
+    btn.setAttribute('aria-pressed', String(autoRotating));
+    btn.textContent = autoRotating ? 'Pause rotation' : 'Start rotation';
+  }
+
   // Put a GLB on the stage. Resolves to the viewer, or null when another file took over.
   async function preview(glbBytes, generation, options) {
-    var viewer = await ensureSharedViewer();
-    if (isStale(generation)) return null;
+    var turn = ++stageTurn;
+    var replaced = function () { return turn !== stageTurn || isStale(generation); };
+    var viewer;
+    try {
+      viewer = await ensureSharedViewer();
+    } catch (err) {
+      if (replaced()) return null;
+      throw err;
+    }
+    if (replaced()) return null;
     var url = URL.createObjectURL(new Blob([glbBytes], { type: 'model/gltf-binary' }));
     if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
     currentBlobUrl = url;
     try {
       await viewer.loadModel(url, options);
     } catch (err) {
-      if (isStale(generation)) return null; // the engine drops a load that another one replaced
-      throw err;
+      if (replaced()) return null; // the engine drops a load that another one replaced
+      var refusal = err instanceof Error ? err : new Error(String(err));
+      refusal.modelRefused = true;
+      throw refusal;
     }
-    if (isStale(generation)) return null;
+    if (replaced()) return null;
     var dressed = typeof viewer.whenReady === 'function' ? viewer.whenReady() : null;
     var cap = new Promise(function (resolve) { setTimeout(resolve, 4000); });
     await Promise.race([dressed || Promise.resolve(), cap]);
-    if (isStale(generation)) return null;
+    if (replaced()) return null;
     await framesDrawn(viewer, 2);
-    if (isStale(generation)) return null;
+    if (replaced()) return null;
 
     var canvas = $('vp-canvas');
     if (canvas) canvas.classList.add('is-drawn');
     hideLoadingVeil();
     if ($('vp-error')) $('vp-error').hidden = true;
     if ($('vt-stage-tools')) $('vt-stage-tools').hidden = false;
+    showRotation(viewer);
     var hint = $('vp-hint');
     if (hint) {
       hint.textContent = ('ontouchstart' in window) ? 'Drag to orbit · pinch to zoom' : 'Drag to orbit · Ctrl + scroll to zoom';
@@ -494,6 +547,18 @@
       setTimeout(function () { hint.classList.add('is-faded'); }, 4000);
     }
     return viewer;
+  }
+
+  // One file of an archive that cannot be read says nothing about the others: the choice stays.
+  function showUnreadable(job, err) {
+    console.warn('view-tools: could not read the file', err);
+    showErrorPanel(
+      'Could not read this 3D file',
+      err && err.forVisitor ? err.message : 'Supported formats: .stl, .3mf, .obj, .ply, .glb, .gltf, and .zip.',
+      (err && err.selectedEntry) || job.name
+    );
+    currentJob = job;
+    populateArchiveSelector(err && err.archiveModels, err && err.selectedEntry);
   }
 
   /**
@@ -523,12 +588,7 @@
       adoptResult(job, res);
     } catch (err) {
       if (isStale(generation)) return;
-      console.warn('view-tools: could not read the file', err);
-      showErrorPanel(
-        'Could not read this 3D file',
-        err && err.forVisitor ? err.message : 'Supported formats: .stl, .3mf, .obj, .ply, .glb, .gltf, and .zip.',
-        job.name
-      );
+      showUnreadable(job, err);
       return;
     }
 
@@ -573,7 +633,7 @@
     } catch (err) {
       if (isStale(generation)) return;
       console.warn('view-tools: preview error', err);
-      showPreviewError();
+      showPreviewError(err);
     }
   }
 
@@ -597,6 +657,7 @@
       return res;
     });
     if (TOOLS.isSelfContainedGlb(opts.buffer)) {
+      var refusal;
       reading.catch(function () {}); // looked at below
       try {
         await preview(opts.buffer, generation, opts.view);
@@ -604,13 +665,22 @@
       } catch (err) {
         if (isStale(generation)) return null;
         console.warn('view-tools: preview error', err);
+        refusal = err;
       }
       var numbers = await reading; // not readable either: this is the error to show
       if (isStale(generation)) return null;
-      showPreviewError();
+      showPreviewError(refusal);
       return numbers.modelState.formatId;
     }
-    var res = await reading;
+    var res;
+    try {
+      res = await reading;
+    } catch (err) {
+      if (isStale(generation)) return null;
+      if (!err || !err.archiveModels || err.archiveModels.length < 2) throw err;
+      showUnreadable(job, err);
+      return null;
+    }
     if (isStale(generation)) return null;
     await previewOrExplain(res.previewGlbBytes, generation, opts.view);
     return isStale(generation) ? null : res.archiveModels ? 'zip' : res.modelState.formatId;
@@ -624,7 +694,8 @@
     a.download = fileName;
     // Not in the page: a click there reaches the analytics tag, which reports link addresses.
     a.click();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 2500);
+    // A phone may ask where to save before it reads the file: a minute costs nothing.
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   }
 
   // "parts/left arm.stl" is saved as "left arm.glb".
@@ -707,30 +778,25 @@
       });
     });
 
-    var plateSel = $('vt-plate');
-    if (plateSel) {
-      plateSel.addEventListener('change', function () {
-        currentPlateId = this.value;
+    // Standing or lying: the numbers, the exports and the picture turn together.
+    document.querySelectorAll('[data-vt-up]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var axis = btn.getAttribute('data-vt-up');
+        if (!currentState || !currentState.upAxisOpen || !currentState.rawPositions || currentState.upAxis === axis) return;
+        currentState.upAxis = axis;
         renderInspector();
+        previewOrExplain(TOOLS.buildPreview(currentState), window.__SVOpenGeneration);
       });
-    }
+    });
 
-    var scaleInput = $('vt-scale-pct');
-    if (scaleInput) {
-      scaleInput.addEventListener('input', function () {
-        var val = Number(this.value);
-        scaleIsValid = this.value !== '' && val >= 0.1 && val <= 10000;
-        if (scaleIsValid) currentScalePct = val;
-        renderInspector();
-      });
-    }
+    if ($('vt-plate')) $('vt-plate').addEventListener('change', renderInspector);
+    if ($('vt-scale-pct')) $('vt-scale-pct').addEventListener('input', renderInspector);
 
     document.querySelectorAll('[data-vt-scale]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var pct = parseFloat(btn.getAttribute('data-vt-scale'));
         if (Number.isFinite(pct) && pct > 0) {
-          currentScalePct = pct;
-          scaleIsValid = true;
+          setScale(pct);
           renderInspector();
         }
       });
@@ -741,8 +807,7 @@
       fitBtn.addEventListener('click', function () {
         var pct = parseFloat(this.dataset.fitPct);
         if (Number.isFinite(pct) && pct > 0) {
-          currentScalePct = pct;
-          scaleIsValid = true;
+          setScale(pct);
           renderInspector();
           toast('Scale set to ' + pct + '%');
         }
@@ -752,6 +817,7 @@
     var exportGlbBtn = $('vt-export-glb');
     if (exportGlbBtn) {
       exportGlbBtn.addEventListener('click', function () {
+        readScaleField();
         if (!currentState || !scaleIsValid) return;
         try {
           var centerFloor = $('vt-glb-center') ? $('vt-glb-center').checked : true;
@@ -772,6 +838,7 @@
     var exportStlBtn = $('vt-export-stl');
     if (exportStlBtn) {
       exportStlBtn.addEventListener('click', function () {
+        readScaleField();
         if (!currentState || !scaleIsValid) return;
         try {
           var stlBytes = TOOLS.exportBinaryStlBytes(currentState, {
@@ -808,12 +875,19 @@
     var rotateBtn = $('vt-toggle-rotate');
     if (rotateBtn) {
       rotateBtn.addEventListener('click', function () {
-        autoRotating = !autoRotating;
-        rotateBtn.setAttribute('aria-pressed', String(autoRotating));
-        rotateBtn.textContent = autoRotating ? 'Pause rotation' : 'Resume rotation';
         ensureSharedViewer().then(function (viewer) {
-          if (typeof viewer.setAutoRotate === 'function') viewer.setAutoRotate(autoRotating);
+          if (typeof viewer.setAutoRotate === 'function') viewer.setAutoRotate(!autoRotating);
+          autoRotating = !autoRotating;
+          showRotation(viewer);
         }).catch(function () {});
+      });
+      // The engine listens to the same gestures: look once it has answered them.
+      ['pointerdown', 'touchstart', 'wheel', 'keydown'].forEach(function (type) {
+        if ($('vp-canvas')) $('vp-canvas').addEventListener(type, function () {
+          setTimeout(function () {
+            if (!$('vt-stage-tools').hidden) ensureSharedViewer().then(showRotation).catch(function () {});
+          }, 0);
+        }, { passive: true });
       });
     }
 
