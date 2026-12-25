@@ -61,9 +61,11 @@ private fun Aabb.toBox() = Box(center.x, center.y, center.z, halfExtent.x, halfE
  * data-URI accessors), or a parse/sample failure returns only [restPoseBoundingBox]. Models made
  * outside `ModelLoader` also fall back; that case reads Filament's box and requires the main thread.
  * `SceneView(autoFitContent = true)` automatically selects this envelope and silhouette fitting
- * when every rendered model is fully skinned and animated and no other content renders. Clips whose
- * channels retain a composed pose are sampled together; a later clip that replaces every earlier
- * channel discards that earlier pose. Pass `FitMode.Corners` to opt out of automatic selection.
+ * when every rendered model is fully skinned and animated and no other content renders.
+ * If a skin could not be measured, automatic framing includes the measured pose alongside
+ * the available joint samples. Clips whose channels retain a composed pose are sampled together.
+ * A later clip that replaces every earlier channel discards that earlier pose.
+ * Pass `FitMode.Corners` to opt out of automatic selection.
  */
 fun Model.animationEnvelope(clip: Int = 0, samples: Int = 24): AnimationEnvelope =
     AnimationEnvelopes[this]?.envelope(clip, samples) ?: AnimationEnvelope(listOf(restPoseBoundingBox))

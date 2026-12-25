@@ -46,16 +46,18 @@ val Model.collisionShape get() = restPoseBoundingBox.toVector3Box()
  *
  * Computed once at load by `ModelLoader`, from the glTF itself: `FilamentInstance
  * .recomputeBoundingBoxes()` is not in gltfio's Java API, and needs the source data SceneView
- * releases once a model is loaded. Animation and morph targets are not followed. Unskinned
- * models with position morph targets keep Filament's box.
+ * releases once a model is loaded. Models with skins include initial position morph weights,
+ * with node weights overriding mesh weights. Unskinned models with position morph targets
+ * keep Filament's box. Later animation changes do not update this measurement.
  *
  * The rest pose is the one a model shows with no animation playing. Some exports leave their parts
  * anywhere in it: read [startPoseBoundingBox] for the size an animated model has on screen.
  *
  * When vertices, indices or weights are unavailable (Draco, meshopt, sparse or embedded data)
  * or exceed the load's measurement budget, the accessor bounds transformed by the node or each
- * joint give a looser box. Synchronous loads have a smaller budget to limit work on the main
- * thread. Prefer [io.github.sceneview.loaders.ModelLoader.loadModel] for large models.
+ * joint give a looser box. Synchronous loads limit optional work but can still process large
+ * rest skins in blocks on the calling thread. Prefer [io.github.sceneview.loaders.ModelLoader.loadModel]
+ * for large models.
  *
  * Read it instead of [Model.getBoundingBox] wherever a model is framed, scaled or placed from its
  * size. `ModelNode.boundingBox`, `scaleToUnits` and the collision shape already do.
@@ -73,10 +75,10 @@ val Model.restPoseBoundingBox: Box
 /**
  * The model's bounds at time 0 of its animations, all applied in order as
  * `ModelNode(autoAnimate = true)` does. Falls back to [restPoseBoundingBox] when Filament
- * rejects the clips, no animation moves a node, position morphs are present, a skin cannot be
- * measured, or the model has no size at time 0. Rigid parts can use looser accessor bounds
- * under the same limits as the rest pose. Read on the main thread while the model is live,
- * as the fallback may call Filament.
+ * rejects the clips, key times cannot be validated, no animation moves a node, position morphs
+ * are present, a skin cannot be measured, or the model has no size at time 0. Rigid parts can
+ * use looser accessor bounds under the same limits as the rest pose. Read on the main thread
+ * while the model is live, as the fallback may call Filament.
  *
  * ```kotlin
  * val halfExtent = modelInstance.model.startPoseBoundingBox.halfExtent // metres, before any scale

@@ -228,8 +228,9 @@ internal class GltfAnimationData private constructor(
         /** Retain only detached animation inputs and the local tip of each contributing joint. */
         fun read(
             json: JSONObject,
-            readAccessor: (Int) -> FloatArray?,
+            reader: GltfLimits.PoseReader,
             tips: Map<Int, GltfRestPose.JointTip>,
+            tipsComplete: Boolean,
         ): GltfAnimationData? {
             val skins = json.optJSONArray("skins") ?: return null
             val animations = json.optJSONArray("animations")?.takeIf { it.length() > 0 } ?: return null
@@ -256,55 +257,49 @@ internal class GltfAnimationData private constructor(
                     parents[child] = n
                 }
             }
-            // Validate before any ancestor walk, including rigid meshes outside the joint tree.
+            // Validate once and record a parent-first order without recursion.
             val visited = IntArray(parents.size)
+            val hierarchy = IntArray(parents.size)
+            var size = 0
             for (start in parents.indices) {
-                val chain = mutableListOf<Int>()
+                val first = size
                 var at = start
                 while (at >= 0 && visited[at] == 0) {
                     visited[at] = 1
-                    chain += at
+                    hierarchy[size++] = at
                     at = parents[at]
                 }
                 require(at < 0 || visited[at] == 2) { "Cyclic glTF hierarchy" }
-                chain.forEach { visited[it] = 2 }
+                hierarchy.reverse(first, size)
+                for (i in first until size) visited[hierarchy[i]] = 2
             }
-            val animatedTransforms = mutableSetOf<Int>()
+            val animated = BooleanArray(parents.size)
             for (a in 0 until animations.length()) {
                 val channels = animations.getJSONObject(a).getJSONArray("channels")
                 for (c in 0 until channels.length()) {
                     val target = channels.getJSONObject(c).getJSONObject("target")
                     val node = target.optInt("node", -1)
-                    if (node in parents.indices && target.optString("path") != "weights") {
-                        animatedTransforms += node
-                    }
+                    if (node in parents.indices && target.optString("path") != "weights") animated[node] = true
                 }
             }
-            val sampledRenderables = renderables.filterTo(linkedSetOf()) { renderable ->
-                val node = source.getJSONObject(renderable)
-                if (!node.has("skin")) return@filterTo true
-                var at = renderable
-                while (at >= 0 && at !in animatedTransforms) at = parents[at]
-                at >= 0
+            for (n in hierarchy) {
+                if (parents[n] >= 0 && animated[parents[n]]) animated[n] = true
             }
-            fun affectsSampledRenderable(target: Int): Boolean = sampledRenderables.any { renderable ->
-                var at = renderable
-                while (at >= 0 && at != target) at = parents[at]
-                at == target
+            val sampledRenderables = renderables.filter { !source.getJSONObject(it).has("skin") || animated[it] }
+            // Mark shared ancestors once instead of walking every leaf for every channel.
+            val affectsRenderable = BooleanArray(parents.size)
+            val needed = BooleanArray(parents.size)
+            for (n in sampledRenderables) affectsRenderable[n] = true
+            for (n in joints) needed[n] = true
+            for (i in hierarchy.indices.reversed()) {
+                val n = hierarchy[i]
+                val parent = parents[n]
+                if (affectsRenderable[n]) needed[n] = true
+                if (parent < 0) continue
+                if (affectsRenderable[n]) affectsRenderable[parent] = true
+                if (needed[n]) needed[parent] = true
             }
-            // Joint and renderable ancestors can affect the sampled skeleton or rigid geometry.
-            // Keep them parent-first and without recursion.
-            val order = linkedSetOf<Int>()
-            for (tracked in joints + sampledRenderables) {
-                val chain = mutableListOf<Int>()
-                var at = tracked
-                while (at >= 0 && at !in order) {
-                    require(chain.size < source.length()) { "Cyclic glTF hierarchy" }
-                    chain += at
-                    at = parents[at]
-                }
-                order.addAll(chain.asReversed())
-            }
+            val order = hierarchy.filter { needed[it] }
             val remap = order.withIndex().associate { it.value to it.index }
             val nodes = order.map { n ->
                 val node = source.getJSONObject(n)
@@ -330,12 +325,11 @@ internal class GltfAnimationData private constructor(
                     val width = if (type == "SCALAR") 1 else if (type == "VEC3") 3 else 4
                     components += item.getLong("count") * width
                     require(components in 1..MAX_KEYFRAME_COMPONENTS)
-                    requireNotNull(readAccessor(index)).also { values ->
-                        require(values.size.toLong() == item.getLong("count") * width && values.all { it.isFinite() })
-                        // Validate a time axis once even when hundreds of channels share it.
-                        if (type == "SCALAR") {
-                            require(values.isNotEmpty() && values.first() >= 0f)
-                            require((1 until values.size).all { values[it] > values[it - 1] })
+                    if (type == "SCALAR") {
+                        requireNotNull(reader.timeline(index, forEnvelope = true))
+                    } else {
+                        requireNotNull(reader.keyframes(index)).also { values ->
+                            require(values.size.toLong() == item.getLong("count") * width && values.all { it.isFinite() })
                         }
                     }
                 }
@@ -347,7 +341,7 @@ internal class GltfAnimationData private constructor(
                 var duration = 0f
                 val tracks = mutableListOf<Track>()
                 val targets = mutableSetOf<Pair<Int, String>>()
-                var coverageComplete = true
+                var coverageComplete = tipsComplete
                 for (c in 0 until channels.length()) {
                     val channel = channels.getJSONObject(c)
                     val target = channel.getJSONObject("target")
@@ -363,7 +357,7 @@ internal class GltfAnimationData private constructor(
                     // Translation carries the retained rest-space overhang with an origin. A
                     // rigid rotation or scale changes that overhang itself, so keep the measured
                     // corner pose in automatic framing instead of claiming full coverage.
-                    if (path != "translation" && affectsSampledRenderable(sourceNode)) {
+                    if (path != "translation" && sourceNode in parents.indices && affectsRenderable[sourceNode]) {
                         coverageComplete = false
                     }
                     val node = remap[sourceNode] ?: continue

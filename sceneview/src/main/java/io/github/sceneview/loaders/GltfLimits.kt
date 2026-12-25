@@ -242,15 +242,19 @@ internal object GltfLimits {
             } else null
             val poses = GltfRestPose(json, reader)
             val rest = measure { poses.bounds(tips) }
-            if (tips == null || animations == null || !reader.reserveTracks(animations)) {
-                return Framing(rest, null, null)
+            if (tips == null || animations == null) return Framing(rest, null, null)
+            // The camera's existing envelope has its own limits. Read it first so validation
+            // of a start pose can reuse the time axes, even when the pose budget runs out.
+            val animation = measure {
+                GltfAnimationData.read(
+                    json, reader, if (rest != null) tips else emptyMap(),
+                    tipsComplete = rest != null && poses.tipsComplete,
+                )
             }
             val start = measure {
+                if (!reader.reserveTracks(animations)) return@measure null
                 poses.startPose()?.takeIf { it.isNotEmpty() }?.let { poses.bounds(pose = it) }
                     ?.takeIf { box -> (0 until 3).any { box[it + 3] - box[it] > MIN_START_SIZE } }
-            }
-            val animation = measure {
-                GltfAnimationData.read(json, reader::keyframes, if (rest != null) tips else emptyMap())
             }
             return Framing(rest, animation, start)
         }
@@ -283,7 +287,7 @@ internal object GltfLimits {
         }
     }
 
-    /** Maximum per-vertex transforms across the load. Synchronous creation runs on Main. */
+    /** Limits for optional work. Rest skinning retains its own allowance even on Main. */
     const val SYNC_VERTICES = 16_384
     const val MAX_VERTICES = 2_000_000
 
@@ -301,9 +305,17 @@ internal object GltfLimits {
     ) {
         private val gltf = Gltf(json, glb, bin, resource)
         private val decoded = mutableMapOf<Int, FloatArray?>()
-        private val indexSets = mutableMapOf<Int, IntArray?>()
+        private val draws = mutableMapOf<Pair<Int, Int>, Draw>()
         private val limit = vertexLimit.coerceIn(0, MAX_VERTICES)
         private var verticesLeft = limit
+        // Rest skins have priority. On Main they can stream beyond the optional allowance.
+        // Smaller explicit test limits still bound the entire pass.
+        private var restVerticesLeft = if (limit == SYNC_VERTICES) MAX_VERTICES else limit
+        // Six indices per vertex on a typical triangular surface. Charge the retained masks
+        // separately so tiny draws on huge accessors cannot accumulate unbounded bit sets.
+        private var restIndicesLeft = restVerticesLeft * 6
+        private var maskWordsLeft = minOf(limit * 16, MAX_VERTICES * 3)
+        private var triangleWorkLeft = minOf(limit * 16, MAX_VERTICES * 3)
         // Box-only fallbacks also cost work, especially a mesh instantiated under many skins.
         // Allow one graph item per eight corners, independently of the vertex payload.
         private var partsLeft = maxOf(SYNC_VERTICES, verticesLeft) / 8
@@ -331,11 +343,25 @@ internal object GltfLimits {
             return true
         }
 
-        fun visit(count: Long): Boolean {
-            if (count <= 0 || count > verticesLeft) return false
-            verticesLeft -= count.toInt()
+        fun visit(count: Long, restSkin: Boolean = false): Boolean {
+            if (count <= 0 || count > (if (restSkin) restVerticesLeft else verticesLeft)) return false
+            if (restSkin) restVerticesLeft -= count.toInt()
+            verticesLeft = (verticesLeft - count.toInt()).coerceAtLeast(0)
             return true
         }
+
+        // The small, reusable case shares decoded arrays across instances and both poses.
+        // Over the cache limit, gather only the selected vertices into fixed-size blocks.
+        fun cacheSkin(count: Int, position: Int, joint: Int, weight: Int): Boolean {
+            if (count > SYNC_VERTICES) return false
+            val width = (if (position in decoded) 0 else 3) +
+                (if (joint in decoded) 0 else 4) + (if (weight in decoded) 0 else 4)
+            return count * width <= componentsLeft
+        }
+
+        fun attribute(index: Int, count: Int, width: Int): Attribute? =
+            gltf.attribute(index, Int.MAX_VALUE, MAX_VERTICES * width)
+                ?.takeIf { it.count == count && it.width == width }
 
         fun floats(index: Int): FloatArray? {
             if (index !in decoded) decoded[index] = first(index, Int.MAX_VALUE)
@@ -351,19 +377,174 @@ internal object GltfLimits {
         fun keyframes(index: Int): FloatArray? = decoded[index]
             ?: gltf.accessorFloats(index, Int.MAX_VALUE, GltfAnimationData.MAX_KEYFRAME_COMPONENTS)
 
-        /** Sorted distinct indices. The same index accessor can serve several vertex buffers. */
-        fun indices(index: Int, vertexCount: Long): IntArray? {
-            if (vertexCount <= 0 || vertexCount > limit) return null
-            if (index !in indexSets) {
+        // Animation count alone cannot tell us whether gltfio accepted an individual track.
+        // Validate every distinct time axis once, including those of rigid-only animations.
+        private val timelines = mutableMapOf<Int, FloatArray>()
+
+        fun timeline(index: Int, forEnvelope: Boolean): FloatArray? {
+            timelines[index]?.let { return it }
+            val input = gltf.accessors?.optJSONObject(index) ?: return null
+            if (input.optString("type") != "SCALAR" || input.optInt("componentType") != FLOAT) return null
+            val times = (if (forEnvelope) keyframes(index) else floats(index)) ?: return null
+            if (times.isEmpty() || times.first() < 0f || !times.last().isFinite()) return null
+            if (!(1 until times.size).all { times[it] > times[it - 1] }) return null
+            timelines[index] = times
+            return times
+        }
+
+        /** A draw can reuse indices with another topology, or with a different vertex buffer. */
+        fun indices(index: Int, vertexCount: Long, mode: Int, restSkin: Boolean): BitSet? {
+            if (vertexCount <= 0 || vertexCount > (if (restSkin) MAX_VERTICES else limit)) return null
+            val key = index to mode
+            val draw = draws.getOrPut(key) {
                 val accessor = gltf.accessors?.optJSONObject(index) ?: return null
                 if (!accessor.has("bufferView") || accessor.has("sparse")) return null
                 val count = accessor.optLong("count", 0)
                 val words = (vertexCount + 63L) / 64 * 2
-                if (count <= 0 || count > componentsLeft - words) return null
-                componentsLeft -= (count + words).toInt()
-                indexSets[index] = gltf.indices(accessor, vertexCount.toInt())
+                if (count <= 0) return null
+                if (restSkin) {
+                    if (count > restIndicesLeft || words > maskWordsLeft) return null
+                    restIndicesLeft -= count.toInt()
+                    maskWordsLeft -= words.toInt()
+                } else {
+                    if (count > componentsLeft - words) return null
+                    componentsLeft -= (count + words).toInt()
+                }
+                val source = gltf.indexData(accessor) ?: return null
+                Draw(mode, source.count, source).also { it.select(vertexCount.toInt()) }
             }
-            return indexSets[index]?.takeIf { it.isNotEmpty() && it.last() < vertexCount }
+            return draw.used.takeIf { it.length() <= vertexCount }
+        }
+
+        /** A singular transform can collapse just some of a primitive's triangles. Bound both
+         * the scratch coordinates and the cost of replaying the original index order. */
+        fun surface(primitive: JSONObject, count: Int): Surface? {
+            val mode = primitive.optInt("mode", 4)
+            if (mode !in 4..6 || count !in 3..SYNC_VERTICES) return null
+            val draw = if (primitive.has("indices")) {
+                draws[primitive.optInt("indices", -1) to mode] ?: return null
+            } else Draw(mode, count, null)
+            if (mode == 4 && draw.length % 3 != 0) return null
+            val cost = count * 7 + draw.length
+            if (cost > triangleWorkLeft) return null
+            triangleWorkLeft -= cost
+            return Surface(count, draw)
+        }
+    }
+
+    /** Keep the original draw order until zero-area faces can be tested after the transform. */
+    internal class Surface(count: Int, private val draw: Draw) {
+        val points = DoubleArray(count * 3)
+
+        fun set(vertex: Int, x: Double, y: Double, z: Double) {
+            points[vertex * 3] = x
+            points[vertex * 3 + 1] = y
+            points[vertex * 3 + 2] = z
+        }
+
+        fun visible(): BitSet = draw.select(points.size / 3, points)
+    }
+
+    internal class IndexData(
+        private val bytes: ByteBuffer, private val offset: Int, private val size: Int, val count: Int,
+    ) {
+        operator fun get(i: Int): Int = when (size) {
+            1 -> bytes.get(offset + i).toInt() and 0xFF
+            2 -> bytes.getShort(offset + 2 * i).toInt() and 0xFFFF
+            else -> bytes.getInt(offset + 4 * i)
+        }
+    }
+
+    internal class Draw(private val mode: Int, val length: Int, private val indices: IndexData?) {
+        val used = BitSet()
+
+        fun select(count: Int, points: DoubleArray? = null): BitSet {
+            val selected = if (points == null) used else BitSet(count)
+            var a = -1
+            var b = -1
+            for (i in 0 until length) {
+                val c = indices?.get(i) ?: i
+                require(c in 0 until count)
+                when {
+                    mode !in 4..6 -> selected.set(c)
+                    a < 0 -> a = c
+                    b < 0 -> b = c
+                    else -> {
+                        if (a != b && b != c && a != c &&
+                            (points == null || hasArea(points, a * 3, b * 3, c * 3))
+                        ) {
+                            selected.set(a)
+                            selected.set(b)
+                            selected.set(c)
+                        }
+                        // A strip keeps the last edge. A fan keeps its first vertex.
+                        if (mode != 6) a = if (mode == 5) b else -1
+                        b = if (mode == 4) -1 else c
+                    }
+                }
+            }
+            return selected
+        }
+
+        private fun hasArea(p: DoubleArray, a: Int, b: Int, c: Int): Boolean {
+            val ux = p[b] - p[a]
+            val uy = p[b + 1] - p[a + 1]
+            val uz = p[b + 2] - p[a + 2]
+            val vx = p[c] - p[a]
+            val vy = p[c + 1] - p[a + 1]
+            val vz = p[c + 2] - p[a + 2]
+            return ux * vy != uy * vx || ux * vz != uz * vx || uy * vz != uz * vy
+        }
+    }
+
+    /** A validated view of an accessor. No source bytes survive the framing pass. */
+    internal class Attribute(
+        private val bytes: ByteBuffer,
+        private val offset: Int,
+        private val stride: Int,
+        private val type: Int,
+        private val normalized: Boolean,
+        val count: Int,
+        val width: Int,
+    ) {
+        private val size = componentSize(type)
+        private val packed = if (type == FLOAT && stride == width * size) {
+            bytes.apply { position(offset) }.asFloatBuffer()
+        } else null
+
+        fun read(out: FloatArray, first: Int, length: Int, indices: IntArray? = null) {
+            if (packed != null && indices == null) {
+                packed.position(first * width)
+                packed.get(out, 0, length * width)
+                return
+            }
+            // JOINTS_0 commonly packs four unsigned bytes. One little-endian load
+            // avoids four buffer checks and four type switches per vertex on large rigs.
+            if (type == 5121 && width == 4 && !normalized) {
+                for (e in 0 until length) {
+                    val packedIds = bytes.getInt(offset + (indices?.get(e) ?: (first + e)) * stride)
+                    out[e * 4] = (packedIds and 255).toFloat()
+                    out[e * 4 + 1] = (packedIds ushr 8 and 255).toFloat()
+                    out[e * 4 + 2] = (packedIds ushr 16 and 255).toFloat()
+                    out[e * 4 + 3] = (packedIds ushr 24).toFloat()
+                }
+                return
+            }
+            for (e in 0 until length) {
+                val start = offset + (indices?.get(e) ?: (first + e)) * stride
+                for (c in 0 until width) {
+                    val at = start + c * size
+                    val value = when (type) {
+                        FLOAT -> bytes.getFloat(at)
+                        5120 -> bytes.get(at).toFloat()
+                        5121 -> (bytes.get(at).toInt() and 0xFF).toFloat()
+                        5122 -> bytes.getShort(at).toFloat()
+                        5123 -> (bytes.getShort(at).toInt() and 0xFFFF).toFloat()
+                        else -> (bytes.getInt(at).toLong() and 0xFFFFFFFFL).toFloat()
+                    }
+                    out[e * width + c] = if (normalized) normalize(value, type) else value
+                }
+            }
         }
     }
 
@@ -612,42 +793,22 @@ internal object GltfLimits {
          * bytes are not at hand: tangents are computed on the CPU from these, vertex by vertex.
          */
         private fun indexBound(indices: JSONObject): Long? {
+            val data = indexData(indices) ?: return null
             var bound = 0L
-            val read = forEachIndex(indices) { value -> if (value > bound) bound = value }
-            return if (read) bound else null
+            for (i in 0 until data.count) bound = maxOf(bound, data[i].toLong() and 0xFFFFFFFFL)
+            return bound
         }
 
-        /** Transform a shared vertex just once, regardless of how many triangles reference it. */
-        fun indices(accessor: JSONObject, vertexCount: Int): IntArray? {
-            if (accessor.optString("type") != "SCALAR" || accessor.optInt("componentType") !in INDEX_TYPES) return null
-            val used = BitSet(vertexCount)
-            val read = forEachIndex(accessor) { value ->
-                if (value >= vertexCount) return null
-                used.set(value.toInt())
-            }
-            if (!read) return null
-            var previous = -1
-            return IntArray(used.cardinality()) { used.nextSetBit(previous + 1).also { previous = it } }
-        }
-
-        private inline fun forEachIndex(indices: JSONObject, visit: (Long) -> Unit): Boolean {
-            val view = bufferView(indices.optInt("bufferView", -1)) ?: return false
-            val bytes = bufferViewBytes(view) ?: return false
+        fun indexData(indices: JSONObject): IndexData? {
+            if (indices.optString("type") != "SCALAR" || indices.optInt("componentType") !in INDEX_TYPES) return null
+            val view = bufferView(indices.optInt("bufferView", -1)) ?: return null
+            val bytes = bufferViewBytes(view) ?: return null
             val size = componentSize(indices.optInt("componentType"))
             val count = indices.optLong("count", 0)
-            // A negative offset or an overflowing end is a violation of checkAccessors.
-            val end = sum(indices.optLong("byteOffset", 0), product(count, size.toLong())) ?: return false
-            if (count <= 0 || end > bytes.remaining()) return false
-            val at = bytes.position() + indices.optLong("byteOffset", 0).toInt()
-            for (i in 0 until count.toInt()) {
-                val value = when (size) {
-                    1 -> bytes.get(at + i).toLong() and 0xFF
-                    2 -> bytes.getShort(at + 2 * i).toLong() and 0xFFFF
-                    else -> bytes.getInt(at + 4 * i).toLong() and 0xFFFFFFFFL
-                }
-                visit(value)
-            }
-            return true
+            val offset = indices.optLong("byteOffset", 0)
+            val end = sum(offset, product(count, size.toLong())) ?: return null
+            if (offset < 0 || count <= 0 || end > bytes.remaining()) return null
+            return IndexData(bytes, bytes.position() + offset.toInt(), size, count.toInt())
         }
 
         /** The skins gltfio builds: those of a node that also has a mesh. */
@@ -795,6 +956,11 @@ internal object GltfLimits {
          * one, one without data at hand (Draco, meshopt, a `data:` buffer), or a MAT2 / MAT3.
          */
         fun accessorFloats(index: Int, elements: Int, limit: Int): FloatArray? {
+            val source = attribute(index, elements, limit) ?: return null
+            return FloatArray(source.count * source.width).also { source.read(it, 0, source.count) }
+        }
+
+        fun attribute(index: Int, elements: Int, limit: Int): Attribute? {
             val accessor = accessors?.optJSONObject(index) ?: return null
             if (accessor.has("sparse")) return null
             val view = bufferView(accessor.optInt("bufferView", -1)) ?: return null
@@ -809,28 +975,8 @@ internal object GltfLimits {
             val stride = view.optInt("byteStride", 0).takeIf { it > 0 }?.toLong() ?: elementSize.toLong()
             val offset = accessor.optLong("byteOffset", 0)
             if (offset !in 0..bytes.limit().toLong() || offset + (count - 1) * stride + elementSize > bytes.limit()) return null
-            val out = FloatArray((count * components).toInt())
-            if (componentType == FLOAT && stride == elementSize.toLong()) {
-                bytes.position(offset.toInt())
-                bytes.asFloatBuffer().get(out)
-                return out
-            }
-            val normalized = accessor.optBoolean("normalized", false)
-            for (e in 0 until count.toInt()) {
-                for (c in 0 until components) {
-                    val at = (offset + e * stride + c * size).toInt()
-                    val value = when (componentType) {
-                        FLOAT -> bytes.getFloat(at)
-                        5120 -> bytes.get(at).toFloat()
-                        5121 -> (bytes.get(at).toInt() and 0xFF).toFloat()
-                        5122 -> bytes.getShort(at).toFloat()
-                        5123 -> (bytes.getShort(at).toInt() and 0xFFFF).toFloat()
-                        else -> (bytes.getInt(at).toLong() and 0xFFFFFFFFL).toFloat()
-                    }
-                    out[e * components + c] = if (normalized) normalize(value, componentType) else value
-                }
-            }
-            return out
+            return Attribute(bytes, offset.toInt(), stride.toInt(), componentType,
+                accessor.optBoolean("normalized", false), count.toInt(), components)
         }
 
         private fun JSONObject?.accessorCounts(): List<Long> {

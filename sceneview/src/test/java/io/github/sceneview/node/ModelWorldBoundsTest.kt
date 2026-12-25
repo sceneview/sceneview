@@ -1,11 +1,14 @@
 package io.github.sceneview.node
 
+import com.google.android.filament.Box
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Mat4
 import dev.romainguy.kotlin.math.rotation
 import dev.romainguy.kotlin.math.scale
 import dev.romainguy.kotlin.math.translation
+import io.github.sceneview.math.toVector3Box
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
@@ -39,6 +42,25 @@ class ModelWorldBoundsTest {
         assertFloat3("size", Float3(1f), modelWorldSize(Float3(0.5f), Float3(2f) * Float3(0.5f)))
         // Non-uniform: 1 m cube scaled (1, 3, 1).
         assertFloat3("size", Float3(1f, 3f, 1f), modelWorldSize(Float3(0.5f), Float3(1f, 3f, 1f)))
+    }
+
+    @Test fun `unit fit and scaled dimensions survive a width beyond Float range`() {
+        val half = Float3(2e38f, 0f, 0f)
+        val factor = modelUnitScale(half, 1f)!!
+        assertEquals(2.5e-39f, factor, Float.MIN_VALUE)
+        assertFloat3("scaled", Float3(1f, 0f, 0f), modelWorldSize(half, Float3(factor)))
+        assertNull(modelUnitScale(half, Float.MIN_VALUE))
+        assertNull(modelUnitScale(Float3(Float.MIN_VALUE), 1f))
+        assertNull(modelUnitScale(Float3(0f), 1f))
+        assertNull(modelUnitScale(Float3(1f), Float.NaN))
+        assertEquals(0.5f, modelUnitScale(Float3(1f, 2f, 3f), 3f)!!, 0f)
+    }
+
+    @Test fun `collision sizes saturate only an unrepresentable full extent`() {
+        val collision = Box(0f, 0f, 0f, 2e38f, 0.5f, 0.25f).toVector3Box()
+        assertEquals(Float.MAX_VALUE, collision.getSize().x, 0f)
+        assertEquals(1f, collision.getSize().y, 0f)
+        assertEquals(0.5f, collision.getSize().z, 0f)
     }
 
     @Test fun `scaled transform scales the bounds`() {

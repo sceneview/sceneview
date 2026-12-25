@@ -8,7 +8,6 @@ import com.google.android.filament.VertexBuffer
 import com.google.android.filament.gltfio.Animator
 import com.google.android.filament.gltfio.FilamentAsset
 import dev.romainguy.kotlin.math.Float3
-import dev.romainguy.kotlin.math.max
 import com.google.android.filament.Box
 import io.github.sceneview.Entity
 import io.github.sceneview.components.RenderableComponent
@@ -19,6 +18,7 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
 import io.github.sceneview.math.Transform
+import io.github.sceneview.math.fullExtents
 import io.github.sceneview.model.Model
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.AnimationEnvelope
@@ -285,9 +285,9 @@ open class ModelNode(
             return model.restPoseBoundingBox
         }
     val halfExtent get() = boundingBox.halfExtent.let { v -> Float3(v[0], v[1], v[2]) }
-    val extents get() = halfExtent * 2.0f
+    val extents get() = halfExtent.fullExtents()
     val center get() = boundingBox.center.let { v -> Float3(v[0], v[1], v[2]) }
-    val size get() = extents * scale
+    val size get() = halfExtent.fullExtents(scale)
 
     /**
      * The model's dimensions in world metres — width (X), height (Y) and depth (Z) of the
@@ -535,13 +535,7 @@ open class ModelNode(
      * @param units the number of units of the cube to scale into.
      */
     fun scaleToUnitCube(units: Float = 1.0f) {
-        val halfExtent = boundingBox.halfExtent.let { v -> Float3(v[0], v[1], v[2]) }
-        val maxExtent = max(halfExtent) * 2.0f
-        // Guard against empty bounding boxes (all-zero extents) which would cause
-        // division by zero, producing Infinity/NaN scale values.
-        if (maxExtent > 0f) {
-            scale = Scale(units / maxExtent)
-        }
+        modelUnitScale(halfExtent, units)?.let { scale = Scale(it) }
     }
 
     /**

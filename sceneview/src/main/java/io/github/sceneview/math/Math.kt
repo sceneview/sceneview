@@ -44,6 +44,14 @@ var Box.halfExtentSize: Size
         setHalfExtent(value.x, value.y, value.z)
     }
 
+// Apply scale before narrowing. A Float-only size (including a collision box) has no
+// representation above Float.MAX_VALUE, so saturate only the affected dimension.
+internal fun Size.fullExtents(scale: Scale? = null): Size {
+    fun dimension(half: Float, factor: Float): Float =
+        (2.0 * half * factor).toFloat().coerceIn(-Float.MAX_VALUE, Float.MAX_VALUE)
+    return Size(dimension(x, scale?.x ?: 1f), dimension(y, scale?.y ?: 1f), dimension(z, scale?.z ?: 1f))
+}
+
 /**
  * Convert a Filament-format [Box] into the SceneView portable
  * [io.github.sceneview.collision.Box] used by the ray-cast / AABB
@@ -53,7 +61,7 @@ var Box.halfExtentSize: Size
  */
 fun Box.toVector3Box(): io.github.sceneview.collision.Box =
     io.github.sceneview.collision.Box(
-        (halfExtentSize * 2.0f).toVector3(),
+        halfExtentSize.fullExtents().toVector3(),
         centerPosition.toVector3()
     )
 

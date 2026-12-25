@@ -2,6 +2,7 @@ package io.github.sceneview.loaders
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.BitSet
 import kotlin.math.abs
 
 /**
@@ -33,6 +34,9 @@ internal class GltfRestPose(
     // and tight box so moving it at t=0 needs no second traversal, even at the vertex limit.
     private class RigidBounds(val linear: DoubleArray, val bounds: Bounds)
     private val rigid = mutableMapOf<JSONObject, RigidBounds>()
+
+    var tipsComplete = true
+        private set
 
     /**
      * The value every animation gives each node's `translation`, `rotation` or `scale` at time 0,
@@ -92,6 +96,7 @@ internal class GltfRestPose(
             ) return false
             val keys = input.optLong("count", 0)
             if (keys !in 1..Int.MAX_VALUE.toLong()) return false
+            if (reader.timeline(sampler.optInt("input", -1), forEnvelope = false) == null) return false
             val expected = keys * if (sampler.optString("interpolation") == "CUBICSPLINE") 3 else 1
             val count = output.optLong("count", 0)
             // Morph weights have one scalar per target at each key.
@@ -120,8 +125,13 @@ internal class GltfRestPose(
         val posed = pose.isNotEmpty()
         var measured = posed
         var skinned = false
-        var morphed = false
-        for (node in world.instantiated(json.optJSONArray("scenes"))) {
+        // An optional rigid pass must never displace a skin, whatever the node order.
+        val instantiated = world.instantiated(json.optJSONArray("scenes"))
+        val ordered = if (skins == null || posed) instantiated else {
+            val (rigs, others) = instantiated.partition { nodes.optJSONObject(it)?.has("skin") == true }
+            rigs + others
+        }
+        for (node in ordered) {
             val item = nodes.optJSONObject(node) ?: continue
             val mesh = meshes.optJSONObject(item.optInt("mesh", -1)) ?: continue
             val skin = skins?.optJSONObject(item.optInt("skin", -1))
@@ -134,77 +144,139 @@ internal class GltfRestPose(
                 val attributes = primitive.optJSONObject("attributes") ?: continue
                 val position = attributes.optInt("POSITION", -1).takeIf { it >= 0 } ?: continue
                 val accessor = accessors.optJSONObject(position) ?: return null
-                val targets = primitive.optJSONArray("targets")
-                if (!morphed && targets != null) {
-                    if (!reader.reserveParts(targets.length())) return null
-                    morphed = (0 until targets.length()).any { targets.optJSONObject(it)?.has("POSITION") == true }
-                }
+                val morphs = positionMorphs(primitive, item, mesh, skinned && !posed) ?: return null
                 val count = accessor.optLong("count", 0)
+                val mode = primitive.optInt("mode", 4)
                 val indexed = primitive.has("indices")
-                val indices = if (indexed) reader.indices(primitive.optInt("indices", -1), count) else null
-                val readable = !indexed || indices != null
+                val indices = if (indexed) {
+                    reader.indices(primitive.optInt("indices", -1), count, mode, !posed && !joints.isNullOrEmpty())
+                } else null
+                if (indices != null && indices.isEmpty) {
+                    measured = true
+                    continue
+                }
+                val displaced = if (morphs.isNotEmpty()) displace(position, count, morphs) else null
+                val readable = (!indexed || indices != null) && (morphs.isEmpty() || displaced != null)
+                val selected = indices?.cardinality()?.toLong() ?: count
+                val subset = indices?.takeIf { selected < count }
                 if (!joints.isNullOrEmpty()) {
-                    val vertices = if (readable) vertices(position, accessor, indices) else null
-                    if (vertices != null && addSkinned(primitive, vertices, joints, bounds)) continue
+                    if (readable && count in 1..GltfLimits.MAX_VERTICES.toLong() &&
+                        accessor.optString("type") == "VEC3" && reader.visit(selected, restSkin = !posed) &&
+                        addSkinned(primitive, count.toInt(), subset, joints, bounds, displaced)
+                    ) continue
                     if (posed || !reader.reserveParts(joints.size)) return null
+                    tipsComplete = false
                     // Every point lies in the box and moves by a weighted mean of these matrices.
-                    val box = extent(accessor) ?: return null
+                    val box = extent(accessor, morphs, accessors) ?: return null
                     joints.forEach { bounds.addBox(it.matrix, box) }
                     continue
                 }
 
                 val matrix = world[node]
-                if (isCollapsed(matrix)) {
+                val flattened = mode in 4..6 && singular(matrix)
+                if (flattened && !canSpanSurface(matrix, extent(accessor, morphs, accessors))) {
                     measured = true
                     continue
                 }
                 if (accessor.optBoolean("normalized")) measured = true
-                // Preserve gltfio's fast path for a complete, aligned mesh, including indexed ones.
-                val subset = indices != null && indices.size.toLong() < count
-                if (readable && (subset || isTurned(matrix) || !accessor.has("min") || !accessor.has("max"))) {
-                    val part = rigidBounds(primitive, position, accessor, indices, matrix)
+                val refine = displaced != null || subset != null || flattened || isTurned(matrix) ||
+                    !accessor.has("min") || !accessor.has("max")
+                // Even with distinct indices an isolated collinear face can own an extremum.
+                // Keep the metadata path for a standalone triangle and large aligned meshes.
+                val checkFaces = mode in 4..6 && count in 3..GltfLimits.SYNC_VERTICES.toLong() &&
+                    (count > 3 || ordered.size > 1 || primitives.length() > 1) &&
+                    (indexed || mode != 4 || count % 3 == 0L)
+                if (readable && (refine || checkFaces)) {
+                    val part = rigidBounds(primitive, position, accessor, subset, matrix, displaced)
                     if (part != null) {
                         bounds.add(part, matrix[12], matrix[13], matrix[14])
-                        measured = true
+                        if (refine || part.trimmed) measured = true
                         continue
                     }
                 }
-                bounds.addBox(matrix, extent(accessor) ?: return null)
+                bounds.addBox(matrix, extent(accessor, morphs, accessors) ?: return null)
             }
         }
-        // A normalised part cannot compensate for missing morph displacement elsewhere. Preserve
-        // the existing skinning correction at rest for rigs exported in different units.
-        if (morphed && (!skinned || posed)) return null
         return if (skinned || measured) bounds.result() else null
     }
 
-    /** Indices select from the same vertex domain for positions, joints, weights and joint tips. */
-    private class Vertices(val positions: FloatArray, private val indices: IntArray?) {
-        val count = indices?.size ?: (positions.size / 3)
-        operator fun get(i: Int) = indices?.get(i) ?: i
+    private class Morph(val position: Int, val weight: Float)
+
+    /** Entirely rigid models keep Filament's box. Animated weights require a different pose. */
+    private fun positionMorphs(
+        primitive: JSONObject,
+        node: JSONObject,
+        mesh: JSONObject,
+        measureInitial: Boolean,
+    ): List<Morph>? {
+        val targets = primitive.optJSONArray("targets") ?: return emptyList()
+        if (!reader.reserveParts(targets.length())) return null
+        val weights = node.optJSONArray("weights") ?: mesh.optJSONArray("weights")
+        return buildList {
+            for (t in 0 until targets.length()) {
+                val target = targets.optJSONObject(t) ?: return null
+                if (!target.has("POSITION")) continue
+                if (!measureInitial) return null
+                val weight = weights?.getDouble(t)?.toFloat() ?: 0f
+                if (!weight.isFinite()) return null
+                if (weight != 0f) add(Morph(target.getInt("POSITION"), weight))
+            }
+        }
     }
 
-    private fun vertices(position: Int, accessor: JSONObject, indices: IntArray?): Vertices? {
+    /** Never write a node's initial weights into the shared POSITION cache. */
+    private fun displace(position: Int, count: Long, morphs: List<Morph>): FloatArray? {
+        if (count !in 1..GltfLimits.MAX_VERTICES.toLong() || !reader.visit(count * morphs.size)) return null
+        val result = reader.floats(position)?.copyOf() ?: return null
+        for (morph in morphs) {
+            val delta = reader.floats(morph.position) ?: return null
+            if (delta.size != result.size) return null
+            for (i in result.indices) result[i] += delta[i] * morph.weight
+        }
+        return result
+    }
+
+    /** Bound unavailable displacements before transforming the primitive or its joint boxes. */
+    private fun extent(accessor: JSONObject, morphs: List<Morph>, accessors: JSONArray): DoubleArray? {
+        val box = extent(accessor) ?: return null
+        for (morph in morphs) {
+            val delta = extent(accessors.optJSONObject(morph.position) ?: return null) ?: return null
+            for (axis in 0..2) {
+                val a = delta[axis] * morph.weight
+                val b = delta[axis + 3] * morph.weight
+                box[axis] += minOf(a, b)
+                box[axis + 3] += maxOf(a, b)
+            }
+        }
+        return box
+    }
+
+    /** Draw each selected vertex once. Keep shared positions in their original order. */
+    private class Vertices(val positions: FloatArray, val subset: BitSet?) {
+        val count = subset?.cardinality() ?: (positions.size / 3)
+    }
+
+    private fun vertices(position: Int, accessor: JSONObject, subset: BitSet?, displaced: FloatArray?): Vertices? {
         val count = accessor.optLong("count", 0)
-        if (accessor.optString("type") != "VEC3" || !reader.visit(count)) return null
-        val positions = reader.floats(position) ?: return null
-        return Vertices(positions, indices?.takeIf { it.size.toLong() < count })
+        if (accessor.optString("type") != "VEC3" || !reader.visit(subset?.cardinality()?.toLong() ?: count)) return null
+        return Vertices(displaced ?: reader.floats(position) ?: return null, subset)
     }
 
     private fun rigidBounds(
         primitive: JSONObject,
         position: Int,
         accessor: JSONObject,
-        indices: IntArray?,
+        indices: BitSet?,
         matrix: DoubleArray,
+        displaced: FloatArray?,
     ): Bounds? {
-        val previous = rigid[primitive]
+        val previous = if (displaced == null) rigid[primitive] else null
         if (previous != null && (0 until 12).all { previous.linear[it] == matrix[it] }) return previous.bounds
-        val vertices = vertices(position, accessor, indices) ?: return null
+        val vertices = vertices(position, accessor, indices, displaced) ?: return null
         val linear = matrix.copyOf().apply { fill(0.0, 12, 15) }
         val part = Bounds()
-        part.addVertices(linear, vertices)
-        rigid[primitive] = RigidBounds(linear, part)
+        part.addVertices(linear, vertices, reader.surface(primitive, vertices.positions.size / 3))
+        if (displaced == null) rigid[primitive] = RigidBounds(linear, part)
         return part
     }
 
@@ -253,45 +325,124 @@ internal class GltfRestPose(
     /** Returns false when the primitive needs the conservative joint-box fallback. */
     private fun addSkinned(
         primitive: JSONObject,
-        vertices: Vertices,
-        jointMatrices: List<Joint>,
+        count: Int,
+        subset: BitSet?,
+        joints: List<Joint>,
         bounds: Bounds,
+        displaced: FloatArray?,
     ): Boolean {
         // The Android gltfio loader binds just one vec4 of joint indices and weights.
-        val attributes = primitive.optJSONObject("attributes") ?: return false
-        val joints = reader.floats(attributes.optInt("JOINTS_0", -1)) ?: return false
-        val weights = reader.floats(attributes.optInt("WEIGHTS_0", -1)) ?: return false
-        val positions = vertices.positions
-        val components = positions.size / 3 * 4
-        if (joints.size != components || weights.size != components) return false
+        val attributes = primitive.getJSONObject("attributes")
+        val position = attributes.getInt("POSITION")
+        val joint = attributes.optInt("JOINTS_0", -1)
+        val weight = attributes.optInt("WEIGHTS_0", -1)
         val part = Bounds()
-        val point = DoubleArray(3)
-        for (i in 0 until vertices.count) {
-            val v = vertices[i]
+        if (reader.cacheSkin(count, position, joint, weight)) {
+            val positions = displaced ?: reader.floats(position) ?: return false
+            val indices = reader.floats(joint) ?: return false
+            val weights = reader.floats(weight) ?: return false
+            if (indices.size != count * 4 || weights.size != count * 4) return false
+            val vertices = Vertices(positions, subset)
+            val surface = reader.surface(primitive, count)
+            if (!skin(vertices, vertices.count, indices, weights, joints, part, surface)) return false
+        } else {
+            // The input can dwarf the cache, even on a worker. Reuse one block and gather
+            // sparse selections directly so a few indices cannot force a full mesh decode.
+            val positions = if (displaced == null) reader.attribute(position, count, 3) else null
+            val indices = reader.attribute(joint, count, 4) ?: return false
+            val weights = reader.attribute(weight, count, 4) ?: return false
+            val size = subset?.cardinality() ?: count
+            val block = minOf(size, 4096)
+            val selected = subset?.let { IntArray(block) }
+            val vertices = Vertices(FloatArray(block * 3), null)
+            val ids = FloatArray(block * 4)
+            val factors = FloatArray(block * 4)
+            var next = 0
+            for (first in 0 until size step block) {
+                val length = minOf(size - first, block)
+                if (subset != null && selected != null) {
+                    for (i in 0 until length) {
+                        selected[i] = subset.nextSetBit(next)
+                        next = selected[i] + 1
+                    }
+                }
+                if (displaced == null) {
+                    if (positions == null) return false
+                    positions.read(vertices.positions, first, length, selected)
+                } else if (selected == null) {
+                    displaced.copyInto(vertices.positions, 0, first * 3, (first + length) * 3)
+                } else {
+                    for (i in 0 until length) {
+                        val at = selected[i] * 3
+                        displaced.copyInto(vertices.positions, i * 3, at, at + 3)
+                    }
+                }
+                indices.read(ids, first, length, selected)
+                weights.read(factors, first, length, selected)
+                if (!skin(vertices, length, ids, factors, joints, part)) return false
+            }
+        }
+        if (primitive.optInt("mode", 4) !in 4..6 || !part.isPoint) bounds.add(part)
+        return true
+    }
+
+    private fun skin(
+        vertices: Vertices,
+        length: Int,
+        joints: FloatArray,
+        weights: FloatArray,
+        jointMatrices: List<Joint>,
+        part: Bounds,
+        surface: GltfLimits.Surface? = null,
+    ): Boolean {
+        val positions = vertices.positions
+        val tips = if (surface != null && jointMatrices.any { it.tip != null }) {
+            arrayOfNulls<Joint>(positions.size / 3)
+        } else null
+        var next = 0
+        for (i in 0 until length) {
+            val v = vertices.subset?.nextSetBit(next) ?: i
+            next = v + 1
             var total = 0.0
             var singleJoint: Joint? = null
             var used = 0
-            point.fill(0.0)
+            var x = 0.0
+            var y = 0.0
+            var z = 0.0
             for (k in 0 until 4) {
                 val weight = weights[v * 4 + k].toDouble()
                 if (weight == 0.0) continue
                 val joint = jointMatrices.getOrNull(joints[v * 4 + k].toInt()) ?: return false
                 singleJoint = if (used++ == 0) joint else null
                 total += weight
-                for (axis in 0 until 3) {
-                    point[axis] += weight * transform(joint.matrix, positions, v * 3, axis)
-                }
+                x += weight * transform(joint.matrix, positions, v * 3, 0)
+                y += weight * transform(joint.matrix, positions, v * 3, 1)
+                z += weight * transform(joint.matrix, positions, v * 3, 2)
             }
-            singleJoint?.let { it.tip?.include(it.inverseBind, positions, v * 3) }
             // gltfio divides float weights by their sum on load, whatever its sign or size.
-            if (total != 0.0) part.add(point[0] / total, point[1] / total, point[2] / total)
+            // A vertex without any weight cannot exclude its neighbours from the old rest box.
+            if (!x.isFinite() || !y.isFinite() || !z.isFinite() || !total.isFinite()) return false
+            if (total == 0.0) {
+                surface?.set(v, Double.NaN, Double.NaN, Double.NaN)
+                continue
+            }
+            if (surface == null) {
+                singleJoint?.let { it.tip?.include(it.inverseBind, positions, v * 3) }
+                part.add(x / total, y / total, z / total)
+            } else {
+                surface.set(v, x / total, y / total, z / total)
+                if (tips != null) tips[v] = singleJoint
+            }
         }
-        // Decide after blending. A zero-scale joint may still pull a visible vertex towards it.
-        if (primitive.optInt("mode", 4) !in 4..6 || !part.isPoint) bounds.add(part)
+        surface?.let {
+            part.addSurface(it) { v ->
+                tips?.get(v)?.let { joint -> joint.tip?.include(joint.inverseBind, positions, v * 3) }
+            }
+        }
         return true
     }
 
-    /** Only metadata here. All payload access, even for missing min/max, goes through [vertices]. */
+    /** Only metadata here. All payload access goes through the bounded reader. */
     private fun extent(accessor: JSONObject): DoubleArray? {
         val min = accessor.optJSONArray("min") ?: return null
         val max = accessor.optJSONArray("max") ?: return null
@@ -380,11 +531,51 @@ internal class GltfRestPose(
             add(part.box[3] + x, part.box[4] + y, part.box[5] + z)
         }
 
-        fun addVertices(matrix: DoubleArray, vertices: Vertices) {
+        var trimmed = false
+            private set
+
+        inline fun addSurface(surface: GltfLimits.Surface, include: (Int) -> Unit = {}): BitSet {
+            val mask = surface.visible()
+            val points = surface.points
+            var v = mask.nextSetBit(0)
+            while (v >= 0) {
+                val at = v * 3
+                if (!points[at].isNaN()) {
+                    add(points[at], points[at + 1], points[at + 2])
+                    include(v)
+                }
+                v = mask.nextSetBit(v + 1)
+            }
+            return mask
+        }
+
+        fun addVertices(matrix: DoubleArray, vertices: Vertices, surface: GltfLimits.Surface?) {
             val positions = vertices.positions
+            var next = 0
             for (i in 0 until vertices.count) {
-                val at = vertices[i] * 3
-                add(transform(matrix, positions, at, 0), transform(matrix, positions, at, 1), transform(matrix, positions, at, 2))
+                val vertex = vertices.subset?.nextSetBit(next) ?: i
+                next = vertex + 1
+                val at = vertex * 3
+                val x = transform(matrix, positions, at, 0)
+                val y = transform(matrix, positions, at, 1)
+                val z = transform(matrix, positions, at, 2)
+                require(x.isFinite() && y.isFinite() && z.isFinite())
+                if (surface == null) add(x, y, z) else surface.set(vertex, x, y, z)
+            }
+            if (surface == null) return
+            val visible = addSurface(surface)
+            if (vertices.subset != null) return
+            // Do not replace the native box if the discarded vertices were inside it.
+            var v = visible.nextClearBit(0)
+            while (v < positions.size / 3) {
+                for (axis in 0..2) {
+                    val value = surface.points[v * 3 + axis]
+                    if (value < box[axis] || value > box[axis + 3]) {
+                        trimmed = true
+                        return
+                    }
+                }
+                v = visible.nextClearBit(v + 1)
             }
         }
 
@@ -408,8 +599,20 @@ internal class GltfRestPose(
         /** The components of each animated path that moves a node. */
         private val COMPONENTS = mapOf("translation" to 3, "rotation" to 4, "scale" to 3)
 
-        /** Tiny nonzero scales can compensate for very large vertex coordinates. */
-        private fun isCollapsed(m: DoubleArray): Boolean = (0 until 12).all { it % 4 == 3 || m[it] == 0.0 }
+        // A triangle needs two independent directions even when vertex reads are over
+        // budget. Test exact zeros only: tiny nonzero scales can still produce metre-high faces.
+        private fun canSpanSurface(m: DoubleArray, box: DoubleArray?): Boolean {
+            for (i in 0..1) for (j in i + 1..2) {
+                if (box != null && (box[i] == box[i + 3] || box[j] == box[j + 3])) continue
+                val a = i * 4
+                val b = j * 4
+                if (m[a] * m[b + 1] != m[a + 1] * m[b] ||
+                    m[a] * m[b + 2] != m[a + 2] * m[b] ||
+                    m[a + 1] * m[b + 2] != m[a + 2] * m[b + 1]
+                ) return true
+            }
+            return false
+        }
 
         /** Component [index] of [node]'s own `translation`, `rotation` or `scale`, or its default. */
         private fun component(node: JSONObject, path: String, index: Int): Double {
@@ -417,10 +620,21 @@ internal class GltfRestPose(
             return node.optJSONArray(path)?.optDouble(index, default) ?: default
         }
 
-        /** Whether [m] turns a box off the axes: some column has more than one component that counts. */
-        private fun isTurned(m: DoubleArray): Boolean = (0 until 3).any { column ->
-            val sizes = DoubleArray(3) { abs(m[column * 4 + it]) }.apply { sort() }
-            sizes[1] > sizes[2] * 1e-4
+        private fun singular(m: DoubleArray): Boolean =
+            m[0] * (m[5] * m[10] - m[6] * m[9]) -
+                m[4] * (m[1] * m[10] - m[2] * m[9]) +
+                m[8] * (m[1] * m[6] - m[2] * m[5]) == 0.0
+
+        // A very thin parent can align the columns while two local axes still contribute
+        // equally to one output coordinate. Check rows as well as columns.
+        private fun isTurned(m: DoubleArray): Boolean = (0..2).any { i ->
+            mixed(m[4 * i], m[4 * i + 1], m[4 * i + 2]) || mixed(m[i], m[i + 4], m[i + 8])
+        }
+
+        private fun mixed(x: Double, y: Double, z: Double): Boolean {
+            val threshold = maxOf(abs(x), abs(y), abs(z)) * 1e-4
+            return if (abs(x) > threshold) abs(y) > threshold || abs(z) > threshold
+            else abs(y) > threshold && abs(z) > threshold
         }
 
         /** [node]'s local matrix, column-major: its `matrix`, else `T · R · S`, each from [pose] first. */

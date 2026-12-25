@@ -6043,10 +6043,21 @@ SceneView(autoFitContent = true, cameraManipulator = null) {
 }
 ```
 
-**Size of an animated model (Android, #6010).** `Model.startPoseBoundingBox: Box` is the box at
-time 0 of its animations, all applied in order as `ModelNode(autoAnimate = true)` does. Use it to
-show dimensions or to check a fit; it is `restPoseBoundingBox` for a model that does not move, or
-whose skinned vertices cannot be read (Draco, meshopt). Import `io.github.sceneview.model.startPoseBoundingBox`.
+**Size of an animated model (Android, #6010).** Import `io.github.sceneview.model.startPoseBoundingBox`.
+Read `model.startPoseBoundingBox` on the main thread while the model is live. It measures time 0
+of the clips Filament plays in order with `ModelNode(autoAnimate = true)`. It falls back to
+`restPoseBoundingBox` when Filament rejects the clips, key times cannot be validated, nothing
+moves, position morphs are present, or the initial skin cannot be measured. Scaling, placement
+and collision use the rest pose. On models with skins, the rest pose accounts for initial
+position morph weights per primitive. Fully rigid models with position morphs keep Filament's box.
+
+Prefer `rememberModelInstance` or `loadModelInstance` for large models. They measure off the main
+thread with up to 2,000,000 vertex visits shared across both poses. Synchronous creation limits
+optional work to 16,384 visits. Weighted rest skinning takes priority and can still process up
+to 2,000,000 vertices in blocks on the calling thread. Each indexed draw counts its distinct
+vertices. Separate limits apply to index scans, triangle checks and decoded data. Unavailable
+geometry or exhausted budgets can give looser accessor or joint boxes, or Filament's original
+bounds. Automatic framing includes the measured pose if joint tips could not be collected.
 
 **Animation envelopes (Android, #5032).** For a skinned character, call
 `Model.animationEnvelope(clip: Int = 0, samples: Int = 24)`, the overload taking

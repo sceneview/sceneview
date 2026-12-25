@@ -3,6 +3,7 @@ package io.github.sceneview.node
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.Mat4
+import io.github.sceneview.math.fullExtents
 import kotlin.math.max
 import kotlin.math.min
 
@@ -35,6 +36,13 @@ internal fun worldAxisAlignedBounds(
 
 /** The authored box's full extents multiplied by the node's [worldScale]: width, height, depth. */
 internal fun modelWorldSize(halfExtent: Float3, worldScale: Float3): Float3 =
-    halfExtent * 2f * worldScale
+    halfExtent.fullExtents(worldScale)
+
+/** The full width can overflow Float even when the final scale is representable. */
+internal fun modelUnitScale(halfExtent: Float3, units: Float): Float? {
+    val width = 2.0 * maxOf(halfExtent.x, halfExtent.y, halfExtent.z)
+    if (width <= 0.0 || !width.isFinite()) return null
+    return (units / width).toFloat().takeIf { it.isFinite() && (it != 0f || units == 0f) }
+}
 
 private val CORNER_SIGNS = floatArrayOf(-1f, 1f)
