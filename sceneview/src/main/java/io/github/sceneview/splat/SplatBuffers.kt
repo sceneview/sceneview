@@ -44,10 +44,7 @@ object SplatBuffers {
      * this are split into multiple renderables ("batches") sharing the same data textures,
      * each shifted by its `instanceOffset` material parameter.
      *
-     * It was 65535 until #4896: each batch then asked for up to 65535 instances, Filament drew
-     * 32767 of them, and the back half of every batch — a slice of view depth, since the slots
-     * are sorted back to front — was never drawn, which showed as straight-edged gaps along the
-     * batch seams. [FILAMENT_INSTANCE_CLAMP] is that clamp; this cap must never exceed it.
+     * Must never exceed [FILAMENT_INSTANCE_CLAMP]: Filament draws no slot past it (#4896).
      */
     const val MAX_INSTANCES_PER_BATCH = 32767
 

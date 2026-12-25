@@ -54,10 +54,8 @@ import kotlin.math.min
  * (see [SplatBuffers] for the exact texel layout contract). Splat centres are therefore
  * stored as **half-floats**: positional precision degrades with distance from the model
  * origin (~1 cm at 16 m) — fine for object/room-scale captures; very large outdoor scans
- * may show sub-splat wobble (a 32-bit position texture is a P2/#2646 option if P1c device
- * validation shows it matters). Filament's Android Java API exposes no compute
- * shaders (verified through 1.72.1), so correct alpha compositing relies on a
- * **CPU painter's sort**:
+ * may show sub-splat wobble. Filament's Android Java API exposes no compute shaders, so correct
+ * alpha compositing relies on a **CPU painter's sort**:
  *
  * - **Oriented ellipses** — each splat covers exactly its projected gaussian (out to 3σ, less
  *   for faint splats), so thin and flat gaussians stay thin and flat instead of rendering as
@@ -238,11 +236,7 @@ open class SplatNode(
     /** Whether a background sort has uploaded its order yet. */
     private var hasSortLanded = false
 
-    /**
-     * Draws the first [count] slots of the current order. Batches that become empty are hidden;
-     * partially filled batches are rebuilt in place with the reduced instance count (the entity —
-     * and therefore the scene registration — never changes).
-     */
+    /** Draws the first [count] slots of the current order, batch by batch as [splatCount] says. */
     @MainThread
     private fun showDrawSlots(count: Int) {
         batches.forEachIndexed { index, range ->

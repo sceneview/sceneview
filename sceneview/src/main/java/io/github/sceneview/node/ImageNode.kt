@@ -178,10 +178,8 @@ open class ImageNode private constructor(
      * for them. See the queue's contract and sceneview/sceneview#874.
      *
      * The instance destroyed is the one this node created, never [materialInstance]: that getter
-     * reads back from the `RenderableManager` and builds a new wrapper on every call, which
-     * `MaterialLoader` used to miss, so the instance stayed alive and sampled the texture the
-     * queue then freed. That aborted on the next frame (sceneview/sceneview#4285). It is also
-     * right if the caller swapped [materialInstance]: the swapped-in instance is theirs.
+     * reads back from the `RenderableManager` and builds a new wrapper on every call, and an
+     * instance the caller swapped in is theirs to destroy (sceneview/sceneview#4285).
      */
     override fun destroy() {
         // Once only (#4259): a second call would free handles, material instances and an

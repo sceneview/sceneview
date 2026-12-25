@@ -99,11 +99,8 @@ open class VideoNode(
             val old = field
             field = value
             setMaterialInstanceAt(0, value)
-            // The external [texture] stays bound to [old] until the next frame: destroying [old]
-            // immediately would free a MaterialInstance still GPU-referenced by [texture], the
-            // exact `Invalid texture still bound to MaterialInstance` SIGABRT #1497 fixed for
-            // [destroy]. Drain the frame pipeline first so [old] is fully reclaimed before it is
-            // freed. Runs on the main thread — all Filament JNI calls do.
+            // [old] stays in use until the next frame: freed before the pipeline is drained, it
+            // aborts natively (`Invalid texture still bound to MaterialInstance`, #1497).
             materialLoader.engine.drainFramePipeline()
             materialLoader.destroyMaterialInstance(old)  // also removes from MaterialLoader tracking
         }
@@ -133,14 +130,10 @@ open class VideoNode(
     private val frameSignal = SurfaceFrameSignal(::requestRender)
 
     /**
-     * A playing video pushes new frames into the node's `SurfaceTexture` from outside the library,
-     * so nothing else would invalidate — a render-on-demand scene would show a frozen first frame.
-     * `isPlaying` throws on a released player; a released player is not playing.
-     *
-     * `isPlaying` is not the whole answer, though, and that was a real "frozen picture" case: a
-     * **seek** or a **frame-step** on a paused player produces exactly one new frame and leaves
-     * `isPlaying` false throughout, so a parked scene kept showing the frame from before the seek.
-     * [SurfaceFrameSignal] answers for those — every frame the surface receives, playing or not.
+     * Video frames land on the node's `SurfaceTexture` from outside the library, so nothing else
+     * would wake a parked scene. `isPlaying` holds the cadence of a playing video (it throws on a
+     * released player, which is not playing); [SurfaceFrameSignal] adds the single frame a seek or
+     * a frame-step produces on a paused one.
      *
      * A player starts, seeks and stops without telling this node, so this is registered as a
      * provider and the scene asks on every tick (#3724).
@@ -174,17 +167,13 @@ open class VideoNode(
      *
      * The [texture] is an external [Texture] bound to [materialInstance]; destroying it while
      * the MaterialInstance is still GPU-bound triggers a native SIGABRT
-     * (`Invalid texture still bound to MaterialInstance`) — MaterialInstance reclamation is
-     * coupled to the render loop, not to this call (see the sibling [ImageNode] for the same
-     * hazard). Unlike [ImageNode], a [VideoNode] also owns native [Stream]/[SurfaceTexture]
-     * resources that must be released, so the texture cannot simply be leaked.
+     * (`Invalid texture still bound to MaterialInstance`).
      *
      * The sequence below therefore:
      * 1. destroys the [MaterialInstance] first (un-references the texture),
      * 2. waits for the backend to execute that destroy, so no in-flight frame still holds the
      *    MaterialInstance — without blocking the main thread: polled once per frame through
-     *    `Engine.whenBackendIdle`, where an unbounded [Engine.drainFramePipeline] used to park it on
-     *    the whole backend backlog (field ANRs in `Fence.wait` at teardown),
+     *    `Engine.whenBackendIdle`, because an unbounded fence wait here is an ANR,
      * 3. only then destroys the external [Texture] and [Stream], and releases the [SurfaceTexture].
      *
      * On a thread without a [Looper] there is nothing to poll from: step 2 is the blocking drain.
@@ -201,9 +190,6 @@ open class VideoNode(
         surfaceTexture.setOnFrameAvailableListener(null)
         surface.release()
         materialLoader.destroyMaterialInstance(mi)
-        // The just-destroyed MaterialInstance must be reclaimed by the backend before its
-        // external texture is freed — otherwise Filament SIGABRTs ("Invalid texture still bound
-        // to MaterialInstance"). See KDoc above.
         val engine = materialLoader.engine
         val releaseExternal = {
             engine.safeDestroyTexture(texture)

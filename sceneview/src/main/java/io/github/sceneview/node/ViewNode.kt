@@ -212,16 +212,8 @@ class ViewNode(
         setMaterialInstanceAt(0, it)
     }
         set(value) {
-            // ── UAF-safe swap order ──────────────────────────────────────────
-            // (1) Wire the NEW MaterialInstance to the renderable FIRST so any
-            //     concurrent render frame finds a valid pointer, then
-            // (2) destroy the OLD MaterialInstance.
-            //
-            // The previous `destroy(old) → setMaterialInstanceAt(new)` order
-            // left the renderable holding a dangling MI pointer between the
-            // two calls. A frame submitted in that window re-creates the same
-            // class of UAF bug fixed in PR #851/#852. Mirrors the pattern
-            // adopted for ViewNode lifecycle there.
+            // Bind the new instance before destroying the old one: the other way round, the
+            // renderable points at a freed instance between the two calls.
             val old = field
             field = value
             setMaterialInstanceAt(0, value)
@@ -299,21 +291,8 @@ class ViewNode(
     )
 
     fun updateGeometrySize() {
-        // The collider follows the geometry on its own: `updateGeometry` reaches
-        // `RenderableNode.applyBoundGeometry`, which re-derives `collisionShape` from the new AABB
-        // (#3194). ViewNode needed an explicit `updateCollisionShape()` here while that refresh
-        // was scoped to this one call site (#2845); it is now redundant, and removing it also
-        // removes a second AABB read per resize.
-        //
-        // Why this mattered most for ViewNode: the quad is sized from the measured view, so a
-        // stale `collisionShape` stayed at `Plane.DEFAULT_SIZE`'s 1 × 1 × 0 forever and
-        // `CollisionSystem.hitTest` only ever reported a hit on the central 1 × 1 unit square. A
-        // 410 × 420 px card at the default 250 `pxPerUnits` spans 1.64 × 1.68 units and lost its
-        // outer ~30% margin — usually where the buttons are. Harmless while a ViewNode was only
-        // pickable; not once it forwards touches.
-        //
-        // An app that assigns `collisionShape` by hand still opts out of the automatic refresh,
-        // which the unconditional call here did not respect.
+        // The collider follows on its own: a geometry change re-derives `collisionShape` from the
+        // new bounding box, unless the app assigned one (#3194).
         updateGeometry(size = viewSize / pxPerUnits)
     }
 
@@ -336,25 +315,19 @@ class ViewNode(
      * view is not measured yet, or when the embedded view simply does not want the gesture — so a
      * non-interactive [ViewNode] keeps behaving as a plain pickable node.
      *
-     * Also gated on [isVisible]: hiding a node only drops its render layer, it does not detach its
-     * collider, and this module's [io.github.sceneview.collision.CollisionSystem.hitTest] filters on
-     * `isHittable` alone (unlike the KMP `SceneGraph.hitTest`, which also tests `isVisible`). Without
-     * this guard a tap on apparently empty space would drive a real click on a control the user
-     * cannot see.
+     * Also gated on [isVisible]: a hidden node keeps its collider, and
+     * [io.github.sceneview.collision.CollisionSystem.hitTest] filters on `isHittable` alone, so a
+     * tap on apparently empty space would otherwise click a control the user cannot see.
      *
-     * Either gate flipping to `false` mid-gesture closes a stream that is already open, here rather
-     * than in [onCapturedTouchEvent] — the captured path in `SceneView`'s touch dispatcher only
-     * runs for events whose ray *misses* the node, so a gate flipped while the finger is still on
-     * the quad would otherwise leave the embedded view pressed forever and leak the rest of the
-     * gesture, mid-stream, to detectors that never saw its `DOWN`.
+     * A gate that turns `false` mid-gesture closes the open stream here, not in
+     * [onCapturedTouchEvent], which only gets the events whose ray *misses* the node. Left open,
+     * the stream would keep the embedded view pressed.
      *
      * The mapping is **facing-aware** (#3329): the material is double-sided and un-mirrors its UVs
      * on the back face, so a quad orbited past edge-on keeps reading correctly on screen and the
      * touch mapping has to mirror with it. The facing comes from the picking ray — carried on the
      * [HitResult] by [io.github.sceneview.collision.CollisionSystem.hitTest] — not from the camera,
-     * which this callback does not receive. Before that, every touch on a quad turned away from the
-     * viewer landed on the horizontally mirrored pixel: on a spinning card the button under the
-     * finger simply did nothing for half of every turn.
+     * which this callback does not receive.
      */
     override fun onTouchEvent(e: MotionEvent, hitResult: HitResult): Boolean {
         if (isTouchForwardingEnabled && isVisible) {
@@ -377,12 +350,9 @@ class ViewNode(
                 return true
             }
         } else if (touchForwarder.onExit(e) && e.actionMasked != MotionEvent.ACTION_DOWN) {
-            // Take the close, drop the verdict on a DOWN. `onExit` treats `ACTION_DOWN` as
-            // terminal and returns true for it, but a fresh gesture belongs to whatever it hits —
-            // consuming it here would hide the DOWN from the gesture detectors and the camera
-            // manipulator while its MOVE/UP still reach them, which is the very stream-without-a-
-            // DOWN this branch exists to prevent. `SceneView`'s captured path drops the same
-            // return value for the same reason.
+            // `onExit` returns true for an `ACTION_DOWN` too, but a fresh gesture belongs to
+            // whatever it hits: consumed here, its MOVE/UP would reach the scene's detectors
+            // without their DOWN.
             return true
         }
         return super.onTouchEvent(e, hitResult)
@@ -392,11 +362,6 @@ class ViewNode(
      * Continues a stream the embedded view captured on `ACTION_DOWN` once the picking ray leaves
      * the quad: the view gets a single `ACTION_CANCEL` (no stuck press, no phantom click) and the
      * rest of the gesture is swallowed.
-     *
-     * Reached only for events whose ray **misses** this node — that is the condition under which
-     * `SceneView`'s dispatcher routes to the captured node. A gate flipped while the finger is
-     * still *on* the quad is therefore not this method's job; [onTouchEvent] closes that stream
-     * itself.
      */
     override fun onCapturedTouchEvent(e: MotionEvent): Boolean = touchForwarder.onExit(e)
 
@@ -416,20 +381,10 @@ class ViewNode(
         if (isDestroyed) return
         surfaceTexture.setOnFrameAvailableListener(null)
         windowManager.removeView(layout)
-        // Order: renderable (via super) → MI → texture → stream → surface/surfaceTexture. The
-        // texture/stream destroys are frame-deferred via
-        // EngineDestroyQueue to leave a teardown margin for any other instances still sampling
-        // the external Texture (#874). Destroying the MI removes it from the engine's list
-        // synchronously; the queue cannot make a binding left on a live instance safe. It keeps
-        // the FIFO texture-before-stream order.
-        //
-        // The Surface/SurfaceTexture backing the Stream must outlive it for the same reason: the
-        // Stream's native `stream()` binding reads from the SurfaceTexture, and Filament's stream
-        // teardown (itself deferred to the same grace-period frame as the Texture) is not
-        // guaranteed to have run yet on the frame destroy() is called. Releasing them eagerly here
-        // could free the SurfaceTexture out from under a still-live Stream (sceneview/sceneview#3734).
-        // Enqueuing the release on the same queue, after enqueueStream, guarantees it always runs
-        // strictly after the Stream has actually been destroyed.
+        // Order: renderable (via super) → MI → texture → stream → surface/surfaceTexture. From the
+        // texture on, EngineDestroyQueue runs them in that order a few frames later: another
+        // instance may still sample the texture (#874), and the stream reads from the
+        // SurfaceTexture until it is destroyed, so the surface is released after it (#3734).
         super.destroy()
         materialLoader.destroyMaterialInstance(materialInstance)
         EngineDestroyQueue.of(engine).apply {
@@ -490,15 +445,8 @@ class ViewNode(
          *
          * [dispatchDraw] is the only place the hosted hierarchy is copied into the node's
          * `Surface`, and a hardware-accelerated child that invalidates only re-records its own
-         * display list: the parent's `dispatchDraw` is never re-run, so the copy never happens
-         * again and the quad keeps the pixels of the very first draw. Measured on a hosted card
-         * whose label toggles on tap: the content recomposed on both taps (16.834 `Pause`, 23.307
-         * `Resume`) for exactly **one** `dispatchDraw` and **one** queued buffer over the whole
-         * scenario, both at 16.861 — the label on the quad never changed.
-         *
-         * This is the event-driven copy the class KDoc above describes: once per real change to the
-         * hosted view instead of once per rendered frame, which is what lets the scene park under
-         * [io.github.sceneview.FrameRatePolicy.OnDemand] while still showing a current picture.
+         * display list: without this call, this layout's `dispatchDraw` is not re-run and the quad
+         * keeps the pixels of the first draw.
          */
         @RequiresApi(Build.VERSION_CODES.O)
         override fun onDescendantInvalidated(child: View, target: View) {
@@ -557,12 +505,9 @@ class ViewNode(
         // the owner View finally attaches (or `pause()`/`destroy()` cancels the wait).
         private var pendingAttachOwner: View? = null
 
-        // Re-runs the off-screen attach the instant the owner View becomes attached to a window.
-        // This is the fix for sceneview/sceneview#984: on a background → foreground cycle the
-        // owner SurfaceView/TextureView re-attaches *after* `onResume` fires, so the `post`ed
-        // attach in `resume()` runs while the owner is still detached and would otherwise be
-        // silently dropped — leaving the ViewNode as a black rectangle until the next process
-        // restart.
+        // Attaches the window as soon as the owner View is attached to one. On a background →
+        // foreground cycle the SurfaceView/TextureView re-attaches *after* `onResume`, so
+        // `resume()` finds it detached; without this the ViewNode would stay black (#984).
         private val onOwnerAttachListener = object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
                 if (!destroyed) tryAttachingView()
@@ -597,17 +542,10 @@ class ViewNode(
          * resuming **and** the owner View itself is attached to a window.
          *
          * If the owner View is not yet attached when `resume()` is called (common on a
-         * background → foreground cycle, where the SurfaceView re-attaches after `onResume`), we
-         * register an [View.OnAttachStateChangeListener] **synchronously** so the attach is retried
-         * automatically the moment the owner View becomes attached, instead of being silently
-         * dropped (sceneview/sceneview#984).
-         *
-         * Arming the listener synchronously — rather than from inside `ownerView.post { … }` — is
-         * deliberate. `View.post()` on a *detached* View does not dispatch to a Handler: it queues
-         * the Runnable in the View's `HandlerActionQueue`, which is flushed only once the View
-         * attaches. By then `isAttachedToWindow` is already `true`, so a posted block would always
-         * take the direct-attach branch and the #984 retry listener would never actually arm for a
-         * detached owner — leaving the documented retry path as dead code.
+         * background → foreground cycle, where the SurfaceView re-attaches after `onResume`), an
+         * [View.OnAttachStateChangeListener] retries as soon as it is (#984). It is registered
+         * **synchronously**: a detached View only runs its `post()`ed blocks once it is attached,
+         * when there is no attach left to wait for.
          */
         fun resume(ownerView: View) {
             if (destroyed) return
@@ -628,8 +566,6 @@ class ViewNode(
                     }
                 }
             } else {
-                // Owner not attached yet — arm the retry listener now so the attach fires the
-                // moment the owner attaches, instead of being silently dropped (#984).
                 awaitOwnerAttach(ownerView)
             }
         }
