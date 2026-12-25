@@ -1,0 +1,657 @@
+package io.github.sceneview.splat
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The rule that keeps a large scan from holding a weak GPU for seconds (#6058), without an engine:
+ * [SplatDetailGovernor] and [BackendLatencyProbe] on their own, then both on a simulated phone.
+ */
+class SplatDetailTest {
+
+    private val ms = 1_000_000L
+
+    /** The scan of the Photographic 3D demo. */
+    private val scan = 233_808
+
+    /** The clock of the governor tests: one 16 ms tick per sample. */
+    private var now = 0L
+
+    /** Feeds [latenciesMs] to the governor, one tick apart; the answer is the last sample's. */
+    private fun SplatDetailGovernor.sample(vararg latenciesMs: Long, limits: Boolean = true): Boolean {
+        var changed = false
+        latenciesMs.forEach {
+            now += 16 * ms
+            changed = onSample(it * ms, limits, now)
+        }
+        return changed
+    }
+
+    private fun SplatDetailGovernor.draw() = onDrawn(budget)
+
+    // ── SplatDetailGovernor ─────────────────────────────────────────────────────────────────
+
+    @Test
+    fun `the first frames draw a few thousand splats, not the scan`() {
+        val governor = SplatDetailGovernor(scan)
+
+        assertEquals(SplatDetailGovernor.START_BUDGET, governor.budget)
+        assertTrue(governor.canAdapt)
+        assertTrue("An order is owed: the scene must not park before it lands", governor.isJudging)
+    }
+
+    @Test
+    fun `a cloud no larger than the first budget is drawn whole and never adapts`() {
+        val governor = SplatDetailGovernor(5_000)
+
+        assertEquals(5_000, governor.budget)
+        assertFalse(governor.canAdapt)
+        governor.draw()
+        assertFalse(governor.sample(900, 900, 900))
+        assertEquals(5_000, governor.budget)
+        assertFalse(governor.isJudging)
+    }
+
+    @Test
+    fun `a GPU that keeps up reaches the whole scan in three steps`() {
+        val governor = SplatDetailGovernor(scan)
+        val budgets = mutableListOf(governor.budget)
+
+        while (governor.budget < scan) {
+            governor.draw()
+            // The first sample after an order lands is not judged; two calm ones grow the budget.
+            assertFalse(governor.sample(16))
+            assertFalse(governor.sample(16))
+            assertTrue(governor.sample(16))
+            budgets += governor.budget
+        }
+
+        assertEquals(listOf(8_192, 32_768, 131_072, scan), budgets)
+        governor.draw()
+        assertFalse(governor.sample(16, 16, 16))
+        assertFalse("The whole scan is drawn calmly: the scene is free to park", governor.isJudging)
+    }
+
+    @Test
+    fun `a calm but not fast GPU only doubles`() {
+        val governor = SplatDetailGovernor(scan)
+        governor.draw()
+
+        assertTrue(governor.sample(40, 40, 40))
+
+        assertEquals(16_384, governor.budget)
+    }
+
+    @Test
+    fun `a GPU with little room left adds a quarter`() {
+        val governor = SplatDetailGovernor(scan)
+        governor.draw()
+
+        assertTrue(governor.sample(16, 60, 66))
+
+        assertEquals(10_240, governor.budget)
+    }
+
+    @Test
+    fun `the sample that may still cover the previous order is not judged`() {
+        val governor = SplatDetailGovernor(scan)
+        governor.draw()
+        governor.sample(16, 16, 16)
+        governor.draw()
+
+        assertFalse("Slow, but it may be the frames of the order before", governor.sample(900))
+
+        assertEquals(32_768, governor.budget)
+    }
+
+    @Test
+    fun `samples taken while another order is on its way are ignored`() {
+        val governor = SplatDetailGovernor(scan)
+        governor.draw()
+        governor.sample(16, 16, 16)
+        val asked = governor.budget
+
+        // The sort for 32 768 has not landed: these frames still draw 8 192.
+        assertFalse(governor.sample(16, 16, 16, 16, 900, 900))
+
+        assertEquals(asked, governor.budget)
+        assertTrue(governor.isJudging)
+    }
+
+    @Test
+    fun `a GPU that falls behind is cut in proportion`() {
+        val governor = SplatDetailGovernor(scan)
+        governor.draw()
+        governor.sample(16, 16, 16)
+        governor.draw()
+        governor.sample(16, 16, 16)
+        governor.draw()
+        assertEquals(131_072, governor.budget)
+
+        // 200 ms behind, and a cut aims for 80 ms: two fifths of the splats.
+        assertTrue(governor.sample(16, 200))
+
+        assertEquals(52_428, governor.budget)
+    }
+
+    @Test
+    fun `one sample never cuts more than three quarters, nor under the first budget`() {
+        val governor = SplatDetailGovernor(scan)
+        governor.draw()
+        governor.sample(16, 16, 16)
+        governor.draw()
+        governor.sample(16, 16, 16)
+        governor.draw()
+
+        assertTrue(governor.sample(16, 5_000))
+        assertEquals(32_768, governor.budget)
+        governor.draw()
+        assertTrue(governor.sample(16, 5_000))
+        assertEquals(8_192, governor.budget)
+        governor.draw()
+        assertFalse(governor.sample(16, 5_000, 5_000))
+        assertEquals("Something is always drawn", 8_192, governor.budget)
+    }
+
+    @Test
+    fun `with no room left under the limit the budget holds, and the scene may park`() {
+        val governor = SplatDetailGovernor(scan)
+        governor.draw()
+
+        assertFalse(governor.sample(16, 70, 80))
+
+        assertEquals(8_192, governor.budget)
+        assertFalse(governor.isJudging)
+    }
+
+    @Test
+    fun `a slow first frame at the first budget does not stop the ramp`() {
+        val governor = SplatDetailGovernor(scan)
+        governor.draw()
+
+        // The first frame with splats also compiles their shader: half a second, once.
+        assertFalse(governor.sample(16, 500))
+        assertTrue("One slow and no calm sample yet: keep asking for frames", governor.isJudging)
+        assertFalse(governor.sample(16))
+        assertTrue("One slow, one calm: still undecided", governor.isJudging)
+        assertTrue(governor.sample(16))
+
+        assertEquals(32_768, governor.budget)
+    }
+
+    @Test
+    fun `a phone too slow for the first budget stops asking for frames`() {
+        val governor = SplatDetailGovernor(scan)
+        governor.draw()
+
+        assertFalse(governor.sample(16, 300, 300))
+
+        assertEquals(8_192, governor.budget)
+        assertFalse("Slow twice in a row: hold, and let the scene park", governor.isJudging)
+    }
+
+    @Test
+    fun `samples that never agree stop keeping the scene awake`() {
+        val governor = SplatDetailGovernor(scan)
+        governor.draw()
+
+        repeat(5) { governor.sample(16, 70) }
+        assertTrue(governor.isJudging)
+        governor.sample(16, 70)
+
+        assertEquals(8_192, governor.budget)
+        assertFalse(governor.isJudging)
+    }
+
+    @Test
+    fun `the budget does not grow on frames it does not limit`() {
+        val governor = SplatDetailGovernor(scan)
+        governor.draw()
+
+        // Calm frames that do not show the cloud, or show it with fewer splats than the budget
+        // because the caller asked for fewer, say nothing about what the budget costs.
+        assertFalse(governor.sample(16, 16, 16, 16, 16, limits = false))
+        assertEquals(8_192, governor.budget)
+        assertFalse("Nothing to wait for until the camera turns to it", governor.isJudging)
+        assertEquals("Not held by slowness: nothing to retry", -1L, governor.takeRetryDelayNanos())
+
+        // The camera turns to it: the next judgement, a second later, grows the budget.
+        now += SplatDetailGovernor.WATCH_INTERVAL_NANOS
+        assertTrue(governor.wantsSample(now))
+        assertTrue(governor.sample(16, 16, 16, limits = true))
+        assertEquals(32_768, governor.budget)
+    }
+
+    @Test
+    fun `a GPU that falls behind is cut even on frames the budget does not limit`() {
+        val governor = SplatDetailGovernor(scan)
+        governor.draw()
+        governor.sample(16, 16, 16)
+        governor.draw()
+
+        assertTrue(governor.sample(16, 400, limits = false))
+
+        assertEquals(8_192, governor.budget)
+    }
+
+    @Test
+    fun `a sample just over the limit cuts by a fifth, not by a handful of splats`() {
+        val governor = SplatDetailGovernor(scan)
+        governor.draw()
+        governor.sample(16, 16, 16)
+        governor.draw()
+
+        assertTrue(governor.sample(16, 101))
+
+        assertEquals(25_954, governor.budget)
+    }
+
+    @Test
+    fun `after a cut the budget approaches the old limit in small steps, then forgets it`() {
+        val governor = SplatDetailGovernor(scan)
+        governor.draw()
+        governor.sample(16, 16, 16)
+        governor.draw()
+        governor.sample(16, 16, 16)
+        governor.draw()
+        governor.sample(16, 200) // 131 072 was too much: back to 52 428
+        governor.draw()
+
+        // Calm again, but four times as many would jump over the budget that was just cut.
+        while (governor.budget < 131_072) {
+            val before = governor.budget
+            assertTrue(governor.sample(16, 16, 16))
+            assertEquals((before * 1.25).toInt(), governor.budget)
+            governor.draw()
+        }
+
+        // Drawn calmly above what was too much: the load changed, growth is fast again.
+        assertTrue(governor.sample(16, 16, 16))
+        assertEquals(scan, governor.budget)
+    }
+
+    @Test
+    fun `an order drawn again for the same budget keeps its samples`() {
+        val governor = SplatDetailGovernor(scan)
+        assertTrue(governor.draw())
+        governor.sample(16, 16)
+
+        // The camera moved: a new sort, the same budget.
+        assertFalse(governor.draw())
+
+        assertTrue(governor.sample(16))
+    }
+
+    @Test
+    fun `a budget that holds is judged again a second later, not before`() {
+        val governor = SplatDetailGovernor(scan)
+        governor.draw()
+        governor.sample(16, 16, 16)
+        governor.draw()
+        assertFalse(governor.sample(16, 70, 80))
+        assertFalse(governor.isJudging)
+        val held = now
+
+        assertFalse(governor.wantsSample(held + 100 * ms))
+        assertFalse("Not sampled: nothing is judged", governor.sample(900, 900, 900))
+        assertEquals(32_768, governor.budget)
+
+        // Still rendering a second later, with the camera now inside the scan.
+        now = held + SplatDetailGovernor.WATCH_INTERVAL_NANOS
+        assertTrue(governor.wantsSample(now))
+        assertTrue(governor.isJudging)
+        assertTrue(governor.sample(16, 300))
+        assertEquals(8_738, governor.budget)
+    }
+
+    @Test
+    fun `the whole scan is watched too, and cut when the GPU falls behind`() {
+        val governor = SplatDetailGovernor(20_000)
+        governor.draw()
+        governor.sample(16, 16, 16)
+        governor.draw()
+        assertEquals(20_000, governor.budget)
+        governor.sample(16, 16, 16)
+        assertFalse(governor.isJudging)
+
+        now += SplatDetailGovernor.WATCH_INTERVAL_NANOS
+        assertTrue(governor.wantsSample(now))
+        assertTrue(governor.sample(16, 160))
+
+        assertEquals(10_000, governor.budget)
+    }
+
+    @Test
+    fun `no sample is wanted while an order is on its way`() {
+        val governor = SplatDetailGovernor(scan)
+
+        assertFalse("Nothing drawn yet", governor.wantsSample(now))
+        governor.draw()
+        assertTrue(governor.wantsSample(now))
+        governor.sample(16, 16, 16)
+        assertFalse("The sort for the larger budget has not landed", governor.wantsSample(now))
+    }
+
+    @Test
+    fun `a budget held by slow samples asks for three more judgements, further and further apart`() {
+        val governor = SplatDetailGovernor(scan)
+        governor.draw()
+        val second = SplatDetailGovernor.WATCH_INTERVAL_NANOS
+        assertEquals("Still judging: nothing to retry yet", -1L, governor.takeRetryDelayNanos())
+
+        // The app was still starting up: slow, but not because of 8 192 splats.
+        for (delay in listOf(second, 2 * second, 4 * second)) {
+            assertFalse(governor.sample(16, 300, 300))
+            assertEquals(delay, governor.takeRetryDelayNanos())
+            assertEquals("Asked once per hold", -1L, governor.takeRetryDelayNanos())
+            now += delay
+            assertTrue(governor.wantsSample(now))
+        }
+        assertFalse(governor.sample(16, 300, 300))
+        assertEquals("A phone that is simply slow is left alone", -1L, governor.takeRetryDelayNanos())
+    }
+
+    @Test
+    fun `a change of budget starts the retries again`() {
+        val governor = SplatDetailGovernor(scan)
+        governor.draw()
+        governor.sample(16, 300, 300)
+        governor.takeRetryDelayNanos()
+        now += SplatDetailGovernor.WATCH_INTERVAL_NANOS
+        governor.wantsSample(now)
+
+        // The retry found the GPU calm: the start-up was the slow part.
+        assertTrue(governor.sample(16, 16, 16))
+        assertEquals(32_768, governor.budget)
+        governor.draw()
+        assertFalse(governor.sample(16, 70, 80))
+
+        assertEquals(SplatDetailGovernor.WATCH_INTERVAL_NANOS, governor.takeRetryDelayNanos())
+    }
+
+    @Test
+    fun `the end of a judgement cannot open the next from its own settle frames`() {
+        // A render-on-demand scene draws settle frames for SETTLE_DURATION_NANOS after its last
+        // activity, and a judgement's last sample may be OVERDUE_NANOS in coming. A watch
+        // interval inside that window would have the node keep its own scene awake for ever.
+        assertTrue(
+            SplatDetailGovernor.WATCH_INTERVAL_NANOS >
+                io.github.sceneview.SETTLE_DURATION_NANOS + BackendLatencyProbe.OVERDUE_NANOS,
+        )
+        assertTrue(SplatDetailGovernor.CUT_TARGET_NANOS in SplatDetailGovernor.STEADY_NANOS..SplatDetailGovernor.LIMIT_NANOS)
+    }
+
+    // ── BackendLatencyProbe ─────────────────────────────────────────────────────────────────
+
+    private class Fences {
+        val live = mutableListOf<Int>()
+        var created = 0
+        var reached = false
+        var errored = false
+        var canCreate = true
+        val probe = BackendLatencyProbe<Int>(
+            createFence = { if (canCreate) (++created).also { live += it } else null },
+            isReached = { if (errored) null else reached },
+            destroyFence = { live -= it },
+        )
+    }
+
+    private val none = BackendLatencyProbe.NO_SAMPLE
+
+    @Test
+    fun `a sample is the time from arming the fence to finding it reached`() {
+        val fences = Fences()
+
+        assertEquals(none, fences.probe.poll(1_000 * ms))
+        assertEquals(none, fences.probe.poll(1_016 * ms))
+        fences.reached = true
+
+        assertEquals(48 * ms, fences.probe.poll(1_048 * ms))
+        assertEquals("One fence at a time, the reached one destroyed", listOf(2), fences.live)
+    }
+
+    @Test
+    fun `the next fence is armed on the tick that reached the last`() {
+        val fences = Fences()
+        fences.reached = true
+        fences.probe.poll(0)
+
+        assertEquals(16 * ms, fences.probe.poll(16 * ms))
+        assertEquals(16 * ms, fences.probe.poll(32 * ms))
+
+        assertEquals(3, fences.created)
+    }
+
+    @Test
+    fun `a fence still pending after four times the limit says so once, without waiting`() {
+        val fences = Fences()
+        fences.probe.poll(0)
+
+        assertEquals(none, fences.probe.poll(399 * ms))
+        assertEquals(BackendLatencyProbe.OVERDUE_NANOS, fences.probe.poll(400 * ms))
+        assertEquals(none, fences.probe.poll(900 * ms))
+        fences.reached = true
+        assertEquals("Already reported: not a second cut for the same frames", none, fences.probe.poll(1_200 * ms))
+
+        fences.reached = true
+        assertEquals(16 * ms, fences.probe.poll(1_216 * ms))
+    }
+
+    @Test
+    fun `an app that was in the background is not a slow GPU`() {
+        val fences = Fences()
+        fences.probe.poll(0)
+        fences.reached = true
+
+        // Ten minutes later the fence is reached, of course.
+        assertEquals(none, fences.probe.poll(600_000 * ms))
+
+        assertEquals(16 * ms, fences.probe.poll(600_016 * ms))
+    }
+
+    @Test
+    fun `nor is it one after fences were reached`() {
+        val fences = Fences()
+        fences.reached = true
+        fences.probe.poll(0)
+        assertEquals(16 * ms, fences.probe.poll(16 * ms))
+        assertEquals(16 * ms, fences.probe.poll(32 * ms))
+
+        // The fence armed at 32 ms is reached too, ten minutes later.
+        assertEquals(none, fences.probe.poll(600_000 * ms))
+
+        assertEquals(16 * ms, fences.probe.poll(600_016 * ms))
+    }
+
+    @Test
+    fun `a frame that held the loop for two seconds is a slow GPU`() {
+        val fences = Fences()
+        fences.probe.poll(0)
+        fences.reached = true
+
+        assertEquals(2_000 * ms, fences.probe.poll(2_000 * ms))
+    }
+
+    @Test
+    fun `an errored fence is replaced, a failed creation is retried`() {
+        val fences = Fences()
+        fences.canCreate = false
+        assertEquals(none, fences.probe.poll(0))
+        fences.canCreate = true
+        fences.probe.poll(16 * ms)
+        fences.errored = true
+
+        assertEquals(none, fences.probe.poll(32 * ms))
+        assertTrue(fences.live.isEmpty())
+        fences.errored = false
+        fences.reached = true
+        fences.probe.poll(48 * ms)
+
+        assertEquals(16 * ms, fences.probe.poll(64 * ms))
+    }
+
+    @Test
+    fun `restart destroys the fence in flight`() {
+        val fences = Fences()
+        fences.probe.poll(0)
+
+        fences.probe.restart()
+
+        assertTrue(fences.live.isEmpty())
+        fences.reached = true
+        assertEquals(none, fences.probe.poll(16 * ms))
+        assertEquals(16 * ms, fences.probe.poll(32 * ms))
+    }
+
+    // ── Both, on a simulated phone ──────────────────────────────────────────────────────────
+
+    /**
+     * A frame loop, a backend that finishes one frame after the other, and a sort that lands two
+     * ticks after it is asked for. The node side is what `SplatNode` does on each tick: poll the
+     * probe while the governor wants a sample, hand it over, re-sort when the budget changed.
+     *
+     * @param frameMs what the backend needs for one frame drawing that many splats.
+     */
+    private class Phone(val total: Int, val tickMs: Long, val frameMs: (splats: Int) -> Double) {
+        val ms = 1_000_000L
+        val governor = SplatDetailGovernor(total)
+        var now = 0L
+        var backendFreeAt = 0L
+        /** `SplatNode.splatCount`: what the caller asks for. */
+        var cap = total
+        var sorted = 0
+        val drawn get() = minOf(cap, sorted)
+        var slowestFrameMs = 0.0
+        var framesDrawn = 0
+        private val fences = mutableMapOf<Int, Long>() // fence → when the backend reaches it
+        private var nextFence = 0
+        private var sortLandsAt = Long.MAX_VALUE
+        private var sortBudget = 0
+        private val probe = BackendLatencyProbe<Int>(
+            createFence = { (++nextFence).also { fences[it] = maxOf(backendFreeAt, now) } },
+            isReached = { fences.getValue(it) <= now },
+            destroyFence = { fences -= it },
+        )
+
+        fun tick() {
+            now += tickMs * ms
+            // What `uploadOrder` does when the sorted order reaches the texture.
+            if (now >= sortLandsAt) {
+                sortLandsAt = Long.MAX_VALUE
+                sorted = sortBudget
+                if (governor.onDrawn(sortBudget)) probe.restart()
+            }
+            // onOwnFrame: adaptDetail(), then maybeResort().
+            if (governor.wantsSample(now)) {
+                val sample = probe.poll(now)
+                if (sample != BackendLatencyProbe.NO_SAMPLE) {
+                    val changed = governor.onSample(sample, limits = drawn >= governor.budget, nowNanos = now)
+                    if (changed || !governor.isJudging) probe.restart()
+                }
+            }
+            if (sortLandsAt == Long.MAX_VALUE && sortBudget != governor.budget) {
+                sortBudget = governor.budget
+                sortLandsAt = now + 2 * tickMs * ms
+            }
+            // Filament skips a frame while the backend is two frames behind.
+            if (backendFreeAt > now + tickMs * ms) return
+            val cost = frameMs(drawn)
+            slowestFrameMs = maxOf(slowestFrameMs, cost)
+            backendFreeAt = maxOf(backendFreeAt, now) + (cost * ms).toLong()
+            framesDrawn++
+        }
+
+        fun run(seconds: Int) = repeat((seconds * 1000 / tickMs).toInt()) { tick() }
+    }
+
+    @Test
+    fun `the phone of the report never gets a frame near two seconds`() {
+        // Galaxy A05s, 90 Hz: about 37 ms for a scene without the scan, and up to 2.5 s for one
+        // frame of the whole scan, which is what its driver ended the process for.
+        val a05s = Phone(scan, tickMs = 11) { splats -> 37.0 + 2_500.0 * splats / scan }
+        assertTrue("What the node did before: the whole scan in one frame", a05s.frameMs(scan) > 2_000)
+
+        a05s.run(seconds = 10)
+
+        assertTrue("slowest frame ${a05s.slowestFrameMs} ms", a05s.slowestFrameMs < 500)
+        assertTrue("It still draws something: ${a05s.drawn}", a05s.drawn >= SplatDetailGovernor.START_BUDGET)
+    }
+
+    @Test
+    fun `the same phone on a good day settles on what it sustains`() {
+        // The quickest frames of the report: a third of a second for the whole scan.
+        val a05s = Phone(scan, tickMs = 11) { splats -> 37.0 + 330.0 * splats / scan }
+
+        a05s.run(seconds = 10)
+
+        assertTrue("slowest frame ${a05s.slowestFrameMs} ms", a05s.slowestFrameMs < 250)
+        assertTrue("drawn ${a05s.drawn}", a05s.drawn in 16_384 until scan)
+        assertTrue("frame ${a05s.frameMs(a05s.drawn)} ms", a05s.frameMs(a05s.drawn) < 130)
+    }
+
+    @Test
+    fun `lowering splatCount does not teach the node that the whole scan is affordable`() {
+        val a05s = Phone(scan, tickMs = 11) { splats -> 37.0 + 2_500.0 * splats / scan }
+        a05s.cap = 2_000
+
+        // Five seconds of cheap frames: the demo's slider at 1 %.
+        a05s.run(seconds = 5)
+        assertEquals(SplatDetailGovernor.START_BUDGET, a05s.governor.budget)
+
+        // Then "Reset settings": every splat is asked for again.
+        a05s.cap = scan
+        a05s.run(seconds = 5)
+
+        assertTrue("slowest frame ${a05s.slowestFrameMs} ms", a05s.slowestFrameMs < 500)
+    }
+
+    @Test
+    fun `a phone that keeps up draws the whole scan within a third of a second`() {
+        val flagship = Phone(scan, tickMs = 16) { splats -> 3.0 + 8.0 * splats / scan }
+
+        flagship.run(seconds = 1)
+
+        assertEquals(scan, flagship.drawn)
+        val ticksToWhole = Phone(scan, tickMs = 16) { splats -> 3.0 + 8.0 * splats / scan }
+            .let { phone -> generateSequence { phone.tick(); phone.drawn }.takeWhile { it < scan }.count() + 1 }
+        assertTrue("ticks to the whole scan: $ticksToWhole", ticksToWhole <= 20)
+    }
+
+    @Test
+    fun `a scan too large for a good phone is drawn in part rather than at four frames a second`() {
+        val twoMillion = 2_000_000
+        val phone = Phone(twoMillion, tickMs = 16) { splats -> 5.0 + 250.0 * splats / twoMillion }
+
+        phone.run(seconds = 10)
+
+        assertTrue("drawn ${phone.drawn}", phone.drawn in 400_000 until twoMillion)
+        assertTrue("frame ${phone.frameMs(phone.drawn)} ms", phone.frameMs(phone.drawn) < 130)
+    }
+
+    // ── isPointInView ───────────────────────────────────────────────────────────────────────
+
+    private val identity = doubleArrayOf(1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+
+    /** A 90° square perspective looking down -z, column-major as Filament returns it. */
+    private val perspective = doubleArrayOf(1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0, -0.2, 0.0)
+
+    @Test
+    fun `a point is in view when it projects inside the frame, in front of the camera`() {
+        assertTrue(isPointInView(identity, perspective, 0.0, 0.0, -5.0))
+        assertTrue(isPointInView(identity, perspective, 4.9, -4.9, -5.0))
+        assertFalse("Left of the frame", isPointInView(identity, perspective, -5.1, 0.0, -5.0))
+        assertFalse("Above the frame", isPointInView(identity, perspective, 0.0, 5.1, -5.0))
+        assertFalse("Behind the camera", isPointInView(identity, perspective, 0.0, 0.0, 5.0))
+    }
+
+    @Test
+    fun `the view matrix moves the frame with the camera`() {
+        // A camera 10 to the right of the origin: its view matrix translates the world by -10.
+        val moved = identity.copyOf().also { it[12] = -10.0 }
+
+        assertFalse(isPointInView(moved, perspective, 0.0, 0.0, -5.0))
+        assertTrue(isPointInView(moved, perspective, 10.0, 0.0, -5.0))
+    }
+}

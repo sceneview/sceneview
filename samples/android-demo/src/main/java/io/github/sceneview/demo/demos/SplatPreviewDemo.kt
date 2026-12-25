@@ -30,6 +30,7 @@ import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.core.splat.SplatParser
 import io.github.sceneview.createDefaultCameraManipulator
 import io.github.sceneview.demo.DemoPreviewPlaceholder
+import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.rememberFirstFrameState
@@ -190,7 +191,12 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
                     SplatNode(
                         splatCloud = loaded.cloud,
                         splatCount = drawnPoints,
-                        apply = { splatNode[0] = this },
+                        apply = {
+                            splatNode[0] = this
+                            // A screenshot test compares the whole scan, whatever GPU the
+                            // emulator has: only there does the node draw every point at once.
+                            adaptiveDetail = !DemoSettings.qaMode
+                        },
                     )
                 }
             }

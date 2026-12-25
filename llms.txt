@@ -1831,6 +1831,26 @@ the KMP `SplatParser.fromPly(bytes)` / `.fromSpz(bytes)` / `.parse(bytes)` (auto
 `io.github.sceneview.core.splat`. `.spz` versions 2 and 3 (gzip) and 4 (ZSTD streams, the
 current Niantic format) are all read, in pure Kotlin on every target.
 
+**Adaptive detail (on by default, nothing to set).** Every splat costs the GPU on every frame,
+and a scan that a recent phone draws at full rate can hold a modest one for seconds on one frame,
+which some drivers answer by ending the process. So the node never draws a large cloud at once:
+it starts with 8 192 splats, measures how far behind the GPU is, and adds splats while it stays
+responsive. A phone that keeps up draws the whole cloud a few frames later, exactly as before; a
+phone that does not settles on what it sustains — a lighter picture of the whole scan — and is
+checked again about once a second while the scene renders. `splatCount` and `shownSplats` still
+apply, among the splats the GPU sustains. `SplatNode.drawnSplatCount` reads how many splats are
+on screen.
+```kotlin
+val cloud = rememberSplatCloud("splats/scan.spz")
+SceneView {
+    cloud?.let {
+        SplatNode(splatCloud = it, apply = {
+            adaptiveDetail = false   // every splat asked for, on every device: benchmarks, screenshot tests
+        })
+    }
+}
+```
+
 **Web (#2646 P2):** the same rendering ships in `sceneview-web`:
 `viewer.addSplatNode(url)` (`.ply` / `.spz`) → `Promise<NodeHandle>`. Splats are oriented ellipses with the Android projection (#4046) and display the stored
 color on the bundle's Filmic view; a cloud holds at most 2^24 splats (above that the promise
