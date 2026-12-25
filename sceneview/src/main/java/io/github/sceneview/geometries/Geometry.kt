@@ -814,6 +814,9 @@ internal fun List<IntRange>.mergedForSinglePrimitive(): List<IntRange> =
         this
     }
 
+/** How many indices the range holds, from its bounds: `count()` walks and boxes every one. */
+private val IntRange.length: Int get() = if (isEmpty()) 0 else last - first + 1
+
 /**
  * Specifies the geometry data for a primitive.
  *
@@ -838,7 +841,7 @@ fun RenderableManager.Builder.geometry(
             geometry.vertexBuffer,
             geometry.indexBuffer,
             offset.first,
-            offset.count()
+            offset.length
         )
     }
     // Overall bounding box of the renderable
@@ -868,7 +871,7 @@ fun RenderableManager.setGeometry(
             geometry.vertexBuffer,
             geometry.indexBuffer,
             offset.first,
-            offset.count()
+            offset.length
         )
     }
     // Overall bounding box of the renderable
