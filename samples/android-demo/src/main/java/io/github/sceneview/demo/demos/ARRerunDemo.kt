@@ -1,17 +1,10 @@
 package io.github.sceneview.demo.demos
 
-
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
-import android.view.MotionEvent
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,8 +14,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,9 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -44,25 +33,18 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.material.icons.rounded._3dRotation
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -95,12 +77,10 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -110,12 +90,10 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import com.google.android.filament.Engine
 import com.google.ar.core.Anchor
 import com.google.ar.core.Config
 import com.google.ar.core.Frame
-import com.google.ar.core.Plane
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
@@ -125,11 +103,9 @@ import io.github.sceneview.ar.ARCoreAvailabilityOverlay
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.rememberARCameraStream
 import io.github.sceneview.ar.rememberHostLifecycle
-import io.github.sceneview.ar.rerun.RerunBridge
 import io.github.sceneview.ar.rerun.rememberRerunBridge
 import io.github.sceneview.capture.rememberSceneRecorder
 import io.github.sceneview.demo.BuildConfig
-import io.github.sceneview.demo.DemoBottomOverlayScope
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
@@ -137,26 +113,17 @@ import io.github.sceneview.demo.LocalDemoFullScreen
 import io.github.sceneview.demo.LocalDemoSheetCover
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.ArDemoPermissionGate
-import io.github.sceneview.demo.common.DemoStatusBanner
-import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.common.ForceTrackingFailureMenu
 import io.github.sceneview.demo.common.ForcedTrackingFailure
 import io.github.sceneview.demo.common.QaCameraBackdrop
-import io.github.sceneview.demo.common.SceneAction
-import io.github.sceneview.demo.common.SceneActionBar
 import io.github.sceneview.demo.common.qaCameraBackdropEnabled
 import io.github.sceneview.demo.common.qaStateOverridesAllowed
 import io.github.sceneview.demo.common.rememberQaCameraBackdropActive
-import io.github.sceneview.demo.common.trackingFailureMessage
-import io.github.sceneview.demo.demos.internal.ArDebugFormat
 import io.github.sceneview.demo.demos.internal.ArDebugLogPlayer
 import io.github.sceneview.demo.demos.internal.ArDebugOrbitCamera
 import io.github.sceneview.demo.demos.internal.ArDebugSession
 import io.github.sceneview.demo.demos.internal.ArDebugTrace
-import io.github.sceneview.demo.demos.internal.CaptureChrome
-import io.github.sceneview.demo.demos.internal.CaptureCue
 import io.github.sceneview.demo.demos.internal.DenseCloud
-import io.github.sceneview.demo.demos.internal.DollhouseCopy
 import io.github.sceneview.demo.demos.internal.HomeRoom
 import io.github.sceneview.demo.demos.internal.HomeScan
 import io.github.sceneview.demo.demos.internal.ObjectStay
@@ -179,27 +146,19 @@ import io.github.sceneview.demo.demos.internal.RerunSessionSource
 import io.github.sceneview.demo.demos.internal.RerunSessionStore
 import io.github.sceneview.demo.demos.internal.RerunSetupStep
 import io.github.sceneview.demo.demos.internal.RerunShareCopy
-import io.github.sceneview.demo.demos.internal.RerunStatusUx
 import io.github.sceneview.demo.demos.internal.RerunStoredSession
 import io.github.sceneview.demo.demos.internal.RerunSyntheticBedroom
 import io.github.sceneview.demo.demos.internal.RerunSyntheticCupboard
-import io.github.sceneview.demo.demos.internal.RescanRefusal
-import io.github.sceneview.demo.demos.internal.RoomCompletion
 import io.github.sceneview.demo.demos.internal.RoomDollhouse
-import io.github.sceneview.demo.demos.internal.RoomDone
 import io.github.sceneview.demo.demos.internal.RoomMeasure
-import io.github.sceneview.demo.demos.internal.ScanActivity
 import io.github.sceneview.demo.demos.internal.ScanSessionState
 import io.github.sceneview.demo.demos.internal.onFailure
 import io.github.sceneview.demo.demos.internal.ScanBack
-import io.github.sceneview.demo.demos.internal.ScanClock
 import io.github.sceneview.demo.demos.internal.ScanCoach
 import io.github.sceneview.demo.demos.internal.ScanCompletion
 import io.github.sceneview.demo.demos.internal.ScanCopy
 import io.github.sceneview.demo.demos.internal.ScanCutoff
-import io.github.sceneview.demo.demos.internal.ScanDetail
 import io.github.sceneview.demo.demos.internal.ScanDevice
-import io.github.sceneview.demo.demos.internal.ScanFollow
 import io.github.sceneview.demo.demos.internal.ScanHoleGuide
 import io.github.sceneview.demo.demos.internal.ScanInstruction
 import io.github.sceneview.demo.demos.internal.ScanLens
@@ -219,12 +178,6 @@ import io.github.sceneview.demo.demos.internal.model.SplatFaces
 import io.github.sceneview.demo.demos.internal.model.SurfelSplats
 import io.github.sceneview.demo.demos.internal.of
 import io.github.sceneview.demo.demos.internal.parseArDebugLog
-import io.github.sceneview.demo.demos.internal.rerunSaveActionUx
-import io.github.sceneview.demo.demos.internal.rerunSaveFailureMessage
-import io.github.sceneview.demo.demos.internal.rerunShareableViewerUrl
-import io.github.sceneview.demo.demos.internal.rerunShowsSaveAction
-import io.github.sceneview.demo.demos.internal.rerunStatusUx
-import io.github.sceneview.demo.demos.internal.turnedBy
 import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.SceneViewTokens.ArOverlay
@@ -235,20 +188,14 @@ import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
-import io.github.sceneview.rememberOnGestureListener
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.math.PI
 import kotlin.math.roundToInt
-import kotlin.math.sin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import io.github.sceneview.demo.ui.GlassIconButton
-import io.github.sceneview.demo.ui.GlassPill
 import io.github.sceneview.demo.ui.LocalNavAnimatedScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -283,7 +230,7 @@ import kotlinx.coroutines.withContext
  *
  * Advanced, from the sheet: the live screen also streams the session to the Rerun viewer on a
  * computer. The bridge auto-connects to the Python recorder at `127.0.0.1:9876` — for USB,
- * `adb reverse tcp:9876 tcp:9876` — and "Save & Share recording" flushes a `.rrd` file.
+ * `adb reverse tcp:9876 tcp:9876`.
  */
 @Composable
 fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
@@ -312,7 +259,7 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
                 qaState == QA_STATE_HOME_SUMMARY -> RerunScreen.Home
                 qaState in MODEL_QA_STATES -> RerunScreen.Model
                 qaReplay != null -> RerunScreen.Replay
-                arPlaybackDataset != null || qaState in LIVE_QA_STATES -> RerunScreen.Live
+                arPlaybackDataset != null || qaState in RECORD_QA_STATES -> RerunScreen.Live
                 else -> RerunScreen.Landing
             },
         )
@@ -355,9 +302,6 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
     var scanTitle by remember { mutableStateOf(scanCopy.REPLAY_TITLE) }
     // The scan's own files, for the export sheet; the sample's are read from the assets there.
     var scanPack by remember { mutableStateOf<RerunCapturePack?>(null) }
-    // A part of the open scan scanned again (#4736): for the live screen it was started for only.
-    var rescanTarget by remember { mutableStateOf<RescanTarget?>(null) }
-    LaunchedEffect(screen) { if (screen != RerunScreen.Live) rescanTarget = null }
     // What the scan shows (#4683), kept with it: an object's has no floor plan and no room figures.
     var scanKind by remember { mutableStateOf(ScanScope.Room) }
     // The kept session the replay shows, when it was opened from the list: Place stands that one.
@@ -500,7 +444,6 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
         scanMeasure = null
         resultModel = null
         resultSpace = null
-        rescanTarget = null
         dollhouseMedia = null
         replaySession.trace = ArDebugTrace()
         hasResult = false
@@ -860,7 +803,6 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
                 materialLoader = materialLoader,
                 arPlaybackDataset = arPlaybackDataset,
                 qaState = qaState,
-                rescan = rescanTarget,
             )
         }
         RerunScreen.Replay -> RerunReplayScreen(
@@ -1531,9 +1473,8 @@ private fun RerunDeveloperSection() {
  * the opened scan to [onScanned], with its id in the store, for its result.
  * Back during a capture asks first.
  *
- * #3831: the screen used to open on a banner about a "recording service" and "Settings" for
- * every Play Store user without a computer attached. Streaming to a computer is now an advanced
- * option: its steps live in the settings sheet, and its status card shows only once connected.
+ * It also streams to a computer when one listens (#3831): the steps live in the settings sheet,
+ * and nothing on this screen speaks of it.
  */
 @Composable
 @Suppress("LongParameterList", "LongMethod") // the live AR screen, moved as-is behind the replay
@@ -1560,59 +1501,19 @@ private fun RerunLiveScreen(
     materialLoader: MaterialLoader,
     arPlaybackDataset: File?,
     qaState: String?,
-    /** A part of a scan scanned again (#4736): guided live, merged into a copy of the scan on save. */
-    rescan: RescanTarget? = null,
 ) {
     val scanScopeCopy = ScanScopeCopy(demoStrings())
     val context = LocalContext.current
-    val resources = LocalResources.current
-    val scope = rememberCoroutineScope()
     // #4500: a scan being saved outlives this screen. The capture's own work runs in a scope kept
     // until its save is done, and the save itself in the process's (RerunScanBuilds).
     val captureScope = remember { RerunScanBuilds.captureScope() }
     val attached = remember { AtomicBoolean(true) }
     val saveJob = remember { AtomicReference<Job?>(null) }
 
-    // QA only (`--es qa_state connected|saved`): draw the connected status, or the saved
-    // dialog, on the emulator, which can reach neither ARCore nor a computer (#2754).
-    val qaConnected = qaState == QA_STATE_CONNECTED
-    // QA only (`--es qa_state pip|pip-stream|3d|3d-scrub|3d-stream`, #3950): feed the in-app 3D
-    // view from a recorded session, since the emulator cannot track. Never shown to a user.
-    val qaDebug = remember { ArDebugQaState.of(qaState) }
-
-    // The in-app 3D debug view (#3950): what ARCore understood of the room, drawn by a second
-    // SceneView from a free camera. The picture-in-picture over the camera opens it full-screen.
+    // What ARCore understands of the room, and the scan in progress. A scan records into the
+    // debug session's trace, so the live view and the scan are the same data.
     val debugSession = remember { ArDebugSession() }
     val debugRecorder = remember { ArDebugRecorder() }
-    val debugOrbit = remember { ArDebugOrbitCamera(drift = qaState == null) }
-    val pipOrbit = remember { ArDebugOrbitCamera(drift = qaState == null) }
-    var debugFullScreen by remember { mutableStateOf(qaDebug?.fullScreen == true) }
-
-    LaunchedEffect(qaDebug) {
-        val fixture = qaDebug ?: return@LaunchedEffect
-        val events = withContext(Dispatchers.IO) {
-            context.assets.open(AR_DEBUG_FIXTURE).bufferedReader().useLines { parseArDebugLog(it) }
-        }
-        if (fixture.streams) {
-            // The trail grows as the recorded walk plays, the way a live session fills in.
-            val player = ArDebugLogPlayer(events)
-            debugSession.trace = player.trace
-            var last = 0L
-            while (true) {
-                withFrameNanos { now ->
-                    val dt = if (last == 0L) 0f else (now - last) / 1e9f
-                    last = now
-                    if (player.advance(dt)) debugSession.trace = player.trace
-                }
-            }
-        } else {
-            debugSession.trace = ArDebugTrace.of(events)
-            if (fixture.scrubbed) debugSession.scrubTo(debugSession.trace.duration * QA_SCRUB_FRACTION)
-        }
-    }
-
-    // Capture mode: the scan in progress, and its 3D card's camera. A scan records into the
-    // debug session's trace, so the 3D view and the scan are the same data.
     var scan by remember { mutableStateOf<ScanCapture?>(null) }
     LaunchedEffect(scan) {
         val capture = scan ?: return@LaunchedEffect
@@ -1628,20 +1529,12 @@ private fun RerunLiveScreen(
     var builtPack by remember { mutableStateOf<RerunCapturePack?>(null) }
     var builtTitle by remember { mutableStateOf("") }
     // Why the last save failed, said on the "Couldn't save" card (#4815), and the scan it could
-    // not keep — the merged copy, for a part scanned again — which Save as file still writes out.
+    // not keep, which Save as file still writes out.
     var saveFailure by remember { mutableStateOf<ScanSaveFailure?>(null) }
     var unsaved by remember { mutableStateOf<Pair<RerunCapturePack, String>?>(null) }
-    // The built scan [unsaved] was made from: Try again writes that same copy, never merging the
-    // re-scan a second time beside it — two copies of a long scan where one ran out of memory.
-    var unsavedFrom by remember { mutableStateOf<RerunCapturePack?>(null) }
     // Save as file: writing the copy for the share sheet, and whether that failed too.
     var fileSaving by remember { mutableStateOf(false) }
     var fileSaveFailed by remember { mutableStateOf(false) }
-    // A part scanned again that did not line up on its scan (#4736): why, said on the card, and
-    // whether it is now saved as a separate scan of its own — lining it up again would only
-    // refuse it again, so the save never waits on it a second time (#4815).
-    var rescanRefusal by remember { mutableStateOf<RescanRefusal?>(null) }
-    var rescanSeparate by remember { mutableStateOf(false) }
     var leaveAsked by remember { mutableStateOf(false) }
     // Discard on the "Couldn't save" card: the scan was never written, so it asks first.
     var discardAsked by remember { mutableStateOf(false) }
@@ -1762,67 +1655,20 @@ private fun RerunLiveScreen(
     // it promises a scan under the SDK's "AR unavailable" card, forever.
     var arCoreAvailability by remember { mutableStateOf<ARCoreAvailability?>(null) }
     var trackingFailureReason by remember { mutableStateOf<TrackingFailureReason?>(null) }
-    var eventsPerSec by remember { mutableStateOf(0f) }
     // The frame a capture starts on. A fatal failure closes its session (#5132): forgotten then.
     val sessionState = remember { ScanSessionState<Frame>() }
     var latestFrame by sessionState::latestFrame
     val anchors = remember { mutableStateListOf<Anchor>() }
 
-    var sharing by remember { mutableStateOf(false) }
-    var shareResult by remember {
-        mutableStateOf(if (qaState == QA_STATE_SAVED) QA_SHARE_RESULT else null)
-    }
-
     // Bridge auto-connects on first composition, auto-disconnects on
     // dispose — no Connect/Disconnect UI to confuse first-time users who
     // came in from the QR code on /rerun/.
     val bridge = rememberRerunBridge(rateHz = 10, enabled = true)
-    // Read the bridge's actually-shipped count, not a local frame counter — a
-    // local counter ticks even when the recorder is unreachable, which would
-    // mislead the user into thinking events are being sent.
-    val isConnected = bridge.isConnected || qaConnected
-    val eventCount = if (qaConnected) QA_EVENTS_SENT else bridge.eventsSent
-
-    // Sample events/sec once per second. Reads the bridge inside the loop: the previous
-    // version read a value captured at first composition, so the rate never left zero.
-    LaunchedEffect(bridge) {
-        var lastSampleCount = bridge.eventsSent
-        while (true) {
-            delay(1000)
-            val current = bridge.eventsSent
-            eventsPerSec = (current - lastSampleCount).toFloat()
-            lastSampleCount = current
-        }
-    }
-    val status = rerunStatusUx(
-        strings = demoStrings(),
-        isConnected = isConnected,
-        eventsSent = eventCount,
-        eventsPerSecond = if (qaConnected) QA_EVENTS_PER_SECOND else eventsPerSec,
-    )
-
-    // Save & Share is the demo's primary action. Hoisted so the on-screen
-    // SceneActionBar can invoke it — primary actions belong on-screen, not in
-    // the Settings sheet (#1964).
-    val onSaveAndShare = {
-        if (!sharing) {
-            sharing = true
-            bridge.requestSaveAndShare { result ->
-                scope.launch {
-                    withContext(Dispatchers.Main) {
-                        sharing = false
-                        shareResult = result
-                    }
-                }
-            }
-        }
-    }
 
     // Record starts on the frame on screen, whose camera gives the scan its lens.
     val onStartScan = start@{
         val frame = latestFrame ?: return@start
         val capture = ScanCapture.start(frame, captureScope, liveModels, rawDepth, scanScope.preset) ?: return@start
-        debugFullScreen = false
         debugSession.trace = capture.trace
         debugSession.goLive()
         phase = ScanPhase.Scanning
@@ -1830,7 +1676,7 @@ private fun RerunLiveScreen(
     }
     // Auto-start again if an empty or discarded capture returns to the camera.
     LaunchedEffect(scan == null) {
-        if (qaDebug != null || qaRecord || scan != null) return@LaunchedEffect
+        if (qaRecord || scan != null) return@LaunchedEffect
         while (scan == null) {
             if (isTracking) onStartScan()
             delay(AUTO_START_POLL_MS)
@@ -1849,10 +1695,7 @@ private fun RerunLiveScreen(
         builtPack = null
         saveFailure = null
         unsaved = null
-        unsavedFrom = null
         fileSaveFailed = false
-        rescanRefusal = null
-        rescanSeparate = false
         leaveAsked = false
         discardAsked = false
         phase = ScanPhase.Scanning
@@ -1945,45 +1788,11 @@ private fun RerunLiveScreen(
                 dropCapture()
                 return@launch
             }
-            // A part scanned again (#4736) is lined up on its scan and merged into a copy of it,
-            // kept as a new scan, the scan itself untouched; one that does not line up is never
-            // merged wrong. It used to fail the whole save, and Try again lined it up the same way
-            // to the same refusal: the scan was lost (#4815). Now the card says why and saves
-            // it as a separate scan — the part on its own, under its own name — and a save that
-            // ends away from the screen keeps it that way at once. Try again after a failed
-            // write writes the copy already merged (#4815).
-            val held = unsaved?.takeIf { unsavedFrom === pack }
-            val merging = runCatching {
-                rescan?.takeUnless { held != null || rescanSeparate }?.let {
-                    withContext(Dispatchers.Default) { it.merge(pack) }
-                }
-            }.onFailure { if (it is CancellationException) throw it }
-            if (merging.isFailure) {
-                val error = merging.exceptionOrNull()
-                failed("rescan", error, error?.let { ScanSaveFailure.of(it) } ?: ScanSaveFailure.Other, pack)
-                return@launch
-            }
-            val rescanned = merging.getOrNull()
-            if (rescanned is RescanSave.Refused) {
-                rescanRefusal = rescanned.why
-                rescanSeparate = true
-                if (attached.get()) {
-                    val why = IllegalStateException("re-scan not lined up: ${rescanned.why ?: "no depth points"}")
-                    failed("rescan", why, ScanSaveFailure.Refused, pack)
-                    return@launch
-                }
-            }
-            val merged = (rescanned as? RescanSave.Merged)?.pack
-            // Kept on its own, a part scanned again is named after its scan: "Living room · part".
-            val (saved, title) = held ?: when {
-                merged != null -> merged to (rescan?.mergedTitle ?: builtTitle)
-                else -> pack to (rescan?.takeIf { rescanSeparate }?.partTitle ?: builtTitle)
-            }
-            unsaved = saved to title
-            unsavedFrom = pack
+            val title = builtTitle
+            unsaved = pack to title
             // Opened once, before it is written: the result screen shows it, and the save counts
             // its figures off it instead of parsing a long scan's log a second time (#4815).
-            val openedResult = runCatching { loadRerunSession(saved) }
+            val openedResult = runCatching { loadRerunSession(pack) }
                 .onFailure { if (it is CancellationException) throw it }
             openedResult.exceptionOrNull()?.let {
                 Log.w(SCAN_SAVE_LOG_TAG, "3D Scan: opening the built scan failed; saving it anyway", it)
@@ -1993,8 +1802,8 @@ private fun RerunLiveScreen(
             val savedResult = withContext(Dispatchers.IO) {
                 runCatching {
                     check(!qaSaveFails) { "QA: forced save failure" }
-                    val read = opened?.let { OpenedCapture(it.trace, it.manifest, saved.media) }
-                    store.save(saved, title, RerunSessionSource.Recorded, now, scope = scanScope, opened = read).id
+                    val read = opened?.let { OpenedCapture(it.trace, it.manifest, pack.media) }
+                    store.save(pack, title, RerunSessionSource.Recorded, now, scope = scanScope, opened = read).id
                 }
             }
             val savedId = savedResult.getOrNull()
@@ -2005,12 +1814,12 @@ private fun RerunLiveScreen(
                     qaSaveFails -> ScanSaveFailure.Memory
                     error != null -> ScanSaveFailure.of(
                         error,
-                        scanBytes = saved.manifest.size.toLong() + saved.log.size + saved.media.size,
+                        scanBytes = pack.manifest.size.toLong() + pack.log.size + pack.media.size,
                         freeStorageBytes = appContext.filesDir.usableSpace,
                     )
                     else -> ScanSaveFailure.Other
                 }
-                failed("write", error, failure, saved)
+                failed("write", error, failure, pack)
                 return@launch
             }
             // Prepare Photo while the live model still fills the saving screen. Otherwise the
@@ -2041,7 +1850,7 @@ private fun RerunLiveScreen(
                     } else {
                         null
                     }
-                    onScanned(opened, title, saved, savedId, photo, captureMeasure.value, still)
+                    onScanned(opened, title, pack, savedId, photo, captureMeasure.value, still)
                 }
                 SaveNext.FinishHome -> {
                     onRoomSaved(opened, title, savedId)
@@ -2234,10 +2043,8 @@ private fun RerunLiveScreen(
                 ScanSaveFailedCard(
                                 // The scan was never written: discarding it asks first.
                                 onDiscard = { discardAsked = true },
-                                // Try again, or — for a part that did not line up — Save as a separate scan.
                                 onRetry = { saveScan(saveNext) },
                                 failure = saveFailure,
-                                refusal = rescanRefusal,
                                 scanBytes = unsaved?.first?.let { it.manifest.size.toLong() + it.log.size + it.media.size } ?: 0L,
                                 fileSaving = fileSaving,
                                 fileSaveFailed = fileSaveFailed,
@@ -2373,11 +2180,10 @@ private fun RerunLiveScreen(
                         // Bridge gates on its own enabled + connection state, so this
                         // is safe whether or not the recorder is reachable.
                         bridge.logFrame(session, frame)
-                        // A QA fixture owns the 3D view; otherwise it mirrors this session.
                         // A scan rides on the same pass while it is scanning.
                         // Paused, in review or saving, a capture takes nothing: no path, no points.
                         val capturing = scan == null || phase.integrates
-                        if (qaDebug == null && !qaRecord && capturing) {
+                        if (!qaRecord && capturing) {
                             debugRecorder.record(debugSession.trace, session, frame, anchors, scan)
                         }
                         if (!qaRecord) {
@@ -2439,22 +2245,9 @@ private fun RerunLiveScreen(
                 )
             }
 
-            // Full-screen 3D view over the camera, which keeps tracking (and recording) under it.
-            if (debugFullScreen) {
-                ArDebugSceneView(
-                    session = debugSession,
-                    orbit = debugOrbit,
-                    engine = engine,
-                    modelLoader = modelLoader,
-                    materialLoader = materialLoader,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-
             if (leaveAsked) {
                 ScanLeaveDialog(
                     saveFailed = phase == ScanPhase.SaveFailed,
-                    saveFailure = saveFailure,
                     // A capture that caught nothing has nothing to save: Keep scanning or Discard.
                     empty = captureEmpty && builtPack == null,
                     onKeepScanning = {
@@ -2476,115 +2269,7 @@ private fun RerunLiveScreen(
                     },
                 )
             }
-
-            // Share result dialog
-            shareResult?.let { result ->
-                ShareResultDialog(
-                    result = result,
-                    onDismiss = { shareResult = null },
-                    onCopyPath = { path ->
-                        copyToClipboard(context, resources.getString(R.string.ui_path), path)
-                        Toast.makeText(context, resources.getString(R.string.ui_path_copied), Toast.LENGTH_SHORT).show()
-                    },
-                    onCopyUrl = { url ->
-                        copyToClipboard(context, resources.getString(R.string.ui_viewer_url), url)
-                        Toast.makeText(context, resources.getString(R.string.ui_viewer_url_copied), Toast.LENGTH_SHORT).show()
-                    },
-                    onShare = onShare@{ url ->
-                        if (url.isNullOrBlank()) return@onShare
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, url)
-                            putExtra(Intent.EXTRA_SUBJECT, resources.getString(R.string.ui_ar_session_sceneview))
-                        }
-                        context.startActivity(
-                            Intent.createChooser(intent, resources.getString(R.string.ui_share_ar_session))
-                        )
-                    },
-                )
-            }
         }
-    }
-}
-
-/**
- * The stream's status, a line of the settings sheet's "Connect your computer" section: a dot that
- * turns green while events reach the computer, a title, and how much has been sent. It was a
- * card over the camera (#4379); Save & Share on the screen already says a computer is there.
- */
-@Composable
-private fun RerunStatusCard(status: RerunStatusUx) {
-    OverlayCard(testTag = RERUN_STATUS_CARD_TAG) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(StatusDotSize)
-                    .background(
-                        color = if (status.live) ArOverlay.accentSuccess else ArOverlay.onScrimMuted,
-                        shape = CircleShape,
-                    ),
-            )
-            Spacer(Modifier.width(Space.sm))
-            Text(text = status.title, style = OnScrimTitle)
-        }
-        Text(text = status.detail, style = OnScrimBody)
-    }
-}
-
-/**
- * The camera view's bottom stack: the tracking banner, then Save & Share once it can work.
- * [visible] gates the banner only; [searching] replaces its generic "scanning" line.
- */
-@Composable
-private fun DemoBottomOverlayScope.RerunCameraBottomOverlay(
-    visible: Boolean,
-    trackingFailureReason: TrackingFailureReason?,
-    searching: String?,
-    isConnected: Boolean,
-    sharing: Boolean,
-    onSaveAndShare: () -> Unit,
-) {
-    // ForcedTrackingFailure.override shadows the real ARCore-reported reason
-    // when a developer has picked one in the debug menu (#1881). Read it here
-    // so flipping the override re-renders the overlay immediately.
-    val effectiveReason = ForcedTrackingFailure.override ?: trackingFailureReason
-    AnimatedVisibility(
-        // #3341: on a device ARCore has ruled out, the flag this banner waits on never
-        // flips, so the banner would promise a scan under the SDK's "AR unavailable" card.
-        // The caller drops it then, and lets the card carry reason and retry.
-        visible = visible,
-        enter = fadeIn(),
-        exit = fadeOut(),
-    ) {
-        val trackingHint = trackingFailureMessage(effectiveReason)
-        DemoStatusBanner(
-            text = trackingHint ?: searching ?: stringResource(R.string.ar_status_scanning),
-            // Tone comes from the same reason that picks the sentence: a bad
-            // session state or a camera taken by another app needs the user to
-            // act outside this demo, the light / motion / texture reasons ask
-            // for a physical move, and no reason at all is plain scanning.
-            tone = when {
-                trackingHint == null -> DemoStatusTone.Progress
-                effectiveReason == TrackingFailureReason.BAD_STATE ||
-                    effectiveReason == TrackingFailureReason.CAMERA_UNAVAILABLE ->
-                    DemoStatusTone.Blocked
-                else -> DemoStatusTone.Guidance
-            },
-        )
-    }
-
-    // Primary action on-screen (#1964), offered only when it can work (#2658,
-    // #3831): with no computer attached a save can only fail, and the status card
-    // already says so without an error-toned banner.
-    if (BuildConfig.DEBUG && rerunShowsSaveAction(isConnected = isConnected, sharing = sharing)) {
-        val saveUx = rerunSaveActionUx(demoStrings(), sharing = sharing, isConnected = isConnected)
-        SceneActionBar(
-            SceneAction(
-                label = saveUx.label,
-                onClick = onSaveAndShare,
-                enabled = saveUx.enabled,
-            ),
-        )
     }
 }
 
@@ -2643,99 +2328,7 @@ private fun RerunSetupStepRow(number: Int, step: RerunSetupStep) {
     }
 }
 
-@Composable
-private fun ShareResultDialog(
-    result: RerunBridge.ShareResult,
-    onDismiss: () -> Unit,
-    onCopyPath: (String) -> Unit,
-    onCopyUrl: (String) -> Unit,
-    onShare: (String?) -> Unit,
-) {
-    val viewerUrl = rerunShareableViewerUrl(result.viewerUrl)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(if (result.success) stringResource(R.string.ar_rec_saved_title) else stringResource(R.string.ui_couldn_t_save))
-        },
-        text = {
-            if (result.success) {
-                ShareResultBody(result, onCopyPath, onCopyUrl)
-            } else {
-                // Never surface the bridge's raw internal reason (e.g. "call
-                // connect() first") — map it to actionable setup copy (#2658).
-                Text(
-                    text = rerunSaveFailureMessage(demoStrings(), result.reason),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-        },
-        confirmButton = {
-            if (result.success && viewerUrl != null) {
-                TextButton(onClick = { onShare(viewerUrl) }) { Text(stringResource(R.string.spatial_share_link)) }
-            } else {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.demo_ar_measure_snap_close)) }
-            }
-        },
-        dismissButton = if (result.success && viewerUrl != null) {
-            { TextButton(onClick = onDismiss) { Text(stringResource(R.string.scan_capture_done)) } }
-        } else null,
-    )
-}
-
-@Composable
-private fun ShareResultBody(
-    result: RerunBridge.ShareResult,
-    onCopyPath: (String) -> Unit,
-    onCopyUrl: (String) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-        Text(
-            stringResource(R.string.ui_1_s_events_recorded , result.events),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        result.path?.let { path ->
-            Text(stringResource(R.string.ui_saved_on_your_computer), style = MaterialTheme.typography.labelMedium)
-            Text(
-                path,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedButton(
-                onClick = { onCopyPath(path) },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(R.string.ui_copy_path)) }
-        }
-        Text(
-            stringResource(R.string.ui_to_view_drop_the_rrd_file_onto_sceneview_dev_rerun_n_nto_share_ho),
-            style = MaterialTheme.typography.bodySmall,
-        )
-        rerunShareableViewerUrl(result.viewerUrl)?.let { url ->
-            Text(stringResource(R.string.ui_hosted_recording), style = MaterialTheme.typography.labelSmall)
-            Text(
-                url,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            OutlinedButton(
-                onClick = { onCopyUrl(url) },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(R.string.ui_copy_viewer_url)) }
-        }
-    }
-}
-
-private fun copyToClipboard(context: Context, label: String, text: String) {
-    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    cm.setPrimaryClip(ClipData.newPlainText(label, text))
-}
-
-private val StatusDotSize = Space.sm + Space.xs / 2 // 10 dp, same as the record dot
-
-private const val MAX_PLACEMENT_DISTANCE_METERS = 5f
 private const val QA_SEED = "ar-rerun"
-
-private const val QA_STATE_CONNECTED = "connected"
-private const val QA_STATE_SAVED = "saved"
 
 /** QA only: the Record screen mid-scan, fed by the sample room (#2754: no AR on the emulator). */
 private const val QA_STATE_RECORD = "record"
@@ -2774,6 +2367,7 @@ private const val QA_STATE_RECORD_WALLS = "record-walls"
  */
 private const val QA_STATE_RECORD_WALLS_STALLED = "record-walls-stalled"
 
+/** The QA states that open straight on the live AR screen, mid-scan. */
 private val RECORD_QA_STATES =
     setOf(
         QA_STATE_RECORD,
@@ -2843,27 +2437,6 @@ private suspend fun qaSessionOf(
     val device = ScanDevice("android", Build.MODEL, ScanDevice.TIER_DEPTH, ScanDevice.SOURCE_RAW_DEPTH)
     return RerunCaptureBuilder.build(events, sample.manifest.lens, photos, device = device, dense = dense)
 }
-private const val QA_SCRUB_FRACTION = 0.45f
-private const val AR_DEBUG_FIXTURE = "rerun/sample-session.jsonl"
-
-/** The QA states that feed the 3D view from [AR_DEBUG_FIXTURE] (#3950). */
-private enum class ArDebugQaState(
-    val key: String,
-    val fullScreen: Boolean,
-    val streams: Boolean,
-    val scrubbed: Boolean = false,
-) {
-    Pip("pip", fullScreen = false, streams = false),
-    PipStream("pip-stream", fullScreen = false, streams = true),
-    Full("3d", fullScreen = true, streams = false),
-    Scrub("3d-scrub", fullScreen = true, streams = false, scrubbed = true),
-    FullStream("3d-stream", fullScreen = true, streams = true),
-    ;
-
-    companion object {
-        fun of(state: String?): ArDebugQaState? = entries.firstOrNull { it.key == state }
-    }
-}
 
 /** The QA states that open straight on the dollhouse (#4075). */
 private val DOLLHOUSE_QA_STATES = setOf(QA_STATE_DOLLHOUSE_EMPTY, QA_STATE_DOLLHOUSE_3D)
@@ -2903,10 +2476,6 @@ private const val QA_PLAN_MARKER = "qa-plan-session.txt"
 /** The QA states that open straight on the result screen. */
 private val MODEL_QA_STATES = setOf(QA_STATE_MODEL_SYNTHETIC, QA_STATE_MODEL_POINTS, QA_STATE_MODEL_EXPORT, QA_STATE_MODEL_SPACE)
 
-/** The QA states that open straight on the live AR screen. */
-private val LIVE_QA_STATES =
-    ArDebugQaState.entries.map { it.key } + QA_STATE_CONNECTED + QA_STATE_SAVED + RECORD_QA_STATES
-
 /**
  * The QA states of the bundled replay: a view, and where the replay stands — paused at a fixed
  * fraction for a stable capture, or playing (`null`). With any QA state the camera neither flies
@@ -2928,30 +2497,6 @@ private enum class RerunReplayQaState(val key: String, val mode: RerunMode, val 
 
 /** 62 % in: both models placed, all three planes found, the camera mid-turn. */
 private const val QA_REPLAY_FRACTION = 0.62f
-
-private const val QA_EVENTS_SENT = 1_204L
-private const val QA_EVENTS_PER_SECOND = 10f
-private val QA_SHARE_RESULT = RerunBridge.ShareResult(
-    success = true,
-    path = "~/sceneview/recording.rrd",
-    viewerUrl = null,
-    events = 1_204,
-    reason = null,
-)
-
-internal const val RERUN_STATUS_CARD_TAG = "ar_rerun_status_card"
-
-/** QA only (#4718): a paused emulator capture swings its still phone 40° either way, every 8 s. */
-internal object QaPausedTurn {
-    fun degreesAt(nanos: Long): Float = AMPLITUDE_DEGREES * sin(2f * PI.toFloat() * nanos / PERIOD_NS)
-
-    private const val AMPLITUDE_DEGREES = 40f
-    private const val PERIOD_NS = 8e9f
-}
-
-/** How long the photo limit's notice holds the coaching line before it becomes the HUD's line. */
-// Brief (#4807): news, not a warning, so it leaves the line to the coaching quickly.
-private const val PHOTO_NOTICE_MS = 2_500L
 
 /** QA only: the cloud's floor alone, what a stalled depth leaves (QA 2026-10-22). */
 private fun DenseCloud.floorOnly(): DenseCloud {

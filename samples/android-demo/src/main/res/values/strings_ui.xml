@@ -36,11 +36,6 @@
     <string name="ui_1_s_2">"  ·  %1$s"</string>
     <string name="ui_the_camera_frame_recorded_at_this_moment">The camera frame recorded at this moment</string>
     <string name="ui_1_s_3">%1$s.</string>
-    <string name="ui_1_s_events_recorded">%1$s events recorded.</string>
-    <string name="ui_saved_on_your_computer">Saved on your computer:</string>
-    <string name="ui_copy_path">Copy path</string>
-    <string name="ui_hosted_recording">Hosted recording:</string>
-    <string name="ui_copy_viewer_url">Copy viewer URL</string>
     <string name="ui_1_s_2_s_3_s">#%1$s · %2$s · %3$s</string>
     <string name="ui_curve">Curve</string>
     <string name="ui_control_points">Control Points</string>
@@ -74,12 +69,6 @@
     <string name="ui_map_view">Map view</string>
     <string name="ui_camera_frames">Camera frames</string>
     <string name="ui_this_file_carries_no_unit_so_it_opened_in_millimeters_1_s_across">This file carries no unit, so it opened in millimeters — %1$s across. A mesh this size is usually authored in meters.</string>
-    <string name="ui_path_copied">Path copied</string>
-    <string name="ui_viewer_url_copied">Viewer URL copied</string>
-    <string name="ui_ar_session_sceneview">AR session — SceneView</string>
-    <string name="ui_share_ar_session">Share AR session</string>
-    <string name="ui_viewer_url">Viewer URL</string>
-    <string name="ui_path">Path</string>
     <string name="ui_model_1_s">Model %1$s</string>
     <string name="ui_single_model">Single Model</string>
     <string name="ui_multi_model">Multi-Model</string>
@@ -101,7 +90,6 @@
     <string name="ui_fill_the_screen_with_a_poster_a_book_cover_or_a_photo_and_tap_sna">Fill the screen with a poster, a book cover or a photo and tap Snap. Butterflies burst out of it and swirl around you, now and every time you look at it again. No picture at hand? Show this code on another screen.</string>
     <string name="raw_depth_distance_hint">Raw depth samples are colored by distance (red = %1$s, blue = %2$s). Drag the slider right to drop low-confidence samples — the noise should fall away at object edges first.</string>
     <string name="ui_your_device_doesn_t_support_arcore_raw_depth_try_a_pixel_4_depth">Your device doesn\'t support ARCore raw depth. Try a Pixel 4+ / depth-capable phone.</string>
-    <string name="ui_to_view_drop_the_rrd_file_onto_sceneview_dev_rerun_n_nto_share_ho">To view: drop the .rrd file onto sceneview.dev/rerun/.\n\nTo share: host the file at a public HTTPS address ending in .rrd, with cross-origin requests (CORS) allowed. Then send https://sceneview.dev/rerun/?url=&lt;encoded-public-url&gt; using that address.</string>
     <string name="ui_tap_a_shape_to_light_it_up_the_tap_is_a_ray_cast_through_the_libr">Tap a shape to light it up: the tap is a ray cast through the library\'s CollisionSystem. Tap the floating card — either face — and the touch is forwarded into the real Compose tree rendered on it.</string>
     <string name="ui_couldn_t_load_model">Couldn\'t load model</string>
     <string name="ui_not_enough_light">Not enough light</string>
@@ -118,7 +106,6 @@
     <string name="ui_stop_test">Stop test</string>
     <string name="ui_start_stress_test">Start stress test</string>
     <string name="ui_reset_colors">Reset Colors</string>
-    <string name="ui_couldn_t_save">Couldn\'t save</string>
     <string name="ui_map">Map</string>
     <string name="ui_room_from_walls">Room from walls</string>
     <string name="ui_loading_the_recorded_session">Loading the recorded session…</string>
