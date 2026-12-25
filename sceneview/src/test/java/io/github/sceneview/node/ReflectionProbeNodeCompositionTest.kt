@@ -11,8 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import com.google.android.filament.IndirectLight
 import com.google.android.filament.Scene
-import com.google.android.filament.Skybox
-import io.github.sceneview.bindSceneEnvironment
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.math.Position
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,13 +24,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.util.concurrent.atomic.AtomicReference
 
 /**
  * The four defects of #4928, reproduced with the real [ReflectionProbeNode] composable in a real
  * composition, over a Filament [Scene] and [IndirectLight]s without JNI (Robolectric).
  *
- * The scene's own environment uses the same binding as SceneView and ARSceneView.
+ * The scene's own environment is declared the way `SceneView`'s environment effect does it: the
+ * same two registry calls, keyed on the same `(scene, environment)` pair.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -137,88 +135,6 @@ class ReflectionProbeNodeCompositionTest {
     }
 
     @Test
-    fun `a shared environment outlives the second view and its estimate`() = runTest {
-        val host = Host(this)
-        val sky = Skybox.wrap(123L)
-        host.environment = Environment(day, sky)
-        host.overlay = host.environment
-        host.frame()
-        host.overlay = null
-        host.frame()
-        assertSame(day, host.scene.indirectLight)
-        assertSame(sky, host.scene.skybox)
-
-        host.overlay = Environment(night, Skybox.wrap(124L))
-        host.frame()
-        host.estimate.set(garage)
-        host.scene.setEnvironmentLight(garage)
-        host.a = Environment(office) to 1
-        host.frame()
-        host.overlay = null
-        host.frame()
-        garage.destroyWithoutJni()
-        assertSame(office, host.scene.indirectLight)
-        assertSame(sky, host.scene.skybox)
-        host.a = null
-        host.frame()
-        assertSame(day, host.scene.indirectLight)
-        host.present = false
-        host.frame()
-        assertNull(host.scene.indirectLight)
-        assertNull(host.scene.skybox)
-    }
-
-    @Test
-    fun `two views with no IBL still hand back the earlier view's light`() {
-        val scene = Scene.wrap(1L)
-        val first = bindSceneEnvironment(scene, Environment(day))
-        val second = bindSceneEnvironment(scene, Environment())
-        val third = bindSceneEnvironment(scene, Environment())
-        third.run()
-        assertNull(scene.indirectLight)
-        second.run()
-        assertSame(day, scene.indirectLight)
-        first.run()
-        assertNull(scene.indirectLight)
-    }
-
-    @Test
-    fun `a destroyed environment under the top view is skipped on handback`() {
-        val scene = Scene.wrap(1L)
-        val sky = Skybox.wrap(123L)
-        val first = bindSceneEnvironment(scene, Environment(day, sky))
-        val middle = bindSceneEnvironment(scene, Environment(office, Skybox.wrap(124L)))
-        val last = bindSceneEnvironment(scene, Environment(night))
-        office.destroyWithoutJni()
-        last.run()
-        assertSame(day, scene.indirectLight)
-        assertSame(sky, scene.skybox)
-        middle.run()
-        first.run()
-        assertNull(scene.indirectLight)
-        assertNull(scene.skybox)
-    }
-
-    @Test
-    fun `removing an earlier view preserves the newer environment and direct writes`() = runTest {
-        val host = Host(this)
-        val sky = Skybox.wrap(123L)
-        host.overlay = Environment(night, sky)
-        host.frame()
-        host.present = false
-        host.frame()
-        assertSame(night, host.scene.indirectLight)
-        assertSame(sky, host.scene.skybox)
-        val custom = Skybox.wrap(125L)
-        host.scene.indirectLight = office
-        host.scene.skybox = custom
-        host.overlay = null
-        host.frame()
-        assertSame(office, host.scene.indirectLight)
-        assertSame(custom, host.scene.skybox)
-    }
-
-    @Test
     fun `AR estimates update the fallback behind a composed local probe`() = runTest {
         val host = Host(this)
         host.a = Environment(office) to 0
@@ -297,8 +213,6 @@ class ReflectionProbeNodeCompositionTest {
 
         var present by mutableStateOf(true)
         var environment by mutableStateOf(Environment(day))
-        var overlay by mutableStateOf<Environment?>(null)
-        val estimate = AtomicReference<IndirectLight?>(null)
         var camera by mutableStateOf(Position(0f, 0f, 0f))
 
         /** Probe A then probe B, in composition order: its environment and priority, or absent. */
@@ -314,8 +228,8 @@ class ReflectionProbeNodeCompositionTest {
                     val environment = environment
                     // `SceneView`'s environment effect.
                     DisposableEffect(scene, environment) {
-                        val release = bindSceneEnvironment(scene, environment)
-                        onDispose { release.run() }
+                        scene.setEnvironmentLight(environment.indirectLight)
+                        onDispose { scene.releaseEnvironmentLight(environment.indirectLight) }
                     }
                     a?.let { (env, priority) ->
                         ReflectionProbeNode(
@@ -333,12 +247,6 @@ class ReflectionProbeNodeCompositionTest {
                             priority = priority,
                             cameraPosition = camera,
                         )
-                    }
-                }
-                overlay?.let { env ->
-                    DisposableEffect(scene, env) {
-                        val release = bindSceneEnvironment(scene, env, estimate)
-                        onDispose { release.run() }
                     }
                 }
             }

@@ -1722,8 +1722,12 @@ fun ARSceneView(
     // caller's, so its `onDispose` runs first. A light-estimation IBL built since is not this
     // effect's to clear — `builtIndirectLightRef` owns that one.
     DisposableEffect(environment, scene) {
-        val release = SceneLighting.bindEnvironment(scene, environment, builtIndirectLightRef)
-        onDispose { release.run() }
+        scene.setEnvironmentLight(environment.indirectLight)
+        scene.skybox = environment.skybox
+        onDispose {
+            if (scene.skybox === environment.skybox) scene.skybox = null
+            scene.releaseEnvironmentLight(environment.indirectLight)
+        }
     }
 
     SideEffect {
@@ -1737,9 +1741,16 @@ fun ARSceneView(
 
     // ── Main light node ───────────────────────────────────────────────────────────────────────────
 
-    ARSceneLight(nodeManager, mainLightNode, baselineMainLightColorRef, baselineMainLightIntensityRef)
+    // The light estimate scales this light every frame. Leaving the scene, it gets back the color
+    // and intensity its owner gave it: the next view to use it, AR or 3D, starts from those.
+    ARSceneLight(nodeManager, mainLightNode) { light ->
+        baselineMainLightColorRef.getAndSet(null)?.let { light.color = it }
+        baselineMainLightIntensityRef.getAndSet(null)?.let { light.intensity = it }
+    }
 
-    // Each slot owns a claim, including when both request the same light.
+    // ── Fill light node ───────────────────────────────────────────────────────────────────────────
+
+    // The light estimate drives `mainLightNode` only: the fill light keeps its own settings.
     ARSceneLight(nodeManager, fillLightNode)
 
     // ── DSL nodes → Filament scene sync ──────────────────────────────────────────────────────────
@@ -2031,12 +2042,13 @@ fun ARSceneView(
         }
     }
 
-    // The loop outlives a lighting swap. The old environment may already be destroyed next
-    // frame, and a replacement light must use its own color and intensity baselines.
+    // The loop below outlives a change of environment or main light. It reads the current ones:
+    // the environment it started with may be destroyed by the next frame, and a new light is
+    // scaled from its own color and intensity.
     val currentEnvironment by rememberUpdatedState(environment)
     val currentMainLightNode by rememberUpdatedState(mainLightNode)
-    val currentBaselineColor by rememberUpdatedState(baselineMainLightColorRef)
-    val currentBaselineIntensity by rememberUpdatedState(baselineMainLightIntensityRef)
+    val currentBaselineColorRef by rememberUpdatedState(baselineMainLightColorRef)
+    val currentBaselineIntensityRef by rememberUpdatedState(baselineMainLightIntensityRef)
     LaunchedEffect(engine, renderer, view, scene, cameraStream) {
         // Previous frame time for the node-edit coast's time step; 0 = none yet (or paused).
         var lastFrameTimeNanos = 0L
@@ -2097,8 +2109,8 @@ fun ARSceneView(
                                     environment = currentEnvironment,
                                     arPlaneRenderer = arPlaneRenderer,
                                     childNodes = childNodes,
-                                    baselineMainLightColorRef = currentBaselineColor,
-                                    baselineMainLightIntensityRef = currentBaselineIntensity,
+                                    baselineMainLightColorRef = currentBaselineColorRef,
+                                    baselineMainLightIntensityRef = currentBaselineIntensityRef,
                                     builtIndirectLightRef = builtIndirectLightRef,
                                     emissiveFollowsLightEstimate =
                                         emissiveFollowsLightEstimateRef.get(),

@@ -141,17 +141,15 @@ internal class ReflectionProbeRegistry<L : Any>(private val target: Target<L>) {
     /**
      * Withdraws [light] before its owner destroys it, even after another fallback superseded it.
      * Clears matching scene and caller references, leaving other lights and probes alone.
-     * If this was the active fallback, [remaining] supplies the last view's light. A view can
-     * explicitly disable IBL (return null) and still have an earlier view behind it.
      */
-    fun releaseEnvironmentLight(light: L?, remaining: (() -> L?)? = null) {
+    fun releaseEnvironmentLight(light: L?) {
         val releasesEnvironment = environmentDeclared && environmentLight === light
         val current = target.light
         if (!releasesEnvironment && (light == null || (current !== light && callerLight !== light))) return
         captureCallerLight()
         if (releasesEnvironment) {
-            environmentDeclared = remaining != null
-            environmentLight = remaining?.invoke()
+            environmentDeclared = false
+            environmentLight = null
         }
         // Even a direct caller write must not keep this owner's soon-to-be-destroyed light.
         if (callerLight === light) {

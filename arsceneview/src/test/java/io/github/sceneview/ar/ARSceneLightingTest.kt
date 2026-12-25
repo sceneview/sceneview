@@ -3,7 +3,6 @@ package io.github.sceneview.ar
 import androidx.compose.runtime.AbstractApplier
 import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.runtime.Composition
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,10 +12,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import com.google.android.filament.Engine
 import com.google.android.filament.Scene
 import com.google.android.filament.View
-import io.github.sceneview.FrameRateGate
-import io.github.sceneview.RenderInvalidator
 import io.github.sceneview.SceneNodeManager
-import io.github.sceneview.SceneRenderInvalidators
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.math.Color
 import io.github.sceneview.node.LightNode
@@ -25,8 +21,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,88 +57,44 @@ class ARSceneLightingTest {
         override var intensity = 10_000f
     }
 
-    private fun manager(id: Long) = SceneNodeManager(scene, CollisionSystem(
-        View::class.java.getDeclaredConstructor(Long::class.javaPrimitiveType)
-            .apply { isAccessible = true }.newInstance(id)
-    ))
-
     private val scene = Scene.wrap(1L)
     private val ids = Shadow.extract<SceneEntities>(scene).ids
-    private var arManager by mutableStateOf(manager(1))
-    private val other = manager(2)
+    private val manager = SceneNodeManager(scene, CollisionSystem(
+        View::class.java.getDeclaredConstructor(Long::class.javaPrimitiveType)
+            .apply { isAccessible = true }.newInstance(1L)
+    ))
     private val first = Light(42)
     private val second = Light(43)
     private var main by mutableStateOf<LightNode?>(first)
-    private var fill by mutableStateOf<LightNode?>(null)
-    private var sibling by mutableStateOf<LightNode?>(null)
-    private val gate = FrameRateGate()
+    private var fill by mutableStateOf<LightNode?>(second)
     private lateinit var baselineColor: AtomicReference<Color?>
     private lateinit var baselineIntensity: AtomicReference<Float?>
 
     @Test
-    fun `the light stays attached until the last view leaves in either order`() = compose { frame ->
-        var removals = 0
-        first.onRemovedFromScene = { removals++ }
-        sibling = first
-        frame()
-        main = null
-        frame()
-        assertEquals(setOf(42), ids)
-        assertSame(other.collisionSystem, first.collisionSystem)
-        main = first
-        frame()
-        sibling = null
-        frame()
-        assertSame(arManager.collisionSystem, first.collisionSystem)
-        assertEquals(0, removals)
-        main = null
-        frame()
-        assertEquals(1, removals)
+    fun `both lights leave a scene that outlives the view`() {
+        compose { assertEquals(setOf(42, 43), ids) }
         assertTrue(ids.isEmpty())
-        assertFalse(first.isDestroyed)
     }
 
     @Test
-    fun `main and fill can use the same light and change managers`() = compose { frame ->
-        fill = first
-        frame()
-        main = null
-        frame()
-        assertEquals(setOf(42), ids)
-        arManager = manager(3)
-        frame()
-        assertSame(arManager.collisionSystem, first.collisionSystem)
+    fun `replacing or removing a light takes the previous one out of the scene`() = compose { frame ->
+        main = second
         fill = null
         frame()
+        assertEquals(setOf(43), ids)
+        main = null
+        frame()
         assertTrue(ids.isEmpty())
     }
 
     @Test
-    fun `changing either slot or another view wakes an idle sibling`() = compose { frame ->
-        fun change(update: () -> Unit) {
-            gate.shouldRender(false, 0)
-            assertFalse(gate.isDirty)
-            update()
-            frame()
-            assertTrue(gate.isDirty)
-        }
-        change { main = null }
-        change { fill = second }
-        change { fill = null }
-        change { sibling = first }
-        change { sibling = null }
-    }
-
-    @Test
-    fun `an estimated light returns at full strength after another light or null`() = compose { frame ->
+    fun `an estimated light returns at full strength after another light or none`() = compose { frame ->
         for (replacement in listOf(second, null)) {
-            // What a constant 0.6 estimate leaves on the retained light after one frame.
+            // What a constant 0.6 estimate leaves on the light after one frame.
             baselineColor.set(first.color)
             baselineIntensity.set(first.intensity)
             first.intensity *= 0.6f
             first.color = first.color * Color(0.6f, 0.6f, 0.6f, 1f)
-            assertEquals(6_000f, first.intensity, 0.01f)
-            assertEquals(0.6f, first.color.r, 0.001f)
             main = replacement
             frame()
             assertEquals(10_000f, first.intensity, 0.01f)
@@ -154,13 +104,11 @@ class ARSceneLightingTest {
         }
     }
 
-    private fun compose(test: (() -> Unit) -> Unit) = runTest {
+    private fun compose(test: (frame: () -> Unit) -> Unit) = runTest {
         val clock = BroadcastFrameClock()
         val recomposer = Recomposer(backgroundScope.coroutineContext + clock)
         backgroundScope.launch(clock) { recomposer.runRecomposeAndApplyChanges() }
         val composition = Composition(NoNodes(), recomposer)
-        val invalidator = RenderInvalidator().apply { attach(gate) }
-        SceneRenderInvalidators.register(scene, invalidator)
         fun frame() {
             Snapshot.sendApplyNotifications()
             runCurrent()
@@ -169,23 +117,22 @@ class ARSceneLightingTest {
         }
         try {
             composition.setContent {
-                baselineColor = remember(main) { AtomicReference(null) }
-                baselineIntensity = remember(main) { AtomicReference(null) }
-                ARSceneLight(arManager, main, baselineColor, baselineIntensity)
-                ARSceneLight(arManager, fill)
-                sibling?.let { light ->
-                    DisposableEffect(other, light) {
-                        val release = SceneLighting.bindLight(other, light)
-                        onDispose { release.run() }
-                    }
+                // As in ARSceneView: one pair of baselines per main light.
+                val color = remember(main) { AtomicReference<Color?>(null) }
+                val intensity = remember(main) { AtomicReference<Float?>(null) }
+                baselineColor = color
+                baselineIntensity = intensity
+                ARSceneLight(manager, main) { light ->
+                    color.getAndSet(null)?.let { light.color = it }
+                    intensity.getAndSet(null)?.let { light.intensity = it }
                 }
+                ARSceneLight(manager, fill)
             }
             frame()
             test(::frame)
         } finally {
             composition.dispose()
             recomposer.cancel()
-            SceneRenderInvalidators.unregister(scene, invalidator)
         }
     }
 

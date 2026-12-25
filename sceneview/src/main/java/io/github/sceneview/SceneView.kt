@@ -91,6 +91,8 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import dev.romainguy.kotlin.math.Float2
 import io.github.sceneview.node.findActivity
+import io.github.sceneview.node.releaseEnvironmentLight
+import io.github.sceneview.node.setEnvironmentLight
 
 /**
  * A Filament 3D scene declared as Compose UI.
@@ -619,8 +621,21 @@ fun SceneView(
     // after the caller's, so its `onDispose` runs first: the scene is already empty-handed when
     // the old environment dies, and the swap completes before any frame can be drawn.
     DisposableEffect(scene, environment) {
-        val release = bindSceneEnvironment(scene, environment)
-        onDispose { release.run() }
+        // Through the scene's probe registry: an active `ReflectionProbeNode` keeps the scene's
+        // light, and this one comes back when the last probe lets go (#4928).
+        scene.setEnvironmentLight(environment.indirectLight)
+        scene.skybox = environment.skybox
+        // The first frozen image anyone would have hit: a dark/light toggle that swaps the
+        // environment while the scene is parked. The IBL and skybox are replaced in Filament and
+        // nothing else reports it, so without this the old sky stays on screen until something
+        // unrelated wakes the loop.
+        frameRateGate.requestRender()
+        onDispose {
+            // Only what this effect put there: a `ReflectionProbeNode`, or the caller, may have
+            // given the scene another light since.
+            if (scene.skybox === environment.skybox) scene.skybox = null
+            scene.releaseEnvironmentLight(environment.indirectLight)
+        }
     }
     LaunchedEffect(view, scene) {
         view.scene = scene
@@ -722,8 +737,34 @@ fun SceneView(
         }
     }
 
-    SceneLight(nodeManager, mainLightNode)
-    SceneLight(nodeManager, fillLightNode)
+    // ── Main light node ───────────────────────────────────────────────────────────────────────────
+    //
+    // DisposableEffect (NOT SideEffect) so the light is removed from the Filament Scene
+    // both on (a) key change and (b) composition disposal. Pre-#1122 used SideEffect which
+    // only swapped on key change — a SceneView leaving composition cleanly would leak the
+    // 2 lights into a shared `rememberScene(engine)`. See #1122.
+
+    DisposableEffect(mainLightNode) {
+        mainLightNode?.let { nodeManager.addNode(it) }
+        // Adding or removing the sun relights every surface in the scene, and neither the node nor
+        // Filament reports it — `addNode` moves no transform, so `onTransformChanged` never fires.
+        frameRateGate.requestRender()
+        onDispose {
+            mainLightNode?.let { nodeManager.removeNode(it) }
+            frameRateGate.requestRender()
+        }
+    }
+
+    // ── Fill light node ───────────────────────────────────────────────────────────────────────────
+
+    DisposableEffect(fillLightNode) {
+        fillLightNode?.let { nodeManager.addNode(it) }
+        frameRateGate.requestRender()
+        onDispose {
+            fillLightNode?.let { nodeManager.removeNode(it) }
+            frameRateGate.requestRender()
+        }
+    }
 
     // ── Auto-center content (#1026 — port of the iOS library-level autoCenterContent) ────────────
     //

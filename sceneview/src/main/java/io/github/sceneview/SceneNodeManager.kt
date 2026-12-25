@@ -51,19 +51,6 @@ class SceneNodeManager(
         node.childNodes.forEach { removeNode(it) }
     }
 
-    /** A shared light stays in Filament. Move its hooks off the view that is leaving. */
-    internal fun transferNode(node: Node, next: SceneNodeManager) {
-        if (!managedNodes.remove(node)) return
-        node.onChildAdded -= ::addNode
-        node.onChildRemoved -= ::removeNode
-        if (!next.managedNodes.add(node)) return
-        node.collisionSystem = next.collisionSystem
-        node.matchToneMapInverse(next.collisionSystem.view)
-        node.onChildAdded += next::addNode
-        node.onChildRemoved += next::removeNode
-        node.childNodes.forEach { transferNode(it, next) }
-    }
-
     fun replaceNode(oldNode: Node?, newNode: Node?) {
         oldNode?.let { removeNode(it) }
         newNode?.let { addNode(it) }

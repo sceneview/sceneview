@@ -146,12 +146,6 @@ internal class CameraArbiter(private val postToMainThread: (() -> Unit) -> Unit)
     fun destroy(client: CameraClient, close: (onClosed: () -> Unit) -> Unit) {
         handover.release(client)
         client.isWaitingForCamera = false
-        closeUnclaimed(close)
-    }
-
-    /** Even a session rejected before its first claim can hold up a retry in awaitIdle(). */
-    @MainThread
-    fun closeUnclaimed(close: (onClosed: () -> Unit) -> Unit) {
         close { handBack() }
     }
 

@@ -66,10 +66,9 @@ class ARSession(
 
     private val closeListeners = mutableListOf<() -> Unit>()
 
-    /** Returns a way to unregister a controller that detaches before the session closes. */
-    internal fun onClosing(release: () -> Unit): () -> Unit {
+    /** SDK controllers register their session-owned state once, when the session is created. */
+    internal fun onClosing(release: () -> Unit) {
         closeListeners += release
-        return { closeListeners.remove(release) }
     }
 
     internal fun releaseOwnedObjects() {
@@ -101,11 +100,6 @@ class ARSession(
      * recorder, app state) must check this before every call.
      */
     val isClosed: Boolean get() = closeGate.isClosed
-
-    // A worker checking isClosed alone could enter JNI just as tryClose() frees the session.
-    internal fun whileOpen(block: () -> Unit) = synchronized(closeGate) {
-        if (!isClosed) block()
-    }
 
     var hasAugmentedImageDatabase = false
 
