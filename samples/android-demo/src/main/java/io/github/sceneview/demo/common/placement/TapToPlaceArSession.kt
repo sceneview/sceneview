@@ -75,13 +75,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.filament.Engine
-import com.google.ar.core.Config
 import com.google.ar.core.Frame
-import com.google.ar.core.Session
 import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.ARHapticFeedback
-import io.github.sceneview.ar.ARSceneScope
 import io.github.sceneview.ar.AutoPlacementScene
 import io.github.sceneview.ar.PlacementSurface
 import io.github.sceneview.ar.rememberARCameraStream
@@ -113,11 +110,7 @@ import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.overMediaEdge
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberModelLoader
 import kotlinx.coroutines.delay
-import java.io.File
 
 /** Space for the title and dock around the SDK's availability and permission cards. */
 @Composable
@@ -127,53 +120,20 @@ internal fun placementCoachingPadding() = PaddingValues(
 )
 
 /**
- * The single canonical placement AR session
- * ([#2482](https://github.com/sceneview/sceneview/issues/2482) Option A), now **automatic**:
- * the selected asset is placed on the first usable surface the camera finds — no cursor,
- * no tap, no on-screen instruction compensating for either (Quick Look parity, plan §2.1).
+ * The placement demo's AR session: the SDK's [AutoPlacementScene], which owns the placement, its
+ * anchor and every gesture, with this app's chrome around it: the coaching stack and its cards
+ * ([TapToPlaceStatusOverlays]), the AR funnel analytics and the QA hooks. [TapToPlaceState] mirrors
+ * what the overlays need.
  *
- * It is the SDK's [AutoPlacementScene] — the one component every app gets — with this app's
- * chrome around it: the coaching stack and its cards ([TapToPlaceStatusOverlays]), the AR
- * funnel analytics and the QA hooks. Placement, the surface search, the anchor and every
- * gesture (surface-constrained drag anywhere on screen, twist, pinch, double tap) are the SDK's;
- * [TapToPlaceState] mirrors its phase for the overlays.
- *
- * Hosts: the AR View tab (consumer entry) and the `ar-placement` feature demo.
- *
- * @param playbackDataset ARCore MP4 replay for the device-QA harness (#1576). Defaults to
- *   the pending deep-link dataset (`null` on every real-user launch).
- * @param sessionConfiguration Extra session config, applied after [AutoPlacementScene]'s own.
- *   On surfaces, a non-null callback disables implicit depth for plane marks. Set
- *   `config.depthMode` in the callback if the marks need depth.
- * @param onModelPlaced Fired after a placement is committed (analytics, snackbars).
- * @param onViewIn3D The no-surface card's primary action. `null` hides the button.
- * @param onRestartSession The camera-error card's *Try again*. `null` hides the button.
- * @param overlays Coaching overlays drawn inside the session's Box, above the viewport.
- *   The default renders [TapToPlaceStatusOverlays].
- * @param extraSceneContent Extra AR-scope scene content rendered inside the same scene.
+ * @param overlays drawn above the viewport.
  */
 @Composable
 fun TapToPlaceArSession(
-    modifier: Modifier = Modifier,
-    state: TapToPlaceState = rememberTapToPlaceState(),
-    engine: Engine = rememberEngine(),
-    modelLoader: ModelLoader = rememberModelLoader(engine),
-    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
-    playbackDataset: File? = rememberArPlaybackDataset(),
-    sessionConfiguration: ((Session, Config) -> Unit)? = null,
-    onModelPlaced: ((PlacementSpec) -> Unit)? = null,
-    onViewIn3D: (() -> Unit)? = null,
-    onRestartSession: (() -> Unit)? = null,
-    overlays: @Composable BoxScope.(TapToPlaceState) -> Unit = { s ->
-        TapToPlaceStatusOverlays(
-            state = s,
-            onViewIn3D = onViewIn3D,
-            onRestartSession = onRestartSession,
-        )
-    },
-    extraSceneContent: (@Composable ARSceneScope.() -> Unit)? = null,
-    /** Picks the QA camera backdrop deterministically per demo (#3308). */
-    backdropSeed: String = "ar-placement",
+    state: TapToPlaceState,
+    engine: Engine,
+    modelLoader: ModelLoader,
+    materialLoader: MaterialLoader,
+    overlays: @Composable BoxScope.() -> Unit,
 ) {
     // §2.8: the SDK's semantic AR haptics — placement, selection, the 100 % detent,
     // scale limits, an off-surface drag, tracking loss and recovery. Opt-in, one line.
@@ -185,8 +145,7 @@ fun TapToPlaceArSession(
     val cameraStream = rememberARCameraStream(materialLoader)
     val qaBackdrop = rememberQaCameraBackdropActive(state.cameraReady)
 
-    // AR funnel (docs/docs/recipes/measure-ar-funnel.md), demo-app analytics only. The AR View
-    // tab hosts this session outside any sample, hence its own id.
+    // AR funnel (docs/docs/recipes/measure-ar-funnel.md), demo-app analytics only.
     val appContext = LocalContext.current.applicationContext
     val funnel = remember { ArFunnelLog(arCoreVersion = { arCoreVersionName(appContext) }) }
     funnel.sampleId = LocalSampleId.current ?: AR_VIEW_SAMPLE_ID
@@ -229,10 +188,10 @@ fun TapToPlaceArSession(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize()) {
         // The synthetic feed belongs behind the translucent viewport. Keeping it here also leaves
         // AutoPlacementScene's camera-permission and ARCore-availability cards above it.
-        if (qaBackdrop) QaCameraBackdrop(seed = backdropSeed)
+        if (qaBackdrop) QaCameraBackdrop(seed = "ar-placement")
 
         // Hide the SDK card during forced QA, keeping the scene's resume observer alive for updates.
         val hideAvailabilityCard = motionSensorSilentForced() && state.arCoreAvailability != null
@@ -261,12 +220,10 @@ fun TapToPlaceArSession(
             // room (#5367).
             groundShadows = false,
             coachingContentPadding = placementCoachingPadding(),
-            playbackDataset = playbackDataset,
+            playbackDataset = rememberArPlaybackDataset(),
             cameraStream = if (qaBackdrop) null else cameraStream,
             surfaceType = qaCameraBackdropSurfaceType(),
             isOpaque = !qaCameraBackdropEnabled(),
-            sessionConfiguration = sessionConfiguration,
-            sceneContent = extraSceneContent,
             onSessionCreated = { funnel.sessionCreated() },
             onSessionResumed = { funnel.sessionResumed() },
             onSessionPaused = { funnel.sessionPaused() },
@@ -290,12 +247,11 @@ fun TapToPlaceArSession(
                 funnel.trackingFailureChanged(reason)
             },
             onPlaced = {
-                val spec = state.spec ?: return@AutoPlacementScene
+                if (state.spec == null) return@AutoPlacementScene
                 // Opens the one-shot "drag / pinch / twist" window. The placement haptic comes
                 // from ARHapticFeedback.
                 state.lastPlacedAtMillis = SystemClock.uptimeMillis()
                 funnel.placed()
-                onModelPlaced?.invoke(spec)
             },
         ) { placement ->
             val spec = state.spec
@@ -324,7 +280,7 @@ fun TapToPlaceArSession(
             arCoreAvailability = state.arCoreAvailability,
         )
 
-        overlays(state)
+        overlays()
     }
 }
 

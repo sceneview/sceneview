@@ -1,11 +1,9 @@
 package io.github.sceneview.demo.common.placement
 
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.google.ar.core.TrackingFailureReason
 import io.github.sceneview.ar.ARCoreAvailability
@@ -43,8 +41,8 @@ data class PlacementSpec(
 enum class PlacementGesture { MOVING, ROTATING, SCALING }
 
 /**
- * Hoisted, Compose-observable mirror of the session — created by the host via
- * [rememberTapToPlaceState], written by the session, read by the overlays and the dock.
+ * Hoisted, Compose-observable mirror of the session: created by the host, written by the session,
+ * read by the overlays and the dock.
  *
  * The *decisions* live in [AutoPlacementController] (pure, JVM-tested); this class only
  * exposes what the UI needs to draw. The SDK owns the anchor.
@@ -190,6 +188,3 @@ class TapToPlaceState internal constructor() {
         lastPlacedAtMillis = 0L
     }
 }
-
-@Composable
-fun rememberTapToPlaceState(): TapToPlaceState = remember { TapToPlaceState() }
