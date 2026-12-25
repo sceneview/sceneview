@@ -93,13 +93,6 @@ internal fun HomeChromeOverlayTheme(
     )
 }
 
-@Composable
-internal fun HomeChromeTheme(theme: HomeStudioTheme, liveHome: Boolean, content: @Composable () -> Unit) {
-    SyncHomeStudioTheme(theme, liveHome) {
-        HomeChromeOverlayTheme(theme, content)
-    }
-}
-
 /** Home alone publishes its sheets to the root, whose bottom bar lives outside the scene. */
 internal class HomeChromeState {
     private var window by mutableStateOf(IntSize.Zero)

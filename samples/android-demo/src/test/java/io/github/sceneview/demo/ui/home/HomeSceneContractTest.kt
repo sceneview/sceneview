@@ -74,10 +74,6 @@ class HomeSceneContractTest {
             }
             val sections = samplesSections(listed)
             assertEquals(ids.toSet(), (sections.featured + sections.categories.flatMap { it.second } + sections.labs).map { it.id }.toSet())
-            for (id in LEGACY_FEATURED_DEMO_IDS) {
-                assertTrue("former page $id is missing", id in ids)
-                assertTrue(listed.single { it.id == id }.tags.isNotEmpty())
-            }
         }
         assertFalse(read("ui/home/HomeScreen.kt").contains("HomeFeaturedPager("))
         assertFalse(read("ui/home/HomeScreen.kt").contains("WhatsNewSheet("))

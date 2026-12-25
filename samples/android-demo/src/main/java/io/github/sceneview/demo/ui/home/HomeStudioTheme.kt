@@ -28,7 +28,7 @@ internal class HomeStudioTheme {
         private set
     private var shownDark by mutableStateOf<Boolean?>(null)
 
-    /** The switch waiting for a texture update; [HomeChromeTheme] times it out. */
+    /** The switch waiting for a texture update; [SyncHomeStudioTheme] times it out. */
     var pendingSwitch by mutableStateOf<Int?>(null)
         private set
 

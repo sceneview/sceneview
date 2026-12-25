@@ -106,18 +106,6 @@ class SketchfabAssetResolver private constructor(
         const val CACHE_MAX_BYTES: Long = 250L * 1024 * 1024
 
         /**
-         * Permissible bounding-sphere radius window, in metres. A model whose
-         * actual size falls outside `[MIN, MAX]` after load is considered
-         * "drifted" and the resolver falls back to the bundled asset.
-         *
-         * 5 cm rejects placeholder cubes (`scale=0.001`) authors sometimes
-         * leave behind; 5 m rejects unreduced engineering files whose origin
-         * sits 50 m from the geometry.
-         */
-        const val MIN_BOUNDS_RADIUS_M: Float = 0.05f
-        const val MAX_BOUNDS_RADIUS_M: Float = 5.0f
-
-        /**
          * Cache subdirectory the bundled fallbacks are staged into, directly under the
          * streamed-download root. Both paths hand back a [File], so this directory name is
          * the only thing that distinguishes them — see [isBundledFallback].
