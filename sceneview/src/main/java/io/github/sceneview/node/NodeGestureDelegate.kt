@@ -245,13 +245,10 @@ class NodeGestureDelegate(
         e: MotionEvent,
         worldPosition: Position
     ): Boolean {
-        return if (onMove?.invoke(detector, e, worldPosition) != false) {
-            node.worldPosition = worldPosition
-            notifyEditingListeners { onPositionEdited(node, worldPosition) }
-            true
-        } else {
-            false
-        }
+        if (onMove?.invoke(detector, e, worldPosition) == false) return false
+        node.worldPosition = worldPosition
+        notifyEditingListeners { onPositionEdited(node, worldPosition) }
+        return true
     }
 
     override fun onMoveEnd(detector: MoveGestureDetector, e: MotionEvent) {
@@ -286,15 +283,12 @@ class NodeGestureDelegate(
         e: MotionEvent,
         rotationDelta: Quaternion
     ): Boolean {
-        return if (onRotate?.invoke(detector, e, rotationDelta) != false) {
-            node.quaternion *= rotationDelta
-            notifyEditingListeners {
-                onRotationEdited(node, quaternionYawDegrees(rotationDelta))
-            }
-            true
-        } else {
-            false
+        if (onRotate?.invoke(detector, e, rotationDelta) == false) return false
+        node.quaternion *= rotationDelta
+        notifyEditingListeners {
+            onRotationEdited(node, quaternionYawDegrees(rotationDelta))
         }
+        return true
     }
 
     override fun onRotateEnd(detector: RotateGestureDetector, e: MotionEvent) {
@@ -323,19 +317,16 @@ class NodeGestureDelegate(
     }
 
     fun onScale(detector: ScaleGestureDetector, e: MotionEvent, scaleFactor: Float): Boolean {
-        return if (onScale?.invoke(detector, e, scaleFactor) != false) {
-            val damped = 1f + (scaleFactor - 1f) * node.scaleGestureSensitivity
-            val edit = evaluateScaleEdit(node.scale, damped, node.editableScaleRange)
-            if (edit.applied) {
-                node.scale = edit.scale
-            }
-            // Rejected updates are reported too: the range gate silently freezes the node
-            // and feedback UIs need `edit.limit` to show why.
-            notifyEditingListeners { onScaleEdited(node, edit) }
-            edit.applied
-        } else {
-            false
+        if (onScale?.invoke(detector, e, scaleFactor) == false) return false
+        val damped = 1f + (scaleFactor - 1f) * node.scaleGestureSensitivity
+        val edit = evaluateScaleEdit(node.scale, damped, node.editableScaleRange)
+        if (edit.applied) {
+            node.scale = edit.scale
         }
+        // Rejected updates are reported too: the range gate silently freezes the node
+        // and feedback UIs need `edit.limit` to show why.
+        notifyEditingListeners { onScaleEdited(node, edit) }
+        return edit.applied
     }
 
     override fun onScaleEnd(detector: ScaleGestureDetector, e: MotionEvent) {
