@@ -263,8 +263,8 @@ enum class UserProperty(val key: String) {
 }
 
 /**
- * Crash-report keys: what the device renders with, read once at launch. Device facts only —
- * never anything about the user or what they opened.
+ * Crash-report keys: what the device renders with. Device facts only — never anything about the
+ * user or what they opened. Nothing sets them today, and #4439 needs them back.
  */
 enum class CrashKey(val key: String) {
     /** `GL_RENDERER`, for example `Adreno (TM) 740`; `none` when no ES 3 context exists. */
@@ -275,10 +275,4 @@ enum class CrashKey(val key: String) {
 
     /** The ABIs the device supports, preferred first, for example `x86_64,arm64-v8a`. */
     Abi("abi"),
-
-    /** `live` | `still` — whether the home hero renders or shows its picture. */
-    HeroSurface("hero_surface"),
-
-    /** The home hero's rung, lowercase (`cinematic` … `light`), updated on every step down. */
-    HeroTier("hero_tier"),
 }

@@ -20,10 +20,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Replaces the old carousel's retained-engine contract: only values now outlive the scene. */
+/** Home's 3D scene under navigation: only its values outlive it, never its renderer. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
-class HomeHeroEngineTest {
+class HomeSceneLifecycleTest {
     @get:Rule val rule = createComposeRule()
 
     @Test fun `hiding the scene releases its renderer and returning restores its values`() {
