@@ -53,7 +53,7 @@
     <string name="home_live_badge_short">Live 3D</string>
     <string name="home_code_pill">Code</string>
     <string name="home_hero_headline">3D &amp; AR in Compose</string>
-    <string name="home_hero_compose_snippet">SceneView { ModelNode(phoenix) }</string>
+    <string name="home_hero_compose_snippet">SceneView { ModelNode(%1$s) }</string>
     <string name="home_hero_compose_snippet_cd">View Jetpack Compose code for this 3D scene</string>
     <string name="home_dock_spin">Spin</string>
     <string name="home_dock_surprise">Surprise</string>
