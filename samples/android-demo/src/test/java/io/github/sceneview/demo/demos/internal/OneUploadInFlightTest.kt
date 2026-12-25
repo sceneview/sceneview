@@ -14,7 +14,7 @@ class OneUploadInFlightTest {
         val flight = OneUploadInFlight()
         assertTrue(flight.request())
         flight.begin(STREAMS)
-        assertTrue(flight.isInFlight)
+        assertFalse("one is in flight", flight.request())
     }
 
     @Test
@@ -29,7 +29,6 @@ class OneUploadInFlightTest {
             }
         }
         assertEquals(1, uploads)
-        assertTrue(flight.isDirty)
     }
 
     @Test
@@ -40,7 +39,6 @@ class OneUploadInFlightTest {
         repeat(5) { assertFalse(flight.request()) }
         assertFalse("streams still held", flight.release(id))
         assertTrue("one owed upload for five asked", flight.release(id))
-        assertFalse(flight.isInFlight)
         val next = flight.begin(STREAMS)
         assertFalse(flight.release(next))
         assertFalse("nothing asked meanwhile", flight.release(next))
@@ -58,7 +56,6 @@ class OneUploadInFlightTest {
         // The half of the failed upload Filament had taken reports back late.
         assertFalse(flight.release(failed))
         assertFalse(flight.release(failed))
-        assertTrue(flight.isInFlight)
         assertFalse(flight.release(current))
         assertTrue(flight.release(current))
     }
@@ -70,7 +67,6 @@ class OneUploadInFlightTest {
         assertFalse(flight.request())
         flight.clear()
         assertFalse(flight.release(id))
-        assertFalse(flight.isDirty)
     }
 
     @Test

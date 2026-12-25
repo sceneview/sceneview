@@ -202,18 +202,21 @@ fun ReplayManifest.toJson(): String = buildJsonObject {
             )
         }
     }
-    putJsonArray("media") {
-        for ((path, span) in media) {
-            add(
-                buildJsonObject {
-                    put("path", path)
-                    put("offset", span.offset)
-                    put("length", span.length)
-                },
-            )
-        }
-    }
+    put("media", mediaIndex(media))
 }.toString()
+
+/** A manifest's `media`: each file of the archive, where it starts and how long it is. */
+internal fun mediaIndex(media: Map<String, MediaSpan>): JsonArray = buildJsonArray {
+    for ((path, span) in media) {
+        add(
+            buildJsonObject {
+                put("path", path)
+                put("offset", span.offset)
+                put("length", span.length)
+            },
+        )
+    }
+}
 
 private fun vec(v: Vec3): JsonArray = buildJsonArray {
     add(JsonPrimitive(v.x))
