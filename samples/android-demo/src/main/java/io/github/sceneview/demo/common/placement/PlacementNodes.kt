@@ -43,48 +43,18 @@ internal fun ARSceneScope.PlacedModelNode(
 }
 
 /**
- * The two-node hierarchy every **editable** placed model in this app is built from
- * ([#3735](https://github.com/sceneview/sceneview/issues/3735)): a geometry-free yaw pivot,
- * with the model as its non-rotatable content child.
+ * The two nodes every editable model in this app is built from: a geometry-free pivot that takes the
+ * twist and the pinch, and the model under it, which carries [assetRotation]. [PlacementHierarchy]
+ * says which node takes which gesture, and why.
  *
- * ## Why two nodes
+ * A node that declines an axis forwards the gesture to its parent: the touch lands on the model, the
+ * twist and the pinch stop at the pivot, and the drag goes on to the `AnchorNode`.
  *
- * `NodeGestureDelegate.onRotate` applies a two-finger twist with `node.quaternion *= delta`
- * — a **right**-multiplication, so the delta is expressed in the node's **own** frame. That
- * is a yaw for exactly as long as the node's local Y still points along the anchor's up
- * axis, and an asset correction that tilts is precisely what stops that being true:
- * `Rotation(x = -90f)` maps the node's local Y onto `(0, 0, -1)` and every twist comes out
- * as a pitch. The model tumbles instead of pivoting. (The helmet carried exactly that
- * correction until #3735 found the correction itself was wrong — see
- * `DemoMath.placementRotationFor`, which now can only return a yaw.)
- *
- * Splitting the two jobs fixes it whatever the asset: the pivot only ever accumulates yaw
- * and stays upright, the correction rides a child that no twist is applied to, and the two
- * compose in the order that leaves the twist a yaw in the anchor's frame.
- *
- * No finger ever lands on the pivot — it has no collider. The touch lands on the model,
- * which stays `isEditable` so `SceneView`'s dispatcher counts it as an edit rather than
- * leaking the gesture to the camera manipulator, and which declines the axes it must not
- * own. A declined axis does not swallow the gesture: `NodeGestureDelegate` forwards it to
- * `node.parent`. So the twist stops at the pivot, a drag carries on past it to the
- * `AnchorNode` — the only node that can move in AR — and a pinch is claimed by the model
- * before it ever reaches the pivot.
- *
- * ## Why it is a composable and not a snippet
- *
- * [#3735](https://github.com/sceneview/sceneview/issues/3735) is as much about the defect
- * being fixed in one place and left standing in another as about the defect itself. Every
- * editable node in this app that carries a `DemoMath.placementRotationFor` correction goes
- * through here — `PlacedModelNode` and `PointAndAskDemo` today — so there is one place to
- * get it right. The nodes' flags and rest rotations are not written here either: they are
- * read from [PlacementHierarchy], which is pure and unit-tested, so moving the correction
- * back onto the node the twist turns means editing an object that has tests pointed at it.
- *
- * @param assetRotation the model's own standing-up correction — its business, never the
- *   user's yaw. Pass `Rotation()` for an asset authored Y-up.
- * @param applyContent imperative configuration for the **model** node, applied after its
- *   role's flags so a caller can add a custom `onScale` or capture the node, but late
- *   enough that overriding `isRotationEditable` here would be visible as exactly that.
+ * @param assetRotation what the asset needs to stand upright, never the user's yaw. `Rotation()` for
+ *   an asset authored Y-up.
+ * @param groundBase puts the bottom of the model's bounds on the pivot, so the twist and the pinch act
+ *   about the object's base. Not needed by an asset that already sits on `y = 0`.
+ * @param applyContent configures the model node, after its role's flags are set.
  * @param content children that follow the model's fit and pinch scale in its authored frame.
  */
 @Composable
@@ -92,11 +62,6 @@ internal fun SceneScope.PivotedModelNode(
     modelInstance: ModelInstance,
     assetRotation: Rotation,
     scaleToUnits: Float? = null,
-    /**
-     * Bottom-align the model's bounds to the pivot, so the pivot — which the twist and the
-     * pinch both act about — is the object's grounded base rather than the asset's authored
-     * origin (§2.3). Off by default for callers whose assets already sit on `y = 0`.
-     */
     groundBase: Boolean = false,
     isVisible: Boolean = true,
     applyContent: ModelNodeImpl.() -> Unit = {},
@@ -109,9 +74,8 @@ internal fun SceneScope.PivotedModelNode(
         rotation = pivotRole.restRotation,
         isEditable = pivotRole.isEditable,
         apply = {
-            // The per-axis defaults are asymmetric on `Node` — position starts `false`,
-            // rotation and scale start `true` — so every axis is spelled out from the role
-            // rather than half-inherited.
+            // `Node`'s per-axis defaults differ (position off, rotation and scale on), so every axis
+            // is set from the role.
             isPositionEditable = pivotRole.isPositionEditable
             isRotationEditable = pivotRole.isRotationEditable
             isScaleEditable = pivotRole.isScaleEditable

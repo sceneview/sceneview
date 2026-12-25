@@ -73,22 +73,13 @@ import kotlinx.coroutines.launch
 enum class PlacementModelSource { Bundled, Streamed }
 
 /**
- * One row of the canonical placement model picker.
+ * One row of the placement catalogue, shared by the chooser, the in-AR picker and the placement.
  *
- * Deliberately *flat* — a resolved [assetLocation] and a display name, never a slug plus
- * a resolver plus an index. Both hosts (the AR View tab and the `ar-placement` demo) build
- * the same list shape, so the picker and the placement itself read the **same** row, which
- * is what makes "what is being placed?" answerable with one lookup
- * ([#2476](https://github.com/sceneview/sceneview/issues/2476)).
- *
- * @param id Stable identity used for selection. Survives a list rebuild — an index does
- *   not, and a streamed row landing mid-session must not shift what is armed.
- * @param assetLocation `assets/`-relative path for a bundled GLB, or a `file://…` URI for
- *   a staged streamed one. NEVER null: a streamed row whose download is still in flight
- *   carries its own bundled fallback here, so a tap during the download is never a no-op.
- * @param pending `true` while a streamed row's download is in flight — drives the
- *   "Streaming …" wording on the card. A pending row is **not** offered to the session:
- *   the object appears when the real file has landed, never as a stand-in.
+ * @param id what the selection is keyed on: the list may grow or shrink under it.
+ * @param assetLocation an `assets/`-relative path, or a `file://` URI. A streamed row holds its bundled
+ *   fallback, a different model, while its file downloads.
+ * @param pending the file is still downloading: the card says "Streaming …" and the row is not offered
+ *   to the session.
  */
 @Immutable
 data class PlacementModel(
@@ -96,16 +87,9 @@ data class PlacementModel(
     val displayName: String,
     val assetLocation: String,
     /**
-     * The object's **real-world size** in metres — its longest dimension as it would be if
-     * you put the real thing in the room. Fed to `ModelNode(scaleToUnits = …)`, so this is
-     * literally what 100 % means on the pinch readout (#3326).
-     *
-     * Every row used to carry the same `0.3f`, which is where "AR placement doesn't feel
-     * right" starts: a soldier, a fox, a lantern and a toy car all arrived as 30 cm
-     * objects, so nothing in the room was ever the size the room says it should be. The
-     * numbers here are the physical objects' sizes, not a framing convenience — and they
-     * are declared per row rather than trusted from the glTF because these assets are not
-     * authored in metres (the Khronos Fox is ~140 units long).
+     * The object's real-world size in metres, its longest dimension: what 100 % means on the pinch
+     * read-out (#3326). Declared per row, not read from the glTF: the assets are not authored in
+     * metres (the Khronos Fox is about 140 units long).
      */
     val realWorldSizeMeters: Float = DEFAULT_REAL_WORLD_SIZE_METERS,
     /**
@@ -202,20 +186,12 @@ private fun PlacementHandoff.requestedRow(): PlacementModel {
 const val OPENED_FILE_PLACEMENT_ROW_ID: String = "opened-file"
 
 /**
- * Row id for a bundled model the handoff named but the curated catalogue does not carry —
- * the Model Viewer's Damaged Helmet (#3493). Bundled like any catalogue row, so the origin
- * chip reports it as such.
+ * Row id for a bundled model the handoff named but the catalogue does not carry (#3493). The origin
+ * chip reports it as bundled, like any catalogue row.
  */
 const val REQUESTED_MODEL_PLACEMENT_ROW_ID: String = "requested-model"
 
-/**
- * Selection + sheet visibility for the canonical picker, hoisted out of both hosts.
- *
- * Hoisted rather than kept inside [TapToPlaceExperience] because the hosts read the
- * selection for their own chrome (the `ar-placement` demo's asset-source chip has to know
- * whether the armed row is streamed) and because it must survive the AR View tab's Reset,
- * which recreates the whole AR subtree.
- */
+/** The armed row and the sheet's visibility, hoisted so the host can read them for its chrome. */
 @Stable
 class PlacementPickerState internal constructor(
     selectedIdState: MutableState<String?>,
@@ -261,15 +237,7 @@ internal fun List<PlacementModel>.placementForSurface(selectedId: String?, wallM
     return firstOrNull()
 }
 
-/**
- * The name the picker and the status pill agree on — "Streaming X…" while X is downloading.
- *
- * It used to feed a `PlacementModelBar`, an extended FAB floated over the camera (AR View
- * tab) or handed to the scaffold's bottom band (`ar-placement` demo). That bar is gone: it
- * was a theme-coloured control over an untheme-able camera frame, it duplicated the dock's
- * job, and no other demo in the app puts its two main actions anywhere but the dock. The
- * label survives because the *sheet* and the coaching line still name the armed model.
- */
+/** The row's name, or "Streaming X…" while its file downloads. */
 @Composable
 fun placementModelLabel(model: PlacementModel): String =
     if (model.pending) {
@@ -278,14 +246,7 @@ fun placementModelLabel(model: PlacementModel): String =
         model.displayName
     }
 
-/**
- * The canonical model picker sheet — one grid of cards, one selected state, applied the
- * moment it is tapped.
- *
- * This is the AR View tab's sheet (the richer of the two variants #2482 compared: a
- * scannable grid rather than a horizontally-scrolling chip strip), now shared, plus the
- * one thing the chip strip did better — saying which rows stream and which ship in the APK.
- */
+/** The in-AR model picker: a grid of cards. A tap arms the row and closes the sheet. */
 @Composable
 fun PlacementModelPickerSheet(
     models: List<PlacementModel>,
@@ -344,16 +305,8 @@ fun PlacementModelPickerSheet(
 }
 
 /**
- * The picker card's bundled thumbnail resource for [model], or `null` when the card has no
- * bundled picture of **this** model ([#3830](https://github.com/sceneview/sceneview/issues/3830)).
- *
- * Only a bundled row has one. A streamed row's `assetLocation` is either a `file://` URI
- * (no generated thumbnail for the downloaded bytes) or its slug's bundled fallback while the
- * download is pending — and that fallback is a different model: the "Coffee Mug" row pointed
- * at the Olive Dish, "Potted Monstera" at the Shiba, "Picture Frame" at the Soldier. Showing
- * the fallback's picture under the streamed row's name told the user they would get one
- * model and then placed another (#3987). A streamed card shows its own Sketchfab thumbnail
- * ([PlacementModel.thumbnailUrl]) or the generic AR glyph instead.
+ * The bundled picture of [model], or `null` when the APK has none of **this** model. A streamed row
+ * never has one: until its file lands, `assetLocation` is a bundled fallback, a different model (#3987).
  */
 internal fun placementThumbnailResFor(model: PlacementModel): Int? =
     model.assetLocation
@@ -445,9 +398,7 @@ internal fun PlacementModelCard(
             Text(
                 text = model.displayName,
                 style = MaterialTheme.typography.labelLarge,
-                // Explicit, because the inherited content colour resolved to
-                // `onSurfaceVariant` — the caption's own colour — so name and "Streamed"
-                // read as one two-line title instead of a name and its caption (#3987).
+                // Explicit: the inherited colour is `onSurfaceVariant`, the caption's own (#3987).
                 color = if (selected) {
                     MaterialTheme.colorScheme.onPrimaryContainer
                 } else {
@@ -456,9 +407,7 @@ internal fun PlacementModelCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            // Only the streamed rows carry a caption: "bundled" is the unremarkable
-            // default, and a caption on every card would be noise the eye has to filter
-            // before it can compare two models.
+            // Only the streamed rows carry a caption: bundled is the unremarkable default.
             if (model.source == PlacementModelSource.Streamed) {
                 Text(
                     text = stringResource(
@@ -488,10 +437,7 @@ private fun PlacementGlyph() {
     )
 }
 
-// Picker-card geometry. Not `DESIGN.md` tokens, because none of these is one: they are the
-// size of a model thumbnail and the height at which the grid stops growing and starts
-// scrolling — component measurements, kept named and in one place rather than sprinkled as
-// literals through the layout.
+// Picker-card geometry: this component's own measurements, not `DESIGN.md` tokens.
 private val PICKER_CARD_MIN_SIZE = 110.dp
 private val PICKER_CARD_MEDIA_HEIGHT = 80.dp
 private val PICKER_CARD_ICON_SIZE = 36.dp

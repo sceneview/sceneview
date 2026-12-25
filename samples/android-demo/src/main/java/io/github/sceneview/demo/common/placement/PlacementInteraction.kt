@@ -121,32 +121,19 @@ const val PLACEMENT_STARTUP_STALL_MS = AR_CAMERA_INIT_SCRIM_TIMEOUT_MS + 1_000L
  */
 const val PLACEMENT_GESTURE_HINT_MS = 6_000L
 
-/**
- * How long the resize read-out lingers after a pinch ends while the model is **not** at
- * real-world size — a window to tap it back to 100 % instead of pinching back through the
- * detent by hand ([#3830](https://github.com/sceneview/sceneview/issues/3830), matching AR
- * Quick Look's persistent "100 %" affordance) — a "the window closes, try the gesture
- * again if you missed it" timing.
- */
+/** How long the read-out stays after a pinch that did not end at 100 %: the time to tap it back (#3830). */
 const val PLACEMENT_SCALE_RESET_WINDOW_MS = 3_500L
 
-/**
- * How long the read-out lingers once the model **is** at real-world size — nothing left to
- * tap, so this is only a brief confirmation blip rather than a lingering affordance.
- */
+/** How long the read-out stays once the model is at 100 %: a brief confirmation, nothing to tap. */
 const val PLACEMENT_SCALE_CONFIRM_MS = 900L
 
 /**
- * Picks the single coaching sentence for the current moment, or `null` for "say nothing".
+ * The one coaching sentence for this moment, or `null` to say nothing.
  *
- * A card phase ([placementCard]) never also speaks in the pill; the placed phase speaks
- * only for the one-shot hint or while a drag is off-surface. Scanning speaks the whole
- * time: it is the one instruction the flow needs, because moving the phone *is* the input.
- *
- * While the SDK's animated coaching overlay is up ([coachingActive], i.e.
- * `ArGuidanceState.isCoaching`) the pill steps aside — one voice at a time, Apple's HIG rule
- * for coaching. The coaching card names the reason itself ("Too dark" and its fix), so low
- * light has no exception any more.
+ * One voice at a time: the pill is silent while a card is up ([placementCard]), and while the SDK's
+ * coaching card is ([coachingActive], i.e. `ArGuidanceState.isCoaching`), which names the reason
+ * itself, low light included. Scanning speaks the whole time, because moving the phone is the input;
+ * once the model is placed, only the one-shot hint and an off-surface drag speak.
  */
 fun placementCoaching(
     phase: PlacementPhase,

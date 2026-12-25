@@ -282,16 +282,13 @@ fun TapToPlaceArSession(
 }
 
 /**
- * The placement screen's coaching layer — **one** sentence at a time in the readable AR
- * scrim (#3295), one action card when the flow needs a decision, plus the live resize
- * read-out ([#3326](https://github.com/sceneview/sceneview/issues/3326)).
+ * Everything the placement screen says over the camera: one sentence or one card at a time, and the
+ * live resize read-out ([#3326](https://github.com/sceneview/sceneview/issues/3326)).
+ * [placementCoaching] and [placementCard] decide what; this only draws it, as a bottom stack: the
+ * read-out, the card, the sentence, then the model's name next to the dock.
  *
- * What is said is [placementCoaching] / [placementCard], pure functions with unit tests;
- * this composable only renders them, from the bottom edge up: the read-out, then the
- * card and the coaching banner, with the model identity nearest the dock.
- *
- * [ForcedTrackingFailure.override] supplies a reason for guidance and low-light copy only.
- * The controller still decides when tracking is lost.
+ * [ForcedTrackingFailure.override] replaces the reason the guidance shows, never the phase: the
+ * controller alone decides when tracking is lost.
  */
 @Composable
 fun BoxScope.TapToPlaceStatusOverlays(
@@ -322,21 +319,17 @@ fun BoxScope.TapToPlaceStatusOverlays(
         if (adjusting) gestureHintVisible = false
     }
 
-    // The resize read-out's own lifetime past the end of the live pinch (#3830): a window
-    // to tap it back to 100 % when the model isn't there, a brief confirmation blip when it
-    // already is. Restarts whenever `scalePercent` changes (a fresh pinch keeps nudging it,
-    // a reset tap re-fires it with `isRealWorldSize = true`) and never fires while a pinch
-    // is actually live, so it can never race the gesture that is still updating the number.
+    // How long the read-out outlives the pinch (#3830): time to tap it back to 100 %, or a brief
+    // confirmation when the model is already there. Never runs while the pinch is live.
     LaunchedEffect(state.scalePercent, adjusting, state.isRealWorldSize) {
         if (state.scalePercent == null || adjusting) return@LaunchedEffect
         delay(if (state.isRealWorldSize) PLACEMENT_SCALE_CONFIRM_MS else PLACEMENT_SCALE_RESET_WINDOW_MS)
         state.scalePercent = null
     }
 
-    // Did AR simply never start? `ARCameraInitScrim` covers the wait, then dismisses
-    // itself on a timeout whether or not a frame arrived — so past that point INITIALIZING
-    // has no affordance at all unless this one speaks. Leaving INITIALIZING cancels the
-    // timer; an ARCore-unsupported device keeps the SDK's own explanation instead.
+    // `ARCameraInitScrim` covers the wait for AR to start and leaves after a timeout, frame or not:
+    // past that point only this speaks. Leaving INITIALIZING cancels the timer, and an unsupported
+    // device keeps the SDK's own explanation.
     val initializing = state.phase == PlacementPhase.INITIALIZING
     val replaying = rememberArPlaybackDataset() != null
     LaunchedEffect(initializing, state.arCoreAvailability, replaying) {
@@ -359,10 +352,9 @@ fun BoxScope.TapToPlaceStatusOverlays(
 
     val trackingFailure = ForcedTrackingFailure.override ?: state.trackingFailureReason
     val lowLight = trackingFailure == TrackingFailureReason.INSUFFICIENT_LIGHT
-    // The SDK's coaching card (phone sweep, "Surface found", the reason and its fix when
-    // tracking struggles). While it is up the pill steps aside, the cards never do (the
-    // overlay is silent on them). Silent while the SDK's "Couldn't start AR" card is up:
-    // both are centred, and the coaching used to sit on that card's Try again button (#3986).
+    // The SDK's coaching card (phone sweep, "Surface found", the reason and its fix). While it is up
+    // the pill steps aside. Silent while the SDK's "Couldn't start AR" card is up: both are centred
+    // (#3986).
     val guidance = rememberArGuidanceState(state.controller, trackingFailureReason = trackingFailure)
     // Silent too once the phone's gyroscope is known to deliver nothing (#4522): "Getting
     // ready" would never leave, and the card below says what to do.
@@ -388,18 +380,11 @@ fun BoxScope.TapToPlaceStatusOverlays(
         coachingActive = !handoffSearching && coachingCue != ArGuidanceCue.NONE,
     )
 
-    // ── The one bottom anchor ─────────────────────────────────────────────────────────
-    //
-    // Everything this screen says lives in one stack, measured from one edge: the bottom
-    // of the safe area, plus the chrome the scaffold parks there — the dock, and the mode
-    // pill above it — plus one 16 dp gutter. Each child carries its own gutter as a TOP
-    // padding inside its visibility wrapper, so a hidden child contributes exactly nothing
-    // and the bottom-most visible thing sits 16 dp off the chrome (#3237, measured on the
-    // goldens).
-    //
-    // The stack is also bounded from above, by the identity row: at a large font size or in a
-    // short window the card gives up height (its text scrolls, its buttons stay) rather than
-    // running under the title or back down over the chrome (#4509).
+    // The one bottom stack, measured from the safe area's bottom plus the scaffold's chrome plus a
+    // gutter. Each child carries its gutter as a TOP padding inside its visibility wrapper, so a
+    // hidden child takes no room (#3237). The identity row bounds it from above: in a short window the
+    // card gives up height (its text scrolls, its buttons stay) instead of running under the title or
+    // back down over the chrome (#4509).
     val chromeBottom = LocalDemoChromeBottomInset.current
     val chromeWidth = LocalDemoChromeBottomWidth.current
     val compactHeight = isDemoCompactHeight()
@@ -775,14 +760,9 @@ private fun Modifier.scrollEdgeFade(scroll: ScrollState): Modifier = this
     }
 
 /**
- * The live pinch read-out: the placed model's size as a percentage of its real-world
- * size — "Actual size" when that size was measured, "Preview size" when it is an estimate
- * (§2.3), so the number never claims more than the asset knows.
- *
- * Hidden whenever [percent] is `null` — a live pinch, or the short post-pinch window
- * [TapToPlaceStatusOverlays] keeps it up for. Tappable to reset to 100 % ([onReset]) for as
- * long as it is showing and not already there (#3830) — mirrors AR Quick Look's persistent
- * "100 %" affordance rather than only ever reading the number back.
+ * The live pinch read-out: the model's size as a percentage of its real-world size, "Actual size" when
+ * that size was measured and "Preview size" when it was not. Hidden while [percent] is `null`. A tap
+ * resets to 100 % ([onReset]) unless the model is already there (#3830).
  */
 @Composable
 private fun PlacementScaleReadout(
