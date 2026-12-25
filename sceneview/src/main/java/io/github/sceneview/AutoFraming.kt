@@ -205,12 +205,7 @@ internal fun resolveAutoFraming(
     }
     contentRoots.forEach { visit(it) }
 
-    data class Selection(
-        val node: ModelNode,
-        val clips: List<Int>,
-        val composed: Boolean,
-        val coverageComplete: Boolean,
-    )
+    data class Selection(val node: ModelNode, val clips: List<Int>, val composed: Boolean)
     val selections = qualifying.map { modelNode ->
         val activeClips = modelNode.playingAnimations
             .filterValues { it.speed != 0f }
@@ -223,14 +218,9 @@ internal fun resolveAutoFraming(
             retainedClips.singleOrNull(),
             playbackPresent = modelNode.playingAnimations.isNotEmpty(),
         )
-        Selection(
-            modelNode,
-            clips,
-            composed,
-            modelNode.model.animationEnvelopeCovers(clips),
-        )
+        Selection(modelNode, clips, composed)
     }
-    val hasIncompleteCoverage = selections.any { !it.coverageComplete }
+    val hasIncompleteCoverage = selections.any { !it.node.model.animationEnvelopeCovers(it.clips) }
     // Without an animated selection there is no envelope to supplement. In particular, keep
     // static content on the historical swept-box fit rather than a directional corner fit.
     val includeMeasuredPose = selections.isNotEmpty() &&
