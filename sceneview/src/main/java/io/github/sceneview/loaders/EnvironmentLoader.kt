@@ -132,19 +132,11 @@ class EnvironmentLoader(
     }
 
     /**
-     * Uploads an already decoded HDR [image] as an equirect texture, then prefilters it.
-     *
-     * Filament calls only — the decode already happened, off the main thread, in
-     * [loadHDREnvironment]. The texture matches `HDRLoader.createTexture`'s: full mip chain,
-     * mipmappable usage, [HDRLoader.Options.desiredFormat], mipmaps generated for the equirect-to-cubemap pass.
+     * Uploads an HDR [image] already decoded off the main thread, as the texture
+     * `HDRLoader.createTexture` builds: full mip chain, mipmappable usage,
+     * [HDRLoader.Options.desiredFormat], mipmaps generated for the equirect-to-cubemap pass.
      */
-    private fun createHDREnvironmentFromImage(
-        image: RgbeImage,
-        indirectLightSpecularFilter: Boolean,
-        indirectLightApply: IndirectLight.Builder.() -> Unit,
-        textureOptions: HDRLoader.Options,
-        createSkybox: Boolean
-    ): Environment? {
+    private fun uploadEquirect(image: RgbeImage, textureOptions: HDRLoader.Options): Texture {
         val equirect = Texture.Builder()
             .width(image.width)
             .height(image.height)
@@ -159,59 +151,7 @@ class EnvironmentLoader(
             Texture.PixelBufferDescriptor(image.pixels, Texture.Format.RGB, Texture.Type.FLOAT)
         )
         equirect.generateMipmaps(engine)
-        return prefilterHDREnvironment(
-            equirect = equirect,
-            indirectLightSpecularFilter = indirectLightSpecularFilter,
-            indirectLightApply = indirectLightApply,
-            createSkybox = createSkybox
-        )
-    }
-
-    /**
-     * Reads and decodes the HDR at [url] off the main thread, then builds the environment on
-     * Main — the shared body of [loadHDREnvironment] and the HDR `loadKTX1Environment(url)`.
-     *
-     * The Main build is skipped when the caller was cancelled or the engine destroyed while the
-     * decode ran (a composable that left in the meantime), and an environment built by a caller
-     * cancelled during the build is destroyed before the cancellation is rethrown — see
-     * [buildOnMainUnlessGone].
-     */
-    private suspend fun loadHDREnvironmentOffMain(
-        url: String,
-        indirectLightSpecularFilter: Boolean,
-        indirectLightApply: IndirectLight.Builder.() -> Unit,
-        textureOptions: HDRLoader.Options,
-        createSkybox: Boolean
-    ): Environment? {
-        val buffer = context.loadFileBuffer(url) ?: return null
-        // The RGBE decode is pure CPU work: run it off the main thread. A file the Kotlin decoder
-        // does not support falls back to HDRLoader, which decodes on Main with the upload.
-        val image = withContext(Dispatchers.Default) { decodeRgbeOrNull(buffer) }
-        // Filament asserts on JNI thread mismatch — build on Main, mirroring
-        // MaterialLoader.loadMaterial / ModelLoader.loadModel.
-        return buildOnMainUnlessGone(
-            isEngineValid = { engine.isValid },
-            canBuild = { !isDestroyed },
-            destroy = ::destroyEnvironment,
-        ) {
-            if (image != null) {
-                createHDREnvironmentFromImage(
-                    image = image,
-                    indirectLightSpecularFilter = indirectLightSpecularFilter,
-                    indirectLightApply = indirectLightApply,
-                    textureOptions = textureOptions,
-                    createSkybox = createSkybox
-                )
-            } else {
-                createHDREnvironment(
-                    buffer = buffer,
-                    indirectLightSpecularFilter = indirectLightSpecularFilter,
-                    indirectLightApply = indirectLightApply,
-                    textureOptions = textureOptions,
-                    createSkybox = createSkybox
-                )
-            }
-        }
+        return equirect
     }
 
     /**
@@ -407,13 +347,33 @@ class EnvironmentLoader(
         indirectLightApply: IndirectLight.Builder.() -> Unit = {},
         textureOptions: HDRLoader.Options = HDRLoader.Options(),
         createSkybox: Boolean = true,
-    ): Environment? = loadHDREnvironmentOffMain(
-        url = url,
-        indirectLightSpecularFilter = indirectLightSpecularFilter,
-        indirectLightApply = indirectLightApply,
-        textureOptions = textureOptions,
-        createSkybox = createSkybox
-    )
+    ): Environment? {
+        val buffer = context.loadFileBuffer(url) ?: return null
+        // The RGBE decode is pure CPU work: run it off the main thread. A file the Kotlin decoder
+        // does not support falls back to HDRLoader, which decodes on Main with the upload.
+        val image = withContext(Dispatchers.Default) { decodeRgbeOrNull(buffer) }
+        // Filament asserts on JNI thread mismatch — build on Main, mirroring
+        // MaterialLoader.loadMaterial / ModelLoader.loadModel.
+        return buildOnMainUnlessGone(
+            isEngineValid = { engine.isValid },
+            canBuild = { !isDestroyed },
+            destroy = ::destroyEnvironment,
+        ) {
+            val equirect = if (image != null) {
+                uploadEquirect(image, textureOptions)
+            } else {
+                HDRLoader.createTexture(engine = engine, buffer = buffer, options = textureOptions)
+            }
+            equirect?.let {
+                prefilterHDREnvironment(
+                    equirect = it,
+                    indirectLightSpecularFilter = indirectLightSpecularFilter,
+                    indirectLightApply = indirectLightApply,
+                    createSkybox = createSkybox
+                )
+            }
+        }
+    }
 
     /**
      * Loads an ordinary JPEG, PNG or WebP panorama from an asset, file, content URI or URL.
@@ -729,7 +689,7 @@ class EnvironmentLoader(
         indirectLightApply: IndirectLight.Builder.() -> Unit = {},
         textureOptions: HDRLoader.Options = HDRLoader.Options(),
         createSkybox: Boolean = true,
-    ): Environment? = loadHDREnvironmentOffMain(
+    ): Environment? = loadHDREnvironment(
         url = url,
         indirectLightSpecularFilter = indirectLightSpecularFilter,
         indirectLightApply = indirectLightApply,
