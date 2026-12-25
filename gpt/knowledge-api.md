@@ -1028,7 +1028,7 @@ Key behaviors:
 - `scaleToUnits`: uniformly scales to fit within a cube of this size (meters). `null` = original size. **`scale` is ignored while `scaleToUnits` is set.**
 - `centerOrigin`: aligns the model's bounding box with the node origin — the AABB point selected by the normalized origin (`-1..1` per axis, `0` = AABB center) lands on the node origin, whatever the asset's authored pivot. `Position(0,0,0)` = center model. `Position(0,-1,0)` = center horizontal, bottom-aligned (model sits on the origin). `null` = keep the authored pivot. Composes **additively** with `position` — the alignment offset (`-(center + origin * halfExtent) * scale`) is added to `position`, so a non-zero `centerOrigin` takes effect even when `position` is left at its default, and the two can be combined (bottom-align *and* place at a point).
 - `autoAnimate = true` + `animationName = null`: plays ALL animations, looped, at normal speed: `animationLoop` and `animationSpeed` apply to `animationName` only.
-- `animationName = "Walk"`: plays only that named animation (stops previous). Follows Compose state: a new name starts with the `animationLoop` and `animationSpeed` of that moment. Going from `null` to a name does not wake a scene that sleeps: call `node.requestRender()` too.
+- `animationName = "Walk"`: plays only that named animation (stops previous). Follows Compose state: a new name starts with the `animationLoop` and `animationSpeed` of that moment. Before 4.83.1, going from `null` to a name did not wake a scene that sleeps: call `node.requestRender()` too.
 - **One `ModelInstance` per `ModelNode`.** Two nodes on one instance move the same entities and draw a ghost; SceneView logs a warning when it sees it. For several copies, call `rememberModelInstance` once per node, or `modelLoader.createInstancedModel(assetFileLocation, count)` and give each node its own element of the list.
 
 Reactive animation example (Fox, CC BY 4.0, by PixelMannen, tomkranis, AsoboStudio and scurest):
@@ -1102,7 +1102,7 @@ fun pauseAt(node: ModelNode, clip: Int, seconds: Float) {
 fun resumeFrom(node: ModelNode, clip: Int, seconds: Float) {
     val start = System.nanoTime() - (seconds * 1_000_000_000L).toLong()
     node.playingAnimations[clip] = ModelNode.PlayingAnimation(startTime = start)
-    node.requestRender() // a scene that sleeps does not see a new clip by itself
+    node.requestRender() // only needed before 4.83.1
 }
 ```
 
@@ -2660,16 +2660,14 @@ ARSceneView(
 }
 ```
 
-If your state can go from one anchor to another, wrap the node: `key(a) { AnchorNode(anchor = a) { … } }`.
-Without `key`, the model disappears.
-
 `AnchorNode` owns its anchor and detaches it when it leaves the scene. To remove an object, drop its
 anchor from your state. Do not call `detach()` in `onDispose`: `ARSceneView` closes its session first,
 and the late call can crash the app in native code. To hide an object for a while, keep the node and pass
 `isVisible = false` to its content: a detached anchor never shows again.
 
 Set the state to another anchor (a second tap) and the content moves there: it keeps its size, its
-rotation and its animation. `CloudAnchorNode` does the same.
+rotation and its animation. `CloudAnchorNode` does the same. Before 4.83.1 the model disappeared:
+wrap the node, `key(a) { AnchorNode(anchor = a) { … } }`, which rebuilds the content.
 
 ### PoseNode — position at ARCore Pose
 ```kotlin

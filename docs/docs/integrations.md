@@ -177,7 +177,7 @@ class SceneViewModel : ViewModel() {
 fun SceneScreen(viewModel: SceneViewModel = viewModel()) {
     SceneView(
         modifier = Modifier.fillMaxSize(),
-        // A scene sleeps while nothing moves, and a new animationName does not wake it.
+        // Only needed before 4.83.1: a new animationName did not wake a scene that sleeps.
         frameRatePolicy = if (viewModel.isAnimating) FrameRatePolicy.Continuous() else FrameRatePolicy.OnDemand(),
     ) {
         val model = rememberModelInstance(modelLoader, "models/${viewModel.selectedModel}.glb")

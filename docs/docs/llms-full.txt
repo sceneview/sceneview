@@ -4,10 +4,10 @@
 
 ## Read first: code that compiles and still fails on screen (Android)
 
-- `SceneView` draws on demand and goes to sleep about half a second after the last change. Call `node.requestRender()` right after you write a material yourself (`setParameter`, `setBaseColorFactor`, `setRoughnessFactor`) or start a clip (`node.playAnimation(…)`). To move something on every frame, use `SceneView(onAnimationFrame = { … })`; `onFrame` only observes and does not keep the scene awake. `ARSceneView` always draws.
+- `SceneView` draws on demand and goes to sleep about half a second after the last change. Call `node.requestRender()` right after a write on a Filament object: `materialInstance.setParameter(…)`, `node.animator`, `View` options. Before 4.83.1, also after a material setter (`setBaseColorFactor`, `setRoughnessFactor`) and after `node.playAnimation(…)`. To move something on every frame, use `SceneView(onAnimationFrame = { … })`; `onFrame` only observes and does not keep the scene awake. `ARSceneView` always draws.
 - glTF clips play by themselves: `ModelNode(autoAnimate = false, apply = { playAnimation(0) })`. Pause with `node.playingAnimations.clear()`. Do not drive `animator.applyAnimation` in your own loop.
 - Gestures: `ModelNode(isEditable = true)` gives pinch and twist. In AR, one-finger drag belongs to the anchor: `AnchorNode(anchor = a, apply = { isEditable = true }) { … }`. `isPositionEditable`, `isRotationEditable` and `isScaleEditable` do nothing without `isEditable = true`.
-- An anchor kept in state: `key(a) { AnchorNode(anchor = a) { … } }`. Without `key`, a new anchor makes the model disappear. Do not write that state from `onAnchorChanged`. The node detaches its anchor: your own `detach()` in `onDispose` can crash the app when the screen closes.
+- An anchor kept in state: `AnchorNode(anchor = a) { … }`. A new anchor moves the model as it is. Before 4.83.1 it makes the model disappear: write `key(a) { AnchorNode(anchor = a) { … } }`, and do not write that state from `onAnchorChanged`. The node detaches its anchor: your own `detach()` in `onDispose` can crash the app when the screen closes.
 - glTF `baseColorFactor` is linear: `material.setBaseColorFactor(colorOf(composeColor).toLinearSpace())`.
 - `scaleToUnits`, `centerOrigin` and `apply` are read once, when the node is created. To resize later, change `scale` on a parent `Node`.
 
