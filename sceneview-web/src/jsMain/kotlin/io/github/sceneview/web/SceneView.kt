@@ -699,8 +699,7 @@ class SceneView internal constructor(
 
     /**
      * Picks the retained nodes under a screen point, as Android's node picking does: the ray
-     * through
-     * that point is tested against each node's [Node.collisionShape] where the node is now.
+     * through that point is tested against each node's [Node.collisionShape] where the node is now.
      *
      * @param x Horizontal coordinate in **canvas pixels** (0 = left). For a pointer event on the
      *   canvas use `event.offsetX * (canvas.width / canvas.clientWidth)` when the backing store is
@@ -980,7 +979,7 @@ class SceneView internal constructor(
             return true
         }
 
-        val root = contentRoot ?: Node(engine, newEntity()).also {
+        val root = contentRoot ?: Node(engine).also {
             it.name = "content-root"
             contentRoot = it
             addNode(it)
