@@ -72,6 +72,7 @@ import io.github.sceneview.gesture.replayHandedBackDown
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.material.MaterialWrites
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.math.Position
@@ -583,6 +584,12 @@ fun SceneView(
             SceneRenderInvalidators.unregister(scene, sceneInvalidator)
             sceneInvalidator.detach(frameRateGate)
         }
+    }
+    // A material parameter written through one of our setters, on an instance that cannot say which
+    // scene draws it.
+    DisposableEffect(frameRateGate) {
+        MaterialWrites.watch(frameRateGate)
+        onDispose { MaterialWrites.unwatch(frameRateGate) }
     }
     // The caller's own escape hatch, wired to the same gate.
     DisposableEffect(frameRateGate, renderInvalidator) {

@@ -12,6 +12,8 @@ import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.InstantPlacement
 import io.github.sceneview.ar.PlacementTrackableKind
 import io.github.sceneview.gesture.MoveGestureDetector
+import java.util.Collections
+import java.util.WeakHashMap
 
 /**
  * Construct a new AR placement Node
@@ -276,11 +278,30 @@ open class AnchorNode(
         // second destroy() — a parent node tearing down its children after the composable
         // already did — can come after that session was closed.
         if (isDestroyed) return
-        detachAnchor()
+        if (declaredNodes.remove(this) && declaredNodes.any { it.anchor == anchor }) {
+            instantPlacement = null
+        } else {
+            detachAnchor()
+        }
 
         super.destroy()
     }
 }
+
+/**
+ * The live nodes that come from a composable, see [declared]. Held weakly: a composition can be
+ * abandoned before it owns the node it built.
+ */
+private val declaredNodes: MutableSet<AnchorNode> = Collections.newSetFromMap(WeakHashMap())
+
+/**
+ * Marks a node as built by a composable. When two of them hold one anchor, the first to leave
+ * does not detach it: the last one does.
+ *
+ * It happens when a drag ends under `key(anchor)`: `onAnchorChanged` puts the anchor the drag made
+ * in the state, a new composable takes it, and the old one leaves holding it too.
+ */
+internal fun <T : AnchorNode> T.declared(): T = also { declaredNodes += it }
 
 /** A plane ARCore merged into a bigger one hands its anchors to that one. */
 private tailrec fun topPlane(plane: Plane): Plane {

@@ -58,6 +58,7 @@ import io.github.sceneview.ar.node.ShadowReceiverPlaneNode as ShadowReceiverPlan
 import io.github.sceneview.ar.node.StreetscapeGeometryNode as StreetscapeGeometryNodeImpl
 import io.github.sceneview.ar.node.TerrainAnchorNode as TerrainAnchorNodeImpl
 import io.github.sceneview.ar.node.TrackableNode as TrackableNodeImpl
+import io.github.sceneview.ar.node.declared
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 
@@ -225,6 +226,11 @@ class ARSceneScope internal constructor(
      * }
      * ```
      *
+     * Set the state to another anchor and the content moves there: it is not rebuilt, so a model
+     * keeps its size, its rotation and its animation. The node itself is a new one, on which
+     * [apply] runs again, except when a drag made that anchor: `onAnchorChanged = { anchor = it }`
+     * keeps the node.
+     *
      * @param anchor                  The ARCore anchor to follow.
      * @param updateAnchorPose        Whether to automatically update the node's pose when the
      *                                anchor pose changes. Default `true`.
@@ -248,14 +254,17 @@ class ARSceneScope internal constructor(
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
         val instantPlacement = LocalInstantPlacement.current?.takeIf { it.anchor == anchor }
+        val current = remember(engine) { arrayOfNulls<AnchorNodeImpl>(1) }
         val node = remember(engine, anchor) {
-            AnchorNodeImpl(
+            // A drag gives the node a new anchor, and `onAnchorChanged` brings it back here: that
+            // node is already where it should be, with the size its user gave it.
+            current[0]?.takeIf { !it.isDestroyed && it.anchor == anchor } ?: AnchorNodeImpl(
                 engine = engine,
                 anchor = anchor,
                 onTrackingStateChanged = onTrackingStateChanged,
                 onAnchorChanged = onAnchorChanged,
                 onUpdated = onUpdated
-            ).apply {
+            ).declared().apply {
                 this.instantPlacement = instantPlacement
                 this.updateAnchorPose = updateAnchorPose
                 this.visibleTrackingStates = visibleTrackingStates
@@ -263,6 +272,7 @@ class ARSceneScope internal constructor(
             }
         }
         SideEffect {
+            current[0] = node
             node.updateAnchorPose = updateAnchorPose
             node.visibleTrackingStates = visibleTrackingStates
             node.onTrackingStateChanged = onTrackingStateChanged
@@ -976,7 +986,7 @@ class ARSceneScope internal constructor(
                 onTrackingStateChanged = onTrackingStateChanged,
                 onUpdated = onUpdated,
                 onHosted = onHosted
-            ).apply(apply)
+            ).declared().apply(apply)
         }
         SideEffect {
             node.onTrackingStateChanged = onTrackingStateChanged

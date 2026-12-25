@@ -744,8 +744,8 @@ Three policies:
 
 **Read this before generating any code that changes a scene at runtime — it is the one way `OnDemand` goes wrong, and it fails silently.** Nothing crashes, logs or throws: the screen keeps showing the previous frame, and the user reads it as a dead control.
 
-- **Every public mutator of a SceneView type asks for its own frame.** `lightNode.intensity`, `.color`, `.lightDirection`, `.falloff`, `.isShadowCaster`, `setIntensityCandela`, `setSpotLightCone`; `cameraNode.setExposure(…)`, `setProjection`, `setLensProjection`, `focusDistance`, `lookAt`, `projectionTransform`; a node's `transform` / `position` / `quaternion` / `scale`, `isVisible`, `materialInstance`, `setMaterialInstanceAt`, `setGeometry`, `setPriority`, `setCulling`, `setLayerMask`, `setMorphWeights`, `setBonesAsMatrices`, `axisAlignedBoundingBox`, shadow and blend-order flags. Do **not** generate a `requestRender()` after these, and do not reach for `Continuous()` to make them show — they invalidate on their own (`Component.onComponentChanged()`). **One exception: a `CameraManipulator` called from your own code** (`scrollUpdate`, `grabUpdate`, `doubleTapZoom` from a button, not from a touch on the scene) does not wake a parked scene: emit a `requestRender()` after it.
-- **Nothing written on a raw Filament object does.** The library hands the object out and never sees it again, so no bookkeeping is left to observe the write. Exhaustively: a `MaterialInstance` parameter written with `setParameter`; a light property written through `LightManager`; a `Skybox` or `IndirectLight` assigned or mutated (`intensity`, `setRotation`) straight on the Filament `Scene`; morph-target weights and bone transforms written through `RenderableManager`; an external `Stream` (camera, video) pushing content; runtime `View` options (bloom, AO, dynamic resolution, blend mode) on a `View` you own. **If the type you are writing to is in `com.google.android.filament`, emit a `requestRender()`.**
+- **Every public mutator of a SceneView type asks for its own frame.** `lightNode.intensity`, `.color`, `.lightDirection`, `.falloff`, `.isShadowCaster`, `setIntensityCandela`, `setSpotLightCone`; `cameraNode.setExposure(…)`, `setProjection`, `setLensProjection`, `focusDistance`, `lookAt`, `projectionTransform`; a node's `transform` / `position` / `quaternion` / `scale`, `isVisible`, `materialInstance`, `setMaterialInstanceAt`, `setGeometry`, `setPriority`, `setCulling`, `setLayerMask`, `setMorphWeights`, `setBonesAsMatrices`, `axisAlignedBoundingBox`, shadow and blend-order flags; `playAnimation` and a write to `playingAnimations`; a node's `onFrame`; the material setters of `io.github.sceneview.material` (`setColor`, `setBaseColorFactor`, `setRoughnessFactor`…). Do **not** generate a `requestRender()` after these, and do not reach for `Continuous()` to make them show — they invalidate on their own (`Component.onComponentChanged()`). **One exception: a `CameraManipulator` called from your own code** (`scrollUpdate`, `grabUpdate`, `doubleTapZoom` from a button, not from a touch on the scene) does not wake a parked scene: emit a `requestRender()` after it.
+- **Nothing written on a raw Filament object does.** The library hands the object out and never sees it again, so no bookkeeping is left to observe the write. Exhaustively: a `MaterialInstance` parameter written with Filament's own `setParameter`; a pose written through `node.animator`; a light property written through `LightManager`; a `Skybox` or `IndirectLight` assigned or mutated (`intensity`, `setRotation`) straight on the Filament `Scene`; morph-target weights and bone transforms written through `RenderableManager`; an external `Stream` (camera, video) pushing content; runtime `View` options (bloom, AO, dynamic resolution, blend mode) on a `View` you own. **If the type you are writing to is in `com.google.android.filament`, emit a `requestRender()`.**
 
 Both escape hatches are main-thread and fire-and-forget, so before a `PixelCopy` or screenshot you request the frame and then wait for your next `onFrame`:
 
@@ -753,7 +753,7 @@ Both escape hatches are main-thread and fire-and-forget, so before a `PixelCopy`
 // A node you hold asks for its own frame:
 node.requestRender()
 
-// Anything else (a material, the image-based light, a PixelCopy to come) goes through an invalidator:
+// Anything else (a raw material parameter, the image-based light, a PixelCopy to come) goes through an invalidator:
 val scene = rememberScene(engine)
 val invalidator = rememberRenderInvalidator()
 SceneView(engine = engine, scene = scene, renderInvalidator = invalidator) { /* your nodes */ }
@@ -1450,7 +1450,6 @@ import io.github.sceneview.node.ModelNode
 fun paint(node: ModelNode, materialName: String) {
     node.materialInstances.flatten().filter { it.name == materialName }
         .forEach { it.setBaseColorFactor(colorOf(0.8f, 0.1f, 0.1f)) } // linear RGB
-    node.requestRender() // a material change does not ask for a frame by itself
 }
 
 // Holds the clip at `seconds`. setAnimationSpeed(clip, 0f) freezes the pose too, but the clip's time
@@ -3030,6 +3029,9 @@ Without `key`, the model disappears.
 anchor from your state. Do not call `detach()` in `onDispose`: `ARSceneView` closes its session first,
 and the late call can crash the app in native code. To hide an object for a while, keep the node and pass
 `isVisible = false` to its content: a detached anchor never shows again.
+
+Set the state to another anchor (a second tap) and the content moves there: it keeps its size, its
+rotation and its animation. `CloudAnchorNode` does the same.
 
 ### PoseNode — position at ARCore Pose
 ```kotlin

@@ -467,9 +467,10 @@ The wake-up is immediate, not one poll tick later: the snapshot apply that publi
 resumes the loop directly, so a touch on a parked scene reaches the screen on the next vsync.
 
 !!! warning "Direct Filament edits are the one thing `OnDemand` cannot see"
-    Setting a `MaterialInstance` parameter, changing a light's intensity, or otherwise mutating a
-    Filament object happens **below** the library's bookkeeping. Nothing in the scene graph
-    changed, so nothing invalidates and your edit is not drawn. Say so explicitly:
+    Setting a `MaterialInstance` parameter with Filament's own `setParameter`, changing a light
+    through `LightManager`, or otherwise mutating a Filament object happens **below** the library's
+    bookkeeping. Nothing in the scene graph changed, so nothing invalidates and your edit is not
+    drawn. Say so explicitly:
 
     ```kotlin
     // From a node you already hold:

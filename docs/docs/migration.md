@@ -633,7 +633,7 @@ on each render-loop tick, even when the GPU declines to present; `maxFps` still 
 - **Direct Filament edits are the one thing the default cannot see.** Anything written below the
   scene graph leaves nothing to invalidate on. The full list, and it is a list rather than an
   example, because the cost of missing one is a frozen image:
-  - a `MaterialInstance` parameter (`setParameter`) on an instance you already hold;
+  - a `MaterialInstance` parameter (Filament's own `setParameter`) on an instance you already hold;
   - a light property written through `LightManager` rather than through the node;
   - a `Skybox` or `IndirectLight` assigned straight onto the Filament `Scene`;
   - morph-target weights and bone transforms written through `RenderableManager`;
@@ -668,8 +668,9 @@ forever, and reads as "the slider is broken".
 `lightNode.intensity`, `lightNode.color`, `lightNode.lightDirection`, `cameraNode.setExposure(…)`,
 a projection, `focusDistance`, a node's transform, `materialInstance` / `setMaterialInstanceAt`,
 `setGeometry`, `setLayerVisible`, morph weights or bone matrices *through the node*, shadow flags,
-priority, culling, blend order — all of these invalidate on their own. You do not call
-`requestRender()` after them, and you do not need `Continuous()` to make them show.
+priority, culling, blend order — all of these invalidate on their own. From 4.83.1, so do an
+animation that starts, a node's `onFrame`, and the setters of `io.github.sceneview.material`
+(`setColor`, `setBaseColorFactor`…). You do not call `requestRender()` after them, and you do not need `Continuous()` to make them show.
 
 **One exception: a `CameraManipulator` you call yourself.** `scrollUpdate()`, `grabUpdate()` or
 `doubleTapZoom()` from a button, not from a touch on the scene, does not wake a scene at rest. Call
@@ -682,7 +683,7 @@ them again, so nothing is left to observe the write:
 // Raw Filament object → the SDK cannot see this. Ask for the frame yourself.
 indirectLight.intensity = 30_000f
 indirectLight.setRotation(rotation)
-materialInstance.setParameter("baseColorFactor", color)
+materialInstance.setParameter("roughnessFactor", 0.2f)
 view.ambientOcclusionOptions = options
 scene.skybox = skybox
 lightManager.setIntensity(instance, lux)   // through the manager, not the node
