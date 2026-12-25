@@ -528,7 +528,7 @@ fun FloatArray.toLinearSpace() = FloatArray(size) { pow(this[it], 2.2f) }
  * Creates a view matrix looking from [eye] toward [target] with Y-up.
  */
 fun lookAt(eye: Position, target: Position): Mat4 {
-    return lookAt(eye, target - eye, Direction(y = 1.0f))
+    return lookAt(eye, target, Direction(y = 1.0f))
 }
 
 /**
