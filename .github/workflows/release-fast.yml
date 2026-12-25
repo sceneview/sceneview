@@ -1,71 +1,19 @@
-# release-fast.yml — one-click release checkpoint (M7c, follow-up of #2596/M7b).
+# release-fast.yml — one-click release:
+#   gh workflow run release-fast.yml -f version=4.X.Y
+#   web QA gate -> version bump + changelog -> release PR with auto-merge -> the `tag` job
+#   waits for the merge, tags the merge commit and dispatches the publishers.
 #
-# Replaces the local-machine release recipe with a dispatchable pipeline:
+# Work done with GITHUB_TOKEN emits no workflow event: the auto-merge fires no `push`, the
+# tag push starts no release.yml, and the PR's own runs are born `action_required`. So this
+# run approves those runs, tags the merge commit and dispatches every publisher itself
+# (tag-release.sh). Never hand one of these steps to an event (#3358, #3750).
 #
-#   dispatch(version) ─▶ web device-QA gate (BLOCKING) ─▶ bump via the now-complete
-#   sync-versions.sh --fix (M7b, 0 residuals) ─▶ changelog collate ─▶ release PR
-#   with auto-merge ─▶ explicit `gh workflow run ci.yml --ref release/vX.Y.Z` to
-#   start that PR's required checks ─▶ this workflow's own `tag` job waits for the
-#   PR to merge, tags the merge commit and dispatches release.yml on the tag ref.
+# Recovery when the `tag` job is red:
+#   PR still open:      unblock it, then `gh run rerun <this run id> --failed`
+#   PR already merged:  `gh workflow run tag-release.yml -f commit=<merge commit sha>`
 #
-# WHY PR-then-tag and not a direct push: main is protected by required status
-# checks (ci.yml job names) with no push restrictions but no GITHUB_TOKEN
-# bypass — a workflow cannot push the bump commit directly (only human admins
-# can, which is exactly what the manual recipe did). The PR path keeps the
-# required checks honest AND gives the bump diff a reviewable surface for free.
-#
-# WHY THIS WORKFLOW DRIVES EVERY STEP ITSELF (#3358, #3664): GitHub emits NO
-# workflow events for anything done with the default `GITHUB_TOKEN`. That bites
-# THREE times on this pipeline, in pipeline order:
-#
-#   * the release BRANCH PUSH and the PR opened on it are GITHUB_TOKEN work.
-#     #3664 read that as "no `pull_request` event". The run history says
-#     otherwise (#3750): every release PR since at least 4.37.0 DID get its ten
-#     `pull_request` runs, but born `action_required` — awaiting an "Approve
-#     and run" — with zero check runs, so the PR looks check-less. The
-#     repository's fork-PR approval policy is `all_external_contributors`
-#     (GET repos/sceneview/sceneview/actions/permissions/fork-pr-contributor-approval),
-#     and `github-actions[bot]` is not a collaborator. While those suites wait,
-#     the dispatched CI below does NOT unblock the merge: on 4.38.0 it was green
-#     at 23:46 and the PR stayed BLOCKED until its runs were approved at 02:34.
-#     4.38.0 through 4.43.0 all needed a human (an approval, or an empty commit
-#     pushed with personal credentials). The `tag` job now approves the runs of
-#     its own bump commit, and fails in minutes, with the unblock commands, when
-#     it cannot;
-#   * the auto-MERGE of the release PR is performed with GITHUB_TOKEN, so the
-#     resulting push to main fires no `push` event — a companion workflow keyed
-#     on `on: push: branches: [main]` never runs. This is exactly how v4.33.0
-#     shipped a bumped-but-untagged main with nothing red anywhere (#3358);
-#   * the TAG this pipeline pushes is likewise GITHUB_TOKEN-made, so release.yml's
-#     `on: push: tags:` trigger would not fire either.
-#
-# The fixes: approve the release PR's own gated runs (first bullet, `tag` job),
-# and stop depending on the event chain for the other two by asking for the run
-# explicitly, because `workflow_dispatch` through the API is the one trigger
-# GITHUB_TOKEN CAN start. The `gh workflow run ci.yml --ref release/vX.Y.Z` in
-# the checkpoint job stays as an early red signal only. The `tag` job below, which
-# belongs to THIS run, waits for the PR it just opened to merge, and tags the
-# merge commit directly — if the merge never happens, that job fails red instead
-# of the release evaporating in silence. The tag push is covered by `gh workflow
-# run release.yml --ref v$V` (release.yml already accepts workflow_dispatch,
-# which is equivalent to the tag-push path).
-#
-# RECOVERY when the `tag` job went red but the release PR is still open: unblock
-# the PR (approve its runs or push an empty commit with your own credentials),
-# then `gh run rerun <this run id> --failed` — only the `tag` job re-runs, with
-# the checkpoint's outputs, and resumes the wait. When the PR has ALREADY merged:
-# `gh workflow run tag-release.yml -f commit=<merge commit sha>` (the auto-merge
-# is GITHUB_TOKEN work, so tag-release.yml's own `push` trigger never fires).
-#
-# A PAT/App token for the merge was the other candidate. Rejected: it makes the
-# release depend on a credential that expires silently and fails back into the
-# exact same invisible half-release, and it widens the blast radius of the one
-# job allowed to write to main. Owning the tag in-run needs no secret at all.
-#
-# tag-release.yml survives as a safety net for the human-merge path (a human
-# merge IS a real push event) and as a manual `workflow_dispatch` recovery
-# handle. Both callers share `.claude/scripts/tag-release.sh`, which is
-# idempotent — whoever tags first wins, the other exits 0.
+# No PAT for the merge: it would expire silently and fail back into the same untagged
+# release. tag-release.yml is the safety net when a human merges the PR.
 name: Release fast
 
 on:
@@ -93,21 +41,18 @@ jobs:
     name: QA gate + bump PR (${{ inputs.version }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # Job-level permissions REPLACE the workflow-level block, so restate the two
-    # it already had. `actions: write` is the new one: the step below dispatches
-    # ci.yml on the release branch to start the PR's required checks (#3664).
+    # Job-level permissions REPLACE the workflow-level block. `actions: write` is for the
+    # ci.yml dispatch below.
     permissions:
       contents: write
       pull-requests: write
       actions: write
     outputs:
       branch: ${{ steps.open_pr.outputs.branch }}
-      # The bump commit this job pushed — the ONLY head whose approval-gated
-      # runs the `tag` job is allowed to approve (#3750).
+      # The only head whose gated runs the `tag` job may approve (#3750).
       sha: ${{ steps.open_pr.outputs.sha }}
-    # Shell-injection hardening: the version input reaches shell ONLY via this
-    # env var (never ${{ }} inside run: bodies) — env interpolation is inert,
-    # and the regex validation below rejects anything but 4.x.y anyway.
+    # The version input reaches the shell only through this variable, never as a `${{ }}`
+    # inside a `run:` body (shell injection).
     env:
       RELEASE_VERSION: ${{ inputs.version }}
 
@@ -128,10 +73,8 @@ jobs:
           [ "$CURRENT" = "$V" ] && { echo "::error::VERSION_NAME already $V"; exit 1; }
           echo "Releasing $CURRENT -> $V"
 
-      # A patch tag must not carry a breaking change (#3037). `collate-changelog.sh`
-      # runs this same guard and cannot be bypassed, but it runs 40 minutes from
-      # now — after the web QA leg and the bump commit. Failing here instead costs
-      # seconds and points at the fragment, not at a half-built release branch.
+      # collate-changelog.sh runs this guard again and cannot be bypassed. Here it fails in
+      # seconds, before the web QA gate and the bump commit.
       - name: Breaking-change / patch-bump guard
         run: bash .claude/scripts/check-breaking-change-bump.sh "$RELEASE_VERSION"
 
@@ -154,15 +97,9 @@ jobs:
         run: |
           V="$RELEASE_VERSION"
           sed -i "s/^VERSION_NAME=.*/VERSION_NAME=$V/" gradle.properties
-          # `|| true` is load-bearing: sync-versions.sh --fix EXITS 1 by contract
-          # whenever it had mismatches to fix ("1 = mismatches found (or fixed if
-          # --fix)"), because $ERRORS is the pre-fix count and is never recomputed
-          # after fixing. This step's shell is `bash -e`, so an unguarded --fix
-          # aborted the whole step the instant it returned 1 — BEFORE the verify
-          # pass below ever ran (issue #2619). The writes did persist; only the
-          # premature set -e exit made CI look like a coverage regression.
+          # `|| true` is load-bearing: --fix exits 1 whenever it had something to fix, and
+          # `bash -e` would stop here, before the verify pass below, which is the real gate.
           bash .claude/scripts/sync-versions.sh --fix || true
-          # M7b made --fix complete; the verify pass below is the real gate.
           OUT=$(bash .claude/scripts/sync-versions.sh || true)
           echo "$OUT" | tail -5
           echo "$OUT" | grep -q "Errors (MISMATCH): 0" \
@@ -187,11 +124,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$BRANCH"
-          # Version/changelog surfaces only — never QA artifacts. Stage everything, then
-          # unstage the artifacts: an exclude pathspec makes `git add` treat a gitignored
-          # match as explicitly named and EXIT 1 ("paths are ignored by .gitignore"). Only
-          # device-qa-report.json is gitignored today (.gitignore:317) — one is enough, and
-          # under `bash -e` it killed the whole release right after the changelog collate.
+          # Never commit the QA artifacts. Stage all, then unstage them: an exclude pathspec
+          # makes `git add` exit 1 when it matches a gitignored file.
           git add -A
           git reset -q -- device-qa-report.json device-qa-artifacts ar-qa-summary.json web-qa-summary.json
           git commit -m "release: $V — version bump + changelog collate" \
@@ -203,17 +137,8 @@ jobs:
             --base main --head "$BRANCH"
           gh pr merge "$BRANCH" --squash --auto
 
-      # ── Early CI signal on the release branch (#3664, corrected by #3750) ──
-      # #3664 added this dispatch believing the release PR got no
-      # `pull_request` runs and that a green dispatched CI on the head SHA
-      # would satisfy branch protection. Neither held: the PR's `pull_request`
-      # runs exist but are born `action_required`, and while they wait the
-      # dispatched suite does not unblock the merge (4.38.0: dispatch green at
-      # 23:46, PR BLOCKED until the runs were approved at 02:34). What merges
-      # the PR is the `tag` job approving those runs. This dispatch is kept
-      # because it reds a broken bump within ~10 minutes of the PR opening,
-      # independently of the approval gate (4.43.0: "Unit tests" failed here
-      # while the PR's own runs were still awaiting approval).
+      # Early red signal only: it does not unblock the merge. What merges the PR is the `tag`
+      # job approving the PR's own runs (#3750).
       - name: Start CI on the release branch
         env:
           GH_TOKEN: ${{ github.token }}
@@ -221,10 +146,8 @@ jobs:
         run: |
           gh workflow run ci.yml --ref "$BRANCH" -f force-all=true
 
-          # Confirm the run actually exists. A dispatch that silently no-ops
-          # would reproduce #3664 exactly — a PR with no checks, discovered
-          # 170 minutes later by the `tag` job's timeout. Fail here instead,
-          # while the branch and the PR are the only things that exist yet.
+          # A dispatch can silently start nothing: check that the run exists, and fail here
+          # rather than at the `tag` job's timeout.
           for _ in $(seq 1 12); do
             sleep 10
             COUNT=$(gh run list --workflow=ci.yml --branch "$BRANCH" \
@@ -237,21 +160,17 @@ jobs:
           echo "::error::'gh workflow run ci.yml --ref $BRANCH' produced no run after 2 min — the release branch has no early CI signal. Start CI on that branch by hand: gh workflow run ci.yml --ref $BRANCH -f force-all=true"
           exit 1
 
-  # The release is NOT done when the PR is open — it is done when the tag exists.
-  # This job owns that gap end to end (#3358): it waits for its own PR to merge
-  # and tags the merge commit, instead of handing off to a `push`-triggered
-  # workflow that a GITHUB_TOKEN auto-merge never wakes up.
+  # A release is done when the tag exists, not when the PR is open. This job waits for its
+  # own PR to merge, then tags the merge commit (#3358).
   tag:
     name: Await merge + tag v${{ inputs.version }}
     needs: checkpoint
     runs-on: ubuntu-latest
-    # Long by design: this spans the release PR's full required-check suite.
-    # Timing out is the POINT of the job — a release PR that never merges must
-    # end in a red run, which is precisely what #3358 lacked.
+    # Covers the PR's whole required-check suite. A PR that never merges must end in a red
+    # run, so a timeout here is wanted.
     timeout-minutes: 180
-    # Job-level permissions REPLACE the workflow-level block, so restate what is
-    # needed: `contents` to push the tag, `actions` to dispatch release.yml and
-    # to approve the release PR's approval-gated runs (#3750).
+    # Restates what the job needs: `contents` pushes the tag, `actions` dispatches the
+    # publishers and approves the PR's gated runs (#3750).
     permissions:
       contents: write
       actions: write
@@ -267,27 +186,18 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      # ── The approval gate (#3750) ─────────────────────────────────────────
-      # The release PR's `pull_request` runs are born `action_required` (the
-      # repo's fork-PR approval policy treats github-actions[bot] as an external
-      # contributor), and that state never resolves by itself: 4.38.0 to 4.43.0
-      # each sat BLOCKED until a human approved the runs or pushed an empty
-      # commit. So, on every poll, list the PR head's runs awaiting approval:
-      #   * head == the bump commit the checkpoint job pushed → approve them
-      #     (POST actions/runs/{id}/approve, `actions: write`). Never any other
-      #     head: a commit this run did not write is not this run's to approve;
-      #   * the approval call is refused, or runs are still waiting ~5 min after
-      #     it → fail NOW with the unblock commands, instead of timing out 170
-      #     minutes later with no reason.
+      # The PR's runs are born `action_required`: the repository's fork-PR approval policy
+      # treats github-actions[bot] as an external contributor (#3750). Each poll approves
+      # them, but only on the bump commit this run pushed: any other head is not this run's
+      # to approve. A refusal, or runs still waiting 5 min later, fails at once with the
+      # unblock commands.
       - name: Wait for the release PR to merge
         id: wait
         run: |
           REPO="$GITHUB_REPOSITORY"
           RUN_URL="$GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID"
 
-          # Named failure for a PR stuck behind "Approve and run": the error
-          # annotation plus the exact commands, echoed to the log and the run
-          # summary so whoever opens the red run can unblock it in one paste.
+          # Fail with the exact unblock commands, in the log and in the run summary.
           stuck() {
             echo "::error::release PR $RELEASE_BRANCH is stuck: its pull_request runs on ${HEAD:0:9} await 'Approve and run' (action_required, #3750) — $1. Unblock commands in the run summary: $RUN_URL"
             {
@@ -314,12 +224,9 @@ jobs:
 
           APPROVED=" "
           GATED_POLLS=0
-          # 340 × 30 s ≈ 170 min, inside the 180-min job timeout so the wait
-          # ends with a named error rather than an opaque cancellation.
+          # 340 × 30 s, under the job's timeout, so that the wait ends with a named error.
           for _ in $(seq 1 340); do
-            # A transient API blip must cost one poll, not the whole release:
-            # `|| true` keeps `bash -e` from killing the wait, and an empty
-            # answer simply falls through to the next iteration.
+            # `|| true`: a transient API error must cost one poll, not the release.
             STATUS=$(gh pr view "$RELEASE_BRANCH" --json state,mergeCommit,headRefOid \
               -q '[.state, (.mergeCommit.oid // "-"), .headRefOid] | join(" ")' || true)
             read -r STATE OID HEAD <<< "$STATUS" || true
@@ -352,9 +259,8 @@ jobs:
 
             case "$STATE" in
               MERGED)
-                # Never fall back to "HEAD" on a blank oid: HEAD here is still
-                # the PRE-merge main this job checked out, and tagging that
-                # would tag the wrong commit.
+                # Never fall back to HEAD: here it is still main before the merge, and
+                # tagging it would tag the wrong commit.
                 [ -n "$OID" ] || { echo "::error::PR reports MERGED with no merge commit oid"; exit 1; }
                 echo "PR merged as $OID."
                 echo "oid=$OID" >> "$GITHUB_OUTPUT"
@@ -370,8 +276,7 @@ jobs:
           echo "::error::release PR $RELEASE_BRANCH still not merged after ~170 min — check its required checks. While it is open: fix them, then gh run rerun $GITHUB_RUN_ID --failed. Once it has merged: gh workflow run tag-release.yml -f commit=<merge commit sha>"
           exit 1
 
-      # Same hardening rule as the checkpoint job: the commit id reaches the
-      # shell through an env var only, never `${{ }}` inside a `run:` body.
+      # The commit id reaches the shell through `env:` only (shell injection).
       - name: Tag the merge commit and dispatch release.yml
         env:
           MERGE_OID: ${{ steps.wait.outputs.oid }}
