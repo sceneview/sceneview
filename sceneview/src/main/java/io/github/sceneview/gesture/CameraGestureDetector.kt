@@ -383,24 +383,14 @@ open class CameraGestureDetector(
             if (!isOrbitMode()) return null
             syncNativePose()
             orbitPose?.let { return it }
-            val eye = FloatArray(3)
-            val target = FloatArray(3)
-            val upward = FloatArray(3)
-            runCatching { manipulator.getLookAt(eye, target, upward) }.getOrElse { return null }
-            val dx = eye[0] - target[0]
-            val dy = eye[1] - target[1]
-            val dz = eye[2] - target[2]
-            val measured = kotlin.math.sqrt(dx * dx + dy * dy + dz * dz)
-            if (!measured.isFinite() || measured <= 0f) return null
-            val initial = orbitPoseFromLookAt(
-                Position(eye[0], eye[1], eye[2]), Position(target[0], target[1], target[2]),
-                measured,
-            )
+            runCatching { manipulator.getLookAt(inputEye, inputTarget, inputUp) }
+                .getOrElse { return null }
+            val initial = measuredPose() ?: return null
             inputHome = manipulator.currentBookmark
             inputHomePose = initial
             orbitPose = initial
             homePose = initial
-            cacheNativeLookAt()
+            cachedNativeLookAt.update(inputEye, inputTarget, inputUp)
             nativePose = initial
             return initial
         }
@@ -408,9 +398,14 @@ open class CameraGestureDetector(
         private val cachedNativeLookAt = NativeLookAtCache()
         private var nativePose: CameraOrbitPose? = null
 
-        private fun cacheNativeLookAt() {
-            manipulator.getLookAt(inputEye, inputTarget, inputUp)
-            cachedNativeLookAt.update(inputEye, inputTarget, inputUp)
+        /** The orbit in the input buffers, or `null` when its radius is not usable. */
+        private fun measuredPose(): CameraOrbitPose? {
+            val eye = Position(inputEye[0], inputEye[1], inputEye[2])
+            val target = Position(inputTarget[0], inputTarget[1], inputTarget[2])
+            // Native grabs report a unit target; lateral pan must preserve the orbit radius.
+            val radius = nativeOrbitRadius(eye, target, nativePose)
+            if (!radius.isFinite() || radius <= 0f) return null
+            return orbitPoseFromLookAt(eye, target, radius)
         }
 
         private fun readNativePose(distance: Float): CameraOrbitPose {
@@ -425,15 +420,10 @@ open class CameraGestureDetector(
             if (!cachedNativeLookAt.update(inputEye, inputTarget, inputUp)) return
             cancelDoubleTapZoom()
             stopInertia()
-            // Native grabs report a unit target; lateral pan must preserve the orbit radius.
-            val eye = Position(inputEye[0], inputEye[1], inputEye[2])
-            val target = Position(inputTarget[0], inputTarget[1], inputTarget[2])
-            val radius = nativeOrbitRadius(eye, target, nativePose)
-            if (radius.isFinite() && radius > 0f) {
-                doubleTapState.reset()
-                orbitPose = orbitPoseFromLookAt(eye, target, radius)
-                nativePose = orbitPose
-            }
+            val pose = measuredPose() ?: return
+            doubleTapState.reset()
+            orbitPose = pose
+            nativePose = pose
         }
 
         /**
@@ -566,16 +556,11 @@ open class CameraGestureDetector(
             manipulator.grabBegin(grabX, grabY, grabStrafe)
             manipulator.grabUpdate(x, y)
             manipulator.grabEnd()
-            manipulator.getLookAt(inputEye, inputTarget, inputUp)
-            val moved = orbitPoseFromLookAt(
-                Position(inputEye[0], inputEye[1], inputEye[2]),
-                Position(inputTarget[0], inputTarget[1], inputTarget[2]),
-                reference.distance,
-            )
+            val moved = readNativePose(reference.distance)
             val next = applyOrbitInput(pose, reference, moved, grabStrafe, orbitPitchLimit, homePose?.pitch ?: pose.pitch)
             if (next != pose) doubleTapState.reset()
             orbitPose = next
-            cacheNativeLookAt()
+            cachedNativeLookAt.update(inputEye, inputTarget, inputUp)
             nativePose = moved
             grabX = x
             grabY = y
