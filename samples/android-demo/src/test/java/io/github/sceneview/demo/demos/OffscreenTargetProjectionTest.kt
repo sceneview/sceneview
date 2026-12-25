@@ -9,6 +9,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.cos
 import kotlin.math.sqrt
 import kotlin.math.tan
 
@@ -88,6 +89,15 @@ class OffscreenTargetProjectionTest {
             targetWorld = Position(0f, 0f, 5f),
         )
         assertNotNull("a target behind the camera must never read as on-screen", result)
+    }
+
+    @Test
+    fun `target behind the camera points to the side it is on`() {
+        val right = projectOffscreenTarget(projection, cameraAtOrigin, Position(2f, 0f, 5f))
+        val left = projectOffscreenTarget(projection, cameraAtOrigin, Position(-2f, 0f, 5f))
+        // Turning the way the arrow points must bring the target closer to view, not away from it.
+        assertEquals("behind on the right", 1f, cos(right!!.angleRad), 0.01f)
+        assertEquals("behind on the left", -1f, cos(left!!.angleRad), 0.01f)
     }
 
     @Test
