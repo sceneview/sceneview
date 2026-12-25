@@ -645,12 +645,8 @@ class Tube private constructor(
         /** Central-difference tangent, wrapping when [closed] and one-sided at open ends. */
         private fun tangentAt(points: List<Position>, i: Int, closed: Boolean): Direction {
             val count = points.size
-            return when {
-                closed -> points[(i + 1) % count] - points[(i - 1 + count) % count]
-                i == 0 -> points[1] - points[0]
-                i == count - 1 -> points[count - 1] - points[count - 2]
-                else -> points[i + 1] - points[i - 1]
-            }
+            return if (closed) points[(i + 1) % count] - points[(i - 1 + count) % count]
+            else points[minOf(i + 1, count - 1)] - points[max(i - 1, 0)]
         }
 
         /**
