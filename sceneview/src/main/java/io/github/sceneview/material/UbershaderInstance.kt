@@ -15,7 +15,7 @@ import io.github.sceneview.texture.TextureSampler2D
 // Type-safe setters for the parameters exposed by Filament's gltfio "ubershader" material —
 // the material used to render loaded glTF/GLB models. Each function forwards to
 // `setParameter(name, value)` with the correct parameter name and type, and wakes a scene that
-// went to sleep, see `MaterialWrites`. All must be called on the main thread.
+// went to sleep and draws the material, see `ShownMaterials`. All must be called on the main thread.
 
 /** Sets the `specularFactor` parameter (specular-glossiness workflow). */
 fun MaterialInstance.setSpecularFactor(value: Float3) = setParameter("specularFactor", value)

@@ -10,13 +10,18 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import com.google.android.filament.Engine
+import com.google.android.filament.EntityManager
+import com.google.android.filament.Scene
 import com.google.ar.core.Anchor
 import com.google.ar.core.Pose
 import com.google.ar.core.TrackingState
+import io.github.sceneview.SceneNodeManager
 import io.github.sceneview.ar.node.AnchorNode
 import io.github.sceneview.ar.node.CloudAnchorNode
+import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.math.Scale
 import io.github.sceneview.node.Node
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -56,8 +61,9 @@ import org.robolectric.util.ReflectionHelpers
     instrumentedPackages = ["com.google.ar.core", "com.google.android.filament"],
     shadows = [
         AnchorChangedAtRuntimeTest.NativeAnchor::class,
+        AnchorChangedAtRuntimeTest.SceneEntities::class,
         SessionDependencyShadows.EngineHandles::class,
-        SessionDependencyShadows.EntityHandles::class,
+        AnchorChangedAtRuntimeTest.OwnEntities::class,
     ],
 )
 class AnchorChangedAtRuntimeTest {
@@ -104,6 +110,7 @@ class AnchorChangedAtRuntimeTest {
             assertFalse("tap ${index + 1}", model.isDestroyed)
             assertSame("tap ${index + 1}", node, model.parent)
             assertTrue("tap ${index + 1}", model.isVisible)
+            assertEquals("tap ${index + 1}, drawn by Filament", setOf(node.entity, model.entity), host.drawn)
         }
         assertEquals("replaced anchors stop costing tracking", taps.dropLast(1), detached.distinct())
     }
@@ -135,6 +142,8 @@ class AnchorChangedAtRuntimeTest {
         assertEquals(2f, node.scale.x, 1e-3f)
         assertEquals("apply configures the node once, on creation", 1, configured)
 
+        assertEquals(setOf(node.entity, model.entity), host.drawn)
+
         // And a tap elsewhere after the drag.
         val tapped = newAnchor()
         val dragged = anchor
@@ -144,6 +153,7 @@ class AnchorChangedAtRuntimeTest {
         assertFalse(tapped.isDetached)
         assertSame(host.nodes.single(), model.parent)
         assertTrue(model.isVisible)
+        assertEquals(setOf(host.nodes.single().entity, model.entity), host.drawn)
     }
 
     @Test
@@ -186,6 +196,7 @@ class AnchorChangedAtRuntimeTest {
         assertEquals(dragged, node.anchor)
         assertFalse("the leaving node must not detach what the new one holds", dragged.isDetached)
         assertTrue(model.isVisible)
+        assertEquals(setOf(node.entity, model.entity), host.drawn)
 
         node.destroy()
         assertTrue("the last node that holds an anchor detaches it", dragged.isDetached)
@@ -212,6 +223,7 @@ class AnchorChangedAtRuntimeTest {
         assertTrue(model.isVisible)
         assertTrue(local.isDetached)
         assertFalse(resolved.isDetached)
+        assertEquals(setOf(node.entity, model.entity), host.drawn)
     }
 
     @Test
@@ -229,6 +241,7 @@ class AnchorChangedAtRuntimeTest {
         assertTrue(host.nodes.isEmpty())
         assertTrue(model.isDestroyed)
         assertTrue(first.isDetached)
+        assertEquals(emptySet<Int>(), host.drawn)
     }
 
     private class Host(
@@ -240,6 +253,13 @@ class AnchorChangedAtRuntimeTest {
         private var frameTime = 0L
         val nodes = mutableStateListOf<Node>()
 
+        private val scene = Scene::class.java.getDeclaredConstructor(Long::class.javaPrimitiveType)
+            .apply { isAccessible = true }.newInstance(++lastScene)
+        private val manager = SceneNodeManager(scene, CollisionSystem(withoutJni()))
+
+        /** The entities in the Filament scene. */
+        val drawn: Set<Int> get() = entities[scene.nativeObject].orEmpty()
+
         init {
             val scope = ARSceneScope(
                 engine = engine,
@@ -247,7 +267,17 @@ class AnchorChangedAtRuntimeTest {
                 materialLoader = withoutJni(),
                 environmentLoader = withoutJni(),
                 _nodes = nodes,
+                nodeRemover = manager::removeNode,
             )
+            // `ARSceneView`'s own sync of its nodes with the Filament scene.
+            test.backgroundScope.launch {
+                var shown = emptyList<Node>()
+                snapshotFlow { nodes.toList() }.collect { now ->
+                    (shown - now.toSet()).forEach { manager.removeNode(it) }
+                    (now - shown.toSet()).forEach { manager.addNode(it) }
+                    shown = now
+                }
+            }
             val recomposer = Recomposer(test.backgroundScope.coroutineContext + clock)
             test.backgroundScope.launch(clock) { recomposer.runRecomposeAndApplyChanges() }
             Composition(NoNodes(), recomposer).setContent { scope.content() }
@@ -292,7 +322,30 @@ class AnchorChangedAtRuntimeTest {
         @Implementation protected fun finalize() = Unit
     }
 
+    /** Another entity for every node, or a scene could not tell them apart. */
+    @Implements(EntityManager::class)
+    class OwnEntities : SessionDependencyShadows.EntityHandles() {
+        @Implementation fun create(): Int = ++lastEntity
+    }
+
+    /** The entities a [Scene] was given and not asked to remove. */
+    @Implements(Scene::class)
+    class SceneEntities {
+        @RealObject private lateinit var scene: Scene
+
+        @Implementation fun addEntities(added: IntArray) {
+            entities[scene.nativeObject] = entities[scene.nativeObject].orEmpty() + added.toSet()
+        }
+
+        @Implementation fun removeEntities(removed: IntArray) {
+            entities[scene.nativeObject] = entities[scene.nativeObject].orEmpty() - removed.toSet()
+        }
+    }
+
     private companion object {
+        val entities = mutableMapOf<Long, Set<Int>>()
+        var lastScene = 0L
+        var lastEntity = 0
         val detached = mutableListOf<Anchor>()
 
         /** Never reset: the nodes of an earlier test may still hold theirs. */

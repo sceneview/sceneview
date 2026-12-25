@@ -1397,10 +1397,6 @@ private fun io.github.sceneview.NodeScope.SelectionRingNode(
         snapshotFlow { opacity.value }.collect { value ->
             rings.forEach { it.isVisible = value > 0f }
             stroke.setColor(io.github.sceneview.math.colorOf(1f, 1f, 1f, SelectionRing.ALPHA * value))
-            // A material parameter is invisible to the frame gate: ask for the frame that shows
-            // the fade, or a scene with no new camera frame (a finished playback, a paused
-            // session) keeps drawing the old ring.
-            rings.firstOrNull()?.requestRender()
         }
     }
     rings.forEach { key(it) { NodeLifecycle(it, null) } }

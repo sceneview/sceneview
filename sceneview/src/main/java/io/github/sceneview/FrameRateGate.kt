@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import com.google.android.filament.Engine
 import com.google.android.filament.Scene
+import io.github.sceneview.material.ShownMaterials
+import io.github.sceneview.material.materials
 import java.util.WeakHashMap
 
 /**
@@ -88,6 +90,17 @@ class FrameRateGate @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) construct
     /** Frames presented since the window was last re-armed. See [SETTLE_MIN_PRESENTED_FRAMES]. */
     private var presentedSinceArm: Int = 0
 
+    /**
+     * How many times something announced a change, by [requestRender] or by being active. Equal
+     * counts mean that nothing did in between, see [io.github.sceneview.material.ShownMaterials].
+     */
+    internal var askedCount: Int = 0
+        private set
+
+    /** How many times [shouldRender] answered `true`. */
+    internal var submittedCount: Int = 0
+        private set
+
     /** `true` while an invalidation is waiting to be consumed by the next [shouldRender]. */
     val isDirty: Boolean get() = dirtyState.value
 
@@ -99,6 +112,7 @@ class FrameRateGate @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) construct
      * per frame — it is idempotent until the next [shouldRender] consumes it.
      */
     fun requestRender() {
+        askedCount++
         // Guarded write: a scene that invalidates every frame (a playing animation) would otherwise
         // publish a snapshot apply per frame, waking every observer of this state for nothing.
         if (!dirtyState.value) dirtyState.value = true
@@ -121,6 +135,8 @@ class FrameRateGate @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) construct
             presentedSinceArm = 0
             if (dirtyState.value) dirtyState.value = false
         }
+        if (active) askedCount++
+        if (owesSettle) submittedCount++
         return owesSettle
     }
 
@@ -187,9 +203,21 @@ class RenderInvalidator {
         if (currentGate != null) currentGate.requestRender() else pending = true
     }
 
+    private val shownMaterials = ShownMaterials()
+
+    internal fun forgetMaterials() = shownMaterials.forget()
+
+    /** Draws a frame of [scene], the one this view renders, if the write changes it. */
+    internal fun materialWritten(scene: Scene, material: Long, name: String, value: Any?) {
+        shownMaterials.written(gate ?: return, material, name, value) {
+            EngineRenderInvalidators.engineOf(this)?.let { scene.materials(it) }.orEmpty()
+        }
+    }
+
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
     fun attach(gate: FrameRateGate) {
         this.gate = gate
+        forgetMaterials()
         if (pending) {
             pending = false
             gate.requestRender()
@@ -253,6 +281,12 @@ object SceneRenderInvalidators {
      * them all.
      */
     fun of(scene: Scene): RenderInvalidator? = registry.latest(scene)
+
+    /** A node entered or left [scene]: what its views knew of their materials no longer holds. */
+    internal fun forgetMaterials(scene: Scene) = registry.registered(scene).forEach { it.forgetMaterials() }
+
+    /** Every view on screen, with the scene it renders. */
+    internal fun forEachView(action: (Scene, RenderInvalidator) -> Unit) = registry.forEach(action)
 }
 
 /**
@@ -286,6 +320,9 @@ object EngineRenderInvalidators {
 
     /** Wakes every view rendering with [engine]. A no-op when none is registered. */
     fun requestRender(engine: Engine) = registry.requestRender(engine)
+
+    /** The engine [invalidator]'s view renders with. */
+    internal fun engineOf(invalidator: RenderInvalidator): Engine? = registry.keyOf(invalidator)
 }
 
 /**
@@ -326,6 +363,16 @@ internal class InvalidatorRegistry<K : Any> {
 
     @Synchronized
     fun registered(key: K): List<RenderInvalidator> = invalidators[key].orEmpty()
+
+    @Synchronized
+    fun keyOf(invalidator: RenderInvalidator): K? =
+        invalidators.entries.firstOrNull { (_, views) -> views.any { it === invalidator } }?.key
+
+    /** Calls [action] for every key and view, outside the lock. */
+    fun forEach(action: (K, RenderInvalidator) -> Unit) {
+        val views = synchronized(this) { invalidators.map { (key, views) -> key to views } }
+        for ((key, registered) in views) for (view in registered) action(key, view)
+    }
 
     /** Requests a frame from every registered view, outside the lock. */
     fun requestRender(key: K) {

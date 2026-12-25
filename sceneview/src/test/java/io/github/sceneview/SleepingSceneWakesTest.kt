@@ -3,22 +3,35 @@ package io.github.sceneview
 import androidx.compose.ui.graphics.Color
 import com.google.android.filament.Engine
 import com.google.android.filament.MaterialInstance
+import com.google.android.filament.RenderableManager
 import com.google.android.filament.Scene
+import com.google.android.filament.Texture
+import com.google.android.filament.View
+import com.google.android.filament.utils.Manipulator
 import dev.romainguy.kotlin.math.Float2
-import io.github.sceneview.material.MaterialWrites
+import io.github.sceneview.camera.CameraAnimator
+import io.github.sceneview.camera.CameraShot
+import io.github.sceneview.camera.CinematicCameraManipulator
+import io.github.sceneview.collision.CollisionSystem
+import io.github.sceneview.gesture.CameraGestureDetector
+import io.github.sceneview.gesture.wakeOnMoves
 import io.github.sceneview.material.setBaseColorFactor
 import io.github.sceneview.material.setBaseColorIndex
+import io.github.sceneview.material.setBaseColorMap
 import io.github.sceneview.material.setColor
 import io.github.sceneview.material.setParameter
 import io.github.sceneview.material.setRoughness
 import io.github.sceneview.material.setRoughnessFactor
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
+import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Transform
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.node.FilamentWithoutJni
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.ModelNodeFrameWorkTest
 import io.github.sceneview.node.Node
+import io.github.sceneview.node.RenderableNode
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -27,6 +40,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
 
 /**
  * An animation, a move or a colour changed on a scene that has gone to sleep has to wake it.
@@ -42,7 +58,12 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(
     instrumentedPackages = ["com.google.android.filament"],
-    shadows = [ModelNodeFrameWorkTest.SingleAnimation::class]
+    shadows = [
+        ModelNodeFrameWorkTest.SingleAnimation::class,
+        SleepingSceneWakesTest.SceneEntities::class,
+        SleepingSceneWakesTest.OneMaterialEach::class,
+        SleepingSceneWakesTest.OrbitHome::class,
+    ]
 )
 class SleepingSceneWakesTest {
 
@@ -59,8 +80,7 @@ class SleepingSceneWakesTest {
 
     private fun model() = ModelNode(FilamentWithoutJni.modelInstance(engine), autoAnimate = false)
 
-    private fun asleep(node: Node) = OnDemandScene(node).also {
-        scenes += it
+    private fun asleep(node: Node) = sceneOf(node).also {
         it.draw(ticks = 180)
         assertEquals("the scene has to be asleep before the change", 0, it.draw(ticks = 180))
     }
@@ -149,8 +169,26 @@ class SleepingSceneWakesTest {
     }
 
     @Test
+    fun `a smooth move to where the node already is draws nothing`() {
+        val node = Node(engine)
+        node.transform(Position(0.1f, 2.3f, -4.5f), Rotation(12f, 34f, 56f), Scale(0.37f))
+        val scene = asleep(node)
+
+        repeat(20) {
+            // The matrix is rebuilt from the node's own rotation and scale: equal, but for rounding.
+            node.transform(position = Position(0.1f, 2.3f, -4.5f), smooth = true)
+            assertEquals("call ${it + 1}", 0, scene.draw(ticks = 60))
+        }
+
+        node.transform(position = Position(0.1f, 2.4f, -4.5f), smooth = true)
+        assertTrue("another target is a move", scene.draw(ticks = 180) > 0)
+        assertEquals(2.4f, node.position.y, 1e-3f)
+    }
+
+    @Test
     fun `a colour changed on a sleeping scene is drawn, once`() {
-        val gold = materialInstance()
+        val node = colouredNode()
+        val scene = asleep(node)
         val changes = listOf<(MaterialInstance) -> Unit>(
             { it.setColor(Color.Red) },
             { it.setRoughness(0.1f) },
@@ -159,38 +197,205 @@ class SleepingSceneWakesTest {
             { it.setBaseColorIndex(1) },
             { it.setParameter("uvScale", Float2(2f, 2f)) },
         )
-        val scene = asleep(Node(engine))
 
         changes.forEachIndexed { index, change ->
-            change(gold)
+            // The node returns a new Java object for the same material on every read.
+            change(node.materialInstance)
             assertTrue("change $index", scene.draw(ticks = 180) in 2..60)
-            // What a `SideEffect` does when a screen recomposes: nothing to draw.
-            change(gold)
+            change(node.materialInstance)
             assertEquals("change $index written again", 0, scene.draw(ticks = 180))
         }
     }
 
     @Test
+    fun `a screen that recomposes on every frame and writes the same colour lets the scene sleep`() {
+        val node = colouredNode()
+        val scene = asleep(node)
+        // `SideEffect { … }` in a screen that counts frames from `onFrame`.
+        val recompose = { node.materialInstance.setBaseColorFactor(colorOf(1f, 0f, 0f)) }
+
+        recompose()
+        val drawn = scene.draw(ticks = 1_800, onPresented = recompose)
+
+        assertTrue("$drawn frames in 30 s", drawn in 2..60)
+    }
+
+    @Test
+    fun `a material animated in a scene leaves the others asleep`() {
+        val animated = colouredNode(material = 1L)
+        val still = colouredNode(material = 2L)
+        val scene = asleep(animated)
+        val other = asleep(still)
+        var drawnByOther = 0
+
+        repeat(600) {
+            animated.materialInstance.setRoughness(it / 600f)
+            scene.draw(ticks = 1)
+            drawnByOther += other.draw(ticks = 1)
+        }
+
+        assertEquals(0, drawnByOther)
+        still.materialInstance.setRoughness(0.5f)
+        assertTrue(other.draw(ticks = 180) > 0)
+    }
+
+    @Test
     fun `a colour written on every frame does not hold the scene awake`() {
-        val material = materialInstance()
-        val scene = OnDemandScene(Node(engine)).also { scenes += it }
+        val node = colouredNode()
+        val scene = sceneOf(node)
         var frame = 0
 
-        scene.draw(ticks = 180) { material.setRoughness(++frame / 1000f) }
+        scene.draw(ticks = 180) { node.materialInstance.setRoughness(++frame / 1000f) }
+        assertEquals(0, scene.draw(ticks = 180))
 
+        // The last value came after the last frame was drawn: it is not on screen yet.
+        node.materialInstance.setRoughness(frame / 1000f)
+        assertTrue(scene.draw(ticks = 180) > 0)
+        node.materialInstance.setRoughness(frame / 1000f)
         assertEquals(0, scene.draw(ticks = 180))
     }
 
-    private fun materialInstance() = MaterialInstance::class.java
-        .getDeclaredConstructor(Long::class.javaPrimitiveType)
-        .apply { isAccessible = true }
-        .newInstance(1L)
+    @Test
+    fun `a texture written again is drawn again, its image may have changed`() {
+        val node = colouredNode()
+        val scene = asleep(node)
+        val photo = Texture::class.java.getDeclaredConstructor(Long::class.javaPrimitiveType)
+            .apply { isAccessible = true }.newInstance(1L)
+
+        repeat(2) {
+            node.materialInstance.setBaseColorMap(photo)
+            assertTrue("write ${it + 1}", scene.draw(ticks = 180) in 2..60)
+        }
+    }
+
+    @Test
+    fun `a value is forgotten when the picture changed in another way`() {
+        val node = colouredNode()
+        val scene = asleep(node)
+        node.materialInstance.setRoughness(0.1f)
+        scene.draw(ticks = 180)
+
+        // Filament's own setter, which nobody sees, or another material at the same address.
+        node.requestRender()
+        scene.draw(ticks = 180)
+        node.materialInstance.setRoughness(0.1f)
+
+        assertTrue(scene.draw(ticks = 180) > 0)
+    }
+
+    @Test
+    fun `another material at the address of a destroyed one is not taken for it`() {
+        val node = Node(engine)
+        val scene = asleep(node)
+        val first = colouredNode(material = 7L).also { node.addChildNode(it) }
+        scene.draw(ticks = 180)
+        first.materialInstance.setRoughness(0.1f)
+        scene.draw(ticks = 180)
+
+        first.destroy()
+        val second = colouredNode(material = 7L).also { node.addChildNode(it) }
+        scene.draw(ticks = 180)
+        second.materialInstance.setRoughness(0.1f)
+
+        assertTrue(scene.draw(ticks = 180) > 0)
+    }
+
+    @Test
+    fun `a button that moves the camera manipulator wakes the scene`() {
+        val manipulator = CameraGestureDetector.DefaultCameraManipulator(
+            Manipulator::class.java.getDeclaredConstructor(Long::class.javaPrimitiveType)
+                .apply { isAccessible = true }.newInstance(1L)
+        )
+        manipulator.setViewport(1080, 1920)
+        val moves = mapOf<String, (CameraGestureDetector.CameraManipulator) -> Unit>(
+            "zoom" to { it.scrollUpdate(0, 0, prevSeparation = 0f, currSeparation = 100f) },
+            "double tap" to { it.doubleTapZoom(0, 0, zoomIn = true) },
+        )
+        val wrappers = listOf(
+            manipulator,
+            CinematicCameraManipulator(CameraAnimator(CameraShot(Position(0f), 35f, 32f, 3f)), manipulator),
+        )
+        for (wrapper in wrappers) for ((name, move) in moves) {
+            val scene = asleep(Node(engine))
+            val stop = scene.follow(wrapper)
+
+            move(wrapper)
+            assertTrue(name, scene.draw(ticks = 180) > 0)
+            manipulator.stopInertia()
+
+            wrapper.scrollUpdate(0, 0, prevSeparation = 100f, currSeparation = 100f)
+            assertEquals("no pinch, no move", 0, scene.draw(ticks = 180))
+            stop()
+        }
+    }
+
+    /** A node that draws [material], a native address. */
+    private fun colouredNode(material: Long = 1L) =
+        RenderableNode(engine, entity = ++lastEntity).also { Drawn.materials[it.entity] = material }
+
+    private fun sceneOf(node: Node) = OnDemandScene(node).also { scenes += it }
+
+    /** What Filament answers about the entities of a scene and their materials. */
+    private object Drawn {
+        val entities = mutableMapOf<Long, Set<Int>>()
+        val materials = mutableMapOf<Int, Long>()
+    }
+
+    @Implements(Scene::class)
+    class SceneEntities {
+        @RealObject private lateinit var scene: Scene
+
+        private var entities
+            get() = Drawn.entities[scene.nativeObject].orEmpty()
+            set(value) = Drawn.entities.set(scene.nativeObject, value)
+
+        @Implementation
+        fun addEntities(added: IntArray) {
+            entities += added.toSet()
+        }
+
+        @Implementation
+        fun removeEntities(removed: IntArray) {
+            entities -= removed.toSet()
+        }
+
+        @Implementation
+        fun forEach(callback: Scene.ForEachCallback) =
+            entities.forEach { callback.accept(it) }
+    }
+
+    @Implements(RenderableManager::class)
+    class OneMaterialEach {
+        @Implementation
+        fun getInstance(entity: Int): Int = if (entity in Drawn.materials) entity else 0
+
+        @Implementation
+        fun getPrimitiveCount(instance: Int): Int = if (instance in Drawn.materials) 1 else 0
+
+        @Implementation
+        fun getMaterialInstanceAt(instance: Int, primitive: Int): MaterialInstance? =
+            Drawn.materials[instance]?.let { MaterialInstance.wrap(it) }
+    }
+
+    /** A camera three metres away from the origin. */
+    @Implements(Manipulator::class)
+    class OrbitHome {
+        @Implementation
+        fun getLookAt(eye: FloatArray, target: FloatArray, up: FloatArray) {
+            floatArrayOf(0f, 0f, 3f).copyInto(eye)
+            FloatArray(3).copyInto(target)
+            floatArrayOf(0f, 1f, 0f).copyInto(up)
+        }
+    }
 
     /** An on-demand scene of one node on a virtual 60 Hz clock. */
     private inner class OnDemandScene(private val root: Node) {
         private val scene = Scene::class.java.getDeclaredConstructor(Long::class.javaPrimitiveType)
             .apply { isAccessible = true }
-            .newInstance(1L)
+            .newInstance(++lastScene)
+        private val manager = SceneNodeManager(scene, CollisionSystem(View::class.java
+            .getDeclaredConstructor(Long::class.javaPrimitiveType)
+            .apply { isAccessible = true }.newInstance(1L)))
         private val gate = FrameRateGate()
         private val invalidator = RenderInvalidator().apply { attach(gate) }
         private val activity = SceneFrameActivity()
@@ -202,13 +407,20 @@ class SleepingSceneWakesTest {
 
         init {
             SceneRenderInvalidators.register(scene, invalidator)
-            MaterialWrites.watch(gate)
-            root.attachedScene = scene
+            EngineRenderInvalidators.register(engine, invalidator)
+            manager.addNode(root)
             activity.setRoots(roots)
         }
 
-        /** Runs [ticks] display frames and returns how many of them the scene drew. */
-        fun draw(ticks: Int, onFrame: () -> Unit = {}): Int = (1..ticks).count {
+        /** Wakes on the moves of [manipulator], as `SceneView` does with its own. */
+        fun follow(manipulator: CameraGestureDetector.CameraManipulator) =
+            manipulator.wakeOnMoves(invalidator)
+
+        /**
+         * Runs [ticks] display frames and returns how many of them the scene drew. [onFrame] is
+         * `SceneView(onFrame = …)`; [onPresented] is what it caused once the frame was over.
+         */
+        fun draw(ticks: Int, onPresented: () -> Unit = {}, onFrame: () -> Unit = {}): Int = (1..ticks).count {
             frameTimeNanos += 16_666_667L
             if (gate.isSettled) return@count false // Parked: the loop does not run at all.
             dispatch.dispatch(roots, frameTimeNanos)
@@ -216,15 +428,21 @@ class SleepingSceneWakesTest {
                 if (drawn) {
                     onFrame()
                     gate.didRender(frameTimeNanos)
+                    onPresented()
                 }
             }
         }
 
         fun close() {
             activity.clear()
-            root.attachedScene = null
+            manager.removeNode(root)
             SceneRenderInvalidators.unregister(scene, invalidator)
-            MaterialWrites.unwatch(gate)
+            EngineRenderInvalidators.unregister(engine, invalidator)
         }
+    }
+
+    private companion object {
+        var lastScene = 0L
+        var lastEntity = 1_000
     }
 }

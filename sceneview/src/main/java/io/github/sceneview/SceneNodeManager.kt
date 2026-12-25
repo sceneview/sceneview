@@ -22,6 +22,7 @@ class SceneNodeManager(
 
     fun addNode(node: Node) {
         if (!managedNodes.add(node)) return
+        SceneRenderInvalidators.forgetMaterials(scene)
         node.collisionSystem = collisionSystem
         // The scene's view is known now: video and view materials invert its tone mapper (#4595).
         node.matchToneMapInverse(collisionSystem.view)
@@ -40,6 +41,7 @@ class SceneNodeManager(
 
     fun removeNode(node: Node) {
         if (!managedNodes.remove(node)) return
+        SceneRenderInvalidators.forgetMaterials(scene)
         node.collisionSystem = null
         if (node.sceneEntities.isNotEmpty()) {
             scene.removeEntities(node.sceneEntities.toIntArray())

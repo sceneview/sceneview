@@ -1134,11 +1134,14 @@ open class Node protected constructor(
      *
      * A parked loop has no tick and asks nobody, so a node that starts moving also requests the
      * frame on which it will be asked. The scene is checked first: node types register their
-     * providers from `init`, before the fields those providers read exist.
+     * providers from `init`, before the fields those providers read exist. A smooth-transform
+     * target asks for itself: it may be where the node already is.
      */
     internal fun frameActivityChanged() {
         frameActivityTrackers.forEach { it.update(this) }
-        if (attachedScene != null && isSelfFrameActive) requestRender()
+        if (attachedScene != null && (onFrame != null || frameActivityProviders.any { it() })) {
+            requestRender()
+        }
     }
 
     // ---- Derived transforms ----

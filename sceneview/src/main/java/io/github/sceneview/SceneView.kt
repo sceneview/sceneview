@@ -57,7 +57,6 @@ import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
 import com.google.android.filament.View
 import com.google.android.filament.View.BlendMode
-import io.github.sceneview.camera.CinematicCameraManipulator
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.collision.HitResult
 import io.github.sceneview.environment.Environment
@@ -69,10 +68,10 @@ import io.github.sceneview.gesture.MoveGestureDetector
 import io.github.sceneview.gesture.RotateGestureDetector
 import io.github.sceneview.gesture.ScaleGestureDetector
 import io.github.sceneview.gesture.replayHandedBackDown
+import io.github.sceneview.gesture.wakeOnMoves
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
-import io.github.sceneview.material.MaterialWrites
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.math.Position
@@ -585,21 +584,15 @@ fun SceneView(
             sceneInvalidator.detach(frameRateGate)
         }
     }
-    // A material parameter written through one of our setters, on an instance that cannot say which
-    // scene draws it.
-    DisposableEffect(frameRateGate) {
-        MaterialWrites.watch(frameRateGate)
-        onDispose { MaterialWrites.unwatch(frameRateGate) }
-    }
     // The caller's own escape hatch, wired to the same gate.
     DisposableEffect(frameRateGate, renderInvalidator) {
         renderInvalidator?.attach(frameRateGate)
         onDispose { renderInvalidator?.detach(frameRateGate) }
     }
-    // A cinematic move started from outside the loop — a button, a `LaunchedEffect` — must wake a
-    // parked scene: once parked, nothing polls `cameraManipulator.isFrameActive` (#4652).
+    // A move started from outside the loop — a button, a `LaunchedEffect` — must wake a parked
+    // scene: once parked, nothing polls `cameraManipulator.isFrameActive` (#4652).
     DisposableEffect(cameraManipulator, sceneInvalidator) {
-        val stop = (cameraManipulator as? CinematicCameraManipulator)?.wakeOnMoves(sceneInvalidator)
+        val stop = cameraManipulator?.wakeOnMoves(sceneInvalidator)
         onDispose { stop?.invoke() }
     }
 
