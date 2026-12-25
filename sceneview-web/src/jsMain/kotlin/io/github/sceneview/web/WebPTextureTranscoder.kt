@@ -1,5 +1,6 @@
 package io.github.sceneview.web
 
+import io.github.sceneview.web.splat.base64ToUint8Array
 import kotlinx.browser.document
 import kotlinx.browser.window
 import org.khronos.webgl.ArrayBuffer
@@ -45,12 +46,6 @@ import kotlin.js.Promise
  * which a plain JSON object does not have.
  */
 internal object WebPTextureTranscoder {
-
-    private const val GLB_MAGIC = 0x46546C67 // "glTF"
-    private const val CHUNK_JSON = 0x4E4F534A // "JSON"
-    private const val CHUNK_BIN = 0x004E4942 // "BIN\0"
-    private const val GLB_HEADER_SIZE = 12
-    private const val CHUNK_HEADER_SIZE = 8
 
     private const val WEBP_MIME = "image/webp"
 
@@ -158,7 +153,7 @@ internal object WebPTextureTranscoder {
         val chunks = readGlbChunks(buffer, bytes) ?: return Promise.resolve(buffer)
         // Gate BEFORE touching the BIN chunk: a non-WebP model must not pay a full-model-size
         // copy, and must come back as the identical ArrayBuffer instance.
-        if (!chunks.json.contains(WEBP_MARKER, ignoreCase = true)) return Promise.resolve(buffer)
+        if (!chunks.json.lowercase().contains(WEBP_MARKER)) return Promise.resolve(buffer)
         val bin = bytes.subarray(chunks.binOffset, chunks.binOffset + chunks.binLength)
 
         val gltf = JSON.parse<dynamic>(chunks.json)
@@ -185,14 +180,13 @@ internal object WebPTextureTranscoder {
             if (rewritten.transcodedCount == 0) {
                 buffer
             } else {
-                val newBin = appended.toUint8Array()
                 // The sink was seeded with the whole BIN *chunk*, so if the source declared
                 // `buffers[0].byteLength` shorter than its padded chunk, buffer 0 now also spans
                 // those pre-existing pad bytes. That is legal — no accessor or buffer view points
                 // into the gap — and it is what keeps every pre-existing byteOffset valid, which
                 // re-basing onto the declared length would not.
-                if (binBacked) firstBuffer.byteLength = newBin.length
-                buildGlb(encodeUtf8(JSON.stringify(gltf)), newBin)
+                if (binBacked) firstBuffer.byteLength = appended.size
+                buildGlb(gltf, appended)
             }
         }
     }
@@ -205,10 +199,10 @@ internal object WebPTextureTranscoder {
         var json: String? = null
         var binOffset = 0
         var binLength = 0
-        while (offset + CHUNK_HEADER_SIZE <= total) {
+        while (offset + GLB_CHUNK_HEADER_SIZE <= total) {
             val chunkLength = view.getInt32(offset, littleEndian = true)
             val chunkType = view.getInt32(offset + 4, littleEndian = true)
-            val chunkStart = offset + CHUNK_HEADER_SIZE
+            val chunkStart = offset + GLB_CHUNK_HEADER_SIZE
             // Double arithmetic on purpose. On Kotlin/JS an `Int` is a JS number and `+` does not
             // wrap, so this is currently equivalent to the Int sum — but the same expression on
             // the JVM twin (and on any future Wasm target, where Int arithmetic *does* wrap) turns
@@ -218,9 +212,9 @@ internal object WebPTextureTranscoder {
                 return null
             }
             when (chunkType) {
-                CHUNK_JSON -> json = decodeUtf8(bytes.subarray(chunkStart, chunkStart + chunkLength))
+                GLB_CHUNK_JSON -> json = decodeUtf8(bytes.subarray(chunkStart, chunkStart + chunkLength))
                 // Only its bounds: the bytes are copied later, and only for a WebP-bearing model.
-                CHUNK_BIN -> {
+                GLB_CHUNK_BIN -> {
                     binOffset = chunkStart
                     binLength = chunkLength
                 }
@@ -287,7 +281,7 @@ internal object WebPTextureTranscoder {
         onUnsupported: (Int) -> Unit,
     ): Promise<ArrayBuffer> {
         val text = decodeUtf8(bytes)
-        if (!text.contains(WEBP_MARKER, ignoreCase = true)) return Promise.resolve(buffer)
+        if (!text.lowercase().contains(WEBP_MARKER)) return Promise.resolve(buffer)
         val gltf = JSON.parse<dynamic>(text)
         return rewrite(
             gltf,
@@ -508,80 +502,15 @@ internal object WebPTextureTranscoder {
 
     // --- Byte plumbing ------------------------------------------------------
 
-    /** A growable byte buffer — the `ByteArrayOutputStream` of the Android twin. */
-    private class ByteSink {
-        private val chunks = mutableListOf<Uint8Array>()
-
-        var size: Int = 0
-            private set
-
-        fun write(bytes: Uint8Array) {
-            if (bytes.length > 0) {
-                chunks += bytes
-                size += bytes.length
-            }
-        }
-
-        /** Writes [count] zero bytes. */
-        fun pad(count: Int) {
-            if (count > 0) write(Uint8Array(count))
-        }
-
-        fun toUint8Array(): Uint8Array {
-            val out = Uint8Array(size)
-            var offset = 0
-            chunks.forEach {
-                out.set(it, offset)
-                offset += it.length
-            }
-            return out
-        }
-    }
-
-    private fun buildGlb(json: Uint8Array, bin: Uint8Array): ArrayBuffer {
-        val jsonPadding = (4 - json.length % 4) % 4
-        val binPadding = (4 - bin.length % 4) % 4
-        val total = GLB_HEADER_SIZE +
-            CHUNK_HEADER_SIZE + json.length + jsonPadding +
-            if (bin.length == 0) 0 else CHUNK_HEADER_SIZE + bin.length + binPadding
-        val out = ArrayBuffer(total)
-        val view = DataView(out)
-        val bytes = Uint8Array(out)
-        view.setInt32(0, GLB_MAGIC, littleEndian = true)
-        view.setInt32(4, 2, littleEndian = true)
-        view.setInt32(8, total, littleEndian = true)
-        view.setInt32(12, json.length + jsonPadding, littleEndian = true)
-        view.setInt32(16, CHUNK_JSON, littleEndian = true)
-        bytes.set(json, GLB_HEADER_SIZE + CHUNK_HEADER_SIZE)
-        // The JSON chunk pads with SPACES, the BIN chunk with zeros (glTF 2.0 §3.3). A fresh
-        // ArrayBuffer is already zero-filled, so only the spaces have to be written.
-        val jsonEnd = GLB_HEADER_SIZE + CHUNK_HEADER_SIZE + json.length
-        for (i in 0 until jsonPadding) bytes[jsonEnd + i] = 0x20.toByte()
-        if (bin.length > 0) {
-            val binHeader = jsonEnd + jsonPadding
-            view.setInt32(binHeader, bin.length + binPadding, littleEndian = true)
-            view.setInt32(binHeader + 4, CHUNK_BIN, littleEndian = true)
-            bytes.set(bin, binHeader + CHUNK_HEADER_SIZE)
-        }
-        return out
-    }
-
     /** The exact bytes of [bytes] as a standalone [ArrayBuffer] — never the whole backing store. */
     private fun toArrayBuffer(bytes: Uint8Array): ArrayBuffer =
         bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)
 
     private fun decodeDataUri(uri: String): Uint8Array? = try {
-        fromBase64(uri.substringAfter("base64,"))
+        base64ToUint8Array(uri.substringAfter("base64,"))
     } catch (throwable: Throwable) {
         console.warn("SceneView: Could not decode a WebP texture data URI.", throwable)
         null
-    }
-
-    private fun fromBase64(base64: String): Uint8Array {
-        val binary = window.asDynamic().atob(base64) as String
-        val bytes = Uint8Array(binary.length)
-        for (i in binary.indices) bytes[i] = binary[i].code.toByte()
-        return bytes
     }
 
     private fun toBase64(bytes: Uint8Array): String {
@@ -602,9 +531,6 @@ internal object WebPTextureTranscoder {
 
     private fun decodeUtf8(bytes: Uint8Array): String =
         js("new TextDecoder('utf-8')").decode(bytes) as String
-
-    private fun encodeUtf8(text: String): Uint8Array =
-        js("new TextEncoder()").encode(text).unsafeCast<Uint8Array>()
 
     // --- Dynamic-JSON helpers ----------------------------------------------
 
