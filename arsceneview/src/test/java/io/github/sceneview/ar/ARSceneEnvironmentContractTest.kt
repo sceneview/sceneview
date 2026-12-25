@@ -7,7 +7,7 @@ import java.io.File
 
 /**
  * The full AR render loop needs ARCore and Filament. Check how it reads the lighting inputs
- * and how the view releases them. ReflectionProbeRegistryTest and ReflectionProbeNodeCompositionTest
+ * while ARSceneLightingTest checks their lifetime. The reflection probe tests
  * exercise the shared probe registry in sceneview.
  */
 class ARSceneEnvironmentContractTest {
@@ -36,15 +36,5 @@ class ARSceneEnvironmentContractTest {
                 current != null && "$input = $current," in frame,
             )
         }
-    }
-
-    @Test
-    fun `a retained main light leaves the shared scene when the AR view is disposed`() {
-        val effect = source.substringAfter("DisposableEffect(nodeManager, mainLightNode) {", "")
-            .substringBefore("\n    }")
-        assertTrue("attach the light", "nodeManager.addNode(" in effect.substringBefore("onDispose"))
-        val dispose = effect.substringAfter("onDispose {", "")
-        assertTrue("detach the light", "nodeManager.removeNode(" in dispose)
-        assertTrue("wake the remaining views", "SceneRenderInvalidators.requestRender(scene)" in dispose)
     }
 }

@@ -1,9 +1,11 @@
 package io.github.sceneview.ar
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.hardware.display.DisplayManager
 import android.view.Display
 import android.view.WindowManager
+import com.google.ar.core.AugmentedImageDatabase
 import com.google.ar.core.Frame
 import com.google.ar.core.RecordingStatus
 import com.google.ar.core.Session
@@ -11,6 +13,17 @@ import com.google.ar.core.exceptions.CameraNotAvailableException
 import com.google.ar.core.exceptions.FatalException
 import com.google.ar.core.exceptions.UnsupportedConfigurationException
 import io.github.sceneview.ar.arcore.ARSession
+import io.github.sceneview.ar.arcore.AddImageResult
+import io.github.sceneview.ar.arcore.RuntimeAugmentedImageDatabase
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -31,6 +44,8 @@ import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowLooper
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * A failed `Session.resume()` reaches [ARCore.onArSessionFailed] instead of the host app.
@@ -49,7 +64,10 @@ import org.robolectric.shadows.ShadowLooper
 @RunWith(RobolectricTestRunner::class)
 @Config(
     instrumentedPackages = ["com.google.ar.core"],
-    shadows = [ARSessionResumeFailureTest.ResumeFailingSession::class],
+    shadows = [
+        ARSessionResumeFailureTest.ResumeFailingSession::class,
+        ARSessionResumeFailureTest.ImageDatabase::class,
+    ],
 )
 class ARSessionResumeFailureTest {
 
@@ -283,6 +301,95 @@ class ARSessionResumeFailureTest {
         assertEquals(2, creationCalls)
         assertEquals(1, resumedCallbacks)
         assertEquals(listOf(ARCoreAvailability.SessionFailed, null), published)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun withImageDatabase(test: suspend TestScope.(RuntimeAugmentedImageDatabase) -> Unit) =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                test(RuntimeAugmentedImageDatabase())
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test
+    fun `clearing images after rejected setup skips the closed session`() = withImageDatabase { database ->
+        arCore = newARCore(onSessionResumed = {}, onCreated = {
+            database.bind(it)
+            throw UnsupportedConfigurationException("configuration rejected")
+        })
+        arCore.resume(context, handler = null)
+        assertTrue((created as ARSession).isClosed)
+        database.clear()
+    }
+
+    @Test
+    fun `closing an old session cannot unbind an image database already rebound`() = withImageDatabase { database ->
+        val next = ARSession(context, onResumed = {}, onPaused = {}, onConfigChanged = { _, _ -> })
+        val liveRead = IllegalStateException("Reached the new session")
+        Shadow.extract<ResumeFailingSession>(next).configReadFailure = liveRead
+        try {
+            arCore = newARCore(onSessionResumed = {}, onCreated = {
+                // Rebind after the old session has already copied its list of close listeners.
+                (it as ARSession).onClosing { database.bind(next) }
+                database.bind(it)
+            })
+            arCore.resume(context, handler = null)
+            arCore.destroy()
+            assertSame(liveRead, runCatching { database.clear() }.exceptionOrNull())
+        } finally {
+            database.unbind()
+            next.close()
+        }
+    }
+
+    @Test
+    fun `clear queued on main skips a session closed in the meantime`() = withImageDatabase { database ->
+        arCore = newARCore(onSessionResumed = {}, onCreated = database::bind)
+        arCore.resume(context, handler = null)
+        val clear = async(start = CoroutineStart.UNDISPATCHED) { database.clear() }
+        arCore.destroy()
+        clear.await()
+    }
+
+    @Test
+    fun `adding an image across teardown keeps it for the next session`() = withImageDatabase { database ->
+        arCore = newARCore(onSessionResumed = {}, onCreated = database::bind)
+        arCore.resume(context, handler = null)
+        val image = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        val add = async(start = CoroutineStart.UNDISPATCHED) { database.addImage("test", image) }
+        arCore.destroy()
+        assertSame(AddImageResult.Added, add.await())
+        assertEquals(listOf("test"), database.imageNames)
+    }
+
+    @Test
+    fun `retry resumes when the rejected session finishes closing after both timeouts`() {
+        val allowClose = CountDownLatch(1)
+        arCore = newARCore(
+            onSessionResumed = { resumedCallbacks++ },
+            onCreated = {
+                if (createdCallbacks == 1) {
+                    Shadow.extract<ResumeFailingSession>(it).closeGate = allowClose
+                    throw UnsupportedConfigurationException("configuration rejected")
+                }
+            },
+        )
+        try {
+            arCore.resume(context, handler = null)
+            arCore.retrySession()
+            assertFalse(arCore.session!!.isResumed)
+            assertEquals(ARCoreAvailability.SessionFailed, arCore.arCoreAvailability)
+        } finally {
+            allowClose.countDown()
+        }
+        assertTrue(sessionTeardown.awaitIdle())
+        ShadowLooper.idleMainLooper()
+        assertTrue("The camera should return without a second retry", arCore.session!!.isResumed)
+        assertEquals(1, resumedCallbacks)
+        assertNull(arCore.arCoreAvailability)
     }
 
     @Test
@@ -545,6 +652,16 @@ class ARSessionResumeFailureTest {
         assertEquals(ARCoreAvailability.SessionFailed, arCore.arCoreAvailability)
     }
 
+    @Implements(AugmentedImageDatabase::class)
+    @Suppress("FunctionName", "UNUSED_PARAMETER")
+    class ImageDatabase {
+        @Implementation
+        protected fun __constructor__(session: Session) = Unit
+
+        @Implementation
+        protected fun addImage(name: String, bitmap: Bitmap): Int = 0
+    }
+
     @Implements(Session::class)
     class ResumeFailingSession {
         @Suppress("FunctionName", "UNUSED_PARAMETER")
@@ -576,10 +693,16 @@ class ARSessionResumeFailureTest {
         protected fun pause() = Unit
 
         var closeCalls = 0
+        var closeGate: CountDownLatch? = null
+        var configReadFailure: Throwable = AssertionError("Unexpected configuration read after session teardown")
+
+        @Implementation
+        protected fun getConfig(): com.google.ar.core.Config = throw configReadFailure
 
         @Implementation
         protected fun close() {
             closeCalls++
+            closeGate?.await(15, TimeUnit.SECONDS)
         }
 
         @Implementation

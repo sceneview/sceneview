@@ -75,7 +75,9 @@ class RuntimeAugmentedImageDatabase {
 
     private val entries = mutableListOf<Entry>()
 
+    @Volatile
     private var session: Session? = null
+    private var removeCloseListener: (() -> Unit)? = null
 
     /** Number of images currently registered in the runtime database. */
     val size: Int get() = entries.size
@@ -96,12 +98,21 @@ class RuntimeAugmentedImageDatabase {
      * `sessionConfiguration` pass).
      */
     fun bind(session: Session) {
+        if (this.session === session) return
+        unbind()
+        if (isClosedSession(session)) return
         this.session = session
+        // Setup can fail before the first resume. In that case there is no pause callback.
+        removeCloseListener = (session as? ARSession)?.onClosing {
+            if (this.session === session) unbind()
+        }
     }
 
     /** Drops the bound session reference — call from `onSessionPaused` / on teardown. */
     fun unbind() {
         this.session = null
+        removeCloseListener?.invoke()
+        removeCloseListener = null
     }
 
     /**
@@ -118,6 +129,7 @@ class RuntimeAugmentedImageDatabase {
      */
     @MainThread
     fun applyTo(config: Config, session: Session) {
+        if (isClosedSession(session)) return
         config.augmentedImageDatabase = buildDatabase(session)
     }
 
@@ -157,14 +169,11 @@ class RuntimeAugmentedImageDatabase {
         // Validate the image against ARCore's feature extractor off the main thread. We build a
         // throwaway single-image database purely as a quality probe — `addImage` is the only
         // ARCore API that surfaces ImageInsufficientQualityException.
-        val probeResult = withContext(Dispatchers.Default) {
-            if (boundSession == null) {
-                // No session yet — we cannot probe quality. Defer the real check to the next
-                // applyTo()/configure() and optimistically accept.
-                AddImageResult.Added
-            } else {
+        val probeResult = boundSession?.let { live ->
+            withContext(Dispatchers.Default) {
                 runCatching {
-                    AugmentedImageDatabase(boundSession).also { probe ->
+                    ifBound(live) {
+                        val probe = AugmentedImageDatabase(live)
                         if (widthInMeters != null) {
                             probe.addImage(name, bitmap, widthInMeters)
                         } else {
@@ -181,7 +190,7 @@ class RuntimeAugmentedImageDatabase {
                     }
                 )
             }
-        }
+        } ?: AddImageResult.Added
 
         if (probeResult !is AddImageResult.Added) {
             return probeResult
@@ -189,12 +198,7 @@ class RuntimeAugmentedImageDatabase {
 
         entries += Entry(name, bitmap, widthInMeters)
 
-        // Apply the rebuilt database on the main thread — Session.configure() is main-thread only.
-        boundSession?.let { live ->
-            withContext(Dispatchers.Main) {
-                live.configure { config -> applyTo(config, live) }
-            }
-        }
+        reconfigure(boundSession)
         return AddImageResult.Added
     }
 
@@ -205,10 +209,24 @@ class RuntimeAugmentedImageDatabase {
      */
     suspend fun clear() {
         entries.clear()
-        session?.let { live ->
-            withContext(Dispatchers.Main) {
+        reconfigure(session)
+    }
+
+    private suspend fun reconfigure(live: Session?) {
+        if (live == null) return
+        withContext(Dispatchers.Main) {
+            ifBound(live) {
                 live.configure { config -> applyTo(config, live) }
             }
+        }
+    }
+
+    // Check after each dispatch. If the binding changed, keep the entries for the next applyTo.
+    private fun ifBound(live: Session, action: () -> Unit) {
+        if (live is ARSession) {
+            live.whileOpen { if (session === live) action() }
+        } else if (session === live) {
+            action()
         }
     }
 

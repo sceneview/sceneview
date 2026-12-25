@@ -6,6 +6,7 @@ import com.google.android.filament.Material
 import io.github.sceneview.Entity
 import io.github.sceneview.EntityInstance
 import io.github.sceneview.NULL_ENTITY
+import io.github.sceneview.SceneNodeManager
 import io.github.sceneview.components.LightComponent
 import io.github.sceneview.components.ShadowSafeLightBuilder
 import io.github.sceneview.components.initialShadowOptions
@@ -31,6 +32,9 @@ open class LightNode(
     engine: Engine,
     entity: Entity
 ) : Node(engine, entity), LightComponent {
+
+    // Main/fill slots can share this node, even across views rendering the same scene.
+    internal val sceneOwners = mutableListOf<SceneNodeManager>()
 
     /**
      * Every mutator inherited from [io.github.sceneview.components.LightComponent] that changes what is drawn lands here, and asks the

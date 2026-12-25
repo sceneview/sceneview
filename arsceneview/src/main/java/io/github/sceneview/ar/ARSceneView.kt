@@ -1722,12 +1722,8 @@ fun ARSceneView(
     // caller's, so its `onDispose` runs first. A light-estimation IBL built since is not this
     // effect's to clear — `builtIndirectLightRef` owns that one.
     DisposableEffect(environment, scene) {
-        scene.setEnvironmentLight(environment.indirectLight)
-        scene.skybox = environment.skybox
-        onDispose {
-            if (scene.skybox === environment.skybox) scene.skybox = null
-            scene.releaseEnvironmentLight(environment.indirectLight)
-        }
+        val release = SceneLighting.bindEnvironment(scene, environment, builtIndirectLightRef)
+        onDispose { release.run() }
     }
 
     SideEffect {
@@ -1741,39 +1737,10 @@ fun ARSceneView(
 
     // ── Main light node ───────────────────────────────────────────────────────────────────────────
 
-    // A caller-owned light can outlive this view. Other views sharing the scene may be idle.
-    if (mainLightNode != null) {
-        DisposableEffect(nodeManager, mainLightNode) {
-            nodeManager.addNode(mainLightNode)
-            SceneRenderInvalidators.requestRender(scene)
-            onDispose {
-                nodeManager.removeNode(mainLightNode)
-                SceneRenderInvalidators.requestRender(scene)
-            }
-        }
-    }
+    ARSceneLight(nodeManager, mainLightNode, baselineMainLightColorRef, baselineMainLightIntensityRef)
 
-    // ── Fill light node ───────────────────────────────────────────────────────────────────────────
-    //
-    // Mirrors the 3D `Scene` v4.1.0 two-light setup (main + fill at 30%) so the AR scene
-    // baseline matches the 3D demos. The light estimator only mutates `mainLightNode`
-    // (`onARFrame` reads back its color/intensity from `baselineMainLightColorRef`); the fill
-    // light keeps its `createFillLightNode` defaults each frame regardless of ARCore (#1063).
-    //
-    // `DisposableEffect` (not `SideEffect`) — same pattern as the 3D `SceneView.kt` `mainLight` /
-    // `fillLight` wiring landed in #1131. Removes the light from the Filament scene both on
-    // (a) key change AND (b) composable disposal so a shared `rememberScene(engine)` doesn't
-    // leak duplicates when the AR view leaves composition.
-    //
-    // If a caller passes the SAME `LightNode` instance for `mainLightNode` and `fillLightNode`,
-    // the duplicate `addNode` is a no-op (`SceneNodeManager.managedNodes` is a `Set`), and the
-    // shared instance is removed cleanly when whichever of the two effects disposes last.
-    DisposableEffect(fillLightNode) {
-        fillLightNode?.let { nodeManager.addNode(it) }
-        onDispose {
-            fillLightNode?.let { nodeManager.removeNode(it) }
-        }
-    }
+    // Each slot owns a claim, including when both request the same light.
+    ARSceneLight(nodeManager, fillLightNode)
 
     // ── DSL nodes → Filament scene sync ──────────────────────────────────────────────────────────
 

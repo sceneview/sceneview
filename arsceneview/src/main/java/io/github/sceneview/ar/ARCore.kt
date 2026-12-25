@@ -413,7 +413,7 @@ class ARCore(
             } catch (failure: Throwable) {
                 // Configuration can fail after native allocation but before the session owns
                 // the camera. Close it before reporting the failure, which may trigger a retry.
-                closeSession(created) {}
+                cameraArbiter.closeUnclaimed { onClosed -> closeSession(created, onClosed) }
                 throw failure
             }
             session = created
