@@ -230,6 +230,11 @@ internal class SplatDetailGovernor(private val total: Int, start: Int = START_BU
  * that was in the background, not a slow frame, and reports nothing. (A shorter absence reads
  * as one slow frame and costs a cut, which the next judgement gives back.)
  *
+ * A fence still pending after [STUCK_MS] and [STUCK_POLLS] ticks is one that will never be
+ * reached: a page held by a slow frame does not tick that often. The probe drops it and says
+ * so once through [takeStuck], for the caller to time frames another way; left alone, it
+ * would keep the governor waiting for ever on its first budget.
+ *
  * Generic over the fence type and without a clock of its own, so it is unit-tested.
  */
 internal class FrameLatencyProbe<F : Any>(
@@ -241,6 +246,11 @@ internal class FrameLatencyProbe<F : Any>(
     private var armedAt = 0.0
     private var overdueReported = false
     private var lastPollAt = NEVER
+    private var pollsSinceArmed = 0
+    private var isStuck = false
+
+    /** `true` once after a fence was given up as never reached; see the class comment. */
+    fun takeStuck(): Boolean = isStuck.also { isStuck = false }
 
     /**
      * Call once per frame tick.
@@ -263,11 +273,18 @@ internal class FrameLatencyProbe<F : Any>(
                 arm(nowMs)
                 if (alreadyReported) NO_SAMPLE else latency
             }
-            false -> if (!overdueReported && nowMs - armedAt >= OVERDUE_MS) {
-                overdueReported = true
-                OVERDUE_MS
-            } else {
-                NO_SAMPLE
+            false -> {
+                pollsSinceArmed++
+                if (nowMs - armedAt >= STUCK_MS && pollsSinceArmed >= STUCK_POLLS) {
+                    drop()
+                    isStuck = true
+                    NO_SAMPLE
+                } else if (!overdueReported && nowMs - armedAt >= OVERDUE_MS) {
+                    overdueReported = true
+                    OVERDUE_MS
+                } else {
+                    NO_SAMPLE
+                }
             }
             // A fence that cannot be read measures nothing: start again on the next tick.
             null -> {
@@ -292,6 +309,7 @@ internal class FrameLatencyProbe<F : Any>(
     private fun arm(nowMs: Double) {
         fence = createFence() ?: return
         armedAt = nowMs
+        pollsSinceArmed = 0
     }
 
     companion object {
@@ -305,6 +323,12 @@ internal class FrameLatencyProbe<F : Any>(
          * frame that really took this long has been reported as overdue well before.
          */
         const val AWAY_MS = 10_000.0
+
+        /** No frame a page still ticks through is this late: such a fence is never reached. */
+        const val STUCK_MS = 2_000.0
+
+        /** Ticks a pending fence must have seen to be stuck: a held page does not tick. */
+        const val STUCK_POLLS = 30
 
         private const val NEVER = Double.NEGATIVE_INFINITY
     }

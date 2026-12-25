@@ -1841,7 +1841,11 @@ device, with nothing to set: the node starts with 8 192 splats, measures how lat
 cannot draw the whole scan settles on what it sustains. `handle.drawnSplatCount` reads how many
 splats are on screen, `handle.setAdaptiveDetail(false)` draws them all on every device. If the
 browser takes the WebGL context away, the viewer stops and covers its canvas with a notice and a
-Reload button (`data-sceneview-context-notice="off"` on the canvas turns it off). iOS is tracked
+Reload button that follow the canvas's size. The notice stays away when the page handles the loss
+itself: its own `webglcontextlost` listener calls `preventDefault()`, or the canvas carries
+`data-sceneview-context-notice="off"`. From Kotlin/JS the same things are
+`SplatNode.adaptiveDetail`, `SplatNode.drawnSplatCount`, `SceneView.isContextLost` and
+`SceneView.onContextLost` (a callback that replaces the notice). iOS is tracked
 separately under #2646.
 
 ### VideoNode — video on 3D plane

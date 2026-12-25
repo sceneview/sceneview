@@ -383,6 +383,71 @@ class SplatWebDetailTest {
     }
 
     @Test
+    fun aFenceThatIsNeverReachedIsGivenUpAfterTwoSecondsOfTicks() {
+        val fences = Fences()
+        var now = 0.0
+        fences.probe.poll(now)
+
+        var overdue = 0
+        while (now < 1_980.0) {
+            now += 16.0
+            if (fences.probe.poll(now) == FrameLatencyProbe.OVERDUE_MS) overdue++
+            assertFalse(fences.probe.takeStuck())
+        }
+        assertEquals(1, overdue)
+        now += 16.0
+        assertEquals(none, fences.probe.poll(now))
+
+        assertTrue(fences.probe.takeStuck())
+        assertFalse(fences.probe.takeStuck(), "said once")
+        assertTrue(fences.live.isEmpty(), "the fence that never signals is destroyed")
+    }
+
+    @Test
+    fun aFencePendingAfterOneLongFrameIsNotGivenUp() {
+        val fences = Fences()
+        fences.probe.poll(0.0)
+
+        // The page was held for three seconds by one frame: two ticks, not a stream of them.
+        assertEquals(FrameLatencyProbe.OVERDUE_MS, fences.probe.poll(3_000.0))
+        assertFalse(fences.probe.takeStuck())
+        fences.reached = true
+        assertEquals(none, fences.probe.poll(3_016.0))
+        assertFalse(fences.probe.takeStuck())
+    }
+
+    @Test
+    fun aGovernorFedByAStuckFenceThenByTicksStillReachesTheWholeScan() {
+        // What SplatNode does: sync objects first, tick to tick once the probe gives them up.
+        var useTicks = false
+        var syncReached = false
+        val probe = FrameLatencyProbe<Int>(
+            createFence = { if (useTicks) 0 else 1 },
+            isReached = { fence -> fence == 0 || syncReached },
+            destroyFence = { },
+        )
+        val governor = SplatDetailGovernor(scan)
+        governor.onDrawn(governor.budget)
+        var now = 0.0
+
+        while (now < 4_000.0 && governor.budget < scan) {
+            if (governor.wantsSample(now, reopen = false)) {
+                val sample = probe.poll(now)
+                if (probe.takeStuck()) useTicks = true
+                if (sample != FrameLatencyProbe.NO_SAMPLE && governor.onSample(sample, true, now)) {
+                    probe.restart()
+                    governor.onDrawn(governor.budget)
+                }
+            }
+            now += 16.0
+        }
+
+        assertTrue(useTicks)
+        assertEquals(scan, governor.budget)
+        assertTrue(now < 3_000.0, "the whole scan after $now ms")
+    }
+
+    @Test
     fun restartDestroysTheFenceInFlight() {
         val fences = Fences()
         fences.probe.poll(0.0)

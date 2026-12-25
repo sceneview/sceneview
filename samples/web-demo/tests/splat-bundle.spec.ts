@@ -389,26 +389,88 @@ test.describe('SceneView Kotlin/JS bundle — SplatNode (#2646)', () => {
     expect(pageErrors, `uncaught page errors: ${pageErrors.join(' | ')}`).toEqual([]);
   });
 
-  test('a lost WebGL context is said on the page instead of leaving a blank canvas', async ({ page }) => {
+  /** Opens the test page and waits for the splat node. */
+  async function openSplatPage(page: Page): Promise<void> {
     await page.goto('/kotlin-bundle/splat.html?asset=rainbow&theme=light');
     await expect
       .poll(() => page.evaluate(() => (window as any).__smoke?.splatLoaded === true), { timeout: 45_000 })
       .toBe(true);
+  }
 
-    await page.evaluate(() => {
+  const loseContext = (page: Page) =>
+    page.evaluate(() => {
       const canvas = document.getElementById('scene-canvas') as HTMLCanvasElement;
       canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext();
     });
 
+  const styleCanvas = (page: Page, css: string) =>
+    page.evaluate((style) => {
+      (document.getElementById('scene-canvas') as HTMLCanvasElement).style.cssText += `;${style}`;
+    }, css);
+
+  /** The notice covers the canvas, sits above it, and none of its content spills out. */
+  async function expectNoticeCoversCanvas(page: Page): Promise<void> {
     const notice = page.locator('[data-sceneview-context-lost]');
+    await expect(notice).toHaveCount(1);
     await expect(notice).toBeVisible({ timeout: 10_000 });
+    await expect
+      .poll(async () => {
+        const [c, n] = await Promise.all([page.locator('#scene-canvas').boundingBox(), notice.boundingBox()]);
+        return Math.max(Math.abs(n!.x - c!.x), Math.abs(n!.y - c!.y), Math.abs(n!.width - c!.width), Math.abs(n!.height - c!.height));
+      }, { message: 'the notice does not have the box of its canvas' })
+      .toBeLessThanOrEqual(1);
+    const state = await page.evaluate(() => {
+      const n = document.querySelector('[data-sceneview-context-lost]') as HTMLElement;
+      const box = n.getBoundingClientRect();
+      const top = document.elementFromPoint(box.x + box.width / 2, box.y + 3);
+      return {
+        fits: n.scrollHeight <= n.clientHeight + 1 && n.scrollWidth <= n.clientWidth + 1,
+        onTop: top === n || n.contains(top),
+        sideways: document.documentElement.scrollWidth > window.innerWidth,
+      };
+    });
+    expect(state).toEqual({ fits: true, onTop: true, sideways: false });
+  }
+
+  test('a lost WebGL context is said on the page instead of leaving a blank canvas', async ({ page }) => {
+    await openSplatPage(page);
+    await loseContext(page);
+
+    const notice = page.locator('[data-sceneview-context-lost]');
+    await expectNoticeCoversCanvas(page);
     await expect(notice).toContainText('This 3D view stopped');
+    await expect(notice).toHaveAttribute('lang', 'en');
     await expect(notice.getByRole('button', { name: 'Reload' })).toBeVisible();
-    // The notice covers the canvas it replaces.
-    const [canvasBox, noticeBox] = await Promise.all([page.locator('#scene-canvas').boundingBox(), notice.boundingBox()]);
-    expect(Math.abs(noticeBox!.x - canvasBox!.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(noticeBox!.y - canvasBox!.y)).toBeLessThanOrEqual(1);
-    expect(Math.abs(noticeBox!.width - canvasBox!.width)).toBeLessThanOrEqual(1);
-    expect(Math.abs(noticeBox!.height - canvasBox!.height)).toBeLessThanOrEqual(1);
+  });
+
+  test('the context-lost notice follows its canvas: small, resized, stacked, hidden', async ({ page }) => {
+    await openSplatPage(page);
+    // A thumbnail-sized view above the rest of the page, on its own stacking level.
+    await styleCanvas(page, 'width:160px;height:120px;position:relative;z-index:1');
+    await loseContext(page);
+    await expectNoticeCoversCanvas(page);
+    await expect(page.locator('[data-sceneview-context-lost]').getByRole('button', { name: 'Reload' })).toBeVisible();
+
+    // The view grows after the loss (a rotated phone, a panel that opens).
+    await styleCanvas(page, 'width:100vw;height:300px');
+    await expectNoticeCoversCanvas(page);
+    await page.setViewportSize({ width: 360, height: 640 });
+    await expectNoticeCoversCanvas(page);
+
+    // A canvas that is not laid out has nothing to cover; the notice returns with it.
+    await styleCanvas(page, 'display:none');
+    await expect(page.locator('[data-sceneview-context-lost]')).toBeHidden();
+    await styleCanvas(page, 'display:block');
+    await expectNoticeCoversCanvas(page);
+  });
+
+  test('a page that handles the context loss itself gets no notice', async ({ page }) => {
+    await openSplatPage(page);
+    await page.evaluate(() =>
+      document.getElementById('scene-canvas')!.addEventListener('webglcontextlost', (event) => event.preventDefault()),
+    );
+    await loseContext(page);
+    await page.waitForTimeout(500);
+    await expect(page.locator('[data-sceneview-context-lost]')).toHaveCount(0);
   });
 });

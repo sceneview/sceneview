@@ -610,8 +610,9 @@ class SceneView internal constructor(
     /**
      * `true` once the browser has taken this canvas's WebGL context away — graphics memory
      * ran out, the GPU process restarted, or too many contexts are open. Filament cannot
-     * resume on a restored context, so nothing is drawn from then on: the page has to build a
-     * new viewer (in practice, reload).
+     * resume on a restored context, so nothing is drawn from then on, and this stays `true`
+     * even if the browser restores the context: the page has to build a new viewer (in
+     * practice, reload).
      */
     var isContextLost: Boolean = false
         private set
@@ -619,21 +620,31 @@ class SceneView internal constructor(
     /**
      * Called once when the WebGL context is lost ([isContextLost]). Set it to tell the visitor
      * your own way, or to rebuild the viewer. While it is `null` the view says so itself: a
-     * short notice with a Reload button covers the canvas, so the page is never left with a
-     * blank rectangle and no explanation. `data-sceneview-context-notice="off"` on the canvas
-     * turns that notice off without a handler.
+     * short notice with a Reload button covers the canvas and follows its size, so the page is
+     * never left with a blank rectangle and no explanation.
+     *
+     * The notice also stays away from a page that handles the loss without this property: one
+     * whose own `webglcontextlost` listener calls `preventDefault()`, or whose canvas carries
+     * `data-sceneview-context-notice="off"`. It is removed if the context is restored.
      */
     var onContextLost: (() -> Unit)? = null
 
-    private var contextLostNotice: Element? = null
+    private var contextLostNotice: ContextLostNotice? = null
 
-    private val contextLostListener: (Event) -> Unit = { handleContextLost() }
+    private val contextLostListener: (Event) -> Unit = { handleContextLost(it) }
+    private val contextRestoredListener: (Event) -> Unit = { removeContextLostNotice() }
 
     init {
         canvas.addEventListener(CONTEXT_LOST_EVENT, contextLostListener)
+        canvas.addEventListener(CONTEXT_RESTORED_EVENT, contextRestoredListener)
     }
 
-    private fun handleContextLost() {
+    private fun removeContextLostNotice() {
+        contextLostNotice?.remove()
+        contextLostNotice = null
+    }
+
+    private fun handleContextLost(event: Event) {
         if (isContextLost || destroyed) return
         isContextLost = true
         // Every draw would be an error on a lost context, for ever: stop asking for frames.
@@ -646,9 +657,18 @@ class SceneView internal constructor(
         val handler = onContextLost
         if (handler != null) {
             handler()
-        } else if (canvas.getAttribute(CONTEXT_NOTICE_ATTRIBUTE) != "off") {
-            contextLostNotice = showContextLostNotice(canvas)
+            return
         }
+        // Once every listener of the event has run: a page that calls preventDefault() in its
+        // own, registered after this one, is handling the loss and wants no notice from here.
+        window.setTimeout({
+            if (!destroyed && !event.defaultPrevented &&
+                canvas.getAttribute(CONTEXT_NOTICE_ATTRIBUTE) != "off"
+            ) {
+                removeContextLostNotice()
+                contextLostNotice = ContextLostNotice(canvas).also { it.show() }
+            }
+        }, 0)
     }
 
     /** Start the render loop using requestAnimationFrame. */
@@ -1624,8 +1644,8 @@ class SceneView internal constructor(
         }
         stopRendering()
         canvas.removeEventListener(CONTEXT_LOST_EVENT, contextLostListener)
-        contextLostNotice?.let { it.parentNode?.removeChild(it) }
-        contextLostNotice = null
+        canvas.removeEventListener(CONTEXT_RESTORED_EVENT, contextRestoredListener)
+        removeContextLostNotice()
         cameraController?.dispose()
 
         // Tear down the retained node tree (#2024). Snapshot every tracked
@@ -1789,44 +1809,8 @@ class SceneView internal constructor(
 }
 
 private const val CONTEXT_LOST_EVENT = "webglcontextlost"
+private const val CONTEXT_RESTORED_EVENT = "webglcontextrestored"
 private const val CONTEXT_NOTICE_ATTRIBUTE = "data-sceneview-context-notice"
-
-/**
- * Covers [canvas] with a notice that the 3D view has stopped, and a button that reloads the
- * page. A canvas whose context is lost shows nothing at all; without this the visitor is left
- * with a blank rectangle. Laid out from the canvas's own offsets, as its next sibling, so it
- * needs nothing from the page's CSS.
- */
-private fun showContextLostNotice(canvas: HTMLCanvasElement): Element? {
-    val parent = canvas.parentNode ?: return null
-    val document = canvas.ownerDocument ?: return null
-    val notice = document.createElement("div")
-    notice.setAttribute("role", "alert")
-    notice.setAttribute("data-sceneview-context-lost", "")
-    notice.setAttribute(
-        "style",
-        "position:absolute;box-sizing:border-box;display:flex;flex-direction:column;" +
-            "align-items:center;justify-content:center;gap:12px;padding:16px;text-align:center;" +
-            "left:${canvas.offsetLeft}px;top:${canvas.offsetTop}px;" +
-            "width:${canvas.offsetWidth}px;height:${canvas.offsetHeight}px;" +
-            "background:#14171c;color:#f2f4f7;font:14px/1.4 system-ui,sans-serif;",
-    )
-    val text = document.createElement("div")
-    text.textContent = "This 3D view stopped: the browser reclaimed its graphics memory."
-    val reload = document.createElement("button")
-    reload.setAttribute("type", "button")
-    reload.setAttribute(
-        "style",
-        "font:inherit;padding:8px 16px;border-radius:8px;border:1px solid #f2f4f7;" +
-            "background:transparent;color:inherit;cursor:pointer;",
-    )
-    reload.textContent = "Reload"
-    reload.addEventListener("click", { window.location.reload() })
-    notice.appendChild(text)
-    notice.appendChild(reload)
-    parent.insertBefore(notice, canvas.nextSibling)
-    return notice
-}
 
 /**
  * DSL builder for SceneView configuration.

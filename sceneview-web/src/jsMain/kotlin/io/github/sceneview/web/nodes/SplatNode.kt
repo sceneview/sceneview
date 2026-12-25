@@ -33,9 +33,11 @@ import io.github.sceneview.web.splat.vertexAttributePosition
 import io.github.sceneview.web.splat.attributeTypeFloat3
 import io.github.sceneview.web.splat.vertexBufferBuilder
 import dev.romainguy.kotlin.math.Float4
+import kotlinx.browser.document
 import kotlinx.browser.window
 import org.khronos.webgl.Float32Array
 import org.khronos.webgl.Uint16Array
+import org.w3c.dom.events.Event
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -177,10 +179,15 @@ class SplatNode internal constructor(
     private var isRejudgeOwed = false
     private var isDetailCutLogged = false
 
+    /** Sync objects are never signalled on this context: frames are timed tick to tick. */
+    private var isSyncAbandoned = false
+
     private val frameLatency = FrameLatencyProbe<Any>(
         createFence = {
             val gl = glContext
-            if (gl != null && gl.fenceSync != undefined && !(gl.isContextLost() as Boolean)) {
+            if (!isSyncAbandoned && gl != null && gl.fenceSync != undefined &&
+                !(gl.isContextLost() as Boolean)
+            ) {
                 val sync: Any? = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
                 // A sync object only signals once the commands before it were sent.
                 gl.flush()
@@ -199,6 +206,16 @@ class SplatNode internal constructor(
         },
         destroyFence = { fence -> if (fence !== TICK_FENCE) glContext?.deleteSync(fence) },
     )
+
+    /**
+     * A tab that comes back from the background has not drawn a slow frame: what was being
+     * timed when it left, or while it was away, says nothing about the device.
+     */
+    private val visibilityListener: (Event) -> Unit = { frameLatency.restart() }
+
+    init {
+        document.addEventListener(VISIBILITY_EVENT, visibilityListener)
+    }
 
     /**
      * Whether the node draws fewer splats than asked while the device cannot keep up. `true`
@@ -447,6 +464,14 @@ class SplatNode internal constructor(
         // Samples only mean something while frames follow one another: keep the view painting.
         onInvalidate?.invoke()
         val latency = frameLatency.poll(now)
+        if (frameLatency.takeStuck() && !isSyncAbandoned) {
+            isSyncAbandoned = true
+            console.info(
+                "SceneView: a WebGL sync object was still pending after " +
+                    "${FrameLatencyProbe.STUCK_MS.toInt()} ms; SplatNode now times its frames " +
+                    "from one animation tick to the next."
+            )
+        }
         if (latency == FrameLatencyProbe.NO_SAMPLE) return
         val before = detail.budget
         // The budget limited these frames if they showed the cloud with every splat it allows:
@@ -524,6 +549,7 @@ class SplatNode internal constructor(
         onDetach?.invoke(batchEntities.toTypedArray())
         onDetach = null
         frameLatency.restart()
+        document.removeEventListener(VISIBILITY_EVENT, visibilityListener)
         val renderableManager = filamentEngine.getRenderableManager()
         val transformManager = filamentEngine.getTransformManager()
         batchEntities.forEach { batchEntity ->
@@ -547,5 +573,7 @@ class SplatNode internal constructor(
     private companion object {
         /** Stands for a fence where WebGL has no sync object: reached on the next tick. */
         val TICK_FENCE = Any()
+
+        const val VISIBILITY_EVENT = "visibilitychange"
     }
 }

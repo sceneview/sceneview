@@ -96,8 +96,9 @@ viewer.fitToModels();
   stays responsive. `scan.drawnSplatCount` reads how many are on screen;
   `scan.setAdaptiveDetail(false)` draws them all on every device (benchmarks, screenshot tests).
 - If the browser takes the WebGL context away (graphics memory ran out), the view stops and covers
-  its canvas with a short notice and a Reload button. Listen to `webglcontextlost` on the canvas to
-  react yourself; `data-sceneview-context-notice="off"` on the canvas turns the notice off.
+  its canvas with a short notice and a Reload button. To react yourself, listen to
+  `webglcontextlost` on the canvas and call `preventDefault()`: the notice then stays away.
+  `data-sceneview-context-notice="off"` on the canvas turns it off too.
 - Nothing sets a color, a material or an animation: the first animation of the file plays.
 - It draws at one canvas pixel per CSS pixel. `dispose()` does not release the WebGL context, and
   browsers keep about 16 of them: prefer `sceneview-web/viewer` for a page that opens and closes viewers.
