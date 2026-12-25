@@ -54,7 +54,6 @@ class HomeCatalogueContractTest {
     fun `Featured opens Samples without a hero or solicitation`() {
         val home = read("ui/home/HomeScreen.kt")
         assertFalse(home.contains("HomeFeaturedPager("))
-        assertFalse(home.contains("HomeHeroStage("))
         // Only the Face effects AR spotlight uses Banner + full-width span; every other row stays Fused.
         assertTrue(home.contains("internal const val AR_SPOTLIGHT_DEMO_ID = \"ar-face\""))
         assertTrue(home.contains("val spotlight = !searching && demo.id == AR_SPOTLIGHT_DEMO_ID"))

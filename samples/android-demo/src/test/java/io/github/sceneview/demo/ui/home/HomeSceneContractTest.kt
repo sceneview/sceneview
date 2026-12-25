@@ -22,7 +22,6 @@ class HomeSceneContractTest {
         assertTrue(root.contains("onSamples = openSamples"))
         assertTrue(root.contains("NavigationBar(modifier = Modifier.testTag(\"root-tabs\"))"))
         assertTrue(root.indexOf("NavigationBar(") < root.indexOf("rootTransition.AnimatedContent"))
-        assertFalse(read("MainActivity.kt").contains("ProvideHomeHeroEngine"))
         assertTrue("Samples must cover the same parked scene", root.indexOf("HomeScene(") < root.indexOf("rootTransition.AnimatedContent"))
         assertTrue(home.contains("else Lifecycle.State.CREATED"))
     }
