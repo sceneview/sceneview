@@ -264,7 +264,7 @@ export const TROUBLESHOOTING_GUIDE = withKotlinImports(`# SceneView Troubleshoot
 
 ### "ARCore not installed" on Device
 **Fix:**
-- Ensure \`<meta-data android:name="com.google.ar.core" android:value="required" tools:replace="android:value" />\` is in manifest (with \`xmlns:tools\` on \`<manifest>\`: arsceneview declares "optional", so the merge fails without the override)
+- \`ARSceneView\` offers the installation itself. arsceneview already declares the \`com.google.ar.core\` meta-data: do not add a second one
 - Install Google Play Services for AR from Play Store
 - Some emulators don't support ARCore — test on a real device
 

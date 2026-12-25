@@ -53,23 +53,27 @@ const DEBUG_GUIDES: Record<DebugCategory, { title: string; guide: string }> = {
    - Path is relative to assets root: \`"models/chair.glb"\` (no leading slash)
    - Check file extension: \`.glb\` or \`.gltf\` (case-sensitive on Android)
 
-3. **Is the model too small or too large?**
+3. **Did it show once, then vanish?**
+   - A \`ModelInstance\` belongs to one \`ModelNode\`: a second node on the same instance takes the model away from the first. Call \`rememberModelInstance\` once per node.
+   - In AR, wrap the content of each anchor in \`key(anchor) { … }\`.
+
+4. **Is the model too small or too large?**
    - glTF units are meters. A model authored in millimeters is 1000 times too big, and the camera ends up inside it.
    - Try \`scaleToUnits = 1.0f\` to fit it in a 1 m cube.
 
-4. **Is the camera pointing at the model?**
+5. **Is the camera pointing at the model?**
    - The default camera is at (0, 0.4, 2.75) and looks at the origin.
    - \`centerOrigin = Position(0f, 0f, 0f)\` on ModelNode centers a model whose pivot is elsewhere.
    - Or move the camera: \`cameraNode = rememberCameraNode(engine) { position = Position(0f, 1f, 3f); lookAt(Position(0f, 0f, 0f)) }\`
 
-5. **Is it there, but black?**
+6. **Is it there, but black?**
    - \`SceneView\` already has a key light and a neutral environment: adding a \`LightNode\` is optional.
    - A black model means one was replaced: \`mainLightNode = null\`, or an \`environment\` without an indirect light.
 
-6. **Is the SceneView composable actually visible?**
+7. **Is the SceneView composable actually visible?**
    - Check Modifier: \`Modifier.fillMaxSize()\` — not \`Modifier.size(0.dp)\` or hidden behind another composable.
 
-7. **Is the GLB file valid?**
+8. **Is the GLB file valid?**
    - Test in https://gltf-viewer.donmccurdy.com/
 
 ### Minimal Working Example
@@ -110,23 +114,21 @@ fun DebugModelViewer() {
 ### Quick Diagnostic Checklist
 
 1. **Camera permission granted?**
-   - Declaring \`CAMERA\` in the manifest is enough: in a \`ComponentActivity\`, \`ARSceneView\` asks for it and shows a recovery card when it is denied. Do not write your own request.
+   - The library declares \`CAMERA\`: in a \`ComponentActivity\`, \`ARSceneView\` asks for it and shows a recovery card when it is denied. Do not write your own request.
    - \`permissionHandler = null\` turns that off.
 
 2. **ARCore installed?**
    - Check: \`ArCoreApk.getInstance().checkAvailability(context)\`
    - Emulators need Google Play Services for AR manually installed.
-   - Real devices auto-install if manifest has \`com.google.ar.core\` meta-data.
+   - On a real device \`ARSceneView\` offers the installation itself.
 
 3. **Manifest correct?**
+   \`arsceneview\` already declares the \`CAMERA\` permission and the \`com.google.ar.core\` meta-data, as "optional". Add only this, so phones without AR can still install the app:
    \`\`\`xml
-   <uses-permission android:name="android.permission.CAMERA" />
-   <uses-feature android:name="android.hardware.camera.ar" android:required="true" />
-   <application>
-       <!-- arsceneview declares "optional": overriding it needs xmlns:tools="http://schemas.android.com/tools" on <manifest> -->
-       <meta-data android:name="com.google.ar.core" android:value="required" tools:replace="android:value" />
-   </application>
+   <uses-feature android:name="android.hardware.camera" android:required="false" />
+   <uses-feature android:name="android.hardware.camera.ar" android:required="false" />
    \`\`\`
+   A second \`com.google.ar.core\` meta-data with another value fails the manifest merge. Only an app that is useless without AR overrides it: \`android:value="required" tools:replace="android:value"\`.
 
    **For Cloud Anchors / Geospatial / Streetscape**, also add:
    \`\`\`xml
@@ -156,6 +158,7 @@ fun DebugModelViewer() {
 6. **Anchor drift / objects moving?**
    - ALWAYS use \`AnchorNode(anchor = ...)\` — never set \`worldPosition\` manually.
    - ARCore's coordinate system shifts during tracking; anchors compensate.
+   - Floating above the floor, or sunk into it: the pivot of the file is not at its base. \`centerOrigin = Position(0f, -1f, 0f)\` on \`ModelNode\` puts the bottom of the model on the anchor. \`AutoPlacementModel\` does it for you.
 
 7. **Testing on emulator?**
    - ARCore emulator support is limited. Test on a real device.
@@ -328,13 +331,15 @@ SceneView brings Filament. Remove your own \`com.google.android.filament\` depen
 
 ### 3D Black Screen
 
-1. **No skybox** — with the default environment the background is black and the model is lit. To see what Compose draws behind the view, pass both \`surfaceType = SurfaceType.TextureSurface\` and \`isOpaque = false\`.
+1. **The model is not there** — the most common cause. \`rememberModelInstance\` returns \`null\` while the file loads, and also when it is missing: the scene then draws its black background and nothing else. Check that the path exists under \`src/main/assets/\`, without that prefix in the code, and read \`rememberModelLoadState(modelLoader, path)\`: \`Failed\` holds the error. To rule the file out, load \`"https://sceneview.dev/models/platforms/SheenChair.glb"\` instead.
 
-2. **Camera inside the model** — set \`scaleToUnits = 1f\` and \`centerOrigin = Position(0f, 0f, 0f)\` on ModelNode.
+2. **No skybox** — with the default environment the background is black and the model is lit. To see what Compose draws behind the view, pass both \`surfaceType = SurfaceType.TextureSurface\` and \`isOpaque = false\`.
 
-3. **SceneView composable has zero size** — \`Modifier.fillMaxSize()\` missing.
+3. **Camera inside the model** — set \`scaleToUnits = 1f\` and \`centerOrigin = Position(0f, 0f, 0f)\` on ModelNode.
 
-4. **OpenGL ES version** — Filament requires OpenGL ES 3.0+.
+4. **SceneView composable has zero size** — \`Modifier.fillMaxSize()\` missing.
+
+5. **OpenGL ES version** — Filament requires OpenGL ES 3.0+.
 
 ### Diagnostic Code
 
@@ -628,6 +633,39 @@ export function getDebugGuide(category: DebugCategory): string {
   return `# ${entry.title}\n\n${entry.guide}`;
 }
 
+/**
+ * The many ways to say "I see nothing", or not what was expected. They come before the topics:
+ * "not visible" used to land in the lighting guide, because "visible" contains "ibl".
+ */
+function seesNothing(lower: string): DebugCategory | null {
+  const inAr = /\b(?:ar|arscene|arsceneview|arcore|augmented reality)\b/.test(lower);
+  // What does not show is something else than the model, and has a guide of its own.
+  if (
+    /\b(?:animation|gradle|ios|material|planes?|shadows?|swift\w*|textures?|xcode)\b/.test(lower)
+  ) {
+    return null;
+  }
+  const subject = "\\b(?:model|object|mesh|glb|gltf|node|scene|sceneview|view)s?\\b";
+  if (new RegExp(`${subject}.*\\btoo (?:big|huge|large|small|tiny)\\b`).test(lower)) {
+    return "model-not-showing";
+  }
+  if (
+    /\b(?:screen|view|scene|sceneview|viewport)\b.*\b(?:black|blank)\b|\bwhite screen\b/.test(lower)
+  ) {
+    return inAr ? "ar-not-working" : "black-screen";
+  }
+  const missing = new RegExp(
+    [
+      `${subject}.*(?:\\b(?:not|never)|n't)\\b.*\\b(?:appear|display|placed|show|visible)`,
+      `${subject} (?:disappear|vanish)`,
+      "\\b(?:displays?|see|shows?) nothing\\b",
+      "\\bnothing (?:is |gets )?(?:appear|display|on (?:the )?screen|show|visible)",
+    ].join("|")
+  );
+  if (!missing.test(lower)) return null;
+  return inAr ? "ar-not-working" : "model-not-showing";
+}
+
 export function autoDetectIssue(description: string): DebugCategory | null {
   const lower = description.toLowerCase();
 
@@ -635,7 +673,9 @@ export function autoDetectIssue(description: string): DebugCategory | null {
   // viewer settle it. Looser words count only when no other platform is named: "chrome" is also
   // a material, and "canvas" or "browser" are Android words too, so those do not count at all.
   if (
-    /\b(?:sceneview\.js|sceneview-web|filament\.js|webgl2?|wasm|cors)\b/.test(lower) ||
+    /\b(?:sceneview\.js|sceneview-web|filament\.js|webgl2?|wasm|cors)\b|\bweb\b.*\bcanvas\b/.test(
+      lower
+    ) ||
     (/\b(?:next\.?js|vite|webpack|react|javascript|web ?(?:page|site|viewer|app)|on (?:the )?web)\b/.test(
       lower
     ) &&
@@ -659,6 +699,12 @@ export function autoDetectIssue(description: string): DebugCategory | null {
   ) {
     return "crash";
   }
+
+  // `java.io.FileNotFoundException: models/chair.glb` is an exception, and a wrong path first.
+  if (/(?:file ?not ?found|no such file).*\.(?:glb|gltf)\b/.test(lower)) return "model-not-showing";
+
+  const unseen = seesNothing(lower);
+  if (unseen) return unseen;
 
   if (
     lower.includes("not showing") ||
@@ -718,14 +764,16 @@ export function autoDetectIssue(description: string): DebugCategory | null {
     (lower.includes("oom") && !lower.includes("zoom")) ||
     lower.includes("out of memory") ||
     lower.includes("nullpointerexception") ||
-    lower.includes("npe")
+    /\bnpe\b/.test(lower)
   ) {
     return "crash";
   }
   if (
     lower.includes("slow") ||
     lower.includes("fps") ||
-    lower.includes("lag") ||
+    lower.includes("frame rate") ||
+    lower.includes("framerate") ||
+    /\blag(?:s|gy|ging)?\b/.test(lower) ||
     lower.includes("jank") ||
     lower.includes("performance") ||
     lower.includes("memory") ||
@@ -744,7 +792,7 @@ export function autoDetectIssue(description: string): DebugCategory | null {
     lower.includes("cannot resolve") ||
     lower.includes("duplicate class") ||
     lower.includes("java version") ||
-    lower.includes("agp") ||
+    /\bagp\b/.test(lower) ||
     lower.includes("version mismatch") ||
     lower.includes("unresolved reference")
   ) {
@@ -765,7 +813,7 @@ export function autoDetectIssue(description: string): DebugCategory | null {
     lower.includes("texture") ||
     lower.includes("white model") ||
     lower.includes("untextured") ||
-    lower.includes("pink model") ||
+    /\b(?:pink|magenta)\b/.test(lower) ||
     lower.includes("filamat") ||
     lower.includes("transparent") ||
     lower.includes("alpha")
@@ -785,20 +833,21 @@ export function autoDetectIssue(description: string): DebugCategory | null {
   }
   if (
     lower.includes("dark") ||
+    /\b(?:model|object|mesh)\b.*\bblack\b|\bblack (?:model|object|mesh)\b/.test(lower) ||
     lower.includes("bright") ||
     lower.includes("light") ||
     lower.includes("shadow") ||
     lower.includes("overexposed") ||
     lower.includes("hdr") ||
     lower.includes("environment") ||
-    lower.includes("ibl")
+    /\bibl\b/.test(lower)
   ) {
     return "lighting";
   }
   if (
     lower.includes("touch") ||
     lower.includes("gesture") ||
-    lower.includes("tap") ||
+    /\btap(?:s|ped|ping)?\b/.test(lower) ||
     lower.includes("drag") ||
     lower.includes("rotate") ||
     lower.includes("interact") ||
@@ -810,7 +859,7 @@ export function autoDetectIssue(description: string): DebugCategory | null {
     return "gestures";
   }
   if (
-    lower.includes("ios") ||
+    /\bios\b/.test(lower) ||
     lower.includes("swift") ||
     lower.includes("xcode") ||
     lower.includes("spm") ||
@@ -831,6 +880,11 @@ export function autoDetectIssue(description: string): DebugCategory | null {
     )
   ) {
     return "model-not-showing";
+  }
+
+  // "AR session failed to start", "the object drifts in AR": AR, and none of the topics above.
+  if (hasArContext || /\b(?:float|hover)(?:s|ing)?\b.*\b(?:floor|ground|table)\b/.test(lower)) {
+    return "ar-not-working";
   }
 
   return null;

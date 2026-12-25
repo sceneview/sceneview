@@ -68,7 +68,7 @@ describe("SAMPLE_IDS", () => {
       expect(ANDROID_IDS).toContain(id);
     }
 
-    expect(ANDROID_IDS).toHaveLength(36);
+    expect(ANDROID_IDS).toHaveLength(37);
   });
 
   it("contains all 8 iOS samples", () => {
@@ -83,9 +83,9 @@ describe("SAMPLE_IDS", () => {
     expect(IOS_IDS).toHaveLength(8);
   });
 
-  it("has 48 total samples (36 Android [16 CI recipes + 20 hand-written] + 8 iOS + 4 Web)", () => {
+  it("has 49 total samples (37 Android [16 CI recipes + 21 hand-written] + 8 iOS + 4 Web)", () => {
     expect(RECIPE_SAMPLE_IDS).toHaveLength(GENERATED_RECIPES.length);
-    expect(SAMPLE_IDS).toHaveLength(48);
+    expect(SAMPLE_IDS).toHaveLength(49);
   });
 
   it("SAMPLE_IDS matches keys of SAMPLES", () => {
@@ -175,8 +175,8 @@ describe("AR samples", () => {
     }
   });
 
-  it("has 9 Android AR samples", () => {
-    expect(androidArIds).toHaveLength(9);
+  it("has 10 Android AR samples", () => {
+    expect(androidArIds).toHaveLength(10);
   });
 
   it("has 2 iOS AR samples", () => {
@@ -313,7 +313,7 @@ describe("tag filtering (simulating list_samples tool)", () => {
 
   it("tag 'ar' returns only AR samples", () => {
     const results = filterByTag("ar");
-    expect(results.length).toBe(11); // 9 Android + 2 iOS
+    expect(results.length).toBe(12); // 10 Android + 2 iOS
     results.forEach((s) => {
       expect(s.tags).toContain("ar");
     });
@@ -539,10 +539,7 @@ describe("CI-compiled recipes integration", () => {
     const text = res.content[0].text;
     expect(text).toContain(`tagged \`recipe\` (${GENERATED_RECIPES.length})`);
     expect(text).toContain("(compiled in CI)");
-    expect(text).toContain("*Demo:* `model-viewer`");
-    expect(text).toContain(
-      "https://github.com/sceneview/sceneview/blob/main/samples/recipes/product-page.md"
-    );
+    expect(text).toContain("- `product-page` (compiled in CI): ");
   });
 });
 

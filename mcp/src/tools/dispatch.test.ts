@@ -205,7 +205,7 @@ describe("get_api_surface", () => {
   });
 
   it("reports invalid or absent matches without falling back to the full file", async () => {
-    for (const name of ["loadModelGlbAsync", "ModelRenderable", ".*", 0, false]) {
+    for (const name of [".*", 0, false]) {
       expect((await dispatchTool("get_api_surface", { name })).isError).toBe(true);
     }
   });
@@ -222,5 +222,38 @@ describe("get_api_surface", () => {
   it.each(["3d", "ar"])("points %s setup to the snapshot", async (type) => {
     const result = await dispatchTool("get_setup", { type });
     expect(result.content[0].text).toContain("sceneview://api-surface");
+  });
+});
+
+describe("the parameter names that assistants send", () => {
+  it("reads `name` for `nodeType`, and `mode` for `type`", async () => {
+    expect(await dispatchTool("get_node_reference", { name: "ModelNode" })).toEqual(
+      await dispatchTool("get_node_reference", { nodeType: "ModelNode" })
+    );
+    expect(await dispatchTool("get_setup", { mode: "ar" })).toEqual(
+      await dispatchTool("get_setup", { type: "ar" })
+    );
+    expect((await dispatchTool("get_setup", {})).isError).toBe(true);
+    expect((await dispatchTool("get_node_reference", {})).isError).toBe(true);
+  });
+
+  it("says once what several names have in common", async () => {
+    const { content } = await dispatchTool("get_api_surface", {
+      name: "ModelNode, CubeNode, rememberEngine, rememberModelLoader",
+    });
+    const notes = content[0].text.split("\n").filter((line) => line.startsWith("//"));
+    expect(new Set(notes).size).toBe(notes.length);
+    expect(content[0].text).toMatch(/^\/\/ SceneView v\d/);
+    for (const name of ["ModelNode", "CubeNode", "rememberEngine", "rememberModelLoader"]) {
+      expect(content[0].text).toContain(`fun ${name}(`);
+    }
+  });
+
+  it("answers several node types at once", async () => {
+    const { content } = await dispatchTool("get_node_reference", {
+      nodeType: "ModelNode, AnchorNode",
+    });
+    expect(content[0].text).toContain("fun ModelNode(");
+    expect(content[0].text).toContain("fun AnchorNode(");
   });
 });

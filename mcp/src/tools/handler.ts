@@ -34,6 +34,13 @@ import {
   validateArtifactInput,
 } from "../artifact.js";
 import {
+  type AskedName,
+  formerName,
+  memberAnswer,
+  otherLibrary,
+  readNames,
+} from "../asked-name.js";
+import {
   autoDetectIssue,
   DEBUG_CATEGORIES,
   type DebugCategory,
@@ -45,9 +52,9 @@ import {
   MODEL_OPTIMIZATION_GUIDE,
   WEB_RENDERING_GUIDE,
 } from "../extra-guides.js";
+import { findSample, listSamples, unknownSample } from "../find-sample.js";
 import { runGenerate3dModel } from "../generate-model-tool.js";
 import { formatGeneratedScene, generateScene } from "../generate-scene.js";
-import { API_SURFACE } from "../generated/api-surface.js";
 import { LLMS_TXT } from "../generated/llms-txt.js";
 import { IOS_NODE_TYPE_COUNT, LATEST_SCENEVIEW_RELEASE } from "../generated/version.js";
 import {
@@ -68,16 +75,22 @@ import {
 import { getPlatformSetup, type Platform, type SetupType } from "../platform-setup.js";
 import { buildPreviewUrl, formatPreviewResponse, validatePreviewInput } from "../preview.js";
 import { readOnceParameters } from "../read-once.js";
-import { getSample, SAMPLE_IDS, SAMPLES } from "../samples.js";
+import { SAMPLE_IDS } from "../samples.js";
 import { formatSearchResults, searchModels } from "../search-models.js";
 import { buildSpatialAnswerSpec, spatialAnswerUrl } from "../spatial-answer-link.js";
+import {
+  completeSurface,
+  packageAnswer,
+  surfaceIndex,
+  unknownPackage,
+  withoutOlderOverloads,
+} from "../surface-answer.js";
 import {
   didYouMean,
   importsOf,
   isScopeMember,
   knownTypeNames,
   namesWith,
-  publicNames,
   signaturesOf,
 } from "../symbols.js";
 import { formatValidationReport, validateCode } from "../validator.js";
@@ -128,7 +141,9 @@ function referenceOf(asked: string): string | undefined {
   if (imports.length === 1) lines.push(`Import: \`import ${imports[0]}\``, ``);
 
   const surface = getApiSurface({ name });
-  const signature = surface.isError ? signaturesOf(name) : surface.content[0].text;
+  const signature = surface.isError
+    ? signaturesOf(name)
+    : withoutOlderOverloads(surface.content[0].text);
   const declared = new RegExp(`\\b(?:fun|class|interface|object)\\s[^(\\n]*\\b${name}\\b`);
   if (signature && !declared.test(section?.content ?? "")) {
     lines.push("```kotlin", signature, "```", ``);
@@ -139,8 +154,8 @@ function referenceOf(asked: string): string | undefined {
   const mentions = android.length || signature ? android : findMentions(API_DOCS, name);
   if (!signature && !mentions.length && !imports.length) return undefined;
   lines.push(mentions.join("\n\n"));
-  // "record" is a topic, not a declaration.
-  const related = /^[a-z]+$/.test(name) ? relatedNames(name) : "";
+  // "record" and "Light" are topics, not declarations: a member of some class has that name.
+  const related = /^[A-Za-z][a-z]+$/.test(name) && !imports.length ? relatedNames(name) : "";
   return [...lines, ...(related ? [``, related] : [])].join("\n");
 }
 
@@ -158,21 +173,6 @@ function unknownName(name: string): string {
   ].join("\n\n");
 }
 
-/** The types the compact surface leaves out: an agent cannot ask for a name it has never seen. */
-function otherNames(): string {
-  const lines = publicNames()
-    .map(([pkg, names]) => [
-      pkg,
-      names.filter((name) => !new RegExp(`\\b${name}\\b`).test(API_SURFACE)),
-    ])
-    .filter(([, names]) => names.length)
-    .map(([pkg, names]) => `// ${pkg}: ${(names as string[]).join(", ")}`);
-  return [
-    "// Other types, composables and remember functions, by package. Call get_api_surface with one of these names for its signature and members.",
-    ...lines,
-  ].join("\n");
-}
-
 /** The compact surface holds about half of the composables. The reference answers for the others. */
 function outsideSurface(name: string, pkg: unknown): ToolResult {
   const current = currentName(name);
@@ -185,6 +185,54 @@ function outsideSurface(name: string, pkg: unknown): ToolResult {
   return reference
     ? { content: [{ type: "text", text: reference }] }
     : { isError: true, content: [{ type: "text", text: unknownName(name) }] };
+}
+
+/** A type of ARCore or Filament, an API of 2.x, or a member: names that no composable answers for. */
+function knownElsewhere(asked: AskedName): string | undefined {
+  const { name, owner, pkg } = asked;
+  if (owner) return memberAnswer(asked);
+  if (pkg || currentName(name)) return undefined;
+  return formerName(name) ?? otherLibrary(name);
+}
+
+/** What `get_api_surface` answers for one name. */
+function surfaceOf(asked: AskedName, inPackage?: string): ToolResult {
+  const { name } = asked;
+  const pkg = inPackage ?? asked.pkg;
+  const known = inPackage ? undefined : knownElsewhere(asked);
+  if (known) return { content: [{ type: "text", text: known }] };
+  const surface = getApiSurface({ name, package: pkg });
+  if (surface.isError) return outsideSurface(name, pkg);
+  const text = [completeSurface(name, surface.content[0].text, pkg)];
+  // A signature alone cannot say it.
+  const ignored = readOnceParameters(name);
+  if (ignored) {
+    text.push(
+      `// Read once by ${name}, a later value is ignored: ${[...ignored].join(", ")}. Wrap the call in key(value) { } to rebuild it.`
+    );
+  }
+  return { content: [{ type: "text", text: text.join("\n\n") }] };
+}
+
+/** The version, the import rules and what a node inherits are the same for every name. */
+function withNotesOnce(text: string): string {
+  const seen = new Set<string>();
+  return text
+    .split("\n")
+    .filter((line) => !line.startsWith("//") || (!seen.has(line) && seen.add(line)))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n");
+}
+
+/** One answer for every name in the question. It is an error only if no name was found. */
+function inOneAnswer(question: string, answer: (asked: AskedName) => ToolResult): ToolResult {
+  const names = readNames(question);
+  const answers = (names.length ? names : [{ name: question }]).map((each) => answer(each));
+  const text = answers.map((each) => each.content[0].text).join("\n\n");
+  return {
+    content: [{ type: "text", text: answers.length > 1 ? withNotesOnce(text) : text }],
+    ...(answers.every((each) => each.isError) ? { isError: true } : {}),
+  };
 }
 
 // ─── Public dispatch entrypoint ──────────────────────────────────────────────
@@ -213,16 +261,10 @@ export async function dispatchTool(
   switch (toolName) {
     // ── get_sample ────────────────────────────────────────────────────────────
     case "get_sample": {
-      const scenario = args?.scenario as string;
-      const sample = getSample(scenario);
+      const sample = findSample(args?.scenario);
       if (!sample) {
         return {
-          content: [
-            {
-              type: "text",
-              text: `Unknown scenario "${scenario}". Call \`list_samples\` to see available options.`,
-            },
-          ],
+          content: [{ type: "text", text: unknownSample(args?.scenario) }],
           isError: true,
         };
       }
@@ -307,70 +349,33 @@ export async function dispatchTool(
 
     // ── list_samples ──────────────────────────────────────────────────────────
     case "list_samples": {
-      const filterTag = args?.tag as string | undefined;
-      const entries = Object.values(SAMPLES).filter(
-        (s) => !filterTag || s.tags.includes(filterTag as never)
-      );
-
-      if (entries.length === 0) {
-        const availableTags = [...new Set(Object.values(SAMPLES).flatMap((s) => s.tags))].sort();
-        return {
-          content: [
-            {
-              type: "text",
-              text: `No samples found with tag "${filterTag}". Available tags: ${availableTags.join(", ")}`,
-            },
-          ],
-        };
-      }
-
-      const header = filterTag
-        ? `## SceneView samples tagged \`${filterTag}\` (${entries.length})\n`
-        : `## All SceneView samples (${entries.length})\n`;
-
-      const rows = entries
-        .map((s) => {
-          const depLabel = s.language === "swift" ? "*SPM:*" : "*Dependency:*";
-          const badge =
-            s.language === "swift" ? " (Swift/iOS)" : s.compiledInCi ? " (compiled in CI)" : "";
-          const lines = [`### \`${s.id}\``, `**${s.title}**${badge}`, s.description];
-          if (s.demoId) lines.push(`*Demo:* \`${s.demoId}\``);
-          if (s.sourceUrl) lines.push(`*Source:* ${s.sourceUrl}`);
-          lines.push(`*Tags:* ${s.tags.join(", ")}`);
-          lines.push(`${depLabel} \`${s.dependency}\``);
-          lines.push(``, `Call \`get_sample("${s.id}")\` for the full code.`);
-          return lines.join("\n");
-        })
-        .join("\n\n---\n\n");
-
-      return { content: withDisclaimer([{ type: "text", text: header + rows }]) };
+      const tag = typeof args?.tag === "string" ? args.tag : undefined;
+      return { content: withDisclaimer([{ type: "text", text: listSamples(tag) }]) };
     }
 
     case "get_api_surface": {
-      const surface = getApiSurface(args);
-      const name = typeof args?.name === "string" ? args.name.trim() : "";
-      if (!name && !surface.isError && !args?.package) {
-        return { content: [{ type: "text", text: `${surface.content[0].text}\n${otherNames()}` }] };
-      }
-      if (!name) return surface;
-      if (surface.isError) return outsideSurface(name, args?.package);
-      // A signature alone cannot say it.
-      const ignored = readOnceParameters(name);
-      if (!ignored) return surface;
-      const note = `// Read once by ${name}, a later value is ignored: ${[...ignored].join(", ")}. Wrap the call in key(value) { } to rebuild it.`;
-      return { content: [{ type: "text", text: `${surface.content[0].text}\n\n${note}` }] };
+      const [name, pkg] = [args?.name ?? "", args?.package ?? ""];
+      // The lookup says what is wrong with a number or a boolean.
+      if (typeof name !== "string" || typeof pkg !== "string") return getApiSurface(args);
+      if (name.trim()) return inOneAnswer(name, (each) => surfaceOf(each, pkg.trim() || undefined));
+      if (!pkg.trim()) return { content: [{ type: "text", text: surfaceIndex() }] };
+      const text = packageAnswer(pkg.trim());
+      if (text) return { content: [{ type: "text", text }] };
+      // `package: "io.github.sceneview.node.ModelNode"` is a question about the class.
+      if (/\.[A-Z]\w*$/.test(pkg.trim())) return inOneAnswer(pkg, surfaceOf);
+      return { isError: true, content: [{ type: "text", text: unknownPackage(pkg.trim()) }] };
     }
 
     // ── get_setup ─────────────────────────────────────────────────────────────
     case "get_setup": {
-      const type = args?.type as "3d" | "ar";
+      const type = String(args?.type ?? args?.mode).toLowerCase();
       if (type === "3d" || type === "ar") {
         return {
           content: withDisclaimer([{ type: "text", text: getPlatformSetup("android", type) }]),
         };
       }
       return {
-        content: [{ type: "text", text: `Unknown type "${type}". Use "3d" or "ar".` }],
+        content: [{ type: "text", text: `Unknown type "${args?.type}". Use "3d" or "ar".` }],
         isError: true,
       };
     }
@@ -396,7 +401,8 @@ export async function dispatchTool(
 
     // ── get_node_reference ────────────────────────────────────────────────────
     case "get_node_reference": {
-      const nodeType = args?.nodeType as string;
+      // Assistants send `name`, the parameter of `get_api_surface`.
+      const nodeType = (args?.nodeType ?? args?.name) as string;
       if (!nodeType || typeof nodeType !== "string") {
         return {
           content: [{ type: "text", text: "Missing required parameter: `nodeType`" }],
@@ -404,9 +410,18 @@ export async function dispatchTool(
         };
       }
 
-      const reference = referenceOf(nodeType.trim());
-      if (!reference) return { content: [{ type: "text", text: unknownName(nodeType.trim()) }] };
-      return { content: withDisclaimer([{ type: "text", text: reference }]) };
+      // A section title of the documentation can hold several words.
+      const section = findNodeSection(NODE_SECTIONS, nodeType.trim());
+      const { content } = section
+        ? { content: [{ type: "text" as const, text: referenceOf(nodeType.trim()) ?? "" }] }
+        : inOneAnswer(nodeType, (asked) => {
+            const known = knownElsewhere(asked);
+            const reference = known ?? referenceOf(asked.name);
+            return reference
+              ? { content: [{ type: "text", text: reference }] }
+              : { isError: true, content: [{ type: "text", text: unknownName(asked.name) }] };
+          });
+      return { content: withDisclaimer(content) };
     }
 
     // ── get_platform_roadmap ────────────────────────────────────────────────

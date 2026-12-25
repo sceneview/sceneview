@@ -17,6 +17,9 @@ import { anchorsReplaced, changesAsleep } from "./lost-changes.js";
 import { readOnceParameters } from "./read-once.js";
 import { composableOverloads, DEPRECATED_SCENES, type Parameter } from "./signatures.js";
 import {
+  choiceForms,
+  choiceParameters,
+  choicesOf,
   didYouMean,
   importsOf,
   isKnownTopLevelFunction,
@@ -1003,11 +1006,47 @@ const RULES: Rule[] = [
                 severity: "error",
                 rule: "api/light-color-type",
                 message:
-                  "`LightNode` takes `io.github.sceneview.math.Color`, not Compose's `Color`: write `color = colorOf(Color(…))`, with `import io.github.sceneview.math.colorOf`.",
+                  "`LightNode` takes `io.github.sceneview.math.Color`, not Compose's `Color`: write `color = colorOf(Color(…)).toLinearSpace()`, with `import io.github.sceneview.math.colorOf` and `import io.github.sceneview.math.toLinearSpace`.",
                 line: lineOf(code, call.start),
               },
             ]
       );
+    },
+  },
+
+  // ─── An sRGB color where a material factor is linear ─────────────────────
+  {
+    // It compiles, and paints a paler color than the swatch next to it.
+    id: "api/srgb-material-factor",
+    severity: "warning",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      // `colorOf(composeColor)` and `colorOf(0xFF…)` keep sRGB. `colorOf(r, g, b)` is up to the app.
+      const isSrgb = (value: string): boolean => {
+        const open = /^\s*colorOf\s*\((?!\s*(?:rgb\s*=|[\d.]+f?\s*\)))/.exec(value)?.[0].length;
+        if (!open) return false;
+        const close = closingBracket(value, open - 1);
+        return (
+          !value.slice(close + 1).trim() && splitArguments(value, open - 1, close).length === 1
+        );
+      };
+      const issues: ValidationIssue[] = [];
+      for (const match of blanked.matchAll(/\b(set(?:BaseColor|Emissive)Factor)\s*\(/g)) {
+        const [start, open] = [match.index ?? 0, (match.index ?? 0) + match[0].length - 1];
+        const argument = blanked.slice(open + 1, closingBracket(blanked, open));
+        const name = /^\s*(\w+)\s*$/.exec(argument)?.[1];
+        const value = name
+          ? new RegExp(`\\bval\\s+${name}\\b[^=\\n]*=([^\\n]*)`).exec(blanked)?.[1]
+          : argument;
+        if (!value || !isSrgb(value)) continue;
+        issues.push({
+          severity: "warning",
+          rule: "api/srgb-material-factor",
+          message: `\`${match[1]}\` takes a linear color and \`colorOf(…)\` keeps the sRGB of a Compose color, so the model looks paler than the swatch. Write \`${match[1]}(colorOf(color).toLinearSpace())\`, with \`import io.github.sceneview.math.toLinearSpace\`.`,
+          line: lineOf(code, start),
+        });
+      }
+      return issues;
     },
   },
 
@@ -1492,6 +1531,110 @@ const RULES: Rule[] = [
         });
       }
       return issues;
+    },
+  },
+
+  {
+    // `SurfaceType.TextureView`: an entry that sounds right and does not exist. Enums and sealed
+    // types are the closed lists of the API, so what follows the dot is known.
+    id: "symbols/unknown-choice",
+    severity: "error",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      const otherNames = namesFromElsewhere(blanked);
+      const issues = new Map<string, ValidationIssue>();
+      for (const match of blanked.matchAll(/(?<![\w.])([A-Z]\w*)\.([A-Z]\w*)\b/g)) {
+        const [written, type, entry] = match;
+        if (issues.has(written) || otherNames.has(type)) continue;
+        const choices = choicesOf(type);
+        const members = membersOfClass(type);
+        if (!choices.length || choices.includes(entry) || members?.has(entry)) continue;
+        // `ThreeMfUnit.Default`: the index does not name every constant of a companion.
+        if (members?.has("Companion")) continue;
+        issues.set(written, {
+          severity: "error",
+          rule: "symbols/unknown-choice",
+          message: `\`${written}\` does not exist. \`${type}\` has ${choiceForms(type)
+            .map((each) => `\`${each}\``)
+            .join(", ")}.`,
+          line: lineOf(code, match.index ?? 0),
+        });
+      }
+      return [...issues.values()];
+    },
+  },
+
+  {
+    // `frameRatePolicy = FrameRatePolicy.Continuous`: a class where its instance goes.
+    id: "symbols/class-as-value",
+    severity: "error",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      const otherNames = namesFromElsewhere(blanked);
+      const value = /(?<![=!<>])=\s*(([A-Z]\w*)\.([A-Z]\w*))[^\S\n]*(?=[,)}\n]|$)/g;
+      return [...blanked.matchAll(value)].flatMap(([whole, written, type, entry], index, all) => {
+        const at = all[index]?.index ?? 0;
+        const parameters = otherNames.has(type) ? undefined : choiceParameters(type, entry);
+        const isAlias = /\btypealias\s+\w+\s*$/.test(blanked.slice(0, at));
+        if (parameters === undefined || isAlias || !choicesOf(type).includes(entry)) return [];
+        return {
+          severity: "error" as const,
+          rule: "symbols/class-as-value",
+          message: `\`${written}\` is a class, not a value: create one with \`${written}(${parameters})\`.`,
+          line: lineOf(code, at + whole.indexOf(written)),
+        };
+      });
+    },
+  },
+
+  {
+    // Written by an assistant for an optional name: `const val PAINT: String? = null`.
+    id: "kotlin/const-val-nullable",
+    severity: "error",
+    check(code) {
+      const nullable = /\bconst\s+val\s+(\w+)\s*:\s*[\w.]+\?/g;
+      return [...blankCommentsAndStrings(code).matchAll(nullable)].map((match) => ({
+        severity: "error" as const,
+        rule: "kotlin/const-val-nullable",
+        message: `A \`const val\` cannot be nullable: write \`val ${match[1]}\` without \`const\`.`,
+        line: lineOf(code, match.index ?? 0),
+      }));
+    },
+  },
+
+  {
+    // `Modifier.weight` is a member of `RowScope` and `ColumnScope`: the import finds an internal one.
+    id: "compose/scope-member-import",
+    severity: "error",
+    check(code) {
+      const imported =
+        /^\s*import androidx\.compose\.foundation\.layout\.(weight|align|alignByBaseline|matchParentSize)\s*$/gm;
+      return [...blankCommentsAndStrings(code).matchAll(imported)].map((match) => ({
+        severity: "error" as const,
+        rule: "compose/scope-member-import",
+        message: `Remove this import: \`Modifier.${match[1]}\` comes from the \`Row\`, \`Column\` or \`Box\` around it, and the import does not compile.`,
+        line: lineOf(code, (match.index ?? 0) + match[0].search(/\S/)),
+      }));
+    },
+  },
+
+  {
+    // The collision package has a `Quaternion` of its own, which no node accepts.
+    id: "symbols/collision-quaternion",
+    severity: "error",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      const imported = /^\s*import io\.github\.sceneview\.collision\.Quaternion\s*$/m.exec(blanked);
+      if (!imported || !/\b(?:quaternion|worldQuaternion)\s*=(?!=)/.test(blanked)) return [];
+      return [
+        {
+          severity: "error",
+          rule: "symbols/collision-quaternion",
+          message:
+            "Nodes take the `Quaternion` of kotlin-math, not the one of the collision package: write `import dev.romainguy.kotlin.math.Quaternion`, and build it with `Quaternion.fromAxisAngle(axis, degrees)` or `Rotation(…).toQuaternion()`.",
+          line: lineOf(code, imported.index + imported[0].search(/\S/)),
+        },
+      ];
     },
   },
 

@@ -191,7 +191,8 @@ describe("get_api_surface", () => {
       const result = await ask({ name: simple });
       if (
         !result.isError &&
-        !/\b(?:fun|class|interface|object|typealias|val)\b/.test(result.content[0].text)
+        !/\b(?:fun|class|interface|object|typealias|val)\b/.test(result.content[0].text) &&
+        !/^import com\.google\.ar\.core\./m.test(result.content[0].text) // `Point` is ARCore's.
       )
         bare.push(simple);
     }
@@ -212,15 +213,14 @@ describe("get_api_surface", () => {
 
   it("names what the compact surface leaves out when no name is given", async () => {
     const { content } = await ask({});
-    expect(content[0].text.startsWith(API_SURFACE.trimEnd())).toBe(true);
     expect(content[0].text).toMatch(/^\/\/ io\.github\.sceneview\.capture: .*\bSceneRecorder\b/m);
-    expect(content[0].text).not.toMatch(/^\/\/ io\.github\.sceneview: .*\bModelNode\b/m);
   });
 
   it("lists the packages when one is wrong", async () => {
     const result = await ask({ package: "io.github.sceneview.nope" });
     expect(result.isError).toBe(true);
-    expect(result.content[0].text).toContain("io.github.sceneview, io.github.sceneview.ar,");
-    expect(result.content[0].text).not.toContain("io.github.sceneview.ar, io.github.sceneview.ar,");
+    const listed = result.content[0].text.split("Its packages: ")[1].replace(/\.$/, "").split(", ");
+    expect(listed).toContain("io.github.sceneview.ar");
+    expect(new Set(listed).size).toBe(listed.length);
   });
 });
