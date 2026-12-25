@@ -259,15 +259,10 @@ class CameraPathPlayer(
                     laps += wrapped.toLong()
                     setPlayhead(next - wrapped * duration)
                 }
-                speed > 0f && next >= duration -> {
-                    setPlayhead(duration)
-                    isPlaying = false
+                else -> {
+                    setPlayhead(next)
+                    if ((speed > 0f && next >= duration) || (speed < 0f && next <= 0.0)) isPlaying = false
                 }
-                speed < 0f && next <= 0.0 -> {
-                    setPlayhead(0.0)
-                    isPlaying = false
-                }
-                else -> setPlayhead(next.coerceIn(0.0, duration))
             }
         }
         return pose
