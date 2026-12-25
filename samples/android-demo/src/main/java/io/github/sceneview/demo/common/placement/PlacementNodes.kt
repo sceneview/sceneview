@@ -17,7 +17,7 @@ import io.github.sceneview.node.ModelNode as ModelNodeImpl
 @Composable
 internal fun ARSceneScope.PlacedModelNode(
     placement: AutoPlacementResult,
-    spec: PlacementSpec,
+    spec: PlacementModel,
     modelInstance: ModelInstance?,
     controller: io.github.sceneview.ar.AutoPlacementState,
     onScaleChanged: (Int, Boolean, Boolean) -> Unit,

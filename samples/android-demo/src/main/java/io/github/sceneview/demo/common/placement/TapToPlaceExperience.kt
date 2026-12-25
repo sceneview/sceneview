@@ -98,15 +98,7 @@ fun TapToPlaceExperience(
         // Reset reloads the armed row, so each new instance receives the same variant.
         instance.applyPlacementVariant(model)
         state.modelInstance = instance
-        val accepted = state.offerAsset(
-            ticket = ticket,
-            spec = PlacementSpec(
-                assetLocation = model.assetLocation,
-                displayName = model.displayName,
-                realWorldSizeMeters = model.realWorldSizeMeters,
-                sizeIsMeasured = model.sizeIsMeasured,
-            ),
-        )
+        val accepted = state.offerAsset(ticket, model)
         // §2.8 — a picker change that swaps the standing object is a selection.
         if (accepted && replacing) haptic.selection()
     }

@@ -1,41 +1,11 @@
 package io.github.sceneview.demo.common.placement
 
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.google.ar.core.TrackingFailureReason
 import io.github.sceneview.ar.ARCoreAvailability
-
-/**
- * The asset the session places. Resolved by the host from the armed picker row, offered to
- * the session with an [AssetTicket] so a stale resolution can never populate the scene
- * ([#2476](https://github.com/sceneview/sceneview/issues/2476) made permanent).
- */
-@Immutable
-data class PlacementSpec(
-    /**
-     * `file://…` URI for a streamed asset OR `assets/`-relative path for a bundled
-     * GLB. Loaded via `rememberModelInstance(modelLoader, fileLocation = …)` — the
-     * named-param overload that scheme-detects both forms
-     * ([#1422](https://github.com/sceneview/sceneview/issues/1422) /
-     * [#2302](https://github.com/sceneview/sceneview/issues/2302) overload trap).
-     */
-    val assetLocation: String,
-    val displayName: String,
-    /**
-     * The object's real-world size in metres, passed to `ModelNode(scaleToUnits = …)`.
-     * This is what 100 % means on the pinch readout — see
-     * [PlacementModel.realWorldSizeMeters] (#3326).
-     */
-    val realWorldSizeMeters: Float = 0.3f,
-    /**
-     * Whether [realWorldSizeMeters] was measured rather than assumed — decides between
-     * "Actual size" and "Preview size" on the read-out ([scaleLabelMode]).
-     */
-    val sizeIsMeasured: Boolean = false,
-)
 
 /** Which edit gesture is live on the placed model. */
 enum class PlacementGesture { MOVING, ROTATING, SCALING }
@@ -106,7 +76,7 @@ class TapToPlaceState internal constructor() {
         internal set
 
     /** The asset currently offered to the session, or `null` while it is still resolving. */
-    internal var spec: PlacementSpec? by mutableStateOf(null)
+    internal var spec: PlacementModel? by mutableStateOf(null)
 
     internal var modelInstance: io.github.sceneview.model.ModelInstance? by mutableStateOf(null)
     internal var assetRetry: Int by mutableStateOf(0)
@@ -122,7 +92,7 @@ class TapToPlaceState internal constructor() {
      * Offer a resolved asset. Refused when [ticket] is stale — a dismissed session or a
      * superseded selection — which is the only way an async result reaches the scene.
      */
-    internal fun offerAsset(ticket: AssetTicket, spec: PlacementSpec): Boolean {
+    internal fun offerAsset(ticket: AssetTicket, spec: PlacementModel): Boolean {
         if (!controller.acceptsAsset(ticket)) return false
         this.spec = spec
         scaleLabel = scaleLabelMode(spec.sizeIsMeasured)

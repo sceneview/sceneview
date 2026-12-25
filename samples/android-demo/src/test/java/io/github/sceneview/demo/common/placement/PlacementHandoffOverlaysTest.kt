@@ -40,7 +40,7 @@ class PlacementHandoffOverlaysTest {
         ForcedTrackingFailure.override = null
         state.cameraReady = true
         state.isTracking = true
-        state.offerAsset(state.controller.selectModel(), PlacementSpec("models/car.glb", "Car Concept"))
+        state.offerAsset(state.controller.selectModel(), PlacementModel("car", "Car Concept", "models/car.glb"))
         state.controller.onFrame(FrameInput(0L, true, surfaceAvailable = false))
         state.controller.onFrame(FrameInput(10_000L, true, surfaceAvailable = false))
         state.phase = state.controller.phase

@@ -43,7 +43,7 @@ class PlacementHandoffTest {
     @Test
     fun `keep scanning renews presentation patience on the same controller and model`() {
         val state = TapToPlaceState()
-        val spec = PlacementSpec("models/car.glb", "Car Concept")
+        val spec = PlacementModel("car", "Car Concept", "models/car.glb")
         val controller = state.controller
         val ticket = controller.selectModel()
         assertTrue(state.offerAsset(ticket, spec))
