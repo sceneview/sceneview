@@ -192,6 +192,7 @@ import io.github.sceneview.demo.ui.viewer.rememberShowroomStage
 import io.github.sceneview.demo.ui.viewer.showroomIsDark
 import dev.romainguy.kotlin.math.length
 import io.github.sceneview.demo.demos.internal.DemoMath
+import io.github.sceneview.demo.demos.internal.PhoenixFlight
 import io.github.sceneview.demo.demos.internal.SurpriseRolls
 import io.github.sceneview.demo.demos.internal.drawFullyOpaqueMaskedMaterials
 import io.github.sceneview.demo.ui.GlassPill
@@ -480,7 +481,7 @@ internal val BUNDLED_VIEWER_MODELS = listOf(
     bundledSubject("models/khronos_materials_variants_shoe.glb", "Materials Variants Shoe", R.string.demo_model_desc_shoe),
     bundledSubject("models/khronos_diffuse_transmission_plant.glb", "Diffuse Transmission Plant", R.string.demo_model_desc_plant),
     bundledSubject(
-        "models/phoenix_bird.glb",
+        PhoenixFlight.ASSET,
         "Phoenix",
         R.string.demo_model_desc_phoenix,
         frontYaw = -135f,
@@ -1079,9 +1080,9 @@ private fun SingleModelSection(
             }
     }
     val restFill = stageOwner?.restFill ?: 1f
+    val phoenix = stageOwner?.assetPath == PhoenixFlight.ASSET
     val modelCenter = bounds?.center ?: Position(0f, 0f, 0f)
-    // The showroom under the subject: its floor at the box's base, its contact shadows on the
-    // UNTURNED footprint (the shadow quads turn with the model), every size in its radius.
+    // Contact shadows use the unturned footprint because their quads turn with the model.
     val footprint = remember(activeModelInstance, modelScale) {
         val instance = activeModelInstance ?: return@remember null
         runCatching { instance.model.restPoseBoundingBox.toAabb() }.getOrNull()?.takeUnless { it.isEmpty }
@@ -1101,7 +1102,10 @@ private fun SingleModelSection(
         )
     }.takeUnless { openedFile != null && file.converting }
 
-    val stageFloorY = bounds?.let { it.center.y - it.halfExtent.y } ?: 0f
+    // Both the opaque plane and the mirror use this height, including during a downstroke.
+    val stageFloorY = bounds?.let {
+        if (phoenix) PhoenixFlight.floorY(it.center.y) else it.center.y - it.halfExtent.y
+    } ?: 0f
     val stageRadius = bounds?.let { length(it.halfExtent) } ?: 1f
     // Live auto-fit distance, written by the scene block (which knows the chrome insets) so the
     // "Camera distance" slider below can display it. 1.4 m until the bounds are measurable.
@@ -1618,13 +1622,13 @@ private fun SingleModelSection(
             val homeFramingTop = if (homeState != null && homeLockupFits()) topInset + HOME_LOCKUP_TOP_RESERVE else topInset
             // The bundled posters show the first, folded pose. Hold their exact shot while
             // it is still, then let the existing framing settle make room for the wingbeat.
-            // A restored turn or clip position already needs the full span.
-            val posterPose = restFill < 1f && homeState != null &&
+            // A restored turn, clip position or sheet already needs the live framing.
+            val posterPose = restFill < 1f && homeState != null && sheetCover == 0.dp &&
                 (!homeStagePresented.value || (!spinning && !clipPlaying)) &&
                 homeState.yaw == 0f && animationProgress == 0f
             val framing = remember(
                 bounds, maxWidth, maxHeight, homeFramingTop, bottomInset, restingAspect,
-                homeState != null, restFill, posterPose,
+                homeState != null, restFill, posterPose, phoenix,
             ) {
                 viewerHomeFraming(
                     extents = bounds?.extents ?: return@remember null,
@@ -1635,6 +1639,7 @@ private fun SingleModelSection(
                     restingAspect = restingAspect,
                     restFill = restFill,
                     posterPose = posterPose,
+                    phoenix = phoenix,
                     fill = if (homeState != null) HOME_VIEWER_FILL else DemoMath.VIEWER_FILL,
                     horizontalFill = if (homeState != null) HOME_VIEWER_HORIZONTAL_FILL else DemoMath.VIEWER_HORIZONTAL_FILL,
                 )
@@ -3102,6 +3107,7 @@ internal fun viewerHomeFraming(
     horizontalFill: Float = DemoMath.VIEWER_HORIZONTAL_FILL,
     restFill: Float = 1f,
     posterPose: Boolean = false,
+    phoenix: Boolean = false,
 ): DemoMath.ViewerFraming {
     val box = if (posterPose) extents * restFill else extents
     return DemoMath.viewerFraming(
@@ -3115,6 +3121,7 @@ internal fun viewerHomeFraming(
         horizontalFill = horizontalFill,
         pitchDegrees = ShowroomMath.pitchDegrees(maxOf(box.x, box.y, box.z)),
         verticalFitScale = if (posterPose) 1f else restFill,
+        spinProfile = if (phoenix && !posterPose) PhoenixFlight.profile else emptyList(),
     )
 }
 

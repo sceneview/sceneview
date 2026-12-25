@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.demos.internal.DemoMath
+import io.github.sceneview.demo.demos.internal.PhoenixFlight
 import io.github.sceneview.demo.ui.viewer.ShowroomMath
 import io.github.sceneview.math.Size
 import io.github.sceneview.verticalFovDegreesForFocalLength
@@ -42,7 +43,7 @@ class ViewerHomeFramingTest {
     fun `the animated wings keep the full horizontal fit after the portrait poster`() {
         fun shot(scale: Float, poster: Boolean = false) = viewerHomeFraming(
             phoenix, 411f, 696f, 128f, 104f, null,
-            fill = 0.76f, horizontalFill = 0.84f, restFill = scale, posterPose = poster,
+            fill = 0.76f, horizontalFill = 0.84f, restFill = scale, posterPose = poster, phoenix = scale < 1f,
         )
         val live = shot(0.84f)
         assertEquals(shot(1f).distance, live.distance, 0.0001f)
@@ -58,18 +59,61 @@ class ViewerHomeFramingTest {
     }
 
     @Test
-    fun `a wide stage keeps the closer shot with room for both ends of a wingbeat`() {
+    fun `a wide stage backs off from the folded poster for the full wingbeat`() {
         fun shot(poster: Boolean) = viewerHomeFraming(
             phoenix, 860f, 320f, 0f, 160f, restingAspect = 860f / 160f,
-            fill = 0.76f, horizontalFill = 0.84f, restFill = 0.84f, posterPose = poster,
+            fill = 0.76f, horizontalFill = 0.84f, restFill = 0.84f, posterPose = poster, phoenix = true,
         )
         val live = shot(poster = false)
-        assertEquals(shot(poster = true).distance, live.distance, 0.0001f)
+        assertTrue(live.distance > shot(poster = true).distance)
         val pitch = Math.toRadians(ShowroomMath.pitchDegrees(phoenix.x).toDouble())
         val shift = live.targetOffset.second / kotlin.math.cos(pitch).toFloat()
         fun fits(up: Float, depth: Float) = abs(up - shift) < halfTan * (live.distance - depth)
         assertTrue(fits(0.2452f, 0.2536f))
         assertTrue(fits(-0.4446f, 0.4018f))
+        // Opaque feathers at 5.10 and 23.1667 seconds projected to -3.03 and 164.62 dp
+        // in a 160 dp band. The low stroke at 0.4 s also used to go through the floor.
+        assertTrue(fits(0.262473f, 0.280733f))
+        assertTrue(fits(-0.447311f, 0.482500f))
+        assertTrue(fits(-0.622919f, -0.014757f))
+    }
+
+    @Test
+    fun `the showroom floor clears the lowest feathers throughout the clip`() {
+        val floor = PhoenixFlight.floorY(centerY = 0.262456f)
+        assertTrue(floor < -0.345530f) // Opaque feather at 0.4 s.
+        assertTrue(floor < -0.364535f) // Outer edge of its mesh.
+    }
+
+    @Test
+    fun `the wingbeat fits a full turn even with unequal insets or a narrow window`() {
+        val pitch = Math.toRadians(ShowroomMath.pitchDegrees(phoenix.x).toDouble())
+        val c = kotlin.math.cos(pitch).toFloat()
+        val s = kotlin.math.sin(pitch).toFloat()
+        fun checkBand(width: Float, height: Float, top: Float, bottom: Float) {
+            val live = viewerHomeFraming(
+                phoenix, width, height, top, bottom, null,
+                fill = 0.76f, horizontalFill = 0.84f, restFill = 0.84f, phoenix = true,
+            )
+            val shift = live.targetOffset.second / c
+            // Measured extremes of the skinned mesh, independent of the fitting profile.
+            for ((y, radius) in listOf(
+                0.339356f to 0.202059f, 0.305602f to 0.374969f, -0.040720f to 0.633114f,
+                -0.579164f to 0.370636f, -0.626991f to 0.224172f,
+            )) {
+                for (yaw in 0 until 360) {
+                    val (x, z) = DemoMath.rotateAroundCentre(radius, 0f, yaw.toFloat())
+                    val scale = height / (2f * halfTan * (live.distance - y * s - z * c))
+                    val screenY = height / 2f - (y * c - z * s - shift) * scale
+                    assertTrue(abs(x * scale) < width / 2f)
+                    assertTrue(screenY in top..(height - bottom))
+                }
+            }
+        }
+        checkBand(411f, 696f, 128f, 104f)
+        checkBand(320f, 900f, 80f, 104f)
+        checkBand(600f, 600f, 128f, 104f)
+        checkBand(411f, 696f, 80f, 470f)
     }
 
     @Test
