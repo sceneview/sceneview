@@ -684,7 +684,6 @@ open class Node protected constructor(
     // check as `transformInstance` (#2978 review gap 1).
     private var _parentEntityValid = false
     private var _parentEntity: Entity? = null
-    private var _parentInstanceValid = false
     private var _parentInstance: EntityInstance? = null
     private var _parentInstanceGeneration = -1
 
@@ -708,9 +707,8 @@ open class Node protected constructor(
             // Unsorted: the next transaction commit may reindex it, never keep it (Engine.kt).
             if (state.unsorted) return parentEntity?.let { transformManager.getInstance(it) }
             val currentGeneration = state.generation
-            if (!_parentInstanceValid || _parentInstanceGeneration != currentGeneration) {
+            if (_parentInstanceGeneration != currentGeneration) {
                 _parentInstance = parentEntity?.let { transformManager.getInstance(it) }
-                _parentInstanceValid = true
                 _parentInstanceGeneration = currentGeneration
             }
             return _parentInstance
@@ -724,7 +722,7 @@ open class Node protected constructor(
                 // The reparent changed both parent caches; invalidate so the next read re-fetches
                 // the fresh entity/instance from Filament (#2403 / #2404).
                 _parentEntityValid = false
-                _parentInstanceValid = false
+                _parentInstanceGeneration = -1
                 // Reparenting changes this node's (and its descendants') world transform
                 // even though `transform` (local) is unchanged. Invalidate the world-space
                 // cache so subsequent reads re-fetch from Filament (#2264).
