@@ -139,6 +139,16 @@ class CosmosChromeTest {
     }
 
     @Test
+    fun `picking the scene on screen changes nothing`() {
+        CosmosScene.entries.forEach { scene ->
+            assertFalse(CosmosChrome.pickChangesScene(scene, scene))
+            CosmosScene.entries.filter { it != scene }.forEach { other ->
+                assertTrue(CosmosChrome.pickChangesScene(other, scene))
+            }
+        }
+    }
+
+    @Test
     fun `all five switch labels follow the locale`() {
         val labels = CosmosChrome.switchOrder.map(CosmosChrome::label)
         assertEquals(
