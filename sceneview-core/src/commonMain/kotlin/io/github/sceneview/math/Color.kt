@@ -1,7 +1,6 @@
 package io.github.sceneview.math
 
 import dev.romainguy.kotlin.math.Float3
-import dev.romainguy.kotlin.math.Float4
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min

@@ -21,7 +21,7 @@ import dev.romainguy.kotlin.math.inverse
  * @param viewPosition Normalized view coordinate:
  *   x = (0 = left, 0.5 = center, 1 = right)
  *   y = (0 = bottom, 0.5 = center, 1 = top)
- * @param z Depth between 1 (near) and 0 (infinity/far).
+ * @param z Depth between 0 (near plane) and 1 (far plane).
  * @param projectionMatrix The camera's culling projection matrix (finite far plane).
  * @param viewMatrix The camera's view matrix (inverse of model matrix).
  * @return The world-space position.
@@ -31,13 +31,15 @@ fun viewToWorld(
     z: Float = 1.0f,
     projectionMatrix: Mat4,
     viewMatrix: Mat4
-): Position {
+): Position = unproject(viewPosition, z, inverse(projectionMatrix * viewMatrix))
+
+private fun unproject(viewPosition: Float2, z: Float, worldFromClip: Mat4): Position {
     val clipSpacePosition = Float4(
         // Normalize between -1 and 1
         Float3(x = viewPosition.x, y = viewPosition.y, z = z) * 2.0f - 1.0f,
         w = 1.0f
     )
-    val worldPosition = inverse(projectionMatrix * viewMatrix) * clipSpacePosition
+    val worldPosition = worldFromClip * clipSpacePosition
     return when {
         worldPosition.w almostEquals 0.0f -> Position()
         else -> worldPosition.xyz / worldPosition.w
@@ -91,8 +93,9 @@ fun viewToRay(
     projectionMatrix: Mat4,
     viewMatrix: Mat4
 ): Ray {
-    val startPosition = viewToWorld(viewPosition, z = 0.0f, projectionMatrix, viewMatrix)
-    val endPosition = viewToWorld(viewPosition, z = 1.0f, projectionMatrix, viewMatrix)
+    val worldFromClip = inverse(projectionMatrix * viewMatrix)
+    val startPosition = unproject(viewPosition, z = 0.0f, worldFromClip)
+    val endPosition = unproject(viewPosition, z = 1.0f, worldFromClip)
     val direction = endPosition - startPosition
     return Ray(origin = startPosition, direction = direction)
 }

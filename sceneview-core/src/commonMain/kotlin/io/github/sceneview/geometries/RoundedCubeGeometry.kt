@@ -39,13 +39,15 @@ fun generateRoundedCube(
     // Generate vertices as a modified sphere
     for (stack in 0..stacks) {
         val phi = PI.toFloat() * stack.toFloat() / stacks.toFloat()
+        val sinPhi = sin(phi)
+        val cosPhi = cos(phi)
         for (slice in 0..slices) {
             val theta = 2f * PI.toFloat() * slice.toFloat() / slices.toFloat()
 
             // Sphere direction
-            val sx = sin(phi) * cos(theta)
-            val sy = cos(phi)
-            val sz = sin(phi) * sin(theta)
+            val sx = sinPhi * cos(theta)
+            val sy = cosPhi
+            val sz = sinPhi * sin(theta)
 
             val normal = normalize(Float3(sx, sy, sz))
 
