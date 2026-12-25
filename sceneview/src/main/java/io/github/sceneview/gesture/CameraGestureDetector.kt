@@ -874,7 +874,7 @@ open class CameraGestureDetector(
      */
     fun onDoubleTap(event: MotionEvent) {
         if (!isDoubleTapZoomEnabled) return
-        twoFingerTapCandidate = false
+        twoFingerTapDown = null
         stopInertia()
         tapDownState.onDoubleTap(event.downTime)
         val touch = touchPair(event)
@@ -905,16 +905,16 @@ open class CameraGestureDetector(
     // travelling past the pan slop. An aborted pinch fails all three — it either promotes itself
     // to ZOOM/PAN, or moves further than the slop — so it cannot be mistaken for a tap.
     private val tapDownState = CameraTapDownState()
-    private var twoFingerTapCandidate = false
+
+    /** Where the two fingers of a possible tap went down; `null` when the stream cannot be one. */
+    private var twoFingerTapDown: TouchPair? = null
     private var twoFingerTapDownTimeMs = 0L
-    private var twoFingerTapDownMidpoint = Float2(0f)
-    private var twoFingerTapDownSeparation = 0f
 
     fun onTouchEvent(event: MotionEvent) {
         val touch = touchPair(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                twoFingerTapCandidate = false
+                twoFingerTapDown = null
                 // GestureDetector reports a double tap before this detector sees its second
                 // DOWN. Stop the previous move, without cancelling the move just requested by
                 // that same DOWN. The double-tap path already stopped the previous animation.
@@ -975,7 +975,7 @@ open class CameraGestureDetector(
             MotionEvent.ACTION_POINTER_UP -> endTwoFingerTap(event)
 
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
-                twoFingerTapCandidate = false
+                twoFingerTapDown = null
                 endGesture()
                 // A cancelled stream (a parent intercepted it) is not a release: nothing coasts.
                 if (event.actionMasked == MotionEvent.ACTION_CANCEL) stopInertia()
@@ -988,27 +988,21 @@ open class CameraGestureDetector(
      * in flight. A third pointer, or a pointer arriving mid-orbit, disqualifies the whole stream.
      */
     private fun beginTwoFingerTap(event: MotionEvent, touch: TouchPair) {
-        twoFingerTapCandidate = isDoubleTapZoomEnabled &&
+        val candidate = isDoubleTapZoomEnabled &&
                 (cameraManipulator as? DefaultCameraManipulator)?.doubleTapPolicy !=
                     DoubleTapPolicy.CloseUpAndHome &&
                 event.pointerCount == 2 &&
                 currentGesture == Gesture.NONE
-        if (twoFingerTapCandidate) {
-            twoFingerTapDownTimeMs = event.eventTime
-            twoFingerTapDownMidpoint = touch.midpoint
-            twoFingerTapDownSeparation = touch.separation
-        }
+        twoFingerTapDown = if (candidate) touch else null
+        twoFingerTapDownTimeMs = event.eventTime
     }
 
     /** Disarms the two-finger tap once either finger has travelled past the tap slop. */
     private fun invalidateTwoFingerTapIfMoved(touch: TouchPair) {
-        if (!twoFingerTapCandidate) return
-        val drifted = distance(touch.midpoint, twoFingerTapDownMidpoint) > kTwoFingerTapSlop
-        val pinched =
-            abs(touch.separation - twoFingerTapDownSeparation) > kTwoFingerTapSlop
-        if (drifted || pinched) {
-            twoFingerTapCandidate = false
-        }
+        val down = twoFingerTapDown ?: return
+        val drifted = distance(touch.midpoint, down.midpoint) > kTwoFingerTapSlop
+        val pinched = abs(touch.separation - down.separation) > kTwoFingerTapSlop
+        if (drifted || pinched) twoFingerTapDown = null
     }
 
     /**
@@ -1018,16 +1012,11 @@ open class CameraGestureDetector(
      * the platform's tap timeouts are expressed in, and it does not drift with dispatch latency.
      */
     private fun endTwoFingerTap(event: MotionEvent) {
-        val tapped = twoFingerTapCandidate &&
-                currentGesture == Gesture.NONE &&
-                event.eventTime - twoFingerTapDownTimeMs <= kTwoFingerTapTimeoutMs
-        twoFingerTapCandidate = false
-        if (!tapped) return
-        requestZoom(
-            twoFingerTapDownMidpoint.x.toInt(),
-            twoFingerTapDownMidpoint.y.toInt(),
-            zoomIn = false,
-        )
+        val down = twoFingerTapDown ?: return
+        twoFingerTapDown = null
+        if (currentGesture == Gesture.NONE &&
+            event.eventTime - twoFingerTapDownTimeMs <= kTwoFingerTapTimeoutMs
+        ) requestZoom(down.x, down.y, zoomIn = false)
     }
 
     /**
