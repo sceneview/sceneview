@@ -25,9 +25,8 @@ internal data class DemoSubject(
 }
 
 /**
- * The demo's casting, one subject per screen — the art director's table of 07/12
- * (profile-private `plans/canal-antigravity/da-apps-v3-material3.md`, section 3). Change a
- * screen's subject here, independently of the home hero.
+ * The demo's casting, one subject per screen. Change a screen's subject here, independently of the
+ * home hero.
  */
 internal object DemoSubjects {
     private val showroom = DemoEnvironment(
@@ -39,10 +38,7 @@ internal object DemoSubjects {
         light = "environments/outdoor_cloudy_2k.hdr",
         dark = "environments/sky_on_fire_2k.hdr",
     )
-    private val warmStudio = DemoEnvironment(
-        "environments/studio_warm_2k.hdr",
-        alternate = "environments/outdoor_cloudy_2k.hdr",
-    )
+    private val warmStudio = DemoEnvironment("environments/studio_warm_2k.hdr")
     private val chronograph = DemoSubject("models/khronos_chronograph_watch.glb", "Chronograph Watch", 0.05f, presentationYawDegrees = -30f)
     private val mavic = DemoSubject("models/dji_mavic_3_v2.glb", "Mavic 3", 0.35f)
     private val airJordan = DemoSubject("models/air_jordan_1.glb", "Air Jordan 1", 0.3f)

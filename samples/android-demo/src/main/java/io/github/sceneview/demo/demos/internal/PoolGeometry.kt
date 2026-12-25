@@ -486,9 +486,3 @@ internal object PoolGeometry {
         fun build() = PoolMesh(vertices.toList(), indices.toList())
     }
 }
-
-/** GLSL's `smoothstep`, for the floor slope. */
-private fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
-    val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
-    return t * t * (3f - 2f * t)
-}

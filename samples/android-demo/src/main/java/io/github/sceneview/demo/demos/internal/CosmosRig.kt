@@ -20,12 +20,12 @@ import kotlin.math.sqrt
  * The Star scene's per-frame orbit and camera maths, without garbage: every result lands in a
  * buffer this rig owns and reuses, and what depends on the viewport aspect alone (the orbit
  * frame, its normal, the orbit's sample points) is computed once per aspect. The render loop
- * holds one rig; [CosmosSystem]'s functions wrap a fresh one for taps and tests.
+ * holds one rig; a tap ([CosmosSystem.hit]) makes its own. Quaternions are `(x, y, z, w)`,
+ * converted to kotlin-math at the node.
  *
  * A returned array is valid until the next call of the same method: copy it to keep it.
  * Not thread-safe: one rig per render loop.
  */
-@Suppress("TooManyFunctions")
 internal class CosmosRig {
 
     private var preparedAspect = Float.NaN
@@ -47,16 +47,14 @@ internal class CosmosRig {
     private val vc = FloatArray(3)
     private val vd = FloatArray(3)
 
-    /** The orbit plane's orientation for [aspect] (see [CosmosSystem.orbitFrame]). */
+    /**
+     * The orbit plane's orientation: rolled about the view axis so the orbit's long axis runs
+     * along the viewport's diagonal (a portrait phone has more room corner to corner than
+     * across), then tipped toward the camera.
+     */
     fun orbitFrame(aspect: Float): FloatArray {
         prepare(aspect)
         return frame
-    }
-
-    /** The orbit plane's normal in world space. */
-    fun orbitNormal(aspect: Float): FloatArray {
-        prepare(aspect)
-        return normal
     }
 
     /** The orbit trail's node: the orbit frame turned to the planet's angle. */
@@ -323,7 +321,7 @@ internal fun rotateInto(q: FloatArray, x: Float, y: Float, z: Float, out: FloatA
     out[2] = z + q[3] * tz + (q[0] * ty - q[1] * tx)
 }
 
-private fun crossInto(a: FloatArray, b: FloatArray, out: FloatArray) {
+internal fun crossInto(a: FloatArray, b: FloatArray, out: FloatArray) {
     val x = a[1] * b[2] - a[2] * b[1]
     val y = a[2] * b[0] - a[0] * b[2]
     val z = a[0] * b[1] - a[1] * b[0]
@@ -332,7 +330,7 @@ private fun crossInto(a: FloatArray, b: FloatArray, out: FloatArray) {
     out[2] = z
 }
 
-private fun setNormalized(out: FloatArray, x: Float, y: Float, z: Float) {
+internal fun setNormalized(out: FloatArray, x: Float, y: Float, z: Float) {
     val l = hypot3(x, y, z).coerceAtLeast(1e-9f)
     out[0] = x / l
     out[1] = y / l
@@ -356,7 +354,8 @@ private fun dot(a: FloatArray, b: FloatArray) = a[0] * b[0] + a[1] * b[1] + a[2]
 
 private fun hypot3(x: Float, y: Float, z: Float) = sqrt(x * x + y * y + z * z)
 
-private fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
+/** GLSL's `smoothstep`: 0 up to [edge0], 1 from [edge1] on, eased in between. */
+internal fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
     val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
     return t * t * (3f - 2f * t)
 }
