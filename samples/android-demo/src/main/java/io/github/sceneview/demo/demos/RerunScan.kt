@@ -14,7 +14,6 @@ import io.github.sceneview.demo.demos.internal.ArDebugEvent
 import io.github.sceneview.demo.demos.internal.ArDebugGeometry
 import io.github.sceneview.demo.demos.internal.ArDebugTrace
 import io.github.sceneview.demo.demos.internal.DebugPose
-import io.github.sceneview.demo.demos.internal.DenseCloud
 import io.github.sceneview.demo.demos.internal.DenseFusion
 import io.github.sceneview.demo.demos.internal.DepthAlignment
 import io.github.sceneview.demo.demos.internal.DepthBackProjection
@@ -34,7 +33,6 @@ import io.github.sceneview.demo.demos.internal.ScanArchive
 import io.github.sceneview.demo.demos.internal.ScanClock
 import io.github.sceneview.demo.demos.internal.ScanDevice
 import io.github.sceneview.demo.demos.internal.ScanIntrinsics
-import io.github.sceneview.demo.demos.internal.ScanDetail
 import io.github.sceneview.demo.demos.internal.ScanCutoff
 import io.github.sceneview.demo.demos.internal.ScanPhotoMotion
 import io.github.sceneview.demo.demos.internal.ScanPhotoPolicy
@@ -46,8 +44,6 @@ import io.github.sceneview.demo.demos.internal.YuvFrame
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -130,7 +126,6 @@ internal class ScanCapture(
     private var dense = if (rawDepth) ScanDenseMap(maxPoints = budget.densePoints) else null
     private val fusing = AtomicBoolean(false)
     private var fuseJob: Job? = null
-    private val denseGate = Mutex()
     // The final model's TSDF, fed the same depth copies on its own worker (RerunModelUi.kt).
     private val frameCounters = ScanFrameCounters()
     /** Cumulative intake and TSDF losses; survives releasing the dense map and live model. */
@@ -209,9 +204,6 @@ internal class ScanCapture(
     val unmeasured: Boolean
         get() = dense != null && depthWindow.unmeasured
 
-    /** What the coaching line says of the dense map now: fine, adjusting its detail, or full. */
-    val denseDetail: ScanDetail get() = dense?.detail() ?: ScanDetail.Fine
-
     /**
      * Seconds since Record at [nowNanos] (`SystemClock.elapsedRealtimeNanos`). The HUD's clock:
      * the trace records nothing while tracking is lost, and a clock read off it froze for 2.4 s at
@@ -231,9 +223,6 @@ internal class ScanCapture(
         trace, manifest(emptyMap()), emptyMap(), thumbnails, ByteArray(0), growing = true,
         liveDense = if (rawDepth) ({ dense?.live }) else null,
     )
-
-    /** No more photos: the path, the points and the planes keep recording. */
-    val isPhotoLimitReached: Boolean get() = gate.isFull
 
     /** Whether the camera at [display] should take a photo now. */
     fun wantsPhoto(nanos: Long, display: DebugPose): Boolean {
@@ -424,10 +413,8 @@ internal class ScanCapture(
         fusing.set(true)
         fuseJob = scope.launch(Dispatchers.Default) {
             try {
-                val (samples, stats) = denseGate.withLock {
-                    val samples = dense.project(frame, depth.nanos, farM = preset.farM)
-                    samples to dense.add(samples)
-                }
+                val samples = dense.project(frame, depth.nanos, farM = preset.farM)
+                val stats = dense.add(samples)
                 intake.count(
                     when {
                         samples.count == 0 -> Outcome.NoSamples
@@ -459,23 +446,6 @@ internal class ScanCapture(
         recordedTotal = total
         recordedFrames[nanos] = dense.frames
         trace.addDepthStats(nanos, denseAdded.getAndSet(0), denseKept.getAndSet(0), total)
-    }
-
-    /**
-     * The dense map as it stands — what Save would write — for the review at Stop (review before you
-     * leave), `null` without one. Called on the main thread, where depth is fused from: the fusion
-     * under way finishes first, and while the map is read new depth frames are let go as they are
-     * behind a busy fusion, so a capture resumed meanwhile never writes under the read.
-     */
-    suspend fun reviewCloud(): DenseCloud? {
-        if (closed.get()) return null
-        val map = dense ?: return null
-        while (!fusing.compareAndSet(false, true)) fuseJob?.join() ?: return null
-        return try {
-            withContext(Dispatchers.Default) { denseGate.withLock { map.takeIf { it.fusion.count > 0 }?.savedCloud() } }
-        } finally {
-            fusing.set(false)
-        }
     }
 
     /**
@@ -642,7 +612,6 @@ internal class ScanCapture(
 
         /** 100 ms between two fused depth keyframes. */
         const val DEPTH_INTERVAL_NS = 100_000_000L
-
 
         /** `adb logcat -s RerunScan`: the depth verdicts every second, the intake every two. */
         private const val LOG_TAG = "RerunScan"

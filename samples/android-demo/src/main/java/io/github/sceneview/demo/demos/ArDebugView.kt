@@ -1,29 +1,20 @@
 package io.github.sceneview.demo.demos
 
-import io.github.sceneview.demo.demos.internal.scanPathLength
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.DemoSubjects
-import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
@@ -52,7 +43,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
@@ -119,9 +109,7 @@ import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.SceneViewTokens.ArOverlay
 import io.github.sceneview.demo.theme.SceneViewTokens.DebugView
-import io.github.sceneview.demo.theme.SceneViewTokens.Glass
 import io.github.sceneview.demo.theme.SceneViewTokens.Space
-import io.github.sceneview.demo.ui.overMediaEdge
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
@@ -130,8 +118,6 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.math.toLinearSpace
 import io.github.sceneview.math.toTransform
-import io.github.sceneview.model.Model
-import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.node.MeshNode
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberModelInstance
@@ -365,14 +351,9 @@ internal class DebugLayerNode(
      * layer drawn through `scan_surfel.mat`, which clamps a surfel's size on screen (#4742).
      */
     private val surfels: Boolean = false,
-    /**
-     * `TRIANGLES`, or `LINES` for a line list (`DebugMesh.segment`): the reveal's wireframe, whose
-     * hairlines are the look, not a stand-in for widths ([ModelReveal]).
-     */
-    private val primitive: PrimitiveType = PrimitiveType.TRIANGLES,
 ) : MeshNode(
     engine = engine,
-    primitiveType = primitive,
+    primitiveType = PrimitiveType.TRIANGLES,
     vertexBuffer = createVertexBuffer(engine, INITIAL_CAPACITY, textured, surfels),
     indexBuffer = createIndexBuffer(engine, INITIAL_CAPACITY),
     // The session is room-sized but unbounded; a generous fixed box keeps culling cheap and
@@ -388,9 +369,6 @@ internal class DebugLayerNode(
         receiveShadows(false)
     },
 ) {
-    /** Indices per primitive: 2 for a line, 3 for a triangle. */
-    private val stride get() = if (primitive == PrimitiveType.LINES) 2 else 3
-
     private var ownedVertexBuffer: VertexBuffer = vertexBuffer
     private var ownedIndexBuffer: IndexBuffer = indexBuffer
     private var vertexCapacity = INITIAL_CAPACITY
@@ -523,9 +501,9 @@ internal class DebugLayerNode(
             else indexBytes.asIntBuffer().put(mesh!!.indices, 0, indexCount)
             indexTarget.setBuffer(engine, indexBytes, 0, indexCount * Int.SIZE_BYTES, handler, released)
 
-            val drawn = indexCount - indexCount % stride
+            val drawn = indexCount - indexCount % 3
             renderableManager.setGeometryAt(
-                renderableInstance, 0, primitive, vertexTarget, indexTarget, 0, drawn,
+                renderableInstance, 0, PrimitiveType.TRIANGLES, vertexTarget, indexTarget, 0, drawn,
             )
             uploadedIndices = drawn
             shownIndices = drawn
@@ -562,11 +540,11 @@ internal class DebugLayerNode(
     }
 
     private fun applyShownIndices() {
-        val shown = (wantedIndices - wantedIndices % stride).coerceIn(minOf(stride, uploadedIndices), uploadedIndices)
+        val shown = (wantedIndices - wantedIndices % 3).coerceIn(minOf(3, uploadedIndices), uploadedIndices)
         if (shown == shownIndices) return
         shownIndices = shown
         renderableManager.setGeometryAt(
-            renderableInstance, 0, primitive, ownedVertexBuffer, ownedIndexBuffer, 0, shown,
+            renderableInstance, 0, PrimitiveType.TRIANGLES, ownedVertexBuffer, ownedIndexBuffer, 0, shown,
         )
     }
 
@@ -742,7 +720,6 @@ private class ArDebugLayers(engine: Engine, private val materials: Map<DebugLaye
     fun sync(
         frame: ArDebugFrame,
         style: ArDebugStyle,
-        pointStyle: ArDebugStyle,
         stageBounds: FloatArray,
         floorY: Float,
         visible: (DebugGroup) -> Boolean,
@@ -752,7 +729,6 @@ private class ArDebugLayers(engine: Engine, private val materials: Map<DebugLaye
         phoneOnly: Boolean = false,
     ) {
         for (part in Part.entries) {
-            val style = if (part == Part.Map || part == Part.Live) pointStyle else style
             // The replay draws its map points in their photo colours, on its own layer; a scan
             // capture draws none of ARCore's tracked points, which read as orange specks.
             val shown = visible(part.group) &&
@@ -878,9 +854,6 @@ private fun skyboxAlpha(transparent: Boolean): Float = if (transparent) 0f else 
 /**
  * The 3D debug view: a second SceneView on the demo's [engine], drawing [session] from [orbit].
  *
- * [compact] is the picture-in-picture: a lower frame rate, and no touch (the card over it takes
- * the tap that opens the full view).
- *
  * [onShown] fires once, when the session's content has been on screen for a few rendered frames
  * — textures uploaded, nothing half-drawn — so a caller can hold its cover and chrome until then.
  *
@@ -897,11 +870,8 @@ private fun skyboxAlpha(transparent: Boolean): Float = if (transparent) 0f else 
  * [measuresRoom] off — an object's scan (#4683) — the replay neither draws nor names a room's
  * dimensions, nor frames room for them.
  *
- * [walls], 3D Scan's live walls (#4540), drawn by a [ScanWallLayer] once the caller's [observe]
- * has fed them the frame, while [drawWalls]; hidden, they still give the room its wall count.
- *
- * [maxFps] caps the full view's cadence (the picture-in-picture has its own): 3D Scan's live view
- * draws from the phone's eye, which ARCore moves at the camera's rate, not the display's (#4743).
+ * [maxFps] caps the view's cadence: 3D Scan's live view draws from the phone's eye, which ARCore
+ * moves at the camera's rate, not the display's (#4743).
  */
 @Composable
 @Suppress("LongParameterList") // the demo's shared engine, handed down once, and one flag per reading
@@ -912,7 +882,6 @@ internal fun ArDebugSceneView(
     modelLoader: ModelLoader,
     materialLoader: MaterialLoader,
     modifier: Modifier = Modifier,
-    compact: Boolean = false,
     replay: RerunReplayMedia? = null,
     measuresRoom: Boolean = true,
     // The stage's axes at the origin, with its grid; the room's dimensions only with the planes.
@@ -929,8 +898,6 @@ internal fun ArDebugSceneView(
     observe: ((ArDebugFrame) -> Unit)? = null,
     selection: ScanSelection? = null,
     cornerCard: DpSize = DpSize.Zero,
-    walls: ScanWallsState? = null,
-    drawWalls: Boolean = true,
     maxFps: Int? = null,
     /**
      * `false` for a second view of a session another view already drives (the live 3D map): it
@@ -951,7 +918,6 @@ internal fun ArDebugSceneView(
 ) {
     val locale by rememberUpdatedState(LocalLocale.current.platformLocale)
     val shown by rememberUpdatedState(onShown)
-    val wallsDrawn by rememberUpdatedState(drawWalls)
     val observer by rememberUpdatedState(observe)
     // The ground and palette of the stage this view is drawn on (#4080): the dark stage under
     // media chrome, the light one on a themed stage in light theme.
@@ -982,18 +948,15 @@ internal fun ArDebugSceneView(
         replay?.let { ReplayLayers(engine, materialLoader, it, measureInk, measureHalo) }
     }
     DisposableEffect(replayLayers) { onDispose { replayLayers?.destroy() } }
-    // 3D Scan's live walls (#4540): created before the SceneView, released after its nodes.
-    val wallLayer = remember(engine, materialLoader, walls) { walls?.let { ScanWallLayer(engine, materialLoader) } }
-    DisposableEffect(wallLayer) { onDispose { wallLayer?.destroy() } }
     // The theme's colours, on the layers the scene already draws.
     SideEffect {
         materials.paint(palette)
         replayLayers?.setMeasureColors(measureInk, measureHalo)
         replayLayers?.measureFit = measureFit
     }
-    // A tap on an object of the scan boxes it (#4485); the picture-in-picture takes no touch.
+    // A tap on an object of the scan boxes it (#4485).
     val objectPick =
-        rememberScanObjectPick(replay.takeUnless { compact || !drivesSession || captureLens != null }, session, orbit, engine, materialLoader, selection)
+        rememberScanObjectPick(replay.takeIf { drivesSession && captureLens == null }, session, orbit, engine, materialLoader, selection)
     var anchors by remember { mutableStateOf(emptyList<DebugAnchor>()) }
     val clock = remember { FrameClock() }
 
@@ -1012,7 +975,7 @@ internal fun ArDebugSceneView(
             renderer = renderer,
             cameraNode = cameraNode,
             isOpaque = !transparent,
-            frameRatePolicy = FrameRatePolicy.Continuous(maxFps = if (compact) PIP_FPS else maxFps),
+            frameRatePolicy = FrameRatePolicy.Continuous(maxFps = maxFps),
             autoCenterContent = false,
             environment = environment,
             cameraManipulator = orbit.takeIf { captureLens == null },
@@ -1103,7 +1066,7 @@ internal fun ArDebugSceneView(
                 val bounds = subject.bounds
                 // The room's dimensions are written outside its walls: where they are drawn, the
                 // framing leaves them their room, so no figure is cut by the screen's edge.
-                val measured = subject.room.takeIf { !compact && measuresRoom }
+                val measured = subject.room.takeIf { measuresRoom }
                 orbit.roomYawDegrees = subject.roomYawDegrees
                 val firstContent = !orbit.hasFramedContent && bounds != null
                 if (firstContent) {
@@ -1167,24 +1130,21 @@ internal fun ArDebugSceneView(
                 }
 
                 val style = ArDebugStyle.forOrbit(orbit.pose.distance, orbit.verticalFovDegrees, orbit.viewportHeight)
-                // The picture-in-picture packs the room into a few hundred pixels: full-size points
-                // would read as noise there, so they shrink while lines keep their weight.
-                val pointStyle = if (compact) ArDebugStyle(style.metresPerPixel * PIP_POINT_SCALE) else style
                 layers.sync(
-                    frame, style, pointStyle, stageBoundsOf(bounds), floorY, visible, replayLayers,
+                    frame, style, stageBoundsOf(bounds), floorY, visible, replayLayers,
                     livePoints = captureLens == null,
                     axes = stageAxes,
                     phoneOnly = phoneOnly,
                 )
                 replayLayers?.sync(
-                    frame, pointStyle, floorY,
+                    frame, style, floorY,
                     ReplayVisibility(
                         planes = visible(DebugGroup.Planes),
                         points = visible(DebugGroup.Points),
                         anchors = visible(DebugGroup.Anchors),
                         trail = visible(DebugGroup.Trail),
                         cameras = visible(DebugGroup.Cameras) && !phoneOnly,
-                        measure = !compact && measuresRoom,
+                        measure = measuresRoom,
                         measureOnTop = orbit.overhead || measureOnTop,
                         measureAlone = measureWithoutPlanes,
                     ),
@@ -1194,7 +1154,6 @@ internal fun ArDebugSceneView(
                 objectPick?.sync(style)
 
                 observer?.invoke(frame)
-                if (walls != null) wallLayer?.sync(walls, dt, shown = wallsDrawn)
                 if (frame.anchors != anchors) anchors = frame.anchors
                 if (drivesSession && frameTimeNanos - clock.statsAtNanos >= STATS_INTERVAL_NS) {
                     clock.statsAtNanos = frameTimeNanos
@@ -1209,10 +1168,8 @@ internal fun ArDebugSceneView(
                     // A scan still growing names no room before two walls are seen (#4540).
                     val room = replayLayers.measure?.takeIf { measuresRoom }
                         ?.takeIf {
-                            // The walls the HUD counts when it counts them: one figure on screen.
                             replay?.growing != true ||
-                                (walls?.wallCount ?: PlaneWallSource.wallCount(livePlanesOf(frame), floorY)) >=
-                                ArDebugSession.MIN_ROOM_WALLS
+                                PlaneWallSource.wallCount(livePlanesOf(frame), floorY) >= ArDebugSession.MIN_ROOM_WALLS
                         }
                         ?.scanSummary(locale)
                     if (session.stats.room != room) session.stats = session.stats.copy(room = room)
@@ -1234,7 +1191,6 @@ internal fun ArDebugSceneView(
             // its material instances are destroyed, and the next set's nodes are attached.
             key(layers) { Node(apply = { layers.nodes.values.forEach { addChildNode(it) } }) }
             key(replayLayers) { Node(apply = { replayLayers?.nodes?.forEach { addChildNode(it) } }) }
-            key(wallLayer) { Node(apply = { wallLayer?.nodes?.forEach { addChildNode(it) } }) }
             // The picked object's tint and box are rebuilt with the replay, so they get the same
             // treatment.
             key(objectPick) { Node(apply = { objectPick?.nodes?.forEach { addChildNode(it) } }) }
@@ -1340,8 +1296,6 @@ internal fun com.google.android.filament.View.configureForDebug(colorGrading: Co
 
 /** The phone's view cone on 3D Scan's live model, metres deep: readable from across the room. */
 private const val PHONE_DEPTH_M = 0.45f
-private const val PIP_FPS = 30
-private const val PIP_POINT_SCALE = 0.55f
 private const val FRAME_INTERVAL_NS = 50_000_000L // rebuild the frame at most at 20 Hz
 internal const val STATS_INTERVAL_NS = 250_000_000L
 
@@ -1354,157 +1308,6 @@ private val ANCHOR_MODEL_SIZE_M = DemoSubjects.arDebug.realSizeMetres
 private const val SHOWN_AFTER_FRAMES = 3
 
 // ─── Chrome ──────────────────────────────────────────────────────────────────────────────────
-
-/**
- * The picture-in-picture over the camera: the live 3D view in a portrait glass card. A tap
- * opens the full view; the view itself takes no touch here, so the tap is never an orbit.
- */
-@Composable
-internal fun ArDebugPip(
-    session: ArDebugSession,
-    orbit: ArDebugOrbitCamera,
-    engine: Engine,
-    modelLoader: ModelLoader,
-    materialLoader: MaterialLoader,
-    onExpand: () -> Unit,
-    modifier: Modifier = Modifier,
-    replay: RerunReplayMedia? = null,
-) {
-    val openViewDescription = stringResource(R.string.ui_open_the_3d_view)
-    val shape = RoundedCornerShape(SceneViewTokens.Radius.lg)
-    val chrome = LocalStageChrome.current
-    Box(
-        modifier = modifier
-            .size(DebugView.pipWidth, DebugView.pipHeight)
-            .shadow(elevation = SceneViewTokens.Elevation.md, shape = shape, clip = false)
-            .clip(shape)
-            .background(chrome.ground)
-            .testTag(AR_DEBUG_PIP_TAG),
-    ) {
-        ArDebugSceneView(
-            session = session,
-            orbit = orbit,
-            engine = engine,
-            modelLoader = modelLoader,
-            materialLoader = materialLoader,
-            modifier = Modifier.fillMaxSize(),
-            compact = true,
-            replay = replay,
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .overMediaEdge(shape, chrome.edgeRing, chrome.edgeHalo)
-                .clickable(role = Role.Button, onClick = onExpand)
-                .semantics { contentDescription = openViewDescription },
-        )
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(Space.sm)
-                .background(chrome.card, CircleShape)
-                .padding(horizontal = Space.sm, vertical = Space.xs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.demo_mode_3d), style = SceneViewTokens.Type.caption.copy(color = chrome.onCard))
-            Spacer(Modifier.width(Space.xs))
-            Icon(
-                Icons.Rounded.OpenInFull,
-                contentDescription = null,
-                tint = chrome.onCard,
-                modifier = Modifier.size(Space.md - Space.xs / 2),
-            )
-        }
-    }
-}
-
-/**
- * The layer toggles of the full view — the Rerun viewer's entity list, as a 2×2 grid of equal
- * pills: a colour dot (the layer's own colour), a name, and what it holds. A grid rather than a
- * row: four labelled counts do not fit a phone's width, and a scrolling row hid the last one.
- */
-@Composable
-internal fun ArDebugLegend(session: ArDebugSession, modifier: Modifier = Modifier) {
-    val locale = LocalLocale.current.platformLocale
-    val stats = session.stats
-    val palette = LocalStageChrome.current.debug
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = Space.md)
-            .widthIn(max = ArOverlay.maxWidth)
-            .testTag(AR_DEBUG_LEGEND_TAG),
-        verticalArrangement = Arrangement.spacedBy(Space.sm),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-            val path = scanPathLength(stats.pathMetres, locale)
-            // The live view keeps one Path chip: its frusta go with it.
-            LegendChip(
-                stringResource(R.string.ui_path), path, palette.trailNew, session, DebugGroup.Trail, Modifier.weight(1f),
-                linked = DebugGroup.Cameras,
-            )
-            val points = ArDebugFormat.count(stats.mapPoints, locale)
-            LegendChip(stringResource(R.string.ui_points), points, palette.livePoint, session, DebugGroup.Points, Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-            val planes = ArDebugFormat.count(stats.planes, locale)
-            LegendChip(stringResource(R.string.ui_planes), planes, palette.floorOutline, session, DebugGroup.Planes, Modifier.weight(1f))
-            val anchors = ArDebugFormat.count(stats.anchors, locale)
-            LegendChip(stringResource(R.string.demo_mode_anchors), anchors, palette.anchor, session, DebugGroup.Anchors, Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun LegendChip(
-    label: String,
-    value: String,
-    dot: Color,
-    session: ArDebugSession,
-    group: DebugGroup,
-    modifier: Modifier = Modifier,
-    linked: DebugGroup? = null,
-) {
-    val on = session.isVisible(group)
-    val visibilityDescription = if (on) stringResource(R.string.ui_shown) else stringResource(R.string.ui_hidden)
-    val shape = CircleShape
-    Row(
-        modifier = modifier
-            .height(Glass.pillHeight)
-            .clip(shape)
-            .background(if (on) ArOverlay.scrimDark else Glass.surface, shape)
-            .overMediaEdge(shape)
-            .clickable(role = Role.Switch) {
-                session.toggle(group)
-                linked?.let { if (session.isVisible(it) != session.isVisible(group)) session.toggle(it) }
-            }
-            .semantics { stateDescription = visibilityDescription }
-            .padding(horizontal = Glass.pillPaddingHorizontal),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier
-                .size(Space.sm + Space.xs / 2)
-                .background(if (on) dot else ArOverlay.meterTrack, CircleShape),
-        )
-        Spacer(Modifier.width(Space.sm))
-        Text(
-            label,
-            style = SceneViewTokens.Type.caption.copy(color = if (on) ArOverlay.onScrim else ArOverlay.onScrimMuted),
-            maxLines = 1,
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(Modifier.width(Space.xs + Space.xs / 2))
-        Text(
-            value,
-            style = SceneViewTokens.Type.caption.copy(
-                color = ArOverlay.onScrimMuted,
-                fontFeatureSettings = "tnum",
-            ),
-            maxLines = 1,
-        )
-    }
-}
 
 /**
  * The timeline of the full view: play/pause, the time, a scrubber over the whole session, its
@@ -1593,11 +1396,8 @@ private fun LiveChip(live: Boolean, onClick: () -> Unit) {
 
 private const val LIVE_FILL_ALPHA = 0.22f
 
-internal const val AR_DEBUG_LEGEND_TAG = "ar_debug_legend"
 internal const val AR_DEBUG_TIMELINE_TAG = "ar_debug_timeline"
 internal const val AR_DEBUG_LIVE_TAG = "ar_debug_live"
-
-internal const val AR_DEBUG_PIP_TAG = "ar_debug_pip"
 
 /** The most full screen enlarges the room: past it, a thin band's fit would throw the room at the lens. */
 private const val MAX_FOCUS_SCALE = 2.5f
