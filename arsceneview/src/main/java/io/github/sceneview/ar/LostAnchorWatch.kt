@@ -48,6 +48,7 @@ internal class LostAnchorWatch {
             sameWorld = true
             lostSince = null
             refused = false
+            retry.reset()
             if (now - (trackedSince ?: now.also { trackedSince = it }) >= HOLD_MS) {
                 held = true
                 replacements = 0

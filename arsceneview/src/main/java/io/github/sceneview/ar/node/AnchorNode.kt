@@ -75,6 +75,7 @@ open class AnchorNode(
             // Detach the replaced anchor so it stops accruing ARCore tracking cost.
             if (!isAnchorSessionClosed) field.detach()
             field = value
+            supportPlane = null
             instantPlacement = null
             isAnchorSessionClosed = false
             trackingState = value.trackingState
@@ -123,6 +124,20 @@ open class AnchorNode(
         }
 
     private var isMoving = false
+    private var supportPlane: Plane? = null
+
+    /** During a drag the anchor is detached. Its last accepted hit still supports the model. */
+    internal fun shadowSupport(receivers: ShadowReceivers) {
+        if (isAnchorSessionClosed) return
+        val tap = receivers.tapPlanes[anchor]
+        if (tap != null) supportPlane = tap
+        if (isMoving) {
+            receivers.moving(lastMoveTrackable, supportPlane)
+        } else if (tap == null) {
+            // Tap anchors are already sampled by the scene. The node owns subsequent drops.
+            receivers.placed(supportPlane, anchor)
+        }
+    }
 
     /**
      * The finger is up but the dragged node has no anchor yet: the camera was not tracking at
@@ -188,6 +203,7 @@ open class AnchorNode(
     internal open fun releaseSessionAnchor() {
         if (isAnchorSessionClosed) return
         isAnchorSessionClosed = true
+        supportPlane = null
         awaitsReleaseAnchor = false
         isMoving = false
         try {
@@ -204,6 +220,7 @@ open class AnchorNode(
     internal fun forgetSessionAnchor() {
         if (isAnchorSessionClosed) return
         isAnchorSessionClosed = true
+        supportPlane = null
         awaitsReleaseAnchor = false
         isMoving = false
         instantPlacement = null
@@ -266,7 +283,13 @@ open class AnchorNode(
             DragReleaseAnchor.WORLD_POSE -> createAnchor()
             DragReleaseAnchor.WAIT -> null
         } ?: return false
+        val support = when {
+            lastMoveTrackable == null -> supportPlane
+            decision == DragReleaseAnchor.PLANE -> plane
+            else -> null
+        }
         anchor = newAnchor
+        supportPlane = support
         lastMoveTrackable = null
         return true
     }
@@ -280,12 +303,6 @@ open class AnchorNode(
 
         super.destroy()
     }
-}
-
-/** A plane ARCore merged into a bigger one hands its anchors to that one. */
-private tailrec fun topPlane(plane: Plane): Plane {
-    val parent = plane.subsumedBy ?: return plane
-    return topPlane(parent)
 }
 
 /** What [AnchorNode] re-anchors on when a drag ends. */

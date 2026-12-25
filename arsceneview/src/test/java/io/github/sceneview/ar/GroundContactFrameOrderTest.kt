@@ -18,6 +18,7 @@ class GroundContactFrameOrderTest {
             "notifyHostOfFrame(",
             "frameDispatch.dispatch(",
             "gestureDetector.advanceInertia(",
+            "shadowReceivers.update(",
             "updateGroundContact(",
             "frameRateGate.shouldRender(",
         )
@@ -27,6 +28,7 @@ class GroundContactFrameOrderTest {
             assertTrue("$stage must run in the render update after the preceding stage", index > previous)
             previous = index
         }
+        assertEquals(1, Regex("""\bshadowReceivers\.update\(""").findAll(source).count())
         // An extra upload in onARFrame would sample providers early, before custom placement moves.
         assertEquals(1, Regex("""\bupdateGroundContact\(""").findAll(source).count())
     }

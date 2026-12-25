@@ -21,6 +21,77 @@ class ShadowFloorsTest {
         type, Pose(floatArrayOf(x, y, z), floatArrayOf(0f, sin(yaw / 2), 0f, cos(yaw / 2))), width, depth,
     )
 
+    private fun orders(a: PlaneSurface, b: PlaneSurface, c: PlaneSurface): List<Map<String, PlaneSurface>> {
+        val planes = listOf("a" to a, "b" to b, "c" to c)
+        return listOf("abc", "acb", "bac", "bca", "cab", "cba").map { order ->
+            order.map { planes[it - 'a'] }.toMap()
+        }
+    }
+
+    @Test fun `a reading halfway up a step cannot lift the lower floor onto the step`() {
+        for (planes in orders(
+            plane(0f, 0f, 0f, 2f, 2f),
+            plane(1.3f, 0.09f, 0f, 2.2f, 2f),
+            plane(2.6f, 0.18f, 0f, 2.4f, 2f),
+        )) {
+            val shared = ShadowFloors<String>().share(planes) {
+                if (it == "c") ShadowPriority.ANCHORED else ShadowPriority.TRACKED
+            }
+            assertEquals(planes.keys.toString(), setOf("a", "c"), shared.keys)
+            assertEquals(0f, shared.getValue("a").center.y, 0f)
+            assertEquals(0.18f, shared.getValue("c").center.y, 0f)
+            // Even a model standing on the middle reading must leave two distinct levels.
+            val middle = ShadowFloors<String>().share(planes) {
+                if (it == "b") ShadowPriority.MOVING else ShadowPriority.TRACKED
+            }
+            assertEquals(2, middle.size)
+            assertTrue("b" in middle)
+        }
+    }
+
+    @Test fun `tied areas and centres at different angles do not depend on key identity`() {
+        val straight = plane(0f, 0f, 0f, 2f, 2f)
+        val turned = plane(0f, 0f, 0f, 2f, 2f, yaw = 0.785398f)
+        // These distinct strings have the same hash code.
+        val planes = listOf("Aa" to straight, "BB" to turned)
+        val forward = ShadowFloors<String>().share(planes.toMap())
+        val reverse = ShadowFloors<String>().share(planes.reversed().toMap())
+        assertEquals(forward.keys.single(), reverse.keys.single())
+    }
+
+    @Test fun `walls merge along their normal and keep opposing walls and the floor separate`() {
+        fun wall(z: Float, x: Float = 0.70710677f, axisZ: Float = 0f) = PlaneSurface.rectangle(
+            Plane.Type.VERTICAL, Pose(floatArrayOf(0f, 0f, z), floatArrayOf(x, 0f, axisZ, 0.70710677f)),
+            2f, 2f,
+        )
+        val front = wall(0f)
+        val planes = mapOf(
+            "front" to front,
+            "near" to wall(0.08f),
+            "back" to wall(0f, x = -0.70710677f),
+            "side" to wall(0f, x = 0f, axisZ = 0.70710677f),
+            "floor" to plane(0f, 0f, 0f, 2f, 2f),
+        )
+        val shared = floors.share(planes) {
+            if (it == "near") ShadowPriority.MOVING else ShadowPriority.TRACKED
+        }
+        assertEquals(setOf("near", "back", "side", "floor"), shared.keys)
+        assertEquals(0.08f, shared.getValue("near").center.z, 1e-5f)
+        assertEquals(5, floors.share(planes + ("near" to wall(0.15f))).size)
+    }
+
+    @Test fun `a rotated reading inside a table never extends the shadow beyond the table`() {
+        val table = plane(0f, 0.72f, 0f, 2.2f, 2.2f)
+        for (planes in orders(
+            plane(0f, 0.72f, 0f, 1.4f, 1.4f),
+            plane(0f, 0.72f, 0f, 1.5f, 1.5f, yaw = 0.785398f),
+            table,
+        )) {
+            val shared = ShadowFloors<String>().share(planes)
+            assertArrayEquals(planes.keys.toString(), table.outline, shared.getValue("c").outline, 1e-5f)
+        }
+    }
+
     @Test fun `overlapping readings of one floor are shaded once, everywhere either reaches`() {
         val shared = floors.share(mapOf(
             "small" to plane(2f, -1.16f, 0f, 2f, 1f),
@@ -56,7 +127,10 @@ class ShadowFloorsTest {
             "large" to plane(0f, -1.20f, 0f, 3f, 2f),
         )
         assertEquals(setOf("large"), floors.share(planes).keys)
-        assertEquals(setOf("small"), floors.share(planes, standing = setOf("small")).keys)
+        val shared = floors.share(planes) {
+            if (it == "small") ShadowPriority.ANCHORED else ShadowPriority.TRACKED
+        }
+        assertEquals(setOf("small"), shared.keys)
     }
 
     @Test fun `a table, a wall and a floor further away keep their own shadow`() {

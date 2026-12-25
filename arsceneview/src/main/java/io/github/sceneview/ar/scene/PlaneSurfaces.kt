@@ -75,33 +75,43 @@ internal class PlaneSurface(val type: Plane.Type, val pose: Pose, val outline: F
         return PlaneSurface(type, pose, outlineFrom(reference, origin))
     }
 
-    /** The rectangle, along the axes of this surface, that holds both outlines. Its pose stays. */
+    /** Extend this axis-aligned receiver rectangle over an original reading, in the same frame. */
     fun extendedOver(other: PlaneSurface): PlaneSurface {
-        val all = outline + other.outlineFrom(this, center)
-        var minX = all[0]
-        var maxX = all[0]
-        var minZ = all[1]
-        var maxZ = all[1]
-        for (i in 2 until all.size step 2) {
-            minX = minOf(minX, all[i])
-            maxX = maxOf(maxX, all[i])
-            minZ = minOf(minZ, all[i + 1])
-            maxZ = maxOf(maxZ, all[i + 1])
+        var minX = outline[0]
+        var minZ = outline[1]
+        var maxX = outline[4]
+        var maxZ = outline[5]
+        other.projectOnto(this, center) { x, z ->
+            minX = minOf(minX, x)
+            maxX = maxOf(maxX, x)
+            minZ = minOf(minZ, z)
+            maxZ = maxOf(maxZ, z)
         }
+        if (minX == outline[0] && minZ == outline[1] && maxX == outline[4] && maxZ == outline[5]) return this
         return PlaneSurface(type, pose, floatArrayOf(minX, minZ, maxX, minZ, maxX, maxZ, minX, maxZ))
     }
 
     /** The outline dropped on [reference], along its axes, measured from [origin]. */
     private fun outlineFrom(reference: PlaneSurface, origin: Float3): FloatArray {
         val out = FloatArray(outline.size)
+        var i = 0
+        projectOnto(reference, origin) { x, z ->
+            out[i++] = x
+            out[i++] = z
+        }
+        return out
+    }
+
+    private inline fun projectOnto(reference: PlaneSurface, origin: Float3, point: (Float, Float) -> Unit) {
         for (i in 0 until pointCount) {
             val x = points[i * 3] - origin.x
             val y = points[i * 3 + 1] - origin.y
             val z = points[i * 3 + 2] - origin.z
-            out[i * 2] = x * reference.axisX.x + y * reference.axisX.y + z * reference.axisX.z
-            out[i * 2 + 1] = x * reference.axisZ.x + y * reference.axisZ.y + z * reference.axisZ.z
+            point(
+                x * reference.axisX.x + y * reference.axisX.y + z * reference.axisX.z,
+                x * reference.axisZ.x + y * reference.axisZ.y + z * reference.axisZ.z,
+            )
         }
-        return out
     }
 
     companion object {

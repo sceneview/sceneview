@@ -1802,6 +1802,19 @@ fun ARSceneView(
     // Placed objects' contacts, registered through the scope and grounding the occlusion around
     // them; handed to whichever camera stream is current.
     val groundContacts = remember { GroundContacts() }
+    val scope = remember(engine, modelLoader, materialLoader, environmentLoader, nodeManager) {
+        ARSceneScope(
+            engine = engine,
+            modelLoader = modelLoader,
+            materialLoader = materialLoader,
+            environmentLoader = environmentLoader,
+            _nodes = scopeChildNodes,
+            // Synchronous detach — see ARSceneScope KDoc on `nodeRemover`.
+            nodeRemover = nodeManager::removeNode,
+            groundContacts = groundContacts,
+        )
+    }
+    val shadowReceivers by rememberUpdatedState(scope.shadowReceivers)
     val groundContactUpdate = remember {
         GroundContactUpdate { exception ->
             android.util.Log.e("SceneView", "Ground contact update failed", exception)
@@ -2099,6 +2112,7 @@ fun ARSceneView(
                     val childNodes = childNodesRef.get()
                     // Use only this tick's frame; never retain it across Session.update() calls.
                     var arFrame: Frame? = null
+                    var anchorsChanged: Boolean? = null
 
                     // AR frame update — feed ARCore data into camera, lights, planes.
                     arCore.session?.let { session ->
@@ -2111,7 +2125,7 @@ fun ARSceneView(
                                 val trackingFailureReason = readTrackingFailureReason(
                                     trackingStateLog, session, frame, frameTimeNanos
                                 )
-                                onARFrame(
+                                anchorsChanged = onARFrame(
                                     engine = engine,
                                     scene = scene,
                                     view = view,
@@ -2180,6 +2194,15 @@ fun ARSceneView(
                     // Custom placement can move in the host callback, node ticks (including smooth
                     // transforms), or gesture inertia. Sample contacts only after all of them.
                     arFrame?.let { frame ->
+                        // One decision for the whole scene, after every plane, anchor and drag.
+                        if (shadowReceivers.hasReceivers) {
+                            arSessionGuarded("Shadow receivers", Unit) {
+                                shadowReceivers.update(
+                                    timestamp = lastArFrameTimestamp.get(),
+                                    anchorsChanged = anchorsChanged ?: frame.updatedAnchors.isNotEmpty(),
+                                )
+                            }
+                        }
                         groundContactUpdate.update {
                             cameraStreamRef.get()?.updateGroundContact(frame)
                         }
@@ -2308,18 +2331,6 @@ fun ARSceneView(
     // the 2.x `childNodes` anchors there; composed earlier, they would be detached through a closed
     // session (#5216, crash class of #4026).
     if (content != null) {
-        val scope = remember(engine, modelLoader, materialLoader, environmentLoader, nodeManager) {
-            ARSceneScope(
-                engine = engine,
-                modelLoader = modelLoader,
-                materialLoader = materialLoader,
-                environmentLoader = environmentLoader,
-                _nodes = scopeChildNodes,
-                // Synchronous detach — see ARSceneScope KDoc on `nodeRemover`.
-                nodeRemover = nodeManager::removeNode,
-                groundContacts = groundContacts,
-            )
-        }
         scope.content()
     }
 }
@@ -2338,6 +2349,7 @@ private val CameraStartupCoverColor = Color(0xFF1D2026)
 /** Largest step one frame advances a node-edit coast by — a stall resumes, it never jumps. */
 private const val MAX_INERTIA_FRAME_SECONDS = 0.05f
 
+/** Returns whether anchors changed, or null if no node requested the batched anchor set. */
 private fun onARFrame(
     engine: Engine,
     scene: Scene,
@@ -2356,7 +2368,7 @@ private fun onARFrame(
     emissiveScaledRef: AtomicBoolean,
     session: Session,
     frame: Frame
-) {
+): Boolean? {
     cameraStream?.update(session, frame)
     cameraNode.update(session, frame)
 
@@ -2477,6 +2489,7 @@ private fun onARFrame(
         is DepthMeshNode -> n.update(session, frame)
         is PointCloudNode -> n.update(session, frame)
     }
+    return updatedAnchors?.isNotEmpty()
 }
 
 /**

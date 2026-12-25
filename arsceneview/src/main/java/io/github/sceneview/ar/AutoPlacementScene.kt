@@ -909,6 +909,15 @@ fun AutoPlacementScene(
                 },
             ) {
                 sceneContent?.invoke(this)
+                DisposableEffect(shadowReceivers, placementHolder) {
+                    onDispose(shadowReceivers.registerSupport {
+                        // The pose follows the finger before the logical anchor is replaced.
+                        placementHolder.value?.let { result ->
+                            moving(result.anchorNode?.movingPlane)
+                            placed(result.planeOrNull, result.anchor)
+                        }
+                    })
+                }
                 placement?.let { result ->
                     key(result) {
                         CompositionLocalProvider(LocalInstantPlacement provides result.instantPlacement) {
@@ -1965,6 +1974,7 @@ internal class AutomaticAnchorNode(
 ) : AnchorNode(engine, placement.anchor) {
     private var offset: FloatArray? = null
     private var pending: AutoPlacementCandidate? = null
+    val movingPlane: Plane? get() = pending?.planeOrNull
     var interruptedMove = false
         private set
     private val moveRetry = AnchorRetryPolicy(AnchorRetryPolicy.RELOCATION_ATTEMPTS)

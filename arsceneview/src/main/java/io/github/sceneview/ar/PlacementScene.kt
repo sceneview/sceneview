@@ -339,6 +339,12 @@ fun PlacementScene(
                     }
                 }
 
+                // Keep the tap's support even if ARCore stops listing its plane after a merge.
+                DisposableEffect(shadowReceivers, controller) {
+                    shadowReceivers.tapPlanes = controller.placementPlanes
+                    onDispose { shadowReceivers.tapPlanes = emptyMap() }
+                }
+
                 // Only the dedicated catchers receive shadows. The marks can finish fading over them.
                 if (groundShadows) {
                     val planes by io.github.sceneview.ar.arcore.rememberDetectedPlanes(session)
@@ -473,6 +479,7 @@ internal fun reticleNearPlacement(target: Pose, anchor: Pose): Boolean {
 class PlacementController internal constructor() {
     private val _anchors = mutableStateListOf<Anchor>()
     internal val awaitingNode = mutableSetOf<Anchor>()
+    internal val placementPlanes = mutableMapOf<Anchor, Plane>()
     internal val instantPlacements = mutableMapOf<Anchor, InstantPlacement>()
 
     /** The anchors created so far, in placement order. Compose-observable. */
@@ -488,7 +495,9 @@ class PlacementController internal constructor() {
 
     internal fun add(session: Session, hit: HitResult) {
         val anchor = hit.createAnchor()
-        val point = hit.trackable as? InstantPlacementPoint
+        val trackable = hit.trackable
+        if (trackable is Plane) placementPlanes[anchor] = trackable
+        val point = trackable as? InstantPlacementPoint
         if (point?.trackingMethod ==
             InstantPlacementPoint.TrackingMethod.SCREENSPACE_WITH_APPROXIMATE_DISTANCE
         ) {
@@ -512,6 +521,7 @@ class PlacementController internal constructor() {
         _anchors.forEach { runCatching { it.detach() } }
         _anchors.clear()
         awaitingNode.clear()
+        placementPlanes.clear()
         instantPlacements.values.forEach { runCatching { it.refinement.close() } }
         instantPlacements.clear()
     }

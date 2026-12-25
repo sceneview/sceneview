@@ -55,6 +55,7 @@ import io.github.sceneview.ar.node.RooftopAnchorNode as RooftopAnchorNodeImpl
 import io.github.sceneview.ar.node.MeshClassification
 import io.github.sceneview.ar.node.SceneMeshNode as SceneMeshNodeImpl
 import io.github.sceneview.ar.node.ShadowReceiverPlaneNode as ShadowReceiverPlaneNodeImpl
+import io.github.sceneview.ar.node.ShadowReceivers
 import io.github.sceneview.ar.node.StreetscapeGeometryNode as StreetscapeGeometryNodeImpl
 import io.github.sceneview.ar.node.TerrainAnchorNode as TerrainAnchorNodeImpl
 import io.github.sceneview.ar.node.TrackableNode as TrackableNodeImpl
@@ -127,8 +128,8 @@ class ARSceneScope internal constructor(
     _nodes = _nodes,
     nodeRemover = nodeRemover
 ) {
-    /** The shadow receivers of this scene, which share the floors ARCore tracks twice (#6001). */
-    private val shadowReceivers = ShadowReceiverPlaneNodeImpl.Group()
+    /** The frame driver samples these together after all placements have moved. */
+    internal val shadowReceivers = ShadowReceivers()
 
     private val rootNodes = _nodes
 
@@ -270,6 +271,9 @@ class ARSceneScope internal constructor(
             node.onTrackingStateChanged = onTrackingStateChanged
             node.onAnchorChanged = onAnchorChanged
             node.onUpdated = onUpdated
+        }
+        DisposableEffect(node, shadowReceivers) {
+            onDispose(shadowReceivers.registerSupport { node.shadowSupport(this) })
         }
         NodeLifecycle(node, content)
     }
@@ -1128,9 +1132,11 @@ class ARSceneScope internal constructor(
      * ```
      *
      * [ARSceneView] draws marks without receiving shadows. Use one [ShadowReceiverPlane]
-     * per tracked plane, even while the marks are visible: when ARCore tracks one floor as several
-     * planes, only one of them receives the shadow. [PlacementScene] already provides these when
-     * `groundShadows` is true.
+     * per tracked plane, even while the marks are visible. Overlapping readings at the same
+     * level share one shadow. A drag gives priority to the surface under the moving object.
+     * A receiver visible in [TrackingState.PAUSED] keeps its last tracked surface and yields
+     * to a live reading of the same surface. [PlacementScene] and [AutoPlacementScene] provide
+     * these receivers when `groundShadows` is true.
      *
      * Shadows require a shadow-casting directional light — `ARSceneView`'s default
      * `ENVIRONMENTAL_HDR` light estimation provides one.
@@ -1175,8 +1181,7 @@ class ARSceneScope internal constructor(
             node.onUpdated = onUpdated
         }
         DisposableEffect(node, shadowReceivers) {
-            shadowReceivers.add(node)
-            onDispose { shadowReceivers.remove(node) }
+            onDispose(node.shareWith(shadowReceivers))
         }
         NodeLifecycle(node, content)
     }

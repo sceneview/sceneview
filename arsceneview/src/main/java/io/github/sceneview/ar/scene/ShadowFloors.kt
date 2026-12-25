@@ -1,72 +1,94 @@
 package io.github.sceneview.ar.scene
 
+/** A paused plane can fill a gap, but a live reading always supplies the pose when available. */
+internal enum class ShadowPriority { PAUSED, TRACKED, ANCHORED, PLACED, MOVING }
+
 /**
  * Gives one floor one ground shadow ([#6001](https://github.com/sceneview/sceneview/issues/6001)).
  *
- * ARCore often tracks one floor as several overlapping planes. With a shadow receiver on each, the
- * same shadow darkens the picture once per plane: a pixel at 40 % falls to 16 %, then to 6 %,
- * inside the hard outline of whichever plane lies there.
- *
- * Planes whose rectangles overlap at the same height, by the rule of [PlaneSurfaceMerger], are one
- * floor. One is its reference, and only it receives the shadow, over a rectangle that holds them
- * all: nothing that caught a shadow stops catching it. A plane an object stands on comes first,
- * since two readings can be 12 cm apart and a shadow that low would slide away from the feet.
- * Then the largest.
- *
- * Surfaces at different heights, a table over a floor, stay apart.
+ * ARCore often tracks one surface as several overlapping planes. Drawing every quad darkens the
+ * same pixel once per plane. Keep just the highest-priority receiver and extend its rectangle
+ * over the original readings. The object can be on a smaller plane or between anchors mid-drag.
  */
 internal class ShadowFloors<K : Any> {
-    private class Floor<K>(val reference: K, val surface: PlaneSurface, val rank: Float, val past: Set<K>)
+    private class Floor<K>(
+        val key: K,
+        var bounds: PlaneSurface,
+        val priority: ShadowPriority,
+        val size: Float,
+    ) {
+        val members = arrayListOf(key)
+    }
+
+    // Rank original readings once. Resolve ties by geometry so neither ARCore's list order
+    // nor the identity of wrappers affects the height or orientation of the resulting quad.
+    private val order = compareByDescending<Floor<K>> { it.priority }
+        .thenByDescending { it.size }
+        .thenBy { it.bounds.center.y }
+        .thenBy { it.bounds.center.x }
+        .thenBy { it.bounds.center.z }
+        .thenBy { it.bounds.pose.qx() }
+        .thenBy { it.bounds.pose.qy() }
+        .thenBy { it.bounds.pose.qz() }
+        .thenBy { it.bounds.pose.qw() }
+        .thenBy { it.bounds.outline[0] }
 
     private var references = emptyMap<K, K>()
 
-    /**
-     * The rectangle to shade for each reference plane. A plane that is absent receives nothing.
-     *
-     * @param standing Planes that carry an object.
-     */
-    fun share(planes: Map<K, PlaneSurface>, standing: Set<K> = emptySet()): Map<K, PlaneSurface> {
+    /** Only the keys in the result receive a shadow. Each rectangle is local to its own node. */
+    fun share(
+        planes: Map<K, PlaneSurface>,
+        priority: (K) -> ShadowPriority = { ShadowPriority.TRACKED },
+    ): Map<K, PlaneSurface> {
         val floors = planes.mapTo(ArrayList()) { (key, surface) ->
-            val past = references[key]
             // Two planes growing side by side must not swap heights at every update.
-            val size = if (past == key) surface.area * PlaneSurfaceMerger.REFERENCE_ADVANTAGE else surface.area
-            Floor(key, surface, if (key in standing) size + STANDING_RANK else size, setOfNotNull(past))
+            val advantage = if (references[key] == key) PlaneSurfaceMerger.REFERENCE_ADVANTAGE else 1f
+            Floor(key, surface, priority(key), surface.area * advantage)
         }
-        val members = planes.keys.associateWithTo(HashMap()) { it }
-        // A floor grows as it takes a plane in, and may then reach another one: start over.
-        while (true) {
-            val (kept, taken) = findPair(floors) ?: break
-            floors -= kept
-            floors -= taken
-            floors += Floor(kept.reference, kept.surface.extendedOver(taken.surface), kept.rank, kept.past + taken.past)
-            for (member in members) if (member.value == taken.reference) member.setValue(kept.reference)
+        floors.sortWith(order)
+
+        // A growing quad can now overlap another quad, even across a gap in the original readings.
+        merge@ while (true) {
+            for (i in floors.indices) for (j in i + 1 until floors.size) {
+                val kept = floors[i]
+                val other = floors[j]
+                if (!compatible(kept, other, planes) || !kept.bounds.overlaps(other.bounds)) continue
+                // The kept rectangle stays in the same frame throughout. Never project the
+                // artificial corners of the other rectangle onto this one.
+                for (key in other.members) {
+                    kept.bounds = kept.bounds.extendedOver(planes.getValue(key))
+                    kept.members += key
+                }
+                floors.removeAt(j)
+                continue@merge
+            }
+            break
         }
-        references = members
-        return floors.associate { it.reference to it.surface }
+        val current = HashMap<K, K>(planes.size)
+        val result = LinkedHashMap<K, PlaneSurface>(floors.size)
+        for (floor in floors) {
+            for (key in floor.members) current[key] = floor.key
+            result[floor.key] = floor.bounds
+        }
+        references = current
+        return result
     }
 
-    fun clear() {
-        references = emptyMap()
-    }
-
-    /** Two readings of one floor, the reference first. */
-    private fun findPair(floors: List<Floor<K>>): Pair<Floor<K>, Floor<K>>? {
-        for (i in floors.indices) for (j in i + 1 until floors.size) {
-            val (large, small) = if (floors[i].rank >= floors[j].rank) floors[i] to floors[j] else floors[j] to floors[i]
-            val limit = if (large.past.any { it in small.past }) {
+    /** Even if the middle reading wins, 0, 9 and 18 cm cannot all describe the same level. */
+    private fun compatible(a: Floor<K>, b: Floor<K>, planes: Map<K, PlaneSurface>): Boolean {
+        for (first in a.members) for (second in b.members) {
+            val past = references[first]
+            val limit = if (past != null && past == references[second]) {
                 PlaneSurfaceMerger.KEEP_HEIGHT_M
             } else {
                 PlaneSurfaceMerger.MERGE_HEIGHT_M
             }
-            if (large.surface.isLevelWith(small.surface, limit) && large.surface.overlaps(small.surface)) {
-                return large to small
-            }
+            if (!planes.getValue(first).isLevelWith(planes.getValue(second), limit)) return false
         }
-        return null
+        return true
     }
 
-    private companion object {
-        /** Above the area of any plane, in square metres. */
-        const val STANDING_RANK = 1e6f
+    fun clear() {
+        references = emptyMap()
     }
 }

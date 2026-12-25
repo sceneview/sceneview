@@ -3,17 +3,13 @@ package io.github.sceneview.ar.node
 import com.google.android.filament.Box
 import com.google.android.filament.Engine
 import com.google.android.filament.Material.CullingMode
-import com.google.ar.core.Frame
 import com.google.ar.core.Plane
-import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.scene.PlaneSurface
-import io.github.sceneview.ar.scene.ShadowFloors
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 import io.github.sceneview.node.PlaneNode as PlaneMeshNode
-import kotlin.math.abs
 
 /**
  * An invisible shadow-catcher surface bound to a detected ARCore [Plane] (#2241 Sprint-1).
@@ -145,16 +141,7 @@ open class ShadowReceiverPlaneNode(
     private var lastMeshSize = plane.meshSize()
     private var lastMeshCenter = Position()
 
-    /** The receivers of the same scene: together they shade each floor once (#6001). */
-    internal var group: Group? = null
-    private var isCovered = false
-    private var wasShading = false
-
-    /** Whether this receiver can shade a floor now. `null` once its session is gone. */
-    private val shadingPlane: Plane?
-        get() = trackable?.takeIf {
-            isVisible && shadowIntensity > 0f && it.trackingState == TrackingState.TRACKING
-        }
+    private var grouped = false
 
     // The base PlaneNode's init runs `trackable = plane`, whose setter calls update(trackable) —
     // dispatched to THIS override — BEFORE the subclass properties above (meshNode, lastMeshSize)
@@ -188,17 +175,27 @@ open class ShadowReceiverPlaneNode(
         )
     }
 
-    override fun update(session: Session, frame: Frame) {
-        super.update(session, frame)
-        group?.update(frame.timestamp)
+    /** Join the scene for the lifetime of the composable. Standalone nodes keep their own quad. */
+    internal fun shareWith(receivers: ShadowReceivers): () -> Unit {
+        grouped = true
+        val unregister = receivers.register(
+            plane = { trackable },
+            visible = { shadowIntensity > 0f && isVisible },
+            measure = {
+                val size = plane.meshSize()
+                PlaneSurface.rectangle(plane.type, pose, size.x, size.z)
+            },
+            shade = ::shade,
+        )
+        return {
+            unregister()
+            grouped = false
+        }
     }
 
-    /** Shades [floor], given in this plane's frame. `null`: another receiver shades this one's. */
+    /** Shades [floor] in this node's frame, or hides the mesh when it has no floor to shade. */
     private fun shade(floor: PlaneSurface?) {
-        if (isCovered != (floor == null)) {
-            isCovered = floor == null
-            meshNode.isVisible = floor != null
-        }
+        meshNode.isVisible = floor != null
         val outline = floor?.outline ?: return
         resize(size = rectangleSize(outline), center = rectangleCenter(outline))
     }
@@ -221,70 +218,8 @@ open class ShadowReceiverPlaneNode(
         // constructor has finished; super.update() above has already applied the pose.
         if (!constructed) return
 
-        // Follow ARCore's refined plane extents — but only re-upload the quad's vertex buffer
-        // when the extents actually changed, not on every frame update. In a scene, [Group] does it.
-        val group = group
-        if (group == null) {
-            if (plane.trackingState == TrackingState.TRACKING) resize(plane.meshSize(), Position())
-        } else {
-            // ARCore merged this plane into another, or lost it: another receiver takes over at once.
-            val isShading = shadingPlane != null
-            if (isShading != wasShading) group.invalidate()
-            wasShading = isShading
-        }
-    }
-
-    /**
-     * The receivers of one scene. ARCore tracks one floor as several planes, and a shadow caught by
-     * each of them would darken the picture several times.
-     */
-    internal class Group {
-        private val nodes = LinkedHashSet<ShadowReceiverPlaneNode>()
-        private val floors = ShadowFloors<ShadowReceiverPlaneNode>()
-        private var lastTimestamp = 0L
-
-        fun add(node: ShadowReceiverPlaneNode) {
-            nodes += node
-            node.group = this
-            invalidate()
-        }
-
-        fun remove(node: ShadowReceiverPlaneNode) {
-            nodes -= node
-            node.group = null
-            if (nodes.isEmpty()) floors.clear()
-            invalidate()
-        }
-
-        /** The receivers changed: share the floors on the next update rather than at the interval. */
-        fun invalidate() {
-            lastTimestamp = 0L
-        }
-
-        /** Called by every receiver on every frame; planes change far less often. */
-        fun update(timestamp: Long) {
-            if (lastTimestamp != 0L && abs(timestamp - lastTimestamp) < UPDATE_INTERVAL_NANOS) return
-            lastTimestamp = timestamp
-            // A receiver that shows nothing must not answer for the others.
-            val planes = LinkedHashMap<ShadowReceiverPlaneNode, Plane>()
-            for (node in nodes) node.shadingPlane?.let { planes[node] = it }
-            // An anchor stays on its plane when ARCore merges that plane into another.
-            val held = nodes.mapNotNullTo(HashSet()) { node ->
-                node.trackable?.takeIf { it.anchors.isNotEmpty() }
-                    ?.let { plane -> generateSequence(plane) { it.subsumedBy }.last() }
-            }
-            val shared = floors.share(
-                planes = planes.mapValues { (_, plane) ->
-                    val size = plane.meshSize()
-                    PlaneSurface.rectangle(plane.type, plane.centerPose, size.x, size.z)
-                },
-                standing = planes.keys.filterTo(HashSet()) { planes[it] in held },
-            )
-            planes.keys.forEach { it.shade(shared[it]) }
-        }
-
-        private companion object {
-            const val UPDATE_INTERVAL_NANOS = 100_000_000L
+        if (!grouped && trackable?.trackingState == TrackingState.TRACKING) {
+            resize(trackable.meshSize(), Position())
         }
     }
 
