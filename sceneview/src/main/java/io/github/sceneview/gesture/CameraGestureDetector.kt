@@ -832,9 +832,10 @@ open class CameraGestureDetector(
 
     private var currentGesture = Gesture.NONE
     private var previousTouch = TouchPair()
-    private val tentativePanEvents = ArrayList<TouchPair>()
     private val tentativeOrbitEvents = ArrayList<TouchPair>()
-    private val tentativeZoomEvents = ArrayList<TouchPair>()
+
+    /** Two-finger moves that may still become a pan or a zoom. */
+    private val tentativePairEvents = ArrayList<TouchPair>()
 
     private val kGestureConfidenceCount = 2
     private val kPanConfidenceDistance = 10
@@ -985,8 +986,7 @@ open class CameraGestureDetector(
                 }
 
                 if (event.pointerCount == 2) {
-                    tentativePanEvents.add(touch)
-                    tentativeZoomEvents.add(touch)
+                    tentativePairEvents.add(touch)
                 }
 
                 if (isOrbitGesture()) {
@@ -1080,9 +1080,8 @@ open class CameraGestureDetector(
     }
 
     private fun endGesture() {
-        tentativePanEvents.clear()
         tentativeOrbitEvents.clear()
-        tentativeZoomEvents.clear()
+        tentativePairEvents.clear()
         val ended = currentGesture
         currentGesture = Gesture.NONE
         // A pinch ends with scrollEnd — which is what starts its coast — then the grabEnd every
@@ -1104,20 +1103,20 @@ open class CameraGestureDetector(
     }
 
     private fun isPanGesture(): Boolean {
-        if (!isPanEnabled || tentativePanEvents.size <= kGestureConfidenceCount) {
+        if (!isPanEnabled || tentativePairEvents.size <= kGestureConfidenceCount) {
             return false
         }
-        val oldest = tentativePanEvents.first().midpoint
-        val newest = tentativePanEvents.last().midpoint
+        val oldest = tentativePairEvents.first().midpoint
+        val newest = tentativePairEvents.last().midpoint
         return distance(oldest, newest) > kPanConfidenceDistance
     }
 
     private fun isZoomGesture(): Boolean {
-        if (tentativeZoomEvents.size <= kGestureConfidenceCount) {
+        if (tentativePairEvents.size <= kGestureConfidenceCount) {
             return false
         }
-        val oldest = tentativeZoomEvents.first().separation
-        val newest = tentativeZoomEvents.last().separation
+        val oldest = tentativePairEvents.first().separation
+        val newest = tentativePairEvents.last().separation
         return kotlin.math.abs(newest - oldest) > kZoomConfidenceDistance
     }
 
