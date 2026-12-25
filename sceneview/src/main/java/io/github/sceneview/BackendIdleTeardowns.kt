@@ -134,12 +134,9 @@ internal class BackendIdleTeardowns(
                     // Children before the engine even if a child registered after retirement.
                     for (next in pending.toList().sortedBy { it.runsLast }) {
                         if (next !in pending) continue
-                        if (!next.isEngineAlive()) {
-                            pending.remove(next)
-                            next.onEngineGone()
-                        } else if (!next.isBusy() && !othersPending(next)) {
-                            next.run()
-                        }
+                        // A dead engine has freed its fence: skip isBusy(), run() reports it gone.
+                        val waits = next.isEngineAlive() && (next.isBusy() || othersPending(next))
+                        if (!waits) next.run()
                     }
                 } finally {
                     polling = false
