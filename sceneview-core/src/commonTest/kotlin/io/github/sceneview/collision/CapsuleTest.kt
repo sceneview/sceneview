@@ -35,6 +35,16 @@ class CapsuleTest {
     }
 
     @Test
+    fun turnedCapsuleLeansWithItsRotation() {
+        val c = Capsule(0.1f, 4f, Vector3.zero())
+        c.setRotation(Quaternion.axisAngle(Vector3(0f, 0f, 1f), 30f))
+        val (_, top) = c.getSegmentEndpoints()
+        // Half segment 1.9: a counter-clockwise turn about Z leans the top towards -X.
+        assertTrue(abs(top.x - (-0.95f)) < 1e-3f, "top.x = ${top.x}")
+        assertTrue(abs(top.y - 1.645f) < 1e-3f, "top.y = ${top.y}")
+    }
+
+    @Test
     fun capsuleRayIntersectionHit() {
         val c = Capsule(1f, 4f, Vector3.zero())
         val ray = Ray(Vector3(5f, 0f, 0f), Vector3(-1f, 0f, 0f))
