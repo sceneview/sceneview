@@ -88,7 +88,7 @@ internal object CleanModelCorpus {
         val result = if (rawTriangles >= RAW_FIRST_TRIANGLES) {
             CleanModel.build(raw, before, photos, JvmAtlasEncoder, budget = budget, progress = progress)
         } else {
-            CleanModel.build(raw.mesh, photos, JvmAtlasEncoder, rawGlb = before, budget = budget, progress = progress)
+            CleanModel.build(raw.mesh, photos, JvmAtlasEncoder, budget = budget, progress = progress)
         }
         val s = result.stats
         File(out, "after.glb").writeBytes(result.glb)

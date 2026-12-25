@@ -138,7 +138,49 @@ internal object CleanScenes {
     }
 
     /** Edges with no triangle across, and edges more than two triangles share: both 0 when watertight. */
-    fun openEdges(mesh: WorkMesh): Int = MeshTopology(mesh.vertexCount, mesh.indices).borderEdges()
+    fun openEdges(mesh: WorkMesh): Int = MeshTopology(mesh.vertexCount, mesh.indices).neighbours.count { it < 0 }
 
     const val GREY = 0xFFB4AFA5.toInt()
+}
+
+/**
+ * Area-weighted vertex normals of the triangles [indices] over [positions]: what a renderer
+ * shades with. A vertex no triangle uses gets +Y.
+ */
+internal fun vertexNormals(positions: FloatArray, indices: IntArray): FloatArray {
+    val normals = FloatArray(positions.size)
+    for (t in 0 until indices.size / 3) {
+        val a = indices[t * 3] * 3
+        val b = indices[t * 3 + 1] * 3
+        val c = indices[t * 3 + 2] * 3
+        val ux = positions[b] - positions[a]
+        val uy = positions[b + 1] - positions[a + 1]
+        val uz = positions[b + 2] - positions[a + 2]
+        val vx = positions[c] - positions[a]
+        val vy = positions[c + 1] - positions[a + 1]
+        val vz = positions[c + 2] - positions[a + 2]
+        // The cross product's length is twice the area: the sum is area-weighted as it stands.
+        val nx = uy * vz - uz * vy
+        val ny = uz * vx - ux * vz
+        val nz = ux * vy - uy * vx
+        for (corner in intArrayOf(a, b, c)) {
+            normals[corner] += nx
+            normals[corner + 1] += ny
+            normals[corner + 2] += nz
+        }
+    }
+    for (v in 0 until positions.size / 3) {
+        val x = normals[v * 3]
+        val y = normals[v * 3 + 1]
+        val z = normals[v * 3 + 2]
+        val length = sqrt(x * x + y * y + z * z)
+        if (length > 0f) {
+            normals[v * 3] = x / length
+            normals[v * 3 + 1] = y / length
+            normals[v * 3 + 2] = z / length
+        } else {
+            normals[v * 3 + 1] = 1f
+        }
+    }
+    return normals
 }

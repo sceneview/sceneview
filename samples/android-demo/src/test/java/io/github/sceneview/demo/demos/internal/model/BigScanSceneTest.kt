@@ -13,7 +13,7 @@ class BigScanSceneTest {
         // A dim room's model stays well over its budget, and its atlas compresses as badly as
         // noisy photos do: together over the cap. The faces pay first, then the atlas's
         // resolution; the photos' texture goes only when neither is left to give.
-        val result = CleanModel.build(BigScanScene.raw(BigScanScene.DIM), BigScanScene.photos(1), HEAVY_ATLAS)
+        val result = CleanModel.build(BigScanScene.raw(BigScanScene.DIM), BigScanScene.photos(), HEAVY_ATLAS)
         val stats = result.stats
         val report = "big dim scan: raw ${stats.rawTriangles} triangles -> ${stats.simplifiedTriangles} simplified" +
             ", ${stats.finalTriangles} final, glb ${result.glb.size / KB} KB, guarded ${stats.glbGuarded}" +
@@ -39,10 +39,9 @@ class BigScanSceneTest {
         // hole — the floor the scan saw there — or the finished floor opens onto whatever the
         // model stands on.
         val raw = BigScanScene.raw(driftedFloor = true)
-        val finishes = listOf(null, BigScanScene.photos(bareEvery = 1)).map { photos ->
+        val finishes = listOf(null, BigScanScene.photos()).map { photos ->
             val result = CleanModel.build(raw, photos, photos?.let { JvmAtlasEncoder })
-            FinishStages.floors(raw, textured = result.stats.texture != null, finished = checkNotNull(result.model)) to
-                (if (result.stats.texture != null) "textured" else "untextured")
+            FinishStages.floors(raw, result) to (if (result.stats.texture != null) "textured" else "untextured")
         }
         val report = finishes.joinToString("\n") { (stages, kind) -> describe(kind, stages) }
         println("drifted floor, $report")
