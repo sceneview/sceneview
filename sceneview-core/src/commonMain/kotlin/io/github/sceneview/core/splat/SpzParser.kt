@@ -49,16 +49,14 @@ import kotlin.math.sqrt
  */
 internal object SpzParser {
 
-    fun parse(bytes: ByteArray, maxDecodedBytes: Long = DEFAULT_MAX_DECODED_BYTES): SplatCloud {
-        if (bytes.size >= 2 && (bytes[0].toInt() and 0xFF) == 0x1F && (bytes[1].toInt() and 0xFF) == 0x8B) {
+    fun parse(bytes: ByteArray, maxDecodedBytes: Long): SplatCloud {
+        if (bytes.hasPrefix(GZIP_MAGIC)) {
             // Inflating may hold two copies of the payload while its buffer grows, so the payload
             // gets half the budget. The trailer's declared size is checked before inflating.
             val inflateLimit = (maxDecodedBytes / 2).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
             return parseLegacy(Inflate.gunzip(bytes, maxOutput = inflateLimit), maxDecodedBytes)
         }
-        if (bytes.size >= 4 && readLe32(bytes, 0) == NGSP_MAGIC) {
-            return parseNgsp(bytes, maxDecodedBytes)
-        }
+        if (bytes.hasPrefix(NGSP_MAGIC)) return parseNgsp(bytes, maxDecodedBytes)
         splatError("not a valid SPZ file (expected gzip magic 0x1F8B or NGSP)")
     }
 
@@ -74,7 +72,7 @@ internal object SpzParser {
 
     private fun parseLegacy(d: ByteArray, maxDecodedBytes: Long): SplatCloud {
         if (d.size < HEADER_SIZE) splatError("SPZ: header truncated (${d.size} bytes)")
-        if (readLe32(d, 0) != NGSP_MAGIC) splatError("SPZ: bad magic in decompressed stream")
+        if (!d.hasPrefix(NGSP_MAGIC)) splatError("SPZ: bad magic in decompressed stream")
 
         val version = readLe32(d, 4)
         val numPoints = readLe32(d, 8)
@@ -87,30 +85,18 @@ internal object SpzParser {
             version < 2 || version > 3 ->
                 splatError("SPZ: unsupported gzip-container version $version (supported: 2, 3)")
         }
-        if (shDegree > MAX_SH_DEGREE) splatError("SPZ: unsupported SH degree $shDegree")
-
         val smallestThree = version >= 3
-        val shDim = dimForDegree(shDegree)
-        val rotStride = if (smallestThree) 4 else 3
-
-        // Structure-of-arrays offsets, in serialization order. Long arithmetic:
-        // a lying header (numPoints ~2^31/9) must trip THIS check, not wrap Int
+        // Long arithmetic: a lying header (numPoints ~2^31/9) must trip THIS check, not wrap Int
         // and sneak past it (same defense PLY's `needed` uses).
-        var offset = HEADER_SIZE.toLong()
-        val positionsOffset = offset.toInt(); offset += numPoints.toLong() * 9
-        val alphasOffset = offset.toInt(); offset += numPoints.toLong()
-        val colorsOffset = offset.toInt(); offset += numPoints.toLong() * 3
-        val scalesOffset = offset.toInt(); offset += numPoints.toLong() * 3
-        val rotationsOffset = offset.toInt(); offset += numPoints.toLong() * rotStride
-        offset += numPoints.toLong() * shDim * 3 // sh (ignored, but must be present)
-        if (offset > d.size) {
-            splatError("SPZ: data truncated (need $offset bytes, have ${d.size})")
+        val offsets = strides(if (smallestThree) 4 else 3, dimForDegree(shDegree))
+            .runningFold(HEADER_SIZE.toLong()) { at, stride -> at + numPoints.toLong() * stride }
+        if (offsets.last() > d.size) {
+            splatError("SPZ: data truncated (need ${offsets.last()} bytes, have ${d.size})")
         }
         // The inflated payload stays alive while the decoded arrays are filled.
         checkBudget(numPoints, d.size + numPoints.toLong() * DECODED_BYTES_PER_POINT, maxDecodedBytes)
         return decodeAttributes(
-            numPoints, fractionalBits, smallestThree,
-            d, positionsOffset, d, alphasOffset, d, colorsOffset, d, scalesOffset, d, rotationsOffset,
+            numPoints, fractionalBits, smallestThree, Array(5) { d }, IntArray(5) { offsets[it].toInt() },
         )
     }
 
@@ -126,7 +112,7 @@ internal object SpzParser {
 
         if (version != 4) splatError("SPZ: unsupported NGSP-container version $version (supported: 4)")
         if (numPoints <= 0) splatError("SPZ: invalid point count $numPoints")
-        if (shDegree > MAX_SH_DEGREE) splatError("SPZ: unsupported SH degree $shDegree")
+        val shDim = dimForDegree(shDegree)
         // Every stream holds at least one byte per point, so the point count is bounded by the
         // file size before anything is allocated (a lying header must not trigger a huge buffer).
         if (numPoints.toLong() > b.size.toLong() * MAX_ZSTD_RATIO) {
@@ -136,13 +122,8 @@ internal object SpzParser {
         // The ratio above still lets a few kilobytes announce hundreds of millions of points:
         // the budget is what keeps the decode within the heap.
         checkBudget(numPoints, numPoints.toLong() * NGSP_BYTES_PER_POINT, maxDecodedBytes)
-        val shDim = dimForDegree(shDegree)
-        // Uncompressed size of each attribute array, in serialization order; empty arrays (SH at
-        // degree 0) have no stream.
-        val sizes = longArrayOf(
-            numPoints.toLong() * 9, numPoints.toLong(), numPoints.toLong() * 3,
-            numPoints.toLong() * 3, numPoints.toLong() * 4, numPoints.toLong() * shDim * 3,
-        )
+        // Uncompressed size of each attribute array; empty arrays (SH at degree 0) have no stream.
+        val sizes = strides(rotations = 4, shDim).map { numPoints.toLong() * it }
         val expectedStreams = sizes.count { it > 0 }
         if (numStreams != expectedStreams) {
             splatError("SPZ v4: $numStreams streams, expected $expectedStreams for SH degree $shDegree")
@@ -152,7 +133,7 @@ internal object SpzParser {
         }
 
         var streamStart = tocOffset.toLong() + numStreams * 16L
-        val arrays = arrayOfNulls<ByteArray>(5)
+        val arrays = Array(5) { ByteArray(0) }
         for (i in 0 until numStreams) {
             val compressed = readLe64(b, tocOffset + i * 16)
             val uncompressed = readLe64(b, tocOffset + i * 16 + 8)
@@ -168,23 +149,22 @@ internal object SpzParser {
             }
             streamStart += compressed
         }
-        return decodeAttributes(
-            numPoints, fractionalBits, smallestThree = true,
-            arrays[0]!!, 0, arrays[1]!!, 0, arrays[2]!!, 0, arrays[3]!!, 0, arrays[4]!!, 0,
-        )
+        return decodeAttributes(numPoints, fractionalBits, smallestThree = true, arrays, IntArray(5))
     }
 
-    /** Decodes the five rendered attribute arrays, wherever each one lives. */
+    /** Bytes per point of each attribute array, in serialization order. */
+    private fun strides(rotations: Int, shDim: Int) = intArrayOf(9, 1, 3, 3, rotations, shDim * 3)
+
+    /** Decodes the five rendered attribute arrays: the i-th starts at `offsets[i]` in `data[i]`. */
     private fun decodeAttributes(
         numPoints: Int,
         fractionalBits: Int,
         smallestThree: Boolean,
-        positionsData: ByteArray, positionsOffset: Int,
-        alphasData: ByteArray, alphasOffset: Int,
-        colorsData: ByteArray, colorsOffset: Int,
-        scalesData: ByteArray, scalesOffset: Int,
-        rotationsData: ByteArray, rotationsOffset: Int,
+        data: Array<ByteArray>,
+        offsets: IntArray,
     ): SplatCloud {
+        val (positionsData, alphasData, colorsData, scalesData, rotationsData) = data
+        val (positionsOffset, alphasOffset, colorsOffset, scalesOffset, rotationsOffset) = offsets
         val positions = FloatArray(numPoints * 3)
         val scales = FloatArray(numPoints * 3)
         val rotations = FloatArray(numPoints * 4)
@@ -211,10 +191,7 @@ internal object SpzParser {
     private fun decodePosition(d: ByteArray, src: Int, out: FloatArray, dst: Int, scale: Float) {
         for (axis in 0 until 3) {
             val b = src + axis * 3
-            var fixed = (d[b].toInt() and 0xFF) or
-                ((d[b + 1].toInt() and 0xFF) shl 8) or
-                ((d[b + 2].toInt() and 0xFF) shl 16)
-            if (fixed and 0x800000 != 0) fixed = fixed or 0xFF000000.toInt() // sign-extend bit 23
+            val fixed = readLe16(d, b) or (d[b + 2].toInt() shl 16) // the signed top byte carries the sign
             out[dst + axis] = fixed.toFloat() * scale
         }
     }
@@ -248,10 +225,7 @@ internal object SpzParser {
 
     /** Version 3+: 2-bit largest-component index + three 10-bit signed magnitudes scaled by 1/sqrt(2). */
     private fun decodeQuaternionSmallestThree(d: ByteArray, src: Int, out: FloatArray, dst: Int) {
-        var comp = (d[src].toInt() and 0xFF) or
-            ((d[src + 1].toInt() and 0xFF) shl 8) or
-            ((d[src + 2].toInt() and 0xFF) shl 16) or
-            ((d[src + 3].toInt() and 0xFF) shl 24)
+        var comp = readLe32(d, src)
         val largest = (comp ushr 30) and 0x3
         var sumSquares = 0f
         for (i in 3 downTo 0) {
@@ -278,7 +252,6 @@ internal object SpzParser {
         else -> splatError("SPZ: unsupported SH degree $degree")
     }
 
-    private const val NGSP_MAGIC = 0x5053474E // "NGSP" little-endian
     private const val HEADER_SIZE = 16
     private const val NGSP_HEADER_SIZE = 32
 
@@ -300,7 +273,6 @@ internal object SpzParser {
 
     /** ZSTD's best case is ~1:32 000 (RLE blocks); it bounds numPoints against the file size. */
     private const val MAX_ZSTD_RATIO = 32_768L
-    private const val MAX_SH_DEGREE = 4
     private const val COLOR_SCALE = 0.15f
     private const val SQRT_1_2 = 0.70710678f
     private const val MASK_9_BIT = (1 shl 9) - 1

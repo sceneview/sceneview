@@ -1,5 +1,8 @@
 package io.github.sceneview.core.stl
 
+import io.github.sceneview.core.splat.hasPrefix
+import io.github.sceneview.core.splat.readLe32
+import io.github.sceneview.core.splat.readLeFloat
 import io.github.sceneview.core.threemf.ThreeMfGlb
 import io.github.sceneview.core.threemf.ThreeMfUnit
 
@@ -69,20 +72,19 @@ object StlLoader {
         maxBytes: Int = DEFAULT_MAX_BYTES
     ): ByteArray {
         val model = parse(bytes, unit, maxTriangles, maxBytes)
-        return ThreeMfGlb.encodeIndexed(model.positions, model.indices, model.normals, unit.meters)
+        return ThreeMfGlb.encodeIndexed(
+            model.positions, model.indices, model.normals, unit.meters, null, "SceneView STL loader", "stl"
+        )
     }
 }
 
-internal fun stlUInt32(bytes: ByteArray, at: Int): Long {
-    var value = 0L
-    repeat(4) { value = value or ((bytes[at + it].toLong() and 0xff) shl (it * 8)) }
-    return value
-}
+/** The unsigned facet count of a binary STL. */
+private fun facetCount(bytes: ByteArray): Long = readLe32(bytes, 80).toLong() and 0xFFFFFFFFL
 
-private fun isBinaryStl(bytes: ByteArray): Boolean = bytes.size >= 84 &&
-    (bytes.size - 84) % 50 == 0 && stlUInt32(bytes, 80) == (bytes.size - 84).toLong() / 50
+private fun isBinaryStl(bytes: ByteArray): Boolean =
+    bytes.size >= 84 && bytes.size.toLong() == 84L + 50L * facetCount(bytes)
 
-internal fun stlWhitespace(value: Int): Boolean = value == 32 || value in 9..13
+private fun stlWhitespace(value: Int): Boolean = value == 32 || value in 9..13
 
 private fun looksLikeAsciiStl(bytes: ByteArray): Boolean {
     var at = 0
@@ -99,12 +101,11 @@ private fun looksLikeAsciiStl(bytes: ByteArray): Boolean {
 }
 
 private fun ByteArray.tokenAt(at: Int, token: String): Boolean =
-    at + token.length <= size && token.indices.all { this[at + it].toInt() == token[it].code } &&
-        (at + token.length == size || stlWhitespace(this[at + token.length].toInt()))
+    hasPrefix(token, at) && (at + token.length == size || stlWhitespace(this[at + token.length].toInt()))
 
 private fun readBinaryStl(bytes: ByteArray, builder: StlMeshBuilder) {
     if (bytes.size < 84) stlError("Truncated STL binary header: expected at least 84 bytes")
-    val count = stlUInt32(bytes, 80)
+    val count = facetCount(bytes)
     builder.checkTriangleCount(count)
     val expected = 84L + 50L * count
     if (bytes.size.toLong() != expected) {
@@ -113,7 +114,7 @@ private fun readBinaryStl(bytes: ByteArray, builder: StlMeshBuilder) {
     val facet = FloatArray(12)
     repeat(count.toInt()) { triangle ->
         val at = 84 + triangle * 50
-        for (i in facet.indices) facet[i] = Float.fromBits(stlUInt32(bytes, at + i * 4).toInt())
+        for (i in facet.indices) facet[i] = readLeFloat(bytes, at + i * 4)
         builder.add(facet)
     }
 }

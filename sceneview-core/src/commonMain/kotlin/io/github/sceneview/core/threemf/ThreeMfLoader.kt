@@ -32,7 +32,7 @@ object ThreeMfLoader {
      * including a plain ZIP that is not a 3MF.
      */
     fun isThreeMf(bytes: ByteArray): Boolean = runCatching {
-        Zip.looksLikeZip(bytes) && Zip.entryNames(bytes).any { it.isModelPart() }
+        Zip.looksLikeZip(bytes) && Zip.entries(bytes).any { it.name.isModelPart() }
     }.getOrDefault(false)
 
     /**
@@ -58,13 +58,11 @@ object ThreeMfLoader {
         if (!Zip.looksLikeZip(bytes)) {
             threeMfError("Not a 3MF file: no ZIP header (a 3MF is an OPC/ZIP package)")
         }
-        val part = Zip.readEntry(bytes, ModelPart)
-            ?: Zip.readFirstEntry(bytes) { it.isModelPart() }
-            ?: threeMfError(
-                "3MF archive has no \"$ModelPart\" part " +
-                    "(found: ${Zip.entryNames(bytes).joinToString()})"
-            )
-        return part.decodeToString()
+        val entries = Zip.entries(bytes)
+        val part = entries.firstOrNull { it.name == ModelPart }
+            ?: entries.firstOrNull { it.name.isModelPart() }
+            ?: threeMfError("3MF archive has no \"$ModelPart\" part (found: ${entries.joinToString { it.name }})")
+        return Zip.extract(bytes, part).decodeToString()
     }
 
     /**

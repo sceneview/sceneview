@@ -3,7 +3,8 @@ package io.github.sceneview.core.stl
 import io.github.sceneview.core.threemf.FloatArrayBuilder
 import io.github.sceneview.core.threemf.IntArrayBuilder
 import io.github.sceneview.core.threemf.ThreeMfUnit
-import kotlin.math.sqrt
+import io.github.sceneview.core.threemf.addAreaNormal
+import io.github.sceneview.core.threemf.writeUnitNormal
 
 /** Weld first, then accumulate geometric area vectors across all incident faces for smooth repair. */
 internal class StlMeshBuilder(private val unit: ThreeMfUnit, private val maxTriangles: Int) {
@@ -18,7 +19,6 @@ internal class StlMeshBuilder(private val unit: ThreeMfUnit, private val maxTria
     }
 
     fun add(facet: FloatArray) {
-        checkTriangleCount(triangleCount.toLong() + 1)
         repeat(3) { faceNormals.add(facet[it]) }
         repeat(3) { corner ->
             val at = 3 + corner * 3
@@ -38,65 +38,20 @@ internal class StlMeshBuilder(private val unit: ThreeMfUnit, private val maxTria
         val points = positions.toArray()
         val triangles = indices.toArray()
         val faces = faceNormals.toArray()
-        val sums = smoothNormalSums(points, triangles)
+        val sums = DoubleArray(points.size)
+        for (at in triangles.indices step 3) {
+            addAreaNormal(points, triangles[at] * 3, triangles[at + 1] * 3, triangles[at + 2] * 3, sums)
+        }
         val normals = FloatArray(triangles.size * 3)
         for (corner in triangles.indices) {
-            writeNormal(normals, corner, faces, triangles, sums)
-        }
-        return StlModel(points, triangles, normals, unit)
-    }
-
-    private fun smoothNormalSums(points: FloatArray, triangles: IntArray): DoubleArray {
-        // Double intermediates avoid overflow/underflow for finite float32 positions and normals.
-        val sums = DoubleArray(points.size)
-        for (triangle in 0 until triangleCount) {
-            val at = triangle * 3
-            val a = triangles[at] * 3
-            val b = triangles[at + 1] * 3
-            val c = triangles[at + 2] * 3
-            val ux = points[b].toDouble() - points[a]
-            val uy = points[b + 1].toDouble() - points[a + 1]
-            val uz = points[b + 2].toDouble() - points[a + 2]
-            val vx = points[c].toDouble() - points[a]
-            val vy = points[c + 1].toDouble() - points[a + 1]
-            val vz = points[c + 2].toDouble() - points[a + 2]
-            repeat(3) { corner ->
-                val vertex = triangles[at + corner] * 3
-                sums[vertex] += uy * vz - uz * vy
-                sums[vertex + 1] += uz * vx - ux * vz
-                sums[vertex + 2] += ux * vy - uy * vx
+            val face = corner / 3 * 3
+            val x = faces[face].toDouble()
+            if (!writeUnitNormal(normals, corner * 3, x, faces[face + 1].toDouble(), faces[face + 2].toDouble())) {
+                val sum = triangles[corner] * 3
+                writeUnitNormal(normals, corner * 3, sums[sum], sums[sum + 1], sums[sum + 2])
             }
         }
-        return sums
-    }
-
-    private fun writeNormal(
-        normals: FloatArray,
-        corner: Int,
-        faces: FloatArray,
-        triangles: IntArray,
-        sums: DoubleArray
-    ) {
-        val face = corner / 3 * 3
-        var x = faces[face].toDouble()
-        var y = faces[face + 1].toDouble()
-        var z = faces[face + 2].toDouble()
-        var length = sqrt(x * x + y * y + z * z)
-        if (length == 0.0 || !length.isFinite()) {
-            val vertex = triangles[corner] * 3
-            x = sums[vertex]
-            y = sums[vertex + 1]
-            z = sums[vertex + 2]
-            length = sqrt(x * x + y * y + z * z)
-        }
-        val at = corner * 3
-        if (length > 0.0 && length.isFinite()) {
-            normals[at] = (x / length).toFloat()
-            normals[at + 1] = (y / length).toFloat()
-            normals[at + 2] = (z / length).toFloat()
-        } else {
-            normals[at + 1] = 1f
-        }
+        return StlModel(points, triangles, normals, unit)
     }
 
     private fun coordinate(value: Float): Float {

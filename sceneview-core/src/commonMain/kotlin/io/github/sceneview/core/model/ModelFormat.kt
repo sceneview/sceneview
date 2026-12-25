@@ -1,7 +1,10 @@
 package io.github.sceneview.core.model
 
 import io.github.sceneview.core.ply.PlyLoader
+import io.github.sceneview.core.splat.GZIP_MAGIC
 import io.github.sceneview.core.splat.Inflate
+import io.github.sceneview.core.splat.NGSP_MAGIC
+import io.github.sceneview.core.splat.hasPrefix
 import io.github.sceneview.core.stl.StlLoader
 import io.github.sceneview.core.threemf.ThreeMfLoader
 
@@ -35,8 +38,8 @@ enum class ModelFormat {
 
         private fun sniffContent(bytes: ByteArray): ModelFormat? = when {
             bytes.hasPrefix("glTF") -> GLB
-            bytes.hasPrefix("NGSP") || bytes.isGzipSpz() -> SPZ
-            bytes.hasPrefix("PK\u0003\u0004") && ThreeMfLoader.isThreeMf(bytes) -> THREE_MF
+            bytes.hasPrefix(NGSP_MAGIC) || bytes.isGzipSpz() -> SPZ
+            ThreeMfLoader.isThreeMf(bytes) -> THREE_MF
             PlyLoader.isPly(bytes) -> if (isSplatPly(bytes)) PLY_SPLAT else PLY_MESH
             StlLoader.isStl(bytes) -> STL
             isGltfJson(bytes) -> GLTF
@@ -46,7 +49,7 @@ enum class ModelFormat {
 
         /** Legacy SPZ is gzip around an `NGSP` header: any other gzip is not a splat. */
         private fun ByteArray.isGzipSpz(): Boolean =
-            hasPrefix("\u001f\u008b") && Inflate.gunzipHead(this, 4)?.hasPrefix("NGSP") == true
+            hasPrefix(GZIP_MAGIC) && Inflate.gunzipHead(this, 4)?.hasPrefix(NGSP_MAGIC) == true
 
         private fun isSplatPly(bytes: ByteArray): Boolean {
             val properties = mutableSetOf<String>()
@@ -96,9 +99,7 @@ enum class ModelFormat {
                             at += if (bytes[at] == '\\'.code.toByte()) 2 else 1
                         }
                         if (at >= bytes.size) return false
-                        val isAsset = depth == 1 && at - start == 6 &&
-                            "asset".indices.all { bytes[start + 1 + it] == "asset"[it].code.toByte() }
-                        if (isAsset) {
+                        if (depth == 1 && at - start == 6 && bytes.hasPrefix("asset", start + 1)) {
                             at++
                             while (at < bytes.size && bytes[at].toInt().toChar() in " \t\r\n") at++
                             if (at < bytes.size && bytes[at++] == ':'.code.toByte()) {
@@ -113,7 +114,6 @@ enum class ModelFormat {
             }
             return false
         }
-
     }
 }
 
@@ -128,11 +128,8 @@ class UnsupportedModelFormat(val extension: String?) : IllegalArgumentException(
     },
 )
 
-private val WHITESPACE = Regex("\\s+")
+internal val WHITESPACE = Regex("\\s+")
 
 internal fun modelExtension(fileName: String?): String? = fileName
     ?.substringBefore('?')?.substringBefore('#')?.substringAfterLast('/')
     ?.substringAfterLast('.', "")?.lowercase()?.takeIf { it.isNotEmpty() }
-
-private fun ByteArray.hasPrefix(text: String): Boolean =
-    size >= text.length && text.indices.all { this[it] == text[it].code.toByte() }
