@@ -4,6 +4,8 @@ import io.github.sceneview.math.Position
 import org.junit.Assert.*
 import org.junit.Test
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 
 class CameraOrbitRuleTest {
     private val home = CameraOrbitPose(4f, Position(1f, 0f, -2f), 0.3f, 0.4f)
@@ -191,6 +193,31 @@ class CameraOrbitRuleTest {
         assertEquals(0f, result.pivot.x, 1e-5f)
         assertEquals(-0.5f, result.pivot.z, 1e-5f)
         assertEquals(visible.distance, result.distance, 0f)
+    }
+
+    @Test fun panKeepsFilamentsScaleAtTheElevationOnScreen() {
+        // Filament pans along vectors as long as the cosine of the elevation it measures at.
+        fun pannedFrom(pitch: Float): Float {
+            val reference = home.copy(pivot = Position(0f), yaw = 0f, pitch = pitch)
+            val moved = reference.copy(pivot = Position(cos(pitch), 0f, 0f))
+            val visible = reference.copy(pitch = 0.4f)
+            return applyOrbitInput(visible, reference, moved, true, OrbitPitchLimit.FreeOrbit, pitch).pivot.x
+        }
+        for (pitch in listOf(0f, 0.4f, 1f, 1.4f)) assertEquals(cos(0.4f), pannedFrom(pitch), 1e-5f)
+    }
+
+    @Test fun aStartStraightAboveKeepsItsSideOfTheVertical() {
+        // A camera cannot look exactly down, so apps add a small offset. It decides which way is up.
+        for ((height, offset) in listOf(5f to 0.001f, 5f to 0.0001f, 10f to 0.001f, 2f to 0.0001f, -5f to 0.001f)) {
+            for (side in listOf(1f, -1f)) {
+                val along = orbitPoseFromLookAt(Position(0f, height, side * offset), Position(0f), abs(height))
+                assertEquals(side * offset, orbitPoseEye(along).z, 0.01f * offset)
+                val across = orbitPoseFromLookAt(Position(side * offset, height, 0f), Position(0f), abs(height))
+                assertEquals(side * offset, orbitPoseEye(across).x, 0.01f * offset)
+            }
+        }
+        val vertical = orbitPoseFromLookAt(Position(0f, 5f, 0f), Position(0f), 5f)
+        assertTrue(orbitPoseEye(vertical).z > 0f)
     }
 
     @Test fun nativeUnitTargetReconstructsTheRealOrbitPivot() {

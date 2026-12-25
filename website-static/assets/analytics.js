@@ -136,10 +136,15 @@
   }
   // GA4's site search also reads `q` and the like from the real address and sends it as
   // `view_search_results`; its term goes too (the docs count searches with their own event).
+  // An outbound click reports the link it followed: one that hands a model to an app or another
+  // viewer (`?url=…&name=…`) names that model, so its query goes as well.
   function withoutQueries(params) {
-    var cleaned = params.replace(/(^|&)(dl|dr)=([^&\n]*)/g, function (all, lead, key, value) {
-      try { return lead + key + '=' + encodeURIComponent(bare(decodeURIComponent(value))); }
-      catch (e) { return lead + key + '='; }
+    var cleaned = params.replace(/(^|&)(dl|dr|ep\.link_url)=([^&\n]*)/g, function (all, lead, key, value) {
+      try {
+        var address = decodeURIComponent(value);
+        if (key === 'ep.link_url' && !/[?&](url|model|name|usdz)=/.test(address)) return all;
+        return lead + key + '=' + encodeURIComponent(bare(address));
+      } catch (e) { return lead + key + '='; }
     });
     if (!/(^|&)en=view_search_results(&|$)/.test(cleaned)) return cleaned;
     return cleaned.replace(/(^|&)ep\.search_term=[^&\n]*/g, '').replace(/^&/, '');
