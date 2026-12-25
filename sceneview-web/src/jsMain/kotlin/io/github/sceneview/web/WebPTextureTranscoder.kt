@@ -53,6 +53,9 @@ internal object WebPTextureTranscoder {
      * Cheap pre-parse gate. Deliberately just `webp`: it matches `image/webp`, the `image\/webp`
      * a slash-escaping JSON serializer emits, and `EXT_texture_webp` on an asset whose images
      * declare no `mimeType` at all — a narrower marker silently passes such files through.
+     *
+     * Looked up in `lowercase()` text: Kotlin/JS compares character by character with
+     * `ignoreCase = true`, which holds the page for about a second on a 10 MB `.gltf`.
      */
     private const val WEBP_MARKER = "webp"
     private const val PNG_MIME = "image/png"
