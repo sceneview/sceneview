@@ -7,6 +7,7 @@ import org.json.JSONObject
 import java.nio.Buffer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.BitSet
 
 /**
  * A glTF model gltfio would abort the app on, rather than refuse: what [GltfLimits] found.
@@ -221,84 +222,148 @@ internal object GltfLimits {
             operator fun component3() = startPose
         }
 
-        /** Collects joint tips while computing the rest pose; the start pose is a pass of its own. */
-        fun framingData(resource: (String) -> Buffer? = { null }): Framing {
-            val startPose = startPoseBounds(resource)
-            val animations = json?.optJSONArray("animations")?.length() ?: 0
-            val nodes = json?.optJSONArray("nodes")?.length() ?: 0
-            if (!GltfAnimationData.withinLimits(nodes, animations)) {
-                return Framing(restPoseBounds(resource), null, startPose)
+        /**
+         * Both poses share one short-lived accessor cache and budget. Rest goes first because
+         * placement, collision and scaling depend on it. The existing animation envelope keeps
+         * its own keyframe allowance so a new vertex pass cannot change camera framing.
+         */
+        fun framingData(resource: (String) -> Buffer? = { null }): Framing = framingData(MAX_VERTICES, resource)
+
+        fun framingData(
+            vertexLimit: Int,
+            resource: (uri: String) -> Buffer? = { null },
+        ): Framing {
+            val json = json ?: return Framing(null, null, null)
+            val reader = PoseReader(json, glb, bin, resource, vertexLimit)
+            val animations = json.optJSONArray("animations")
+            val nodes = json.optJSONArray("nodes")?.length() ?: 0
+            val tips = if (GltfAnimationData.withinLimits(nodes, animations?.length() ?: 0)) {
+                mutableMapOf<Int, GltfRestPose.JointTip>()
+            } else null
+            val poses = GltfRestPose(json, reader)
+            val rest = measure { poses.bounds(tips) }
+            if (tips == null || animations == null || !reader.reserveTracks(animations)) {
+                return Framing(rest, null, null)
             }
-            val tips = mutableMapOf<Int, GltfRestPose.JointTip>()
-            val bounds = restPoseBounds(resource, tips)
-            val animation = readAnimationData(resource, if (bounds != null) tips else emptyMap())
-            return Framing(bounds, animation, startPose)
+            val start = measure {
+                poses.startPose()?.takeIf { it.isNotEmpty() }?.let { poses.bounds(pose = it) }
+                    ?.takeIf { box -> (0 until 3).any { box[it + 3] - box[it] > MIN_START_SIZE } }
+            }
+            val animation = measure {
+                GltfAnimationData.read(json, reader::keyframes, if (rest != null) tips else emptyMap())
+            }
+            return Framing(rest, animation, start)
         }
 
-        /**
-         * Its rest-pose bounds, skinning included, as `[minX, minY, minZ, maxX, maxY, maxZ]` (see
-         * [GltfRestPose]); `null` when gltfio's box is the same, or when they cannot be told and it
-         * stands.
-         *
-         * @param resource the external resource a relative URI names, as in [violations].
-         */
-        @Suppress("TooGenericExceptionCaught", "SwallowedException")
+        /** The rest pass alone, including the joint tips used by the animation envelope. */
         fun restPoseBounds(
             resource: (uri: String) -> Buffer? = { null },
             tips: MutableMap<Int, GltfRestPose.JointTip>? = null,
-        ): FloatArray? {
-            val json = json ?: return null
-            return try {
-                val gltf = Gltf(json, glb, bin, resource)
-                GltfRestPose.bounds(json, gltf::accessorFloats, tips)
-            } catch (_: RuntimeException) {
-                null
-            } catch (_: OutOfMemoryError) {
-                null
-            }
+        ): FloatArray? = measure {
+            json?.let { GltfRestPose(it, PoseReader(it, glb, bin, resource, MAX_VERTICES)).bounds(tips) }
         }
 
-        /**
-         * [restPoseBounds] at the start of its animations (see [GltfRestPose.startPose]); `null`
-         * when they start on the rest pose, when the vertices cannot be read, or when the model has
-         * no size there, as one that grows in from a scale of 0.
-         */
-        @Suppress("TooGenericExceptionCaught", "SwallowedException")
-        fun startPoseBounds(resource: (uri: String) -> Buffer? = { null }): FloatArray? {
-            val json = json ?: return null
-            return try {
-                val gltf = Gltf(json, glb, bin, resource)
-                GltfRestPose.startPose(json, gltf::accessorFloats)?.takeIf { it.isNotEmpty() }
-                    ?.let { GltfRestPose.bounds(json, gltf::accessorFloats, pose = it) }
-                    ?.takeIf { box -> (0 until 3).any { box[it + 3] - box[it] > MIN_START_SIZE } }
-            } catch (_: RuntimeException) {
-                null
-            } catch (_: OutOfMemoryError) {
-                null
-            }
-        }
+        fun startPoseBounds(resource: (String) -> Buffer? = { null }) = framingData(resource).startPose
 
-        /** The animation part of [framingData], including joint tips when available. */
         fun animationData(resource: (String) -> Buffer? = { null }) = framingData(resource).animation
 
-        private fun readAnimationData(
-            resource: (uri: String) -> Buffer?,
-            tips: Map<Int, GltfRestPose.JointTip>,
-        ): GltfAnimationData? {
-            val json = json ?: return null
-            return try {
-                GltfAnimationData.read(json, Gltf(json, glb, bin, resource)::accessorFloats, tips)
-            } catch (_: JSONException) {
-                null
-            } catch (_: RuntimeException) {
-                null
-            } catch (_: OutOfMemoryError) {
-                null
-            }
+        @Suppress("TooGenericExceptionCaught", "SwallowedException")
+        private inline fun <T> measure(block: () -> T?): T? = try {
+            block()
+        } catch (_: JSONException) {
+            null
+        } catch (_: RuntimeException) {
+            null
+        } catch (_: OutOfMemoryError) {
+            null
         }
 
         internal companion object {
             val NOT_GLTF = Parsed(null, null, null, null)
+        }
+    }
+
+    /** Maximum per-vertex transforms across the load. Synchronous creation runs on Main. */
+    const val SYNC_VERTICES = 16_384
+    const val MAX_VERTICES = 2_000_000
+
+    /**
+     * Limit both decoding and visits. A tiny index list can address a huge accessor, and a tiny
+     * accessor can be drawn millions of times. Cached arrays save decoding, never vertex visits.
+     * This reader is local to one load. It cannot retain a GLB in the model caches.
+     */
+    internal class PoseReader(
+        json: JSONObject,
+        glb: ByteBuffer?,
+        bin: Pair<Int, Int>?,
+        resource: (String) -> Buffer?,
+        vertexLimit: Int,
+    ) {
+        private val gltf = Gltf(json, glb, bin, resource)
+        private val decoded = mutableMapOf<Int, FloatArray?>()
+        private val indexSets = mutableMapOf<Int, IntArray?>()
+        private val limit = vertexLimit.coerceIn(0, MAX_VERTICES)
+        private var verticesLeft = limit
+        // Box-only fallbacks also cost work, especially a mesh instantiated under many skins.
+        // Allow one graph item per eight corners, independently of the vertex payload.
+        private var partsLeft = maxOf(SYNC_VERTICES, verticesLeft) / 8
+        // Allow for skin attributes and triangle indices too, capped at 1 MiB on Main and
+        // 24 MB on a worker. Charge before allocating, including small subsets of large meshes.
+        private var componentsLeft = minOf(verticesLeft * 16, MAX_VERTICES * 3)
+
+        fun reserveParts(count: Int): Boolean {
+            if (count > partsLeft) {
+                partsLeft = 0
+                return false
+            }
+            partsLeft -= count
+            return true
+        }
+
+        fun reserveTracks(animations: JSONArray): Boolean {
+            if (limit == 0) return false
+            for (i in 0 until animations.length()) {
+                val animation = animations.optJSONObject(i) ?: return false
+                if (!reserveParts(animation.optJSONArray("samplers")?.length() ?: 0) ||
+                    !reserveParts(animation.optJSONArray("channels")?.length() ?: 0)
+                ) return false
+            }
+            return true
+        }
+
+        fun visit(count: Long): Boolean {
+            if (count <= 0 || count > verticesLeft) return false
+            verticesLeft -= count.toInt()
+            return true
+        }
+
+        fun floats(index: Int): FloatArray? {
+            if (index !in decoded) decoded[index] = first(index, Int.MAX_VALUE)
+            return decoded[index]
+        }
+
+        fun first(index: Int, elements: Int): FloatArray? {
+            if (componentsLeft == 0) return null
+            return gltf.accessorFloats(index, elements, componentsLeft)?.also { componentsLeft -= it.size }
+        }
+
+        /** [GltfAnimationData.read] checks the aggregate count before requesting each track. */
+        fun keyframes(index: Int): FloatArray? = decoded[index]
+            ?: gltf.accessorFloats(index, Int.MAX_VALUE, GltfAnimationData.MAX_KEYFRAME_COMPONENTS)
+
+        /** Sorted distinct indices. The same index accessor can serve several vertex buffers. */
+        fun indices(index: Int, vertexCount: Long): IntArray? {
+            if (vertexCount <= 0 || vertexCount > limit) return null
+            if (index !in indexSets) {
+                val accessor = gltf.accessors?.optJSONObject(index) ?: return null
+                if (!accessor.has("bufferView") || accessor.has("sparse")) return null
+                val count = accessor.optLong("count", 0)
+                val words = (vertexCount + 63L) / 64 * 2
+                if (count <= 0 || count > componentsLeft - words) return null
+                componentsLeft -= (count + words).toInt()
+                indexSets[index] = gltf.indices(accessor, vertexCount.toInt())
+            }
+            return indexSets[index]?.takeIf { it.isNotEmpty() && it.last() < vertexCount }
         }
     }
 
@@ -547,23 +612,42 @@ internal object GltfLimits {
          * bytes are not at hand: tangents are computed on the CPU from these, vertex by vertex.
          */
         private fun indexBound(indices: JSONObject): Long? {
-            val bytes = bufferViewBytes(bufferView(indices.optInt("bufferView", -1)) ?: return null) ?: return null
+            var bound = 0L
+            val read = forEachIndex(indices) { value -> if (value > bound) bound = value }
+            return if (read) bound else null
+        }
+
+        /** Transform a shared vertex just once, regardless of how many triangles reference it. */
+        fun indices(accessor: JSONObject, vertexCount: Int): IntArray? {
+            if (accessor.optString("type") != "SCALAR" || accessor.optInt("componentType") !in INDEX_TYPES) return null
+            val used = BitSet(vertexCount)
+            val read = forEachIndex(accessor) { value ->
+                if (value >= vertexCount) return null
+                used.set(value.toInt())
+            }
+            if (!read) return null
+            var previous = -1
+            return IntArray(used.cardinality()) { used.nextSetBit(previous + 1).also { previous = it } }
+        }
+
+        private inline fun forEachIndex(indices: JSONObject, visit: (Long) -> Unit): Boolean {
+            val view = bufferView(indices.optInt("bufferView", -1)) ?: return false
+            val bytes = bufferViewBytes(view) ?: return false
             val size = componentSize(indices.optInt("componentType"))
             val count = indices.optLong("count", 0)
-            // A negative offset or an overflowing end is a violation of checkAccessors, not read here.
-            val end = sum(indices.optLong("byteOffset", 0), product(count, size.toLong())) ?: return null
-            if (count <= 0 || end > bytes.remaining()) return null
+            // A negative offset or an overflowing end is a violation of checkAccessors.
+            val end = sum(indices.optLong("byteOffset", 0), product(count, size.toLong())) ?: return false
+            if (count <= 0 || end > bytes.remaining()) return false
             val at = bytes.position() + indices.optLong("byteOffset", 0).toInt()
-            var bound = 0L
             for (i in 0 until count.toInt()) {
                 val value = when (size) {
                     1 -> bytes.get(at + i).toLong() and 0xFF
                     2 -> bytes.getShort(at + 2 * i).toLong() and 0xFFFF
                     else -> bytes.getInt(at + 4 * i).toLong() and 0xFFFFFFFFL
                 }
-                if (value > bound) bound = value
+                visit(value)
             }
-            return bound
+            return true
         }
 
         /** The skins gltfio builds: those of a node that also has a mesh. */
@@ -710,37 +794,40 @@ internal object GltfLimits {
          * Accessor [index]'s components as floats, normalised when it says so: `null` for a sparse
          * one, one without data at hand (Draco, meshopt, a `data:` buffer), or a MAT2 / MAT3.
          */
-        fun accessorFloats(index: Int): FloatArray? = accessorFloats(index, Int.MAX_VALUE)
-
-        /** [accessorFloats] of the first [elements] only. */
-        fun accessorFloats(index: Int, elements: Int): FloatArray? {
+        fun accessorFloats(index: Int, elements: Int, limit: Int): FloatArray? {
             val accessor = accessors?.optJSONObject(index) ?: return null
             if (accessor.has("sparse")) return null
             val view = bufferView(accessor.optInt("bufferView", -1)) ?: return null
-            val bytes = bufferViewBytes(view) ?: return null
             val type = accessor.optString("type")
             val componentType = accessor.optInt("componentType", 0)
             val components = components(type).takeIf { type != "MAT2" && type != "MAT3" } ?: 0
             val size = componentSize(componentType)
             val count = accessor.optLong("count", 0).coerceAtMost(elements.toLong())
-            if (components == 0 || size == 0 || count <= 0 || count * components > MAX_READ_COMPONENTS) return null
+            if (components == 0 || size == 0 || count <= 0 || count * components > limit) return null
+            val bytes = bufferViewBytes(view) ?: return null
             val elementSize = size * components
             val stride = view.optInt("byteStride", 0).takeIf { it > 0 }?.toLong() ?: elementSize.toLong()
             val offset = accessor.optLong("byteOffset", 0)
-            if (offset < 0 || offset + (count - 1) * stride + elementSize > bytes.limit()) return null
-            val normalized = accessor.optBoolean("normalized", false)
+            if (offset !in 0..bytes.limit().toLong() || offset + (count - 1) * stride + elementSize > bytes.limit()) return null
             val out = FloatArray((count * components).toInt())
+            if (componentType == FLOAT && stride == elementSize.toLong()) {
+                bytes.position(offset.toInt())
+                bytes.asFloatBuffer().get(out)
+                return out
+            }
+            val normalized = accessor.optBoolean("normalized", false)
             for (e in 0 until count.toInt()) {
                 for (c in 0 until components) {
                     val at = (offset + e * stride + c * size).toInt()
-                    out[e * components + c] = when (componentType) {
+                    val value = when (componentType) {
                         FLOAT -> bytes.getFloat(at)
-                        5120 -> bytes.get(at).toFloat().let { if (normalized) maxOf(it / 127f, -1f) else it }
-                        5121 -> (bytes.get(at).toInt() and 0xFF).toFloat().let { if (normalized) it / 255f else it }
-                        5122 -> bytes.getShort(at).toFloat().let { if (normalized) maxOf(it / 32767f, -1f) else it }
-                        5123 -> (bytes.getShort(at).toInt() and 0xFFFF).toFloat().let { if (normalized) it / 65535f else it }
+                        5120 -> bytes.get(at).toFloat()
+                        5121 -> (bytes.get(at).toInt() and 0xFF).toFloat()
+                        5122 -> bytes.getShort(at).toFloat()
+                        5123 -> (bytes.getShort(at).toInt() and 0xFFFF).toFloat()
                         else -> (bytes.getInt(at).toLong() and 0xFFFFFFFFL).toFloat()
                     }
+                    out[e * components + c] = if (normalized) normalize(value, componentType) else value
                 }
             }
             return out
@@ -1077,8 +1164,15 @@ internal object GltfLimits {
     /** Under this, a model has no size as its animations start: a ten-thousandth of a millimetre. */
     private const val MIN_START_SIZE = 1e-7f
 
-    /** The most components [Gltf.accessorFloats] reads at once: 64 MB of floats. */
-    private const val MAX_READ_COMPONENTS = 16L * 1024 * 1024
+    /** KHR_mesh_quantization stores accessor extrema in the same integer units as the payload. */
+    internal fun normalize(value: Float, componentType: Int): Float = when (componentType) {
+        5120 -> maxOf(value / 127f, -1f)
+        5121 -> value / 255f
+        5122 -> maxOf(value / 32767f, -1f)
+        5123 -> value / 65535f
+        else -> value
+    }
+
     private val INDEX_TYPES = setOf(5121, 5123, 5125)
     private val CORE_TEXTURES = listOf("normalTexture", "occlusionTexture", "emissiveTexture")
     private val EXTENSION_TEXTURES = listOf(

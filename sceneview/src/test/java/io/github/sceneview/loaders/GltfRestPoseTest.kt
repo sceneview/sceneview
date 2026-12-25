@@ -140,11 +140,7 @@ class GltfRestPoseTest {
     fun `a turned part that cannot be read, or one too many, keeps the corners of its box`() {
         val turned = """{"mesh": 0, "rotation": [0, 0, $SIN_22, $COS_22]}"""
         assertNull(diamond(turned, sparse = true).restPoseBounds()) // gltfio's box is the same one.
-        val json = org.json.JSONObject(
-            """{"nodes": [$turned], "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
-                "accessors": [{"count": 4, "min": [-1, -1, 0], "max": [1, 1, 0]}]}""",
-        )
-        assertNull(GltfRestPose.bounds(json, { error("over the limit") }, turnedVertices = 3))
+        assertNull(diamond(turned).framingData(vertexLimit = 3).restPose)
     }
 
     @Test
@@ -190,8 +186,8 @@ class GltfRestPoseTest {
             put(ByteArray(16)) // Joint 0 for the four corners…
             FloatArray(16) { if (it % 4 == 0) 1f else 0f }.forEach(::putFloat) // …at full weight.
         }.array()
-        val samplers = """[{"input": 2, "output": 3}, {"input": 2, "output": 4},
-            {"input": 2, "output": 4, "interpolation": "CUBICSPLINE"}, {"input": 2, "output": 5}, {"input": 8, "output": 4}]"""
+        val samplers = """[{"input": 2, "output": 3}, {"input": 2, "output": 9},
+            {"input": 2, "output": 4, "interpolation": "CUBICSPLINE"}, {"input": 2, "output": 5}, {"input": 8, "output": 10}]"""
         val unreadable = if (sparse) """, "sparse": {"count": 1}""" else ""
         val animations = channels.joinToString { """{"samplers": $samplers, "channels": [$it]}""" }
         val json = """
@@ -215,7 +211,9 @@ class GltfRestPoseTest {
                 {"bufferView": 5, "componentType": 5126, "count": 2, "type": "VEC3"},
                 {"bufferView": 6, "componentType": 5121, "count": 4, "type": "VEC4"},
                 {"bufferView": 7, "componentType": 5126, "count": 4, "type": "VEC4"},
-                {"bufferView": 2, "componentType": 5126, "count": 1, "type": "SCALAR", "min": [0], "max": [0]}
+                {"bufferView": 2, "componentType": 5126, "count": 1, "type": "SCALAR", "min": [0], "max": [0]},
+                {"bufferView": 4, "componentType": 5126, "count": 2, "type": "VEC3"},
+                {"bufferView": 4, "componentType": 5126, "count": 1, "type": "VEC3"}
               ],
               "bufferViews": [
                 {"buffer": 0, "byteOffset": 0, "byteLength": 48},

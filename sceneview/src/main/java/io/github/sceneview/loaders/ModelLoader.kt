@@ -310,7 +310,8 @@ class ModelLoader(
      * has read them. That costs one decode + PNG encode per WebP texture, **on the
      * calling thread** here; the `suspend` [loadModel] does it off the main thread instead. A model
      * without WebP textures is untouched. The same goes for the one parse of the glTF JSON that
-     * checks it against Filament's limits: proportional to the JSON, never to the images.
+     * checks it against Filament's limits. Synchronous loads limit pose measurement to 16,384
+     * vertex visits across both poses. Prefer [loadModel] for tight bounds on larger models.
      *
      * @see AssetLoader.createAsset
      */
@@ -674,7 +675,7 @@ class ModelLoader(
                 }
                 val cgltfKeys = withContext(Dispatchers.Default) { cgltfKeys(source.buffer, uris) }
                 // Every vertex of a skinned mesh is moved by its joints: off the main thread.
-                val (restPose, animationData, startPose) = withContext(Dispatchers.Default) {
+                val framing = withContext(Dispatchers.Default) {
                     val loaded = resources.toMap()
                     gltf.framingData(loaded::get)
                 }
@@ -719,8 +720,7 @@ class ModelLoader(
                     }
                     // The authored glow AR scales from (#4950): Filament cannot read it back.
                     EmissiveScale.record(model, emissiveStrengths)
-                    RestPoseBounds.record(model, restPose, startPose)
-                    AnimationEnvelopes.record(model, animationData)
+                    recordFraming(model, framing)
                     onLoadBegun(model)
                 }
             }
@@ -1132,7 +1132,7 @@ class ModelLoader(
      * asset.
      *
      * WebP glTF textures, embedded or resolved, are re-encoded to PNG on the calling thread first,
-     * as in [createModel].
+     * as in [createModel]. The same synchronous pose measurement budget applies.
      *
      * @throws IllegalArgumentException if the buffer cannot be parsed, or if one of its external
      * `.bin` buffers cannot be resolved (the model is destroyed and the miss logged). A texture the
@@ -1725,9 +1725,7 @@ class ModelLoader(
         // The authored glow AR scales from (#4950): Filament cannot read a parameter back.
         EmissiveScale.record(model, gltf.emissiveStrengths())
         // Read before `releaseSourceData`, while the external buffers are at hand.
-        val (restPose, animationData, startPose) = gltf.framingData(resolved::get)
-        RestPoseBounds.record(model, restPose, startPose)
-        AnimationEnvelopes.record(model, animationData)
+        recordFraming(model, gltf.framingData(GltfLimits.SYNC_VERTICES, resolved::get))
     }
 
     companion object {
@@ -1761,6 +1759,14 @@ class ModelLoader(
                 if (folder.isEmpty()) resourceFileName else "$folder/$resourceFileName"
             }
     }
+}
+
+/** Only after asyncLoad.begin has built the Animator. One bad sampler can disable every clip. */
+@MainThread
+internal fun recordFraming(model: Model, framing: GltfLimits.Parsed.Framing) {
+    val start = framing.startPose?.takeIf { model.instance.animator.animationCount > 0 }
+    RestPoseBounds.record(model, framing.restPose, start)
+    AnimationEnvelopes.record(model, framing.animation)
 }
 
 /**

@@ -39,42 +39,53 @@ val Model.renderableNames get() = renderableEntities.map { getName(it) }
 val Model.collisionShape get() = restPoseBoundingBox.toVector3Box()
 
 /**
- * The model's bounds in its rest pose, skinning included (#4949): the box its vertices fill once
- * moved by their nodes and joints. gltfio's [Model.getBoundingBox] is the same for a model without
- * skins whose parts all follow the axes, and stands for one that has morph targets. It is larger
- * once a part is turned (it moves the corners of the part's box), a hundred times too large for a
- * rig exported in centimetres under an armature scaled by 0.01, and thousands of times for
- * normalised positions, whose stored integers it takes for metres.
+ * The model's bounds in its rest pose, skinning included (#4949). Each primitive contributes
+ * the vertices it draws, moved by their nodes and joints. gltfio's [Model.getBoundingBox] can
+ * overestimate a rotated part by transforming its box corners, a rig exported in centimetres by
+ * ignoring the armature scale, or normalised positions by treating stored integers as metres.
  *
  * Computed once at load by `ModelLoader`, from the glTF itself: `FilamentInstance
  * .recomputeBoundingBoxes()` is not in gltfio's Java API, and needs the source data SceneView
- * releases once a model is loaded. Animation and morph targets are not followed.
+ * releases once a model is loaded. Animation and morph targets are not followed. Unskinned
+ * models with position morph targets keep Filament's box.
  *
  * The rest pose is the one a model shows with no animation playing. Some exports leave their parts
  * anywhere in it: read [startPoseBoundingBox] for the size an animated model has on screen.
  *
- * When a primitive's vertices or weights cannot be read (Draco, meshopt or sparse data) the box is
- * the accessors' min / max moved by its node, or by every joint of the skin: still enclosing, but
- * looser. A `.gltf` whose buffers are embedded `data:` URIs keeps gltfio's box.
+ * When vertices, indices or weights are unavailable (Draco, meshopt, sparse or embedded data)
+ * or exceed the load's measurement budget, the accessor bounds transformed by the node or each
+ * joint give a looser box. Synchronous loads have a smaller budget to limit work on the main
+ * thread. Prefer [io.github.sceneview.loaders.ModelLoader.loadModel] for large models.
  *
  * Read it instead of [Model.getBoundingBox] wherever a model is framed, scaled or placed from its
- * size: `ModelNode.boundingBox`, `scaleToUnits` and the collision shape already do.
+ * size. `ModelNode.boundingBox`, `scaleToUnits` and the collision shape already do.
+ * Read on the main thread while the model is live. A cache miss calls Filament.
+ *
+ * @throws IllegalStateException if the native fallback would read a destroyed model.
  */
-val Model.restPoseBoundingBox: Box get() = RestPoseBounds[this] ?: boundingBox
+val Model.restPoseBoundingBox: Box
+    get() {
+        RestPoseBounds[this]?.let { return it }
+        check(!isDestroyed) { "Cannot read the bounds of a destroyed model." }
+        return boundingBox
+    }
 
 /**
  * The model's bounds at time 0 of its animations, all applied in order as
- * `ModelNode(autoAnimate = true)` does: the size to show or to compare with a room for a model
- * that plays. [restPoseBoundingBox] when no animation moves a node, when a skinned mesh's vertices
- * cannot be read (Draco, meshopt or sparse data), for a model without skins that has morph targets,
- * or when the model has no size at time 0 (one that grows in from a scale of 0).
+ * `ModelNode(autoAnimate = true)` does. Falls back to [restPoseBoundingBox] when Filament
+ * rejects the clips, no animation moves a node, position morphs are present, a skin cannot be
+ * measured, or the model has no size at time 0. Rigid parts can use looser accessor bounds
+ * under the same limits as the rest pose. Read on the main thread while the model is live,
+ * as the fallback may call Filament.
  *
  * ```kotlin
  * val halfExtent = modelInstance.model.startPoseBoundingBox.halfExtent // metres, before any scale
  * ```
  *
  * `ModelNode.boundingBox`, `scaleToUnits` and the collision shape stay on the rest pose. Bounds of
- * the whole clip: [animationEnvelope].
+ * the whole clip are available from [animationEnvelope].
+ *
+ * @throws IllegalStateException if the native fallback would read a destroyed model.
  */
 val Model.startPoseBoundingBox: Box get() = RestPoseBounds.start(this) ?: restPoseBoundingBox
 
@@ -87,8 +98,10 @@ internal object RestPoseBounds {
     /** Records each `[minX, minY, minZ, maxX, maxY, maxZ]` for [model], or forgets it when `null`. */
     @Synchronized
     fun record(model: Model, rest: FloatArray?, start: FloatArray? = null) {
-        if (rest?.size == 6) bounds[model] = rest.copyOf() else bounds.remove(model)
-        if (start?.size == 6) startBounds[model] = start.copyOf() else startBounds.remove(model)
+        val restBox = rest?.centerAndHalfExtent()
+        val startBox = start?.centerAndHalfExtent()
+        if (restBox != null) bounds[model] = restBox else bounds.remove(model)
+        if (startBox != null) startBounds[model] = startBox else startBounds.remove(model)
     }
 
     @Synchronized
@@ -104,10 +117,22 @@ internal object RestPoseBounds {
     @Synchronized
     fun start(model: Model): Box? = startBounds[model]?.toBox()
 
-    private fun FloatArray.toBox() = Box(
-        (this[0] + this[3]) / 2, (this[1] + this[4]) / 2, (this[2] + this[5]) / 2,
-        (this[3] - this[0]) / 2, (this[4] - this[1]) / 2, (this[5] - this[2]) / 2,
-    )
+    // Both the sum of two positive corners and the distance between opposite corners can
+    // overflow Float even when the centre and half extent fit. Cache a detached, checked copy.
+    private fun FloatArray.centerAndHalfExtent(): FloatArray? {
+        if (size != 6) return null
+        val result = FloatArray(6)
+        for (axis in 0..2) {
+            val min = this[axis].toDouble()
+            val max = this[axis + 3].toDouble()
+            if (min > max) return null
+            result[axis] = ((max + min) * 0.5).toFloat()
+            result[axis + 3] = ((max - min) * 0.5).toFloat()
+        }
+        return result.takeIf { it.all(Float::isFinite) }
+    }
+
+    private fun FloatArray.toBox() = Box(this[0], this[1], this[2], this[3], this[4], this[5])
 }
 
 /**

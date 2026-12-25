@@ -6406,10 +6406,16 @@ SceneView(autoFitContent = true, cameraManipulator = null) {
 }
 ```
 
-**Size of an animated model (Android, #6010).** `Model.startPoseBoundingBox: Box` is the box at
-time 0 of its animations, all applied in order as `ModelNode(autoAnimate = true)` does. Use it to
-show dimensions or to check a fit; it is `restPoseBoundingBox` for a model that does not move, or
-whose skinned vertices cannot be read (Draco, meshopt). Import `io.github.sceneview.model.startPoseBoundingBox`.
+**Size of an animated model (Android, #6010).** Import `io.github.sceneview.model.startPoseBoundingBox`.
+Read `model.startPoseBoundingBox` on the main thread while the model is live. It measures time 0
+of the clips Filament plays in order with `ModelNode(autoAnimate = true)`. It falls back to
+`restPoseBoundingBox` when the clips are rejected, nothing moves, position morphs are present,
+or the initial skin cannot be measured. Scaling, placement and collision use the rest pose.
+
+Prefer `rememberModelInstance` or `loadModelInstance` for large models. They measure off the main
+thread with up to 2,000,000 vertex visits shared across both poses. Synchronous creation allows
+16,384 visits. When geometry is unavailable or exceeds the budget, the bounds may be looser
+because the loader uses accessor boxes or Filament's original bounds.
 
 **Animation envelopes (Android, #5032).** For a skinned character, call
 `Model.animationEnvelope(clip: Int = 0, samples: Int = 24)`, the overload taking

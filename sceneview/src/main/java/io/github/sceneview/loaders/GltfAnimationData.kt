@@ -220,6 +220,9 @@ internal class GltfAnimationData private constructor(
     }
 
     companion object {
+        /** At most 4 MiB of detached keyframe floats per model, independent of geometry size. */
+        const val MAX_KEYFRAME_COMPONENTS = 1_048_576
+
         fun withinLimits(nodeCount: Int, clipCount: Int) = nodeCount in 1..4096 && clipCount in 1..256
 
         /** Retain only detached animation inputs and the local tip of each contributing joint. */
@@ -326,9 +329,14 @@ internal class GltfAnimationData private constructor(
                 return arrays.getOrPut(index) {
                     val width = if (type == "SCALAR") 1 else if (type == "VEC3") 3 else 4
                     components += item.getLong("count") * width
-                    require(components in 1..1_048_576) // At most 4 MiB of keyframe payload per model.
+                    require(components in 1..MAX_KEYFRAME_COMPONENTS)
                     requireNotNull(readAccessor(index)).also { values ->
                         require(values.size.toLong() == item.getLong("count") * width && values.all { it.isFinite() })
+                        // Validate a time axis once even when hundreds of channels share it.
+                        if (type == "SCALAR") {
+                            require(values.isNotEmpty() && values.first() >= 0f)
+                            require((1 until values.size).all { values[it] > values[it - 1] })
+                        }
                     }
                 }
             }
@@ -345,8 +353,6 @@ internal class GltfAnimationData private constructor(
                     val target = channel.getJSONObject("target")
                     val sampler = samplers.getJSONObject(channel.getInt("sampler"))
                     val times = accessor(sampler.getInt("input"), "SCALAR")
-                    require(times.isNotEmpty() && times.first() >= 0f)
-                    require((1 until times.size).all { times[it] > times[it - 1] })
                     duration = maxOf(duration, times.last())
                     val sourceNode = target.optInt("node", -1)
                     val path = target.getString("path")

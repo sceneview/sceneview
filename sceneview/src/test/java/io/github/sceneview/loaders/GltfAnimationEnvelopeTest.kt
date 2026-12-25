@@ -70,6 +70,14 @@ class GltfAnimationEnvelopeTest {
             rig().restPoseBounds(), 1e-5f)
     }
 
+    @Test fun `spending the pose budget cannot disable existing animation framing`() {
+        val parsed = rig()
+        val full = parsed.framingData()
+        val limited = parsed.framingData(vertexLimit = 3)
+        assertArrayEquals(full.restPose, limited.restPose, 0f)
+        assertEquals(full.animation!!.retainedArrayBytes, limited.animation?.retainedArrayBytes)
+    }
+
     @Test fun `single keys and tracks starting after zero hold their endpoint values`() {
         val data = rig(singleKey = true).animationData()!!
         assertArrayEquals(floatArrayOf(1f, 0f, 0f), data.jointPositions(0, 0f)[1], 1e-5f)
