@@ -360,10 +360,8 @@ open class Geometry internal constructor(
         check(!lifetime.isDestroyed) { "Geometry has been destroyed" }
         // Filament aborts on a zero-sized VertexBuffer; fail before anything changes.
         require(vertices.isNotEmpty()) { "Geometry requires at least one vertex" }
-        // Identity first: the default arguments are this geometry's own lists.
-        val verticesChanged = this.vertices !== vertices && this.vertices != vertices
-        val indicesChanged = this.primitivesIndices !== primitivesIndices &&
-            this.primitivesIndices != primitivesIndices
+        val verticesChanged = this.vertices != vertices
+        val indicesChanged = this.primitivesIndices != primitivesIndices
         if (!verticesChanged && !indicesChanged) {
             // A consumer that failed its last rebind still holds the retired buffers: retry.
             if (lifetime.retiredCount > 0) rebindConsumers(engine)
