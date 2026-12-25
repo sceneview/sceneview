@@ -41,7 +41,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.nio.Buffer
 
-private const val kMaterialsAssetFolder = "materials"
 private const val TAG = "MaterialLoader"
 
 /**
@@ -61,49 +60,21 @@ class MaterialLoader(
 
     val ubershaderProvider = UbershaderProvider(engine)
 
-    private val opaqueColoredMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/opaque_colored.filamat")
-    }
-    private val transparentColoredMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/transparent_colored.filamat")
-    }
-    private val opaqueUnlitColoredMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/opaque_unlit_colored.filamat")
-    }
-    private val transparentUnlitColoredMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/transparent_unlit_colored.filamat")
-    }
-    private val opaqueTexturedMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/opaque_textured.filamat")
-    }
-    private val transparentTexturedMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/transparent_textured.filamat")
-    }
-    private val imageTextureMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/image_texture.filamat")
-    }
-    private val videoTextureMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/video_texture.filamat")
-    }
-    private val videoTextureChromaKeyMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/video_texture_chroma_key.filamat")
-    }
+    private val opaqueColoredMaterial by bundledMaterial("opaque_colored")
+    private val transparentColoredMaterial by bundledMaterial("transparent_colored")
+    private val opaqueUnlitColoredMaterial by bundledMaterial("opaque_unlit_colored")
+    private val transparentUnlitColoredMaterial by bundledMaterial("transparent_unlit_colored")
+    private val opaqueTexturedMaterial by bundledMaterial("opaque_textured")
+    private val transparentTexturedMaterial by bundledMaterial("transparent_textured")
+    private val imageTextureMaterial by bundledMaterial("image_texture")
+    private val videoTextureMaterial by bundledMaterial("video_texture")
+    private val videoTextureChromaKeyMaterial by bundledMaterial("video_texture_chroma_key")
 
-    private val viewTextureLitMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/view_texture_lit.filamat")
-    }
-    private val viewTextureUnlitMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/view_texture_unlit.filamat")
-    }
-    private val occlusionMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/occlusion.filamat")
-    }
-    private val semanticsOverlayMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/semantics_overlay.filamat")
-    }
-    private val splatMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/splat.filamat")
-    }
+    private val viewTextureLitMaterial by bundledMaterial("view_texture_lit")
+    private val viewTextureUnlitMaterial by bundledMaterial("view_texture_unlit")
+    private val occlusionMaterial by bundledMaterial("occlusion")
+    private val semanticsOverlayMaterial by bundledMaterial("semantics_overlay")
+    private val splatMaterial by bundledMaterial("splat")
 
     private val materials = java.util.Collections.synchronizedList(mutableListOf<Material>())
     private val materialInstances = java.util.Collections.synchronizedList(mutableListOf<MaterialInstance>())
@@ -186,6 +157,9 @@ class MaterialLoader(
                 ?.let { material -> materialRegistry.register(it, material) }
         }
     }
+
+    /** A material shipped in the SDK's own assets, created the first time an instance needs it. */
+    private fun bundledMaterial(name: String) = lazy { createMaterial("materials/$name.filamat") }
 
     /**
      * Creates and returns a [Material] object from Filamat asset file.
