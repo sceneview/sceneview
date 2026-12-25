@@ -86,44 +86,43 @@ class NodeAnimationDelegate(
         // A repeated timestamp advances nothing, and a zero step would look "converged" to the
         // test below and snap to the target.
         if (deltaSeconds <= 0.0) return
-        smoothTransform?.let { target ->
-            // #2265: read node.transform ONCE per frame (was 3 Filament JNI round-trips —
-            // the `target != node.transform` check, the slerp `start`, and the convergence
-            // `equals`). `current` is reused for both exact comparisons so behaviour is
-            // unchanged. (The single-read landed via #2280; this PR additionally feeds slerp
-            // the cached components below.)
-            val current = node.transform
-            if (target != current) {
-                // START operand: feed slerp the node's #2187-cached local TRS (Node.position /
-                // quaternion / scale return the pristine `_position` / `_quaternion` / `_scale`
-                // — no extra Mat4 decomposition). TARGET operand: feed slerp the #2324-cached
-                // target TRS ([SmoothTargetTRSCache] decomposes `target` only when its value
-                // changed, not every frame). Both sides are now decomposition-free while target is
-                // stable, taking the per-frame matrix decompositions from 6 (pre-#2289) → 3
-                // (#2289, only target) → 0. The TRS values are byte-identical to decomposing
-                // `current`/`target` each frame, so the trajectory is unchanged.
-                val (targetPosition, targetQuaternion, targetScale) = targetTRSCache.get(target)
-                val (slerpPosition, slerpQuaternion, slerpScale) = slerp(
-                    startPosition = node.position,
-                    startQuaternion = node.quaternion,
-                    startScale = node.scale,
-                    endPosition = targetPosition,
-                    endQuaternion = targetQuaternion,
-                    endScale = targetScale,
-                    deltaSeconds = deltaSeconds,
-                    speed = smoothTransformSpeed
-                )
-                val slerpTransform = Transform(slerpPosition, slerpQuaternion, slerpScale)
-                if (!slerpTransform.equals(current, delta = 0.001f)) {
-                    node.transform = slerpTransform
-                } else {
-                    node.transform = target
-                    smoothTransform = null
-                    onSmoothEnd?.invoke(node)
-                }
-            } else {
-                smoothTransform = null
-            }
+        val target = smoothTransform ?: return
+        // #2265: read node.transform ONCE per frame (was 3 Filament JNI round-trips —
+        // the `target != node.transform` check, the slerp `start`, and the convergence
+        // `equals`). `current` is reused for both exact comparisons so behaviour is
+        // unchanged. (The single-read landed via #2280; this PR additionally feeds slerp
+        // the cached components below.)
+        val current = node.transform
+        if (target == current) {
+            smoothTransform = null
+            return
+        }
+        // START operand: feed slerp the node's #2187-cached local TRS (Node.position /
+        // quaternion / scale return the pristine `_position` / `_quaternion` / `_scale`
+        // — no extra Mat4 decomposition). TARGET operand: feed slerp the #2324-cached
+        // target TRS ([SmoothTargetTRSCache] decomposes `target` only when its value
+        // changed, not every frame). Both sides are now decomposition-free while target is
+        // stable, taking the per-frame matrix decompositions from 6 (pre-#2289) → 3
+        // (#2289, only target) → 0. The TRS values are byte-identical to decomposing
+        // `current`/`target` each frame, so the trajectory is unchanged.
+        val (targetPosition, targetQuaternion, targetScale) = targetTRSCache.get(target)
+        val (slerpPosition, slerpQuaternion, slerpScale) = slerp(
+            startPosition = node.position,
+            startQuaternion = node.quaternion,
+            startScale = node.scale,
+            endPosition = targetPosition,
+            endQuaternion = targetQuaternion,
+            endScale = targetScale,
+            deltaSeconds = deltaSeconds,
+            speed = smoothTransformSpeed
+        )
+        val slerpTransform = Transform(slerpPosition, slerpQuaternion, slerpScale)
+        if (!slerpTransform.equals(current, delta = 0.001f)) {
+            node.transform = slerpTransform
+        } else {
+            node.transform = target
+            smoothTransform = null
+            onSmoothEnd?.invoke(node)
         }
     }
 }
