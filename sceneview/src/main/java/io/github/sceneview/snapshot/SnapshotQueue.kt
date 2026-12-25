@@ -133,34 +133,17 @@ internal suspend fun <F : Any> awaitFence(
     timeoutMs: Long,
 ): FenceAwaitResult {
     if (!isEngineValid()) return FenceAwaitResult.ENGINE_GONE
-    val fence = try {
-        createFence()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Throwable) {
-        return FenceAwaitResult.CREATE_FAILED
-    } ?: return FenceAwaitResult.CREATE_FAILED
+    val fence = unlessItThrows(createFence) ?: return FenceAwaitResult.CREATE_FAILED
 
     try {
-        try {
-            flush()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Throwable) {
-            return FenceAwaitResult.FLUSH_FAILED
-        }
+        unlessItThrows(flush) ?: return FenceAwaitResult.FLUSH_FAILED
         return withTimeoutOrNull(timeoutMs) {
             var status: FenceStatus
             do {
                 delay(pollMs)
                 if (!isEngineValid()) return@withTimeoutOrNull FenceAwaitResult.ENGINE_GONE
-                status = try {
-                    pollFence(fence)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Throwable) {
-                    return@withTimeoutOrNull FenceAwaitResult.WAIT_FAILED
-                }
+                status = unlessItThrows { pollFence(fence) }
+                    ?: return@withTimeoutOrNull FenceAwaitResult.WAIT_FAILED
             } while (status == FenceStatus.TIMEOUT_EXPIRED)
 
             if (status == FenceStatus.CONDITION_SATISFIED) FenceAwaitResult.REACHED
@@ -169,6 +152,15 @@ internal suspend fun <F : Any> awaitFence(
     } finally {
         if (isEngineValid()) destroyFence(fence)
     }
+}
+
+/** What [call] returns, or `null` when it throws — a cancellation excepted, which is rethrown. */
+private inline fun <T> unlessItThrows(call: () -> T): T? = try {
+    call()
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Throwable) {
+    null
 }
 
 /**
