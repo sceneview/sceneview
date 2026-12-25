@@ -99,6 +99,13 @@ internal fun decomposeWorld(world: Transform): WorldDecomposition {
 private fun divideScaleAxis(target: Float, length: Float, fallback: Float): Float =
     if (length == 0f || !length.isFinite()) fallback else target / length
 
+/** [divideScaleAxis] on each axis. */
+private fun divideScale(target: Scale, lengths: Scale, fallback: Scale) = Scale(
+    divideScaleAxis(target.x, lengths.x, fallback.x),
+    divideScaleAxis(target.y, lengths.y, fallback.y),
+    divideScaleAxis(target.z, lengths.z, fallback.z),
+)
+
 /**
  * A Node represents a transformation within the scene graph's hierarchy.
  *
@@ -614,12 +621,7 @@ open class Node protected constructor(
             }
             // Live parent matrix, like the other world-space setters (#2392).
             val basisLengths = (parentNode.refreshWorldCache().transform * Transform(quaternion = quaternion)).scale
-            val current = scale
-            scale = Scale(
-                divideScaleAxis(value.x, basisLengths.x, current.x),
-                divideScaleAxis(value.y, basisLengths.y, current.y),
-                divideScaleAxis(value.z, basisLengths.z, current.z),
-            )
+            scale = divideScale(value, basisLengths, fallback = scale)
         }
 
     /**
@@ -1296,14 +1298,8 @@ open class Node protected constructor(
      * @param worldScale the scale in world-space to convert.
      * @return a new scale that represents the world scale in local-space.
      */
-    fun getLocalScale(worldScale: Scale): Scale {
-        val nodeScale = refreshWorldCache().scale
-        return Scale(
-            divideScaleAxis(worldScale.x, nodeScale.x, worldScale.x),
-            divideScaleAxis(worldScale.y, nodeScale.y, worldScale.y),
-            divideScaleAxis(worldScale.z, nodeScale.z, worldScale.z),
-        )
-    }
+    fun getLocalScale(worldScale: Scale): Scale =
+        divideScale(worldScale, refreshWorldCache().scale, fallback = worldScale)
 
     /**
      * Converts a scale in the local-space of this node to world-space.
@@ -1314,10 +1310,7 @@ open class Node protected constructor(
      * @param scale the scale in local-space to convert.
      * @return a new scale that represents the local scale in world-space.
      */
-    fun getWorldScale(scale: Scale): Scale {
-        val nodeScale = refreshWorldCache().scale
-        return Scale(scale.x * nodeScale.x, scale.y * nodeScale.y, scale.z * nodeScale.z)
-    }
+    fun getWorldScale(scale: Scale): Scale = scale * refreshWorldCache().scale
 
     fun getLocalTransform(node: Node) = getLocalTransform(node.worldTransform)
     fun getLocalTransform(worldTransform: Transform) = freshWorldToLocal * worldTransform
