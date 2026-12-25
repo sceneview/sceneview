@@ -378,8 +378,8 @@ jobs:
             agent-rules-versions:
               - '.github/workflows/ci.yml'
               - '.claude/scripts/sync-versions.sh'
-              - '.claude/scripts/test-sync-versions-agent-rules.sh'
-              - '.claude/scripts/test-sync-versions-eol.sh'
+              - '.claude/scripts/sync_versions.py'
+              - '.claude/scripts/test_sync_versions.py'
               - 'gradle.properties'
               - '.cursorrules'
               - '.windsurfrules'
@@ -722,10 +722,7 @@ jobs:
           node-version: '22'
 
       - name: Check agent-rule Maven pins and self-test version sync
-        run: bash .claude/scripts/test-sync-versions-agent-rules.sh
-
-      - name: Check retired package pins and exact SwiftPM rules
-        run: bash .claude/scripts/test-sync-versions-eol.sh
+        run: python3 .claude/scripts/test_sync_versions.py
 
       # Keep the generated copyable-samples index in llms.txt and the skill
       # reference, and the recipe pages of sceneview.dev/docs/recipes/, in sync
