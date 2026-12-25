@@ -396,13 +396,22 @@
     });
   }
 
+  function pickInitialDisplayUnit(state) {
+    if (!state) return 'mm';
+    if (!state.unitFixed) return state.defaultUnit || 'mm';
+    if (state.formatId === '3mf') return 'mm';
+    var m = TOOLS.computeMeasurements(state, 'm', 100);
+    var maxDimMm = Math.max(m.mm.w, m.mm.d, m.mm.h);
+    return maxDimMm > 0 && maxDimMm < 1000 ? 'mm' : 'm';
+  }
+
   async function showPreparedResult(res, sourceType, remoteUrl) {
     var myGen = ++loadGen;
     currentState = res.modelState;
     currentSourceType = sourceType;
     currentRemoteUrl = remoteUrl || null;
     currentArchiveModels = res.archiveModels || null;
-    currentUnit = currentState.defaultUnit || 'mm';
+    currentUnit = pickInitialDisplayUnit(currentState);
     currentScalePct = 100;
 
     if ($('vp-empty')) $('vp-empty').hidden = true;
@@ -680,7 +689,7 @@
         try {
           var centerFloor = $('vt-glb-center') ? $('vt-glb-center').checked : true;
           var glbBytes = TOOLS.exportGlbBytes(currentState, {
-            sourceUnit: currentUnit,
+            sourceUnit: currentState.unitFixed ? (currentState.defaultUnit || 'm') : currentUnit,
             scaleFactor: currentScalePct / 100,
             centerAndGround: centerFloor,
           });
@@ -699,7 +708,7 @@
         if (!currentState) return;
         try {
           var stlBytes = TOOLS.exportBinaryStlBytes(currentState, {
-            sourceUnit: currentUnit,
+            sourceUnit: currentState.unitFixed ? (currentState.defaultUnit || 'm') : currentUnit,
             scaleFactor: currentScalePct / 100,
             outputInMillimeters: true,
           });
@@ -824,7 +833,7 @@
       } else {
         return;
       }
-      currentUnit = currentState.defaultUnit || 'mm';
+      currentUnit = pickInitialDisplayUnit(currentState);
       currentScalePct = 100;
       renderInspector();
       if ($('vt-stage-tools')) $('vt-stage-tools').hidden = false;

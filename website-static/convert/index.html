@@ -142,7 +142,7 @@
               <p class="note">Drop any single file, a <code>.gltf</code> + <code>.bin</code> + textures folder, an <code>.obj</code> + <code>.mtl</code> pair, or a <code>.zip</code> pack.</p>
               <div class="vt-drop" id="vt-drop">
                 <span class="vt-drop-formats">STL ↔ GLB · 3MF → GLB/STL · OBJ → GLB/STL · PLY → GLB/STL · glTF → GLB/STL</span>
-                <label class="btn btn--primary" for="vt-file">Choose file(s) to convert</label>
+                <div><label class="btn btn--primary" for="vt-file">Choose file(s) to convert</label></div>
                 <input id="vt-file" class="file-input" type="file" multiple accept=".glb,.gltf,.stl,.3mf,.obj,.ply,.zip,.bin,.mtl,.png,.jpg,.jpeg,.webp">
               </div>
               <div class="vt-sample-row">
@@ -157,8 +157,8 @@
               <h2>What converts cleanly here</h2>
               <ul class="note">
                 <li><strong>STL / 3MF / OBJ / PLY → GLB</strong>: auto-scales mm/cm/in to meters, centers on the floor origin, and preserves vertex colors or OBJ material colors.</li>
-                <li><strong>glTF + .bin + textures → GLB</strong>: packs every referenced buffer and image into one portable binary `.glb`.</li>
-                <li><strong>Uncompressed GLB / glTF / 3MF / OBJ / PLY → Binary STL</strong>: flattens node transforms and rotates Y-up scenes into millimeter Z-up STL for slicers. Draco/Meshopt `.glb` files are inspected in 3D and stay exportable as `.glb`.</li>
+                <li><strong>glTF + .bin + textures → GLB</strong>: packs every referenced buffer and image into one portable binary <code>.glb</code>.</li>
+                <li><strong>Uncompressed GLB / glTF / 3MF / OBJ / PLY → Binary STL</strong>: flattens node transforms and rotates Y-up scenes into millimeter Z-up STL for slicers. Draco/Meshopt <code>.glb</code> files are inspected in 3D and stay exportable as <code>.glb</code>.</li>
               </ul>
               <form id="vt-url-form" class="vp-form" novalidate>
                 <label for="vt-url-input" class="vp-sr">Link to a 3D file to inspect or convert</label>
@@ -182,15 +182,15 @@
           <div class="vt-faq-grid">
             <details>
               <summary>What unit does GLB to STL use?</summary>
-              <p>glTF and GLB store coordinates in meters with Y pointing up, while slicers expect binary STL coordinates in millimeters with Z pointing up. Exporting `.stl` converts meters to millimeters and applies the Y-up to Z-up axis transform automatically, alongside any custom `%` scale you set.</p>
+              <p>glTF and GLB store coordinates in meters with Y pointing up, while slicers expect binary STL coordinates in millimeters with Z pointing up. Exporting <code>.stl</code> converts meters to millimeters and applies the Y-up to Z-up axis transform automatically, alongside any custom <code>%</code> scale you set.</p>
             </details>
             <details>
               <summary>How do I rescale miniatures (for example 28 mm to 32 mm or 75 mm)?</summary>
-              <p>Load your STL, 3MF, OBJ, or glTF file and tap the one-click scale presets (50%, 100%, 28→32 mm = 114.29%, or 32→75 mm = 234.38%) or enter any custom percentage before clicking Download `.stl` or Download `.glb`.</p>
+              <p>Load your STL, 3MF, OBJ, or glTF file and tap the one-click scale presets (50%, 100%, 28→32 mm = 114.29%, or 32→75 mm = 234.38%) or enter any custom percentage before clicking Download <code>.stl</code> or Download <code>.glb</code>.</p>
             </details>
             <details>
               <summary>Why is Download .stl disabled on some GLB files?</summary>
-              <p>Some web GLB files use Draco or Meshopt binary compression extensions (`KHR_draco_mesh_compression` / `EXT_meshopt_compression`). Because this lightweight converter works without external WASM decoders for STL export, uncompressed GLB, glTF, 3MF, OBJ, PLY, and STL files convert to `.stl`, while compressed GLB files preview in 3D and export cleanly as `.glb`.</p>
+              <p>Some web GLB files use Draco or Meshopt binary compression extensions (<code>KHR_draco_mesh_compression</code> / <code>EXT_meshopt_compression</code>). Because this lightweight converter works without external WASM decoders for STL export, uncompressed GLB, glTF, 3MF, OBJ, PLY, and STL files convert to <code>.stl</code>, while compressed GLB files preview in 3D and export cleanly as <code>.glb</code>.</p>
             </details>
             <details>
               <summary>Are converted files kept private?</summary>

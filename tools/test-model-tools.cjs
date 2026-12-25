@@ -237,6 +237,7 @@ test('GLB <-> STL conversion roundtrips preserve exact watertight geometry and s
   });
   const glbState = TOOLS.inspectGlb(glbBytes, 'bracket.glb');
   assert.equal(glbState.defaultUnit, 'm');
+  assert.equal(glbState.unitFixed, true);
   assert.equal(glbState.analysis.triangles, 20);
   assert.equal(glbState.analysis.watertight, true);
   assert.ok(Math.abs(glbState.analysis.rawMin[1]) < 1e-5);
@@ -245,6 +246,11 @@ test('GLB <-> STL conversion roundtrips preserve exact watertight geometry and s
   assert.ok(Math.abs(mFromGlb.mm.d - 30) < 1e-3);
   assert.ok(Math.abs(mFromGlb.mm.h - 20) < 1e-3);
   assert.ok(Math.abs(mFromGlb.volumeCm3 - 14.4) < 1e-2);
+  // Display-unit switch on a fixed-unit GLB/3MF converts readout cleanly without breaking source m scale
+  const mAsMm = TOOLS.computeMeasurements(glbState, 'mm', 100);
+  assert.equal(mAsMm.unit, 'mm');
+  assert.ok(Math.abs(mAsMm.mm.w - 40) < 1e-3);
+  assert.ok(Math.abs(mAsMm.volumeCm3 - 14.4) < 1e-2);
 
   // 2. GLB -> STL (scaled 250%, Y-up -> Z-up millimeters)
   const stlOut = TOOLS.exportBinaryStlBytes(glbState, {

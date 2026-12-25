@@ -142,7 +142,7 @@
               <p class="note">Supports Binary &amp; ASCII STL, multi-part 3MF packages, OBJ + MTL textures, PLY vertex colors, and ZIP archives downloaded from print repositories.</p>
               <div class="vt-drop" id="vt-drop">
                 <span class="vt-drop-formats">.STL · .3MF · .OBJ (+MTL) · .PLY · .ZIP · .GLB</span>
-                <label class="btn btn--primary" for="vt-file">Select 3D file(s)</label>
+                <div><label class="btn btn--primary" for="vt-file">Select 3D file(s)</label></div>
                 <input id="vt-file" class="file-input" type="file" multiple accept=".stl,.3mf,.obj,.ply,.zip,.glb,.gltf,.bin,.mtl,.png,.jpg,.jpeg,.webp">
               </div>
               <div class="vt-sample-row">
@@ -155,7 +155,7 @@
 
             <div class="card vt-panel">
               <h2>Or inspect a public https link</h2>
-              <p class="note">Paste a CORS-enabled URL to a `.stl`, `.3mf`, `.obj`, `.glb`, or `.gltf` file to inspect its dimensions and open it on Android or iPhone.</p>
+              <p class="note">Paste a CORS-enabled URL to a <code>.stl</code>, <code>.3mf</code>, <code>.obj</code>, <code>.glb</code>, or <code>.gltf</code> file to inspect its dimensions and open it on Android or iPhone.</p>
               <form id="vt-url-form" class="vp-form" novalidate>
                 <label for="vt-url-input" class="vp-sr">Link to an STL, 3MF, or GLB file</label>
                 <input id="vt-url-input" class="vp-input field" type="url" inputmode="url" name="url"

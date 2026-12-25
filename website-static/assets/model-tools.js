@@ -939,8 +939,9 @@
       name: name || 'model.glb',
       bytes: buf.byteLength,
       defaultUnit: 'm',
+      unitFixed: true,
       upAxis: 'y',
-      unitNote: 'glTF / GLB defines 1 unit as 1 meter; switch to mm if your model was authored in millimeters.',
+      unitNote: 'glTF / GLB defines 1 unit as 1 meter; switch display units above at any time.',
       rawPositions,
       glbBuffer: buf,
       analysis,
@@ -1480,6 +1481,7 @@
 
   function computeMeasurements(modelState, unitOverride, scalePct) {
     const unit = UNIT_LABELS[unitOverride] || modelState.defaultUnit || 'mm';
+    const sourceUnit = modelState.unitFixed ? (modelState.defaultUnit || 'm') : unit;
     const scale = (Number(scalePct) > 0 ? Number(scalePct) : 100) / 100;
     const rawMin = modelState.analysis.rawMin;
     const rawMax = modelState.analysis.rawMax;
@@ -1492,7 +1494,7 @@
     const rawD = modelState.upAxis === 'z' ? dy : dz;
     const rawH = modelState.upAxis === 'z' ? dz : dy;
 
-    const factorToMm = UNIT_TO_MM[unit] || 1;
+    const factorToMm = UNIT_TO_MM[sourceUnit] || 1;
     const mm = { w: rawW * factorToMm, d: rawD * factorToMm, h: rawH * factorToMm };
     const cm = { w: mm.w / 10, d: mm.d / 10, h: mm.h / 10 };
     const m = { w: mm.w / 1000, d: mm.d / 1000, h: mm.h / 1000 };
