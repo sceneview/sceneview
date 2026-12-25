@@ -323,6 +323,7 @@ describe("a file opened from ChatGPT desktop", () => {
       sizeMm: { width: 40, depth: 30, height: 20 },
       closedMesh: true,
     });
+    expect(v.element("fact-mesh").textContent).toContain("closed mesh");
     const lengths = v.element("dims").children.filter((c: Loose) => c.id === "text");
     expect(lengths.map((c: Loose) => c.textContent)).toEqual(["40.0 mm", "30.0 mm", "20.0 mm"]);
     // The bytes stay in the view.
@@ -440,6 +441,38 @@ describe("a file chosen by the person", () => {
     expect(v.element("phone-note").textContent).toBe(
       "To place the model itself in AR, open this file in 3D AR Viewer."
     );
+  });
+
+  it("saves the part as a GLB in metres through the host", async () => {
+    const v = view({ capabilities: { downloadFile: {} } });
+    v.drop(new File([bracket()], "bracket.stl"));
+    await flush();
+    expect(v.element("save-glb").hidden).toBe(false);
+    const [, save] = v
+      .element("save-glb")
+      .addEventListener.mock.calls.find(([name]: Loose) => name === "click");
+    save();
+    await flush();
+
+    const { resource } = v.sent("ui/download-file")[0].contents[0];
+    expect(resource.mimeType).toBe("model/gltf-binary");
+    const glb = Buffer.from(resource.blob, "base64");
+    expect(glb.toString("latin1", 0, 4)).toBe("glTF");
+    const gltf = JSON.parse(glb.toString("utf8", 20, 20 + glb.readUInt32LE(12)));
+    const { min, max } = gltf.accessors.find((x: Loose) => x.min?.length === 3);
+    const sides = max.map((value: number, axis: number) => value - min[axis]);
+    expect(Math.max(...sides)).toBeCloseTo(0.04, 5);
+  });
+
+  it("removes the size of the previous part when the next file is broken", async () => {
+    const v = view();
+    v.drop(new File([bracket()], "bracket.stl"));
+    await flush();
+    expect(v.element("dims").children.length).toBeGreaterThan(0);
+    v.drop(new File(["hello"], "part.3mf"));
+    await flush();
+    expect(v.element("dims").children).toEqual([]);
+    expect(v.element("facts").hidden).toBe(true);
   });
 
   it("says what is wrong with a file it cannot read", async () => {

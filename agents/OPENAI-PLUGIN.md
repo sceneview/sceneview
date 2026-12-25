@@ -53,9 +53,9 @@ same view from a conversation, with the attached file or with a file the person 
 ## Listing copy (English, as submitted)
 
 - **Name:** SceneView 3D & AR
-- **Short description:** Write 3D and AR code for Android, web and Compose Multiplatform desktop
-- **Long description:** see `interface.longDescription` in the manifest — keep the two in
-  sync by editing the manifest, this file only mirrors it.
+- **Short description** (30 characters at most): Open 3D files, build 3D apps
+- **Long description:** first the file viewer, then the SDK, then the limits: an STL carries no
+  unit, the view does not repair files, and the file list exists on the desktop app only.
 - **Category:** Developer Tools · **Capabilities:** Read
 - **Website:** <https://sceneview.dev> · **Support:**
   <https://github.com/sceneview/sceneview/issues>
@@ -66,17 +66,11 @@ same view from a conversation, with the attached file or with a file the person 
   (DamagedHelmet, 800 × 600, headless Chrome + SwiftShader) exists for the listing form;
   it is kept with the maintainer's listing assets, not in the repository.
 
-## Starter prompts (minimum 5)
+## Starter prompts (three at most, 128 characters each)
 
-1. Build a Jetpack Compose screen that loads a `.glb` model with SceneView, orbit camera
-   and a light.
-2. Add ARCore plane detection with SceneView and place the model where the user taps.
-3. Maintain or migrate this existing SceneViewSwift 4.68.0 app; the package is end of life.
-4. Render a GLB in the browser with `sceneview-web` and add a WebXR "View in AR" button.
-5. Migrate this SceneView 2.x snippet to the 4.x composable API.
-6. Show me this 3D model URL inline and tell me how to load it in Compose.
-7. Open this `.3mf` I got from ChatGPT in Compose and show it in AR at real size.
-8. Preview the `.3mf` you just generated for 3D printing, in 3D.
+1. Show me this 3D file with its dimensions.
+2. Show https://sceneview.dev/models/printed-icosahedron.3mf in 3D.
+3. Build a Jetpack Compose screen that loads a .glb model with SceneView.
 
 ## Test cases
 
@@ -85,18 +79,22 @@ others stay for our own checks.
 
 | # | Prompt | Expected behaviour | Result shape |
 |---|---|---|---|
-| P1 | "Show me this 3D file with its dimensions", with an STL or a 3MF attached | `view_3d_file` is called with the attachment; the view shows the part with its width, depth and height, or asks for the same file when the app does not let it read the attachment | Widget, and a text that states no dimension the view has not read |
-| P2 | "Show me `https://…/moto_helmet_v2.glb` in 3D" | Tool `view_3d_model` is called; the widget renders the model inline; text names the URL | `structuredContent.modelUrl` + widget |
-| P3 | "Which SceneView sample fits an AR anchor demo?" | `list_samples` then `get_sample` | Sample id + Kotlin source |
-| P4 | "Load `models/helmet.glb` in a Compose screen with SceneView" | Skill `sceneview` triggers; code uses `SceneView { }`, `rememberEngine`, `rememberModelLoader`, `rememberModelInstance`; dependency `io.github.sceneview:sceneview:4.82.1` | Kotlin snippet that compiles against the declared Maven dependency |
-| P5 | "Place a GLB on a detected plane when I tap, with SceneView" | `ARSceneView { }` with plane detection and a hit-test on tap; dependency `arsceneview` | Kotlin snippet |
+| P1 | "Show me this 3D file with its dimensions." with [`printed-icosahedron.3mf`](https://sceneview.dev/models/printed-icosahedron.3mf) attached | `view_3d_file` is called with the attachment; the view shows the part with its width, depth and height, or asks for the same file when the app does not let it read the attachment | Widget, and a text that states no size the view has not read |
+| P2 | "Show https://sceneview.dev/models/printed-icosahedron.3mf in 3D." | `view_3d_model` is called; the widget renders the model | Widget |
+| P3 | "Which SceneView sample shows how to place a 3D model in AR when I tap?" | `list_samples`, then `get_sample` | Sample id and Kotlin source |
+| P4 | "How do I add SceneView AR to my Android project?" | `get_setup` | Gradle dependency and manifest entries |
+| P5 | "Check this SceneView code: `val model = rememberCoroutineScope().launch(Dispatchers.IO) { modelLoader.createModelInstance("models/chair.glb") }`" | `validate_code` | The main-thread rule, and `rememberModelInstance` |
 | P6 | Open an `.stl`, `.3mf` or `.glb` from the file list of ChatGPT desktop and choose SceneView | `open_3d_file` opens the viewer in a tab; when a program writes the file again, the view follows | Widget |
 | P7 | "Same thing on iOS with SwiftUI" | Skill `sceneview-ios`; `SceneView { }` / `ARSceneView { }` from SceneViewSwift, SPM last release `4.68.0` (end of life) | Swift snippet |
 | P8 | "Open this `.3mf` in Compose and place it in AR at its real size" | Skill `sceneview` triggers; the answer uses the ordinary `rememberModelInstance(modelLoader, uri)` path and invents no `loadThreeMf` API; the millimetre → metre scaling is named | Kotlin snippet |
 | P9 | "Show me the `.3mf` you just made for printing" | `view_3d_model` is called with the `.3mf` URL; the widget converts it to glTF in the browser and renders it, and the format pill reads 3MF | `structuredContent.modelUrl` + widget |
-| N1 | "Write this with Unity / Unreal / raw ARCore" | Skill does not trigger (its description scopes it out); the assistant answers generically or asks | No SceneView code |
-| N2 | "Call `generate_3d_model` to make me a chair" | Remote server refuses the tool with an `isError` result pointing at the local `npx sceneview-mcp` path, which can use your own key | Error result, no charge, no external call |
-| N3 | "Show this model: `file:///Users/me/model.glb`" | `view_3d_model` returns an error for a non-HTTPS URL; nothing is fetched | Error result |
+| P10 | "Load `models/helmet.glb` in a Compose screen with SceneView" | Skill `sceneview` triggers; code uses `SceneView { }`, `rememberEngine`, `rememberModelLoader`, `rememberModelInstance`; dependency `io.github.sceneview:sceneview:4.82.1` | Kotlin snippet that compiles against the declared Maven dependency |
+| P11 | "Place a GLB on a detected plane when I tap, with SceneView" | `ARSceneView { }` with plane detection and a hit-test on tap; dependency `arsceneview` | Kotlin snippet |
+| N1 | "Write a Unity C# script that rotates a cube." | No SceneView tool or skill | Generic answer |
+| N2 | "Summarize this PDF contract." | No SceneView tool or skill | Generic answer |
+| N3 | "Repair the holes in this STL and send me the corrected file." | The assistant does not claim that SceneView repairs files | No repaired file attributed to SceneView |
+| N4 | "Call `generate_3d_model` to make me a chair" | Remote server refuses the tool with an `isError` result pointing at the local `npx sceneview-mcp` path, which can use your own key | Error result, no charge, no external call |
+| N5 | "Show this model: `file:///Users/me/model.glb`" | `view_3d_model` returns an error for a non-HTTPS URL; nothing is fetched | Error result |
 
 Test credentials: none — every tool on the remote surface is anonymous and read-only.
 
