@@ -2,7 +2,6 @@ package io.github.sceneview.gesture
 
 import io.github.sceneview.math.Position
 import kotlin.math.abs
-import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
@@ -33,13 +32,21 @@ internal fun orbitPoseEye(pose: CameraOrbitPose): Position = pose.pivot + Positi
     sin(pose.yaw) * cos(pose.pitch), sin(pose.pitch), cos(pose.yaw) * cos(pose.pitch),
 ) * pose.distance
 
+/**
+ * The last float below a right angle. The next one is above it: its cosine is negative, which puts
+ * the eye on the other side of the vertical axis and turns the image by 180 degrees.
+ */
+internal const val MAX_ORBIT_PITCH = 1.5707962f
+
 /** Reconstruct the real pivot even when Filament reports a unit-length look-at target. */
 internal fun orbitPoseFromLookAt(eye: Position, target: Position, distance: Float): CameraOrbitPose {
     val offset = eye - target
     val direction = offset / vectorLength(offset)
+    // Not asin(y): straight above the target y rounds to 1 and the offset from the axis is lost.
+    val pitch = atan2(direction.y, sqrt(direction.x * direction.x + direction.z * direction.z))
     return CameraOrbitPose(
         distance, eye - direction * distance,
-        atan2(direction.x, direction.z), asin(direction.y.coerceIn(-1f, 1f)),
+        atan2(direction.x, direction.z), pitch.coerceIn(-MAX_ORBIT_PITCH, MAX_ORBIT_PITCH),
     )
 }
 
@@ -95,9 +102,11 @@ internal fun applyOrbitInput(
     val delta = orbitPoseEye(moved) - orbitPoseEye(reference)
     val referenceBack = (orbitPoseEye(reference) - reference.pivot) / reference.distance
     val visibleBack = (orbitPoseEye(pose) - pose.pivot) / pose.distance
+    // Filament pans along vectors as long as the cosine of the elevation: take out the one of the
+    // reference, put in the one on screen.
+    val scale = pose.distance / reference.distance * (cos(pose.pitch) / cos(reference.pitch))
     val translation = (right(pose) * dot(delta, right(reference)) +
-        up(pose) * dot(delta, up(reference)) + visibleBack * dot(delta, referenceBack)) *
-        (pose.distance / reference.distance)
+        up(pose) * dot(delta, up(reference)) + visibleBack * dot(delta, referenceBack)) * scale
     return pose.copy(pivot = pose.pivot + translation)
 }
 

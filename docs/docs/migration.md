@@ -85,6 +85,43 @@ fun SceneWithPreviousGestures() {
 - **`FovZoomCameraManipulator`:** set the values on the manipulator you give it as `inner`. Its own
   pinch now glides for 0.25 s, with no setting.
 - When system animations are off, a double tap now jumps instead of animating.
+- **Buttons that move the camera:** stop calling `scroll()` or `jumpToBookmark()` on the Filament
+  `Manipulator` you gave to `DefaultCameraManipulator`, in a subclass too. Gestures no longer move
+  it: after a drag, `scroll()` makes the camera jump back near its starting point, and after a pinch
+  or a double tap, `jumpToBookmark()` may do nothing. Zoom through the `CameraManipulator`, and
+  change `key` to go back to the start:
+
+```kotlin
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberCameraManipulator
+
+@Composable
+fun SceneWithCameraButtons() {
+    var resets by remember { mutableIntStateOf(0) }
+    // If you build your own manipulator, do it in the `creator` lambda: a new key calls it again.
+    val cameraManipulator = rememberCameraManipulator(orbitRadius = 3f, key = resets)
+    Column {
+        SceneView(modifier = Modifier.weight(1f), cameraManipulator = cameraManipulator) {
+            // your content
+        }
+        Button(onClick = {
+            // Two fingers moving 100 px apart. No scrollEnd(): the zoom would glide on.
+            cameraManipulator.scrollBegin(0, 0, 0f)
+            cameraManipulator.scrollUpdate(0, 0, prevSeparation = 0f, currSeparation = 100f)
+        }) { Text("Zoom in") }
+        Button(onClick = { resets++ }) { Text("Reset the view") }
+    }
+}
+```
 
 ### Placed objects look right without settings ([#5272](https://github.com/sceneview/sceneview/issues/5272))
 

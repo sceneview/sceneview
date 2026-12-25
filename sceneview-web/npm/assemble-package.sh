@@ -75,6 +75,13 @@ cp "$REPO_ROOT/LICENSE" "$REPO_ROOT/NOTICE" "$OUT_DIR/"
 VERSION="$VERSION" FILAMENT_VERSION="$FILAMENT_VERSION" OUT_DIR="$OUT_DIR" node -e '
   const fs = require("fs");
   const path = require("path");
+  // The build with Filament and its .wasm address goes to browser bundlers, the plain one to
+  // Node. Vite 6/7 and esbuild skip the `browser` field below once `exports` names a file.
+  const bundle = {
+    types: "./sceneview-web.d.ts",
+    browser: "./sceneview-web-browser.js",
+    default: "./sceneview-web.js",
+  };
   const manifest = {
     name: "sceneview-web",
     version: process.env.VERSION,
@@ -100,12 +107,16 @@ VERSION="$VERSION" FILAMENT_VERSION="$FILAMENT_VERSION" OUT_DIR="$OUT_DIR" node 
       "./react": { types: "./viewer/react.d.mts", default: "./viewer/react.mjs" },
       // Deep imports worked before this map existed, with or without the extension.
       "./index": "./index.js",
-      "./sceneview-web": "./sceneview-web.js",
+      "./sceneview-web": bundle,
+      "./sceneview-web.js": bundle,
       "./*": "./*",
     },
     // The same two entries for TypeScript projects that do not read `exports`.
     typesVersions: { "*": { viewer: ["viewer/index.d.mts"], react: ["viewer/react.d.mts"] } },
-    peerDependencies: { react: ">=18" },
+    // Only `sceneview-web/react` needs React, 18 or later (README). npm checks an optional peer as
+    // soon as the app has React, so any range here refuses the whole package to an app on React 17
+    // or on a 19 prerelease, even one that never imports the component.
+    peerDependencies: { react: "*" },
     peerDependenciesMeta: { react: { optional: true } },
     // A bare CDN URL (`…/npm/sceneview-web@x`) serves the <script> bundle.
     jsdelivr: "sceneview-web.js",
