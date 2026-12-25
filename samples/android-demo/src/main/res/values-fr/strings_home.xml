@@ -5,7 +5,6 @@
     <string name="home_search_placeholder">Rechercher des démos</string>
     <string name="home_search_close">Fermer la recherche</string>
     <string name="home_whats_new">Nouveautés</string>
-    <string name="home_hero_open">Ouvrir</string>
     <string name="home_featured_whats_new_title">Nouveau dans %1$s</string>
     <string name="home_featured_whats_new_action">Voir les changements</string>
     <plurals name="home_featured_whats_new_subtitle">
