@@ -9,8 +9,6 @@ import io.github.sceneview.math.Transform
 import io.github.sceneview.math.equals
 import io.github.sceneview.math.quaternion
 import io.github.sceneview.math.slerp
-import io.github.sceneview.math.toColumnsFloatArray
-import io.github.sceneview.math.toTransform
 
 /**
  * Handles smooth (interpolated) transform animation for a [Node].
@@ -149,9 +147,7 @@ class NodeAnimationDelegate(
  */
 internal class SmoothTargetTRSCache {
     private var source: Transform? = null
-    private var position: Position = Position()
-    private var quaternion: Quaternion = Quaternion()
-    private var scale: Scale = Scale(1.0f)
+    private lateinit var trs: Triple<Position, Quaternion, Scale>
 
     /**
      * Returns [target]'s decomposed TRS, recomputing (and re-caching) it only when [target]
@@ -163,14 +159,12 @@ internal class SmoothTargetTRSCache {
             // references): if the same `Mat4` instance — or one of its `Float4` columns — is
             // mutated in place after assignment, comparing the live target against a stored
             // reference (or a shallow copy that shares the column objects) would still be `==`
-            // and miss the change. Round-tripping through the column floats yields an
+            // and miss the change. The copy constructor yields an
             // independent snapshot, so the structural compare above detects any in-place
             // mutation and recomputes exactly once.
-            source = target.toColumnsFloatArray().toTransform()
-            position = target.position
-            quaternion = target.quaternion
-            scale = target.scale
+            source = Transform(target)
+            trs = Triple(target.position, target.quaternion, target.scale)
         }
-        return Triple(position, quaternion, scale)
+        return trs
     }
 }
