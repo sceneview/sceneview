@@ -35,23 +35,15 @@ internal class BackendIdleTeardowns(
         val onEngineGone: () -> Unit,
         val action: (Boolean) -> Unit,
     ) {
-        var isDone = false
-            private set
-
+        /** At most once: no longer [pending] means already run, or left to Engine.destroy. */
         fun run(deferred: Boolean = true) {
-            if (isDone) return
-            drop()
+            if (!pending.remove(this)) return
             if (isEngineAlive()) {
                 invalidateProbe()
                 action(deferred)
             } else {
                 onEngineGone()
             }
-        }
-
-        fun drop() {
-            isDone = true
-            pending.remove(this)
         }
     }
 
@@ -110,7 +102,7 @@ internal class BackendIdleTeardowns(
             retiring = true
             // Pending renderers no longer need individual teardown callbacks. Engine.destroy
             // still calls FRenderer::terminate on them, including its unbounded native waits.
-            pending.filter { it.reclaimWithEngine }.forEach { it.drop() }
+            pending.removeAll { it.reclaimWithEngine }
         }
         if (retiring && reclaimWithEngine) return
         // Include commands queued before this registration, especially the last disposal pass.
@@ -141,9 +133,9 @@ internal class BackendIdleTeardowns(
                 try {
                     // Children before the engine even if a child registered after retirement.
                     for (next in pending.toList().sortedBy { it.runsLast }) {
-                        if (next.isDone) continue
+                        if (next !in pending) continue
                         if (!next.isEngineAlive()) {
-                            next.drop()
+                            pending.remove(next)
                             next.onEngineGone()
                         } else if (!next.isBusy() && !othersPending(next)) {
                             next.run()
@@ -163,7 +155,7 @@ internal class BackendIdleTeardowns(
     fun runPending() {
         while (pending.isNotEmpty()) {
             val next = pending.firstOrNull { !it.runsLast } ?: pending.first()
-            if (next.reclaimWithEngine) next.drop() else next.run()
+            if (next.reclaimWithEngine) pending.remove(next) else next.run()
         }
         finishWait()
     }
