@@ -188,12 +188,9 @@ class CameraPosePath internal constructor(
      */
     override fun poseAt(seconds: Float): CameraPose {
         val time = if (seconds.isFinite()) seconds else 0f
-        val laps = if (loop && durationSeconds > 0f && time !in 0f..durationSeconds) {
-            floor(time / durationSeconds).toLong()
-        } else {
-            0L
-        }
-        return poseAt(laps, localSeconds(time))
+        if (!loop || durationSeconds <= 0f || time in 0f..durationSeconds) return poseAt(0L, time)
+        val laps = floor(time / durationSeconds)
+        return poseAt(laps.toLong(), time - laps * durationSeconds)
     }
 
     /**
@@ -220,14 +217,6 @@ class CameraPosePath internal constructor(
 
     /** `true` once [seconds] is past the end of a path that does not loop. */
     fun isFinishedAt(seconds: Float): Boolean = !loop && seconds >= durationSeconds
-
-    private fun localSeconds(seconds: Float): Float {
-        if (!loop) return seconds.coerceIn(0f, durationSeconds)
-        if (seconds in 0f..durationSeconds) return seconds
-        val laps = floor(seconds / durationSeconds)
-        val wrapped = seconds - laps * durationSeconds
-        return wrapped.coerceIn(0f, durationSeconds)
-    }
 
     /** Sample at absolute keyframe time [t], inside `[first.seconds, last.seconds]`. */
     private fun sample(t: Float): CameraPose {
