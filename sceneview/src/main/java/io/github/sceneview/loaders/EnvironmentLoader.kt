@@ -28,7 +28,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -153,6 +152,14 @@ class EnvironmentLoader(
         equirect.generateMipmaps(engine)
         return equirect
     }
+
+    /** Filament asserts on JNI thread mismatch: the build half of every `load…` runs on Main. */
+    private suspend fun buildOnMain(build: () -> Environment?): Environment? = buildOnMainUnlessGone(
+        isEngineValid = { engine.isValid },
+        canBuild = { !isDestroyed },
+        destroy = ::destroyEnvironment,
+        build = build,
+    )
 
     /**
      * [RgbeDecoder.decode] on the calling dispatcher, checking for cancellation as it goes;
@@ -352,13 +359,7 @@ class EnvironmentLoader(
         // The RGBE decode is pure CPU work: run it off the main thread. A file the Kotlin decoder
         // does not support falls back to HDRLoader, which decodes on Main with the upload.
         val image = withContext(Dispatchers.Default) { decodeRgbeOrNull(buffer) }
-        // Filament asserts on JNI thread mismatch — build on Main, mirroring
-        // MaterialLoader.loadMaterial / ModelLoader.loadModel.
-        return buildOnMainUnlessGone(
-            isEngineValid = { engine.isValid },
-            canBuild = { !isDestroyed },
-            destroy = ::destroyEnvironment,
-        ) {
+        return buildOnMain {
             val equirect = if (image != null) {
                 uploadEquirect(image, textureOptions)
             } else {
@@ -465,11 +466,7 @@ class EnvironmentLoader(
             null
         }
 
-    private suspend fun buildPanorama(image: EquirectImage): Environment? = buildOnMainUnlessGone(
-        isEngineValid = { engine.isValid },
-        canBuild = { !isDestroyed },
-        destroy = ::destroyEnvironment
-    ) {
+    private suspend fun buildPanorama(image: EquirectImage): Environment? = buildOnMain {
         fun cubemap(source: PanoramaCube, mipmaps: Boolean): Texture {
             val texture = Texture.Builder().width(source.size).height(source.size)
                 .levels(if (mipmaps) ALL_MIP_LEVELS else 1).sampler(Texture.Sampler.SAMPLER_CUBEMAP)
@@ -652,16 +649,7 @@ class EnvironmentLoader(
         // Filament asserts on JNI thread mismatch (same pattern as MaterialLoader.loadMaterial).
         val iblBuffer = iblUrl?.let { context.loadFileBuffer(iblUrl) }
         val skyboxBuffer = skyboxUrl?.let { context.loadFileBuffer(skyboxUrl) }
-        val environment = buildOnMainUnlessGone(
-            isEngineValid = { engine.isValid },
-            canBuild = { !isDestroyed },
-            destroy = ::destroyEnvironment,
-        ) {
-            createKTX1Environment(
-                iblBuffer = iblBuffer,
-                skyboxBuffer = skyboxBuffer
-            )
-        }
+        val environment = buildOnMain { createKTX1Environment(iblBuffer, skyboxBuffer) }
         return checkNotNull(environment) {
             "EnvironmentLoader or Engine destroyed while the KTX environment loaded"
         }
@@ -765,16 +753,9 @@ class EnvironmentLoader(
 }
 
 /**
- * Runs [build] on [mainDispatcher] unless the caller is cancelled, its loader rejects [canBuild],
- * or the engine is gone,
- * and hands back what it built — the Main half of an off-main load (#4174).
+ * [createOrDestroyOnCancel] for a loader that can leave while a file is read or decoded (#4174):
+ * [build] is skipped once [canBuild] rejects it or the engine is gone.
  *
- * The build is not wrapped in `NonCancellable`: a composable that leaves while the decode runs
- * cancels the load, and [build] never starts — it would otherwise create Filament objects (and the
- * loader's lazy `IBLPrefilter` context) after the loader was destroyed, or throw on an engine
- * destroyed in the same frame. [build] does not suspend, so once started it runs to completion;
- * if the caller was cancelled meanwhile, `withContext` throws on return and what was built is
- * destroyed — while the engine is still alive, since a dead engine already reclaimed it.
  * [canBuild] is checked only before creation: a loader may leave while a caller in another scope
  * reads the file, even though a shared engine remains alive. Orphan cleanup still checks the
  * engine alone so rejecting new work cannot suppress a release.
@@ -785,18 +766,7 @@ internal suspend fun <T : Any> buildOnMainUnlessGone(
     canBuild: () -> Boolean = { true },
     destroy: (T) -> Unit,
     build: () -> T?,
-): T? {
-    var built: T? = null
-    try {
-        withContext(mainDispatcher) {
-            ensureActive()
-            if (canBuild() && isEngineValid()) built = build()
-        }
-    } catch (cancellation: CancellationException) {
-        built?.let { orphan ->
-            withContext(mainDispatcher + NonCancellable) { if (isEngineValid()) destroy(orphan) }
-        }
-        throw cancellation
-    }
-    return built
-}
+): T? = createOrDestroyOnCancel(
+    destroy = { orphan -> if (isEngineValid()) destroy(orphan) },
+    dispatcher = mainDispatcher,
+) { if (canBuild() && isEngineValid()) build() else null }
