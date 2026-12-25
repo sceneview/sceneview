@@ -290,29 +290,27 @@ class CameraPosePath internal constructor(
      * and the next lap goes on at the same speed and heading.
      */
     private fun tangentAt(index: Int): Float3 {
-        val frames = keyframes
-        val last = frames.size - 1
-        if (last < 1) return Float3()
-        // Segments are (from, to) keyframe pairs; across the seam of a loop the keyframe before
+        val last = keyframes.size - 1
+        // Segments go by the index of their first keyframe; across the seam of a loop the one before
         // the end leads into the start and the one after the start follows the end, turned by the
         // lap's turn on a fractional orbit (that segment then belongs to the lap before or after).
         val acrossSeam = closed || seamTurn != null
-        val previous: Pair<Int, Int>? = when {
-            index > 0 -> index - 1 to index
-            acrossSeam -> last - 1 to last
+        val previous = when {
+            index > 0 -> index - 1
+            acrossSeam -> last - 1
             else -> null
-        }?.takeIf { (from, to) -> spanOf(from, to) > MIN_SPAN }
-        val next: Pair<Int, Int>? = when {
-            index < last -> index to index + 1
-            acrossSeam -> 0 to 1
+        }?.takeIf { spanOf(it) > MIN_SPAN }
+        val next = when {
+            index < last -> index
+            acrossSeam -> 0
             else -> null
-        }?.takeIf { (from, to) -> spanOf(from, to) > MIN_SPAN }
-        fun velocityIn(segment: Pair<Int, Int>) = velocityOf(segment).let { if (index == 0) turnedBack(it) else it }
-        fun velocityOut(segment: Pair<Int, Int>) = velocityOf(segment).let { if (index == last) turnedOn(it) else it }
+        }?.takeIf { spanOf(it) > MIN_SPAN }
+        fun velocityIn(segment: Int) = velocityOf(segment).let { if (index == 0) turned(it, laps = -1f) else it }
+        fun velocityOut(segment: Int) = velocityOf(segment).let { if (index == last) turned(it, laps = 1f) else it }
         if (previous == null) return next?.let(::velocityOut) ?: Float3()
         if (next == null) return velocityIn(previous)
-        val inSpan = spanOf(previous.first, previous.second)
-        val outSpan = spanOf(next.first, next.second)
+        val inSpan = spanOf(previous)
+        val outSpan = spanOf(next)
         val inVelocity = velocityIn(previous)
         val outVelocity = velocityOut(next)
         if (dot(inVelocity, outVelocity) < REVERSAL_COSINE * length(inVelocity) * length(outVelocity)) {
@@ -332,21 +330,15 @@ class CameraPosePath internal constructor(
             (lapTurns.mod(1.0) * FULL_TURN_DEGREES).toFloat()
         }
 
-    /** [velocity] of the lap after, seen from this lap: turned on by one lap's turn. */
-    private fun turnedOn(velocity: Float3): Float3 =
-        seamTurn?.let { CameraPose.rotate(Quaternion.fromAxisAngle(up, it), velocity) } ?: velocity
+    /** [velocity] of the lap [laps] away (`1` the one after), seen from this lap. */
+    private fun turned(velocity: Float3, laps: Float): Float3 =
+        seamTurn?.let { CameraPose.rotate(Quaternion.fromAxisAngle(up, laps * it), velocity) } ?: velocity
 
-    /** [velocity] of the lap before, seen from this lap: turned back by one lap's turn. */
-    private fun turnedBack(velocity: Float3): Float3 =
-        seamTurn?.let { CameraPose.rotate(Quaternion.fromAxisAngle(up, -it), velocity) } ?: velocity
-
-    private fun spanOf(from: Int, to: Int): Float = keyframes[to].seconds - keyframes[from].seconds
+    private fun spanOf(segment: Int): Float = keyframes[segment + 1].seconds - keyframes[segment].seconds
 
     /** Average velocity over the segment, in world units per second. */
-    private fun velocityOf(segment: Pair<Int, Int>): Float3 {
-        val (from, to) = segment
-        return (keyframes[to].pose.position - keyframes[from].pose.position) / spanOf(from, to)
-    }
+    private fun velocityOf(segment: Int): Float3 =
+        (keyframes[segment + 1].pose.position - keyframes[segment].pose.position) / spanOf(segment)
 
     companion object {
 
