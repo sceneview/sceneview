@@ -48,7 +48,8 @@ internal class BackendIdleTeardowns(
     }
 
     private val pending = ArrayDeque<Teardown>()
-    private var retiring = false
+    /** The engine's own teardown is pending: its producers have stopped. */
+    private val retiring get() = pending.any { it.runsLast }
     private var pollScheduled = false
     private var polling = false
     private var backendBusy: Boolean? = null
@@ -59,7 +60,6 @@ internal class BackendIdleTeardowns(
     private fun finishWait() {
         // Reset only when the whole queue drains: re-arming a stale fence or registering
         // another resource during this wait must not restart diagnostics or fast polling.
-        retiring = false
         backendBusy = null
         shortConfirmation = false
         probe?.resetWait()
@@ -99,7 +99,6 @@ internal class BackendIdleTeardowns(
             return
         }
         if (runsLast) {
-            retiring = true
             // Pending renderers no longer need individual teardown callbacks. Engine.destroy
             // still calls FRenderer::terminate on them, including its unbounded native waits.
             pending.removeAll { it.reclaimWithEngine }
