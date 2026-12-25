@@ -528,21 +528,13 @@ class MaterialLoader(
         orderTexture: Texture,
         textureSize: Int,
         instanceOffset: Int = 0
-    ): MaterialInstance = createInstance(splatMaterial).apply {
-        val dataSampler = TextureSampler(
-            TextureSampler.MinFilter.NEAREST,
-            TextureSampler.MagFilter.NEAREST,
-            TextureSampler.WrapMode.CLAMP_TO_EDGE
-        )
-        setTexture("splatPositionScale", positionScaleTexture, dataSampler)
-        setTexture("splatColorOpacity", colorOpacityTexture, dataSampler)
-        setTexture("splatRotationScale", rotationScaleTexture, dataSampler)
-        setTexture("splatOrder", orderTexture, dataSampler)
-        setParameter("texWidth", textureSize)
-        setParameter("instanceOffset", instanceOffset)
-        // createView's PBR Neutral; SplatNode flips it for a Filmic (AR) view.
-        setParameter("inverseFilmic", false)
-    }
+    ): MaterialInstance = splatInstance(
+        textureSize, instanceOffset,
+        "splatPositionScale" to positionScaleTexture,
+        "splatColorOpacity" to colorOpacityTexture,
+        "splatRotationScale" to rotationScaleTexture,
+        "splatOrder" to orderTexture,
+    )
 
     /**
      * The pre-anisotropic signature, kept for binary compatibility. Since the splat material
@@ -565,14 +557,22 @@ class MaterialLoader(
         colorOpacityTexture: Texture,
         textureSize: Int,
         instanceOffset: Int = 0
+    ): MaterialInstance = splatInstance(
+        textureSize, instanceOffset,
+        "splatPositionScale" to positionScaleTexture,
+        "splatColorOpacity" to colorOpacityTexture,
+    )
+
+    /** Texels are fetched by integer coordinate: no filter may blend a splat with its neighbours. */
+    private fun splatInstance(
+        textureSize: Int, instanceOffset: Int, vararg data: Pair<String, Texture>
     ): MaterialInstance = createInstance(splatMaterial).apply {
         val dataSampler = TextureSampler(
             TextureSampler.MinFilter.NEAREST,
             TextureSampler.MagFilter.NEAREST,
             TextureSampler.WrapMode.CLAMP_TO_EDGE
         )
-        setTexture("splatPositionScale", positionScaleTexture, dataSampler)
-        setTexture("splatColorOpacity", colorOpacityTexture, dataSampler)
+        data.forEach { (name, texture) -> setTexture(name, texture, dataSampler) }
         setParameter("texWidth", textureSize)
         setParameter("instanceOffset", instanceOffset)
         // createView's PBR Neutral; SplatNode flips it for a Filmic (AR) view.
