@@ -708,19 +708,8 @@ select_or_boot_emulator() {
 }
 
 
-# ensure_airplane_mode_disabled — probe + repair connectivity right after boot
-# (#2959). A `qa-clean` snapshot cold-boots with whatever radio state it was
-# seeded with; if that was airplane mode ON, every streamed-asset resolve on
-# this run silently falls back to its bundled stand-in — same file in, same
-# file out, so the `DisposableEffect` that reloads a changed `Model` never
-# fires and a round-trip QA pass can report green while the streamed path
-# never actually ran (measured closing #2942: two different Sketchfab slugs
-# both rendered the same bundled helmet, `airplane_mode_on=1` was the cause).
-# Best-effort: this only repairs the *emulator's* radio state (airplane
-# mode), not a dead route with the radio on (captive portal, dead DNS, a
-# dropped VPN) — device-qa.sh's connectivity-gated sub-legs
-# (record_streamed_subleg, lib/qa-connectivity.sh's 3-signal probe) are the
-# backstop for "key present but still no real route" (#2959 proposal 2).
+# A golden snapshot can boot in airplane mode, and streamed demos then silently show their bundled
+# fallback (#2959). Repairs the radio state only, not a dead route.
 ensure_airplane_mode_disabled() {
   local serial="$1"
   local mode
@@ -773,12 +762,6 @@ wait_for_boot() {
   log "boot complete on $serial"
   ensure_airplane_mode_disabled "$serial"
   export EMU_SERIAL="$serial"
-  # Publish the leased serial to a file as a fallback for a parent QA
-  # orchestrator. The primary channel is the `EMU_SERIAL=<serial>` stdout line
-  # emitted in step 8. This script's own lease is dropped by the EXIT trap; the
-  # parent re-acquires it for the QA run.
-  _emu_lease_dir_init
-  echo "$serial" > "$EMU_LEASE_DIR/last-booted.serial" 2>/dev/null || true
 }
 
 if ! $CHECK_ONLY && ! $NO_BOOT && $SEED_SNAPSHOT; then
@@ -962,7 +945,7 @@ fi
 # --- step 8: summary ----------------------------------------------------------
 # Emit the leased serial on stdout (machine-readable, last line) so a parent
 # orchestrator capturing this script's stdout gets the exact pool emulator it
-# obtained, without racing on the shared last-booted.serial file.
+# obtained.
 if ! $CHECK_ONLY && [[ -n "${serial:-}" ]]; then
   echo "EMU_SERIAL=${serial}"
 fi

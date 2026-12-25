@@ -7,11 +7,8 @@
 # (that action runs each script line in its own `sh -c`, so the logic lives
 # here instead).
 #
-# Why a separate script from device-qa.sh's `ar` leg: that leg booted an AVD
-# with no back camera. ARCore 1.57 refuses to create a session without camera
-# id 0 ("supportsCameraApi: Unknown camera ID 0"), even for dataset playback,
-# so every demo replayed 0 frames and was graded `skipped` while the job stayed
-# green. This script proves the camera topology first, then demands a real
+# ARCore refuses a session without camera id 0 ("Unknown camera ID 0"), even to
+# play a recording. This script checks the cameras first, then demands a real
 # `replayed` verdict: frames, a plane and an anchor.
 #
 # Usage: bash .claude/scripts/ar-emulator-ci.sh <out-dir> <demo-ids>
@@ -24,8 +21,6 @@
 #        brightness for the placement demos).
 #        AR_FINAL_HOLD_MS (default 25000) — each demo keeps replaying this long
 #        after grading; its last image goes into contact-sheet.png.
-#        AR_CONTROLS (default 1) — the visual control captures; 0 in a GPU mode
-#        that draws no visible pixels.
 #        AR_MODEL_CHECKS_ADVISORY — read by ar-replay-qa.sh (model-only
 #        failures become `skipped` with their reason).
 #        APK_DIR — directory holding android-demo-debug.apk and
@@ -113,7 +108,6 @@ for f in $(adb shell 'ls /sdcard/ar-run-*.mp4 2>/dev/null' | tr -d '\r'); do
 done
 
 # 6. Verdict: the job is only green on a real replay.
-# Computed before the controls, so a control that hangs cannot hide it.
 SUM="$OUT/ar-qa-summary.json"
 VERDICT_RC=1
 if [[ ! -f "$SUM" ]]; then
@@ -233,62 +227,6 @@ kind("fail"); sys.exit(1)
 PY
 VERDICT_RC=$?
 python3 .claude/scripts/ar-contact-sheet.py "$OUT" "AR replay ${AR_MATRIX_LABEL:-} - last image of each demo" || true
-fi
-
-# Every screencap, screenrecord and pull below is bounded: on
-# swiftshader_indirect they can block forever (run 46850604710 hung 40 min after a PASS).
-# 7. Rendering controls. The harness grades each demo at its first plane and
-# measures coverage from projected bounds, not pixels, so these captures are
-# the visual proof. Measured on 2026-12-02: with `-gpu guest` (API 30) the 45 s
-# capture shows the recorded room and the placed model; with
-# `swiftshader_indirect` the 3D view stays flat and screencap returns 0 bytes.
-if [[ "${AR_CONTROLS:-1}" == "1" ]]; then
-PKG=io.github.sceneview.demo.qa
-ACT="$PKG/io.github.sceneview.demo.MainActivity"
-CLIP="/storage/emulated/0/Android/data/$PKG/files/ar-recordings/bundled-pixel9-sample.mp4"
-mkdir -p "$OUT/controls"
-adb shell am force-stop "$PKG" >/dev/null 2>&1
-adb shell am start -n "$ACT" --es demo model-viewer >/dev/null 2>&1
-sleep 25; timeout 20 adb exec-out screencap -p > "$OUT/controls/3d-model-viewer-25s.png"
-adb shell am force-stop "$PKG" >/dev/null 2>&1
-# The harness deletes the clip it deployed when it finishes; without it a demo
-# runs on the live virtual scene, which has no depth (a control without its clip
-# shows "Requires ARCore Depth API"). Neither `adb push` nor `run-as` can write
-# Android/data/<pkg> on this image (measured: "Permission denied"), so the app
-# writes it itself: the session-mp4 tab of ar-rerun extracts the clip bundled in
-# the debug build into files/ar-recordings/ (extractBundledRecordings, #934).
-timeout 10 adb shell ls -ld "/sdcard/Android/data/$PKG" "/sdcard/Android/data/$PKG/files" 2>&1 | sed 's/^/[ar-emulator-ci] shell view: /'
-adb shell am start -n "$ACT" --es demo ar-rerun --es tab 1 >/dev/null 2>&1
-sleep 20
-adb shell am force-stop "$PKG" >/dev/null 2>&1
-control() { # <demo> <seconds before the second capture>
-  local demo="$1" late="$2" try
-  for try in 1 2 3; do
-    adb shell am force-stop "$PKG" >/dev/null 2>&1
-    adb logcat -c >/dev/null 2>&1
-    adb shell am start -n "$ACT" --es demo "$demo" --es ar_playback_file "$CLIP" >/dev/null 2>&1
-    timeout $((20 + late + 20)) adb shell screenrecord --bit-rate 4000000 --time-limit $((20 + late + 5)) "/sdcard/ar-control-$demo.mp4" >/dev/null 2>&1 &
-    local rec=$!
-    sleep 20; timeout 20 adb exec-out screencap -p > "$OUT/controls/$demo-20s.png"
-    timeout 30 adb shell uiautomator dump /sdcard/ar-control-ui.xml >/dev/null 2>&1
-    if timeout 15 adb shell cat /sdcard/ar-control-ui.xml 2>/dev/null | grep -q "available on this device"; then
-      log "control $demo: capability reported missing (try $try): is the clip on the device? relaunching"
-      timeout 10 adb shell pkill -INT screenrecord >/dev/null 2>&1; wait "$rec" 2>/dev/null
-      continue
-    fi
-    sleep "$late"; timeout 20 adb exec-out screencap -p > "$OUT/controls/$demo-$((20 + late))s.png"
-    wait "$rec" 2>/dev/null; sleep 2
-    timeout 60 adb pull "/sdcard/ar-control-$demo.mp4" "$OUT/controls/$demo.mp4" >/dev/null 2>&1 || true
-    [[ -s "$OUT/controls/$demo-$((20 + late))s.png" ]] || log "control $demo: the late capture is EMPTY (0 bytes)"
-    log "control $demo: captured (try $try)"
-    break
-  done
-  adb shell am force-stop "$PKG" >/dev/null 2>&1
-}
-control ar-depth-occlusion 25
-control ar-pool 25
-else
-  log "controls skipped (AR_CONTROLS=0: this GPU mode draws no visible pixels)"
 fi
 
 exit $VERDICT_RC

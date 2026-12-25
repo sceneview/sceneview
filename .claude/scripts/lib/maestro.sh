@@ -32,7 +32,6 @@ set -o pipefail
 # --- Pinned version --------------------------------------------------------
 # Maestro is pinned so a CI run and a local run exercise byte-identical tool
 # behaviour. Bump deliberately (and re-validate the flows) — never float.
-# KEEP IN SYNC with the CI install step in .github/workflows/device-qa.yml.
 #
 # 2.6.1 (2026-06): CI had been floating on latest all along (its installer
 # never exported MAESTRO_VERSION), so android CI was already green on 2.6.x;
@@ -73,8 +72,7 @@ maestro_installed_version() {
 }
 
 # Ensure Maestro is installed and on the pinned version. Auto-installs to
-# ~/.maestro without touching the shell rc. Honours $CI: in CI we never
-# auto-download — the workflow installs Maestro as a prior step.
+# ~/.maestro without touching the shell rc, in CI too.
 #
 # Returns 0 when a usable `maestro` binary is available (MAESTRO_BIN set),
 # non-zero otherwise.
@@ -86,10 +84,6 @@ maestro_ensure() {
       echo "[maestro] proceeding with $have — bump MAESTRO_VERSION in maestro.sh if intentional." >&2
     fi
     return 0
-  fi
-  if [[ -n "${CI:-}" ]]; then
-    echo "[maestro] not installed and CI=1 — install Maestro via your workflow before calling this helper." >&2
-    return 1
   fi
   # The official installer respects MAESTRO_VERSION when exported, so a pinned
   # install is reproducible. It writes to ~/.maestro/bin and prints a PATH hint

@@ -115,7 +115,6 @@ jobs:
     uses: ./.github/workflows/render-tests.yml
     with:
       base-sha: ${{ needs.nightly-changes.outputs.base-sha }}
-    secrets: inherit
 
   # ── Device-QA harness (Maestro Android + Playwright web) ──────────────────
   # The autonomous cross-platform device-QA orchestrator (umbrella #1560,
@@ -130,7 +129,6 @@ jobs:
     uses: ./.github/workflows/device-qa.yml
     with:
       base-sha: ${{ needs.nightly-changes.outputs.base-sha }}
-    secrets: inherit
 
   # ── Nightly health surfacing (#2732) ──────────────────────────────────────
   # v1 reported from the END of the run (`needs: [full-ci, render-tests]`,

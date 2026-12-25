@@ -554,7 +554,7 @@ demos = [by_id[k] for k in sorted(by_id)]
 # nothing about the product. A demo whose ONLY failing checks are those is
 # reported `skipped` with that reason; ARCore failures (frames, plane, anchor),
 # a dark scene and crashes stay what they are. Set by the CI legs that run in
-# that mode (device-qa.yml `ar`, ar-emulator.yml swiftshader leg), never on a
+# that mode (ar-emulator.yml swiftshader leg), never on a
 # phone and never under `-gpu guest`, where these same checks are graded (#5956).
 PIXEL_CHECKS = {"MODEL_COVERAGE", "MODEL_DRAWN", "NO_CAMERA_IMAGE", "BACKGROUND_TEXTURE"}
 if os.environ.get("AR_MODEL_CHECKS_ADVISORY") == "1":

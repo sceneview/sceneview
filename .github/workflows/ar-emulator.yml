@@ -7,9 +7,8 @@ name: AR on the emulator
 #
 # Google's emulator recipe (developers.google.com/ar/develop/java/emulator):
 # x86/x86_64 image, API 27+, back camera `virtualscene`, and the
-# `Google_Play_Services_for_AR_*_x86_for_emulator.apk`. device-qa.yml's `ar`
-# leg booted its AVD without a back camera, so ARCore 1.57 failed session
-# creation on "Unknown camera ID 0" and every demo replayed 0 frames.
+# `Google_Play_Services_for_AR_*_x86_for_emulator.apk`. Without a back camera
+# ARCore refuses the session ("Unknown camera ID 0") and replays 0 frames.
 #
 # Every AR demo of the android-demo replays (.claude/scripts/ar-demo-ids.py
 # reads them from the demo registry), split into shards that run in parallel.
@@ -179,10 +178,7 @@ jobs:
         env:
           APK_DIR: apks
           AR_MATRIX_LABEL: api-${{ matrix.api }}-${{ matrix.gpu }}-${{ matrix.plan.shard }}
-          # The fixed visual controls (ar-depth-occlusion, ar-pool) once, on the
-          # first guest shard; every demo's last image is on its shard's board.
           # Under swiftshader_indirect a model or camera image failure is `skipped` with its reason.
-          AR_CONTROLS: ${{ matrix.gpu == 'guest' && startsWith(matrix.plan.shard, '1/') && '1' || '0' }}
           AR_MODEL_CHECKS_ADVISORY: ${{ matrix.gpu == 'guest' && '0' || '1' }}
           # sideload-arcore.sh asks the GitHub API for the latest ARCore release.
           GITHUB_TOKEN: ${{ github.token }}
@@ -209,10 +205,7 @@ jobs:
         env:
           APK_DIR: apks
           AR_MATRIX_LABEL: api-${{ matrix.api }}-${{ matrix.gpu }}-${{ matrix.plan.shard }}
-          # The fixed visual controls (ar-depth-occlusion, ar-pool) once, on the
-          # first guest shard; every demo's last image is on its shard's board.
           # Under swiftshader_indirect a model or camera image failure is `skipped` with its reason.
-          AR_CONTROLS: ${{ matrix.gpu == 'guest' && startsWith(matrix.plan.shard, '1/') && '1' || '0' }}
           AR_MODEL_CHECKS_ADVISORY: ${{ matrix.gpu == 'guest' && '0' || '1' }}
           # sideload-arcore.sh asks the GitHub API for the latest ARCore release.
           GITHUB_TOKEN: ${{ github.token }}

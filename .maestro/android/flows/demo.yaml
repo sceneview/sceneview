@@ -144,14 +144,8 @@ appId: io.github.sceneview.demo.qa
 - takeScreenshot: "demo-${DEMO_ID}"
 
 # --- Liveness assertion ----------------------------------------------------
-# If the demo had crashed, the process would be gone and we'd be on the
-# launcher / a system dialog — the back button's content description would not
-# be present. This is the per-demo crash gate.
-- assertVisible:
-    id: "io.github.sceneview.demo.qa:id/decor_content_parent"
-    optional: true
-# Belt-and-braces: the demo scaffold always renders a "Navigate back" button.
-# Its presence proves the demo Activity is still foregrounded and composed.
+# The per-demo crash gate: the demo scaffold always renders this button, and a
+# crash leaves the launcher or a system dialog instead.
 - assertVisible: "Navigate back"
 
 # --- Navigate back ---------------------------------------------------------
