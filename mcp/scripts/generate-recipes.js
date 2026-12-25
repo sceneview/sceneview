@@ -24,10 +24,10 @@
  * `llms-txt.ts`, `api-surface.ts`, and `symbols.ts` — #1928, #2760).
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { writeIfChanged } from "./write-if-changed.js";
+import { write } from "./files.js";
 
 export const GITHUB_BLOB_BASE = "https://github.com/sceneview/sceneview/blob/main/samples/recipes";
 
@@ -273,8 +273,7 @@ export function syncRecipes({ recipesDir, outFile, check = false }) {
     return { recipes, drifted: current !== rendered, missing: false };
   }
 
-  mkdirSync(dirname(outFile), { recursive: true });
-  writeIfChanged(outFile, rendered);
+  write(outFile, rendered);
   return { recipes, drifted: false, missing: false };
 }
 

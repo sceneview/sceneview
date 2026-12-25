@@ -1,12 +1,8 @@
-import { mkdirSync, readFileSync } from "node:fs";
-import { basename, dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { writeIfChanged } from "./write-if-changed.js";
+import { basename } from "node:path";
+import { read, write } from "./files.js";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const read = (file) => JSON.parse(readFileSync(resolve(root, file), "utf8"));
-const { models } = read("assets/catalog.json");
-const { files } = read("assets/manifest.json");
+const { models } = JSON.parse(read("assets/catalog.json"));
+const { files } = JSON.parse(read("assets/manifest.json"));
 const served = [
   ["website-static/models/platforms/", "https://sceneview.dev/models/platforms/"],
   ["samples/web-demo/site/models/", "https://sceneview.dev/web-demo/models/"],
@@ -37,9 +33,7 @@ for (const [prefix, base] of served) {
     });
   }
 }
-const out = resolve(root, "mcp/src/generated/model-catalog.ts");
-mkdirSync(dirname(out), { recursive: true });
-writeIfChanged(
-  out,
-  `// Generated from assets/catalog.json and assets/manifest.json.\nexport const MODEL_CATALOG = ${JSON.stringify(entries, null, 2)};\n`
+write(
+  "mcp/src/generated/model-catalog.ts",
+  `// Generated from assets/catalog.json and assets/manifest.json.\nexport const MODEL_CATALOG = ${JSON.stringify(entries)};\n`
 );
