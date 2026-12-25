@@ -2034,7 +2034,8 @@ The placed object is right without any setting:
   meanwhile, except while it is dragged. Off by default: use it only for an object that fills its
   box (a washing machine, a wardrobe). The air above a sofa's seat is inside the sofa's box.
 - `AutoPlacementNode` content that is still loading its model shows no shadow, ring or
-  dimensions. They start when the model appears.
+  dimensions. They start when the model appears. A `Node` subclass of your own counts as drawn
+  from the start.
 
 Automatic placement has no reticle. The marks appear during discovery and adjustment,
 then fade over about 0.4 s from placement or release. The white footprint ring appears
@@ -2310,7 +2311,9 @@ removes the wrapper-owned anchor without restarting the camera. Interruption fre
 manipulation and recovers the existing placement; it does not arm a new request.
 When ARCore drops the object's anchor right after the placement while the camera keeps
 tracking, the scene puts a new anchor at the same spot on the same surface: no code needed,
-but read `result.anchor` at the point of use, never from a copy.
+but read `result.anchor` at the point of use, never from a copy. Around an `AnchorNode` of your
+own, write `key(result.anchor) { AnchorNode(anchor = result.anchor) { … } }`: a new anchor makes a
+new node, and without the `key` its content leaves with the old one.
 `onARCoreAvailability`, `onTrackingFailureChanged`, and `onSessionFailed` expose
 capability, tracking, and camera failures. A refused camera is explained by
 `ARSceneView`'s own card and the wrappers silence their coaching while it is up; on a

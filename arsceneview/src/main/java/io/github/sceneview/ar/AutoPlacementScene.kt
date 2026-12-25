@@ -66,7 +66,8 @@ private const val NO_PLANE_MESSAGE = "This placement has no ARCore plane. Read p
  * all (#4070): the placement then rides a depth hit or the tracked floor it was inferred from,
  * and [planeOrNull] is `null`. An estimated placement uses a world anchor. Its [anchor]
  * changes on resolution, drag, [AutoPlacementState.recenter] and when ARCore loses it right after
- * the placement. Read it at the point of use.
+ * the placement. Read it at the point of use, and wrap an `AnchorNode` of your own in
+ * `key(placement.anchor)`: a new anchor makes a new node, and the old one takes its content along.
  */
 class AutoPlacementResult internal constructor(
     anchor: Anchor,
@@ -173,10 +174,15 @@ class AutoPlacementResult internal constructor(
     /**
      * Puts the object back where it stood when its anchor died right after the placement, see
      * [LostAnchorWatch]. Returns `true` while it is too early to call the anchor lost.
+     *
+     * Without an [anchorNode], the app draws with a node of its own, which shares this anchor and
+     * detaches it to move: a drag of an `AnchorNode` begins that way. ARCore then reports the
+     * anchor stopped, as if it had lost it, but a new one would take the object from the finger.
      */
     internal fun replaceLostAnchor(session: Session, state: AutoPlacementState, now: Long): Boolean {
         if (isAnchorReleased) return false
         val anchorState = anchor.trackingState
+        if (anchorNode == null && anchorState == TrackingState.STOPPED) return false
         if (anchorState == TrackingState.TRACKING) trackedPose = anchor.pose
         val verdict = lostAnchor.check(now, anchorState)
         if (verdict != LostAnchorWatch.Verdict.REPLACE) return verdict == LostAnchorWatch.Verdict.WAIT
@@ -1478,7 +1484,7 @@ fun ARSceneScope.AutoPlacementNode(
  * ring ([AutoPlacementState.showsSelectionRing], shown when [AutoPlacementState.guide] says so),
  * and can hide the object while the phone is inside its box ([AutoPlacementState.hidesWhenInside]).
  * Draw neither yourself. [content] may still be loading its model: shadow and dimensions wait
- * until it draws something.
+ * until it draws something. A node class of your own counts as drawn from the start.
  */
 @Composable
 fun ARSceneScope.AutoPlacementNode(

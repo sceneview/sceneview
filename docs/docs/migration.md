@@ -106,6 +106,12 @@ you had.
 
 While `AutoPlacementNode` content is still loading its model, the shadow, the ring and
 `state.guide.dimensions` now wait for it. The 3 s of dimension marks start when it appears.
+A `Node` subclass of your own counts as drawn from the start, whatever it draws with.
+
+When ARCore drops the anchor right after the placement, the scene now replaces it
+([#4907](https://github.com/sceneview/sceneview/issues/4907)). Around an `AnchorNode` of your own,
+write `key(placement.anchor) { AnchorNode(anchor = placement.anchor) { … } }`: a new anchor makes a
+new node, and without the `key` your model leaves with the old one.
 
 ### Directional shadows show again ([#5996](https://github.com/sceneview/sceneview/pull/5996))
 

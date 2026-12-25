@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import com.google.android.filament.Engine
+import io.github.sceneview.managers.getAllChildren
 import io.github.sceneview.math.Position
 import io.github.sceneview.node.Node
 import kotlin.math.max
@@ -20,7 +21,7 @@ import kotlin.math.sqrt
  * composed ([#5272](https://github.com/sceneview/sceneview/issues/5272)):
  *
  * - **Is there anything to see yet?** [content] can be composed before its model has loaded. Until
- *   something in it draws, its shadow, ring and dimension marks wait
+ *   something in it draws ([drawsSomething]), its entrance, shadow, ring and dimension marks wait
  *   ([AutoPlacementState.isContentPending]). `null` for content that draws at once.
  * - **Is the phone inside it?** See [PlacementProximity].
  *
@@ -72,10 +73,21 @@ internal fun animatePlacementPresence(state: AutoPlacementState): State<Float> =
     label = "placementPresence",
 )
 
-/** A renderable or a light anywhere below: what a loading model does not have yet. */
+/**
+ * `false` only while this content is known to be empty: nothing but plain [Node]s, which group
+ * others, without a renderable or a light on them or on an entity the app attached to one.
+ *
+ * Any other node class counts from the start. It may draw with entities of its own that no one
+ * else can see, as `SplatNode` does with its batches, and an object taken for a loading one stays
+ * small and without its shadow for good.
+ */
 internal fun Node.drawsSomething(engine: Engine): Boolean =
-    engine.renderableManager.hasComponent(entity) || engine.lightManager.hasComponent(entity) ||
-        childNodes.any { it.drawsSomething(engine) }
+    isMoreThanAGroup() || (engine.transformManager.getAllChildren(transformInstance) + entity).any {
+        engine.renderableManager.hasComponent(it) || engine.lightManager.hasComponent(it)
+    }
+
+private fun Node.isMoreThanAGroup(): Boolean =
+    javaClass != Node::class.java || childNodes.any { it.isMoreThanAGroup() }
 
 /**
  * When the phone walks into the object, its back faces fill the screen: the object gives way, and
