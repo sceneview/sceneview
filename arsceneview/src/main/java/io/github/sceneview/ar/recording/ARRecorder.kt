@@ -25,6 +25,7 @@ import com.google.ar.core.Session
 import com.google.ar.core.Track
 import com.google.ar.core.exceptions.RecordingFailedException
 import com.google.ar.core.exceptions.SessionNotPausedException
+import io.github.sceneview.ar.OwedCamera
 import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.arcore.isClosedSession
 import io.github.sceneview.ar.arcore.readUnlessClosed
@@ -73,12 +74,14 @@ import java.util.concurrent.atomic.AtomicReference
  *
  * ### Threading
  *
- * Call recorder methods on the session's lifecycle thread, serialized with frame processing.
+ * Call recorder methods on the main thread, where `ARSceneView` updates its session.
  * A resolution change synchronously pauses the camera and resumes it only if it was running. Before `start` or
  * `stop` changes the camera config, close all images acquired from the session (including
  * `Frame.acquireCameraImage()`); ARCore cannot resume with an old image still open. The
  * recorder does not own those images and cannot release them on the caller's behalf. Call
- * after image-processing `use` blocks have completed, rather than from inside one.
+ * after image-processing `use` blocks have completed, rather than from inside one. If an image is
+ * still open, the picture stops, [errorMessage] says so, and `ARSceneView` switches the camera on
+ * again once the image is closed.
  *
  * That pause and that resume call the app's `onSessionPaused` and `onSessionResumed`, from inside
  * [start] or [stop]. An app that starts or stops the recorder from those callbacks is safe: a
@@ -169,6 +172,9 @@ public class ARRecorder {
 
     /** A camera change is pausing and resuming the session, and with it calling the app back. */
     private var isChangingCamera = false
+
+    /** The session that a camera change paused, until it runs again. */
+    private var pausedSession: Session? = null
 
     /** Current recorder state. Backed by a Compose `MutableState` — recompose-aware. */
     public val state: State
@@ -439,7 +445,9 @@ public class ARRecorder {
      *                           recorder picks the supported 30 FPS [CameraConfig] of the camera
      *                           in use, back or front, whose pixel count is closest to the request.
      *                           `null` (default) leaves the session's existing camera config
-     *                           untouched. See #1065.
+     *                           untouched. See #1065. ARCore warns that changing the config, here
+     *                           and again in [stop], can leave tracking paused for good on some
+     *                           devices when anchors are in place: detach them first.
      *
      * Returns `true` if recording started, `false` if no session is attached, a recording is
      * already active, the session is in playback mode, or ARCore refused the start. On failure,
@@ -506,9 +514,8 @@ public class ARRecorder {
                 reportFailure("Cannot start while the session is pausing")
                 return false
             }
-            if (!restoreCameraConfig()) return false
-            check(!isClosedSession(session)) { "Session closed during camera restoration" }
             if (session.playbackStatus != PlaybackStatus.NONE) {
+                restoreCameraConfig()
                 reportFailure("Cannot record while session is in playback mode")
                 return false
             }
@@ -518,15 +525,21 @@ public class ARRecorder {
             // When the caller asked for a specific resolution, swap in the closest-matching
             // 30 FPS config of the same camera BEFORE startRecording(). The setter requires
             // a PAUSED session, even when it has already been configured by ARSceneView.
-            recordingResolution?.let { requested ->
-                selectCameraConfig(session, requested)?.let { newConfig ->
-                    val prior = session.cameraConfig
-                    if (!sameCameraConfig(prior, newConfig)) {
-                        changeCameraConfig(session, newConfig) {
-                            // Save only after the setter succeeds, but before resume: a
-                            // failed resume must also roll back this successful swap.
-                            lifecycle = Lifecycle.RestorePending(session, prior)
-                        }
+            // A take that a pause ended leaves its config in place until now: the same resolution
+            // again needs no camera restart, and another one needs a single restart.
+            val newConfig = recordingResolution?.let { selectCameraConfig(session, it) }
+            if (newConfig == null) {
+                if (!restoreCameraConfig()) return false
+            } else if (!sameCameraConfig(session.cameraConfig, newConfig)) {
+                val original = (lifecycle as? Lifecycle.RestorePending)?.originalConfig
+                    ?: session.cameraConfig
+                changeCameraConfig(session, newConfig) {
+                    // Save only after the setter succeeds, but before resume: a
+                    // failed resume must also roll back this successful swap.
+                    lifecycle = if (sameCameraConfig(original, newConfig)) {
+                        Lifecycle.Idle
+                    } else {
+                        Lifecycle.RestorePending(session, original)
                     }
                 }
             }
@@ -573,6 +586,9 @@ public class ARRecorder {
      * I/O error, with what ARCore had written until then. Returns `null` when ARCore could not
      * write the whole file. A camera config that cannot be restored is reported in [errorMessage],
      * but does not hold the file back.
+     *
+     * Check `file.length() > 0` before you offer a take that a pause ended: ARCore closes that file
+     * by itself and does not report a failure, so it can be incomplete.
      */
     public fun stop(): File? {
         val wasTakeOpen = isTakeOpen
@@ -621,13 +637,13 @@ public class ARRecorder {
     }
 
     private fun restoreCameraConfig(): Boolean {
-        val pending = lifecycle as? Lifecycle.RestorePending ?: return true
+        val pending = lifecycle as? Lifecycle.RestorePending ?: return reopenCamera()
         val session = pending.session
         if (isClosedSession(session)) {
             lifecycle = Lifecycle.Idle
             return true
         }
-        return try {
+        try {
             if (!sameCameraConfig(session.cameraConfig, pending.originalConfig)) {
                 changeCameraConfig(session, pending.originalConfig) {
                     lifecycle = Lifecycle.Idle
@@ -635,7 +651,6 @@ public class ARRecorder {
             } else {
                 lifecycle = Lifecycle.Idle
             }
-            true
         } catch (e: Exception) {
             if (e is SessionNotPausedException && (session as? ARSession)?.isResumed == false) {
                 // onSessionPaused of a session being closed: ARCore pauses it after that callback.
@@ -643,14 +658,52 @@ public class ARRecorder {
                 lifecycle = Lifecycle.Idle
                 return true
             }
-            reportFailure("Restoring camera config failed: ${e.message}")
-            // A failed pause may leave the previous native recording active.
-            if (lifecycle is Lifecycle.RestorePending &&
-                readUnlessClosed(isClosedSession(session), null) { session.recordingStatus } == RecordingStatus.OK
-            ) {
-                lifecycle = Lifecycle.Recording(session, pending.originalConfig)
+            if (lifecycle is Lifecycle.Idle) {
+                // The config is back, but the resume failed: up to reopenCamera().
+                logWarning("Resuming after the camera config change failed: ${e.message}")
+            } else {
+                reportFailure("Restoring camera config failed: ${e.message}")
+                // A failed pause may leave the previous native recording active.
+                if (readUnlessClosed(isClosedSession(session), null) { session.recordingStatus } == RecordingStatus.OK) {
+                    lifecycle = Lifecycle.Recording(session, pending.originalConfig)
+                }
             }
-            false
+        }
+        return reopenCamera() && lifecycle is Lifecycle.Idle
+    }
+
+    /**
+     * Resumes the session that a camera change left paused. When ARCore refuses again, the app
+     * still holds an image: `ARSceneView` goes on trying, see [OwedCamera]. An app that drives its
+     * own [Session] learns it from [errorMessage], and resumes it.
+     *
+     * Returns `false` when the camera is still off.
+     */
+    private fun reopenCamera(): Boolean {
+        val session = pausedSession ?: return true
+        pausedSession = null
+        val refusal = resumeCamera(session) ?: return true
+        reportFailure("The camera did not restart: ${refusal.message}")
+        (session as? ARSession)?.owedCamera = OwedCamera { resumeCamera(session) }
+        return false
+    }
+
+    /** Returns the refusal of ARCore, or `null` when [session] runs, or is closed. */
+    private fun resumeCamera(session: Session): Exception? {
+        if (isClosedSession(session) || (session as? ARSession)?.isResumed == true) return null
+        // The resume calls the app back: a start() or stop() made from there leaves the camera alone.
+        isChangingCamera = true
+        return try {
+            session.resume()
+            null
+        } catch (_: SessionNotPausedException) {
+            null
+        } catch (e: Exception) {
+            logWarning("Resuming the camera failed: ${e.message}")
+            // The app's onSessionResumed can throw as well, once the camera runs.
+            e.takeUnless { (session as? ARSession)?.isResumed == true }
+        } finally {
+            isChangingCamera = false
         }
     }
 
@@ -662,8 +715,16 @@ public class ARRecorder {
             check(!isClosedSession(session)) { "Session closed during camera pause" }
             changeRecordingCameraConfig(
                 isResumed = (session as? ARSession)?.isResumed,
-                pause = { if (!isClosedSession(session)) session.pause() },
-                resume = { if (!isClosedSession(session)) session.resume() },
+                pause = {
+                    if (!isClosedSession(session)) {
+                        pausedSession = session
+                        session.pause()
+                    }
+                },
+                resume = {
+                    if (!isClosedSession(session)) session.resume()
+                    pausedSession = null
+                },
                 setCameraConfig = {
                     check(!isClosedSession(session)) { "Session closed during camera pause" }
                     session.cameraConfig = config

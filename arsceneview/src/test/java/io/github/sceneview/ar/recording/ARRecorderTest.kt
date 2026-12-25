@@ -723,6 +723,11 @@ class ARRecorderTest {
         private var currentConfig = low
         private var running = false
 
+        /** Images the app has not closed: ARCore does not resume after a camera config change. */
+        var openImages = 0
+        var resumeCalls = 0
+            private set
+
         @Implementation
         protected fun __constructor__(context: Context, features: Set<Session.Feature>) = Unit
 
@@ -776,6 +781,8 @@ class ARRecorderTest {
         @Implementation
         protected fun resume() {
             checkOpen()
+            resumeCalls++
+            check(openImages == 0) { "acquired camera images are still open" }
             running = true
         }
 
@@ -1106,6 +1113,9 @@ class ARRecorderTest {
         val events = mutableListOf<String>()
         var cameraConfigException: RuntimeException? = null
         var openCameraImages: Int = 0
+
+        /** Runs when [resume] refuses to start because of [openCameraImages]. */
+        var onResumeRefused: () -> Unit = {}
         var recordingStatusException: RuntimeException? = null
 
         /** What `ARSceneView(onSessionPaused, onSessionResumed)` calls, inside [pause] and [resume]. */
@@ -1180,7 +1190,10 @@ class ARRecorderTest {
         override fun resume() {
             events += "resume"
             check(!isRunning) { "session is already running" }
-            check(openCameraImages == 0) { "acquired camera images are still open" }
+            if (openCameraImages > 0) {
+                onResumeRefused()
+                throw IllegalStateException("acquired camera images are still open")
+            }
             isRunning = true
             onResumed()
         }

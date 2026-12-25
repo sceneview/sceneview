@@ -337,7 +337,57 @@ class ARRecorderCameraConfigTest {
     }
 
     @Test
-    fun `open acquired images prevent recording and roll back the config without taking ownership`() {
+    fun `an image open during a start prevents recording but the camera restarts with its own config`() {
+        val low = config(640, 480)
+        val high = config(1920, 1080)
+        val session = ARRecorderTest.FakeSession(
+            supportedCameraConfigs = listOf(low, high), isRunning = true,
+        ).apply {
+            openCameraImages = 1
+            // Only the app can close its image: here, right after ARCore refused to resume.
+            onResumeRefused = { openCameraImages = 0 }
+        }
+        val recorder = ARRecorder()
+
+        assertFalse(recorder.start(session, outFile, recordingResolution = high.imageSize))
+        assertEquals(ARRecorder.State.ERROR, recorder.state)
+        assertEquals("acquired camera images are still open", recorder.errorMessage)
+        assertSame(low, session.cameraConfig)
+        assertTrue(session.isRunning)
+        assertEquals(0, session.startRecordingCount)
+        assertEquals(
+            listOf("pause", "camera:1920x1080", "resume", "camera:640x480", "resume"),
+            session.events,
+        )
+
+        assertTrue(recorder.start(session, outFile, recordingResolution = high.imageSize))
+        recorder.stop()
+        assertSame(low, session.cameraConfig)
+        assertTrue(session.isRunning)
+    }
+
+    @Test
+    fun `an image open during a stop costs neither the file nor the camera`() {
+        val low = config(640, 480)
+        val high = config(1920, 1080)
+        val session = ARRecorderTest.FakeSession(
+            supportedCameraConfigs = listOf(low, high), isRunning = true,
+        )
+        val recorder = ARRecorder()
+        assertTrue(recorder.start(session, outFile, recordingResolution = high.imageSize))
+        session.openCameraImages = 1
+        session.onResumeRefused = { session.openCameraImages = 0 }
+
+        assertEquals(outFile, recorder.stop())
+
+        assertSame(low, session.cameraConfig)
+        assertTrue(session.isRunning)
+        assertEquals(ARRecorder.State.IDLE, recorder.state)
+        assertNull(recorder.errorMessage)
+    }
+
+    @Test
+    fun `an image that stays open is reported and nothing resumes the session behind the app`() {
         val low = config(640, 480)
         val high = config(1920, 1080)
         val session = ARRecorderTest.FakeSession(
@@ -346,19 +396,73 @@ class ARRecorderCameraConfigTest {
         val recorder = ARRecorder()
 
         assertFalse(recorder.start(session, outFile, recordingResolution = high.imageSize))
-        assertEquals(ARRecorder.State.ERROR, recorder.state)
+        assertTrue(recorder.errorMessage!!.contains("The camera did not restart"))
         assertSame(low, session.cameraConfig)
         assertFalse(session.isRunning)
-        assertEquals(1, session.openCameraImages)
-        assertEquals(0, session.startRecordingCount)
 
-        // Only the image owner can close it. Retrying after release permits frame production.
+        // This app drives its own Session: from now on, it alone knows whether it may run.
         session.openCameraImages = 0
+        recorder.stop()
+        assertFalse(session.isRunning)
         session.resume()
         assertTrue(recorder.start(session, outFile, recordingResolution = high.imageSize))
         recorder.stop()
+        assertTrue(session.isRunning)
+    }
+
+    @Test
+    fun `a new take at the same resolution after a pause leaves the camera alone`() {
+        val low = config(640, 480)
+        val high = config(1920, 1080)
+        val session = ARRecorderTest.FakeSession(
+            supportedCameraConfigs = listOf(low, high), isRunning = true,
+        )
+        val recorder = ARRecorder()
+        val nextFile = File(temporaryFolder.root, "next.mp4")
+        assertTrue(recorder.start(session, outFile, recordingResolution = high.imageSize))
+        session.pause()
+        session.events.clear()
+        session.onResumed = {
+            session.onResumed = {}
+            assertTrue(recorder.start(session, nextFile, recordingResolution = high.imageSize))
+        }
+
+        session.resume()
+
+        assertEquals(listOf("resume", "start"), session.events)
+        assertEquals(ARRecorder.State.RECORDING, recorder.state)
+        assertSame(high, session.cameraConfig)
+        // The config from before the first take is not forgotten.
+        assertEquals(nextFile, recorder.stop())
         assertSame(low, session.cameraConfig)
         assertTrue(session.isRunning)
+    }
+
+    @Test
+    fun `a new take at another resolution after a pause restarts the camera once`() {
+        val low = config(640, 480)
+        val medium = config(1280, 720)
+        val high = config(1920, 1080)
+        val session = ARRecorderTest.FakeSession(
+            supportedCameraConfigs = listOf(low, medium, high), isRunning = true,
+        )
+        val recorder = ARRecorder()
+        assertTrue(recorder.start(session, outFile, recordingResolution = high.imageSize))
+        session.pause()
+        session.resume()
+        session.events.clear()
+
+        assertTrue(recorder.start(session, outFile, recordingResolution = medium.imageSize))
+        assertEquals(listOf("pause", "camera:1280x720", "resume", "start"), session.events)
+        session.pause()
+        session.resume()
+        session.events.clear()
+
+        // Back to the config from before the first take: stop() has nothing left to restore.
+        assertTrue(recorder.start(session, outFile, recordingResolution = low.imageSize))
+        assertEquals(outFile, recorder.stop())
+        assertEquals(listOf("pause", "camera:640x480", "resume", "start", "stop"), session.events)
+        assertSame(low, session.cameraConfig)
     }
 
     @Test
