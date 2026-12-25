@@ -101,6 +101,34 @@ class FrameRateGate @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) construct
     internal var submittedCount: Int = 0
         private set
 
+    /** Frame time of the last [shouldRender]. */
+    private var lastTickNanos: Long = 0L
+
+    /**
+     * `true` in the second half of a settle window that nothing extended: the frames left may be
+     * the last ones before the loop parks.
+     */
+    internal val isClosing: Boolean
+        get() = owesSettle && !dirtyState.value &&
+            lastTickNanos >= settleUntilNanos - settleDurationNanos / 2
+
+    /**
+     * `true` while the view calls its `onFrame`. That callback watches the frames: what it writes
+     * must not ask for the next one, or a scene that only counts its frames would never park.
+     */
+    internal var isObserved: Boolean = false
+        private set
+
+    /** Runs [onFrame], the observer of the view, see [isObserved]. */
+    internal fun observe(onFrame: (Long) -> Unit, frameTimeNanos: Long) {
+        isObserved = true
+        try {
+            onFrame(frameTimeNanos)
+        } finally {
+            isObserved = false
+        }
+    }
+
     /** `true` while an invalidation is waiting to be consumed by the next [shouldRender]. */
     val isDirty: Boolean get() = dirtyState.value
 
@@ -129,6 +157,7 @@ class FrameRateGate @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) construct
      * clock the settle window uses, so a test drives it with whatever cadence it wants to model.
      */
     fun shouldRender(active: Boolean, frameTimeNanos: Long): Boolean {
+        lastTickNanos = frameTimeNanos
         if (dirtyState.value || active) {
             settleUntilNanos = frameTimeNanos + settleDurationNanos
             owesSettle = true

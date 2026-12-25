@@ -1417,7 +1417,7 @@ fun SceneView(
                     // dropped its loading cover and every capture in that window — the Maestro
                     // screenshot included — recorded a blank viewport.
                     if (presented) {
-                        currentOnFrame.value?.invoke(frameTimeNanos)
+                        currentOnFrame.value?.let { frameRateGate.observe(it, frameTimeNanos) }
                     }
 
                     // Pay down the settle debt only if a frame was really presented. `renderFrame`

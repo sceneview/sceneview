@@ -221,6 +221,24 @@ class SleepingSceneWakesTest {
     }
 
     @Test
+    fun `a colour animated by the screen misses no frame, then lets the scene sleep`() {
+        val node = colouredNode()
+        val scene = asleep(node)
+        val other = asleep(colouredNode(material = 2L))
+        var frame = 0
+        // `LaunchedEffect(Unit) { while (true) withFrameNanos { … } }` above `SceneView`.
+        val animate = { node.materialInstance.setRoughness(++frame / 10_000f) }
+
+        animate()
+        other.requestRender()
+
+        assertEquals(1_800, scene.draw(ticks = 1_800, onFrameStart = animate))
+        assertTrue(scene.draw(ticks = 180) in 1..60)
+        // A view that is awake for another reason, and does not draw this material.
+        assertTrue(other.draw(ticks = 1_800, onFrameStart = animate) in 2..60)
+    }
+
+    @Test
     fun `a material animated in a scene leaves the others asleep`() {
         val animated = colouredNode(material = 1L)
         val still = colouredNode(material = 2L)
@@ -412,21 +430,31 @@ class SleepingSceneWakesTest {
             activity.setRoots(roots)
         }
 
+        fun requestRender() = gate.requestRender()
+
         /** Wakes on the moves of [manipulator], as `SceneView` does with its own. */
         fun follow(manipulator: CameraGestureDetector.CameraManipulator) =
             manipulator.wakeOnMoves(invalidator)
 
         /**
          * Runs [ticks] display frames and returns how many of them the scene drew. [onFrame] is
-         * `SceneView(onFrame = …)`; [onPresented] is what it caused once the frame was over.
+         * `SceneView(onFrame = …)`; [onPresented] is what it caused once the frame was over, and
+         * [onFrameStart] another `withFrameNanos` of the screen, which runs before the view's.
          */
-        fun draw(ticks: Int, onPresented: () -> Unit = {}, onFrame: () -> Unit = {}): Int = (1..ticks).count {
+        fun draw(
+            ticks: Int,
+            onFrameStart: () -> Unit = {},
+            onPresented: () -> Unit = {},
+            onFrame: () -> Unit = {},
+        ): Int = (1..ticks).count {
             frameTimeNanos += 16_666_667L
-            if (gate.isSettled) return@count false // Parked: the loop does not run at all.
+            val parked = gate.isSettled
+            onFrameStart()
+            if (parked) return@count false // The loop only joins the frames that start after it woke.
             dispatch.dispatch(roots, frameTimeNanos)
             gate.shouldRender(activity.hasActiveNode, frameTimeNanos).also { drawn ->
                 if (drawn) {
-                    onFrame()
+                    gate.observe({ onFrame() }, frameTimeNanos)
                     gate.didRender(frameTimeNanos)
                     onPresented()
                 }

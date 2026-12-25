@@ -47,17 +47,21 @@ internal fun MaterialInstance.write(name: String, vararg values: Any, set: () ->
 }
 
 /**
- * Decides whether a material write changes the picture of one view at rest, see [written].
+ * Decides whether a material write needs a frame that one view would not draw, see [written].
  *
- * Only a view at rest is woken: one that is awake draws another frame anyway, and a write made on
- * each of its frames must not hold it open. And only for a material it draws, with a value that is
- * not already on screen, or a `SideEffect` that writes a colour on every recomposition would keep
- * the view awake for good.
+ * A view at rest is woken. One that is awake draws another frame anyway, so it is only asked to stay
+ * awake when it is about to park ([FrameRateGate.isClosing]): a colour the app animates would find
+ * it parked, and miss a frame. Not for a write of its own `onFrame`, which must not hold it open.
+ * And only for a material it draws, with a value that is not already on screen, or a `SideEffect`
+ * that writes a colour on every recomposition would keep the view awake for good.
  *
  * Materials are told apart by their native object: `node.materialInstances` returns new Java
  * objects on every read. A native address can be reused once its material is destroyed, so nothing
  * here outlives a node that enters or leaves the scene, nor a change that something else announced
  * to the [FrameRateGate]. A view cannot draw another material without one of the two.
+ *
+ * Filament's own `setParameter`, with no `requestRender()` after it, goes unseen here too: one of our
+ * setters that then writes back the value it wrote before is taken for a repetition.
  */
 internal class ShownMaterials {
 
@@ -78,8 +82,8 @@ internal class ShownMaterials {
             forget()
             asked = gate.askedCount
         }
-        val atRest = gate.isSettled
-        if (atRest && material !in (drawn ?: readDrawn().also { drawn = it })) return
+        val needsFrame = gate.isSettled || (gate.isClosing && !gate.isObserved)
+        if (needsFrame && material !in (drawn ?: readDrawn().also { drawn = it })) return
         if (value != null) {
             val last = writes.getOrPut(material) { HashMap() }
             val previous = last[name]
@@ -89,7 +93,7 @@ internal class ShownMaterials {
                 return // On screen already.
             }
         }
-        if (atRest) {
+        if (needsFrame) {
             gate.requestRender()
             asked = gate.askedCount
         }
