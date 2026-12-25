@@ -27,9 +27,9 @@ import java.nio.ByteOrder
  *
  * Scope and cost:
  * - **Embedded** images — those stored in a GLB `bufferView` or in a `data:` URI — are transcoded
- *   by [transcode], on the model payload itself.
+ *   by [transcodeModel], on the model payload itself.
  * - Images referenced by an **external** URI (a `.gltf` next to its `.webp` files) have no bytes
- *   yet when the payload is rewritten: [transcodeModel] declares them `image/png` so gltfio picks a
+ *   yet when the payload is rewritten: it declares them `image/png` so gltfio picks a
  *   provider for them and lists their URIs in [Transcoded.externalWebP], and the load converts
  *   their bytes with [transcodeResource] once its resolver has read them, before handing them to
  *   Filament. Only those URIs are converted, never a buffer, whatever its bytes look like. One
@@ -136,8 +136,9 @@ internal object WebPTextureTranscoder {
     class Transcoded(val buffer: ByteBuffer, val externalWebP: Set<String>)
 
     /**
-     * Returns [buffer] with every embedded WebP texture re-encoded to PNG, or [buffer] itself when
-     * the payload uses no WebP texture (the overwhelmingly common case) or cannot be rewritten.
+     * Returns [buffer] with every embedded WebP texture re-encoded to PNG, plus the external images
+     * still to convert (see [Transcoded]), or [buffer] itself when the payload uses no WebP texture
+     * (the overwhelmingly common case) or cannot be rewritten.
      *
      * Never throws: a payload this function fails to understand is passed through untouched, so
      * Filament stays the single authority on whether a glTF is valid.
@@ -145,70 +146,92 @@ internal object WebPTextureTranscoder {
      * @param onUnsupported called with the number of WebP images that could **not** be transcoded,
      * so the caller can report an actionable message instead of a silently untextured model.
      */
-    fun transcode(
-        buffer: ByteBuffer,
-        transcoder: ImageTranscoder = platformTranscoder,
-        onUnsupported: (count: Int) -> Unit = logUntranscodable
-    ): ByteBuffer = transcodeModel(buffer, transcoder, onUnsupported).buffer
-
-    /** [transcode], plus the external images still to convert: see [Transcoded]. */
     fun transcodeModel(
         buffer: ByteBuffer,
         transcoder: ImageTranscoder = platformTranscoder,
         onUnsupported: (count: Int) -> Unit = logUntranscodable
     ): Transcoded = runCatching {
-        val source = buffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
-        if (source.remaining() >= GLB_HEADER_SIZE &&
-            source.getInt(source.position()) == GLB_MAGIC
-        ) {
-            transcodeGlb(source, transcoder, onUnsupported)
-        } else {
-            transcodeGltf(source, transcoder, onUnsupported)
-        }
+        rewrite(buffer.duplicate().order(ByteOrder.LITTLE_ENDIAN), transcoder, onUnsupported)
     }.getOrElse { throwable ->
         Log.w(TAG, "WebP texture transcoding skipped: ${throwable.message}")
         null
     } ?: Transcoded(buffer, emptySet())
 
-    /** GLB container: rewrite the JSON chunk and append the PNG bytes to the BIN chunk. */
-    private fun transcodeGlb(
+    /**
+     * Walks `images`/`textures`, transcodes every WebP whose bytes are embedded, stores the PNG back
+     * and drops every trace of the WebP extension that is no longer needed. `null` when no image was
+     * converted.
+     */
+    private fun rewrite(
         source: ByteBuffer,
         transcoder: ImageTranscoder,
         onUnsupported: (Int) -> Unit
     ): Transcoded? {
-        val chunks = readGlbChunks(source) ?: return null
+        val isGlb = source.remaining() >= GLB_HEADER_SIZE && source.getInt(source.position()) == GLB_MAGIC
+        val chunks = if (isGlb) {
+            readGlbChunks(source) ?: return null
+        } else {
+            GlbChunks(String(source.bytes(source.position(), source.remaining()), Charsets.UTF_8), 0, 0)
+        }
         // Gate BEFORE touching the BIN chunk: a non-WebP model must not pay a full-model-size copy,
         // least of all on the main thread through the @MainThread createModel entry points.
-        val jsonChunk = chunks.json.takeIf { it.contains(WEBP_MARKER, ignoreCase = true) }
-            ?: return null
-        val bin = ByteArray(chunks.binLength).also {
-            source.duplicate().apply { position(chunks.binOffset) }.get(it)
+        if (!chunks.json.contains(WEBP_MARKER, ignoreCase = true)) return null
+        val bin = source.bytes(chunks.binOffset, chunks.binLength)
+        val gltf = JSONObject(chunks.json)
+        val images = gltf.optJSONArray("images") ?: return null
+        val textures = gltf.optJSONArray("textures") ?: JSONArray()
+        val appended = ByteArrayOutputStream().apply { write(bin) }
+        // `buffers[0]` when the BIN chunk backs it. A GLB may legitimately carry no BIN chunk or a
+        // URI-backed buffer 0: a `buffer: 0` view appended there would describe bytes that do not
+        // exist, so its PNGs go back as `data:` URIs, like those of a text glTF.
+        val binBuffer = gltf.optJSONArray("buffers")?.optJSONObject(0)
+            ?.takeIf { bin.isNotEmpty() && !it.has("uri") }
+
+        val converted = mutableSetOf<Int>()
+        val externalWebP = mutableSetOf<String>()
+        val webPImages = collectWebPImages(images, textures)
+        // Everything past the budget is reported, not decoded. Per-image cost is already bounded
+        // by MAX_TEXTURE_EDGE, but the image COUNT comes from the file: a few KB of crafted JSON
+        // can declare thousands of images all pointing at one tiny WebP that inflates to 8192²,
+        // and the decodes run sequentially on the calling thread. Same contract as an oversized
+        // image — untranscoded, and named in the logcat error rather than silent. External images
+        // draw on the same budget: one past it is not in `externalWebP`, so a load never decodes it.
+        webPImages.take(MAX_TRANSCODED_IMAGES).forEach { index ->
+            val image = images.optJSONObject(index) ?: return@forEach
+            val bytes = if (isGlb) readEmbeddedImage(gltf, bin, image) else readDataUri(image)
+            if (bytes == null && image.isExternal()) {
+                // Its bytes come later, through the resolver: declared PNG here so gltfio picks a
+                // provider for it, converted by transcodeResource before Filament reads them.
+                externalWebP += image.optString("uri")
+            } else {
+                val png = bytes?.let { transcoder.webPToPng(it) } ?: return@forEach
+                if (binBuffer != null) appendPngView(gltf, appended, image, png) else storeAsDataUri(image, png)
+            }
+            image.put("mimeType", PNG_MIME)
+            converted += index
         }
 
-        val gltf = JSONObject(jsonChunk)
-        val appended = ByteArrayOutputStream().apply { write(bin) }
-        // A GLB may legitimately carry no BIN chunk (everything in `data:` URIs) or a buffer 0 that
-        // is URI-backed. Appending a `buffer: 0` view there would describe bytes that do not exist,
-        // so those PNGs go back the way they came instead.
-        val binBacked = bin.isNotEmpty() &&
-                gltf.optJSONArray("buffers")?.optJSONObject(0)?.has("uri") == false
-        val rewritten = rewrite(
-            gltf,
-            transcoder,
-            readImageBytes = { image -> readEmbeddedImage(gltf, bin, image) },
-            storePng = { image, png ->
-                if (binBacked) appendPngView(gltf, appended, image, png) else storeAsDataUri(image, png)
-            }
-        )
-        onUnsupportedIfAny(rewritten, onUnsupported)
-        if (rewritten.transcodedCount == 0) return null
+        repointTextures(textures, converted)
+
+        val untranscodable = webPImages.size - converted.size
+        if (untranscodable > 0) {
+            onUnsupported(untranscodable)
+        } else {
+            removeExtensionDeclaration(gltf, "extensionsUsed")
+            removeExtensionDeclaration(gltf, "extensionsRequired")
+        }
+        if (converted.isEmpty()) return null
 
         val newBin = appended.toByteArray()
-        if (binBacked) gltf.optJSONArray("buffers")?.optJSONObject(0)?.put("byteLength", newBin.size)
-        return Transcoded(buildGlb(gltf.toGltfJson().toByteArray(Charsets.UTF_8), newBin), rewritten.externalWebP)
+        binBuffer?.put("byteLength", newBin.size)
+        val text = gltf.toGltfJson().toByteArray(Charsets.UTF_8)
+        return Transcoded(if (isGlb) buildGlb(text, newBin) else ByteBuffer.wrap(text), externalWebP)
     }
 
-    /** The JSON chunk of a GLB, plus **where** its BIN chunk is — deliberately not its bytes. */
+    private fun ByteBuffer.bytes(from: Int, length: Int): ByteArray =
+        ByteArray(length).also { duplicate().apply { position(from) }.get(it) }
+
+    /** The JSON of a payload, plus **where** a GLB's BIN chunk is — deliberately not its bytes. */
     private class GlbChunks(val json: String, val binOffset: Int, val binLength: Int)
 
     /** Locates a GLB's JSON and BIN chunks, or returns `null` if its chunk table is not sane. */
@@ -230,9 +253,7 @@ internal object WebPTextureTranscoder {
                 return null
             }
             when (chunkType) {
-                CHUNK_JSON -> json = ByteArray(chunkLength)
-                    .also { source.duplicate().apply { position(chunkStart) }.get(it) }
-                    .let { String(it, Charsets.UTF_8) }
+                CHUNK_JSON -> json = String(source.bytes(chunkStart, chunkLength), Charsets.UTF_8)
                 // Only its bounds: the bytes are copied later, and only for a WebP-bearing model.
                 CHUNK_BIN -> {
                     binOffset = chunkStart
@@ -261,7 +282,7 @@ internal object WebPTextureTranscoder {
                     bin.copyOfRange(byteOffset, byteOffset + byteLength)
                 }
             }
-            ?: image.optString("uri").takeIf { it.startsWith("data:") }?.let(::decodeDataUri)
+            ?: readDataUri(image)
 
     /** Appends the PNG to the BIN chunk under a fresh, 4-byte-aligned buffer view. */
     private fun appendPngView(
@@ -327,91 +348,14 @@ internal object WebPTextureTranscoder {
         return at(0, "RIFF") && at(8, "WEBP")
     }
 
+    private fun readDataUri(image: JSONObject): ByteArray? = runCatching {
+        image.optString("uri").takeIf { it.startsWith("data:") }
+            ?.let { Base64.decode(it.substringAfter("base64,"), Base64.DEFAULT) }
+    }.getOrNull()
+
     private fun storeAsDataUri(image: JSONObject, png: ByteArray) {
         image.put("uri", "data:$PNG_MIME;base64," + Base64.encodeToString(png, Base64.NO_WRAP))
         image.remove("bufferView")
-    }
-
-    /** Plain `.gltf` JSON: only `data:` URIs are embedded, so PNGs go back as `data:` URIs. */
-    private fun transcodeGltf(
-        source: ByteBuffer,
-        transcoder: ImageTranscoder,
-        onUnsupported: (Int) -> Unit
-    ): Transcoded? {
-        val bytes = ByteArray(source.remaining()).also { source.duplicate().get(it) }
-        val text = String(bytes, Charsets.UTF_8)
-            .takeIf { it.contains(WEBP_MARKER, ignoreCase = true) }
-            ?: return null
-        val gltf = JSONObject(text)
-        val rewritten = rewrite(gltf, transcoder, readImageBytes = { image ->
-            image.optString("uri").takeIf { it.startsWith("data:") }?.let(::decodeDataUri)
-        }, storePng = ::storeAsDataUri)
-        onUnsupportedIfAny(rewritten, onUnsupported)
-        if (rewritten.transcodedCount == 0) return null
-        return Transcoded(ByteBuffer.wrap(gltf.toGltfJson().toByteArray(Charsets.UTF_8)), rewritten.externalWebP)
-    }
-
-    private class Rewritten(
-        val transcodedCount: Int,
-        val untranscodableCount: Int,
-        val externalWebP: Set<String> = emptySet(),
-    )
-
-    private fun onUnsupportedIfAny(rewritten: Rewritten, onUnsupported: (Int) -> Unit) {
-        if (rewritten.untranscodableCount > 0) onUnsupported(rewritten.untranscodableCount)
-    }
-
-    /**
-     * Walks `images`/`textures`, transcodes what [readImageBytes] can supply and [storePng] can
-     * store back, and drops every trace of the WebP extension that is no longer needed.
-     */
-    private fun rewrite(
-        gltf: JSONObject,
-        transcoder: ImageTranscoder,
-        readImageBytes: (JSONObject) -> ByteArray?,
-        storePng: (JSONObject, ByteArray) -> Unit
-    ): Rewritten {
-        val images = gltf.optJSONArray("images") ?: return Rewritten(0, 0)
-        val textures = gltf.optJSONArray("textures") ?: JSONArray()
-
-        var untranscodable = 0
-        val converted = mutableSetOf<Int>()
-        val externalWebP = mutableSetOf<String>()
-        val webPImages = collectWebPImages(images, textures)
-        // Everything past the budget is reported, not decoded. Per-image cost is already bounded
-        // by MAX_TEXTURE_EDGE, but the image COUNT comes from the file: a few KB of crafted JSON
-        // can declare thousands of images all pointing at one tiny WebP that inflates to 8192²,
-        // and the decodes run sequentially on the calling thread. Same contract as an oversized
-        // image — untranscoded, and named in the logcat error rather than silent. External images
-        // draw on the same budget: one past it is not in `externalWebP`, so a load never decodes it.
-        val budgeted = webPImages.take(MAX_TRANSCODED_IMAGES)
-        untranscodable += webPImages.size - budgeted.size
-        budgeted.forEach { index ->
-            val image = images.optJSONObject(index)
-            val bytes = image?.let { readImageBytes(it) }
-            val png = bytes?.let { transcoder.webPToPng(it) }
-            if (bytes == null && image?.isExternal() == true) {
-                // Its bytes come later, through the resolver: declared PNG here so gltfio picks a
-                // provider for it, converted by transcodeResource before Filament reads them.
-                image.put("mimeType", PNG_MIME)
-                converted += index
-                externalWebP += image.optString("uri")
-            } else if (png == null) {
-                untranscodable++
-            } else {
-                storePng(image, png)
-                image.put("mimeType", PNG_MIME)
-                converted += index
-            }
-        }
-
-        repointTextures(textures, converted)
-
-        if (untranscodable == 0) {
-            removeExtensionDeclaration(gltf, "extensionsUsed")
-            removeExtensionDeclaration(gltf, "extensionsRequired")
-        }
-        return Rewritten(converted.size, untranscodable, externalWebP)
     }
 
     /** Indices of the images that hold WebP bytes, whether declared by `mimeType` or by extension. */
@@ -496,10 +440,6 @@ internal object WebPTextureTranscoder {
         }
         return out.toString()
     }
-
-    private fun decodeDataUri(uri: String): ByteArray? = runCatching {
-        Base64.decode(uri.substringAfter("base64,"), Base64.DEFAULT)
-    }.getOrNull()
 
     private fun buildGlb(json: ByteArray, bin: ByteArray): ByteBuffer {
         val jsonPadding = (4 - json.size % 4) % 4
