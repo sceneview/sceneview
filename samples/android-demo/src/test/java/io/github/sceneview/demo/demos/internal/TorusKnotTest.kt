@@ -241,25 +241,16 @@ class TorusKnotTest {
 
     @Test
     fun `the knot clears a phone-portrait frame with margin`() {
-        val fill = TorusKnot.horizontalFillRatio(
-            TorusKnot.CAMERA_DISTANCE,
-            GeometryLayout.PHONE_PORTRAIT_ASPECT,
-        )
+        // The frame is taller than it is wide, so a knot that fits its width fits its height.
+        val fill = TorusKnot.maxRadius / frameHalfWidth(TorusKnot.CAMERA_DISTANCE, PHONE_PORTRAIT_ASPECT)
         assertTrue("knot fills $fill of the frame width — clipped", fill < 1f)
         assertTrue("knot fills only $fill of the frame width — too small to read", fill > 0.6f)
-        assertTrue(
-            "knot is taller than the frame",
-            TorusKnot.verticalFillRatio(TorusKnot.CAMERA_DISTANCE) < 1f,
-        )
     }
 
     @Test
     fun `the knot still clears the narrowest expected viewport`() {
-        val fill = TorusKnot.horizontalFillRatio(
-            TorusKnot.CAMERA_DISTANCE,
-            GeometryLayout.NARROWEST_EXPECTED_ASPECT,
-        )
-        assertTrue("knot is clipped at aspect ${GeometryLayout.NARROWEST_EXPECTED_ASPECT}", fill < 1f)
+        val fill = TorusKnot.maxRadius / frameHalfWidth(TorusKnot.CAMERA_DISTANCE, NARROWEST_EXPECTED_ASPECT)
+        assertTrue("knot is clipped at aspect $NARROWEST_EXPECTED_ASPECT", fill < 1f)
     }
 
     @Test

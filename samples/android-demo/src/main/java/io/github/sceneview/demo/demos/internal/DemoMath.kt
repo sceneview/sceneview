@@ -10,21 +10,12 @@ import kotlin.math.sin
 import kotlin.math.tan
 
 /**
- * Pure-Kotlin math helpers extracted from the Compose demos so they can be exercised
- * by JVM unit tests without firing up Filament / ARCore / Compose.
- *
- * Each function is the **single source of truth** for the calculation it implements —
- * the demo composables just call into here. Adding a JVM test for any of these
- * functions is the cheapest way to pin the demo's visible behaviour against
- * regressions, since the math drives the screen pixels (rotation, animation curve,
- * slider derivation) and the math is what tends to break when someone refactors.
- *
- * Closes part of [#880](https://github.com/sceneview/sceneview/issues/880) — the
- * non-AR demo regression-detection roadmap.
+ * Pure-Kotlin maths of the demos — framing, spin, placement, contact-shadow motion — kept out of
+ * the composables so JVM tests cover it without Filament, ARCore or Compose.
  */
 internal object DemoMath {
     /**
-     * Camera placement that frames a model in the Model Viewer (#1439, QA round 3).
+     * Camera placement that frames a model in the Model Viewer (#1439).
      *
      * Offsets are relative to the model's **bounding-box centre** in world space, so the caller
      * adds them to the measured centre — the model is never moved, the camera is.
@@ -49,30 +40,21 @@ internal object DemoMath {
      *
      * Filament derives the vertical FOV from the focal length against a fixed sensor height, so
      * the vertical framing is aspect-invariant and the horizontal extent follows `aspect`:
-     * - `dVertical   = (projectedHeight / 2) / (tan(vfov/2) · fill · visibleHeight / height)`
+     * - `dVertical   = (extentY / 2) / (tan(vfov/2) · fill · visibleHeight / height)`
      * - `dHorizontal = (extentX / 2) / (tan(vfov/2) · aspect · horizontalFill)`
      *
-     * The larger wins (fit, not cover); the horizontal one is measured to the box's front face,
- * `extentZ / 2` closer than the centre. The distance is measured to the bbox centre and the
-     * height is the plain Y extent: an AABB is already looser than the silhouette, and folding
-     * the depth into the height (`ey·cos p + ez·sin p`) shrank deep models like the Fox to a
-     * third of the band; a [DEPTH_ALLOWANCE] share of the depth is added instead.
+     * The larger wins (fit, not cover). The distance is measured to the box centre; the horizontal
+     * fit is taken at the box's front face, `extentZ / 2` closer. The height is the plain Y extent,
+     * backed off by [DEPTH_ALLOWANCE] of the depth: folding the whole depth into it
+     * (`ey·cos p + ez·sin p`) shrinks a deep model to a third of the band.
      *
      * The look-at target is shifted along the camera's up vector by the visible band's offset
      * from the viewport centre, expressed at the target distance — a band whose centre sits
      * above the viewport centre needs a target *below* the model so the model appears higher.
      *
-     * Degenerate inputs (non-finite / non-positive extents or sizes) fall back to safe values.
-     *
-     * **The distance follows the subject at every order of magnitude (#3543).** It used to be
-     * clamped to `[0.2, 900]`, and that 20 cm floor is what made a 2 mm mesh open as a
-     * near-invisible dot with a Recenter that could not fix it: the fit distance is ~5 mm, the
-     * clamp pushed the camera forty times further out, and Recenter dutifully returned to the same
-     * wrong place. Only the far end is a real constraint now — the bundled Khronos Fox is ~155
-     * glTF units and must stay inside the default 1000 m far plane — while the near end is
-     * [MIN_VIEWER_DISTANCE], a floating-point guard rather than a size opinion. A model too small
-     * to frame at that distance cannot be seen at any distance. Callers must move the camera's
-     * near plane with it: see [viewerNearPlane].
+     * Degenerate extents and sizes fall back to safe values. The distance follows the subject at
+     * every order of magnitude (#3543), between [MIN_VIEWER_DISTANCE] and [MAX_VIEWER_DISTANCE], so
+     * callers must move the camera's near plane with it: see [viewerNearPlane].
      */
     fun viewerFraming(
         extentX: Float,
@@ -104,16 +86,11 @@ internal object DemoMath {
         val fillVertical = safeFill * visibleHeight / height
         val dVertical = if (ey > 0f) (ey / 2f) / (halfTan * fillVertical) else 0f
         val dHorizontal = if (ex > 0f) (ex / 2f) / (halfTan * (width / height) * safeHorizontalFill) else 0f
-        // Deep models (the Fox is ~155 units long) carry their tallest part near the front
-        // face, which perspective enlarges: a third of the depth on top of the fit distance
-        // lands them on the target fill on device (a full half over-corrected, none
-        // under-corrected). It also keeps the eye outside the box.
-        //
-        // The width is fitted at the box's FRONT face, half the depth closer than the centre
-        // (#4053). Fitted at the centre with only the third, the front corners of a wide, deep
-        // model (a streamed treasure chest) projected past `horizontalFill` and the model ran
-        // into both screen edges. At the front face, `horizontalFill` is the widest the box can
-        // ever draw, so the margin it leaves is a real one.
+        // Deep models (the Fox is ~155 units long) carry their tallest part near the front face,
+        // which perspective enlarges: a third of the depth on top of the fit distance lands them on
+        // the target fill on device, and keeps the eye outside the box. The width is fitted at the
+        // box's FRONT face (#4053), the widest the box can ever draw, so the margin
+        // `horizontalFill` leaves is a real one.
         val fit = max(dVertical + ez * DEPTH_ALLOWANCE, dHorizontal + ez / 2f)
         val distance = if (fit.isFinite() && fit > 0f) fit.coerceIn(MIN_VIEWER_DISTANCE, MAX_VIEWER_DISTANCE)
         else DEGENERATE_VIEWER_DISTANCE
@@ -164,14 +141,9 @@ internal object DemoMath {
 
     /**
      * Fraction of the viewport WIDTH a model's front face may span. Looser than [VIEWER_FILL]: on
-     * a portrait phone 65 % of the visible height is wider than the screen, so a compact model
-     * (the helmet) is width-limited — this keeps it from shrinking to a third of the band.
-     *
-     * 0.86, not the 0.92 it was (#4053): measured at the front face it leaves 7 % of the width
-     * on each side, so a wide model sits inside the screen instead of touching both edges.
-     * 0.73 since the Chronograph took over the viewer (#5483): at the three-quarter resting angle
-     * its lugs reached past that front-face measure and touched both edges on the Pixel 4a, so
-     * the art director asked for the camera 18 % further back (0.86 / 1.18).
+     * a portrait phone 65 % of the visible height is wider than the screen, so a compact model is
+     * width-limited. At 0.73 a subject seen three-quarter keeps a margin on both edges: its corners
+     * reach past the front-face measure (#5483).
      */
     const val VIEWER_HORIZONTAL_FILL = 0.73f
 
@@ -182,22 +154,9 @@ internal object DemoMath {
     const val VIEWER_PITCH_DEGREES = 12f
 
     /**
-     * Y-axis spin used by [io.github.sceneview.demo.demos.GeometryDemo]. Returns the
-     * next rotation angle in degrees, advancing [previousDegrees] by `ratePerSecond *
-     * deltaNanos` and wrapping at 360°.
-     *
-     * The wrap is `((next % 360) + 360) % 360` so callers passing a deliberately
-     * negative rate (reverse spin) still land in `[0, 360)`. Without the second
-     * modulo, Kotlin's `%` returns a negative remainder for negative operands.
-     *
-     * @param previousDegrees Last spin angle (must be in `[0, 360)`).
-     * @param deltaNanos      Elapsed time since the previous frame, in nanoseconds. The
-     *                        Choreographer typically delivers ~16.67 ms (≈16 666 666 ns)
-     *                        per frame on a 60 Hz display. Negative values clamp to 0.
-     * @param ratePerSecond   Rotation speed in degrees per second. Default 36°/s gives
-     *                        one full revolution every 10 s — slow enough to see, fast
-     *                        enough to read as motion.
-     * @return Next rotation angle, always in `[0, 360)`.
+     * The spin angle after [deltaNanos], always in `[0, 360)`. A negative delta (the clock can tick
+     * backwards) counts as 0, and a negative rate spins the other way. The default rate makes one
+     * turn every 10 s.
      */
     fun nextSpinDegrees(
         previousDegrees: Float,
@@ -225,54 +184,29 @@ internal object DemoMath {
     private val PLACEMENT_YAW_DEGREES: Map<String, Float> = emptyMap()
 
     /**
-     * The rotation every AR placement screen puts on a model on top of its loaded glTF pose
-     * — the one seam `PlacedModelNode`, `ARFeatureComparison` and `PointAndAskDemo` read.
+     * The rotation every AR placement screen puts on a model on top of its loaded glTF pose.
      *
-     * **It can only turn a model, never tilt it.** glTF defines +Y as up and +Z as front,
-     * and gltfio applies every node transform in the file, so a model already stands the way
-     * its author meant as soon as it is loaded. The Model Viewer shows it that way with no
-     * correction; an AR plane anchor is Y-up too, so AR must show it the same way.
-     *
-     * History ([#3735](https://github.com/sceneview/sceneview/issues/3735)): #1477 read the
-     * Khronos *DamagedHelmet*'s root-node quaternion `(0.7071, 0, 0, 0.7071)` (+90° X) as a
-     * leftover and undid it here with `Rotation(x = -90f)`. That quaternion is the file's own
-     * Z-up-to-Y-up conversion — the transform that stands the helmet up. Undoing it laid the
-     * helmet on its back with the visor to the ceiling, in AR only, while the Model Viewer
-     * (which applies nothing, `ModelViewerDemo`) kept showing it upright: "View in AR" put a
-     * different object in the room than the one on screen. Returning a pure yaw makes that
-     * mistake impossible to write back in; an asset that really is authored lying down is
-     * fixed in the file, not here.
-     *
-     * @param assetPath The bundled asset path passed to `rememberModelInstance`.
-     * @return A pure-yaw rotation (degrees) to apply on top of the loaded pose.
+     * **It can only turn a model, never tilt it.** glTF defines +Y as up and +Z as front, and
+     * gltfio applies every node transform in the file, so a loaded model already stands the way its
+     * author meant — including a file whose root node carries a Z-up-to-Y-up quaternion, which must
+     * not be "undone" here (#3735). An asset that really is authored lying down is fixed in the file.
      */
     fun placementRotationFor(assetPath: String): Rotation =
         Rotation(y = PLACEMENT_YAW_DEGREES[assetPath] ?: 0f)
 
     /**
-     * Tabletop-display rotation used by [io.github.sceneview.demo.demos.ModelViewerDemo]'s
-     * Multi-Model section (formerly `MultiModelDemo`, #2239 Batch 5).
-     * Each model has a fixed `(dx, dz)` offset relative to the formation centre at
-     * `(0, _, centerZ)`. As `sceneYaw` advances, the formation rotates around the
-     * centre. Returns the new world-space `(x, z)` for the model.
+     * The offset `(dx, dz)` from a centre once turned by [sceneYaw] degrees about the vertical
+     * through it; the caller adds the centre back.
      *
-     * The rotation is **clockwise in (x, z)** when looking down +Y — combined with
-     * each model's per-frame `Rotation(y = -sceneYaw)` (counter-clockwise in
-     * Filament's Y-up right-handed convention), every model keeps facing the camera
-     * even as the formation orbits. This is the visual "turntable display" effect.
-     *
-     * @param dx       Model's offset on the X axis (relative to formation centre).
-     * @param dz       Model's offset on the Z axis (relative to formation centre,
-     *                 i.e. `worldZ - centerZ`).
-     * @param sceneYaw Current scene yaw in degrees.
-     * @return The new local `(x, z)` after rotation. Caller adds the centre back to
-     *         get world-space coordinates.
+     * The rotation is **clockwise in (x, z)** — at 90°, `(1, 0)` goes to `(0, -1)` — which is the
+     * sign convention of a node's `Rotation(y = …)`: a model spun about its own centre passes the
+     * same signed angle to both (#3821), and a turntable whose models keep facing the camera gives
+     * each of them `Rotation(y = -sceneYaw)`.
      */
     fun rotateAroundCentre(dx: Float, dz: Float, sceneYaw: Float): Pair<Float, Float> {
         val rad = Math.toRadians(sceneYaw.toDouble())
         val cosY = cos(rad).toFloat()
         val sinY = sin(rad).toFloat()
-        // Clockwise in (x, z) when viewed from +Y down — see KDoc.
         val rx = dx * cosY + dz * sinY
         val rz = -dx * sinY + dz * cosY
         return rx to rz
@@ -284,190 +218,64 @@ internal object DemoMath {
      */
     const val DEFAULT_VERTICAL_FOV_DEGREES = 46.4
 
-    // ── AnimationDemo cinematic-camera choreography ──────────────────────────
+    // ── AnimationPhysicsDemo ─────────────────────────────────────────────────
 
-    /**
-     * The five scripted camera shots offered by
-     * [io.github.sceneview.demo.demos.AnimationPhysicsDemo] (Animation tab).
-     *
-     * Mirrors the demo's private `CameraMode` enum — kept as a separate public
-     * type in [DemoMath] so the choreography ([cameraModeScript]) can be
-     * JVM-unit-tested without touching the Compose / Filament demo body.
-     */
-    enum class CameraShot { HERO, REVEAL, VERTIGO, TRACKING, FREE }
-
-    /**
-     * One keyframe in a cinematic camera shot. Each step animates the spherical
-     * camera coordinates (and, for VERTIGO, the lens FOV) to [target values][to]
-     * over [durationMillis]; a step with `durationMillis == 0` is an instant
-     * `snapTo`, and a step with all-null targets is a pure hold ([holdMillis]).
-     *
-     * This is a *specification* of the choreography in `AnimationDemo`'s
-     * `LifecyclePausingLaunchedEffect` — it pins the keyframe values (radii,
-     * yaw sweep, FOV range, hold beats) so a refactor that drifts the cinematic
-     * timing fails a unit test instead of silently shipping. The demo keeps
-     * driving the real `Animatable`s imperatively; this model is the
-     * golden reference those values are checked against.
-     */
-    data class CameraStep(
-        /** Human-readable label for the beat (test diagnostics only). */
-        val label: String,
-        /** Target yaw in degrees, or `null` to leave yaw unchanged. */
-        val yaw: Float? = null,
-        /** Target orbit radius in metres, or `null` to leave radius unchanged. */
-        val radius: Float? = null,
-        /** Target camera Y-height in metres, or `null` to leave height unchanged. */
-        val yHeight: Float? = null,
-        /** Target vertical FOV in degrees (VERTIGO only), or `null` to leave FOV unchanged. */
-        val fov: Float? = null,
-        /** Tween duration in ms. `0` means an instant snap (no interpolation). */
-        val durationMillis: Int = 0,
-        /** Extra dwell after the tween completes, in ms (the cinematic "beat"). */
-        val holdMillis: Int = 0,
-    )
-
-    /** Default vertical FOV (degrees) — a 50 mm-equivalent natural cinema lens. */
+    /** Vertical FOV of every camera shot but the dolly zoom, in degrees. */
     const val DEFAULT_FOV_DEGREES = 45f
 
-    /** Base orbit radius (metres) used as the framing reference for all shots. */
-    const val BASE_RADIUS = 3.5f
-
-    /** Base camera Y-height (metres) — level with the soldier's chest target. */
-    const val BASE_Y_HEIGHT = 0.5f
-
-    /** Inclusive playback-speed range of the AnimationDemo speed slider. */
+    /** Inclusive playback-speed range of the speed slider. */
     val ANIMATION_SPEED_RANGE: ClosedFloatingPointRange<Float> = 0.25f..3f
 
-    /** Inclusive IBL-intensity range (lux) of the AnimationDemo IBL slider. */
+    /** Inclusive range of the IBL-intensity slider, in lux. */
     val IBL_INTENSITY_RANGE: ClosedFloatingPointRange<Float> = 0f..10_000f
 
-    // ── ContactShadowPreviewDemo bounce choreography ─────────────────────────
+    // ── ContactShadowPreviewDemo motion ──────────────────────────────────────
 
-    /**
-     * One full ground-to-ground hop of the contact-shadow preview's comparison boxes,
-     * in nanoseconds (2.6 s). Slow enough to read the shadow's response at the landing,
-     * fast enough that the loop never feels idle.
-     */
+    /** One ground-to-ground hop of the grounded subject, in nanoseconds (2.6 s). */
     const val CONTACT_BOUNCE_PERIOD_NANOS = 2_600_000_000L
 
-    /** Peak height (metres) reached at the middle of each hop. */
+    /** Peak height of that hop, in metres. */
     const val CONTACT_BOUNCE_MAX_HEIGHT_METERS = 0.34f
 
     /**
-     * Height above the floor of the contact-shadow preview's bouncing boxes at
-     * [elapsedNanos] into the loop: `maxHeight * |sin(π · t / period)|`.
+     * Height of the bouncing subject above the floor, [elapsedNanos] into the loop.
      *
-     * The rectified sine is deliberate — unlike a smooth hover (`(1-cos)/2`), `|sin|`
-     * has a **non-zero slope at the zero crossings**, so the box visibly *strikes* the
-     * floor once per period instead of easing into it. The landing instant is the
-     * event the contact shadow exists to sell (the pool snaps dark and tight exactly
-     * when the box touches), so the motion is shaped to emphasise it.
+     * The rectified sine is deliberate: `|sin|` has a non-zero slope at the zero crossings, so the
+     * subject visibly *strikes* the floor once per period instead of easing into it.
      *
-     * The phase is reduced with integer math (`elapsedNanos % periodNanos`) **before**
-     * the float conversion, so precision never degrades no matter how long the demo
-     * runs. `t = 0` starts at ground contact — which is also the deterministic pose QA
-     * mode freezes at (a zeroed clock).
-     *
-     * @param elapsedNanos Accumulated animation time. Values `<= 0` return `0` (contact).
-     * @param periodNanos  Loop period. Values `<= 0` return `0` rather than dividing by zero.
-     * @param maxHeight    Peak hop height in metres.
-     * @return Height in `[0, maxHeight]`.
+     * The phase is reduced with integer math before the float conversion, so precision never
+     * degrades however long the demo runs. `t = 0` is ground contact, the pose QA mode freezes at.
      */
-    fun bounceHeight(
-        elapsedNanos: Long,
-        periodNanos: Long = CONTACT_BOUNCE_PERIOD_NANOS,
-        maxHeight: Float = CONTACT_BOUNCE_MAX_HEIGHT_METERS,
-    ): Float {
-        if (elapsedNanos <= 0L || periodNanos <= 0L || maxHeight <= 0f) return 0f
-        val phase = (elapsedNanos % periodNanos).toFloat() / periodNanos.toFloat()
-        return maxHeight * abs(sin(PI.toFloat() * phase))
+    fun bounceHeight(elapsedNanos: Long): Float {
+        if (elapsedNanos <= 0L) return 0f
+        val phase = (elapsedNanos % CONTACT_BOUNCE_PERIOD_NANOS).toFloat() / CONTACT_BOUNCE_PERIOD_NANOS.toFloat()
+        return CONTACT_BOUNCE_MAX_HEIGHT_METERS * abs(sin(PI.toFloat() * phase))
     }
 
     /**
-     * How much of its base opacity a contact shadow keeps when its object hovers
-     * [height] above the surface: `1` at contact, fading linearly to [liftedFactor]
-     * at [maxHeight].
+     * Share of its opacity the contact shadow keeps when its subject is [height] metres up: `1` at
+     * contact, fading linearly to `0.45` at the top of the hop.
      *
-     * This is the perceptual core of the preview. A contact shadow is an
-     * ambient-occlusion pool: the closer the object, the more sky it blocks from the
-     * patch beneath it, so the pool is densest at contact and washes out as the object
-     * lifts. Coupling the pool's opacity to the hop height is what makes the grounded
-     * box read as *landing on* the floor while its shadowless twin reads as floating —
-     * the object/shadow motion-coupling cue (the classic "ball-in-a-box" illusion).
-     *
-     * Never returns less than [liftedFactor]: the pool must stay faintly visible at
-     * the top of the hop so the eye keeps attributing it to the box. The default is
-     * 0.45, not the physically purer 0.28 it shipped with: device QA measured the
-     * 0.28 pool at ~0.15 alpha at the peak — near-invisible on the demo's light floor,
-     * so the grounded-vs-floating contrast blinked out at the top of every hop. 0.45
-     * keeps the pool legible at every phase while preserving a 2.2× contact/peak fade.
-     * That measurement, its method (matched box-height crops under an identical
-     * fixed-range contrast stretch) and the before/after evidence are recorded in the
-     * QA report on PR #2851 — this default is empirical, not a taste call.
-     *
-     * @param height       Current hover height, metres. Coerced into `[0, maxHeight]`.
-     * @param maxHeight    Height at which the factor bottoms out. `<= 0` returns `1`.
-     * @param liftedFactor Factor kept at [maxHeight], in `0..1`.
-     * @return Multiplier in `[liftedFactor, 1]`.
+     * A contact shadow is an ambient-occlusion pool, densest at contact. The 0.45 is measured, not
+     * a taste call: at 0.28 the pool was near-invisible on the light floor at the peak, and the
+     * grounded-vs-floating contrast blinked out at the top of every hop (PR #2851).
      */
-    fun groundingIntensityFactor(
-        height: Float,
-        maxHeight: Float = CONTACT_BOUNCE_MAX_HEIGHT_METERS,
-        liftedFactor: Float = 0.45f,
-    ): Float {
-        if (maxHeight <= 0f) return 1f
-        val lift = (height / maxHeight).coerceIn(0f, 1f)
-        return 1f - (1f - liftedFactor) * lift
-    }
+    fun groundingIntensityFactor(height: Float): Float = 1f - 0.55f * lift(height)
+
+    /** Scale of the contact-shadow quad at [height]: `1` at contact, growing to `1.5` at the peak. */
+    fun groundingSpread(height: Float): Float = 1f + 0.5f * lift(height)
+
+    /** [height] as a share of the hop's peak, in `0..1`. */
+    private fun lift(height: Float): Float = (height / CONTACT_BOUNCE_MAX_HEIGHT_METERS).coerceIn(0f, 1f)
 
     /**
-     * Uniform scale of the contact-shadow quad when its object hovers [height] above
-     * the surface: `1` at contact, growing linearly to [liftedSpread] at [maxHeight].
+     * Horizontal offset `(dx, dz)`, in metres, of the contact shadow when its subject is [height]
+     * up: the base projected onto the ground along the key light's travel direction, that is
+     * `height / |lightDirY|` along the light's horizontal component.
      *
-     * Physically, lifting an occluder widens its penumbra: the pool spreads and
-     * softens as the object rises, then snaps back tight at the landing. Paired with
-     * [groundingIntensityFactor] (dimming), this scale (spreading) completes the
-     * ambient-occlusion response — dark-and-tight on contact, faint-and-wide in the air.
-     *
-     * @param height       Current hover height, metres. Coerced into `[0, maxHeight]`.
-     * @param maxHeight    Height at which the spread tops out. `<= 0` returns `1`.
-     * @param liftedSpread Scale reached at [maxHeight]. `>= 1`.
-     * @return Scale in `[1, liftedSpread]`.
-     */
-    fun groundingSpread(
-        height: Float,
-        maxHeight: Float = CONTACT_BOUNCE_MAX_HEIGHT_METERS,
-        liftedSpread: Float = 1.5f,
-    ): Float {
-        if (maxHeight <= 0f) return 1f
-        val lift = (height / maxHeight).coerceIn(0f, 1f)
-        return 1f + (liftedSpread - 1f) * lift
-    }
-
-    /**
-     * Horizontal ground offset `(dx, dz)` of a contact shadow when its object hovers [height]
-     * above the floor: the pool *slides out from under* the object as it lifts and slides back
-     * beneath it on the way down.
-     *
-     * This is the perceptual payload the preview was missing. Dimming
-     * ([groundingIntensityFactor]) and spreading ([groundingSpread]) alone leave the pool pinned
-     * under the box — a lifted object still reads as merely "a fainter shadow", not as "higher".
-     * The shadow's **path** is the strongest grounding cue the visual system has (the classic
-     * "ball-in-a-box" illusion: the same vertical trajectory reads as bouncing or floating
-     * depending only on where the shadow goes). Moving the pool is what makes the grounded box
-     * read as *landing on* the floor while its shadowless twin, animated identically, floats.
-     *
-     * The offset is the exact geometric projection of the object's base along the key light: a
-     * directional light travelling `(lightDirX, lightDirY, lightDirZ)` throws a point at height
-     * `h` onto the ground `h / |lightDirY|` along the light's horizontal component. A light with
-     * no vertical component (`|lightDirY| ~ 0`) grazes the floor and would project to infinity,
-     * so it returns no offset rather than a `NaN`/∞ position.
-     *
-     * @param height    Current hover height, metres. Values `<= 0` (contact) return `(0, 0)`.
-     * @param lightDirX Key-light travel direction, X component.
-     * @param lightDirY Key-light travel direction, Y component (negative for a ceiling light).
-     * @param lightDirZ Key-light travel direction, Z component.
-     * @return The `(dx, dz)` in metres to add to the pool's ground position.
+     * The shadow's **path** is the strongest grounding cue there is (the "ball-in-a-box" illusion):
+     * dimming and spreading alone read as a fainter shadow, not as a higher subject. A light with
+     * no vertical component would project to infinity, so it returns no offset.
      */
     fun groundingShadowOffset(
         height: Float,
@@ -483,124 +291,23 @@ internal object DemoMath {
     }
 
     /**
-     * Bob period (nanoseconds, 3.4 s) of the contact-shadow preview's FLOATING box.
-     *
-     * Deliberately *longer* and non-harmonic with [CONTACT_BOUNCE_PERIOD_NANOS] (2.6 s): the
-     * two boxes drift out of phase, which reads as "two independent objects doing two different
-     * things" rather than a single synchronised animation.
+     * Bob period of the floating twin, in nanoseconds (3.4 s). Longer than and non-harmonic with
+     * [CONTACT_BOUNCE_PERIOD_NANOS], so the two subjects read as independent.
      */
     const val CONTACT_FLOAT_PERIOD_NANOS = 3_400_000_000L
 
-    /**
-     * Rest height (metres, box **centre**) of the floating box.
-     *
-     * The two boxes are 0.82 m apart along X and never intersect, so what this constant buys is
-     * a **vertical reading order on screen**, not a physical gap. The real geometry, with the
-     * demo's real-size stool (0.458 m tall, half-height 0.229 m) and 0.34 m hop peak:
-     *
-     * | face | metres |
-     * |---|---|
-     * | grounded box top, at its landing pose | 0.458 |
-     * | grounded box top, at the peak of the hop | 0.798 |
-     * | floating box bottom, at the bottom of the bob | 0.461 |
-     * | floating box top, at the bottom of the bob | 0.919 |
-     * | floating box top, at the top of the bob | 1.019 |
-     *
-     * So there is **no face-to-face clearance over the hopping box**: at the peak of the hop the
-     * grounded box's top face is 0.337 m *above* the floating box's lowest bottom face — the two
-     * silhouettes overlap in screen-Y, and they are only told apart by their horizontal
-     * separation. Against the grounded box's *landing* pose the floating box clears it by 3 mm,
-     * the floor this constant may never sink below.
-     *
-     * What the constants *do* guarantee, and what carries the "aloft" reading at every phase, is
-     * a **top-face** ordering: the floating box's top face at its lowest (0.919 m) still sits
-     * 0.121 m above the grounded box's top face at its highest (0.798 m), so the floating box is
-     * never overtaken by its hopping twin. Its own top face stays 0.121 m below the 32 cm wall
-     * clock (1.019 m vs 1.14 m). All four figures are pinned by the
-     * `floatHoverY stool bounds clear the landed stool and stay below the wall clock` test.
-     *
-     * 0.74 m since the stool went to its real size (2026-11-29); it was 0.62 m for a 0.38 m box.
-     */
-    const val CONTACT_FLOAT_CENTER_Y_METERS = 0.74f
-
-    /** Peak bob deviation of the floating box from [CONTACT_FLOAT_CENTER_Y_METERS], metres. */
+    /** Peak bob deviation of the floating twin, in metres. */
     const val CONTACT_FLOAT_BOB_METERS = 0.05f
 
     /**
-     * Vertical position (box **centre**, metres) of the contact-shadow preview's FLOATING box
-     * at [elapsedNanos]: a slow, smooth sine bob of ±[bobAmplitude] around [centerY].
+     * Height of the floating twin's **centre** at [elapsedNanos]: a slow sine bob around [centerY].
      *
-     * This is the *positive* half of the grounded-vs-floating comparison. Its twin
-     * ([bounceHeight]) is a **rectified** sine that STRIKES the floor once per period; this is a
-     * **plain** sine — smooth at every phase, no zero-crossing landing, and centred high above
-     * the floor so the box never touches it. One box hammers the ground (its contact pool snaps
-     * dark at each landing); its twin serenely levitates. The floating box's *motion* — not the
-     * mere absence of a shadow — is what makes it read as airborne (#2740): a shadow that is
-     * simply missing reads as a rendering bug, but a box visibly hovering high and bobbing reads
-     * as floating, so of course it casts no contact shadow.
-     *
-     * `t = 0` returns exactly [centerY] (`sin 0 = 0`), the deterministic pose QA mode freezes at
-     * — the same zeroed clock that lands [bounceHeight]'s box on the floor.
-     *
-     * @param elapsedNanos Accumulated animation time. Values `<= 0` are treated as `0` (rest).
-     * @param periodNanos  Bob period. Values `<= 0` return [centerY] rather than dividing by zero.
-     * @param centerY      Rest height of the box centre, metres.
-     * @param bobAmplitude Peak deviation from [centerY], metres.
-     * @return Box-centre height in `[centerY - bobAmplitude, centerY + bobAmplitude]`.
+     * A plain sine where [bounceHeight] is a rectified one: the motion, not the missing shadow, is
+     * what reads as airborne (#2740). `t = 0` returns exactly [centerY], the pose QA mode freezes at.
      */
-    fun floatHoverY(
-        elapsedNanos: Long,
-        periodNanos: Long = CONTACT_FLOAT_PERIOD_NANOS,
-        centerY: Float = CONTACT_FLOAT_CENTER_Y_METERS,
-        bobAmplitude: Float = CONTACT_FLOAT_BOB_METERS,
-    ): Float {
-        if (periodNanos <= 0L) return centerY
-        val safeElapsed = if (elapsedNanos <= 0L) 0L else elapsedNanos
-        val phase = (safeElapsed % periodNanos).toFloat() / periodNanos.toFloat()
-        return centerY + bobAmplitude * sin(2f * PI.toFloat() * phase)
-    }
-
-    /**
-     * The keyframe choreography for one cinematic [shot] of
-     * [io.github.sceneview.demo.demos.AnimationPhysicsDemo] (Animation tab).
-     *
-     * Returns the ordered list of [CameraStep]s that make up **one loop** of the
-     * shot (the demo replays the list forever). [CameraShot.FREE] returns an
-     * empty list — there is no scripted motion, the user drives the camera.
-     *
-     * The returned values are the single source of truth for the shot's framing:
-     * a unit test pins them, and any drift in the demo's hand-written
-     * `animateTo` calls is caught by comparing against this model.
-     */
-    fun cameraModeScript(shot: CameraShot): List<CameraStep> = when (shot) {
-        CameraShot.HERO -> listOf(
-            // Eyes-level heroic orbit broken into 4 segments with a 2 s hold at
-            // the front-3/4 angle for a cinematic beat.
-            CameraStep("enter", radius = BASE_RADIUS + 0.2f, yHeight = 0.55f, durationMillis = 0),
-            CameraStep("reset-yaw", yaw = 0f, durationMillis = 0),
-            CameraStep("q1 0→45", yaw = 45f, durationMillis = 5_000, holdMillis = 2_000),
-            CameraStep("q2 45→180", yaw = 180f, durationMillis = 8_000),
-            CameraStep("half 180→360", yaw = 360f, durationMillis = 10_000),
-        )
-        CameraShot.REVEAL -> listOf(
-            // Close-up → wide high-angle dolly-out. Slight 15° off-axis hold.
-            CameraStep("off-axis", yaw = 15f, durationMillis = 0),
-            CameraStep("close-up", radius = 1.5f, yHeight = 0.9f, durationMillis = 0),
-            CameraStep("pull-back", radius = 5.0f, yHeight = 1.2f, durationMillis = 6_000, holdMillis = 2_000),
-        )
-        CameraShot.VERTIGO -> listOf(
-            // Hitchcock dolly-zoom — radius and FOV move in opposition.
-            CameraStep("enter", yaw = 20f, yHeight = BASE_Y_HEIGHT, durationMillis = 0),
-            CameraStep("vertigo-start", radius = 2.0f, fov = 60f, durationMillis = 0),
-            CameraStep("vertigo-in", radius = 5.0f, fov = 25f, durationMillis = 10_000, holdMillis = 1_000),
-            CameraStep("vertigo-out", radius = 2.0f, fov = 60f, durationMillis = 8_000, holdMillis = 1_000),
-        )
-        CameraShot.TRACKING -> listOf(
-            // Lateral straight-line pass — described as the yaw-free sweep beat.
-            // The demo drives an absolute eye position; the spherical fields are
-            // left null because TRACKING bypasses the (yaw, radius, yHeight) path.
-            CameraStep("sweep -4→+4", durationMillis = 8_000, holdMillis = 1_000),
-        )
-        CameraShot.FREE -> emptyList()
+    fun floatHoverY(elapsedNanos: Long, centerY: Float): Float {
+        val phase = (elapsedNanos.coerceAtLeast(0L) % CONTACT_FLOAT_PERIOD_NANOS).toFloat() /
+            CONTACT_FLOAT_PERIOD_NANOS.toFloat()
+        return centerY + CONTACT_FLOAT_BOB_METERS * sin(2f * PI.toFloat() * phase)
     }
 }
