@@ -6,6 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -320,5 +321,122 @@ class SplatWebBuffersTest {
     fun boundingBoxOfEmptyCloudIsUnitFallback() {
         val empty = SplatCloud(0, FloatArray(0), FloatArray(0), FloatArray(0), FloatArray(0), FloatArray(0))
         assertContentEquals(floatArrayOf(0f, 0f, 0f, 1f, 1f, 1f), SplatWebBuffers.boundingBox(empty))
+    }
+
+    // ── detailOrder (which splats a weak device gives up first) ─────────────────────────────
+
+    /** [count] splats, every other one a hundred times wider than its neighbour. */
+    private fun mixedSizes(count: Int) = SplatCloud(
+        count = count,
+        positions = FloatArray(3 * count) { i -> ((i * 7919) % 1000) / 100f - 5f },
+        scales = FloatArray(3 * count) { i -> if ((i / 3) % 2 == 0) 0.5f else 0.005f },
+        rotations = FloatArray(4 * count) { i -> if (i % 4 == 3) 1f else 0f },
+        colors = FloatArray(3 * count),
+        opacities = FloatArray(count) { 0.8f },
+    )
+
+    @Test
+    fun detailOrderHoldsEverySplatOnceAndIsTheSameEveryTime() {
+        val cloud = mixedSizes(4_000)
+        val detail = SplatWebBuffers.detailOrder(cloud)
+
+        assertContentEquals(IntArray(4_000) { it }, detail.sortedArray())
+        assertContentEquals(detail, SplatWebBuffers.detailOrder(cloud))
+    }
+
+    @Test
+    fun aBudgetedSortKeepsExactlyTheBudgetAndABiggerBudgetOnlyAddsSplats() {
+        val cloud = mixedSizes(4_000)
+        val detail = SplatWebBuffers.detailOrder(cloud)
+        val all = SplatWebBuffers.sortBackToFront(cloud.positions, 4_000, 9f, -2f, 4f)
+        var smaller = emptySet<Int>()
+
+        for (budget in listOf(0, 1, 500, 1_000, 3_999, 4_000, 10_000)) {
+            val kept = SplatWebBuffers.sortBackToFront(cloud.positions, 4_000, 9f, -2f, 4f, detail, budget)
+            val expected = detail.take(budget).toSet()
+
+            assertEquals(minOf(budget, 4_000), kept.size)
+            assertEquals(expected, kept.toSet())
+            // Back-to-front among themselves, as in the full order.
+            assertContentEquals(all.filter { it in expected }.map { distanceSquared(cloud, it) },
+                kept.map { distanceSquared(cloud, it) })
+            assertTrue(kept.toSet().containsAll(smaller), "budget $budget lost splats of a smaller one")
+            smaller = kept.toSet()
+        }
+        assertFailsWith<IllegalArgumentException> {
+            SplatWebBuffers.sortBackToFront(cloud.positions, 4_000, 0f, 0f, 0f, IntArray(10), 5)
+        }
+    }
+
+    private fun distanceSquared(cloud: SplatCloud, i: Int): Double {
+        val dx = (cloud.positions[i * 3] - 9f).toDouble()
+        val dy = (cloud.positions[i * 3 + 1] + 2f).toDouble()
+        val dz = (cloud.positions[i * 3 + 2] - 4f).toDouble()
+        return dx * dx + dy * dy + dz * dz
+    }
+
+    @Test
+    fun largeSplatsAreFavouredButSmallOnesAreNotLeftForLast() {
+        val detail = SplatWebBuffers.detailOrder(mixedSizes(4_000))
+
+        // Even indices are the wide splats: ten times the weight (fourth root of the area).
+        val wideInFirstTenth = detail.take(400).count { it % 2 == 0 }
+        val wideInFirstHalf = detail.take(2_000).count { it % 2 == 0 }
+
+        assertTrue(wideInFirstTenth in 320..399, "wide splats in the first tenth: $wideInFirstTenth of 400")
+        // Ranked by size alone, the first half would be the 2 000 wide splats and nothing else.
+        assertTrue(wideInFirstHalf in 1_500..1_990, "wide splats in the first half: $wideInFirstHalf of 2000")
+    }
+
+    @Test
+    fun weightlessSplatsGoLastAndFlatOnesWeighTheirFace() {
+        val base = mixedSizes(1_000)
+        val opacities = FloatArray(1_000) { if (it == 7) 0f else if (it == 42) Float.NaN else 0.8f }
+        val holed = SplatCloud(1_000, base.positions, base.scales, base.rotations, base.colors, opacities)
+        assertEquals(setOf(7, 42), SplatWebBuffers.detailOrder(holed).takeLast(2).toSet())
+
+        // Every splat perfectly flat: one axis is zero, as some trainers export surfaces.
+        val flat = FloatArray(3 * 1_000) { i -> if (i % 3 == 2) 0f else base.scales[i] }
+        val detail = SplatWebBuffers.detailOrder(
+            SplatCloud(1_000, base.positions, flat, base.rotations, base.colors, base.opacities)
+        )
+        assertTrue(detail.take(100).count { it % 2 == 0 } > 80)
+    }
+
+    @Test
+    fun aBudgetedOrderPacksIntoTheFirstSlotsOfTheWholeCloudsTexture() {
+        val packed = SplatWebBuffers.packOrder(intArrayOf(300, 2, 70_000), 300, splatCount = 80_000)
+
+        assertEquals(300 * 300 * 4, packed.length)
+        assertEquals(300, packedIndex(packed, 0))
+        assertEquals(2, packedIndex(packed, 1))
+        assertEquals(70_000, packedIndex(packed, 2))
+        assertEquals(0, packedIndex(packed, 3))
+        assertFailsWith<IllegalArgumentException> {
+            SplatWebBuffers.packOrder(intArrayOf(80_000), 300, splatCount = 80_000)
+        }
+    }
+
+    private fun packedIndex(packed: org.khronos.webgl.Uint8Array, slot: Int): Int {
+        val bytes = packed.asDynamic()
+        return (bytes[slot * 4] as Int) or ((bytes[slot * 4 + 1] as Int) shl 8) or ((bytes[slot * 4 + 2] as Int) shl 16)
+    }
+
+    // ── isPointInView ───────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun aPointIsInViewWhenItProjectsInsideTheFrameInFrontOfTheCamera() {
+        val identity = doubleArrayOf(1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+        // A 90° square perspective looking down -z, column-major as Filament returns it.
+        val perspective = doubleArrayOf(1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0, -0.2, 0.0)
+
+        assertTrue(SplatWebMath.isPointInView(identity, perspective, 0.0, 0.0, -5.0))
+        assertTrue(SplatWebMath.isPointInView(identity, perspective, 4.9, -4.9, -5.0))
+        assertFalse(SplatWebMath.isPointInView(identity, perspective, -5.1, 0.0, -5.0), "left of the frame")
+        assertFalse(SplatWebMath.isPointInView(identity, perspective, 0.0, 0.0, 5.0), "behind the camera")
+        // A camera 10 to the right of the origin: its view matrix translates the world by -10.
+        val moved = identity.copyOf().also { it[12] = -10.0 }
+        assertFalse(SplatWebMath.isPointInView(moved, perspective, 0.0, 0.0, -5.0))
+        assertTrue(SplatWebMath.isPointInView(moved, perspective, 10.0, 0.0, -5.0))
     }
 }

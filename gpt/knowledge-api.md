@@ -1473,7 +1473,13 @@ current Niantic format) are all read, in pure Kotlin on every target.
 `viewer.addSplatNode(url)` (`.ply` / `.spz`) → `Promise<NodeHandle>`. Splats are oriented ellipses with the Android projection (#4046) and display the stored
 color on the bundle's Filmic view; a cloud holds at most 2^24 splats (above that the promise
 rejects with the limit in the message). The painter's sort re-runs on camera
-motion automatically (the web node feeds it the live camera position). iOS is tracked
+motion automatically (the web node feeds it the live camera position). Detail adapts to the
+device, with nothing to set: the node starts with 8 192 splats, measures how late its frames are
+(a WebGL 2 sync object per frame), and adds splats while the page stays responsive; a device that
+cannot draw the whole scan settles on what it sustains. `handle.drawnSplatCount` reads how many
+splats are on screen, `handle.setAdaptiveDetail(false)` draws them all on every device. If the
+browser takes the WebGL context away, the viewer stops and covers its canvas with a notice and a
+Reload button (`data-sceneview-context-notice="off"` on the canvas turns it off). iOS is tracked
 separately under #2646.
 
 ### VideoNode — video on 3D plane

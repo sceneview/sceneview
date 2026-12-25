@@ -352,4 +352,63 @@ test.describe('SceneView Kotlin/JS bundle — SplatNode (#2646)', () => {
     );
     expect(pageErrors, `uncaught page errors: ${pageErrors.join(' | ')}`).toEqual([]);
   });
+
+  test('adaptive detail never draws more than the cloud, and the opt-out draws all of it', async ({ page }) => {
+    test.slow();
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    const COUNT = 70_000;
+    const ply = plyOf(COUNT, (i) => {
+      const angle = (i / COUNT) * 2 * Math.PI * 97;
+      const radius = 0.1 + 0.4 * ((i % 1000) / 1000);
+      return { position: [radius * Math.cos(angle), radius * Math.sin(angle), 0], colour: [0.1, 0.9, 0.1], sigma: 0.002 };
+    });
+    await page.route(
+      (url) => url.pathname === '/__generated.ply',
+      (route) => route.fulfill({ body: ply, contentType: 'application/octet-stream' }),
+    );
+    await page.goto('/kotlin-bundle/splat.html?asset=rainbow&theme=light&adaptive=on&assetUrl=/__generated.ply');
+    await expect
+      .poll(() => page.evaluate(() => (window as any).__smoke?.splatLoaded === true), { timeout: 45_000 })
+      .toBe(true);
+
+    // The node starts with a few thousand splats and adds more while this machine keeps up:
+    // how many it reaches depends on the GPU, never more than the file holds, never none.
+    await orbitTo(page, 0, Math.PI / 2, 1.5);
+    const adaptive = await page.evaluate(() => (window as any).__splat.drawnSplatCount);
+    expect(adaptive).toBeGreaterThanOrEqual(8192);
+    expect(adaptive).toBeLessThanOrEqual(COUNT);
+    await assertCanvasContextAlive(page, 'adaptive detail');
+
+    await page.evaluate(() => (window as any).__splat.setAdaptiveDetail(false));
+    await expect
+      .poll(() => page.evaluate(() => (window as any).__splat.drawnSplatCount), { timeout: 15_000 })
+      .toBe(COUNT);
+    console.log(`[splat-bundle] adaptive detail: ${adaptive} of ${COUNT} splats on this machine`);
+    expect(pageErrors, `uncaught page errors: ${pageErrors.join(' | ')}`).toEqual([]);
+  });
+
+  test('a lost WebGL context is said on the page instead of leaving a blank canvas', async ({ page }) => {
+    await page.goto('/kotlin-bundle/splat.html?asset=rainbow&theme=light');
+    await expect
+      .poll(() => page.evaluate(() => (window as any).__smoke?.splatLoaded === true), { timeout: 45_000 })
+      .toBe(true);
+
+    await page.evaluate(() => {
+      const canvas = document.getElementById('scene-canvas') as HTMLCanvasElement;
+      canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext();
+    });
+
+    const notice = page.locator('[data-sceneview-context-lost]');
+    await expect(notice).toBeVisible({ timeout: 10_000 });
+    await expect(notice).toContainText('This 3D view stopped');
+    await expect(notice.getByRole('button', { name: 'Reload' })).toBeVisible();
+    // The notice covers the canvas it replaces.
+    const [canvasBox, noticeBox] = await Promise.all([page.locator('#scene-canvas').boundingBox(), notice.boundingBox()]);
+    expect(Math.abs(noticeBox!.x - canvasBox!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(noticeBox!.y - canvasBox!.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(noticeBox!.width - canvasBox!.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(noticeBox!.height - canvasBox!.height)).toBeLessThanOrEqual(1);
+  });
 });
