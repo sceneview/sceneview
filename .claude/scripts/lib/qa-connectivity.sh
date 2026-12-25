@@ -25,7 +25,8 @@
 #      trip to `api.sketchfab.com`, the host every SampleAssets.kt streamed
 #      entry actually resolves through (SketchfabConfig.BASE_URL, mirrored on
 #      iOS by SceneViewDemo/Services/SketchfabConfig.swift). `curl` is not
-#      assumed present on a stock emulator image; `ping` (toybox) is present on
+#      assumed present on a stock emulator image (verify-sketchfab-key.sh
+#      already guards curl host-side only); `ping` (toybox) is present on
 #      every Android API level this harness targets.
 #
 # Any step whose command errors or is unavailable reports "unknown" for that
@@ -170,7 +171,8 @@ qa_connectivity_probe_host() {
 
   # Any HTTP response (even a 4xx) proves a route exists -- only a connection
   # failure (curl's synthetic "000") means no route. No auth token needed:
-  # this only asks "is the host reachable".
+  # this only asks "is the host reachable", not "is the key valid" (that is
+  # verify-sketchfab-key.sh's job).
   local http_status
   http_status="$(curl -sS -o /dev/null -w '%{http_code}' \
     --connect-timeout 5 --max-time 10 \
