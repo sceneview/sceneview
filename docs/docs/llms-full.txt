@@ -18,6 +18,9 @@
 - [Web quickstart](https://sceneview.dev/docs/quickstart-web/) — a model on a web page: script tags, React, any bundler
 - [Nodes](https://sceneview.dev/docs/nodes/) — composables and common mistakes
 - [Recipes](https://sceneview.dev/docs/recipes/) — examples for specific tasks
+- [Filament in Jetpack Compose](https://sceneview.dev/docs/filament-jetpack-compose/) — SceneView, or Filament's `ModelViewer` in an `AndroidView`
+- [Phone AR: SceneView or ARCore for Jetpack XR](https://sceneview.dev/docs/ar-android-phone-sceneview-or-jetpack-xr/) — what each library draws on a phone
+- [Kotlin and Compose Multiplatform](https://sceneview.dev/docs/compose-multiplatform/) — `SceneViewer` in `commonMain`, what iOS gets, other engines
 - [AI coding agents](https://sceneview.dev/docs/ai-agents/) — configure the SceneView MCP server
 
 ## Current Android release (4.x)

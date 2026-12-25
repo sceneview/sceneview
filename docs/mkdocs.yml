@@ -60,7 +60,9 @@ nav:
     - Quickstart: quickstart.md
     - Quickstart (Web): quickstart-web.md
     - Quickstart (TV): quickstart-tv.md
-    - Quickstart (Desktop): compose-multiplatform.md
+    - Kotlin & Compose Multiplatform: compose-multiplatform.md
+    - Filament in Jetpack Compose: filament-jetpack-compose.md
+    - "Phone AR: SceneView or Jetpack XR": ar-android-phone-sceneview-or-jetpack-xr.md
     - Sceneform replacement: sceneform-replacement.md
     - Platforms: platforms.md
     - API Cheatsheet: cheatsheet.md
@@ -87,7 +89,7 @@ nav:
         - "Editable Model": recipes/editable-model.md
         - "Environment Lighting": recipes/environment-lighting.md
         - "Ground Shadow Catcher": recipes/ground-shadow-catcher.md
-        - "Model Viewer": recipes/model-viewer.md
+        - "Display a 3D GLB model in Jetpack Compose": recipes/model-viewer.md
         - "Multi-Model Scene": recipes/multi-model.md
         - "Physics Simulation": recipes/physics.md
         - "Point & Ask": recipes/point-and-ask.md
