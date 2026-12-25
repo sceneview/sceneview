@@ -1,26 +1,114 @@
 package io.github.sceneview.demo.common.placement
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
+import io.github.sceneview.ar.ARCoreAvailability
+import io.github.sceneview.ar.AutoPlacementState
+import io.github.sceneview.ar.FrameInput
+import io.github.sceneview.ar.PlacementPhase
+import io.github.sceneview.demo.AR_CAMERA_INIT_SCRIM_TIMEOUT_MS
+import io.github.sceneview.demo.DemoScaffold
+import io.github.sceneview.demo.DemoScaffoldTestTags
+import io.github.sceneview.demo.demos.internal.PeopleOcclusionStatus
+import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
-import java.io.File
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
-/**
- * "Camera couldn't start" sat in the scene of Pool and of the feature comparisons, under the title
- * row that covered half of its "Try again". The scaffold's bottom band keeps every card clear of
- * the chrome.
- */
+/** The real first-frame timer, scaffold and card, without a native camera or renderer. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "fr-w640dp-h360dp-land-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CameraErrorCardPlaceTest {
+    @get:Rule val rule = createComposeRule()
+
+    private var state by mutableStateOf(AutoPlacementState())
+    private var availability by mutableStateOf<ARCoreAvailability?>(null)
+    private var restarts = 0
+
+    private fun showCamera() {
+        val depth = FeatureComparisonControl(initiallyEnabled = true).apply { confirmSupport(true) }
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                SceneViewDemoTheme {
+                    DemoScaffold(
+                        title = "Occlusion par profondeur",
+                        onBack = {},
+                        chromeToggleOnTap = false,
+                        topOverlay = {
+                            FeatureComparisonStatus(
+                                PlacementFeature.DEPTH, depth, state,
+                                cameraFailed = state.hasCameraError(availability),
+                                peopleStatus = PeopleOcclusionStatus.Starting,
+                            )
+                        },
+                    ) {
+                        PlacementCameraStartup(state, availability, replaying = false) {
+                            restarts++
+                            state = AutoPlacementState()
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     @Test
-    fun `the camera error card belongs to the bottom band`() {
-        val root = "src/main/java/io/github/sceneview/demo"
-        for (path in listOf("demos/ARPoolDemo.kt", "common/placement/ARFeatureComparison.kt")) {
-            val source = File("$root/$path").readText()
-            val card = "PlacementActionCard(PlacementCard.CAMERA_ERROR"
-            assertEquals(path, 2, source.split(card).size)
-            val bottomBand = source.substringAfter("bottomOverlay = {").substringBefore("\n        },")
-            assertTrue(path, bottomBand.contains(card))
+    fun fullScreenTimeoutLeavesATappableRetry() {
+        showCamera()
+        rule.mainClock.advanceTimeBy(AR_CAMERA_INIT_SCRIM_TIMEOUT_MS / 2)
+        rule.onNodeWithTag(DemoScaffoldTestTags.FULL_SCREEN).performClick()
+        rule.onNodeWithTag(DemoScaffoldTestTags.FULL_SCREEN_EXIT).assertIsDisplayed()
+        rule.onNodeWithText("Réessayez").assertDoesNotExist()
+        rule.mainClock.advanceTimeBy(AR_CAMERA_INIT_SCRIM_TIMEOUT_MS / 2 + 500)
+        rule.onNodeWithTag(DemoScaffoldTestTags.FULL_SCREEN_EXIT).assertIsDisplayed()
+        rule.onNodeWithText("La caméra n'a pas pu démarrer.").assertIsDisplayed()
+        rule.onNodeWithText("Réessayez").assertIsDisplayed().performTouchInput { click() }
+        rule.runOnIdle {
+            assertEquals(1, restarts)
+            assertEquals(PlacementPhase.INITIALIZING, state.phase)
         }
+        rule.onNodeWithText("Réessayez").assertDoesNotExist()
+    }
+
+    @Test
+    fun cardClearsTitleAndDockAndYieldsToALateSdkVerdict() {
+        showCamera()
+        rule.mainClock.advanceTimeBy(AR_CAMERA_INIT_SCRIM_TIMEOUT_MS + 500)
+        rule.onNodeWithText("Occlusion activée", substring = true).assertDoesNotExist()
+        val card = rule.onNodeWithTag(PlacementTestTags.PLACEMENT_CARD).getUnclippedBoundsInRoot()
+        val title = rule.onNodeWithTag(DemoScaffoldTestTags.IDENTITY_ROW).getUnclippedBoundsInRoot()
+        val dock = rule.onNodeWithTag(DemoScaffoldTestTags.DOCK).getUnclippedBoundsInRoot()
+        assertTrue("Card $card between $title and $dock", card.top >= title.bottom && card.bottom <= dock.top)
+        rule.onNodeWithText("Réessayez").assertIsDisplayed()
+        rule.runOnIdle { availability = ARCoreAvailability.SessionFailed }
+        rule.onNodeWithText("Réessayez").assertDoesNotExist()
+    }
+
+    @Test
+    fun evenAnUntrackedFrameCancelsTheDeadline() {
+        showCamera()
+        rule.onNodeWithText("Occlusion activée", substring = true).assertDoesNotExist()
+        rule.runOnIdle { state.onFrame(FrameInput(1000L, tracking = false, surfaceAvailable = false)) }
+        rule.mainClock.advanceTimeBy(AR_CAMERA_INIT_SCRIM_TIMEOUT_MS + 500)
+        rule.onNodeWithText("Occlusion activée", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Réessayez").assertDoesNotExist()
     }
 }

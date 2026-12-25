@@ -82,8 +82,6 @@ import io.github.sceneview.ar.createARCameraStream
 import io.github.sceneview.ar.rememberARCameraStream
 import io.github.sceneview.ar.rememberArGuidanceState
 import io.github.sceneview.demo.common.LocalMotionSensorSilent
-import io.github.sceneview.demo.ARCameraInitScrim
-import io.github.sceneview.demo.AR_CAMERA_INIT_SCRIM_TIMEOUT_MS
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
@@ -93,7 +91,10 @@ import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.common.QaCameraBackdrop
 import io.github.sceneview.demo.common.placement.PLACEMENT_GESTURE_HINT_MS
 import io.github.sceneview.demo.common.placement.PlacementActionCard
+import io.github.sceneview.demo.common.placement.PlacementCameraStartup
 import io.github.sceneview.demo.common.placement.PlacementCard
+import io.github.sceneview.demo.common.placement.hasCameraError
+import io.github.sceneview.demo.common.placement.placementCoachingPadding
 import io.github.sceneview.demo.common.qaStateOverridesAllowed
 import io.github.sceneview.demo.demos.internal.PoolGeometry
 import io.github.sceneview.demo.demos.internal.PoolMesh
@@ -252,9 +253,7 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
     val haptic = rememberHapticFeedback()
     val playback = rememberArPlaybackDataset()
     var availability by remember { mutableStateOf<ARCoreAvailability?>(null) }
-    var cameraReady by remember { mutableStateOf(false) }
-    var cameraFailed by remember { mutableStateOf(false) }
-    var startupTimedOut by remember { mutableStateOf(false) }
+    val cameraFailed = state.hasCameraError(availability)
     var invalidMove by remember { mutableStateOf(false) }
     var hintShown by remember { mutableStateOf(false) }
     var showHint by remember { mutableStateOf(false) }
@@ -284,17 +283,10 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
         if (state.phase == PlacementPhase.ADJUSTING) showHint = false
         if (state.phase != PlacementPhase.PLACED && state.phase != PlacementPhase.ADJUSTING) invalidMove = false
     }
-    LaunchedEffect(preview, cameraReady, cameraFailed, availability) {
-        // The QA preview runs no AR session: there is no camera to wait for.
-        if (preview) return@LaunchedEffect
-        if (!cameraReady && !cameraFailed && availability == null) {
-            delay(AR_CAMERA_INIT_SCRIM_TIMEOUT_MS)
-            startupTimedOut = true
-            cameraFailed = true
-            state.cameraFailed()
-        }
+    fun reset() {
+        invalidMove = false
+        if (!cameraFailed) state.resetPlacement(SystemClock.uptimeMillis())
     }
-    fun reset() { invalidMove = false; state.resetPlacement(SystemClock.uptimeMillis()) }
     val card = when (state.phase) {
         PlacementPhase.NO_SURFACE -> PlacementCard.NO_SURFACE
         PlacementPhase.RECOVERY_FAILED -> PlacementCard.RECOVERY_FAILED
@@ -350,10 +342,6 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
             ),
         ),
         bottomOverlay = {
-            // Above the dock, like every AR card: in the scene itself the title row would cover it.
-            if (startupTimedOut && availability == null) {
-                PlacementActionCard(PlacementCard.CAMERA_ERROR, null, {}, ::reset, onRestart)
-            }
             if (!cameraFailed) {
                 val message = when {
                     preview || card != null -> null
@@ -396,17 +384,12 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
             assetReady = true,
             // This screen draws the coaching below, silent behind its cards.
             coaching = false,
+            coachingContentPadding = placementCoachingPadding(),
             // The basin is in the ground: it would shade every detected plane from below.
             groundShadows = false,
             state = state, engine = engine, modelLoader = modelLoader, materialLoader = materialLoader,
             modifier = Modifier.fillMaxSize(), cameraStream = stream, playbackDataset = playback,
             lifecycle = rememberHostLifecycle(),
-            onSessionResumed = {
-                cameraFailed = false
-                startupTimedOut = false
-            },
-            onSessionUpdated = { _, _ -> cameraReady = true },
-            onSessionFailed = { cameraFailed = true },
             onARCoreAvailability = { availability = it },
             onTrackingFailureChanged = { trackingFailure = it },
         ) { result ->
@@ -417,9 +400,9 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
         // Silent while a card explains that AR could not start (#3986).
         ARCoachingOverlay(
             guidance = guidance,
-            cue = if (!LocalMotionSensorSilent.current && availability == null && !startupTimedOut) guidance.cue else ArGuidanceCue.NONE,
+            cue = if (!LocalMotionSensorSilent.current && !cameraFailed) guidance.cue else ArGuidanceCue.NONE,
         )
-        ARCameraInitScrim(!cameraReady && !cameraFailed, availability)
+        PlacementCameraStartup(state, availability, replaying = playback != null, onRestart = onRestart)
     }
 }
 
