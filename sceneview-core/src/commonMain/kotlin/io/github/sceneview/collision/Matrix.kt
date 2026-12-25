@@ -31,7 +31,6 @@ class Matrix {
     }
 
     fun set(m: Matrix) {
-        Preconditions.checkNotNull(m, "Parameter \"m\" was null.")
         set(m.data)
     }
 
@@ -76,98 +75,73 @@ class Matrix {
         val nm9 = if (sz != 0f) data[9] / sz else 0f
         val nm10 = if (sz != 0f) data[10] / sz else 0f
 
-        val trace = nm0 + nm5 + nm10
-        if (trace > 0) {
-            val s = sqrt(trace + 1.0).toFloat() * 2.0f
-            destRotation.w = 0.25f * s
-            destRotation.x = (nm6 - nm9) / s
-            destRotation.y = (nm8 - nm2) / s
-            destRotation.z = (nm1 - nm4) / s
-        } else if (nm0 > nm5 && nm0 > nm10) {
-            val s = sqrt(1.0f + nm0 - nm5 - nm10.toDouble()).toFloat() * 2.0f
-            destRotation.w = (nm6 - nm9) / s
-            destRotation.x = 0.25f * s
-            destRotation.y = (nm4 + nm1) / s
-            destRotation.z = (nm8 + nm2) / s
-        } else if (nm5 > nm10) {
-            val s = sqrt(1.0f + nm5 - nm0 - nm10.toDouble()).toFloat() * 2.0f
-            destRotation.w = (nm8 - nm2) / s
-            destRotation.x = (nm4 + nm1) / s
-            destRotation.y = 0.25f * s
-            destRotation.z = (nm9 + nm6) / s
-        } else {
-            val s = sqrt(1.0f + nm10 - nm0 - nm5.toDouble()).toFloat() * 2.0f
-            destRotation.w = (nm1 - nm4) / s
-            destRotation.x = (nm8 + nm2) / s
-            destRotation.y = (nm9 + nm6) / s
-            destRotation.z = 0.25f * s
-        }
-        destRotation.normalize()
+        writeQuaternion(destRotation, nm0, nm1, nm2, nm4, nm5, nm6, nm8, nm9, nm10)
     }
 
     fun decomposeRotation(decomposedScale: Vector3, destMatrix: Matrix) {
-        if (decomposedScale.x != 0.0f) {
-            for (i in 0..2) {
-                destMatrix.data[i] = data[i] / decomposedScale.x
-            }
-        }
-
-        destMatrix.data[3] = 0.0f
-
-        if (decomposedScale.y != 0.0f) {
-            for (i in 4..6) {
-                destMatrix.data[i] = data[i] / decomposedScale.y
-            }
-        }
-
-        destMatrix.data[7] = 0.0f
-
-        if (decomposedScale.z != 0.0f) {
-            for (i in 8..10) {
-                destMatrix.data[i] = data[i] / decomposedScale.z
-            }
-        }
-
-        destMatrix.data[11] = 0.0f
+        writeUnscaledAxis(0, decomposedScale.x, destMatrix)
+        writeUnscaledAxis(4, decomposedScale.y, destMatrix)
+        writeUnscaledAxis(8, decomposedScale.z, destMatrix)
         destMatrix.data[12] = 0.0f
         destMatrix.data[13] = 0.0f
         destMatrix.data[14] = 0.0f
         destMatrix.data[15] = 1.0f
     }
 
-    fun extractQuaternion(destQuaternion: Quaternion) {
-        val trace = data[0] + data[5] + data[10]
+    /** Writes the axis column starting at [offset] divided by [scale]; a zero scale leaves [dest]'s axis as it is. */
+    private fun writeUnscaledAxis(offset: Int, scale: Float, dest: Matrix) {
+        if (scale != 0.0f) {
+            for (i in offset..offset + 2) {
+                dest.data[i] = data[i] / scale
+            }
+        }
+        dest.data[offset + 3] = 0.0f
+    }
 
+    fun extractQuaternion(destQuaternion: Quaternion) {
+        writeQuaternion(
+            destQuaternion,
+            data[0], data[1], data[2], data[4], data[5], data[6], data[8], data[9], data[10]
+        )
+    }
+
+    /** Writes the rotation held by the unscaled upper 3x3 (`m0` = `data[0]`, …) into [dest]. */
+    private fun writeQuaternion(
+        dest: Quaternion,
+        m0: Float, m1: Float, m2: Float,
+        m4: Float, m5: Float, m6: Float,
+        m8: Float, m9: Float, m10: Float
+    ) {
+        val trace = m0 + m5 + m10
         if (trace > 0) {
             val s = sqrt(trace + 1.0).toFloat() * 2.0f
-            destQuaternion.w = 0.25f * s
-            destQuaternion.x = (data[6] - data[9]) / s
-            destQuaternion.y = (data[8] - data[2]) / s
-            destQuaternion.z = (data[1] - data[4]) / s
-        } else if (data[0] > data[5] && data[0] > data[10]) {
-            val s = sqrt(1.0f + data[0] - data[5] - data[10].toDouble()).toFloat() * 2.0f
-            destQuaternion.w = (data[6] - data[9]) / s
-            destQuaternion.x = 0.25f * s
-            destQuaternion.y = (data[4] + data[1]) / s
-            destQuaternion.z = (data[8] + data[2]) / s
-        } else if (data[5] > data[10]) {
-            val s = sqrt(1.0f + data[5] - data[0] - data[10].toDouble()).toFloat() * 2.0f
-            destQuaternion.w = (data[8] - data[2]) / s
-            destQuaternion.x = (data[4] + data[1]) / s
-            destQuaternion.y = 0.25f * s
-            destQuaternion.z = (data[9] + data[6]) / s
+            dest.w = 0.25f * s
+            dest.x = (m6 - m9) / s
+            dest.y = (m8 - m2) / s
+            dest.z = (m1 - m4) / s
+        } else if (m0 > m5 && m0 > m10) {
+            val s = sqrt(1.0f + m0 - m5 - m10.toDouble()).toFloat() * 2.0f
+            dest.w = (m6 - m9) / s
+            dest.x = 0.25f * s
+            dest.y = (m4 + m1) / s
+            dest.z = (m8 + m2) / s
+        } else if (m5 > m10) {
+            val s = sqrt(1.0f + m5 - m0 - m10.toDouble()).toFloat() * 2.0f
+            dest.w = (m8 - m2) / s
+            dest.x = (m4 + m1) / s
+            dest.y = 0.25f * s
+            dest.z = (m9 + m6) / s
         } else {
-            val s = sqrt(1.0f + data[10] - data[0] - data[5].toDouble()).toFloat() * 2.0f
-            destQuaternion.w = (data[1] - data[4]) / s
-            destQuaternion.x = (data[8] + data[2]) / s
-            destQuaternion.y = (data[9] + data[6]) / s
-            destQuaternion.z = 0.25f * s
+            val s = sqrt(1.0f + m10 - m0 - m5.toDouble()).toFloat() * 2.0f
+            dest.w = (m1 - m4) / s
+            dest.x = (m8 + m2) / s
+            dest.y = (m9 + m6) / s
+            dest.z = 0.25f * s
         }
-        destQuaternion.normalize()
+        dest.normalize()
     }
 
     fun makeTranslation(translation: Vector3) {
-        Preconditions.checkNotNull(translation, "Parameter \"translation\" was null.")
         set(IDENTITY_DATA)
         setTranslation(translation)
     }
@@ -179,8 +153,6 @@ class Matrix {
     }
 
     fun makeRotation(rotation: Quaternion) {
-        Preconditions.checkNotNull(rotation, "Parameter \"rotation\" was null.")
-
         set(IDENTITY_DATA)
 
         rotation.normalize()
@@ -218,7 +190,6 @@ class Matrix {
     }
 
     fun makeScale(scale: Vector3) {
-        Preconditions.checkNotNull(scale, "Parameter \"scale\" was null.")
         set(IDENTITY_DATA)
         data[0] = scale.x
         data[5] = scale.y
@@ -255,48 +226,22 @@ class Matrix {
     }
 
     fun transformPoint(vector: Vector3): Vector3 {
-        Preconditions.checkNotNull(vector, "Parameter \"vector\" was null.")
-
-        val result = Vector3()
-        val vx = vector.x
-        val vy = vector.y
-        val vz = vector.z
-        result.x = data[0] * vx
-        result.x += data[4] * vy
-        result.x += data[8] * vz
+        val result = transformDirection(vector)
         result.x += data[12]
-
-        result.y = data[1] * vx
-        result.y += data[5] * vy
-        result.y += data[9] * vz
         result.y += data[13]
-
-        result.z = data[2] * vx
-        result.z += data[6] * vy
-        result.z += data[10] * vz
         result.z += data[14]
         return result
     }
 
     fun transformDirection(vector: Vector3): Vector3 {
-        Preconditions.checkNotNull(vector, "Parameter \"vector\" was null.")
-
-        val result = Vector3()
         val vx = vector.x
         val vy = vector.y
         val vz = vector.z
-        result.x = data[0] * vx
-        result.x += data[4] * vy
-        result.x += data[8] * vz
-
-        result.y = data[1] * vx
-        result.y += data[5] * vy
-        result.y += data[9] * vz
-
-        result.z = data[2] * vx
-        result.z += data[6] * vy
-        result.z += data[10] * vz
-        return result
+        return Vector3(
+            data[0] * vx + data[4] * vy + data[8] * vz,
+            data[1] * vx + data[5] * vy + data[9] * vz,
+            data[2] * vx + data[6] * vy + data[10] * vz
+        )
     }
 
     companion object {
@@ -310,9 +255,6 @@ class Matrix {
         )
 
         fun multiply(lhs: Matrix, rhs: Matrix, dest: Matrix) {
-            Preconditions.checkNotNull(lhs, "Parameter \"lhs\" was null.")
-            Preconditions.checkNotNull(rhs, "Parameter \"rhs\" was null.")
-
             var m00 = 0f
             var m01 = 0f
             var m02 = 0f
@@ -380,9 +322,6 @@ class Matrix {
         }
 
         fun invert(matrix: Matrix, dest: Matrix): Boolean {
-            Preconditions.checkNotNull(matrix, "Parameter \"matrix\" was null.")
-            Preconditions.checkNotNull(dest, "Parameter \"dest\" was null.")
-
             val m0 = matrix.data[0]
             val m1 = matrix.data[1]
             val m2 = matrix.data[2]
@@ -449,9 +388,6 @@ class Matrix {
         }
 
         fun equals(lhs: Matrix, rhs: Matrix): Boolean {
-            Preconditions.checkNotNull(lhs, "Parameter \"lhs\" was null.")
-            Preconditions.checkNotNull(rhs, "Parameter \"rhs\" was null.")
-
             var result = true
             for (i in 0..15) {
                 result = result and MathHelper.almostEqualRelativeAndAbs(lhs.data[i], rhs.data[i])

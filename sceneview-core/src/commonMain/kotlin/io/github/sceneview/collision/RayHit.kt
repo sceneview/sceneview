@@ -20,7 +20,6 @@ open class RayHit {
      * to map a touch onto the correct pixel when its quad is seen from behind (#3329).
      */
     fun setDirection(direction: Vector3) {
-        Preconditions.checkNotNull(direction, "Parameter \"direction\" was null.")
         this.direction.set(direction)
     }
 
@@ -53,7 +52,6 @@ open class RayHit {
 
     /** Sets the world-space position where the ray hit the collision shape. The vector is copied. */
     fun setPoint(point: Vector3) {
-        Preconditions.checkNotNull(point, "Parameter \"point\" was null.")
         this.point.set(point)
     }
 
@@ -73,8 +71,6 @@ open class RayHit {
 
     /** Copies the distance and point from [other] into this hit. */
     fun set(other: RayHit) {
-        Preconditions.checkNotNull(other, "Parameter \"other\" was null.")
-
         setDistance(other.distance)
         setPoint(other.point)
         setDirection(other.direction)

@@ -38,16 +38,8 @@ object MeshCollider {
 
         /** Returns the axis-aligned bounding box of this triangle. */
         fun aabb(): AABB = AABB(
-            min = Vector3(
-                min(v0.x, min(v1.x, v2.x)),
-                min(v0.y, min(v1.y, v2.y)),
-                min(v0.z, min(v1.z, v2.z))
-            ),
-            max = Vector3(
-                max(v0.x, max(v1.x, v2.x)),
-                max(v0.y, max(v1.y, v2.y)),
-                max(v0.z, max(v1.z, v2.z))
-            )
+            min = Vector3.min(v0, Vector3.min(v1, v2)),
+            max = Vector3.max(v0, Vector3.max(v1, v2))
         )
     }
 
@@ -149,18 +141,24 @@ object MeshCollider {
      * @return The nearest intersection result.
      */
     fun rayMeshIntersection(ray: Ray, triangles: List<Triangle>): MeshHitResult {
-        var bestResult = MISS
-
-        // Index loop instead of withIndex() to avoid boxing an IndexedValue per triangle.
+        var nearest = MISS
         for (index in triangles.indices) {
-            val tri = triangles[index]
-            val result = rayTriangleIntersection(ray, tri.v0, tri.v1, tri.v2)
-            if (result.hit && result.distance < bestResult.distance) {
-                bestResult = result.copy(triangleIndex = index)
-            }
+            nearest = nearestHit(ray, triangles, index, nearest)
         }
+        return nearest
+    }
 
-        return bestResult
+    /** The hit of [ray] on triangle [index] when it is closer than [nearest], else [nearest]. */
+    internal fun nearestHit(
+        ray: Ray, triangles: List<Triangle>, index: Int, nearest: MeshHitResult
+    ): MeshHitResult {
+        val tri = triangles[index]
+        val result = rayTriangleIntersection(ray, tri.v0, tri.v1, tri.v2)
+        return if (result.hit && result.distance < nearest.distance) {
+            result.copy(triangleIndex = index)
+        } else {
+            nearest
+        }
     }
 }
 
@@ -179,11 +177,7 @@ data class AABB(
     )
 
     /** The full extents of the box along each axis (`max - min`). */
-    val size: Vector3 get() = Vector3(
-        max.x - min.x,
-        max.y - min.y,
-        max.z - min.z
-    )
+    val size: Vector3 get() = Vector3.subtract(max, min)
 
     /** Test whether a point is inside this AABB. */
     fun contains(point: Vector3): Boolean =
@@ -207,10 +201,10 @@ data class AABB(
         var tMax = Float.MAX_VALUE
 
         for (axis in 0..2) {
-            val o = when (axis) { 0 -> origin.x; 1 -> origin.y; else -> origin.z }
-            val d = when (axis) { 0 -> dir.x; 1 -> dir.y; else -> dir.z }
-            val bMin = when (axis) { 0 -> min.x; 1 -> min.y; else -> min.z }
-            val bMax = when (axis) { 0 -> max.x; 1 -> max.y; else -> max.z }
+            val o = origin[axis]
+            val d = dir[axis]
+            val bMin = min[axis]
+            val bMax = max[axis]
 
             // 1e-6f matches the parallel-ray epsilon used in `Box.rayIntersection`
             // after #1096. Pre-existing `1e-10f` was below FLT_EPSILON for typical
@@ -233,18 +227,8 @@ data class AABB(
     }
 
     /** Expand this AABB to include another AABB. */
-    fun union(other: AABB): AABB = AABB(
-        min = Vector3(
-            min(min.x, other.min.x),
-            min(min.y, other.min.y),
-            min(min.z, other.min.z)
-        ),
-        max = Vector3(
-            max(max.x, other.max.x),
-            max(max.y, other.max.y),
-            max(max.z, other.max.z)
-        )
-    )
+    fun union(other: AABB): AABB =
+        AABB(min = Vector3.min(min, other.min), max = Vector3.max(max, other.max))
 
     companion object {
         /** Compute the AABB that encloses all given triangles. */

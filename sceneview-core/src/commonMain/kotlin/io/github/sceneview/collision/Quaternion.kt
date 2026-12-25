@@ -20,39 +20,26 @@ import kotlin.math.sqrt
  */
 class Quaternion {
     /** The X component of the rotation axis (imaginary part). */
-    var x: Float
+    var x: Float = 0f
     /** The Y component of the rotation axis (imaginary part). */
-    var y: Float
+    var y: Float = 0f
     /** The Z component of the rotation axis (imaginary part). */
-    var z: Float
+    var z: Float = 0f
     /** The scalar (real) component. */
-    var w: Float
+    var w: Float = 1f
 
     /** Construct Quaternion and set to Identity */
-    constructor() {
-        x = 0f
-        y = 0f
-        z = 0f
-        w = 1f
-    }
+    constructor()
 
     /**
      * Construct Quaternion and set each value. The Quaternion will be normalized during construction
      */
     constructor(x: Float, y: Float, z: Float, w: Float) {
-        this.x = 0f
-        this.y = 0f
-        this.z = 0f
-        this.w = 1f
         set(x, y, z, w)
     }
 
     /** Construct Quaternion using values from another Quaternion */
     constructor(q: Quaternion) {
-        x = 0f
-        y = 0f
-        z = 0f
-        w = 1f
         set(q)
     }
 
@@ -63,10 +50,6 @@ class Quaternion {
      * @param angle Angle size in degrees
      */
     constructor(axis: Vector3, angle: Float) {
-        x = 0f
-        y = 0f
-        z = 0f
-        w = 1f
         set(axisAngle(axis, angle))
     }
 
@@ -77,10 +60,6 @@ class Quaternion {
      * @param eulerAngles - the angle in degrees for each axis.
      */
     constructor(eulerAngles: Vector3) {
-        x = 0f
-        y = 0f
-        z = 0f
-        w = 1f
         set(eulerAngles(eulerAngles))
     }
 
@@ -210,49 +189,24 @@ class Quaternion {
         private const val SLERP_THRESHOLD = 0.9995f
 
         /** Rotates [src] by quaternion [q] and returns the rotated vector. */
-        fun rotateVector(q: Quaternion, src: Vector3): Vector3 {
-            val result = Vector3()
-            val w2 = q.w * q.w
-            val x2 = q.x * q.x
-            val y2 = q.y * q.y
-            val z2 = q.z * q.z
-            val zw = q.z * q.w
-            val xy = q.x * q.y
-            val xz = q.x * q.z
-            val yw = q.y * q.w
-            val yz = q.y * q.z
-            val xw = q.x * q.w
-            val m00 = w2 + x2 - z2 - y2
-            val m01 = xy + zw + zw + xy
-            val m02 = xz - yw + xz - yw
-            val m10 = -zw + xy - zw + xy
-            val m11 = y2 - z2 + w2 - x2
-            val m12 = yz + yz + xw + xw
-            val m20 = yw + xz + xz + yw
-            val m21 = yz + yz - xw - xw
-            val m22 = z2 - y2 - x2 + w2
-            val sx = src.x
-            val sy = src.y
-            val sz = src.z
-            result.x = m00 * sx + m10 * sy + m20 * sz
-            result.y = m01 * sx + m11 * sy + m21 * sz
-            result.z = m02 * sx + m12 * sy + m22 * sz
-            return result
-        }
+        fun rotateVector(q: Quaternion, src: Vector3): Vector3 = rotateVector(q.x, q.y, q.z, q.w, src)
 
         /** Rotates [src] by the inverse of quaternion [q] and returns the rotated vector. */
-        fun inverseRotateVector(q: Quaternion, src: Vector3): Vector3 {
+        fun inverseRotateVector(q: Quaternion, src: Vector3): Vector3 =
+            rotateVector(-q.x, -q.y, -q.z, q.w, src)
+
+        private fun rotateVector(x: Float, y: Float, z: Float, w: Float, src: Vector3): Vector3 {
             val result = Vector3()
-            val w2 = q.w * q.w
-            val x2 = -q.x * -q.x
-            val y2 = -q.y * -q.y
-            val z2 = -q.z * -q.z
-            val zw = -q.z * q.w
-            val xy = -q.x * -q.y
-            val xz = -q.x * -q.z
-            val yw = -q.y * q.w
-            val yz = -q.y * -q.z
-            val xw = -q.x * q.w
+            val w2 = w * w
+            val x2 = x * x
+            val y2 = y * y
+            val z2 = z * z
+            val zw = z * w
+            val xy = x * y
+            val xz = x * z
+            val yw = y * w
+            val yz = y * z
+            val xw = x * w
             val m00 = w2 + x2 - z2 - y2
             val m01 = xy + zw + zw + xy
             val m02 = xz - yw + xz - yw

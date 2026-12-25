@@ -11,9 +11,6 @@ internal object Intersections {
 
     /** Determine if two spheres intersect with each other. */
     fun sphereSphereIntersection(sphere1: Sphere, sphere2: Sphere): Boolean {
-        Preconditions.checkNotNull(sphere1, "Parameter \"sphere1\" was null.")
-        Preconditions.checkNotNull(sphere2, "Parameter \"sphere2\" was null.")
-
         val combinedRadius = sphere1.getRadius() + sphere2.getRadius()
         val combinedRadiusSquared = combinedRadius * combinedRadius
         val difference = Vector3.subtract(sphere2.getCenter(), sphere1.getCenter())
@@ -25,9 +22,6 @@ internal object Intersections {
 
     /** Determine if two boxes intersect with each other. */
     fun boxBoxIntersection(box1: Box, box2: Box): Boolean {
-        Preconditions.checkNotNull(box1, "Parameter \"box1\" was null.")
-        Preconditions.checkNotNull(box2, "Parameter \"box2\" was null.")
-
         // Function-local scratch buffers (thread-safe — no shared mutable state).
         // Each box's 8 vertices packed as flat xyz triples (24 floats).
         val box1Vertices = FloatArray(NUM_VERTICES_PER_BOX * 3)
@@ -39,16 +33,14 @@ internal object Intersections {
         val r2 = box2.getRawRotationMatrix().data
 
         // 15 SAT axes packed as flat xyz triples: box1's 3 axes, box2's 3 axes,
-        // then the 9 cross products. Same ordering as the previous List-based code.
+        // then the 9 cross products.
         val axes = FloatArray(NUM_TEST_AXES * 3)
-        // box1 X/Y/Z axes (rotation columns)
-        axes[0] = r1[0]; axes[1] = r1[4]; axes[2] = r1[8]
-        axes[3] = r1[1]; axes[4] = r1[5]; axes[5] = r1[9]
-        axes[6] = r1[2]; axes[7] = r1[6]; axes[8] = r1[10]
-        // box2 X/Y/Z axes
-        axes[9] = r2[0]; axes[10] = r2[4]; axes[11] = r2[8]
-        axes[12] = r2[1]; axes[13] = r2[5]; axes[14] = r2[9]
-        axes[15] = r2[2]; axes[16] = r2[6]; axes[17] = r2[10]
+        for (axis in 0..2) {
+            for (component in 0..2) {
+                axes[axis * 3 + component] = r1[axis + component * 4]
+                axes[(3 + axis) * 3 + component] = r2[axis + component * 4]
+            }
+        }
 
         // Cross products: for i in 0..2 → cross(box1Axis[i], box2Axis[0..2]).
         var dst = 18
@@ -80,9 +72,6 @@ internal object Intersections {
 
     /** Determine if a sphere and a box intersect with each other. */
     fun sphereBoxIntersection(sphere: Sphere, box: Box): Boolean {
-        Preconditions.checkNotNull(sphere, "Parameter \"sphere\" was null.")
-        Preconditions.checkNotNull(box, "Parameter \"box\" was null.")
-
         val c = sphere.getCenter()
         return pointWithinBoxDistance(c.x, c.y, c.z, sphere.getRadius(), box)
     }
@@ -108,26 +97,11 @@ internal object Intersections {
         // Accumulate the closest point starting from the box center, clamping the
         // projection onto each box axis to ±extent (read axes as scalars).
         var resX = center.x; var resY = center.y; var resZ = center.z
-
-        // X axis (column 0)
-        run {
-            val axX = rot[0]; val axY = rot[4]; val axZ = rot[8]
+        for (axis in 0..2) {
+            val axX = rot[axis]; val axY = rot[axis + 4]; val axZ = rot[axis + 8]
+            val extent = extents[axis]
             var d = diffX * axX + diffY * axY + diffZ * axZ
-            if (d > extents.x) d = extents.x else if (d < -extents.x) d = -extents.x
-            resX += axX * d; resY += axY * d; resZ += axZ * d
-        }
-        // Y axis (column 1)
-        run {
-            val axX = rot[1]; val axY = rot[5]; val axZ = rot[9]
-            var d = diffX * axX + diffY * axY + diffZ * axZ
-            if (d > extents.y) d = extents.y else if (d < -extents.y) d = -extents.y
-            resX += axX * d; resY += axY * d; resZ += axZ * d
-        }
-        // Z axis (column 2)
-        run {
-            val axX = rot[2]; val axY = rot[6]; val axZ = rot[10]
-            var d = diffX * axX + diffY * axY + diffZ * axZ
-            if (d > extents.z) d = extents.z else if (d < -extents.z) d = -extents.z
+            if (d > extent) d = extent else if (d < -extent) d = -extent
             resX += axX * d; resY += axY * d; resZ += axZ * d
         }
 
@@ -163,8 +137,7 @@ internal object Intersections {
     }
 
     /**
-     * Writes the box's 8 corner vertices into [out] as flat xyz triples (24 floats),
-     * in the same ±extent ordering as the previous List-based `getVerticesFromBox`.
+     * Writes the box's 8 corner vertices into [out] as flat xyz triples (24 floats).
      * Allocation-free apart from the caller-supplied buffer.
      */
     private fun writeBoxVertices(box: Box, out: FloatArray) {
@@ -172,33 +145,15 @@ internal object Intersections {
         val extents = box.getExtents()
         val rot = box.getRawRotationMatrix().data
 
-        // Scaled axis vectors (xyz), read as scalars.
-        val xx = rot[0] * extents.x; val xy = rot[4] * extents.x; val xz = rot[8] * extents.x
-        val yx = rot[1] * extents.y; val yy = rot[5] * extents.y; val yz = rot[9] * extents.y
-        val zx = rot[2] * extents.z; val zy = rot[6] * extents.z; val zz = rot[10] * extents.z
-
-        // Signs per corner match the original add/subtract sequence exactly:
-        //  v0:+x+y+z  v1:-x+y+z  v2:+x-y+z  v3:+x+y-z
-        //  v4:-x-y-z  v5:+x-y-z  v6:-x+y-z  v7:-x-y+z
-        setVertex(out, 0, center,  xx,  xy,  xz,  yx,  yy,  yz,  zx,  zy,  zz)
-        setVertex(out, 1, center, -xx, -xy, -xz,  yx,  yy,  yz,  zx,  zy,  zz)
-        setVertex(out, 2, center,  xx,  xy,  xz, -yx, -yy, -yz,  zx,  zy,  zz)
-        setVertex(out, 3, center,  xx,  xy,  xz,  yx,  yy,  yz, -zx, -zy, -zz)
-        setVertex(out, 4, center, -xx, -xy, -xz, -yx, -yy, -yz, -zx, -zy, -zz)
-        setVertex(out, 5, center,  xx,  xy,  xz, -yx, -yy, -yz, -zx, -zy, -zz)
-        setVertex(out, 6, center, -xx, -xy, -xz,  yx,  yy,  yz, -zx, -zy, -zz)
-        setVertex(out, 7, center, -xx, -xy, -xz, -yx, -yy, -yz,  zx,  zy,  zz)
-    }
-
-    private fun setVertex(
-        out: FloatArray, index: Int, center: Vector3,
-        sxX: Float, sxY: Float, sxZ: Float,
-        syX: Float, syY: Float, syZ: Float,
-        szX: Float, szY: Float, szZ: Float
-    ) {
-        val o = index * 3
-        out[o] = center.x + sxX + syX + szX
-        out[o + 1] = center.y + sxY + syY + szY
-        out[o + 2] = center.z + sxZ + syZ + szZ
+        for (vertex in 0 until NUM_VERTICES_PER_BOX) {
+            // Each bit of the vertex index picks the + or the - side of one axis.
+            val ex = if (vertex and 1 == 0) extents.x else -extents.x
+            val ey = if (vertex and 2 == 0) extents.y else -extents.y
+            val ez = if (vertex and 4 == 0) extents.z else -extents.z
+            val offset = vertex * 3
+            out[offset] = center.x + rot[0] * ex + rot[1] * ey + rot[2] * ez
+            out[offset + 1] = center.y + rot[4] * ex + rot[5] * ey + rot[6] * ez
+            out[offset + 2] = center.z + rot[8] * ex + rot[9] * ey + rot[10] * ez
+        }
     }
 }

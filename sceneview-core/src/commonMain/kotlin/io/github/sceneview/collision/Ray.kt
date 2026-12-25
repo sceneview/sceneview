@@ -17,16 +17,12 @@ class Ray {
      * @param direction the ray's direction
      */
     constructor(origin: Vector3, direction: Vector3) {
-        Preconditions.checkNotNull(origin, "Parameter \"origin\" was null.")
-        Preconditions.checkNotNull(direction, "Parameter \"direction\" was null.")
-
         setOrigin(origin)
         setDirection(direction)
     }
 
     /** Sets the ray origin. The vector is copied, not retained. */
     fun setOrigin(origin: Vector3) {
-        Preconditions.checkNotNull(origin, "Parameter \"origin\" was null.")
         this.origin.set(origin)
     }
 
@@ -46,7 +42,6 @@ class Ray {
 
     /** Sets the ray direction. The value is normalized before being stored. */
     fun setDirection(direction: Vector3) {
-        Preconditions.checkNotNull(direction, "Parameter \"direction\" was null.")
         this.direction.set(direction.normalized())
     }
 

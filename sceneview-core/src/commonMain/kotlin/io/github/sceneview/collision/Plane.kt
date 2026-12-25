@@ -24,7 +24,6 @@ class Plane(center: Vector3, normal: Vector3) {
 
     /** Sets a point lying on the plane. The vector is copied, not retained. */
     fun setCenter(center: Vector3) {
-        Preconditions.checkNotNull(center, "Parameter \"center\" was null.")
         this.center.set(center)
     }
 
@@ -33,7 +32,6 @@ class Plane(center: Vector3, normal: Vector3) {
 
     /** Sets the plane's surface normal. The value is normalized before being stored. */
     fun setNormal(normal: Vector3) {
-        Preconditions.checkNotNull(normal, "Parameter \"normal\" was null.")
         this.normal.set(normal.normalized())
     }
 
@@ -51,9 +49,6 @@ class Plane(center: Vector3, normal: Vector3) {
      * @return `true` if the ray intersects the plane in front of its origin.
      */
     fun rayIntersection(ray: Ray, result: RayHit): Boolean {
-        Preconditions.checkNotNull(ray, "Parameter \"ray\" was null.")
-        Preconditions.checkNotNull(result, "Parameter \"result\" was null.")
-
         // Read-only refs: only components are read, fed into allocating static ops.
         val rayDirection = ray.directionRef()
         val rayOrigin = ray.originRef()

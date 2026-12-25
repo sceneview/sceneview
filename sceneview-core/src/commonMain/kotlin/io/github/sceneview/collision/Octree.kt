@@ -51,24 +51,28 @@ class Octree(
     fun insert(obj: OctreeObject) {
         if (!bounds.intersects(obj.aabb)) return
 
-        children?.let { kids ->
-            for (child in kids) {
-                if (childFullyContains(child.bounds, obj.aabb)) {
-                    child.insert(obj)
-                    return
-                }
-            }
-            // Doesn't fully fit in any child — store here
-            objects.add(obj)
+        val kids = children
+        if (kids != null) {
+            // An object that fits in no child stays in this node.
+            if (!insertIntoChild(kids, obj)) objects.add(obj)
             return
         }
 
         objects.add(obj)
-
-        // Subdivide if we have too many objects and haven't reached max depth
         if (objects.size > maxObjectsPerNode && depth < maxDepth) {
             subdivide()
         }
+    }
+
+    /** Hands [obj] to the first of [kids] that fully contains it; `false` when none does. */
+    private fun insertIntoChild(kids: Array<Octree>, obj: OctreeObject): Boolean {
+        for (child in kids) {
+            if (childFullyContains(child.bounds, obj.aabb)) {
+                child.insert(obj)
+                return true
+            }
+        }
+        return false
     }
 
     /**
@@ -77,11 +81,7 @@ class Octree(
      * @param queryAabb The query region.
      * @return List of object indices that potentially overlap.
      */
-    fun query(queryAabb: AABB): List<Int> {
-        val results = mutableListOf<Int>()
-        query(queryAabb, results)
-        return results
-    }
+    fun query(queryAabb: AABB): List<Int> = query(queryAabb, mutableListOf())
 
     /**
      * Allocation-light variant of [query] that appends matching object indices into the
@@ -115,11 +115,7 @@ class Octree(
      * @param ray The ray to test against.
      * @return List of object indices whose AABBs the ray passes through.
      */
-    fun queryRay(ray: Ray): List<Int> {
-        val results = mutableListOf<Int>()
-        queryRay(ray, results)
-        return results
-    }
+    fun queryRay(ray: Ray): List<Int> = queryRay(ray, mutableListOf())
 
     /**
      * Allocation-light variant of [queryRay] that appends matching object indices into the
@@ -176,22 +172,7 @@ class Octree(
             }
         }
 
-        // Redistribute existing objects
-        val remaining = mutableListOf<OctreeObject>()
-        for (obj in objects) {
-            var placed = false
-            for (child in kids) {
-                if (childFullyContains(child.bounds, obj.aabb)) {
-                    child.insert(obj)
-                    placed = true
-                    break
-                }
-            }
-            if (!placed) remaining.add(obj)
-        }
-
-        objects.clear()
-        objects.addAll(remaining)
+        objects.removeAll { insertIntoChild(kids, it) }
         children = kids
     }
 
@@ -242,19 +223,9 @@ fun acceleratedRayMeshIntersection(
     triangles: List<MeshCollider.Triangle>,
     octree: Octree
 ): MeshCollider.MeshHitResult {
-    // Reuse a single candidate list (sink overload) rather than the per-recursion
-    // list + addAll that the no-arg queryRay allocates internally.
-    val candidates = octree.queryRay(ray, ArrayList())
-    var bestResult = MeshCollider.MeshHitResult(false)
-
-    for (i in candidates.indices) {
-        val index = candidates[i]
-        val tri = triangles[index]
-        val result = MeshCollider.rayTriangleIntersection(ray, tri.v0, tri.v1, tri.v2)
-        if (result.hit && result.distance < bestResult.distance) {
-            bestResult = result.copy(triangleIndex = index)
-        }
+    var nearest = MeshCollider.MeshHitResult(false)
+    for (index in octree.queryRay(ray)) {
+        nearest = MeshCollider.nearestHit(ray, triangles, index, nearest)
     }
-
-    return bestResult
+    return nearest
 }

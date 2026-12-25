@@ -57,6 +57,13 @@ class Vector3 {
         z = vz
     }
 
+    /** The component along [axis]: 0 is x, 1 is y, 2 is z. */
+    internal operator fun get(axis: Int): Float = when (axis) {
+        0 -> x
+        1 -> y
+        else -> z
+    }
+
     internal fun setZero() {
         set(0f, 0f, 0f)
     }
@@ -184,13 +191,10 @@ class Vector3 {
         }
 
         /** Returns `true` if [lhs] and [rhs] are equal component-wise within floating-point tolerance. */
-        fun equals(lhs: Vector3, rhs: Vector3): Boolean {
-            var result = true
-            result = result and MathHelper.almostEqualRelativeAndAbs(lhs.x, rhs.x)
-            result = result and MathHelper.almostEqualRelativeAndAbs(lhs.y, rhs.y)
-            result = result and MathHelper.almostEqualRelativeAndAbs(lhs.z, rhs.z)
-            return result
-        }
+        fun equals(lhs: Vector3, rhs: Vector3): Boolean =
+            MathHelper.almostEqualRelativeAndAbs(lhs.x, rhs.x) &&
+                    MathHelper.almostEqualRelativeAndAbs(lhs.y, rhs.y) &&
+                    MathHelper.almostEqualRelativeAndAbs(lhs.z, rhs.z)
 
         /** Returns a new zero vector `(0, 0, 0)`. */
         fun zero(): Vector3 = Vector3()

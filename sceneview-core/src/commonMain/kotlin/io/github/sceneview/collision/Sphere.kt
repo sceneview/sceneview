@@ -28,7 +28,6 @@ class Sphere : CollisionShape {
      * @param center Sphere center in local space.
      */
     constructor(radius: Float, center: Vector3) {
-        Preconditions.checkNotNull(center, "Parameter \"center\" was null.")
         setCenter(center)
         setRadius(radius)
     }
@@ -39,7 +38,6 @@ class Sphere : CollisionShape {
      * @param center New center in local space. The vector is copied, not retained.
      */
     fun setCenter(center: Vector3) {
-        Preconditions.checkNotNull(center, "Parameter \"center\" was null.")
         this.center.set(center)
         onChanged()
     }
@@ -75,9 +73,6 @@ class Sphere : CollisionShape {
      *   unchanged when `false` is returned.
      */
     override fun rayIntersection(ray: Ray, result: RayHit): Boolean {
-        Preconditions.checkNotNull(ray, "Parameter \"ray\" was null.")
-        Preconditions.checkNotNull(result, "Parameter \"result\" was null.")
-
         // Read-only refs: only components are read, fed into allocating static ops.
         val rayDirection = ray.directionRef()
         val rayOrigin = ray.originRef()
@@ -111,7 +106,6 @@ class Sphere : CollisionShape {
 
     /** Returns `true` if this sphere overlaps [shape] (dispatches by the shape's concrete type). */
     override fun shapeIntersection(shape: CollisionShape): Boolean {
-        Preconditions.checkNotNull(shape, "Parameter \"shape\" was null.")
         return shape.sphereIntersection(this)
     }
 
@@ -130,7 +124,6 @@ class Sphere : CollisionShape {
      * largest absolute component of the decomposed world scale (keeping the result a sphere).
      */
     override fun transform(transformProvider: TransformProvider): CollisionShape {
-        Preconditions.checkNotNull(transformProvider, "Parameter \"transformProvider\" was null.")
         val result = Sphere()
         transform(transformProvider, result)
         return result
@@ -142,9 +135,6 @@ class Sphere : CollisionShape {
      * @param result Must be a [Sphere]; otherwise the call is a no-op and a warning is logged.
      */
     override fun transform(transformProvider: TransformProvider, result: CollisionShape) {
-        Preconditions.checkNotNull(transformProvider, "Parameter \"transformProvider\" was null.")
-        Preconditions.checkNotNull(result, "Parameter \"result\" was null.")
-
         if (result !is Sphere) {
             logWarning(TAG, "Cannot pass CollisionShape of a type other than Sphere into Sphere.transform.")
             return
