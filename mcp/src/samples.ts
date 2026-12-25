@@ -1742,12 +1742,11 @@ const fromRecipe = (recipe: GeneratedRecipe): Sample => ({
 /** Adds what the language and the tags decide: the dependency, the last words of the prompt, the imports. */
 function fromHandwritten(id: string, sample: HandwrittenSample): Sample {
   if (sample.language === "swift") {
-    const spmDependency = "https://github.com/sceneview/sceneview";
     return {
       ...sample,
       id,
-      dependency: `${spmDependency} — exact: "4.68.0"`,
-      spmDependency,
+      dependency: `https://github.com/sceneview/sceneview — exact: "4.68.0"`,
+      spmDependency: "https://github.com/sceneview/sceneview",
       prompt: `${sample.prompt} Use SceneViewSwift.`,
     };
   }
