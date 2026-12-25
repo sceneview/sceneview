@@ -2391,13 +2391,14 @@ The placed object is right without any setting:
   `groundShadows = true` adds the light-driven shadow, which stops at the edges of detected planes.
   It needs the object's bounds: `AutoPlacementNode` without `size`, or content on your own
   `AnchorNode`, gets none. Pass `groundShadows = true` there.
-- `state.isCameraInside` tells when the phone is closer than 15 cm to the object's bounding box
+- `state.isCameraTooClose` tells when the phone is closer than 15 cm to the object's bounding box
   (30% of its longest side for a small object) or inside it, until twice that distance; never for
-  an object a person fits in (a car, a room). `state.hidesWhenInside = true` hides the object
+  an object a person fits in (a car, a room). `state.hidesWhenTooClose = true` hides the object
   meanwhile, except while it is dragged. Off by default: use it only for an object that fills its
   box (a washing machine, a wardrobe). The air above a sofa's seat is inside the sofa's box.
 - `AutoPlacementNode` content that is still loading its model shows no shadow, ring or
-  dimensions. They start when the model appears.
+  dimensions. They start when the model appears. A `Node` subclass of your own counts as drawn
+  from the start.
 
 Automatic placement has no reticle. The marks appear during discovery and adjustment,
 then fade over about 0.4 s from placement or release. The white footprint ring appears
@@ -2673,7 +2674,9 @@ removes the wrapper-owned anchor without restarting the camera. Interruption fre
 manipulation and recovers the existing placement; it does not arm a new request.
 When ARCore drops the object's anchor right after the placement while the camera keeps
 tracking, the scene puts a new anchor at the same spot on the same surface: no code needed,
-but read `result.anchor` at the point of use, never from a copy.
+but read `result.anchor` at the point of use, never from a copy. Around an `AnchorNode` of your
+own, write `key(result.anchor) { AnchorNode(anchor = result.anchor) { … } }`: a new anchor makes a
+new node, and without the `key` its content leaves with the old one.
 `onARCoreAvailability`, `onTrackingFailureChanged`, and `onSessionFailed` expose
 capability, tracking, and camera failures. A refused camera is explained by
 `ARSceneView`'s own card and the wrappers silence their coaching while it is up; on a
@@ -2725,7 +2728,7 @@ that same gesture hierarchy. Supply content already sized (demo: 0.3 m longest d
 with bottom at y=0 and back at z=0. Mark selectable children editable, but disable their
 individual position/rotation/scale editing so gestures reach the contact pivot. Apply
 `opacity` to transparent materials for the 300 ms placement/tracking fade. It is also `0`
-while the phone is inside the object's box, with `state.hidesWhenInside = true`.
+while the phone is within 15 cm of the object's box or inside it, with `state.hidesWhenTooClose = true`.
 Pass its box, `AutoPlacementNode(result, state, size = Size(w, h, d)) { opacity -> … }`
 (meters, bottom at y=0, centered on X and Z), to get the same adjustment ring and contact
 shadow as `AutoPlacementModel` (#5209).
