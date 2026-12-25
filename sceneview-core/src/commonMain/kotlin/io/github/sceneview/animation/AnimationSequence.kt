@@ -42,30 +42,27 @@ class AnimationSequence(
      * @return The interpolated value at the given time.
      */
     fun evaluate(elapsedSeconds: Float): Float {
-        val time = if (loop && totalDuration > 0f) {
-            elapsedSeconds % totalDuration
-        } else {
-            elapsedSeconds.coerceIn(0f, totalDuration)
-        }
-
-        var accumulated = 0f
+        val time = localTime(elapsedSeconds)
+        var stepStart = 0f
         for (step in steps) {
-            if (time <= accumulated + step.durationSeconds) {
-                val localTime = time - accumulated
-                val fraction = if (step.durationSeconds > 0f) {
-                    localTime / step.durationSeconds
-                } else {
-                    1f
-                }
-                val easedFraction = step.easing(fraction.coerceIn(0f, 1f))
-                return lerp(step.startValue, step.endValue, easedFraction)
+            if (time <= stepStart + step.durationSeconds) {
+                val fraction = if (step.durationSeconds > 0f) (time - stepStart) / step.durationSeconds else 1f
+                return lerp(step.startValue, step.endValue, step.easing(fraction.coerceIn(0f, 1f)))
             }
-            accumulated += step.durationSeconds
+            stepStart += step.durationSeconds
         }
 
         // Past the end — return the last step's end value
         return steps.last().endValue
     }
+
+    /** [elapsedSeconds] wrapped into the sequence when it loops, clamped to it otherwise. */
+    internal fun localTime(elapsedSeconds: Float): Float =
+        if (loop && totalDuration > 0f) {
+            elapsedSeconds % totalDuration
+        } else {
+            elapsedSeconds.coerceIn(0f, totalDuration)
+        }
 }
 
 /**
@@ -86,18 +83,13 @@ data class SequenceState(
     /** Index of the currently active step. */
     val currentStepIndex: Int
         get() {
-            val time = if (sequence.loop && sequence.totalDuration > 0f) {
-                elapsedSeconds % sequence.totalDuration
-            } else {
-                elapsedSeconds.coerceIn(0f, sequence.totalDuration)
+            val time = sequence.localTime(elapsedSeconds)
+            var stepEnd = 0f
+            for ((index, step) in sequence.steps.withIndex()) {
+                stepEnd += step.durationSeconds
+                if (time <= stepEnd) return index
             }
-            var accumulated = 0f
-            for (index in sequence.steps.indices) {
-                val step = sequence.steps[index]
-                accumulated += step.durationSeconds
-                if (time <= accumulated) return index
-            }
-            return sequence.steps.size - 1
+            return sequence.steps.lastIndex
         }
 
     /** Whether the sequence has completed (non-looping only). */
@@ -137,11 +129,8 @@ fun advanceSequence(state: SequenceState, deltaSeconds: Float): SequenceState {
  * }
  * ```
  */
-fun animationSequence(block: AnimationSequenceBuilder.() -> Unit): AnimationSequence {
-    val builder = AnimationSequenceBuilder()
-    builder.block()
-    return builder.build()
-}
+fun animationSequence(block: AnimationSequenceBuilder.() -> Unit): AnimationSequence =
+    AnimationSequenceBuilder().apply(block).build()
 
 class AnimationSequenceBuilder {
     private val steps = mutableListOf<SequenceStep>()

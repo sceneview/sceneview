@@ -88,32 +88,27 @@ class SpringAnimator(
             // `(newDisplacement - displacement) / deltaSeconds` — so the result is
             // frame-rate-independent. The critically-damped and overdamped branches below
             // already follow the analytical pattern; this brings underdamped in line (#1126).
-            val newVelocity = envelope * (
+            velocity = envelope * (
                     velocity * cosT -
                             (displacement * dampedOmega + velocity * zeta * omega0 / dampedOmega +
                                     zeta * omega0 * displacement * zeta * omega0 / dampedOmega) * sinT
                     )
             displacement = newDisplacement
-            velocity = newVelocity
         } else if (zeta == 1f) {
             // ── Critically damped ───────────────────────────────────────────
             val envelope = exp(-omega0 * deltaSeconds)
             val c1 = displacement
             val c2 = velocity + omega0 * displacement
-            val newDisplacement = envelope * (c1 + c2 * deltaSeconds)
-            val newVelocity = envelope * (c2 - omega0 * (c1 + c2 * deltaSeconds))
-            displacement = newDisplacement
-            velocity = newVelocity
+            displacement = envelope * (c1 + c2 * deltaSeconds)
+            velocity = envelope * (c2 - omega0 * (c1 + c2 * deltaSeconds))
         } else {
             // ── Overdamped ──────────────────────────────────────────────────
             val s1 = omega0 * (-zeta + sqrt(zeta * zeta - 1f))
             val s2 = omega0 * (-zeta - sqrt(zeta * zeta - 1f))
             val c2 = (velocity - s1 * displacement) / (s2 - s1)
             val c1 = displacement - c2
-            val newDisplacement = c1 * exp(s1 * deltaSeconds) + c2 * exp(s2 * deltaSeconds)
-            val newVelocity = c1 * s1 * exp(s1 * deltaSeconds) + c2 * s2 * exp(s2 * deltaSeconds)
-            displacement = newDisplacement
-            velocity = newVelocity
+            displacement = c1 * exp(s1 * deltaSeconds) + c2 * exp(s2 * deltaSeconds)
+            velocity = c1 * s1 * exp(s1 * deltaSeconds) + c2 * s2 * exp(s2 * deltaSeconds)
         }
 
         value = 1f + displacement  // target is 1, displacement is offset from target

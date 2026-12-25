@@ -24,7 +24,7 @@ data class Keyframe(
  */
 class KeyframeTrack(keyframes: List<Keyframe>) {
     val keyframes: List<Keyframe> = keyframes.sortedBy { it.time }
-    val duration: Float get() = if (keyframes.isEmpty()) 0f else keyframes.last().time
+    val duration: Float get() = keyframes.last().time
 
     init {
         require(keyframes.isNotEmpty()) { "KeyframeTrack requires at least 1 keyframe" }
@@ -37,7 +37,6 @@ class KeyframeTrack(keyframes: List<Keyframe>) {
      * @return Interpolated value at the given time.
      */
     fun evaluate(time: Float): Float {
-        if (keyframes.size == 1) return keyframes[0].value
         if (time <= keyframes.first().time) return keyframes.first().value
         if (time >= keyframes.last().time) return keyframes.last().value
 
@@ -91,19 +90,11 @@ fun advanceKeyframeAnimation(
     if (!state.isRunning || state.isFinished) return state
 
     val newElapsed = state.elapsedSeconds + deltaSeconds * state.speed
+    val duration = state.track.duration
 
-    return if (state.loop) {
-        val duration = state.track.duration
-        if (duration > 0f) {
-            state.copy(elapsedSeconds = newElapsed % duration)
-        } else {
-            state.copy(elapsedSeconds = 0f)
-        }
-    } else {
-        if (newElapsed >= state.track.duration) {
-            state.copy(elapsedSeconds = state.track.duration, isRunning = false)
-        } else {
-            state.copy(elapsedSeconds = newElapsed)
-        }
+    return when {
+        state.loop -> state.copy(elapsedSeconds = if (duration > 0f) newElapsed % duration else 0f)
+        newElapsed >= duration -> state.copy(elapsedSeconds = duration, isRunning = false)
+        else -> state.copy(elapsedSeconds = newElapsed)
     }
 }

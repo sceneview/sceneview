@@ -5,9 +5,11 @@ import dev.romainguy.kotlin.math.Quaternion
 import dev.romainguy.kotlin.math.mix
 import dev.romainguy.kotlin.math.normalize
 import dev.romainguy.kotlin.math.dot
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.acos
-import kotlin.math.exp
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -72,17 +74,17 @@ object Easing {
 
     /** Sine ease-in. */
     val EaseInSine: (Float) -> Float = { t ->
-        1f - cos(t * kotlin.math.PI.toFloat() / 2f)
+        1f - cos(t * PI.toFloat() / 2f)
     }
 
     /** Sine ease-out. */
     val EaseOutSine: (Float) -> Float = { t ->
-        sin(t * kotlin.math.PI.toFloat() / 2f)
+        sin(t * PI.toFloat() / 2f)
     }
 
     /** Sine ease-in-out. */
     val EaseInOutSine: (Float) -> Float = { t ->
-        -(cos(kotlin.math.PI.toFloat() * t) - 1f) / 2f
+        -(cos(PI.toFloat() * t) - 1f) / 2f
     }
 
     /** Circular ease-in. */
@@ -112,7 +114,7 @@ object Easing {
     val EaseInElastic: (Float) -> Float = { t ->
         if (t == 0f || t == 1f) t
         else {
-            val c = (2f * kotlin.math.PI.toFloat()) / 3f
+            val c = (2f * PI.toFloat()) / 3f
             -(exp(10f * t - 10f) * sin((t * 10f - 10.75f) * c))
         }
     }
@@ -121,7 +123,7 @@ object Easing {
     val EaseOutElastic: (Float) -> Float = { t ->
         if (t == 0f || t == 1f) t
         else {
-            val c = (2f * kotlin.math.PI.toFloat()) / 3f
+            val c = (2f * PI.toFloat()) / 3f
             exp(-10f * t) * sin((t * 10f - 0.75f) * c) + 1f
         }
     }
@@ -155,7 +157,7 @@ object Easing {
         for (i in 0 until 8) {
             val currentX = cubicBezierSample(guess, x1, x2)
             val dx = cubicBezierDerivative(guess, x1, x2)
-            if (kotlin.math.abs(dx) < 1e-7f) break
+            if (abs(dx) < 1e-7f) break
             guess -= (currentX - t) / dx
             guess = guess.coerceIn(0f, 1f)
         }
@@ -216,31 +218,19 @@ fun slerp(start: Quaternion, end: Quaternion, fraction: Float): Quaternion {
     // If the dot product is negative, negate one to take the short path
     val adjustedEnd = if (cosTheta < 0f) {
         cosTheta = -cosTheta
-        Quaternion(-end.x, -end.y, -end.z, -end.w)
+        -end
     } else {
         end
     }
 
     // If quaternions are very close, use linear interpolation to avoid division by zero
     return if (cosTheta > 0.9995f) {
-        normalize(
-            Quaternion(
-                lerp(start.x, adjustedEnd.x, fraction),
-                lerp(start.y, adjustedEnd.y, fraction),
-                lerp(start.z, adjustedEnd.z, fraction),
-                lerp(start.w, adjustedEnd.w, fraction)
-            )
-        )
+        normalize(start + (adjustedEnd - start) * fraction)
     } else {
         val theta = acos(cosTheta)
         val sinTheta = sin(theta)
         val w0 = sin((1f - fraction) * theta) / sinTheta
         val w1 = sin(fraction * theta) / sinTheta
-        Quaternion(
-            w0 * start.x + w1 * adjustedEnd.x,
-            w0 * start.y + w1 * adjustedEnd.y,
-            w0 * start.z + w1 * adjustedEnd.z,
-            w0 * start.w + w1 * adjustedEnd.w
-        )
+        start * w0 + adjustedEnd * w1
     }
 }
