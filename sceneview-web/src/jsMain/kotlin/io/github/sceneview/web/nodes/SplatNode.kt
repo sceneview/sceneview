@@ -12,13 +12,13 @@ import io.github.sceneview.web.bindings.IndexBuffer
 import io.github.sceneview.web.bindings.Material
 import io.github.sceneview.web.bindings.MaterialInstance
 import io.github.sceneview.web.bindings.VertexBuffer
+import io.github.sceneview.web.bindings.newEntity
 import io.github.sceneview.web.splat.SplatWebBuffers
 import io.github.sceneview.web.splat.createSplatMaterial
 import io.github.sceneview.web.splat.filamentBox
 import io.github.sceneview.web.splat.indexBufferBuilder
 import io.github.sceneview.web.splat.indexTypeUshort
 import io.github.sceneview.web.splat.nearestClampSampler
-import io.github.sceneview.web.splat.newSplatEntity
 import io.github.sceneview.web.splat.pixelBufferFloat
 import io.github.sceneview.web.splat.pixelBufferUbyte
 import io.github.sceneview.web.splat.primitiveTypeTriangles
@@ -180,7 +180,7 @@ class SplatNode internal constructor(
         // node's (world) transform drives every batch (the shader reads
         // getWorldFromModelMatrix()).
         batchEntities = batches.indices.map { index ->
-            newSplatEntity().also { batchEntity ->
+            newEntity().also { batchEntity ->
                 adoptChildEntity(batchEntity)
                 buildBatchRenderable(batchEntity, index, batches[index].count())
             }

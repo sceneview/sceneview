@@ -414,6 +414,29 @@ class WebLifecycleTest {
         return Promise.race(arrayOf(rejected, timeout))
     }
 
+    @Test
+    fun anEnvironmentIsFreedWhenReplacedAndWhenTheViewerIsDestroyed(): Promise<Unit> {
+        val f = fixture()
+        f.respond()
+        f.sceneView.loadEnvironment("a.ktx", "a-sky.ktx")
+        return cleanup(f, lifecycleTick().then {
+            val first = f.native.indirectLight
+            assertTrue(first != null && f.native.skybox != null)
+            assertEquals(0, f.freed("IndirectLight") + f.freed("Skybox"))
+            f.sceneView.loadEnvironment("b.ktx", "b-sky.ktx")
+            lifecycleTick().then {
+                assertTrue(f.native.indirectLight != null && f.native.indirectLight != first)
+                assertEquals(1, f.freed("IndirectLight"))
+                assertEquals(1, f.freed("Skybox"))
+                f.sceneView.destroy()
+                assertNull(f.native.indirectLight)
+                assertNull(f.native.skybox)
+                assertEquals(2, f.freed("IndirectLight"))
+                assertEquals(2, f.freed("Skybox"))
+            }
+        }.then { it })
+    }
+
     private fun cleanup(f: WebLifecycleFixture, result: Promise<Unit>): Promise<Unit> = result.then(
         onFulfilled = { f.restore(); activeFixture = null },
         onRejected = { error -> f.restore(); activeFixture = null; throw error },
