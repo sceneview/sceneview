@@ -742,6 +742,8 @@ Two things to check in every per-frame callback you own:
 - **Does it drive motion?** Move it to `SceneView(onAnimationFrame = …)`. A non-null callback
   declares continuous activity under `OnDemand()` without `requestRender()` or a policy switch.
   Pass `null` while paused. Use `FrameRatePolicy.Continuous()` for work driven outside this callback.
+  A node, a light or, from 4.83.1, a material that `onFrame` changes does ask for one more frame, so
+  a motion that never pauses keeps playing there. Its first half second without a change ends it.
 - **Does it apply a change the user just made?** Then apply it **outside** `onFrame` and request the
   frame after: `onFrame` runs after presentation, so a pose written there lands in the *next* frame.
   One `requestRender()` would draw the old pose, then park one frame behind, permanently.
@@ -768,7 +770,7 @@ The callback you drive from keeps the loop awake; the callback you watch from do
 | | when it runs | effect on the loop |
 |---|---|---|
 | `SceneView(onAnimationFrame = …)` | before scene updates and rendering | **pins** — pass `null` to let the scene park |
-| `SceneView(onFrame = …)` | after its frame was presented | **none** — it is an observer |
+| `SceneView(onFrame = …)` | after its frame was presented | **none** by itself — it is an observer; only a change it writes asks for one more frame |
 | `node.onFrame = { … }` | before the frame is drawn | **pins** — a non-null slot asks for a frame every tick |
 
 `Node.onFrame` is a *driver*: custom per-frame simulations and procedural motion step there, and a driver that only runs

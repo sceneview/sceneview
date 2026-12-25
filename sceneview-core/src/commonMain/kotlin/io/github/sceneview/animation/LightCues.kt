@@ -13,11 +13,14 @@ import kotlin.math.floor
  * paused clock holds the picture and a test can assert any frame.
  *
  * ```kotlin
- * // In SceneView's onFrame: neon strikes at 0.4 s, headlights fade in at 1.2 s.
+ * // In SceneView's onAnimationFrame: neon strikes at 0.4 s, headlights fade in at 1.2 s.
  * val neon = LightCues.ignition(seconds, startSeconds = 0.4f, seed = 3)
- * neonMaterial.setParameter("emissiveStrength", 3.2f * neon)
+ * neonMaterial.setEmissiveStrength(3.2f * neon)
  * headlight.intensity = 1e6f * LightCues.fadeIn(seconds, startSeconds = 1.2f)
  * ```
+ *
+ * Not in `onFrame`: it only runs after a drawn frame, so a cue that waits or holds its level for
+ * half a second would let an on-demand scene sleep, and never resume.
  */
 object LightCues {
 

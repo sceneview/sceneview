@@ -223,8 +223,10 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              called" is a sound signal that there are pixels on screen. Use it to
  *                              drop a loading cover or observe per-frame state; it does not fire
  *                              while the render loop is parked on a settled scene.
- *                              Subscribing does not keep the loop awake. Use [onAnimationFrame]
- *                              to drive motion while keeping [FrameRatePolicy.OnDemand], or
+ *                              Subscribing does not keep the loop awake. A node, a light or a
+ *                              material changed here asks for one more frame, but half a second
+ *                              without a change parks the scene, and this callback with it. Use
+ *                              [onAnimationFrame] to drive motion while keeping [FrameRatePolicy.OnDemand], or
  *                              [renderInvalidator] after a change the library cannot observe.
  *                              A write here lands in the next frame, since this one is presented.
  *

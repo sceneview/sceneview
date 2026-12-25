@@ -11,13 +11,12 @@ import io.github.sceneview.SceneRenderInvalidators
 
 /**
  * Tells the views that one of our setters wrote [value] to a parameter of this material, so that
- * a view at rest draws it. A `null` [value] is one that cannot be compared: a texture, whose
- * content may have changed behind the same object.
+ * a view at rest draws it.
  *
  * Filament's own `MaterialInstance.setParameter` goes past this, and nothing can observe it: the
  * app calls `requestRender()` after it.
  */
-private fun MaterialInstance.written(name: String, value: Any?) {
+private fun MaterialInstance.written(name: String, value: Any) {
     val material = nativeObject
     // A setter may run in a composition, which must not subscribe to the state of the views.
     Snapshot.withoutReadObservation {
@@ -37,7 +36,7 @@ internal fun MaterialInstance.write(name: String, value: Int) {
 
 internal fun MaterialInstance.write(name: String, texture: Texture, sampler: TextureSampler) {
     setParameter(name, texture, sampler)
-    written(name, null)
+    written(name, texture)
 }
 
 /** [values] are the parameter's components: a copy, since the vector types are mutable. */
@@ -51,9 +50,12 @@ internal fun MaterialInstance.write(name: String, vararg values: Any, set: () ->
  *
  * A view at rest is woken. One that is awake draws another frame anyway, so it is only asked to stay
  * awake when it is about to park ([FrameRateGate.isClosing]): a colour the app animates would find
- * it parked, and miss a frame. Not for a write of its own `onFrame`, which must not hold it open.
- * And only for a material it draws, with a value that is not already on screen, or a `SideEffect`
- * that writes a colour on every recomposition would keep the view awake for good.
+ * it parked, and miss a frame, or for good if its own `onFrame` animates it. And only for a
+ * material it draws, with a value that is not already on screen, or a `SideEffect` that writes a
+ * colour on every recomposition would keep the view awake for good.
+ *
+ * A texture is always drawn, since its image may have changed behind the same object. Except in the
+ * view's `onFrame`, where only another texture counts ([FrameRateGate.isObserved]).
  *
  * Materials are told apart by their native object: `node.materialInstances` returns new Java
  * objects on every read. A native address can be reused once its material is destroyed, so nothing
@@ -77,21 +79,19 @@ internal class ShownMaterials {
     private var asked = -1
 
     @Synchronized
-    fun written(gate: FrameRateGate, material: Long, name: String, value: Any?, readDrawn: () -> Set<Long>) {
+    fun written(gate: FrameRateGate, material: Long, name: String, value: Any, readDrawn: () -> Set<Long>) {
         if (asked != gate.askedCount || writes.size > MAX_MATERIALS) {
             forget()
             asked = gate.askedCount
         }
-        val needsFrame = gate.isSettled || (gate.isClosing && !gate.isObserved)
+        val needsFrame = gate.isSettled || gate.isClosing
         if (needsFrame && material !in (drawn ?: readDrawn().also { drawn = it })) return
-        if (value != null) {
-            val last = writes.getOrPut(material) { HashMap() }
-            val previous = last[name]
-            if (previous?.value != value) {
-                last[name] = Written(value, gate.submittedCount)
-            } else if (previous.submitted != gate.submittedCount) {
-                return // On screen already.
-            }
+        val last = writes.getOrPut(material) { HashMap() }
+        val previous = last[name]
+        if (previous?.value != value) {
+            last[name] = Written(value, gate.submittedCount)
+        } else if (previous.submitted != gate.submittedCount && (value !is Texture || gate.isObserved)) {
+            return // On screen already.
         }
         if (needsFrame) {
             gate.requestRender()

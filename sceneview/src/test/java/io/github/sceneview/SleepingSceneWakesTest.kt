@@ -9,6 +9,7 @@ import com.google.android.filament.Texture
 import com.google.android.filament.View
 import com.google.android.filament.utils.Manipulator
 import dev.romainguy.kotlin.math.Float2
+import io.github.sceneview.animation.LightCues
 import io.github.sceneview.camera.CameraAnimator
 import io.github.sceneview.camera.CameraShot
 import io.github.sceneview.camera.CinematicCameraManipulator
@@ -19,6 +20,7 @@ import io.github.sceneview.material.setBaseColorFactor
 import io.github.sceneview.material.setBaseColorIndex
 import io.github.sceneview.material.setBaseColorMap
 import io.github.sceneview.material.setColor
+import io.github.sceneview.material.setEmissiveStrength
 import io.github.sceneview.material.setParameter
 import io.github.sceneview.material.setRoughness
 import io.github.sceneview.material.setRoughnessFactor
@@ -232,7 +234,9 @@ class SleepingSceneWakesTest {
         animate()
         other.requestRender()
 
+        // Whichever of the two frame callbacks comes first.
         assertEquals(1_800, scene.draw(ticks = 1_800, onFrameStart = animate))
+        assertEquals(1_800, scene.draw(ticks = 1_800, onFrameEnd = animate))
         assertTrue(scene.draw(ticks = 180) in 1..60)
         // A view that is awake for another reason, and does not draw this material.
         assertTrue(other.draw(ticks = 1_800, onFrameStart = animate) in 2..60)
@@ -258,27 +262,65 @@ class SleepingSceneWakesTest {
     }
 
     @Test
-    fun `a colour written on every frame does not hold the scene awake`() {
+    fun `a colour that onFrame animates keeps drawing, one that it repeats does not`() {
         val node = colouredNode()
         val scene = sceneOf(node)
         var frame = 0
 
-        scene.draw(ticks = 180) { node.materialInstance.setRoughness(++frame / 1000f) }
-        assertEquals(0, scene.draw(ticks = 180))
+        val animated = scene.draw(ticks = 1_800) { node.materialInstance.setRoughness(++frame / 10_000f) }
+        val repeated = scene.draw(ticks = 1_800) { node.materialInstance.setRoughness(frame / 10_000f) }
 
-        // The last value came after the last frame was drawn: it is not on screen yet.
-        node.materialInstance.setRoughness(frame / 1000f)
-        assertTrue(scene.draw(ticks = 180) > 0)
-        node.materialInstance.setRoughness(frame / 1000f)
-        assertEquals(0, scene.draw(ticks = 180))
+        assertEquals(1_800, animated)
+        assertTrue("$repeated frames in 30 s", repeated in 1..60)
+    }
+
+    @Test
+    fun `an onFrame that pauses its animation for longer than the settle window ends it`() {
+        val node = colouredNode()
+        val scene = sceneOf(node)
+        var frame = 0
+
+        // On for a second, off for a second: why the docs send motion to `onAnimationFrame`.
+        val drawn = scene.draw(ticks = 1_800) {
+            node.materialInstance.setEmissiveStrength(LightCues.blink(++frame / 60f, periodSeconds = 2f))
+        }
+
+        assertTrue("$drawn frames in 30 s", drawn < 180)
+    }
+
+    @Test
+    fun `an onFrame that animates another view's material does not hold its own awake`() {
+        val scene = sceneOf(colouredNode(material = 1L))
+        val shown = colouredNode(material = 2L)
+        val other = asleep(shown)
+        var frame = 0
+
+        val drawn = scene.draw(ticks = 1_800) { shown.materialInstance.setRoughness(++frame / 10_000f) }
+
+        assertTrue("$drawn frames in 30 s", drawn in 2..60)
+        assertTrue("the last value is drawn", other.draw(ticks = 180) in 2..60)
+    }
+
+    @Test
+    fun `a texture that onFrame repeats lets the scene sleep, another one is drawn`() {
+        val node = colouredNode()
+        val scene = sceneOf(node)
+        val photos = List(2) { texture(it + 1L) }
+        var frame = 0
+
+        val repeated = scene.draw(ticks = 1_800) { node.materialInstance.setBaseColorMap(photos[0]) }
+        node.requestRender()
+        val alternated = scene.draw(ticks = 1_800) { node.materialInstance.setBaseColorMap(photos[++frame % 2]) }
+
+        assertTrue("$repeated frames in 30 s", repeated in 2..60)
+        assertEquals(1_800, alternated)
     }
 
     @Test
     fun `a texture written again is drawn again, its image may have changed`() {
         val node = colouredNode()
         val scene = asleep(node)
-        val photo = Texture::class.java.getDeclaredConstructor(Long::class.javaPrimitiveType)
-            .apply { isAccessible = true }.newInstance(1L)
+        val photo = texture(1L)
 
         repeat(2) {
             node.materialInstance.setBaseColorMap(photo)
@@ -350,6 +392,10 @@ class SleepingSceneWakesTest {
     /** A node that draws [material], a native address. */
     private fun colouredNode(material: Long = 1L) =
         RenderableNode(engine, entity = ++lastEntity).also { Drawn.materials[it.entity] = material }
+
+    private fun texture(handle: Long) =
+        Texture::class.java.getDeclaredConstructor(Long::class.javaPrimitiveType)
+            .apply { isAccessible = true }.newInstance(handle)
 
     private fun sceneOf(node: Node) = OnDemandScene(node).also { scenes += it }
 
@@ -439,20 +485,26 @@ class SleepingSceneWakesTest {
         /**
          * Runs [ticks] display frames and returns how many of them the scene drew. [onFrame] is
          * `SceneView(onFrame = …)`; [onPresented] is what it caused once the frame was over, and
-         * [onFrameStart] another `withFrameNanos` of the screen, which runs before the view's.
+         * [onFrameStart] or [onFrameEnd] another `withFrameNanos` of the screen, which runs before the
+         * view's or after it.
          */
         fun draw(
             ticks: Int,
             onFrameStart: () -> Unit = {},
+            onFrameEnd: () -> Unit = {},
             onPresented: () -> Unit = {},
             onFrame: () -> Unit = {},
         ): Int = (1..ticks).count {
             frameTimeNanos += 16_666_667L
             val parked = gate.isSettled
             onFrameStart()
-            if (parked) return@count false // The loop only joins the frames that start after it woke.
+            // The loop only joins the frames that start after it woke.
+            (!parked && tick(onPresented, onFrame)).also { onFrameEnd() }
+        }
+
+        private fun tick(onPresented: () -> Unit, onFrame: () -> Unit): Boolean {
             dispatch.dispatch(roots, frameTimeNanos)
-            gate.shouldRender(activity.hasActiveNode, frameTimeNanos).also { drawn ->
+            return gate.shouldRender(activity.hasActiveNode, frameTimeNanos).also { drawn ->
                 if (drawn) {
                     gate.observe({ onFrame() }, frameTimeNanos)
                     gate.didRender(frameTimeNanos)

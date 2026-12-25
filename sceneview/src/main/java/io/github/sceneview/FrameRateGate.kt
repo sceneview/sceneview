@@ -113,8 +113,8 @@ class FrameRateGate @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) construct
             lastTickNanos >= settleUntilNanos - settleDurationNanos / 2
 
     /**
-     * `true` while the view calls its `onFrame`. That callback watches the frames: what it writes
-     * must not ask for the next one, or a scene that only counts its frames would never park.
+     * `true` while the view calls its `onFrame`, which runs on every frame: writing the same texture
+     * there again must not ask for the next one, or the scene would never park.
      */
     internal var isObserved: Boolean = false
         private set
@@ -237,7 +237,7 @@ class RenderInvalidator {
     internal fun forgetMaterials() = shownMaterials.forget()
 
     /** Draws a frame of [scene], the one this view renders, if the write changes it. */
-    internal fun materialWritten(scene: Scene, material: Long, name: String, value: Any?) {
+    internal fun materialWritten(scene: Scene, material: Long, name: String, value: Any) {
         shownMaterials.written(gate ?: return, material, name, value) {
             EngineRenderInvalidators.engineOf(this)?.let { scene.materials(it) }.orEmpty()
         }
