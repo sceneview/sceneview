@@ -6,19 +6,12 @@ import io.github.sceneview.web.bindings.FilamentAsset
 import io.github.sceneview.web.bindings.newEntity
 
 /**
- * A [Node] whose subtree is a procedural geometry primitive — the web mirror
- * of Android `io.github.sceneview.node.GeometryNode` (issue #2024, slice 2).
+ * A [Node] whose subtree is a procedural geometry primitive, the web mirror of Android's
+ * `GeometryNode`. Create it with `SceneView.addGeometryNode(config)` or the typed `addCubeNode` /
+ * `addSphereNode` / `addCylinderNode` / `addPlaneNode`.
  *
- * Created via `SceneView.addGeometryNode(config)` (or the typed
- * `addCubeNode` / `addSphereNode` / `addCylinderNode` / `addPlaneNode`
- * factories), which runs today's `addGeometry` pipeline — the KMP core
- * generators emit an in-memory GLB loaded through gltfio, so primitives get
- * the same PBR material system as models — and then re-parents the
- * generated asset's root entity under this node.
- *
- * Ownership matches [ModelNode]: each node owns its generated [FilamentAsset].
- * The scene tracker detaches it on [destroy] and defers native destruction
- * until its resource loader has stopped.
+ * Ownership matches [ModelNode]: each node owns its generated [FilamentAsset]. The scene tracker
+ * detaches it on [destroy] and defers native destruction until its resource loader has stopped.
  */
 open class GeometryNode internal constructor(
     backend: NodeBackend,

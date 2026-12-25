@@ -24,31 +24,14 @@ import io.github.sceneview.web.bindings.Entity
 import io.github.sceneview.web.bindings.newEntity
 
 /**
- * Base scene-graph node for SceneView Web — the first platform implementation
- * of the cross-platform [SceneNode] contract from `sceneview-core`
- * (issue #2024, slice 1 of `.claude/plans/v5-web-node-graph.md`).
- *
- * Mirrors Android `io.github.sceneview.node.Node`:
+ * Base scene-graph node for SceneView Web, the web mirror of Android's `Node`:
  * - owns one Filament [Entity] with a `TransformManager` component;
- * - keeps pristine Kotlin-side TRS state ([position] / [quaternion] / [scale])
- *   and pushes the composed matrix to Filament, never reading it back
- *   (the Android #2335 compose-only invariant, so per-frame component writes
- *   never drift through matrix re-decomposition);
- * - hierarchy ([parent] / [childNodes]) delegates transform inheritance to
- *   Filament's `TransformManager.setParent`, exactly like Android
- *   `Node.parentInstance`;
- * - world-space getters/setters compose through the Kotlin parent chain with
- *   the shared `sceneview-core` math ([NodeTransform]) — the same types and
- *   functions Android uses, so cross-platform transform semantics match by
- *   construction (and stay unit-testable without the Filament WASM module).
+ * - keeps the TRS state ([position] / [quaternion] / [scale]) in Kotlin and pushes the composed
+ *   matrix to Filament, never reading it back, so repeated writes cannot drift;
+ * - lets Filament compose the hierarchy ([parent] / [childNodes]) through `setParent`;
+ * - reads world transforms from the Kotlin parent chain, with the shared `sceneview-core` math.
  *
- * **Not yet part of the published JS API.** The `@JsExport` `NodeHandle`
- * surface, the concrete `ModelNode`/`GeometryNode`/`LightNode` subtypes, the
- * `isVisible` render cascade, collision, and gestures land in later slices —
- * see the phasing table in the design doc. Until then this type is not part
- * of the exported JS API — it is reachable from Kotlin/JS consumers of the
- * module as an incubating surface ([ModelNode]/[GeometryNode] wrap renderable
- * content since slice 2; the base [Node] is a pure transform pivot).
+ * Not exported to JavaScript: JS callers hold a `NodeHandle`.
  */
 open class Node internal constructor(
     internal val backend: NodeBackend,
@@ -70,9 +53,8 @@ open class Node internal constructor(
     override var name: String? = null
 
     /**
-     * Whether this node is visible. Stored state only in slice 1 — the
-     * render-side cascade (scene add/remove of renderables) is wired in a
-     * later slice, once nodes own renderable entities (design doc Phase 4).
+     * Whether this node is visible. Only the flag: `SceneView.applyNodeVisibility` adds or removes
+     * its content.
      */
     override var isVisible: Boolean = true
 
@@ -95,10 +77,7 @@ open class Node internal constructor(
     var isDestroyed: Boolean = false
         private set
 
-    // Pristine TRS state (the Android Node #2335 pattern): the three caches
-    // are the source of truth, composed into a matrix and PUSHED to Filament —
-    // never read back, so repeated component writes cannot drift through
-    // matrix decomposition.
+    // The source of truth, composed and pushed to Filament, never read back.
     private var _position: Position = Position()
     private var _quaternion: Quaternion = Quaternion()
     private var _scale: Scale = Scale(1.0f)
