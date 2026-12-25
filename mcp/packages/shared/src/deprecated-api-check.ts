@@ -1,18 +1,5 @@
-// ─── Shared deprecated-API checks for SceneView MCP validators ───────────────
-//
-// This module is the single source of truth for the "Deprecated APIs" and
-// "Missing imports" validation blocks that used to be copy-pasted across the
-// 4 vertical MCP packages (interior, gaming, healthcare, automotive).
-//
-// Importing flow:
-//   - Each sub-package's tsconfig.json declares `rootDirs: ["src", "../shared/src"]`
-//     so this file is treated as a sibling of the package's own src files.
-//   - Validators import via:  `import { ... } from "./deprecated-api-check.js"`
-//   - tsc compiles this file into each sub-package's `dist/` alongside the
-//     validator, so the published npm package is fully self-contained.
-//
-// IMPORTANT: do not change the error messages without coordinating across
-// packages. They ship on npm and downstream consumers grep their content.
+// Checks that the validators of the vertical packages share. Each package links to this file from
+// its own `src/`: see `../README.md`. The published packages answer with these messages.
 
 export interface ValidationIssue {
   severity: "error" | "warning" | "info";
@@ -23,10 +10,7 @@ export interface ValidationIssue {
 /**
  * Detect usage of pre-v3.6 deprecated composable names and pre-3.0 Sceneform imports.
  *
- * The `Scene { }` / `ARScene { }` composables were renamed to `SceneView { }` /
- * `ARSceneView { }` in v3.6 for cross-platform consistency with SceneViewSwift.
- * The old names are kept as @Deprecated aliases in Scene.kt but should not
- * appear in new code.
+ * `Scene { }` and `ARScene { }` still compile, as deprecated aliases.
  *
  * Returns an array of `error`-severity issues to merge into the caller's list.
  */
