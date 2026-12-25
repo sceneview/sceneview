@@ -1,11 +1,22 @@
 package io.github.sceneview.compose
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.UIKitView
+import dev.romainguy.kotlin.math.Float3
 
 /**
  * iOS implementation: RealityKit, through `SceneViewSwift`.
@@ -31,12 +42,7 @@ public actual fun SceneViewer(
     val factory = SceneViewerBridge.factory
 
     if (factory == null) {
-        UnsupportedPlatformPlaceholder(
-            platform = "iOS",
-            reason = "no renderer is registered — set SceneViewerBridge.factory " +
-                "from your iOS app, see the module README",
-            modifier = modifier,
-        )
+        NoRendererNotice(modifier)
         return
     }
 
@@ -46,6 +52,8 @@ public actual fun SceneViewer(
     val currentCamera by rememberUpdatedState(camera)
     val currentOnError by rememberUpdatedState(onError)
 
+    val color = environment as? EnvironmentSource.Color
+    val hdr = environment as? EnvironmentSource.Hdr
     val spec = SceneViewerSpec(
         modelAssetPath = (model as? ModelSource.Asset)?.path,
         modelUrl = (model as? ModelSource.Url)?.url,
@@ -67,18 +75,18 @@ public actual fun SceneViewer(
         castShadows = lighting.castShadows,
 
         environmentKind = environment.kind,
-        environmentRed = (environment as? EnvironmentSource.Color)?.red ?: 0f,
-        environmentGreen = (environment as? EnvironmentSource.Color)?.green ?: 0f,
-        environmentBlue = (environment as? EnvironmentSource.Color)?.blue ?: 0f,
-        environmentAlpha = (environment as? EnvironmentSource.Color)?.alpha ?: 1f,
-        environmentHdrPath = (environment as? EnvironmentSource.Hdr)?.path,
-        environmentShowSkybox = (environment as? EnvironmentSource.Hdr)?.showSkybox ?: true,
+        environmentRed = color?.red ?: 0f,
+        environmentGreen = color?.green ?: 0f,
+        environmentBlue = color?.blue ?: 0f,
+        environmentAlpha = color?.alpha ?: 1f,
+        environmentHdrPath = hdr?.path,
+        environmentShowSkybox = hdr?.showSkybox ?: true,
 
         onTap = { hit, x, y, z, distance ->
             currentOnTap?.invoke(
                 if (hit) {
                     ModelHit(
-                        position = dev.romainguy.kotlin.math.Float3(x, y, z),
+                        position = Float3(x, y, z),
                         distance = distance,
                     )
                 } else {
@@ -101,11 +109,7 @@ public actual fun SceneViewer(
         onError = { message -> currentOnError?.invoke(SceneViewerError(message)) },
     )
 
-    // Structural, not identity: [SceneViewerSpec] compares by value (and its bytes by
-    // content), so a recomposition that changed nothing writes nothing here, and `update`
-    // below is not re-invoked. Without that, every recomposition — including the one each
-    // touch-move event triggers through CameraState — would hand the Swift side a new
-    // spec carrying the same model and ask it to apply it again.
+    // Compared by value: an unchanged recomposition does not call `update`.
     val currentSpec by rememberUpdatedState(spec)
 
     UIKitView(
@@ -114,12 +118,29 @@ public actual fun SceneViewer(
         update = { view -> factory.update(view, currentSpec) },
     )
 
-    // `onFrame` is intentionally not wired: SceneViewSwift exposes no per-frame callback
-    // in its public API, and inventing one by polling would report times that are not
-    // the renderer's. Declared unsupported in the KDoc and the module README rather than
-    // silently never called. (An earlier version kept a `remember(onFrame)` here to
-    // "avoid an unused-parameter warning" — Kotlin does not warn on an unused parameter
-    // of an `actual` function, so it was a no-op justified by a false premise.)
+    // `onFrame` is not wired: SceneViewSwift has no per-frame callback, and polled times would
+    // not be the renderer's.
+}
+
+/** Says why the viewport is empty: a blank one would look like a model that failed to load. */
+@Composable
+private fun NoRendererNotice(modifier: Modifier) {
+    Box(
+        modifier = modifier.background(Color(0xFF1B1B1F)),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(
+            text = "SceneViewer is not available on iOS yet —\n" +
+                "no renderer is registered — set SceneViewerBridge.factory " +
+                "from your iOS app, see the module README.",
+            modifier = Modifier.padding(24.dp),
+            style = TextStyle(
+                color = Color(0xFFE3E2E6),
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+            ),
+        )
+    }
 }
 
 /** Stable tag the Swift side switches on. */
