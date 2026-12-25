@@ -37,7 +37,21 @@ fun MaterialInstance.setBaseColorMap(
     sampler: TextureSampler = TextureSampler2D()
 ) = setParameter("baseColorMap", texture, sampler)
 
-/** Sets the `baseColorUvMatrix` parameter — the 3×3 UV transform applied to the base color map. */
+/**
+ * Sets the `baseColorUvMatrix` parameter — the 3×3 UV transform applied to the base color map.
+ *
+ * The shader computes `(vec3(uv, 1) * matrix).xy`, so the first column of [value] makes the new
+ * `u`, the second one the new `v`, and an offset goes in their third component. To repeat a texture
+ * twice and shift it by half a tile along `u`:
+ *
+ * ```kotlin
+ * material.setBaseColorUvMatrix(
+ *     Mat3(x = Float3(2f, 0f, 0.5f), y = Float3(0f, 2f, 0f), z = Float3(0f, 0f, 1f))
+ * )
+ * ```
+ *
+ * The other `…UvMatrix` setters read their matrix the same way.
+ */
 fun MaterialInstance.setBaseColorUvMatrix(value: Mat3) = setParameter("baseColorUvMatrix", value)
 
 // Metallic-Roughness Map

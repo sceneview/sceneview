@@ -26,8 +26,10 @@ fun MaterialInstance.setParameter(name: String, value: Float2) =
 fun MaterialInstance.setParameter(name: String, value: Float4) =
     setParameter(name, value.x, value.y, value.z, value.w)
 
+// Not 4 `FLOAT4`, as below: that is 16 floats, read past the 9 of the array, and a `mat3` is padded
+// in the uniform buffer. `MAT3` lets Filament lay it out.
 fun MaterialInstance.setParameter(name: String, value: Mat3) =
-    setParameter(name, FloatElement.FLOAT4, value.toColumnsFloatArray(), 0, 4)
+    setParameter(name, FloatElement.MAT3, value.toColumnsFloatArray(), 0, 1)
 
 fun MaterialInstance.setParameter(name: String, value: Mat4) =
     setParameter(name, FloatElement.FLOAT4, value.toColumnsFloatArray(), 0, 4)
