@@ -158,7 +158,8 @@ attach the entity to the transform of the `Node`.
 When ARCore drops the anchor right after the placement, the scene now replaces it
 ([#4907](https://github.com/sceneview/sceneview/issues/4907)). Around an `AnchorNode` of your own,
 write `key(placement.anchor) { AnchorNode(anchor = placement.anchor) { … } }`: a new anchor makes a
-new node, and without the `key` your model leaves with the old one.
+new node, and in 4.83.0 your model leaves with the old one without the `key`. From 4.83.1 the model
+moves to the new node as it is, with or without it.
 
 ### Directional shadows show again ([#5996](https://github.com/sceneview/sceneview/pull/5996))
 

@@ -66,8 +66,8 @@ private const val NO_PLANE_MESSAGE = "This placement has no ARCore plane. Read p
  * all (#4070): the placement then rides a depth hit or the tracked floor it was inferred from,
  * and [planeOrNull] is `null`. An estimated placement uses a world anchor. Its [anchor]
  * changes on resolution, drag, [AutoPlacementState.recenter] and when ARCore loses it right after
- * the placement. Read it at the point of use, and wrap an `AnchorNode` of your own in
- * `key(placement.anchor)`: a new anchor makes a new node, and the old one takes its content along.
+ * the placement. Read it at the point of use: the content of an `AnchorNode` of your own then moves
+ * to the new anchor.
  */
 class AutoPlacementResult internal constructor(
     anchor: Anchor,

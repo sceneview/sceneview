@@ -2677,7 +2677,7 @@ When ARCore drops the object's anchor right after the placement while the camera
 tracking, the scene puts a new anchor at the same spot on the same surface: no code needed,
 but read `result.anchor` at the point of use, never from a copy. Around an `AnchorNode` of your
 own, write `key(result.anchor) { AnchorNode(anchor = result.anchor) { … } }`: a new anchor makes a
-new node, and without the `key` its content leaves with the old one.
+new node, and before 4.83.1 its content leaves with the old one without the `key`.
 `onARCoreAvailability`, `onTrackingFailureChanged`, and `onSessionFailed` expose
 capability, tracking, and camera failures. A refused camera is explained by
 `ARSceneView`'s own card and the wrappers silence their coaching while it is up; on a
