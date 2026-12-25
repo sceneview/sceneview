@@ -325,8 +325,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         // fresh structurally-equal `Rotation` per recomposition keeps the effect idle, leaving any
         // gesture-mutated rotation untouched.
         DisposableEffect(node, position.x, position.y, position.z) {
-            // Additive so a non-zero `centerOrigin` survives — see resolveModelNodePosition.
-            node.position = resolveModelNodePosition(centerOriginOffset, position); onDispose {}
+            // On top of the offset, or any non-zero `centerOrigin` would be lost (#2304).
+            node.position = centerOriginOffset + position; onDispose {}
         }
         RotationEffect(node, rotation)
         DisposableEffect(node, scale.x, scale.y, scale.z) {
@@ -2051,29 +2051,6 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         }
     }
 }
-
-/**
- * Resolves the effective node position for the [SceneScope.ModelNode] composable.
- *
- * `ModelNode`'s constructor bakes its `centerOrigin` alignment into the node as a translation
- * (`position -= (center + origin * halfExtent) * scale`, see `centerOriginTranslation`);
- * [centerOriginOffset] is that baked translation, captured once right after construction. The
- * declarative `position` param is then composed **additively** on top of it.
- *
- * This is the fix for a silent no-op: the composable previously assigned `node.position = position`
- * (default `(0,0,0)`) on creation and on every recomposition, which overwrote — and so discarded —
- * any non-zero `centerOrigin`. Passing e.g. `centerOrigin = Position(0,-1,0)` to bottom-align a
- * model therefore did nothing. Composing `position` additively makes `centerOrigin` take effect
- * while still letting callers place the (re-centered) model anywhere. Discovered while fixing the
- * Materials → Occlusion demo (#2304).
- *
- * `internal` rather than private so the JVM unit test can drive the production code directly
- * instead of re-implementing the contract (the `ModelNode` composable itself cannot be exercised
- * under `createComposeRule` — Compose's test dispatcher trips Filament's thread-adoption check,
- * see RenderQualityComposeTest).
- */
-internal fun resolveModelNodePosition(centerOriginOffset: Position, position: Position): Position =
-    centerOriginOffset + position
 
 // ── Effects shared by the node composables ───────────────────────────────────────────────────────
 

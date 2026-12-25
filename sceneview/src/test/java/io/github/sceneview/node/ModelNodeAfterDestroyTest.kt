@@ -171,7 +171,7 @@ class ModelNodeAfterDestroyTest {
         destroy(node.model)
         nativeCalls.clear()
 
-        assetLoaderWithoutJni().safeDestroyModel(node.model)
+        allocateWithoutJni(AssetLoader::class.java).safeDestroyModel(node.model)
 
         assertEquals(emptyList<String>(), nativeCalls)
     }
@@ -336,14 +336,6 @@ class ModelNodeAfterDestroyTest {
         assertNull(anchors.baseInCanvas(Size(100f, 100f)))
         assertNull(anchors.topInCanvas(Size(100f, 100f)))
         assertEquals(emptyList<String>(), nativeCalls)
-    }
-
-    /** An [AssetLoader] that never reached gltfio: only its Java methods are called here. */
-    private fun assetLoaderWithoutJni(): AssetLoader {
-        val unsafeClass = Class.forName("sun.misc.Unsafe")
-        val unsafe = unsafeClass.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null)
-        return unsafeClass.getMethod("allocateInstance", Class::class.java)
-            .invoke(unsafe, AssetLoader::class.java) as AssetLoader
     }
 
     @Suppress("UnusedParameter") // Robolectric matches the shadowed signature.
