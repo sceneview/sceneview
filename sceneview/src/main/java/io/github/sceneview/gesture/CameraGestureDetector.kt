@@ -51,8 +51,13 @@ open class CameraGestureDetector(
 
     private fun touchPair(event: MotionEvent): TouchPair {
         val coordinates = viewportCoordinates()
-        return if (coordinates == null) TouchPair.of(event, viewHeight())
-        else TouchPair.of(event, coordinates.surfaceHeight, coordinates.left, coordinates.bottom)
+        val height = coordinates?.surfaceHeight ?: viewHeight()
+        val left = coordinates?.left ?: 0
+        val bottom = coordinates?.bottom ?: 0
+        fun point(index: Int) =
+            Float2(event.getX(index) - left, height - event.getY(index) - bottom)
+        val first = point(0)
+        return TouchPair(first, if (event.pointerCount >= 2) point(1) else first)
     }
 
     /**
@@ -795,44 +800,16 @@ open class CameraGestureDetector(
     /** The camera gesture under way, and how many fingers it takes. */
     private enum class Gesture(val fingers: Int) { NONE(0), ORBIT(1), PAN(2), ZOOM(2) }
 
-    // Simplified memento of MotionEvent, minimal but sufficient for our purposes.
-    private data class TouchPair(var pt0: Float2, var pt1: Float2, var count: Int) {
-        constructor() : this(Float2(0f), Float2(0f), 0)
-
+    /** The first two pointers of a [MotionEvent]; a single pointer counts as both. */
+    private class TouchPair(private val pt0: Float2, private val pt1: Float2) {
         val separation get() = distance(pt0, pt1)
         val midpoint get() = mix(pt0, pt1, 0.5f)
         val x: Int get() = midpoint.x.toInt()
         val y: Int get() = midpoint.y.toInt()
-
-        companion object {
-            /**
-             * Builds a [TouchPair] directly from a [MotionEvent], allocating only the [Float2]
-             * point(s) that are actually present. The previous secondary constructor delegated
-             * to the no-arg `this()` ctor, which allocated two throwaway `Float2(0f)` instances
-             * that were immediately overwritten whenever a pointer was down — pure waste on every
-             * touch event (#2328 SV10). For the common 1-2 pointer case this now allocates 1-2
-             * `Float2` instead of 3-4. Geometry is byte-identical to the old constructor (a
-             * single pointer leaves `pt1 == pt0`; zero pointers yields the same `Float2(0f)`
-             * pair and `count == 0`).
-             */
-            fun of(me: MotionEvent, height: Int, left: Int = 0, bottom: Int = 0): TouchPair = when {
-                me.pointerCount >= 2 -> {
-                    val p0 = Float2(me.getX(0) - left, height - me.getY(0) - bottom)
-                    TouchPair(p0, Float2(me.getX(1) - left, height - me.getY(1) - bottom), 2)
-                }
-
-                me.pointerCount >= 1 -> {
-                    val p0 = Float2(me.getX(0) - left, height - me.getY(0) - bottom)
-                    TouchPair(p0, p0, 1)
-                }
-
-                else -> TouchPair(Float2(0f), Float2(0f), 0)
-            }
-        }
     }
 
     private var currentGesture = Gesture.NONE
-    private var previousTouch = TouchPair()
+    private var previousSeparation = 0f
     private val tentativeOrbitEvents = ArrayList<TouchPair>()
 
     /** Two-finger moves that may still become a pan or a zoom. */
@@ -962,9 +939,9 @@ open class CameraGestureDetector(
                         event.pointerCount != currentGesture.fingers -> endGesture()
                         currentGesture == Gesture.ZOOM -> {
                             cameraManipulator?.scrollUpdate(
-                                touch.x, touch.y, previousTouch.separation, touch.separation,
+                                touch.x, touch.y, previousSeparation, touch.separation,
                             )
-                            previousTouch = touch
+                            previousSeparation = touch.separation
                         }
                         else -> cameraManipulator?.grabUpdate(touch.x, touch.y)
                     }
@@ -986,7 +963,7 @@ open class CameraGestureDetector(
                     isZoomGesture() -> {
                         cameraManipulator?.scrollBegin(touch.x, touch.y, touch.separation)
                         currentGesture = Gesture.ZOOM
-                        previousTouch = touch
+                        previousSeparation = touch.separation
                     }
                     isPanGesture() -> {
                         cameraManipulator?.grabBegin(touch.x, touch.y, true)
