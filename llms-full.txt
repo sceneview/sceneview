@@ -1,0 +1,3 @@
+# SceneView
+
+This copy is retired. The current file is https://sceneview.dev/llms-full.txt
