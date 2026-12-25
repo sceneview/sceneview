@@ -225,10 +225,9 @@ open class Geometry internal constructor(
             var indexBuffer: IndexBuffer? = null
             try {
                 vertexBuffer.uploadVertices(engine, vertices, handler, released)
-                val builtIndices = indexBuilder.build(engine)
-                indexBuffer = builtIndices
-                builtIndices.uploadIndices(engine, indices.flatten(), handler, released)
-                return vertexBuffer to builtIndices
+                indexBuffer = indexBuilder.build(engine)
+                indexBuffer.uploadIndices(engine, indices.flatten(), handler, released)
+                return vertexBuffer to indexBuffer
             } catch (failure: Throwable) {
                 // These buffers have not been handed to any renderable yet.
                 engine.safeDestroyVertexBuffer(vertexBuffer)
