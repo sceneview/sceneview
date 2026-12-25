@@ -80,6 +80,10 @@ import java.util.concurrent.atomic.AtomicReference
  * recorder does not own those images and cannot release them on the caller's behalf. Call
  * after image-processing `use` blocks have completed, rather than from inside one.
  *
+ * That pause and that resume call the app's `onSessionPaused` and `onSessionResumed`, from inside
+ * [start] or [stop]. An app that starts or stops the recorder from those callbacks is safe: a
+ * nested call leaves the camera alone, and the outer call finishes its work.
+ *
  * @see com.google.ar.core.Session.startRecording
  * @see com.google.ar.core.Session.stopRecording
  * @see com.google.ar.core.Session.setPlaybackDataset
@@ -91,7 +95,15 @@ public class ARRecorder {
         /** No recording in progress. */
         IDLE,
 
-        /** ARCore is actively writing frames to [recordingFile]. */
+        /**
+         * A take is open: it started, and the app has not called [stop] yet.
+         *
+         * ARCore writes to [recordingFile] until the session pauses (the app leaves the screen,
+         * the phone locks). That ends the file, and the recording does not go on when the session
+         * resumes. The state stays [RECORDING] all the same, so the app still offers its Stop
+         * button and [stop] returns the file: no take is lost to a phone call. To end the take
+         * as the app leaves, call [stop] from `onSessionPaused`.
+         */
         RECORDING,
 
         /**
@@ -106,7 +118,8 @@ public class ARRecorder {
          * ARCore reported a disk I/O fault during recording — typically a full disk, an
          * unmounted external storage card, or a permission failure on the target [recordingFile].
          * Distinguished from [ERROR] so apps can offer the user a "clear cache and retry"
-         * action instead of a generic retry. Surface mapped from ARCore's
+         * action instead of a generic retry. [stop] returns the file with what was written before
+         * the fault, or `null` if ARCore could not close it. Surface mapped from ARCore's
          * [com.google.ar.core.RecordingStatus.IO_ERROR] (#1770).
          */
         IO_ERROR,
@@ -130,6 +143,7 @@ public class ARRecorder {
      */
     public data class TrackHandle(val uuid: UUID, val mimeType: String)
 
+    /** What ARCore does, and what is left to undo. [isTakeOpen] is what the app sees. */
     private sealed interface Lifecycle {
         data object Idle : Lifecycle
         data class Recording(val session: Session, val originalConfig: CameraConfig?) : Lifecycle
@@ -143,9 +157,23 @@ public class ARRecorder {
     private var failure: Failure? by mutableStateOf(null)
     private var _recordingFile by mutableStateOf<File?>(null)
 
+    /**
+     * The app started a take and has not called [stop]. A pause, or another session, ends ARCore's
+     * recording before that: going back to [State.IDLE] there would take the Stop button away
+     * before the app has saved its file.
+     */
+    private var isTakeOpen by mutableStateOf(false)
+
+    /** ARCore could not write the whole file: [stop] does not return it. */
+    private var isFileLost = false
+
+    /** A camera change is pausing and resuming the session, and with it calling the app back. */
+    private var isChangingCamera = false
+
     /** Current recorder state. Backed by a Compose `MutableState` — recompose-aware. */
     public val state: State
-        get() = failure?.state ?: if (lifecycle is Lifecycle.Recording) State.RECORDING else State.IDLE
+        get() = failure?.state
+            ?: if (isTakeOpen || lifecycle is Lifecycle.Recording) State.RECORDING else State.IDLE
 
     /**
      * The file currently being written (when [state] is [State.RECORDING]) or the most
@@ -165,7 +193,8 @@ public class ARRecorder {
      * Bind the recorder to an ARCore [Session]. Call this from `onSessionUpdated` (or any
      * place where you have a live session reference) — passing the same session repeatedly
      * is a no-op, so wiring it on every frame is fine. A replacement finalizes the old
-     * recording and restores its camera config if the old session is still open.
+     * recording and restores its camera config if the old session is still open; [stop] then
+     * returns the file.
      *
      * Without an attached session, [start] returns `false` and transitions to [State.ERROR].
      *
@@ -186,8 +215,9 @@ public class ARRecorder {
 
     /**
      * Bind the latest session and observe native recording completion or I/O failure.
-     * A replacement ends the previous recording. After auto-stop, [stop] restores any
-     * pending camera config outside frame processing.
+     * A replacement ends the previous recording. A recording that ARCore ended by itself stays
+     * [State.RECORDING] until [stop], which returns its file and restores any pending camera
+     * config outside frame processing.
      */
     public fun recordFrame(session: Session) {
         bindSession(session)
@@ -205,17 +235,32 @@ public class ARRecorder {
             return
         }
         when (status) {
-            RecordingStatus.NONE, RecordingStatus.IO_ERROR -> {
+            RecordingStatus.NONE -> finishRecording(recording)
+            RecordingStatus.IO_ERROR -> {
+                // ARCore does not document whether IO_ERROR releases its recorder. If it does, this
+                // is a no-op; if not, it closes the file on what was written before the fault, and
+                // the next start() is not refused as a second recording.
+                stopNativeRecording(session)?.let {
+                    logWarning("The file of the failed recording could not be closed: ${it.message}")
+                    isFileLost = true
+                }
                 androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
                     finishRecording(recording)
-                    if (status == RecordingStatus.IO_ERROR) {
-                        val message = "Recording I/O error — disk full, storage detached, or permission revoked."
-                        failure = Failure(State.IO_ERROR, failure?.let { "${it.message}. $message" } ?: message)
-                    }
+                    isTakeOpen = false
+                    val message = "Recording I/O error — disk full, storage detached, or permission revoked."
+                    failure = Failure(State.IO_ERROR, failure?.let { "${it.message}. $message" } ?: message)
                 }
             }
             else -> Unit
         }
+    }
+
+    /** Returns ARCore's failure to write the whole file, or `null` once the file is ready to read. */
+    private fun stopNativeRecording(session: Session): Exception? = try {
+        session.stopRecording()
+        null
+    } catch (e: Exception) {
+        e
     }
 
     private fun finishRecording(recording: Lifecycle.Recording) {
@@ -224,14 +269,18 @@ public class ARRecorder {
         } ?: Lifecycle.Idle
     }
 
-    /** Finish recording and restore the camera before releasing the session reference. */
+    /**
+     * Finish recording and restore the camera before releasing the session reference. [stop]
+     * still returns the file afterwards.
+     */
     public fun detach() {
         bindSession(null)
     }
 
     private fun bindSession(session: Session?) {
-        if (sessionRef === session) return
-        stop()
+        // The session that a camera change pauses is not going away: keep it for stop().
+        if (isChangingCamera || sessionRef === session) return
+        finishTake()
         lifecycle = Lifecycle.Idle
         sessionRef = session
     }
@@ -321,9 +370,10 @@ public class ARRecorder {
      * frame parameter ARCore passes in — that's the live frame whose timestamp the packet
      * gets stamped with.
      *
-     * No-op (returns `false`) when [handle] was not registered via [addTrack] or the recorder
-     * is not recording (the track-data write would land in the abyss; we skip the JNI call to
-     * keep the contract clear). A refused second [start] does not interrupt the packets.
+     * No-op (returns `false`) when [handle] was not registered via [addTrack] or ARCore is not
+     * recording, a take cut short by a pause included (the track-data write would land in the
+     * abyss; we skip the JNI call to keep the contract clear). A refused second [start] does not
+     * interrupt the packets.
      *
      * @param handle A handle returned by [addTrack].
      * @param frame The current ARCore frame from `onSessionUpdated`.
@@ -386,13 +436,16 @@ public class ARRecorder {
      *                           writes the **CPU image stream** into the MP4, whose default is
      *                           the lowest-resolution config the device exposes (often 640×480 on
      *                           Pixels). Pass e.g. `Size(1920, 1080)` to record at 1080p — the
-     *                           recorder picks the supported BACK-facing, 30 FPS [CameraConfig]
-     *                           whose pixel count is closest to the request. `null` (default)
-     *                           leaves the session's existing camera config untouched. See #1065.
+     *                           recorder picks the supported 30 FPS [CameraConfig] of the camera
+     *                           in use, back or front, whose pixel count is closest to the request.
+     *                           `null` (default) leaves the session's existing camera config
+     *                           untouched. See #1065.
      *
      * Returns `true` if recording started, `false` if no session is attached, a recording is
      * already active, the session is in playback mode, or ARCore refused the start. On failure,
-     * [state] is set to [State.ERROR] and [errorMessage] holds the reason.
+     * [state] is set to [State.ERROR] and [errorMessage] holds the reason. Called back from
+     * `onSessionPaused` or `onSessionResumed` while another [start] or [stop] changes the camera,
+     * it returns `false` and reports no error: the outer call goes on.
      */
     public fun start(
         file: File,
@@ -434,6 +487,9 @@ public class ARRecorder {
         recordingRotation: Int?,
         recordingResolution: Size?,
     ): Boolean {
+        // An app that records from onSessionResumed calls back here from inside the resume of its
+        // own camera change. Changing the camera again would resume again, and never end.
+        if (isChangingCamera) return false
         if (isClosedSession(session)) {
             lifecycle = Lifecycle.Idle
             reportFailure("Cannot record a closed AR session")
@@ -460,7 +516,7 @@ public class ARRecorder {
             // ARCore writes the CPU image stream into the MP4 — its default is the
             // lowest-resolution config the device exposes (often 640×480 on Pixels, #1065).
             // When the caller asked for a specific resolution, swap in the closest-matching
-            // BACK-facing 30 FPS camera config BEFORE startRecording(). The setter requires
+            // 30 FPS config of the same camera BEFORE startRecording(). The setter requires
             // a PAUSED session, even when it has already been configured by ARSceneView.
             recordingResolution?.let { requested ->
                 selectCameraConfig(session, requested)?.let { newConfig ->
@@ -495,8 +551,10 @@ public class ARRecorder {
             }
             session.startRecording(config)
             val original = (lifecycle as? Lifecycle.RestorePending)?.originalConfig
+            isFileLost = false
             androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
                 lifecycle = Lifecycle.Recording(session, original)
+                isTakeOpen = true
                 _recordingFile = file
                 failure = null
             }
@@ -509,34 +567,47 @@ public class ARRecorder {
     }
 
     /**
-     * Stop recording and restore the previous camera config, including after native auto-stop.
-     * Returns the last recording file, or null on failure.
+     * End the take, restore the previous camera config and return the last recording file.
+     *
+     * The file is returned however the recording ended: here, by a pause of the session, or by an
+     * I/O error, with what ARCore had written until then. Returns `null` when ARCore could not
+     * write the whole file. A camera config that cannot be restored is reported in [errorMessage],
+     * but does not hold the file back.
      */
     public fun stop(): File? {
-        val session = sessionRef ?: return _recordingFile
+        val wasTakeOpen = isTakeOpen
+        isTakeOpen = false
+        // Called back by a camera change, from the app's onSessionPaused or onSessionResumed: ARCore
+        // is not recording. Hand over a take still open, but not the one the outer stop() returns.
+        if (isChangingCamera) return _recordingFile.takeIf { wasTakeOpen && !isFileLost }
+        finishTake()
+        return _recordingFile.takeUnless { isFileLost }
+    }
+
+    /** Ends ARCore's recording, if it still runs, then restores the camera config. */
+    private fun finishTake() {
+        val session = sessionRef ?: return
         if (isClosedSession(session)) {
             lifecycle = Lifecycle.Idle
-            return _recordingFile
+            return
         }
         val recording = lifecycle as? Lifecycle.Recording
-        var stopped = true
         if (recording != null) {
             reconcileRecordingStatus(session)
             if (lifecycle is Lifecycle.Recording) {
-                try {
-                    session.stopRecording()
+                val stopFailure = stopNativeRecording(session)
+                isFileLost = stopFailure != null
+                if (stopFailure == null) {
                     finishRecording(recording)
-                } catch (e: Exception) {
-                    reportFailure(e.message ?: e::class.java.simpleName)
-                    stopped = false
+                } else {
+                    reportFailure(stopFailure.message ?: stopFailure::class.java.simpleName)
                     reconcileRecordingStatus(session)
                     // A pause for restoration also auto-stops a recording that survived stop().
                     if (recording.originalConfig != null) finishRecording(recording)
                 }
             }
         }
-        val restored = restoreCameraConfig()
-        return if (stopped && restored && failure?.state != State.IO_ERROR) _recordingFile else null
+        restoreCameraConfig()
     }
 
     private fun reportFailure(message: String) {
@@ -566,6 +637,12 @@ public class ARRecorder {
             }
             true
         } catch (e: Exception) {
+            if (e is SessionNotPausedException && (session as? ARSession)?.isResumed == false) {
+                // onSessionPaused of a session being closed: ARCore pauses it after that callback.
+                // Its camera config goes away with it.
+                lifecycle = Lifecycle.Idle
+                return true
+            }
             reportFailure("Restoring camera config failed: ${e.message}")
             // A failed pause may leave the previous native recording active.
             if (lifecycle is Lifecycle.RestorePending &&
@@ -578,19 +655,24 @@ public class ARRecorder {
     }
 
     private fun changeCameraConfig(session: Session, config: CameraConfig, onChanged: () -> Unit) {
-        // Finish a deferred host pause through its arbiter; never resume a paused host.
-        (session as? ARSession)?.pendingHostPause?.force("recording camera config")
-        check(!isClosedSession(session)) { "Session closed during camera pause" }
-        changeRecordingCameraConfig(
-            isResumed = (session as? ARSession)?.isResumed,
-            pause = { if (!isClosedSession(session)) session.pause() },
-            resume = { if (!isClosedSession(session)) session.resume() },
-            setCameraConfig = {
-                check(!isClosedSession(session)) { "Session closed during camera pause" }
-                session.cameraConfig = config
-            },
-            onChanged = onChanged,
-        )
+        isChangingCamera = true
+        try {
+            // Finish a deferred host pause through its arbiter; never resume a paused host.
+            (session as? ARSession)?.pendingHostPause?.force("recording camera config")
+            check(!isClosedSession(session)) { "Session closed during camera pause" }
+            changeRecordingCameraConfig(
+                isResumed = (session as? ARSession)?.isResumed,
+                pause = { if (!isClosedSession(session)) session.pause() },
+                resume = { if (!isClosedSession(session)) session.resume() },
+                setCameraConfig = {
+                    check(!isClosedSession(session)) { "Session closed during camera pause" }
+                    session.cameraConfig = config
+                },
+                onChanged = onChanged,
+            )
+        } finally {
+            isChangingCamera = false
+        }
     }
 
     // ARCore returns distinct Java wrappers for the same native config. Image size alone
@@ -607,9 +689,13 @@ public class ARRecorder {
     }
 
     /**
-     * Query the [session] for its supported BACK-facing, 30 FPS camera configs and pick the
-     * one whose CPU image size best matches [requested]. Returns `null` if ARCore exposes no
-     * matching config (degenerate device) so the caller leaves the existing config untouched.
+     * Query the [session] for the supported 30 FPS camera configs that face the same way as the
+     * current one, and pick the one whose CPU image size best matches [requested]. Returns `null`
+     * if ARCore exposes no matching config (degenerate device) so the caller leaves the existing
+     * config untouched.
+     *
+     * The direction never changes: from the front to the back camera, a face scene loses its face,
+     * and ARSceneView, which hears of the camera in `configure()` only, draws models inside out.
      *
      * The catch is narrowed to [RuntimeException] (#1845) so JVM [Error]s — OOM, stack
      * overflow, native crash — propagate; the runtime failure mode we want to absorb is a
@@ -620,7 +706,7 @@ public class ARRecorder {
     private fun selectCameraConfig(session: Session, requested: Size): CameraConfig? =
         try {
             val filter = CameraConfigFilter(session)
-                .setFacingDirection(CameraConfig.FacingDirection.BACK)
+                .setFacingDirection(session.cameraConfig.facingDirection)
                 .setTargetFps(EnumSet.of(CameraConfig.TargetFps.TARGET_FPS_30))
             pickCameraConfig(session.getSupportedCameraConfigs(filter), requested)
         } catch (e: RuntimeException) {

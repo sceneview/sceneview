@@ -50,12 +50,13 @@ class ARRecorderCameraConfigTest {
         private val fps: Range<Int> = Range(30, 30),
         private val depth: CameraConfig.DepthSensorUsage = CameraConfig.DepthSensorUsage.DO_NOT_USE,
         private val stereo: CameraConfig.StereoCameraUsage = CameraConfig.StereoCameraUsage.DO_NOT_USE,
+        private val facing: CameraConfig.FacingDirection = CameraConfig.FacingDirection.BACK,
     ) : CameraConfig() {
         override fun getImageSize(): Size = size
         override fun getCameraId(): String = id
         override fun getTextureSize(): Size = texture
         override fun getFpsRange(): Range<Int> = fps
-        override fun getFacingDirection(): CameraConfig.FacingDirection = CameraConfig.FacingDirection.BACK
+        override fun getFacingDirection(): CameraConfig.FacingDirection = facing
         override fun getDepthSensorUsage(): CameraConfig.DepthSensorUsage = depth
         override fun getStereoCameraUsage(): CameraConfig.StereoCameraUsage = stereo
         override fun toString(): String = "FakeCameraConfig(${size.width}x${size.height})"
@@ -316,13 +317,15 @@ class ARRecorderCameraConfigTest {
         val recorder = ARRecorder()
         assertTrue(recorder.start(session, outFile, recordingResolution = high.imageSize))
         session.cameraConfigException = IllegalStateException("restore failed")
-        recorder.stop()
+        // The recording itself went well: the camera must not cost the app its file.
+        assertEquals(outFile, recorder.stop())
+        assertEquals(ARRecorder.State.ERROR, recorder.state)
         assertSame(high, session.cameraConfig)
         assertTrue(session.isRunning)
 
         session.cameraConfigException = null
         session.events.clear()
-        recorder.stop()
+        assertEquals(outFile, recorder.stop())
 
         assertSame(low, session.cameraConfig)
         assertTrue(session.isRunning)
@@ -425,7 +428,7 @@ class ARRecorderCameraConfigTest {
         session.pause()
         session.resume()
         recorder.recordFrame(session)
-        assertEquals(ARRecorder.State.IDLE, recorder.state)
+        assertEquals(ARRecorder.State.RECORDING, recorder.state)
         assertEquals(RecordingStatus.NONE, session.recordingStatus)
 
         assertSame(high, session.cameraConfig)
@@ -450,16 +453,120 @@ class ARRecorderCameraConfigTest {
         recorder.recordFrame(session)
         assertEquals(ARRecorder.State.IO_ERROR, recorder.state)
         val error = recorder.errorMessage
-        session.recordingStatusValue = RecordingStatus.NONE
+        assertEquals(1, session.stopRecordingCount)
         recorder.recordFrame(session)
         recorder.detach()
         assertSame(low, session.cameraConfig)
         assertTrue(session.isRunning)
-        assertEquals(0, session.stopRecordingCount)
+        assertEquals(1, session.stopRecordingCount)
         assertEquals(ARRecorder.State.IO_ERROR, recorder.state)
         assertEquals(error, recorder.errorMessage)
         assertTrue(recorder.start(session, outFile))
         assertNull(recorder.errorMessage)
+        recorder.stop()
+    }
+
+    @Test
+    fun `an IO failure frees the native recorder and stop returns what was written`() {
+        val recorder = ARRecorder()
+        val session = ARRecorderTest.FakeSession(isRunning = true)
+        assertTrue(recorder.start(session, outFile))
+        session.recordingStatusValue = RecordingStatus.IO_ERROR
+        recorder.recordFrame(session)
+
+        assertEquals(outFile, recorder.stop())
+        assertEquals(1, session.stopRecordingCount)
+        assertEquals(ARRecorder.State.IO_ERROR, recorder.state)
+
+        // The documented retry, without a stop() in between: ARCore must not refuse a second take.
+        assertTrue(recorder.start(session, outFile))
+        session.recordingStatusValue = RecordingStatus.IO_ERROR
+        recorder.recordFrame(session)
+        assertTrue(recorder.start(session, outFile))
+        assertEquals(ARRecorder.State.RECORDING, recorder.state)
+        assertNull(recorder.errorMessage)
+        assertEquals(outFile, recorder.stop())
+    }
+
+    @Test
+    fun `stop does not return a file that ARCore could not close after an IO failure`() {
+        val recorder = ARRecorder()
+        val session = ARRecorderTest.FakeSession(
+            isRunning = true, stopRecordingException = lazy { RecordingFailedException("disk full") },
+        )
+        assertTrue(recorder.start(session, outFile))
+        session.recordingStatusValue = RecordingStatus.IO_ERROR
+        recorder.recordFrame(session)
+
+        assertNull(recorder.stop())
+        assertEquals(ARRecorder.State.IO_ERROR, recorder.state)
+        assertNull(recorder.stop())
+    }
+
+    @Test
+    fun `calls from the callbacks of a camera change neither undo it nor lose the session`() {
+        val low = config(640, 480)
+        val high = config(1920, 1080)
+        val session = ARRecorderTest.FakeSession(
+            supportedCameraConfigs = listOf(low, high), isRunning = true,
+        )
+        val recorder = ARRecorder()
+        val nested = mutableListOf<File?>()
+        session.onPaused = {
+            nested += recorder.stop()
+            recorder.detach()
+        }
+        session.onResumed = {
+            nested += recorder.stop()
+            assertFalse(recorder.start(session, File(temporaryFolder.root, "nested.mp4")))
+        }
+
+        assertTrue(recorder.start(session, outFile, recordingResolution = high.imageSize))
+        assertEquals(ARRecorder.State.RECORDING, recorder.state)
+        assertSame(high, session.cameraConfig)
+        assertEquals(listOf("pause", "camera:1920x1080", "resume", "start"), session.events)
+
+        assertEquals(outFile, recorder.stop())
+        assertEquals(ARRecorder.State.IDLE, recorder.state)
+        assertNull(recorder.errorMessage)
+        assertSame(low, session.cameraConfig)
+        assertEquals(1, session.startRecordingCount)
+        assertEquals(1, session.stopRecordingCount)
+        // The outer stop() alone hands the file over.
+        assertEquals(List<File?>(4) { null }, nested)
+    }
+
+    @Test
+    fun `a front camera session records with the closest front config`() {
+        val front = CameraConfig.FacingDirection.FRONT
+        val low = FakeCameraConfig(Size(640, 480), id = "1", facing = front)
+        val high = FakeCameraConfig(Size(1280, 720), id = "1", facing = front)
+        val session = ARRecorderTest.FakeSession(
+            supportedCameraConfigs = listOf(config(640, 480), config(1920, 1080), low, high),
+            initialCameraConfig = low,
+            isRunning = true,
+        )
+        val recorder = ARRecorder()
+
+        assertTrue(recorder.start(session, outFile, recordingResolution = Size(1920, 1080)))
+        assertSame(high, session.cameraConfig)
+        assertEquals(outFile, recorder.stop())
+        assertSame(low, session.cameraConfig)
+    }
+
+    @Test
+    fun `a front camera without a matching config keeps its own and still records`() {
+        val only = FakeCameraConfig(Size(640, 480), id = "1", facing = CameraConfig.FacingDirection.FRONT)
+        val session = ARRecorderTest.FakeSession(
+            supportedCameraConfigs = listOf(config(640, 480), config(1920, 1080)),
+            initialCameraConfig = only,
+            isRunning = true,
+        )
+        val recorder = ARRecorder()
+
+        assertTrue(recorder.start(session, outFile, recordingResolution = Size(1920, 1080)))
+        assertSame(only, session.cameraConfig)
+        assertEquals(listOf("start"), session.events)
         recorder.stop()
     }
 
