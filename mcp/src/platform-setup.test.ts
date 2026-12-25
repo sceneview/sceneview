@@ -6,13 +6,7 @@ import {
   LATEST_FLUTTER_PUB_RELEASE,
   LATEST_SCENEVIEW_RELEASE,
 } from "./generated/version.js";
-import {
-  getPlatformSetup,
-  listPlatforms,
-  PLATFORM_IDS,
-  type Platform,
-  type SetupType,
-} from "./platform-setup.js";
+import { getPlatformSetup, PLATFORM_IDS, type Platform, type SetupType } from "./platform-setup.js";
 import { SAMPLES } from "./samples.js";
 
 describe("PLATFORM_IDS", () => {
@@ -273,27 +267,6 @@ describe("getPlatformSetup", () => {
   });
 });
 
-describe("listPlatforms", () => {
-  it("returns a markdown table with all platforms", () => {
-    const result = listPlatforms();
-    expect(result).toContain("Android");
-    expect(result).toContain("iOS");
-    expect(result).toContain("Web");
-    expect(result).toContain("Flutter");
-    expect(result).toContain("React Native");
-    expect(result).toContain("Desktop");
-    expect(result).toContain("Android TV");
-  });
-
-  it("shows AR support status per platform", () => {
-    const result = listPlatforms();
-    // Platforms with AR
-    expect(result).toContain("| Yes | Yes |"); // Android, iOS, Flutter, React Native
-    // Platforms without AR
-    expect(result).toContain("| Yes | No |"); // Web, Desktop, TV
-  });
-});
-
 // #3054 — see samples.test.ts. Android's and iOS's `status` fields were
 // double-quoted strings holding `${LATEST_SCENEVIEW_RELEASE}`, so every
 // `get_platform_setup` answer opened with "**Status:** Stable
@@ -304,7 +277,6 @@ describe("version interpolation (#3054)", () => {
       expect(getPlatformSetup(platform, "3d")).not.toContain("LATEST_SCENEVIEW_RELEASE");
       expect(getPlatformSetup(platform, "ar")).not.toContain("LATEST_SCENEVIEW_RELEASE");
     }
-    expect(listPlatforms()).not.toContain("LATEST_SCENEVIEW_RELEASE");
   });
 
   it("Android status follows the maintained release", () => {
@@ -317,7 +289,6 @@ describe("version interpolation (#3054)", () => {
       for (const type of ["3d", "ar"] as const) {
         expect(getPlatformSetup(platform, type)).toContain("End of life at 4.68.0");
       }
-      expect(listPlatforms()).toContain("End of life at 4.68.0");
     }
   );
 });

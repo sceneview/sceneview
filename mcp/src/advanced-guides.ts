@@ -1,8 +1,4 @@
-/**
- * advanced-guides.ts
- *
- * Animation, gesture, and performance guides for SceneView developers.
- */
+/** The animation, gesture and performance guides. */
 
 import { withKotlinImports } from "./kotlin-imports.js";
 import { SAMPLES } from "./samples.js";

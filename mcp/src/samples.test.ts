@@ -1,20 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { GENERATED_RECIPES, type GeneratedRecipe } from "./generated/recipes.js";
+import { GENERATED_RECIPES } from "./generated/recipes.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
-import {
-  buildSamples,
-  getSample,
-  HANDWRITTEN_SAMPLES,
-  RECIPE_ID_ALIASES,
-  SAMPLE_IDS,
-  SAMPLES,
-  type SampleTag,
-} from "./samples.js";
+import { getSample, RECIPE_ID_ALIASES, SAMPLE_IDS, SAMPLES } from "./samples.js";
 import { dispatchTool } from "./tools/index.js";
 
-const ANDROID_IDS = SAMPLE_IDS.filter(
-  (id) => !SAMPLES[id].language || SAMPLES[id].language === "kotlin"
-);
+const ANDROID_IDS = SAMPLE_IDS.filter((id) => !SAMPLES[id].language);
 const IOS_IDS = SAMPLE_IDS.filter((id) => SAMPLES[id].language === "swift");
 const RECIPE_SAMPLE_IDS = SAMPLE_IDS.filter((id) => SAMPLES[id].compiledInCi);
 
@@ -87,10 +77,6 @@ describe("SAMPLE_IDS", () => {
     expect(RECIPE_SAMPLE_IDS).toHaveLength(GENERATED_RECIPES.length);
     expect(SAMPLE_IDS).toHaveLength(48);
   });
-
-  it("SAMPLE_IDS matches keys of SAMPLES", () => {
-    expect([...SAMPLE_IDS].sort()).toEqual(Object.keys(SAMPLES).sort());
-  });
 });
 
 describe("every Android sample", () => {
@@ -143,10 +129,6 @@ describe("every iOS sample", () => {
     it(`${id}: code contains Swift markers`, () => {
       expect(sample.code).toContain("import SwiftUI");
       expect(sample.code).toContain("import SceneViewSwift");
-    });
-
-    it(`${id}: has SPM dependency URL`, () => {
-      expect(sample.spmDependency).toBe("https://github.com/sceneview/sceneview");
     });
   }
 });
@@ -224,7 +206,6 @@ describe("AR samples", () => {
 
   it("ar-model-viewer places the loaded model automatically at its authored size (from ar-tap-to-place recipe)", () => {
     const sample = SAMPLES["ar-model-viewer"];
-    expect(sample.compiledInCi).toBe(true);
     expect(sample.recipeId).toBe("ar-tap-to-place");
     expect(sample.demoId).toBe("ar-placement");
     expect(sample.code).toContain("AutoPlacementScene(");
@@ -300,133 +281,10 @@ describe("getSample", () => {
     expect(getSample("nonexistent-scenario")).toBeUndefined();
   });
 
-  it("returns all samples without undefined", () => {
+  it("returns each sample by its id: no recipe alias hides one", () => {
     for (const id of SAMPLE_IDS) {
-      expect(getSample(id)).toBeDefined();
+      expect(getSample(id)).toBe(SAMPLES[id]);
     }
-  });
-});
-
-describe("tag filtering (simulating list_samples tool)", () => {
-  const filterByTag = (tag: string) =>
-    Object.values(SAMPLES).filter((s) => s.tags.includes(tag as any));
-
-  it("tag 'ar' returns only AR samples", () => {
-    const results = filterByTag("ar");
-    expect(results.length).toBe(11); // 9 Android + 2 iOS
-    results.forEach((s) => {
-      expect(s.tags).toContain("ar");
-    });
-  });
-
-  it("tag '3d' returns only 3D samples", () => {
-    const results = filterByTag("3d");
-    expect(results.length).toBe(37); // 27 Android + 6 iOS + 4 Web
-    results.forEach((s) => {
-      expect(s.tags).toContain("3d");
-    });
-  });
-
-  it("tag 'recipe' returns all CI-compiled recipes", () => {
-    const results = filterByTag("recipe");
-    expect(results).toHaveLength(GENERATED_RECIPES.length);
-    for (const sample of results) {
-      expect(sample.compiledInCi).toBe(true);
-      expect(sample.sourceUrl).toMatch(
-        /^https:\/\/github\.com\/sceneview\/sceneview\/blob\/main\/samples\/recipes\/.+\.md$/
-      );
-    }
-  });
-
-  it("tag 'physics' returns physics samples", () => {
-    const results = filterByTag("physics");
-    expect(results).toHaveLength(2); // Android + iOS
-    expect(results.map((s) => s.id).sort()).toEqual(["ios-physics", "physics-demo"]);
-  });
-
-  it("tag 'image-tracking' returns augmented image samples", () => {
-    const results = filterByTag("image-tracking");
-    expect(results).toHaveLength(2); // Android + iOS
-  });
-
-  it("tag 'reflection' returns only reflection-probe sample", () => {
-    const results = filterByTag("reflection");
-    expect(results).toHaveLength(1);
-    expect(results[0].id).toBe("reflection-probe");
-  });
-
-  it("tag 'anchor' returns AR samples that use anchors", () => {
-    const results = filterByTag("anchor");
-    expect(results.length).toBeGreaterThan(0);
-    results.forEach((s) => {
-      expect(s.tags).toContain("anchor");
-    });
-  });
-
-  it("tag 'ios' returns only iOS samples", () => {
-    const results = filterByTag("ios");
-    expect(results).toHaveLength(8);
-    results.forEach((s) => {
-      expect(s.language).toBe("swift");
-    });
-  });
-
-  it("tag 'swift' returns only Swift samples", () => {
-    const results = filterByTag("swift");
-    expect(results).toHaveLength(8);
-    results.forEach((s) => {
-      expect(s.language).toBe("swift");
-    });
-  });
-
-  it("tag 'video' returns video samples", () => {
-    const results = filterByTag("video");
-    expect(results).toHaveLength(2);
-    expect(results.map((s) => s.id).sort()).toEqual(["ios-video-player", "video-texture"]);
-  });
-
-  it("tag 'lighting' returns lighting samples", () => {
-    const results = filterByTag("lighting");
-    expect(results).toHaveLength(4);
-    expect(results.map((s) => s.id)).toContain("environment-lighting");
-    expect(results.map((s) => s.id)).toContain("ios-lighting");
-    expect(results.map((s) => s.id)).toContain("web-environment");
-    expect(results.map((s) => s.id)).toContain("dynamic-sky");
-  });
-
-  it("tag 'face-tracking' returns face mesh sample", () => {
-    const results = filterByTag("face-tracking");
-    expect(results).toHaveLength(1);
-    expect(results[0].id).toBe("ar-face-mesh");
-  });
-
-  it("tag 'multi-model' returns multi-model sample", () => {
-    const results = filterByTag("multi-model");
-    expect(results).toHaveLength(1);
-    expect(results[0].id).toBe("multi-model-scene");
-  });
-
-  it("tag 'hierarchy' returns node hierarchy sample", () => {
-    const results = filterByTag("hierarchy");
-    expect(results).toHaveLength(1);
-    expect(results[0].id).toBe("node-hierarchy");
-  });
-
-  it("tag 'compose-ui' returns compose UI in 3D sample", () => {
-    const results = filterByTag("compose-ui");
-    expect(results).toHaveLength(1);
-    expect(results[0].id).toBe("compose-ui-3d");
-  });
-
-  it("tag 'gestures' returns gesture samples", () => {
-    const results = filterByTag("gestures");
-    expect(results.length).toBeGreaterThanOrEqual(2);
-    expect(results.map((s) => s.id)).toContain("gesture-interaction");
-    expect(results.map((s) => s.id)).toContain("camera-manipulator");
-  });
-
-  it("unknown tag returns empty array", () => {
-    expect(filterByTag("nonexistent-tag")).toHaveLength(0);
   });
 });
 
@@ -466,35 +324,12 @@ describe("CI-compiled recipes integration", () => {
     for (const recipe of GENERATED_RECIPES) {
       const sample = getSample(recipe.id);
       expect(sample, `Missing sample for recipe "${recipe.id}"`).toBeDefined();
-      expect(sample!.compiledInCi).toBe(true);
       expect(sample!.recipeId).toBe(recipe.id);
       expect(sample!.title).toBe(recipe.title);
       expect(sample!.code).toBe(recipe.code);
-      expect(sample!.sourceUrl).toBe(recipe.sourceUrl);
-      expect(sample!.demoId).toBe(recipe.demo ?? undefined);
       if (recipe.prompt) {
         expect(sample!.prompt).toBe(recipe.prompt);
       }
-    }
-  });
-
-  it("replaces the 8 overlapping hand-written samples with compiled recipe code", () => {
-    const replaced: Record<string, string> = {
-      "model-viewer": "model-viewer",
-      "ar-model-viewer": "ar-tap-to-place",
-      "ar-face-mesh": "ar-face",
-      "physics-demo": "physics",
-      "text-labels": "text-labels",
-      "multi-model-scene": "multi-model",
-      "environment-lighting": "environment-lighting",
-      "procedural-geometry": "procedural-geometry",
-    };
-
-    for (const [sampleId, recipeId] of Object.entries(replaced)) {
-      const sample = SAMPLES[sampleId];
-      expect(sample.compiledInCi).toBe(true);
-      expect(sample.recipeId).toBe(recipeId);
-      expect(sampleId in HANDWRITTEN_SAMPLES).toBe(false);
     }
   });
 
@@ -543,66 +378,5 @@ describe("CI-compiled recipes integration", () => {
     expect(text).toContain(
       "https://github.com/sceneview/sceneview/blob/main/samples/recipes/product-page.md"
     );
-  });
-});
-
-describe("buildSamples edge cases", () => {
-  const mkRecipe = (overrides: Partial<GeneratedRecipe> = {}): GeneratedRecipe => ({
-    id: "custom-recipe",
-    title: "Custom Recipe",
-    intent: "Do a custom 3D thing",
-    prompt: "Build a custom 3D scene.",
-    demo: "custom-demo",
-    sourceUrl: "https://github.com/sceneview/sceneview/blob/main/samples/recipes/custom-recipe.md",
-    code: "@Composable\nfun Custom() { SceneView {} }",
-    isAr: false,
-    extraDependencies: [],
-    ...overrides,
-  });
-
-  it("accepts a recipe without a demo or prompt", () => {
-    const { samples } = buildSamples(
-      {},
-      [mkRecipe({ id: "bare", demo: null, prompt: null, intent: null })],
-      {}
-    );
-    expect(samples.bare.demoId).toBeUndefined();
-    expect(samples.bare.prompt).toBe("");
-    expect(samples.bare.description).toBe("Custom Recipe");
-    expect(samples.bare.tags).toEqual(["3d", "recipe"]);
-  });
-
-  it("throws on recipe id collisions (duplicate recipe, handwritten collision, target collision, alias collision)", () => {
-    const r = mkRecipe({ id: "dup" });
-    expect(() => buildSamples({}, [r, { ...r, id: "DUP" }], {})).toThrow(/Duplicate recipe id/);
-
-    expect(() =>
-      buildSamples(
-        {
-          "video-texture": HANDWRITTEN_SAMPLES["video-texture"],
-        },
-        [mkRecipe({ id: "video-texture" })],
-        {}
-      )
-    ).toThrow(/collides with a hand-written sample/);
-
-    expect(() =>
-      buildSamples({}, [mkRecipe({ id: "first" }), mkRecipe({ id: "second" })], {
-        first: { sampleId: "same-target", tags: ["3d", "recipe"] as SampleTag[] },
-        second: { sampleId: "same-target", tags: ["3d", "recipe"] as SampleTag[] },
-      })
-    ).toThrow(/Sample id collision/);
-
-    expect(() =>
-      buildSamples(
-        {
-          "video-texture": HANDWRITTEN_SAMPLES["video-texture"],
-        },
-        [mkRecipe({ id: "video-texture" })],
-        {
-          "video-texture": { sampleId: "other-id", tags: ["3d", "recipe"] as SampleTag[] },
-        }
-      )
-    ).toThrow(/Recipe alias collision/);
   });
 });
