@@ -104,6 +104,7 @@ const importable = new Map();
 const current = new Set();
 /** The properties of our classes: `node.position` needs no import. */
 const properties = new Set();
+const TOP_LEVEL_PROPERTY = /^(?:public |inline |const |lateinit )*va[lr] (\w+)(?=\s*(?::|=|by\b|get\b))/gm;
 const EXTENSION_PROPERTY = /^(?:public |inline )*va[lr] (?:<[^>]+> )?[A-Z][\w.<>?]*\.(\w+)/gm;
 const MEMBER_PROPERTY = /^ +(?:(?:override|open|final|public|abstract|lateinit) )*va[lr] (\w+)/gm;
 const push = (map, key, value) => map.set(key, [...(map.get(key) ?? []), value]);
@@ -129,6 +130,7 @@ for (const file of SOURCE_DIRS.flatMap((dir) => kotlinFiles(join(root, dir)))) {
     push(constants, name, { file: basename(file, ".kt"), value });
   }
   const [, pkg] = /^package ([\w.]+)/m.exec(source) ?? [];
+  for (const [, name] of source.matchAll(TOP_LEVEL_PROPERTY)) push(importable, name, pkg);
   for (const [, name] of source.matchAll(EXTENSION_PROPERTY)) push(importable, `.${name}`, pkg);
   for (const [, name] of source.matchAll(MEMBER_PROPERTY)) properties.add(`.${name}`);
 }
