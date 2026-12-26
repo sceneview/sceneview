@@ -51,7 +51,33 @@ const loadModelInstance = (_match: string, path: string, _offset: string, code: 
     : `rememberModelInstance(modelLoader, ${path})`;
 
 const LOAD_MODEL_EXPLANATION =
-  "`rememberModelInstance(modelLoader, path)` returns `null` while loading or after a failure. In a coroutine, check `modelLoader.loadModelInstance(path)` for `null` if the read fails. Use `awaitModelInstance` if you need the `IOException`.";
+  "`rememberModelInstance(modelLoader, path)` returns `null` while loading or after a failure. In a coroutine, check `modelLoader.loadModelInstance(path)` for `null` if the read fails. Use `awaitModelInstance` for the main file's `IOException`.";
+
+/** Match the handlers of this try block only, including one after a cancellation handler. */
+function caughtModelReadError(code: string): string | undefined {
+  const text = blankCommentsAndStrings(code);
+  for (const match of text.matchAll(/\btry\s*\{/g)) {
+    const open = (match.index ?? 0) + match[0].length - 1;
+    let close = closingBracket(text, open);
+    if (
+      close < 0 ||
+      !/\b(loadModel|loadModelInstance|loadInstancedModel)\s*\(/.test(text.slice(open, close))
+    ) {
+      continue;
+    }
+    while (close >= 0) {
+      const handler = /^\s*catch\s*\(\s*\w+\s*:\s*([\w.]+)\s*\)\s*\{/.exec(text.slice(close + 1));
+      if (!handler) break;
+      if (
+        /(?:^|\.)(IOException|SecurityException|Resources\.NotFoundException)$/.test(handler[1])
+      ) {
+        return handler[1];
+      }
+      close = closingBracket(text, close + handler[0].length);
+    }
+  }
+  return undefined;
+}
 
 const MIGRATION_RULES: MigrationRule[] = [
   // ── Composable renames ──────────────────────────────────────────────────
@@ -316,6 +342,12 @@ export function migrateCode(code: string): MigrationResult {
   }
 
   // Add warnings for things that need manual attention
+  const readError = caughtModelReadError(code);
+  if (readError) {
+    warnings.push(
+      `Since 4.84, a failed read skips \`catch (${readError})\`. Check \`loadModel\` and \`loadModelInstance\` for \`null\`, or \`loadInstancedModel\` for an empty list.`
+    );
+  }
   if (code.includes("ModelRenderable.builder")) {
     warnings.push(
       "`ModelRenderable.builder()` has no direct equivalent. Use a GLB/glTF asset with `rememberModelInstance(modelLoader, path)` instead."

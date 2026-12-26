@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatMigrationResult, migrateCode } from "./migrate-code.js";
+import { dispatchTool } from "./tools/index.js";
 
 describe("migrateCode", () => {
   it("does not change SceneView() (already correct 3.0 name)", () => {
@@ -129,6 +130,52 @@ view.setBackground(drawable)`;
     expect(result.changes[0].explanation).toMatch(
       /loadModelInstance.*null.*awaitModelInstance.*IOException/
     );
+  });
+
+  it.each(["loadModel(url)", "loadModelInstance(url)", "loadInstancedModel(url, 2)"])(
+    "warns about the IOException fallback around %s without rewriting it",
+    async (call) => {
+      const code = `Scene {
+    val model = try {
+        modelLoader.${call}
+    } catch (e: IOException) { fallback }
+}`;
+      const { content } = await dispatchTool("migrate_code", { code });
+      const answer = content[0].text;
+      expect(answer).toContain(code.replace("Scene {", "SceneView {"));
+      expect(answer).toContain("**1 change(s) applied**, 1 warning(s).");
+      expect(answer).toMatch(
+        /4\.84.*IOException.*loadModel.*loadModelInstance.*null.*loadInstancedModel.*empty list/
+      );
+    }
+  );
+
+  it("recognises a qualified read error after a cancellation handler", () => {
+    const code = `try { withContext(main) { modelLoader.loadModelInstance(url) } }
+      catch (e: CancellationException) { throw e }
+      catch (_: java.io.IOException) { fallback }`;
+    expect(formatMigrationResult(migrateCode(code))).toContain(
+      "**0 change(s) applied**, 1 warning(s)."
+    );
+  });
+
+  it.each(["SecurityException", "Resources.NotFoundException"])(
+    "warns about a %s fallback",
+    (type) => {
+      const code = `try { modelLoader.loadModel(url) } catch (_: ${type}) { fallback }`;
+      expect(migrateCode(code).warnings).toHaveLength(1);
+    }
+  );
+
+  it("ignores comments, strings and a catch around another operation", () => {
+    const code = `modelLoader.loadModelInstance(url)
+      try { save() } catch (e: IOException) { fallback }
+      try {
+        // modelLoader.loadModel(url)
+        print("modelLoader.loadInstancedModel(url, 2)")
+        modelLoader.awaitModelInstance(url)
+      } catch (e: IOException) { fallback }`;
+    expect(migrateCode(code).warnings).toEqual([]);
   });
 
   it("moves LightNode settings from the trailing lambda to apply", () => {
