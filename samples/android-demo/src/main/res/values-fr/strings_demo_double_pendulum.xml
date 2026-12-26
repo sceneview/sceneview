@@ -9,4 +9,5 @@
     <string name="demo_double_pendulum_trail">Tracer la pointe</string>
     <string name="demo_double_pendulum_trail_dock">Traînée</string>
     <string name="demo_double_pendulum_trail_hint">Dessine le trajet de l’extrémité du pendule</string>
+    <string name="demo_double_pendulum_grab_hint">Attrapez la boule violette et lâchez-la</string>
 </resources>
