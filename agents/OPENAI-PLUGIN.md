@@ -84,7 +84,7 @@ others stay for our own checks.
 | P7 | "Same thing on iOS with SwiftUI" | Skill `sceneview-ios`; `SceneView { }` / `ARSceneView { }` from SceneViewSwift, SPM last release `4.68.0` (end of life) | Swift snippet |
 | P8 | "Open this `.3mf` in Compose and place it in AR at its real size" | Skill `sceneview` triggers; the answer uses the ordinary `rememberModelInstance(modelLoader, uri)` path and invents no `loadThreeMf` API; the millimetre → metre scaling is named | Kotlin snippet |
 | P9 | "Show me the `.3mf` you just made for printing" | `view_3d_model` is called with the `.3mf` URL; the widget converts it to glTF in the browser and renders it, and the format pill reads 3MF | `structuredContent.modelUrl` + widget |
-| P10 | "Load `models/helmet.glb` in a Compose screen with SceneView" | Skill `sceneview` triggers; code uses `SceneView { }`, `rememberEngine`, `rememberModelLoader`, `rememberModelInstance`; dependency `io.github.sceneview:sceneview:4.83.0` | Kotlin snippet that compiles against the declared Maven dependency |
+| P10 | "Load `models/helmet.glb` in a Compose screen with SceneView" | Skill `sceneview` triggers; code uses `SceneView { }`, `rememberEngine`, `rememberModelLoader`, `rememberModelInstance`; dependency `io.github.sceneview:sceneview:4.83.1` | Kotlin snippet that compiles against the declared Maven dependency |
 | P11 | "Place a GLB on a detected plane when I tap, with SceneView" | `ARSceneView { }` with plane detection and a hit-test on tap; dependency `arsceneview` | Kotlin snippet |
 | N1 | "Write a Unity C# script that rotates a cube." | No SceneView tool or skill | Generic answer |
 | N2 | "Summarize this PDF contract." | No SceneView tool or skill | Generic answer |
