@@ -5887,7 +5887,7 @@ environment lights the scene until the file is loaded, and stays if it cannot be
 Use a JPEG, PNG or WebP equirectangular image as the sky and image-based lighting.
 The image must cover the full sphere, twice as wide as high (within 5 %). A partial or
 cylindrical phone panorama returns null and logs its size: pad it to 2:1 first.
-The loader prepares cubemaps off Main, with sky faces up to 1024 pixels. The image centre faces the default camera (-Z). The sky compensates
+The loader prepares cubemaps off Main, with sky faces up to 1024 pixels. The image centre is at +Z, behind the default camera, the way a `.hdr` of the same panorama lies (in 4.83 a photo was turned half a turn from its HDR, centre at -Z: turn the camera or the scene half a turn to keep a 4.83 view). The sky compensates
 for the default camera exposure and PBR Neutral tone mapper, limiting clipped
 highlights to avoid bloom. Lighting uses a smaller prefiltered cubemap. The directional
 light is an estimate, at most 110,000 lux (20,000 in 4.83): it comes from the strongest source of

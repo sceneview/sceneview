@@ -40,7 +40,7 @@ class EquirectImageTest {
             bitmap.setPixel(1001 + hot * 20, 700, Color.WHITE)
             if (hot != 0 && hot != 39) continue
             val light = checkNotNull(prepareEquirectImage(bitmap) {}.light) { "${hot + 1} hot pixels" }
-            assertTrue("the lamp is at +X, 45 degrees up", light.direction.x < -0.6f && light.direction.y < -0.6f)
+            assertTrue("the lamp is at -X, 45 degrees up", light.direction.x > 0.6f && light.direction.y < -0.6f)
         }
     }
 
@@ -50,7 +50,7 @@ class EquirectImageTest {
         bitmap.eraseColor(Color.rgb(128, 128, 128))
         for (y in 492 until 532) for (x in 3052 until 3092) if ((x + y) % 2 == 0) bitmap.setPixel(x, y, Color.WHITE)
         val light = checkNotNull(prepareEquirectImage(bitmap) {}.light)
-        assertTrue("the lamp is at +X, 45 degrees up", light.direction.x < -0.6f && light.direction.y < -0.6f)
+        assertTrue("the lamp is at -X, 45 degrees up", light.direction.x > 0.6f && light.direction.y < -0.6f)
     }
 
     @Test
@@ -65,7 +65,7 @@ class EquirectImageTest {
             for (dy in 0..2) for (dx in 0..2) bitmap.setPixel(x + dx, y + dy, Color.WHITE)
         }
         val light = checkNotNull(prepareEquirectImage(bitmap) {}.light)
-        assertTrue("the sun is at +X, 45 degrees up", light.direction.x < -0.6f && light.direction.y < -0.6f)
+        assertTrue("the sun is at -X, 45 degrees up", light.direction.x > 0.6f && light.direction.y < -0.6f)
     }
 
     @Test
@@ -78,7 +78,7 @@ class EquirectImageTest {
                 bitmap.setPixel(3072 + offset + x, 512 + offset + y, Color.WHITE)
             }
             val light = checkNotNull(prepareEquirectImage(bitmap) {}.light) { "size $size, offset $offset" }
-            assertEquals("size $size, offset $offset", -0.7071f, light.direction.x, 0.01f)
+            assertEquals("size $size, offset $offset", 0.7071f, light.direction.x, 0.01f)
             assertEquals("size $size, offset $offset", -0.7071f, light.direction.y, 0.01f)
         }
         bitmap.eraseColor(Color.GRAY)
@@ -95,7 +95,7 @@ class EquirectImageTest {
         }
         val result = prepareEquirectImage(bitmap) {}
         val light = checkNotNull(result.light)
-        assertTrue(light.direction.x < -0.5f)
+        assertTrue(light.direction.x > 0.5f)
         assertTrue(light.direction.y < -0.3f)
         assertTrue(light.color.r > light.color.b)
         assertTrue(light.intensity > 0f)
@@ -121,7 +121,7 @@ class EquirectImageTest {
         for (y in 490..511) for (x in 0 until 1024) bitmap.setPixel(x, y, Color.WHITE)
         for (y in 124..133) for (x in 763..772) bitmap.setPixel(x, y, Color.WHITE)
         val light = checkNotNull(prepareEquirectImage(bitmap) {}.light)
-        assertTrue("the sun is at +X, 45 degrees up", light.direction.x < -0.6f && light.direction.y < -0.6f)
+        assertTrue("the sun is at -X, 45 degrees up", light.direction.x > 0.6f && light.direction.y < -0.6f)
     }
 
     @Test
@@ -134,33 +134,34 @@ class EquirectImageTest {
     }
 
     @Test
-    fun brightSpotAndLightSharePositiveXFace() {
+    fun brightSpotAndLightShareNegativeXFace() {
         val bitmap = Bitmap.createBitmap(256, 128, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(Color.GRAY)
         for (y in 43..49) for (x in 189..195) bitmap.setPixel(x, y, Color.WHITE)
         val prepared = prepareEquirectImage(bitmap) {}
         val light = checkNotNull(prepared.light)
-        assertTrue(light.direction.x < 0f)
+        assertTrue(light.direction.x > 0f)
         val size = prepared.sky.size
-        // +X face is first; the bright source is above its centre.
-        val bright = prepared.sky.pixels.getInt(((size / 4) * size + size / 2) * 4)
-        val opposite = prepared.sky.pixels.getInt((size * size + (size / 4) * size + size / 2) * 4)
+        // -X face is second, after +X; the bright source is above its centre.
+        val bright = prepared.sky.pixels.getInt((size * size + (size / 4) * size + size / 2) * 4)
+        val opposite = prepared.sky.pixels.getInt(((size / 4) * size + size / 2) * 4)
         assertTrue((bright and 2047) > (opposite and 2047))
     }
 
     @Test
-    fun centreOfImageFacesDefaultCameraAndLowSunIsRaised() {
+    fun centreOfImageIsAtPositiveZLikeAnHdrAndLowSunIsRaised() {
         val bitmap = Bitmap.createBitmap(256, 128, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(Color.GRAY)
         for (y in 58..62) for (x in 126..130) bitmap.setPixel(x, y, Color.WHITE)
         val prepared = prepareEquirectImage(bitmap) {}
         val light = checkNotNull(prepared.light)
-        assertTrue(light.direction.z > 0.95f)
+        assertTrue(light.direction.z < -0.95f)
         assertTrue(light.direction.y <= -0.25f)
         val size = prepared.sky.size
-        val index = (5 * size * size + (size / 2 - size / 20) * size + size / 2) * 4
+        // +Z face is fifth, -Z the last.
+        val index = (4 * size * size + (size / 2 - size / 20) * size + size / 2) * 4
         val bright = prepared.sky.pixels.getInt(index)
-        val back = prepared.sky.pixels.getInt(index - size * size * 4)
+        val back = prepared.sky.pixels.getInt(index + size * size * 4)
         assertTrue((bright and 2047) > (back and 2047))
     }
 
@@ -210,7 +211,7 @@ class EquirectImageTest {
         assertNull("the glow alone gives no direction", prepareEquirectImage(bitmap) {}.light)
         bitmap.disc(azimuth = 100.0, elevation = 25.0, radius = 2.0, level = 255)
         val light = checkNotNull(prepareEquirectImage(bitmap) {}.light)
-        assertEquals(-Math.sin(Math.toRadians(100.0)) * Math.cos(Math.toRadians(25.0)), light.direction.x.toDouble(), 0.03)
+        assertEquals(Math.sin(Math.toRadians(100.0)) * Math.cos(Math.toRadians(25.0)), light.direction.x.toDouble(), 0.03)
         assertEquals(-Math.sin(Math.toRadians(25.0)), light.direction.y.toDouble(), 0.03)
     }
 

@@ -107,7 +107,8 @@ internal fun prepareEquirectImage(
 }
 
 // Filament face order: +X, -X, +Y, -Y, +Z, -Z. Image rows run from top to bottom.
-// The centre of the equirectangular image is -Z; increasing longitude points towards +X.
+// The centre of the equirectangular image is +Z and increasing longitude points towards -X: the way
+// Filament's own loader turns a Radiance file, so a panorama lies the same as a photo or as an HDR.
 private fun buildCube(
     pixels: IntArray, width: Int, height: Int, size: Int, sky: Boolean,
     checkCancelled: () -> Unit
@@ -140,7 +141,7 @@ private fun buildCube(
                 4 -> 1.0
                 else -> -1.0
             }
-            val u = (atan2(x, -z) / (2 * PI) + 0.5) * width - 0.5
+            val u = (atan2(-x, z) / (2 * PI) + 0.5) * width - 0.5
             val v = (0.5 - asin(y / sqrt(x * x + y * y + z * z)) / PI) * height - 0.5
             val left = floor(u).toInt()
             val top = floor(v).toInt()
@@ -330,9 +331,9 @@ private fun strongestSource(
                 }
             }
             val gained = energy - before
-            dx += sin(longitude) * cos(latitude) * gained
+            dx -= sin(longitude) * cos(latitude) * gained
             dy += sin(latitude) * gained
-            dz -= cos(longitude) * cos(latitude) * gained
+            dz += cos(longitude) * cos(latitude) * gained
             // Two cells are one source only where their bright pixels touch: scattered glints are not
             // a lamp.
             fun visit(nx: Int, ny: Int, touches: () -> Boolean) {
