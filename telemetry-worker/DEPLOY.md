@@ -69,7 +69,7 @@ Copy the returned `id` into `wrangler.toml` (replace `TODO_REPLACE_AFTER_KV_CREA
 ## Step 3 — Run D1 migration
 
 ```bash
-wrangler d1 migrations apply sceneview-telemetry
+wrangler d1 migrations apply sceneview-telemetry --remote
 ```
 
 This creates the `events` table + indexes.
