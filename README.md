@@ -2,8 +2,8 @@
 
 > **Declarative 3D & AR for Jetpack Compose — and the web.**
 
-**Current release: SceneView 4.x** — `implementation("io.github.sceneview:sceneview:4.83.0")`
-(`io.github.sceneview:arsceneview:4.83.0` for AR). This screen loads a hosted model: no file to add.
+**Current release: SceneView 4.x** — `implementation("io.github.sceneview:sceneview:4.83.1")`
+(`io.github.sceneview:arsceneview:4.83.1` for AR). This screen loads a hosted model: no file to add.
 Drag to orbit, pinch to zoom and use two fingers to pan.
 
 ```kotlin
@@ -91,7 +91,7 @@ The apps are built from [the samples](samples/README.md).
 
 ```kotlin
 // app/build.gradle.kts
-implementation("io.github.sceneview:sceneview:4.83.0")
+implementation("io.github.sceneview:sceneview:4.83.1")
 ```
 
 In a project created from Google's current Compose template, that line is all the setup: CI follows the
@@ -135,7 +135,7 @@ For loading indicators and failure handling, use `rememberModelLoadState`:
 Replace the 3D dependency with the AR module, which includes it:
 
 ```kotlin
-implementation("io.github.sceneview:arsceneview:4.83.0")
+implementation("io.github.sceneview:arsceneview:4.83.1")
 ```
 
 Add the [camera permission and AR manifest entries](https://sceneview.dev/docs/quickstart/#ar-manifest).
@@ -232,12 +232,12 @@ Replace the old scene and node APIs with these 4.x composables.
 
 | Platform | Status | Install | Demo / capture |
 |---|---|---|---|
-| Android 3D / AR | Stable | `io.github.sceneview:sceneview:4.83.0` / `io.github.sceneview:arsceneview:4.83.0` | [Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) · <img src="website-static/assets/demos/runs-on-android.jpg" alt="SceneView Android Demo rendering a PBR chronograph watch in Jetpack Compose" height="160"> |
+| Android 3D / AR | Stable | `io.github.sceneview:sceneview:4.83.1` / `io.github.sceneview:arsceneview:4.83.1` | [Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) · <img src="website-static/assets/demos/runs-on-android.jpg" alt="SceneView Android Demo rendering a PBR chronograph watch in Jetpack Compose" height="160"> |
 | Web | Alpha | `npm install sceneview-web` or [script tags](#web) | [Web demo](https://sceneview.dev/web-demo/) · <img src="website-static/assets/demos/runs-on-web.jpg" alt="SceneView Web Demo rendering Mars Perseverance Rover in Filament.js WebGL2" height="100"> |
-| Compose Multiplatform / desktop (JVM) | Alpha — viewer subset | `io.github.sceneview:sceneview-compose:4.83.0` | [Desktop sample](samples/desktop-demo/) |
+| Compose Multiplatform / desktop (JVM) | Alpha — viewer subset | `io.github.sceneview:sceneview-compose:4.83.1` | [Desktop sample](samples/desktop-demo/) |
 | Android TV | Alpha | Android 3D artifact | [TV sample](samples/android-tv-demo/) |
 | Android XR | Preview — opt-in | AR artifact + XR dependency | [XR setup](https://sceneview.dev/docs/android-xr/) |
-| KMP core (math, collision, geometry, physics) | Shared library | `io.github.sceneview:sceneview-core:4.83.0`; JS: `io.github.sceneview:sceneview-core-js:4.83.0` | [Architecture](https://sceneview.dev/docs/architecture/) |
+| KMP core (math, collision, geometry, physics) | Shared library | `io.github.sceneview:sceneview-core:4.83.1`; JS: `io.github.sceneview:sceneview-core-js:4.83.1` | [Architecture](https://sceneview.dev/docs/architecture/) |
 | SwiftUI, Flutter, React Native | End of life at 4.68.0 | [What this means](DEPRECATION.md) | [Retained documentation](https://sceneview.dev/docs/end-of-life/) |
 
 ## Use with AI
