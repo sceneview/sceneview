@@ -295,6 +295,10 @@ internal class StageGround(
     private var decoder: Material? = null
     private var destroyed = false
     private var floorY = 0f
+    private var lightNode: StageGroundNode? = null
+    private var lightPose: Float3? = null
+    private var lightSide = 0f
+    private var lightShown = false
     private val supported = engine.activeFeatureLevel != Engine.FeatureLevel.FEATURE_LEVEL_0 &&
         Texture.isTextureFormatSupported(engine, Texture.InternalFormat.DEPTH16)
 
@@ -318,8 +322,7 @@ internal class StageGround(
         var bakedLift = 0f
     }
 
-    private class Patch(val anchor: Node?, val node: StageGroundNode, val light: StageGroundNode?) {
-        var lit = false
+    private class Patch(val anchor: Node?, val node: StageGroundNode) {
         var roots: List<Node> = emptyList()
         var bounds: Aabb? = null
         val entities = ArrayList<Int>()
@@ -356,12 +359,7 @@ internal class StageGround(
                 node.isTouchable = false
                 node.isVisible = false
                 addNode(node)
-                val lightNode = light?.let { StageGroundNode(materialLoader, it, StageGroundNode.LIGHT_ORDER) }
-                lightNode?.isTouchable = false
-                lightNode?.isVisible = false
-                lightNode?.let(addNode)
-                Patch(anchor = if (whole) null else key as Node, node = node, light = lightNode)
-                    .also { it.shown = pool }
+                Patch(anchor = if (whole) null else key as Node, node = node).also { it.shown = pool }
             }
             patch.roots = if (whole) content else listOf(key as Node)
             measure(patch, now)
@@ -370,10 +368,12 @@ internal class StageGround(
         val floor = all.bounds.takeUnless { it.isEmpty }
         floor?.let { floorY = it.min.y }
         for (patch in patches.values) place(patch, floor)
+        placeLight(floor)
     }
 
     fun hide() {
         for (patch in patches.values) show(patch, false)
+        placeLight(null)
     }
 
     private fun measure(patch: Patch, now: Long) {
@@ -481,8 +481,7 @@ internal class StageGround(
             )
             picture(patch, pool)
         }
-        // The floor is lit under what stands on it, not under what is held well above it.
-        show(patch, true, lit = carried == null || patch.lift < 0.35f)
+        show(patch, true)
     }
 
     private fun move(patch: Patch, position: Position, quaternion: Quaternion, scale: Scale) {
@@ -493,19 +492,16 @@ internal class StageGround(
         if (!near(position, patch.position)) {
             patch.position = position
             patch.node.position = position
-            patch.light?.position = position
         }
         if (!near(scale, patch.scale)) {
             patch.scale = scale
             patch.node.scale = scale
-            patch.light?.scale = scale
         }
         val last = patch.quaternion
         if (last == null || abs(last.x - quaternion.x) + abs(last.y - quaternion.y) +
             abs(last.z - quaternion.z) + abs(last.w - quaternion.w) > 1e-5f) {
             patch.quaternion = quaternion
             patch.node.quaternion = quaternion
-            patch.light?.quaternion = quaternion
         }
     }
 
@@ -515,15 +511,44 @@ internal class StageGround(
         patch.node.bitmap = bitmap
     }
 
-    private fun show(patch: Patch, visible: Boolean, lit: Boolean = visible) {
-        if (patch.visible != visible) {
-            patch.visible = visible
-            patch.node.isVisible = visible
+    private fun show(patch: Patch, visible: Boolean) {
+        if (patch.visible == visible) return
+        patch.visible = visible
+        patch.node.isVisible = visible
+    }
+
+    /**
+     * On a dark app, one faint light on the floor under the whole scene, round so that an object
+     * turning on itself does not stretch it. One for all: a light under each object would be a
+     * bright dot under each leg of a table built of five boxes.
+     */
+    private fun placeLight(floor: Aabb?) {
+        val bitmap = light ?: return
+        if (floor == null) {
+            if (lightShown) lightNode?.isVisible = false
+            lightShown = false
+            return
         }
-        if (patch.lit != lit) {
-            patch.lit = lit
-            patch.light?.isVisible = lit
+        val node = lightNode ?: StageGroundNode(materialLoader, bitmap, StageGroundNode.LIGHT_ORDER).also {
+            it.isTouchable = false
+            it.isVisible = false
+            addNode(it)
+            lightNode = it
         }
+        val half = floor.halfExtent
+        val side = 2f * StageLook.glowReach * 0.85f * sqrt(half.x * half.x + half.z * half.z)
+        val pose = Float3(floor.center.x, floor.min.y - floor.diagonal * 0.001f, floor.center.z)
+        val tolerance = side * 1e-4f
+        val last = lightPose
+        if (last == null || abs(last.x - pose.x) > tolerance || abs(last.y - pose.y) > tolerance ||
+            abs(last.z - pose.z) > tolerance || abs(lightSide - side) > tolerance) {
+            lightPose = pose
+            lightSide = side
+            node.position = pose
+            node.scale = Scale(side, 1f, side)
+        }
+        if (!lightShown) node.isVisible = true
+        lightShown = true
     }
 
     /**
@@ -740,10 +765,6 @@ internal class StageGround(
         cancelFade(patch)
         removeNode(patch.node)
         patch.node.destroy()
-        patch.light?.let {
-            removeNode(it)
-            it.destroy()
-        }
     }
 
     fun destroy() {
@@ -751,6 +772,11 @@ internal class StageGround(
         destroyed = true
         patches.values.forEach(::release)
         patches.clear()
+        lightNode?.let {
+            removeNode(it)
+            it.destroy()
+        }
+        lightNode = null
         decoder?.let(materialLoader::destroyMaterial)
         decoder = null
     }
