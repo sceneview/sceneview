@@ -25,6 +25,7 @@ import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager
 import com.google.android.filament.Scene as FilamentScene
 import com.google.android.filament.VertexBuffer
+import dev.romainguy.kotlin.math.Float3
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.geometries.Capsule
@@ -2116,7 +2117,8 @@ private fun ScaleEffect(node: NodeImpl, scale: Scale) =
 @Composable
 @NonRestartableComposable
 private fun OnChangeEffect(vararg values: Any?, first: Boolean = false, block: () -> Unit) {
-    val current = values.asList()
+    // A caller can edit a size or center in place. Keep the previous coordinates for comparison.
+    val current = values.map { if (it is Float3) Float3(it) else it }
     val last = remember { mutableStateOf(if (first) null else current) }
     SideEffect {
         if (current != last.value) {
