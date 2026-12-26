@@ -302,12 +302,12 @@ class DemoMathTest {
         // The framing box includes the slots' `scale` cubes, each centred on its x / z and
         // standing on the ground plane, expanded to include the lawn.
         assertEquals(1.35f, PARK_LAWN_RADIUS, eps)
-        assertEquals(-1.35f, PARK_BOUNDS.minX, eps)
-        assertEquals(1.35f, PARK_BOUNDS.maxX, eps)
-        assertEquals(-1.00f, PARK_BOUNDS.minY, eps)
-        assertEquals(1.00f, PARK_BOUNDS.maxY, eps)
-        assertEquals(-1.35f, PARK_BOUNDS.minZ, eps)
-        assertEquals(1.35f, PARK_BOUNDS.maxZ, eps)
+        assertEquals(-1.35f, PARK_BOUNDS.min.x, eps)
+        assertEquals(1.35f, PARK_BOUNDS.max.x, eps)
+        assertEquals(-1.00f, PARK_BOUNDS.min.y, eps)
+        assertEquals(1.00f, PARK_BOUNDS.max.y, eps)
+        assertEquals(-1.35f, PARK_BOUNDS.min.z, eps)
+        assertEquals(1.35f, PARK_BOUNDS.max.z, eps)
     }
 
     @Test
@@ -401,7 +401,7 @@ class DemoMathTest {
             val bandBottom = -1f + 2f * bottom / h
             val lawnRim = (0 until 360).map { degrees ->
                 val angle = Math.toRadians(degrees.toDouble())
-                Position(PARK_LAWN_RADIUS * cos(angle).toFloat(), PARK_BOUNDS.minY,
+                Position(PARK_LAWN_RADIUS * cos(angle).toFloat(), PARK_BOUNDS.min.y,
                     PARK_LAWN_RADIUS * sin(angle).toFloat())
             }
             for (corner in parkCorners() + lawnRim) {
@@ -442,8 +442,8 @@ class DemoMathTest {
 
     /** The eight corners of [PARK_BOUNDS]. */
     private fun parkCorners(): List<Position> = PARK_BOUNDS.run {
-        listOf(minX, maxX).flatMap { x ->
-            listOf(minY, maxY).flatMap { y -> listOf(minZ, maxZ).map { z -> Position(x, y, z) } }
+        listOf(min.x, max.x).flatMap { x ->
+            listOf(min.y, max.y).flatMap { y -> listOf(min.z, max.z).map { z -> Position(x, y, z) } }
         }
     }
 

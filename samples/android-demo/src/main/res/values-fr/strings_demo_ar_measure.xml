@@ -22,8 +22,6 @@
     <string name="demo_ar_measure_hint_room_raise">Élevez le téléphone jusqu\'au plafond, puis réglez la hauteur</string>
     <string name="demo_ar_measure_hint_opening_first">Visez un coin de la porte ou de la fenêtre, puis définissez le coin</string>
     <string name="demo_ar_measure_hint_opening_second">Visez maintenant le coin opposé, sur le même mur, puis fixez le coin</string>
-    <string name="demo_ar_measure_label_live">Mesure</string>
-    <string name="demo_ar_measure_label_segment">Dernier segment</string>
     <string name="demo_ar_measure_label_width">Largeur du mur</string>
     <string name="demo_ar_measure_label_height_live">Hauteur du mur selon votre visée</string>
     <string name="demo_ar_measure_label_height">Hauteur du mur</string>

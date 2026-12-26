@@ -78,15 +78,7 @@ internal class WarmUpSlot<T : Any>(
             if (handedOver && value != null && expireAfterMillis != null) {
                 val elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - readyAt)
                 if (!whenClaimed.await((expireAfterMillis - elapsed).coerceAtLeast(0), TimeUnit.MILLISECONDS)) {
-                    val expired = synchronized(lock) {
-                        (ready === value).also {
-                            if (it) {
-                                ready = null
-                                claimed = null
-                            }
-                        }
-                    }
-                    if (expired) discard(value)
+                    synchronized(lock) { if (ready === value) takeReady() else null }?.let(discard)
                 }
             }
         }, threadName)

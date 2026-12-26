@@ -6,14 +6,12 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Source contract for #5378: Animation, Contact shadows and Double Pendulum draw their
- * scene under the title band, as the Model Viewer and Camera paths do.
+ * Source contract for #5378: Double Pendulum draws its scene under the title band.
  *
- * `bottomOverlayReservesScene` insets the scene slot by the title band as well as the bottom one.
- * On these two screens the band it left above the scene read as a solid black bar behind the
- * title (and the clip card) in light theme. The demos need a Filament engine and cannot be
- * composed on the JVM, so the choice is pinned at the source level, the way
- * [ContactShadowResetRenderWiringTest] pins its wiring.
+ * `bottomOverlayReservesScene` insets the scene slot by the title band as well as the bottom one,
+ * and here the band it left above the scene read as a solid black bar behind the title in light
+ * theme. The demo needs a Filament engine and cannot be composed on the JVM, so the choice is
+ * pinned at the source level, the way [ContactShadowResetRenderWiringTest] pins its wiring.
  */
 class SceneUnderTitleBandContractTest {
 

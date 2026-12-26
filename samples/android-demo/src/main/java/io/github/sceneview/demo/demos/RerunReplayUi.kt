@@ -178,11 +178,7 @@ private fun LayerRow(layer: RerunLayer, value: String?, session: ArDebugSession)
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Text(
-                text = hint,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            HintText(hint)
         }
         value?.let {
             Text(

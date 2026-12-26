@@ -14,22 +14,10 @@ internal class SurpriseBag<T>(private val items: List<T>, private val random: Ra
     private val queue = ArrayDeque<T>()
     private var last: T? = null
 
-    /** The entry [next] returns, without taking it. `null` only when [items] is empty. */
-    fun peek(): T? {
+    /** The next entry; `null` only when [items] is empty. */
+    fun next(): T? {
         if (queue.isEmpty()) refill()
-        return queue.firstOrNull()
-    }
-
-    /**
-     * Takes the next entry. With [prefer], takes the first entry left in this pass that
-     * matches it, if any: a retry after a failed download asks for one already on disk.
-     */
-    fun next(prefer: ((T) -> Boolean)? = null): T? {
-        if (queue.isEmpty()) refill()
-        val preferred = prefer?.let { queue.firstOrNull(it) }
-        val item = if (preferred != null) preferred.also { queue.remove(it) } else queue.removeFirstOrNull()
-        if (item != null) last = item
-        return item
+        return queue.removeFirstOrNull()?.also { last = it }
     }
 
     private fun refill() {

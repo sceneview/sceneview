@@ -259,9 +259,7 @@ internal object FingerDrawing {
      * thick and flicks thin.
      */
     fun widthFactorForSpeed(dpPerSecond: Float): Float {
-        val t = ((dpPerSecond - SLOW_SPEED_DP_PER_SECOND) /
-            (FAST_SPEED_DP_PER_SECOND - SLOW_SPEED_DP_PER_SECOND)).coerceIn(0f, 1f)
-        val eased = t * t * (3f - 2f * t)
+        val eased = smoothstep(SLOW_SPEED_DP_PER_SECOND, FAST_SPEED_DP_PER_SECOND, dpPerSecond)
         return 1f + (FAST_WIDTH_FACTOR - 1f) * eased
     }
 
@@ -314,12 +312,17 @@ internal object FingerDrawing {
         for (i in 0 until points.size - 1) {
             val p1 = points[i]
             val p2 = points[i + 1]
-            val p0 = if (i > 0) points[i - 1] else leadIn ?: mirrored(p1, p2)
-            val p3 = if (i + 2 < points.size) points[i + 2] else leadOut ?: mirrored(p2, p1)
+            val before = (points.getOrNull(i - 1) ?: leadIn)?.position ?: mirrored(p1, p2)
+            val after = (points.getOrNull(i + 2) ?: leadOut)?.position ?: mirrored(p2, p1)
             val span = length(p2.position - p1.position)
             val pieces = ceil(span / max(spacing, EPSILON)).toInt().coerceIn(1, MAX_SUBDIVISIONS)
-            for (step in 0 until pieces) {
-                result += if (step == 0) p1 else catmullRom(p0, p1, p2, p3, step / pieces.toFloat())
+            result += p1
+            for (step in 1 until pieces) {
+                val t = step / pieces.toFloat()
+                result += StrokePoint(
+                    catmullRom(before, p1.position, p2.position, after, t),
+                    p1.radius + (p2.radius - p1.radius) * t,
+                )
             }
         }
         result += points.last()
@@ -327,37 +330,24 @@ internal object FingerDrawing {
     }
 
     /** The control point a stroke end is missing: its neighbour mirrored through it. */
-    private fun mirrored(end: StrokePoint, neighbour: StrokePoint) =
-        StrokePoint(end.position * 2f - neighbour.position, end.radius)
+    private fun mirrored(end: StrokePoint, neighbour: StrokePoint) = end.position * 2f - neighbour.position
 
     /** Centripetal Catmull-Rom between [p1] and [p2] (Barry–Goldman form), `t` in 0..1. */
-    private fun catmullRom(
-        p0: StrokePoint,
-        p1: StrokePoint,
-        p2: StrokePoint,
-        p3: StrokePoint,
-        t: Float,
-    ): StrokePoint {
-        val t0 = 0f
-        val t1 = t0 + knotInterval(p0, p1)
+    private fun catmullRom(p0: Position, p1: Position, p2: Position, p3: Position, t: Float): Position {
+        val t1 = knotInterval(p0, p1)
         val t2 = t1 + knotInterval(p1, p2)
         val t3 = t2 + knotInterval(p2, p3)
         val u = t1 + (t2 - t1) * t
-        val a1 = blend(p0, p1, (t1 - u) / (t1 - t0), (u - t0) / (t1 - t0))
-        val a2 = blend(p1, p2, (t2 - u) / (t2 - t1), (u - t1) / (t2 - t1))
-        val a3 = blend(p2, p3, (t3 - u) / (t3 - t2), (u - t2) / (t3 - t2))
-        val b1 = blend(a1, a2, (t2 - u) / (t2 - t0), (u - t0) / (t2 - t0))
-        val b2 = blend(a2, a3, (t3 - u) / (t3 - t1), (u - t1) / (t3 - t1))
-        val c = blend(b1, b2, (t2 - u) / (t2 - t1), (u - t1) / (t2 - t1))
-        return c.copy(radius = p1.radius + (p2.radius - p1.radius) * t)
+        fun blend(a: Position, b: Position, from: Float, to: Float) =
+            a * ((to - u) / (to - from)) + b * ((u - from) / (to - from))
+        val a1 = blend(p0, p1, 0f, t1)
+        val a2 = blend(p1, p2, t1, t2)
+        val a3 = blend(p2, p3, t2, t3)
+        return blend(blend(a1, a2, 0f, t2), blend(a2, a3, t1, t3), t1, t2)
     }
 
     /** Centripetal parameterisation: the square root of the chord. */
-    private fun knotInterval(a: StrokePoint, b: StrokePoint): Float =
-        max(sqrt(length(b.position - a.position)), 1e-4f)
-
-    private fun blend(a: StrokePoint, b: StrokePoint, wa: Float, wb: Float) =
-        StrokePoint(a.position * wa + b.position * wb, a.radius * wa + b.radius * wb)
+    private fun knotInterval(a: Position, b: Position): Float = max(sqrt(length(b - a)), 1e-4f)
 
     /**
      * The centreline capacity to allocate for a stroke of [centerlineCount] points that is

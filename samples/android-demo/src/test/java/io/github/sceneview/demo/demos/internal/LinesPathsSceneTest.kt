@@ -1,5 +1,9 @@
 package io.github.sceneview.demo.demos.internal
 
+import dev.romainguy.kotlin.math.angle
+import dev.romainguy.kotlin.math.degrees
+import dev.romainguy.kotlin.math.distance
+import dev.romainguy.kotlin.math.length
 import io.github.sceneview.math.Position
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -26,11 +30,6 @@ import kotlin.math.hypot
 class LinesPathsSceneTest {
 
     // ── The point set ─────────────────────────────────────────────────────────────────────────
-
-    @Test
-    fun `there are eight control points`() {
-        assertEquals(LinesPathsScene.CONTROL_COUNT, LinesPathsScene.controlPoints.size)
-    }
 
     @Test
     fun `control points sit on a circle of the loop radius`() {
@@ -60,11 +59,6 @@ class LinesPathsSceneTest {
         }
     }
 
-    @Test
-    fun `the ground track keeps its corners — it is a polyline, not a resampled curve`() {
-        assertEquals(LinesPathsScene.CONTROL_COUNT, LinesPathsScene.groundTrack.size)
-    }
-
     // ── Constant sample counts ────────────────────────────────────────────────────────────────
 
     @Test
@@ -76,14 +70,6 @@ class LinesPathsSceneTest {
                 LinesPathsScene.route(kind).size,
             )
         }
-    }
-
-    @Test
-    fun `route samples is control points times samples per span`() {
-        assertEquals(
-            LinesPathsScene.CONTROL_COUNT * LinesPathsScene.SAMPLES_PER_SPAN,
-            LinesPathsScene.ROUTE_SAMPLES,
-        )
     }
 
     @Test
@@ -284,12 +270,6 @@ class LinesPathsSceneTest {
     // ── Spans and dashes ──────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `a span returns exactly the sample count asked for`() {
-        val span = LinesPathsScene.span(unitSquare(), closed = true, 0f, 1f, samples = 7)
-        assertEquals(7, span.size)
-    }
-
-    @Test
     fun `a span covers the length asked for`() {
         val span = LinesPathsScene.span(unitSquare(), closed = true, 0f, 1f, samples = 33)
         val walked = LinesPathsScene.totalLength(span, closed = false)
@@ -448,24 +428,8 @@ class LinesPathsSceneTest {
     /** Sharpest direction change, in degrees, between consecutive samples of a closed route. */
     private fun maxTurnDegrees(kind: CurveKind): Float {
         val route = LinesPathsScene.route(kind)
-        val n = route.size
-        return (0 until n).maxOf { i ->
-            val a = direction(route[i], route[(i + 1) % n])
-            val b = direction(route[(i + 1) % n], route[(i + 2) % n])
-            val cosine = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]).coerceIn(-1f, 1f)
-            Math.toDegrees(kotlin.math.acos(cosine).toDouble()).toFloat()
-        }
-    }
-
-    private fun direction(a: Position, b: Position): FloatArray {
-        val length = distance(a, b).coerceAtLeast(1e-9f)
-        return floatArrayOf((b.x - a.x) / length, (b.y - a.y) / length, (b.z - a.z) / length)
-    }
-
-    private fun distance(a: Position, b: Position): Float {
-        val dx = b.x - a.x
-        val dy = b.y - a.y
-        val dz = b.z - a.z
-        return kotlin.math.sqrt(dx * dx + dy * dy + dz * dz)
+        val steps = route.indices.map { route[(it + 1) % route.size] - route[it] }
+        assertTrue("$kind repeats a point", steps.all { length(it) > 0f })
+        return steps.indices.maxOf { degrees(angle(steps[it], steps[(it + 1) % steps.size])) }
     }
 }

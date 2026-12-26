@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.demos.internal.CosmosSystem.DEG
+import io.github.sceneview.demo.demos.internal.CosmosSystem.TAN_HALF_VERTICAL_FOV
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -64,9 +66,6 @@ internal class SpriteBuilder(expected: Int = 1024) {
     private var sprites = 0
     private val bounds = Bounds()
 
-    val count: Int get() = sprites
-
-    @Suppress("LongParameterList")
     fun add(
         x: Float,
         y: Float,
@@ -131,9 +130,6 @@ internal class RibbonBuilder(expectedPoints: Int = 4096) {
     private var indexCount = 0
     private val bounds = Bounds()
 
-    var curves: Int = 0
-        private set
-
     /**
      * Adds one stroke through [points] (xyz triples, at least two points).
      *
@@ -185,7 +181,6 @@ internal class RibbonBuilder(expectedPoints: Int = 4096) {
             bounds.include(x, y, z, halfWidth)
         }
         appendStripIndices(first, n)
-        curves++
     }
 
     private val tangent = FloatArray(3)
@@ -253,7 +248,7 @@ private fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
 
 /**
  * The four procedural scenes of the Cosmos demo. Each builder is deterministic for a given
- * seed, so the render golden and the screenshots are reproducible.
+ * seed, so the screenshots and QA captures are reproducible.
  */
 internal object CosmosMeshes {
 
@@ -394,7 +389,7 @@ internal object CosmosMeshes {
             val b = 0.07f + 0.08f * rnd.nextFloat()
             out.add(
                 cos(a) * r, rnd.gaussian() * 0.025f * (1.2f - r), sin(a) * r,
-                r = mix(1.0f, 0.72f, outer) * b, g = mix(0.8f, 0.8f, outer) * b, b = mix(0.6f, 1.0f, outer) * b,
+                r = mix(1.0f, 0.72f, outer) * b, g = 0.8f * b, b = mix(0.6f, 1.0f, outer) * b,
                 radius = 0.004f + rnd.nextFloat() * 0.005f,
                 phase = rnd.nextFloat(),
             )
@@ -666,7 +661,6 @@ internal object CosmosMeshes {
      * equal arc-length steps until they leave the domain or fall into a vortex core. Each
      * line glows brighter where the flow is faster, so the vortices light up.
      */
-    @Suppress("LongMethod", "NestedBlockDepth")
     fun flowField(seed: Int = 5, columns: Int = 30, rows: Int = 52, maxSteps: Int = 110): GlowMesh {
         val rnd = Random(seed)
         val out = RibbonBuilder(columns * rows * maxSteps / 2)
@@ -856,9 +850,6 @@ internal enum class CosmosScene { Galaxy, Star, Burst, Flow }
 /** Camera framing of each Cosmos scene, as pure functions of time and viewport aspect. */
 internal object CosmosFraming {
 
-    /** tan(half vertical FOV) of the default 28 mm lens on a 24 mm sensor height. */
-    private const val TAN_HALF_VERTICAL_FOV = 12f / 28f
-
     /** The share of the flow field the viewport may reach: a margin for the funnels' dip. */
     private const val FLOW_COVER_MARGIN = 0.93f
 
@@ -877,21 +868,20 @@ internal object CosmosFraming {
      * as 3D.
      */
     fun pose(scene: CosmosScene, time: Float, aspect: Float): FloatArray {
-        val deg = PI.toFloat() / 180f
         return when (scene) {
             CosmosScene.Galaxy -> {
-                val elevation = 58f * deg
-                val yaw = (25f + 12f * sin(time * 0.07f)) * deg
+                val elevation = 58f * DEG
+                val yaw = (25f + 12f * sin(time * 0.07f)) * DEG
                 val d = fitDistance(1.04f, 1.04f * sin(elevation) + 0.1f, aspect)
                 orbit(d, elevation, yaw)
             }
             CosmosScene.Star -> {
                 val d = fitDistance(1.3f, 1.3f, aspect)
-                orbit(d, (6f + 3f * sin(time * 0.09f)) * deg, (8f * sin(time * 0.11f)) * deg)
+                orbit(d, (6f + 3f * sin(time * 0.09f)) * DEG, (8f * sin(time * 0.11f)) * DEG)
             }
             CosmosScene.Burst -> {
                 val d = fitDistance(1.6f, 1.6f, aspect)
-                orbit(d, (8f + 4f * sin(time * 0.13f)) * deg, (16f * sin(time * 0.1f)) * deg)
+                orbit(d, (8f + 4f * sin(time * 0.13f)) * DEG, (16f * sin(time * 0.1f)) * DEG)
             }
             CosmosScene.Flow -> flowPose(time, aspect)
         }
@@ -904,9 +894,8 @@ internal object CosmosFraming {
      * quarter turn so the field's long side runs along the screen's long side.
      */
     private fun flowPose(time: Float, aspect: Float): FloatArray {
-        val deg = PI.toFloat() / 180f
-        val elevation = (10f + 2f * sin(time * 0.08f)) * deg
-        val yaw = (4f * sin(time * 0.1f)) * deg
+        val elevation = (10f + 2f * sin(time * 0.08f)) * DEG
+        val yaw = (4f * sin(time * 0.1f)) * DEG
         val rolled = aspect > 1f
         // In the camera's own frame a rolled field is simply a wider-than-tall one.
         val halfWidth = FLOW_COVER_MARGIN * if (rolled) CosmosMeshes.FLOW_HALF_HEIGHT else CosmosMeshes.FLOW_HALF_WIDTH

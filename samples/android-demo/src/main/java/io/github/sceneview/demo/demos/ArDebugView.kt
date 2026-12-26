@@ -256,7 +256,6 @@ internal class ArDebugRecorder {
         }
     }
 
-    @Suppress("LoopWithTooManyJumpStatements") // guard clauses read better than nested ifs here
     private fun recordPlanes(trace: ArDebugTrace, nanos: Long, session: Session) {
         val seen = HashSet<Plane>()
         val merged = HashSet<Plane>()
@@ -624,7 +623,7 @@ internal fun trailColorAt(palette: DebugPalette, age: Float): Color {
     else lerp(palette.trailMid, palette.trailNew, (f - 0.5f) * 2f)
 }
 
-private fun MaterialLoader.createLayerMaterial(paint: LayerPaint): MaterialInstance =
+internal fun MaterialLoader.createLayerMaterial(paint: LayerPaint): MaterialInstance =
     createUnlitColorInstance(paint.color).apply {
         // The opaque unlit material culls back faces; ribbons and fans are seen from both sides.
         if (paint.color.alpha >= 1f) setCullingMode(Material.CullingMode.NONE)
@@ -715,7 +714,6 @@ private class ArDebugLayers(engine: Engine, private val materials: Map<DebugLaye
     private val keys = HashMap<Part, Any?>()
     private val out: (DebugLayer) -> DebugMesh = { meshes.getValue(it) }
 
-    @Suppress("LoopWithTooManyJumpStatements") // hidden and unchanged parts skip early
     fun sync(
         frame: ArDebugFrame,
         style: ArDebugStyle,
@@ -873,7 +871,6 @@ private fun skyboxAlpha(transparent: Boolean): Float = if (transparent) 0f else 
  * moves at the camera's rate, not the display's (#4743).
  */
 @Composable
-@Suppress("LongParameterList") // the demo's shared engine, handed down once, and one flag per reading
 internal fun ArDebugSceneView(
     session: ArDebugSession,
     orbit: ArDebugOrbitCamera,
@@ -1141,11 +1138,9 @@ internal fun ArDebugSceneView(
                         planes = visible(DebugGroup.Planes),
                         points = visible(DebugGroup.Points),
                         anchors = visible(DebugGroup.Anchors),
-                        trail = visible(DebugGroup.Trail),
                         cameras = visible(DebugGroup.Cameras) && !phoneOnly,
-                        measure = measuresRoom,
+                        measure = measuresRoom && (measureWithoutPlanes || visible(DebugGroup.Planes)),
                         measureOnTop = orbit.overhead || measureOnTop,
-                        measureAlone = measureWithoutPlanes,
                     ),
                     locale = locale,
                     eye = CameraRig.eye(orbit.pose).let { Vec3(it.x, it.y, it.z) },

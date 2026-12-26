@@ -178,6 +178,9 @@ internal fun paintStrata(): CanyonPixels {
 
 private const val WATER_SIZE = 256
 
+// Bank to mid-river.
+private val water = listOf(0f to 0x6F8F6A, 0.35f to 0x2F8F86, 0.7f to 0x0E6672, 1f to 0x0A5566)
+
 /** Green shallows against the banks, deep water in the middle, pale ripples drawn downstream. */
 internal fun paintWater(): CanyonPixels {
     val pixels = IntArray(WATER_SIZE * WATER_SIZE)
@@ -190,7 +193,7 @@ internal fun paintWater(): CanyonPixels {
             val ripple = canyonNoise(v * 8f, u * 26f, 21, period = 8) * 0.6f +
                 canyonNoise(v * 24f, u * 60f, 22, period = 24) * 0.4f
             val foam = canyonSmoothstep(0.42f, 0.8f, ripple) * 0.55f
-            val base = gradient(listOf(0f to 0x6F8F6A, 0.35f to 0x2F8F86, 0.7f to 0x0E6672, 1f to 0x0A5566), depth)
+            val base = gradient(water, depth)
             pixels[row * WATER_SIZE + column] = shade(blend(base, 0xD8F1EA, foam), 1f + 0.18f * ripple)
         }
     }
@@ -248,6 +251,6 @@ private fun shade(color: Int, light: Float) = channels { shift -> (color shr shi
 
 private inline fun channels(value: (shift: Int) -> Float): Int {
     var argb = 0xFF shl 24
-    for (shift in intArrayOf(0, 8, 16)) argb = argb or (value(shift).toInt().coerceIn(0, 255) shl shift)
+    for (shift in 0..16 step 8) argb = argb or (value(shift).toInt().coerceIn(0, 255) shl shift)
     return argb
 }

@@ -57,8 +57,7 @@ class ContinuousCameraManipulatorTest {
     private var nanos = 1_000_000_000L
     private var eased = true
 
-    private fun manipulator(blendMillis: Long = 700L) = ContinuousCameraManipulator(
-        blendMillis = blendMillis,
+    private fun manipulator() = ContinuousCameraManipulator(
         eased = { eased },
         nanoTime = { nanos },
     )
@@ -169,19 +168,6 @@ class ContinuousCameraManipulatorTest {
         camera.drive(seeded)
         camera.frame()
 
-        assertFalse(camera.isEasing)
-    }
-
-    @Test
-    fun `a change nobody can see is taken at once`() {
-        val first = Turntable(yawDegrees = 0f)
-        val second = Turntable(yawDegrees = 120f, radius = 4f)
-        val camera = manipulator().apply { drive(first) }
-        camera.frame()
-
-        camera.drive(second, cut = true)
-
-        assertEquals(0f, maxElementDelta(second.getTransform(), camera.frame()), 0f)
         assertFalse(camera.isEasing)
     }
 
@@ -458,7 +444,6 @@ class ContinuousCameraManipulatorTest {
         val camera = manipulator().apply { drive(first) }
         camera.frame()
 
-        // The default arms an ease; `cut = true` would be the one change nobody can see.
         camera.drive(second)
         camera.frame()
 

@@ -245,7 +245,6 @@ private fun finishedModel(source: RerunModelSource.Surfels, method: Reconstructi
         // Not shown, but with it a big scan's finish works in the raw surface instead of copying it.
         onRaw = {},
         reconstruction = method,
-        reconstructionVoxelM = FILL_VOXEL_M,
         progress = { report() },
     )?.takeIf { it.finished } ?: throw ScanFillException(ScanFillFailure.Unfinished)
 
