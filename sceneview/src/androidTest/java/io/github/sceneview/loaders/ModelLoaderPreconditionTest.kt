@@ -1,18 +1,32 @@
 package io.github.sceneview.loaders
 
+import android.graphics.Color
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.google.android.filament.Camera
 import com.google.android.filament.Engine
+import com.google.android.filament.LightManager
+import com.google.android.filament.Material
 import com.google.android.filament.Texture
+import com.google.android.filament.View
+import com.google.android.filament.gltfio.AssetLoader
+import com.google.android.filament.gltfio.FilamentAsset
+import com.google.android.filament.gltfio.ResourceLoader
+import com.google.android.filament.gltfio.UbershaderProvider
+import io.github.sceneview.material.materialOrNull
+import io.github.sceneview.render.RenderTestCapabilities
 import io.github.sceneview.render.RenderTestHarness
 import io.github.sceneview.safeDestroy
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.AfterClass
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,8 +36,8 @@ import java.nio.ByteOrder
 
 /**
  * On-device reproductions of the Filament `PreconditionPanic`s seen in the field: each one aborted
- * the whole app from inside the JNI, where no Java `try` reaches. `ModelLoader` now refuses them
- * with an exception before the call.
+ * the whole app from inside JNI, where no Java `try` reaches. `ModelLoader` repairs the
+ * triangles from #6007 and refuses unsafe loads before the call.
  *
  * - The render loop running a frame after the loader was destroyed: `asyncUpdateLoad` on a freed
  *   `ResourceLoader` (gltfio's Java `destroy()` keeps the native handle).
@@ -132,6 +146,185 @@ class ModelLoaderPreconditionTest {
         assertTrue("got $refused", refused is IllegalArgumentException)
     }
 
+    @Test
+    fun blended_sheen_keeps_the_blend_mode_instead_of_setting_a_missing_uniform() {
+        harness.runOnMain {
+            val loader = ModelLoader(harness.engine, context)
+            try {
+                val model = loader.createModel(direct(glb(triangle(blendedSheen = true))))
+                val material = checkNotNull(model.instance.materialInstances.single().materialOrNull)
+                assertTrue(material.blendingMode == Material.BlendingMode.FADE ||
+                    material.blendingMode == Material.BlendingMode.TRANSPARENT)
+                assertFalse(material.hasParameter("sheenColorIndex"))
+            } finally {
+                loader.destroy()
+            }
+        }
+    }
+
+    @Test
+    fun nine_vertex_buffers_keep_the_primary_vertex_colour() {
+        // POSITION, seven colours, and gltfio's shared dummy UV buffer.
+        checkRedTriangle(triangle(colours = 7))
+    }
+
+    @Test
+    fun a_second_uv_set_alone_leaves_room_for_the_primary_vertex_colour() {
+        // POSITION, six colours, UV0 read from TEXCOORD_1, and gltfio's dummy UV1 buffer.
+        checkRedTriangle(triangle(colours = 6, secondUvSet = true))
+    }
+
+    @Test
+    fun a_skinned_triangle_with_only_a_second_uv_set_keeps_its_primary_vertex_colour() {
+        // POSITION, joints, weights, four colours, UV0 read from TEXCOORD_1 and a dummy UV1.
+        checkRedTriangle(triangle(colours = 4, secondUvSet = true, skinAttributes = true))
+    }
+
+    @Test
+    fun tightly_packed_short_positions_keep_the_triangle() {
+        checkRedTriangle(triangle(packed = true))
+    }
+
+    @Test
+    fun zero_initialized_byte_uvs_load_without_a_two_byte_stride() {
+        // Legal glTF, with no bufferView. cgltf still infers a stride of two bytes.
+        checkRedTriangle(triangle(zeroUvs = true))
+    }
+
+    /** gltfio leaves these two-byte UVs out of the vertex buffer: there is nothing to fix or refuse. */
+    @Test
+    fun packed_uvs_that_no_texture_reads_load_as_they_are() {
+        val untextured = glb(triangle(unreadPackedUvs = true))
+        val textured = glb(texturedQuad(png(64, 64), unreadPackedUvs = true))
+        for (bytes in listOf(untextured, textured)) {
+            val source = direct(bytes)
+            assertSame(source, GltfMaterialCompatibility.prepare(source))
+            harness.runOnMain {
+                val loader = ModelLoader(harness.engine, context)
+                try {
+                    assertEquals(1, loader.createModel(source).renderableEntities.size)
+                } finally {
+                    loader.destroy()
+                }
+            }
+        }
+    }
+
+    /**
+     * The other side of #6007: a healthy file goes to gltfio as it is, and renders what gltfio alone
+     * renders from it. The Fox has unsigned byte joints next to its UVs and an animation.
+     */
+    @Test
+    fun a_healthy_model_is_handed_over_untouched_and_renders_as_gltfio_alone_does() {
+        val fox = context.assets.open("khronos_fox.glb").use { it.readBytes() }
+        val source = direct(fox)
+        assertSame(source, GltfMaterialCompatibility.prepare(source))
+        assertArrayEquals(fox, ByteArray(source.remaining()).also { source.duplicate().get(it) })
+        assumeTrue(RenderTestCapabilities.isGpuReadbackAvailable)
+
+        val alone = pixels {
+            val materials = UbershaderProvider(harness.engine)
+            val assets = AssetLoader(harness.engine, materials, harness.engine.entityManager)
+            val resources = ResourceLoader(harness.engine, true)
+            val asset = checkNotNull(assets.createAsset(direct(fox)))
+            resources.loadResources(asset)
+            LoadedModel(asset) {
+                assets.destroyAsset(asset)
+                resources.destroy()
+                assets.destroy()
+                materials.destroyMaterials()
+                materials.destroy()
+            }
+        }
+        val loaded = pixels {
+            val loader = ModelLoader(harness.engine, context)
+            val model = loader.createModel(direct(fox))
+            val deadline = SystemClock.uptimeMillis() + 10_000
+            while (loader.isLoading && SystemClock.uptimeMillis() < deadline) {
+                loader.updateLoad()
+                SystemClock.sleep(5)
+            }
+            assertFalse("the texture never finished loading", loader.isLoading)
+            LoadedModel(model) { loader.destroy() }
+        }
+        assertTrue("the Fox is not in the picture", alone.toSet().size > 16)
+        assertArrayEquals(alone, loaded)
+    }
+
+    private class LoadedModel(val asset: FilamentAsset, val destroy: () -> Unit)
+
+    /** The frame of the model [load] returns, seen from its side under a white light. */
+    private fun pixels(load: () -> LoadedModel): IntArray {
+        lateinit var pixels: IntArray
+        harness.runOnMain {
+            val model = load()
+            val sun = harness.engine.entityManager.create()
+            val camera = harness.engine.entityManager.create()
+            val dithering = harness.view.dithering
+            try {
+                LightManager.Builder(LightManager.Type.DIRECTIONAL)
+                    .color(1f, 1f, 1f).intensity(100_000f).direction(-1f, -0.5f, 0f).build(harness.engine, sun)
+                val (x, y, z) = model.asset.boundingBox.center
+                val half = model.asset.boundingBox.halfExtent.max().toDouble()
+                harness.view.camera = harness.engine.createCamera(camera).apply {
+                    setProjection(Camera.Projection.ORTHO, -half, half, -half, half, 0.1, half * 8)
+                    lookAt(x + half * 4, y.toDouble(), z.toDouble(), x.toDouble(), y.toDouble(), z.toDouble(), 0.0, 1.0, 0.0)
+                    setExposure(16f, 1f / 125f, 100f)
+                }
+                // Its noise changes from one frame to the next.
+                harness.view.dithering = View.Dithering.NONE
+                harness.scene.addEntity(sun)
+                harness.scene.addEntities(model.asset.entities)
+                harness.renderFrames()
+                pixels = harness.capturePixels().run {
+                    IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
+                }
+            } finally {
+                harness.scene.removeEntities(model.asset.entities)
+                harness.scene.remove(sun)
+                harness.view.dithering = dithering
+                harness.view.camera = null
+                harness.engine.destroyCameraComponent(camera)
+                harness.engine.lightManager.destroy(sun)
+                harness.engine.entityManager.destroy(camera)
+                harness.engine.entityManager.destroy(sun)
+                model.destroy()
+            }
+        }
+        return pixels
+    }
+
+    private fun checkRedTriangle(triangle: Gltf) {
+        harness.runOnMain {
+            val loader = ModelLoader(harness.engine, context)
+            try {
+                val model = loader.createModel(direct(glb(triangle)))
+                assertEquals(1, model.renderableEntities.size)
+                if (!RenderTestCapabilities.isGpuReadbackAvailable) return@runOnMain
+
+                val entity = harness.engine.entityManager.create()
+                try {
+                    harness.view.camera = harness.engine.createCamera(entity).apply {
+                        setProjection(Camera.Projection.ORTHO, -0.25, 0.75, -0.25, 0.75, 0.1, 10.0)
+                        lookAt(0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
+                    }
+                    harness.scene.addEntities(model.renderableEntities)
+                    harness.renderFrames()
+                    val pixel = harness.capturePixels().getPixel(32, 32)
+                    assertTrue("Expected red inside the triangle, got ${pixel.toUInt().toString(16)}",
+                        Color.red(pixel) > 2 * Color.green(pixel) && Color.red(pixel) > 2 * Color.blue(pixel))
+                } finally {
+                    harness.scene.removeEntities(model.renderableEntities)
+                    harness.view.camera = null
+                    harness.engine.destroyCameraComponent(entity)
+                    harness.engine.entityManager.destroy(entity)
+                }
+            } finally {
+                loader.destroy()
+            }
+        }
+    }
+
     private fun direct(bytes: ByteArray): ByteBuffer =
         ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes).apply { rewind() }
 }
@@ -201,22 +394,78 @@ private fun floats(vararg values: Float) =
 private fun shorts(vararg values: Int) =
     ByteBuffer.allocate(values.size * 2).order(ByteOrder.LITTLE_ENDIAN).apply { values.forEach { putShort(it.toShort()) } }.array()
 
-/** One quad sampling [image]. */
-private fun texturedQuad(image: ByteArray): Gltf = BinWriter().run {
+/** An unlit red triangle with green secondary colour sets, or a translucent lit one. */
+private fun triangle(
+    blendedSheen: Boolean = false,
+    colours: Int = 1,
+    packed: Boolean = false,
+    zeroUvs: Boolean = false,
+    secondUvSet: Boolean = false,
+    skinAttributes: Boolean = false,
+    unreadPackedUvs: Boolean = false,
+): Gltf = BinWriter().run {
+    val positions = if (packed) {
+        accessor(shorts(0, 0, 0, 1, 0, 0, 0, 1, 0), 5122, 3, "VEC3", 34962, bounds = true)
+    } else {
+        accessor(floats(0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f), 5126, 3, "VEC3", 34962, bounds = true)
+    }
+    val attributes = JSONObject().put("POSITION", positions)
+    repeat(colours) { i ->
+        val rgb = if (i == 0) floats(1f, 0f, 0f) else floats(0f, 1f, 0f)
+        attributes.put("COLOR_$i", accessor(rgb + rgb + rgb, 5126, 3, "VEC3", 34962))
+    }
+    if (zeroUvs) {
+        attributes.put("TEXCOORD_0", accessors.length())
+        accessors.put(JSONObject("""{"componentType":5121,"type":"VEC2","count":3,"normalized":true}"""))
+    }
+    if (secondUvSet) attributes.put("TEXCOORD_1", accessor(floats(0f, 0f, 1f, 0f, 0f, 1f), 5126, 3, "VEC2", 34962))
+    if (unreadPackedUvs) {
+        attributes.put("TEXCOORD_0", accessor(floats(0f, 0f, 1f, 0f, 0f, 1f), 5126, 3, "VEC2", 34962))
+        attributes.put("TEXCOORD_1", accessor(ByteArray(6), 5121, 3, "VEC2", 34962))
+    }
+    if (skinAttributes) {
+        attributes.put("JOINTS_0", accessor(ByteArray(12), 5121, 3, "VEC4", 34962))
+        attributes.put("WEIGHTS_0", accessor(floats(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f), 5126, 3, "VEC4", 34962))
+    }
+    val extension = if (blendedSheen) "KHR_materials_sheen" else "KHR_materials_unlit"
+    val material = JSONObject().put("extensions", JSONObject().put(extension, JSONObject()))
+    if (blendedSheen) material.put("alphaMode", "BLEND")
+    gltf {
+        val used = JSONArray().put(extension)
+        if (packed) {
+            used.put("KHR_mesh_quantization")
+            put("extensionsRequired", JSONArray().put("KHR_mesh_quantization"))
+        }
+        put("extensionsUsed", used)
+        put("materials", JSONArray().put(material))
+        val primitive = JSONObject().put("attributes", attributes).put("material", 0)
+        put("meshes", JSONArray().put(JSONObject().put("primitives", JSONArray().put(primitive))))
+        put("nodes", JSONArray().put(JSONObject().put("mesh", 0)))
+        put("scenes", JSONArray().put(JSONObject().put("nodes", JSONArray().put(0))))
+    }
+}
+
+/** One quad sampling [image], through its second UV set if the first one holds [unreadPackedUvs]. */
+private fun texturedQuad(image: ByteArray, unreadPackedUvs: Boolean = false): Gltf = BinWriter().run {
     val positions = accessor(floats(0f, 0f, 0f, 1f, 0f, 0f, 1f, 1f, 0f, 0f, 1f, 0f), 5126, 4, "VEC3", 34962, bounds = true)
     val uvs = accessor(floats(0f, 1f, 1f, 1f, 1f, 0f, 0f, 0f), 5126, 4, "VEC2", 34962)
     val indices = accessor(shorts(0, 1, 2, 0, 2, 3), 5123, 6, "SCALAR", 34963)
     val imageView = view(image)
+    val packedUvs = if (unreadPackedUvs) accessor(ByteArray(8), 5121, 4, "VEC2", 34962) else null
+    val uvSet = if (unreadPackedUvs) 1 else 0
     gltf {
         put("scenes", JSONArray().put(JSONObject().put("nodes", JSONArray().put(0))))
         put("nodes", JSONArray().put(JSONObject().put("mesh", 0)))
         put("meshes", JSONArray().put(JSONObject().put("primitives", JSONArray().put(JSONObject().apply {
-            put("attributes", JSONObject().put("POSITION", positions).put("TEXCOORD_0", uvs))
+            put("attributes", JSONObject().put("POSITION", positions).apply {
+                packedUvs?.let { put("TEXCOORD_0", it) }
+                put("TEXCOORD_$uvSet", uvs)
+            })
             put("indices", indices)
             put("material", 0)
         }))))
         put("materials", JSONArray().put(JSONObject().put("pbrMetallicRoughness",
-            JSONObject().put("baseColorTexture", JSONObject().put("index", 0)))))
+            JSONObject().put("baseColorTexture", JSONObject().put("index", 0).put("texCoord", uvSet)))))
         put("textures", JSONArray().put(JSONObject().put("source", 0)))
         put("images", JSONArray().put(JSONObject().put("bufferView", imageView).put("mimeType", "image/png")))
     }

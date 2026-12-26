@@ -53,6 +53,10 @@ container.addView(
 
 Do not use SceneView 2.x for this: it is no longer maintained, and 4.x replaced its API (`Scene(childNodes = …)`, `ARScene`, `rememberNodes`). See [SceneView 2.x to 4.x, name by name](upgrading-from-2-3.md#sceneview-2x-to-4x-name-by-name).
 
+### Should I use Filament directly or SceneView in Compose?
+
+SceneView, to show models in a Compose screen: it runs Filament for you and leaves the Filament objects open. Filament directly, when you own the render loop or share one renderer across platforms. See [Filament in Jetpack Compose](filament-jetpack-compose.md).
+
 ### Does it work with Kotlin Multiplatform / Compose Multiplatform?
 
 Yes. `io.github.sceneview:sceneview-compose` gives `commonMain` code a `SceneViewer(model = ModelSource.Asset("models/helmet.glb"))` composable that renders with Filament on Android and desktop (glTF / GLB); the retained iOS host depends on end-of-life SceneViewSwift. It is a viewer (load, orbit, light, tap), not AR. See [Compose Multiplatform](compose-multiplatform.md).
@@ -149,6 +153,10 @@ It scales the model so its longest dimension equals the given value in meters. `
 
 Partially. ARCore has limited emulator support. For reliable AR development, use a [physical device with ARCore support](https://developers.google.com/ar/devices).
 
+### Should I use SceneView or Jetpack XR on a phone?
+
+SceneView, to show a 3D model in the room: on a phone, ARCore for Jetpack XR tracks but draws nothing, and Compose for XR and SceneCore are made for Android XR headsets and wired glasses. See [SceneView or ARCore for Jetpack XR](ar-android-phone-sceneview-or-jetpack-xr.md).
+
 ### How do I detect when the user taps a plane?
 
 Keep the latest ARCore `Frame`, then hit-test it on a confirmed single tap that landed on
@@ -156,6 +164,7 @@ empty space (`node == null`). Don't place on `ACTION_UP` in `onTouchEvent`: it a
 the end of every drag and pinch, and returning `true` there swallows the model's gestures.
 
 ```kotlin
+import androidx.compose.runtime.key
 import com.google.ar.core.Anchor
 import com.google.ar.core.Frame
 import com.google.ar.core.Plane
@@ -173,13 +182,13 @@ ARSceneView(
                 latestFrame[0]?.hitTest(event)
                     ?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }
                     ?.createAnchorOrNull()
-                    // Replacing the state key disposes the old AnchorNode, which detaches its anchor.
+                    // key(a) below: without it, the model disappears when a new anchor replaces the old one.
                     ?.let { anchor = it }
             }
         }
     )
 ) {
-    anchor?.let { a -> AnchorNode(anchor = a) { /* your ModelNode */ } }
+    anchor?.let { a -> key(a) { AnchorNode(anchor = a) { /* your ModelNode */ } } }
 }
 ```
 
