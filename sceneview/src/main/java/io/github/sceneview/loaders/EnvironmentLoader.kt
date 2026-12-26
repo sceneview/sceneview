@@ -358,6 +358,17 @@ class EnvironmentLoader(
         createSkybox: Boolean = true,
     ): Environment? {
         val buffer = context.loadFileBuffer(url) ?: return null
+        return loadHDREnvironment(buffer, indirectLightSpecularFilter, indirectLightApply, textureOptions, createSkybox)
+    }
+
+    /** The HDR file already read: the half [loadHDREnvironment] and [loadEnvironment] share. */
+    private suspend fun loadHDREnvironment(
+        buffer: ByteBuffer,
+        indirectLightSpecularFilter: Boolean,
+        indirectLightApply: IndirectLight.Builder.() -> Unit,
+        textureOptions: HDRLoader.Options,
+        createSkybox: Boolean,
+    ): Environment? {
         // The RGBE decode is pure CPU work: run it off the main thread. A file the Kotlin decoder
         // does not support falls back to HDRLoader, which decodes on Main with the upload.
         val image = withContext(Dispatchers.Default) { decodeRgbeOrNull(buffer) }
@@ -379,16 +390,42 @@ class EnvironmentLoader(
     }
 
     /**
+     * Loads a sky and its lighting from one file, whatever it is: an ordinary 360° JPEG, PNG or
+     * WebP photo (as [loadEquirectEnvironment] does) or a Radiance `.hdr` (as [loadHDREnvironment]
+     * does). The content of the file decides, not its name. A KTX1 file is read as an indirect
+     * light, as [createKTX1Environment] does. `null`, with a log line that says why, when the file
+     * cannot be read or is none of these (an `.exr`, a KTX2).
+     */
+    @io.github.sceneview.ExperimentalSceneViewApi
+    suspend fun loadEnvironment(url: String): Environment? = panoramaOrNull {
+        val buffer = context.loadFileBuffer(url) ?: run {
+            Log.w(TAG, "Environment not loaded, the file cannot be read: $url")
+            return@panoramaOrNull null
+        }
+        if (buffer.isKtx1()) return@panoramaOrNull buildOnMain { createKTX1Environment(iblBuffer = buffer) }
+        // Radiance files start with "#?RADIANCE" or "#?RGBE".
+        val isHdr = buffer.remaining() > 2 && buffer.get(buffer.position()) == '#'.code.toByte() &&
+            buffer.get(buffer.position() + 1) == '?'.code.toByte()
+        if (isHdr) {
+            loadHDREnvironment(buffer, true, {}, HDRLoader.Options(), true)
+        } else {
+            loadEquirectEnvironment(buffer)
+        }
+    }
+
+    /**
      * Loads an ordinary JPEG, PNG or WebP panorama from an asset, file, content URI or URL.
      *
      * The image must be a full equirectangular panorama, twice as wide as high (within 5 %): a
      * partial or cylindrical one gives `null` and a log line, because nothing says which part of
-     * the sphere it covers. Its centre is seen towards -Z.
+     * the sphere it covers. Its centre is at +Z, behind the default camera: where a `.hdr` of the
+     * same panorama has it (in 4.83 it was at -Z).
      *
      * [Environment.panoramaLight] is an estimate, not a measure: the strongest source of the
-     * photo gives its direction, raised to at least 15° above the horizon. When that source is wide,
-     * overhead or below the horizon it is `null`, a weaker one is never used instead, and the default
-     * main light is a soft overhead one.
+     * photo gives its direction, raised to at least 15° above the horizon, and a source the photo
+     * burnt to white is given the light its ground received and its visible sky did not send. When
+     * that source is wide without a burnt core, or below the horizon, it is `null`, a weaker one is
+     * never used instead, and the default main light is a soft overhead one.
      */
     @io.github.sceneview.ExperimentalSceneViewApi
     suspend fun loadEquirectEnvironment(url: String): Environment? = panoramaOrNull {
@@ -421,7 +458,10 @@ class EnvironmentLoader(
                 inJustDecodeBounds = true
             }
             decode(options)
-            if (options.outWidth <= 0 || options.outHeight <= 0) return@withContext null
+            if (options.outWidth <= 0 || options.outHeight <= 0) {
+                Log.w(TAG, "Panorama not loaded: not a JPEG, PNG or WebP image this device can decode")
+                return@withContext null
+            }
             requireFullPanorama(options.outWidth, options.outHeight)
             options.inJustDecodeBounds = false
             options.inPreferredConfig = Bitmap.Config.ARGB_8888
@@ -429,8 +469,10 @@ class EnvironmentLoader(
             while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 4096) {
                 options.inSampleSize *= 2
             }
-            val bitmap = decode(options)
-                ?: return@withContext null
+            val bitmap = decode(options) ?: run {
+                Log.w(TAG, "Panorama not loaded: its ${options.outWidth} x ${options.outHeight} image did not decode")
+                return@withContext null
+            }
             try {
                 val caller = currentCoroutineContext()
                 prepareEquirectImage(bitmap, recycleBitmap = true) { caller.ensureActive() }
