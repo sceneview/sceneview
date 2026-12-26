@@ -30,7 +30,9 @@ class FovZoomInertiaTest {
 
         manipulator.scrollBegin(0, 0, 100f)
         clock += 16_000_000L
-        manipulator.scrollUpdate(0, 0, 100f, 200f)
+        manipulator.scrollUpdate(0, 0, 100f, 150f)
+        clock += 16_000_000L
+        manipulator.scrollUpdate(0, 0, 150f, 200f)
         clock += 1_000_000L
         manipulator.scrollEnd()
 
@@ -45,6 +47,29 @@ class FovZoomInertiaTest {
 
         manipulator.stopInertia()
         assertFalse("stopInertia must end the FOV coast", manipulator.isFrameActive)
+    }
+
+    @Test
+    fun `the catch-up sent with scrollBegin is a position, not a speed`() {
+        val engine = Engine::class.java
+            .getDeclaredConstructor(Long::class.javaPrimitiveType, Engine.Config::class.java)
+            .apply { isAccessible = true }
+            .newInstance(1L, null)
+        val manipulator = FovZoomCameraManipulator(
+            inner = NoOpManipulator,
+            cameraNode = CameraNode(engine, 1),
+        )
+        var clock = 0L
+        manipulator.nanoTime = { clock }
+
+        // What the detector sends when it recognises a pinch, then the fingers lift at once.
+        manipulator.scrollBegin(0, 0, 300f)
+        clock += 2_000L
+        manipulator.scrollUpdate(0, 0, 300f, 316f)
+        clock += 8_000_000L
+        manipulator.scrollEnd()
+
+        assertFalse("16 px in no time is not a fling", manipulator.isFrameActive)
     }
 
     @Test

@@ -2338,6 +2338,7 @@ public class io/github/sceneview/gesture/CameraGestureDetector$DefaultCameraMani
 	public static final field DEFAULT_MIN_ZOOM_DISTANCE_FACTOR F
 	public static final field DEFAULT_ORBIT_ZOOM_SPEED F
 	public static final field DEFAULT_PINCH_ZOOM_DAMPING F
+	public static final field DEFAULT_PINCH_ZOOM_SENSITIVITY F
 	public static final field DEFAULT_PINCH_ZOOM_SPEED F
 	public fun <init> ()V
 	public fun <init> (F)V
@@ -2345,6 +2346,7 @@ public class io/github/sceneview/gesture/CameraGestureDetector$DefaultCameraMani
 	public fun <init> (FLdev/romainguy/kotlin/math/Float3;F)V
 	public fun <init> (FLdev/romainguy/kotlin/math/Float3;FF)V
 	public synthetic fun <init> (FLdev/romainguy/kotlin/math/Float3;FFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (FLdev/romainguy/kotlin/math/Float3;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun <init> (Lcom/google/android/filament/utils/Manipulator;)V
 	public fun <init> (Lcom/google/android/filament/utils/Manipulator;F)V
 	public fun <init> (Lcom/google/android/filament/utils/Manipulator;FF)V
@@ -2355,6 +2357,7 @@ public class io/github/sceneview/gesture/CameraGestureDetector$DefaultCameraMani
 	public fun <init> (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;F)V
 	public fun <init> (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;FF)V
 	public synthetic fun <init> (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;FFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun doubleTapZoom (IIZ)V
 	public final fun getDoubleTapHitTest ()Lkotlin/jvm/functions/Function2;
 	public final fun getDoubleTapPolicy ()Lio/github/sceneview/gesture/DoubleTapPolicy;
@@ -2368,6 +2371,7 @@ public class io/github/sceneview/gesture/CameraGestureDetector$DefaultCameraMani
 	public final fun getModelBoundingRadius ()Ljava/lang/Float;
 	public final fun getOrbitPitchLimit ()Lio/github/sceneview/gesture/OrbitPitchLimit;
 	protected final fun getPinchZoomDamping ()F
+	public final fun getPinchZoomSensitivity ()F
 	protected final fun getPinchZoomSpeed ()F
 	public fun getTransform ()Ldev/romainguy/kotlin/math/Mat4;
 	public fun grabBegin (IIZ)V
@@ -2390,6 +2394,7 @@ public class io/github/sceneview/gesture/CameraGestureDetector$DefaultCameraMani
 	public final fun setMinZoomDistanceFactor (F)V
 	public final fun setModelBoundingRadius (Ljava/lang/Float;)V
 	public final fun setOrbitPitchLimit (Lio/github/sceneview/gesture/OrbitPitchLimit;)V
+	public final fun setPinchZoomSensitivity (F)V
 	public fun setViewport (II)V
 	public fun stopInertia ()V
 	public fun update (F)V

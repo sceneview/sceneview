@@ -5,6 +5,7 @@ import io.github.sceneview.ViewportCoordinates
 import io.github.sceneview.camera.CinematicCameraManipulator
 import android.animation.ValueAnimator
 import android.os.Build
+import android.util.Log
 import android.content.res.Resources
 import android.view.MotionEvent
 import android.view.ViewConfiguration
@@ -179,29 +180,62 @@ open class CameraGestureDetector(
      *                           a sensible default ORBIT-mode manipulator. In ORBIT mode it only
      *                           measures pointer moves: read the camera from [getTransform], not
      *                           from it, and move the camera through this class, not through it.
-     * @param pinchZoomSpeed     Zoom gain per damped pixel of finger separation. At the default
-     *                           `1/60` ([DEFAULT_PINCH_ZOOM_SPEED]) and default damping, a
-     *                           single 200 px change roughly halves or doubles the camera-to-target
-     *                           distance before inertia and distance limits. Each update is damped
-     *                           separately, so several smaller changes can zoom further.
-     * @param pinchZoomDamping   Non-linear damping exponent applied to the zoom delta. Values < 1
-     *                           soften large pinches without sacrificing small-pinch precision
-     *                           (sqrt-style curve). The default `0.7` is a gentle knee; set to
-     *                           `1.0` to disable damping (linear response).
+     *
+     * The pinch follows the fingers: see [pinchZoomSensitivity].
      */
-    open class DefaultCameraManipulator @JvmOverloads constructor(
+    open class DefaultCameraManipulator(
         protected val manipulator: Manipulator,
-        protected val pinchZoomSpeed: Float = DEFAULT_PINCH_ZOOM_SPEED,
-        protected val pinchZoomDamping: Float = DEFAULT_PINCH_ZOOM_DAMPING,
+    ) : CameraManipulator {
+
         /**
-         * The `zoomSpeed` the wrapped [manipulator] was built with — Filament does not expose a
-         * getter, so it has to be repeated here. Retained for subclass compatibility; the default
-         * orbit pose now applies relative zoom directly in Kotlin.
-         * @deprecated Unused by Kotlin dolly; configure [pinchZoomSpeed] instead.
+         * How far a pinch zooms, as an exponent on the ratio of the finger separations. At `1`,
+         * the default, the subject follows the fingers as a photo or a map does: fingers spread
+         * by 1.4, camera 1.4 times closer, on every screen. `2` zooms twice as far in ratio
+         * (spread by 1.4, 1.96 times closer), `0.5` half as far. A value that is not a positive
+         * number counts as `1`.
          */
-        @Deprecated("Relative Kotlin dolly no longer uses this value; configure pinchZoomSpeed instead.")
-        protected val manipulatorZoomSpeed: Float = DEFAULT_ORBIT_ZOOM_SPEED,
-    ): CameraManipulator {
+        var pinchZoomSensitivity: Float = DEFAULT_PINCH_ZOOM_SENSITIVITY
+
+        /** Ignored since 4.85. Holds what the deprecated constructors were given. */
+        @Deprecated("Ignored since 4.85: the pinch follows the fingers. Set pinchZoomSensitivity instead (1 follows the fingers).")
+        protected var pinchZoomSpeed: Float = 1f / 60f
+            private set
+
+        /** Ignored since 4.85. Holds what the deprecated constructors were given. */
+        @Deprecated("Ignored since 4.85: the pinch follows the ratio of the finger separations.")
+        protected var pinchZoomDamping: Float = 0.7f
+            private set
+
+        /**
+         * The `zoomSpeed` the wrapped [manipulator] was built with. Unused: the orbit pose applies
+         * relative zoom directly in Kotlin.
+         */
+        @Deprecated("Relative Kotlin dolly no longer uses this value; set pinchZoomSensitivity instead.")
+        protected var manipulatorZoomSpeed: Float = DEFAULT_ORBIT_ZOOM_SPEED
+            private set
+
+        /**
+         * The constructor of 4.84 and earlier. Its three numbers are ignored: the pinch no longer
+         * counts pixels, it follows the ratio of the finger separations.
+         */
+        @Deprecated(
+            "pinchZoomSpeed, pinchZoomDamping and manipulatorZoomSpeed are ignored since 4.85: " +
+                "the pinch follows the fingers. Remove them; to zoom faster or slower, set " +
+                "pinchZoomSensitivity (1 follows the fingers, an old speed of 1f / 30f is 2f).",
+            ReplaceWith("DefaultCameraManipulator(manipulator)"),
+        )
+        @Suppress("DEPRECATION")
+        @JvmOverloads
+        constructor(
+            manipulator: Manipulator,
+            pinchZoomSpeed: Float,
+            pinchZoomDamping: Float = DEFAULT_PINCH_ZOOM_DAMPING,
+            manipulatorZoomSpeed: Float = DEFAULT_ORBIT_ZOOM_SPEED,
+        ) : this(manipulator) {
+            this.pinchZoomSpeed = pinchZoomSpeed
+            this.pinchZoomDamping = pinchZoomDamping
+            this.manipulatorZoomSpeed = manipulatorZoomSpeed
+        }
 
         /**
          * Closest / furthest the pinch may take the camera, as multiples of the distance the
@@ -528,8 +562,6 @@ open class CameraGestureDetector(
         constructor(
             eyePosition: Position? = null,
             targetPosition: Position? = null,
-            pinchZoomSpeed: Float = DEFAULT_PINCH_ZOOM_SPEED,
-            pinchZoomDamping: Float = DEFAULT_PINCH_ZOOM_DAMPING,
         ) : this(
             Manipulator.Builder()
                 .apply {
@@ -542,10 +574,29 @@ open class CameraGestureDetector(
                 .orbitSpeed(0.003f, 0.003f)
                 .zoomSpeed(DEFAULT_ORBIT_ZOOM_SPEED)
                 .build(Manipulator.Mode.ORBIT),
-            pinchZoomSpeed,
-            pinchZoomDamping,
-            DEFAULT_ORBIT_ZOOM_SPEED,
         )
+
+        /**
+         * The eye-and-target constructor of 4.84 and earlier. [pinchZoomSpeed] and
+         * [pinchZoomDamping] are ignored.
+         */
+        @Deprecated(
+            "pinchZoomSpeed and pinchZoomDamping are ignored since 4.85: the pinch follows the " +
+                "fingers. Remove them; to zoom faster or slower, set pinchZoomSensitivity " +
+                "(1 follows the fingers, an old speed of 1f / 30f is 2f).",
+            ReplaceWith("DefaultCameraManipulator(eyePosition, targetPosition)"),
+        )
+        @Suppress("DEPRECATION")
+        @JvmOverloads
+        constructor(
+            eyePosition: Position?,
+            targetPosition: Position?,
+            pinchZoomSpeed: Float,
+            pinchZoomDamping: Float = DEFAULT_PINCH_ZOOM_DAMPING,
+        ) : this(eyePosition, targetPosition) {
+            this.pinchZoomSpeed = pinchZoomSpeed
+            this.pinchZoomDamping = pinchZoomDamping
+        }
 
         /**
          * Builds a default ORBIT-mode manipulator whose camera starts [orbitRadius] metres from
@@ -559,14 +610,32 @@ open class CameraGestureDetector(
         constructor(
             orbitRadius: Float,
             targetPosition: Position? = null,
-            pinchZoomSpeed: Float = DEFAULT_PINCH_ZOOM_SPEED,
-            pinchZoomDamping: Float = DEFAULT_PINCH_ZOOM_DAMPING,
         ) : this(
             eyePosition = orbitEyePosition(orbitRadius, targetPosition ?: Position(0f)),
             targetPosition = targetPosition,
-            pinchZoomSpeed = pinchZoomSpeed,
-            pinchZoomDamping = pinchZoomDamping,
         )
+
+        /**
+         * The orbit-radius constructor of 4.84 and earlier. [pinchZoomSpeed] and
+         * [pinchZoomDamping] are ignored.
+         */
+        @Deprecated(
+            "pinchZoomSpeed and pinchZoomDamping are ignored since 4.85: the pinch follows the " +
+                "fingers. Remove them; to zoom faster or slower, set pinchZoomSensitivity " +
+                "(1 follows the fingers, an old speed of 1f / 30f is 2f).",
+            ReplaceWith("DefaultCameraManipulator(orbitRadius, targetPosition)"),
+        )
+        @Suppress("DEPRECATION")
+        @JvmOverloads
+        constructor(
+            orbitRadius: Float,
+            targetPosition: Position?,
+            pinchZoomSpeed: Float,
+            pinchZoomDamping: Float = DEFAULT_PINCH_ZOOM_DAMPING,
+        ) : this(orbitRadius, targetPosition) {
+            this.pinchZoomSpeed = pinchZoomSpeed
+            this.pinchZoomDamping = pinchZoomDamping
+        }
 
         override fun setViewport(width: Int, height: Int) {
             manipulator.setViewport(width, height)
@@ -684,7 +753,9 @@ open class CameraGestureDetector(
             zoomCumulative = 0f
             zoomX = x
             zoomY = y
-            zoomInertia.addSample(nowSeconds(), zoomCumulative)
+            // No inertia sample here: the speed of a pinch is measured between its moves. The first
+            // scrollUpdate catches up from where the second finger landed, in the same instant as
+            // this call — a position, which read as a speed would send the camera gliding.
             // Seed the tracked radius from the manipulator while its reported target is still the
             // orbit pivot (see [orbitPose]) — cheap, and a no-op once measured.
             currentPose()
@@ -693,10 +764,23 @@ open class CameraGestureDetector(
         override fun scrollUpdate(
             x: Int, y: Int, prevSeparation: Float, currSeparation: Float,
         ) = announcing {
-            // The damping curve lives in [pinchZoomDelta] so it can be unit-tested on the JVM (no
-            // Filament Manipulator instance needed).
-            val zoomDelta =
-                pinchZoomDelta(prevSeparation, currSeparation, pinchZoomSpeed, pinchZoomDamping)
+            // The step lives in [pinchZoomDelta] so it can be unit-tested on the JVM (no Filament
+            // Manipulator instance needed).
+            val sensitivity = pinchZoomSensitivity.takeIf { it.isFinite() && it > 0f }
+                ?: DEFAULT_PINCH_ZOOM_SENSITIVITY
+            val zoomDelta = if (prevSeparation > 0f && currSeparation > 0f) {
+                pinchZoomDelta(prevSeparation, currSeparation, sensitivity)
+            } else {
+                // No ratio in a separation of 0: a zoom button written before 4.85 passed pixels,
+                // `scrollUpdate(0, 0, 0f, 100f)`. It keeps the step it had.
+                Log.w(
+                    "SceneView",
+                    "scrollUpdate($prevSeparation, $currSeparation) is read as pixels, as before " +
+                        "4.85: a pinch is the ratio of two separations above 0. Write " +
+                        "scrollUpdate(x, y, 100f, 150f) to come 1.5 times closer.",
+                )
+                pixelPinchZoomDelta(prevSeparation, currSeparation)
+            }
             zoomCumulative += zoomDelta
             zoomInertia.addSample(nowSeconds(), zoomCumulative)
             zoomX = x
@@ -801,15 +885,16 @@ open class CameraGestureDetector(
 
         companion object {
             /**
-             * Default pinch gain. **The unit changed in #3426**: the pinch is now a *ratio* of the
-             * current camera-to-target distance, not a number of world units, so this constant is
-             * "natural-log of the distance ratio per damped pixel" rather than "metres per damped
-             * pixel" (see [zoomedDistance]).
-             *
-             * With default damping a single 200 px change gives a log ratio of about ±0.68
-             * (`200^0.7 / 60`). Spreading the fingers by that much in one update leaves about
-             * 51% of the distance. Ten 20 px updates leave about 26%, before inertia and limits.
+             * Default [pinchZoomSensitivity]: `1`, the subject follows the fingers. Spreading
+             * them by 1.4 brings the camera 1.4 times closer, whatever the screen's density and
+             * the rate of its touch events (see [pinchZoomDelta]). The pinch has been a *ratio* of
+             * the camera-to-target distance since #3426 (see [zoomedDistance]); since 4.85 it is
+             * a ratio of the finger separations as well.
              */
+            const val DEFAULT_PINCH_ZOOM_SENSITIVITY: Float = 1f
+
+            /** The gain per damped pixel of 4.84 and earlier. Ignored since 4.85. */
+            @Deprecated("Ignored since 4.85: the pinch follows the fingers. See pinchZoomSensitivity.")
             const val DEFAULT_PINCH_ZOOM_SPEED: Float = 1f / 60f
 
             /**
@@ -846,9 +931,10 @@ open class CameraGestureDetector(
             const val DEFAULT_CLOSE_UP_HOME_DURATION_SECONDS: Float = 0.45f
 
             /**
-             * Default damping exponent for pinch deltas. Sub-1 values create a sqrt-like response
-             * curve: small pinches stay 1:1, large pinches are progressively softened.
+             * Ignored since 4.85, like `pinchZoomDamping`: it damped a step in pixels, and the
+             * pinch is now a ratio of finger separations. Kept so existing code compiles.
              */
+            @Deprecated("Ignored since 4.85: the pinch follows the ratio of the finger separations.")
             const val DEFAULT_PINCH_ZOOM_DAMPING: Float = 0.7f
 
             /** Pointer move, in pixels, that tells a native pan from a native orbit. */
@@ -893,6 +979,13 @@ open class CameraGestureDetector(
 
     private var currentGesture = Gesture.NONE
     private var previousSeparation = 0f
+
+    /**
+     * How far apart the fingers were when the second one landed, `0` when unknown. A pinch is
+     * measured from there, not from where it was recognised a few events later: what the fingers
+     * did meanwhile depends on the screen's pixels and event rate, and would be lost.
+     */
+    private var pairDownSeparation = 0f
     private val tentativeOrbitEvents = ArrayList<TouchPair>()
 
     /** Two-finger moves that may still become a pan or a zoom. */
@@ -994,6 +1087,7 @@ open class CameraGestureDetector(
         val touch = touchPair(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                pairDownSeparation = 0f
                 twoFingerTapDown = null
                 // GestureDetector reports a double tap before this detector sees its second
                 // DOWN. Stop the previous move, without cancelling the move just requested by
@@ -1003,6 +1097,9 @@ open class CameraGestureDetector(
 
             MotionEvent.ACTION_POINTER_DOWN -> {
                 stopInertia()
+                // Moves seen so far were measured between other fingers.
+                tentativePairEvents.clear()
+                pairDownSeparation = if (event.pointerCount == 2) touch.separation else 0f
                 beginTwoFingerTap(event, touch)
             }
 
@@ -1041,8 +1138,11 @@ open class CameraGestureDetector(
                         currentGesture = Gesture.ORBIT
                     }
                     isZoomGesture() -> {
-                        cameraManipulator?.scrollBegin(touch.x, touch.y, touch.separation)
+                        val from = pairDownSeparation.takeIf { it > 0f }
+                            ?: tentativePairEvents.first().separation
+                        cameraManipulator?.scrollBegin(touch.x, touch.y, from)
                         currentGesture = Gesture.ZOOM
+                        cameraManipulator?.scrollUpdate(touch.x, touch.y, from, touch.separation)
                         previousSeparation = touch.separation
                     }
                     isPanGesture() -> {
@@ -1052,7 +1152,11 @@ open class CameraGestureDetector(
                 }
             }
 
-            MotionEvent.ACTION_POINTER_UP -> endTwoFingerTap(event)
+            MotionEvent.ACTION_POINTER_UP -> {
+                // The two fingers left are not the two the moves so far were measured between.
+                tentativePairEvents.clear()
+                endTwoFingerTap(event)
+            }
 
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
                 twoFingerTapDown = null
@@ -1114,6 +1218,7 @@ open class CameraGestureDetector(
     private fun endGesture() {
         tentativeOrbitEvents.clear()
         tentativePairEvents.clear()
+        pairDownSeparation = 0f
         val ended = currentGesture
         currentGesture = Gesture.NONE
         // A pinch ends with scrollEnd — which is what starts its coast — then the grabEnd every
@@ -1238,8 +1343,8 @@ class FovZoomCameraManipulator @JvmOverloads constructor(
 
     private fun scaledZoomThreshold(threshold: Float): Float {
         val fovSpeed = pinchFovSpeed.takeIf { it.isFinite() && it > 0f } ?: DEFAULT_PINCH_FOV_SPEED
-        return threshold * fovSpeed /
-            CameraGestureDetector.DefaultCameraManipulator.DEFAULT_PINCH_ZOOM_SPEED
+        // 60: the pixels-per-log-ratio gain the dolly thresholds were tuned with until 4.84.
+        return threshold * fovSpeed * 60f
     }
 
     override fun setViewport(width: Int, height: Int) = inner.setViewport(width, height)
@@ -1251,8 +1356,9 @@ class FovZoomCameraManipulator @JvmOverloads constructor(
     override fun scrollBegin(x: Int, y: Int, separation: Float) {
         stopInertia()
         fovCumulative = 0f
+        // No sample here, as in DefaultCameraManipulator.scrollBegin: the first scrollUpdate is a
+        // catch-up sent in the same instant, a position and not a speed.
         fovInertia.reset()
-        fovInertia.addSample(nowSeconds(), fovCumulative)
     }
 
     override fun scrollUpdate(x: Int, y: Int, prevSeparation: Float, currSeparation: Float) {

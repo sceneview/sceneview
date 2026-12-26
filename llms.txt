@@ -6223,6 +6223,12 @@ val manipulator = rememberCameraManipulator(orbitRadius = 3f)
 SceneView(cameraManipulator = manipulator)
 ```
 
+**Pinch (v4.85+).** The pinch follows the fingers on every screen: fingers spread by 1.4, orbit
+camera 1.4 times closer once they stop (a pinch released in motion adds its inertia).
+`pinchZoomSensitivity` on `DefaultCameraManipulator` (default `1f`) zooms
+further or less for the same spread: `manipulator.pinchZoomSensitivity = 2f`. The constructor
+arguments `pinchZoomSpeed` and `pinchZoomDamping` are deprecated and ignored: do not pass them.
+
 A custom `CameraGestureDetector.CameraManipulator` gets the gesture through
 `doubleTapZoom(x, y, zoomIn)` (default implementation: **no-op**), with `x`/`y` in Filament's
 bottom-left origin. The default being a no-op means a scene that supplies its own manipulator
