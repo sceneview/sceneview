@@ -1,4 +1,4 @@
-package io.github.sceneview.ar.room
+package io.github.sceneview.ar.fallback
 
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Quaternion
@@ -8,19 +8,19 @@ import io.github.sceneview.ExperimentalSceneViewApi
 import kotlin.math.sqrt
 
 /**
- * What a [RoomSceneView] follows of the phone's motion. **None of these is AR tracking**: the
+ * What a [ARFallbackSceneView] follows of the phone's motion. **None of these is AR tracking**: the
  * phone's position is never measured, so walking, crouching or stepping aside is not followed in
  * any mode, and the model's size on screen is only as right as the assumed phone height.
  *
- * Read it from [RoomSceneState.tracking] to word the screen honestly, or to log which phones get
+ * Read it from [ARFallbackState.tracking] to word the screen honestly, or to log which phones get
  * which experience.
  */
 @ExperimentalSceneViewApi
-enum class RoomTracking {
+enum class ARFallbackTracking {
     /**
      * Gyroscope, accelerometer and no compass: the model keeps its place on the floor while the
      * phone turns and tilts. Its bearing drifts slowly, a few degrees over minutes on a phone
-     * that is not standing still; [RoomSceneState.recenter] puts it back in front.
+     * that is not standing still; [ARFallbackState.recenter] puts it back in front.
      */
     Rotation,
 
@@ -45,7 +45,7 @@ enum class RoomTracking {
  * Camera and motion sensors share a clock on most phones. Where they do not, the ages make no
  * sense and [DEFAULT_NANOS] stays.
  */
-internal class RoomImageDelay {
+internal class ARFallbackImageDelay {
     private val ages = LongArray(9)
     private var count = 0
     private var next = 0
@@ -95,20 +95,20 @@ internal class RoomImageDelay {
 }
 
 /**
- * Turns sensor samples into the camera orientation, and says which [RoomTracking] that
- * orientation is really worth. No Android object: fed by `RoomSensors`, driven by JVM tests.
+ * Turns sensor samples into the camera orientation, and says which [ARFallbackTracking] that
+ * orientation is really worth. No Android object: fed by `ARFallbackSensors`, driven by JVM tests.
  *
- * @param rotationSource [RoomTracking.Rotation] when a rotation sensor is listened to,
- *   [RoomTracking.None] without one.
- * @param imageDelayNanos how old the camera image on screen is ([RoomImageDelay]). The
+ * @param rotationSource [ARFallbackTracking.Rotation] when a rotation sensor is listened to,
+ *   [ARFallbackTracking.None] without one.
+ * @param imageDelayNanos how old the camera image on screen is ([ARFallbackImageDelay]). The
  *   orientation of that moment is used, so the model does not run ahead of the picture while
  *   the phone turns.
  */
-internal class RoomOrientationTracker(
-    private val rotationSource: RoomTracking = RoomTracking.None,
-    var imageDelayNanos: Long = RoomImageDelay.DEFAULT_NANOS,
+internal class ARFallbackOrientationTracker(
+    private val rotationSource: ARFallbackTracking = ARFallbackTracking.None,
+    var imageDelayNanos: Long = ARFallbackImageDelay.DEFAULT_NANOS,
 ) {
-    private val history = RoomOrientationHistory()
+    private val history = ARFallbackOrientationHistory()
     private var lastRotationNanos = 0L
     private var hasRotation = false
     private var firstRotationNanos = 0L
@@ -126,7 +126,7 @@ internal class RoomOrientationTracker(
 
     /** A rotation vector sample `(x, y, z, w)` at [timestampNanos] (`SensorEvent.timestamp`). */
     fun onRotationVector(x: Float, y: Float, z: Float, w: Float, timestampNanos: Long) {
-        if (rotationSource == RoomTracking.None) return
+        if (rotationSource == ARFallbackTracking.None) return
         if (!(x.isFinite() && y.isFinite() && z.isFinite() && w.isFinite())) return
         val sample = deviceToScene(x, y, z, w)
         if (!hasRotation) firstRotationNanos = timestampNanos
@@ -172,14 +172,14 @@ internal class RoomOrientationTracker(
     /**
      * What the orientation is worth right now. A rotation sensor that is listed but silent, which
      * happens (the accelerometer of the same phone keeps answering), counts for nothing: the
-     * view falls back to [RoomTracking.Tilt] rather than freeze while claiming more.
+     * view falls back to [ARFallbackTracking.Tilt] rather than freeze while claiming more.
      */
-    val tracking: RoomTracking
+    val tracking: ARFallbackTracking
         get() = when {
             hasRotation && isRotationSettled && (gravity == null ||
                 lastGravityNanos - lastRotationNanos < SILENT_SENSOR_NANOS) -> rotationSource
-            gravity != null -> RoomTracking.Tilt
-            else -> RoomTracking.None
+            gravity != null -> ARFallbackTracking.Tilt
+            else -> ARFallbackTracking.None
         }
 
     /**
@@ -214,7 +214,7 @@ internal class RoomOrientationTracker(
     fun camera(displayRotationDegrees: Int, nowNanos: Long = 0L): Quaternion? {
         val screen = screenToDevice(displayRotationDegrees)
         return when (tracking) {
-            RoomTracking.Rotation -> {
+            ARFallbackTracking.Rotation -> {
                 val now = if (nowNanos in 1..lastRotationNanos + SILENT_SENSOR_NANOS) nowNanos else lastRotationNanos
                 val device = history.at(now - imageDelayNanos) ?: return null
                 val camera = normalize(device * screen)
@@ -226,9 +226,9 @@ internal class RoomOrientationTracker(
             }
             // While the rotation sensor finds its vertical again after a pause, the view keeps
             // the bearing it had: facing forward for that moment would shift the model twice.
-            RoomTracking.Tilt -> gravity?.let { tiltCamera(inverse(screen) * it) }
+            ARFallbackTracking.Tilt -> gravity?.let { tiltCamera(inverse(screen) * it) }
                 ?.let { if (resumeHeading == 0f) it else normalize(yaw(resumeHeading) * it) }
-            RoomTracking.None -> null
+            ARFallbackTracking.None -> null
         }
     }
 

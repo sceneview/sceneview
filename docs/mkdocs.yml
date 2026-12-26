@@ -111,6 +111,7 @@ nav:
     - Android XR: android-xr.md
     - Integrations: integrations.md
     - AR Recording & Playback: ar-recording.md
+    - View in your room without ARCore: ar-fallback.md
     - Text to 3D to AR with Meshy: meshy-text-to-3d-ar.md
     - Performance: performance.md
     - Native Crash Symbols: native-crash-symbols.md

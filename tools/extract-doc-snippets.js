@@ -234,8 +234,8 @@ const PREAMBLE_IMPORTS = [
   "io.github.sceneview.ar.postprocessing.*",
   "io.github.sceneview.ar.recording.*",
   "io.github.sceneview.ar.rerun.*",
-  // RoomSceneView and its state (no ARCore): every simple name starts with Room.
-  "io.github.sceneview.ar.room.*",
+  // ARFallbackSceneView and its state (no ARCore): every simple name starts with Room.
+  "io.github.sceneview.ar.fallback.*",
   "io.github.sceneview.ar.scene.*",
   "io.github.sceneview.audio.*",
   "io.github.sceneview.core.splat.*",

@@ -403,15 +403,15 @@ import io.github.sceneview.ar.arcore.rememberDetectedPlanes
 import io.github.sceneview.ar.arcore.rememberEarthState
 import io.github.sceneview.ar.arcore.rememberRuntimeAugmentedImageDatabase
 import io.github.sceneview.ar.collaborative.rememberCollaborativeSession
+import io.github.sceneview.ar.fallback.ARFallbackOverlay
+import io.github.sceneview.ar.fallback.ARFallbackSceneView
+import io.github.sceneview.ar.fallback.rememberARFallbackState
 import io.github.sceneview.ar.node.ARFogNode
 import io.github.sceneview.ar.postprocessing.arDepthOfField
 import io.github.sceneview.ar.recording.rememberARPlaybackStatus
 import io.github.sceneview.ar.recording.rememberARRecordInterpreter
 import io.github.sceneview.ar.recording.rememberARRecorder
 import io.github.sceneview.ar.rerun.rememberRerunBridge
-import io.github.sceneview.ar.room.RoomSceneNotice
-import io.github.sceneview.ar.room.RoomSceneView
-import io.github.sceneview.ar.room.rememberRoomSceneState
 import io.github.sceneview.ar.xr.XrFaceNode
 import io.github.sceneview.ar.xr.XrHandNode
 ```
@@ -420,7 +420,7 @@ import io.github.sceneview.ar.xr.XrHandNode
 such as `import io.github.sceneview.ar.arcore.cameraImage` for `frame.cameraImage()`.
 - `io.github.sceneview` (3D, with the imports above): `rememberARView`, `rememberCameraNode`, `rememberCollisionSystem`, `rememberEnvironment`, `rememberEnvironmentLoader`, `rememberFillLightNode`, `rememberMainLightNode`, `rememberMaterialLoader`, `rememberMediaPlayer`, `rememberRenderer`, `rememberRenderInvalidator`, `rememberScene`, `loadSplatCloud`, `rememberSplatCloud`, `rememberView`, `rememberViewNodeManager`, `Aabb`, `CameraFit`, `CinematicCameraProfile`, `CinematicHero`, `DimensionMarks`, `DimensionMarksDefaults`, `DimensionTagClearance`, `ExperimentalSceneViewApi`, `FitMode`, `FrameRatePolicy`, `MediaPlayerState`, `NodeScope`, `RenderInvalidator`, `RenderQuality`, `SceneAutoFitState`, `SceneRenderer`, `SceneScope`, `SurfaceType`, `ViewportPadding`, `applyRenderQuality`, `createDefaultCameraManipulator`, `createEnvironment`, `fitCameraToBounds`, `fitDistanceForBounds`, `fitDistanceForContent`, `fitToBounds`, `frameToBounds`, `frameToContent`, `safeDestroyGeometry`, `toAabb`, `verticalFovDegreesForFocalLength`
 - `io.github.sceneview.ar` (AR, with the imports above): `rememberARCameraStream`, `rememberAREnvironment`, `rememberArGuidanceState`, `rememberAutoPlacementState`, `rememberHostLifecycle`, `ActivityARPermissionHandler`, `ARCameraPermissionOverlay`, `ARCameraPermissionState`, `ARConfigDowngrade`, `ARCoreAvailability`, `ARCoreAvailabilityOverlay`, `ARCoreAvailabilityState`, `ARHapticFeedback`, `ARMotionSensorHealth`, `ARPermissionHandler`, `ARSceneScope`, `ARSessionFailure`, `AutoPlacementModel`, `AutoPlacementNode`, `AutoPlacementResult`, `AutoPlacementScene`, `AutoPlacementState`, `CloudAnchorEntry`, `CloudAnchorRegistry`, `FloorWallSeam`, `PlacementBoundsFit`, `PlacementController`, `PlacementReticleStyle`, `PlacementSize`, `PlacementSurface`, `PlaneDiscoveryGuide`, `SharedPreferencesCloudAnchorRegistry`, `WallPlacementPhase`, `createARCameraStream`, `frontCameraConfig`, `highestResolutionCameraConfig`, `placementBoundsFit`, `probeARMotionSensors`
-- `io.github.sceneview.ar.room` (a model in the room without ARCore, experimental): `RoomSceneView`, `rememberRoomSceneState`, `RoomSceneState`, `RoomTracking`, `RoomCameraState`, `RoomSceneNotice`
+- `io.github.sceneview.ar.fallback` (a model in the room without ARCore, experimental): `ARFallbackSceneView`, `rememberARFallbackState`, `ARFallbackState`, `ARFallbackGestures`, `ARFallbackTracking`, `ARFallbackCameraState`, `ARFallbackOverlay`
 - `io.github.sceneview.math`: `Transform`, `Position2`, `colorOf`, `toQuaternion`, `toRotation`, `lookAt`, `lerp`, `slerp`, `catmullRomSpline`
 - `io.github.sceneview.model`: `Model`, `ModelInstance`, `AnimationEnvelope`, `animationEnvelope`, `restPoseBoundingBox`
 - `io.github.sceneview.loaders`: `ModelLoader`, `MaterialLoader`, `EnvironmentLoader`, `ModelLoadProgress`, `UnsupportedGltfExtensionException`
@@ -995,31 +995,27 @@ fun MyARScreen() {
 }
 ```
 
-### RoomSceneView — a model in the room on a phone without ARCore (experimental)
+### ARFallbackSceneView — view in your room on a phone without ARCore (experimental)
 
-Where `ARSceneView` reports `ARCoreAvailability.Unsupported`, show `RoomSceneView`
-(`io.github.sceneview.ar.room`, in `arsceneview`) instead of "AR isn't available": the back
-camera behind the model, the model on an **assumed** floor with the lens' perspective, turned
-with the phone's orientation sensors. Such phones only install an app declared "AR Optional"
-(see the manifest section above). Camera2 only: no ARCore, no Google Play services, no extra
-dependency.
+Where `ARSceneView` reports `ARCoreAvailability.Unsupported`, show `ARFallbackSceneView`
+(`io.github.sceneview.ar.fallback`, in `arsceneview`) instead of "AR isn't available": the back
+camera behind the model, the model on an **assumed** floor, turned with the phone's orientation
+sensors. Camera2 only, no extra dependency. Full page:
+https://sceneview.dev/docs/ar-fallback/
 
-**It is not AR and it never tracks.** Say so in your UI, as the built-in notice does:
+What breaks if forgotten:
 
-- The phone's **position** is not measured: when the person walks or steps aside, the model
-  moves with them. Only turning and tilting the phone is followed.
-- The floor is assumed level and `phoneHeight` (1.4 m by default) below the phone. The model's
-  size is as right as that guess: 1.2 m real for 1.4 m assumed shows it about 15 % too small.
-  Never use it to check that furniture fits.
-- No planes, anchors, hit tests, occlusion or light estimation. The content is plain `NodeScope`
-  content, the same you give an `AnchorNode`.
-- `RoomSceneState.tracking` tells what the phone's sensors follow:
-
-| `RoomTracking` | Sensors | What the person sees |
-|---|---|---|
-| `Rotation` | gyroscope + accelerometer | The model keeps its bearing while the phone turns and tilts; it drifts slowly, `recenter()` brings it back. |
-| `Tilt` | no gyroscope (many entry-level phones) | Floor and perspective follow the tilt, but the model stays in front of the camera when the person turns around. |
-| `None` | none answering | A fixed view, level, facing forward. |
+- **It is not AR.** The phone's position is not measured (the model follows the person's steps)
+  and the size depends on a guessed `phoneHeight` (1.4 m). Never call it AR and never use it to
+  check that furniture fits. Keep the default `overlay`, which says so, unless your screen does.
+- No planes, anchors, hit tests or light estimation: the content is `NodeScope` content, the
+  same you give an `AnchorNode`.
+- `Unsupported` only. With `NotInstalled`, `NeedsUpdate`, `CheckFailed` or `SessionFailed` AR
+  can still start: keep `ARSceneView` and its overlays (do not pass
+  `arCoreAvailabilityOverlay = null`).
+- The app must be "AR Optional" in its manifest (above), or these phones cannot install it.
+- The view takes the touches of its whole surface: `gestures = ARFallbackGestures(scale = false)`
+  keeps the real size, `ARFallbackGestures.None` leaves them to you (`state.floorPointAt(x, y)`).
 
 ```kotlin
 import androidx.compose.foundation.clickable
@@ -1029,8 +1025,8 @@ import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.NodeScope
 import io.github.sceneview.ar.ARCoreAvailability
 import io.github.sceneview.ar.ARSceneView
-import io.github.sceneview.ar.room.RoomSceneView
-import io.github.sceneview.ar.room.rememberRoomSceneState
+import io.github.sceneview.ar.fallback.ARFallbackSceneView
+import io.github.sceneview.ar.fallback.rememberARFallbackState
 
 @OptIn(ExperimentalSceneViewApi::class)
 @Composable
@@ -1040,12 +1036,12 @@ fun ViewInMyRoom() {
     var anchor by remember { mutableStateOf<Anchor?>(null) }
 
     if (arCore == ARCoreAvailability.Unsupported) {
-        val room = rememberRoomSceneState()
+        val fallback = rememberARFallbackState()
         Box(Modifier.fillMaxSize()) {
-            RoomSceneView(modifier = Modifier.fillMaxSize(), state = room) { Chair() }
+            ARFallbackSceneView(modifier = Modifier.fillMaxSize(), state = fallback) { Chair() }
             BasicText(
                 text = "Recenter",
-                modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp).clickable { room.recenter() },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp).clickable { fallback.recenter() },
             )
         }
     } else {
@@ -1080,51 +1076,13 @@ fun NodeScope.Chair() {
 }
 ```
 
-```kotlin
-@ExperimentalSceneViewApi
-@Composable
-fun RoomSceneView(
-    modifier: Modifier = Modifier,
-    state: RoomSceneState = rememberRoomSceneState(),
-    engine: Engine = rememberEngine(),
-    modelLoader: ModelLoader = rememberModelLoader(engine),
-    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
-    environment: Environment = rememberAREnvironment(engine),  // The room's light is not estimated.
-    mainLightNode: LightNode? = rememberMainLightNode(engine),
-    gestures: RoomGestures = RoomGestures.All,   // RoomGestures(scale = false) keeps the real size; RoomGestures.None for your own touches.
-    lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,  // Camera and sensors run while resumed.
-    notice: (@Composable BoxScope.(state: RoomSceneState) -> Unit)? = { RoomSceneNotice(it) },  // Says "preview without AR"; asks for the camera when refused.
-    content: @Composable NodeScope.() -> Unit,
-)
-
-@ExperimentalSceneViewApi
-@Composable
-fun rememberRoomSceneState(phoneHeight: Float = 1.4f): RoomSceneState
-```
-
-`RoomSceneState` (snapshot state, not saved across an activity re-creation):
-
-- `tracking: RoomTracking`, `camera: RoomCameraState` (`Starting`, `Running`, `PermissionDenied`,
-  `Unavailable`): read-only.
-- `phoneHeight: Float`: assumed height of the phone above the floor, meters, 0.3 to 3. The phone,
-  not the eyes: 1.4 m standing, about 1 m seated.
-- `position: Position?` (`y = 0`; the person stands at the origin and first looks toward `-Z`;
-  `null` until the view has placed the model), `rotationDegrees: Float`, `scale: Float` (0.1 to
-  10): where the model stands. Gestures write them, and so can you.
-- `floorPointAt(x, y): Position?`: the assumed floor under a pixel of the view, `null` above the
-  horizon. For a touch handler of your own.
-- `recenter()`: puts the model back in front of the phone and forgets the bearing drift. Offer
-  it as a button.
-- `requestCameraPermission()`, `openAppSettings()`, `retryCamera()`: what the default notice calls.
-
-The camera permission is asked for once when the view appears. `notice` defaults to
-`RoomSceneNotice`: one line, in English or French, saying it is a preview without AR and that
-the size is approximate, or a card when the camera is refused or busy. Pass `null` only when
-your screen already says it. The view takes the touches of its whole surface: nodes of the
-content get no tap.
-
-Use it for `Unsupported` only: with `NotInstalled`, `NeedsUpdate`, `CheckFailed` or
-`SessionFailed`, AR can still start, so keep `ARSceneView` and its overlay.
+`ARFallbackSceneView(modifier, state, engine, modelLoader, materialLoader, environment,
+mainLightNode, gestures, lifecycle, overlay, content)`; `rememberARFallbackState(phoneHeight)`.
+`ARFallbackState`: `tracking` (`Rotation` with a gyroscope, `Tilt` without: the model stays in
+front of the camera, `None`), `camera` (`Starting`, `Running`, `PermissionDenied`,
+`Unavailable`), `phoneHeight`, `position`, `rotationDegrees`, `scale`, `floorPointAt(x, y)`,
+`recenter()` (offer it as a button), `requestCameraPermission()`, `openAppSettings()`,
+`retryCamera()`.
 
 ### Tracking-failure messages (user-facing strings)
 

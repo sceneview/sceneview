@@ -1,4 +1,4 @@
-package io.github.sceneview.ar.room
+package io.github.sceneview.ar.fallback
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -48,7 +48,7 @@ import java.nio.ShortBuffer
  *
  * Main thread, except the camera itself, which lives on its own thread.
  */
-internal class RoomCameraFeed(
+internal class ARFallbackCameraFeed(
     context: Context,
     private val materialLoader: MaterialLoader,
     private val scene: Scene,
@@ -58,7 +58,7 @@ internal class RoomCameraFeed(
     private val context = context.applicationContext
     private val engine: Engine = materialLoader.engine
     private val main = Handler(Looper.getMainLooper())
-    private val thread = HandlerThread("SceneViewRoomCamera").apply { start() }
+    private val thread = HandlerThread("SceneViewFallbackCamera").apply { start() }
     private val worker = Handler(thread.looper)
 
     private val surfaceTexture = SurfaceTexture(0).apply { detachFromGLContext() }
@@ -103,7 +103,7 @@ internal class RoomCameraFeed(
     private var isWanted = false
 
     /** What the open camera says about its lens and the stream it sends. Written once per open. */
-    @Volatile private var lens: RoomLens? = null
+    @Volatile private var lens: ARFallbackLens? = null
     @Volatile private var streamWidth = 0
     @Volatile private var streamHeight = 0
 
@@ -154,14 +154,14 @@ internal class RoomCameraFeed(
      * How the stream fills a [viewWidth] × [viewHeight] view, or `null` while no camera is open.
      * Also points the material at the right part of the buffer.
      */
-    fun mapping(displayRotationDegrees: Int, viewWidth: Int, viewHeight: Int): RoomImageMapping? {
+    fun mapping(displayRotationDegrees: Int, viewWidth: Int, viewHeight: Int): ARFallbackImageMapping? {
         val lens = lens ?: return null
         if (streamWidth <= 0 || streamHeight <= 0 || viewWidth <= 0 || viewHeight <= 0) return null
-        return roomImageMapping(lens, streamWidth, streamHeight, displayRotationDegrees, viewWidth, viewHeight)
+        return fallbackImageMapping(lens, streamWidth, streamHeight, displayRotationDegrees, viewWidth, viewHeight)
     }
 
     /** Draws the buffer through [mapping]. Main thread. */
-    fun apply(mapping: RoomImageMapping) {
+    fun apply(mapping: ARFallbackImageMapping) {
         if (isDestroyed) return
         val uv = mapping.uv
         // Columns: the buffer point is uv[0..2] · (sx, sy, 1) and uv[3..5] · (sx, sy, 1).
@@ -194,7 +194,7 @@ internal class RoomCameraFeed(
         }
     }
 
-    @SuppressLint("MissingPermission") // Checked by RoomSceneView before it calls open().
+    @SuppressLint("MissingPermission") // Checked by ARFallbackSceneView before it calls open().
     private fun openCamera(viewWidth: Int, viewHeight: Int) {
         val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
         val id = manager.cameraIdList.firstOrNull {
@@ -324,12 +324,12 @@ internal class RoomCameraFeed(
         }
     }
 
-    private fun readLens(info: CameraCharacteristics): RoomLens? {
+    private fun readLens(info: CameraCharacteristics): ARFallbackLens? {
         val focal = info[CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS]?.firstOrNull() ?: return null
         val size = info[CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE] ?: return null
         val pixels = info[CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE]
         val active = info[CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE]
-        return RoomLens(
+        return ARFallbackLens(
             focalLengthMm = focal,
             sensorWidthMm = size.width,
             sensorHeightMm = size.height,

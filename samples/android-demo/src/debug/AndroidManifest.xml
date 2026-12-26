@@ -60,11 +60,11 @@
             android:name=".PlacementCardQaActivity"
             android:exported="true"
             android:theme="@style/Theme.SceneViewDemo" />
-        <!-- Debug-only trial of the SDK's RoomSceneView (a model in the room without ARCore),
+        <!-- Debug-only trial of the SDK's ARFallbackSceneView (a model in the room without ARCore),
              on any phone. It keeps its state when the screen turns, so a script can compare the
-             four rotations. See RoomSceneQaActivity.kt. -->
+             four rotations. See ARFallbackQaActivity.kt. -->
         <activity
-            android:name=".RoomSceneQaActivity"
+            android:name=".ARFallbackQaActivity"
             android:exported="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:theme="@style/Theme.SceneViewDemo" />

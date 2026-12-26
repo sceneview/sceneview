@@ -1,4 +1,4 @@
-package io.github.sceneview.ar.room
+package io.github.sceneview.ar.fallback
 
 import android.Manifest
 import android.content.Context
@@ -70,32 +70,32 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sqrt
 
-/** Whether the camera picture is behind the model of a [RoomSceneView]. */
+/** Whether the camera picture is behind the model of a [ARFallbackSceneView]. */
 @ExperimentalSceneViewApi
-enum class RoomCameraState {
+enum class ARFallbackCameraState {
     /** The camera is being asked for or opened: no picture yet. */
     Starting,
 
     /** The camera picture is on screen. */
     Running,
 
-    /** The person has not allowed the camera. [RoomSceneState.requestCameraPermission] asks again. */
+    /** The person has not allowed the camera. [ARFallbackState.requestCameraPermission] asks again. */
     PermissionDenied,
 
-    /** The phone has no back camera, or another app holds it. [RoomSceneState.retryCamera] tries again. */
+    /** The phone has no back camera, or another app holds it. [ARFallbackState.retryCamera] tries again. */
     Unavailable,
 }
 
 /**
- * What a [RoomSceneView] is doing and where the model stands. Create it with
- * [rememberRoomSceneState].
+ * What a [ARFallbackSceneView] is doing and where the model stands. Create it with
+ * [rememberARFallbackState].
  *
  * The scene is measured from the person: the floor is `y = 0`, the phone stays at
  * `(0, phoneHeight, 0)` and first looks toward `-Z`. Nothing here is measured from the room.
  */
 @ExperimentalSceneViewApi
 @Stable
-class RoomSceneState internal constructor(phoneHeight: Float) {
+class ARFallbackState internal constructor(phoneHeight: Float) {
     /**
      * How high the phone is taken to be above the floor, in meters (0.3 to 3). It is an
      * assumption, never a measure, and it sets the model's apparent size: a phone really held at
@@ -107,18 +107,18 @@ class RoomSceneState internal constructor(phoneHeight: Float) {
         set(value) {
             if (value.isFinite()) phoneHeightState = value.coerceIn(0.3f, 3f)
         }
-    private var phoneHeightState by mutableFloatStateOf(ROOM_DEFAULT_PHONE_HEIGHT)
+    private var phoneHeightState by mutableFloatStateOf(DEFAULT_PHONE_HEIGHT)
 
     init {
         this.phoneHeight = phoneHeight
     }
 
     /** What is followed of the phone's motion right now. It can change while the view runs. */
-    var tracking: RoomTracking by mutableStateOf(RoomTracking.None)
+    var tracking: ARFallbackTracking by mutableStateOf(ARFallbackTracking.None)
         internal set
 
     /** Whether the camera picture is there, and why not. */
-    var camera: RoomCameraState by mutableStateOf(RoomCameraState.Starting)
+    var camera: ARFallbackCameraState by mutableStateOf(ARFallbackCameraState.Starting)
         internal set
 
     /**
@@ -155,12 +155,12 @@ class RoomSceneState internal constructor(phoneHeight: Float) {
     /** Opens the app's page in the system settings, where a refused camera can be allowed. */
     fun openAppSettings() = onOpenSettings()
 
-    /** Tries to open the camera again after [RoomCameraState.Unavailable]. */
+    /** Tries to open the camera again after [ARFallbackCameraState.Unavailable]. */
     fun retryCamera() {
         cameraAttempt++
     }
 
-    internal var tracker: RoomOrientationTracker? = null
+    internal var tracker: ARFallbackOrientationTracker? = null
     internal var onRequestPermission: () -> Unit = {}
     internal var onOpenSettings: () -> Unit = {}
     internal var cameraAttempt by mutableStateOf(0)
@@ -189,7 +189,7 @@ class RoomSceneState internal constructor(phoneHeight: Float) {
 }
 
 /**
- * Which touches a [RoomSceneView] acts on.
+ * Which touches a [ARFallbackSceneView] acts on.
  *
  * @property move  a touch on the floor places the model there, a drag slides it on the floor.
  * @property turn  a two-finger twist turns it about the vertical.
@@ -197,31 +197,36 @@ class RoomSceneState internal constructor(phoneHeight: Float) {
  *   the preview is approximate, a pinch makes it arbitrary.
  */
 @ExperimentalSceneViewApi
-class RoomGestures(val move: Boolean = true, val turn: Boolean = true, val scale: Boolean = true) {
+class ARFallbackGestures(val move: Boolean = true, val turn: Boolean = true, val scale: Boolean = true) {
     companion object {
         /** Place, drag, turn and pinch. */
-        val All = RoomGestures()
+        val All = ARFallbackGestures()
 
-        /** No touch is handled: drive [RoomSceneState] yourself. */
-        val None = RoomGestures(move = false, turn = false, scale = false)
+        /** No touch is handled: drive [ARFallbackState] yourself. */
+        val None = ARFallbackGestures(move = false, turn = false, scale = false)
     }
 
     override fun equals(other: Any?): Boolean =
-        other is RoomGestures && move == other.move && turn == other.turn && scale == other.scale
+        other is ARFallbackGestures && move == other.move && turn == other.turn && scale == other.scale
 
     override fun hashCode(): Int = (if (move) 1 else 0) or (if (turn) 2 else 0) or (if (scale) 4 else 0)
 }
 
 /**
- * Creates and remembers the [RoomSceneState] of a [RoomSceneView].
+ * Creates and remembers the [ARFallbackState] of a [ARFallbackSceneView].
  *
  * @param phoneHeight the assumed height of the phone above the floor, in meters. See
- *   [RoomSceneState.phoneHeight].
+ *   [ARFallbackState.phoneHeight]. A new value is applied to the remembered state, so
+ *   `rememberARFallbackState(if (seated) 1f else 1.4f)` follows the choice; where the model
+ *   stands is kept.
  */
 @ExperimentalSceneViewApi
 @Composable
-fun rememberRoomSceneState(phoneHeight: Float = 1.4f): RoomSceneState =
-    remember { RoomSceneState(phoneHeight) }
+fun rememberARFallbackState(phoneHeight: Float = 1.4f): ARFallbackState {
+    val state = remember { ARFallbackState(phoneHeight) }
+    LaunchedEffect(state, phoneHeight) { state.phoneHeight = phoneHeight }
+    return state
+}
 
 /**
  * A model in the person's room **on a phone that cannot run ARCore**: the camera picture behind,
@@ -231,16 +236,16 @@ fun rememberRoomSceneState(phoneHeight: Float = 1.4f): RoomSceneState =
  *
  * **This is not AR and it never tracks.** The phone's position is not measured: when the person
  * walks, crouches or steps aside the model moves with them. The floor is assumed to be
- * [RoomSceneState.phoneHeight] below the phone and level, so the size on screen is approximate,
+ * [ARFallbackState.phoneHeight] below the phone and level, so the size on screen is approximate,
  * and nothing is known of walls, furniture or light. Use it where `ARSceneView` reports
  * [io.github.sceneview.ar.ARCoreAvailability.Unsupported], never instead of it, and read
- * [RoomSceneState.tracking]: on a phone without a gyroscope the model does not keep its place
- * when the person turns around ([RoomTracking.Tilt]).
+ * [ARFallbackState.tracking]: on a phone without a gyroscope the model does not keep its place
+ * when the person turns around ([ARFallbackTracking.Tilt]).
  *
  * ```kotlin
  * var arCore by remember { mutableStateOf<ARCoreAvailability?>(null) }
  * if (arCore == ARCoreAvailability.Unsupported) {
- *     RoomSceneView(Modifier.fillMaxSize()) { Chair() }
+ *     ARFallbackSceneView(Modifier.fillMaxSize()) { Chair() }
  * } else {
  *     ARSceneView(Modifier.fillMaxSize(), onARCoreAvailability = { arCore = it }) {
  *         anchor?.let { AnchorNode(it) { Chair() } }
@@ -257,35 +262,35 @@ fun rememberRoomSceneState(phoneHeight: Float = 1.4f): RoomSceneState =
  *
  * @param modifier          Modifier for the view.
  * @param state             Where the model stands and what is followed. Hoist it with
- *                          [rememberRoomSceneState] to read [RoomSceneState.tracking] or to offer
- *                          [RoomSceneState.recenter].
+ *                          [rememberARFallbackState] to read [ARFallbackState.tracking] or to offer
+ *                          [ARFallbackState.recenter].
  * @param engine            Filament [Engine]. Use [rememberEngine].
  * @param modelLoader       Loader for glTF/GLB models. Use [rememberModelLoader].
  * @param materialLoader    Loader for materials. Use [rememberMaterialLoader].
  * @param environment       The light the model reflects. The room's own light is not estimated.
  * @param mainLightNode     Main directional light, or `null`.
- * @param gestures          Which touches act on the model: see [RoomGestures]. For touches of
- *                          your own, [RoomSceneState.floorPointAt] gives the floor under a pixel.
+ * @param gestures          Which touches act on the model: see [ARFallbackGestures]. For touches of
+ *                          your own, [ARFallbackState.floorPointAt] gives the floor under a pixel.
  * @param lifecycle         The camera and the sensors run while it is resumed.
- * @param notice            What tells the person this is a preview without tracking, and what
+ * @param overlay           What tells the person this is a preview without tracking, and what
  *                          asks for the camera when it was refused. Defaults to
- *                          [RoomSceneNotice]. Pass your own, or `null` when your screen already
+ *                          [ARFallbackOverlay]. Pass your own, or `null` when your screen already
  *                          says it: do not let people believe this is AR.
  * @param content           The nodes that stand on the floor.
  */
 @ExperimentalSceneViewApi
 @Composable
-fun RoomSceneView(
+fun ARFallbackSceneView(
     modifier: Modifier = Modifier,
-    state: RoomSceneState = rememberRoomSceneState(),
+    state: ARFallbackState = rememberARFallbackState(),
     engine: Engine = rememberEngine(),
     modelLoader: ModelLoader = rememberModelLoader(engine),
     materialLoader: MaterialLoader = rememberMaterialLoader(engine),
     environment: Environment = rememberAREnvironment(engine),
     mainLightNode: LightNode? = rememberMainLightNode(engine),
-    gestures: RoomGestures = RoomGestures.All,
+    gestures: ARFallbackGestures = ARFallbackGestures.All,
     lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
-    notice: (@Composable BoxScope.(state: RoomSceneState) -> Unit)? = { RoomSceneNotice(it) },
+    overlay: (@Composable BoxScope.(state: ARFallbackState) -> Unit)? = { ARFallbackOverlay(it) },
     content: @Composable NodeScope.() -> Unit,
 ) {
     val context = LocalContext.current
@@ -293,7 +298,7 @@ fun RoomSceneView(
     // The view ARSceneView draws with: the camera material undoes exactly its tone mapping.
     val view = rememberARView(engine)
     val scene = rememberScene(engine)
-    val cameraNode = rememberNode { RoomCameraNode(engine) }
+    val cameraNode = rememberNode { ARFallbackCameraNode(engine) }
 
     var resumed by remember(lifecycle) {
         mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
@@ -335,7 +340,7 @@ fun RoomSceneView(
     }
 
     // ── Orientation sensors ──────────────────────────────────────────────────────────────────
-    val sensors = remember(context) { RoomSensors(context) }
+    val sensors = remember(context) { ARFallbackSensors(context) }
     DisposableEffect(sensors, state) {
         state.tracker = sensors.tracker
         onDispose { if (state.tracker === sensors.tracker) state.tracker = null }
@@ -348,8 +353,8 @@ fun RoomSceneView(
     // ── Camera picture ───────────────────────────────────────────────────────────────────────
     val currentState by rememberUpdatedState(state)
     val feed = remember(materialLoader, scene) {
-        RoomCameraFeed(context, materialLoader, scene) { running ->
-            currentState.camera = if (running) RoomCameraState.Running else RoomCameraState.Unavailable
+        ARFallbackCameraFeed(context, materialLoader, scene) { running ->
+            currentState.camera = if (running) ARFallbackCameraState.Running else ARFallbackCameraState.Unavailable
         }
     }
     DisposableEffect(feed) { onDispose { feed.destroy() } }
@@ -359,9 +364,9 @@ fun RoomSceneView(
         when {
             // Not while the system dialog covers the view: the refusal card would show behind it.
             !granted -> state.camera =
-                if (asked && resumed) RoomCameraState.PermissionDenied else RoomCameraState.Starting
+                if (asked && resumed) ARFallbackCameraState.PermissionDenied else ARFallbackCameraState.Starting
             resumed && hasSize -> {
-                state.camera = RoomCameraState.Starting
+                state.camera = ARFallbackCameraState.Starting
                 feed.open(viewSize.width, viewSize.height)
             }
         }
@@ -370,7 +375,7 @@ fun RoomSceneView(
 
     // ── One frame ────────────────────────────────────────────────────────────────────────────
     val frame = remember(feed, sensors, cameraNode, state) {
-        RoomFrame(feed, sensors.tracker, cameraNode, state)
+        ARFallbackFrame(feed, sensors.tracker, cameraNode, state)
     }
 
     Box(modifier) {
@@ -404,20 +409,20 @@ fun RoomSceneView(
             }
         }
         if (gestures.move || gestures.turn || gestures.scale) {
-            Box(Modifier.matchParentSize().pointerInput(state, gestures) { roomGestures(state, gestures) })
+            Box(Modifier.matchParentSize().pointerInput(state, gestures) { fallbackGestures(state, gestures) })
         }
-        notice?.invoke(this, state)
+        overlay?.invoke(this, state)
     }
 }
 
 /** Sets the camera and the picture for one frame, and places the model the first time. */
-internal class RoomFrame(
-    private val feed: RoomCameraFeed,
-    private val tracker: RoomOrientationTracker,
-    private val cameraNode: RoomCameraNode,
-    private val state: RoomSceneState,
+internal class ARFallbackFrame(
+    private val feed: ARFallbackCameraFeed,
+    private val tracker: ARFallbackOrientationTracker,
+    private val cameraNode: ARFallbackCameraNode,
+    private val state: ARFallbackState,
 ) {
-    private val imageDelay = RoomImageDelay()
+    private val imageDelay = ARFallbackImageDelay()
     private var firstFrameNanos = 0L
     private var mappingKey = -1L
 
@@ -432,21 +437,21 @@ internal class RoomFrame(
         if (key != mappingKey) {
             mappingKey = key
             val fromCamera = feed.mapping(displayRotationDegrees, viewSize.width, viewSize.height)
-            val mapping = fromCamera ?: roomImageMapping(
-                TYPICAL_ROOM_LENS, 1440, 1080, displayRotationDegrees, viewSize.width, viewSize.height,
+            val mapping = fromCamera ?: fallbackImageMapping(
+                TYPICAL_LENS, 1440, 1080, displayRotationDegrees, viewSize.width, viewSize.height,
             )
             if (fromCamera != null) feed.apply(mapping)
             cameraNode.verticalFovDegrees = mapping.verticalFovDegrees
         }
 
         // The camera of the moment the picture on screen was taken, and no other until the next
-        // picture: see RoomImageDelay and RoomOrientationTracker.cameraForImage.
+        // picture: see ARFallbackImageDelay and ARFallbackOrientationTracker.cameraForImage.
         val now = SystemClock.elapsedRealtimeNanos()
         val arrival = feed.imageArrivalNanos
         tracker.imageDelayNanos = imageDelay.onFrame(arrival, feed.imageTimestampNanos)
         val tracking = tracker.tracking
         val rotation = tracker.cameraForImage(displayRotationDegrees, arrival, now)
-        state.tracking = if (rotation == null) RoomTracking.None else tracking
+        state.tracking = if (rotation == null) ARFallbackTracking.None else tracking
         val camera = rotation ?: Quaternion()
         cameraNode.worldPosition = Position(0f, state.phoneHeight, 0f)
         cameraNode.worldQuaternion = camera
@@ -468,10 +473,10 @@ internal class RoomFrame(
 }
 
 /**
- * The camera of a [RoomSceneView]: the exposure of ARSceneView's camera, so a model is lit the
+ * The camera of a [ARFallbackSceneView]: the exposure of ARSceneView's camera, so a model is lit the
  * same in both, and a projection that keeps the measured field of view through every resize.
  */
-internal class RoomCameraNode(engine: Engine) : CameraNode(engine) {
+internal class ARFallbackCameraNode(engine: Engine) : CameraNode(engine) {
     var verticalFovDegrees = 60f
         set(value) {
             if (field == value || !value.isFinite() || value <= 0f || value >= 180f) return
@@ -499,15 +504,15 @@ internal class RoomCameraNode(engine: Engine) : CameraNode(engine) {
 /**
  * Listens to the game rotation vector and to the accelerometer. That sensor fuses the gyroscope
  * and the accelerometer without the compass: it does not jump near a magnet, and a room view
- * has no use for north. A phone without it gets [RoomTracking.Tilt].
+ * has no use for north. A phone without it gets [ARFallbackTracking.Tilt].
  */
-internal class RoomSensors(context: Context) : SensorEventListener {
+internal class ARFallbackSensors(context: Context) : SensorEventListener {
     private val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
     private val accelerometer = manager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val rotation = manager?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
 
-    val tracker = RoomOrientationTracker(
-        rotationSource = if (rotation != null) RoomTracking.Rotation else RoomTracking.None,
+    val tracker = ARFallbackOrientationTracker(
+        rotationSource = if (rotation != null) ARFallbackTracking.Rotation else ARFallbackTracking.None,
     )
 
     /** Main thread: the samples then arrive on it too, where the tracker is read. */
@@ -541,9 +546,9 @@ internal class RoomSensors(context: Context) : SensorEventListener {
  * A touch that does not move places the model under the finger. One that moves drags it along
  * the floor, keeping the point it was taken by, and two fingers scale and turn it.
  */
-private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.roomGestures(
-    state: RoomSceneState,
-    gestures: RoomGestures,
+private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.fallbackGestures(
+    state: ARFallbackState,
+    gestures: ARFallbackGestures,
 ) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)

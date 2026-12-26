@@ -1,4 +1,4 @@
-package io.github.sceneview.ar.room
+package io.github.sceneview.ar.fallback
 
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Quaternion
@@ -13,8 +13,8 @@ import kotlin.math.hypot
 import kotlin.math.tan
 import kotlin.random.Random
 
-/** Where a touch lands on the assumed floor of a [RoomSceneView], and where the model starts. */
-class RoomPlacementTest {
+/** Where a touch lands on the assumed floor of a [ARFallbackSceneView], and where the model starts. */
+class ARFallbackPlacementTest {
 
     private val x = Float3(1f, 0f, 0f)
     private val level = Quaternion()
@@ -125,7 +125,7 @@ class RoomPlacementTest {
 
     // ── The state a touch writes to ─────────────────────────────────────────────────────────
 
-    private fun state() = RoomSceneState(1.4f).apply {
+    private fun state() = ARFallbackState(1.4f).apply {
         cameraRotation = aimedDown(35f)
         verticalFovDegrees = 64f
         viewSize = androidx.compose.ui.unit.IntSize(1080, 2400)
@@ -156,14 +156,14 @@ class RoomPlacementTest {
 
     @Test
     fun `a touch before the view has a size changes nothing`() {
-        val state = RoomSceneState(1.4f)
+        val state = ARFallbackState(1.4f)
         state.tap(10f, 10f)
         assertNull(state.position)
     }
 
     @Test
     fun `the assumed height and the scale stay within what makes sense`() {
-        val state = RoomSceneState(9f)
+        val state = ARFallbackState(9f)
         assertEquals(3f, state.phoneHeight, 0f)
         state.phoneHeight = 0f
         assertEquals(0.3f, state.phoneHeight, 0f)
@@ -180,7 +180,7 @@ class RoomPlacementTest {
     @Test
     fun `recentering forgets the place, keeps the size, and re-aims the tracker`() {
         val state = state()
-        val tracker = RoomOrientationTracker(RoomTracking.Rotation, imageDelayNanos = 0)
+        val tracker = ARFallbackOrientationTracker(ARFallbackTracking.Rotation, imageDelayNanos = 0)
         state.tracker = tracker
         val north = Quaternion.fromAxisAngle(x, 90f)
         // The accelerometer of an upright phone: the rotation is believed once it agrees with it.

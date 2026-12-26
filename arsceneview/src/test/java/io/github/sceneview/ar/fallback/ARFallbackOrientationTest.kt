@@ -1,4 +1,4 @@
-package io.github.sceneview.ar.room
+package io.github.sceneview.ar.fallback
 
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Quaternion
@@ -15,10 +15,10 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * The orientation of a [RoomSceneView] camera from the phone's sensors, on poses whose answer is
+ * The orientation of a [ARFallbackSceneView] camera from the phone's sensors, on poses whose answer is
  * known without a phone: held upright, laid flat, turned east, turned on its side, tilted down.
  */
-class RoomOrientationTest {
+class ARFallbackOrientationTest {
 
     private val x = Float3(1f, 0f, 0f)
     private val y = Float3(0f, 1f, 0f)
@@ -159,7 +159,7 @@ class RoomOrientationTest {
 
     @Test
     fun `the history gives the orientation of a past moment`() {
-        val history = RoomOrientationHistory()
+        val history = ARFallbackOrientationHistory()
         assertNull(history.at(0))
         history.add(1_000, yaw(0f))
         history.add(2_000, yaw(10f))
@@ -172,7 +172,7 @@ class RoomOrientationTest {
 
     @Test
     fun `the history forgets what it held when it is full or when the clock steps back`() {
-        val history = RoomOrientationHistory(capacity = 4)
+        val history = ARFallbackOrientationHistory(capacity = 4)
         for (i in 1..10) history.add(i * 1_000L, yaw(i.toFloat()))
         // Only the last four are left: 7 to 10.
         assertEquals(7f, headingDegrees(history.at(0)!!)!!, 1e-2f)
@@ -185,7 +185,7 @@ class RoomOrientationTest {
     // ── The tracker ─────────────────────────────────────────────────────────────────────────
 
     /** A rotation sample, and by default the accelerometer sample of a phone at rest in that pose. */
-    private fun RoomOrientationTracker.rotation(device: Quaternion, millis: Long, atRest: Boolean = true) {
+    private fun ARFallbackOrientationTracker.rotation(device: Quaternion, millis: Long, atRest: Boolean = true) {
         if (atRest) {
             val up = inverse(deviceToScene(device.x, device.y, device.z, device.w)) * y
             onAcceleration(up.x * 9.81f, up.y * 9.81f, up.z * 9.81f, millis * 1_000_000)
@@ -193,20 +193,20 @@ class RoomOrientationTest {
         onRotationVector(device.x, device.y, device.z, device.w, millis * 1_000_000)
     }
 
-    private fun RoomOrientationTracker.rest(millis: Long) = onAcceleration(0f, 9.81f, 0f, millis * 1_000_000)
+    private fun ARFallbackOrientationTracker.rest(millis: Long) = onAcceleration(0f, 9.81f, 0f, millis * 1_000_000)
 
     @Test
     fun `nothing is tracked before a sensor answers`() {
-        val tracker = RoomOrientationTracker(RoomTracking.Rotation)
-        assertEquals(RoomTracking.None, tracker.tracking)
+        val tracker = ARFallbackOrientationTracker(ARFallbackTracking.Rotation)
+        assertEquals(ARFallbackTracking.None, tracker.tracking)
         assertNull(tracker.camera(0))
     }
 
     @Test
     fun `the first pose faces forward whatever the compass says, and turns are kept after it`() {
-        val tracker = RoomOrientationTracker(RoomTracking.Rotation, imageDelayNanos = 0)
+        val tracker = ARFallbackOrientationTracker(ARFallbackTracking.Rotation, imageDelayNanos = 0)
         tracker.rotation(turned(uprightFacingNorth, 123f), 0)
-        assertEquals(RoomTracking.Rotation, tracker.tracking)
+        assertEquals(ARFallbackTracking.Rotation, tracker.tracking)
         assertEquals(0f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
         // The person turns 30° to their left.
         tracker.rotation(turned(uprightFacingNorth, 153f), 20)
@@ -217,7 +217,7 @@ class RoomOrientationTest {
 
     @Test
     fun `the camera is the one of the moment the picture on screen was taken`() {
-        val tracker = RoomOrientationTracker(RoomTracking.Rotation, imageDelayNanos = 50_000_000)
+        val tracker = ARFallbackOrientationTracker(ARFallbackTracking.Rotation, imageDelayNanos = 50_000_000)
         tracker.rotation(uprightFacingNorth, 0)
         assertEquals(0f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
         // 20° in 100 ms: the picture on screen is 50 ms old, so it shows 10°.
@@ -227,33 +227,33 @@ class RoomOrientationTest {
 
     @Test
     fun `a rotation sensor that falls silent leaves the tilt, and says so`() {
-        val tracker = RoomOrientationTracker(RoomTracking.Rotation, imageDelayNanos = 0)
+        val tracker = ARFallbackOrientationTracker(ARFallbackTracking.Rotation, imageDelayNanos = 0)
         tracker.rotation(turned(uprightFacingNorth, 30f), 0)
         tracker.rest(0)
-        assertEquals(RoomTracking.Rotation, tracker.tracking)
+        assertEquals(ARFallbackTracking.Rotation, tracker.tracking)
         // The accelerometer of the same phone keeps answering for more than a second.
         for (t in 20L..1_200L step 20) tracker.rest(t)
-        assertEquals(RoomTracking.Tilt, tracker.tracking)
+        assertEquals(ARFallbackTracking.Tilt, tracker.tracking)
         assertSameRotation(Quaternion(), tracker.camera(0)!!)
         // It comes back.
         tracker.rotation(turned(uprightFacingNorth, 30f), 1_220)
-        assertEquals(RoomTracking.Rotation, tracker.tracking)
+        assertEquals(ARFallbackTracking.Rotation, tracker.tracking)
     }
 
     @Test
     fun `a phone with an accelerometer only follows the tilt and never claims more`() {
-        val tracker = RoomOrientationTracker(RoomTracking.None)
+        val tracker = ARFallbackOrientationTracker(ARFallbackTracking.None)
         tracker.rest(0)
-        assertEquals(RoomTracking.Tilt, tracker.tracking)
+        assertEquals(ARFallbackTracking.Tilt, tracker.tracking)
         // A rotation sample nobody asked for is ignored.
         tracker.rotation(turned(uprightFacingNorth, 90f), 10)
-        assertEquals(RoomTracking.Tilt, tracker.tracking)
+        assertEquals(ARFallbackTracking.Tilt, tracker.tracking)
         assertSameRotation(Quaternion(), tracker.camera(0)!!)
     }
 
     @Test
     fun `a jolt of the hand barely moves the tilt`() {
-        val tracker = RoomOrientationTracker(RoomTracking.None)
+        val tracker = ARFallbackOrientationTracker(ARFallbackTracking.None)
         for (t in 0L..400L step 20) tracker.rest(t)
         // One 20 ms sample with 3 m/s² sideways, as when the phone is swung.
         tracker.onAcceleration(3f, 9.81f, 0f, 420 * 1_000_000L)
@@ -265,46 +265,46 @@ class RoomOrientationTest {
 
     @Test
     fun `samples that are not numbers are dropped`() {
-        val tracker = RoomOrientationTracker(RoomTracking.Rotation)
+        val tracker = ARFallbackOrientationTracker(ARFallbackTracking.Rotation)
         tracker.onRotationVector(Float.NaN, 0f, 0f, 1f, 0)
         tracker.onAcceleration(0f, Float.POSITIVE_INFINITY, 0f, 0)
-        assertEquals(RoomTracking.None, tracker.tracking)
+        assertEquals(ARFallbackTracking.None, tracker.tracking)
     }
 
     @Test
     fun `a fusion that has not found the vertical yet is not believed`() {
-        val tracker = RoomOrientationTracker(RoomTracking.Rotation, imageDelayNanos = 0)
+        val tracker = ARFallbackOrientationTracker(ARFallbackTracking.Rotation, imageDelayNanos = 0)
         // The phone is upright, and the accelerometer says so.
         tracker.rest(0)
         // The fusion starts as if the phone lay flat, turned 40° to the side.
         val lost = turned(Quaternion(), 40f)
         tracker.rotation(lost, 10, atRest = false)
-        assertEquals(RoomTracking.Tilt, tracker.tracking)
+        assertEquals(ARFallbackTracking.Tilt, tracker.tracking)
         assertEquals(0f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
         // It finds the vertical: believed from there, and that pose is the scene's forward.
         tracker.rotation(turned(uprightFacingNorth, 40f), 210)
-        assertEquals(RoomTracking.Rotation, tracker.tracking)
+        assertEquals(ARFallbackTracking.Rotation, tracker.tracking)
         assertEquals(0f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
         tracker.rotation(turned(uprightFacingNorth, 55f), 310)
         assertEquals(15f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
 
         // Two sensors that never agree: the rotation is believed after two seconds anyway.
-        val odd = RoomOrientationTracker(RoomTracking.Rotation, imageDelayNanos = 0)
+        val odd = ARFallbackOrientationTracker(ARFallbackTracking.Rotation, imageDelayNanos = 0)
         odd.rest(0)
         odd.rotation(lost, 10, atRest = false)
         odd.rest(2_100)
         odd.rotation(lost, 2_110, atRest = false)
-        assertEquals(RoomTracking.Rotation, odd.tracking)
+        assertEquals(ARFallbackTracking.Rotation, odd.tracking)
     }
 
     // ── How old the picture is ──────────────────────────────────────────────────────────────
 
     @Test
     fun `the picture's age is measured from its timestamp, and the camera follows it`() {
-        val delay = RoomImageDelay()
+        val delay = ARFallbackImageDelay()
         val ms = 1_000_000L
         // Nothing drawn yet: the default.
-        assertEquals(RoomImageDelay.DEFAULT_NANOS, delay.onFrame(1_000 * ms, 0))
+        assertEquals(ARFallbackImageDelay.DEFAULT_NANOS, delay.onFrame(1_000 * ms, 0))
         // A frame every 33 ms; each shows a picture taken 120 ms before it.
         var now = 1_000 * ms
         repeat(6) {
@@ -319,7 +319,7 @@ class RoomOrientationTest {
         delay.onFrame(now + 33 * ms, now - 300 * ms)
         assertEquals(120 * ms, delay.nanos)
 
-        val tracker = RoomOrientationTracker(RoomTracking.Rotation, imageDelayNanos = delay.nanos)
+        val tracker = ARFallbackOrientationTracker(ARFallbackTracking.Rotation, imageDelayNanos = delay.nanos)
         tracker.rotation(uprightFacingNorth, 0)
         assertEquals(0f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
         // 24° in 240 ms: the picture on screen is 120 ms old, so it shows 12°.
@@ -331,7 +331,7 @@ class RoomOrientationTest {
 
     @Test
     fun `a camera on another clock keeps the default delay`() {
-        val delay = RoomImageDelay()
+        val delay = ARFallbackImageDelay()
         val hour = 3_600_000_000_000L
         var now = 5 * hour
         repeat(6) {
@@ -340,12 +340,12 @@ class RoomOrientationTest {
             delay.onFrame(now, now - 2 * hour)
             delay.onFrame(now, now + 2 * hour + it)
         }
-        assertEquals(RoomImageDelay.DEFAULT_NANOS, delay.nanos)
+        assertEquals(ARFallbackImageDelay.DEFAULT_NANOS, delay.nanos)
     }
 
     @Test
     fun `the model does not move between two pictures of the camera`() {
-        val tracker = RoomOrientationTracker(RoomTracking.Rotation, imageDelayNanos = 0)
+        val tracker = ARFallbackOrientationTracker(ARFallbackTracking.Rotation, imageDelayNanos = 0)
         // The first pose is the scene's forward. Then the person turns at 30 degrees a second,
         // a sample every 10 ms.
         tracker.rotation(uprightFacingNorth, 0)
@@ -367,18 +367,18 @@ class RoomOrientationTest {
 
     @Test
     fun `back from a pause the view faces the way it did, whatever bearing the sensor restarts from`() {
-        val tracker = RoomOrientationTracker(RoomTracking.Rotation, imageDelayNanos = 0)
+        val tracker = ARFallbackOrientationTracker(ARFallbackTracking.Rotation, imageDelayNanos = 0)
         tracker.rotation(turned(uprightFacingNorth, 10f), 0)
         assertEquals(0f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
         tracker.rotation(turned(uprightFacingNorth, 40f), 20)
         assertEquals(30f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
 
         tracker.restart()
-        assertEquals("nothing of before the pause is believed", RoomTracking.Tilt, tracker.tracking)
+        assertEquals("nothing of before the pause is believed", ARFallbackTracking.Tilt, tracker.tracking)
         assertEquals("and the bearing does not move meanwhile", 30f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
         // The fusion starts over 100 degrees away, and the person turns 5 degrees after that.
         tracker.rotation(turned(uprightFacingNorth, 140f), 5_000)
-        assertEquals(RoomTracking.Rotation, tracker.tracking)
+        assertEquals(ARFallbackTracking.Rotation, tracker.tracking)
         assertEquals(30f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
         tracker.rotation(turned(uprightFacingNorth, 145f), 5_020)
         assertEquals(35f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)

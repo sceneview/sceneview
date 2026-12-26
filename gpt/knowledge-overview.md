@@ -327,15 +327,15 @@ import io.github.sceneview.ar.arcore.rememberDetectedPlanes
 import io.github.sceneview.ar.arcore.rememberEarthState
 import io.github.sceneview.ar.arcore.rememberRuntimeAugmentedImageDatabase
 import io.github.sceneview.ar.collaborative.rememberCollaborativeSession
+import io.github.sceneview.ar.fallback.ARFallbackOverlay
+import io.github.sceneview.ar.fallback.ARFallbackSceneView
+import io.github.sceneview.ar.fallback.rememberARFallbackState
 import io.github.sceneview.ar.node.ARFogNode
 import io.github.sceneview.ar.postprocessing.arDepthOfField
 import io.github.sceneview.ar.recording.rememberARPlaybackStatus
 import io.github.sceneview.ar.recording.rememberARRecordInterpreter
 import io.github.sceneview.ar.recording.rememberARRecorder
 import io.github.sceneview.ar.rerun.rememberRerunBridge
-import io.github.sceneview.ar.room.RoomSceneNotice
-import io.github.sceneview.ar.room.RoomSceneView
-import io.github.sceneview.ar.room.rememberRoomSceneState
 import io.github.sceneview.ar.xr.XrFaceNode
 import io.github.sceneview.ar.xr.XrHandNode
 ```
@@ -344,7 +344,7 @@ import io.github.sceneview.ar.xr.XrHandNode
 such as `import io.github.sceneview.ar.arcore.cameraImage` for `frame.cameraImage()`.
 - `io.github.sceneview` (3D, with the imports above): `rememberARView`, `rememberCameraNode`, `rememberCollisionSystem`, `rememberEnvironment`, `rememberEnvironmentLoader`, `rememberFillLightNode`, `rememberMainLightNode`, `rememberMaterialLoader`, `rememberMediaPlayer`, `rememberRenderer`, `rememberRenderInvalidator`, `rememberScene`, `loadSplatCloud`, `rememberSplatCloud`, `rememberView`, `rememberViewNodeManager`, `Aabb`, `CameraFit`, `CinematicCameraProfile`, `CinematicHero`, `DimensionMarks`, `DimensionMarksDefaults`, `DimensionTagClearance`, `ExperimentalSceneViewApi`, `FitMode`, `FrameRatePolicy`, `MediaPlayerState`, `NodeScope`, `RenderInvalidator`, `RenderQuality`, `SceneAutoFitState`, `SceneRenderer`, `SceneScope`, `SurfaceType`, `ViewportPadding`, `applyRenderQuality`, `createDefaultCameraManipulator`, `createEnvironment`, `fitCameraToBounds`, `fitDistanceForBounds`, `fitDistanceForContent`, `fitToBounds`, `frameToBounds`, `frameToContent`, `safeDestroyGeometry`, `toAabb`, `verticalFovDegreesForFocalLength`
 - `io.github.sceneview.ar` (AR, with the imports above): `rememberARCameraStream`, `rememberAREnvironment`, `rememberArGuidanceState`, `rememberAutoPlacementState`, `rememberHostLifecycle`, `ActivityARPermissionHandler`, `ARCameraPermissionOverlay`, `ARCameraPermissionState`, `ARConfigDowngrade`, `ARCoreAvailability`, `ARCoreAvailabilityOverlay`, `ARCoreAvailabilityState`, `ARHapticFeedback`, `ARMotionSensorHealth`, `ARPermissionHandler`, `ARSceneScope`, `ARSessionFailure`, `AutoPlacementModel`, `AutoPlacementNode`, `AutoPlacementResult`, `AutoPlacementScene`, `AutoPlacementState`, `CloudAnchorEntry`, `CloudAnchorRegistry`, `FloorWallSeam`, `PlacementBoundsFit`, `PlacementController`, `PlacementReticleStyle`, `PlacementSize`, `PlacementSurface`, `PlaneDiscoveryGuide`, `SharedPreferencesCloudAnchorRegistry`, `WallPlacementPhase`, `createARCameraStream`, `frontCameraConfig`, `highestResolutionCameraConfig`, `placementBoundsFit`, `probeARMotionSensors`
-- `io.github.sceneview.ar.room` (a model in the room without ARCore, experimental): `RoomSceneView`, `rememberRoomSceneState`, `RoomSceneState`, `RoomTracking`, `RoomCameraState`, `RoomSceneNotice`
+- `io.github.sceneview.ar.fallback` (a model in the room without ARCore, experimental): `ARFallbackSceneView`, `rememberARFallbackState`, `ARFallbackState`, `ARFallbackGestures`, `ARFallbackTracking`, `ARFallbackCameraState`, `ARFallbackOverlay`
 - `io.github.sceneview.math`: `Transform`, `Position2`, `colorOf`, `toQuaternion`, `toRotation`, `lookAt`, `lerp`, `slerp`, `catmullRomSpline`
 - `io.github.sceneview.model`: `Model`, `ModelInstance`, `AnimationEnvelope`, `animationEnvelope`, `restPoseBoundingBox`
 - `io.github.sceneview.loaders`: `ModelLoader`, `MaterialLoader`, `EnvironmentLoader`, `ModelLoadProgress`, `UnsupportedGltfExtensionException`

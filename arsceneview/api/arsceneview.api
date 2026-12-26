@@ -2209,6 +2209,77 @@ public final class io/github/sceneview/ar/depth/MonocularDepthEstimator$OutputKi
 	public static fun values ()[Lio/github/sceneview/ar/depth/MonocularDepthEstimator$OutputKind;
 }
 
+public final class io/github/sceneview/ar/fallback/ARFallbackCameraState : java/lang/Enum {
+	public static final field PermissionDenied Lio/github/sceneview/ar/fallback/ARFallbackCameraState;
+	public static final field Running Lio/github/sceneview/ar/fallback/ARFallbackCameraState;
+	public static final field Starting Lio/github/sceneview/ar/fallback/ARFallbackCameraState;
+	public static final field Unavailable Lio/github/sceneview/ar/fallback/ARFallbackCameraState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/sceneview/ar/fallback/ARFallbackCameraState;
+	public static fun values ()[Lio/github/sceneview/ar/fallback/ARFallbackCameraState;
+}
+
+public final class io/github/sceneview/ar/fallback/ARFallbackGestures {
+	public static final field $stable I
+	public static final field Companion Lio/github/sceneview/ar/fallback/ARFallbackGestures$Companion;
+	public fun <init> ()V
+	public fun <init> (ZZZ)V
+	public synthetic fun <init> (ZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMove ()Z
+	public final fun getScale ()Z
+	public final fun getTurn ()Z
+	public fun hashCode ()I
+}
+
+public final class io/github/sceneview/ar/fallback/ARFallbackGestures$Companion {
+	public final fun getAll ()Lio/github/sceneview/ar/fallback/ARFallbackGestures;
+	public final fun getNone ()Lio/github/sceneview/ar/fallback/ARFallbackGestures;
+}
+
+public final class io/github/sceneview/ar/fallback/ARFallbackOverlayKt {
+	public static final fun ARFallbackOverlay (Landroidx/compose/foundation/layout/BoxScope;Lio/github/sceneview/ar/fallback/ARFallbackState;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class io/github/sceneview/ar/fallback/ARFallbackSceneViewKt {
+	public static final fun ARFallbackSceneView (Landroidx/compose/ui/Modifier;Lio/github/sceneview/ar/fallback/ARFallbackState;Lcom/google/android/filament/Engine;Lio/github/sceneview/loaders/ModelLoader;Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/environment/Environment;Lio/github/sceneview/node/LightNode;Lio/github/sceneview/ar/fallback/ARFallbackGestures;Landroidx/lifecycle/Lifecycle;Lkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
+	public static final fun rememberARFallbackState (FLandroidx/compose/runtime/Composer;II)Lio/github/sceneview/ar/fallback/ARFallbackState;
+}
+
+public final class io/github/sceneview/ar/fallback/ARFallbackState {
+	public static final field $stable I
+	public final fun floorPointAt (FF)Ldev/romainguy/kotlin/math/Float3;
+	public final fun getCamera ()Lio/github/sceneview/ar/fallback/ARFallbackCameraState;
+	public final fun getPhoneHeight ()F
+	public final fun getPosition ()Ldev/romainguy/kotlin/math/Float3;
+	public final fun getRotationDegrees ()F
+	public final fun getScale ()F
+	public final fun getTracking ()Lio/github/sceneview/ar/fallback/ARFallbackTracking;
+	public final fun openAppSettings ()V
+	public final fun recenter ()V
+	public final fun requestCameraPermission ()V
+	public final fun retryCamera ()V
+	public final fun setPhoneHeight (F)V
+	public final fun setPosition (Ldev/romainguy/kotlin/math/Float3;)V
+	public final fun setRotationDegrees (F)V
+	public final fun setScale (F)V
+}
+
+public final class io/github/sceneview/ar/fallback/ARFallbackTracking : java/lang/Enum {
+	public static final field None Lio/github/sceneview/ar/fallback/ARFallbackTracking;
+	public static final field Rotation Lio/github/sceneview/ar/fallback/ARFallbackTracking;
+	public static final field Tilt Lio/github/sceneview/ar/fallback/ARFallbackTracking;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/sceneview/ar/fallback/ARFallbackTracking;
+	public static fun values ()[Lio/github/sceneview/ar/fallback/ARFallbackTracking;
+}
+
+public final class io/github/sceneview/ar/fallback/ComposableSingletons$ARFallbackSceneViewKt {
+	public static final field INSTANCE Lio/github/sceneview/ar/fallback/ComposableSingletons$ARFallbackSceneViewKt;
+	public fun <init> ()V
+	public final fun getLambda$-25495993$arsceneview_release ()Lkotlin/jvm/functions/Function4;
+}
+
 public final class io/github/sceneview/ar/light/LightEstimator {
 	public static final field $stable I
 	public static final field Companion Lio/github/sceneview/ar/light/LightEstimator$Companion;
@@ -3115,77 +3186,6 @@ public final class io/github/sceneview/ar/rerun/RerunBridge$ShareResult {
 	public final fun getViewerUrl ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
-}
-
-public final class io/github/sceneview/ar/room/ComposableSingletons$RoomSceneViewKt {
-	public static final field INSTANCE Lio/github/sceneview/ar/room/ComposableSingletons$RoomSceneViewKt;
-	public fun <init> ()V
-	public final fun getLambda$-25495993$arsceneview_release ()Lkotlin/jvm/functions/Function4;
-}
-
-public final class io/github/sceneview/ar/room/RoomCameraState : java/lang/Enum {
-	public static final field PermissionDenied Lio/github/sceneview/ar/room/RoomCameraState;
-	public static final field Running Lio/github/sceneview/ar/room/RoomCameraState;
-	public static final field Starting Lio/github/sceneview/ar/room/RoomCameraState;
-	public static final field Unavailable Lio/github/sceneview/ar/room/RoomCameraState;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lio/github/sceneview/ar/room/RoomCameraState;
-	public static fun values ()[Lio/github/sceneview/ar/room/RoomCameraState;
-}
-
-public final class io/github/sceneview/ar/room/RoomGestures {
-	public static final field $stable I
-	public static final field Companion Lio/github/sceneview/ar/room/RoomGestures$Companion;
-	public fun <init> ()V
-	public fun <init> (ZZZ)V
-	public synthetic fun <init> (ZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getMove ()Z
-	public final fun getScale ()Z
-	public final fun getTurn ()Z
-	public fun hashCode ()I
-}
-
-public final class io/github/sceneview/ar/room/RoomGestures$Companion {
-	public final fun getAll ()Lio/github/sceneview/ar/room/RoomGestures;
-	public final fun getNone ()Lio/github/sceneview/ar/room/RoomGestures;
-}
-
-public final class io/github/sceneview/ar/room/RoomSceneNoticeKt {
-	public static final fun RoomSceneNotice (Landroidx/compose/foundation/layout/BoxScope;Lio/github/sceneview/ar/room/RoomSceneState;Landroidx/compose/runtime/Composer;I)V
-}
-
-public final class io/github/sceneview/ar/room/RoomSceneState {
-	public static final field $stable I
-	public final fun floorPointAt (FF)Ldev/romainguy/kotlin/math/Float3;
-	public final fun getCamera ()Lio/github/sceneview/ar/room/RoomCameraState;
-	public final fun getPhoneHeight ()F
-	public final fun getPosition ()Ldev/romainguy/kotlin/math/Float3;
-	public final fun getRotationDegrees ()F
-	public final fun getScale ()F
-	public final fun getTracking ()Lio/github/sceneview/ar/room/RoomTracking;
-	public final fun openAppSettings ()V
-	public final fun recenter ()V
-	public final fun requestCameraPermission ()V
-	public final fun retryCamera ()V
-	public final fun setPhoneHeight (F)V
-	public final fun setPosition (Ldev/romainguy/kotlin/math/Float3;)V
-	public final fun setRotationDegrees (F)V
-	public final fun setScale (F)V
-}
-
-public final class io/github/sceneview/ar/room/RoomSceneViewKt {
-	public static final fun RoomSceneView (Landroidx/compose/ui/Modifier;Lio/github/sceneview/ar/room/RoomSceneState;Lcom/google/android/filament/Engine;Lio/github/sceneview/loaders/ModelLoader;Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/environment/Environment;Lio/github/sceneview/node/LightNode;Lio/github/sceneview/ar/room/RoomGestures;Landroidx/lifecycle/Lifecycle;Lkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
-	public static final fun rememberRoomSceneState (FLandroidx/compose/runtime/Composer;II)Lio/github/sceneview/ar/room/RoomSceneState;
-}
-
-public final class io/github/sceneview/ar/room/RoomTracking : java/lang/Enum {
-	public static final field None Lio/github/sceneview/ar/room/RoomTracking;
-	public static final field Rotation Lio/github/sceneview/ar/room/RoomTracking;
-	public static final field Tilt Lio/github/sceneview/ar/room/RoomTracking;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lio/github/sceneview/ar/room/RoomTracking;
-	public static fun values ()[Lio/github/sceneview/ar/room/RoomTracking;
 }
 
 public final class io/github/sceneview/ar/scene/AnchorKt {

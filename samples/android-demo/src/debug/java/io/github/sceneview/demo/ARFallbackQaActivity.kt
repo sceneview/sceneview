@@ -26,8 +26,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.sceneview.ExperimentalSceneViewApi
-import io.github.sceneview.ar.room.RoomSceneView
-import io.github.sceneview.ar.room.rememberRoomSceneState
+import io.github.sceneview.ar.fallback.ARFallbackSceneView
+import io.github.sceneview.ar.fallback.rememberARFallbackState
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
@@ -36,28 +36,28 @@ import java.util.Locale
 import kotlin.math.hypot
 
 /**
- * Debug-only trial of the SDK's `RoomSceneView` (a model in the room without ARCore), on any
+ * Debug-only trial of the SDK's `ARFallbackSceneView` (a model in the room without ARCore), on any
  * phone, ARCore or not: it never opens an ARCore session. The line at the bottom reads back what
  * the SDK reports, to compare with what the eye sees.
  *
  * ```
- * adb shell am start -n io.github.sceneview.demo.qa/io.github.sceneview.demo.RoomSceneQaActivity
+ * adb shell am start -n io.github.sceneview.demo.qa/io.github.sceneview.demo.ARFallbackQaActivity
  * # another model, made 1.7 m long, with the phone taken to be 1.2 m above the floor
- * adb shell am start -n io.github.sceneview.demo.qa/io.github.sceneview.demo.RoomSceneQaActivity \
+ * adb shell am start -n io.github.sceneview.demo.qa/io.github.sceneview.demo.ARFallbackQaActivity \
  *     --es model models/vespa_et3.glb --ef size_m 1.7 --ef phone_height_m 1.2
  * # a one-meter rule on the floor instead of the model: lay a real one next to it
- * adb shell am start -n io.github.sceneview.demo.qa/io.github.sceneview.demo.RoomSceneQaActivity \
+ * adb shell am start -n io.github.sceneview.demo.qa/io.github.sceneview.demo.ARFallbackQaActivity \
  *     --ez rule true
  * # a thin post standing from 0.32 m to 2.32 m: against a door frame, or the emulator's wall poster
- * adb shell am start -n io.github.sceneview.demo.qa/io.github.sceneview.demo.RoomSceneQaActivity \
+ * adb shell am start -n io.github.sceneview.demo.qa/io.github.sceneview.demo.ARFallbackQaActivity \
  *     --ef post_from_m 0.32 --ef post_to_m 2.32 --ez bare true
  * ```
  *
  * Tap "Recenter" to put the model back in front of the phone. Every change of the bottom line
- * is also logged under the `RoomSceneQa` tag, for a script that drives the screen.
+ * is also logged under the `ARFallbackSceneQa` tag, for a script that drives the screen.
  */
 @OptIn(ExperimentalSceneViewApi::class)
-class RoomSceneQaActivity : ComponentActivity() {
+class ARFallbackQaActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,9 +72,9 @@ class RoomSceneQaActivity : ComponentActivity() {
         val bare = intent.getBooleanExtra("bare", false)
         setContent {
             SceneViewDemoTheme {
-                val room = rememberRoomSceneState(phoneHeight = phoneHeight)
+                val room = rememberARFallbackState(phoneHeight = phoneHeight)
                 Box(Modifier.fillMaxSize().background(Color.Black)) {
-                    RoomSceneView(modifier = Modifier.fillMaxSize(), state = room) {
+                    ARFallbackSceneView(modifier = Modifier.fillMaxSize(), state = room) {
                         if (postTo > postFrom) {
                             // Bright and thin: easy to find in a capture, hides little of the room.
                             val paint = remember(materialLoader) {
@@ -113,7 +113,7 @@ class RoomSceneQaActivity : ComponentActivity() {
                         distance?.let { String.format(Locale.ROOT, "%.2f m away", it) } ?: "not placed",
                         room.scale, room.phoneHeight,
                     )
-                    LaunchedEffect(readout) { Log.i("RoomSceneQa", readout) }
+                    LaunchedEffect(readout) { Log.i("ARFallbackSceneQa", readout) }
                     if (!bare) Column(
                         Modifier
                             .align(Alignment.BottomCenter)

@@ -1,4 +1,4 @@
-package io.github.sceneview.ar.room
+package io.github.sceneview.ar.fallback
 
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Quaternion
@@ -13,7 +13,7 @@ import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.tan
 
-// Everything RoomSceneView computes, with no Android or Filament object in sight: orientation
+// Everything ARFallbackSceneView computes, with no Android or Filament object in sight: orientation
 // from the sensors, the lens field of view, the camera image mapping and where a touch lands on
 // the floor. Pinned by the `Room*Test` JVM tests.
 //
@@ -21,7 +21,7 @@ import kotlin.math.tan
 // down its own -Z with +Y up and +X right, like every Filament camera.
 
 /** Height of the phone above the floor when nothing better is known, in meters. */
-internal const val ROOM_DEFAULT_PHONE_HEIGHT = 1.4f
+internal const val DEFAULT_PHONE_HEIGHT = 1.4f
 
 /** Where the model first stands, as a ground distance from the person, in meters. */
 internal const val ROOM_MIN_START_DISTANCE = 1f
@@ -119,7 +119,7 @@ internal fun lowPass(dtSeconds: Float, tauSeconds: Float): Float = when {
  * The last second of orientations at 100 Hz, to read the one the camera image on screen was
  * taken with: the picture reaches the screen tens of milliseconds after the sensor sample does.
  */
-internal class RoomOrientationHistory(private val capacity: Int = 128) {
+internal class ARFallbackOrientationHistory(private val capacity: Int = 128) {
     private val times = LongArray(capacity)
     private val values = arrayOfNulls<Quaternion>(capacity)
     private var count = 0
@@ -212,7 +212,7 @@ internal fun facingPhoneDegrees(position: Float3): Float =
     else Math.toDegrees(atan2(-position.x, -position.z).toDouble()).toFloat()
 
 /** What the lens and the sensor say about the camera, from `CameraCharacteristics`. */
-internal data class RoomLens(
+internal data class ARFallbackLens(
     /** `LENS_INFO_AVAILABLE_FOCAL_LENGTHS[0]`, in millimeters. */
     val focalLengthMm: Float,
     /** `SENSOR_INFO_PHYSICAL_SIZE`, in millimeters: the size of the whole pixel array. */
@@ -229,16 +229,16 @@ internal data class RoomLens(
 )
 
 /** A usual main camera, 26 mm in 35 mm terms on a 4:3 sensor: about 67° on the long side. */
-internal val TYPICAL_ROOM_LENS = RoomLens(26f, 34.6f, 26f, 0, 0, 0, 0, 90)
+internal val TYPICAL_LENS = ARFallbackLens(26f, 34.6f, 26f, 0, 0, 0, 0, 90)
 
 /**
- * [lens] when its figures describe a plausible phone camera, else [TYPICAL_ROOM_LENS] with the
+ * [lens] when its figures describe a plausible phone camera, else [TYPICAL_LENS] with the
  * same orientation: some phones report a zero focal length or a sensor size in the wrong unit,
  * and a field of view built on that would draw the model several times too big or too small.
  */
-internal fun plausibleLens(lens: RoomLens?): RoomLens {
-    val orientation = lens?.sensorOrientation ?: TYPICAL_ROOM_LENS.sensorOrientation
-    val typical = TYPICAL_ROOM_LENS.copy(sensorOrientation = orientation)
+internal fun plausibleLens(lens: ARFallbackLens?): ARFallbackLens {
+    val orientation = lens?.sensorOrientation ?: TYPICAL_LENS.sensorOrientation
+    val typical = TYPICAL_LENS.copy(sensorOrientation = orientation)
     if (lens == null) return typical
     val sizes = listOf(lens.focalLengthMm, lens.sensorWidthMm, lens.sensorHeightMm)
     if (sizes.any { !it.isFinite() || it <= 0f }) return typical
@@ -257,7 +257,7 @@ internal fun plausibleLens(lens: RoomLens?): RoomLens {
  *   at the top left to 1, shows the camera buffer at
  *   (`a·sx + b·sy + c`, `d·sx + e·sy + f`), from 0 at the buffer's first row and column.
  */
-internal class RoomImageMapping(
+internal class ARFallbackImageMapping(
     val verticalFovDegrees: Float,
     val horizontalFovDegrees: Float,
     val uv: FloatArray,
@@ -271,14 +271,14 @@ internal class RoomImageMapping(
  * inside the active array (a 16:9 stream drops rows of a 4:3 sensor), then the view inside the
  * stream. Each one narrows the field of view, so the lens' nominal figure is never the answer.
  */
-internal fun roomImageMapping(
-    lens: RoomLens,
+internal fun fallbackImageMapping(
+    lens: ARFallbackLens,
     streamWidth: Int,
     streamHeight: Int,
     displayRotationDegrees: Int,
     viewWidth: Int,
     viewHeight: Int,
-): RoomImageMapping {
+): ARFallbackImageMapping {
     val activeWidthMm = lens.sensorWidthMm * fraction(lens.activeArrayWidth, lens.pixelArrayWidth)
     val activeHeightMm = lens.sensorHeightMm * fraction(lens.activeArrayHeight, lens.pixelArrayHeight)
     val streamAspect = streamWidth.toFloat() / streamHeight
@@ -318,7 +318,7 @@ internal fun roomImageMapping(
         270 -> floatArrayOf(0f, -fy, 1f - y0, fx, 0f, x0)
         else -> floatArrayOf(fx, 0f, x0, 0f, fy, y0)
     }
-    return RoomImageMapping(
+    return ARFallbackImageMapping(
         verticalFovDegrees = fovDegrees(shownHeightMm, lens.focalLengthMm),
         horizontalFovDegrees = fovDegrees(shownWidthMm, lens.focalLengthMm),
         uv = uv,
