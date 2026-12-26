@@ -1787,7 +1787,7 @@ class ModelLoader(
             PickGeometries.read(model) { gltf.pickGeometry(resolved::get) }
         } else if (location == null) {
             PickGeometries.record(model) {
-                throw PickFile.unreadable("the app created it from a Buffer, which may have changed since")
+                throw UnreadablePartsException("the app created it from a Buffer, which may have changed since")
             }
         } else {
             val locations = resolved.keys.associateWith { (resourceResolver as? FilesNextTo)?.locate?.invoke(it) }
@@ -1798,7 +1798,7 @@ class ModelLoader(
     // For as long as a model lives: it must hold neither the context, which can be an activity, nor this loader.
     private val readAgain: (String) -> ByteBuffer? = WeakReference(context).let { reference ->
         { location: String ->
-            val context = reference.get() ?: throw IOException("the context of its ModelLoader is gone")
+            val context = reference.get() ?: throw UnreadablePartsException("the context of its ModelLoader is gone")
             FileLoader.readAgain(context, location)
         }
     }

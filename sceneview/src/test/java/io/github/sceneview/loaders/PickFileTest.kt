@@ -107,6 +107,7 @@ class PickFileTest {
         }.message!!.substringBefore(". Set")
         assertEquals("chair.glb is no longer in FileCache, and is not downloaded twice", reason { null })
         assertEquals("chair.glb cannot be read again (IOException)", reason { throw IOException("403 for $it") })
+        assertEquals("the context is gone", reason { throw UnreadablePartsException("the context is gone") })
         assertEquals("chair.glb has changed since it was loaded", reason { ByteBuffer.allocate(2) })
     }
 

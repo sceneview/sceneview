@@ -2,8 +2,8 @@ package io.github.sceneview.model
 
 import android.util.Log
 import io.github.sceneview.loaders.GltfPickGeometry
-import io.github.sceneview.loaders.PickFile
 import io.github.sceneview.loaders.PickSource
+import io.github.sceneview.loaders.UnreadablePartsException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -90,7 +90,10 @@ internal class PickGeometryStore<K : Any>(
     }
 
     private fun keep(result: Result<PickGeometry?>): PickGeometry? =
-        result.onFailure { warn("${it.message ?: it}") }.getOrNull()?.let(::fit)
+        result.onFailure { failure ->
+            // The message of any other can quote the address of the file, and the key of a signed one.
+            warn((failure as? UnreadablePartsException)?.message ?: failure.javaClass.simpleName)
+        }.getOrNull()?.let(::fit)
 
     private fun fit(geometry: PickGeometry): PickGeometry {
         if (entries.values.sumOf { it.geometry?.byteCount ?: 0 } + geometry.byteCount <= maxBytes) return geometry
@@ -173,7 +176,7 @@ internal object PickGeometries {
         return {
             source.read()?.let { geometry ->
                 val order = geometry.nodesInEntityOrder(entities)
-                    ?: throw PickFile.unreadable("its nodes are not those of its file any more")
+                    ?: throw UnreadablePartsException("its nodes are not those of its file any more")
                 PickGeometry(order.map { geometry.nodes[it] }, geometry.inverseBinds)
             }
         }

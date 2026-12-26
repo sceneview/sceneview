@@ -2,6 +2,7 @@ package io.github.sceneview.model
 
 import io.github.sceneview.collision.PickMesh
 import io.github.sceneview.loaders.GltfPickGeometry
+import io.github.sceneview.loaders.UnreadablePartsException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Runnable
@@ -196,7 +197,7 @@ class PickGeometryStoreTest {
     @Test
     fun `the log says once why a model cannot be read`() = runTest {
         val store = store()
-        store.record("chair") { { throw IOException("the app created it from a Buffer") } }
+        store.record("chair") { { throw UnreadablePartsException("the app created it from a Buffer") } }
         repeat(2) {
             store.request("chair")
             background.runAll()
@@ -204,7 +205,14 @@ class PickGeometryStoreTest {
         }
         assertNull(store["chair"])
         assertFalse(store.isReading("chair"))
-        assertEquals(listOf("the app created it from a Buffer"), warnings)
+        val reason = "the app created it from a Buffer. Set ModelLoader.keepPartTriangles to true before loading this model"
+        assertEquals(listOf(reason), warnings)
+        // Any other says what it is, not the address it can quote.
+        store.record("table") { { throw IOException("403 for https://example.com/table.glb?signature=key") } }
+        store.request("table")
+        background.runAll()
+        runCurrent()
+        assertEquals(listOf(reason, "IOException"), warnings)
     }
 
     @Test
