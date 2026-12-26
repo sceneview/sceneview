@@ -126,6 +126,17 @@ class ModelLoaderResourceFailureTest {
     }
 
     @Test
+    fun `a legacy bare model path still resolves its external buffer`() {
+        resourceUris = arrayOf(BUFFER)
+        val source = modelFile(withBuffer = true)
+        val model = source.copyTo(File(source.parentFile, "My Model.gltf")).apply { deleteOnExit() }
+        val location = model.absolutePath.replace("My Model", "My%20Model") + "?v=2"
+        val result = await { loader.loadModelAsync(location, onResult = it) }
+        assertNotNull(result.value)
+        assertEquals(listOf(BUFFER), fedResources.toList())
+    }
+
+    @Test
     fun `a bare path strips buffer queries and fragments before decoding the file name`() {
         val references = mapOf(
             "mesh.bin?v=2" to "mesh.bin",

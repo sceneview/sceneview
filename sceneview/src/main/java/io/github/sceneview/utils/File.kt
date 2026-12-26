@@ -165,13 +165,18 @@ object FileLoader {
         return stream?.use { ByteBuffer.wrap(it.readFully(onProgress = onProgress, checkCancelled = checkCancelled)) }
     }
 
-    /** A bare path on disk is literal. File URIs and `/android_asset/` paths use URI escaping. */
+    /** Prefer a literal disk path, then accept the escaped paths and URI suffixes older apps use. */
     @JvmSynthetic
-    internal fun localFileStream(context: Context, uri: Uri): InputStream = when {
-        uri.pathSegments.firstOrNull() == ASSET_FILE_PATH_ROOT ->
-            context.assets.open(uri.pathSegments.drop(1).joinToString("/"))
-        uri.scheme == null -> File(uri.toString()).inputStream()
-        else -> File(uri.path ?: throw IllegalArgumentException("Invalid file URI: $uri")).inputStream()
+    internal fun localFileStream(context: Context, uri: Uri): InputStream {
+        if (uri.pathSegments.firstOrNull() == ASSET_FILE_PATH_ROOT) {
+            return context.assets.open(uri.pathSegments.drop(1).joinToString("/"))
+        }
+        val path = uri.path ?: throw IllegalArgumentException("Invalid file URI: $uri")
+        if (uri.scheme == null && uri.toString() != path) {
+            val literal = File(uri.toString())
+            if (literal.exists()) return literal.inputStream()
+        }
+        return File(path).inputStream()
     }
 }
 

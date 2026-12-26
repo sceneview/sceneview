@@ -23,6 +23,23 @@ class FileLoaderPathTest {
     private fun modelFile(): File = tempFolder.newFile("model.glb").apply { writeBytes(bytes) }
 
     @Test
+    fun `a bare path with an encoded space still opens the file with a space`() {
+        val file = tempFolder.newFile("My Model.glb").apply { writeBytes(bytes) }
+        val encoded = file.absolutePath.replace("My Model", "My%20Model")
+        assertArrayEquals(bytes, read(encoded))
+        val literal = tempFolder.newFile("My%20Model.glb").apply { writeBytes(byteArrayOf(6)) }
+        assertArrayEquals(literal.readBytes(), read(encoded))
+    }
+
+    @Test
+    fun `a bare path with a query falls back to the file without it`() {
+        val path = modelFile().absolutePath + "?v=2"
+        assertArrayEquals(bytes, read(path))
+        val literal = tempFolder.newFile("model.glb?v=2").apply { writeBytes(byteArrayOf(7)) }
+        assertArrayEquals(literal.readBytes(), read(path))
+    }
+
+    @Test
     fun `URI delimiters in a bare file name are literal`() {
         for (name in listOf("room#1.glb", "room?.glb", "room%20.glb")) {
             val file = tempFolder.newFile(name).apply { writeBytes(bytes) }
