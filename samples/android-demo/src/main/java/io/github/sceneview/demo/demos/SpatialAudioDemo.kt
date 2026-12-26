@@ -33,6 +33,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -49,8 +50,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneScope
-import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
 import io.github.sceneview.audio.AudioController
 import io.github.sceneview.audio.AudioFalloff
 import io.github.sceneview.audio.AudioListener
@@ -66,6 +67,7 @@ import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.internal.SpatialAudioDragSession
 import io.github.sceneview.demo.demos.internal.SpatialAudioStage
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import io.github.sceneview.demo.fitOrbitRadius
 import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
@@ -79,9 +81,15 @@ import io.github.sceneview.demo.ui.overMediaEdge
 import io.github.sceneview.material.setColor
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Scale
+import io.github.sceneview.math.Size
+import io.github.sceneview.node.ContactShadowContext
 import io.github.sceneview.node.Node
+import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberCollisionSystem
 import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironment
+import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberView
 import io.github.sceneview.sample.rememberMaterialInstance
@@ -91,7 +99,10 @@ import io.github.sceneview.utils.screenToRay
 import io.github.sceneview.utils.upDirection
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
@@ -120,6 +131,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
     val collisionSystem = rememberCollisionSystem(view)
     val firstFrame = rememberFirstFrameState(engine)
     val materialLoader = rememberMaterialLoader(engine)
+    val environmentLoader = rememberEnvironmentLoader(engine)
     val recenter = rememberCameraRecenter()
     val audioSource = rememberAudioSource("audio/bell.wav")
     var audioController by remember { mutableStateOf<AudioController?>(null) }
@@ -147,10 +159,11 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
     }
 
     val sourcePosition = customPosition ?: SpatialAudioStage.orbitPosition(orbitAngleRad)
+    val latestSourcePosition by rememberUpdatedState(sourcePosition)
     val activeFalloff = remember(falloffMode) {
         when (falloffMode) {
-            FalloffMode.Inverse -> AudioFalloff.Inverse(refDistance = 1.6f, maxDistance = 12f)
-            FalloffMode.Linear -> AudioFalloff.Linear(refDistance = 1.2f, maxDistance = 7f)
+            FalloffMode.Inverse -> AudioFalloff.Inverse(refDistance = 1.45f, maxDistance = 7.5f)
+            FalloffMode.Linear -> AudioFalloff.Linear(refDistance = 1.15f, maxDistance = 5.5f)
         }
     }
 
@@ -159,7 +172,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val accentColor = MaterialTheme.demoAccent
     val compactHeight = isDemoCompactHeight()
-    val beaconNodes = remember(recenter.generation) { mutableSetOf<Node>() }
+    val beaconNodes = remember { mutableSetOf<Node>() }
     val dragSession = remember { SpatialAudioDragSession() }
     val cameraPosScratch = remember { DoubleArray(3) }
 
@@ -203,8 +216,16 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                 label = stringResource(R.string.demo_spatial_audio_orbit),
                 onClick = {
                     val next = !autoOrbit
+                    if (next) {
+                        // Resume smoothly from the speaker's current azimuth instead of snapping.
+                        customPosition?.let { dragged ->
+                            if (dragged.x != 0f || dragged.z != 0f) {
+                                orbitAngleRad = ((atan2(dragged.z, dragged.x) % TAU) + TAU) % TAU
+                            }
+                        }
+                        customPosition = null
+                    }
                     autoOrbit = next
-                    if (next) customPosition = null
                 },
                 selected = autoOrbit,
             ),
@@ -232,169 +253,209 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
         val studioBackdrop = remember(isDark, ground) {
             Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
         }
+        val studioEnvironment = rememberEnvironment(environmentLoader, isOpaque = false)
+        val cameraNode = rememberCameraNode(engine) { focalLength = STUDIO_FOCAL_LENGTH_MM }
+
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
-            key(recenter.generation) {
-                SceneView(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = demoSceneFrame().contentPadding,
-                    engine = engine,
-                    view = view,
-                    collisionSystem = collisionSystem,
+            val frame = demoSceneFrame()
+            val orbitDistance = remember(frame.restingAspect) {
+                fitOrbitRadius(
+                    extentX = STAGE_FRAMING_EXTENT_XZ,
+                    extentY = STAGE_FRAMING_EXTENT_Y,
+                    extentZ = STAGE_FRAMING_EXTENT_XZ,
+                    aspect = frame.restingAspect,
+                    elevationDegrees = CAMERA_ELEVATION_DEG,
+                    fill = HERO_FILL,
+                    focalLengthMm = STUDIO_FOCAL_LENGTH_MM,
+                )
+            }
+            val orbitHome = remember(orbitDistance) {
+                val az = Math.toRadians(CAMERA_AZIMUTH_DEG.toDouble())
+                val el = Math.toRadians(CAMERA_ELEVATION_DEG.toDouble())
+                Position(
+                    x = (orbitDistance * sin(az) * cos(el)).toFloat(),
+                    y = (orbitDistance * sin(el)).toFloat() + STAGE_TARGET.y,
+                    z = (orbitDistance * cos(az) * cos(el)).toFloat(),
+                )
+            }
+            val cameraManipulator = rememberCameraManipulator(
+                orbitHomePosition = orbitHome,
+                targetPosition = STAGE_TARGET,
+                key = recenter.generation,
+            )
+
+            SceneView(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = frame.contentPadding,
+                engine = engine,
+                view = view,
+                collisionSystem = collisionSystem,
+                materialLoader = materialLoader,
+                environmentLoader = environmentLoader,
+                environment = studioEnvironment,
+                cameraNode = cameraNode,
+                cameraManipulator = cameraManipulator,
+                surfaceType = SurfaceType.TextureSurface,
+                isOpaque = false,
+                autoCenterContent = false,
+                onTouchEvent = { event, _ ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            val hitBeacon = collisionSystem.hitTest(event).any { it.node in beaconNodes }
+                            if (hitBeacon) {
+                                autoOrbit = false
+                                dragSession.onStartDrag()
+                            } else {
+                                false
+                            }
+                        }
+                        MotionEvent.ACTION_MOVE -> {
+                            if (!dragSession.canMove(event.pointerCount)) return@SceneView false
+                            val ray = view.screenToRay(event.x, event.y)
+                            val projected = ray?.let {
+                                SpatialAudioStage.projectRayToStageFloor(
+                                    rayOrigin = it.origin,
+                                    rayDirection = it.direction,
+                                    planeY = SpatialAudioStage.EMITTER_Y,
+                                )
+                            }
+                            if (projected != null) customPosition = projected
+                            true
+                        }
+                        MotionEvent.ACTION_UP -> dragSession.onPrimaryUp()
+                        MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL ->
+                            dragSession.onSecondaryOrCancel()
+                        else -> false
+                    }
+                },
+                onFrame = { nanos ->
+                    firstFrame.onFrame(nanos)
+                    val camera = view.camera ?: return@SceneView
+                    camera.getPosition(cameraPosScratch)
+                    val camPos = Position(
+                        cameraPosScratch[0].toFloat(),
+                        cameraPosScratch[1].toFloat(),
+                        cameraPosScratch[2].toFloat(),
+                    )
+                    val forward = camera.forwardDirection
+                    val up = camera.upDirection
+                    setSpatialAudioListenerPose(
+                        position = camPos,
+                        forward = Position(forward.x, forward.y, forward.z),
+                        up = Position(up.x, up.y, up.z),
+                    )
+                    val emitter = latestSourcePosition
+                    val dx = camPos.x - emitter.x
+                    val dy = camPos.y - emitter.y
+                    val dz = camPos.z - emitter.z
+                    val distance = sqrt(dx * dx + dy * dy + dz * dz)
+                    if (abs(distance - listenerDistanceMeters) >= READOUT_EPSILON_M) {
+                        listenerDistanceMeters = distance
+                    }
+                },
+            ) {
+                val outerRingMat = rememberMaterialInstance(
                     materialLoader = materialLoader,
-                    autoCenterContent = false,
-                    stage = SceneStage(darkBackground = isDark),
-                    onTouchEvent = { event, _ ->
-                        when (event.actionMasked) {
-                            MotionEvent.ACTION_DOWN -> {
-                                val hitBeacon = collisionSystem.hitTest(event).any { it.node in beaconNodes }
-                                if (hitBeacon) {
-                                    autoOrbit = false
-                                    dragSession.onStartDrag()
-                                } else {
-                                    false
-                                }
-                            }
-                            MotionEvent.ACTION_MOVE -> {
-                                if (!dragSession.canMove(event.pointerCount)) return@SceneView false
-                                val ray = view.screenToRay(event.x, event.y)
-                                val projected = ray?.let {
-                                    SpatialAudioStage.projectRayToStageFloor(
-                                        rayOrigin = it.origin,
-                                        rayDirection = it.direction,
-                                        planeY = SpatialAudioStage.EMITTER_Y,
-                                    )
-                                }
-                                if (projected != null) customPosition = projected
-                                true
-                            }
-                            MotionEvent.ACTION_UP -> dragSession.onPrimaryUp()
-                            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL ->
-                                dragSession.onSecondaryOrCancel()
-                            else -> false
-                        }
-                    },
-                    onFrame = { nanos ->
-                        firstFrame.onFrame(nanos)
-                        val camera = view.camera ?: return@SceneView
-                        camera.getPosition(cameraPosScratch)
-                        val camPos = Position(
-                            cameraPosScratch[0].toFloat(),
-                            cameraPosScratch[1].toFloat(),
-                            cameraPosScratch[2].toFloat(),
-                        )
-                        val forward = camera.forwardDirection
-                        val up = camera.upDirection
-                        setSpatialAudioListenerPose(
-                            position = camPos,
-                            forward = Position(forward.x, forward.y, forward.z),
-                            up = Position(up.x, up.y, up.z),
-                        )
-                        val dx = camPos.x - sourcePosition.x
-                        val dy = camPos.y - sourcePosition.y
-                        val dz = camPos.z - sourcePosition.z
-                        val distance = sqrt(dx * dx + dy * dy + dz * dz)
-                        if (abs(distance - listenerDistanceMeters) >= READOUT_EPSILON_M) {
-                            listenerDistanceMeters = distance
-                        }
-                    },
-                ) {
-                    val outerRingMat = rememberMaterialInstance(
-                        materialLoader = materialLoader,
-                        color = if (isDark) TRACK_RING_DARK else TRACK_RING_LIGHT,
-                        metallic = 0.25f,
-                        roughness = 0.45f,
-                    )
-                    val innerRingMat = rememberUnlitMaterialInstance(
-                        materialLoader = materialLoader,
-                        color = if (isDark) INNER_RING_DARK else INNER_RING_LIGHT,
-                    )
+                    color = if (isDark) TRACK_RING_DARK else TRACK_RING_LIGHT,
+                    metallic = 0.25f,
+                    roughness = 0.45f,
+                )
+                val innerRingMat = rememberUnlitMaterialInstance(
+                    materialLoader = materialLoader,
+                    color = if (isDark) INNER_RING_DARK else INNER_RING_LIGHT,
+                )
 
-                    // Studio acoustic calibration rings on the floor plane.
-                    TorusNode(
-                        majorRadius = SpatialAudioStage.ORBIT_RADIUS,
-                        minorRadius = 0.0042f,
-                        majorSegments = 96,
-                        minorSegments = 8,
-                        materialInstance = outerRingMat,
-                        position = Position(y = SpatialAudioStage.FLOOR_Y),
-                        apply = {
-                            isTouchable = false
-                            collisionShape = null
-                        },
-                    )
-                    TorusNode(
-                        majorRadius = 0.20f,
-                        minorRadius = 0.0025f,
-                        majorSegments = 72,
-                        minorSegments = 6,
-                        materialInstance = innerRingMat,
-                        position = Position(y = SpatialAudioStage.FLOOR_Y),
-                        apply = {
-                            isTouchable = false
-                            collisionShape = null
-                        },
-                    )
+                // Studio acoustic orbit guide on the floor plane (never casts a shadow).
+                TorusNode(
+                    majorRadius = SpatialAudioStage.ORBIT_RADIUS,
+                    minorRadius = 0.0040f,
+                    majorSegments = 96,
+                    minorSegments = 8,
+                    materialInstance = outerRingMat,
+                    position = Position(y = SpatialAudioStage.FLOOR_Y),
+                    apply = {
+                        isTouchable = false
+                        collisionShape = null
+                        isShadowCaster = false
+                        isShadowReceiver = false
+                    },
+                )
+                TorusNode(
+                    majorRadius = 0.14f,
+                    minorRadius = 0.0024f,
+                    majorSegments = 72,
+                    minorSegments = 6,
+                    materialInstance = innerRingMat,
+                    position = Position(y = SpatialAudioStage.FLOOR_Y),
+                    apply = {
+                        isTouchable = false
+                        collisionShape = null
+                        isShadowCaster = false
+                        isShadowReceiver = false
+                    },
+                )
 
-                    // Expanding acoustic wave rings radiating out along the floor around the beacon.
-                    val waveMaterials = WAVE_PHASES.indices.map { index ->
-                        key(index, isDark) {
-                            rememberUnlitMaterialInstance(
-                                materialLoader = materialLoader,
-                                color = accentColor.copy(alpha = WAVE_ALPHA_MAX),
-                            )
-                        }
+                // Expanding acoustic wave rings radiating out around the speaker base.
+                val waveMaterials = WAVE_PHASES.indices.map { index ->
+                    key(index, isDark) {
+                        rememberUnlitMaterialInstance(
+                            materialLoader = materialLoader,
+                            color = accentColor.copy(alpha = WAVE_ALPHA_MAX),
+                        )
                     }
-                    SideEffect {
-                        val pulseFloor = if (audioEnabled) 1f else 0.3f
-                        WAVE_PHASES.forEachIndexed { index, phase ->
-                            val t = (waveProgress + phase) % 1f
-                            waveMaterials[index].setColor(
-                                accentColor.copy(alpha = (1f - t) * WAVE_ALPHA_MAX * pulseFloor)
-                            )
-                        }
-                    }
+                }
+                SideEffect {
+                    val pulseFloor = if (audioEnabled) 1f else 0.3f
                     WAVE_PHASES.forEachIndexed { index, phase ->
                         val t = (waveProgress + phase) % 1f
-                        TorusNode(
-                            majorRadius = WAVE_BASE_RADIUS,
-                            minorRadius = 0.0042f,
-                            majorSegments = 64,
-                            minorSegments = 6,
-                            materialInstance = waveMaterials[index],
-                            position = Position(
-                                x = sourcePosition.x,
-                                y = SpatialAudioStage.FLOOR_Y + 0.004f,
-                                z = sourcePosition.z,
-                            ),
-                            scale = Scale(WAVE_MIN_SCALE + (WAVE_MAX_SCALE - WAVE_MIN_SCALE) * t),
-                            apply = {
-                                isTouchable = false
-                                collisionShape = null
-                            },
+                        waveMaterials[index].setColor(
+                            accentColor.copy(alpha = (1f - t) * WAVE_ALPHA_MAX * pulseFloor)
                         )
                     }
-
-                    // Sculpted Hi-Fi acoustic beacon attached to SpatialAudioNode.
-                    AcousticBeacon(
-                        position = sourcePosition,
-                        accentColor = accentColor,
-                        isDark = isDark,
-                        beaconNodes = beaconNodes,
+                }
+                WAVE_PHASES.forEachIndexed { index, phase ->
+                    val t = (waveProgress + phase) % 1f
+                    TorusNode(
+                        majorRadius = WAVE_BASE_RADIUS,
+                        minorRadius = 0.0048f,
+                        majorSegments = 64,
+                        minorSegments = 6,
+                        materialInstance = waveMaterials[index],
+                        position = Position(
+                            x = sourcePosition.x,
+                            y = SpatialAudioStage.FLOOR_Y + 0.004f,
+                            z = sourcePosition.z,
+                        ),
+                        scale = Scale(WAVE_MIN_SCALE + (WAVE_MAX_SCALE - WAVE_MIN_SCALE) * t),
+                        apply = {
+                            isTouchable = false
+                            collisionShape = null
+                            isShadowCaster = false
+                            isShadowReceiver = false
+                        },
                     )
+                }
 
-                    AudioListener()
+                // Hero-scale Hi-Fi acoustic beacon with its own attached floor ContactShadow.
+                AcousticBeacon(
+                    position = sourcePosition,
+                    accentColor = accentColor,
+                    isDark = isDark,
+                    beaconNodes = beaconNodes,
+                )
 
-                    audioSource?.let { src ->
-                        SpatialAudioNode(
-                            source = src,
-                            position = sourcePosition,
-                            falloff = activeFalloff,
-                            loop = true,
-                            autoPlay = audioEnabled && !qaMode,
-                            volume = 1f,
-                            apply = { audioController = this },
-                        )
-                    }
+                AudioListener()
+
+                audioSource?.let { src ->
+                    SpatialAudioNode(
+                        source = src,
+                        position = sourcePosition,
+                        falloff = activeFalloff,
+                        loop = true,
+                        autoPlay = audioEnabled && !qaMode,
+                        volume = 1f,
+                        apply = { audioController = this },
+                    )
                 }
             }
         }
@@ -409,46 +470,71 @@ private fun SceneScope.AcousticBeacon(
     beaconNodes: MutableSet<Node>,
 ) {
     val materialLoader = this.materialLoader
+    val plinthMat = rememberMaterialInstance(
+        materialLoader = materialLoader,
+        color = if (isDark) BEACON_PLINTH_DARK else BEACON_PLINTH_LIGHT,
+        metallic = 0.72f,
+        roughness = 0.26f,
+    )
     val chassisMat = rememberMaterialInstance(
         materialLoader = materialLoader,
         color = if (isDark) BEACON_CHASSIS_DARK else BEACON_CHASSIS_LIGHT,
-        metallic = if (isDark) 0.35f else 0.12f,
-        roughness = 0.30f,
+        metallic = if (isDark) 0.30f else 0.10f,
+        roughness = 0.32f,
     )
     val tweeterMat = rememberMaterialInstance(
         materialLoader = materialLoader,
         color = if (isDark) BEACON_DOME_DARK else BEACON_DOME_LIGHT,
-        metallic = 0.45f,
-        roughness = 0.22f,
+        metallic = 0.55f,
+        roughness = 0.18f,
     )
     val glowRingMat = rememberMaterialInstance(
         materialLoader = materialLoader,
         color = accentColor,
-        metallic = 0.1f,
-        roughness = 0.2f,
+        metallic = 0.15f,
+        roughness = 0.18f,
     )
 
     Node(position = position) {
+        // Grounding contact shadow attached directly to the speaker node so it moves with the
+        // speaker on orbit and drag — never stuck in the empty middle of the ring.
+        ContactShadow(
+            size = Size(0.60f, 0f, 0.60f),
+            context = ContactShadowContext.Floor,
+            intensity = if (isDark) 0.44f else 0.62f,
+            position = Position(y = SpatialAudioStage.FLOOR_Y - SpatialAudioStage.EMITTER_Y),
+        )
+        // Brushed aluminium base plinth resting cleanly on the studio floor.
         CylinderNode(
-            radius = 0.086f,
-            height = 0.130f,
+            radius = 0.152f,
+            height = 0.028f,
+            materialInstance = plinthMat,
+            position = Position(y = SpatialAudioStage.FLOOR_Y + 0.014f),
+            apply = { beaconNodes.add(this) },
+        )
+        // Main acoustic enclosure body.
+        CylinderNode(
+            radius = 0.140f,
+            height = 0.188f,
             materialInstance = chassisMat,
-            position = Position(y = -0.068f),
+            position = Position(y = SpatialAudioStage.FLOOR_Y + 0.122f),
             apply = { beaconNodes.add(this) },
         )
-        SphereNode(
-            radius = 0.082f,
-            materialInstance = tweeterMat,
-            position = Position(y = 0.018f),
-            apply = { beaconNodes.add(this) },
-        )
+        // Luminous acoustic accent collar separating cabinet and tweeter dome.
         TorusNode(
-            majorRadius = 0.090f,
-            minorRadius = 0.013f,
-            majorSegments = 48,
-            minorSegments = 10,
+            majorRadius = 0.146f,
+            minorRadius = 0.018f,
+            majorSegments = 56,
+            minorSegments = 12,
             materialInstance = glowRingMat,
-            position = Position(y = -0.004f),
+            position = Position(y = SpatialAudioStage.FLOOR_Y + 0.214f),
+            apply = { beaconNodes.add(this) },
+        )
+        // Sculpted omnidirectional tweeter dome.
+        SphereNode(
+            radius = 0.132f,
+            materialInstance = tweeterMat,
+            position = Position(y = SpatialAudioStage.FLOOR_Y + 0.226f),
             apply = { beaconNodes.add(this) },
         )
     }
@@ -539,27 +625,36 @@ private enum class FalloffMode { Inverse, Linear }
 
 private const val TAU = 2f * PI.toFloat()
 private const val NANOS_PER_SECOND = 1_000_000_000f
-private const val ORBIT_REV_PER_SEC = 0.25f
+private const val ORBIT_REV_PER_SEC = 0.22f
 private const val WAVE_PERIOD_SEC = 1.8f
-private const val WAVE_BASE_RADIUS = 0.12f
+private const val WAVE_BASE_RADIUS = 0.17f
 private const val WAVE_MIN_SCALE = 1.0f
-private const val WAVE_MAX_SCALE = 2.8f
-private const val WAVE_ALPHA_MAX = 0.72f
+private const val WAVE_MAX_SCALE = 2.15f
+private const val WAVE_ALPHA_MAX = 0.78f
 private const val QA_WAVE_PROGRESS = 0.28f
 private const val READOUT_EPSILON_M = 0.01f
 private const val INITIAL_DISTANCE_M = 1.8f
+private const val STUDIO_FOCAL_LENGTH_MM = 37.0
+private const val CAMERA_AZIMUTH_DEG = 26f
+private const val CAMERA_ELEVATION_DEG = 24f
+private const val HERO_FILL = 0.90f
+private const val STAGE_FRAMING_EXTENT_XZ = 0.96f
+private const val STAGE_FRAMING_EXTENT_Y = 0.56f
+private val STAGE_TARGET = Position(0.06f, 0.02f, 0.04f)
 private val WAVE_PHASES = listOf(0f, 1f / 3f, 2f / 3f)
 private val HUD_MAX_WIDTH = 340.dp
 private val METER_HEIGHT = 4.dp
 
-private val TRACK_RING_LIGHT = Color(0xFFBDC6D6)
-private val TRACK_RING_DARK = Color(0xFF566682)
-private val INNER_RING_LIGHT = Color(0xFFD9DFEB)
-private val INNER_RING_DARK = Color(0xFF39465E)
-private val BEACON_CHASSIS_LIGHT = Color(0xFFF3F6FB)
-private val BEACON_CHASSIS_DARK = Color(0xFF2A3242)
-private val BEACON_DOME_LIGHT = Color(0xFF1F2737)
-private val BEACON_DOME_DARK = Color(0xFFCFD8EA)
+private val TRACK_RING_LIGHT = Color(0xFFB5C0D2)
+private val TRACK_RING_DARK = Color(0xFF5D6F8E)
+private val INNER_RING_LIGHT = Color(0xFFD5DCE9)
+private val INNER_RING_DARK = Color(0xFF3E4D66)
+private val BEACON_PLINTH_LIGHT = Color(0xFFC5CEDC)
+private val BEACON_PLINTH_DARK = Color(0xFF495468)
+private val BEACON_CHASSIS_LIGHT = Color(0xFFF4F7FC)
+private val BEACON_CHASSIS_DARK = Color(0xFF2E3749)
+private val BEACON_DOME_LIGHT = Color(0xFF1D2638)
+private val BEACON_DOME_DARK = Color(0xFFD6E0F2)
 
 @Preview(name = "Spatial Audio (light)", showBackground = true)
 @Composable
