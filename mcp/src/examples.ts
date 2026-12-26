@@ -1,21 +1,6 @@
 /**
- * Inline example resources exposed via MCP `examples://` URIs.
- *
- * Two resources, intentionally inline (no fs reads / no fetches) so the
- * `sceneview-mcp` package stays a pure code dependency:
- *
- *  - `examples://demo-with-settings` — DemoScaffold v2 pattern (PR #1169 under
- *    issue #1154). Full-screen 3D / AR scene + ModalBottomSheet controls
- *    + horizontal FilterChip picker row.
- *
- *  - `examples://sketchfab-streaming` — `SketchfabAssetResolver` pattern
- *    (Stage 2 of umbrella issue #1152). Stream CC-BY models from Sketchfab
- *    with per-slug bundled fallback + LRU cache + bounds sanity check.
- *
- * These strings deliberately stay small (≤ 4 KB each) so the resource list
- * doesn't bloat the client's context window. The full recipes live at
- * `docs/docs/recipes/sketchfab-streaming.md` and
- * `docs/docs/recipes/demo-settings-sheet.md`.
+ * The `examples://` resources, at most 4 KB each to spare the client's context. The full recipes
+ * are in docs/docs/recipes/.
  */
 
 export const DEMO_WITH_SETTINGS_EXAMPLE = `# Example — DemoScaffold v2 (full-screen scene + ModalBottomSheet controls)
