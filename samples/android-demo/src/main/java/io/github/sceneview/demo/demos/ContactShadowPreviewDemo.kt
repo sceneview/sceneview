@@ -5,6 +5,7 @@ import android.view.MotionEvent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -41,7 +42,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -762,14 +762,11 @@ internal fun LiftScrubberBar(
     }
 }
 
-/** Consumes pointer events that child controls did not claim so touches never leak into the 3D view. */
-private fun Modifier.absorbRemainingPointerEvents(): Modifier = pointerInput(Unit) {
-    awaitPointerEventScope {
-        while (true) {
-            awaitPointerEvent(PointerEventPass.Main).changes.forEach { it.consume() }
-        }
-    }
-}
+/**
+ * Keeps the touches that no control took out of the 3D view. Only taps are consumed: consuming the
+ * moves too would cancel the drag of the slider inside.
+ */
+private fun Modifier.absorbRemainingPointerEvents(): Modifier = pointerInput(Unit) { detectTapGestures { } }
 
 @Composable
 private fun SceneScope.StudioBackdropNodes(
