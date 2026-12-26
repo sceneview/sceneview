@@ -168,6 +168,7 @@ public constructor(
     }
 
     private val localPeerId: String = transport.localPeerId
+    private val hello = CollaborativeWireFormat.hello(localPeerId, displayName)
     private var state = CollaborativeState(localPeerId)
 
     // Guards the merged state and the publishes that follow a change.
@@ -284,7 +285,6 @@ public constructor(
         }
 
         // Nearby drops broadcasts while discovery is still looking for a peer.
-        val hello = CollaborativeWireFormat.hello(localPeerId, displayName)
         var knownPeers = transport.peers.value
         transport.peers
             .onEach { live ->
@@ -747,6 +747,9 @@ public constructor(
             publishNodes()
             state.sharedAnchor?.let { _sharedCloudAnchorId = it.cloudAnchorId }
         }
+        // The peer may have started listening after our connection hello, or restarted.
+        // Identical hellos return above, so the replies stop once both names are known.
+        if (message is CollaborativeMessage.Hello) enqueue(run, OUTBOX_HELLO, hello)
     }
 
     private fun retainParticipants(run: Runtime, livePeerIds: Set<String>) {
