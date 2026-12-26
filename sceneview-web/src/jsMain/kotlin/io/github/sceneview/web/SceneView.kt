@@ -408,8 +408,7 @@ class SceneView internal constructor(
             onError: ((Throwable) -> Unit)? = null,
             onReady: (SceneView) -> Unit
         ) {
-            // Step 1: Initialize Filament WASM module and preload any assets
-            init(assets) {
+            val start: () -> Unit = {
                 try {
                     // Step 2: Create the Filament engine with WebGL2 context
                     // Use dynamic call because webpack externals + Kotlin companion objects
@@ -540,7 +539,21 @@ class SceneView internal constructor(
                     onError?.invoke(e)
                 }
             }
+            // Step 1: Initialize Filament WASM module and preload any assets
+            if (assets.isEmpty() && filamentIsReady()) start() else init(assets, start)
         }
+
+        /**
+         * Whether Filament's module is loaded already, by an earlier viewer.
+         *
+         * `Filament.init` calls back only the listeners it holds when the module becomes ready. One
+         * handed over after that is stored and never called: with filament.js loaded from a
+         * `<script>` tag, a viewer created once another was up (a second tab of the page, a dialog)
+         * never resolved and its canvas stayed blank, with no error. The npm bundle wraps `init`
+         * for the same reason (`npm/filament-browser-footer.js`).
+         */
+        private fun filamentIsReady(): Boolean =
+            js("typeof Filament !== 'undefined' && Filament.isReady === true").unsafeCast<Boolean>()
     }
 
     /** Resize the viewport to match the canvas dimensions. Call on window resize. */
@@ -1888,3 +1901,4 @@ class SceneViewBuilder(private val sceneView: SceneView) {
         }
     }
 }
+
