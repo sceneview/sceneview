@@ -1775,10 +1775,11 @@ class ModelLoader(
          */
         fun getFolderPath(baseFileName: String, resourceFileName: String): String {
             val folder = baseFileName.substringBeforeLast('/', missingDelimiterValue = "")
-            // A glTF always names its resources by URI. Only bare paths on disk skip decoding
-            // in FileLoader, so decode just the relative part here and keep the folder literal.
+            // FileLoader treats bare disk paths literally. Strip URI suffixes before decoding
+            // the relative path so escaped '?' and '#' remain part of the file name.
             if (baseFileName.startsWith('/') && !baseFileName.startsWith("/android_asset/")) {
-                return "$folder/${Uri.decode(resourceFileName)}"
+                val path = resourceFileName.substringBefore('?').substringBefore('#')
+                return "$folder/${Uri.decode(path)}"
             }
             return if (folder.isEmpty()) resourceFileName else "$folder/$resourceFileName"
         }
