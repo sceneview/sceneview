@@ -669,11 +669,11 @@ private fun SpatialAudioHudPill(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 color = chrome.onGlass,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             // One bar per ear, filling from the middle outward: the side that hears the bell is the side
-            // that grows. The readout says the same to a screen reader.
+            // that grows. A screen reader has the distance and the volume in words.
             Row(
                 modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
                 verticalAlignment = Alignment.CenterVertically,
