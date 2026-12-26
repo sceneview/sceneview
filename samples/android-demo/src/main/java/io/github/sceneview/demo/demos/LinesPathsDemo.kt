@@ -1,3 +1,5 @@
+@file:OptIn(io.github.sceneview.ExperimentalSceneViewApi::class)
+
 package io.github.sceneview.demo.demos
 
 import androidx.compose.foundation.horizontalScroll
@@ -20,6 +22,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -39,8 +42,10 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import io.github.sceneview.SceneStage
+import com.google.android.filament.LightManager
+import com.google.android.filament.View
 import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
@@ -51,6 +56,7 @@ import io.github.sceneview.demo.demos.internal.CurveKind
 import io.github.sceneview.demo.demos.internal.LinesPathsScene
 import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import io.github.sceneview.demo.fitOrbitRadius
 import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
@@ -59,17 +65,24 @@ import io.github.sceneview.demo.theme.Atelier
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.theme.demoAccent
 import io.github.sceneview.demo.ui.overMediaEdge
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
+import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironment
+import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
+import io.github.sceneview.rememberView
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.rememberUnlitMaterialInstance
 import io.github.sceneview.sample.ui.LabeledSlider
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /** One full lap of the marker around the route, in nanoseconds. */
 private const val LAP_DURATION_NANOS = 9_000_000_000.0
@@ -96,10 +109,17 @@ fun LinesPathsDemo(onBack: () -> Unit) {
     var animating by rememberSaveable { mutableStateOf(true) }
 
     val engine = rememberEngine()
+    val view = rememberView(engine)
     val materialLoader = rememberMaterialLoader(engine)
+    val environmentLoader = rememberEnvironmentLoader(engine)
     val firstFrame = rememberFirstFrameState(engine)
     val renderInvalidator = rememberRenderInvalidator()
     val recenter = rememberCameraRecenter()
+
+    LaunchedEffect(view) {
+        view.setShadowType(View.ShadowType.DPCF)
+        renderInvalidator.requestRender()
+    }
 
     var progress by remember { mutableFloatStateOf(LinesPathsScene.STATIC_PROGRESS) }
     LifecycleAwareLaunchedEffect(animating, DemoSettings.qaMode) {
@@ -144,7 +164,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
 
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val compactHeight = isDemoCompactHeight()
-    val routeColor = MaterialTheme.demoAccent
+    val routeColor = if (isDark) ROUTE_DARK else ROUTE_LIGHT
 
     DemoScaffold(
         title = stringResource(R.string.demo_lines_paths_title),
@@ -223,90 +243,167 @@ fun LinesPathsDemo(onBack: () -> Unit) {
         val studioBackdrop = remember(isDark, ground) {
             Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
         }
+        val studioEnvironment = rememberEnvironment(environmentLoader, isOpaque = false)
+        val cameraNode = rememberCameraNode(engine) { focalLength = STUDIO_FOCAL_LENGTH_MM }
+
         val routeMaterial = rememberMaterialInstance(
-            materialLoader, routeColor, metallic = 0.12f, roughness = 0.25f,
+            materialLoader,
+            routeColor,
+            metallic = if (isDark) 0.05f else 0.14f,
+            roughness = 0.20f,
+            reflectance = 0.68f,
         )
         val markerMaterial = rememberMaterialInstance(
-            materialLoader, if (isDark) MARKER_DARK else MARKER_LIGHT, metallic = 0.08f, roughness = 0.20f,
+            materialLoader,
+            if (isDark) MARKER_DARK else MARKER_LIGHT,
+            metallic = 0.04f,
+            roughness = 0.18f,
+            reflectance = 0.65f,
         )
         val pointMaterial = rememberMaterialInstance(
-            materialLoader, VERTEX_GOLD, metallic = 0.35f, roughness = 0.26f,
+            materialLoader,
+            if (isDark) VERTEX_GOLD_DARK else VERTEX_GOLD_LIGHT,
+            metallic = 0.28f,
+            roughness = 0.22f,
+            reflectance = 0.65f,
         )
         val groundMaterial = rememberMaterialInstance(
-            materialLoader, if (isDark) GROUND_DARK else GROUND_LIGHT, metallic = 0.10f, roughness = 0.55f,
+            materialLoader, if (isDark) GROUND_DARK else GROUND_LIGHT, metallic = 0.06f, roughness = 0.40f,
         )
         val stemMaterial = rememberUnlitMaterialInstance(
             materialLoader, if (isDark) STEM_DARK else STEM_LIGHT,
         )
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
-            key(recenter.generation) {
-                SceneView(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = demoSceneFrame().contentPadding,
-                    onFrame = firstFrame.onFrame,
-                    engine = engine,
-                    materialLoader = materialLoader,
-                    autoCenterContent = false,
-                    renderInvalidator = renderInvalidator,
-                    stage = SceneStage(darkBackground = isDark),
-                ) {
-                    Node(position = Position(y = LinesPathsScene.SCENE_LIFT)) {
-                        // Dashed ground projection loop resting below the elevated 3D spline.
-                        dashes.forEachIndexed { index, dash ->
+            val frame = demoSceneFrame()
+            val orbitDistance = remember(frame.restingAspect) {
+                fitOrbitRadius(
+                    extentX = LOOP_FRAMING_EXTENT_XZ,
+                    extentY = LOOP_FRAMING_EXTENT_Y,
+                    extentZ = LOOP_FRAMING_EXTENT_XZ,
+                    aspect = frame.restingAspect,
+                    elevationDegrees = CAMERA_ELEVATION_DEG,
+                    fill = HERO_FILL,
+                    focalLengthMm = STUDIO_FOCAL_LENGTH_MM,
+                )
+            }
+            val orbitHome = remember(orbitDistance) {
+                val az = Math.toRadians(CAMERA_AZIMUTH_DEG.toDouble())
+                val el = Math.toRadians(CAMERA_ELEVATION_DEG.toDouble())
+                Position(
+                    x = (orbitDistance * sin(az) * cos(el)).toFloat(),
+                    y = (orbitDistance * sin(el)).toFloat(),
+                    z = (orbitDistance * cos(az) * cos(el)).toFloat(),
+                )
+            }
+            val cameraManipulator = rememberCameraManipulator(
+                orbitHomePosition = orbitHome,
+                targetPosition = Position(0f, 0f, 0f),
+                key = recenter.generation,
+            )
+
+            SceneView(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = frame.contentPadding,
+                onFrame = firstFrame.onFrame,
+                engine = engine,
+                view = view,
+                materialLoader = materialLoader,
+                environmentLoader = environmentLoader,
+                environment = studioEnvironment,
+                cameraNode = cameraNode,
+                cameraManipulator = cameraManipulator,
+                surfaceType = SurfaceType.TextureSurface,
+                isOpaque = false,
+                autoCenterContent = false,
+                renderInvalidator = renderInvalidator,
+            ) {
+                // Subtle cool studio rim light in dark mode lifts the far arc of the spline.
+                if (isDark) {
+                    LightNode(
+                        type = LightManager.Type.DIRECTIONAL,
+                        apply = {
+                            color(0.75f, 0.88f, 1.0f)
+                            intensity(14_000f)
+                            direction(-0.4f, -0.5f, 0.75f)
+                            castShadows(false)
+                        },
+                    )
+                }
+                // Real directional shadow catcher aligned under the ground track so only the
+                // elevated curve's true silhouette casts onto the studio floor.
+                ShadowGround(
+                    size = Size(6f, 0f, 6f),
+                    position = Position(y = LinesPathsScene.GROUND_Y + LinesPathsScene.SCENE_LIFT - 0.014f),
+                    shadowIntensity = if (isDark) SHADOW_INTENSITY_DARK else SHADOW_INTENSITY_LIGHT,
+                )
+                Node(position = Position(y = LinesPathsScene.SCENE_LIFT)) {
+                    // Dashed ground projection loop resting below the elevated 3D spline.
+                    dashes.forEachIndexed { index, dash ->
+                        key(index) {
+                            TubeNode(
+                                points = dash,
+                                radius = strokeRadius * GROUND_TRACK_RATIO,
+                                radialSegments = LinesPathsScene.TUBE_SEGMENTS,
+                                materialInstance = groundMaterial,
+                                apply = {
+                                    isShadowCaster = false
+                                    isShadowReceiver = false
+                                },
+                            )
+                        }
+                    }
+
+                    // Primary curve loop: Polyline, Rounded or Catmull-Rom Spline.
+                    TubeNode(
+                        points = route,
+                        radius = strokeRadius,
+                        radialSegments = LinesPathsScene.TUBE_SEGMENTS,
+                        closed = true,
+                        materialInstance = routeMaterial,
+                        apply = { isShadowCaster = true },
+                    )
+
+                    // Coral highlight trail & marker travelling by arc length.
+                    TubeNode(
+                        points = trail,
+                        radius = strokeRadius * 1.35f,
+                        radialSegments = LinesPathsScene.TUBE_SEGMENTS,
+                        materialInstance = markerMaterial,
+                        apply = { isShadowCaster = true },
+                    )
+                    SphereNode(
+                        radius = LinesPathsScene.MARKER_RADIUS,
+                        materialInstance = markerMaterial,
+                        position = markerPosition,
+                        apply = { isShadowCaster = true },
+                    )
+
+                    // Control vertices + slim architectural drop stems linking altitude to floor.
+                    if (showPoints) {
+                        LinesPathsScene.controlPoints.forEachIndexed { index, point ->
                             key(index) {
                                 TubeNode(
-                                    points = dash,
-                                    radius = strokeRadius * GROUND_TRACK_RATIO,
-                                    radialSegments = LinesPathsScene.TUBE_SEGMENTS,
-                                    materialInstance = groundMaterial,
+                                    points = listOf(point, LinesPathsScene.groundTrack[index]),
+                                    radius = DROP_STEM_RADIUS,
+                                    radialSegments = 6,
+                                    materialInstance = stemMaterial,
+                                    apply = {
+                                        isShadowCaster = false
+                                        isShadowReceiver = false
+                                    },
+                                )
+                                SphereNode(
+                                    radius = LinesPathsScene.POINT_RADIUS,
+                                    materialInstance = pointMaterial,
+                                    position = point,
+                                    apply = { isShadowCaster = true },
                                 )
                             }
                         }
-
-                        // Primary curve loop: Polyline, Rounded or Catmull-Rom Spline.
-                        TubeNode(
-                            points = route,
-                            radius = strokeRadius,
-                            radialSegments = LinesPathsScene.TUBE_SEGMENTS,
-                            closed = true,
-                            materialInstance = routeMaterial,
-                        )
-
-                        // Coral highlight trail & marker travelling by arc length.
-                        TubeNode(
-                            points = trail,
-                            radius = strokeRadius * 1.35f,
-                            radialSegments = LinesPathsScene.TUBE_SEGMENTS,
-                            materialInstance = markerMaterial,
-                        )
-                        SphereNode(
-                            radius = LinesPathsScene.MARKER_RADIUS,
-                            materialInstance = markerMaterial,
-                            position = markerPosition,
-                        )
-
-                        // Control vertices + slim architectural drop stems linking altitude to floor.
-                        if (showPoints) {
-                            LinesPathsScene.controlPoints.forEachIndexed { index, point ->
-                                key(index) {
-                                    TubeNode(
-                                        points = listOf(point, LinesPathsScene.groundTrack[index]),
-                                        radius = DROP_STEM_RADIUS,
-                                        radialSegments = 6,
-                                        materialInstance = stemMaterial,
-                                    )
-                                    SphereNode(
-                                        radius = LinesPathsScene.POINT_RADIUS,
-                                        materialInstance = pointMaterial,
-                                        position = point,
-                                    )
-                                }
-                            }
-                        }
                     }
-                    SideEffect { renderInvalidator.requestRender() }
                 }
+                SideEffect { renderInvalidator.requestRender() }
             }
         }
     }
@@ -336,16 +433,28 @@ private fun CurveModeBar(curve: CurveKind, onSelect: (CurveKind) -> Unit) {
     }
 }
 
-private const val GROUND_TRACK_RATIO = 0.48f
-private const val DROP_STEM_RADIUS = 0.0028f
+private const val GROUND_TRACK_RATIO = 0.56f
+private const val DROP_STEM_RADIUS = 0.0034f
 
-private val MARKER_LIGHT = Color(0xFFE85D4A)
-private val MARKER_DARK = Color(0xFFFF7964)
-private val VERTEX_GOLD = Color(0xFFF2A93B)
-private val GROUND_LIGHT = Color(0xFF8E99AE)
-private val GROUND_DARK = Color(0xFF47546D)
-private val STEM_LIGHT = Color(0xFFB7C0D0)
-private val STEM_DARK = Color(0xFF5A6B88)
+private const val STUDIO_FOCAL_LENGTH_MM = 37.0
+private const val CAMERA_AZIMUTH_DEG = 26f
+private const val CAMERA_ELEVATION_DEG = 27f
+private const val HERO_FILL = 0.88f
+private const val LOOP_FRAMING_EXTENT_XZ = 1.30f
+private const val LOOP_FRAMING_EXTENT_Y = 0.72f
+private const val SHADOW_INTENSITY_LIGHT = 0.34f
+private const val SHADOW_INTENSITY_DARK = 0.24f
+
+private val ROUTE_LIGHT = Color(0xFF155EEF)
+private val ROUTE_DARK = Color(0xFF3B9EFF)
+private val MARKER_LIGHT = Color(0xFFEF4B3C)
+private val MARKER_DARK = Color(0xFFFF6A57)
+private val VERTEX_GOLD_LIGHT = Color(0xFFE89A1C)
+private val VERTEX_GOLD_DARK = Color(0xFFFFCC52)
+private val GROUND_LIGHT = Color(0xFF6B7890)
+private val GROUND_DARK = Color(0xFF8EA8D2)
+private val STEM_LIGHT = Color(0xFF96A3B8)
+private val STEM_DARK = Color(0xFF7690B8)
 
 @Preview(name = "Lines & curves (light)", showBackground = true)
 @Composable

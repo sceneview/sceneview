@@ -370,7 +370,7 @@ internal object LinesPathsScene {
      * 16 mm at [CAMERA_DISTANCE] projects to ~10 px on a 1080-wide portrait phone — a stroke you
      * cannot miss, unlike `PrimitiveType.LINES`, 1 px wide at any distance (#3397).
      */
-    const val DEFAULT_STROKE_MM = 16f
+    const val DEFAULT_STROKE_MM = 22f
 
     /** Sides of the tube cross-section. 10 reads as round at the thickest stroke. */
     const val TUBE_SEGMENTS = 10
