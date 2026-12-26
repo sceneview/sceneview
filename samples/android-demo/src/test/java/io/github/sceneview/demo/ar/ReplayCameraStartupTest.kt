@@ -30,16 +30,16 @@ class ReplayCameraStartupTest {
         }
     }
 
-    @Test fun liveTimeoutReproducesFramesAndPlanesWithoutAnyAnchor() {
+    @Test fun liveTimeoutEndsWhenALateFrameArrivesAndPlacesOnce() {
         val state = AutoPlacementState()
         state.requestPlacement()
         assertTrue(state.onCameraStartupTimeout(replaying = false))
         var anchors = 0
         repeat(105) { frame ->
-            state.onFrame(FrameInput(9_000L + frame * 1_000L, true, true)) { anchors++; true }
+            state.onFrame(FrameInput(9_000L + frame * 1_000L, true, true, true)) { anchors++; true }
         }
-        assertEquals(PlacementPhase.CAMERA_ERROR, state.phase)
-        assertEquals(0, anchors)
+        assertEquals(PlacementPhase.PLACED, state.phase)
+        assertEquals(1, anchors)
     }
 
     @Test fun replayStillPlacesWhenFirstFrameArrivesAfterTheLiveTimeout() {

@@ -16,7 +16,7 @@ CALLS = {
         "if (cameraDenied || arCoreUnavailable) ArGuidanceCue.NONE else guidance.cue",
     DEMO + "common/placement/TapToPlaceArSession.kt": "coachingCue",
     DEMO + "common/placement/ARFeatureComparison.kt":
-        "if (!LocalMotionSensorSilent.current && availability == null && !startupTimedOut) guidance.cue else ArGuidanceCue.NONE",
+        "if (!LocalMotionSensorSilent.current && !cameraFailed) guidance.cue else ArGuidanceCue.NONE",
     DEMO + "demos/ARPlaneNodeDemo.kt":
         "if (!LocalMotionSensorSilent.current && arCoreAvailability == null) guidance.cue else ArGuidanceCue.NONE",
     DEMO + "demos/ARSurfacesDemo.kt":
@@ -24,7 +24,7 @@ CALLS = {
     DEMO + "demos/ARMeasureDemo.kt":
         "if (!objectMode && !LocalMotionSensorSilent.current && arCoreAvailability == null && !arSessionFailed) guidance.cue else ArGuidanceCue.NONE",
     DEMO + "demos/ARPoolDemo.kt":
-        "if (!LocalMotionSensorSilent.current && availability == null && !startupTimedOut) guidance.cue else ArGuidanceCue.NONE",
+        "if (!LocalMotionSensorSilent.current && !cameraFailed) guidance.cue else ArGuidanceCue.NONE",
 }
 
 

@@ -81,6 +81,10 @@ import kotlinx.coroutines.launch
  * @param scale metres per model unit, for a bundled file not authored in metres. The viewer
  *   frames the model at its glTF size, and its camera stops at 900 m: the Phoenix Bird, ~960
  *   units long, put the eye inside the bird until it was shown at a bird's size.
+ * @param restFill framing scale for the still opening pose. Once the Phoenix moves it keeps
+ *   the closer vertical fit, with the full width reserved for its outstretched wings.
+ * @param airborne `true` for a model that never touches the floor: it drops the tight contact
+ *   core, which is the shadow of something standing there, and keeps the broad one.
  */
 data class BundledViewerModel(
     val assetPath: String?,
@@ -91,6 +95,8 @@ data class BundledViewerModel(
     val thumbnailStem: String? = null,
     val autoplayAnimations: Boolean = true,
     val scale: Float = 1f,
+    val restFill: Float = 1f,
+    val airborne: Boolean = false,
 ) {
     init {
         require(assetPath != null || (hdAssetId != null && thumbnailStem != null)) {

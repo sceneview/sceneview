@@ -153,7 +153,7 @@ private val AtelierLightColors = lightColorScheme(
     inversePrimary = Signature.SceneView.accent,
     secondary = Signature.SceneView.accentText,
     onSecondary = Color.White,
-    // Ink on the cobalt tint (#1B1A17 on #DDE4FF, 13.7:1): container bodies (the Support card)
+    // Ink on the cobalt tint (#121722 on #DDE4FF, 14.2:1): container bodies (the Support card)
     // read as text, not as a paragraph of signature blue. The tint stays an indicator.
     secondaryContainer = Color(0xFFDDE4FF),
     onSecondaryContainer = Atelier.Ink,
@@ -176,8 +176,8 @@ private val AtelierLightColors = lightColorScheme(
     surfaceBright = Color.White,
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = Atelier.Surface,
-    surfaceContainer = Color(0xFFF2F0EB),
-    surfaceContainerHigh = Color(0xFFEBE8E1),
+    surfaceContainer = Color(0xFFF1F3F6),
+    surfaceContainerHigh = Color(0xFFE9ECF1),
     surfaceContainerHighest = Atelier.SurfaceHigh,
     outline = Atelier.HairlineStrong,
     outlineVariant = Atelier.Hairline,
@@ -189,10 +189,10 @@ private val AtelierLightColors = lightColorScheme(
 private val AtelierDarkColors = darkColorScheme(
     primary = Atelier.InkText,
     onPrimary = Atelier.Ink,
-    primaryContainer = Atelier.InkHairline,
+    primaryContainer = Atelier.InkSurfaceHigh,
     onPrimaryContainer = Atelier.InkText,
     inversePrimary = Signature.SceneView.accent,
-    // #9DB4FF on #1B1A17 is 8.62:1 (WCAG AA, including normal text).
+    // #9DB4FF on #121722 is 8.88:1 (WCAG AA, including normal text).
     secondary = Color(0xFF9DB4FF),
     onSecondary = Atelier.Ink,
     secondaryContainer = Color(0xFF28365A),
@@ -209,16 +209,16 @@ private val AtelierDarkColors = darkColorScheme(
     onBackground = Atelier.InkText,
     surface = Atelier.Ink, // the page: same tone as background; cards use surfaceContainer*
     onSurface = Atelier.InkText,
-    surfaceVariant = Atelier.InkHairline,
+    surfaceVariant = Atelier.InkSurfaceHigh,
     onSurfaceVariant = Atelier.InkMuted,
     surfaceTint = Atelier.InkText,
     surfaceDim = Atelier.Ink,
-    surfaceBright = Atelier.InkHairline,
+    surfaceBright = Atelier.InkSurfaceHigh,
     surfaceContainerLowest = Atelier.Ink,
-    surfaceContainerLow = Color(0xFF211F1B),
+    surfaceContainerLow = Color(0xFF171D2A),
     surfaceContainer = Atelier.InkSurface,
-    surfaceContainerHigh = Color(0xFF302E28),
-    surfaceContainerHighest = Atelier.InkHairline,
+    surfaceContainerHigh = Color(0xFF242C3D),
+    surfaceContainerHighest = Atelier.InkSurfaceHigh,
     outline = Atelier.InkMuted,
     outlineVariant = Atelier.InkHairline,
     inverseSurface = Atelier.Surface,

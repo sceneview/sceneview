@@ -386,15 +386,15 @@ class AutoPlacementControllerTest {
     }
 
     @Test
-    fun `camera failure is only reachable from initializing`() {
-        val stuck = AutoPlacementController()
-        stuck.cameraFailed()
-        assertEquals(PlacementPhase.CAMERA_ERROR, stuck.phase)
-        // Frames after the verdict change nothing — the host recreates the session.
-        stuck.requestPlacement()
-        assertEquals(FrameEffect.NONE, stuck.onFrame(FrameInput(0L, true, surfaceAvailable = true)))
-        assertEquals(PlacementPhase.CAMERA_ERROR, stuck.phase)
-        assertEquals(0, stuck.placementsCreated)
+    fun `a start-up deadline only fires before the first frame, and a late frame ends it`() {
+        val slow = AutoPlacementController()
+        slow.cameraFailed()
+        assertEquals(PlacementPhase.CAMERA_ERROR, slow.phase)
+        // The camera was slow, not broken: its first frame clears the error and places.
+        slow.requestPlacement()
+        assertEquals(FrameEffect.PLACE, slow.onFrame(FrameInput(0L, true, surfaceAvailable = true)))
+        assertEquals(PlacementPhase.PLACED, slow.phase)
+        assertEquals(1, slow.placementsCreated)
 
         val running = AutoPlacementController()
         running.requestPlacement()
