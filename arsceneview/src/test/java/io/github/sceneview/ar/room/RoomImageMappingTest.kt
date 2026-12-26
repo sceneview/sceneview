@@ -134,6 +134,8 @@ class RoomImageMappingTest {
         assertEquals(typical, plausibleLens(lens.copy(sensorWidthMm = Float.NaN)))
         assertEquals(typical, plausibleLens(lens.copy(sensorWidthMm = 6400f, sensorHeightMm = 4800f)))
         assertEquals(typical, plausibleLens(lens.copy(focalLengthMm = 47.1f)))
+        // The Android emulator: 5 mm in front of a 3.2 mm sensor, 35° for a picture that shows 62°.
+        assertEquals(typical, plausibleLens(lens.copy(focalLengthMm = 5f, sensorWidthMm = 3.2f, sensorHeightMm = 2.4f)))
         // The way the sensor is mounted is kept: it does not depend on the lens.
         assertEquals(270, plausibleLens(lens.copy(focalLengthMm = 0f, sensorOrientation = 270)).sensorOrientation)
         // The usual lens covers about 67° on its long side.

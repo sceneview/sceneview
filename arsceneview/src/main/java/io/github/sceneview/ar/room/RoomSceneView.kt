@@ -444,7 +444,8 @@ internal class RoomFrame(
                 "SceneViewRoom",
                 "tracking=$tracking fov=${cameraNode.verticalFovDegrees} " +
                     "imageDelayMs=${tracker.imageDelayNanos / 1_000_000} " +
-                    "forward=${rotation?.let { it * Float3(0f, 0f, -1f) }} position=${state.position}",
+                    "forward=${rotation?.let { it * Float3(0f, 0f, -1f) }} position=${state.position} " +
+                    "imageAgeMs=${(now - feed.imageTimestampNanos) / 1_000_000}",
             )
         }
         state.tracking = if (rotation == null) RoomTracking.None else tracking

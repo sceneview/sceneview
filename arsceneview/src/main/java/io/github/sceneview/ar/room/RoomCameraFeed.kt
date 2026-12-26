@@ -11,6 +11,7 @@ import android.hardware.camera2.CaptureRequest
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.util.Log
 import android.view.Surface
 import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
@@ -203,7 +204,12 @@ internal class RoomCameraFeed(
         surfaceTexture.setDefaultBufferSize(width, height)
         streamWidth = width
         streamHeight = height
-        lens = plausibleLens(readLens(info))
+        val read = readLens(info)
+        lens = plausibleLens(read)
+        // `adb shell setprop log.tag.SceneViewRoom DEBUG`: what this phone's camera says of itself.
+        if (Log.isLoggable("SceneViewRoom", Log.DEBUG)) {
+            Log.d("SceneViewRoom", "camera $id stream ${width}x$height lens $read used $lens sizes $sizes")
+        }
         openCount++
         manager.openCamera(id, object : CameraDevice.StateCallback() {
             override fun onOpened(camera: CameraDevice) {

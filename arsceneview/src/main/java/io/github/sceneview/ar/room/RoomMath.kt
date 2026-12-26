@@ -236,7 +236,9 @@ internal fun plausibleLens(lens: RoomLens?): RoomLens {
     val sizes = listOf(lens.focalLengthMm, lens.sensorWidthMm, lens.sensorHeightMm)
     if (sizes.any { !it.isFinite() || it <= 0f }) return typical
     val longSide = fovDegrees(maxOf(lens.sensorWidthMm, lens.sensorHeightMm), lens.focalLengthMm)
-    return if (longSide in 35f..125f) lens else typical
+    // A main camera covers 60° to 85° on its long side. Under 50° the figures are those of a
+    // telephoto or are wrong: the Android emulator reports 35° for a camera that shows 62°.
+    return if (longSide in 50f..125f) lens else typical
 }
 
 /**
