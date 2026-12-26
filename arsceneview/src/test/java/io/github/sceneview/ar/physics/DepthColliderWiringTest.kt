@@ -109,7 +109,7 @@ class DepthColliderWiringTest {
         assertNull(collider.floorYAt(0f, 5f, 0f, radius = 0.05f))
     }
 
-    @Suppress("UnusedParameter")
+    @Suppress("UnusedParameter", "FunctionOnlyReturningConstant") // Robolectric shadows mirror native signatures
     @Implements(VertexBuffer::class)
     class VertexBuffers {
         companion object {
@@ -119,7 +119,7 @@ class DepthColliderWiringTest {
         }
     }
 
-    @Suppress("UnusedParameter")
+    @Suppress("UnusedParameter", "FunctionOnlyReturningConstant") // Robolectric shadows mirror native signatures
     @Implements(IndexBuffer::class)
     class IndexBuffers {
         companion object {
@@ -129,7 +129,7 @@ class DepthColliderWiringTest {
         }
     }
 
-    @Suppress("UnusedParameter")
+    @Suppress("UnusedParameter", "FunctionOnlyReturningConstant") // Robolectric shadows mirror native signatures
     @Implements(RenderableManager::class)
     class Renderables {
         companion object {
