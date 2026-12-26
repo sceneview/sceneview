@@ -1,6 +1,5 @@
 package io.github.sceneview.demo.demos.internal.semantic
 
-import io.github.sceneview.demo.demos.internal.SurveyRow
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -9,32 +8,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.Locale
 
-/**
- * The recognised parts of a room in the forms the rest of the demo takes them: rows and lines for
- * the room's report, and JSON for the corpus run and for whatever reads a scan's inventory next.
- */
-object SceneInventory {
-    private const val SEPARATOR = " · "
+/** The recognised parts of a room as the corpus run writes them: one line each, and JSON. */
+internal object SceneInventory {
     private const val PERCENT = 100
-
-    /**
-     * One row per recognised part, for the room report's table ([SurveyRow]): its name — [name]
-     * says it in the app's language —, and its size in metres with how sure the scan is.
-     */
-    fun rows(items: List<RecognizedItem>, name: (SceneLabel) -> String): List<SurveyRow> = items.map { item ->
-        val (length, depth, height) = item.box.sizes()
-        val size = if (item.label.isOpening) "$length × $height m" else "$length × $depth × $height m"
-        SurveyRow(name(item.label), size + SEPARATOR + percent(item.confidence), muted = item.confidence < SURE)
-    }
-
-    /** The inventory as one plain line for the report's text: `Recognised: sofa, 2 chairs, door`. */
-    fun line(items: List<RecognizedItem>, heading: String = "Recognised", name: (SceneLabel) -> String = { it.wireName }): String? {
-        if (items.isEmpty()) return null
-        val counts = items.groupingBy { it.label }.eachCount()
-        return heading + ": " + counts.entries.joinToString(", ") { (label, count) ->
-            if (count == 1) name(label) else "$count × ${name(label)}"
-        }
-    }
 
     /** The parts, one English line each: `sofa 1.40 × 0.85 × 0.90 m, 82 %, 4 views`. */
     fun lines(items: List<RecognizedItem>): List<String> = items.map { item ->
@@ -44,11 +20,11 @@ object SceneInventory {
     }
 
     /** The inventory as JSON: one object per part — label, box, confidence, views. */
-    fun json(items: List<RecognizedItem>): JsonArray = buildJsonArray {
+    private fun json(items: List<RecognizedItem>): JsonArray = buildJsonArray {
         items.forEach { add(json(it)) }
     }
 
-    fun json(item: RecognizedItem): JsonObject = buildJsonObject {
+    private fun json(item: RecognizedItem): JsonObject = buildJsonObject {
         put("label", item.label.wireName)
         put("confidence", round(item.confidence))
         put("views", item.views)
@@ -111,7 +87,4 @@ object SceneInventory {
     private fun numbers(vararg values: Float) = JsonArray(values.map { JsonPrimitive(round(it)) })
 
     private fun round(value: Float): Double = String.format(Locale.US, "%.3f", value).toDouble()
-
-    /** Under this, a row of the report is written muted: a guess, not a finding. */
-    private const val SURE = 0.5f
 }

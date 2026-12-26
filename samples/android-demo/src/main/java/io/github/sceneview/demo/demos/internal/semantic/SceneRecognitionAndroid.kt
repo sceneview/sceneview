@@ -42,16 +42,16 @@ private const val SCENE_MODEL_DIR = "scene-detector"
 
 /**
  * The furniture detector, `null` when it cannot be had — no network for its first download
- * ([SceneModelState.Offline]), or a file that fails its check, that LiteRT will not load, or a
- * device LiteRT has no library for ([SceneModelState.Unusable]): the replay then runs without it. [onState] hears where it is, on
+ * ([SceneModelState.Offline]), a server that does not send it ([SceneModelState.Unavailable]), a
+ * file that fails its check or that LiteRT will not load, or a device LiteRT has no library for
+ * ([SceneModelState.Unusable]): the replay then runs without it. [onState] hears where it is, on
  * the caller's dispatcher: [SceneModelState.Metered] while it waits for the user's go, the progress
  * of its download — another replay's too, when one is already downloading it —, then
  * [SceneModelState.Ready] once its interpreter is built, or why there is none.
  *
  * The first call downloads the model ([SceneModelStore]) — or finds it in app storage —, maps it
  * and builds its interpreter, all off the main thread; every later one, each replay opened again,
- * shares that interpreter ([SceneDetectorShare]). Closing what it returns lets go of the share,
- * never the shared interpreter.
+ * shares that interpreter ([SceneDetectorShare]), which lives as long as the process: nobody closes it.
  */
 suspend fun loadSceneDetector(context: Context, onState: (SceneModelState) -> Unit = {}): SceneDetector? =
     ProcessDetector.of(context).share(onState)
@@ -107,9 +107,7 @@ private object ProcessDetector {
  * ([SceneModelState.Unusable]). Should LiteRT still fail to load on another device, the file is not
  * at fault: its copy is kept, no other is fetched, and each launch runs without a detector.
  *
- * The interpreter lives as long as the process, whose end frees it; the shares handed out close
- * nothing ([Share]), so a replay that closes its detector cannot pull the interpreter from under
- * another one.
+ * The interpreter lives as long as the process, whose end frees it: nobody closes it.
  */
 internal class SceneDetectorShare(
     private val storeOf: suspend () -> SceneModelStore,
@@ -168,7 +166,7 @@ internal class SceneDetectorShare(
     private fun shared(onState: (SceneModelState) -> Unit): SceneDetector? {
         detector?.let {
             onState(SceneModelState.Ready)
-            return Share(it)
+            return it
         }
         if (unusable) onState(SceneModelState.Unusable)
         return null
@@ -212,7 +210,7 @@ internal class SceneDetectorShare(
                 models.clearRefetched()
                 detector = built
                 onState(SceneModelState.Ready)
-                return Share(built)
+                return built
             }
             Log.w(TAG, "LiteRT refused the scene detector (try ${attempt + 1} of $OPEN_ATTEMPTS)")
             // A copy fetched again after a refusal — at this launch or an earlier one — was checked
@@ -274,31 +272,26 @@ internal suspend fun openSceneDetector(file: File): SceneDetector? = try {
     val mapped = withContext(Dispatchers.IO) {
         FileInputStream(file).use { it.channel.map(FileChannel.MapMode.READ_ONLY, 0, it.channel.size()) }
     }
-    withContext(Dispatchers.Default) { LiteRtSceneDetector(mapped, name = SceneModel.NAME) }
+    withContext(Dispatchers.Default) { LiteRtSceneDetector(mapped) }
 } catch (e: CancellationException) {
     throw e
-} catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+} catch (failure: Exception) {
     Log.w(TAG, "The scene detector could not be loaded: ${failure.message}")
     null
 }
 
-/** A share of the process's detector: it detects with it, and closing it leaves it open. */
-private class Share(detector: SceneDetector) : SceneDetector by detector {
-    override fun close() = Unit
-}
-
 /**
  * An encoded photo, decoded down by powers of two until its longer side is under twice
- * [maxSide] pixels — the detector letterboxes it smaller still — as a detector reads it.
+ * [SCENE_IMAGE_MAX_SIDE] pixels — the detector letterboxes it smaller still — as a detector reads it.
  * [decode] decodes it with the options it is given (`null` when it cannot), as
  * `RerunReplayMedia.decode` does.
  */
-fun sceneImageOf(maxSide: Int = SCENE_IMAGE_MAX_SIDE, decode: (BitmapFactory.Options) -> Bitmap?): SceneImage? {
+fun sceneImageOf(decode: (BitmapFactory.Options) -> Bitmap?): SceneImage? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     decode(bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
     var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= SCENE_IMAGE_MAX_SIDE) sample *= 2
     val bitmap = decode(BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
     return try {
         val pixels = IntArray(bitmap.width * bitmap.height)
