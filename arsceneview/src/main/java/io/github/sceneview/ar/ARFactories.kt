@@ -22,7 +22,7 @@ import java.nio.Buffer
 /**
  * Creates an [ARCameraNode] with default AR-appropriate exposure settings.
  *
- * The default exposure (`f/12, 1/200 s, ISO 200` ≈ EV 11.6) matches the 3D
+ * The default exposure (`f/12, 1/200 s, ISO 200` ≈ EV100 13.8) matches the 3D
  * `DefaultCameraNode` and the v4.1.0 main+fill light setup (10k + 3k lux). See
  * [ARDefaultCameraNode] for why the previous "sunny-16" exposure broke after
  * the v4.1.0 light rebalance (#1067).
@@ -80,7 +80,7 @@ fun createAREnvironment(
  * Default AR camera node, exposure realigned with the v4.1.0 main+fill light setup
  * (10k + 3k lux + 10k IBL after #1075).
  *
- * Mirrors the 3D `DefaultCameraNode` exposure at `f/12, 1/200 s, ISO 200` (≈ EV 11.6).
+ * Mirrors the 3D `DefaultCameraNode` exposure at `f/12, 1/200 s, ISO 200` (≈ EV100 13.8).
  * The previous `f/16, 1/125 s, ISO 100` ("sunny-16", ≈ EV 15) assumed the pre-v4.1.0
  * 100k lux main light. After the v4.1.0 rebalance the AR camera was 10× too dim,
  * which is why every AR demo had to override `cameraExposure = -1.0f` as a workaround.

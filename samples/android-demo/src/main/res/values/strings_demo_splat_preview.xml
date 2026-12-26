@@ -21,4 +21,8 @@
     <!-- Status pill above the controls sheet. %1$s = point count, %2$s = file size. -->
     <string name="demo_splat_preview_peek">Phone capture · %1$s points · %2$s</string>
     <string name="demo_splat_preview_megabytes">%1$.1f MB</string>
+    <string name="demo_splat_preview_opened">%1$s points · %2$s</string>
+    <string name="demo_splat_preview_timing">%1$s · opened in %2$d ms</string>
+    <string name="demo_splat_preview_large">This scan is too large for this device. Try a smaller export.</string>
+    <string name="demo_splat_preview_invalid">Invalid .splat file. Each point needs 32 bytes with a valid position, scale and rotation.</string>
 </resources>
