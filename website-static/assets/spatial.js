@@ -61,7 +61,7 @@ viewer.setCameraOrbit({ angle: ${round(orbit.angle ?? 0.55)}, height: ${round(or
   const scenePosters = new Set(Object.keys(posters));
   const stageAspect = () => { const box = stage.querySelector('.scene-viewport')?.getBoundingClientRect?.(); return box?.height ? box.width / box.height : 2; };
   const posterFor = value => { const aspect = stageAspect(); return narrowPosters[value]?.find(([limit]) => aspect <= limit)?.[1] || posters[value]; };
-  const syncPoster = () => { const src = modelChoice && posterFor(modelChoice.value); if (poster && src && !String(poster.src || '').endsWith(src)) { poster.src = src; poster.classList.toggle('is-scene-frame', scenePosters.has(modelChoice.value)); } };
+  const syncPoster = () => { const src = modelChoice && posterFor(modelChoice.value); if (modelChoice?.value) stage.dataset.model = modelChoice.value; if (poster && src && !String(poster.src || '').endsWith(src)) { poster.src = src; poster.classList.toggle('is-scene-frame', scenePosters.has(modelChoice.value)); } };
   syncPoster();
   // A phone turned before the tap, or a window resized while a model loads, changes the stage's aspect under the poster.
   window.addEventListener?.('resize', () => { if (!sceneLoaded) syncPoster(); });
@@ -95,6 +95,7 @@ viewer.setCameraOrbit({ angle: ${round(orbit.angle ?? 0.55)}, height: ${round(or
   modelChoice?.addEventListener('change', () => {
     const option = modelChoice.selectedOptions[0];
     pendingURL = option?.dataset.src;
+    if (option?.value) stage.dataset.model = option.value;
     if (poster && posters[option?.value]) {poster.src = posterFor(option.value); poster.classList.toggle('is-scene-frame', scenePosters.has(option.value)); poster.alt = `${option.textContent}, selected sample model`;}
     if (option?.dataset.author) creditSample(option);
     if (viewer && pendingURL) load(pendingURL);
@@ -114,8 +115,11 @@ viewer.setCameraOrbit({ angle: ${round(orbit.angle ?? 0.55)}, height: ${round(or
     const isHero = stage.dataset.viewer === 'hero';
     const isDragon = new URL(currentURL, location.origin).pathname === dragonURL && new URL(currentURL, location.origin).origin === location.origin;
     const orbit = SVHeroFit.fit(bounds, canvas.clientWidth / canvas.clientHeight);
-    // The playground keeps every animated pose inside the lens: at 0.74x, the dragon's wings left the frame.
-    const baseRadius = isHero ? Math.max(0.5, orbit.radius * (isDragon ? 0.58 : 0.80)) : orbit.radius;
+    // The envelope of a flying model is mostly air: measured over every clip, the dragon and the phoenix stay
+    // inside the lens this close. Any other model, and any file a visitor opens, keeps the full envelope.
+    const modelPath = new URL(currentURL, location.origin).origin === location.origin ? new URL(currentURL, location.origin).pathname : '';
+    const closeUp = { [dragonURL]: 0.86, '/web-demo/models/phoenix_bird.glb': 0.78 }[modelPath] ?? 1;
+    const baseRadius = isHero ? Math.max(0.5, orbit.radius * (isDragon ? 0.58 : 0.80)) : orbit.radius * closeUp;
     const currentOrbit = typeof viewer.getCameraOrbit === 'function' ? viewer.getCameraOrbit() : null;
     const preserveUser = !resetAngle && (userHasInteracted || (hasFittedOnce && !reset));
     const keepAngle = preserveUser && currentOrbit && Number.isFinite(currentOrbit.angle);
