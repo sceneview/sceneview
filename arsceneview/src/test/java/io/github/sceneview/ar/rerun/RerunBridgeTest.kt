@@ -15,6 +15,8 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 
 /**
  * Integration tests for [RerunBridge] that spin up a local [ServerSocket],
@@ -144,6 +146,68 @@ class RerunBridgeTest {
                 RerunBridge.ShareResult(true, "/tmp/next.rrd", null, 43, null),
                 runBlocking { withTimeout(2000L) { second.await() } },
             )
+        } finally {
+            bridge.close()
+        }
+    }
+
+    @Test
+    fun `sidecar EOF fails each outstanding save once and the next connection can save`() {
+        val bridge = RerunBridge(port = port)
+        val replies = LinkedBlockingQueue<Pair<Int, RerunBridge.ShareResult>>()
+        val command = RerunWireFormat.controlSaveNow().trimEnd()
+        try {
+            bridge.connect()
+            acceptWithin(5000L).use { client ->
+                assertTrue(waitFor(2000L) { bridge.isConnected })
+                val reader = client.lineReader(5000L)
+                repeat(2) { request ->
+                    bridge.requestSaveAndShare { replies.add(request to it) }
+                    assertEquals(command, reader.readLine())
+                }
+                // Close without acknowledging either command. No more frames will be sent.
+            }
+            repeat(2) { request ->
+                val (id, reply) = checkNotNull(replies.poll(2, TimeUnit.SECONDS))
+                assertEquals(request, id)
+                assertEquals(false, reply.success)
+                assertTrue(!reply.reason.isNullOrBlank())
+            }
+            assertEquals(false, bridge.isConnected)
+
+            bridge.connect()
+            acceptWithin(5000L).use { client ->
+                assertTrue(waitFor(2000L) { bridge.isConnected })
+                bridge.requestSaveAndShare { replies.add(2 to it) }
+                assertEquals(command, client.lineReader(5000L).readLine())
+                val ack = """{"type": "control", "ack": "saved", "path": "/tmp/new.rrd", "events": 4}"""
+                client.getOutputStream().write("$ack\n".toByteArray())
+                assertEquals(
+                    2 to RerunBridge.ShareResult(true, "/tmp/new.rrd", null, 4, null),
+                    replies.poll(2, TimeUnit.SECONDS),
+                )
+            }
+            assertTrue(waitFor(2000L) { !bridge.isConnected })
+            assertTrue(replies.isEmpty())
+        } finally {
+            bridge.close()
+        }
+    }
+
+    @Test
+    fun `local close completes saves even if their writes have not started`() {
+        val bridge = RerunBridge(port = port)
+        val replies = LinkedBlockingQueue<RerunBridge.ShareResult>()
+        try {
+            bridge.connect()
+            acceptedSocket = acceptWithin(5000L)
+            assertTrue(waitFor(2000L) { bridge.isConnected })
+            val save: (RerunBridge.ShareResult) -> Unit = { replies.add(it) }
+            bridge.requestSaveAndShare(save)
+            bridge.requestSaveAndShare(save)
+            val closing = checkNotNull(bridge.closeAsync())
+            runBlocking { withTimeout(2000L) { closing.join() } }
+            assertEquals(listOf(false, false), replies.map { it.success })
         } finally {
             bridge.close()
         }

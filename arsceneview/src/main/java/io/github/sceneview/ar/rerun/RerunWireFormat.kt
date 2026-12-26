@@ -226,7 +226,7 @@ internal object RerunWireFormat {
         timestampNanos: Long,
         anchor: Anchor,
     ): String {
-        val id = System.identityHashCode(anchor)
+        val id = anchor.hashCode()
         val p = anchor.pose
         return anchorJson(
             timestampNanos, id,

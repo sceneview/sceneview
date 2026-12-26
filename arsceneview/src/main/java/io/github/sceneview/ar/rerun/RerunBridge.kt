@@ -114,9 +114,16 @@ public constructor(
 
     // The sidecar replies in command order, with no request ID. Keep the queue on the
     // connection so a late reply from a previous socket cannot consume a new request.
-    private class SidecarWriter(socket: Socket) :
+    private class SidecarWriter(val socket: Socket, private val box: Channel<String>) :
         BufferedWriter(OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8)) {
         val pendingSaves = ConcurrentLinkedQueue<(ShareResult) -> Unit>()
+
+        // Wake a writer waiting for a frame or blocked in a socket write. BufferedWriter.close()
+        // takes the write lock, so leave it to the writer's finally block on the I/O thread.
+        fun stop() {
+            try { socket.close() } catch (_: Exception) {}
+            box.close()
+        }
     }
 
     // Conflated channel: the sender never blocks; a new event replaces any
@@ -137,10 +144,10 @@ public constructor(
     // swaps the reference from the caller's thread.
     @Volatile private var outbox = Channel<String>(capacity = Channel.CONFLATED)
 
-    @Volatile private var socket: Socket? = null
-    @Volatile private var writer: SidecarWriter? = null
-    @Volatile private var writerJob: Job? = null
-    @Volatile private var readerJob: Job? = null
+    // Publishing a writer, registering a save and detaching the writer must be atomic.
+    private val connectionLock = Any()
+    private var writer: SidecarWriter? = null
+    private var writerJob: Job? = null
     @Volatile private var lastEmitNanos: Long = 0L
 
     // ── Compose-observable state ──────────────────────────────────────────
@@ -185,8 +192,8 @@ public constructor(
      * deliberate — a reconnect should show live AR data, not one stale frame
      * from a session that ended minutes ago.
      */
-    public fun connect() {
-        if (writerJob?.isActive == true) return
+    public fun connect(): Unit = synchronized(connectionLock) {
+        if (writerJob?.isActive == true) return@synchronized
         // Reset counters on every fresh connect so a flickering link doesn't
         // accumulate misleading totals across attempts.
         _eventsSent = 0L
@@ -196,26 +203,19 @@ public constructor(
         val box = Channel<String>(capacity = Channel.CONFLATED)
         outbox = box
         writerJob = scope.launch {
-            // Capture local refs so the writer's finally block does NOT race a
-            // subsequent connect() that may have replaced the writer/socket
-            // fields. Without this, disconnect() → connect() → old writer's
-            // finally would null out the NEW socket created by the new writer.
-            var localSocket: Socket? = null
-            var localWriter: BufferedWriter? = null
-            var localReaderJob: Job? = null
+            val socket = Socket()
+            var localWriter: SidecarWriter? = null
             try {
-                val s = Socket()
-                s.connect(InetSocketAddress(host, port), /* timeout = */ 2000)
-                val w = SidecarWriter(s)
-                localSocket = s
+                socket.connect(InetSocketAddress(host, port), /* timeout = */ 2000)
+                val w = SidecarWriter(socket, box)
                 localWriter = w
-                socket = s
-                writer = w
-                _isConnected = true
-
-                // Start the reader for sidecar acks AFTER the socket is live.
-                localReaderJob = scope.launch { readSidecarAcks(s, w) }
-                readerJob = localReaderJob
+                synchronized(connectionLock) {
+                    // A disconnect or reconnect can win while Socket.connect is in progress.
+                    if (writerJob !== coroutineContext[Job]) return@launch
+                    writer = w
+                    _isConnected = true
+                }
+                launch { readSidecarAcks(w) }
 
                 // `box`, not the field: this writer only ever ships events
                 // enqueued for ITS connection, so a cancellation that lands
@@ -233,20 +233,23 @@ public constructor(
             } catch (e: Exception) {
                 logWarning("connect to $host:$port failed: ${e.message}")
             } finally {
-                _isConnected = false
-                // This connection's outbox dies with it. Events enqueued while
-                // no writer is running are dropped rather than buffered, so a
-                // later connect() can't ship a stale event from a dead session.
+                synchronized(connectionLock) {
+                    if (writerJob === coroutineContext[Job]) {
+                        writer = null
+                        writerJob = null
+                        _isConnected = false
+                    }
+                }
+                try { socket.close() } catch (_: Exception) {}
                 box.close()
-                // Close ONLY the resources this writer owns, then null out the
-                // shared fields ONLY if they still point to our locals (i.e. a
-                // subsequent connect() hasn't already replaced them).
-                try { localWriter?.close() } catch (_: Exception) {}
-                try { localSocket?.close() } catch (_: Exception) {}
-                if (writer === localWriter) writer = null
-                if (socket === localSocket) socket = null
-                localReaderJob?.cancel()
-                if (readerJob === localReaderJob) readerJob = null
+                localWriter?.let { w ->
+                    try { w.close() } catch (_: Exception) {}
+                    val failure = ShareResult(false, null, null, 0, "Connection closed before save reply")
+                    while (true) {
+                        val callback = w.pendingSaves.poll() ?: break
+                        deliver(callback, failure)
+                    }
+                }
             }
         }
     }
@@ -256,9 +259,9 @@ public constructor(
      * [RerunWireFormat.ControlAck] to the next caller. Blocking — runs on its
      * own coroutine. Exits when the socket closes or the scope is cancelled.
      */
-    private fun readSidecarAcks(socket: Socket, writer: SidecarWriter) {
+    private fun readSidecarAcks(writer: SidecarWriter) {
         try {
-            val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
+            val reader = BufferedReader(InputStreamReader(writer.socket.getInputStream(), Charsets.UTF_8))
             while (true) {
                 val line = reader.readLine() ?: break
                 if (line.isBlank()) continue
@@ -271,14 +274,21 @@ public constructor(
                     events = ack.events,
                     reason = ack.reason,
                 )
-                try {
-                    callback(result)
-                } catch (e: Exception) {
-                    logWarning("ack listener threw: ${e.message}")
-                }
+                deliver(callback, result)
             }
         } catch (e: Exception) {
             logVerbose("reader exit: ${e.message}")
+        } finally {
+            // EOF can be the last event on an idle connection. Stop only its writer.
+            writer.stop()
+        }
+    }
+
+    private fun deliver(callback: (ShareResult) -> Unit, result: ShareResult) {
+        try {
+            callback(result)
+        } catch (e: Exception) {
+            logWarning("ack listener threw: ${e.message}")
         }
     }
 
@@ -286,28 +296,11 @@ public constructor(
      * Stop the writer loop and close the socket. Safe to call multiple times.
      * The bridge can be reused: call [connect] again to re-open.
      *
-     * **Non-blocking.** The previous implementation called `runBlocking { job?.join() }`
-     * to wait for the writer's `finally` block, which froze the calling thread
-     * (typically Compose's main thread) until the socket finished closing — up
-     * to several seconds on a flaky network. The new implementation cancels
-     * the writer and lets the next [connect] guard against the race using a
-     * fresh job: callers who need synchronous completion should use [closeAsync]
-     * and `await()` the returned [Job].
+     * Does not wait for pending saves to finish. Use [closeAsync] and `join()` the
+     * returned job to wait for the writer to release its resources.
      */
     public fun disconnect() {
-        val job = writerJob
-        writerJob = null
-        // Flip the observable state up-front so callers see a deterministic
-        // "disconnected" immediately after disconnect() returns. The writer's
-        // own finally block also sets this, but it may run later on its IO
-        // coroutine — and the public contract is that `isConnected == false`
-        // the moment disconnect() / close() returns to the caller.
-        _isConnected = false
-        closeQuietly()
-        job?.cancel()
-        // No join() — caller's thread is not blocked. A subsequent connect()
-        // creates a brand-new writer; the cancelled job's finally block runs
-        // asynchronously on its original CoroutineScope.
+        closeAsync()
     }
 
     /**
@@ -316,10 +309,16 @@ public constructor(
      * `join()` it from a coroutine. Returns `null` if no writer was active.
      */
     public fun closeAsync(): Job? {
-        val job = writerJob
-        writerJob = null
-        _isConnected = false
-        closeQuietly()
+        val job: Job?
+        val closing: SidecarWriter?
+        synchronized(connectionLock) {
+            job = writerJob
+            closing = writer
+            writerJob = null
+            writer = null
+            _isConnected = false
+        }
+        closing?.stop()
         job?.cancel()
         return job
     }
@@ -453,38 +452,29 @@ public constructor(
      * before touching UI state.
      *
      * Returns immediately. Until the connection is ready, the callback receives
-     * a failure synchronously on the calling thread.
+     * a failure synchronously on the calling thread. If the socket closes before the reply,
+     * each outstanding request receives a failure on the I/O thread.
      */
     public fun requestSaveAndShare(callback: (ShareResult) -> Unit) {
-        val activeWriter = writer
-        if (activeWriter == null || writerJob?.isActive != true) {
-            callback(ShareResult(
-                success = false,
-                path = null,
-                viewerUrl = null,
-                events = 0,
-                reason = "bridge not connected — call connect() first",
-            ))
-            return
-        }
-        // Serialize registration and writes in the same order, outside the conflated outbox.
-        scope.launch(saveDispatcher) {
-            activeWriter.pendingSaves.add(callback)
-            try {
-                activeWriter.write(RerunWireFormat.controlSaveNow())
-                activeWriter.flush()
-            } catch (e: Exception) {
-                logWarning("control write failed: ${e.message}")
-                if (!activeWriter.pendingSaves.remove(callback)) return@launch
-                callback(ShareResult(
-                    success = false,
-                    path = null,
-                    viewerUrl = null,
-                    events = 0,
-                    reason = "control write failed: ${e.message}",
-                ))
+        synchronized(connectionLock) {
+            val activeWriter = writer
+            if (activeWriter != null) {
+                // Register before dispatch so even a close before the write fails this save.
+                // Only an ack or this writer's teardown can remove it, both by polling once.
+                activeWriter.pendingSaves.add(callback)
+                scope.launch(saveDispatcher) {
+                    try {
+                        activeWriter.write(RerunWireFormat.controlSaveNow())
+                        activeWriter.flush()
+                    } catch (e: Exception) {
+                        logWarning("control write failed: ${e.message}")
+                        activeWriter.stop()
+                    }
+                }
+                return
             }
         }
+        callback(ShareResult(false, null, null, 0, "bridge not connected — call connect() first"))
     }
 
     // ── Internals ─────────────────────────────────────────────────────────
@@ -520,19 +510,6 @@ public constructor(
     /** Log.v wrapper that swallows the "not mocked" error in unit tests. */
     private fun logVerbose(msg: String) {
         try { Log.v(tag, msg) } catch (_: RuntimeException) { /* unit test stub */ }
-    }
-
-    private fun closeQuietly() {
-        // Deliberately does NOT close the `outbox` FIELD. Only the writer owns
-        // a channel, and it closes its own `box` local in its finally block.
-        // Closing the field here would let a disconnect() racing a connect()
-        // from another thread shut the freshly-installed channel out from
-        // under the writer that just started — a connected-but-mute bridge.
-        // The writer leaves its loop on the cancellation instead.
-        try { writer?.close() } catch (_: Exception) {}
-        try { socket?.close() } catch (_: Exception) {}
-        writer = null
-        socket = null
     }
 
     /**
