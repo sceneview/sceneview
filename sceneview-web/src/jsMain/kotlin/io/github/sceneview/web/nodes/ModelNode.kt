@@ -6,25 +6,18 @@ import io.github.sceneview.web.bindings.Engine
 import io.github.sceneview.web.bindings.Entity
 import io.github.sceneview.web.bindings.FilamentAsset
 import io.github.sceneview.web.bindings.newEntity
+import io.github.sceneview.web.bindings.readFloat3
 
 /**
- * A [Node] whose subtree is a loaded glTF/GLB model — the web mirror of
- * Android `io.github.sceneview.node.ModelNode` (issue #2024, slice 2 of
- * `.claude/plans/v5-web-node-graph.md`).
+ * A [Node] whose subtree is a loaded glTF/GLB model, the web mirror of Android's `ModelNode`.
+ * Create it with `SceneView.addModelNode(url)`.
  *
- * Created via `SceneView.addModelNode(url)`, which runs today's full
- * `loadModel` pipeline (render-gate #2332, supersede guard #1597,
- * auto-center) and then re-parents the asset's root entity under this node,
- * so moving/rotating/scaling the node moves the whole model — Android's
- * `ModelNode` adopting `modelInstance.root`, verbatim.
+ * Loading is asynchronous: [asset] is `null` until the model's resources finish loading. The node
+ * itself is usable immediately: transforms set while loading apply to the pivot, and the model
+ * inherits them when it lands.
  *
- * Loading is asynchronous: [asset] is `null` until the model's resources finish
- * loading (the web analog of `rememberModelInstance`'s null-while-loading
- * contract). The node itself is usable immediately — transforms set while
- * loading apply to the pivot and are inherited by the model when it lands.
- *
- * Each node owns a distinct [FilamentAsset], even when URLs match. The
- * `SceneView` tracker releases that asset on [destroy] or scene teardown.
+ * Each node owns a distinct [FilamentAsset], even when URLs match. The `SceneView` tracker releases
+ * that asset on [destroy] or scene teardown.
  */
 class ModelNode internal constructor(
     backend: NodeBackend,
@@ -78,18 +71,7 @@ class ModelNode internal constructor(
  */
 fun ModelNode.centerOrigin(origin: Position = Position(x = 0f, y = 0f, z = 0f)) {
     val box = asset?.getBoundingBox() ?: return
-    val min: dynamic = box.min
-    val max: dynamic = box.max
-    fun component(v: dynamic, i: Int) = (v[i] as Number).toFloat()
-    val center = Position(
-        (component(min, 0) + component(max, 0)) / 2f,
-        (component(min, 1) + component(max, 1)) / 2f,
-        (component(min, 2) + component(max, 2)) / 2f,
-    )
-    val halfExtent = Position(
-        (component(max, 0) - component(min, 0)) / 2f,
-        (component(max, 1) - component(min, 1)) / 2f,
-        (component(max, 2) - component(min, 2)) / 2f,
-    )
-    position += centerOriginTranslation(center, halfExtent, scale, origin)
+    val min = readFloat3(box.min)
+    val max = readFloat3(box.max)
+    position += centerOriginTranslation((min + max) / 2f, (max - min) / 2f, scale, origin)
 }

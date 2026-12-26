@@ -101,19 +101,12 @@ private val kEpsilon = 2.0.pow(-52.0)
  * Each `Delaunator` instance owns its own working memory ([edgeStack]) — different
  * instances on different threads are safe. A single instance is **NOT** safe for
  * concurrent calls; construct one per worker.
- *
- * Prior versions used a file-level `edgeStack` array shared across instances, which
- * silently corrupted the legalize pass when two `Delaunator` constructors ran in
- * parallel (e.g. a multi-window app pre-baking shape data on different threads).
  */
 class Delaunator<out T : Delaunator.IPoint>(val points: List<T>) {
 
     /**
-     * Per-instance scratch buffer used by [legalize]; replaces the old file-level mutable array.
-     *
-     * Grows on demand (see [legalize]). A previous fixed 512-slot version silently dropped
-     * overflowing edges, producing a non-Delaunay triangulation for complex shapes (#2041);
-     * growing the buffer matches the upstream Mapbox/delaunator-sharp behaviour.
+     * Scratch buffer of [legalize], which grows it on demand. It belongs to the instance, so that two
+     * instances can work on different threads.
      */
     private var edgeStack = IntArray(512)
 
@@ -121,19 +114,19 @@ class Delaunator<out T : Delaunator.IPoint>(val points: List<T>) {
     var halfEdges: Array<Int>
 
     private val hashSize: Int
-    private val hullPrev: MutableList<Int>
-    private val hullNext: MutableList<Int>
-    private val hullTri: MutableList<Int>
-    private val hullHash: Array<Int>
+    private val hullPrev: IntArray
+    private val hullNext: IntArray
+    private val hullTri: IntArray
+    private val hullHash: IntArray
 
     private var cx: Double
     private var cy: Double
 
     private var trianglesLen: Int
-    private val coordinates: Array<Double>
+    private val coordinates: DoubleArray
     private var hullStart: Int
     private var hullSize: Int
-    private val hull: Array<Int>
+    private val hull: IntArray
 
 
     init {
@@ -141,7 +134,7 @@ class Delaunator<out T : Delaunator.IPoint>(val points: List<T>) {
             throw IndexOutOfBoundsException("Need at least 3 points")
         }
 
-        coordinates = Array(points.size * 2) { .0 }
+        coordinates = DoubleArray(points.size * 2)
 
         points.forEachIndexed { index, point ->
             coordinates[2 * index] = point.x
@@ -156,12 +149,12 @@ class Delaunator<out T : Delaunator.IPoint>(val points: List<T>) {
         halfEdges = Array(maxTriangles * 3) { 0 }
         hashSize = ceil(sqrt(n.toDouble())).toInt()
 
-        hullPrev = MutableList(n) { 0 }
-        hullNext = MutableList(n) { 0 }
-        hullTri = MutableList(n) { 0 }
-        hullHash = Array(hashSize) { 0 }
+        hullPrev = IntArray(n)
+        hullNext = IntArray(n)
+        hullTri = IntArray(n)
+        hullHash = IntArray(hashSize)
 
-        val ids = Array(n) { 0 }
+        val ids = IntArray(n)
 
         var minX = Double.POSITIVE_INFINITY
         var minY = Double.POSITIVE_INFINITY
@@ -246,7 +239,7 @@ class Delaunator<out T : Delaunator.IPoint>(val points: List<T>) {
         this.cx = center.x
         this.cy = center.y
 
-        val dists = Array(n) { i ->
+        val dists = DoubleArray(n) { i ->
             dist(coordinates[2 * i], coordinates[2 * i + 1], center.x, center.y)
         }
 
@@ -293,8 +286,8 @@ class Delaunator<out T : Delaunator.IPoint>(val points: List<T>) {
 
             // find a visible edge on the convex hull using edge hash
             var start = 0
+            val key = hashKey(x, y)
             for (j in 0 until hashSize) {
-                val key = hashKey(x, y)
                 start = hullHash[(key + j) % hashSize]
                 if (start != -1 && start != hullNext[start]) break
             }
@@ -390,21 +383,16 @@ class Delaunator<out T : Delaunator.IPoint>(val points: List<T>) {
             hullHash[hashKey(coordinates[2 * e], coordinates[2 * e + 1])] = e
         }
 
-        hull = Array(hullSize) { 0 }
+        hull = IntArray(hullSize)
         var s = hullStart
         for (i in 0 until hullSize) {
             hull[i] = s
             s = hullNext[s]
         }
 
-        // get rid of temporary arrays
-        hullPrev.clear()
-        hullNext.clear()
-        hullTri.clear()
-
         //// trim typed triangle mesh arrays
-        triangles = triangles.take(trianglesLen).toTypedArray()
-        halfEdges = halfEdges.take(trianglesLen).toTypedArray()
+        triangles = triangles.copyOfRange(0, trianglesLen)
+        halfEdges = halfEdges.copyOfRange(0, trianglesLen)
     }
 
     private fun hashKey(x: Double, y: Double): Int {
@@ -472,7 +460,7 @@ class Delaunator<out T : Delaunator.IPoint>(val points: List<T>) {
                 val br = b0 + (b + 1) % 3
 
                 // Grow the scratch buffer instead of dropping the edge: a dropped edge
-                // skips a recursive Delaunay flip and silently corrupts the result (#2041).
+                // skips a recursive Delaunay flip and silently corrupts the result.
                 if (i >= edgeStack.size) {
                     edgeStack = edgeStack.copyOf(edgeStack.size * 2)
                 }
@@ -528,7 +516,7 @@ class Delaunator<out T : Delaunator.IPoint>(val points: List<T>) {
         return x * x + y * y
     }
 
-    private fun quicksort(ids: Array<Int>, dists: Array<Double>, left: Int, right: Int) {
+    private fun quicksort(ids: IntArray, dists: DoubleArray, left: Int, right: Int) {
         if (right - left <= 20) {
             for (i in left + 1..right) {
                 val temp = ids[i]
@@ -565,7 +553,7 @@ class Delaunator<out T : Delaunator.IPoint>(val points: List<T>) {
         }
     }
 
-    private fun swap(arr: Array<Int>, i: Int, j: Int) {
+    private fun swap(arr: IntArray, i: Int, j: Int) {
         val tmp = arr[i]
         arr[i] = arr[j]
         arr[j] = tmp

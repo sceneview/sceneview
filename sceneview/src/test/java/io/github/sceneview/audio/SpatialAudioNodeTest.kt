@@ -3,21 +3,12 @@ package io.github.sceneview.audio
 import io.github.sceneview.math.Position
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Pure-JVM smoke tests for [SpatialAudioEngine], [panLR], [distance3] and
- * [rightFromForwardUp]. Robolectric is deliberately avoided so the suite runs in
- * milliseconds in the regular `:sceneview:testDebugUnitTest` task without an emulator
- * stub.
- *
- * The full `SpatialAudioNode` composable path (per-node `MediaPlayer` prepare / start /
- * stop) is exercised end-to-end by the on-device QA harness
- * (`.maestro/android/spatial-audio.yaml`) because `MediaPlayer` is JNI-bound and not safe
- * to mock with vanilla mockito. The engine registry logic itself *is* covered here, via a
- * fake [AudioListenerTarget] that records the poses pushed to it.
+ * [SpatialAudioEngine], [panLR] and [rightFromForwardUp], with a fake [AudioListenerTarget] that records the
+ * poses it receives. [SpatialAudioPlayerTest] covers the `MediaPlayer` side.
  */
 class SpatialAudioNodeTest {
 
@@ -26,19 +17,7 @@ class SpatialAudioNodeTest {
         SpatialAudioEngine.resetForTest()
     }
 
-    // ── distance3 / panLR ─────────────────────────────────────────────────────────────
-
-    @Test fun distance3CommonCases() {
-        val origin = Position(x = 0f)
-        assertEquals(0f, distance3(origin, origin), 1e-6f)
-        assertEquals(1f, distance3(origin, Position(x = 1f)), 1e-6f)
-        assertEquals(5f, distance3(origin, Position(x = 3f, y = 4f)), 1e-6f)
-        assertEquals(
-            7.071f,
-            distance3(origin, Position(x = 5f, y = 5f, z = 0f)),
-            1e-3f
-        )
-    }
+    // ── panLR ─────────────────────────────────────────────────────────────────────────
 
     @Test fun panLRCenteredWhenSourceOnListener() {
         val listener = Position(x = 0f)
@@ -117,19 +96,6 @@ class SpatialAudioNodeTest {
         assertEquals(7f, recorder.lastPosition!!.x, 1e-4f)
     }
 
-    @Test fun refreshAllUpdatesEveryRegisteredPlayer() {
-        val a = RecordingTarget()
-        val b = RecordingTarget()
-        SpatialAudioEngine.register(a)   // 1 update each from register's initial push
-        SpatialAudioEngine.register(b)
-        val baseA = a.updateCount
-        val baseB = b.updateCount
-        SpatialAudioEngine.refreshAll()
-        assertEquals("refreshAll updates player A", baseA + 1, a.updateCount)
-        assertEquals("refreshAll updates player B", baseB + 1, b.updateCount)
-        assertEquals(2, SpatialAudioEngine.registeredPlayerCount)
-    }
-
     @Test fun setListenerPoseUpdatesEveryRegisteredPlayer() {
         val a = RecordingTarget()
         val b = RecordingTarget()
@@ -162,9 +128,8 @@ class SpatialAudioNodeTest {
         assertEquals(2, SpatialAudioEngine.registeredPlayerCount)
         SpatialAudioEngine.unregister(a)
         assertEquals(1, SpatialAudioEngine.registeredPlayerCount)
-        // A subsequent refresh must not reach the unregistered player.
         val baseA = a.updateCount
-        SpatialAudioEngine.refreshAll()
+        SpatialAudioEngine.setListenerPose(position = Position(x = 3f), right = Position(x = 1f))
         assertEquals("unregistered player no longer refreshed", baseA, a.updateCount)
     }
 
@@ -173,27 +138,6 @@ class SpatialAudioNodeTest {
         SpatialAudioEngine.register(a)
         SpatialAudioEngine.register(a)
         assertEquals("double register adds the player once", 1, SpatialAudioEngine.registeredPlayerCount)
-    }
-
-    @Test fun engineResetClearsListenerAndPlayers() {
-        val a = RecordingTarget()
-        SpatialAudioEngine.register(a)
-        SpatialAudioEngine.setListenerPose(
-            position = Position(x = 100f),
-            right = Position(x = 1f),
-        )
-        SpatialAudioEngine.resetForTest()
-        assertEquals(0, SpatialAudioEngine.registeredPlayerCount)
-        // After reset, refreshAll is safe even with no players registered.
-        SpatialAudioEngine.refreshAll()
-    }
-
-    // ── AudioListenerSource ───────────────────────────────────────────────────────────
-
-    @Test fun audioListenerSourceCameraIsDefaultSingleton() {
-        val camera: AudioListenerSource = AudioListenerSource.Camera
-        assertNotNull(camera)
-        assertEquals(AudioListenerSource.Camera, camera)
     }
 
     /** Records the listener poses pushed by the engine — a JNI-free [AudioListenerTarget]. */

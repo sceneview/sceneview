@@ -30,7 +30,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -134,19 +133,11 @@ class EnvironmentLoader(
     }
 
     /**
-     * Uploads an already decoded HDR [image] as an equirect texture, then prefilters it.
-     *
-     * Filament calls only — the decode already happened, off the main thread, in
-     * [loadHDREnvironment]. The texture matches `HDRLoader.createTexture`'s: full mip chain,
-     * mipmappable usage, [HDRLoader.Options.desiredFormat], mipmaps generated for the equirect-to-cubemap pass.
+     * Uploads an HDR [image] already decoded off the main thread, as the texture
+     * `HDRLoader.createTexture` builds: full mip chain, mipmappable usage,
+     * [HDRLoader.Options.desiredFormat], mipmaps generated for the equirect-to-cubemap pass.
      */
-    private fun createHDREnvironmentFromImage(
-        image: RgbeImage,
-        indirectLightSpecularFilter: Boolean,
-        indirectLightApply: IndirectLight.Builder.() -> Unit,
-        textureOptions: HDRLoader.Options,
-        createSkybox: Boolean
-    ): Environment? {
+    private fun uploadEquirect(image: RgbeImage, textureOptions: HDRLoader.Options): Texture {
         val equirect = Texture.Builder()
             .width(image.width)
             .height(image.height)
@@ -161,60 +152,16 @@ class EnvironmentLoader(
             Texture.PixelBufferDescriptor(image.pixels, Texture.Format.RGB, Texture.Type.FLOAT)
         )
         equirect.generateMipmaps(engine)
-        return prefilterHDREnvironment(
-            equirect = equirect,
-            indirectLightSpecularFilter = indirectLightSpecularFilter,
-            indirectLightApply = indirectLightApply,
-            createSkybox = createSkybox
-        )
+        return equirect
     }
 
-    /**
-     * Reads and decodes the HDR at [url] off the main thread, then builds the environment on
-     * Main — the shared body of [loadHDREnvironment] and the HDR `loadKTX1Environment(url)`.
-     *
-     * The Main build is skipped when the caller was cancelled or the engine destroyed while the
-     * decode ran (a composable that left in the meantime), and an environment built by a caller
-     * cancelled during the build is destroyed before the cancellation is rethrown — see
-     * [buildOnMainUnlessGone].
-     */
-    private suspend fun loadHDREnvironmentOffMain(
-        url: String,
-        indirectLightSpecularFilter: Boolean,
-        indirectLightApply: IndirectLight.Builder.() -> Unit,
-        textureOptions: HDRLoader.Options,
-        createSkybox: Boolean
-    ): Environment? {
-        val buffer = context.loadFileBuffer(url) ?: return null
-        // The RGBE decode is pure CPU work: run it off the main thread. A file the Kotlin decoder
-        // does not support falls back to HDRLoader, which decodes on Main with the upload.
-        val image = withContext(Dispatchers.Default) { decodeRgbeOrNull(buffer) }
-        // Filament asserts on JNI thread mismatch — build on Main, mirroring
-        // MaterialLoader.loadMaterial / ModelLoader.loadModel.
-        return buildOnMainUnlessGone(
-            isEngineValid = { engine.isValid },
-            canBuild = { !isDestroyed },
-            destroy = ::destroyEnvironment,
-        ) {
-            if (image != null) {
-                createHDREnvironmentFromImage(
-                    image = image,
-                    indirectLightSpecularFilter = indirectLightSpecularFilter,
-                    indirectLightApply = indirectLightApply,
-                    textureOptions = textureOptions,
-                    createSkybox = createSkybox
-                )
-            } else {
-                createHDREnvironment(
-                    buffer = buffer,
-                    indirectLightSpecularFilter = indirectLightSpecularFilter,
-                    indirectLightApply = indirectLightApply,
-                    textureOptions = textureOptions,
-                    createSkybox = createSkybox
-                )
-            }
-        }
-    }
+    /** Filament asserts on JNI thread mismatch: the build half of every `load…` runs on Main. */
+    private suspend fun buildOnMain(build: () -> Environment?): Environment? = buildOnMainUnlessGone(
+        isEngineValid = { engine.isValid },
+        canBuild = { !isDestroyed },
+        destroy = ::destroyEnvironment,
+        build = build,
+    )
 
     /**
      * [RgbeDecoder.decode] on the calling dispatcher, checking for cancellation as it goes;
@@ -409,13 +356,27 @@ class EnvironmentLoader(
         indirectLightApply: IndirectLight.Builder.() -> Unit = {},
         textureOptions: HDRLoader.Options = HDRLoader.Options(),
         createSkybox: Boolean = true,
-    ): Environment? = loadHDREnvironmentOffMain(
-        url = url,
-        indirectLightSpecularFilter = indirectLightSpecularFilter,
-        indirectLightApply = indirectLightApply,
-        textureOptions = textureOptions,
-        createSkybox = createSkybox
-    )
+    ): Environment? {
+        val buffer = context.loadFileBuffer(url) ?: return null
+        // The RGBE decode is pure CPU work: run it off the main thread. A file the Kotlin decoder
+        // does not support falls back to HDRLoader, which decodes on Main with the upload.
+        val image = withContext(Dispatchers.Default) { decodeRgbeOrNull(buffer) }
+        return buildOnMain {
+            val equirect = if (image != null) {
+                uploadEquirect(image, textureOptions)
+            } else {
+                HDRLoader.createTexture(engine = engine, buffer = buffer, options = textureOptions)
+            }
+            equirect?.let {
+                prefilterHDREnvironment(
+                    equirect = it,
+                    indirectLightSpecularFilter = indirectLightSpecularFilter,
+                    indirectLightApply = indirectLightApply,
+                    createSkybox = createSkybox
+                )
+            }
+        }
+    }
 
     /**
      * Loads an ordinary JPEG, PNG or WebP panorama from an asset, file, content URI or URL.
@@ -507,11 +468,7 @@ class EnvironmentLoader(
             null
         }
 
-    private suspend fun buildPanorama(image: EquirectImage): Environment? = buildOnMainUnlessGone(
-        isEngineValid = { engine.isValid },
-        canBuild = { !isDestroyed },
-        destroy = ::destroyEnvironment
-    ) {
+    private suspend fun buildPanorama(image: EquirectImage): Environment? = buildOnMain {
         fun cubemap(source: PanoramaCube, mipmaps: Boolean): Texture {
             val texture = Texture.Builder().width(source.size).height(source.size)
                 .levels(if (mipmaps) ALL_MIP_LEVELS else 1).sampler(Texture.Sampler.SAMPLER_CUBEMAP)
@@ -703,16 +660,7 @@ class EnvironmentLoader(
             if (iblUrl != null && iblBuffer?.isKtx1() == false) FileCache.remove(context.fileCacheDir, iblUrl)
             if (skyboxUrl != null && skyboxBuffer?.isKtx1() == false) FileCache.remove(context.fileCacheDir, skyboxUrl)
         }
-        val environment = buildOnMainUnlessGone(
-            isEngineValid = { engine.isValid },
-            canBuild = { !isDestroyed },
-            destroy = ::destroyEnvironment,
-        ) {
-            createKTX1Environment(
-                iblBuffer = iblBuffer,
-                skyboxBuffer = skyboxBuffer
-            )
-        }
+        val environment = buildOnMain { createKTX1Environment(iblBuffer, skyboxBuffer) }
         return checkNotNull(environment) {
             "EnvironmentLoader or Engine destroyed while the KTX environment loaded"
         }
@@ -740,7 +688,7 @@ class EnvironmentLoader(
         indirectLightApply: IndirectLight.Builder.() -> Unit = {},
         textureOptions: HDRLoader.Options = HDRLoader.Options(),
         createSkybox: Boolean = true,
-    ): Environment? = loadHDREnvironmentOffMain(
+    ): Environment? = loadHDREnvironment(
         url = url,
         indirectLightSpecularFilter = indirectLightSpecularFilter,
         indirectLightApply = indirectLightApply,
@@ -753,8 +701,7 @@ class EnvironmentLoader(
         // owner record. An environment this loader never registered — `createEnvironment(loader)`
         // builds one directly, and so can any caller — still has its handles destroyed here; the
         // safe destroys make a second call for the same handles a no-op.
-        val environmentIndex = environments.indexOfFirst { it === environment }
-        if (environmentIndex != -1) environments.removeAt(environmentIndex)
+        environments.removeAll { it === environment }
         // Light and skybox first, then the cubemaps they sample: one implementation, shared with
         // every caller of `Engine.safeDestroyEnvironment`.
         engine.safeDestroyEnvironment(environment)
@@ -816,16 +763,9 @@ class EnvironmentLoader(
 }
 
 /**
- * Runs [build] on [mainDispatcher] unless the caller is cancelled, its loader rejects [canBuild],
- * or the engine is gone,
- * and hands back what it built — the Main half of an off-main load (#4174).
+ * [createOrDestroyOnCancel] for a loader that can leave while a file is read or decoded (#4174):
+ * [build] is skipped once [canBuild] rejects it or the engine is gone.
  *
- * The build is not wrapped in `NonCancellable`: a composable that leaves while the decode runs
- * cancels the load, and [build] never starts — it would otherwise create Filament objects (and the
- * loader's lazy `IBLPrefilter` context) after the loader was destroyed, or throw on an engine
- * destroyed in the same frame. [build] does not suspend, so once started it runs to completion;
- * if the caller was cancelled meanwhile, `withContext` throws on return and what was built is
- * destroyed — while the engine is still alive, since a dead engine already reclaimed it.
  * [canBuild] is checked only before creation: a loader may leave while a caller in another scope
  * reads the file, even though a shared engine remains alive. Orphan cleanup still checks the
  * engine alone so rejecting new work cannot suppress a release.
@@ -836,20 +776,19 @@ internal suspend fun <T : Any> buildOnMainUnlessGone(
     canBuild: () -> Boolean = { true },
     destroy: (T) -> Unit,
     build: () -> T?,
-): T? {
-    var built: T? = null
-    try {
-        withContext(mainDispatcher) {
-            ensureActive()
-            if (canBuild() && isEngineValid()) built = build()
-        }
-    } catch (cancellation: CancellationException) {
-        built?.let { orphan ->
-            withContext(mainDispatcher + NonCancellable) { if (isEngineValid()) destroy(orphan) }
-        }
-        throw cancellation
-    }
-    return built
+): T? = createOrDestroyOnCancel(
+    destroy = { orphan -> if (isEngineValid()) destroy(orphan) },
+    dispatcher = mainDispatcher,
+) { if (canBuild() && isEngineValid()) build() else null }
+
+/** What [load] returns, or `null` once its failure is logged. A cancellation is rethrown. */
+internal inline fun <T> loadOrNull(tag: String, failure: String, load: () -> T?): T? = try {
+    load()
+} catch (cancellation: CancellationException) {
+    throw cancellation
+} catch (error: Exception) {
+    Log.w(tag, failure, error)
+    null
 }
 
 /** The 12 bytes every KTX1 file starts with. */

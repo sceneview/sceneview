@@ -3,9 +3,7 @@ package io.github.sceneview.audio
 /**
  * Distance-attenuation model applied to a [SpatialAudioNode].
  *
- * The library evaluates the model on every frame against the current camera-to-source distance
- * and feeds the resulting linear gain into the audio backend (Android `Spatializer` /
- * `AudioTrack`, or the `MediaPlayer` fallback's `setVolume(left, right)`).
+ * The gain is computed again every time the listener or the source moves.
  *
  * The three variants mirror the standard Web Audio `PannerNode.distanceModel` settings — see the
  * Web Audio spec (https://webaudio.github.io/web-audio-api/#distance-effects) — so behaviour is
@@ -57,35 +55,26 @@ sealed interface AudioFalloff {
     companion object {
         /**
          * Computes the linear gain (`0f..1f`) for [falloff] at the given source-listener
-         * [distance] (meters). Internal helper used by every backend so the curves match
-         * across Android Spatializer, MediaPlayer L/R pan, iOS PHASE, and Web PannerNode.
+         * [distance] (meters).
          */
         fun gainFor(falloff: AudioFalloff, distance: Float): Float {
-            // Safety: NaN / negative distances become 0 — keeps the gain in `[0, 1]`
-            // even if a malformed frame produces garbage coordinates (Float3 NaN
-            // cascades through every quaternion / matrix op upstream and would
-            // otherwise nuke the audio bus volume too).
+            // A malformed pose gives a NaN distance: play at full gain rather than set a NaN volume.
             val d = if (distance.isFinite() && distance >= 0f) distance else 0f
             return when (falloff) {
                 is None -> 1f
                 is Inverse -> {
                     val clamped = minOf(d, falloff.maxDistance)
-                    // Below refDistance everything is at unity — same convention as
-                    // OpenAL / WebAudio inverse model.
                     if (clamped <= falloff.refDistance) 1f
                     else {
                         val ref = falloff.refDistance.coerceAtLeast(1e-4f)
-                        val gain = ref / (ref + falloff.rolloffFactor *
-                                (clamped - ref))
-                        gain.coerceIn(0f, 1f)
+                        (ref / (ref + falloff.rolloffFactor * (clamped - ref))).coerceIn(0f, 1f)
                     }
                 }
                 is Linear -> {
                     val ref = falloff.refDistance
                     val max = falloff.maxDistance
                     if (max <= ref) {
-                        // Degenerate range — fall back to step at refDistance so the
-                        // demo doesn't divide by zero.
+                        // Empty range: a step at refDistance, instead of a division by zero.
                         if (d < ref) 1f else 0f
                     } else {
                         val clamped = d.coerceIn(ref, max)

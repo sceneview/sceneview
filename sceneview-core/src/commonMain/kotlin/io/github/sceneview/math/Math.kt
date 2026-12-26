@@ -7,7 +7,6 @@ import dev.romainguy.kotlin.math.Mat3
 import dev.romainguy.kotlin.math.Mat4
 import dev.romainguy.kotlin.math.Quaternion
 import dev.romainguy.kotlin.math.RotationsOrder
-import dev.romainguy.kotlin.math.clamp
 import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.dot
 import dev.romainguy.kotlin.math.eulerAngles
@@ -81,7 +80,7 @@ fun Transform(
 
 fun FloatArray.toFloat3() = this.let { (x, y, z) -> Float3(x, y, z) }
 fun FloatArray.toFloat4() = this.let { (x, y, z, w) -> Float4(x, y, z, w) }
-fun DoubleArray.toFloat4() = this.map { it.toFloat() }.let { (x, y, z, w) -> Float4(x, y, z, w) }
+fun DoubleArray.toFloat4() = Float4(this[0].toFloat(), this[1].toFloat(), this[2].toFloat(), this[3].toFloat())
 fun FloatArray.toPosition() = this.let { (x, y, z) -> Position(x, y, z) }
 fun FloatArray.toRotation() = this.let { (x, y, z) -> Rotation(x, y, z) }
 fun FloatArray.toScale() = this.let { (x, y, z) -> Scale(x, y, z) }
@@ -101,11 +100,7 @@ fun Float3.toVector3() = Vector3(x, y, z)
 fun Vector3.toFloat3() = Float3(x, y, z)
 
 
-fun Mat3.toColumnsFloatArray() = floatArrayOf(
-    x.x, x.y, x.z,
-    y.x, y.y, y.z,
-    z.x, z.y, z.z
-)
+fun Mat3.toColumnsFloatArray() = copyColumnsInto(FloatArray(9))
 
 /**
  * Writes this [Mat3]'s 9 columns into [out] starting at [offset] (column-major).
@@ -363,12 +358,7 @@ operator fun Mat4.times(v: Float3) = (this * Float4(v, 1f)).xyz
 
 fun Mat4.toMatrix() = Matrix(toColumnsFloatArray())
 
-fun Mat4.toColumnsFloatArray() = floatArrayOf(
-    x.x, x.y, x.z, x.w,
-    y.x, y.y, y.z, y.w,
-    z.x, z.y, z.z, z.w,
-    w.x, w.y, w.z, w.w
-)
+fun Mat4.toColumnsFloatArray() = copyColumnsInto(FloatArray(16))
 
 /**
  * Writes this [Mat4]'s 16 columns into [out] starting at [offset] (column-major).
@@ -398,7 +388,7 @@ fun FloatArray.toTransform() = Transform(
     w = Float4(this[12], this[13], this[14], this[15])
 )
 
-fun DoubleArray.toTransform() = this.map { it.toFloat() }.toFloatArray().toTransform()
+fun DoubleArray.toTransform() = FloatArray(size) { this[it].toFloat() }.toTransform()
 
 fun lerp(start: Float3, end: Float3, deltaSeconds: Float) = mix(start, end, deltaSeconds)
 
@@ -416,7 +406,7 @@ fun normalToTangent(normal: Float3): Quaternion {
     // Calculate basis vectors (+x = tangent, +y = bitangent, +z = normal).
     tangent = cross(Direction(y = 1.0f), normal)
 
-    // Uses almostEqualRelativeAndAbs for equality checks that account for float inaccuracy.
+    // A normal along Y has no cross product with it
     if (dot(tangent, tangent) == 0.0f) {
         bitangent = normalize(cross(normal, Direction(x = 1.0f)))
         tangent = normalize(cross(bitangent, normal))
@@ -427,7 +417,7 @@ fun normalToTangent(normal: Float3): Quaternion {
     // Rotation of a 4x4 Transformation Matrix is represented by the top-left 3x3 elements.
     // `tangent` and `bitangent` are unit by construction but `normal` is the caller's vector,
     // so the forward column can be any length: extract through `quaternion`, which normalises
-    // the columns first. With a length-5 normal the raw trace method lands 18.92° off (#3738).
+    // the columns first.
     return Transform(right = tangent, up = bitangent, forward = normal).quaternion
 }
 
@@ -438,10 +428,6 @@ fun normalToTangent(normal: Float3): Quaternion {
  * The interpolation factor is `1 - exp(-speed * deltaSeconds)`, which makes the result
  * invariant to the time-step distribution: 30 ticks at 1/30 s and 120 ticks at 1/120 s
  * produce the same trajectory over the same wall-clock total.
- *
- * Pre-#1126 this function used the linear approximation `clamp(speed * dt, 0, 1)` —
- * correct only at high frame rates, with visible divergence (and outright snap-to-target
- * when `speed * dt > 1`) at lower frame rates.
  *
  * @param start Current transform.
  * @param end Target transform.
@@ -476,9 +462,9 @@ fun slerp(
  * `.quaternion` and `.scale` off each [Transform], and **every one of those accessors runs
  * a matrix decomposition** (a W-column extract, a polar decomposition, and three column-length
  * `sqrt`s) — six decompositions per call. Callers that already hold the components (e.g. a
- * [io.github.sceneview.node.Node] whose `position` / `quaternion` / `scale` are cached since
- * #2187) should call this overload to skip all of them, then rebuild a `Transform` once from
- * the result if they need the matrix form.
+ * [io.github.sceneview.node.Node] that caches its `position` / `quaternion` / `scale`) should
+ * call this overload to skip all of them, then rebuild a `Transform` once from the result if
+ * they need the matrix form.
  *
  * Uses the exact same frame-rate-independent factor `1 - exp(-speed * deltaSeconds)` as the
  * [Transform] overload, so trajectories are identical.
@@ -569,8 +555,3 @@ infix fun Float.almostEquals(other: Float): Boolean {
     val epsilon = max(ulp(this), ulp(other)) * 2
     return abs(this - other) <= epsilon
 }
-
-// Compare-with-tolerance helpers for Float2/Float3/Float4/Mat4 used to live here, but
-// kotlin-math 1.8 shipped them as members with identical signatures. The extensions were
-// shadowed and never actually invoked — the Kotlin compiler emitted "This extension is
-// shadowed by a member" for each one. Removed in favour of the upstream members.

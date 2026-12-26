@@ -95,16 +95,7 @@ class CollisionSystem(var view: View) {
         }.sortedBy { it.getDistance() }
 
     fun intersects(collider: Collider): Collider? {
-        val collisionShape = collider.getTransformedShape() ?: return null
-        for (otherCollider in colliders) {
-            if (otherCollider == collider) {
-                continue
-            }
-            val otherCollisionShape = otherCollider.getTransformedShape() ?: continue
-            if (collisionShape.shapeIntersection(otherCollisionShape)) {
-                return otherCollider
-            }
-        }
+        forEachIntersection(collider) { return it }
         return null
     }
 
@@ -112,12 +103,16 @@ class CollisionSystem(var view: View) {
      * Finds all colliders that intersect with [collider] and invokes [onIntersection] for each.
      */
     fun intersectsAll(collider: Collider, onIntersection: (Collider) -> Unit) {
+        forEachIntersection(collider, onIntersection)
+    }
+
+    private inline fun forEachIntersection(collider: Collider, action: (Collider) -> Unit) {
         val collisionShape = collider.getTransformedShape() ?: return
         for (otherCollider in colliders) {
             if (otherCollider == collider) continue
             val otherCollisionShape = otherCollider.getTransformedShape() ?: continue
             if (collisionShape.shapeIntersection(otherCollisionShape)) {
-                onIntersection(otherCollider)
+                action(otherCollider)
             }
         }
     }

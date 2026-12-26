@@ -196,12 +196,12 @@ public fun SceneViewHaptic.play(event: ARHapticEvent) {
 
 internal const val SCENEVIEW_HAPTIC_TAG: String = "SceneViewHaptic"
 
-internal fun hasVibratePermission(context: Context): Boolean =
+private fun hasVibratePermission(context: Context): Boolean =
     context.checkSelfPermission(android.Manifest.permission.VIBRATE) ==
         PackageManager.PERMISSION_GRANTED
 
 @Suppress("DEPRECATION")
-internal fun resolveVibrator(context: Context): Vibrator? = try {
+private fun resolveVibrator(context: Context): Vibrator? = try {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val manager = context.getSystemService(VibratorManager::class.java)
         manager?.defaultVibrator?.takeIf { it.hasVibrator() }

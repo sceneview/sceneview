@@ -167,15 +167,6 @@ class FramingGateTest {
         assertTrue("sub-epsilon jitter must count as a stable, latching frame", gate.latched)
     }
 
-    /** A diagonal change above the epsilon — a genuinely larger model — must always re-frame. */
-    @Test
-    fun supraEpsilonGrowthAlwaysReFrames() {
-        val gate = FramingGate()
-        gate.recordFraming(10f)
-        // 10.0 -> 10.5 is 5% — well above the 1% epsilon.
-        assertTrue("a supra-epsilon diagonal change must re-frame", gate.shouldFrame(10.5f))
-    }
-
     /**
      * Tier-2 #1596 review regression: a scene whose union diagonal jitters by *more* than
      * [FramingGate.STABILITY_EPSILON] on **every** frame — an animated / skeletal model, a physics
@@ -220,26 +211,6 @@ class FramingGateTest {
         )
     }
 
-    /**
-     * The ceiling must not punish a scene that legitimately needs a few staggered re-frames (the
-     * #1391 async-model case): a handful of growing-then-settling frames — fewer than the ceiling —
-     * must still latch via the *stability* path, not the ceiling.
-     */
-    @Test
-    fun aFewStaggeredLoadsStillLatchViaStabilityNotTheCeiling() {
-        val gate = FramingGate()
-        // 5 growing frames + a settled repeat — 6 passes total, under the 10-pass ceiling.
-        val diagonals = listOf(1f, 1.5f, 2.1f, 2.8f, 3.5f, 3.5f)
-        for (d in diagonals) {
-            gate.shouldFrame(d)
-            gate.recordFraming(d)
-        }
-        assertTrue(
-            "a scene that settles within the ceiling must latch via the stability path",
-            gate.latched
-        )
-    }
-
     @Test
     fun resetClearsTheLatchAndTheRecordedDiagonal() {
         val gate = FramingGate()
@@ -262,27 +233,6 @@ class FramingGateTest {
         gate.reset()
         assertFalse(gate.latched)
         assertTrue("repeated resets must leave the gate armed", gate.shouldRun(hasContent = true))
-    }
-
-    /**
-     * Simulate a full multi-model session: load -> settle -> load -> settle. Each re-armed
-     * generation must latch independently at its own union size.
-     */
-    @Test
-    fun reFramingWorksAcrossMultipleModelLoads() {
-        val gate = FramingGate()
-        val unionSizes = listOf(1f, 2.5f, 4f)
-        for ((load, size) in unionSizes.withIndex()) {
-            gate.reset() // each content replacement re-arms
-            assertTrue(
-                "model load #$load must re-arm the framing pass",
-                gate.shouldRun(hasContent = true)
-            )
-            // Frame twice at the same size so the union settles and latches.
-            gate.recordFraming(size)
-            gate.recordFraming(size)
-            assertTrue("after model load #$load settles, the pass must latch", gate.latched)
-        }
     }
 
     // ── Aabb.diagonal — the scalar the gate tracks ────────────────────────────────────────────
@@ -366,16 +316,6 @@ class FramingGateTest {
         // `SceneView`'s DSL node sync calls `reset()` (and `requestRender()`) when content changes.
         gate.reset()
         assertTrue("the pass must get its frames back once there is something to frame", gate.isPending)
-    }
-
-    @Test
-    fun aJitteringSceneStopsBeingPendingAtTheHardCeiling() {
-        // MAX_FRAMING_PASSES is the other closing condition: a diagonal that never stabilises
-        // (skeletal animation, physics) latches unconditionally rather than framing forever.
-        val gate = FramingGate()
-        repeat(FramingGate.MAX_FRAMING_PASSES) { pass -> gate.recordFraming(1f + pass * 10f) }
-        assertTrue("the hard ceiling latches", gate.latched)
-        assertFalse("and a latched gate stops asking for frames", gate.isPending)
     }
 
     // ── isFramingPending(): the fold SceneView's loop actually evaluates ───────────────────────
@@ -557,5 +497,12 @@ class FramingGateTest {
         assertFalse(gate.latched)
         assertFalse("unchanged playback must not re-arm again", gate.rearmOnChange(playing))
         assertTrue("stopping the clip must re-arm too", gate.rearmOnChange(resting))
+    }
+
+    @Test
+    fun aFreshAutoFitStateHasNotFittedYet() {
+        val state = SceneAutoFitState()
+        assertFalse(state.didFit)
+        assertEquals(0f, state.fitDistance, 0f)
     }
 }

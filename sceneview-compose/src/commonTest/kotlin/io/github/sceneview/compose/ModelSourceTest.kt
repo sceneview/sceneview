@@ -27,15 +27,10 @@ class ModelSourceTest {
     }
 
     @Test
-    fun url_rejects_file_scheme() {
-        // The one that matters: a `file://` slipped into a forwarded deep link would
-        // otherwise turn a model URL into a local-file read.
-        assertFailsWith<IllegalArgumentException> { ModelSource.Url("file:///etc/passwd") }
-    }
-
-    @Test
-    fun url_rejects_other_schemes_and_relative_paths() {
+    fun url_rejects_everything_that_is_not_an_absolute_http_url() {
         listOf(
+            // From a forwarded deep link, this would turn a model URL into a local-file read.
+            "file:///etc/passwd",
             "ftp://example.com/m.glb",
             "jar:file:///a.jar!/m.glb",
             "content://media/external/file/1",
@@ -43,23 +38,15 @@ class ModelSourceTest {
             "models/m.glb",
             "//example.com/m.glb",
             "",
+            // Merely contains http: the check is anchored.
+            "file:///x#http://a.com/",
+            // No authority.
+            "http://",
         ).forEach { candidate ->
             assertFailsWith<IllegalArgumentException>("should have rejected '$candidate'") {
                 ModelSource.Url(candidate)
             }
         }
-    }
-
-    @Test
-    fun url_rejects_a_string_that_merely_contains_http() {
-        // The check is anchored, so an attacker-controlled prefix cannot smuggle a
-        // different scheme past it.
-        assertFailsWith<IllegalArgumentException> { ModelSource.Url("file:///x#http://a.com/") }
-    }
-
-    @Test
-    fun url_requires_an_authority() {
-        assertFailsWith<IllegalArgumentException> { ModelSource.Url("http://") }
     }
 
     // ── Bytes equality ──────────────────────────────────────────────────────
@@ -81,12 +68,8 @@ class ModelSourceTest {
     }
 
     // ── Asset is bundled-only ───────────────────────────────────────────────
-    // Same argument as `Url`, in the opposite direction. Android's loader dispatches on
-    // URI scheme, so before this guard a `content://` handed to `Asset` read a private
-    // ContentProvider under the app's own uid, and an `https://` bypassed the timeouts
-    // and the 64 MB cap that `Url` enforces. A caller that resolves a deep link or a
-    // server-supplied id into a path must be refused identically on every platform, so
-    // the check lives here and not in `SceneViewer.android.kt`.
+    // Android's loader dispatches on the URI scheme: unchecked, `content://` would read a private
+    // ContentProvider under the app's uid, and `https://` would skip the caps `Url` applies.
 
     @Test
     fun asset_accepts_a_relative_bundled_path() {
@@ -94,28 +77,16 @@ class ModelSourceTest {
     }
 
     @Test
-    fun asset_rejects_a_content_uri() {
-        assertFailsWith<IllegalArgumentException> {
-            ModelSource.Asset("content://com.victim.fileprovider/prefs/auth.xml")
-        }
-    }
-
-    @Test
-    fun asset_rejects_a_file_uri() {
-        assertFailsWith<IllegalArgumentException> { ModelSource.Asset("file:///etc/passwd") }
-    }
-
-    @Test
-    fun asset_rejects_an_http_url() {
-        assertFailsWith<IllegalArgumentException> {
-            ModelSource.Asset("https://attacker.example/50GB.bin")
-        }
-    }
-
-    @Test
-    fun asset_rejects_an_android_resource_uri() {
-        assertFailsWith<IllegalArgumentException> {
-            ModelSource.Asset("android.resource://com.victim/12345678")
+    fun asset_rejects_every_uri() {
+        listOf(
+            "content://com.victim.fileprovider/prefs/auth.xml",
+            "file:///etc/passwd",
+            "https://attacker.example/50GB.bin",
+            "android.resource://com.victim/12345678",
+        ).forEach { uri ->
+            assertFailsWith<IllegalArgumentException>("should have rejected '$uri'") {
+                ModelSource.Asset(uri)
+            }
         }
     }
 
