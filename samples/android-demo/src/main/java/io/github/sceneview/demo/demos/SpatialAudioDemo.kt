@@ -4,6 +4,7 @@ import android.view.MotionEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -231,7 +232,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
         val studioBackdrop = remember(isDark, ground) {
             Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
         }
-        Box(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
             key(recenter.generation) {
                 SceneView(
                     modifier = Modifier.fillMaxSize(),
@@ -473,7 +474,7 @@ private fun SpatialAudioHudPill(
     ) {
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xxs),
+            verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
         ) {
             Text(
                 text = stringResource(R.string.demo_spatial_audio_drag_hint),
