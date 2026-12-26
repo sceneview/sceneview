@@ -9,7 +9,15 @@ import com.google.ar.core.RecordingStatus
 import com.google.ar.core.Session
 import com.google.ar.core.exceptions.CameraNotAvailableException
 import com.google.ar.core.exceptions.FatalException
+import com.google.ar.core.exceptions.UnsupportedConfigurationException
 import io.github.sceneview.ar.arcore.ARSession
+import io.github.sceneview.ar.arcore.RuntimeAugmentedImageDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -27,8 +35,10 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
 import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowLooper
+import java.util.Collections
 
 /**
  * A failed `Session.resume()` reaches [ARCore.onArSessionFailed] instead of the host app.
@@ -76,6 +86,9 @@ class ARSessionResumeFailureTest {
         resumeCalls = 0
         updateCalls = 0
         updateFailure = null
+        // A session an earlier test left closing must not be counted by this one.
+        sessionTeardown.awaitIdle()
+        closedSessions.clear()
         published.clear()
         ShadowLog.clear()
         arCore = newARCore(onSessionResumed = { resumedCallbacks++ })
@@ -84,11 +97,13 @@ class ARSessionResumeFailureTest {
     private fun newARCore(
         onSessionResumed: (Session) -> Unit,
         onArSessionFailed: (Exception) -> Unit = { failures += it },
+        onCreated: (Session) -> Unit = {},
     ) =
         ARCore(
             onSessionCreated = {
                 created = it
                 createdCallbacks++
+                onCreated(it)
             },
             onSessionResumed = onSessionResumed,
             onSessionPaused = {},
@@ -240,6 +255,86 @@ class ARSessionResumeFailureTest {
         assertEquals(1, createdCallbacks)
         assertEquals(1, resumedCallbacks)
         assertEquals(listOf(ARCoreAvailability.SessionFailed, null), published)
+    }
+
+    @Test
+    fun `a session whose setup throws is closed before the host can retry`() {
+        val failure = UnsupportedConfigurationException("configuration rejected")
+        var released = false
+        arCore = newARCore(
+            onSessionResumed = { resumedCallbacks++ },
+            onArSessionFailed = {
+                // The host may retry from this callback: the rejected session is already closed.
+                assertTrue((created as ARSession).isClosed)
+                assertTrue(released)
+                failures += it
+            },
+            onCreated = { session ->
+                if (createdCallbacks == 1) {
+                    (session as ARSession).onClosing { released = true }
+                    throw failure
+                }
+            },
+        )
+
+        arCore.resume(context, handler = null)
+
+        val rejected = created as ARSession
+        assertNull(arCore.session)
+        assertEquals(0, resumeCalls)
+        assertEquals(listOf<Exception>(failure), failures)
+        assertEquals(ARCoreAvailability.SessionFailed, arCore.arCoreAvailability)
+
+        arCore.retryARCoreAvailability()
+
+        assertEquals(1, closedSessions.count { it === rejected })
+        assertNotSame(rejected, arCore.session)
+        assertTrue(arCore.session!!.isResumed)
+        assertEquals(2, creationCalls)
+        assertEquals(1, resumedCallbacks)
+        assertEquals(listOf(ARCoreAvailability.SessionFailed, null), published)
+    }
+
+    @Test
+    fun `a session rejected before it ran hands the camera back to nobody`() {
+        // The app paused its first scene itself, and the activity stays resumed.
+        arCore.resume(context, handler = null)
+        arCore.session!!.pause()
+        val rejected = newARCore(onSessionResumed = {}, onCreated = {
+            throw UnsupportedConfigurationException("configuration rejected")
+        })
+        try {
+            rejected.resume(context, handler = null)
+            assertTrue(sessionTeardown.awaitIdle())
+            ShadowLooper.idleMainLooper()
+
+            assertFalse(arCore.session!!.isResumed)
+            assertEquals(1, resumeCalls)
+        } finally {
+            rejected.detachHost()
+            rejected.destroy()
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `an image database bound to a rejected session lets go of it`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val database = RuntimeAugmentedImageDatabase()
+            arCore = newARCore(onSessionResumed = {}, onCreated = {
+                database.bind(it)
+                throw UnsupportedConfigurationException("configuration rejected")
+            })
+            arCore.resume(context, handler = null)
+            assertTrue((created as ARSession).isClosed)
+            configReadFailure = IllegalStateException("Reached the closed session")
+
+            database.clear()
+        } finally {
+            configReadFailure = null
+            Dispatchers.resetMain()
+        }
     }
 
     @Test
@@ -504,6 +599,9 @@ class ARSessionResumeFailureTest {
 
     @Implements(Session::class)
     class ResumeFailingSession {
+        @RealObject
+        private lateinit var realSession: Session
+
         @Suppress("FunctionName", "UNUSED_PARAMETER")
         @Implementation
         protected fun __constructor__(context: Context, features: Set<Session.Feature>) {
@@ -530,10 +628,18 @@ class ARSessionResumeFailureTest {
         }
 
         @Implementation
+        protected fun getConfig(): com.google.ar.core.Config? {
+            configReadFailure?.let { throw it }
+            return null
+        }
+
+        @Implementation
         protected fun pause() = Unit
 
         @Implementation
-        protected fun close() = Unit
+        protected fun close() {
+            closedSessions += realSession
+        }
 
         @Implementation
         protected fun getRecordingStatus(): RecordingStatus = RecordingStatus.NONE
@@ -547,5 +653,7 @@ class ARSessionResumeFailureTest {
         var resumeCalls = 0
         var updateCalls = 0
         var updateFailure: Exception? = null
+        var configReadFailure: Exception? = null
+        val closedSessions: MutableList<Session> = Collections.synchronizedList(mutableListOf())
     }
 }
