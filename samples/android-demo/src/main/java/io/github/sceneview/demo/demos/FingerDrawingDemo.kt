@@ -1,3 +1,5 @@
+@file:OptIn(io.github.sceneview.ExperimentalSceneViewApi::class)
+
 package io.github.sceneview.demo.demos
 
 import android.view.MotionEvent
@@ -30,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -57,14 +60,16 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.google.android.filament.MaterialInstance
+import com.google.android.filament.View
 import io.github.sceneview.SceneScope
-import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demoSceneFrame
+import io.github.sceneview.demo.fitOrbitRadius
 import io.github.sceneview.demo.demos.internal.Drawing
 import io.github.sceneview.demo.demos.internal.FingerDrawing
 import io.github.sceneview.demo.demos.internal.FingerDrawingPlacement
@@ -85,7 +90,12 @@ import io.github.sceneview.geometries.Tube
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
+import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironment
+import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberView
@@ -93,7 +103,9 @@ import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.ui.LabeledSlider
 import io.github.sceneview.utils.forwardDirection
 import io.github.sceneview.utils.screenToRay
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Finger Drawing, 3D mode — paint in the air with one finger, then walk the camera around
@@ -126,11 +138,17 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
 
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
+    val environmentLoader = rememberEnvironmentLoader(engine)
     val view = rememberView(engine)
     val renderInvalidator = rememberRenderInvalidator()
     val recenter = rememberCameraRecenter()
     val firstFrame = rememberFirstFrameState(engine)
     val paints = rememberPaintMaterials(materialLoader)
+
+    LaunchedEffect(view) {
+        view.setShadowType(View.ShadowType.DPCF)
+        renderInvalidator.requestRender()
+    }
 
     val density = LocalDensity.current.density
     val pen = remember { Pen() }
@@ -309,45 +327,70 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
         val studioBackdrop = remember(isDark, ground) {
             Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
         }
-        val ringMaterial = remember(materialLoader, isDark) {
-            materialLoader.createUnlitColorInstance(
-                if (isDark) STUDIO_RING_DARK else STUDIO_RING_LIGHT
-            )
-        }
+        val studioEnvironment = rememberEnvironment(environmentLoader, isOpaque = false)
+        val cameraNode = rememberCameraNode(engine) { focalLength = STUDIO_FOCAL_LENGTH_MM }
+
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
-            key(recenter.generation) {
-                SceneView(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = demoSceneFrame().contentPadding,
-                    engine = engine,
-                    view = view,
-                    materialLoader = materialLoader,
-                    autoCenterContent = false,
-                    renderInvalidator = renderInvalidator,
-                    onFrame = firstFrame.onFrame,
-                    stage = SceneStage(darkBackground = isDark),
-                    onTouchEvent = { event, _ ->
-                        if (orbiting) {
-                            if (event.actionMasked == MotionEvent.ACTION_MOVE) orbitHintSeen = true
-                            false
-                        } else {
-                            penTouch(event)
-                        }
-                    },
-                ) {
-                    // Ground reference ring stays anchored even when all strokes are cleared,
-                    // keeping SceneStage.Studio framing stable across Clear -> Draw gestures.
-                    TorusNode(
-                        majorRadius = STUDIO_RING_RADIUS,
-                        minorRadius = STUDIO_RING_THICKNESS,
-                        majorSegments = 96,
-                        minorSegments = 8,
-                        materialInstance = ringMaterial,
-                        position = Position(y = STUDIO_RING_Y),
-                    )
-                    DrawingMeshes(drawing, paints, renderInvalidator::requestRender)
-                    SideEffect { renderInvalidator.requestRender() }
-                }
+            val frame = demoSceneFrame()
+            val orbitDistance = remember(frame.restingAspect) {
+                fitOrbitRadius(
+                    extentX = STARTER_EXTENT_X,
+                    extentY = STARTER_EXTENT_Y,
+                    extentZ = STARTER_EXTENT_Z,
+                    aspect = frame.restingAspect,
+                    elevationDegrees = CAMERA_ELEVATION_DEG,
+                    fill = HERO_FILL,
+                    focalLengthMm = STUDIO_FOCAL_LENGTH_MM,
+                )
+            }
+            val orbitHome = remember(orbitDistance) {
+                val az = Math.toRadians(CAMERA_AZIMUTH_DEG.toDouble())
+                val el = Math.toRadians(CAMERA_ELEVATION_DEG.toDouble())
+                Position(
+                    x = (orbitDistance * sin(az) * cos(el)).toFloat(),
+                    y = (orbitDistance * sin(el)).toFloat() + STAGE_CENTER.y,
+                    z = (orbitDistance * cos(az) * cos(el)).toFloat(),
+                )
+            }
+            val cameraManipulator = rememberCameraManipulator(
+                orbitHomePosition = orbitHome,
+                targetPosition = STAGE_CENTER,
+                key = recenter.generation,
+            )
+
+            SceneView(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = frame.contentPadding,
+                engine = engine,
+                view = view,
+                materialLoader = materialLoader,
+                environmentLoader = environmentLoader,
+                environment = studioEnvironment,
+                cameraNode = cameraNode,
+                cameraManipulator = cameraManipulator,
+                surfaceType = SurfaceType.TextureSurface,
+                isOpaque = false,
+                autoCenterContent = false,
+                renderInvalidator = renderInvalidator,
+                onFrame = firstFrame.onFrame,
+                onTouchEvent = { event, _ ->
+                    if (orbiting) {
+                        if (event.actionMasked == MotionEvent.ACTION_MOVE) orbitHintSeen = true
+                        false
+                    } else {
+                        penTouch(event)
+                    }
+                },
+            ) {
+                // Real directional shadow catcher: projects each 3D ribbon's actual silhouette
+                // onto the transparent studio backdrop rather than an oval decal.
+                ShadowGround(
+                    size = Size(6f, 0f, 6f),
+                    position = Position(y = SHADOW_FLOOR_Y),
+                    shadowIntensity = if (isDark) SHADOW_INTENSITY_DARK else SHADOW_INTENSITY_LIGHT,
+                )
+                DrawingMeshes(drawing, paints, renderInvalidator::requestRender, castShadows = true)
+                SideEffect { renderInvalidator.requestRender() }
             }
         }
     }
@@ -459,12 +502,13 @@ internal fun SceneScope.DrawingMeshes(
     drawing: Drawing,
     paints: List<MaterialInstance>,
     requestRender: () -> Unit,
+    castShadows: Boolean = false,
 ) {
     drawing.strokes.forEach { stroke ->
-        key(stroke.id) { StrokeMesh(stroke, paints[stroke.colorIndex], requestRender) }
+        key(stroke.id) { StrokeMesh(stroke, paints[stroke.colorIndex], requestRender, castShadows) }
     }
     drawing.active?.let { stroke ->
-        key(stroke.id) { StrokeMesh(stroke, paints[stroke.colorIndex], requestRender) }
+        key(stroke.id) { StrokeMesh(stroke, paints[stroke.colorIndex], requestRender, castShadows) }
     }
 }
 
@@ -479,14 +523,13 @@ internal fun SceneScope.DrawingMeshes(
  *
  * [requestRender] is for an on-demand scene, which has to be told that the buffers changed;
  * an AR scene renders every camera frame and leaves it out.
- *
- * A stroke neither casts nor receives shadows, by design.
  */
 @Composable
 internal fun SceneScope.StrokeMesh(
     stroke: Stroke,
     materialInstance: MaterialInstance,
     requestRender: () -> Unit = {},
+    castShadows: Boolean = false,
 ) {
     val line = remember(stroke) {
         val points = FingerDrawing.line(stroke)
@@ -500,7 +543,7 @@ internal fun SceneScope.StrokeMesh(
         capacity = FingerDrawing.capacityFor(line.size),
         materialInstance = materialInstance,
         apply = {
-            isShadowCaster = false
+            isShadowCaster = castShadows
             isShadowReceiver = false
         },
     )
@@ -614,20 +657,25 @@ private val PAINT_COLOR_NAMES = listOf(
     R.string.demo_finger_drawing_colour_orchid,
 )
 
-private const val PAINT_ROUGHNESS = 0.24f
-private const val PAINT_REFLECTANCE = 0.65f
+private const val PAINT_ROUGHNESS = 0.22f
+private const val PAINT_REFLECTANCE = 0.68f
 
-private const val STUDIO_RING_RADIUS = 0.58f
-private const val STUDIO_RING_THICKNESS = 0.0028f
-private const val STUDIO_RING_Y = -0.34f
-private val STUDIO_RING_LIGHT = Color(0xFFD5DCE8)
-private val STUDIO_RING_DARK = Color(0xFF4F5E78)
+private const val STUDIO_FOCAL_LENGTH_MM = 37.0
+private const val CAMERA_AZIMUTH_DEG = 24f
+private const val CAMERA_ELEVATION_DEG = 18f
+private const val HERO_FILL = 0.90f
+private const val STARTER_EXTENT_X = 1.02f
+private const val STARTER_EXTENT_Y = 0.70f
+private const val STARTER_EXTENT_Z = 0.80f
+private const val SHADOW_FLOOR_Y = -0.32f
+private const val SHADOW_INTENSITY_LIGHT = 0.34f
+private const val SHADOW_INTENSITY_DARK = 0.26f
 
 /** The point the camera orbits, and every painting plane goes through. */
-private val STAGE_CENTER = Position(0f, 0f, 0f)
+private val STAGE_CENTER = Position(0f, 0.03f, 0f)
 
-/** Orbit radius at rest, in scene units. */
-private const val CAMERA_DISTANCE = 4f
+/** Fallback paint depth when the camera is looking away from the stage centre. */
+private const val CAMERA_DISTANCE = 2.4f
 
 /** Closer than this to the camera, the stage centre no longer carries the painting plane. */
 private const val MIN_PAINT_DEPTH = 0.5f

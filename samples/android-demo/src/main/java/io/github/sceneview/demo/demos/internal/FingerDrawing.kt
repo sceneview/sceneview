@@ -373,40 +373,40 @@ internal object FingerDrawing {
         val spacing = 0.012f
         val pi = PI.toFloat()
 
-        // Stroke 0 (Coral): sweeping 3D figure-8 infinity loop.
-        val coralPoints = List(24) { index ->
-            val u = -0.82f * pi + (1.64f * pi) * (index / 23f)
+        // Stroke 0 (Coral): bold sweeping 3D calligraphy ribbon across X, Y and Z.
+        val coralPoints = List(26) { index ->
+            val u = -0.84f * pi + (1.68f * pi) * (index / 25f)
             val position = Position(
-                x = 0.44f * sin(u),
-                y = 0.04f + 0.24f * sin(2f * u) + 0.04f * cos(u),
-                z = 0.28f * sin(u) * cos(u) + 0.05f * cos(u),
+                x = 0.48f * sin(u),
+                y = 0.04f + 0.25f * sin(2f * u) + 0.04f * cos(u),
+                z = 0.30f * sin(u) * cos(u) + 0.06f * cos(u),
             )
-            val radius = 0.020f + 0.018f * abs(sin(u))
+            val radius = 0.030f + 0.024f * abs(sin(u))
             StrokePoint(position, radius)
         }
 
-        // Stroke 1 (Azure): orthogonal 3D wave weaving across Z.
-        val azurePoints = List(20) { index ->
-            val v = -0.78f * pi + (1.56f * pi) * (index / 19f)
+        // Stroke 1 (Azure): sculptural counter-sweep weaving boldly through depth.
+        val azurePoints = List(22) { index ->
+            val v = -0.78f * pi + (1.56f * pi) * (index / 21f)
             val position = Position(
-                x = -0.06f + 0.30f * sin(v * 0.7f),
-                y = 0.06f + 0.22f * cos(v),
-                z = 0.36f * sin(v),
+                x = -0.05f + 0.34f * sin(v * 0.72f),
+                y = 0.06f + 0.24f * cos(v),
+                z = 0.38f * sin(v),
             )
-            val radius = 0.016f + 0.014f * (0.5f + 0.5f * cos(v))
+            val radius = 0.024f + 0.020f * (0.5f + 0.5f * cos(v))
             StrokePoint(position, radius)
         }
 
-        // Stroke 2 (Amber): soaring diagonal highlight arc.
-        val amberPoints = List(16) { index ->
-            val t = index / 15f
+        // Stroke 2 (Amber): luminous diagonal highlight flourish.
+        val amberPoints = List(18) { index ->
+            val t = index / 17f
             val a = -0.55f * pi + (1.10f * pi) * t
             val position = Position(
-                x = -0.14f + 0.56f * t,
-                y = 0.16f + 0.22f * sin(t * pi) - 0.06f * t,
-                z = -0.18f + 0.36f * sin(a * 0.65f + 0.4f),
+                x = -0.18f + 0.62f * t,
+                y = 0.16f + 0.24f * sin(t * pi) - 0.05f * t,
+                z = -0.20f + 0.38f * sin(a * 0.65f + 0.4f),
             )
-            val radius = 0.013f + 0.013f * sin(t * pi)
+            val radius = 0.019f + 0.018f * sin(t * pi)
             StrokePoint(position, radius)
         }
 
