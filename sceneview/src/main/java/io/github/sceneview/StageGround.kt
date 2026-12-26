@@ -6,7 +6,6 @@ import androidx.compose.runtime.withFrameNanos
 import com.google.android.filament.Engine
 import com.google.android.filament.Material
 import com.google.android.filament.Texture
-import com.google.android.filament.utils.TextureType
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Quaternion
 import dev.romainguy.kotlin.math.inverse
@@ -42,9 +41,6 @@ internal class StageGroundNode(materialLoader: MaterialLoader, bitmap: Bitmap) :
     materialLoader = materialLoader,
     bitmap = bitmap,
     size = Size(1f, 0f, 1f),
-    // StageGround encodes linear (grey, alpha) pixels rather than sRGB colour; SRGB8_A8 would
-    // apply pow(grey, 2.2) before blending, crushing dark-mode studio glow under soft shadow veils.
-    type = TextureType.DATA,
     builderApply = {
         castShadows(false)
         receiveShadows(false)
@@ -206,12 +202,40 @@ internal fun stageSilhouettePixels(
 internal fun stageGroundPixel(shadow: Float, radius: Float, dark: Boolean, glowScale: Float = 1f): Int {
     val glow = if (dark) StageLook.glowOnDark * glowScale else 0f
     val light = glow * stageDarkGlow(radius)
-    val lightLeft = light * (1f - shadow)
+    // Squaring (1 - shadow) attenuates overhead studio pool light beneath shadowed interiors so
+    // an open table casts genuine dark shadow instead of staying brighter than a dark screen.
+    val fade = 1f - shadow
+    val lightLeft = light * fade * fade
     val alpha = shadow + lightLeft
-    val grey = if (alpha > 0f) lightLeft / alpha else 0f
+    val grey = if (alpha > 0f) stageDisplayToTextureSrgb(lightLeft / alpha) else 0f
     val a = (alpha * 255f + 0.5f).toInt().coerceIn(0, 255)
     val g = (grey * 255f + 0.5f).toInt().coerceIn(0, 255)
     return (a shl 24) or (g shl 16) or (g shl 8) or g
+}
+
+private fun srgbToLinear(c: Float): Float =
+    if (c <= 0.04045f) c / 12.92f else ((c + 0.055f) / 1.055f).pow(2.4f)
+
+private fun linearToSrgb(l: Float): Float {
+    val c = l.coerceIn(0f, 1f)
+    return if (c <= 0.0031308f) c * 12.92f else 1.055f * c.pow(1f / 2.4f) - 0.055f
+}
+
+/**
+ * Converts a target display-sRGB grey value to the sRGB byte value that survives SRGB8_A8 decode
+ * and Filament's PBRNeutral toe/curve when blended into a translucent texture view. Keeps
+ * dark-mode studio glow monotonic under soft shadow veils while leaving light mode (`grey = 0`) intact.
+ */
+private fun stageDisplayToTextureSrgb(grey: Float): Float {
+    if (grey <= 0f) return 0f
+    if (grey >= 1f) return 1f
+    val o = srgbToLinear(grey)
+    val linear = when {
+        o < 0.04f -> sqrt(max(o, 0f) / 6.25f)
+        o <= 0.76f -> o + 0.04f
+        else -> 0.0576f / (1f - minOf(o, 0.88f)) + 0.52f
+    }.coerceIn(0f, 1f)
+    return linearToSrgb(linear)
 }
 
 private fun dilate1px(input: FloatArray, side: Int): FloatArray {
