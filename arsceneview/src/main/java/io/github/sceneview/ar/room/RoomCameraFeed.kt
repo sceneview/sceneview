@@ -110,16 +110,8 @@ internal class RoomCameraFeed(
     @Volatile private var streamWidth = 0
     @Volatile private var streamHeight = 0
 
-    /**
-     * The camera's own timestamp of the picture last drawn, 0 while none is. Main thread.
-     *
-     * Read from the `SurfaceTexture`: Filament's `Stream.timestamp` stays at 0 for a stream fed
-     * this way (Android emulator, API 30).
-     */
-    val imageTimestampNanos: Long get() = if (isDestroyed || !isShown) 0L else surfaceTexture.timestamp
-
-    /** What Filament says of the same picture, for the debug log only. */
-    internal val streamTimestampNanos: Long get() = if (isDestroyed) 0L else stream.timestamp
+    /** The camera's own timestamp of the picture last drawn, 0 while none is. Main thread. */
+    val imageTimestampNanos: Long get() = if (isDestroyed || !isShown) 0L else stream.timestamp
 
     /** How many cameras were opened so far: a new one may send another size. */
     @Volatile var openCount = 0
