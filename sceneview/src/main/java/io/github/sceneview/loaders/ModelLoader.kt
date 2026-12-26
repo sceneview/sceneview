@@ -258,6 +258,9 @@ class ModelLoader(
     // Model destroys waiting for their load to settle (#3981): the loader's own natives outlive them.
     private val settlingDestroys = SettlingDestroys(engine)
 
+    // Builds a model's shader programs before a suspending load hands it out.
+    internal val shaders = ModelShaders(engine)
+
     // Asked before every call into gltfio that a destroyed loader or engine would turn into a
     // native abort (see LoaderLifecycle).
     private val lifecycle = LoaderLifecycle(isEngineAlive = { engine.isValid })
@@ -720,7 +723,15 @@ class ModelLoader(
                     // The authored glow AR scales from (#4950): Filament cannot read it back.
                     EmissiveScale.record(model, emissiveStrengths)
                     recordFraming(model, restPose, hasSkins, animationData)
-                    onLoadBegun(model)
+                    val loaded = onLoadBegun(model)
+                    // The textures decode meanwhile. The first frame that draws the model then
+                    // finds its programs built, rather than holding the picture to build them.
+                    shaders.prepare(model)
+                    if (model !in models) {
+                        onDestroyedMeanwhile()
+                        return@withContext null
+                    }
+                    loaded
                 }
             }
         } catch (failure: UnloadableModelException) {

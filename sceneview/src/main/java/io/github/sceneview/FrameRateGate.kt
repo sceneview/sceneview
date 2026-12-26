@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import com.google.android.filament.Engine
 import com.google.android.filament.Scene
+import com.google.android.filament.View
 import io.github.sceneview.material.ShownMaterials
 import io.github.sceneview.material.materials
 import java.util.WeakHashMap
@@ -89,6 +90,10 @@ class FrameRateGate @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) construct
 
     /** Frames presented since the window was last re-armed. See [SETTLE_MIN_PRESENTED_FRAMES]. */
     private var presentedSinceArm: Int = 0
+
+    /** Whether a frame of this view ever reached its surface: Filament then knows its lights. */
+    internal var hasPresented: Boolean = false
+        private set
 
     /**
      * How many times something announced a change, by [requestRender] or by being active. Equal
@@ -177,6 +182,7 @@ class FrameRateGate @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) construct
      * anything.
      */
     fun didRender(frameTimeNanos: Long) {
+        hasPresented = true
         if (!owesSettle) return
         if (presentedSinceArm < SETTLE_MIN_PRESENTED_FRAMES) presentedSinceArm++
         if (frameTimeNanos >= settleUntilNanos && presentedSinceArm >= SETTLE_MIN_PRESENTED_FRAMES) {
@@ -243,6 +249,24 @@ class RenderInvalidator {
         }
     }
 
+    /**
+     * The Filament view drawn through the gate, for what is prepared ahead of its frames (see
+     * [io.github.sceneview.loaders.ModelLoader]'s shader programs). `null` when attached without.
+     */
+    @Volatile
+    internal var view: View? = null
+        private set
+
+    /** Whether a frame of [view] ever reached its surface. */
+    internal val hasPresented: Boolean get() = gate?.hasPresented == true
+
+    /** [attach], naming the [view] the gate's frames are drawn with. */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+    fun attach(gate: FrameRateGate, view: View) {
+        this.view = view
+        attach(gate)
+    }
+
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
     fun attach(gate: FrameRateGate) {
         this.gate = gate
@@ -255,7 +279,10 @@ class RenderInvalidator {
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
     fun detach(gate: FrameRateGate) {
-        if (this.gate === gate) this.gate = null
+        if (this.gate === gate) {
+            this.gate = null
+            view = null
+        }
     }
 }
 
@@ -352,6 +379,9 @@ object EngineRenderInvalidators {
 
     /** The engine [invalidator]'s view renders with. */
     internal fun engineOf(invalidator: RenderInvalidator): Engine? = registry.keyOf(invalidator)
+
+    /** The views rendering with [engine]. */
+    internal fun views(engine: Engine): List<RenderInvalidator> = registry.registered(engine)
 }
 
 /**
