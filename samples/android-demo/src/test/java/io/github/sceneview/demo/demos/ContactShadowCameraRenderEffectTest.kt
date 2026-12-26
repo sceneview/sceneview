@@ -1,38 +1,35 @@
 package io.github.sceneview.demo.demos
 
-import androidx.compose.ui.test.junit4.createComposeRule
+import io.github.sceneview.demo.demos.internal.StudioCameraManipulator
 import org.junit.Assert.assertEquals
-import org.junit.Rule
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
-/** Regression coverage for resetting Contact Shadow while its on-demand scene is parked. */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
 class ContactShadowCameraRenderEffectTest {
 
-    @get:Rule
-    val composeRule = createComposeRule()
-
     @Test
-    fun reset_requests_a_frame_for_the_rebuilt_home_orbit() {
-        val state = ContactShadowDemoState().apply { motionEnabled = false }
-        val homeShot = contactShadowHomeShot(strip = false)
+    fun modeSwitchRecenterRequestsRenderAndTargetsRequestedContext() {
+        val rig = StudioCameraManipulator(
+            initialPose = contactShadowHomePose(ContactShadowSurfaceMode.Floor, strip = false),
+            fitDistance = { 1.40f },
+        )
         var renderRequests = 0
 
-        composeRule.setContent {
-            RequestContactShadowCameraRenderOnHomeChange(
-                cameraHomeGeneration = state.cameraHomeGeneration,
-                homeShot = homeShot,
+        ContactShadowSurfaceMode.entries.forEach { mode ->
+            contactShadowRecenter(
+                rig = rig,
+                mode = mode,
+                strip = false,
+                durationMillis = 0,
                 requestRender = { renderRequests++ },
             )
+            val expected = contactShadowHomePose(mode, strip = false)
+            assertEquals(expected.azimuthDegrees, rig.pose.azimuthDegrees, 1e-4f)
+            assertEquals(expected.elevationDegrees, rig.pose.elevationDegrees, 1e-4f)
+            assertEquals(expected.distance, rig.pose.distance, 1e-4f)
         }
-        composeRule.runOnIdle { assertEquals(1, renderRequests) }
 
-        composeRule.runOnIdle { state.reset() }
-
-        composeRule.runOnIdle { assertEquals(2, renderRequests) }
+        assertEquals(ContactShadowSurfaceMode.entries.size, renderRequests)
+        assertTrue(rig.pose.distance > 0f)
     }
 }

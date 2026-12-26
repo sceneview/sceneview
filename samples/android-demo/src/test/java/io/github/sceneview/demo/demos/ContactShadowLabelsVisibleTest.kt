@@ -1,48 +1,28 @@
 package io.github.sceneview.demo.demos
 
-import io.github.sceneview.math.Position
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.sqrt
+import java.io.File
 
-/**
- * When the Contact Shadow labels are shown (#3802) — the rule the demo reads from
- * `SceneView(onFrame = …)` instead of a `Node.onFrame` that kept the scene rendering (#4450).
- */
 class ContactShadowLabelsVisibleTest {
 
-    /** The home eye swung [yawDegrees] around the orbit target, at its own height and distance. */
-    private fun eyeAt(yawDegrees: Double): Position {
-        val dx = CONTACT_CAMERA_EYE.x - CONTACT_CAMERA_TARGET.x
-        val dz = CONTACT_CAMERA_EYE.z - CONTACT_CAMERA_TARGET.z
-        val radius = sqrt(dx * dx + dz * dz)
-        val yaw = Math.toRadians(yawDegrees)
-        return Position(
-            x = CONTACT_CAMERA_TARGET.x + (sin(yaw) * radius).toFloat(),
-            y = CONTACT_CAMERA_EYE.y,
-            z = CONTACT_CAMERA_TARGET.z + (cos(yaw) * radius).toFloat(),
+    @Test
+    fun eachSurfaceModeHasDistinctLabelAndPeekCaption() {
+        val labels = ContactShadowSurfaceMode.entries.map { it.labelRes }.toSet()
+        val peeks = ContactShadowSurfaceMode.entries.map { it.peekRes }.toSet()
+        assertEquals(ContactShadowSurfaceMode.entries.size, labels.size)
+        assertEquals(ContactShadowSurfaceMode.entries.size, peeks.size)
+    }
+
+    @Test
+    fun demoDropsBillboardTextPlaquesOver3DStage() {
+        val candidates = listOf(
+            File("src/main/java/io/github/sceneview/demo/demos/ContactShadowPreviewDemo.kt"),
+            File("samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ContactShadowPreviewDemo.kt"),
         )
-    }
-
-    @Test
-    fun `the labels are shown from the home shot`() {
-        assertTrue(contactShadowLabelsVisible(CONTACT_CAMERA_EYE))
-        assertTrue(contactShadowLabelsVisible(contactShadowHomeShot(strip = true).eye))
-    }
-
-    @Test
-    fun `the labels stay through a small orbit, on either side`() {
-        assertTrue(contactShadowLabelsVisible(eyeAt(30.0)))
-        assertTrue(contactShadowLabelsVisible(eyeAt(-30.0)))
-    }
-
-    @Test
-    fun `the labels hide once the orbit nears broadside, and behind the wall`() {
-        assertFalse(contactShadowLabelsVisible(eyeAt(50.0)))
-        assertFalse(contactShadowLabelsVisible(eyeAt(-90.0)))
-        assertFalse(contactShadowLabelsVisible(eyeAt(180.0)))
+        val source = candidates.firstOrNull { it.exists() }?.readText()
+            ?: error("Could not find ContactShadowPreviewDemo.kt")
+        assertTrue("3D TextNode billboards must not clutter the stage", !source.contains("TextNode("))
     }
 }

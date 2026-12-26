@@ -652,20 +652,13 @@ class DemoMathTest {
     }
 
     @Test
-    fun `floatHoverY lantern stays above the floor and its label stays below the wall clock`() {
-        val height = io.github.sceneview.demo.demos.SUBJECT_HEIGHT_METERS
-        val floorClearance = io.github.sceneview.demo.demos.SUBJECT_FLOAT_BASE_METERS
-        val center = height / 2f + floorClearance
-        val floatingLowestBottom = center - floatBob - height / 2f
-        val floatingHighestTop = center + floatBob + height / 2f
-        assertTrue("the floating subject never touches the floor", floatingLowestBottom > eps)
-
-        val labelGap = io.github.sceneview.demo.demos.CONTACT_LABEL_GAP_METERS
-        val labelHalfHeight = io.github.sceneview.demo.demos.CONTACT_LABEL_HEIGHT_METERS / 2f
-        assertTrue("the label's bottom clears the subject", labelGap > labelHalfHeight)
-        val clockBottom = io.github.sceneview.demo.demos.FRAME_CENTER_Y_METERS -
-            io.github.sceneview.demo.demos.FRAME_HEIGHT_METERS / 2f
-        assertTrue("the label stays below the clock", floatingHighestTop + labelGap + labelHalfHeight < clockBottom - eps)
+    fun `contactShadow surface clearance keeps ground pairs flush above dual shadow layers`() {
+        val outerWorldY = io.github.sceneview.demo.demos.CONTACT_SHADOW_OUTER_LIFT_OFFSET_METERS + 0.005f
+        val coreWorldY = io.github.sceneview.demo.demos.CONTACT_SHADOW_CORE_LIFT_OFFSET_METERS + 0.005f
+        val restClearance = io.github.sceneview.demo.demos.CONTACT_SURFACE_REST_CLEARANCE_METERS
+        assertTrue("outer shadow lifts above plinth top", outerWorldY > 0f)
+        assertTrue("core crease stays above outer shadow", coreWorldY > outerWorldY)
+        assertTrue("model base clears core shadow", restClearance >= coreWorldY)
     }
 
     // ── slider ranges ───────────────────────────────────────────────────────
