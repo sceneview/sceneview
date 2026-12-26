@@ -208,12 +208,8 @@ fun LightingDemo(onBack: () -> Unit) {
     )
 
 
-    // ── Sun clock ────────────────────────────────────────────────────────────────────────────
-    // *Animate* animates the rig, not only the camera: on the Sun rig the clock runs, so the sun
-    // crosses the sky and the readout counts the hours (#4072 — before, the hour never moved and
-    // Animate only turned the camera). QA mode freezes it, like the orbit, so captures compare.
-    // The clock waits for the loading cover to lift: running behind it, the day opened on
-    // whatever hour the load happened to end on instead of on golden hour.
+    // Animate runs the sun as well as the camera; QA mode freezes both. The clock waits for the
+    // loading cover to lift, so the day opens on golden hour (#4072).
     val firstFrame = rememberFirstFrameState(engine)
     val sunClockEnabled = rig == LightingRig.Sun && orbiting && !DemoSettings.qaMode
     val sunClockRunning = sunClockEnabled && heroInstance != null && firstFrame.rendered.value
@@ -228,15 +224,8 @@ fun LightingDemo(onBack: () -> Unit) {
         }
     }
 
-    // ── Environment ──────────────────────────────────────────────────────────────────────────
-    // One HDR on screen, whichever the current rig asks for, loaded asynchronously. The current
-    // complete environment is retained while the next one decodes and prefilters, so the scene
-    // never falls back to black or neutral between the old skybox and its replacement IBL. A
-    // running clock also keeps the Sun rig's skies resident (see `presentedEnvironment` below).
-    // The clock writes `hour` every frame. Everything this scope needs from it changes a few
-    // times a day, so it reads those through `derivedStateOf`: reading `hour` itself here would
-    // recompose the whole screen — and re-run the `SideEffect` below — at 60 Hz. `hour` is read
-    // only by the sun (`DynamicSkyNode`, in the scene's own scope), the status pill and the slider.
+    // The clock writes `hour` every frame. What this scope needs from it changes far less often, so
+    // it goes through `derivedStateOf`: reading `hour` here would recompose the whole screen at 60 Hz.
     val sunSkyFile by remember { derivedStateOf { LightingStage.skyEnvironmentFor(hour).file } }
     val sunFadeSkyTint by remember { derivedStateOf { LightingStage.stageFadeSkyTint(hour) } }
     val sunStatus by remember(lightingStrings) {
@@ -271,16 +260,12 @@ fun LightingDemo(onBack: () -> Unit) {
         onLoadFailed = { file -> if (file == wantedEnvironmentFile) firstFrame.reportContentFailed() },
     )
     val loadedEnvironment = presentedEnvironment?.resource
-    // "Scene ready" is the helmet under the rig's own light, with its sky when it has one — not
-    // the fallback-lit, empty stage the first frames show (#4459).
+    // "Scene ready" is the subject under the rig's own light, not the empty first frames (#4459).
     firstFrame.holdUntil(landed = loadedEnvironment != null)
     firstFrame.holdUntilModels(modelLoader, instancesLoaded = heroInstance != null)
-    // The previous environment stays on screen while the next one loads, and for that stretch
-    // `skyVisible` already describes the rig being loaded: applied at once it would draw the
-    // studio HDR as a sky on Studio → Sun. So the engine follows `skyOnScreen`, the flag of the
-    // environment actually presented, and the controls keep `skyVisible`, the one asked for.
-    // The environment is published with the file it was loaded from, so the comparison cannot
-    // pair a new instance with a request made since.
+    // The previous environment stays on screen while the next one loads, and `skyVisible` already
+    // speaks for the next one: Studio to Sun would draw the studio HDR as a sky. So the engine follows
+    // `skyOnScreen`, and only the controls follow `skyVisible`.
     val presentedSky = remember { PresentedSky(skyVisible) }
     if (presentedEnvironment?.file == environmentFile) presentedSky.visible = skyVisible
     val skyOnScreen = presentedSky.visible
@@ -288,13 +273,8 @@ fun LightingDemo(onBack: () -> Unit) {
     DisposableEffect(fallbackEnvironment) {
         onDispose { environmentLoader.destroyEnvironment(fallbackEnvironment) }
     }
-    /**
-     * The reflection probe's IBL — built the first time the probe is switched on, never before,
-     * and without a skybox (#3554). An HDR environment is not a file read: it is decoded, uploaded,
-     * rendered to a cubemap and prefiltered over a full mip chain, so building it eagerly made the
-     * default frame pay for a second cubemap pyramid nothing sampled. `createSkybox = false` is
-     * free: [ReflectionProbeNode] only ever reads `environment.indirectLight`.
-     */
+    // Built the first time the probe is switched on: decoding and prefiltering an HDR is expensive
+    // (#3554). No skybox: `ReflectionProbeNode` only reads the image-based light.
     val probeEnvironment: Environment? = if (probeEnvironmentRequested) {
         rememberHDREnvironment(
             environmentLoader,
@@ -329,13 +309,7 @@ fun LightingDemo(onBack: () -> Unit) {
         LightingRig.Studio -> STUDIO_IBL_INTENSITY
         LightingRig.Sun -> SUN_IBL_INTENSITY
     }
-    // Read in the composition, NOT inside the `SideEffect` lambda below (#3718). A state value a
-    // composable only reads inside a lambda it hands to someone else is not a composition read, so
-    // writing it invalidates nothing here and the effect never re-runs — and the *Exposure* slider
-    // lives in the `controls = { … }` lambda, a restart scope of its own, so its own recomposition
-    // does not bring this one with it. Measured: one drag wrote the state 20 times (1.00 → 2.70)
-    // for 0 runs of the effect and 0 calls to `setExposure`, while *Environment rotation* — whose
-    // value is read right here, as `effectiveRotation` — ran it 9 times on one drag.
+    // Read here, not in the `SideEffect`: state read only inside a lambda does not re-run it (#3718).
     val cameraSensitivity = LightingStage.sensitivityFor(exposure)
     // The eye's distance to the orbit target, as of the last presented frame — what the stage
     // fade is solved for. A plain holder, not state: it is written from `onFrame` and must not
@@ -375,14 +349,7 @@ fun LightingDemo(onBack: () -> Unit) {
             shutterSpeed = LightingStage.CAMERA_SHUTTER_SPEED,
             sensitivity = cameraSensitivity,
         )
-        // `IndirectLight` is a *raw* Filament object: the SDK hands it out and never sees it
-        // again, so rotating or dimming it reaches the engine and nothing else. Under
-        // `OnDemand` — and this screen parks, by design, whenever `Animate` is off — the new
-        // lighting would sit in the engine with no frame coming to show it. Measured before
-        // this line existed: dragging *Environment rotation* 302° → 100° and *Exposure*
-        // 1.00 → 2.72 on the parked scene produced 0 Filament frames and a viewport still lit
-        // the old way (#3718). `cameraNode.setExposure` invalidates on its own — it is an SDK
-        // mutator — and this covers the two that cannot.
+        // The SDK cannot see a raw `IndirectLight` change, so a parked scene has to be told (#3718).
         cameraNode.requestRender()
     }
 
@@ -458,8 +425,7 @@ fun LightingDemo(onBack: () -> Unit) {
                 selected = orbiting,
                 onClick = { orbiting = !orbiting },
             ),
-            // The dock holds four. Fog and Reflections are the two before/after flips worth a
-            // thumb; the Studio markers moved to a switch in that rig's controls.
+            // The dock holds four, so Fog and Reflections are the two switches it shows.
             DockItem(
                 icon = Icons.Filled.BlurOn,
                 label = stringResource(R.string.demo_lighting_fog),
@@ -472,9 +438,6 @@ fun LightingDemo(onBack: () -> Unit) {
                 selected = probeEnabled,
                 onClick = { setProbeEnabled(!probeEnabled) },
             ),
-            // Recenter took Sky's place: the dock holds four, the camera keeps the user's framing
-            // after a drag for good, and Sky — enabled on one rig of three — is the Image rig's
-            // own switch in Settings already. Last, next to Settings, as on every screen.
             recenterDockItem(recenter),
         ),
         controls = {
@@ -692,18 +655,13 @@ fun LightingDemo(onBack: () -> Unit) {
                 environmentLoader = environmentLoader,
                 environment = environment,
                 cameraNode = cameraNode,
-                // Bloom, 4× MSAA and high-quality SSAO. This screen is the SDK's hero shot for
-                // lighting and it renders one 0.5 m subject; the budget is there to spend.
+                // Bloom, 4× MSAA and high-quality SSAO: one subject on a stage leaves room for them.
                 renderQuality = RenderQuality.Cinematic,
-                // Every rig brings its own light. The library's stock 110 klx main + fill would
-                // sit on top of all three and flatten exactly the differences the screen exists
-                // to show — a key light you move would barely change the frame.
+                // Every rig brings its own light; the library's two would flatten the difference.
                 mainLightNode = null,
                 fillLightNode = null,
-                // The stage is authored in world space: the floor, the two probes and the light
-                // markers all sit at deliberate offsets around a hero on the origin. Auto-centring
-                // would take the union of all of that — floor included — and slide the helmet off
-                // the orbit pivot.
+                // The stage is authored in world space: auto-centring would slide the subject off the
+                // orbit's pivot.
                 autoCenterContent = false,
                 cameraManipulator = rememberHeroOrbitCameraManipulator(
                     recenterGeneration = recenter.generation,
@@ -757,9 +715,8 @@ fun LightingDemo(onBack: () -> Unit) {
                 }
                 // ── The rig ──────────────────────────────────────────────────────────────────
                 when (rig) {
-                    // Image-based: the environment *is* the rig. Nothing analytic is added, which
-                    // is the point — an IBL casts no shadow of its own, and the contact under the
-                    // helmet comes from ambient occlusion.
+                    // The environment is the rig. It casts no shadow: the contact under the subject
+                    // is ambient occlusion.
                     LightingRig.Image -> Unit
 
                     LightingRig.Studio -> {
@@ -770,13 +727,10 @@ fun LightingDemo(onBack: () -> Unit) {
                             position = keyPosition,
                             color = colorOf(keyColor.r, keyColor.g, keyColor.b),
                             apply = {
-                                // A soft-edged cone: 25° of full intensity inside a 40° falloff,
-                                // wide enough to cover helmet and both probes from any azimuth.
+                                // Wide enough to cover the subject from any side.
                                 spotLightCone(KEY_CONE_INNER, KEY_CONE_OUTER)
                                 falloff(RIG_FALLOFF)
-                                // The key is the only shadow caster. Two casting spots on one
-                                // subject give it two hard shadows, which reads as a rendering
-                                // bug rather than as lighting.
+                                // The only shadow caster: two would give two hard shadows.
                                 castShadows(true)
                             },
                         )
@@ -983,12 +937,8 @@ private class PresentedSky(var visible: Boolean)
 /** Stage right and a little above — the classic key position, and the one the card art was lit at. */
 private const val DEFAULT_KEY_AZIMUTH = 48f
 /**
- * The hour the Sun rig opens on.
- *
- * `DynamicSkyNode` scales the sun by `sin(elevation)`, so the late hours are also the dim ones:
- * at 17.5 h the sun is 8° up and worth 20 klx, which the sunset HDR's own ambient nearly matches.
- * 16.5 h puts it at ~26° — 61 klx, warm, and a cast shadow that stays on the 4 m floor. It is also
- * the first hour of the Golden hour bucket, so the pill, the sky and the light all agree.
+ * The hour the Sun rig opens on: inside the Golden hour bucket, so the pill, the sky and the light
+ * agree, and early enough for the sun to outshine the sunset HDR. An hour later it hardly stands out.
  */
 private const val DEFAULT_HOUR = 16.5f
 

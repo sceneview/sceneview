@@ -215,26 +215,9 @@ internal fun AskSessionState<*, *, *>.answerHandler(
 }
 
 /**
- * One world-anchored answer (P2): the tapped surface's ARCore [Anchor] plus the streamed
- * answer, rendered on a `ViewNode` at that pose. Every tap that lands on a tracked surface
- * pins a new panel, and they accumulate until Reset — the room fills with the answers you
- * asked for, each one staying where you pointed.
- *
- * [text]/[streaming] are snapshot state, so the in-scene card grows delta by delta exactly
- * like the screen-space card does. [question] is frozen at tap time: a later edit of the
- * question field must not rewrite the label of an answer already pinned.
- *
- * The card needs no facing rotation of its own — but only because the hit is filtered to
- * `HORIZONTAL_UPWARD_FACING` planes and feature points. On those, the ARCore hit pose is
- * oriented "Z+ … roughly toward the user's device" (see `PoseNode`), and a `ViewNode`'s
- * quad faces its own +Z, so an identity rotation under the `AnchorNode` faces where the
- * user stood at tap time. That facing is then frozen with the anchor — orbiting AROUND a
- * fixed card is what proves the answer is anchored in the world rather than billboarded.
- *
- * The qualifier is load-bearing: on a VERTICAL plane, Y+ is the wall normal and Z+ lies IN
- * the wall surface, so the same identity rotation would pin the card edge-on. Wall taps are
- * therefore rejected by the hit filter and fall through to the screen-space card; pinning
- * them properly needs `wallFacingRotation()` and a device to verify on (#2754).
+ * One answer pinned in the room: the [Anchor] of the surface that was tapped, and the text streaming
+ * into its card, which turns to the camera every frame. Panels add up until Reset (or [MAX_PANELS]).
+ * [question] is the one asked at the tap: a later edit of the field must not relabel the card.
  */
 private class AnswerPanel(
     val id: Int,
@@ -266,69 +249,24 @@ private class AnswerPanel(
 }
 
 /**
- * AR demo — Point & Ask: tap anything in the AR view, the **composited AR frame**
- * (camera + placed virtual objects) is captured and sent (image + question) to
- * **Gemini Nano on-device** through ML Kit's GenAI Prompt API, and the streamed answer
- * is shown in an overlay card. Fully offline — the frame never leaves the device.
+ * Point & Ask: tap anything in the AR view, and the frame (the camera plus the products dropped in the
+ * room) goes with the question to Gemini Nano, through ML Kit's GenAI Prompt API. The answer streams
+ * into a card on screen and, when the tap lands on a surface, into a card pinned there. All of it runs
+ * on the phone: the frame never leaves it, and there is no cloud fallback, by design (#2648).
  *
- * Long-press a surface to drop a virtual prop into the room: because the capture reads the
- * AR view itself, the on-device model *sees the augmented scene* — tap the chair you just
- * placed and Nano describes a dining chair that only exists in AR. That is the demo's whole point,
- * which is why a tap on a node is never swallowed (#3187).
+ * A long press drops the product chosen in the sheet. The capture reads the AR view itself, so the
+ * model sees that product too: never swallow a tap because it lands on a node (#3187).
  *
- * **The screen is one explicit state machine** ([AskFlow], plain Kotlin, JVM-tested):
- * checking availability → downloadable / downloading (with progress) → ready → capturing
- * the frame → thinking → answer (screen card + world-anchored panel) → or a failure that
- * names its cause and offers the single action that could fix it. Two rules hold it
- * together, and both come from #3407:
+ * [AskFlow] is the state of the whole screen, in plain Kotlin so that every transition has a JVM test.
+ * Two rules hold it together (#3407):
+ *  - only the platform may say "not on this phone" ([AskStep.ModelUnsupported]); a run of ordinary
+ *    failures changes a headline, nothing more;
+ *  - no unusable frame reaches the model: `captureAskFrame` reads the AR view back, crops it around the
+ *    tap, and refuses a frame that is too small, transparent or flat.
  *
- *  - **Only the platform may say "not on this phone."** `AskStep.ModelUnsupported` is
- *    reachable from a `FeatureStatus` report, a failed download, or a terminal ML Kit error
- *    code — and from nothing else. A run of ordinary failures changes the failure card's
- *    headline and nothing more. The previous build promoted three failures into a permanent
- *    "Point & Ask can't answer on this device" on a Pixel 9 whose Gemini Nano was working
- *    the whole time.
- *  - **Nothing unusable reaches the model.** The frame is read back from the AR view
- *    (`captureAskFrame`), cropped around the tap, downscaled to the model's budget, and then
- *    validated for size, transparency AND flatness (`inspectAskFrame`). The old path read
- *    the whole window — which can lose the Filament `SurfaceView` layer the AR scene lives
- *    in — and checked only for `alpha == 0`, so that layer coming back opaque black went
- *    straight to Gemini Nano as a blank image.
- *
- * No cloud fallback — on-device only, by design (#2648), and the controls sheet says so
- * rather than leaving it to the failure copy. In a debug/QA build the same sheet shows a
- * thumbnail of the exact frame that was sent, so "it sees nothing" is checkable on the spot.
- *
- * Under `DemoSettings.qaMode` the engine is a deterministic canned stand-in, and a capture
- * the emulator cannot produce falls back to a synthetic (textured, so it passes the real
- * validation) frame — the tap → capture → answer UI flow stays device-QA-able. Every card
- * can additionally be pinned for screenshots with `--ez qa_mode true --es qa_state <id>`
- * (`ASK_QA_STATE_IDS`), because an emulator has neither ARCore nor AICore (#2754).
- *
- * P1+P2+P3 of [#2648](https://github.com/sceneview/sceneview/issues/2648), plus the
- * film-mode polish pass: composited capture, long-press placement, tap ping, quieter
- * overlays, offline badge, auto-dismissing answer card. P2 anchors the answer **in world
- * space**: the tap is hit-tested against the latest frame and a hit on a tracked surface
- * pins an [AnswerPanel] (`AnchorNode` + `ViewNode`) that holds its place in the room while
- * the camera orbits it. Panels accumulate — one per successful tap — until Reset. The
- * screen-space card shows every round regardless (thinking, answer, failure) — it is the
- * surface the user can always see, the anchored card is the one that stays in the room
- * (#3188).
- *
- * Two more pieces of #2648 landed later, re-implemented against this file's current shape
- * rather than reapplied from the original branch — that branch (`claude/point-and-ask-voice`,
- * tip `bc3ed0170`) forked 200+ commits back with no reachable merge-base by the time it was
- * revisited (#3083):
- *  - **Voice input** — an optional mic button on the question field starts the shared
- *    dictation (`rememberVoiceDictation`, #4618): the zero-permission system dialog
- *    (`ACTION_RECOGNIZE_SPEECH`, #3292), reopened after each pause so one stays a sentence
- *    rather than the end of it — still no `RECORD_AUDIO`, by design.
- *  - **Drop-3D mode** — long-press now drops whichever [PropSpec] is selected in the picker
- *    (`DROP_PROPS`). Since 2026-11-09 the picker offers real products bundled in the APK (a
- *    dining chair, an armchair, a floor lamp) instead of the Shiba, the Fox and the Toy Car:
- *    "what is this and how much does it cost?" has an answer for a real product, and none for
- *    a sample asset. Unbranded ones since #5247: the SMEG toaster, Nike Air Jordan 1 and Canon
- *    AT-1 it first offered put third-party trademarks on the demo's own screen.
+ * In QA mode a canned engine answers and a synthetic frame replaces a refused capture, as an emulator has
+ * neither ARCore nor AICore (#2754). `--ez qa_mode true --es qa_state <id>` (`ASK_QA_STATE_IDS`) pins one
+ * card for a screenshot.
  */
 @Composable
 fun PointAndAskDemo(onBack: () -> Unit) {
@@ -472,22 +410,16 @@ fun PointAndAskDemo(onBack: () -> Unit) {
         }
     }
 
-    // The in-flight ask. It runs on `scope`, NOT on the capture effect, so nothing else
-    // stops it: a Reset that only cleared the panels would leave a round streaming into an
-    // orphaned panel, and — because an anchored round writes `askState` — that zombie would
-    // knock the NEXT round out of its capture and wedge the demo (every later tap swallowed
-    // by the busy-guard). Reset cancels it instead.
+    // The answer in flight. It runs on `scope`, not on the capture effect, so Reset has to cancel it:
+    // it would go on streaming into a panel that is gone, and into the next round.
     var askJob by remember { mutableStateOf<Job?>(null) }
 
     // Tap ping — a one-shot expanding ring at the tapped point, connecting the gesture
     // to the answer that follows. Keyed by timestamp so consecutive taps re-animate.
     var ping by remember { mutableStateOf<Pair<Offset, Long>?>(null) }
 
-    // In-scene overlays (the plane grid, the anchored answer cards) are hidden for the few
-    // frames around the read-back: they live INSIDE the Filament surface, so leaving them up
-    // would bake a grid and the model's own earlier answers into the next question. The 2D
-    // chrome no longer has to be hidden — the capture reads the AR view directly rather than
-    // the whole window (#3407) — so the screen stops blinking on every tap.
+    // True for the few frames around the read-back. The plane grid and the pinned cards are drawn in
+    // the AR view, so they would end up in the next question; the bottom card hides with them.
     var hideOverlaysForCapture by remember { mutableStateOf(false) }
 
     // What was actually sent to the model, kept as a thumbnail for the debug/QA preview in
@@ -568,10 +500,6 @@ fun PointAndAskDemo(onBack: () -> Unit) {
             return@LaunchedEffect
         }
 
-        // Only the IN-SCENE overlays come down: they are drawn inside the Filament surface
-        // this capture reads, so a plane grid or a previous anchored answer would become
-        // part of the question. The 2D chrome stays up -- it is not in that surface, so the
-        // screen no longer blinks on every tap.
         hideOverlaysForCapture = true
         try {
             delay(CAPTURE_OVERLAY_SETTLE_MS)

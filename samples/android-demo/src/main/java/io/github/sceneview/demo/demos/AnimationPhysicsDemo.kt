@@ -134,10 +134,7 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
     // Default shot is the slow turntable (#3820): one steady turn, no holds or speed changes, so
     // the eye stays on the animation instead of on the camera.
     var cameraMode by remember { mutableStateOf(CameraMode.HERO) }
-    // IBL intensity — exposed as a slider so users can dial atmospheric vs neutral.
-    // Default 10_000 lux matches SceneView's balanced IBL default (#1075); a lower
-    // default left the model reading as a black silhouette (#1468). Range 0–10_000
-    // still lets users dial down to a darker, atmospheric look.
+    // SceneView's own IBL default. Far below it the model reads as a black silhouette (#1468).
     var iblIntensity by remember { mutableFloatStateOf(10_000f) }
 
     val engine = rememberEngine()
@@ -150,12 +147,8 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
         rememberModelInstance(modelLoader, fileLocation = activeFileLocation)
     }
 
-
-    // Studio stage (#3820): studio HDR light. #4624 put the subject on the floor the other
-    // showcase demos stand on (2D in 3D, Geometry): the themed stage sky, its horizon fog and a
-    // ground plane under the feet, light and dark. The grey backdrop it replaces left the product
-    // floating in a void with nothing to walk on, and in light theme the chrome over it stayed
-    // the dark media scrim.
+    // Studio HDR light, on the stage the other showcase demos share: the themed sky, its horizon
+    // fog and a floor under the feet, in light and dark.
     val hdrEnvironment = rememberHDREnvironment(
         environmentLoader,
         "environments/studio_2k.hdr",
@@ -174,26 +167,18 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
         lightEnvironment.copy(skybox = stageSkybox)
     }
 
-    // Pin the IBL intensity to the slider value — near SceneView's balanced 10k default a
-    // subject is lit, far below it reads as an unlit black silhouette (#1468). Re-runs whenever
-    // the active environment OR the slider value change, so dragging it updates in real time.
     LaunchedEffect(activeEnvironment, iblIntensity) {
         activeEnvironment.indirectLight?.intensity = iblIntensity
-        // `IndirectLight` is a raw Filament object — the SDK hands it out and never sees it
-        // again — so dimming it reaches the engine and nothing else. Under `OnDemand` the new
-        // ambient would sit there with no frame coming to show it (#3718).
+        // A raw Filament object: the SDK does not see the change, so ask for the frame that shows it.
         renderInvalidator.requestRender()
     }
 
-    // Captured ref to the ModelNode once it's created — used by the LaunchedEffect
-    // below to drive play/pause/speed/loop imperatively.
+    // The node in the scene, posed by `onFrame` while playing and by an effect below when paused.
     val modelNodeRef = remember { androidx.compose.runtime.mutableStateOf<ModelNodeImpl?>(null) }
 
-    // Only the node built from the instance we hold right now. On a subject switch the
-    // previous model is destroyed as soon as its key changes (see `key` above), but the
-    // ref is only cleared once the scene's own composition drops the old node — later, often not
-    // until the new subject has loaded. Reading `animationCount` or posing that stale node in
-    // between is a native use-after-free (#3801).
+    // Only the node of the instance held right now. A subject switch destroys the old model at
+    // once (see `key` above), but the ref is cleared later, when the scene drops the old node:
+    // reading or posing that node in between is a native use-after-free (#3801).
     val node = modelNodeRef.value?.takeIf { it.modelInstance === modelInstance }
     val animationNames = remember(node, activeModel) {
         if (node == null) emptyList() else (0 until node.animationCount).map { node.modelInstance.animator.getAnimationName(it) }
@@ -210,9 +195,7 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
         node ?: return@LaunchedEffect
         selectedAnim = 0
     }
-    // No node yet means the subject is still loading, which is not the same thing as a subject
-    // that has no clip: the card used to read "No animation clip available" for the whole load
-    // (#3801). Until the node lands, the card names the slot and says it is loading.
+    // No node yet: the subject is loading, which is not the same as a subject without a clip.
     val clipsLoading = node == null
     val clipName = animationNames.getOrNull(selectedAnim)
         ?: stringResource(
@@ -260,38 +243,20 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
     // it instead of (yaw,radius,yHeight). null means scripted spherical mode is active.
     val trackingEye = remember { androidx.compose.runtime.mutableStateOf<Position?>(null) }
 
-    // The one camera writer of the screen. Every shot below opens with a `snapTo` of its
-    // start pose, the scripted and the
-    // free manipulator are different instances and a new subject rebuilds both — each of those
-    // drew the new pose on the very next frame, a cut of up to half a turn. `SceneView` is handed
-    // this manipulator instead, for good, and it eases from the pose on screen into whatever the
-    // current source shows.
+    // The one source of scripted poses, for the life of the screen; `roundTripCamera` below takes over
+    // for the user's gestures. Every shot opens with a `snapTo` and a new subject rebuilds the script:
+    // this eases from the pose on screen into whatever comes next, where either would be a cut.
     val continuity = rememberContinuousCameraManipulator(pivot = target)
     val subjectShown = rememberUpdatedState(modelInstance != null)
 
     // A more dramatic S-curve than Material's FastOutSlowInEasing, for the long dolly moves.
     val easeInOutCubic: Easing = remember { CubicBezierEasing(0.65f, 0.0f, 0.35f, 1.0f) }
 
-    // ---------------------------------------------------------------------------
-    // Mode driver: each case below is a self-contained cinematic loop. We
-    // canonicalize all Animatable values at entry, then run a `while (true)`
-    // sequence of `animateTo` calls. Cancellation comes for free because Compose
-    // tears down the effect when `cameraMode` changes.
-    //
-    // Lifecycle pausing (#974): this uses `LifecyclePausingLaunchedEffect`, the
-    // STATE-PRESERVING lifecycle helper — not `LifecycleAwareLaunchedEffect`.
-    // The plain `repeatOnLifecycle` helper re-runs the block from the top on
-    // every `onStart`, and every `when (cameraMode)` arm begins with
-    // `xAnim.snapTo(initialValue)`, so a user who Alt-Tabs mid-orbit would see
-    // the camera teleport back to yaw=0 on return (#936 review → migration
-    // reverted in `de692709`). `LifecyclePausingLaunchedEffect` instead hands
-    // the body a `gate` whose `awaitResumed()` SUSPENDS the running coroutine
-    // in place while backgrounded: the coroutine is never cancelled, every
-    // `Animatable.value` is preserved, and the loop resumes exactly where it
-    // paused. We drop one `gate.awaitResumed()` before each tween/delay so the
-    // loop parks on a clean boundary — stopping the per-frame Compose snapshot
-    // writes that were the residual background drain (~5-10 mW, #936).
-    // ---------------------------------------------------------------------------
+    // One arm per shot: snap to its start pose, then loop over `animateTo` until another shot is
+    // picked and cancels the effect. `LifecyclePausingLaunchedEffect` parks the loop at
+    // `awaitResumed()` while the app is in the background and goes on from there.
+    // `LifecycleAwareLaunchedEffect` would run the block again from the top on every return, and
+    // each arm's `snapTo` would throw the camera back to its start (#936).
     LifecyclePausingLaunchedEffect(cameraMode, DemoSettings.qaMode, activeModel, baseRadius, subjectHeight) { gate ->
         // QA freeze — match the hero-orbit helper so screenshot tests stay stable.
         if (DemoSettings.qaMode) {
@@ -303,10 +268,8 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
             return@LifecyclePausingLaunchedEffect
         }
 
-        // A shot's clock starts when its subject is on screen and frames are being drawn again. It
-        // used to run on under the loading scrim and through the freeze of the model's first
-        // frame, so the reveal showed the camera wherever the script had got to — a quarter of a
-        // turn from the frame the scrim had been dimming.
+        // A shot's clock starts when its subject is on screen and frames are being drawn again, not
+        // under the loading scrim or during the freeze of the model's first frame.
         var staged = false
         suspend fun awaitStage() {
             gate.awaitResumed()
@@ -439,9 +402,7 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                             targetValue = towards,
                             animationSpec = tween(8_000, easing = easeInOutCubic),
                         )
-                        // 1 s hold, then the dolly runs back the way it came. The loop used to
-                        // jump to the start of the track — a 116° cut — and swinging round the
-                        // subject in 1.2 s instead was still a whip pan.
+                        // 1 s hold, then the dolly runs back the way it came: no cut, no whip pan.
                         kotlinx.coroutines.delay(1_000)
                         towards = if (towards == endX) startX else endX
                     }
@@ -461,10 +422,7 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
     // Our own camera node, so that VERTIGO can drive its field of view.
     val cameraNode = rememberCameraNode(engine)
 
-    // Drive the FOV from the Animatable. We use a snapshotFlow so the call only
-    // fires when fovAnim.value actually changes, instead of restarting a coroutine
-    // on every frame. setProjection silently no-ops while the SceneView's internal
-    // `view` field is null, so it's safe to call even before the first frame.
+    // `setProjection` does nothing until the scene has a view, so this may run before a frame.
     LaunchedEffect(cameraNode) {
         androidx.compose.runtime.snapshotFlow { fovAnim.value }.collect { fov ->
             cameraNode.setProjection(fovInDegrees = fov.toDouble())
@@ -505,13 +463,10 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
     // "Scene ready" waits for the HDR: the fallback-lit frames are not the demo's picture (#4174).
     firstFrame.holdUntil(landed = hdrEnvironment != null)
 
-    // ── Who keeps this screen awake (#3718) ──────────────────────────────────────────────
-    //
     // Continuous frames advance the clock while playing. A paused scrub applies the pose
-    // immediately and requests one frame, so it also works with rendering on demand.
+    // immediately and requests one frame, so it also works with rendering on demand (#3718).
     val playing = isPlaying && !DemoSettings.qaMode
-    // A clip picked while the subject plays eases in from the pose on screen (#4624): a chip used
-    // to cut the product from mid-stride to the first frame of the next clip in one frame.
+    // A clip picked while the subject plays cross-fades in from the pose on screen (#4624).
     val clipFade = remember(node) { ClipFade() }
     val selectClip: (Int) -> Unit = { index ->
         if (index != selectedAnim) {
@@ -550,9 +505,8 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
         sceneReady = firstFrame.sceneReady,
         topOverlay = {
             Column(
-                // `surface-container`, DESIGN.md's card role — not `surface`: in dark, `surface`
-                // (#0D1117) is one step off the `stage-background` loading cover (#0B0F16) and the
-                // card vanished into it while the subject loaded (#3883). Light is #FFFFFF either way.
+                // `surfaceContainer`, DESIGN.md's card role: in dark, plain `surface` vanishes into
+                // the loading cover (#3883).
                 modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md)
                     .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.small)
                     .padding(SceneViewTokens.Space.sm),
@@ -598,23 +552,10 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
             }
         },
         controls = {
-            // Animation picker — one chip per animation defined in the GLB. Names come
-            // from the Filament Animator (gltf animation names). Plays only the selected
-            // one to avoid the "stacked animations" visual mess of playing all at once.
-            //
-            // `AnimatedVisibility(fadeIn/fadeOut)`, not a raw `if` (#3810): the whole
-            // `controls` column already sits under `DemoScaffold`'s own
-            // `animateContentSize()`, and `animationNames` flips from empty to populated
-            // in the same recomposition the model finishes loading in — often while the
-            // sheet's own open animation is still running. A raw `if` inserts this fully
-            // laid-out block in one frame, so `animateContentSize`'s lookahead pass (sized
-            // for the *old*, shorter column) and the actual pass (sized for the *new* one)
-            // disagree for a frame: a child measured against the stale width can paint at
-            // a position its own track hasn't caught up to yet — seen as a slider thumb
-            // floating with no track/label under it. `fadeIn`/`fadeOut` (no
-            // expand/shrink — that would just reintroduce the same size race a second
-            // way) hands the appear/disappear to `AnimatedVisibility`'s own crossfade
-            // instead, which composes the block at its final size from the first frame.
+            // One chip per clip in the GLB. The clips land when the model does, often while the sheet
+            // is still opening: these blocks fade in at their final size, because a plain `if` (or an
+            // expand/shrink) races the scaffold's `animateContentSize` and draws a slider's thumb away
+            // from its track for a frame (#3810).
             AnimatedVisibility(visible = animationNames.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
                 Column {
                     Text(
@@ -635,9 +576,6 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                 }
             }
 
-            // Same race, same fix as above: `duration` goes from `0f` to the clip's real
-            // length the instant the model node loads, which is exactly when this slider
-            // would otherwise snap into the column mid-resize.
             AnimatedVisibility(visible = duration > 0f, enter = fadeIn(), exit = fadeOut()) {
                 LabeledSlider(
                     label = stringResource(R.string.demo_animation_physics_scrub),
@@ -647,9 +585,6 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                     valueText = stringResource(R.string.demo_animation_physics_time, clipTime, duration),
                 )
             }
-            // Same race again: `animationNames.size > 1` flips from `false` to `true`
-            // alongside `animationNames.isNotEmpty()` above, the same instant the model
-            // loads.
             AnimatedVisibility(visible = animationNames.size > 1, enter = fadeIn(), exit = fadeOut()) {
                 Column {
                     Text(
@@ -802,9 +737,6 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                         }
                     }
                 },
-                // Continuous *only* while the clip is running — see the block above
-                // `DemoScaffold`. Pausing returns the screen to on-demand, and a paused scene
-                // here presents nothing at all.
                 frameRatePolicy = if (playing) {
                     FrameRatePolicy.Continuous()
                 } else {
@@ -837,11 +769,8 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                         autoAnimate = false,
                         apply = { modelNodeRef.value = this },
                     )
-                    // Clean up the ref when the node leaves composition — but only if it is still
-                    // this instance's node. On a subject switch the new node's `apply` runs during
-                    // composition, before the old instance's `onDispose`; clearing unconditionally
-                    // wiped the new node, which then never animated and left the card on its
-                    // no-node state for good (#3801).
+                    // Clear the ref only while it still holds this instance's node: on a subject
+                    // switch the new node's `apply` runs before this `onDispose` (#3801).
                     DisposableEffect(instance) {
                         onDispose {
                             if (modelNodeRef.value?.modelInstance === instance) modelNodeRef.value = null

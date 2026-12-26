@@ -76,39 +76,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
 /**
- * **Orbital Pendulum** — a chaotic two-link mechanism rendered in SceneView's
- * own visual language: two slender brand-blue arms tipped with glossy weighted
- * bobs, swinging from a single brushed hinge on a stand, over a gridded floor
- * that fades into the themed stage sky — fixed references that make every orbit
- * read as the camera moving (#4083).
+ * **Orbital Pendulum** — a chaotic two-link pendulum: two slender arms tipped with weighted bobs,
+ * swinging from a hinge on a stand, over a gridded floor that fades into the themed stage sky.
  *
- * The genuine double-pendulum physics is shared, platform-independent code —
- * the [DoublePendulum] simulation in `sceneview-core` (the equations of motion
- * originate from the cross-platform port tracked in
- * [#1221](https://github.com/sceneview/sceneview/issues/1221)). What this demo
- * owns is the *staging*: a ball-and-rod construction (point masses drawn where
- * the model actually puts them — at each link's tip), a SceneView brand-token
- * palette (primary blue → gradient violet), an off-axis key/rim light rig, and
- * a camera that auto-frames the **entire reachable swing envelope** rather than
- * a fixed crop.
+ * The physics is the [DoublePendulum] simulation shared by every platform in `sceneview-core`. Each
+ * arm is a thin [CubeNodeImpl] of unit height and each point mass a [SphereNodeImpl] at its link's
+ * tip. A [withFrameNanos] loop steps the simulation and rewrites the nodes' transforms from it — no
+ * mesh is rebuilt, except the trail's.
  *
- * ## How the simulation drives the render
- *
- * Each arm is a thin [CubeNodeImpl] of unit height; a glossy [SphereNodeImpl]
- * bob marks the point mass at each link tip. A [withFrameNanos] loop advances
- * [DoublePendulum.step] every frame and rewrites every node's
- * `position` / `rotation` / `scale` from the simulation's joint positions — no
- * per-frame mesh regeneration, just transform updates.
- *
- * ## Camera framing
- *
- * The reachable tip can sit anywhere within `length1 + length2` of the pivot,
- * so the swing envelope is a disc of that radius centred on the pivot. The
- * camera targets the **centre of that disc** and backs off by a distance
- * proportional to the envelope radius (with headroom), so the full chaotic
- * swing stays comfortably inside the viewport at every arm-length setting —
- * fixing the "ça cible pas bien" framing flagged in
- * [#1481](https://github.com/sceneview/sceneview/issues/1481).
+ * The camera is fitted to everything the tip can reach, not to a fixed crop, so the whole swing
+ * stays in view at every arm length: see [pendulumHomeShot].
  */
 @Composable
 fun DoublePendulumDemo(onBack: () -> Unit) {
@@ -125,10 +102,8 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
     // Leave a fading trace of the tip's path: the chaos is the path, not the instant.
     var showTrail by remember { mutableStateOf(true) }
 
-    // Keep the immutable release pose separate from the frame-driven state. The scene nodes use
-    // this pose at construction, before the first rendered frame; previously they were created at
-    // the world origin and only moved after the frame loop had yielded twice, so the tip bob read
-    // as a stray ball rolling into the pendulum on launch (#4650).
+    // The scene nodes are built in this pose, before the first frame: built at the world origin and
+    // moved by the loop, the tip bob showed as a stray ball on launch (#4650).
     val releaseState = remember(length1, length2, gravity, generation) {
         pendulumReleaseState(length1, length2, gravity)
     }
@@ -142,10 +117,8 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
     val renderInvalidator = rememberRenderInvalidator()
     val recenter = rememberCameraRecenter()
 
-    // Warm studio HDR for IBL. The backdrop is the themed stage sky (#4083): a floor that
-    // dissolves into a horizon glow, like the Camera & Gestures stage. The flat grey backdrop
-    // this replaced (#3826) left nothing in frame that did not move with the camera, so an
-    // orbit read as the pendulum spinning in a void rather than the camera moving around it.
+    // Warm studio HDR for IBL. The backdrop is the themed stage sky over a floor (#4083): with
+    // nothing still in frame, an orbit reads as the pendulum spinning, not as the camera moving.
     val hdrEnvironment = rememberHDREnvironment(
         environmentLoader,
         "environments/studio_warm_2k.hdr",
@@ -180,12 +153,9 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
     // "Scene ready" waits for the HDR: the fallback-lit frames are not the demo's picture (#4174).
     firstFrame.holdUntil(landed = hdrEnvironment != null)
 
-    // The swing waits for the scene to be on screen. The loop used to start as soon as the nodes
-    // existed, under the loading cover, so on a slow first frame the pendulum was already mid-swing
-    // when the cover lifted and the release pose was never seen. It now holds that pose until the
-    // scene is ready — the cover gone and the studio light applied, so the swing does not start
-    // under the fallback light and stall when the HDR lands — then a short beat, then lets go.
-    // Only the cold open waits: a Release or a slider change later lets go at once.
+    // The swing holds the release pose until the scene is ready — the cover gone and the studio
+    // light applied — then a short beat, so that the pose is seen. Only the cold open waits: a
+    // Release or a slider change later lets go at once.
     var letGo by remember { mutableStateOf(false) }
     LaunchedEffect(firstFrame) {
         snapshotFlow { firstFrame.sceneReady.value }.first { it }
@@ -200,9 +170,8 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
         sceneReady = firstFrame.sceneReady,
         // Release is the one thing to do here, so it lives on the scene; the
         // sheet keeps the parameters, which apply live as they are dragged.
-        // No `bottomOverlayReservesScene`: the inset scene left a solid black band behind the
-        // title and the Release pill, a letterbox over a light stage (as on Animation and
-        // Contact shadows, #5378). `contentPadding` below keeps the swing in the free area.
+        // No `bottomOverlayReservesScene`: an inset scene leaves solid black bands over a light
+        // stage (#5378). `contentPadding` below keeps the swing in the free area.
         dock = listOf(recenterDockItem(recenter)),
         bottomOverlay = {
             // `Refresh`, a swing started again: `RestartAlt` is the dock's Recenter.

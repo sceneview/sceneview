@@ -314,11 +314,10 @@ private fun forgetMeasureSession(
 }
 
 /**
- * AR measuring tape, rebuilt from scratch (#3509) against the system Measure apps and
- * magicplan: four modes behind one mode pill.
+ * AR measuring tape, after the system Measure apps and magicplan, in four modes.
  *
  * - **Distance** — a reticle that snaps to points, plane corners and edges and to vertical
- *   and level guides; tap to drop points, every segment gets a camera-facing length label.
+ *   and level guides; tap to drop points, every segment gets its length.
  *   Tap the first point again to close the outline and read its area.
  * - **Wall** — tap both ends of a wall at the floor; the wall then **rises with the aim**,
  *   a translucent surface whose top follows where the phone points. Tap to set its height
@@ -397,8 +396,7 @@ fun MeasureScreen(onBack: () -> Unit) {
     // The room's plan, frozen when it opens, shown over the camera.
     var plan by remember { mutableStateOf<MeasurePlanPage?>(null) }
 
-    // Walls recognised live from ARCore's vertical planes (#4732), the same helper and look as
-    // 3D Scan's live view (#4540): fed once a frame, drawn by a LiveWallLayer.
+    // Walls recognised live from ARCore's vertical planes (#4732), fed once a frame.
     val liveWalls = remember { MeasureLiveWalls() }
     val wallLayer = remember(engine, materialLoader) { LiveWallLayer(engine, materialLoader) }
     DisposableEffect(wallLayer) { onDispose { wallLayer.destroy() } }
@@ -559,7 +557,7 @@ fun MeasureScreen(onBack: () -> Unit) {
     val planRoom = measurePlanRoom(board.figures)
     val planDate = remember(locale) { DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(Date()) }
 
-    // ── The rebuilt screen (QA video 2026-11-29): flat lines and lengths, one shutter, one list ──
+    // ── The screen: flat lines and lengths, one shutter, one list ──
     val surfaceLayer = remember(engine, materialLoader) { MeasureSurfaceLayer(engine, materialLoader) }
     DisposableEffect(surfaceLayer) { onDispose { surfaceLayer.destroy() } }
     // Ticks once a camera frame: the flat overlay redraws on it without recomposing the screen.
@@ -1039,7 +1037,7 @@ fun MeasureScreen(onBack: () -> Unit) {
                             // One read of ARCore's planes a frame: the live walls and the snapper share it.
                             val livePlanes = if (isTracking) session?.livePlanes(liveWalls.planeIds).orEmpty() else emptyList()
                             // Walls matter to Wall and Room; while a figure raises its own, it is the one shown.
-                            // Hidden, they are not recognised at all: the snapper still reads the planes, as on main.
+                            // Hidden, they are not recognised at all: only the snapper reads the planes.
                             val wallsShown = board.mode != MeasureMode.Distance && board.phase != MeasurePhase.Raising
                             val walls = if (wallsShown) {
                                 liveWalls.update(livePlanes, origin.y, frame.timestamp, isTracking)
@@ -1400,8 +1398,7 @@ private fun measureReadout(
     area: (Float) -> String,
     volume: (Float) -> String,
 ): MeasureReadout? {
-    // Only the mode on screen reads: a Room's "Wall 6 · 0 cm" left on the card after switching to
-    // Distance was the walkthrough's stale label (03:24).
+    // Only the mode on screen reads: no other mode's figure stays on the card after a switch.
     val index = board.readoutIndex ?: return null
     val figure = board.figures[index]
     val n = numbers[index]

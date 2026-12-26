@@ -96,19 +96,13 @@ import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-// ─── Rolling balls ──────────────────────────────────────────────────────────
-// A wooden tilt board of balls to drop, tip and knock over (#3820). PhysicsBody supplies gravity
-// and the floor bounce; this sample adds mass-weighted sphere contacts, per-material bounce and
-// rolling, and the board's rails, because PhysicsNode has no body-to-body collision API. The
-// bodies are spheres and so are their colliders: what you see is exactly what collides.
-//
 // Rules this screen holds to:
 //  - One SceneView for the life of the screen. Reset and every drop change the *bodies*, never the
 //    scene, so there is no teardown frame to show black and no camera jump.
 //  - Dragging the board tips it, and the balls roll (the first thing anyone tries). The drag
 //    writes a target tilt synchronously; each rendered frame eases the board towards it and hands
 //    the physics the gravity of the tilt that frame *shows* — see [TrayMotion].
-//  - What changes the scene lives on the scene. The material to drop, Drop, Tilt and Reset sit in
+//  - What changes the scene lives on the scene. The material to drop, Tilt and Reset sit in
 //    the bottom band, where their effect is visible as it happens; a tap on the board drops a ball
 //    right there. The settings sheet — which covers the board — keeps what is read or fine-tuned.
 //  - The camera frames the board in the viewport it actually gets, and the orbit cannot go under it.
@@ -133,8 +127,7 @@ private enum class BallKind(
     Steel(R.string.demo_rolling_balls_ball_steel, 0.06f, 0.35f, 0.008f, 4f, TrayStage.STEEL_COLOR),
     Brass(R.string.demo_rolling_balls_ball_brass, 0.062f, 0.52f, 0.009f, 3.2f, TrayStage.BRASS_COLOR),
     Glass(R.string.demo_rolling_balls_ball_glass, 0.065f, 0.5f, 0.012f, 1.6f, TrayStage.GLASS_COLOR),
-    // Polished gold, for the fun of it (QA 29/11: "moderniser un peu les matériaux"): the heaviest
-    // ball on the board, a dull thud and a mirror finish that picks up the walnut frame.
+    // The heaviest ball on the board: a dull thud, and a mirror finish.
     Gold(R.string.demo_rolling_balls_ball_gold, 0.07f, 0.25f, 0.01f, 6f, TrayStage.GOLD_COLOR),
 }
 
@@ -175,9 +168,8 @@ private class BoardMotion {
 /**
  * Rolling Balls — a wooden tilt board of balls to drop, tip and knock over (#3820, #4083).
  *
- * Formerly the Physics tab of `animation-physics`; its own demo since #4083, so the
- * old `physics` deep link lands here (see
- * [io.github.sceneview.demo.DeepLinkRouter.DEMO_ID_ALIASES]).
+ * The retired `physics` deep link lands here
+ * ([io.github.sceneview.demo.DeepLinkRouter.DEMO_ID_ALIASES]).
  *
  * [PhysicsBody] supplies gravity and the floor bounce; this sample adds mass-weighted
  * sphere contacts, per-material bounce and rolling, and the board's rails, because
@@ -232,14 +224,13 @@ fun RollingBallsDemo(onBack: () -> Unit) {
     // The gesture hint shows until the first drag of the current mode, and again when Tilt flips.
     var hintDismissed by remember { mutableStateOf(false) }
 
-    // Reset: the opening shot again on a level board, with fresh ids so every body is rebuilt from
-    // its start pose. Snapped, not eased, so the cue's first roll never runs downhill. The scene
-    // itself is untouched — nothing is torn down, so nothing can show black.
     // Recenter: the opening shot again, balls and board as they are. The tray manipulator is
     // built again around the current fit; `SceneView` glides to it from the user's orbit.
     val recenter = rememberCameraRecenter()
+    // Reset: the opening shot again, camera included, on a level board, with fresh ids so every body
+    // is rebuilt from its start pose. Snapped, not eased, so the cue's first roll never runs downhill.
+    // The scene itself is untouched — nothing is torn down, so nothing can show black.
     val reset: () -> Unit = {
-        // "The opening shot again" is the camera's too: Reset left the user's orbit in place.
         recenter.recenter()
         tiltTarget = Tilt.LEVEL
         motion.rendered = Tilt.LEVEL
@@ -472,8 +463,7 @@ fun RollingBallsDemo(onBack: () -> Unit) {
     }
 
     // A phone held sideways leaves the board a band barely taller than the controls. There the
-    // two rows of controls sit on one line, and the live count — which the sheet repeats — gives
-    // its line back to the board.
+    // two rows of controls sit on one line.
     val compactHeight = isDemoCompactHeight()
 
     DemoScaffold(
@@ -483,9 +473,6 @@ fun RollingBallsDemo(onBack: () -> Unit) {
         // The scene is full-frame under the chrome and these controls: the stage runs edge to
         // edge, and the board is framed in the band they leave free through `contentPadding` —
         // see the `scene` slot. Nothing here resizes the viewport.
-        //
-        // The gesture hint is not in this band: a pill that comes and goes here changed the band
-        // the board is framed in, and the board jumped (#4073). It floats over the scene instead.
         bottomOverlay = {
             val kinds: @Composable () -> Unit = {
                 BallKind.entries.forEach { kind ->
@@ -505,7 +492,7 @@ fun RollingBallsDemo(onBack: () -> Unit) {
             }
             val actions: @Composable () -> Unit = {
                 // No Drop button: a material chip drops a ball of that material, and a tap on
-                // the board drops one where the finger lands (QA 29/11, too many rows of controls).
+                // the board drops one where the finger lands.
                 GlassChip(
                     label = stringResource(R.string.demo_rolling_balls_burst),
                     selected = false,
@@ -532,12 +519,12 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                         hintDismissed = false
                     },
                 )
-                // `Refresh`, as Reset wears on 2D in 3D: `RestartAlt` is the dock's Recenter.
                 GlassActionPill(
                     icon = Icons.Outlined.Palette,
                     label = stringResource(R.string.demo_rolling_balls_board_chip),
                     onClick = { boardFinish = boardFinish.next },
                 )
+                // `Refresh`, as Reset wears on 2D in 3D: `RestartAlt` is the dock's Recenter.
                 GlassActionPill(
                     icon = Icons.Filled.Refresh,
                     label = stringResource(R.string.demo_rolling_balls_reset),
@@ -1163,17 +1150,12 @@ private const val PHYSICS_DROP_LAYER = 0.2f
 private const val PHYSICS_TABLE_SIZE = PHYSICS_TRAY_SIZE - PHYSICS_RAIL_THICKNESS + 2f * TrayStage.RIM_WIDTH
 
 /**
- * Look-down of the opening frame: the whole felt reads, and so does a ball's bounce. Steeper than
- * the 32° it was before the finger drag (#4180): the more the felt faces the eye, the more screen
- * a centimetre of table gets, so a ball follows the finger as precisely at the back as at the front.
+ * Look-down of the opening frame. Steep (#4180): the more the board faces the eye, the more screen
+ * each centimetre gets, so a ball follows the finger as precisely at the back as at the front.
  */
 private const val PHYSICS_CAMERA_PITCH_DEGREES = 40f
 
-/**
- * Share of the viewport width the table spans in the opening shot (#4180). The drop column is no
- * longer part of the fit: a dropped ball starts just above the felt and is in view at once, and
- * reserving room for it left an empty band above a table that filled three quarters of the width.
- */
+/** Share of the viewport width the table spans in the opening shot. */
 private const val PHYSICS_FRAME_WIDTH_FILL = 0.92f
 
 /** Most of the viewport height the table may span — the binding axis in landscape. */
@@ -1193,20 +1175,13 @@ private const val PHYSICS_MIN_POLAR_DEGREES = 15f
 private const val PHYSICS_MAX_POLAR_DEGREES = 78f
 
 /**
- * Minimum closing speed, in m/s, for a contact to be worth counting as an impact.
- *
- * A body pressed against a rail is re-accelerated into it every step, so without this floor a
- * tilted tray counts one "impact" per body per step — 7 resting balls turned the counter into
- * 75 000 in under a minute (#3621). It matches the threshold the floor bounce and the
- * sphere-to-sphere response already use, so all three surfaces agree on what a hit is.
+ * Minimum closing speed, in m/s, for a contact to count as an impact, on the floor, on a rail or
+ * between two balls. A ball that a slope presses against a rail is pushed into it on every step:
+ * without this minimum each of those steps would count (#3621).
  */
 private const val PHYSICS_IMPACT_SPEED = 0.2f
 
-/**
- * How long every body has to stay put before the screen stops declaring continuous rendering.
- * Matches the SDK's own settle window (`SETTLE_DURATION_NANOS`), and for the same reason: a ball at
- * the apex of its bounce is motionless for one frame without being finished.
- */
+/** How long every body stays put before the screen goes on demand: the SDK's own settle window. */
 private const val PHYSICS_SETTLE_NANOS = 500_000_000L
 
 /** Squared displacement below which a body counts as not having moved: 0.1 mm. */
@@ -1243,15 +1218,9 @@ private const val PHYSICS_STAGE_FLOOR_ROUGHNESS = 0.9f
 private const val PHYSICS_STEP_SECONDS = PHYSICS_STEP_NANOS / 1e9f
 
 /**
- * Turns "did anything actually move?" into the answer a [FrameRatePolicy.Continuous] declaration is
- * allowed to rest on (#3718).
- *
- * The physics screen used to declare `Continuous()` from a `replaying` flag that started `true` and
- * was cleared only by the Reset button. The stack of spheres therefore held 878 frames per 15 s on a
- * picture identical to the byte — the same lie as a loading flag nobody lowers. A declaration of
- * continuous rendering has to follow real motion, so this watches the thing that would be visible:
- * the bodies' positions, with a settle window rather than a single still frame, because a ball at
- * the top of its bounce is motionless for one frame and is not finished.
+ * Whether the bodies still move, which is what a [FrameRatePolicy.Continuous] declaration has to
+ * rest on (#3718): it costs a frame per vsync for as long as it stands. A settle window, not a
+ * single still frame: a ball at the top of its bounce is motionless for one frame and not finished.
  */
 internal class MotionSettleTracker(private val settleNanos: Long = PHYSICS_SETTLE_NANOS) {
 
