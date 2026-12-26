@@ -76,6 +76,9 @@ import kotlin.math.sqrt
  * scrolls like any other composable, and what the app draws under it shows through. It costs one
  * more composition pass while the scene moves — none at rest, where nothing is drawn. Pass
  * `surfaceType = SurfaceType.Surface` to keep the direct surface; the background is then opaque.
+ * Its silhouettes are multisampled (4×) instead of smoothed by FXAA, which reads the transparent
+ * black around the content and not the screen behind it; [RenderQuality.Performance] keeps FXAA
+ * alone, and a setting written to the `view` after the preset stays.
  *
  * @param transparentBackground The app shows behind the content.
  * @param groundShadow A soft contact shadow under the content.

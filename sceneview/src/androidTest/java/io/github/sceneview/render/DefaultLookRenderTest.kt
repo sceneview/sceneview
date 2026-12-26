@@ -7,12 +7,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.sceneview.SceneStage
+import com.google.android.filament.View
+import io.github.sceneview.RenderQuality
 import io.github.sceneview.SceneView
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberView
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.render.StageScreen.Companion.distance
@@ -149,6 +154,79 @@ class DefaultLookRenderTest {
         }
     }
 
+    @Test
+    fun a_dark_object_on_a_see_through_scene_has_smooth_edges() {
+        StageScreen(dark = false).use { screen ->
+            // Multisampled, as the stage sets it.
+            val smooth = screen.shoot("default_look_edges_staged") { loaded ->
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    onFrame = shown(loaded),
+                    stage = SceneStage(groundShadow = false),
+                ) { DarkCube(loaded) }
+            }
+            // What the stage replaces: the preset's FXAA alone, which a tweak after the preset
+            // may still bring back.
+            val stairs = screen.shoot("default_look_edges_fxaa") { loaded ->
+                val engine = rememberEngine()
+                val view = rememberView(engine)
+                val quality = RenderQuality.Default
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    engine = engine,
+                    view = view,
+                    renderQuality = quality,
+                    onFrame = shown(loaded),
+                    stage = SceneStage(groundShadow = false),
+                ) { DarkCube(loaded) }
+                LaunchedEffect(view, quality) {
+                    view.multiSampleAntiAliasingOptions =
+                        view.multiSampleAntiAliasingOptions.apply { enabled = false }
+                    view.antiAliasing = View.AntiAliasing.FXAA
+                }
+            }
+            val (smoothEdge, smoothRows) = edgePixels(smooth)
+            val (stairsEdge, _) = edgePixels(stairs)
+            assertTrue("no dark object in the picture", smoothRows > 20)
+            // A slanted edge crosses every row: multisampling leaves at least one pixel of
+            // partial coverage per row there, FXAA against transparent black close to none.
+            assertTrue(
+                "$smoothEdge pixels of partial coverage on $smoothRows rows",
+                smoothEdge >= smoothRows
+            )
+            assertTrue(
+                "$smoothEdge pixels of partial coverage multisampled, $stairsEdge with FXAA",
+                smoothEdge >= stairsEdge * 2
+            )
+        }
+    }
+
+    /** Pixels between the app's colour and the dark object, and the rows the object is on. */
+    private fun edgePixels(shot: Bitmap): Pair<Int, Int> {
+        val light = luminance(APP.toArgb())
+        var edge = 0
+        var rows = 0
+        for (y in 0 until shot.height) {
+            var dark = false
+            for (x in 0 until shot.width) {
+                val value = luminance(shot.getPixel(x, y))
+                if (value < DARK) dark = true else if (value in DARK + 30..light - 30) edge++
+            }
+            if (dark) rows++
+        }
+        return edge to rows
+    }
+
+    @Composable
+    private fun io.github.sceneview.SceneScope.DarkCube(loaded: AtomicInteger) {
+        val material = remember(materialLoader) {
+            materialLoader.createColorInstance(Color(0xFF050505), metallic = 0f, roughness = 1f)
+        }
+        LaunchedEffect(material) { loaded.incrementAndGet() }
+        // Turned on two axes: no edge of it runs along the pixel grid.
+        CubeNode(materialInstance = material, rotation = Rotation(x = 17f, y = 23f, z = 11f))
+    }
+
     /** First and last column where the app is darkened without changing hue: the shadow. */
     private fun shadowSpan(shot: Bitmap): Pair<Int, Int> {
         val app = APP.toArgb()
@@ -207,5 +285,8 @@ class DefaultLookRenderTest {
 
         /** One for the model, one for a frame presented with it: an on-demand scene then parks. */
         const val MODEL_FRAMES = 2
+
+        /** Luminance under which a pixel is the dark cube, lit as it is. */
+        const val DARK = 70
     }
 }

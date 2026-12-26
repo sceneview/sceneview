@@ -604,8 +604,9 @@ fun SceneView(
         removeNode = nodeManager::removeNode,
         requestRender = frameRateGate::requestRender,
     )
+    val stagedSeeThrough = isOpaque == null && !stageState.plan.isOpaque
     @Suppress("NAME_SHADOWING")
-    val environment = if (isOpaque == null && !stageState.plan.isOpaque) {
+    val environment = if (stagedSeeThrough) {
         // See-through: nothing is drawn behind the content, not even a transparent skybox.
         remember(environment) { environment.copy(skybox = null) }
     } else {
@@ -737,8 +738,10 @@ fun SceneView(
     // `view.bloomOptions.strength`, etc. tweaks — breaking the contract documented
     // at `RenderQuality.kt`'s "Apply additional View tweaks AFTER calling this —
     // they will not be undone".
-    LaunchedEffect(view, renderQuality) {
-        view.applyRenderQuality(renderQuality)
+    LaunchedEffect(view, renderQuality, stagedSeeThrough) {
+        // A scene its stage made see-through takes its silhouettes from multisampling: FXAA
+        // reads the transparent black around the content, not the screen behind it.
+        view.applyStagedRenderQuality(renderQuality, stagedSeeThrough = stagedSeeThrough)
         // MSAA, FXAA, bloom, dynamic resolution: the same scene renders differently from now on.
         frameRateGate.requestRender()
     }
