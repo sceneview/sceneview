@@ -207,6 +207,46 @@ test("the packed React component runs in Vite, dev and build", async (t) => {
   const browser = await chromium.launch({ channel: "chrome", args: ["--enable-unsafe-swiftshader"] });
   t.after(() => browser.close());
 
+  /** Every state the first viewer goes through, page reloads included, and what onError got. */
+  async function lateDependency(server) {
+    try {
+      const page = await browser.newPage();
+      const states = [];
+      await page.exposeFunction("note", (state) => states.push(state));
+      await page.addInitScript(() => {
+        let last;
+        new MutationObserver(() => {
+          const now = document.getElementById("first")?.dataset.status;
+          if (now && now !== last) window.note((last = now));
+        }).observe(document, { subtree: true, childList: true, attributes: true });
+      });
+      // The reload arrives after the 504 it explains, as on a busy machine.
+      let release;
+      const held = new Promise((resolve) => { release = resolve; });
+      await page.routeWebSocket(/.*/, (socket) => {
+        const vite = socket.connectToServer();
+        vite.onMessage(async (message) => {
+          if (String(message).includes("full-reload")) await held;
+          socket.send(message);
+        });
+      });
+      const outdated = page.waitForResponse((response) => response.status() === 504, { timeout: 45_000 });
+      await page.goto(server.resolvedUrls.local[0]);
+      await outdated;
+      await page.waitForTimeout(500);
+      assert.deepEqual(states, ["loading"], "a page that Vite is about to reload is still loading");
+      assert.deepEqual(await page.evaluate(() => window.errors), []);
+      const reloaded = page.waitForEvent("load");
+      release();
+      await reloaded;
+      await page.waitForFunction(() => document.getElementById("first")?.dataset.status === "ready", null, { timeout: 45_000 });
+      assert.deepEqual(states, ["loading", "loading", "ready"]);
+      await page.close();
+    } finally {
+      await server.close();
+    }
+  }
+
   async function check(server) {
     try {
       const page = await browser.newPage({ deviceScaleFactor: 2 });
@@ -279,7 +319,13 @@ test("the packed React component runs in Vite, dev and build", async (t) => {
     }
   }
 
-  await t.test("vite dev", async () => check(await (await createServer({ ...config, server: listen })).listen()));
+  // As @vitejs/plugin-react does: Vite's scan does not see the import that JSX compiles to. Found
+  // while the page loads, it makes Vite bundle again, drop the first files and reload the page.
+  const optimizeDeps = { include: ["react/jsx-dev-runtime"] };
+  await t.test("vite dev", async () => check(await (await createServer({ ...config, optimizeDeps, server: listen })).listen()));
+  await t.test("vite dev, a dependency found late", async () => {
+    await lateDependency(await (await createServer({ ...config, server: listen })).listen());
+  });
   await t.test("vite build", async () => {
     await build(config);
     await check(await preview({ ...config, preview: listen }));
