@@ -203,9 +203,12 @@ class SceneStageTest {
         val pixels = silhouette(dark = true) { u, v -> u in map / 3..(map * 2 / 3) && v in map / 3..(map * 2 / 3) }
         val middle = side / 2
         val rim = side / 2 + side / 4
+        val middleGrey = pixels[middle * side + middle] and 0xFF
+        val rimGrey = pixels[middle * side + rim] and 0xFF
         // Contact center is deeply shaded; surrounding studio floor carries a subtle bright pool.
         assertTrue(pixels.alpha(middle, middle) > 160)
-        assertTrue((pixels[middle * side + middle] and 0xFF) < 20)
-        assertTrue((pixels[middle * side + rim] and 0xFF) > (pixels[middle * side + middle] and 0xFF))
+        // Dark display grey near 0 encodes below 0x30 after sRGB + PBRNeutral inverse compensation.
+        assertTrue("expected dark contact grey, got $middleGrey", middleGrey < 0x30)
+        assertTrue("expected rim ($rimGrey) brighter than contact ($middleGrey)", rimGrey > middleGrey)
     }
 }
