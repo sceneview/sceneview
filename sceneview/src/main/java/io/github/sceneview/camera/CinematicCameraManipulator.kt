@@ -5,6 +5,7 @@ import androidx.compose.runtime.remember
 import io.github.sceneview.RenderInvalidator
 import io.github.sceneview.TransformBlend
 import io.github.sceneview.gesture.CameraGestureDetector
+import io.github.sceneview.gesture.wakeOnMoves
 import io.github.sceneview.math.Transform
 
 /**
@@ -155,12 +156,18 @@ class CinematicCameraManipulator(
     }
 
     /**
-     * Wakes [invalidator] on every move started on [animator]; returns the call that stops it.
-     * `SceneView` wires its own render invalidator here, because a parked render loop polls
-     * nothing — not even [isFrameActive].
+     * Wakes [invalidator] on every move started on [animator] or made by [inner]; returns the
+     * call that stops it. `SceneView` wires its own render invalidator here, because a parked
+     * render loop polls nothing — not even [isFrameActive].
      */
-    internal fun wakeOnMoves(invalidator: RenderInvalidator): () -> Unit =
-        animator.addChangeListener { invalidator.requestRender() }
+    internal fun wakeOnMoves(invalidator: RenderInvalidator): () -> Unit {
+        val stopAnimator = animator.addChangeListener { invalidator.requestRender() }
+        val stopInner = inner.wakeOnMoves(invalidator)
+        return {
+            stopAnimator()
+            stopInner()
+        }
+    }
 
     companion object {
         /** The handover glide onto a manipulator that keeps its own pose: brisk, under a finger. */

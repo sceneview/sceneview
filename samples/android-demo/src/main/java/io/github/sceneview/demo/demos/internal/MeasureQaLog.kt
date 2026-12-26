@@ -67,8 +67,8 @@ fun <P> measureQaLines(
         lines += buildString {
             append('{')
             field("v", MEASURE_QA_VERSION.toString())
-            field("figure", jsonString("${figure.mode.name} $index"))
-            field("mode", jsonString(figure.mode.name))
+            field("figure", RerunJson.write("${figure.mode.name} $index"))
+            field("mode", RerunJson.write(figure.mode.name))
             field("segments_m", numbers.segments.joinToString(",", "[", "]") { jsonMeters(it) })
             field("length_m", jsonMeters(numbers.length))
             field("closed", numbers.closed.toString())
@@ -77,9 +77,9 @@ fun <P> measureQaLines(
             field("live_height_m", jsonMeters(liveHeight?.takeIf { figure.raising }))
             field("wall_area_m2", jsonMeters(numbers.wallArea))
             field("points", records.joinToString(",", "[", "]") { it.toJson() })
-            field("tracking", jsonString(tracking))
-            field("device", jsonString(device))
-            field("app", jsonString(app), last = true)
+            field("tracking", RerunJson.write(tracking))
+            field("device", RerunJson.write(device))
+            field("app", RerunJson.write(app), last = true)
             append('}')
         }
     }
@@ -91,9 +91,9 @@ private fun MeasureQaPoint.toJson(): String = buildString {
     field("x", jsonMeters(position.x))
     field("y", jsonMeters(position.y))
     field("z", jsonMeters(position.z))
-    field("source", jsonString(source))
-    field("snap", jsonString(snap))
-    field("plane", jsonString(plane))
+    field("source", RerunJson.write(source))
+    field("snap", RerunJson.write(snap))
+    field("plane", RerunJson.write(plane))
     field("t_ns", timestampNs?.toString() ?: "null")
     field("cam_dist_m", jsonMeters(cameraDistance), last = true)
     append('}')
@@ -107,20 +107,3 @@ private fun StringBuilder.field(name: String, json: String, last: Boolean = fals
 /** Metres (or square metres), 4 decimals, locale-independent; `null` for none or not finite. */
 private fun jsonMeters(value: Float?): String =
     if (value == null || !value.isFinite()) "null" else String.format(Locale.ROOT, "%.4f", value)
-
-private fun jsonString(value: String?): String {
-    if (value == null) return "null"
-    val out = StringBuilder(value.length + 2).append('"')
-    for (c in value) {
-        when {
-            c == '"' -> out.append("\\\"")
-            c == '\\' -> out.append("\\\\")
-            c == '\n' -> out.append("\\n")
-            c == '\r' -> out.append("\\r")
-            c == '\t' -> out.append("\\t")
-            c < ' ' -> out.append(String.format(Locale.ROOT, "\\u%04x", c.code))
-            else -> out.append(c)
-        }
-    }
-    return out.append('"').toString()
-}

@@ -1,7 +1,5 @@
 package io.github.sceneview.demo.demos.internal.semantic
 
-import io.github.sceneview.demo.demos.internal.DenseCloud
-import io.github.sceneview.demo.demos.internal.ScanSurface
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -24,8 +22,7 @@ object NoDetector : SceneDetector {
  * from it means no second pass.
  *
  * [recognize] runs a pass with the recognizer it is given (`null` when the pass failed); [onPass]
- * hears each pass that came out, in order. The detector is closed once its pass is done, or when
- * the caller is cancelled.
+ * hears each pass that came out, in order.
  */
 suspend fun recognizeInPasses(
     loadDetector: suspend () -> SceneDetector?,
@@ -33,26 +30,16 @@ suspend fun recognizeInPasses(
     onPass: (SceneRecognition) -> Unit,
     openings: WallOpenings = CloudWallOpenings(),
 ) {
-    var loaded: SceneDetector? = null
-    try {
-        coroutineScope {
-            val loading = launch(start = CoroutineStart.UNDISPATCHED) { loaded = loadDetector() }
-            val first = recognize(SceneRecognizer(NoDetector, openings, maxFrames = 0))
-            first?.let(onPass)
-            loading.join()
-            val detector = loaded ?: return@coroutineScope
-            val kept = if (first != null) KeptOpenings(first.openings, first.openingsNote) else openings
-            recognize(SceneRecognizer(detector, kept))?.let(onPass)
-        }
-    } finally {
-        loaded?.close()
+    coroutineScope {
+        var loaded: SceneDetector? = null
+        val loading = launch(start = CoroutineStart.UNDISPATCHED) { loaded = loadDetector() }
+        val first = recognize(SceneRecognizer(NoDetector, openings, maxFrames = 0))
+        first?.let(onPass)
+        loading.join()
+        val detector = loaded ?: return@coroutineScope
+        val kept = if (first != null) WallOpenings { _, _ -> WallSurvey(first.openings, first.openingsNote) } else openings
+        recognize(SceneRecognizer(detector, kept))?.let(onPass)
     }
-}
-
-/** The first pass's openings, kept as they were for the second, with what they were found on. */
-private class KeptOpenings(private val openings: List<WallOpening>, private val note: String) : WallOpenings {
-    override fun find(cloud: DenseCloud, surfaceOf: (Int) -> ScanSurface) = openings
-    override fun survey(cloud: DenseCloud, surfaceOf: (Int) -> ScanSurface) = WallSurvey(openings, note)
 }
 
 /**

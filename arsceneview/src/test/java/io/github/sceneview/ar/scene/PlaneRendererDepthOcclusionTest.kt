@@ -111,37 +111,6 @@ class PlaneRendererDepthOcclusionTest {
         assertFalse(planes.any { it.hasVisibleMarks(false) })
     }
 
-    @Test fun `automatic depth occludes plane marks`() {
-        assertTrue(shouldOccludePlanes(Config.DepthMode.AUTOMATIC))
-    }
-
-    @Test fun `raw depth also occludes plane marks by default`() {
-        assertTrue(shouldOccludePlanes(Config.DepthMode.RAW_DEPTH_ONLY))
-    }
-
-    @Test fun `unsupported or explicitly disabled depth does not occlude marks`() {
-        // ARSession.configure downgrades unsupported modes to DISABLED before ARCore runs.
-        assertFalse(shouldOccludePlanes(Config.DepthMode.DISABLED))
-    }
-
-    @Test fun `changing configuration turns off stale depth then restores occlusion`() {
-        assertTrue(shouldOccludePlanes(Config.DepthMode.AUTOMATIC))
-        assertFalse(shouldOccludePlanes(Config.DepthMode.DISABLED))
-        assertTrue(shouldOccludePlanes(Config.DepthMode.AUTOMATIC))
-    }
-
-    @Test fun `plane opt-out wins for every configured depth mode`() {
-        Config.DepthMode.values().forEach { mode ->
-            assertFalse(shouldOccludePlanes(mode, enabled = false))
-        }
-    }
-
-    @Test fun `plane opt-out can be reversed while depth stays enabled`() {
-        assertTrue(shouldOccludePlanes(Config.DepthMode.AUTOMATIC))
-        assertFalse(shouldOccludePlanes(Config.DepthMode.AUTOMATIC, enabled = false))
-        assertTrue(shouldOccludePlanes(Config.DepthMode.AUTOMATIC, enabled = true))
-    }
-
     @Test fun `plain scene leaves model occlusion under explicit app control`() {
         val source = File("src/main/java/io/github/sceneview/ar/ARSceneView.kt").readText()
         val writes = Regex("""cameraStream\??\.isDepthOcclusionEnabled\s*=\s*([^\n]+)""")

@@ -3,8 +3,11 @@ package io.github.sceneview.environment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 
 /**
@@ -15,14 +18,12 @@ import androidx.compose.runtime.withFrameNanos
  * successfully replaced value is retired until [releaseRetired] confirms that consumers have had
  * time to apply the new one.
  */
-internal class RetainedResourceState<T>(
-    private val release: (T) -> Unit,
-    private val onValueChanged: (T?) -> Unit = {},
-) {
+internal class RetainedResourceState<T>(private val release: (T) -> Unit) {
     private var requestId = 0L
     private val retiredResources = mutableListOf<T>()
 
-    var value: T? = null
+    /** By identity: two empty `Environment`s are equal, yet each one has to be released. */
+    var value: T? by mutableStateOf(null, referentialEqualityPolicy())
         private set
 
     fun beginRequest(): Long = ++requestId
@@ -38,7 +39,6 @@ internal class RetainedResourceState<T>(
 
         val previous = value
         value = resource
-        onValueChanged(resource)
         previous?.let(retiredResources::add)
         return true
     }
@@ -54,7 +54,6 @@ internal class RetainedResourceState<T>(
         requestId++
         value?.let(release)
         value = null
-        onValueChanged(null)
         releaseRetired()
     }
 }
@@ -80,13 +79,12 @@ internal fun <T : Any> rememberRetainedResource(
     release: (T) -> Unit,
     load: suspend () -> T?,
 ): T? {
-    val current = remember(owner) { mutableStateOf<T?>(null) }
-    val state = remember(owner) { RetainedResourceState(release) { current.value = it } }
+    val state = remember(owner) { RetainedResourceState(release) }
     LaunchedEffect(owner, *keys) {
         val request = state.beginRequest()
         state.complete(request, load())
     }
-    LaunchedEffect(current.value) {
+    LaunchedEffect(state.value) {
         // Keep the replaced resource alive until its consumer has observed the new value and
         // presented it. Two frame boundaries avoid destroying the old one in the apply phase
         // that schedules the swap.
@@ -98,5 +96,5 @@ internal fun <T : Any> rememberRetainedResource(
         // owner thread. clear() invalidates a result that finishes while this leaves composition.
         onDispose(state::clear)
     }
-    return current.value
+    return state.value
 }

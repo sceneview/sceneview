@@ -1,6 +1,6 @@
 <!--
   GENERATED FILE — DO NOT EDIT.
-  Source of truth: /llms.txt  (SceneView 4.82.1)
+  Source of truth: /llms.txt  (SceneView 4.83.0)
   Regenerate:      node tools/generate-gpt-knowledge.js
   Drift is caught in CI (ci.yml -> repo-hygiene). Edit llms.txt instead.
   See issue #2724.
@@ -9,7 +9,7 @@
 # SceneView — Recipes & Sample Index
 
 > Copy-paste recipes and the full demo/sample catalog.
-> Auto-generated from `llms.txt` (SceneView 4.82.1). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
+> Auto-generated from `llms.txt` (SceneView 4.83.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
 
 ## Recipes — "I want to..."
 
@@ -457,6 +457,7 @@ private fun pauseAt(node: ModelNodeImpl, clip: Int, seconds: Float) {
 private fun resumeFrom(node: ModelNodeImpl, clip: Int, seconds: Float) {
     val start = System.nanoTime() - (seconds * 1_000_000_000L).toLong()
     node.playingAnimations[clip] = ModelNodeImpl.PlayingAnimation(startTime = start)
+    node.requestRender()
 }
 ```
 

@@ -2,6 +2,15 @@
 
 > Open-source 3D & AR SDK maintained for Android (Jetpack Compose, Filament + ARCore), web (Filament.js; WebXR is not in the published npm package yet), and Compose Multiplatform desktop (`sceneview-compose`).
 
+## Read first: code that compiles and still fails on screen (Android)
+
+- `SceneView` draws on demand and goes to sleep about half a second after the last change. Call `node.requestRender()` right after a write on a Filament object: `materialInstance.setParameter(…)`, `node.animator`, `View` options. Before 4.83.1, also after a material setter (`setBaseColorFactor`, `setRoughnessFactor`) and after `node.playAnimation(…)`. To move something on every frame, use `SceneView(onAnimationFrame = { … })`; `onFrame` only observes and does not keep the scene awake. `ARSceneView` always draws.
+- glTF clips play by themselves: `ModelNode(autoAnimate = false, apply = { playAnimation(0) })`. Pause with `node.playingAnimations.clear()`. Do not drive `animator.applyAnimation` in your own loop.
+- Gestures: `ModelNode(isEditable = true)` gives pinch and twist. In AR, one-finger drag belongs to the anchor: `AnchorNode(anchor = a, apply = { isEditable = true }) { … }`. `isPositionEditable`, `isRotationEditable` and `isScaleEditable` do nothing without `isEditable = true`.
+- An anchor kept in state: `AnchorNode(anchor = a) { … }`. A new anchor moves the model as it is. Before 4.83.1 it makes the model disappear: write `key(a) { AnchorNode(anchor = a) { … } }`, and do not write that state from `onAnchorChanged`. The node detaches its anchor: your own `detach()` in `onDispose` can crash the app when the screen closes.
+- glTF `baseColorFactor` is linear: `material.setBaseColorFactor(colorOf(composeColor).toLinearSpace())`.
+- `scaleToUnits`, `centerOrigin` and `apply` are read once, when the node is created. To resize later, change `scale` on a parent `Node`.
+
 ## Documentation
 
 - [Full API reference](https://sceneview.dev/llms-full.txt) — setup, signatures, node types and recipes in one file
@@ -9,6 +18,9 @@
 - [Web quickstart](https://sceneview.dev/docs/quickstart-web/) — a model on a web page: script tags, React, any bundler
 - [Nodes](https://sceneview.dev/docs/nodes/) — composables and common mistakes
 - [Recipes](https://sceneview.dev/docs/recipes/) — examples for specific tasks
+- [Filament in Jetpack Compose](https://sceneview.dev/docs/filament-jetpack-compose/) — SceneView, or Filament's `ModelViewer` in an `AndroidView`
+- [Phone AR: SceneView or ARCore for Jetpack XR](https://sceneview.dev/docs/ar-android-phone-sceneview-or-jetpack-xr/) — what each library draws on a phone
+- [Kotlin and Compose Multiplatform](https://sceneview.dev/docs/compose-multiplatform/) — `SceneViewer` in `commonMain`, what iOS gets, other engines
 - [AI coding agents](https://sceneview.dev/docs/ai-agents/) — configure the SceneView MCP server
 
 ## Current Android release (4.x)
@@ -16,16 +28,16 @@
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("io.github.sceneview:sceneview:4.82.1") // 3D
+    implementation("io.github.sceneview:sceneview:4.83.0") // 3D
     // For AR, use this instead. It includes 3D.
-    // implementation("io.github.sceneview:arsceneview:4.82.1")
+    // implementation("io.github.sceneview:arsceneview:4.83.0")
 }
 ```
 
 Use the 4.x Compose API for new code. Do not use 2.x or 3.x APIs such as
 `Scene`, `ARScene`, `rememberNodes` and `childNodes`.
 
-**3D model viewer** with `app/src/main/assets/models/helmet.glb`
+**3D model viewer** with a hosted CC0 model (your own file goes in `app/src/main/assets/models/`, path `"models/<name>.glb"`)
 
 ```kotlin
 import androidx.compose.runtime.Composable
@@ -35,7 +47,7 @@ import io.github.sceneview.rememberModelInstance
 @Composable
 fun ModelScreen() {
     SceneView {
-        rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
     }
@@ -80,7 +92,7 @@ For a full game, consider Unity or Unreal. For AR from a web page, use `<model-v
 For direct control of the rendering pipeline, use Filament.
 
 For a Compose Multiplatform viewer shared by Android and desktop, use
-`io.github.sceneview:sceneview-compose:4.82.1` in `commonMain`. Its viewer API uses
+`io.github.sceneview:sceneview-compose:4.83.0` in `commonMain`. Its viewer API uses
 `SceneViewer(model = ModelSource.Asset("models/file.glb"))`. The Android examples
 above use the Android artifacts directly.
 
@@ -90,7 +102,7 @@ above use the Android artifacts directly.
 
 ## Version & Dependencies
 
-- **SceneView:** 4.82.1
+- **SceneView:** 4.83.0
 - **License:** Apache 2.0 (free for commercial use)
 - **Min SDK:** Android 7.0 (API 24)
 - **Target SDK:** Android 16 (API 36)
@@ -170,7 +182,7 @@ fun My3DScreen() {
         engine = engine,
         modelLoader = modelLoader
     ) {
-        rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
     }
@@ -194,7 +206,7 @@ import io.github.sceneview.rememberModelLoader
 fun ARPlacementScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val instance = rememberModelInstance(modelLoader, "models/chair.glb")
+    val instance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
     val state = rememberAutoPlacementState()
 
     AutoPlacementScene(
@@ -422,9 +434,22 @@ custom-geometry, spatial-audio, ar-placement, ar-image, ar-cloud-anchor, ar-poin
 
 ---
 
+## Browser 3D Tools & 16 KB Checker (Zero Upload)
+
+Client-side utilities on sceneview.dev run strictly inside browser memory (dropped files never leave the visitor's device):
+
+- https://sceneview.dev/view — Open, inspect, measure, and convert `.stl`, `.3mf`, `.obj` (+ `.mtl`), `.ply`, `.glb`, `.gltf`, and `.zip` files (or load CORS-enabled `?url=`).
+- https://sceneview.dev/3mf-viewer/ — 3MF viewer for phones and computers: Bambu Studio, OrcaSlicer and PrusaSlicer projects plate by plate, in their filament and painted colors, with the size of each part, and any part saved as millimeter `.stl` or `.glb`.
+- https://sceneview.dev/stl-viewer/ — Free online STL viewer and 3D print checker (3MF, OBJ and PLY too): dimensions in mm/cm/m/in, closed volume, surface area, open-edge check, and overall size against the build volume of Bambu Lab, Creality and Prusa printers.
+- https://sceneview.dev/convert/ — Browser converter with `%` scaler: STL/3MF/OBJ/PLY → `.glb` (meters, optionally floor-centered), glTF → `.glb`, and uncompressed GLB/glTF/3MF/OBJ/PLY → millimeter Z-up binary `.stl`.
+- https://sceneview.dev/16kb/ — Android 16 KB page-size readiness & Sceneform dependency checker for `.apk`, `.aab`, `.aar`, or `build.gradle` before Google Play's February 1, 2027 deadline.
+- https://ar.sceneview.dev/open?url= — App link that opens a GLB or STL URL in 3D AR Viewer on Android, at 1:1 scale in AR. On iPhone it opens a web page.
+
+---
+
 ## Links
 
 - Website: https://sceneview.dev
 - GitHub: https://github.com/sceneview/sceneview
 - Discord: https://discord.gg/UbNDDBTNqb
-- Maven: io.github.sceneview:sceneview:4.82.1
+- Maven: io.github.sceneview:sceneview:4.83.0

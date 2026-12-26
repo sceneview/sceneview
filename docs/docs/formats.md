@@ -116,6 +116,13 @@ if (ThreeMfLoader.isThreeMf(bytes)) {
 Use the support table above for formats available on each target. Convert an
 unsupported model to GLB for Android or Web before loading it.
 
+### Free browser tools (zero upload)
+
+- [3D Model Viewer & Inspector](https://sceneview.dev/view) — drop local `.stl`, `.3mf`, `.obj`, `.ply`, `.glb`, `.gltf`, or `.zip` files (or pass `?url=`) to check dimensions, volume and open edges, and export GLB or STL.
+- [3MF Viewer](https://sceneview.dev/3mf-viewer/) — open a Bambu Studio, OrcaSlicer or PrusaSlicer project plate by plate, in its filament colors, measure each part and save it as STL or GLB.
+- [Free STL Viewer & Print Checker](https://sceneview.dev/stl-viewer/) — check overall dimensions in mm/cm/m/in, triangle count, open edges, and whether that size fits a Bambu Lab, Prusa, or Creality build volume, directly in browser memory.
+- [GLB ↔ STL / 3MF Converter](https://sceneview.dev/convert/) — turn `.stl`, `.3mf`, `.obj`, `.ply`, and `.gltf` + `.bin` into binary `.glb` for web/AR, or convert uncompressed `.glb` and `.gltf` models into scaled millimeter binary `.stl` for slicers.
+
 ## See also
 
 - [`llms-full.txt`](https://sceneview.dev/llms-full.txt) — the 3MF section in the machine-readable API reference

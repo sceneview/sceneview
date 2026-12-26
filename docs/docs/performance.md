@@ -467,9 +467,10 @@ The wake-up is immediate, not one poll tick later: the snapshot apply that publi
 resumes the loop directly, so a touch on a parked scene reaches the screen on the next vsync.
 
 !!! warning "Direct Filament edits are the one thing `OnDemand` cannot see"
-    Setting a `MaterialInstance` parameter, changing a light's intensity, or otherwise mutating a
-    Filament object happens **below** the library's bookkeeping. Nothing in the scene graph
-    changed, so nothing invalidates and your edit is not drawn. Say so explicitly:
+    Setting a `MaterialInstance` parameter with Filament's own `setParameter`, changing a light
+    through `LightManager`, or otherwise mutating a Filament object happens **below** the library's
+    bookkeeping. Nothing in the scene graph changed, so nothing invalidates and your edit is not
+    drawn. Say so explicitly:
 
     ```kotlin
     // From a node you already hold:
@@ -487,7 +488,8 @@ resumes the loop directly, so a touch on a parked scene reaches the screen on th
     It fires once per **presented** frame, right after that frame reached the surface. A callback
     that advances an animation clock or steps a simulation and relies on nothing but its own next
     invocation stops the first time the scene parks, and never restarts — the screen freezes on
-    open, with a perfectly correct first frame. A screen that drives motion states it
+    open, with a perfectly correct first frame. A node, a light or, from 4.83.1, a material it
+    changes asks for one more frame, but the first half second without a change ends that too. A screen that drives motion states it
     (`FrameRatePolicy.Continuous()` while it runs, `OnDemand()` when it pauses) and takes a rising
     edge on the flag that decides, because flipping that flag on a parked loop otherwise changes a
     value nobody is reading. A change the *user* just made is applied **outside** `onFrame` and

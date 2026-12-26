@@ -1,15 +1,11 @@
 package io.github.sceneview.demo.demos.internal
-import io.github.sceneview.demo.demos.internal.englishScanCopy
 
-
-import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import java.io.File
 import java.nio.ByteBuffer
@@ -25,19 +21,6 @@ import kotlin.math.sin
  * steps a live scan takes and checks what the replay would open on.
  */
 class RoomScanTest {
-    // The copy under test is the English one, whatever the machine running it says.
-    private val locale = Locale.getDefault()
-
-    @Before
-    fun englishLocale() {
-        Locale.setDefault(Locale.US)
-    }
-
-    @After
-    fun restoreLocale() {
-        Locale.setDefault(locale)
-    }
-
 
     // ── Colour ────────────────────────────────────────────────────────────────
 

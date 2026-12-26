@@ -8,7 +8,9 @@ import com.google.ar.core.TrackingState
  * ARCore can hand out an anchor that tracks when it is created, pauses within a second or so and
  * never tracks again, while the camera keeps tracking the room. The object the user just placed
  * then never shows. Such an anchor is replaced, at the last pose it tracked. So is one ARCore
- * reports as stopped, however long it held, since a stopped anchor never resumes.
+ * reports as stopped, however long it held, since a stopped anchor never resumes (unless the app
+ * detached it, see [AutoPlacementResult.replaceLostAnchor], or it was already lost for
+ * [AutoPlacementState.RECOVERY_TIMEOUT_MS]).
  *
  * Every other loss is left to ARCore and to the usual recovery:
  * - an anchor that has held for [HOLD_MS] and pauses can resume where it was, for example when the
@@ -46,6 +48,9 @@ internal class LostAnchorWatch {
         if (anchor == TrackingState.TRACKING) {
             sameWorld = true
             lostSince = null
+            // It came back by itself: the refusals and the backoff belonged to the loss before.
+            refused = false
+            retry.reset()
             if (now - (trackedSince ?: now.also { trackedSince = it }) >= HOLD_MS) {
                 held = true
                 replacements = 0

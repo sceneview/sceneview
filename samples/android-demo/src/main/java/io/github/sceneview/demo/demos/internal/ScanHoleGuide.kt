@@ -1,14 +1,10 @@
 package io.github.sceneview.demo.demos.internal
 
 /**
- * The empty area the line names and the side said for it (the review of u25: four lines in 20 s).
- * The same area is kept while it is still empty, so the line does not hop between areas as the
- * phone moves; its side holds [HOLD_MS] at least, or until that area is filled, and
- * [ScanGuide.turnOf] keeps it across a sway.
- *
- * An area is named only once it has stayed empty for [SETTLE_MS]: the gaps a sweep opens and
- * fills on its way are not worth a line (u30's first ten seconds named three, two of them gone
- * within two seconds).
+ * The empty area the line names and the side said for it. An area is named once it has stayed
+ * empty for [SETTLE_MS], since a sweep opens and fills gaps on its way. It is then kept while it
+ * is still empty, so the line does not hop between areas as the phone moves; its side holds
+ * [HOLD_MS] at least, or until that area is filled, and [ScanGuide.turnOf] keeps it across a sway.
  */
 class ScanHoleGuide {
     /** The point aimed at in the area named, `null` with none. */
@@ -44,8 +40,8 @@ class ScanHoleGuide {
         if (kept == null) gapId++
         val now = ScanGuide.turnOf(ScanGuide.heading(phone, next.first, next.second).degrees, turn)
         // Another area is said at once; the same one keeps its side for the hold.
-        if (kept == null || turn == null || (now != turn && nowMs - saidAt >= HOLD_MS)) {
-            if (now != turn || kept == null) saidAt = nowMs
+        if (kept == null || (now != turn && nowMs - saidAt >= HOLD_MS)) {
+            saidAt = nowMs
             turn = now
         }
         return turn
@@ -53,9 +49,7 @@ class ScanHoleGuide {
 
     /**
      * The point to hatch round: [target] while the line shown names its area ([named] is
-     * [ScanLiveInstruction.namedHole]), none otherwise. The line and the hatching say the same
-     * thing or nothing (Codex's review of u30: the hatching moved on while the line still said
-     * the side of the area just filled).
+     * [ScanLiveInstruction.namedHole]), so the line and the hatching never tell of two areas.
      */
     fun marked(named: Int?): Pair<Float, Float>? = target.takeIf { named == gapId }
 

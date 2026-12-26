@@ -225,10 +225,9 @@ open class Geometry internal constructor(
             var indexBuffer: IndexBuffer? = null
             try {
                 vertexBuffer.uploadVertices(engine, vertices, handler, released)
-                val builtIndices = indexBuilder.build(engine)
-                indexBuffer = builtIndices
-                builtIndices.uploadIndices(engine, indices.flatten(), handler, released)
-                return vertexBuffer to builtIndices
+                indexBuffer = indexBuilder.build(engine)
+                indexBuffer.uploadIndices(engine, indices.flatten(), handler, released)
+                return vertexBuffer to indexBuffer
             } catch (failure: Throwable) {
                 // These buffers have not been handed to any renderable yet.
                 engine.safeDestroyVertexBuffer(vertexBuffer)
@@ -257,9 +256,6 @@ open class Geometry internal constructor(
 
     /** What [vertexBuffer] and [indexBuffer] were sized for; a state that differs rebuilds them. */
     private var bufferLayout = GeometryBufferLayout.of(this.vertices, this.primitivesIndices)
-
-    /** Counts [rebuildBuffers] calls, so [update] knows one ran inside its own submission. */
-    private var rebuildCount = 0
 
     /**
      * Back-pressure on the uploads below, in place and rebuild alike: one in flight, the rest
@@ -363,10 +359,8 @@ open class Geometry internal constructor(
         check(!lifetime.isDestroyed) { "Geometry has been destroyed" }
         // Filament aborts on a zero-sized VertexBuffer; fail before anything changes.
         require(vertices.isNotEmpty()) { "Geometry requires at least one vertex" }
-        // Identity first: the default arguments are this geometry's own lists.
-        val verticesChanged = this.vertices !== vertices && this.vertices != vertices
-        val indicesChanged = this.primitivesIndices !== primitivesIndices &&
-            this.primitivesIndices != primitivesIndices
+        val verticesChanged = this.vertices != vertices
+        val indicesChanged = this.primitivesIndices != primitivesIndices
         if (!verticesChanged && !indicesChanged) {
             // A consumer that failed its last rebind still holds the retired buffers: retry.
             if (lifetime.retiredCount > 0) rebindConsumers(engine)
@@ -390,11 +384,9 @@ open class Geometry internal constructor(
         // Fits: these describe the buffers already bound, so they follow now even if the upload
         // waits. Does not fit: they wait for the buffers they describe — see [rebuildBuffers].
         if (fitsBuffers) describeBuffers()
-        val rebuildsBefore = rebuildCount
         uploads.submit(GeometryUpload(engine, streams))
-        // A rebuild that left during the call has re-pointed the nodes itself; one that waits
-        // has nothing to show them yet.
-        if (fitsBuffers && rebuildCount == rebuildsBefore) rebindConsumers(engine)
+        // A rebuild re-points the nodes itself, during the call or once it goes out.
+        if (fitsBuffers) rebindConsumers(engine)
     }
 
     /** [boundingBox] and [primitivesOffsets], from the state the bound buffers are sized for. */
@@ -449,7 +441,6 @@ open class Geometry internal constructor(
         vertexBuffer = newVertexBuffer
         indexBuffer = newIndexBuffer
         bufferLayout = layout
-        rebuildCount++
         describeBuffers()
         rebindConsumers(engine)
     }
@@ -529,9 +520,7 @@ private class GeometryUpload(val engine: Engine, val streams: GeometryStreams) {
         val released = Runnable { countdown.release() }
         val handler = releaseThreadHandler()
         vertices?.let { vertexBuffer.uploadVertices(engine, it, handler, released) }
-        if (primitivesIndices != null) {
-            indexBuffer.uploadIndices(engine, streams.flatIndices.orEmpty(), handler, released)
-        }
+        streams.flatIndices?.let { indexBuffer.uploadIndices(engine, it, handler, released) }
     }
 }
 
@@ -814,6 +803,9 @@ internal fun List<IntRange>.mergedForSinglePrimitive(): List<IntRange> =
         this
     }
 
+/** How many indices the range holds, from its bounds: `count()` walks and boxes every one. */
+private val IntRange.length: Int get() = if (isEmpty()) 0 else last - first + 1
+
 /**
  * Specifies the geometry data for a primitive.
  *
@@ -838,7 +830,7 @@ fun RenderableManager.Builder.geometry(
             geometry.vertexBuffer,
             geometry.indexBuffer,
             offset.first,
-            offset.count()
+            offset.length
         )
     }
     // Overall bounding box of the renderable
@@ -868,7 +860,7 @@ fun RenderableManager.setGeometry(
             geometry.vertexBuffer,
             geometry.indexBuffer,
             offset.first,
-            offset.count()
+            offset.length
         )
     }
     // Overall bounding box of the renderable

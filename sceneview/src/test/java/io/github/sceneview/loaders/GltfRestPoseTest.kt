@@ -1,15 +1,19 @@
 package io.github.sceneview.loaders
 
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.sqrt
 
 /**
- * #4949: a skinned model's bounds follow its joints, not the accessors' unskinned min / max.
+ * #4949: a skinned model's bounds follow its joints, not the accessors' unskinned min / max. And
+ * without skins, a turned mesh is measured by its vertices, inside the box gltfio builds from corners.
  *
  * The rig is the usual centimetre export: a 189-unit-tall triangle at the root, skinned to one
  * joint under an armature scaled by 0.01. gltfio's box is 189 m tall; the drawn mesh is 1.89 m.
@@ -61,6 +65,73 @@ class GltfRestPoseTest {
     @Test
     fun `a payload that is not glTF has no rest pose`() {
         assertNull(GltfLimits.parse(ByteBuffer.wrap("not a glTF".toByteArray())).restPoseBounds())
+    }
+
+    @Test
+    fun `a turned mesh without skins is measured by its vertices, not its box's corners`() {
+        // The triangle (−1, 0) (1, 0) (0, 1) turned by 45° about Z. gltfio moves the corners of its
+        // min / max box, two of which no vertex fills: x from −1.414, y up to 1.414.
+        val half = sqrt(0.5f)
+        assertBounds(floatArrayOf(-half, -half, 0f, half, half, 0f), turned().restPoseBounds())
+    }
+
+    @Test
+    fun `a straight mesh beside a turned one keeps its box`() {
+        val half = sqrt(0.5f)
+        // The same triangle again, straight, 10 to the right and twice as large.
+        val beside = """, {"mesh": 0, "translation": [10, 0, 0], "scale": [2, 2, 2]}"""
+        assertBounds(floatArrayOf(-half, -half, 0f, 12f, 2f, 0f), turned(beside = beside).restPoseBounds())
+    }
+
+    @Test
+    fun `translation, scale and quarter turns keep gltfio's box, which is exact`() {
+        val quarter = """"rotation": [0, 0, $SQRT_HALF, $SQRT_HALF], "translation": [3, 0, 0], "scale": [2, 1, -1]"""
+        assertNull(turned(transform = quarter).restPoseBounds())
+    }
+
+    @Test
+    fun `what cannot be bettered for certain keeps gltfio's box`() {
+        // gltfio widens the box by a morph target's displacements.
+        assertNull(turned(primitive = """, "targets": [{"POSITION": 0}]""").restPoseBounds())
+        // A sparse accessor is not read.
+        assertNull(turned(accessor = """, "sparse": {"count": 1, "indices": {"bufferView": 0, "componentType": 5121}, "values": {"bufferView": 0}}""").restPoseBounds())
+        // More vertices than the caller reads.
+        assertNull(turned().restPoseBounds(maxRigidVertices = 2))
+    }
+
+    @Test
+    fun `a box read from the vertices is kept only inside the one it replaces`() {
+        val center = floatArrayOf(0f, 0f, 0f)
+        val halfExtent = floatArrayOf(1f, 2f, 0f)
+        assertTrue(GltfRestPose.within(floatArrayOf(-1f, -2f, 0f, 0.5f, 2.0005f, 0f), center, halfExtent))
+        assertFalse(GltfRestPose.within(floatArrayOf(-1f, -2f, 0f, 0.5f, 2.01f, 0f), center, halfExtent))
+        assertFalse(GltfRestPose.within(floatArrayOf(-1f, -2f, -0.1f, 0.5f, 2f, 0f), center, halfExtent))
+    }
+
+    /** One triangle, (−1, 0) (1, 0) (0, 1), under a node turned by 45° about Z unless [transform] says otherwise. */
+    private fun turned(
+        transform: String = """"rotation": [0, 0, $SIN_22_5, $COS_22_5]""",
+        beside: String = "",
+        primitive: String = "",
+        accessor: String = "",
+    ): GltfLimits.Parsed {
+        val bin = ByteBuffer.allocate(36).order(ByteOrder.LITTLE_ENDIAN).apply {
+            floatArrayOf(-1f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f).forEach(::putFloat)
+        }.array()
+        val json = """
+            {
+              "asset": {"version": "2.0"},
+              "nodes": [{"mesh": 0, $transform}$beside],
+              "meshes": [{"primitives": [{"attributes": {"POSITION": 0}$primitive}]}],
+              "accessors": [
+                {"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+                 "min": [-1, 0, 0], "max": [1, 1, 0]$accessor}
+              ],
+              "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": 36}],
+              "buffers": [{"byteLength": 36}]
+            }
+        """.trimIndent()
+        return GltfLimits.parse(glb(json, bin))
     }
 
     private fun assertBounds(expected: FloatArray, actual: FloatArray?) {
@@ -148,5 +219,8 @@ class GltfRestPoseTest {
 
     private companion object {
         const val BIN_SIZE = 224
+        const val SQRT_HALF = 0.70710678
+        const val SIN_22_5 = 0.38268343
+        const val COS_22_5 = 0.92387953
     }
 }

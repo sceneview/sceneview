@@ -4203,9 +4203,11 @@ public class io/github/sceneview/node/SplatNode : io/github/sceneview/node/Node 
 	public fun <init> (Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/core/splat/SplatCloud;Lkotlin/jvm/functions/Function0;)V
 	public synthetic fun <init> (Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/core/splat/SplatCloud;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun destroy ()V
+	public final fun getAdaptiveDetail ()Z
 	public final fun getBatches ()Ljava/util/List;
 	public final fun getCameraPositionProvider ()Lkotlin/jvm/functions/Function0;
 	public final fun getColorOpacityTexture ()Lcom/google/android/filament/Texture;
+	public final fun getDrawnSplatCount ()I
 	public final fun getMaterialInstances ()Ljava/util/List;
 	public final fun getMaterialLoader ()Lio/github/sceneview/loaders/MaterialLoader;
 	public final fun getOrderTexture ()Lcom/google/android/filament/Texture;
@@ -4216,6 +4218,7 @@ public class io/github/sceneview/node/SplatNode : io/github/sceneview/node/Node 
 	public final fun getSplatCount ()I
 	public final fun getTextureSize ()I
 	public fun onFrame (J)V
+	public final fun setAdaptiveDetail (Z)V
 	public final fun setCameraPositionProvider (Lkotlin/jvm/functions/Function0;)V
 	public final fun setShownSplats ([Z)V
 	public final fun setSplatCount (I)V

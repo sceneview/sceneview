@@ -202,15 +202,11 @@ for the upcoming Gothic Statue switch in #5758) were generated image-to-image fr
 references in `refs/` (using Gemini image generation because `GEMINI_API_KEY` was not configured
 for `gen.py`), visually inspected next to each reference, centre-cropped to 5:4 (`800×640`) and
 encoded as WebP q82 (`cwebp -q 82 -m 6`). `point-and-ask` wires its ready `800×640` card from the
-first wave. `product-page` is **not** image-generated: both light and dark `800×640` cards are
-composited directly from real 2026-12-17 Pixel 4a captures of the Product Page screen (`1080×2340`,
-debug APK of `main` at `ee1643a355`, Device QA run `50090757703`, status bar and outer chrome
-cropped to `y = 550–2020`, keeping the real 3D sneaker and Material 3 colour variant chips),
-rendered at 4× supersampling with an ~8° clockwise editorial tilt, subtle studio perspective,
-hairline specular rim and soft multi-layer drop shadow over light (`#D8DCE1`→`#F2F4F6`) and dark
-(`#111317`→`#30343D`) studio backdrops, then encoded with `cwebp -q 85 -m 6 -sharp_yuv`. Every raw
-and working file is archived outside the repo under `demos-privees/_5759-images/` (and
-`demos-privees/_5759-images/product-page/`).
+first wave. `product-page` is **not** image-generated: both
+`800×640` cards are plain crops of the stage of the real Product Page screen (2026-12-23, emulator
+`1080×2400`, APK of `0e73160432f`, `crop=1025:820:55:475`), encoded with
+`cwebp -q 85 -m 6 -sharp_yuv`. Every raw and working file of the other cards is archived outside the
+repo under `demos-privees/_5759-images/`.
 
 ### Dark AR cards re-cropped out of a baked frame (#4351)
 

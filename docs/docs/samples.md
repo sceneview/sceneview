@@ -46,7 +46,7 @@ Search finds demos across the catalog.
 
 ### Web Demo
 
-**`samples/web-demo/`** — Filament.js with experimental XR controls
+**`samples/web-demo/`** — Filament.js model viewer, no AR or VR mode
 
 Browser 3D viewer with:
 
@@ -89,18 +89,21 @@ D-pad controlled 3D viewer:
 
 ## Code Recipes
 
-Recipes for maintained Android, Android TV, web and desktop workflows:
+One complete Kotlin file per page, ready to paste:
 
-| Recipe | File | Topics |
-|---|---|---|
-| Model Viewer | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-viewer.md) | Load glTF, HDR environment, orbit camera |
-| Ground Shadow Catcher | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ground-shadow-catcher.md) | Invisible floor that shows only the shadow of the model |
-| Contact Shadow | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/contact-shadow.md) | Procedural grounding pool — works on walls (Floor / Wall / TableTop) |
-| AR Placement | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-tap-to-place.md) | Automatic placement on a detected surface, drag, twist and pinch |
-| Point & Ask | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/point-and-ask.md) | AR frame capture, Gemini Nano on-device (ML Kit GenAI Prompt API), availability gating, answers anchored in world space |
-| Physics | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/physics.md) | Rigid body, gravity, collision, bounce |
-| Procedural Geometry | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/procedural-geometry.md) | Cubes, spheres, custom shapes |
-| Text Labels | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/text-labels.md) | 3D text, billboards, tap interaction |
+| Recipe | Topics |
+|---|---|
+| [Model viewer](recipes/model-viewer.md) | Load glTF, HDR environment, orbit camera |
+| [AR placement](recipes/ar-tap-to-place.md) | Automatic placement on a detected surface, drag, twist and pinch |
+| [Product page](recipes/product-page.md) | 3D hero that turns as the page scrolls, View in your space button |
+| [Ground shadow catcher](recipes/ground-shadow-catcher.md) | Invisible floor that shows only the shadow of the model |
+| [Contact shadow](recipes/contact-shadow.md) | Soft shadow without a light, on a floor, a table or a wall |
+| [Point & Ask](recipes/point-and-ask.md) | AR frame capture, Gemini Nano on the device, answers anchored in the room |
+| [Physics](recipes/physics.md) | Rigid body, gravity, collision, bounce |
+| [Procedural geometry](recipes/procedural-geometry.md) | Cubes, spheres, custom shapes |
+| [Text labels](recipes/text-labels.md) | 3D text, billboards, tap interaction |
+
+[All recipes](recipes.md)
 
 ---
 

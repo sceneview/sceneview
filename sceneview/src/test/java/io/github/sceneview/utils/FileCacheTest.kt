@@ -50,6 +50,20 @@ class FileCacheTest {
         return ByteArray(buffer.remaining()).also { buffer.get(it) }
     }
 
+    @Test
+    fun `a removed entry is downloaded again`() = runBlocking {
+        val downloads = AtomicInteger()
+        val errorPage = "<html>503</html>".toByteArray()
+        FileCache.getOrPut(cacheDir, url) { downloads.incrementAndGet(); errorPage }
+
+        assertTrue(FileCache.remove(cacheDir, url))
+        val result = FileCache.getOrPut(cacheDir, url) { downloads.incrementAndGet(); bytes }
+
+        assertEquals(2, downloads.get())
+        assertArrayEquals(bytes, bufferBytes(result))
+        assertFalse("nothing left to remove for another URL", FileCache.remove(cacheDir, "$url?v=2"))
+    }
+
     // ── getOrPut: miss / hit ─────────────────────────────────────────────────────
 
     @Test

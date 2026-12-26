@@ -42,13 +42,13 @@ internal object Intersections {
         // then the 9 cross products. Same ordering as the previous List-based code.
         val axes = FloatArray(NUM_TEST_AXES * 3)
         // box1 X/Y/Z axes (rotation columns)
-        axes[0] = r1[0]; axes[1] = r1[4]; axes[2] = r1[8]
-        axes[3] = r1[1]; axes[4] = r1[5]; axes[5] = r1[9]
-        axes[6] = r1[2]; axes[7] = r1[6]; axes[8] = r1[10]
+        axes[0] = r1[0]; axes[1] = r1[1]; axes[2] = r1[2]
+        axes[3] = r1[4]; axes[4] = r1[5]; axes[5] = r1[6]
+        axes[6] = r1[8]; axes[7] = r1[9]; axes[8] = r1[10]
         // box2 X/Y/Z axes
-        axes[9] = r2[0]; axes[10] = r2[4]; axes[11] = r2[8]
-        axes[12] = r2[1]; axes[13] = r2[5]; axes[14] = r2[9]
-        axes[15] = r2[2]; axes[16] = r2[6]; axes[17] = r2[10]
+        axes[9] = r2[0]; axes[10] = r2[1]; axes[11] = r2[2]
+        axes[12] = r2[4]; axes[13] = r2[5]; axes[14] = r2[6]
+        axes[15] = r2[8]; axes[16] = r2[9]; axes[17] = r2[10]
 
         // Cross products: for i in 0..2 → cross(box1Axis[i], box2Axis[0..2]).
         var dst = 18
@@ -111,21 +111,21 @@ internal object Intersections {
 
         // X axis (column 0)
         run {
-            val axX = rot[0]; val axY = rot[4]; val axZ = rot[8]
+            val axX = rot[0]; val axY = rot[1]; val axZ = rot[2]
             var d = diffX * axX + diffY * axY + diffZ * axZ
             if (d > extents.x) d = extents.x else if (d < -extents.x) d = -extents.x
             resX += axX * d; resY += axY * d; resZ += axZ * d
         }
         // Y axis (column 1)
         run {
-            val axX = rot[1]; val axY = rot[5]; val axZ = rot[9]
+            val axX = rot[4]; val axY = rot[5]; val axZ = rot[6]
             var d = diffX * axX + diffY * axY + diffZ * axZ
             if (d > extents.y) d = extents.y else if (d < -extents.y) d = -extents.y
             resX += axX * d; resY += axY * d; resZ += axZ * d
         }
         // Z axis (column 2)
         run {
-            val axX = rot[2]; val axY = rot[6]; val axZ = rot[10]
+            val axX = rot[8]; val axY = rot[9]; val axZ = rot[10]
             var d = diffX * axX + diffY * axY + diffZ * axZ
             if (d > extents.z) d = extents.z else if (d < -extents.z) d = -extents.z
             resX += axX * d; resY += axY * d; resZ += axZ * d
@@ -173,9 +173,9 @@ internal object Intersections {
         val rot = box.getRawRotationMatrix().data
 
         // Scaled axis vectors (xyz), read as scalars.
-        val xx = rot[0] * extents.x; val xy = rot[4] * extents.x; val xz = rot[8] * extents.x
-        val yx = rot[1] * extents.y; val yy = rot[5] * extents.y; val yz = rot[9] * extents.y
-        val zx = rot[2] * extents.z; val zy = rot[6] * extents.z; val zz = rot[10] * extents.z
+        val xx = rot[0] * extents.x; val xy = rot[1] * extents.x; val xz = rot[2] * extents.x
+        val yx = rot[4] * extents.y; val yy = rot[5] * extents.y; val yz = rot[6] * extents.y
+        val zx = rot[8] * extents.z; val zy = rot[9] * extents.z; val zz = rot[10] * extents.z
 
         // Signs per corner match the original add/subtract sequence exactly:
         //  v0:+x+y+z  v1:-x+y+z  v2:+x-y+z  v3:+x+y-z

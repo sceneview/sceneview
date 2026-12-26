@@ -78,13 +78,13 @@ SceneView { root in
 ```html
 <canvas id="viewer" style="width:100%;height:100vh;display:block"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.82.1/sceneview-web.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.83.0/sceneview-web.js"></script>
 <script>
   sceneview.createViewer("viewer").then(async (viewer) => {
-    const table = await viewer.addModelNode("models/table.glb");
-    const chair = await viewer.addModelNode("models/chair.glb");
-    table.setPosition(0.5, 0, 0);
-    chair.setPosition(-0.5, 0, 0);
+    const table = await viewer.addModelNode("https://sceneview.dev/models/platforms/rivet_anne_desk.glb");
+    const chair = await viewer.addModelNode("https://sceneview.dev/models/platforms/SheenChair.glb");
+    table.setPosition(0.6, 0, 0);
+    chair.setPosition(-0.7, 0, 0);
     viewer.fitToModels();
   }).catch(console.error);
 </script>

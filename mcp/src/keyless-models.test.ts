@@ -174,10 +174,52 @@ describe("keyless public catalogs", () => {
     const result = await searchModels({ query: "low poly tree", maxResults: 2 });
     expect(result).toMatchObject({ ok: true, results: [] });
     expect(asked).toEqual(["low poly tree", "tree"]);
-    // A skyline comes after every catalog had its chance at a tree.
-    const urls = fetch.mock.calls.map(([url]) => url);
-    const skyline = urls.findIndex((url) => url.includes("NightCity"));
-    expect(skyline).toBeGreaterThan(urls.findIndex((url) => url.includes("polyhaven")));
+    // A skyline is not a tree, even when no catalog has one.
+    expect(fetch.mock.calls.some(([url]) => url.includes("NightCity"))).toBe(false);
+  });
+
+  it("never offers a model that shares only an adjective", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.startsWith("https://api.")
+          ? json(url.includes("icosa") ? { assets: [] } : {})
+          : header(recorded.foxHeader)
+      )
+    );
+    const result = await searchModels({ query: "low-poly pine tree", maxResults: 2 });
+    expect(result).toMatchObject({ ok: true, results: [] });
+    expect(formatSearchResults(result)).toContain("Try a broader query");
+  });
+
+  it("does not take a refusal of every catalog for an empty answer", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async (url: string) => new Response(null, { status: url.includes("icosa") ? 429 : 503 })
+      )
+    );
+    const result = await searchModels({ query: "zeppelin", maxResults: 1 });
+    expect(result).toMatchObject({ ok: false, code: "network" });
+  });
+
+  it("asks again for a file that was down a moment ago, and says why the list was empty", async () => {
+    let down = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.startsWith("https://api."))
+          return json(url.includes("icosa") ? { assets: [] } : {});
+        return down ? new Response(null, { status: 503 }) : header(recorded.foxHeader);
+      })
+    );
+    const first = await searchModels({ query: "fox", maxResults: 1 });
+    expect(first).toMatchObject({ ok: true, results: [], partial: true });
+    expect(formatSearchResults(first)).toContain("did not answer");
+    down = false;
+    expect(await searchModels({ query: "fox", maxResults: 1 })).toMatchObject({
+      results: [{ fileUrl: foxUrl }],
+    });
   });
 
   it.each([

@@ -4,10 +4,11 @@ Play Store-ready showcase app demonstrating SceneView's full feature set.
 
 ## Features
 
-- **3-tab Material 3 Expressive UI** — Showcase · AR View · About
-- **Showcase home**: a hero card, category filter chips and a grid of media cards
-  (one generated light/dark preview image per demo); a closing "Browse online models"
-  card opens the online gallery (Sketchfab / Icosa Gallery / Poly Haven)
+- **3-tab Material 3 Expressive UI** — Home · Samples · About
+- **Home**: the model viewer itself, with a rail of demos above the tabs
+- **Samples**: search, type filters and one row per demo (one generated light/dark
+  preview image each); "Browse online models" opens the online gallery (Sketchfab /
+  Icosa Gallery / Poly Haven)
 - **Shared demo chrome**: edge-to-edge scene with a glass back button, identity pill
   and overflow menu on top, and a floating bottom dock whose Controls item opens the
   settings sheet — tap the scene to hide the chrome
@@ -107,7 +108,6 @@ adb shell am start -n io.github.sceneview.demo.qa/io.github.sceneview.demo.MainA
 |---|---|---|
 | `ar-cloud-anchor` | `placing` `mapping` `ready_to_host` `hosting` `hosted` `host_failed` `resolve_empty` `resolve_ready` `resolving` `resolved` `resolve_not_found` `api_key_missing` `api_key_rejected` `no_network` (case- and separator-insensitive) | `cloudAnchorScenarioOf` |
 | `point-and-ask` | `checking` `downloadable` `downloading` `unsupported` `ready` `capturing` `thinking` `streaming` `answered` `failed` `failed-persistent` | `askStepForQaOverride` (`ASK_QA_STATE_IDS`) |
-| home (no `demo` extra) | `hero_still` — the still the hero stage shows where Filament cannot run (legacy guest SwiftShader, #4411), instead of the live flight | `HERO_STILL_QA_STATE` (`HomeHeroScene`) |
 
 ## Requirements
 

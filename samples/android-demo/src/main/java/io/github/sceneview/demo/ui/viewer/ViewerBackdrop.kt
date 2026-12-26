@@ -20,30 +20,17 @@ import kotlin.math.sqrt
  * `Inverse_Tonemap_Filmic` (see `createARView`).
  *
  * The Model Viewer's showroom renders under [pbrNeutral] too and inverts that curve with
- * [linearBeforeNeutral] — see [ShowroomStage]. [filmic] stays for the views that opt back into
- * Filmic (`FilmicView`).
+ * [linearBeforeNeutral] — see [ShowroomStage].
  *
  * The Lighting demos keep `StageFade.stageBackdrop`: their floor fades into that same uncompensated
  * tone, and the two must stay one colour.
  */
 object ViewerBackdrop {
 
-    /** Filament's `ToneMapper.Filmic` (Narkowicz 2015 ACES fit), one linear channel. */
-    fun filmic(x: Float): Float = (x * (2.51f * x + 0.03f)) / (x * (2.43f * x + 0.59f) + 0.14f)
-
-    /** The exact inverse of [filmic] — Filament's `Inverse_Tonemap_Filmic`, one channel. */
-    fun inverseFilmic(y: Float): Float =
-        (0.03f - 0.59f * y - sqrt(0.0009f + 1.3702f * y - 1.0127f * y * y)) / (-5.02f + 4.86f * y)
-
-    /** The linear colour to draw so that [color] is what the Filmic tone mapper outputs. */
-    fun linearBeforeFilmic(color: Color): FloatArray =
-        color.convert(ColorSpaces.LinearSrgb).let { floatArrayOf(it.red, it.green, it.blue) }
-            .map(::inverseFilmic).toFloatArray()
-
     /**
      * Khronos PBR Neutral — Filament's `ToneMapper.PBRNeutral` — on one linear RGB
      * colour. Past a small toe it keeps a colour as it is up to 0.76 and only rolls off what is
-     * brighter, without the hue shifts and the lifted mid-tones of [filmic]: a white sofa stays
+     * brighter, without the hue shifts and the lifted mid-tones of Filmic: a white sofa stays
      * white and a red car stays the red it was authored in, which is what a product shot needs.
      */
     fun pbrNeutral(rgb: FloatArray): FloatArray {

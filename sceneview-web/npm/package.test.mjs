@@ -162,6 +162,37 @@ console.log(JSON.stringify({ createViewer: typeof sceneview.createViewer, isThre
   const cjs = JSON.parse(run("node", ["cjs.cjs"], consumer).trim().split("\n").pop());
   assert.deepEqual(cjs, { createViewer: "function", isThreeMf: false });
 
+  // Deep imports of the bundle, with and without the extension: browser bundlers read the
+  // `browser` condition of `exports` and get the build that knows its .wasm, Node the plain one.
+  for (const specifier of ["sceneview-web/sceneview-web", "sceneview-web/sceneview-web.js"]) {
+    for (const [condition, file] of [["browser", "sceneview-web-browser.js"], ["node", "sceneview-web.js"]]) {
+      const resolved = run(
+        "node", [`--conditions=${condition}`, "-p", `require.resolve("${specifier}")`], consumer
+      );
+      assert.equal(path.basename(resolved.trim()), file, `${specifier} under "${condition}"`);
+    }
+  }
+
+  // Every file at the root answers to its full name and, as before `exports`, to its short one.
+  const names = fs.readdirSync(staged)
+    .filter((file) => /\.(js|json|d\.ts)$/.test(file))
+    .flatMap((file) => [file, file.replace(/\.(js|json|ts)$/, "")]);
+  assert.ok(names.includes("sceneview-web-browser") && names.includes("package"), names.join(", "));
+  run("node", ["-e", names.map((name) => `require.resolve("sceneview-web/${name}");`).join("\n")], consumer);
+
+  // The main entry never asks for React: an app on any version of it still installs the package.
+  for (const react of ["16.14.0", "17.0.2", "19.0.0-rc.1"]) {
+    const app = path.join(work, `react-${react}`);
+    fs.mkdirSync(path.join(app, "react"), { recursive: true });
+    fs.writeFileSync(path.join(app, "react/package.json"), JSON.stringify({ name: "react", version: react }));
+    fs.writeFileSync(path.join(app, "package.json"), JSON.stringify({
+      name: "app", version: "1.0.0", private: true,
+      dependencies: { react: "file:./react", "sceneview-web": `file:${path.join(work, tarball)}` },
+    }));
+    // The lockfile alone is enough: npm refuses a peer conflict before it downloads anything.
+    run("npm", ["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"], app);
+  }
+
   // Exercise the named import from a consumer served under a non-root base.
   const { build, createServer, preview } = await import("vite");
   const { chromium } = await import("playwright-core");
@@ -215,6 +246,20 @@ createViewer("viewer").then(viewer => {
   await t.test("Vite builds the packed npm entry for browsers", async (t) => {
     const outDir = path.join(consumer, "dist-vite");
     await build({ ...config, build: { outDir } });
+    await checkViewer(t, await preview({ ...config, build: { outDir }, preview: listenOptions }));
+  });
+
+  await t.test("Vite builds a direct import of the bundle with its Filament WASM", async (t) => {
+    const outDir = path.join(consumer, "dist-vite-deep");
+    fs.writeFileSync(path.join(consumer, "deep.js"), fs.readFileSync(path.join(consumer, "app.js"), "utf8").replace(
+      'import { createViewer } from "sceneview-web";',
+      'import "sceneview-web/sceneview-web.js";\nconst { createViewer } = globalThis.sceneview;'
+    ));
+    const page = path.join(consumer, "deep/index.html");
+    fs.mkdirSync(path.dirname(page));
+    fs.writeFileSync(page, html + '<script type="module" src="/deep.js"></script>');
+    await build({ ...config, build: { outDir, rollupOptions: { input: page } } });
+    fs.copyFileSync(path.join(outDir, "deep/index.html"), path.join(outDir, "index.html"));
     await checkViewer(t, await preview({ ...config, build: { outDir }, preview: listenOptions }));
   });
 

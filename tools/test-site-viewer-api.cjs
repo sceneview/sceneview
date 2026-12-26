@@ -221,7 +221,7 @@ test('syntax tokens have AA contrast in both themes and code remains copyable', 
     }
   }
   assert.match(read('index.html'), /id="home-scene-code"/);
-  assert.match(read('index.html'), /rememberModelInstance\(\s*modelLoader, "models\/perseverance_rover\.glb"\s*\)/);
+  assert.match(read('index.html'), /rememberModelInstance\(\s*modelLoader,\s*"https:\/\/sceneview\.dev\/models\/platforms\/perseverance_rover\.glb"\s*\)/);
   assert.match(read('playground.html'), /id="playground-code"/);
   assert.match(read('assets/spatial.js'), /sceneCode.textContent =/);
   assert.match(css,/pre\{[^}]*overflow:auto/);
@@ -286,19 +286,23 @@ const settle=async()=>{for(let i=0;i<10;i++) await new Promise(setImmediate);};
 test('resize refits the observed canvas at its real size, including a tall mobile row',async()=>{
   const f=await fixture();
   assert.equal(f.observed,f.canvas);
+  await f.win.__spatial.load('/web-demo/models/perseverance_rover.glb');
   for (const [width,height] of [[775,420],[390,440],[342,440]]) {
     f.canvas.clientWidth=width; f.canvas.clientHeight=height; f.resize();
     const orbit=f.calls.filter(c=>c[0]==='setCameraOrbit').at(-1)[1];
     const expected=f.win.SVHeroFit.fit({min:[-3,0,-3],max:[3,5,3]},width/height);
-    // The playground frames every animated pose: the envelope fit itself, never a closer crop.
+    // The playground frames every animated pose: the envelope fit itself, never a closer crop (0.78x cut the Vespa, the rover and the triceratops).
     assert.equal(orbit.radius,expected.radius);
     assert.deepEqual(orbit.target,expected.target);
   }
-  // The dragon too: a 0.74x crop sent its wings out of the frame.
-  await f.win.__spatial.load('/web-demo/models/animated_dragon.glb');
+  // The two flying models come closer, as far as their wings stay in the frame: 0.74x cut the dragon's.
+  const envelope=f.win.SVHeroFit.fit({min:[-3,0,-3],max:[3,5,3]},342/440).radius;
+  for (const [model,closeUp] of [['animated_dragon',0.86],['phoenix_bird',0.78]]) {
+    await f.win.__spatial.load(`/web-demo/models/${model}.glb`);
+    const orbit=f.calls.filter(c=>c[0]==='setCameraOrbit').at(-1)[1];
+    assert.equal(orbit.radius,envelope*closeUp);
+  }
   assert.ok(f.fetches.includes('/assets/dragon-bounds.json'));
-  const orbit=f.calls.filter(c=>c[0]==='setCameraOrbit').at(-1)[1];
-  assert.equal(orbit.radius,f.win.SVHeroFit.fit({min:[-3,0,-3],max:[3,5,3]},342/440).radius);
 });
 
 test('a temporarily hidden canvas defers camera fit until its width returns', async () => {

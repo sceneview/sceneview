@@ -66,7 +66,8 @@ private const val NO_PLANE_MESSAGE = "This placement has no ARCore plane. Read p
  * all (#4070): the placement then rides a depth hit or the tracked floor it was inferred from,
  * and [planeOrNull] is `null`. An estimated placement uses a world anchor. Its [anchor]
  * changes on resolution, drag, [AutoPlacementState.recenter] and when ARCore loses it right after
- * the placement. Read it at the point of use.
+ * the placement. Read it at the point of use: the content of an `AnchorNode` of your own then moves
+ * to the new anchor.
  */
 class AutoPlacementResult internal constructor(
     anchor: Anchor,
@@ -173,10 +174,15 @@ class AutoPlacementResult internal constructor(
     /**
      * Puts the object back where it stood when its anchor died right after the placement, see
      * [LostAnchorWatch]. Returns `true` while it is too early to call the anchor lost.
+     *
+     * Without an [anchorNode], the app draws with a node of its own, which shares this anchor and
+     * detaches it to move: a drag of an `AnchorNode` begins that way. ARCore then reports the
+     * anchor stopped, as if it had lost it, but a new one would take the object from the finger.
      */
     internal fun replaceLostAnchor(session: Session, state: AutoPlacementState, now: Long): Boolean {
         if (isAnchorReleased) return false
         val anchorState = anchor.trackingState
+        if (anchorNode == null && anchorState == TrackingState.STOPPED) return false
         if (anchorState == TrackingState.TRACKING) trackedPose = anchor.pose
         val verdict = lostAnchor.check(now, anchorState)
         if (verdict != LostAnchorWatch.Verdict.REPLACE) return verdict == LostAnchorWatch.Verdict.WAIT
@@ -734,6 +740,13 @@ fun AutoPlacementScene(
         state.recenterAction = { placement?.isWall == false && recenter.request(SystemClock.uptimeMillis()) }
         onDispose { state.recenterAction = null }
     }
+    // Leaving dismisses the state (below). A state the app keeps above this scene comes back
+    // dismissed: without this it refused the request just under, and the camera stayed on
+    // "Getting ready" with nothing ever placed.
+    DisposableEffect(state) {
+        state.reopen()
+        onDispose { }
+    }
     LaunchedEffect(state, assetReady) {
         if (assetReady) state.requestPlacement() else state.withdrawRequest()
     }
@@ -832,6 +845,7 @@ fun AutoPlacementScene(
                     onSessionPaused?.invoke(paused)
                 },
                 onSessionCreated = { created ->
+                    state.onSessionCreated()
                     (created as? io.github.sceneview.ar.arcore.ARSession)?.onClosing {
                         currentRecenter.onCameraTracking(false)
                         val previous = placement
@@ -843,7 +857,7 @@ fun AutoPlacementScene(
                     onSessionCreated?.invoke(created)
                 },
                 onSessionFailure = onSessionFailure,
-                onSessionFailed = { state.cameraFailed(); onSessionFailed?.invoke(it) },
+                onSessionFailed = { state.onSessionFailed(); onSessionFailed?.invoke(it) },
                 onSessionUpdated = { session, frame ->
                     val tracking = frame.camera.trackingState == TrackingState.TRACKING
                     recenter.onCameraTracking(tracking)
@@ -1152,7 +1166,7 @@ fun AutoPlacementScene(
  *   [AutoPlacementState.showsContactShadow]. `groundShadows = true` adds the light-driven shadow,
  *   which the edges of the detected surfaces cut.
  * - **Walking into it** can hide the object until the phone has left its bounding box: opt in
- *   with [AutoPlacementState.hidesWhenInside].
+ *   with [AutoPlacementState.hidesWhenTooClose].
  */
 @Composable
 fun ARSceneScope.AutoPlacementModel(
@@ -1391,10 +1405,6 @@ private fun io.github.sceneview.NodeScope.SelectionRingNode(
         snapshotFlow { opacity.value }.collect { value ->
             rings.forEach { it.isVisible = value > 0f }
             stroke.setColor(io.github.sceneview.math.colorOf(1f, 1f, 1f, SelectionRing.ALPHA * value))
-            // A material parameter is invisible to the frame gate: ask for the frame that shows
-            // the fade, or a scene with no new camera frame (a finished playback, a paused
-            // session) keeps drawing the old ring.
-            rings.firstOrNull()?.requestRender()
         }
     }
     rings.forEach { key(it) { NodeLifecycle(it, null) } }
@@ -1476,9 +1486,9 @@ fun ARSceneScope.AutoPlacementNode(
  * As with [AutoPlacementModel], SceneView draws the contact shadow
  * ([AutoPlacementState.showsContactShadow]) and the manipulation
  * ring ([AutoPlacementState.showsSelectionRing], shown when [AutoPlacementState.guide] says so),
- * and can hide the object while the phone is inside its box ([AutoPlacementState.hidesWhenInside]).
+ * and can hide the object while the phone is too close to its box, or inside ([AutoPlacementState.hidesWhenTooClose]).
  * Draw neither yourself. [content] may still be loading its model: shadow and dimensions wait
- * until it draws something.
+ * until it draws something. A node class of your own counts as drawn from the start.
  */
 @Composable
 fun ARSceneScope.AutoPlacementNode(

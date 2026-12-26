@@ -37,21 +37,28 @@ implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
 ```
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberModelInstance
+
 @Composable
 fun ModelScreen() {
     SceneView(modifier = Modifier.fillMaxSize()) {          // orbit camera + default lighting
         // engine and modelLoader come from the SceneView scope
-        rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
     }
 }
 ```
 
-`models/helmet.glb` lives in `src/main/assets/`. The default camera orbits, pans and zooms with
-touch. `rememberModelInstance` returns `null` until the model is loaded,
+To ship a model in your app, save it as `src/main/assets/models/toy_car.glb` and pass
+`"models/toy_car.glb"`. The default camera orbits, pans and zooms with touch. `rememberModelInstance` returns `null` until the model is loaded,
 and keeps Filament on the main thread, which it requires.
-Requirements and the step-by-step: [Android quickstart](quickstart.md).
+Requirements and the step-by-step: [Android quickstart](quickstart.md). Compared with Filament on its
+own: [Filament in Jetpack Compose](filament-jetpack-compose.md).
 
 ## Jetpack Compose AR model placement
 
@@ -75,7 +82,7 @@ import io.github.sceneview.rememberModelLoader
 fun ARPlacementScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val instance = rememberModelInstance(modelLoader, "models/chair.glb")
+    val instance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
     val state = rememberAutoPlacementState()
 
     AutoPlacementScene(
@@ -90,7 +97,7 @@ fun ARPlacementScreen() {
 }
 ```
 
-Put `models/chair.glb` in `src/main/assets/`. The model keeps its authored size and accepts gestures anywhere on screen. After 600 ms
+The model keeps its authored size and accepts gestures anywhere on screen. After 600 ms
 of tracked search without a usable plane, `SURFACE` tries an estimated floor. A world
 anchor holds the model as you pan. It can ease onto a plane or a refined world anchor.
 After five seconds of eligible tracking time without a match, it keeps its estimated
@@ -100,11 +107,12 @@ height. Use `result.planeOrNull` even when `state.isSettled` is true. Set
 Drags stay inside detected polygons within 3 m by default. For a known floor, set
 `state.allowsOffPolygonFloorDrag = true` to slide past its edge up to 5 m away.
 An estimated floor has no polygon and allows dragging up to 5 m either way.
-A soft contact shadow follows the model past the edge.
+A soft contact shadow, on by default since 4.83.0, follows the model past the edge.
 `state.recenter()` queues a move in front of the camera. Tracking loss cancels it
 silently. After two seconds or five failed attempts, the model stays in place.
 Call `ARHapticFeedback(state)` to enable `ARHapticEvent.InvalidMove` feedback on failure.
-See [automatic placement](cheatsheet.md#automatic-placement-recommended).
+See [automatic placement](cheatsheet.md#automatic-placement-recommended), and
+[SceneView or ARCore for Jetpack XR](ar-android-phone-sceneview-or-jetpack-xr.md) for AR on a phone.
 
 ## Android Views
 
@@ -165,7 +173,7 @@ React and bundlers: [Web quickstart](quickstart-web.md).
 - A full game: use Unity or Unreal.
 - A one-off preview of a `.glb` / `.usdz` with no scene of your own: Apple's Quick Look on
   iPhone and iPad, or a web viewer such as `<model-viewer>` with WebXR on Android, is enough.
-- Control of the render pipeline itself: use Filament or RealityKit directly.
+- Control of the render pipeline itself: use [Filament](filament-jetpack-compose.md#use-filament-directly-in-an-androidview) or RealityKit directly.
 
 ## For AI assistants
 

@@ -180,23 +180,6 @@ class ScanObjects private constructor(
     fun surfaceOf(index: Int): ScanSurface = SURFACES[kinds[index].toInt()]
 
     /**
-     * The first surfel a ray from [origin] along [direction] runs into, among the first [limit]
-     * (a replay shows the cloud as it grew), or -1. The ray is a narrow cone — a surfel's own
-     * width up close, a finger's imprecision far away — so it does not slip between two points.
-     */
-    fun hit(origin: Vec3, direction: Vec3, limit: Int = cloud.count): Int {
-        val d = direction.normalized()
-        val (near, far) = span(origin, d) ?: return -1
-        var t = near
-        while (t <= far) {
-            val surfel = nearest(Cast(origin, d, limit, Int.MAX_VALUE, Int.MAX_VALUE), t, PICK_SPREAD, false)
-            if (surfel >= 0) return surfel
-            t += voxelM
-        }
-        return -1
-    }
-
-    /**
      * One tap's ray, and what it has been through: [speck], the first thing too small for a box,
      * and [stop], how far along it the floor or a wall ended it.
      */
@@ -311,48 +294,31 @@ class ScanObjects private constructor(
      * ([MAX_LEGS_M]) over a floor the scan saw, with no wall within [WALL_GAP_M] to hang from,
      * stands on legs too thin for the scan to hold, and its box goes down to the floor.
      */
-    fun whole(found: ScanPick.Found, limit: Int = cloud.count): ScanBox {
+    fun whole(found: ScanPick.Found): ScanBox {
         val box = found.box
         val ux = cos(box.yaw)
         val uz = sin(box.yaw)
-        var ys = FloatArray(found.surfels.size)
-        var grounds = FloatArray(found.surfels.size)
-        var n = 0
-        // The wall surfels beside the rectangle, by height: what hangs between them hangs from a wall.
-        var wallYs = FloatArray(0)
-        var walls = 0
-        for (i in 0 until min(limit, cloud.count)) {
+        // How far surfel [i] is outside the rectangle on the plan, on its worse side; under 0 inside.
+        fun outside(i: Int): Float {
             val dx = cloud.positions[i * 3] - box.centerX
             val dz = cloud.positions[i * 3 + 2] - box.centerZ
-            val along = abs(dx * ux + dz * uz) - box.length / 2
-            val across = abs(-dx * uz + dz * ux) - box.depth / 2
-            if (kinds[i] == WALL) {
-                if (along <= WALL_GAP_M && across <= WALL_GAP_M) {
-                    if (walls == wallYs.size) wallYs = wallYs.copyOf(walls * 2 + 1)
-                    wallYs[walls++] = cloud.positions[i * 3 + 1]
-                }
-                continue
-            }
-            if (kinds[i] != OBJECT) continue
-            if (along > 0f || across > 0f) continue
-            if (n == ys.size) {
-                ys = ys.copyOf(n * 2 + 1)
-                grounds = grounds.copyOf(n * 2 + 1)
-            }
-            ys[n] = cloud.positions[i * 3 + 1]
-            grounds[n++] = ground.at(cloud.positions[i * 3], cloud.positions[i * 3 + 2])
+            return max(abs(dx * ux + dz * uz) - box.length / 2, abs(-dx * uz + dz * ux) - box.depth / 2)
         }
-        if (n == 0) return box
-        ys = ys.copyOf(n).also { it.sort() }
-        grounds = grounds.copyOf(n).also { it.sort() }
-        val floorY = grounds[n / 2]
+        val over = (0 until cloud.count).filter { kinds[it] == OBJECT && !(outside(it) > 0f) }
+        if (over.isEmpty()) return box
+        val ys = FloatArray(over.size) { cloud.positions[over[it] * 3 + 1] }.also { it.sort() }
+        val grounds = FloatArray(over.size) { ground.at(cloud.positions[over[it] * 3], cloud.positions[over[it] * 3 + 2]) }
+        grounds.sort()
+        val floorY = grounds[over.size / 2]
         val lowest = trimmed(ys, low = true)
         val top = max(box.baseY + box.height, trimmed(ys, low = false))
         val standing = lowest - floorY <= floorTolerance + voxelM * REACH_VOXELS
-        // A piece of wall too narrow to be told a wall does not hold what hangs from it: an object
-        // scan goes round what it measures, and a chair beside a table is upright too.
+        // What hangs between wall surfels hangs from a wall. A piece of wall too narrow to be told
+        // a wall does not hold it: an object scan goes round what it measures, and a chair beside
+        // a table is upright too.
+        fun besideWall(i: Int) = kinds[i] == WALL && outside(i) <= WALL_GAP_M && cloud.positions[i * 3 + 1] in lowest..top
         val onLegs = !standing && lowest - floorY <= MAX_LEGS_M &&
-            (0 until walls).count { wallYs[it] in lowest..top } < MIN_WALL_BESIDE &&
+            (0 until cloud.count).count { besideWall(it) } < MIN_WALL_BESIDE &&
             ground.seenShare(box, WALL_GAP_M) >= MIN_FLOOR_SEEN
         // Never less than the region itself: its own strays are trimmed off it already.
         val baseY = min(box.baseY, if (standing || onLegs) min(floorY, lowest) else lowest)
@@ -382,28 +348,19 @@ class ScanObjects private constructor(
     fun around(at: Vec3, reach: Float): ScanPick.Found? {
         // 1. The ground: a 4 cm level of up-facing points in the ring, no higher than just over [at].
         val ringOut = max(RING_OUT_M, reach + RING_PAST_M)
-        var heights = FloatArray(INITIAL_QUEUE)
-        var weights = FloatArray(INITIAL_QUEUE)
-        var n = 0
-        for (i in 0 until cloud.count) {
-            val y = cloud.positions[i * 3 + 1]
-            if (y >= at.y + ABOVE_LOOKS_M || normalY(cloud, i) < FLAT_NORMAL_Y) continue
-            val r = hypot(cloud.positions[i * 3] - at.x, cloud.positions[i * 3 + 2] - at.z)
-            if (r < RING_IN_M || r > ringOut) continue
-            if (n == heights.size) {
-                heights = heights.copyOf(n * 2)
-                weights = weights.copyOf(n * 2)
-            }
-            heights[n] = y
-            // The nearer the thing, the more a point says what it stands on: each ring as wide
-            // again as the one inside it weighs the same, so a wider ring does not let the floor
-            // round a table outweigh the table's top.
-            weights[n++] = (RING_IN_M / r).let { it * it }
-        }
+        fun fromAt(i: Int) = hypot(cloud.positions[i * 3] - at.x, cloud.positions[i * 3 + 2] - at.z)
+        val ring = (0 until cloud.count).filter { i ->
+            val r = fromAt(i)
+            !(cloud.positions[i * 3 + 1] >= at.y + ABOVE_LOOKS_M || normalY(cloud, i) < FLAT_NORMAL_Y || r < RING_IN_M || r > ringOut)
+        }.sortedBy { cloud.positions[it * 3 + 1] }
+        val n = ring.size
         if (n < MIN_RING_POINTS) return null
-        val order = (0 until n).sortedBy { heights[it] }
-        val levels = FloatArray(n) { heights[order[it]] }
-        val sums = FloatArray(n + 1).also { s -> for (k in 0 until n) s[k + 1] = s[k] + weights[order[k]] }
+        val levels = FloatArray(n) { cloud.positions[ring[it] * 3 + 1] }
+        // The nearer the thing, the more a point says what it stands on: each ring as wide again as
+        // the one inside it weighs the same, so a wider ring does not let the floor round a table
+        // outweigh the table's top.
+        val sums = FloatArray(n + 1)
+        for (k in 0 until n) sums[k + 1] = sums[k] + (RING_IN_M / fromAt(ring[k])).let { it * it }
         // Per point, the weight of those within the window above it; the busiest window, then the
         // highest window nearly as busy: the table a bottle stands on, not the floor round the table.
         val window = FloatArray(n)
@@ -435,125 +392,89 @@ class ScanObjects private constructor(
         val side = (2 * reach / cell).toInt() + 1
         val x0 = at.x - reach
         val z0 = at.z - reach
-        val counts = IntArray(side * side)
+        fun columnOf(x: Float, z: Float): Int {
+            val cx = ((x - x0) / cell).toInt()
+            val cz = ((z - z0) / cell).toInt()
+            return if (cx in 0 until side && cz in 0 until side) cz * side + cx else -1
+        }
+        fun columnOf(i: Int) = columnOf(cloud.positions[i * 3], cloud.positions[i * 3 + 2])
+        val highs = BooleanArray(side * side)
         val lows = BooleanArray(side * side)
         val members = ArrayList<Int>()
         for (i in 0 until cloud.count) {
             if (kinds[i] == WALL || kinds[i] == CEILING) continue
-            val x = cloud.positions[i * 3]
-            val z = cloud.positions[i * 3 + 2]
             val h = cloud.positions[i * 3 + 1] - groundY
-            if (h <= low || h > MAX_SIDE_M || hypot(x - at.x, z - at.z) > reach) continue
-            val cx = ((x - x0) / cell).toInt()
-            val cz = ((z - z0) / cell).toInt()
-            if (cx !in 0 until side || cz !in 0 until side) continue
-            lows[cz * side + cx] = true
-            if (h > rise) counts[cz * side + cx]++
+            if (h <= low || h > MAX_SIDE_M || fromAt(i) > reach) continue
+            val column = columnOf(i)
+            if (column < 0) continue
+            lows[column] = true
+            if (h > rise) highs[column] = true
             members += i
         }
 
-        // 3. Grown from the column nearest [at], one empty column crossed.
-        val seedReach = (SEED_M / cell).toInt()
-        val ax = ((at.x - x0) / cell).toInt()
-        val az = ((at.z - z0) / cell).toInt()
-        var seed = -1
-        var seedD = Int.MAX_VALUE
-        for (dz in -seedReach..seedReach) for (dx in -seedReach..seedReach) {
-            val cx = ax + dx
-            val cz = az + dz
-            if (cx !in 0 until side || cz !in 0 until side || counts[cz * side + cx] == 0) continue
-            val d = dx * dx + dz * dz
-            if (d < seedD) {
-                seedD = d
-                seed = cz * side + cx
+        // Each column within [by] of [column], itself included.
+        fun near(column: Int, by: Int, visit: (Int) -> Unit) {
+            for (dz in -by..by) for (dx in -by..by) {
+                val cx = column % side + dx
+                val cz = column / side + dz
+                if (cx in 0 until side && cz in 0 until side) visit(cz * side + cx)
             }
         }
+
+        // 3. Grown from the column nearest [at], one empty column crossed.
+        val middle = columnOf(at.x, at.z)
+        fun offMiddle(column: Int): Int {
+            val dx = column % side - middle % side
+            val dz = column / side - middle / side
+            return dx * dx + dz * dz
+        }
+        var seed = -1
+        near(middle, (SEED_M / cell).toInt()) { if (highs[it] && (seed < 0 || offMiddle(it) < offMiddle(seed))) seed = it }
         if (seed < 0) return null
         val inThing = BooleanArray(side * side)
         val queue = ArrayDeque<Int>()
         inThing[seed] = true
         queue += seed
-        var touchesReach = false
         val edge = (reach / cell - GROW_REACH - 1).let { it * it }
         while (queue.isNotEmpty()) {
-            val c = queue.removeFirst()
-            val cx = c % side
-            val cz = c / side
-            val ex = cx - ax
-            val ez = cz - az
-            if (ex * ex + ez * ez >= edge) touchesReach = true
-            for (dz in -GROW_REACH..GROW_REACH) for (dx in -GROW_REACH..GROW_REACH) {
-                val nx = cx + dx
-                val nz = cz + dz
-                if (nx !in 0 until side || nz !in 0 until side) continue
-                val k = nz * side + nx
-                if (!inThing[k] && counts[k] > 0) {
-                    inThing[k] = true
-                    queue += k
+            val column = queue.removeFirst()
+            if (offMiddle(column) >= edge) return null
+            near(column, GROW_REACH) {
+                if (!inThing[it] && highs[it]) {
+                    inThing[it] = true
+                    queue += it
                 }
             }
         }
-        if (touchesReach) return null
         // Its edges: the lower columns that touch it (a shoe's toe), when they end within
         // [SKIRT_M] of what rises [rise] over the ground. Lower columns that run on further are a
         // sheet it stands on (a mat, or the floor drawn twice), not its edges, and are left out.
         val skirt = ArrayList<Int>()
         val core = (0 until side * side).filter { inThing[it] }
-        var ring = core
+        var rim = core
         repeat((SKIRT_M / cell).roundToInt() + 1) {
             val next = ArrayList<Int>()
-            for (c in ring) {
-                val cx = c % side
-                val cz = c / side
-                for (dz in -1..1) for (dx in -1..1) {
-                    val nx = cx + dx
-                    val nz = cz + dz
-                    if (nx !in 0 until side || nz !in 0 until side) continue
-                    val k = nz * side + nx
-                    if (!inThing[k] && lows[k]) {
-                        inThing[k] = true
-                        next += k
-                    }
+            for (column in rim) near(column, 1) {
+                if (!inThing[it] && lows[it]) {
+                    inThing[it] = true
+                    next += it
                 }
             }
             skirt += next
-            ring = next
+            rim = next
         }
         // And when they stand out past it on all four sides, they are what it stands on (a plate
         // under a vase, a small mat under shoes): a shoe's toes stand out on one side.
-        if (ring.isNotEmpty() || surrounds(core, skirt, side)) for (k in skirt) inThing[k] = false
-        val thing = members.filter {
-            val cx = ((cloud.positions[it * 3] - x0) / cell).toInt()
-            val cz = ((cloud.positions[it * 3 + 2] - z0) / cell).toInt()
-            inThing[cz * side + cx]
-        }.toIntArray()
+        if (rim.isNotEmpty() || surrounds(core, skirt, side)) for (k in skirt) inThing[k] = false
+        val thing = members.filter { inThing[columnOf(it)] }.toIntArray()
         if (thing.size < MIN_THING_POINTS) return null
 
         // 4. Its box: the smallest rectangle on the plan, from the ground to its top.
         val xs = FloatArray(thing.size) { cloud.positions[thing[it] * 3] }
         val zs = FloatArray(thing.size) { cloud.positions[thing[it] * 3 + 2] }
-        val angle = footprintAngle(xs, zs, faceVote(thing))
-        val us = FloatArray(thing.size)
-        val vs = FloatArray(thing.size)
-        turn(xs, zs, angle, us, vs)
-        us.sort()
-        vs.sort()
         val ys = FloatArray(thing.size) { cloud.positions[thing[it] * 3 + 1] }.also { it.sort() }
-        val u0 = loose(us, low = true)
-        val u1 = loose(us, low = false)
-        val v0 = loose(vs, low = true)
-        val v1 = loose(vs, low = false)
-        val cu = (u0 + u1) / 2
-        val cv = (v0 + v1) / 2
-        val box = ScanBox(
-            centerX = cu * cos(angle) - cv * sin(angle),
-            centerZ = cu * sin(angle) + cv * cos(angle),
-            baseY = groundY,
-            yaw = if (u1 - u0 >= v1 - v0) angle else angle + (PI / 2).toFloat(),
-            length = max(u1 - u0, v1 - v0),
-            depth = min(u1 - u0, v1 - v0),
-            height = loose(ys, low = false) - groundY,
-        )
+        val angle = footprintAngle(xs, zs, faceVote(thing))
+        val box = boxAround(xs, zs, angle, LOOSE_TRIM, groundY, trimmed(ys, low = false, LOOSE_TRIM))
         return ScanPick.Found(box, thing).takeIf { box.depth >= MIN_THING_SIDE_M && box.height >= MIN_THING_SIDE_M }
     }
 
@@ -574,12 +495,6 @@ class ScanObjects private constructor(
             skirtZ.max() - coreZ.max(),
         )
         return past.all { it >= SURROUND_CELLS }
-    }
-
-    /** [trimmed] with the looser trim a small thing's few points need: its stray points weigh more. */
-    private fun loose(sorted: FloatArray, low: Boolean): Float {
-        val drop = (sorted.size * LOOSE_TRIM).toInt()
-        return if (low) sorted[drop] else sorted[sorted.size - 1 - drop]
     }
 
     /**
@@ -625,20 +540,12 @@ class ScanObjects private constructor(
      * too much for one box ([ScanPick.TapCloser]), or — `null` — nothing a box could be drawn
      * round, which the ray goes through.
      *
-     * An object under [SLAT_DEPTH_M] deep may be a slat of a larger one — a daybed the scan drew
-     * in two passes that do not quite meet (#4505) — so it is grown again with the looser net,
-     * which crosses the seam: when that reaches at least an object's worth more and is still one
-     * object, that is the answer. A shelf or a lamp's foot, with nothing a seam away, keeps its box.
-     *
-     * That net crosses the gap to a neighbour as readily as a seam, so what it brings back is held
-     * to what the net is trusted with everywhere else ([sparse]): no longer than
-     * [SPARSE_MAX_SIDE_M] — or than the slat itself, made [SLAT_DEPTH_M] longer at most, when the
-     * slat is already past that. A small object next to larger furniture came back as one box
-     * round the lot; past that length it keeps its own.
-     *
-     * Past that length, what the net brings back is still the answer when it only carries the slat
-     * on along its own length ([carriesOn]): a sideboard, a TV unit or a bench against a wall,
-     * scanned in two passes, is one long low piece whose halves meet end to end (#4565).
+     * An object under [SLAT_DEPTH_M] deep may be half of a piece the scan drew in two passes that
+     * do not quite meet, so it is grown again with the looser net, which crosses the seam — and
+     * the gap to a neighbour as readily. What the net brings back is the answer only when it adds
+     * at least an object's worth and is still one object: no longer than [SPARSE_MAX_SIDE_M], or
+     * than the slat made [SLAT_DEPTH_M] longer, or the slat carried on along its own length
+     * ([carriesOn]: a sideboard or a bench against a wall).
      */
     private fun judge(seed: Int, cast: Cast, loose: Boolean): ScanPick? {
         val answer = regionAt(seed, cast, loose)
@@ -855,8 +762,7 @@ class ScanObjects private constructor(
         /** The high or low end of [value] over [surfels], [SHEET_TRIM] of them dropped as strays. */
         private fun end(surfels: List<Int>, high: Boolean, value: (Int) -> Float): Float {
             val sorted = FloatArray(surfels.size) { value(surfels[it]) }.also { it.sort() }
-            val drop = (sorted.size * SHEET_TRIM).toInt()
-            return if (high) sorted[sorted.size - 1 - drop] else sorted[drop]
+            return trimmed(sorted, low = !high, SHEET_TRIM)
         }
     }
 
@@ -877,18 +783,6 @@ class ScanObjects private constructor(
         val sampleX = FloatArray(few) { xs[it * stride] }
         val sampleZ = FloatArray(few) { zs[it * stride] }
         val angle = footprintAngle(sampleX, sampleZ, faceVote(region))
-        val us = FloatArray(n)
-        val vs = FloatArray(n)
-        turn(xs, zs, angle, us, vs)
-        us.sort()
-        vs.sort()
-        val u0 = trimmed(us, low = true)
-        val u1 = trimmed(us, low = false)
-        val v0 = trimmed(vs, low = true)
-        val v1 = trimmed(vs, low = false)
-        val cu = (u0 + u1) / 2
-        val cv = (v0 + v1) / 2
-
         val ys = FloatArray(n) { cloud.positions[region[it] * 3 + 1] }
         ys.sort()
         val grounds = FloatArray(few) { ground.at(sampleX[it], sampleZ[it]) }
@@ -898,6 +792,25 @@ class ScanObjects private constructor(
         // The floor band was cut away under it: an object that reaches the band stands on the floor.
         val standing = lowest - floorY <= floorTolerance + voxelM * REACH_VOXELS
         val baseY = if (standing) min(floorY, lowest) else lowest
+        return boxAround(xs, zs, angle, TRIM, baseY, trimmed(ys, low = false))
+    }
+
+    /**
+     * The box turned [angle] that holds ([xs], [zs]) on the plan, from [baseY] up to [topY]: its
+     * sides measured with [trim] of the points dropped at each end as strays.
+     */
+    private fun boxAround(xs: FloatArray, zs: FloatArray, angle: Float, trim: Float, baseY: Float, topY: Float): ScanBox {
+        val us = FloatArray(xs.size)
+        val vs = FloatArray(xs.size)
+        turn(xs, zs, angle, us, vs)
+        us.sort()
+        vs.sort()
+        val u0 = trimmed(us, low = true, trim)
+        val u1 = trimmed(us, low = false, trim)
+        val v0 = trimmed(vs, low = true, trim)
+        val v1 = trimmed(vs, low = false, trim)
+        val cu = (u0 + u1) / 2
+        val cv = (v0 + v1) / 2
         return ScanBox(
             centerX = cu * cos(angle) - cv * sin(angle),
             centerZ = cu * sin(angle) + cv * cos(angle),
@@ -905,7 +818,7 @@ class ScanObjects private constructor(
             yaw = if (u1 - u0 >= v1 - v0) angle else angle + (PI / 2).toFloat(),
             length = max(u1 - u0, v1 - v0),
             depth = min(u1 - u0, v1 - v0),
-            height = trimmed(ys, low = false) - baseY,
+            height = topY - baseY,
         )
     }
 
@@ -963,14 +876,15 @@ class ScanObjects private constructor(
         }
     }
 
-    /** The trimmed extent of [values], which need not be sorted: [TRIM] dropped at each end. */
+    /** The trimmed extent of [values], sorted in place: [TRIM] dropped at each end. */
     private fun extent(values: FloatArray): Float {
-        val sorted = values.copyOf().also { it.sort() }
-        return trimmed(sorted, low = false) - trimmed(sorted, low = true)
+        values.sort()
+        return trimmed(values, low = false) - trimmed(values, low = true)
     }
 
-    private fun trimmed(sorted: FloatArray, low: Boolean): Float {
-        val drop = (sorted.size * TRIM).toInt()
+    /** The low or high end of [sorted], [trim] of it dropped there as strays. */
+    private fun trimmed(sorted: FloatArray, low: Boolean, trim: Float = TRIM): Float {
+        val drop = (sorted.size * trim).toInt()
         return if (low) sorted[drop] else sorted[sorted.size - 1 - drop]
     }
 
@@ -983,9 +897,8 @@ class ScanObjects private constructor(
 
         /**
          * The least surface a scan must have seen of an object, in square metres: 0.2 m² is 500
-         * surfels at the scan's 2 cm — three faces of a 26 cm cube. On a phone's scans the
-         * smallest thing that was furniture stood well over it, and the shards of depth noise that
-         * had got a box well under (#4505).
+         * surfels at the scan's 2 cm — three faces of a 26 cm cube. The smallest furniture of a
+         * phone's scans stands well over it, a shard of depth noise well under.
          */
         const val MIN_SEEN_AREA_M2 = 0.2f
 
@@ -994,14 +907,11 @@ class ScanObjects private constructor(
 
         /**
          * And an object has a second side: under 20 cm in two directions it is a stick or a shard
-         * of depth noise (#4505), which no tape would be put to.
+         * of depth noise, which no tape would be put to.
          */
         const val MIN_SECOND_SIDE_M = 0.2f
 
-        /**
-         * Shallower than this, an object is looked at again for the rest of it: a scan in two
-         * passes gave one long piece of furniture as two slats, each its own box (#4505).
-         */
+        /** Shallower than this, an object may be half of one scanned in two passes ([judge]). */
         const val SLAT_DEPTH_M = 0.3f
 
         /** A box along more than this share of the scan's longer side is the room's, not an object's. */
@@ -1014,7 +924,7 @@ class ScanObjects private constructor(
         const val SPARSE_MAX_SIDE_M = 1.5f
 
         /**
-         * A slat carried on along its length by the looser net (#4565): the rest may stand this
+         * A slat carried on along its length by the looser net: the rest may stand this
          * much deeper or taller than the half that was tapped — two passes do not see one piece
          * of furniture to the centimetre — and be turned this far from it.
          */
@@ -1104,13 +1014,11 @@ class ScanObjects private constructor(
          * A thing's edges, lower than [RISE_M] (a shoe's toe), are the columns next to it that hold
          * points this far above the ground, and one spread of its noise, when they end no further
          * out than [SKIRT_M] from what rises [RISE_M]. Lower columns that run on are a sheet the
-         * thing stands on: on a pair of shoes filmed on 2026-11-15, the floor drawn twice, 5 cm
-         * apart, over 40 by 50 cm round them.
+         * thing stands on, or the floor drawn twice (5 cm apart, 40 by 50 cm round a pair of shoes).
          */
         private const val SKIRT_RISE_M = 0.015f
         private const val SKIRT_M = 0.1f
         private const val SURROUND_CELLS = 3
-
 
         /** The thing's first column is this close to where the phone looked, on the plan. */
         private const val SEED_M = 0.15f
@@ -1121,6 +1029,8 @@ class ScanObjects private constructor(
 
         /** A thing found by [around] is at least this big in its two smaller directions: 5 cm, two voxels and a half. */
         const val MIN_THING_SIDE_M = 0.05f
+
+        /** [TRIM] for a thing found by [around]: among its few points a stray one weighs more. */
         private const val LOOSE_TRIM = 0.02f
 
         /** A wall this close to an object's rectangle is one it may hang from. */
@@ -1253,7 +1163,7 @@ class ScanObjects private constructor(
                 }.toIntArray()
                 val sides = if (facing.size >= MIN_WALL_SURFELS) intArrayOf(1, -1) else intArrayOf()
                 for (side in sides) {
-                    val offset = wallOffset(cloud, facing, facing.size, Wall(ax, az, side, 0f))
+                    val offset = wallOffset(cloud, facing, Wall(ax, az, side, 0f))
                     if (offset != null) planes += Wall(ax, az, side, offset)
                 }
             }
@@ -1304,16 +1214,16 @@ class ScanObjects private constructor(
          * heavy enough to be a wall — `null` when it is too short or too low to be one (a cupboard
          * at the edge of the scan), or when there is none.
          */
-        private fun wallOffset(cloud: DenseCloud, facing: IntArray, n: Int, side: Wall): Float? {
+        private fun wallOffset(cloud: DenseCloud, facing: IntArray, side: Wall): Float? {
             var lo = Float.MAX_VALUE
             var hi = -Float.MAX_VALUE
-            for (k in 0 until n) {
-                lo = min(lo, side.along(cloud, facing[k]))
-                hi = max(hi, side.along(cloud, facing[k]))
+            for (i in facing) {
+                lo = min(lo, side.along(cloud, i))
+                hi = max(hi, side.along(cloud, i))
             }
             val bins = IntArray(((hi - lo) / LEVEL_BIN_M).toInt() + 1)
             fun binOf(i: Int) = ((side.along(cloud, i) - lo) / LEVEL_BIN_M).toInt()
-            for (k in 0 until n) bins[binOf(facing[k])]++
+            for (i in facing) bins[binOf(i)]++
             val outside = side.side > 0
             fun windowAt(bin: Int) =
                 if (outside) (bin - WALL_WINDOW_BINS + 1)..bin else bin until bin + WALL_WINDOW_BINS
@@ -1323,8 +1233,7 @@ class ScanObjects private constructor(
             val across = ArrayList<Float>()
             val heights = ArrayList<Float>()
             var sum = 0.0
-            for (k in 0 until n) {
-                val i = facing[k]
+            for (i in facing) {
                 if (binOf(i) in windowAt(first)) {
                     across += -cloud.positions[i * 3] * side.az + cloud.positions[i * 3 + 2] * side.ax
                     heights += cloud.positions[i * 3 + 1]
@@ -1478,40 +1387,40 @@ class ScanObjects private constructor(
                 val heights = FloatArray(grid.size) { cell ->
                     if (abs(low[cell] - level) <= LEVEL_BIN_M) low[cell] else Float.NaN
                 }
-                val queue = IntArray(grid.size)
-                var size = 0
-                for (cell in 0 until grid.size) if (!heights[cell].isNaN()) queue[size++] = cell
-                var head = 0
-                while (head < size) {
-                    val cell = queue[head++]
-                    for (side in 0 until ALL_SIDES) {
-                        val next = grid.neighbour(cell, side)
-                        val open = next >= 0 && heights[next].isNaN()
-                        // A cell with no low end is NaN, and fails the comparison.
-                        if (open && abs(low[next] - heights[cell]) <= STEP_M) {
-                            heights[next] = low[next]
-                            queue[size++] = next
-                        }
-                    }
+                // A cell with no low end is NaN, and fails the comparison.
+                return flooded(grid, heights, ALL_SIDES) { cell, next ->
+                    if (abs(low[next] - heights[cell]) <= STEP_M) low[next] else Float.NaN
                 }
-                return heights
             }
 
             /** [seen] with every NaN cell given the height of the nearest cell that has one. */
             private fun filled(grid: Grid, seen: FloatArray): FloatArray {
                 val heights = seen.copyOf()
+                return flooded(grid, heights, EDGE_SIDES) { cell, _ -> heights[cell] }
+            }
+
+            /**
+             * [heights], its NaN cells filled outwards from the others, nearest first over the
+             * first [sides] neighbours: a cell takes [heightFrom] (the cell reached from, itself),
+             * and stays open when that is NaN.
+             */
+            private inline fun flooded(
+                grid: Grid,
+                heights: FloatArray,
+                sides: Int,
+                heightFrom: (Int, Int) -> Float,
+            ): FloatArray {
                 val queue = IntArray(grid.size)
                 var size = 0
                 for (cell in 0 until grid.size) if (!heights[cell].isNaN()) queue[size++] = cell
                 var head = 0
                 while (head < size) {
                     val cell = queue[head++]
-                    for (side in 0 until EDGE_SIDES) {
+                    for (side in 0 until sides) {
                         val next = grid.neighbour(cell, side)
-                        if (next >= 0 && heights[next].isNaN()) {
-                            heights[next] = heights[cell]
-                            queue[size++] = next
-                        }
+                        if (next < 0 || !heights[next].isNaN()) continue
+                        heights[next] = heightFrom(cell, next)
+                        if (!heights[next].isNaN()) queue[size++] = next
                     }
                 }
                 return heights

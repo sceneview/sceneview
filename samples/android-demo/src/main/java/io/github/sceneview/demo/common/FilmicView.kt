@@ -26,8 +26,8 @@ fun rememberFilmicView(engine: Engine): View {
         ColorGrading.Builder().toneMapper(ToneMapper.Filmic()).build(engine)
     }
     // Declared before the view, so disposed after it: a grading must not be freed while a view
-    // still holds it. On an engine that outlives the screen (the home hero's, #5202) it would
-    // otherwise pile up, a 3D LUT per visit.
+    // still holds it. On an engine that outlives the screen it would otherwise pile up, a 3D LUT
+    // per visit.
     DisposableEffect(filmic) {
         onDispose { runCatching { engine.destroyColorGrading(filmic) } }
     }

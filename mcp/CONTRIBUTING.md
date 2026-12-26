@@ -69,8 +69,9 @@ npm test
 ```
 
 `vitest run` covers ~1800 unit tests including the bundle round-trip
-(`src/generated.test.ts`) and the npm tarball completeness check
-(`src/package-files.test.ts`). The `pretest` step regenerates both
+(`src/generated.test.ts`) and the npm package check
+(`src/package-files.test.ts`): `scripts/bundle.js` puts the server and the packages it uses in one
+file, and that file must answer from an empty folder. The `pretest` step regenerates both
 files so a stale local checkout never masks a real drift.
 
 ---

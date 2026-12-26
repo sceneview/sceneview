@@ -4,6 +4,7 @@ import io.github.sceneview.demo.demos.FILLED_OBJECT_M
 import io.github.sceneview.demo.demos.RerunModelSource
 import io.github.sceneview.demo.demos.fillsObject
 import io.github.sceneview.demo.demos.finishReconstruction
+import io.github.sceneview.demo.demos.internal.ScanObjectTest.Scene
 import io.github.sceneview.demo.demos.objectReconstruction
 import io.github.sceneview.demo.demos.rebuildsStale
 import org.junit.Assert.assertEquals
@@ -18,40 +19,15 @@ import kotlin.math.sin
 
 /** [ScanSubject]: the object a scan went round is boxed; a scan that went round none gets no box. */
 class ScanSubjectTest {
-    /** A scan drawn by hand: each patch sampled finer than a voxel, with its normal. */
-    private class Drawn {
-        private val positions = ArrayList<Float>()
-        private val normals = ArrayList<Float>()
+    private fun Scene.floor(y: Float = 0f) = floor(FLOOR_M / 2, FLOOR_M / 2, y)
 
-        fun rect(origin: Vec3, u: Vec3, v: Vec3, normal: Vec3) {
-            val nu = (u.length() / STEP).toInt()
-            val nv = (v.length() / STEP).toInt()
-            for (a in 0..nu) for (b in 0..nv) {
-                val p = origin + u * (a.toFloat() / nu) + v * (b.toFloat() / nv)
-                positions += listOf(p.x, p.y, p.z)
-                normals += listOf(normal.x, normal.y, normal.z)
-            }
-        }
-
-        fun floor() = rect(Vec3(-FLOOR_M / 2, 0f, -FLOOR_M / 2), Vec3(FLOOR_M, 0f, 0f), Vec3(0f, 0f, FLOOR_M), Vec3.Up)
-
-        /** The top and the four sides of a block [length] by [depth] round ([x], [z]), from [y] up [height]. */
-        fun block(x: Float, z: Float, length: Float, depth: Float, height: Float, y: Float = 0f) {
-            val corner = Vec3(x - length / 2, y, z - depth / 2)
-            val up = Vec3(0f, height, 0f)
-            rect(corner + up, Vec3(length, 0f, 0f), Vec3(0f, 0f, depth), Vec3.Up)
-            rect(corner, Vec3(length, 0f, 0f), up, Vec3(0f, 0f, -1f))
-            rect(corner + Vec3(0f, 0f, depth), Vec3(length, 0f, 0f), up, Vec3(0f, 0f, 1f))
-            rect(corner, Vec3(0f, 0f, depth), up, Vec3(-1f, 0f, 0f))
-            rect(corner + Vec3(length, 0f, 0f), Vec3(0f, 0f, depth), up, Vec3(1f, 0f, 0f))
-        }
-
-        fun cloud() = DenseCloud(positions.toFloatArray(), IntArray(positions.size / 3), normals.toFloatArray())
-    }
+    /** A block [length] by [depth] round ([x], [z]), square to the world, from [y] up [height]. */
+    private fun Scene.block(x: Float, z: Float, length: Float, depth: Float, height: Float, y: Float = 0f) =
+        box(x, z, yawDeg = 0f, length, depth, height, y)
 
     /** A floor of [FLOOR_M] a side with a crate standing at ([CRATE_X], [CRATE_Z]). */
     private val cloud: DenseCloud by lazy {
-        Drawn().apply {
+        Scene().apply {
             floor()
             block(CRATE_X, CRATE_Z, LENGTH, DEPTH, HEIGHT)
         }.cloud()
@@ -77,7 +53,7 @@ class ScanSubjectTest {
 
     @Test
     fun `a stool the scan saw the seat and the feet of is boxed from the floor up`() {
-        val stool = Drawn().apply {
+        val stool = Scene().apply {
             floor()
             // Four feet, and a seat on legs too thin for a scan to hold.
             for (dx in listOf(-FOOT_OUT, FOOT_OUT)) for (dz in listOf(-FOOT_OUT, FOOT_OUT)) {
@@ -129,10 +105,8 @@ class ScanSubjectTest {
 
     @Test
     fun `a pair of shoes on a floor drawn as two sheets is boxed, too small and too low for a tap`() {
-        val shoes = Drawn().apply {
-            // A phone's depth draws the floor as a sheet a centimetre or two thick.
-            floor()
-            rect(Vec3(-FLOOR_M / 2, 0.015f, -FLOOR_M / 2), Vec3(FLOOR_M, 0f, 0f), Vec3(0f, 0f, FLOOR_M), Vec3.Up)
+        val shoes = Scene().apply {
+            roughFloor()
             block(CRATE_X, CRATE_Z, SHOES_LENGTH, SHOES_WIDTH, SHOES_HEIGHT)
         }.cloud()
         // Under a finger it is nothing: smaller than any piece of furniture.
@@ -151,14 +125,14 @@ class ScanSubjectTest {
     }
 
     /** A floor as a phone's depth draws it: a sheet a centimetre or two thick. */
-    private fun Drawn.roughFloor() {
+    private fun Scene.roughFloor() {
         floor()
-        rect(Vec3(-FLOOR_M / 2, 0.015f, -FLOOR_M / 2), Vec3(FLOOR_M, 0f, 0f), Vec3(0f, 0f, FLOOR_M), Vec3.Up)
+        floor(y = 0.015f)
     }
 
     @Test
     fun `the toes of a pair of shoes, lower than their heels, are in its box`() {
-        val shoes = Drawn().apply {
+        val shoes = Scene().apply {
             roughFloor()
             val heels = SHOES_LENGTH - TOES
             block(CRATE_X - TOES / 2, CRATE_Z, heels, SHOES_WIDTH, SHOES_HEIGHT)
@@ -173,7 +147,7 @@ class ScanSubjectTest {
     @Test
     fun `a mat a pair of shoes stands on is not in its box, however far it stands out`() {
         for (mat in listOf(SMALL_MAT, MAT)) {
-            val shoes = Drawn().apply {
+            val shoes = Scene().apply {
                 roughFloor()
                 block(CRATE_X, CRATE_Z, mat, mat * 0.8f, TOES_HEIGHT)
                 block(CRATE_X, CRATE_Z, SHOES_LENGTH, SHOES_WIDTH, SHOES_HEIGHT, y = TOES_HEIGHT)
@@ -187,7 +161,7 @@ class ScanSubjectTest {
 
     @Test
     fun `shoes whose looks meet at the floor's own height are boxed`() {
-        val shoes = Drawn().apply {
+        val shoes = Scene().apply {
             roughFloor()
             block(CRATE_X, CRATE_Z, SHOES_LENGTH, SHOES_WIDTH, SHOES_HEIGHT)
         }.cloud()
@@ -198,7 +172,7 @@ class ScanSubjectTest {
 
     @Test
     fun `a box on a table is measured from the table's top, not as the table`() {
-        val scene = Drawn().apply {
+        val scene = Scene().apply {
             floor()
             block(CRATE_X, CRATE_Z, 1.2f, 0.8f, TABLE_TOP)
             block(CRATE_X + 0.1f, CRATE_Z, SMALL, SMALL, SMALL_HEIGHT, y = TABLE_TOP)
@@ -216,7 +190,7 @@ class ScanSubjectTest {
         val crate = round(CRATE_X, CRATE_Z, HEIGHT / 2)
         assertEquals(ReconstructionMethod.Poisson, objectReconstruction(RerunModelSource.Surfels(cloud), crate, VOXEL))
 
-        val shoes = Drawn().apply {
+        val shoes = Scene().apply {
             floor()
             block(CRATE_X, CRATE_Z, SHOES_LENGTH, SHOES_WIDTH, SHOES_HEIGHT)
         }.cloud()
@@ -255,7 +229,7 @@ class ScanSubjectTest {
         for (scope in listOf(ScanScope.Room, ScanScope.Home)) {
             assertFalse("$scope", rebuildsStale(scope, 8, source, crate, VOXEL))
         }
-        val shoes = Drawn().apply {
+        val shoes = Scene().apply {
             floor()
             block(CRATE_X, CRATE_Z, SHOES_LENGTH, SHOES_WIDTH, SHOES_HEIGHT)
         }.cloud()

@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Nodes, geometry and camera gestures keep one copy of each rule ([#6055](https://github.com/sceneview/sceneview/pull/6055)).** Move, rotate and scale edits begin and end through the same code, a tube computes its cross-section once, and the camera manipulator holds one orbit pose instead of a pose and three distances. Comments give the constraint the code guards instead of its history. The public API and the behaviour are unchanged.

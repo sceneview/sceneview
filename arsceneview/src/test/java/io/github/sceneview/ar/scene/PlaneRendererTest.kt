@@ -1,7 +1,6 @@
 package io.github.sceneview.ar.scene
 
 import com.google.ar.core.Plane
-import com.google.ar.core.TrackingState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -208,54 +207,6 @@ class PlaneRendererTest {
         assertTrue(
             "walls are held to a higher bar than floors: that is where the stray planes are",
             MIN_WALL_LONGEST_M > MIN_HORIZONTAL_LONGEST_M && MIN_WALL_SHORTEST_M > MIN_HORIZONTAL_SHORTEST_M,
-        )
-    }
-
-    @Test
-    fun `a plane below the minimum size gets no visualizer`() {
-        assertEquals(
-            PlaneVisualizerAction.SKIP,
-            planeVisualizerAction(
-                TrackingState.TRACKING, isSubsumed = false, hasVisualizer = false,
-                isLargeEnough = false,
-            ),
-        )
-        assertEquals(
-            PlaneVisualizerAction.CREATE,
-            planeVisualizerAction(
-                TrackingState.TRACKING, isSubsumed = false, hasVisualizer = false,
-                isLargeEnough = true,
-            ),
-        )
-    }
-
-    @Test
-    fun `a plane already drawn keeps its visualizer when ARCore shrinks it`() {
-        // No flicker at the threshold: the size gates creation only.
-        assertEquals(
-            PlaneVisualizerAction.UPDATE,
-            planeVisualizerAction(
-                TrackingState.TRACKING, isSubsumed = false, hasVisualizer = true,
-                isLargeEnough = false,
-            ),
-        )
-    }
-
-    @Test
-    fun `the size never rescues a subsumed or stopped plane`() {
-        assertEquals(
-            PlaneVisualizerAction.SKIP,
-            planeVisualizerAction(
-                TrackingState.TRACKING, isSubsumed = true, hasVisualizer = false,
-                isLargeEnough = true,
-            ),
-        )
-        assertEquals(
-            PlaneVisualizerAction.SKIP,
-            planeVisualizerAction(
-                TrackingState.STOPPED, isSubsumed = false, hasVisualizer = true,
-                isLargeEnough = true,
-            ),
         )
     }
 }

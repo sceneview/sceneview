@@ -22,32 +22,7 @@ internal expect val maxZipEntryBytes: Int
  */
 internal object Zip {
 
-    /**
-     * Read the entry named [name] (exact, case-sensitive path inside the archive), or `null` if the
-     * archive has no such entry.
-     *
-     * @throws ThreeMfParseException if [bytes] is not a readable ZIP, or the entry cannot be
-     * decompressed.
-     */
-    fun readEntry(bytes: ByteArray, name: String): ByteArray? {
-        val entry = entries(bytes).firstOrNull { it.name == name } ?: return null
-        return extract(bytes, entry)
-    }
-
-    /** The entry names in the archive's central directory, in stored order. */
-    fun entryNames(bytes: ByteArray): List<String> = entries(bytes).map { it.name }
-
-    /**
-     * Read the first entry whose name matches [predicate]. Used to find `3D/3dmodel.model` when a
-     * writer used a different case or a non-standard part name (the OPC relationship part points at
-     * it, but every real-world 3MF also uses the conventional path).
-     */
-    fun readFirstEntry(bytes: ByteArray, predicate: (String) -> Boolean): ByteArray? {
-        val entry = entries(bytes).firstOrNull { predicate(it.name) } ?: return null
-        return extract(bytes, entry)
-    }
-
-    private class Entry(
+    class Entry(
         val name: String,
         val method: Int,
         val compressedSize: Int,
@@ -55,7 +30,8 @@ internal object Zip {
         val localHeaderOffset: Int
     )
 
-    private fun entries(bytes: ByteArray): List<Entry> {
+    /** The archive's central directory, in stored order. */
+    fun entries(bytes: ByteArray): List<Entry> {
         val eocd = findEndOfCentralDirectory(bytes)
         val count = readLe16(bytes, eocd + EOCD_ENTRY_COUNT)
         val directoryOffset = readLe32(bytes, eocd + EOCD_DIRECTORY_OFFSET)
@@ -94,7 +70,8 @@ internal object Zip {
         )
     }
 
-    private fun extract(bytes: ByteArray, entry: Entry): ByteArray {
+    /** The decompressed content of [entry]. */
+    fun extract(bytes: ByteArray, entry: Entry): ByteArray {
         if (entry.compressedSize == ZIP64_MARKER || entry.uncompressedSize == ZIP64_MARKER) {
             threeMfError("ZIP64 archives are not supported (entry \"${entry.name}\")")
         }

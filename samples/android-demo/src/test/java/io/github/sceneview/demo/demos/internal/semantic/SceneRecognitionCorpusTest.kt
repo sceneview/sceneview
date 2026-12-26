@@ -5,14 +5,13 @@ import io.github.sceneview.demo.demos.ScanPhoto
 import io.github.sceneview.demo.demos.internal.ArDebugEvent
 import io.github.sceneview.demo.demos.internal.DenseCloud
 import io.github.sceneview.demo.demos.internal.DepthFrame
-import io.github.sceneview.demo.demos.internal.OpenedCapture
 import io.github.sceneview.demo.demos.internal.ReplayLens
-import io.github.sceneview.demo.demos.internal.RerunRrdReader
 import io.github.sceneview.demo.demos.internal.RerunScanFile
 import io.github.sceneview.demo.demos.internal.RerunSyntheticRoom
 import io.github.sceneview.demo.demos.internal.ScanDevice
 import io.github.sceneview.demo.demos.internal.ScanObjects
 import io.github.sceneview.demo.demos.internal.SvpcCodec
+import io.github.sceneview.demo.demos.internal.model.CleanModelCorpus
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -226,7 +225,8 @@ class SceneRecognitionCorpusTest {
      * (and a line to [note] saying why) for a file that is no readable scan or has no dense cloud.
      */
     private fun run(file: File, detector: SceneDetector, out: File, note: (String) -> Unit = ::println): SceneRecognition? {
-        val opened = open(file) ?: return null.also { note("${file.name}: not a readable scan") }
+        val opened = runCatching { CleanModelCorpus.read(file).open() }.getOrNull()
+            ?: return null.also { note("${file.name}: not a readable scan") }
         val dense = opened.manifest.dense
         val cloud = dense?.let { opened.bytesOf(it.path) }?.let { SvpcCodec.decode(it) }
             ?: return null.also { note("${file.name}: no dense cloud (a sparse scan): nothing to lift into") }
@@ -255,14 +255,6 @@ class SceneRecognitionCorpusTest {
             " (${recognition.totalMillis} ms)")
         return recognition
     }
-
-    private fun open(file: File): OpenedCapture? = runCatching {
-        val bytes = file.readBytes()
-        when (file.extension) {
-            "rrd" -> RerunRrdReader.recording(bytes, SceneTestKit.ImageIoCodec).pack.open()
-            else -> RerunScanFile.read(bytes)?.open()
-        }
-    }.getOrNull()
 
     /**
      * The models to run, by name: none for [NO_MODEL]; the files [spec] names (`:`-separated) —

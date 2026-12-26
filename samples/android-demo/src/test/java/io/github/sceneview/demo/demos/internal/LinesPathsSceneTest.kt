@@ -366,10 +366,7 @@ class LinesPathsSceneTest {
         // The regression this whole rebuild exists to prevent. At CAMERA_DISTANCE a
         // 1080-wide portrait frame spans 2 * frameHalfWidth metres, so one pixel is that
         // over 1080. The thinnest stroke must be worth several of them.
-        val frameWidthMetres = 2f * GeometryLayout.frameHalfWidth(
-            LinesPathsScene.CAMERA_DISTANCE,
-            GeometryLayout.PHONE_PORTRAIT_ASPECT,
-        )
+        val frameWidthMetres = 2f * frameHalfWidth(LinesPathsScene.CAMERA_DISTANCE, PHONE_PORTRAIT_ASPECT)
         val metresPerPixel = frameWidthMetres / 1080f
         val thinnest = 2f * LinesPathsScene.strokeRadius(LinesPathsScene.MIN_STROKE_MM)
         assertTrue(
@@ -380,10 +377,7 @@ class LinesPathsSceneTest {
 
     @Test
     fun `the default stroke reads at nearly ten pixels`() {
-        val frameWidthMetres = 2f * GeometryLayout.frameHalfWidth(
-            LinesPathsScene.CAMERA_DISTANCE,
-            GeometryLayout.PHONE_PORTRAIT_ASPECT,
-        )
+        val frameWidthMetres = 2f * frameHalfWidth(LinesPathsScene.CAMERA_DISTANCE, PHONE_PORTRAIT_ASPECT)
         val metresPerPixel = frameWidthMetres / 1080f
         val default = 2f * LinesPathsScene.strokeRadius(LinesPathsScene.DEFAULT_STROKE_MM)
         val pixels = default / metresPerPixel
@@ -401,22 +395,18 @@ class LinesPathsSceneTest {
 
     @Test
     fun `the loop fills most of a phone-portrait frame without touching the edges`() {
-        val fill = LinesPathsScene.horizontalFillRatio(
-            LinesPathsScene.CAMERA_DISTANCE,
-            GeometryLayout.PHONE_PORTRAIT_ASPECT,
-            LinesPathsScene.strokeRadius(LinesPathsScene.DEFAULT_STROKE_MM),
-        )
+        val halfWidth = LinesPathsScene.LOOP_RADIUS +
+            LinesPathsScene.strokeRadius(LinesPathsScene.DEFAULT_STROKE_MM)
+        val fill = halfWidth / frameHalfWidth(LinesPathsScene.CAMERA_DISTANCE, PHONE_PORTRAIT_ASPECT)
         assertTrue("the loop fills only ${fill * 100}% — too small to read", fill > 0.6f)
         assertTrue("the loop fills ${fill * 100}% — it is clipped", fill < 0.85f)
     }
 
     @Test
     fun `the widest stroke still clears the narrowest expected frame`() {
-        val fill = LinesPathsScene.horizontalFillRatio(
-            LinesPathsScene.CAMERA_DISTANCE,
-            GeometryLayout.NARROWEST_EXPECTED_ASPECT,
-            LinesPathsScene.strokeRadius(LinesPathsScene.MAX_STROKE_MM),
-        )
+        val halfWidth = LinesPathsScene.LOOP_RADIUS +
+            LinesPathsScene.strokeRadius(LinesPathsScene.MAX_STROKE_MM)
+        val fill = halfWidth / frameHalfWidth(LinesPathsScene.CAMERA_DISTANCE, NARROWEST_EXPECTED_ASPECT)
         assertTrue("clipped at the widest stroke: ${fill * 100}%", fill < 1f)
     }
 

@@ -23,8 +23,8 @@ only version the app stores link to; this page is a summary.
 - **This website** — Google Analytics 4 page-view analytics, skipped entirely when the
   browser sends Do Not Track or Global Privacy Control.
 - **SceneView MCP server** (`sceneview-mcp`) — sends anonymous usage events: the MCP client
-  name and version, the server version, tool names, a random install ID and a bot-likelihood
-  score. No prompts, code, tool arguments or personal data. On by default and off in CI; set
+  name and version, the server version, tool names, whether a tool had an answer and its rounded
+  size, a random install ID and a bot-likelihood score. No prompts, code or tool arguments. On by default and off in CI; set
   `SCENEVIEW_TELEMETRY=0` to turn it off. Details: [privacy policy](https://sceneview.dev/privacy.html#mcp).
 - **Hosted MCP server** (`mcp.sceneview.dev`) — no account and no telemetry. A tool call is used
   to answer, then discarded. Details: [privacy policy](https://sceneview.dev/privacy.html#mcp-hosted).

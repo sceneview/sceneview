@@ -19,7 +19,6 @@ import kotlin.js.Promise
 @JsName("SceneViewer")
 class SceneViewJS {
     private var _sceneView: SceneView? = null
-    private var disposed = false
 
     /**
      * The [NodeHost] the handles created by this viewer call back into. A
@@ -39,32 +38,19 @@ class SceneViewJS {
         }
 
         override fun removeNodeInternal(node: io.github.sceneview.web.nodes.Node) {
-            // Purge the WHOLE subtree from the handle registry — removal
-            // cascades to descendants, and factory-created children
-            // (addCubeNode(parent = …)) hold entries too. Walk before the
-            // graph detach mutates the child sets.
-            dropHandlesRecursive(node)
             _sceneView?.removeNode(node)
         }
     }
 
-    private fun dropHandlesRecursive(node: io.github.sceneview.web.nodes.Node) {
-        nodeHandles.remove(node)
-        node.childNodes.forEach { child ->
-            (child as? io.github.sceneview.web.nodes.Node)?.let { dropHandlesRecursive(it) }
-        }
-    }
-
     /**
-     * Node → handle registry so [hitTest] returns the **same** JS handle
-     * instances the `add*Node` factories handed out (`===`-comparable), and
-     * repeated hits on one node do not mint new wrappers (#2024 P5c).
-     * Entries are dropped when a node is removed/destroyed through its handle.
+     * Node → handle, so [hitTest] returns the **same** JS handle instances the `add*Node` factories
+     * handed out (`===`-comparable, #2024 P5c). Weak: an entry never outlives its node.
      */
-    private val nodeHandles = mutableMapOf<io.github.sceneview.web.nodes.Node, NodeHandle>()
+    private val nodeHandles: dynamic = js("new WeakMap()")
 
     private fun handleFor(node: io.github.sceneview.web.nodes.Node): NodeHandle =
-        nodeHandles.getOrPut(node) { NodeHandle(node, nodeHost) }
+        (nodeHandles.get(node) as? NodeHandle)
+            ?: NodeHandle(node, nodeHost).also { nodeHandles.set(node, it) }
 
     internal fun attach(sv: SceneView) {
         _sceneView = sv
@@ -80,14 +66,7 @@ class SceneViewJS {
     fun loadModel(url: String): Promise<String> {
         val sv = _sceneView ?: return Promise.reject(Throwable("SceneViewer not initialized"))
         return Promise { resolve, reject ->
-            try {
-                // `onLoaded` is named: `loadModel` now has trailing `autoAnimate`
-                // / `scale` params (#2432), so a trailing-lambda would bind to the
-                // wrong parameter.
-                sv.loadModelInternal(url, onLoaded = { resolve(url) }, onError = { reject(it) })
-            } catch (e: Throwable) {
-                reject(e)
-            }
+            sv.loadModelInternal(url, onLoaded = { resolve(url) }, onError = reject)
         }
     }
 
@@ -253,7 +232,7 @@ class SceneViewJS {
     @JsName("addNode")
     fun addNode(): NodeHandle {
         val sv = _sceneView ?: throw IllegalStateException("SceneViewer not initialized")
-        val node = io.github.sceneview.web.nodes.Node(sv.engine, sv.newEntity())
+        val node = io.github.sceneview.web.nodes.Node(sv.engine, io.github.sceneview.web.bindings.newEntity())
         sv.addNode(node)
         return handleFor(node)
     }
@@ -272,26 +251,11 @@ class SceneViewJS {
     fun addModelNode(url: String): Promise<NodeHandle> {
         val sv = _sceneView ?: return Promise.reject(Throwable("SceneViewer not initialized"))
         return Promise { resolve, reject ->
-            try {
-                // `addModelNode` returns the pivot node synchronously and starts
-                // the async load; `onLoaded` fires (with the asset) once the
-                // model is in the scene. Resolve the handle then, wrapping the
-                // very node `addModelNode` returned. `onLoaded` is a NAMED param
-                // — `addModelNode` has trailing `parent`/`autoAnimate`/`scale`
-                // params, so a trailing lambda would bind to the wrong one.
-                //
-                // A nullable holder lets the `onLoaded` closure reference the
-                // pivot; it is assigned synchronously (before any async load can
-                // complete), so `pivot` is always non-null when `onLoaded` runs.
-                var pivot: io.github.sceneview.web.nodes.ModelNode? = null
-                pivot = sv.addModelNodeInternal(
-                    url,
-                    onLoaded = { resolve(handleFor(pivot!!)) },
-                    onError = { reject(it) },
-                )
-            } catch (e: Throwable) {
-                reject(e)
-            }
+            // Assigned synchronously, before any load can complete: never null in `onLoaded`.
+            var pivot: io.github.sceneview.web.nodes.ModelNode? = null
+            pivot = sv.addModelNodeInternal(
+                url, onLoaded = { resolve(handleFor(pivot!!)) }, onError = reject,
+            )
         }
     }
 
@@ -307,15 +271,7 @@ class SceneViewJS {
     fun addSplatNode(url: String): Promise<NodeHandle> {
         val sv = _sceneView ?: return Promise.reject(Throwable("SceneViewer not initialized"))
         return Promise { resolve, reject ->
-            try {
-                sv.addSplatNode(
-                    url,
-                    onLoaded = { splat -> resolve(handleFor(splat)) },
-                    onError = { reject(it) },
-                )
-            } catch (e: Throwable) {
-                reject(e)
-            }
+            sv.addSplatNode(url, onLoaded = { resolve(handleFor(it)) }, onError = reject)
         }
     }
 
@@ -412,11 +368,8 @@ class SceneViewJS {
      */
     @JsName("dispose")
     fun dispose() {
-        if (!disposed) {
-            disposed = true
-            _sceneView?.destroy()
-            _sceneView = null
-        }
+        _sceneView?.destroy()
+        _sceneView = null
     }
 }
 
@@ -427,4 +380,4 @@ class SceneViewJS {
  * Gradle `buildConfig` plugin, so this literal is the single source of truth for the JS surface.
  * Bump it together with every other version location (see CLAUDE.md "Version Location Map").
  */
-const val SCENEVIEW_VERSION = "4.82.1"
+const val SCENEVIEW_VERSION = "4.83.0"

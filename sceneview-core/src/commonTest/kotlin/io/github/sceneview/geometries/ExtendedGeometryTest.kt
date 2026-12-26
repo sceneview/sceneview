@@ -405,6 +405,30 @@ class ExtendedGeometryTest {
     }
 
     @Test
+    fun extrudeAlongAStraightPathKeepsItsSection() {
+        val section = listOf(Float2(-0.5f, -0.5f), Float2(0.5f, -0.5f), Float2(0f, 0.5f))
+        val path = listOf(Float3(0f, 0f, 0f), Float3(0f, 0f, 1f), Float3(0f, 0f, 2f))
+        val rings = generateExtrude(section, path).vertices.chunked(section.size)
+        assertEquals(3, rings.size)
+        for ((step, ring) in rings.withIndex()) {
+            for ((vertex, first) in ring.zip(rings.first())) {
+                assertEquals(first.position + Float3(0f, 0f, step.toFloat()), vertex.position)
+                assertEquals(first.normal, vertex.normal)
+            }
+        }
+    }
+
+    @Test
+    fun extrudeTurnsItsFrameWhereThePathDoublesBack() {
+        val section = listOf(Float2(1f, 0f), Float2(0f, 1f), Float2(-1f, 0f), Float2(0f, -1f))
+        val path = listOf(Float3(0f, 0f, 0f), Float3(0f, 0f, 1f), Float3(5e-7f, 0f, -1f))
+        val rings = generateExtrude(section, path).vertices.chunked(section.size)
+        // Half a turn around Y: a cross product near zero is not always a straight line
+        assertEquals(-1f, rings[0].first().position.x, 1e-3f)
+        assertEquals(1f, rings[1].first().position.x, 1e-3f)
+    }
+
+    @Test
     fun extrudeIndicesInBounds() {
         val crossSection = listOf(
             Float2(-0.5f, -0.5f), Float2(0.5f, -0.5f), Float2(0f, 0.5f)

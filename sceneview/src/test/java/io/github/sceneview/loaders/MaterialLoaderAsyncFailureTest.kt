@@ -4,13 +4,13 @@ import android.os.Looper
 import com.google.android.filament.Material
 import io.github.sceneview.node.FilamentWithoutJni
 import kotlinx.coroutines.Job
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -21,8 +21,6 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowLog
-import java.io.File
-import java.util.Collections
 
 /**
  * A failed [MaterialLoader.loadMaterialAsync] reports `null` and leaves the loader working.
@@ -32,11 +30,6 @@ import java.util.Collections
  * native build hands back a material: Filament's `Material.Builder.build` throws
  * `IllegalStateException("Couldn't create Material")` on a zero handle, which is what a `.filamat`
  * compiled for another Filament version gets on a device.
- *
- * Before the fix, a missing asset, an unreachable URL or a refused `.filamat` threw out of the
- * `launch`, reached the thread's uncaught-exception handler (a process crash on Android),
- * cancelled the loader's plain `CoroutineScope(Dispatchers.IO)`, and `onResult` was never called:
- * not for that load, and not for any later one.
  */
 @RunWith(RobolectricTestRunner::class)
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -47,20 +40,14 @@ import java.util.Collections
 class MaterialLoaderAsyncFailureTest {
 
     private lateinit var loader: MaterialLoader
-    private val uncaught = Collections.synchronizedList(mutableListOf<Throwable>())
-    private var previousHandler: Thread.UncaughtExceptionHandler? = null
+
+    @get:Rule
+    val uncaught = UncaughtExceptions()
 
     @Before
     fun setUp() {
-        previousHandler = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { _, e -> uncaught += e }
         NativeBuild.succeeds = true
         loader = MaterialLoader(FilamentWithoutJni.engine(), RuntimeEnvironment.getApplication())
-    }
-
-    @After
-    fun tearDown() {
-        Thread.setDefaultUncaughtExceptionHandler(previousHandler)
     }
 
     @Test
@@ -71,7 +58,7 @@ class MaterialLoaderAsyncFailureTest {
         assertNull(result.value)
         assertTrue("onResult must run on the main thread", result.onMainThread)
         assertTrue(warnings().any { it == "Could not load materials/absent.filamat" })
-        assertNoUncaught()
+        uncaught.assertNone()
     }
 
     @Test
@@ -81,13 +68,13 @@ class MaterialLoaderAsyncFailureTest {
 
         assertTrue("onResult must be called for a failed load", result.called)
         assertNull(result.value)
-        assertNoUncaught()
+        uncaught.assertNone()
     }
 
     @Test
     fun `a filamat Filament refuses reports null and never reaches the uncaught handler`() {
         NativeBuild.succeeds = false
-        val uri = existingFileUri()
+        val uri = filamat()
 
         val result = await { loader.loadMaterialAsync(uri, it) }
 
@@ -95,32 +82,32 @@ class MaterialLoaderAsyncFailureTest {
         assertNull(result.value)
         assertTrue("onResult must run on the main thread", result.onMainThread)
         assertTrue(warnings().any { it == "Could not load $uri" })
-        assertNoUncaught()
+        uncaught.assertNone()
     }
 
     @Test
     fun `a readable filamat is handed to onResult on the main thread`() {
-        val result = await { loader.loadMaterialAsync(existingFileUri(), it) }
+        val result = await { loader.loadMaterialAsync(filamat(), it) }
 
         assertTrue(result.called)
         assertNotNull(result.value)
         assertTrue("onResult must run on the main thread", result.onMainThread)
         assertEquals(emptyList<String>(), warnings())
-        assertNoUncaught()
+        uncaught.assertNone()
     }
 
     @Test
     fun `the loader still loads after a failed read and a failed creation`() {
         assertNull(await { loader.loadMaterialAsync("materials/absent.filamat", it) }.value)
         NativeBuild.succeeds = false
-        assertNull(await { loader.loadMaterialAsync(existingFileUri(), it) }.value)
+        assertNull(await { loader.loadMaterialAsync(filamat(), it) }.value)
         NativeBuild.succeeds = true
 
-        val third = await { loader.loadMaterialAsync(existingFileUri(), it) }
+        val third = await { loader.loadMaterialAsync(filamat(), it) }
 
         assertTrue("A load after a failed one must still report its result", third.called)
         assertNotNull("A load after a failed one must still succeed", third.value)
-        assertNoUncaught()
+        uncaught.assertNone()
     }
 
     // The read is done and the creation is queued on the paused main looper when the job is
@@ -128,25 +115,33 @@ class MaterialLoaderAsyncFailureTest {
     // one, not be logged and turned into an `onResult(null)` like an unreadable file.
     @Test
     fun `a cancelled load does not call onResult and is not logged as a failure`() {
-        val main = shadowOf(Looper.getMainLooper())
-        main.idle()
         var called = false
-        val job: Job = loader.loadMaterialAsync(existingFileUri()) { called = true }
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (main.isIdle && System.currentTimeMillis() < deadline) Thread.sleep(10)
-        assertFalse("The load never reached the main thread", main.isIdle)
+        val job = loadUntilMainIsNext { called = true }
 
         job.cancel()
-        pumpUntil { job.isCompleted }
+        pumpMainLooperUntil { job.isCompleted }
 
         assertTrue("The load did not end within 5 s", job.isCompleted)
         assertTrue(job.isCancelled)
         assertFalse("A cancelled load must not call onResult", called)
         assertEquals(emptyList<String>(), warnings())
-        assertNoUncaught()
+        uncaught.assertNone()
 
         // Cancelling one load is not a failure of the loader either.
-        assertNotNull(await { loader.loadMaterialAsync(existingFileUri(), it) }.value)
+        assertNotNull(await { loader.loadMaterialAsync(filamat(), it) }.value)
+    }
+
+    @Test
+    fun `destroy cancels the load in flight, whose onResult never comes (#933)`() {
+        var called = false
+        val job = loadUntilMainIsNext { called = true }
+
+        loader.destroy()
+        pumpMainLooperUntil { job.isCompleted }
+
+        assertTrue(job.isCancelled)
+        assertFalse("A destroyed loader must hand nothing to the app", called)
+        uncaught.assertNone()
     }
 
     /** The native material build: a handle, or zero — which Filament's Java side throws on. */
@@ -170,51 +165,21 @@ class MaterialLoaderAsyncFailureTest {
         var succeeds = true
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────────────────────────
+    private fun await(start: ((Material?) -> Unit) -> Job) = awaitLoad(start)
 
-    private class Result(
-        @Volatile var called: Boolean = false,
-        @Volatile var value: Material? = null,
-        @Volatile var onMainThread: Boolean = false,
-    )
-
-    /** Starts a load and pumps the main looper (where `onResult` is delivered) for up to 5 s. */
-    private fun await(start: ((Material?) -> Unit) -> Job): Result {
-        val result = Result()
-        val job = start { value ->
-            result.value = value
-            result.onMainThread = Looper.myLooper() == Looper.getMainLooper()
-            result.called = true
+    /** Starts a load and returns once its creation is queued on the paused main looper. */
+    private fun loadUntilMainIsNext(onResult: (Material?) -> Unit): Job {
+        val main = shadowOf(Looper.getMainLooper())
+        main.idle()
+        return loader.loadMaterialAsync(filamat(), onResult).also {
+            val deadline = System.currentTimeMillis() + 5_000
+            while (main.isIdle && System.currentTimeMillis() < deadline) Thread.sleep(10)
+            assertFalse("The load never reached the main thread", main.isIdle)
         }
-        pumpUntil { result.called }
-        if (result.called) pumpUntil { job.isCompleted }
-        return result
-    }
-
-    private fun pumpUntil(done: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (!done() && System.currentTimeMillis() < deadline) {
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(10)
-        }
-    }
-
-    private fun assertNoUncaught() {
-        assertEquals("A load must not reach the app's uncaught handler", emptyList<Throwable>(), uncaught.toList())
     }
 
     private fun warnings(): List<String> = ShadowLog.getLogsForTag("MaterialLoader").map { it.msg }
 
     /** A file that exists: its bytes never reach a real Filament, [Materials] answers for them. */
-    private fun existingFileUri(): String {
-        val file = File.createTempFile("material", ".filamat").apply {
-            writeBytes(ByteArray(64))
-            deleteOnExit()
-        }
-        return "file://${file.absolutePath}"
-    }
-
-    private companion object {
-        const val TIMEOUT_MS = 5_000L
-    }
+    private fun filamat(): String = tempFile(".filamat").uri
 }

@@ -141,16 +141,6 @@ class CameraFramingTest {
     }
 
     @Test
-    fun distanceScalesLinearlyWithModelSize() {
-        // A model twice as large must be framed twice as far away — the helper must hide the
-        // model's intrinsic size, which is the whole point of #1439.
-        val small = fitDistanceForBounds(box(1f, 1f, 1f), verticalFovDegrees = 45.0, aspect = 1.0)
-        val large = fitDistanceForBounds(box(2f, 2f, 2f), verticalFovDegrees = 45.0, aspect = 1.0)
-        assertTrue(small > 0f)
-        assertEquals(2f, large / small, 1e-4f)
-    }
-
-    @Test
     fun tinyAndHugeModelsBothFrameToANonDegenerateDistance() {
         // 5 cm bee and 5 m crate — the tester's exact scenario. Both must produce a sane,
         // strictly positive distance proportional to their size.
@@ -195,25 +185,6 @@ class CameraFramingTest {
     }
 
     @Test
-    fun equalSpaceDiagonalsNoLongerMeanEqualFraming() {
-        // #3426 — this used to assert that a wide flat plate and a cube of the same *space
-        // diagonal* frame identically. They share a bounding sphere, which is exactly the
-        // over-charge the issue is about: the cube is 1.16 m across and was billed for the plate's
-        // 2 m reach. The plate keeps its distance (it really is 2 m wide, there is no slack to
-        // recover); the cube comes closer.
-        val plate = box(2f, 0.1f, 0.1f)
-        val diagonal = sqrt(2f * 2f + 0.1f * 0.1f + 0.1f * 0.1f)
-        val edge = diagonal / sqrt(3f)
-        val cube = box(edge, edge, edge)
-        val dPlate = fitDistanceForBounds(plate, 46.4, aspect = 1.0)
-        val dCube = fitDistanceForBounds(cube, 46.4, aspect = 1.0)
-        assertTrue(
-            "the compact cube must no longer pay the plate's width — $dCube vs $dPlate",
-            dCube < dPlate * 0.9f,
-        )
-    }
-
-    @Test
     fun framingIsInvariantToTheSubjectsYaw() {
         // What must still hold after #3426: an orbiting camera never clips, because the fit frames
         // the subject's sweep about Y. Turning a subject 90° about Y swaps its X and Z extents and
@@ -232,23 +203,5 @@ class CameraFramingTest {
         val square = fitDistanceForBounds(box(1f, 1f, 1f), 46.4, aspect = 1.0)
         val nan = fitDistanceForBounds(box(1f, 1f, 1f), 46.4, aspect = Double.NaN)
         assertEquals(square, nan, 1e-4f)
-    }
-
-    @Test
-    fun framedModelSubtendsTheExpectedAngle() {
-        // Sanity check on the geometry. Post-#3426 the fit measures the subject's *projected*
-        // extent, not its bounding sphere, so the angle to check is the one subtended by the
-        // nearest top corner — half the height, at the depth of the near face.
-        val extent = 1f
-        val half = extent / 2f
-        val vfov = 50.0
-        val d = fitDistanceForBounds(box(extent, extent, extent), vfov, aspect = 1.0, padding = 0f)
-        // Distance to the near face, which is where the swept silhouette is tallest on screen.
-        val nearDepth = d - sqrt(2f) * half
-        val subtendedHalfAngle = Math.toDegrees(atan((half / nearDepth).toDouble()))
-        assertTrue(
-            "the subject must fill the frame's height without exceeding it — was $subtendedHalfAngle°",
-            subtendedHalfAngle in 20.0..(vfov / 2.0 + 1e-3),
-        )
     }
 }

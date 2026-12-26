@@ -2,8 +2,8 @@ package io.github.sceneview.loaders
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 
 /**
@@ -84,12 +84,8 @@ class LoaderLifecycleTest {
     }
 
     private fun assertThrowsIllegalState(message: String, block: () -> Unit) {
-        try {
-            block()
-            fail("expected an IllegalStateException")
-        } catch (error: IllegalStateException) {
-            assertTrue("'${error.message}' should mention '$message'", error.message.orEmpty().contains(message))
-        }
+        val error = assertThrows(IllegalStateException::class.java) { block() }
+        assertTrue("'${error.message}' should mention '$message'", error.message.orEmpty().contains(message))
     }
 
     @Test

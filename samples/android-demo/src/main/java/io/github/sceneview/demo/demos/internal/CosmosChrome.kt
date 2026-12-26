@@ -10,13 +10,12 @@ import io.github.sceneview.demo.R
  *
  * The layer is three things, bottom up:
  *
- * - the **dock**: Autoplay (the voyage through the four scenes, play / pause, labelled) and
- *   Settings. No scene lives in the dock any more: a scene one slot away from Settings opened
- *   the settings sheet on a near miss, and the sheet faded the whole bar out (#4601).
- * - the **scene switch**: one opaque segmented pill, Galaxy | Star | Spacetime | Burst | Flow,
- *   with immediate feedback on selection. The voyage moves it as it travels. Spacetime
- *   is the Star scene's second view; it used to be a pill of its own over the switch, the fourth
- *   layer of chrome under the star (QA 29/11: "un problème d'UI/UX").
+ * - the **dock**: Autoplay (the voyage through the four scenes), Time Warp, Recenter and Settings.
+ *   No scene is picked there: next to Settings, a near miss would open the sheet, which fades the
+ *   whole bar out.
+ * - the **scene switch**: one opaque segmented pill, Galaxy | Star | Gravity | Burst | Flow, with
+ *   immediate feedback on selection. The voyage moves it as it travels. Gravity, the Spacetime
+ *   view, is the Star scene's second view.
  * - a **status line** over it: the shot or the scene, in a sentence.
  */
 internal object CosmosChrome {

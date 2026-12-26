@@ -7,6 +7,7 @@ import io.github.sceneview.Aabb
 import io.github.sceneview.DimensionMarksDefaults
 import io.github.sceneview.math.Position
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -19,8 +20,15 @@ class ProductPagePresentationTest {
     }
 
     @Test
+    fun `every colourway of the sneaker has its own swatch, an unknown one has none`() {
+        val colors = listOf("midnight", "beach", "street").map { productPageVariantColor(it) }
+        assertEquals(3, colors.filterNotNull().distinct().size)
+        assertNull(productPageVariantColor("sunset"))
+    }
+
+    @Test
     fun `light marks use theme ink and a light tag`() {
-        val scheme = lightColorScheme(onSurface = Color(0xFF1B1A17), surface = Color(0xFFF1F3F5))
+        val scheme = lightColorScheme(onSurface = Color(0xFF121722), surface = Color(0xFFF1F3F5))
         val colors = productPageMarkColors(scheme)
         assertEquals(scheme.onSurface, colors.line)
         assertEquals(scheme.onSurface, colors.text)

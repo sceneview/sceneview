@@ -1,18 +1,79 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.math.Position
 import kotlin.math.abs
 
 /*
- * Measure's lengths are drawn flat on the screen, the way Google Measure and Apple Mesure draw
- * them (QA video 2026-11-29: "trop petit, on voit pas ce qu'on fait"): one size whatever the
- * distance, always level, never seen edge-on. The 3D labels they replace shrank to a few pixels
- * across a room and tilted with the floor.
+ * Measure's lengths, drawn flat on the screen: one size whatever the distance, always level, never
+ * seen edge-on. Each label's anchor is projected first; the layout then places the pills in screen
+ * pixels so that none covers another: two short walls meeting at a corner, or a wall's length under
+ * its own area, would stack into one illegible block.
  *
- * Each label's anchor is projected first; this lays the pills out in screen pixels so that none
- * covers another. Greedy, by rank like the 3D layout ([MeasureLabelRank]): the live length is
+ * Greedy, by rank ([MeasureLabelRank]), the segments from the longest down. The live length is
  * always drawn, on its anchor; every other label tries its anchor, then above, below and higher,
- * and is left out this frame if no slot holds it. Pure, so the rules run in a JVM test.
+ * tied back to it by a leader line once it moves, and is left out this frame if no slot holds it:
+ * one length fewer on screen beats two that cannot be read. Pure, so the rules run in a JVM test.
  */
+
+/** Which label wins a place when two would cover each other: the earlier rank. */
+enum class MeasureLabelRank { Live, Area, Height, WallArea, Segment }
+
+/**
+ * One label Measure wants on screen: its [text] at [anchor], the point it measures. [key] is
+ * unique on the board and stable across frames; [length] orders segments, longest first.
+ */
+data class MeasureLabelSpot(
+    val key: String,
+    val text: String,
+    val anchor: Position,
+    val rank: MeasureLabelRank,
+    val length: Float = 0f,
+)
+
+/**
+ * The labels of one measured figure, before layout: one per segment (its length at its midpoint),
+ * the walls' height halfway up the first corner and, on a wall, its area halfway up the wall — net
+ * of the doors and windows marked on it — then a closed room's floor area at its centre. The walls'
+ * words are the readout card's ([measureWallText], #4765): none before a height reads. [wallHeight]
+ * is the height read or set; [index] keeps keys apart between figures.
+ */
+fun measureFigureLabelSpots(
+    index: Int,
+    figure: MeasureFigure<*>,
+    outline: List<Position>,
+    numbers: MeasureFigureNumbers,
+    wallHeight: Float,
+    len: (Float) -> String,
+    area: (Float) -> String,
+): List<MeasureLabelSpot> {
+    if (outline.size < 2) return emptyList()
+    val spots = ArrayList<MeasureLabelSpot>()
+    measureOutlineEdges(outline, figure.closed).forEachIndexed { i, (a, b) ->
+        val d = measureDistanceMeters(a, b)
+        spots += MeasureLabelSpot("f$index-segment-$i", len(d), measureMidpoint(a, b), MeasureLabelRank.Segment, d)
+    }
+    val wall = measureWallText(numbers, len, area)
+    if (wall.height != null) {
+        val first = outline.first()
+        spots += MeasureLabelSpot("f$index-wall-0", wall.height, Position(first.x, first.y + wallHeight / 2f, first.z), MeasureLabelRank.Height)
+        val wallArea = wall.net ?: wall.area
+        if (figure.mode == MeasureMode.Wall && wallArea != null) {
+            val mid = measureMidpoint(outline[0], outline[1])
+            spots += MeasureLabelSpot("f$index-wall-1", wallArea, Position(mid.x, mid.y + wallHeight / 2f, mid.z), MeasureLabelRank.WallArea)
+        }
+    }
+    if (figure.mode == MeasureMode.Room && figure.closed && outline.size >= MeasureBoard.MIN_OUTLINE_POINTS) {
+        numbers.outlineArea?.let {
+            val centre = Position(
+                outline.map { p -> p.x }.average().toFloat(),
+                outline.first().y,
+                outline.map { p -> p.z }.average().toFloat(),
+            )
+            spots += MeasureLabelSpot("f$index-area", area(it), centre, MeasureLabelRank.Area)
+        }
+    }
+    return spots
+}
 
 /** A label whose anchor is at ([x], [y]) on screen, drawn [width] x [height] pixels. */
 data class MeasureProjectedSpot(
@@ -64,8 +125,9 @@ fun measureScreenLabelLayout(
     for (p in ordered) {
         val halfW = p.width / 2f
         val halfH = p.height / 2f
+        // Pulled in from the side edges rather than dropped: a long line's length stays read.
+        val x = p.x.coerceIn(halfW + gap, (viewWidth - halfW - gap).coerceAtLeast(halfW + gap))
         if (p.spot.rank == MeasureLabelRank.Live) {
-            val x = p.x.coerceIn(halfW + gap, (viewWidth - halfW - gap).coerceAtLeast(halfW + gap))
             var y = p.y.coerceIn(top + halfH + gap, (bottom - halfH - gap).coerceAtLeast(top + halfH + gap))
             if (keepOut != null && covers(x, y, halfW, halfH)) y = keepOut.y - keepOut.halfHeight - halfH - gap
             placed += MeasureScreenLabel(p.spot, x, y, p.width, p.height, p.x, p.y)
@@ -74,8 +136,6 @@ fun measureScreenLabelLayout(
         if (p.x < 0f || p.x > viewWidth || p.y < top || p.y > bottom) continue
         for (slot in SCREEN_SLOTS) {
             val y = p.y + slot * (p.height + gap)
-            // Pulled in from the side edges rather than dropped: a long line's length stays read.
-            val x = p.x.coerceIn(halfW + gap, (viewWidth - halfW - gap).coerceAtLeast(halfW + gap))
             if (x - halfW < 0f || x + halfW > viewWidth || y - halfH < top || y + halfH > bottom) continue
             if (covers(x, y, halfW, halfH)) continue
             val free = placed.none { o ->

@@ -4,7 +4,9 @@ import io.github.sceneview.core.splat.SplatCloud
 import org.khronos.webgl.Float32Array
 import org.khronos.webgl.Uint8Array
 import org.khronos.webgl.set
+import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -19,13 +21,12 @@ import kotlin.math.sqrt
 object SplatWebBuffers {
 
     /**
-     * Filament hardware-instancing cap per renderable: a single
-     * `RenderableManager$Builder.instances(n)` draw supports at most 65535 instances.
-     * Clouds above this are split into multiple renderables ("batches") sharing the same
-     * static data textures, each shifted by its `instanceOffset` material parameter.
-     * Same constant as Android `SplatBuffers.MAX_INSTANCES_PER_BATCH`.
+     * The most instances Filament draws for one renderable: `Builder.instances(n)` silently
+     * clamps `n` to 32767. Clouds above this are split into multiple renderables ("batches")
+     * sharing the same static data textures, each shifted by its `instanceOffset` material
+     * parameter. Same constant as Android `SplatBuffers.MAX_INSTANCES_PER_BATCH`.
      */
-    const val MAX_INSTANCES_PER_BATCH = 65535
+    const val MAX_INSTANCES_PER_BATCH = 32767
 
     /**
      * Largest cloud the web renderer draws: 2^24 splats. The order texture stores an index
@@ -167,15 +168,17 @@ object SplatWebBuffers {
     /**
      * The RGBA8 order texture: slot `i` holds the index of the `i`-th splat to draw as three
      * bytes, least significant in `r`; `a` and the padding slots are zero. Upload size is
-     * `4 * texWidth²` bytes.
+     * `4 * texWidth²` bytes. An [order] shorter than [splatCount] (a detail budget, see
+     * [detailOrder]) fills the first slots only; the node draws no further.
      */
-    internal fun packOrder(order: IntArray, textureSize: Int): Uint8Array {
-        require(order.size <= MAX_SPLATS) { "The order texture indexes at most 2^24 splats" }
-        require(textureSize > 0 && textureSize.toDouble() * textureSize >= order.size)
+    internal fun packOrder(order: IntArray, textureSize: Int, splatCount: Int = order.size): Uint8Array {
+        require(splatCount <= MAX_SPLATS) { "The order texture indexes at most 2^24 splats" }
+        require(order.size <= splatCount) { "An order holds each splat once at most" }
+        require(textureSize > 0 && textureSize.toDouble() * textureSize >= splatCount)
         val buffer = Uint8Array(textureSize * textureSize * 4)
         for (i in order.indices) {
             val index = order[i]
-            require(index in order.indices) { "Order index outside cloud: $index" }
+            require(index in 0 until splatCount) { "Order index outside cloud: $index" }
             // Kotlin's Byte is signed; the typed array stores the low 8 bits unchanged.
             buffer[i * 4] = (index and 255).toByte()
             buffer[i * 4 + 1] = ((index ushr 8) and 255).toByte()
@@ -202,22 +205,92 @@ object SplatWebBuffers {
      * position transformed by the inverse of the node's world transform) whenever the node
      * is transformed; for an untransformed node, world space is model space.
      */
-    fun sortBackToFront(positions: FloatArray, count: Int, camX: Float, camY: Float, camZ: Float): IntArray {
+    fun sortBackToFront(positions: FloatArray, count: Int, camX: Float, camY: Float, camZ: Float): IntArray =
+        sortBackToFront(positions, count, camX, camY, camZ, null, count)
+
+    /**
+     * [sortBackToFront] of at most [budget] splats: the first ones of [detailOrder] (`null`
+     * takes them all, whatever the budget). The result holds `min(budget, count)` indices.
+     */
+    internal fun sortBackToFront(
+        positions: FloatArray,
+        count: Int,
+        camX: Float,
+        camY: Float,
+        camZ: Float,
+        detailOrder: IntArray?,
+        budget: Int,
+    ): IntArray {
         require(positions.size >= 3 * count) {
             "positions must hold 3 floats per splat: expected >= ${3 * count}, was ${positions.size}"
         }
+        require(detailOrder == null || detailOrder.size >= count) {
+            "detailOrder must hold $count splats, was ${detailOrder?.size}"
+        }
+        val kept = if (detailOrder == null) count else budget.coerceIn(0, count)
+        // Indexed by splat, so the comparator reads it straight from the indices it sorts.
         val dist = DoubleArray(count)
-        for (i in 0 until count) {
+        val order = IntArray(kept) { detailOrder?.get(it) ?: it }
+        for (slot in 0 until kept) {
+            val i = order[slot]
             val dx = (positions[i * 3] - camX).toDouble()
             val dy = (positions[i * 3 + 1] - camY).toDouble()
             val dz = (positions[i * 3 + 2] - camZ).toDouble()
             dist[i] = dx * dx + dy * dy + dz * dz
         }
-        val order = IntArray(count) { it }
         // Kotlin/JS IntArray IS an Int32Array; its native in-place sort accepts a
         // comparator. Descending distance = back-to-front (farthest texel first).
         order.asDynamic().sort { a: Int, b: Int -> dist[b] - dist[a] }
         return order
+    }
+
+    /**
+     * The order in which a cloud gives up its splats when the device cannot draw them all:
+     * every splat index once, the ones to keep longest first. A budget of N draws the first N
+     * entries, so the splats of a budget are always among those of a larger one, and growing
+     * the budget only adds points.
+     *
+     * The order is a weighted shuffle. A plain shuffle keeps every part of the picture equally
+     * thinned, and a quarter of the splats then cost a quarter of the pixels — but an eighth of
+     * them is confetti, because the few large splats that close the surfaces are as likely to
+     * go as the many small ones. Ranking by size alone keeps a solid picture from very few
+     * splats, and nearly all of its pixels: on a GPU limited by blending it would save nothing.
+     * So the shuffle is tilted, not replaced: a splat's odds follow the fourth root of its
+     * opacity times the area of its two largest axes (Efraimidis–Spirakis keys,
+     * `-ln(u) / weight`). The same cloud always gives the same order: `u` is a hash of the
+     * splat's index. Same rule, and same order to within float rounding, as Android's
+     * `SplatBuffers.detailOrder`.
+     */
+    internal fun detailOrder(cloud: SplatCloud): IntArray {
+        val count = cloud.count
+        val keys = DoubleArray(count)
+        for (i in 0 until count) {
+            val s = i * 3
+            val a = abs(cloud.scales[s])
+            val b = abs(cloud.scales[s + 1])
+            val c = abs(cloud.scales[s + 2])
+            // The face a flat splat shows: its two largest axes, also when the third is zero.
+            val area = max(a * b, max(b * c, a * c))
+            val weight = sqrt(sqrt((cloud.opacities[i] * area).toDouble()))
+            // A weightless (or NaN) splat gets the largest key there is, and goes last.
+            keys[i] = if (weight > 0.0) -ln(unitHash(i)) / weight else Double.POSITIVE_INFINITY
+        }
+        val order = IntArray(count) { it }
+        // Ties (the weightless splats) keep their file order: compare the indices.
+        order.asDynamic().sort { x: Int, y: Int ->
+            val d = keys[x] - keys[y]
+            if (d < 0.0) -1 else if (d > 0.0) 1 else x - y
+        }
+        return order
+    }
+
+    /** A fixed pseudo-random number in `(0, 1)` for [index] (the 32-bit finaliser of MurmurHash3). */
+    private fun unitHash(index: Int): Double {
+        var h = index * -0x61c88647
+        h = (h xor (h ushr 16)) * -0x7a143595
+        h = (h xor (h ushr 13)) * -0x3d4d51cb
+        h = h xor (h ushr 16)
+        return ((h ushr 9) + 0.5) / (1 shl 23)
     }
 
     /**

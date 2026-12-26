@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.demos.internal.semantic.SceneBoxMeshes
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -10,21 +11,9 @@ import kotlin.math.tan
  * label goes. Pure, like [ArDebugGeometry]: the JVM tests pin exactly what the GPU receives.
  */
 object ScanObjectMeshes {
-    /**
-     * [box]'s twelve edges as square tubes of [radius], each run [radius] past its two corners so
-     * the three that meet there close into one solid corner.
-     */
-    fun edges(box: ScanBox, radius: Float, into: DebugMesh = DebugMesh(EDGE_VERTICES)): DebugMesh {
-        into.clear()
-        val corners = box.corners()
-        for ((from, to) in ScanBox.EDGES) {
-            val a = corners[from]
-            val b = corners[to]
-            val along = (b - a).normalized() * radius
-            ArDebugGeometry.addSegment(into, a - along, b + along, radius)
-        }
-        return into
-    }
+    /** [box]'s twelve edges as square tubes of [radius] ([SceneBoxMeshes.edges]). */
+    fun edges(box: ScanBox, radius: Float, into: DebugMesh = DebugMesh(EDGE_VERTICES)): DebugMesh =
+        SceneBoxMeshes.edges(listOf(box), radius, into)
 
     /**
      * The quads of [surfels] cut out of [cloud], the dense layer's own mesh ([DenseSurfels.mesh]:
@@ -197,7 +186,6 @@ data class ScanChrome(
      * ([ScanObjectMeshes.labelTop]) — moved aside, level with the corner card, where it would lie
      * under it, and under the box when the view is too narrow for that.
      */
-    @Suppress("LongParameterList") // one box, one label, one view: two numbers each
     fun labelAt(
         x: Float,
         above: Float,

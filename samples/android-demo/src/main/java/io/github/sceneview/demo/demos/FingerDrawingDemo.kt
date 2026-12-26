@@ -9,15 +9,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -48,7 +44,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -64,12 +59,11 @@ import io.github.sceneview.SceneView
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DockItem
-import io.github.sceneview.demo.LocalDemoSceneCover
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.rememberMaterialsShowcaseEnvironment
 import io.github.sceneview.demo.common.rememberStageSkybox
 import io.github.sceneview.demo.common.themedStageSky
-import io.github.sceneview.demo.demoContentPadding
+import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.internal.Drawing
 import io.github.sceneview.demo.demos.internal.FingerDrawing
 import io.github.sceneview.demo.demos.internal.FingerDrawingPlacement
@@ -104,11 +98,9 @@ import kotlin.math.roundToInt
  * the camera with **Orbit**, come back, and the next stroke lies on a new plane through the
  * same centre: three strokes from three angles are a sculpture, not a sketch.
  *
- * What makes a stroke look like paint rather than a polyline is in
- * [io.github.sceneview.demo.demos.internal.FingerDrawing], which is pure Kotlin and unit
- * tested: a spline through the touch samples, a twist-free tube around it, a thickness that
- * follows the finger's speed and round ends. This file only does the SceneView part, and it
- * is short on purpose:
+ * What makes a stroke look like paint rather than a polyline is in [FingerDrawing], which is
+ * pure Kotlin and unit tested: a spline through the touch samples, a twist-free tube around it,
+ * a thickness that follows the finger's speed and round ends. This file does the SceneView part:
  *
  * - `View.screenToRay` turns a touch into a ray, and a plane intersection into a point.
  * - [StrokeMesh] draws one stroke with a capacity-backed [TubeNode].
@@ -307,10 +299,7 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
         controls = {
             FingerDrawingControls(
                 explainer = stringResource(R.string.demo_finger_drawing_explainer),
-                colorIndex = brush.colorIndex,
-                onColorChange = { brush.colorIndex = it },
-                thicknessDp = brush.thicknessDp,
-                onThicknessChange = { brush.thicknessDp = it },
+                brush = brush,
                 canUndo = !drawing.isEmpty,
                 onUndo = { erase(drawing.undo()) },
                 onClear = { erase(drawing.clear()) },
@@ -323,19 +312,9 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
             // band they leave free as its viewport, so the drawing stays whole above the
             // sheet while the colour is being chosen — and a touch still lands under the
             // finger, because `screenToRay` follows the same padding.
-            val safe = WindowInsets.safeDrawing.asPaddingValues()
-            val layoutDirection = LocalLayoutDirection.current
-            val cover = demoContentPadding(
-                cover = LocalDemoSceneCover.current,
-                sceneHeight = maxHeight,
-                left = safe.calculateLeftPadding(layoutDirection),
-                right = safe.calculateRightPadding(layoutDirection),
-                statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
-                compactHeight = compactHeight,
-            )
             SceneView(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = cover,
+                contentPadding = demoSceneFrame().contentPadding,
                 engine = engine,
                 view = view,
                 materialLoader = materialLoader,
@@ -492,13 +471,12 @@ internal fun SceneScope.DrawingMeshes(
  * stroke that did not change — finishing the tenth stroke does not rebuild the first nine.
  * A one-point stroke (a dot) is passed twice, so the round caps close it into a sphere.
  *
- * [TubeNode] supplies the per-point radii, hemispherical caps and capacity-backed in-place
- * growth that this demo used to implement as a custom mesh.
+ * [TubeNode] brings the radius per point, the round caps and the buffers that grow in place.
  *
  * [requestRender] is for an on-demand scene, which has to be told that the buffers changed;
  * an AR scene renders every camera frame and leaves it out.
  *
- * Shadow casting and receiving stay disabled to preserve the former unbounded `MeshNode` look.
+ * A stroke neither casts nor receives shadows, by design.
  */
 @Composable
 internal fun SceneScope.StrokeMesh(
@@ -507,17 +485,15 @@ internal fun SceneScope.StrokeMesh(
     requestRender: () -> Unit = {},
 ) {
     val line = remember(stroke) {
-        FingerDrawing.line(stroke).let { points ->
-            if (points.size == 1) listOf(points.single(), points.single()) else points
-        }
+        val points = FingerDrawing.line(stroke)
+        if (points.size == 1) points + points else points
     }
-    val capacity = FingerDrawing.capacityFor(line.size)
     TubeNode(
         points = line.map { it.position },
         radii = line.map { it.radius },
         radialSegments = FingerDrawing.RADIAL_SEGMENTS,
         capStyle = Tube.CapStyle.Round,
-        capacity = capacity,
+        capacity = FingerDrawing.capacityFor(line.size),
         materialInstance = materialInstance,
         apply = {
             isShadowCaster = false
@@ -527,17 +503,11 @@ internal fun SceneScope.StrokeMesh(
     SideEffect(requestRender)
 }
 
-/**
- * Settings sheet of both Finger Drawing modes — stateless, so a Robolectric test can
- * capture it in pure JVM with no Filament Engine.
- */
+/** Settings sheet of both Finger Drawing modes. */
 @Composable
 internal fun FingerDrawingControls(
     explainer: String,
-    colorIndex: Int,
-    onColorChange: (Int) -> Unit,
-    thicknessDp: Float,
-    onThicknessChange: (Float) -> Unit,
+    brush: FingerBrush,
     canUndo: Boolean,
     onUndo: () -> Unit,
     onClear: () -> Unit,
@@ -561,8 +531,8 @@ internal fun FingerDrawingControls(
             PaintSwatch(
                 color = color,
                 name = stringResource(PAINT_COLOR_NAMES[index]),
-                selected = index == colorIndex,
-                onClick = { onColorChange(index) },
+                selected = index == brush.colorIndex,
+                onClick = { brush.colorIndex = index },
             )
         }
     }
@@ -570,10 +540,10 @@ internal fun FingerDrawingControls(
 
     LabeledSlider(
         label = stringResource(R.string.demo_finger_drawing_thickness),
-        value = thicknessDp,
-        onValueChange = onThicknessChange,
+        value = brush.thicknessDp,
+        onValueChange = { brush.thicknessDp = it },
         valueRange = FingerDrawing.MIN_THICKNESS_DP..FingerDrawing.MAX_THICKNESS_DP,
-        valueText = stringResource(R.string.demo_finger_drawing_thickness_value, thicknessDp.roundToInt()),
+        valueText = stringResource(R.string.demo_finger_drawing_thickness_value, brush.thicknessDp.roundToInt()),
     )
     Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
 
@@ -652,7 +622,7 @@ private const val CAMERA_DISTANCE = 4f
 private const val MIN_PAINT_DEPTH = 0.5f
 
 /** Screen distance between the two rays that measure one dp on the painting plane. */
-private const val SCALE_PROBE_DP = 100f
+internal const val SCALE_PROBE_DP = 100f
 
 private const val MILLIS_PER_SECOND = 1_000f
 
@@ -691,10 +661,7 @@ private fun FingerDrawingControlsPreview() {
         Column(modifier = Modifier.padding(SceneViewTokens.Space.md)) {
             FingerDrawingControls(
                 explainer = "Every stroke is a tube generated in Kotlin.",
-                colorIndex = 0,
-                onColorChange = {},
-                thicknessDp = FingerDrawing.DEFAULT_THICKNESS_DP,
-                onThicknessChange = {},
+                brush = rememberFingerBrush(),
                 canUndo = true,
                 onUndo = {},
                 onClear = {},

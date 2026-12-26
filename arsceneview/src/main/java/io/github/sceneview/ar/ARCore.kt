@@ -204,6 +204,7 @@ class ARCore(
      */
     @MainThread
     internal fun updateSessionOrNull(beforeUpdate: () -> Boolean = { true }): Frame? = try {
+        reopenOwedCamera()
         session?.takeIf { beforeUpdate() }?.updateOrNull()
     } catch (exception: FatalException) {
         // A fatal native session cannot recover on the next frame (#4501). Close it before
@@ -213,6 +214,17 @@ class ARCore(
         Log.e("ARCore", "ARCore session update failed; the session was closed", exception)
         onException(exception)
         null
+    }
+
+    /** Gives back the camera that a recorder could not switch on again: see [OwedCamera]. */
+    private fun reopenOwedCamera() {
+        val session = session?.takeUnless { it.isClosed } ?: return
+        val owed = session.owedCamera ?: return
+        if (!isHostResumed || isCameraInUseByAnotherSession || owed.tryAgain(nanoTime)) return
+        session.owedCamera = null
+        // From here it is a failed resume like any other: the host hears of it, and the built-in
+        // card offers to try again.
+        resumeSession()
     }
 
     /**
@@ -288,6 +300,8 @@ class ARCore(
     fun pause() {
         isHostResumed = false
         cameraRequest?.hostPausedSince = true
+        // The next host resume switches the camera on: a recorder owes nothing any more.
+        session?.owedCamera = null
         cameraArbiter.pause(cameraClient)
     }
 
@@ -331,6 +345,7 @@ class ARCore(
                 awaitTeardowns = { sessionTeardown.awaitIdle() },
                 resume = { failure = session.resumeReportingFailure() },
                 onStillClosing = {
+                    cameraArbiter.isResumeDeferred = true
                     Log.w(
                         "ARCore",
                         "A closing ARCore session still holds the camera after " +
@@ -398,7 +413,7 @@ class ARCore(
             )
         }
         try {
-            session = ARSession(
+            val created = ARSession(
                 context,
                 features,
                 onResumed = {
@@ -407,7 +422,24 @@ class ARCore(
                 },
                 onPaused = onSessionPaused,
                 onConfigChanged = onSessionConfigChanged
-            ).also(onSessionCreated)
+            )
+            try {
+                onSessionCreated(created)
+            } catch (failure: Exception) {
+                // A session whose setup threw is never published, so nothing else would close
+                // it. It never ran the camera: it has none to hand back to another session.
+                created.releaseOwnedObjects()
+                cameraArbiter.closeUnclaimed { onClosed ->
+                    runSessionClose(
+                        teardown = created.beginClose(),
+                        isRecording = false,
+                        runInBackground = sessionTeardown::run,
+                        onClosed = onClosed,
+                    )
+                }
+                throw failure
+            }
+            session = created
             // A recreated session has not acquired the camera yet. Keep a previous failure
             // visible until onResumed confirms success.
             if (arCoreAvailability != ARCoreAvailability.SessionFailed) publishAvailability(null)

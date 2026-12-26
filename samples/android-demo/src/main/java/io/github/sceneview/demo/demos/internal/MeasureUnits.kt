@@ -1,5 +1,3 @@
-@file:Suppress("MatchingDeclarationName")
-
 package io.github.sceneview.demo.demos.internal
 
 import java.math.RoundingMode
@@ -123,20 +121,7 @@ fun formatMeasureArea(
     system: MeasureUnitSystem,
     locale: Locale,
     fixedDecimals: Boolean = true,
-): String {
-    val safe = squareMeters.coerceAtLeast(0f)
-    return when (system) {
-        MeasureUnitSystem.Metric -> "${metricQuantity(safe, locale, fixedDecimals)} m²"
-        MeasureUnitSystem.Imperial -> {
-            val squareFeet = safe * SQUARE_FEET_PER_SQUARE_METER
-            if (squareFeet < AREA_DECIMAL_LIMIT) {
-                String.format(locale, "%.1f ft²", squareFeet)
-            } else {
-                "${squareFeet.roundToInt()} ft²"
-            }
-        }
-    }
-}
+): String = formatQuantity(squareMeters, SQUARE_FEET_PER_SQUARE_METER, '²', system, locale, fixedDecimals)
 
 /** A volume: "4.50 m³" / "30.0 m³", or "8.5 ft³" / "1059 ft³" — like [formatMeasureArea]. */
 fun formatMeasureVolume(
@@ -144,17 +129,18 @@ fun formatMeasureVolume(
     system: MeasureUnitSystem,
     locale: Locale,
     fixedDecimals: Boolean = true,
+): String = formatQuantity(cubicMeters, CUBIC_FEET_PER_CUBIC_METER, '³', system, locale, fixedDecimals)
+
+private fun formatQuantity(
+    metric: Float,
+    feetPerMetric: Float,
+    power: Char,
+    system: MeasureUnitSystem,
+    locale: Locale,
+    fixedDecimals: Boolean,
 ): String {
-    val safe = cubicMeters.coerceAtLeast(0f)
-    return when (system) {
-        MeasureUnitSystem.Metric -> "${metricQuantity(safe, locale, fixedDecimals)} m³"
-        MeasureUnitSystem.Imperial -> {
-            val cubicFeet = safe * CUBIC_FEET_PER_CUBIC_METER
-            if (cubicFeet < AREA_DECIMAL_LIMIT) {
-                String.format(locale, "%.1f ft³", cubicFeet)
-            } else {
-                "${cubicFeet.roundToInt()} ft³"
-            }
-        }
-    }
+    val safe = metric.coerceAtLeast(0f)
+    if (system == MeasureUnitSystem.Metric) return "${metricQuantity(safe, locale, fixedDecimals)} m$power"
+    val feet = safe * feetPerMetric
+    return if (feet < AREA_DECIMAL_LIMIT) String.format(locale, "%.1f ft$power", feet) else "${feet.roundToInt()} ft$power"
 }

@@ -37,8 +37,6 @@
     <!-- Live coverage map (#4631) -->
     <string name="scan_coverage_area">%1$s covered</string>
     <string name="scan_coverage_label">Scan map: %1$s of floor covered. The hatched part is still to scan.</string>
-    <!-- The live map legend's soft-red swatch: floor the camera passed too fast -->
-    <string name="scan_map_legend_redo">Red: floor to scan again, slower</string>
     <!-- Map to complete, the live map opened (#4718) -->
     <string name="scan_coverage_title">Map to complete</string>
     <string name="scan_coverage_covered">Covered · %1$s</string>
@@ -47,10 +45,6 @@
     <string name="scan_coverage_hint">Walk to the hatched areas to fill them in.</string>
     <string name="scan_coverage_expand">Open the map</string>
     <string name="scan_coverage_collapse">Close the map</string>
-    <!-- The live 3D map of a room's scan, sharing the screen with the camera -->
-    <string name="scan_live_map_area">%1$s covered · hatched: still to scan</string>
-    <string name="scan_live_map_swap_camera">Make the camera bigger</string>
-    <string name="scan_live_map_swap_map">Make the map bigger</string>
 
     <!-- A space's result: its inside measurements and the biggest box that fits -->
     <string name="scan_space_inside">Inside %1$s × %2$s × %3$s %4$s</string>
@@ -102,25 +96,9 @@
     <string name="scan_export_privacy">Everything stays on your phone until you save or share it.</string>
 
     <!-- Parts to scan again (#4736): the result's list of what the scan missed. -->
-    <plurals name="scan_rescan_count">
-        <item quantity="one">%d part to scan again</item>
-        <item quantity="other">%d parts to scan again</item>
-    </plurals>
-    <string name="scan_rescan_title">Parts to scan again</string>
     <string name="scan_rescan_missing_wall">Missing wall</string>
     <string name="scan_rescan_floor_hole">Hole in the floor</string>
     <string name="scan_rescan_low_density">Sparse area</string>
-    <string name="scan_rescan_action">Re-scan this part</string>
-    <string name="scan_rescan_unavailable">Each part is framed in amber on the model and the plan. Scanning one part on its own is not available yet: scan the room again to fill them in.</string>
-    <string name="scan_rescan_close">Close</string>
-    <!-- Re-scanning one part (#4736): the live guide, and the copy of the scan it completes. -->
-    <string name="scan_rescan_how">Each part is framed in amber on the model. Scan one again and it is added to a copy of this scan; this one stays as it is.</string>
-    <string name="scan_rescan_lining_up">Point at a part you scanned before so this lines up.</string>
-    <string name="scan_rescan_fill">Fill the amber frame: %1$d%%</string>
-    <string name="scan_rescan_covered">This part is covered. Save to add it to your scan.</string>
-    <string name="scan_rescan_refused">Couldn\'t line up this part with your scan.</string>
-    <!-- Fix now, at the capture's review: the part is filled in by the same scan, then reviewed again. -->
-    <string name="scan_fix_covered">Covered. Checking your scan again…</string>
     <!-- QA only (debug build, QA mode): the result's lit / unlit A/B in More. -->
     <string name="scan_result_qa_shading_as_built" translatable="false">Shading: as built</string>
     <string name="scan_result_qa_shading_lit" translatable="false">Shading: lit</string>

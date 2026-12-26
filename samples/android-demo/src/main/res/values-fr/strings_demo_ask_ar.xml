@@ -2,9 +2,6 @@
 <resources>
     <string name="demo_ask_ar_title">Ask in AR</string>
     <string name="demo_ask_ar_subtitle">Demandez à voix haute et la réponse s\'écrit dans la pièce</string>
-    <string name="demo_ask_ar_idle_hint">Demandez où accrocher un tableau, si un canapé rentre ici ou comment purger un radiateur</string>
-    <string name="demo_ask_ar_you">Vous</string>
-    <string name="demo_ask_ar_answerer">Ask in AR</string>
     <string name="demo_ask_ar_listening">Écoute…</string>
     <string name="demo_ask_ar_tracking_hint">Déplacez lentement votre téléphone pour qu\'il puisse voir la pièce</string>
     <string name="demo_ask_ar_ask">Poser une question</string>

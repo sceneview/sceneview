@@ -117,13 +117,49 @@ Every Android loading API strips `KHR_materials_dispersion`, `KHR_materials_spec
 loads without their effects. If `extensionsRequired` names any of them, `awaitModelInstance`
 throws `UnsupportedGltfExtensionException` and `rememberModelLoadState` returns `Failed`.
 
+`KHR_materials_sheen`, `KHR_materials_ior` and `KHR_materials_transmission` work, except in the
+combinations Filament has no shader for. SceneView then drops the extension from that material only:
+
+| Material | Dropped |
+|---|---|
+| Sheen with `alphaMode` `MASK` or `BLEND`, or with `KHR_materials_unlit` | sheen |
+| Sheen and IOR, opaque | IOR |
+| Transmission and a sheen texture | sheen |
+| `KHR_materials_pbrSpecularGlossiness` | sheen, IOR and transmission |
+
+If `extensionsRequired` names an extension dropped from any material, the same two strict loads
+refuse the model in the same way.
+
 **Fix:** re-export without AVIF and without `KHR_meshopt_compression`: KTX2, PNG or JPEG textures
 (or WebP, which SceneView converts for you) and `EXT_meshopt_compression`, e.g.
 `npx @gltf-transform/cli optimize model.glb out.glb --texture-compress ktx2` or `--texture-compress webp`
 (`optimize` writes `EXT_meshopt_compression` by default).
 
-For the three material extensions, remove the affected names from `extensionsRequired` or use
+For the material extensions, remove the affected names from `extensionsRequired` or use
 `loadModelInstance` or `rememberModelInstance` to load the model without their effects.
+
+### `vertex accessor N has a S-byte stride that cannot be realigned to 4 bytes`
+
+Filament needs each vertex attribute to start on a multiple of 4 bytes. Exporters that pack an
+attribute tighter, such as texture coordinates on 2 bytes or positions on 6, make files that would
+abort in Filament.
+
+`ModelLoader` copies such an attribute to an aligned one when its data is in the BIN chunk of a
+`.glb`. It cannot do so when the data is in a separate `.bin` or in a `data:` URI, when it is sparse,
+when it is compressed with Draco or `EXT_meshopt_compression`, or when the copies would take more
+than twice the size of the BIN chunk. The file is then refused: `createModel*` and `awaitModelInstance`
+throw `IllegalArgumentException`, `rememberModelLoadState` gives `Failed`, and the other loads return
+`null`.
+
+**Fix:** export one `.glb` without compression, and let SceneView align it. Or align the
+attributes on 4 bytes in the export.
+
+### A vertex color is missing
+
+Filament takes 8 vertex attributes for a mesh, and a color uses one of them. From `COLOR_2` on,
+SceneView removes the colors that do not fit instead of refusing the file: a lit mesh with UVs and a
+skin keeps the first two, without a skin the first four. The materials that SceneView ships read
+the first color only, so only a custom material can show the difference.
 
 ### Black screen / no rendering
 

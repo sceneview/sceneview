@@ -345,6 +345,69 @@ class ARRecorderTest {
     }
 
     @Test
+    fun `a take cut short by a pause keeps its Stop button until stop returns the file`() {
+        // An app shows Stop while the state is RECORDING, and saves the file that stop() returns.
+        val recorder = ARRecorder()
+        val session = FakeSession(isRunning = true)
+        assertTrue(recorder.start(session, outFile))
+
+        session.pause()
+        assertEquals(RecordingStatus.NONE, session.recordingStatus)
+        session.resume()
+        repeat(2) { recorder.recordFrame(session) }
+
+        assertEquals(ARRecorder.State.RECORDING, recorder.state)
+        assertNull(recorder.errorMessage)
+        assertEquals(outFile, recorder.stop())
+        assertEquals(ARRecorder.State.IDLE, recorder.state)
+    }
+
+    @Test
+    fun `a take cut short by a pause takes no more custom data`() {
+        val recorder = ARRecorder()
+        val session = FakeSession(isRunning = true)
+        assertTrue(recorder.start(session, outFile))
+        val track = recorder.addTrack(java.util.UUID.randomUUID(), "application/octet-stream")
+        session.pause()
+        session.resume()
+        recorder.recordFrame(session)
+
+        val frame = object : com.google.ar.core.Frame() {
+            override fun recordTrackData(uuid: java.util.UUID, data: java.nio.ByteBuffer) {
+                throw AssertionError("ARCore is not recording")
+            }
+        }
+        assertFalse(recorder.recordTrack(track, frame, java.nio.ByteBuffer.allocate(1)))
+    }
+
+    @Test
+    fun `the app can end the take from onSessionPaused and gets each file once`() {
+        val recorder = ARRecorder()
+        val saved = mutableListOf<File?>()
+        val session = FakeSession(
+            isRunning = true,
+            supportedCameraConfigs = listOf(fakeCameraConfig(640, 480), fakeCameraConfig(1920, 1080)),
+        ).apply {
+            onPaused = { if (recorder.state == ARRecorder.State.RECORDING) saved += recorder.stop() }
+        }
+        // The camera change of start() and stop() pauses the session too: nothing to save there.
+        assertTrue(recorder.start(session, outFile, recordingResolution = Size(1920, 1080)))
+        assertEquals(emptyList<File?>(), saved)
+
+        session.pause()
+        assertEquals(listOf<File?>(outFile), saved)
+        assertEquals(ARRecorder.State.IDLE, recorder.state)
+        assertEquals(640, session.cameraConfig.imageSize.width)
+        assertFalse(session.isRunning)
+
+        session.resume()
+        val nextFile = File(tempDir, "next.mp4")
+        assertTrue(recorder.start(session, nextFile, recordingResolution = Size(1920, 1080)))
+        assertEquals(nextFile, recorder.stop())
+        assertEquals(listOf<File?>(outFile), saved)
+    }
+
+    @Test
     fun `native auto stop permits another take with or without a resumed frame`() {
         for (pollFrame in listOf(false, true)) {
             val recorder = ARRecorder()
@@ -359,7 +422,7 @@ class ARRecorderTest {
             session.resume()
             if (pollFrame) {
                 recorder.recordFrame(session)
-                assertEquals(ARRecorder.State.IDLE, recorder.state)
+                assertEquals(ARRecorder.State.RECORDING, recorder.state)
                 assertNull(recorder.errorMessage)
                 assertEquals(outFile, recorder.recordingFile)
             }
@@ -388,7 +451,7 @@ class ARRecorderTest {
             session.resume()
             recorder.recordFrame(session)
 
-            assertEquals(if (clearError) ARRecorder.State.IDLE else ARRecorder.State.ERROR, recorder.state)
+            assertEquals(if (clearError) ARRecorder.State.RECORDING else ARRecorder.State.ERROR, recorder.state)
             assertEquals(if (clearError) null else error, recorder.errorMessage)
             assertTrue(recorder.start(outFile))
             assertNull(recorder.errorMessage)
@@ -494,10 +557,12 @@ class ARRecorderTest {
         assertTrue(recorder.start(outFile))
 
         recorder.attach(second)
-        assertEquals(ARRecorder.State.IDLE, recorder.state)
-        assertEquals(outFile, recorder.recordingFile)
+        assertEquals(1, first.stopRecordingCount)
+        // The file is finished, but the app does not have it yet.
+        assertEquals(ARRecorder.State.RECORDING, recorder.state)
 
-        recorder.stop()
+        assertEquals(outFile, recorder.stop())
+        assertEquals(ARRecorder.State.IDLE, recorder.state)
         assertEquals(1, first.stopRecordingCount)
         assertEquals(0, second.stopRecordingCount)
     }
@@ -537,8 +602,9 @@ class ARRecorderTest {
         assertTrue(recorder.start(session, outFile))
         session.close()
         recorder.recordFrame(session)
-        assertEquals(ARRecorder.State.IDLE, recorder.state)
+        assertEquals(ARRecorder.State.RECORDING, recorder.state)
         assertEquals(outFile, recorder.stop())
+        assertEquals(ARRecorder.State.IDLE, recorder.state)
         assertFalse(recorder.start(session, outFile))
         recorder.detach()
         assertTrue(native.closed)
@@ -575,6 +641,78 @@ class ARRecorderTest {
         assertEquals(ARRecorder.State.IDLE, recorder.state)
     }
 
+    @Test
+    @Config(
+        instrumentedPackages = ["com.google.ar.core"],
+        shadows = [ClosedSessionNative::class],
+    )
+    fun `start from onSessionResumed changes the camera once and records`() {
+        val app = RuntimeEnvironment.getApplication()
+        val display = app.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        val recorder = ARRecorder()
+        val starts = mutableListOf<Boolean>()
+        var resumes = 0
+        val session = ARSession(
+            context = app.createWindowContext(display, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null),
+            onResumed = { resumed ->
+                // Bounded, so that a loop fails the assertions below instead of the test JVM.
+                if (resumes++ < 6) {
+                    starts += recorder.start(resumed, outFile, recordingResolution = Size(1920, 1080))
+                }
+            },
+            onPaused = {},
+            onConfigChanged = { _, _ -> },
+        )
+        val native = Shadow.extract<ClosedSessionNative>(session)
+
+        session.resume()
+
+        // The host's resume, then the one of the camera change, whose nested start() steps aside.
+        assertEquals(2, resumes)
+        assertEquals(listOf(false, true), starts)
+        assertEquals(ARRecorder.State.RECORDING, recorder.state)
+        assertNull(recorder.errorMessage)
+        assertEquals(RecordingStatus.OK, session.recordingStatus)
+        assertSame(native.high, session.cameraConfig)
+        assertTrue(session.isResumed)
+
+        // Restoring the camera resumes the session as well: Stop must not start a new take.
+        assertEquals(outFile, recorder.stop())
+        assertEquals(3, resumes)
+        assertEquals(ARRecorder.State.IDLE, recorder.state)
+        assertNull(recorder.errorMessage)
+        assertEquals(RecordingStatus.NONE, session.recordingStatus)
+        assertSame(native.low, session.cameraConfig)
+        assertTrue(session.isResumed)
+    }
+
+    @Test
+    @Config(
+        instrumentedPackages = ["com.google.ar.core"],
+        shadows = [ClosedSessionNative::class],
+    )
+    fun `stop from the onSessionPaused of a closing session returns the file without an error`() {
+        val app = RuntimeEnvironment.getApplication()
+        val display = app.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        val recorder = ARRecorder()
+        val saved = mutableListOf<File?>()
+        val session = ARSession(
+            context = app.createWindowContext(display, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null),
+            onResumed = {},
+            onPaused = { if (recorder.state == ARRecorder.State.RECORDING) saved += recorder.stop() },
+            onConfigChanged = { _, _ -> },
+        )
+        session.resume()
+        assertTrue(recorder.start(session, outFile, recordingResolution = Size(1920, 1080)))
+
+        // The screen leaves the composition: the callback runs before ARCore's own pause.
+        session.beginClose()!!.invoke()
+
+        assertEquals(listOf<File?>(outFile), saved)
+        assertEquals(ARRecorder.State.IDLE, recorder.state)
+        assertNull(recorder.errorMessage)
+    }
+
     @Suppress("UNUSED_PARAMETER")
     @Implements(Session::class)
     class ClosedSessionNative {
@@ -584,6 +722,14 @@ class ARRecorderTest {
         val high: CameraConfig = FakeCameraConfig(Size(1920, 1080))
         private var currentConfig = low
         private var running = false
+
+        /** Images the app has not closed: ARCore does not resume after a camera config change. */
+        var openImages = 0
+
+        /** ARCore can wait for the image to close, on the caller's thread, before it refuses. */
+        var onRefusedResume: () -> Unit = {}
+        var resumeCalls = 0
+            private set
 
         @Implementation
         protected fun __constructor__(context: Context, features: Set<Session.Feature>) = Unit
@@ -638,6 +784,9 @@ class ARRecorderTest {
         @Implementation
         protected fun resume() {
             checkOpen()
+            resumeCalls++
+            if (openImages > 0) onRefusedResume()
+            check(openImages == 0) { "acquired camera images are still open" }
             running = true
         }
 
@@ -927,9 +1076,10 @@ class ARRecorderTest {
 
     // ── Test doubles ─────────────────────────────────────────────────────────
 
-    /** [CameraConfig] test double — stubs only the image size the selector reads. */
+    /** [CameraConfig] test double — stubs only what the selector reads. */
     private class FakeCameraConfig(private val size: Size) : CameraConfig() {
         override fun getImageSize(): Size = size
+        override fun getFacingDirection(): CameraConfig.FacingDirection = CameraConfig.FacingDirection.BACK
     }
 
     private fun fakeCameraConfig(width: Int, height: Int): CameraConfig =
@@ -967,7 +1117,14 @@ class ARRecorderTest {
         val events = mutableListOf<String>()
         var cameraConfigException: RuntimeException? = null
         var openCameraImages: Int = 0
+
+        /** Runs when [resume] refuses to start because of [openCameraImages]. */
+        var onResumeRefused: () -> Unit = {}
         var recordingStatusException: RuntimeException? = null
+
+        /** What `ARSceneView(onSessionPaused, onSessionResumed)` calls, inside [pause] and [resume]. */
+        var onPaused: () -> Unit = {}
+        var onResumed: () -> Unit = {}
 
         var startRecordingCount: Int = 0
             private set
@@ -997,6 +1154,7 @@ class ARRecorderTest {
             if (ex != null && failFrom != null && startRecordingCount >= failFrom) {
                 throw ex.value
             }
+            check(recordingStatusValue == RecordingStatus.NONE) { "recording has been started already" }
             recordingStatusValue = RecordingStatus.OK
         }
 
@@ -1011,7 +1169,8 @@ class ARRecorderTest {
             if (getSupportedCameraConfigsThrows) {
                 throw IllegalStateException("simulated getSupportedCameraConfigs failure")
             }
-            return supportedCameraConfigs
+            val facing = Shadow.extract<ShadowCameraConfigFilter>(filter).facing
+            return supportedCameraConfigs.filter { it.facingDirection == facing }
         }
 
         override fun setCameraConfig(cameraConfig: CameraConfig?) {
@@ -1029,13 +1188,18 @@ class ARRecorderTest {
             if (recordingStatusValue == RecordingStatus.OK) {
                 recordingStatusValue = RecordingStatus.NONE
             }
+            onPaused()
         }
 
         override fun resume() {
             events += "resume"
             check(!isRunning) { "session is already running" }
-            check(openCameraImages == 0) { "acquired camera images are still open" }
+            if (openCameraImages > 0) {
+                onResumeRefused()
+                throw IllegalStateException("acquired camera images are still open")
+            }
             isRunning = true
+            onResumed()
         }
 
         override fun getCameraConfig(): CameraConfig =
@@ -1048,8 +1212,8 @@ class ARRecorderTest {
      * Its `CameraConfigFilter(Session)` constructor and the chained `setFacingDirection` /
      * `setTargetFps` setters are JNI-backed (`nativeCreateCameraConfigFilter`, …). The shadow
      * replaces the constructor with a no-op and returns `this` from the fluent setters so the
-     * [ARRecorder] code path can build a filter in pure JVM. The filter content itself is
-     * irrelevant to the test — [FakeSession.getSupportedCameraConfigs] returns a fixed list.
+     * [ARRecorder] code path can build a filter in pure JVM. [FakeSession.getSupportedCameraConfigs]
+     * applies the direction, the only part of the filter that a test sets.
      */
     @Implements(CameraConfigFilter::class)
     class ShadowCameraConfigFilter {
@@ -1057,6 +1221,9 @@ class ARRecorderTest {
         @RealObject
         @JvmField
         var realFilter: CameraConfigFilter? = null
+
+        var facing: CameraConfig.FacingDirection? = null
+            private set
 
         @Suppress("unused")
         @Implementation
@@ -1067,7 +1234,10 @@ class ARRecorderTest {
         @Implementation
         fun setFacingDirection(
             direction: CameraConfig.FacingDirection?,
-        ): CameraConfigFilter = realFilter!!
+        ): CameraConfigFilter {
+            facing = direction
+            return realFilter!!
+        }
 
         @Implementation
         fun setTargetFps(

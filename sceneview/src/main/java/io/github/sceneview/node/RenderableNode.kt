@@ -154,9 +154,8 @@ open class RenderableNode(
         try {
             builder.build(engine, entity)
         } finally {
-            // Replacing a component can compact the manager, invalidating other nodes' handles.
+            // Replacing a component can compact the manager, invalidating every node's handle.
             engine.bumpRenderableGeneration()
-            invalidateRenderableInstance()
         }
     }
 
