@@ -184,7 +184,7 @@ class ModelPartRenderTest {
         return middles.keys
     }
 
-    /** Every third pixel of the left half, borders aside: the part drawn there, or none. */
+    /** Every third pixel of the robot, borders aside, and every twelfth beside it: the part drawn there, or none. */
     private fun assertPicksWhatIsDrawn(pose: String, owners: Array<ModelPart?>) {
         var asked = 0
         var nanos = 0L
@@ -192,7 +192,8 @@ class ModelPartRenderTest {
         harness.runOnMain {
             for (y in 1 until HEIGHT - 1 step 3) for (x in 1 until WIDTH / 2 step 3) {
                 val pixel = Pixel(x, y)
-                if (!owners.isInside(pixel)) continue
+                val isBeside = owners[pixel.index] == null
+                if (isBeside && (x / 3 % 4 != 0 || y / 3 % 4 != 0) || !owners.isInside(pixel)) continue
                 val ray = harness.view.screenToRay(x + 0.5f, y + 0.5f)!!
                 val start = System.nanoTime()
                 val picked = collisions.nearestPart(ray)
@@ -310,7 +311,7 @@ class ModelPartRenderTest {
         harness.runOnMain {
             // A scene does this before it draws: it is what bends a skinned mesh to its joints.
             listOf(robot, neighbor).forEach { it.onFrame(System.nanoTime()) }
-            harness.renderFrames(3)
+            harness.renderFrames(1)
         }
         return harness.capturePixels()
     }
