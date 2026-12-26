@@ -382,7 +382,7 @@ internal class StageState {
         viewportWidth: Int,
         viewportHeight: Int,
     ): Boolean {
-        val nodes = contentRoots.flatMap { root -> if (autoCentered) root.childNodes else listOf(root) }
+        val nodes = if (autoCentered) contentRoots.flatMap { it.childNodes } else contentRoots
         val eye = homeEye
         if (!cameraTaken && eye != null) {
             val moved = cameraNode.worldPosition - eye

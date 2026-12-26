@@ -54,7 +54,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberModelInstance
 
@@ -67,7 +66,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun ModelScreen() {
-    SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
+    SceneView(modifier = Modifier.fillMaxSize()) {
         rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let {
             ModelNode(modelInstance = it, scaleToUnits = 1f)
         }
@@ -86,25 +85,38 @@ fun ModelScreen() {
 Click **Run**. The model is the Khronos Toy Car (CC0, 2 MB), downloaded on first launch. Drag to
 orbit, pinch to zoom, and use two fingers to pan.
 
-![Two captures: the Toy Car seen from three-quarters above, on a light screen then on a dark one, with a faint shadow under it](/assets/docs/quickstart-toy-car.webp){ width="720" height="360" }
+![Two captures of the app: the Toy Car seen from the front on a black background, then turned a quarter with a finger](/assets/docs/quickstart-toy-car.webp){ width="720" height="360" }
 
-*The scene of this page at launch, on an Android emulator: over a light screen, then over a dark one.*
+*This page's code, running on an Android 13 emulator: at launch, then after a drag.*
 
 An emulator with OpenGL ES 3.0 works too. For AR, use a phone that supports ARCore.
 
 ---
 
-## The model is in your app
+## Put the model in your app
 
-`stage = SceneStage.Studio` is what places the model in your screen: nothing is drawn behind it, so
-your background shows; a soft shadow grounds it and follows it when it turns or moves; and the
-camera starts three-quarters above it, with margins sized to the view.
+The scene is black by default, with the model front-on. From 4.84, one argument places it in your
+screen (`import io.github.sceneview.SceneStage`):
 
-![The same Toy Car over a cream Compose background, from two angles](/assets/docs/quickstart-own-background.webp){ width="720" height="360" }
+```kotlin
+SceneView(
+    modifier = Modifier.fillMaxSize(),
+    stage = SceneStage.Studio
+) {
+    rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let {
+        ModelNode(modelInstance = it, scaleToUnits = 1f)
+    }
+}
+```
 
-Leave `stage` out and the scene is an opaque black view with the model front-on, as in every
-earlier version. A scene that passes its own `environment`, lights or camera is not staged
-either: it renders what you set.
+![Two captures: the Toy Car seen from three-quarters above, on a light screen then on a dark one, with a faint shadow under it](/assets/docs/quickstart-stage.webp){ width="720" height="360" }
+
+*The same scene with `SceneStage.Studio`, on an Android emulator: over a light screen, then over a dark one.*
+
+Nothing is drawn behind the model, so your background shows; a soft shadow grounds it and follows
+it when it turns or moves; and the camera starts three-quarters above it, with margins sized to
+the view. A scene that passes its own `environment`, lights or camera is not staged: it renders
+what you set.
 
 The shadow is tuned to the system theme. If your app forces a dark or a light screen, say it:
 `stage = SceneStage(darkBackground = true)`.
