@@ -224,7 +224,8 @@ class SceneView internal constructor(
         autoRotate: Boolean = false
     ): OrbitCameraController {
         val controller = OrbitCameraController(canvas, camera).apply {
-            frame(targetX, targetY, targetZ, distance)
+            this.distance = distance
+            target(targetX, targetY, targetZ)
             this.autoRotate = autoRotate
         }
         cameraController = controller
@@ -1033,7 +1034,8 @@ class SceneView internal constructor(
         // The zoom limits must admit the fit distance, or the controller clamps it away.
         controller.minDistance = minOf(radius * 0.5, distance)
         controller.maxDistance = maxOf(radius * 10.0, distance)
-        controller.frame(center[0], center[1], center[2], distance)
+        controller.target(center[0], center[1], center[2])
+        controller.distance = distance
 
         val planes = ContentCentering.clipPlanes(radius, controller.maxDistance)
         clipNear = planes[0]

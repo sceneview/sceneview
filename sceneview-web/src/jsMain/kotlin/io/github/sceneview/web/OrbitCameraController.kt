@@ -120,11 +120,6 @@ class OrbitCameraController(
     var targetY = 0.0
     var targetZ = 0.0
 
-    private var framedX = targetX
-    private var framedY = targetY
-    private var framedZ = targetZ
-    private var framedDistance = distance
-
     // Limits
     var minDistance = 0.5
     var maxDistance = 50.0
@@ -234,16 +229,6 @@ class OrbitCameraController(
 
     fun target(x: Double, y: Double, z: Double) {
         targetX = x; targetY = y; targetZ = z
-    }
-
-    /** Keep the latest scene fit as the return point after a pan or zoom. */
-    internal fun frame(x: Double, y: Double, z: Double, distance: Double) {
-        target(x, y, z)
-        this.distance = distance
-        framedX = x
-        framedY = y
-        framedZ = z
-        framedDistance = distance
     }
 
     /**
@@ -487,15 +472,6 @@ class OrbitCameraController(
         listen("mouseleave") {
             endDrag()
             isRightDragging = false
-        }
-
-        listen("dblclick") { event ->
-            event.preventDefault()
-            val atFrame = targetX == framedX && targetY == framedY && targetZ == framedZ &&
-                distance == framedDistance.coerceIn(minDistance, maxDistance)
-            target(framedX, framedY, framedZ)
-            distance = (if (atFrame) framedDistance / 2 else framedDistance)
-                .coerceIn(minDistance, maxDistance)
         }
 
         // Scroll wheel = zoom
