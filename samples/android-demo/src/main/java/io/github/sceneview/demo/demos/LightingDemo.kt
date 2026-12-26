@@ -64,10 +64,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.LightManager
+import com.google.android.filament.View
 import com.google.android.filament.View.AntiAliasing
 import com.google.android.filament.View.Dithering
-import dev.romainguy.kotlin.math.length
 import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.fitOrbitRadius
 import io.github.sceneview.demo.isDemoCompactHeight
@@ -91,6 +92,7 @@ import io.github.sceneview.demo.demos.internal.rememberResidentEnvironment
 import io.github.sceneview.demo.initialDemoMode
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.rememberHeroOrbitCameraManipulator
+import io.github.sceneview.demo.theme.Atelier
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
@@ -114,16 +116,18 @@ import io.github.sceneview.rememberScene
 import io.github.sceneview.rememberView
 import io.github.sceneview.safeDestroySkybox
 import io.github.sceneview.sample.ui.LabeledSlider
-import kotlin.math.abs
 
 /**
  * **Lighting**: one subject on one stage, lit three ways.
  *
  * - [LightingRig.Image]: an HDR environment and nothing else. Pick one of seven, show or hide its
- *   sky, turn its light around the subject. The screen opens on it: it is what most apps ship.
- * - [LightingRig.Studio]: three analytic lights. A spot key that casts the shadow, a point fill
- *   opposite and a spot rim behind; fill and rim keep their ratio to the key.
- * - [LightingRig.Sun]: `DynamicSkyNode`, a sun on a clock, and a sky HDR that follows the hour.
+ *   sky, turn its light around the subject. Opens on a seamless transparent `SurfaceType.TextureSurface`
+ *   over the light/dark Atelier studio backdrop with `ContactShadow` grounding.
+ * - [LightingRig.Studio]: three analytic lights. A directional key that casts a soft DPCF shadow
+ *   onto `ShadowGround`, a cool point fill opposite and a cold spot rim behind; fill and rim keep
+ *   their ratio to the key.
+ * - [LightingRig.Sun]: `DynamicSkyNode`, a sun on a clock, a sky HDR that follows the hour, and
+ *   a live directional sun shadow on `ShadowGround`.
  *
  * Every rig also has exposure (a camera setting, not a light), a `ReflectionProbeNode` and a
  * `FogNode`, both off at first, and switches for SSAO, MSAA, FXAA and dithering, all on.
@@ -255,7 +259,6 @@ fun LightingDemo(onBack: () -> Unit) {
     // The clock writes `hour` every frame. What this scope needs from it changes far less often, so
     // it goes through `derivedStateOf`: reading `hour` here would recompose the whole screen at 60 Hz.
     val sunSkyFile by remember { derivedStateOf { LightingStage.skyEnvironmentFor(hour).file } }
-    val sunFadeSkyTint by remember { derivedStateOf { LightingStage.stageFadeSkyTint(hour) } }
     val sunStatus by remember(lightingStrings) {
         derivedStateOf { "%.1f".format(lightingStrings.locale, hour) to LightingStage.periodLabel(hour, lightingStrings) }
     }
@@ -263,14 +266,6 @@ fun LightingDemo(onBack: () -> Unit) {
         LightingRig.Image -> environmentOption.file
         LightingRig.Studio -> STUDIO_ENVIRONMENT_FILE
         LightingRig.Sun -> sunSkyFile
-    }
-    val fadeSkyTint = if (rig == LightingRig.Sun) sunFadeSkyTint else LightingStage.STAGE_FADE_SKY_TINT
-    // The Image rig's photographs are rooms and streets: the far floor takes a theme-calibrated
-    // ground tone rather than sampling lamps and windows (see `StageFade.apply`).
-    val fadeGround = if (rig == LightingRig.Image) {
-        LightingStage.groundToneFor(environmentFile, isDark)
-    } else {
-        null
     }
     // The sky is drawn when the rig is *about* the world around the subject. A studio is a dark
     // surround by definition, so Studio never draws one.
@@ -316,20 +311,29 @@ fun LightingDemo(onBack: () -> Unit) {
     } else {
         null
     }
-    // With no sky, the backdrop matches the active Atelier theme colour rather than clear black:
-    // the floor fades into that colour (see `StageFade`), so floor and horizon meet without a seam.
+    // Soft DPCF shadows so Studio's spot key and Sun's golden-hour shadow fall softly across ShadowGround.
+    LaunchedEffect(view) {
+        view.setShadowType(View.ShadowType.DPCF)
+    }
+
+    // With fog enabled, draw an opaque theme-matched skybox + floor so `FogNode` has real depth
+    // geometry to envelop. Without fog and with no photographic sky, `skybox = null` lets the
+    // transparent TextureSurface reveal the seamless Atelier radial studio backdrop — zero floor
+    // edge and zero horizon line.
     val stageBackdrop = remember(engine, stageBackdropColor) {
         StageFade.stageBackdrop(engine, stageBackdropColor)
     }
     DisposableEffect(stageBackdrop) {
         onDispose { engine.safeDestroySkybox(stageBackdrop) }
     }
-    // `copy` shares the loaded environment's Filament handles and is never itself destroyed —
-    // `rememberResidentEnvironment` owns and releases `loadedEnvironment`. Hiding the sky is
-    // therefore a free operation rather than a rebuild of the whole prefiltered chain.
-    val environment = remember(loadedEnvironment, fallbackEnvironment, skyOnScreen, stageBackdrop) {
-        loadedEnvironment?.let { if (skyOnScreen) it else it.copy(skybox = stageBackdrop) }
-            ?: fallbackEnvironment
+    val environment = remember(loadedEnvironment, fallbackEnvironment, skyOnScreen, fogEnabled, stageBackdrop) {
+        loadedEnvironment?.let { loaded ->
+            when {
+                skyOnScreen -> loaded
+                fogEnabled -> loaded.copy(skybox = stageBackdrop)
+                else -> loaded.copy(skybox = null)
+            }
+        } ?: fallbackEnvironment.copy(skybox = if (fogEnabled) stageBackdrop else null)
     }
     // Filament rotates the *lighting* — irradiance and reflections — and leaves the skybox alone,
     // so a rotation applied while the sky is drawn would slide the reflections off the picture
@@ -344,25 +348,14 @@ fun LightingDemo(onBack: () -> Unit) {
     }
     // Read here, not in the `SideEffect`: state read only inside a lambda does not re-run it (#3718).
     val cameraSensitivity = LightingStage.sensitivityFor(exposure)
-    // The eye's distance to the orbit target, as of the last presented frame — what the stage
-    // fade is solved for. A plain holder, not state: it is written from `onFrame` and must not
-    // recompose the screen once per frame.
-    val eyeDistance = remember { FloatArray(1) { Float.NaN } }
-    fun applyStageFade(cameraDistance: Float) = StageFade.apply(
-        view = view,
-        cameraDistance = cameraDistance,
-        sky = environment.skybox.takeIf { skyOnScreen },
-        skyTint = fadeSkyTint,
-        ground = fadeGround,
-        stageColor = stageBackdropColor,
-    )
     SideEffect {
-        // The fade's sky sample is sharp only near the far plane (LightingStage.STAGE_FAR).
+        // The transparent TextureSurface backdrop needs no distance-fog hack: disable view fog
+        // whenever `FogNode` is off, and let `FogNode` own it exclusively when fog is toggled on.
         if (cameraNode.far != LightingStage.STAGE_FAR) cameraNode.far = LightingStage.STAGE_FAR
         if (!fogEnabled) {
-            applyStageFade(eyeDistance[0].takeIf { it.isFinite() } ?: orbitRadius)
+            StageFade.release(view)
+            view.fogOptions = view.fogOptions.also { it.enabled = false }
         } else {
-            // `FogNode` takes the view's fog over; without this its fog keeps the sky's colour.
             StageFade.release(view)
         }
         // Only `enabled` is written, so the qualities `RenderQuality.Cinematic` set (4× MSAA,
@@ -672,23 +665,35 @@ fun LightingDemo(onBack: () -> Unit) {
             )
         },
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val ground = LocalStageChrome.current.ground
+        // Seamless studio backdrop behind the transparent TextureSurface: light Atelier gallery
+        // for Image, deeper theatrical contrast for Studio's three-point lights (hidden behind
+        // the full-screen HDR skybox when Sun or Draw the sky is active).
+        val stageBackdropBrush = remember(rig, isDark, ground) {
+            when (rig) {
+                LightingRig.Studio -> if (isDark) {
+                    Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(0xFF222938), androidx.compose.ui.graphics.Color(0xFF0A0D14)))
+                } else {
+                    Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(0xFFFDFBF6), androidx.compose.ui.graphics.Color(0xFFD9DFEB)))
+                }
+                else -> Brush.radialGradient(
+                    listOf(
+                        if (isDark) Atelier.InkSurfaceHigh else androidx.compose.ui.graphics.Color.White,
+                        ground,
+                    ),
+                )
+            }
+        }
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(stageBackdropBrush)) {
             val frame = demoSceneFrame()
             SceneView(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = frame.contentPadding,
+                surfaceType = SurfaceType.TextureSurface,
+                isOpaque = false,
                 onFrame = { frameTimeNanos ->
                     firstFrame.onFrame(frameTimeNanos)
                     if (probeEnabled) cameraPosition = cameraNode.worldPosition
-                    // Re-solve the fade when a pinch or drag has moved the eye, so zooming out
-                    // never brings the floor's edge back into view. With fog on, `FogNode` owns
-                    // the view's fog and the fade stays out of its way.
-                    val distance = length(cameraNode.worldPosition - orbitTarget)
-                    if (!fogEnabled && !(abs(distance - eyeDistance[0]) < EYE_DISTANCE_EPSILON)) {
-                        eyeDistance[0] = distance
-                        applyStageFade(distance)
-                        cameraNode.requestRender()
-                    }
                 },
                 engine = engine,
                 view = view,
@@ -742,15 +747,26 @@ fun LightingDemo(onBack: () -> Unit) {
                 }
 
                 // ── The stage ────────────────────────────────────────────────────────────────
-                LightingStageFloor(isDark = isDark, receiveShadows = rig != LightingRig.Image)
+                // Without fog, the transparent surface shows the seamless Atelier studio backdrop
+                // (or full-screen skybox in Sun / Draw-the-sky mode) with zero horizon cut:
+                // - Image: soft radial ContactShadow under the watch (IBL casts no directional shadow).
+                // - Studio & Sun: real transparent ShadowGround catching the spot key / sun shadow.
+                // With fog enabled, LightingStageFloor provides a ground plane for volumetric fog.
+                if (fogEnabled) {
+                    LightingStageFloor(isDark = isDark, receiveShadows = rig != LightingRig.Image)
+                }
                 if (rig == LightingRig.Image) {
-                    // IBL casts no directional shadow; a subtle contact shadow anchors the watch
-                    // cleanly to the studio sweep without inventing a fake light source.
                     ContactShadow(
                         size = Size(x = heroFootprint * 1.15f, y = 0f, z = heroFootprint * 1.15f),
                         context = ContactShadowContext.Floor,
-                        intensity = if (isDark) 0.46f else 0.34f,
+                        intensity = if (isDark) 0.44f else 0.34f,
                         position = Position(y = LightingStage.FLOOR_TOP + 0.001f),
+                    )
+                } else {
+                    ShadowGround(
+                        size = Size(x = 6f, y = 0f, z = 6f),
+                        position = Position(y = LightingStage.FLOOR_TOP),
+                        shadowIntensity = if (isDark) 0.44f else 0.40f,
                     )
                 }
                 heroInstance?.let { instance ->
@@ -764,6 +780,7 @@ fun LightingDemo(onBack: () -> Unit) {
                             modelInstance = instance,
                             scaleToUnits = LightingStage.HERO_UNITS,
                             centerOrigin = Position(),
+                            apply = { isShadowCaster = true },
                         )
                     }
                 }
@@ -774,17 +791,16 @@ fun LightingDemo(onBack: () -> Unit) {
                     LightingRig.Image -> Unit
 
                     LightingRig.Studio -> {
+                        // Directional key light casts a real DPCF shadow onto transparent
+                        // ShadowGround (Filament's shadowMultiplier samples directional shadows)
+                        // while raking dramatically across the watch bezel and dial.
                         LightNode(
-                            type = LightManager.Type.FOCUSED_SPOT,
-                            intensity = keyIntensity,
+                            type = LightManager.Type.DIRECTIONAL,
+                            intensity = keyIntensity * STUDIO_KEY_LUX_PER_CD,
                             direction = LightingStage.aimAtStage(keyPosition),
-                            position = keyPosition,
                             color = colorOf(keyColor.r, keyColor.g, keyColor.b),
                             apply = {
-                                // Wide enough to cover the subject from any side.
-                                spotLightCone(KEY_CONE_INNER, KEY_CONE_OUTER)
-                                falloff(RIG_FALLOFF)
-                                // The only shadow caster: two would give two hard shadows.
+                                // The only shadow caster: two would give two competing shadows.
                                 castShadows(true)
                             },
                         )
@@ -810,7 +826,6 @@ fun LightingDemo(onBack: () -> Unit) {
                                 },
                             )
                         }
-
                     }
 
                     LightingRig.Sun -> DynamicSkyNode(
@@ -1042,9 +1057,6 @@ private const val DEFAULT_KEY_AZIMUTH = 48f
  */
 private const val DEFAULT_HOUR = 16.5f
 
-/** Eye movement, in metres, below which the stage fade is not re-solved. */
-private const val EYE_DISTANCE_EPSILON = 0.01f
-
 private const val DEFAULT_HAZE = 2.5f
 
 private const val DEFAULT_FOG_DENSITY = 0.12f
@@ -1053,14 +1065,15 @@ private const val FOG_DENSITY_MAX = 0.6f
 /** The photo-studio HDR: a dark surround with a few big softboxes, so it fills without modelling. */
 private val STUDIO_ENVIRONMENT_FILE = requireNotNull(DemoSubjects.lighting.environment?.alternate)
 
-/** Ambient floor under the studio rig, lux. Enough that a shadow is dark, not empty. */
-private const val STUDIO_IBL_INTENSITY = 1_800f
+/** Ambient floor under the studio rig, lux. Low enough that the key light carves dramatic contrast. */
+private const val STUDIO_IBL_INTENSITY = 1_400f
+
+/** Converts the studio key slider (cd at RIG_RADIUS) to directional lux for crisp raking key light. */
+private const val STUDIO_KEY_LUX_PER_CD = 0.75f
 
 /** The sun rig keeps a fuller ambient: an outdoor sky *is* a big source. */
 private const val SUN_IBL_INTENSITY = 14_000f
 
-private const val KEY_CONE_INNER = 0.44f    // ≈ 25°
-private const val KEY_CONE_OUTER = 0.70f    // ≈ 40°
 private const val RIM_CONE_INNER = 0.20f    // ≈ 11°
 private const val RIM_CONE_OUTER = 0.42f    // ≈ 24°
 
