@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Android demo — Double Pendulum**: staged the chaotic pendulum on the light/dark Atelier studio backdrop (`isOpaque = false` + live DPCF `ShadowGround`), added bounded energy conservation in the live physics loop (paused cleanly in background via `LifecyclePausingLaunchedEffect`), added direct finger grab-and-release of the violet tip bob via 2-link IK, fixed 90 Hz physics-stepped trail sampling, and raised dark-mode arm/bob contrast.
