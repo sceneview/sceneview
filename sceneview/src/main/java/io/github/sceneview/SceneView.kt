@@ -136,7 +136,7 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              best GPU performance) or [SurfaceType.TextureSurface] (TextureView,
  *                              renders inline, supports alpha blending). Default: [SurfaceType.Surface].
  * @param engine                Shared Filament [Engine]. Use [rememberEngine].
- * @param modelLoader           Loader for glTF/GLB models. Use [rememberModelLoader].
+ * @param modelLoader           Loader for GLB, glTF, STL, OBJ, PLY and 3MF models. Use [rememberModelLoader].
  * @param materialLoader        Loader for Filament material templates. Use [rememberMaterialLoader].
  * @param environmentLoader     Loader for HDR/KTX environments. Use [rememberEnvironmentLoader].
  * @param view                  Filament [View] (one per window). Use [rememberView].
@@ -1492,7 +1492,8 @@ fun SceneView(
 // ── Async resource helpers ────────────────────────────────────────────────────────────────────────
 
 /**
- * Asynchronously loads a glTF/GLB [ModelInstance] from [assetFileLocation].
+ * Asynchronously loads a GLB, glTF, STL, OBJ, PLY or 3MF [ModelInstance] from [assetFileLocation].
+ * Gaussian splats (`.ply`, `.spz`) load with [rememberSplatCloud].
  *
  * Returns `null` while loading is in progress or after a failure (logged), then triggers
  * recomposition once the model is ready. Use [rememberModelLoadState] to distinguish loading
@@ -1527,7 +1528,7 @@ fun SceneView(
  * [ModelLoader.destroyModel] yourself.
  *
  * @param modelLoader       The [ModelLoader] to use.
- * @param assetFileLocation Path to the GLB/glTF file relative to the `assets` folder. A location
+ * @param assetFileLocation Path to the model file relative to the `assets` folder. A location
  *                          with a scheme (`https://…`, `file://…`, `content://…`) is loaded
  *                          from there instead, exactly as the `fileLocation` overload does.
  * @return                  `null` while the first load is in progress or after a failure; the loaded
@@ -1577,7 +1578,7 @@ fun rememberModelInstance(
  * GPU allocation. See the asset-path overload for details.
  *
  * @param modelLoader  The [ModelLoader] to use.
- * @param fileLocation Path, URI, or URL to the GLB/glTF file.
+ * @param fileLocation Path, URI, or URL to the GLB, glTF, STL, OBJ, PLY or 3MF file.
  * @return             `null` while the first load is in progress or after a failure; the loaded
  *                    [ModelInstance] once ready. When [fileLocation] changes, the previous
  *                    value is kept until the new one is ready (see the asset-path overload:
@@ -1827,7 +1828,7 @@ fun rememberRenderer(
 }
 
 /**
- * Creates and remembers a [ModelLoader] for loading glTF/GLB assets.
+ * Creates and remembers a [ModelLoader] for loading GLB, glTF, STL, OBJ, PLY and 3MF models.
  *
  * `ModelLoader` consumes glTF 2.0 content (JSON or binary GLB) and produces Filament textures,
  * vertex buffers, index buffers, and material instances. It also drives incremental async
