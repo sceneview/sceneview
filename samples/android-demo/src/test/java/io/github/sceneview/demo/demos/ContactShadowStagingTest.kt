@@ -17,14 +17,12 @@ class ContactShadowStagingTest {
     }
 
     @Test
-    fun threeShadowLayersAreStrictlyOrderedBelowVesselFootClearance() {
+    fun twoShadowLayersAreStrictlyOrderedBelowVesselFootClearance() {
         // `contact_shadow.mat` adds +0.005 m in model space; each layer must clear the one below.
         val outerWorldY = CONTACT_SHADOW_OUTER_LIFT_OFFSET_METERS + 0.005f
-        val midWorldY = CONTACT_SHADOW_MID_LIFT_OFFSET_METERS + 0.005f
         val coreWorldY = CONTACT_SHADOW_CORE_LIFT_OFFSET_METERS + 0.005f
         assertTrue("Outer ambient pool must float above floor", outerWorldY > 0f)
-        assertTrue("Mid overhang shadow must sit above outer pool", midWorldY > outerWorldY)
-        assertTrue("Core foot crease must sit above mid shadow", coreWorldY > midWorldY)
+        assertTrue("Core foot crease must sit above outer pool", coreWorldY > outerWorldY)
         assertTrue(
             "Vessel base clearance must sit above core crease to avoid clipping",
             CONTACT_SURFACE_REST_CLEARANCE_METERS >= coreWorldY,
@@ -64,14 +62,24 @@ class ContactShadowStagingTest {
     }
 
     @Test
-    fun coreAndMidShadowFactorsDecayMonotonicallyWithGap() {
-        assertEquals(1f, contactCoreFactor(0f), 1e-6f)
-        assertEquals(1f, contactMidFactor(0f), 1e-6f)
+    fun openingDropStartsElevatedLandsReboundsAndSettles() {
+        assertEquals(CONTACT_OPENING_DROP_METERS, contactOpeningDropHeight(0f), 1e-6f)
+        assertEquals(0f, contactOpeningDropHeight(CONTACT_DROP_FIRST_LANDING_SECONDS), 1e-4f)
+        val reboundMid = contactOpeningDropHeight(
+            CONTACT_DROP_FIRST_LANDING_SECONDS +
+                (CONTACT_DROP_TOTAL_SECONDS - CONTACT_DROP_FIRST_LANDING_SECONDS) * 0.5f,
+        )
+        assertTrue("Opening drop should have a subtle rebound: $reboundMid", reboundMid in 0.008f..0.025f)
+        assertEquals(0f, contactOpeningDropHeight(CONTACT_DROP_TOTAL_SECONDS), 1e-6f)
+        assertEquals(0f, contactOpeningDropHeight(CONTACT_DROP_TOTAL_SECONDS + 1f), 1e-6f)
+    }
 
+    @Test
+    fun coreShadowFactorDecaysMonotonicallyWithGap() {
+        assertEquals(1f, contactCoreFactor(0f), 1e-6f)
         val midGap = CONTACT_CORE_FADE_DISTANCE_METERS * 0.5f
-        assertTrue("Core crease fades faster than belly overhang", contactCoreFactor(midGap) < contactMidFactor(midGap))
+        assertTrue("Core crease decays midway: ${contactCoreFactor(midGap)}", contactCoreFactor(midGap) in 0.1f..0.5f)
         assertEquals(0f, contactCoreFactor(CONTACT_CORE_FADE_DISTANCE_METERS), 1e-6f)
-        assertEquals(0f, contactMidFactor(CONTACT_MID_FADE_DISTANCE_METERS), 1e-6f)
     }
 
     @Test
