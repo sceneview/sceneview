@@ -171,8 +171,10 @@ private fun sceneOverloadSourceCompatibility() {
     SceneView(disallowParentIntercept = true) {}
     SceneView(Modifier, disallowParentIntercept = true, content = {})
     SceneView(disallowParentIntercept = false)
+    SceneView(autoFitContent = true, frameRatePolicy = FrameRatePolicy.Continuous()) {}
     Scene()
     Scene {}
     Scene(content = {})
     Scene(Modifier, SurfaceType.TextureSurface) {}
+    Scene(autoFitContent = true, frameRatePolicy = FrameRatePolicy.Continuous()) {}
 }

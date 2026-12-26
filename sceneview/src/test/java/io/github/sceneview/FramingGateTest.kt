@@ -498,4 +498,11 @@ class FramingGateTest {
         assertFalse("unchanged playback must not re-arm again", gate.rearmOnChange(playing))
         assertTrue("stopping the clip must re-arm too", gate.rearmOnChange(resting))
     }
+
+    @Test
+    fun aFreshAutoFitStateHasNotFittedYet() {
+        val state = SceneAutoFitState()
+        assertFalse(state.didFit)
+        assertEquals(0f, state.fitDistance, 0f)
+    }
 }

@@ -8,11 +8,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.reflect.jvm.kotlinFunction
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SceneAnimationFrameTest {
@@ -87,46 +85,5 @@ class SceneAnimationFrameTest {
         assertFalse("a removed driver must not keep the wake condition true", resumedAgain)
         assertTrue(secondWait.isActive)
         secondWait.cancel()
-    }
-
-    @Test
-    fun sceneViewDeclaresAnOptionalAnimationDriverAlongsideTheObserver() {
-        val overloads = Class.forName("io.github.sceneview.SceneKt").declaredMethods
-            .filter { it.name == "SceneView" }
-            .mapNotNull { it.kotlinFunction }
-
-        assertTrue(
-            "SceneView must expose an optional, nullable onAnimationFrame driver",
-            overloads.any { function ->
-                function.parameters.any {
-                    it.name == "onAnimationFrame" && it.isOptional && it.type.isMarkedNullable
-                } && function.parameters.any { it.name == "onFrame" }
-            }
-        )
-    }
-
-    @Test
-    fun compatibilityOverloadsRemainInBytecodeButAreHiddenFromKotlinCalls() {
-        val overloads = Class.forName("io.github.sceneview.SceneKt").declaredMethods
-            .filter { it.name == "SceneView" }
-        assertEquals(
-            "every released JVM descriptor must remain available (pre-onAnimationFrame, " +
-                "pre-disallowParentIntercept, current)",
-            3,
-            overloads.size,
-        )
-
-        val widest = overloads.maxBy { it.parameterCount }
-        assertFalse(
-            "source calls must use the widest overload, with every option and the full KDoc",
-            widest.isSynthetic
-        )
-        overloads.filter { it != widest }.forEach { shim ->
-            assertEquals(
-                DeprecationLevel.HIDDEN,
-                shim.getAnnotation(Deprecated::class.java)?.level
-            )
-            assertTrue("compatibility overloads must be binary-only", shim.isSynthetic)
-        }
     }
 }

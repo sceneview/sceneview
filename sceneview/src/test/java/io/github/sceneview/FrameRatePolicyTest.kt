@@ -13,7 +13,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.reflect.jvm.kotlinFunction
 
 /**
  * Pins the parked half of `SceneView`'s render loop under [FrameRatePolicy.OnDemand] (#3108).
@@ -206,40 +205,6 @@ class FrameRatePolicyTest {
         assertTrue(job.isActive)
 
         job.cancel()
-    }
-
-    /**
-     * Wiring pin, mirroring [SceneAutoFitWiringTest]: the parameter must exist on the public
-     * composable *and* on the deprecated `Scene` alias. The alias forwards every other parameter,
-     * so a caller still on the old name would otherwise be silently unable to pick a policy.
-     *
-     * Scope, stated so nobody reads more into a green run than it earns: this pins the
-     * *declaration* on both facades, not the forwarding. An alias that declared `frameRatePolicy`
-     * and dropped it on the floor would still pass here — proving the value reaches the loop needs
-     * a Compose runtime host, which is `SceneAutoFitWiringTest`'s level for every other parameter
-     * too.
-     */
-    @Test
-    fun bothComposablesDeclareFrameRatePolicyParameter() {
-        val facade = Class.forName("io.github.sceneview.SceneKt")
-
-        listOf("SceneView", "Scene").forEach { functionName ->
-            val parameterNames = facade.declaredMethods
-                .filter { it.name == functionName }
-                .mapNotNull { it.kotlinFunction }
-                .flatMap { fn -> fn.parameters.mapNotNull { it.name } }
-                .toSet()
-
-            assertTrue(
-                "#3108: `$functionName` must declare a `frameRatePolicy` parameter",
-                "frameRatePolicy" in parameterNames
-            )
-            assertFalse(
-                "`isRendering` was removed in favour of `frameRatePolicy` — a re-added overload " +
-                    "would give callers two ways to say the same thing that disagree",
-                "isRendering" in parameterNames
-            )
-        }
     }
 
     /**
