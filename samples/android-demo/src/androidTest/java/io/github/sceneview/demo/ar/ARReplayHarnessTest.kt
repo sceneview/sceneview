@@ -295,8 +295,9 @@ class ARReplayHarnessTest {
         if (provesModel && cameraProbe != null) onMain {
             cameraProbe.holdAfterFrames = if (item.demoId in OCCLUSION_DEMOS) SETTLED_DEPTH_FRAMES else 2
             cameraProbe.holdWhen = { sight ->
-                cameraProbe.replay.observe().trackedAnchors > 0 &&
-                    sight.excuse(item.demoId in OCCLUSION_DEMOS) == null
+                val obs = cameraProbe.replay.observe()
+                val ready = if (ARReplayCheck.ANCHOR in checks) obs.trackedAnchors > 0 else obs.visibleModels > 0
+                ready && sight.excuse(item.demoId in OCCLUSION_DEMOS) == null
             }
         }
 
@@ -307,8 +308,13 @@ class ARReplayHarnessTest {
         var backgroundStdDev: Float? = null
         var nextScreenshotMillis = 0L
         var observationEnd: String
+        var surfaceTapFailure: String? = null
         while (true) {
-            if (drawn == null && cameraProbe?.held == true) drawn = proveModelDrawn(item, cameraProbe)
+            if (drawn == null && cameraProbe?.held == true) {
+                val outcome = proveModelDrawn(item, cameraProbe)
+                drawn = outcome.first
+                surfaceTapFailure = outcome.second
+            }
             val elapsed = SystemClock.uptimeMillis() - start
             val end = if (!requiresCamera && elapsed >= NO_SESSION_WINDOW_MILLIS) {
                 "no-session"
@@ -391,7 +397,9 @@ class ARReplayHarnessTest {
             ReplayOverlayCheck(cameraProbe).run()
         } else null
         if (drawn == null && verdict == VERDICT_REPLAYED && provesModel && cameraProbe != null) {
-            drawn = proveModelDrawn(item, cameraProbe)
+            val outcome = proveModelDrawn(item, cameraProbe)
+            drawn = outcome.first
+            surfaceTapFailure = outcome.second
         }
         onMain { cameraProbe?.holdWhen = null }
         val final = if (!item.overlay && finalHoldMillis > 0 && shot != null && verdict != VERDICT_SKIPPED) {
@@ -407,11 +415,14 @@ class ARReplayHarnessTest {
         return DemoResult(
             item, when {
                 !isDemoProcessAlive() -> VERDICT_CRASHED
-                overlay?.failure != null || drawn?.failed == true -> VERDICT_FAILED
+                overlay?.failure != null || drawn?.failed == true || surfaceTapFailure != null -> VERDICT_FAILED
                 else -> verdict
             },
             observation, results,
-            overlay?.failure ?: drawn?.takeIf { it.failed }?.let { "MODEL_DRAWN: ${it.measured}" } ?: reason,
+            overlay?.failure
+                ?: drawn?.takeIf { it.failed }?.let { "MODEL_DRAWN: ${it.measured}" }
+                ?: surfaceTapFailure
+                ?: reason,
             final,
             overlay = overlay,
             drawn = drawn,
@@ -469,36 +480,99 @@ class ARReplayHarnessTest {
     }
 
     /**
-     * On the held camera image, compares the screen with the model and without it, then lets the
-     * recording go on. Waits for the image when no frame had to show the model so far.
+     * On the held camera image, compares the screen with the model and without it, then (for
+     * [SURFACE_TAP_DEMOS]) taps the contoured floor beside the model to verify overlays never
+     * swallow surface taps, then lets the recording go on.
      */
-    private fun proveModelDrawn(item: ReplayItem, probe: ReplayCameraProbe): ReplayModelDrawn {
+    private fun proveModelDrawn(item: ReplayItem, probe: ReplayCameraProbe): Pair<ReplayModelDrawn, String?> {
         try {
             val deadline = SystemClock.uptimeMillis() + MODEL_IN_SIGHT_WAIT_MILLIS
             while (!probe.held) {
                 if (SystemClock.uptimeMillis() >= deadline || !isDemoProcessAlive()) {
-                    val sight = probe.modelSight ?: return ReplayModelDrawn.ungraded("no tracked model")
+                    val sight = probe.modelSight
+                        ?: return ReplayModelDrawn.ungraded("no tracked model") to null
                     val excuse = sight.excuse(item.demoId in OCCLUSION_DEMOS)
-                    return ReplayModelDrawn.ungraded(excuse ?: "the model was in sight too briefly", sight)
+                    return ReplayModelDrawn.ungraded(excuse ?: "the model was in sight too briefly", sight) to null
                 }
                 SystemClock.sleep(POLL_MILLIS)
             }
             val sight = probe.modelSight
-            val model = sight?.model ?: return ReplayModelDrawn.ungraded("no tracked model")
+            val model = sight?.model ?: return ReplayModelDrawn.ungraded("no tracked model") to null
             val heldFrames = probe.freshFrames
             val without = pictureOnceDrawn(model, visible = false)
             val with = pictureOnceDrawn(model, visible = true)
-            if (with == null || without == null) return ReplayModelDrawn.ungraded("no screenshot", sight)
+            if (with == null || without == null) return ReplayModelDrawn.ungraded("no screenshot", sight) to null
             val drawn = if (probe.freshFrames != heldFrames) null else {
                 ReplayModelDrawn.grade(sight, with.pixels, without.pixels, with.width, with.height)
             }
             saveScreenshot("${item.captureKey}-with-model", with.bitmap)
             saveScreenshot("${item.captureKey}-without-model", without.bitmap)
-            return drawn ?: ReplayModelDrawn.ungraded("the camera image moved between the pictures", sight)
+            val result = drawn ?: ReplayModelDrawn.ungraded("the camera image moved between the pictures", sight)
+            val tapFailure = if (item.demoId in SURFACE_TAP_DEMOS && result.graded && !result.failed && sight.rect != null) {
+                proveSurfaceTapMovesModel(item, model, sight.rect)
+            } else {
+                null
+            }
+            return result to tapFailure
         } finally {
             // At once: ARCore loses the placement of a session left without updates for long.
             onMain { probe.holdWhen = null }
         }
+    }
+
+    /**
+     * While the AR frame is held (so auto-placement cannot move the model on its own), taps the
+     * detected floor beside [model]'s base and verifies [model]'s world position actually shifts.
+     * Catches non-interactive overlays (like plane contour ribbons) intercepting surface taps.
+     */
+    private fun proveSurfaceTapMovesModel(
+        item: ReplayItem,
+        model: ModelNode,
+        rect: ScreenRect,
+    ): String? {
+        var beforeX = 0f
+        var beforeZ = 0f
+        onMain {
+            if (!model.isDestroyed && !model.isModelDestroyed) {
+                val p = model.worldPosition
+                beforeX = p.x
+                beforeZ = p.z
+            }
+        }
+        val leftX = (rect.left - 0.16f).coerceIn(0.16f, 0.42f)
+        val rightX = (rect.right + 0.16f).coerceIn(0.58f, 0.84f)
+        val baseY = rect.bottom.coerceIn(0.36f, 0.65f)
+        val candidates = if (rect.left >= 1f - rect.right) {
+            listOf(leftX to baseY, rightX to baseY)
+        } else {
+            listOf(rightX to baseY, leftX to baseY)
+        }
+        var maxMoved = 0f
+        for ((nx, ny) in candidates) {
+            val px = (nx * device.displayWidth).toInt().coerceIn(1, device.displayWidth - 2)
+            val py = (ny * device.displayHeight).toInt().coerceIn(1, device.displayHeight - 2)
+            device.click(px, py)
+            val tapDeadline = SystemClock.uptimeMillis() + SURFACE_TAP_WAIT_MILLIS
+            while (SystemClock.uptimeMillis() < tapDeadline && isDemoProcessAlive()) {
+                SystemClock.sleep(POLL_MILLIS)
+                var moved = 0f
+                onMain {
+                    if (!model.isDestroyed && !model.isModelDestroyed) {
+                        val p = model.worldPosition
+                        moved = kotlin.math.hypot(p.x - beforeX, p.z - beforeZ)
+                    }
+                }
+                if (moved > maxMoved) maxMoved = moved
+                if (moved >= MIN_SURFACE_TAP_MOVE_METERS) {
+                    Log.i("ARReplayHarnessTest", "${item.key}: SURFACE_TAP moved model ${String.format(java.util.Locale.ROOT, "%.2f", moved)} m")
+                    awaitRenderer(model)
+                    takeScreenshot()?.let { saveScreenshot("${item.captureKey}-after-tap", it.bitmap) }
+                    return null
+                }
+            }
+        }
+        return "SURFACE_TAP: tapping contoured floor did not move model " +
+            "(moved ${String.format(java.util.Locale.ROOT, "%.3f", maxMoved)} m, expected >= $MIN_SURFACE_TAP_MOVE_METERS m)"
     }
 
     /**
@@ -890,6 +964,10 @@ class ARReplayHarnessTest {
 
         /** The demos that hide their model behind real surfaces (and people). */
         private val OCCLUSION_DEMOS = setOf("ar-depth-occlusion", "ar-people-occlusion")
+        /** Demos where tapping a contoured surface must move the plane-hosted model. */
+        private val SURFACE_TAP_DEMOS = setOf("ar-plane-node")
+        private const val SURFACE_TAP_WAIT_MILLIS = 1_600L
+        private const val MIN_SURFACE_TAP_MOVE_METERS = 0.05f
         /** `DepthOcclusionFilter` keeps an old depth for up to four images. */
         private const val SETTLED_DEPTH_FRAMES = 5
         /** With the 7 s of observation, longer than the 18 s recording. */
@@ -914,7 +992,10 @@ class ARReplayHarnessTest {
             // The pool and dollhouse use custom geometry, not a ModelNode: model coverage may
             // not see them, so they are graded on the anchor they place.
             listOf("ar-pool", "ar-splat-room").forEach { put(it, PLANES + ARReplayCheck.ANCHOR) }
-            listOf("ar-plane-node", "ar-measure").forEach { put(it, PLANES) }
+            // Room surfaces hosts its Lantern on a PlaneNode (no ARCore anchor) and also
+            // verifies that tapping the contoured floor moves the Lantern (`SURFACE_TAP`).
+            put("ar-plane-node", PLANES + ARReplayCheck.MODEL_COVERAGE)
+            put("ar-measure", PLANES)
         }
 
         fun checksFor(demoId: String): Set<ARReplayCheck> = CHECKS[demoId] ?: BASE

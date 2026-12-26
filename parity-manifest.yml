@@ -576,16 +576,16 @@ demos:
       - samples/ios-demo/SceneViewDemo/Views/Demos/ARPlaneNodeDemo.swift
     contract: >-
       Live plane detection in HORIZONTAL_AND_VERTICAL with DepthMode.AUTOMATIC
-      occlusion and PlaneRenderer surface marks. Growing polygon outlines and
-      translucent fills colour-code floors, tables, walls, and ceilings, with
-      decluttered size badges and grounded objects attached automatically per
-      role (plant, ceramic vase, wall clock). Tap any outlined surface to pin
-      an object there. Consolidates the retired ar-surfaces showcase.
+      occlusion and PlaneRenderer surface marks. Growing non-touchable perimeter
+      outlines colour-code floors, tables, walls, and ceilings, paired with a
+      live room-summary HUD pill and one grounded Lantern (khronos_lantern.glb)
+      with a crisp size badge that stays world-anchored on whichever floor,
+      table, or wall the user taps. Consolidates the retired ar-surfaces showcase.
     parity: diverges
     evidence: >-
       Marker is a flat blue translucent slab (ARPlaneNodeDemo.swift:131-137)
-      vs growing polygon outlines, surface marks, and grounded role props on
-      Android (ARPlaneNodeDemo.kt).
+      vs SDK surface marks, growing perimeter outlines, and a single grounded
+      Lantern on Android (ARPlaneNodeDemo.kt).
   - id: ar-point-cloud
     androidStatus: Working
     iosStatus: working

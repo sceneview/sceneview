@@ -34,7 +34,7 @@ One Kotlin file each, imports included, compiled against the current SDK. Shorte
 |---|---|
 | [Animated Model with Controls](recipes/animated-model.md) | Load an animated model and control its animation playback. |
 | [AR Face Filter](recipes/ar-face.md) | Apply a 3D AR face filter overlay using the front camera. |
-| [AR Plane Node & Room Surfaces](recipes/ar-plane-node.md) | Detect floors, tables, and walls with live growing boundaries and a 3D model anchored onto them. |
+| [AR Plane Node & Room Surfaces](recipes/ar-plane-node.md) | Detect floors, tables, and walls with live growing outlines and a 3D model anchored onto them. |
 | [AR Placement (automatic)](recipes/ar-tap-to-place.md) | Place a 3D model on a real surface at its real size, without a tap. |
 | [AR Wall Placement](recipes/ar-wall-placement.md) | Hang a framed picture, TV, clock or shelf on a real wall and drag it along the wall. |
 | [AR Camera Exposure](recipes/camera-exposure.md) | Fix a washed-out or too-dark AR camera preview. |

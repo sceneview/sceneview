@@ -5,7 +5,7 @@
     <string name="demo_ar_plane_node_subtitle">See floors, tables, and walls trace live with a lantern anchored on them</string>
     <string name="demo_ar_plane_node_scanning_title">Looking for room surfaces…</string>
     <string name="demo_ar_plane_node_scan_prompt">Move your phone slowly toward a floor, table, or wall.</string>
-    <string name="demo_ar_plane_node_tap_hint">Tap any surface to move the lantern there.</string>
+    <string name="demo_ar_plane_node_tap_hint">Tap any floor, table, or wall to move the lantern there.</string>
     <string name="demo_ar_plane_node_reset_feedback">Lantern returned to the main surface.</string>
     <string name="demo_ar_plane_node_role_floor">Floor</string>
     <string name="demo_ar_plane_node_role_table">Table</string>

@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import android.opengl.Matrix
 import android.os.SystemClock
 import android.view.MotionEvent
 import androidx.compose.animation.AnimatedVisibility
@@ -37,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -91,6 +91,7 @@ import io.github.sceneview.demo.demos.internal.PlaneNodeShowcase
 import io.github.sceneview.demo.demos.internal.PlaneNodeShowcaseState
 import io.github.sceneview.demo.demos.internal.PlaneSnapshot
 import io.github.sceneview.demo.demos.internal.PlaneSurfaceRole
+import io.github.sceneview.demo.demos.internal.ResolvedPlaneAttachment
 import io.github.sceneview.demo.demos.internal.onFailure
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.overMediaEdge
@@ -105,6 +106,7 @@ import io.github.sceneview.math.toQuaternion
 import io.github.sceneview.model.model
 import io.github.sceneview.model.restPoseBoundingBox
 import io.github.sceneview.node.ContactShadowContext
+import io.github.sceneview.node.RenderableNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
@@ -119,9 +121,9 @@ import kotlin.math.hypot
  * ARCore and `PlaneNode` understand about a room.
  *
  * - SDK surface marks (`PlaneRenderer`: dots on floors/tables, upright dashes on walls, rings on
- *   ceilings) paired with one crisp growing perimeter outline per substantial [PlaneNode].
- * - One grounded Lantern (`khronos_lantern.glb`) automatically rests on the primary horizontal
- *   surface (never auto-spawned onto noisy wall guesses) and moves to any surface you tap.
+ *   ceilings) paired with one crisp non-touchable perimeter outline per substantial [PlaneNode].
+ * - One grounded Lantern (`khronos_lantern.glb`) automatically rests at the screen-center floor
+ *   point (never auto-spawned onto noisy wall guesses) and stays world-anchored wherever you tap.
  * - Live HUD pill counts floors, tables, walls, and mapped m² as you move around the room.
  */
 @Composable
@@ -147,6 +149,9 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
     var cameraY by remember { mutableStateOf<Float?>(null) }
     val lastSampleMs = remember { longArrayOf(0L) }
     val lastAutoSeedMs = remember { longArrayOf(0L) }
+    val projMatrix = remember { FloatArray(16) }
+    val viewMatrix = remember { FloatArray(16) }
+    val viewProjMatrix = remember { FloatArray(16) }
 
     val planes by rememberDetectedPlanes(
         session = arSession,
@@ -163,7 +168,6 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
 
     val summary = remember(snapshots, cameraY) { PlaneNodeShowcase.summarize(snapshots, cameraY) }
     val locale = LocalLocale.current.platformLocale
-    val labelsFontSize = with(LocalDensity.current) { SceneViewTokens.Type.card.fontSize.toPx() }
     val roleLabels = mapOf(
         PlaneSurfaceRole.Floor to stringResource(R.string.demo_ar_plane_node_role_floor),
         PlaneSurfaceRole.Table to stringResource(R.string.demo_ar_plane_node_role_table),
@@ -213,7 +217,12 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                 caption = stringResource(R.string.ar_dock_reset_caption),
                 onClick = {
                     showcase = showcase.onReset()
-                    autoHostWorld = null
+                    val latestPose = sessionState.latestFrame?.camera?.pose
+                    autoHostWorld = latestPose?.let { pose ->
+                        val t = pose.translation
+                        computeInitialHostWorldAnchor(snapshots, Position(t[0], t[1], t[2]), pose, t[1])
+                    }
+                    lastAutoSeedMs[0] = SystemClock.elapsedRealtime()
                     resetFeedbackShown = true
                 },
             ),
@@ -293,30 +302,33 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                     val nowMs = SystemClock.elapsedRealtime()
                     if (nowMs - lastSampleMs[0] < SNAPSHOT_INTERVAL_MS) return@ARSceneView
                     lastSampleMs[0] = nowMs
-                    val camTrans = frame.camera.pose.translation
+                    val camPose = frame.camera.pose
+                    val camTrans = camPose.translation
                     val camPos = Position(camTrans[0], camTrans[1], camTrans[2])
                     val prevY = cameraY
                     if (prevY == null || abs(camTrans[1] - prevY) >= CAMERA_Y_STEP_METERS) {
                         cameraY = camTrans[1]
                     }
                     val nextSnapshots = capturePlaneSnapshots(session, camPos)
-                    val forward = frame.camera.pose.getTransformedAxis(2, -1f)
                     val currentWorld = autoHostWorld
                     val needsSeed = showcase.pinned == null && (
                         currentWorld == null || (
-                            nowMs - lastAutoSeedMs[0] >= AUTO_REANCHOR_COOLDOWN_MS &&
-                                PlaneNodeShowcase.isAutoPreviewOffscreen(
-                                    camPosX = camPos.x,
-                                    camPosZ = camPos.z,
-                                    forwardX = forward[0],
-                                    forwardZ = forward[2],
-                                    targetX = currentWorld.x,
-                                    targetZ = currentWorld.z,
+                            nowMs - lastAutoSeedMs[0] >= AUTO_REANCHOR_COOLDOWN_MS && run {
+                                frame.camera.getProjectionMatrix(projMatrix, 0, NEAR_CLIP_METERS, FAR_CLIP_METERS)
+                                frame.camera.getViewMatrix(viewMatrix, 0)
+                                Matrix.multiplyMM(viewProjMatrix, 0, projMatrix, 0, viewMatrix, 0)
+                                !PlaneNodeShowcase.isLanternInSafeViewport(
+                                    viewProj = viewProjMatrix,
+                                    worldX = currentWorld.x,
+                                    worldY = currentWorld.y,
+                                    worldZ = currentWorld.z,
+                                    topHeightMeters = DemoSubjects.arPlaneNode.realSizeMetres + BADGE_GAP_METERS + BADGE_HEIGHT_METERS,
                                 )
+                            }
                             )
                         )
                     if (needsSeed) {
-                        computeInitialHostWorldAnchor(nextSnapshots, camPos, frame.camera.pose, camTrans[1])?.let {
+                        computeInitialHostWorldAnchor(nextSnapshots, camPos, camPose, camTrans[1])?.let {
                             autoHostWorld = it
                             lastAutoSeedMs[0] = nowMs
                         }
@@ -327,16 +339,19 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                 },
                 onGestureListener = rememberOnGestureListener(
                     onSingleTapConfirmed = { event: MotionEvent, node ->
+                        // Outlines, badges, and contact shadows set isTouchable = false, so only
+                        // the Lantern itself produces a non-null node here.
                         if (node != null) return@rememberOnGestureListener
                         val frame = sessionState.latestFrame ?: return@rememberOnGestureListener
                         val hit = frame.planeSurfaceHit(event) ?: return@rememberOnGestureListener
                         val plane = hit.trackable as? Plane ?: return@rememberOnGestureListener
-                        val localPos = plane.centerPose.inverse().transformPoint(hit.hitPose.translation)
-                        showcase = showcase.onPinSurface(plane, localPos[0], localPos[2])
+                        val world = hit.hitPose.translation
+                        showcase = showcase.onPinSurface(plane, world[0], world[1], world[2])
                         tapHintSeen = true
                     },
                 ),
             ) {
+                if (arSession == null) return@ARSceneView
                 val snapshotsByKey = remember(snapshots) { snapshots.associateBy { it.key } }
                 val activeHost = remember(showcase.pinned, autoHostWorld, summary.defaultHostKey, planes, snapshotsByKey) {
                     resolveHostAttachment(showcase.pinned, autoHostWorld, summary.defaultHostKey, planes, snapshotsByKey)
@@ -388,7 +403,6 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                                     subject = subject,
                                     sizeMeters = DemoSubjects.arPlaneNode.realSizeMetres,
                                     badgeText = badge,
-                                    labelsFontSize = labelsFontSize,
                                     cameraPositionProvider = { cameraNode.worldPosition },
                                 )
                             }
@@ -403,6 +417,32 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
             )
         }
     }
+}
+
+/** Visual-only render flags applied to plane contours and badges so floor taps reach the surface. */
+internal data class PlaneOverlayConfig(
+    val isShadowCaster: Boolean = false,
+    val isShadowReceiver: Boolean = false,
+    val isTouchable: Boolean = false,
+    val isHittable: Boolean = false,
+)
+
+internal val PLANE_OVERLAY_CONFIG = PlaneOverlayConfig()
+
+/**
+ * Configures non-interactive visual overlays (contours and badges) so they never cast/receive
+ * shadows and never intercept surface taps meant for moving the Lantern.
+ */
+internal fun configurePlaneOverlayNode(
+    node: RenderableNode,
+    priority: Int,
+    config: PlaneOverlayConfig = PLANE_OVERLAY_CONFIG,
+) {
+    node.isShadowCaster = config.isShadowCaster
+    node.isShadowReceiver = config.isShadowReceiver
+    node.isTouchable = config.isTouchable
+    node.isHittable = config.isHittable
+    node.setPriority(priority)
 }
 
 @Composable
@@ -424,11 +464,7 @@ private fun NodeScope.PlaneOutlineMesh(
         indexBuffer = geometry.indexBuffer,
         boundingBox = geometry.boundingBox,
         materialInstance = material,
-        apply = {
-            isShadowCaster = false
-            isShadowReceiver = false
-            setPriority(CONTOUR_PRIORITY)
-        },
+        apply = { configurePlaneOverlayNode(this, CONTOUR_PRIORITY) },
     )
 }
 
@@ -443,7 +479,6 @@ private fun NodeScope.LanternOnPlane(
     subject: CatalogueProduct,
     sizeMeters: Float,
     badgeText: String?,
-    labelsFontSize: Float,
     cameraPositionProvider: () -> Position,
 ) {
     val instance = subject.instance
@@ -481,7 +516,6 @@ private fun NodeScope.LanternOnPlane(
             if (badgeText != null) {
                 SurfaceBadge(
                     text = badgeText,
-                    labelsFontSize = labelsFontSize,
                     position = Position(y = -(sizeMeters * 0.5f + BADGE_GAP_METERS), z = 0.04f),
                     cameraPositionProvider = cameraPositionProvider,
                 )
@@ -516,7 +550,6 @@ private fun NodeScope.LanternOnPlane(
         if (badgeText != null) {
             SurfaceBadge(
                 text = badgeText,
-                labelsFontSize = labelsFontSize,
                 position = Position(x = localX, y = grounding.height + BADGE_GAP_METERS, z = localZ),
                 cameraPositionProvider = cameraPositionProvider,
             )
@@ -527,24 +560,20 @@ private fun NodeScope.LanternOnPlane(
 @Composable
 private fun NodeScope.SurfaceBadge(
     text: String,
-    labelsFontSize: Float,
     position: Position,
     cameraPositionProvider: () -> Position,
 ) {
+    val badgeFontSize = PlaneNodeShowcase.badgeFontSizePx(text)
     TextNode(
         text = text,
-        fontSize = labelsFontSize,
+        fontSize = badgeFontSize,
         textColor = SceneViewTokens.ArOverlay.onScrim.toArgb(),
         backgroundColor = SceneViewTokens.ArOverlay.scrimLight.toArgb(),
         widthMeters = BADGE_WIDTH_METERS,
         heightMeters = BADGE_HEIGHT_METERS,
         position = position,
         cameraPositionProvider = cameraPositionProvider,
-        apply = {
-            isShadowCaster = false
-            isShadowReceiver = false
-            setPriority(BADGE_PRIORITY)
-        },
+        apply = { configurePlaneOverlayNode(this, BADGE_PRIORITY) },
     )
 }
 
@@ -696,14 +725,23 @@ private fun computeInitialHostWorldAnchor(
     val hostPlane = summary.defaultHostKey as? Plane ?: return null
     val snapshot = snapshots.firstOrNull { it.key == hostPlane } ?: return null
     val look = cameraPose.getTransformedAxis(2, -1f)
-    val horizLen = hypot(look[0], look[2]).coerceAtLeast(1e-3f)
-    val worldTarget = floatArrayOf(
-        cameraPos.x + (look[0] / horizLen) * FOREGROUND_DISTANCE_METERS,
-        hostPlane.centerPose.ty(),
-        cameraPos.z + (look[2] / horizLen) * FOREGROUND_DISTANCE_METERS,
+    val up = cameraPose.getTransformedAxis(1, 1f)
+    val planeY = hostPlane.centerPose.ty()
+    val (wx, wz) = PlaneNodeShowcase.screenCenterPointOnHorizontalPlane(
+        camPosX = cameraPos.x,
+        camPosY = cameraPos.y,
+        camPosZ = cameraPos.z,
+        lookX = look[0],
+        lookY = look[1],
+        lookZ = look[2],
+        planeY = planeY,
+        upX = up[0],
+        upY = up[1],
+        upZ = up[2],
+        fallbackDistance = FOREGROUND_DISTANCE_METERS,
     )
-    val localTarget = hostPlane.centerPose.inverse().transformPoint(worldTarget)
-    val (lx, lz) = PlaneNodeShowcase.defaultAttachmentPoint(snapshot.outlineXz, localTarget[0], localTarget[2])
+    val localTarget = hostPlane.centerPose.inverse().transformPoint(floatArrayOf(wx, planeY, wz))
+    val (lx, lz) = PlaneNodeShowcase.clampPointToPolygon(snapshot.outlineXz, localTarget[0], localTarget[2])
     val world = hostPlane.centerPose.transformPoint(floatArrayOf(lx, 0f, lz))
     return Position(world[0], world[1], world[2])
 }
@@ -714,32 +752,27 @@ private fun resolveHostAttachment(
     defaultKey: Any?,
     planes: List<Plane>,
     snapshotsByKey: Map<Any, PlaneSnapshot>,
-): PinnedPlaneAttachment? {
+): ResolvedPlaneAttachment? {
     if (pinned != null) {
-        val original = pinned.planeKey as? Plane
-        val survivor = PlaneNodeShowcase.resolveSurvivingPlane(original)
+        val survivor = PlaneNodeShowcase.resolveSurvivingPlane(pinned.planeKey as? Plane)
         if (survivor != null && survivor in planes && survivor.trackingState == TrackingState.TRACKING) {
-            return if (survivor == original) {
-                pinned
-            } else {
-                val world = original!!.centerPose.transformPoint(floatArrayOf(pinned.localX, 0f, pinned.localZ))
-                val migrated = survivor.centerPose.inverse().transformPoint(world)
-                PinnedPlaneAttachment(survivor, migrated[0], migrated[2])
-            }
+            val local = survivor.centerPose.inverse()
+                .transformPoint(floatArrayOf(pinned.worldX, pinned.worldY, pinned.worldZ))
+            return ResolvedPlaneAttachment(survivor, local[0], local[2])
         }
     }
     val host = (defaultKey as? Plane)?.let { PlaneNodeShowcase.resolveSurvivingPlane(it) }
         ?.takeIf { it in planes && it.trackingState == TrackingState.TRACKING }
         ?: return null
     val local = autoWorld?.let { host.centerPose.inverse().transformPoint(floatArrayOf(it.x, it.y, it.z)) }
-        ?: return PinnedPlaneAttachment(host, 0f, 0f)
+        ?: return ResolvedPlaneAttachment(host, 0f, 0f)
     val snapshot = snapshotsByKey[host]
     val (lx, lz) = if (snapshot != null && !PlaneNodeShowcase.isPointInPolygonXz(snapshot.outlineXz, local[0], local[2])) {
-        PlaneNodeShowcase.defaultAttachmentPoint(snapshot.outlineXz, local[0], local[2], edgeInsetFactor = 0.72f)
+        PlaneNodeShowcase.clampPointToPolygon(snapshot.outlineXz, local[0], local[2])
     } else {
         local[0] to local[2]
     }
-    return PinnedPlaneAttachment(host, lx, lz)
+    return ResolvedPlaneAttachment(host, lx, lz)
 }
 
 private fun wallLocalEuler(plane: Plane, normalSign: Float): Rotation {
@@ -765,12 +798,25 @@ private fun Frame.planeSurfaceHit(event: MotionEvent): HitResult? {
     if (camera.trackingState != TrackingState.TRACKING) return null
     return hitTest(event).firstOrNull { result ->
         val plane = result.trackable
-        plane is Plane &&
-            plane.trackingState == TrackingState.TRACKING &&
-            plane.subsumedBy == null &&
-            plane.type != Plane.Type.HORIZONTAL_DOWNWARD_FACING &&
-            plane.isPoseInPolygon(result.hitPose) &&
-            result.distance <= MAX_PLACE_DISTANCE_METERS
+        if (plane !is Plane ||
+            plane.trackingState != TrackingState.TRACKING ||
+            plane.subsumedBy != null ||
+            plane.type == Plane.Type.HORIZONTAL_DOWNWARD_FACING ||
+            !plane.isPoseInPolygon(result.hitPose) ||
+            result.distance > MAX_PLACE_DISTANCE_METERS
+        ) {
+            return@firstOrNull false
+        }
+        val limit = plane.polygon.limit()
+        if (limit < 6) return@firstOrNull false
+        val outline = FloatArray(limit)
+        plane.polygon.duplicate().get(outline)
+        PlaneNodeShowcase.isPlaneSubstantial(
+            type = plane.type,
+            extentX = plane.extentX,
+            extentZ = plane.extentZ,
+            area = PlaneNodeShowcase.polygonArea(outline),
+        )
     }
 }
 
@@ -786,13 +832,16 @@ private const val SNAPSHOT_INTERVAL_MS = 300L
 private const val CAMERA_Y_STEP_METERS = 0.04f
 private const val TAP_HINT_DURATION_MS = 5_000L
 private const val RESET_FEEDBACK_DURATION_MS = 2_000L
-private const val AUTO_REANCHOR_COOLDOWN_MS = 1_500L
+private const val AUTO_REANCHOR_COOLDOWN_MS = 1_000L
+private const val NEAR_CLIP_METERS = 0.1f
+private const val FAR_CLIP_METERS = 50f
 private const val CONTOUR_HALF_WIDTH_METERS = 0.006f
 private const val CONTOUR_OFFSET_METERS = 0.004f
 private const val HORIZ_LIFT_METERS = 0.005f
 private const val WALL_LIFT_METERS = 0.012f
-private const val BADGE_WIDTH_METERS = 0.30f
-private const val BADGE_HEIGHT_METERS = 0.064f
+/** Exact 4:1 ratio matching `TextNode`'s default 512×128 bitmap so text never stretches. */
+private const val BADGE_WIDTH_METERS = 0.32f
+private const val BADGE_HEIGHT_METERS = 0.08f
 private const val BADGE_GAP_METERS = 0.06f
 private const val FOREGROUND_DISTANCE_METERS = 1.15f
 private const val SHADOW_SPAN_RATIO = 1.45f

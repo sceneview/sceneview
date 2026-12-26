@@ -33,7 +33,7 @@ class TypographyCoherenceTest {
             "fontSize = LABEL_FONT_SIZE" to "Legacy world-space measurement label texture.",
         ),
         "${packagePath}demos/ARPlaneNodeDemo.kt" to mapOf(
-            "fontSize = labelsFontSize" to "Surface badge textures use a theme-derived pixel size.",
+            "fontSize = badgeFontSize" to "World-space surface badge texture sized in bitmap pixels.",
         ),
         "${packagePath}demos/SpatialAnswerDemo.kt" to mapOf(
             "fontSize = labelFontSize" to "World-space dimension label texture sized to fit longer readings.",

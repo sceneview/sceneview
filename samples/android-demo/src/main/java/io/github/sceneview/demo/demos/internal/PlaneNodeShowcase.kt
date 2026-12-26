@@ -56,8 +56,16 @@ internal data class PlaneSnapshot(
     }
 }
 
-/** Where the showcase subject is pinned in a plane's local XZ coordinates. */
+/** World-anchored pin on a tracked plane so expanding [Plane.getCenterPose] never drifts the lantern. */
 internal data class PinnedPlaneAttachment(
+    val planeKey: Any,
+    val worldX: Float,
+    val worldY: Float,
+    val worldZ: Float,
+)
+
+/** Resolved placement in the host plane's current local XZ frame for composition. */
+internal data class ResolvedPlaneAttachment(
     val planeKey: Any,
     val localX: Float,
     val localZ: Float,
@@ -70,8 +78,8 @@ internal data class PlaneNodeShowcaseState(
 ) {
     fun onToggleSurfaces(): PlaneNodeShowcaseState = copy(surfacesVisible = !surfacesVisible)
 
-    fun onPinSurface(planeKey: Any, localX: Float, localZ: Float): PlaneNodeShowcaseState =
-        copy(pinned = PinnedPlaneAttachment(planeKey, localX, localZ))
+    fun onPinSurface(planeKey: Any, worldX: Float, worldY: Float, worldZ: Float): PlaneNodeShowcaseState =
+        copy(pinned = PinnedPlaneAttachment(planeKey, worldX, worldY, worldZ))
 
     fun onReset(): PlaneNodeShowcaseState = PlaneNodeShowcaseState()
 }
@@ -90,7 +98,7 @@ internal data class PlaneDiscoverySummary(
         get() = floorCount + tableCount + wallCount + ceilingCount
 }
 
-/** Pure, unit-tested geometry, classification, and placement rules for Room Surfaces. */
+/** Pure, unit-tested geometry, classification, viewport projection, and placement rules. */
 internal object PlaneNodeShowcase {
 
     private const val MIN_HORIZ_LONG_EDGE_METERS = 0.35f
@@ -102,16 +110,16 @@ internal object PlaneNodeShowcase {
     private const val FLOOR_DEPTH_BELOW_CAMERA_METERS = 1.05f
     private const val EXTENT_DELTA_METERS = 0.05f
     private const val AREA_DELTA_RATIO = 0.08f
+    private const val SAFE_NDC_MAX_X = 0.78f
+    private const val SAFE_NDC_MIN_Y = -0.58f
+    private const val SAFE_NDC_MAX_TOP_Y = 0.56f
 
     data class PlaneMeshData(
         val vertices: List<Geometry.Vertex>,
         val indices: List<Int>,
     )
 
-    /**
-     * Filters out fleeting ARCore slivers (chair legs, pot rims, fabric folds). Vertical planes
-     * require a stricter footprint so stray wall guesses never clutter a living room.
-     */
+    /** Filters out fleeting ARCore slivers; walls require a stricter footprint. */
     fun isPlaneSubstantial(type: Plane.Type, extentX: Float, extentZ: Float, area: Float): Boolean =
         when (type) {
             Plane.Type.VERTICAL ->
@@ -197,7 +205,7 @@ internal object PlaneNodeShowcase {
     /** Builds a clean mitered perimeter ribbon lying in local XZ at `y = yOffset`. */
     fun buildContourRibbon(
         outlineXz: FloatArray,
-        halfWidth: Float = 0.011f,
+        halfWidth: Float = 0.006f,
         yOffset: Float = 0.004f,
     ): PlaneMeshData? {
         val count = outlineXz.size / 2
@@ -256,6 +264,7 @@ internal object PlaneNodeShowcase {
         return PlaneMeshData(vertices, indices)
     }
 
+    /** Flags only meaningful plane additions, removals, or geometry growth (>= 5 cm or >= 8% area). */
     fun hasMeaningfulUpdate(previous: List<PlaneSnapshot>, current: List<PlaneSnapshot>): Boolean {
         if (previous.size != current.size) return true
         val prevByKey = previous.associateBy { it.key }
@@ -266,7 +275,6 @@ internal object PlaneNodeShowcase {
                 abs(old.extentZ - next.extentZ) >= EXTENT_DELTA_METERS
             ) return true
             if (old.area > 0f && abs(old.area - next.area) / old.area >= AREA_DELTA_RATIO) return true
-            if (old.outlineXz.size != next.outlineXz.size) return true
         }
         return false
     }
@@ -288,15 +296,61 @@ internal object PlaneNodeShowcase {
         return inside
     }
 
-    /** Picks a foreground resting point inside [outlineXz] inset away from the boundary. */
-    fun defaultAttachmentPoint(
+    /**
+     * Intersects a slightly lower-than-center camera ray with the horizontal plane `y = planeY`
+     * so a standing lantern and its overhead badge frame cleanly inside the unobstructed middle
+     * band (below the top HUD pill and above the bottom dock) at any downward tilt; falls back
+     * to [fallbackDistance] ahead when the phone is held nearly level.
+     */
+    fun screenCenterPointOnHorizontalPlane(
+        camPosX: Float,
+        camPosY: Float,
+        camPosZ: Float,
+        lookX: Float,
+        lookY: Float,
+        lookZ: Float,
+        planeY: Float,
+        upX: Float = 0f,
+        upY: Float = 1f,
+        upZ: Float = 0f,
+        downBias: Float = 0.14f,
+        fallbackDistance: Float = 1.15f,
+        minDistance: Float = 0.65f,
+        maxDistance: Float = 2.20f,
+    ): Pair<Float, Float> {
+        val rayX = lookX - upX * downBias
+        val rayY = lookY - upY * downBias
+        val rayZ = lookZ - upZ * downBias
+        if (lookY < -0.05f && rayY < -0.10f && camPosY > planeY) {
+            val t = ((planeY - camPosY) / rayY).coerceIn(minDistance, maxDistance)
+            return (camPosX + rayX * t) to (camPosZ + rayZ * t)
+        }
+        val horizLen = hypot(lookX, lookZ).coerceAtLeast(1e-3f)
+        return (camPosX + (lookX / horizLen) * fallbackDistance) to
+            (camPosZ + (lookZ / horizLen) * fallbackDistance)
+    }
+
+    /**
+     * Keeps `(preferredLocalX, preferredLocalZ)` exact when it sits comfortably inside [outlineXz]
+     * (at least [edgeMargin] from the boundary), and otherwise pulls it back inside along the ray
+     * from the polygon centroid so the lantern stays grounded on the real surface.
+     */
+    fun clampPointToPolygon(
         outlineXz: FloatArray,
         preferredLocalX: Float,
         preferredLocalZ: Float,
-        edgeInsetFactor: Float = 0.45f,
+        edgeMargin: Float = 0.12f,
     ): Pair<Float, Float> {
         val count = outlineXz.size / 2
         if (count < 3) return 0f to 0f
+        if (isPointInPolygonXz(outlineXz, preferredLocalX, preferredLocalZ) &&
+            isPointInPolygonXz(outlineXz, preferredLocalX + edgeMargin, preferredLocalZ) &&
+            isPointInPolygonXz(outlineXz, preferredLocalX - edgeMargin, preferredLocalZ) &&
+            isPointInPolygonXz(outlineXz, preferredLocalX, preferredLocalZ + edgeMargin) &&
+            isPointInPolygonXz(outlineXz, preferredLocalX, preferredLocalZ - edgeMargin)
+        ) {
+            return preferredLocalX to preferredLocalZ
+        }
         var cx = 0f
         var cz = 0f
         for (i in 0 until count) {
@@ -307,34 +361,54 @@ internal object PlaneNodeShowcase {
         cz /= count
         val dx = preferredLocalX - cx
         val dz = preferredLocalZ - cz
-        if (hypot(dx, dz) < 1e-4f) return cx to cz
+        val dist = hypot(dx, dz)
+        if (dist < 1e-4f) return cx to cz
         var low = 0f
         var high = 1f
         repeat(10) {
             val mid = (low + high) * 0.5f
             if (isPointInPolygonXz(outlineXz, cx + dx * mid, cz + dz * mid)) low = mid else high = mid
         }
-        val t = (low * edgeInsetFactor).coerceIn(0f, 1f)
-        return (cx + dx * t) to (cz + dz * t)
+        val safeT = (low - (edgeMargin / dist)).coerceIn(0f, low * 0.85f)
+        return (cx + dx * safeT) to (cz + dz * safeT)
     }
 
-    /** Returns `true` when an untouched auto-placed preview point falls outside the forward cone. */
-    fun isAutoPreviewOffscreen(
-        camPosX: Float,
-        camPosZ: Float,
-        forwardX: Float,
-        forwardZ: Float,
-        targetX: Float,
-        targetZ: Float,
-        minCos: Float = 0.88f,
+    /**
+     * Projects both the lantern base and top+badge through column-major 4×4 [viewProj] and
+     * returns `true` only when the whole subject sits inside the unobstructed safe viewport
+     * (below the top chrome/HUD pill and above the bottom dock).
+     */
+    fun isLanternInSafeViewport(
+        viewProj: FloatArray,
+        worldX: Float,
+        worldY: Float,
+        worldZ: Float,
+        topHeightMeters: Float,
     ): Boolean {
-        val fwdLen = hypot(forwardX, forwardZ)
-        val dx = targetX - camPosX
-        val dz = targetZ - camPosZ
-        val toLen = hypot(dx, dz)
-        if (fwdLen < 1e-4f || toLen < 0.35f) return false
-        val dot = ((forwardX / fwdLen) * (dx / toLen)) + ((forwardZ / fwdLen) * (dz / toLen))
-        return dot < minCos
+        if (viewProj.size < 16) return true
+        val base = projectNdc(viewProj, worldX, worldY, worldZ) ?: return false
+        val top = projectNdc(viewProj, worldX, worldY + topHeightMeters, worldZ) ?: return false
+        return abs(base.first) <= SAFE_NDC_MAX_X &&
+            abs(top.first) <= SAFE_NDC_MAX_X &&
+            base.second >= SAFE_NDC_MIN_Y &&
+            top.second <= SAFE_NDC_MAX_TOP_Y
+    }
+
+    private fun projectNdc(m: FloatArray, x: Float, y: Float, z: Float): Pair<Float, Float>? {
+        val cx = m[0] * x + m[4] * y + m[8] * z + m[12]
+        val cy = m[1] * x + m[5] * y + m[9] * z + m[13]
+        val cw = m[3] * x + m[7] * y + m[11] * z + m[15]
+        if (cw <= 0.05f) return null
+        return (cx / cw) to (cy / cw)
+    }
+
+    /**
+     * Bitmap-pixel font size for the fixed `512 × 128` `TextNode` texture, independent of system
+     * `sp` font scale so accessibility text enlargement never clips the world badge.
+     */
+    fun badgeFontSizePx(text: String, basePx: Float = 40f, maxCharsAtBase: Int = 18): Float {
+        if (text.length <= maxCharsAtBase) return basePx
+        return (basePx * maxCharsAtBase / text.length.toFloat()).coerceAtLeast(24f)
     }
 
     fun resolveSurvivingPlane(plane: Plane?): Plane? {
