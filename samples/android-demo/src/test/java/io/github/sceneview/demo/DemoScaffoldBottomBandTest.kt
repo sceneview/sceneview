@@ -21,11 +21,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -192,6 +199,36 @@ class DemoScaffoldBottomBandTest {
         composeRule.onNodeWithTag(DemoScaffoldTestTags.SETTINGS_FAB)
             .assertIsDisplayed()
             .assertContentDescriptionEquals("Demo settings")
+    }
+
+    @Test
+    fun dock_tellsAScreenReader_whichItemsAreOn() {
+        // The filled pill alone says it to the eye; a switch also has to say that it is off.
+        val tilt = mutableStateOf(true)
+        composeRule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                DemoScaffold(
+                    title = "Viewer",
+                    onBack = {},
+                    dock = listOf(
+                        DockItem(
+                            icon = Icons.Outlined.WbSunny,
+                            label = "Tilt",
+                            onClick = { tilt.value = !tilt.value },
+                            selected = tilt.value,
+                            toggle = true,
+                        ),
+                        DockItem(Icons.Outlined.WbSunny, "Terrain", {}, selected = true),
+                        DockItem(Icons.Outlined.WbSunny, "Reset", {}),
+                    ),
+                ) {}
+            }
+        }
+        composeRule.onNodeWithContentDescription("Tilt").assertIsOn().performClick()
+        composeRule.onNodeWithContentDescription("Tilt").assertIsOff()
+        composeRule.onNodeWithContentDescription("Terrain").assertIsSelected()
+        composeRule.onNodeWithContentDescription("Reset")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
     }
 
     @Test

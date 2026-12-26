@@ -4,6 +4,9 @@ package io.github.sceneview.demo.demos
 
 import android.view.MotionEvent
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,7 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
 import com.google.android.filament.Colors
 import com.google.android.filament.LightManager
 import com.google.android.filament.MaterialInstance
@@ -67,6 +70,7 @@ import io.github.sceneview.demo.theme.Atelier
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.GlassChip
+import io.github.sceneview.demo.ui.GlassPill
 import io.github.sceneview.demo.ui.ScrollingChipRow
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.fitCameraToBounds
@@ -104,10 +108,12 @@ import kotlin.math.sqrt
 //  - Dragging the board tips it, and the balls roll (the first thing anyone tries). The drag
 //    writes a target tilt synchronously; each rendered frame eases the board towards it and hands
 //    the physics the gravity of the tilt that frame *shows* — see [TrayMotion].
-//  - What changes the scene lives on the scene. The material to drop, Tilt and Reset sit in
-//    the bottom band, where their effect is visible as it happens; a tap on the board drops a ball
-//    right there. The settings sheet — which covers the board — keeps what is read or fine-tuned.
+//  - What changes the scene lives on the scene. The ball to drop sits in the bottom band, Tilt,
+//    Wood and Reset in the dock, where their effect is visible as it happens; a tap on the board
+//    drops a ball right there. The settings sheet — which covers the board — keeps what is read or
+//    fine-tuned.
 //  - The camera frames the board in the viewport it actually gets, and the orbit cannot go under it.
+//    Whatever comes and goes during a gesture is drawn over the scene, never in a band that sizes it.
 
 /** What a ball is made of — three contrasting behaviours, told apart at a glance by their finish. */
 private enum class BallKind(
@@ -265,8 +271,8 @@ fun RollingBallsDemo(onBack: () -> Unit) {
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
     // Studio stage (#3820): the studio HDR lights the board and is what the chrome and the glass
-    // mirror; the themed stage sky sits behind it, never a black void and no room photograph
-    // competing with the balls (#4089). The sky follows light and dark like the rest of the app.
+    // mirror, without its photograph competing with the balls (#4089). The scene draws no sky: it
+    // is transparent over a Compose gradient, which follows light and dark like the rest of the app.
     val studioLight = rememberHDREnvironment(
         environmentLoader,
         "environments/studio_2k.hdr",
@@ -458,11 +464,6 @@ fun RollingBallsDemo(onBack: () -> Unit) {
         onBack = onBack,
         firstFrameRendered = firstFrame.rendered,
         themedStage = true,
-        peekHeader = when {
-            compactHeight || hintDismissed -> null
-            tiltEnabled -> stringResource(R.string.demo_rolling_balls_tilt_hint)
-            else -> stringResource(R.string.demo_rolling_balls_orbit_hint)
-        },
         // Single scrollable row of ball finishes + burst cascade; Tilt, Wood and Reset live in
         // the dock so portrait screens keep generous vertical breathing room around the tray.
         bottomOverlay = {
@@ -501,6 +502,7 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                 icon = Icons.Rounded.ScreenRotationAlt,
                 label = stringResource(R.string.demo_rolling_balls_tilt_drag),
                 selected = tiltEnabled,
+                toggle = true,
                 onClick = {
                     tiltEnabled = !tiltEnabled
                     hintDismissed = false
@@ -655,7 +657,7 @@ fun RollingBallsDemo(onBack: () -> Unit) {
             ) {
                 // Key light: high and to the front-left, so every ball throws a short shadow
                 // towards the back-right of the board — the cue that tells a ball resting on the
-                // wood from one in the air — and the board a soft one on the stage floor.
+                // wood from one in the air — and the board a soft one on the ground under it.
                 LightNode(
                     type = LightManager.Type.DIRECTIONAL,
                     direction = io.github.sceneview.math.Direction(-0.35f, -1f, -0.45f),
@@ -670,8 +672,8 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                         }
                     },
                 )
-                // Transparent directional shadow catcher well below the maximum 35° board tilt:
-                // projects the tilting wooden tray's soft DPCF shadow onto the Atelier studio backdrop.
+                // `ShadowGround` draws nothing but the shadow it receives, so the board's lands on
+                // the Compose backdrop. It lies lower than any corner of the tipped board reaches.
                 ShadowGround(
                     size = Size(PHYSICS_STAGE_FLOOR_SIZE, 0f, PHYSICS_STAGE_FLOOR_SIZE),
                     position = Position(0f, PHYSICS_STAGE_FLOOR_Y, 0f),
@@ -725,6 +727,32 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                             }
                         }
                     }
+                }
+            }
+
+            // Gesture hint, over the scene and not in the scaffold's bottom band (#4073): that band
+            // sizes the area the board is framed in, so a hint leaving it on the first drag would
+            // shift the board under the finger. It names what a drag does in the current mode and
+            // leaves once the user has done it; flipping Tilt brings it back for the new mode.
+            AnimatedVisibility(
+                visible = !hintDismissed && !compactHeight,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = SceneViewTokens.Space.md)
+                    .padding(bottom = cover.calculateBottomPadding() + SceneViewTokens.Space.sm),
+                enter = fadeIn(SceneViewTokens.Motion.fade()),
+                exit = fadeOut(SceneViewTokens.Motion.fade()),
+            ) {
+                GlassPill {
+                    Text(
+                        text = stringResource(
+                            if (tiltEnabled) R.string.demo_rolling_balls_tilt_hint
+                            else R.string.demo_rolling_balls_orbit_hint,
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = LocalStageChrome.current.onGlass,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
         }
@@ -1069,6 +1097,19 @@ private class TrayCameraManipulator(
 internal fun trayLocalGravity(pitchDegrees: Float, rollDegrees: Float): Position =
     TrayBallDrag.toTrayFrame(pitchDegrees, rollDegrees, Position(0f, PhysicsBody.GRAVITY, 0f))
 
+/** Height the board's lowest corner reaches at this tilt: what the ground has to stay under. */
+internal fun trayLowestPoint(pitchDegrees: Float, rollDegrees: Float): Float {
+    val half = PHYSICS_TABLE_SIZE / 2f
+    val bottom = PHYSICS_FLOOR - TrayStage.FIELD_THICKNESS - TrayStage.BODY_HEIGHT
+    val pitch = Math.toRadians(pitchDegrees.toDouble())
+    val roll = Math.toRadians(rollDegrees.toDouble())
+    return listOf(-half, half).flatMap { x -> listOf(-half, half).map { z -> x to z } }.minOf { (x, z) ->
+        // Same rotation as the pivot's: roll about Z, then pitch about X.
+        val rolled = x * sin(roll) + bottom * cos(roll)
+        (rolled * cos(pitch) - z * sin(pitch)).toFloat()
+    }
+}
+
 /** Balls on the tray at once; past it a drop recycles the oldest, so Drop never goes dead. */
 private const val PHYSICS_MAX_BODIES = 30
 private const val PHYSICS_FLOOR = -0.5f
@@ -1138,10 +1179,13 @@ private const val PHYSICS_DIELECTRIC_REFLECTANCE = 0.5f
 private const val PHYSICS_GLASS_REFLECTANCE = 0.5f
 
 /**
- * The stage floor: far enough under the pivot that a board tipped 35° both ways never reaches it,
- * wide enough that the fog has swallowed its edge before the eye can find it.
+ * Height of the ground that receives the board's shadow. The board turns about the origin, so its
+ * lowest corner swings down to −1.32 m when it is tipped [TrayMotion.MAX_TILT_DEGREES] both ways:
+ * any higher, the corner would sink through its own shadow (`TrayTiltGravityTest` holds this).
  */
-private const val PHYSICS_STAGE_FLOOR_Y = -1.10f
+internal const val PHYSICS_STAGE_FLOOR_Y = -1.36f
+
+/** Side of that ground. It is invisible where no shadow falls: it only has to outsize the shadow. */
 private const val PHYSICS_STAGE_FLOOR_SIZE = 10f
 private const val SHADOW_INTENSITY_LIGHT = 0.24f
 private const val SHADOW_INTENSITY_DARK = 0.20f
