@@ -260,9 +260,9 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
         Box(modifier = Modifier.fillMaxSize()) {
             ARSceneView(
                 lifecycle = rememberHostLifecycle(),
-                onSessionFailure = { err ->
+                onSessionFailure = { failure ->
                     arSessionFailed = true
-                    if (sessionState.onFailure(err)) {
+                    if (sessionState.onFailure(failure)) {
                         snapshots = emptyList()
                         totalDetected = 0
                         cameraReady = false
@@ -326,7 +326,8 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                     }
                 },
                 onGestureListener = rememberOnGestureListener(
-                    onSingleTapConfirmed = { event: MotionEvent, _ ->
+                    onSingleTapConfirmed = { event: MotionEvent, node ->
+                        if (node != null) return@rememberOnGestureListener
                         val frame = sessionState.latestFrame ?: return@rememberOnGestureListener
                         val hit = frame.planeSurfaceHit(event) ?: return@rememberOnGestureListener
                         val plane = hit.trackable as? Plane ?: return@rememberOnGestureListener
@@ -478,19 +479,11 @@ private fun NodeScope.LanternOnPlane(
                 )
             }
             if (badgeText != null) {
-                TextNode(
+                SurfaceBadge(
                     text = badgeText,
-                    fontSize = labelsFontSize,
-                    textColor = SceneViewTokens.ArOverlay.onScrim.toArgb(),
-                    backgroundColor = SceneViewTokens.ArOverlay.scrimLight.toArgb(),
-                    widthMeters = BADGE_WIDTH_METERS,
-                    heightMeters = BADGE_HEIGHT_METERS,
+                    labelsFontSize = labelsFontSize,
                     position = Position(y = -(sizeMeters * 0.5f + BADGE_GAP_METERS), z = 0.04f),
                     cameraPositionProvider = cameraPositionProvider,
-                    apply = {
-                        isShadowCaster = false
-                        isShadowReceiver = false
-                    },
                 )
             }
         }
@@ -521,22 +514,38 @@ private fun NodeScope.LanternOnPlane(
             }
         }
         if (badgeText != null) {
-            TextNode(
+            SurfaceBadge(
                 text = badgeText,
-                fontSize = labelsFontSize,
-                textColor = SceneViewTokens.ArOverlay.onScrim.toArgb(),
-                backgroundColor = SceneViewTokens.ArOverlay.scrimLight.toArgb(),
-                widthMeters = BADGE_WIDTH_METERS,
-                heightMeters = BADGE_HEIGHT_METERS,
+                labelsFontSize = labelsFontSize,
                 position = Position(x = localX, y = grounding.height + BADGE_GAP_METERS, z = localZ),
                 cameraPositionProvider = cameraPositionProvider,
-                apply = {
-                    isShadowCaster = false
-                    isShadowReceiver = false
-                },
             )
         }
     }
+}
+
+@Composable
+private fun NodeScope.SurfaceBadge(
+    text: String,
+    labelsFontSize: Float,
+    position: Position,
+    cameraPositionProvider: () -> Position,
+) {
+    TextNode(
+        text = text,
+        fontSize = labelsFontSize,
+        textColor = SceneViewTokens.ArOverlay.onScrim.toArgb(),
+        backgroundColor = SceneViewTokens.ArOverlay.scrimLight.toArgb(),
+        widthMeters = BADGE_WIDTH_METERS,
+        heightMeters = BADGE_HEIGHT_METERS,
+        position = position,
+        cameraPositionProvider = cameraPositionProvider,
+        apply = {
+            isShadowCaster = false
+            isShadowReceiver = false
+            setPriority(BADGE_PRIORITY)
+        },
+    )
 }
 
 @Composable
@@ -635,9 +644,15 @@ private class RoleOutlineMaterials(
 @Composable
 private fun rememberRoleOutlineMaterials(loader: MaterialLoader): RoleOutlineMaterials {
     val materials = remember(loader) {
-        fun line(color: Color) = loader.createUnlitColorInstance(color.copy(alpha = 0.92f))
+        fun line(color: Color, alpha: Float) = loader.createUnlitColorInstance(color.copy(alpha = alpha))
             .also { it.setCullingMode(Material.CullingMode.NONE) }
-        RoleOutlineMaterials(loader, line(FloorAccentColor), line(TableAccentColor), line(WallAccentColor), line(CeilingAccentColor))
+        RoleOutlineMaterials(
+            loader = loader,
+            floor = line(FloorAccentColor, 0.84f),
+            table = line(TableAccentColor, 0.84f),
+            wall = line(WallAccentColor, 0.78f),
+            ceiling = line(CeilingAccentColor, 0.72f),
+        )
     }
     DisposableEffect(materials) { onDispose { materials.destroyAll() } }
     return materials
@@ -772,14 +787,15 @@ private const val CAMERA_Y_STEP_METERS = 0.04f
 private const val TAP_HINT_DURATION_MS = 5_000L
 private const val RESET_FEEDBACK_DURATION_MS = 2_000L
 private const val AUTO_REANCHOR_COOLDOWN_MS = 1_500L
-private const val CONTOUR_HALF_WIDTH_METERS = 0.011f
+private const val CONTOUR_HALF_WIDTH_METERS = 0.006f
 private const val CONTOUR_OFFSET_METERS = 0.004f
 private const val HORIZ_LIFT_METERS = 0.005f
 private const val WALL_LIFT_METERS = 0.012f
-private const val BADGE_WIDTH_METERS = 0.52f
-private const val BADGE_HEIGHT_METERS = 0.11f
-private const val BADGE_GAP_METERS = 0.08f
-private const val FOREGROUND_DISTANCE_METERS = 1.25f
+private const val BADGE_WIDTH_METERS = 0.30f
+private const val BADGE_HEIGHT_METERS = 0.064f
+private const val BADGE_GAP_METERS = 0.06f
+private const val FOREGROUND_DISTANCE_METERS = 1.15f
 private const val SHADOW_SPAN_RATIO = 1.45f
 private const val CONTOUR_PRIORITY = 5
+private const val BADGE_PRIORITY = 7
 private const val MAX_PLACE_DISTANCE_METERS = 5.0f

@@ -95,9 +95,9 @@ internal object PlaneNodeShowcase {
 
     private const val MIN_HORIZ_LONG_EDGE_METERS = 0.35f
     private const val MIN_HORIZ_SHORT_EDGE_METERS = 0.25f
-    private const val MIN_WALL_WIDTH_METERS = 0.50f
+    private const val MIN_WALL_WIDTH_METERS = 0.55f
     private const val MIN_WALL_HEIGHT_METERS = 0.45f
-    private const val MIN_WALL_AREA_SQ_METERS = 0.25f
+    private const val MIN_WALL_AREA_SQ_METERS = 0.30f
     private const val TABLE_ELEVATION_ABOVE_FLOOR_METERS = 0.28f
     private const val FLOOR_DEPTH_BELOW_CAMERA_METERS = 1.05f
     private const val EXTENT_DELTA_METERS = 0.05f
@@ -293,7 +293,7 @@ internal object PlaneNodeShowcase {
         outlineXz: FloatArray,
         preferredLocalX: Float,
         preferredLocalZ: Float,
-        edgeInsetFactor: Float = 0.60f,
+        edgeInsetFactor: Float = 0.45f,
     ): Pair<Float, Float> {
         val count = outlineXz.size / 2
         if (count < 3) return 0f to 0f
@@ -326,7 +326,7 @@ internal object PlaneNodeShowcase {
         forwardZ: Float,
         targetX: Float,
         targetZ: Float,
-        minCos: Float = 0.65f,
+        minCos: Float = 0.88f,
     ): Boolean {
         val fwdLen = hypot(forwardX, forwardZ)
         val dx = targetX - camPosX

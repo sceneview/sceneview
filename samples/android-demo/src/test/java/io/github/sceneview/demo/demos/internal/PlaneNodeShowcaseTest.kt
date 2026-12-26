@@ -106,13 +106,13 @@ class PlaneNodeShowcaseTest {
     @Test
     fun `defaultAttachmentPoint biases toward foreground inside polygon and offscreen check works`() {
         val square = squareOutline(2.0f, 2.0f)
-        val (x, z) = PlaneNodeShowcase.defaultAttachmentPoint(square, preferredLocalX = 4.0f, preferredLocalZ = 0f, edgeInsetFactor = 0.60f)
-        assertEquals(1.20f, x, 0.05f)
+        val (x, z) = PlaneNodeShowcase.defaultAttachmentPoint(square, preferredLocalX = 4.0f, preferredLocalZ = 0f, edgeInsetFactor = 0.45f)
+        assertEquals(0.90f, x, 0.05f)
         assertEquals(0f, z, 1e-3f)
         assertTrue(PlaneNodeShowcase.isPointInPolygonXz(square, x, z))
 
-        assertFalse(PlaneNodeShowcase.isAutoPreviewOffscreen(0f, 0f, 0f, -1f, 0.2f, -1.2f))
-        assertTrue(PlaneNodeShowcase.isAutoPreviewOffscreen(0f, 0f, 0f, -1f, 1.4f, 0.2f))
+        assertFalse(PlaneNodeShowcase.isAutoPreviewOffscreen(0f, 0f, 0f, -1f, 0.15f, -1.2f))
+        assertTrue(PlaneNodeShowcase.isAutoPreviewOffscreen(0f, 0f, 0f, -1f, 0.9f, -1.0f))
     }
 
     @Test
