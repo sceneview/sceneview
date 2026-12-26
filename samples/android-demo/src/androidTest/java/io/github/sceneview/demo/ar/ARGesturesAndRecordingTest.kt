@@ -573,6 +573,7 @@ class ARGesturesAndRecordingTest {
         // no image held by anyone here. The take is then judged on the way back.
         val refused = size != null && onMain { recorder.errorMessage }?.contains("did not restart") == true
         if (refused) {
+            Log.w(TAG, "limit: ARCore refused the camera after the take, with no image held")
             tryAgain(name)
         } else {
             awaitImages(8, "after stop()")

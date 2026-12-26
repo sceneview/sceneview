@@ -13,8 +13,9 @@
 # Nothing films the screen: screenrecord takes the frames that the drag needs.
 #
 # $AR_OUT: results.md, <test>.txt (instrumentation), logcat-<test>.txt.gz, captures/, and verdict.txt:
-# `fail` when a test failed or crashed, `infra` when an install failed.
-# A test the device cannot run (assumption) is listed as "not measured", never as passed.
+# `fail` when a test failed or crashed, `infra` when an install failed or when no test could measure
+# anything. A test the device cannot run (assumption) is listed as "not measured", never as passed.
+# A known limit of the emulator that a test got past (`limit:` in its log) is listed next to it.
 set -uo pipefail
 : "${APK_DIR:?}" "${AR_OUT:?}"
 PKG=io.github.sceneview.demo.qa
@@ -47,6 +48,7 @@ MACRO="${ANDROID_HOME:-}/emulator/resources/macros/Track_horizontal_plane"
 
 { echo "### Drag and record on the emulator"; echo; echo "| Test | Verdict | Seconds | Why |"; echo "|---|---|---:|---|"; } > "$AR_OUT/results.md"
 FAILED=0
+PASSED=0
 for test in "${TESTS[@]}"; do
   adb logcat -c >/dev/null 2>&1
   [[ "$test" == take* && -f "$MACRO" ]] && adb emu automation play "$MACRO" >/dev/null 2>&1
@@ -56,12 +58,13 @@ for test in "${TESTS[@]}"; do
   took=$((SECONDS - start))
   timeout 60 adb logcat -d -v time > "$AR_OUT/logcat-$test.txt" 2>/dev/null
   grep -a "ARGestures" "$AR_OUT/logcat-$test.txt" | cut -d: -f4- | sed "s/^/[$test]/"
+  limit="$(grep -a "ARGestures" "$AR_OUT/logcat-$test.txt" | grep -m1 -oE 'limit: .*' | tr -d '\r' | tr '|' '/')"
   gzip -f "$AR_OUT/logcat-$test.txt"
   # The status code of the finished test: 0 passed, -4 assumption (the device cannot), else failed.
   code="$(grep -oE 'INSTRUMENTATION_STATUS_CODE: -?[0-9]+' "$AR_OUT/$test.txt" | tail -1 | grep -oE '\-?[0-9]+$')"
   why="$(grep -m1 -E 'INSTRUMENTATION_STATUS: stack=' "$AR_OUT/$test.txt" | cut -d= -f2- | tr '|' '/' | cut -c1-300)"
   case "$code" in
-    0) verdict=passed ;;
+    0) verdict=passed; PASSED=$((PASSED + 1)); why="$limit" ;;
     -3|-4) verdict="not measured" ;;
     *) verdict=failed; FAILED=$((FAILED + 1)); [[ -n "$why" ]] || why="crashed or timed out: $(tail -1 "$AR_OUT/$test.txt" | cut -c1-200)" ;;
   esac
@@ -72,5 +75,6 @@ done
 timeout 120 adb pull "$CAPTURES/." "$AR_OUT/captures/" >/dev/null 2>&1
 [[ -n "${GITHUB_STEP_SUMMARY:-}" ]] && cat "$AR_OUT/results.md" >> "$GITHUB_STEP_SUMMARY"
 cat "$AR_OUT/results.md"
-[[ $FAILED -eq 0 ]] && echo pass > "$AR_OUT/verdict.txt" || echo fail > "$AR_OUT/verdict.txt"
-exit $((FAILED > 0))
+[[ $FAILED -gt 0 ]] && { echo fail > "$AR_OUT/verdict.txt"; exit 1; }
+[[ $PASSED -gt 0 ]] || infra "no test could run on this device"
+echo pass > "$AR_OUT/verdict.txt"
