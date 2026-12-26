@@ -175,7 +175,11 @@ class SceneViewModel : ViewModel() {
 
 @Composable
 fun SceneScreen(viewModel: SceneViewModel = viewModel()) {
-    SceneView(modifier = Modifier.fillMaxSize()) {
+    SceneView(
+        modifier = Modifier.fillMaxSize(),
+        // A scene sleeps while nothing moves, and a new animationName does not wake it.
+        frameRatePolicy = if (viewModel.isAnimating) FrameRatePolicy.Continuous() else FrameRatePolicy.OnDemand(),
+    ) {
         val model = rememberModelInstance(modelLoader, "models/${viewModel.selectedModel}.glb")
         model?.let {
             ModelNode(
