@@ -38,16 +38,22 @@ times closer, on every screen. Until 4.84 the zoom was computed from pixels, eve
 same gesture zoomed by 1.5 on one phone and hit the zoom limit on another. With the defaults you
 change nothing.
 
-- **`pinchZoomSpeed`** is now an exponent on the ratio of the finger separations, `1` by default
-  (was a gain per pixel, `1/60`). Multiply the value you pass by 60: `pinchZoomSpeed = 1f / 30f`
-  becomes `pinchZoomSpeed = 2f`. The same goes for the `speed` argument of
-  `zoomedDistanceForPinch`.
-- **`pinchZoomDamping`** and the `damping` argument of `zoomedDistanceForPinch` are ignored:
-  remove them.
+- **`pinchZoomSpeed` and `pinchZoomDamping` are deprecated and ignored.** A
+  `DefaultCameraManipulator(…, pinchZoomSpeed = 1f / 30f)` still compiles, with a warning, and
+  gets the pinch that follows the fingers: a value written for the old pixel gain is never read
+  as something else. Remove the two arguments. This also goes for a subclass that passes them to
+  `super(…)`, and for the `speed` and `damping` arguments of `zoomedDistanceForPinch`.
+- **To zoom further or less for the same spread, set `pinchZoomSensitivity`**, a property of
+  `DefaultCameraManipulator`: `1`, the default, follows the fingers; `2` zooms twice as far in
+  ratio. An old `pinchZoomSpeed` of `1f / 30f`, twice the old default, is
+  `.apply { pinchZoomSensitivity = 2f }`.
+- **One call no longer compiles:** a constructor given `pinchZoomSpeed` without both
+  `eyePosition` and `targetPosition` (or `orbitRadius` without `targetPosition`). Remove
+  `pinchZoomSpeed`.
 - **A zoom button** that calls `scrollUpdate` passes a ratio, not a number of pixels:
-  `scrollUpdate(0, 0, prevSeparation = 0f, currSeparation = 100f)` no longer moves the camera.
-  Write `scrollUpdate(0, 0, prevSeparation = 100f, currSeparation = 150f)` to come 1.5 times
-  closer.
+  `scrollUpdate(0, 0, prevSeparation = 0f, currSeparation = 100f)` no longer moves the camera, and
+  logs a warning that says so. Write
+  `scrollUpdate(0, 0, prevSeparation = 100f, currSeparation = 150f)` to come 1.5 times closer.
 - **Your own `CameraManipulator`**: the first `scrollUpdate` of a pinch now starts from where the
   second finger landed, the separation `scrollBegin` receives. To follow the fingers, multiply your
   distance by `prevSeparation / currSeparation`, or call `zoomedDistanceForPinch`.

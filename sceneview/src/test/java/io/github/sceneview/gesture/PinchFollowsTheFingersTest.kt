@@ -25,8 +25,8 @@ class PinchFollowsTheFingersTest {
      * How many times closer the camera ends after the fingers went from 35 % of [width] to
      * [spread] times that, in 600 ms, on a screen sending [rate] events a second.
      */
-    private fun zoomOf(spread: Float, width: Int, rate: Int, speed: Float? = null): Float {
-        val manipulator = PinchedDistance(speed)
+    private fun zoomOf(spread: Float, width: Int, rate: Int): Float {
+        val manipulator = PinchedDistance()
         val detector = CameraGestureDetector({ 2 * width }, manipulator)
         val from = 0.35f * width
         val steps = rate * 600 / 1000
@@ -76,23 +76,24 @@ class PinchFollowsTheFingersTest {
     }
 
     @Test
-    fun `a pinch speed of 2 zooms twice as far, in ratio`() {
-        val zooms = widths.flatMap { width -> rates.map { rate -> zoomOf(1.4f, width, rate, speed = 2f) } }
-        zooms.forEach { assertEquals("$zooms", 1.4f * 1.4f, it, 0.02f) }
+    @Suppress("DEPRECATION")
+    fun `a speed written for the pixel gain of 4,84 is ignored, not read as a ratio`() {
+        // `1f / 30f` meant "twice the default". Read as an exponent it would leave the pinch dead.
+        val followed = zoomedDistanceForPinch(HOME, 100f, 140f, HOME / 100f, HOME * 100f)
+        val legacy = zoomedDistanceForPinch(HOME, 100f, 140f, HOME / 100f, HOME * 100f, speed = 1f / 30f)
+        val damped = zoomedDistanceForPinch(HOME, 100f, 140f, HOME / 100f, HOME * 100f, 1f / 30f, 0.5f)
+        assertEquals(HOME / 1.4f, followed, 1e-4f)
+        assertEquals(followed, legacy, 0f)
+        assertEquals(followed, damped, 0f)
     }
 
     /** Keeps the distance a pinch leaves, between limits no gesture of these tests can reach. */
-    private class PinchedDistance(private val speed: Float?) : CameraGestureDetector.CameraManipulator {
+    private class PinchedDistance : CameraGestureDetector.CameraManipulator {
         var distance = HOME
 
         override fun scrollUpdate(x: Int, y: Int, prevSeparation: Float, currSeparation: Float) {
-            distance = if (speed == null) {
+            distance =
                 zoomedDistanceForPinch(distance, prevSeparation, currSeparation, HOME / 100f, HOME * 100f)
-            } else {
-                zoomedDistanceForPinch(
-                    distance, prevSeparation, currSeparation, HOME / 100f, HOME * 100f, speed = speed,
-                )
-            }
         }
 
         override fun setViewport(width: Int, height: Int) = Unit
