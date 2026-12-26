@@ -411,7 +411,7 @@
    */
   function fileForApp(phone) {
     var id = currentState.formatId;
-    var single = !currentRemoteUrl && !(currentJob && currentJob.archive); // a link or a sample is not on the phone
+    var single = !!currentJob && currentJob.source === 'local' && !currentJob.archive; // a link or a sample is not on the phone
     if (id === 'glb' && phone === 'iphone' && currentState.compressed) return null;
     if (single && (/^(?:stl|obj|ply|glb)$/.test(id) || (id === '3mf' && phone === 'android'))) return 'same';
     return TOOLS.isMeasured(currentState) ? 'glb' : null;
