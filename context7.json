@@ -20,7 +20,6 @@
     "pro",
     "gpt",
     "changelog.d",
-    "device-qa-artifacts",
     "telemetry-worker",
     "website-static",
     "buildSrc",
@@ -29,7 +28,6 @@
     "agents/sceneview-ios",
     "mcp/packages",
     "samples/android-demo/distribution",
-    ".maestro",
     "samples/web-demo/site"
   ],
   "excludeFiles": [
