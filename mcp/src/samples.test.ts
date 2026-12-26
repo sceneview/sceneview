@@ -83,7 +83,7 @@ describe("SAMPLE_IDS", () => {
     expect(IOS_IDS).toHaveLength(8);
   });
 
-  it("has 49 total samples (37 Android [16 CI recipes + 21 hand-written] + 8 iOS + 4 Web)", () => {
+  it("has 49 total samples (37 Android [17 CI recipes + 20 hand-written] + 8 iOS + 4 Web)", () => {
     expect(RECIPE_SAMPLE_IDS).toHaveLength(GENERATED_RECIPES.length);
     expect(SAMPLE_IDS).toHaveLength(49);
   });
@@ -220,6 +220,14 @@ describe("AR samples", () => {
     expect(code).toContain("latestFrame?.hitTest(view.width / 2f, view.height / 2f)");
     // A tap on the reticle must still count as empty space.
     expect(code).toContain("isTouchable = false");
+  });
+
+  it("serves automatic wall placement from a compiled Android recipe", () => {
+    const sample = SAMPLES["ar-wall-placement"];
+    expect(sample.compiledInCi).toBe(true);
+    expect(sample.demoId).toBe("ar-placement");
+    expect(sample.code).toContain("surface = PlacementSurface.WALL");
+    expect(sample.code).toContain("AutoPlacementScene(");
   });
 
   it("ar-model-viewer places the loaded model automatically at its authored size (from ar-tap-to-place recipe)", () => {

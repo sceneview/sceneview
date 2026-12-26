@@ -84,6 +84,7 @@ nav:
         - "Animated Model with Controls": recipes/animated-model.md
         - "AR Face Filter": recipes/ar-face.md
         - "AR Placement": recipes/ar-tap-to-place.md
+        - "AR Wall Placement": recipes/ar-wall-placement.md
         - "AR Camera Exposure": recipes/camera-exposure.md
         - "Contact Shadow": recipes/contact-shadow.md
         - "Editable Model": recipes/editable-model.md

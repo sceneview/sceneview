@@ -102,6 +102,9 @@ export const RECIPE_SAMPLE_OVERRIDES: Record<string, RecipeSampleOverride> = {
     sampleId: "ar-model-viewer",
     tags: ["ar", "model", "anchor", "plane-detection", "placement", "gestures", "recipe"],
   },
+  "ar-wall-placement": {
+    tags: ["ar", "placement", "plane-detection", "gestures", "image", "recipe"],
+  },
   "blender-to-sceneview": {
     tags: ["3d", "model", "pipeline", "recipe"],
   },
@@ -147,7 +150,7 @@ export const RECIPE_SAMPLE_OVERRIDES: Record<string, RecipeSampleOverride> = {
 
 /**
  * Hand-written samples that do not have a CI-compiled counterpart in
- * `samples/recipes/*.md` yet (21 Android + 8 iOS + 4 Web).
+ * `samples/recipes/*.md` yet (20 Android + 8 iOS + 4 Web).
  */
 export const HANDWRITTEN_SAMPLES: Record<SampleId, Sample> = {
   "ar-augmented-image": {
@@ -2213,83 +2216,6 @@ fun ARSurfaceCursorScreen() {
             }
         }
     }
-}`,
-  },
-
-  "ar-wall-placement": {
-    id: "ar-wall-placement",
-    title: "AR Wall Placement",
-    description:
-      "Hangs a framed picture, or a TV, a clock or a shelf, on a real wall. A drag slides it along the wall.",
-    tags: ["ar", "placement", "plane-detection", "gestures", "image"],
-    dependency: "io.github.sceneview:arsceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create an AR screen that hangs a framed picture on a real wall and lets the user drag it along the wall. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import android.graphics.Bitmap
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import io.github.sceneview.ar.AutoPlacementNode
-import io.github.sceneview.ar.AutoPlacementScene
-import io.github.sceneview.ar.PlacementSurface
-import io.github.sceneview.ar.rememberAutoPlacementState
-import io.github.sceneview.math.Direction
-import io.github.sceneview.math.Position
-import io.github.sceneview.math.Size
-import io.github.sceneview.node.Node
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
-
-@Composable
-fun ARPictureOnWall(picture: Bitmap, width: Float = 0.5f) { // meters
-    val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
-    val state = rememberAutoPlacementState()
-    val wood = remember(materialLoader) {
-        materialLoader.createColorInstance(Color(0xFF3B2A1E), roughness = 0.7f)
-    }
-    val frame = Size(width, width * picture.height / picture.width, 0.02f)
-    val border = 0.02f
-
-    // Finds a wall, coaches the user meanwhile, and hangs the content there without a tap.
-    // A drag slides it along the wall, or onto another one.
-    AutoPlacementScene(
-        assetReady = true,
-        modifier = Modifier.fillMaxSize(),
-        state = state,
-        surface = PlacementSurface.WALL,
-        engine = engine,
-        materialLoader = materialLoader,
-        groundShadows = false,
-    ) { placement ->
-        // Origin: the bottom center of the back, on the wall. +Y is up, +Z faces the room.
-        AutoPlacementNode(placement, state) {
-            CubeNode(
-                size = frame,
-                position = Position(y = frame.y / 2f, z = frame.z / 2f),
-                materialInstance = wood,
-                apply = { moveAsOne() },
-            )
-            ImageNode(
-                bitmap = picture,
-                size = Size(frame.x - 2 * border, frame.y - 2 * border),
-                normal = Direction(z = 1f),
-                position = Position(y = frame.y / 2f, z = frame.z + 0.001f),
-                apply = { moveAsOne() },
-            )
-        }
-        // A GLB instead (a TV, a clock, a shelf), authored with +Y up and +Z to the front:
-        // AutoPlacementModel(placement, state, modelInstance, size = PlacementSize.RealWorld)
-    }
-}
-
-// A touch on any part moves the whole placement, never the part alone.
-private fun Node.moveAsOne() {
-    isEditable = true
-    isPositionEditable = false
-    isRotationEditable = false
-    isScaleEditable = false
 }`,
   },
 
