@@ -265,11 +265,6 @@ internal object CosmosSpacetime {
 
     // ─── Profile ───────────────────────────────────────────────────────────────────────────
 
-    fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
-        val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
-        return t * t * (3f - 2f * t)
-    }
-
     /** The rim window at distance [r] from the centre: 1 inside 0.85 R, 0 at R. */
     fun window(r: Float): Float = 1f - smoothstep(WINDOW_START, SHEET_RADIUS, r)
 

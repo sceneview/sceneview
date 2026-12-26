@@ -259,9 +259,7 @@ internal object FingerDrawing {
      * thick and flicks thin.
      */
     fun widthFactorForSpeed(dpPerSecond: Float): Float {
-        val t = ((dpPerSecond - SLOW_SPEED_DP_PER_SECOND) /
-            (FAST_SPEED_DP_PER_SECOND - SLOW_SPEED_DP_PER_SECOND)).coerceIn(0f, 1f)
-        val eased = t * t * (3f - 2f * t)
+        val eased = smoothstep(SLOW_SPEED_DP_PER_SECOND, FAST_SPEED_DP_PER_SECOND, dpPerSecond)
         return 1f + (FAST_WIDTH_FACTOR - 1f) * eased
     }
 

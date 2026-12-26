@@ -545,8 +545,7 @@ internal object HandwritingLayout {
      */
     internal fun pressure(distance: Float, length: Float, taper: Float, index: Int): Float {
         val fromEnd = min(distance, length - distance)
-        val t = (fromEnd / max(taper, 1e-6f)).coerceIn(0f, 1f)
-        val eased = t * t * (3f - 2f * t)
+        val eased = smoothstep(fromEnd / max(taper, 1e-6f))
         val wobble = 1f + 0.06f * sin(index * 0.37f)
         return (0.38f + 0.62f * eased) * wobble
     }
