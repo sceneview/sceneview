@@ -4693,10 +4693,13 @@
 
       // The video can advance, pause or end while the texture producer sleeps.
       // Catch up on a snapshot or resume without starting another callback chain.
-      vi.copyFrame = function() {
+      var failedTime = -1, failures = 0;
+      vi.copyFrame = function(fromLoop) {
         var currentTime = vi.video.currentTime;
         if (currentTime === vi.lastFrameTime || vi.video.readyState < 2) return false;
-        vi.lastFrameTime = currentTime;
+        // Retry once in the loop. A snapshot or resume can try again.
+        if (!fromLoop || currentTime !== failedTime) failures = 0;
+        if (failures >= 2) return false;
         try {
           // Draw current video frame to canvas
           vi.ctx.drawImage(vi.video, 0, 0, vi.canvas.width, vi.canvas.height);
@@ -4709,8 +4712,11 @@
           }
 
           self._updateQuadTexture(entity, vi.canvas);
+          vi.lastFrameTime = currentTime;
           return true;
         } catch (error) {
+          failedTime = currentTime;
+          failures++;
           // A failed video upload must not interrupt the other videos or the render loop.
           console.warn('SceneView: video frame skipped', error);
           return false;
@@ -4723,7 +4729,7 @@
           vi.resume = updateFrame;
           return;
         }
-        if (vi.copyFrame()) self.requestRender();
+        if (vi.copyFrame(true)) self.requestRender();
         if (!vi.video.paused && !vi.video.ended && 'requestVideoFrameCallback' in vi.video) {
           vi.video.requestVideoFrameCallback(updateFrame);
         } else {

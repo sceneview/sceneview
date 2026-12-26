@@ -195,16 +195,23 @@ export async function checkScriptViewer(t, bundle, filament = path.join(site, "j
     second();
     return { copies, after: await sample(false) };
   }, ({ copies }) => assert.ok(copies > 1));
-  if (!main) await check("video frames catch up and a failed upload cannot block resume", async p => {
+  if (!main) await check("an ended video retries its last frame after a failed upload on resume", async p => {
     const { viewer, canvas, scroll } = p;
     const video = Object.assign(document.createElement("canvas"), { currentTime: 0, readyState: 4, pause() {} });
     const source = document.createElement("canvas");
     const entity = await viewer._createTexturedQuad(source, [0, 0, 0], [1, 1]);
     const texture = Filament.Texture.prototype, upload = texture.setImage, copies = [];
+    let failures = 2, attemptsAtSix = 0;
     texture.setImage = function (...args) {
+      // Each copy tries the existing texture, then a replacement. Only time 5 recovers.
+      if (video.currentTime === 5 && failures-- > 0) throw Error("transient upload failure");
+      if (video.currentTime === 6) {
+        attemptsAtSix++;
+        throw Error("persistent upload failure");
+      }
+      const result = upload.apply(this, args);
       copies.push(video.currentTime);
-      if (video.currentTime === 6) throw Error("upload failed");
-      return upload.apply(this, args);
+      return result;
     };
     viewer._videoElements.set(entity, { video, ctx: source.getContext("2d"), canvas: source, lastFrameTime: 0 });
     viewer._startVideoFrameLoop(entity);
@@ -220,8 +227,11 @@ export async function checkScriptViewer(t, bundle, filament = path.join(site, "j
     texture.setImage = upload;
     viewer.removeNode(entity);
     await scroll(true);
-    return { copies, resumed };
-  }, ({ copies }) => assert.deepEqual(copies, [2, 5, 6, 6]));
+    return { copies, attemptsAtSix, resumed };
+  }, ({ copies, attemptsAtSix }) => {
+    assert.deepEqual(copies, [2, 5]);
+    assert.equal(attemptsAtSix, 4, "one failed copy and one retry");
+  });
 
   await check("a snapshot draws the model even when Filament suggests skipping", async p => {
     const { renderer, frames } = p;
