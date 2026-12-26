@@ -363,6 +363,14 @@ internal class StageState {
     var cameraTaken = false
         private set
 
+    /** A finger has been on the scene since the last framing, see [onTouch]. */
+    private var touched = false
+
+    /** Called on the frames a gesture is in flight. */
+    fun onTouch() {
+        touched = true
+    }
+
     /** Whether [frame] still has a framing to do. */
     val wantsFraming: Boolean get() = plan.framing && !cameraTaken
 
@@ -392,7 +400,9 @@ internal class StageState {
     ): Boolean {
         val nodes = if (autoCentered) contentRoots.flatMap { it.childNodes } else contentRoots
         val eye = homeEye
-        if (!cameraTaken && eye != null) {
+        // Both a touch and a camera away from the framed pose: a touch on an editable node
+        // moves no camera, and a manipulator settling its own pose is nobody's gesture.
+        if (!cameraTaken && touched && eye != null) {
             val moved = cameraNode.worldPosition - eye
             val step = sqrt(moved.x * moved.x + moved.y * moved.y + moved.z * moved.z)
             if (step > homeDistance * 1e-3f) cameraTaken = true
@@ -469,6 +479,7 @@ internal class StageState {
         manipulator = orbit
         homeEye = orbit.getTransform().position
         homeDistance = distance
+        touched = false
         return true
     }
 
@@ -518,6 +529,7 @@ internal class StageState {
         manipulator = null
         settled = false
         cameraTaken = false
+        touched = false
         homeEye = null
         framedNodes.clear()
         placeGround(null)

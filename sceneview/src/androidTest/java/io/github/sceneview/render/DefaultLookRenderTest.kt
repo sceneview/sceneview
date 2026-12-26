@@ -115,6 +115,38 @@ class DefaultLookRenderTest {
     }
 
     @Test
+    fun a_model_scaled_after_it_loads_is_framed_at_its_size() {
+        StageScreen(dark = false).use { screen ->
+            val shot = screen.shoot("default_look_scaled") { loaded ->
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    onFrame = shown(loaded),
+                    stage = SceneStage(groundShadow = false),
+                ) {
+                    rememberModelInstance(modelLoader, "unit_cube_1m.glb")?.let { instance ->
+                        LaunchedEffect(instance) { loaded.incrementAndGet() }
+                        // As the quickstart does: the node is scaled once the model is in.
+                        ModelNode(modelInstance = instance, scaleToUnits = 30f)
+                    }
+                }
+            }
+            val app = APP.toArgb()
+            var left = shot.width
+            var right = -1
+            for (y in 0 until shot.height step 2) {
+                for (x in 0 until shot.width step 2) {
+                    if (distance(shot.getPixel(x, y), app) > 24) {
+                        if (x < left) left = x
+                        if (x > right) right = x
+                    }
+                }
+            }
+            val width = (right - left) / shot.width.toFloat()
+            assertTrue("the scaled model fills $width of the width", width in 0.35f..0.85f)
+        }
+    }
+
+    @Test
     fun the_shadow_turns_with_the_model() {
         StageScreen(dark = false).use { screen ->
             val angle = mutableFloatStateOf(0f)

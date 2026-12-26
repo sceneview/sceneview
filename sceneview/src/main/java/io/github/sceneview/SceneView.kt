@@ -1400,6 +1400,7 @@ fun SceneView(
                             currentAutoCenterContent.value && autoCenterState.isGliding
                         if (stageState.plan.framing) {
                             // The staged orbit is the user's once a finger is on it.
+                            if (gestureInFlightRef.get()) stageState.onTouch()
                             if (!centreGliding && !gestureInFlightRef.get()) {
                                 val viewport = view.viewport
                                 stageState.frame(
