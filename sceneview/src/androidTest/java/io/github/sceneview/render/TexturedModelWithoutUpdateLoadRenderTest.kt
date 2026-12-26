@@ -24,6 +24,7 @@ import io.github.sceneview.environment.Environment
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.loaders.texturedGlb
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
@@ -83,7 +84,7 @@ class TexturedModelWithoutUpdateLoadRenderTest {
     }
 
     private class Setup(
-        val name: String, val quad: Boolean = false, val centred: Boolean = false, val ibl: Boolean = false,
+        val name: String, val quad: ByteArray? = null, val centred: Boolean = false, val ibl: Boolean = false,
         val sun: String = "plain", val ground: Boolean = false, val turned: Boolean = false
     )
 
@@ -94,12 +95,13 @@ class TexturedModelWithoutUpdateLoadRenderTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val harness = RenderTestHarness(480, 360)
         val setups = listOf(
-            Setup("1-fox"), Setup("2-quad", quad = true), Setup("3-fox-centred", centred = true),
-            Setup("4-fox-ibl-only", ibl = true, sun = "none"),
-            Setup("5-fox-ibl-shadow-sun", ibl = true, sun = "shadow"),
-            Setup("6-fox-as-the-judge", centred = true, ibl = true, sun = "shadow", ground = true, turned = true),
-            Setup("7-fox-turned", turned = true),
-            Setup("8-fox-shadow-sun", sun = "shadow"),
+            Setup("1-fox"),
+            Setup("2-quad-png-normals", quad = quad(png = true, normals = true, sampler = false)),
+            Setup("3-quad-jpeg-normals", quad = quad(png = false, normals = true, sampler = false)),
+            Setup("4-quad-png-no-normals", quad = quad(png = true, normals = false, sampler = false)),
+            Setup("5-quad-png-normals-sampler", quad = quad(png = true, normals = true, sampler = true)),
+            Setup("6-quad-of-the-other-tests", quad = texturedGlb(textures = 1, size = 64)),
+            Setup("7-fox-as-the-judge", centred = true, ibl = true, sun = "shadow", ground = true, turned = true),
         )
         val report = StringBuilder()
         lateinit var environments: EnvironmentLoader
@@ -148,8 +150,11 @@ class TexturedModelWithoutUpdateLoadRenderTest {
                         ground = ShadowGroundNode(harness.engine, materials, Size(20f, 0f, 20f))
                             .also { harness.scene.addEntity(it.entity) }
                     }
-                    val instance = if (setup.quad) {
-                        models.createModelInstance(quadWithNormals().let { ByteBuffer.allocateDirect(it.size).put(it).rewind() })
+                    val instance = if (setup.quad != null) {
+                        models.createModelInstance(
+                            ByteBuffer.allocateDirect(setup.quad.size).order(ByteOrder.nativeOrder()).put(setup.quad)
+                                .apply { rewind() }
+                        )
                     } else {
                         models.createModelInstance("khronos_fox.glb")
                     }
@@ -269,7 +274,7 @@ class TexturedModelWithoutUpdateLoadRenderTest {
     }
 
     /** A GLB: one quad facing +Z, with its normals, sampling a plain orange PNG. */
-    private fun quadWithNormals(): ByteArray {
+    private fun quad(png: Boolean, normals: Boolean, sampler: Boolean): ByteArray {
         val bin = ByteArrayOutputStream()
         val bufferViews = JSONArray()
         fun view(bytes: ByteArray, target: Int?): Int {
@@ -287,18 +292,18 @@ class TexturedModelWithoutUpdateLoadRenderTest {
             .order(ByteOrder.LITTLE_ENDIAN).apply { values.forEach { putFloat(it) } }.array()
 
         val positions = view(floats(0f, 0f, 0f, 1f, 0f, 0f, 1f, 1f, 0f, 0f, 1f, 0f), 34962)
-        val normals = view(floats(0f, 0f, 1f, 0f, 0f, 1f, 0f, 0f, 1f, 0f, 0f, 1f), 34962)
+        val normalsView = view(floats(0f, 0f, 1f, 0f, 0f, 1f, 0f, 0f, 1f, 0f, 0f, 1f), 34962)
         val uvs = view(floats(0f, 1f, 1f, 1f, 1f, 0f, 0f, 0f), 34962)
         val indices = view(
             ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
                 .apply { shortArrayOf(0, 1, 2, 0, 2, 3).forEach { putShort(it) } }.array(),
             34963,
         )
-        val png = ByteArrayOutputStream().also { out ->
+        val picture = ByteArrayOutputStream().also { out ->
             Bitmap.createBitmap(IntArray(64 * 64) { Color.rgb(240, 120, 20) }, 64, 64, Bitmap.Config.ARGB_8888)
-                .compress(Bitmap.CompressFormat.PNG, 100, out)
+                .compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 100, out)
         }.toByteArray()
-        val image = view(png, null)
+        val image = view(picture, null)
         while (bin.size() % 4 != 0) bin.write(0)
 
         fun accessor(view: Int, component: Int, count: Int, type: String) =
@@ -309,19 +314,21 @@ class TexturedModelWithoutUpdateLoadRenderTest {
             put("scenes", JSONArray().put(JSONObject().put("nodes", JSONArray().put(0))))
             put("nodes", JSONArray().put(JSONObject().put("mesh", 0)))
             put("meshes", JSONArray().put(JSONObject().put("primitives", JSONArray().put(JSONObject().apply {
-                put("attributes", JSONObject().put("POSITION", 0).put("NORMAL", 1).put("TEXCOORD_0", 2))
+                put("attributes", JSONObject().put("POSITION", 0).put("TEXCOORD_0", 2).apply { if (normals) put("NORMAL", 1) })
                 put("indices", 3)
                 put("material", 0)
             }))))
             put("materials", JSONArray().put(JSONObject().put("doubleSided", true).put("pbrMetallicRoughness",
                 JSONObject().put("baseColorTexture", JSONObject().put("index", 0)).put("metallicFactor", 0)
                     .put("roughnessFactor", 0.6))))
-            put("textures", JSONArray().put(JSONObject().put("source", 0)))
-            put("images", JSONArray().put(JSONObject().put("bufferView", image).put("mimeType", "image/png")))
+            put("textures", JSONArray().put(JSONObject().put("source", 0).apply { if (sampler) put("sampler", 0) }))
+            if (sampler) put("samplers", JSONArray().put(JSONObject().put("magFilter", 9729).put("minFilter", 9729)))
+            put("images", JSONArray().put(JSONObject().put("bufferView", image)
+                .put("mimeType", if (png) "image/png" else "image/jpeg")))
             put("accessors", JSONArray().apply {
                 put(accessor(positions, 5126, 4, "VEC3")
                     .put("min", JSONArray(listOf(0, 0, 0))).put("max", JSONArray(listOf(1, 1, 0))))
-                put(accessor(normals, 5126, 4, "VEC3"))
+                put(accessor(normalsView, 5126, 4, "VEC3"))
                 put(accessor(uvs, 5126, 4, "VEC2"))
                 put(accessor(indices, 5123, 6, "SCALAR"))
             })
