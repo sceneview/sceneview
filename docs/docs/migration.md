@@ -36,23 +36,11 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 **Source break**, in two cases:
 
 - The `ModelNode` composable has a new `onPartTap` parameter, between `isEditable` and `apply`. A call
-  that passes `apply` by position no longer compiles: name it, `apply = { … }`. A trailing lambda is
-  still `content`, and a library compiled against 4.83 still finds the previous function.
+  that passes `apply` by position no longer compiles, or, if its lambda uses nothing of the node, runs
+  at each tap: name it, `apply = { … }`. A trailing lambda is still `content`, and a library compiled
+  against 4.83 still finds the previous function.
 - The `ModelNode` class has new `parts` and `onPartTap` members, and neither can be overridden. Rename
   yours if your subclass declares one with the same name.
-
-### Loaded models keep their triangles in Java memory ([#4386](https://github.com/sceneview/sceneview/issues/4386))
-
-**Breaking change in behavior.** Your code still compiles. To tell which part of a model was tapped,
-`ModelLoader` now keeps the triangles of each model it loads, whether you use `onPartTap` or not:
-about 1.3 MB of Java heap for 100,000 triangles, and at most 24 MB for all the models of the app.
-Models compressed with Draco or meshopt, and those over a million triangles, keep none.
-
-`rememberModelInstance`, `loadModel`, `loadModelInstance` and `awaitModelInstance` read them off the
-main thread. `createModel`, `createModelInstance` and `createInstancedModel` read them on the main
-thread, before they return, when you pass a `Buffer` or when the model has separate files (a `.gltf`
-and its `.bin`). If that call now holds your interface for too long, load the model by its location with
-one of the first four.
 
 ### Rolling bodies slow down, then stop ([#6102](https://github.com/sceneview/sceneview/issues/6102))
 
