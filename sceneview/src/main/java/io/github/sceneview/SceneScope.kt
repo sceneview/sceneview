@@ -2132,7 +2132,7 @@ private fun OnChangeEffect(vararg values: Any?, first: Boolean = false, block: (
 @Composable
 @NonRestartableComposable
 private fun MaterialEffect(node: RenderableNode, materialInstance: MaterialInstance?) {
-    val last = remember { mutableStateOf(materialInstance) }
+    val last = remember(node) { mutableStateOf(materialInstance) }
     SideEffect {
         if (materialInstance != null && materialInstance != last.value) {
             node.setMaterialInstanceAt(0, materialInstance)

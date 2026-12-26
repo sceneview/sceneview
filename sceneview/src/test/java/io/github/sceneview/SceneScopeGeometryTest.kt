@@ -4,6 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.google.android.filament.MaterialInstance
+import com.google.android.filament.RenderableManager
+import io.github.sceneview.geometries.Cube
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
@@ -60,6 +63,26 @@ class SceneScopeGeometryTest {
         position = Position(y = 2f)
         composition.frame()
         assertEquals(-4f, geometry.boundingBox.center[2], 0f)
+        composition.dispose()
+    }
+
+    @Test
+    fun `a replacement mesh accepts the original material after a null binding`() = runTest {
+        FilamentWithoutJni.installFallbackMaterial(scope.materialLoader)
+        var cube by mutableStateOf(Cube.Builder().build(engine))
+        var binding by mutableStateOf<MaterialInstance?>(material)
+        val composition = HeadlessComposition(this) {
+            scope.MeshNode(RenderableManager.PrimitiveType.TRIANGLES, cube.vertexBuffer, cube.indexBuffer,
+                materialInstance = binding)
+        }
+        binding = null
+        cube = Cube.Builder().build(engine)
+        composition.frame()
+        binding = material
+        composition.frame()
+        val mesh = scope._nodes.single()
+        val rendered = TextNodeTextureUpdateTest.Gpu.renderables.getValue(mesh.entity)
+        assertEquals(material.nativeObject, rendered.materials[0])
         composition.dispose()
     }
 }
