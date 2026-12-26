@@ -182,8 +182,11 @@ internal fun stageViewDirection(azimuthDegrees: Float, elevationDegrees: Float):
     )
 }
 
-/** Side, in pixels, of the picture of the ground. Stretched over the footprint, it stays smooth. */
-internal const val STAGE_GROUND_PIXELS = 128
+/**
+ * Side, in pixels, of a picture of the ground, ellipse or silhouette: one texture takes either,
+ * and a thin leg is still a few pixels wide.
+ */
+internal const val STAGE_GROUND_PIXELS = 192
 
 /**
  * The picture laid under the content, as straight (not premultiplied) ARGB: a round shadow, and

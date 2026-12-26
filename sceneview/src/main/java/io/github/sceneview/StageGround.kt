@@ -502,13 +502,13 @@ internal class StageGround(
         val bitmap = withContext(Dispatchers.Default) {
             stageBitmap(
                 stageSilhouettePixels(
-                    side = STAGE_SILHOUETTE_PIXELS, dark = dark, heights = shape.heights,
+                    side = STAGE_GROUND_PIXELS, dark = dark, heights = shape.heights,
                     mapSide = ContactShadowHeightMap.SIZE,
                     boxU = 2f * shape.halfX / shape.unit / quadU,
                     boxV = 2f * shape.halfZ / shape.unit / quadV,
                     quadU = quadU, quadV = quadV, lift = lift,
                 ),
-                STAGE_SILHOUETTE_PIXELS,
+                STAGE_GROUND_PIXELS,
             )
         }
         if (destroyed || patches.values.none { it === patch }) return
@@ -552,6 +552,3 @@ internal class StageGround(
         val IDENTITY = dev.romainguy.kotlin.math.Mat4()
     }
 }
-
-/** Side, in pixels, of the picture of a silhouette's shadow. */
-internal const val STAGE_SILHOUETTE_PIXELS = 192
