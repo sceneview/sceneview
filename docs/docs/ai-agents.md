@@ -25,7 +25,7 @@ https://mcp.sceneview.dev/mcp
 
 Then ask in your own words, for example:
 
-- “Write a Jetpack Compose screen that shows `models/helmet.glb` and lets me orbit around it with SceneView.”
+- “Write a Jetpack Compose screen that shows `https://sceneview.dev/models/platforms/ToyCar.glb` and lets me orbit around it with SceneView.”
 - “Check this SceneView code and fix what is wrong,” followed by your Kotlin code.
 - “Migrate this Sceneform code to SceneView 4,” followed by the code.
 - “Show me this model in 3D: `https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/SheenChair/glTF-Binary/SheenChair.glb`.”
@@ -153,8 +153,8 @@ For tool access (API lookup, samples, `validate_code`), connect `npx -y scenevie
 
 If your assistant lacks MCP support, give it one of these links with your prompt.
 
-- [API index](https://sceneview.dev/llms.txt) (about 17 kB) for a quick overview and links to individual topics
-- [Complete API reference](https://sceneview.dev/llms-full.txt) (about 680 kB) for the signatures and the recipes in one file
+- [API index](https://sceneview.dev/llms.txt) (about 20 kB) for a quick overview and links to individual topics
+- [Complete API reference](https://sceneview.dev/llms-full.txt) (about 730 kB) for the signatures and the recipes in one file
 
 For example: “Build an Android Compose screen using the current SceneView API that
 loads my GLB, shows loading and failure states, and supports orbit and zoom.”

@@ -28,6 +28,13 @@
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases."
   },
   {
+    "file": "docs/docs/3d-ar-library.md",
+    "line": 104,
+    "version": "4.83.0",
+    "reason": "SceneView release in which the documented behavior changed; historical.",
+    "context": "A soft contact shadow, on by default since 4.83.0, follows the model past the edge."
+  },
+  {
     "file": "docs/docs/android-xr.md",
     "line": 28,
     "version": "1.0.0-rc02",
@@ -40,6 +47,48 @@
     "version": "1.0.1",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
     "context": "implementation(\"androidx.xr.scenecore:scenecore:1.0.1\")"
+  },
+  {
+    "file": "docs/docs/ar-android-phone-sceneview-or-jetpack-xr.md",
+    "line": 21,
+    "version": "1.0.0",
+    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
+    "context": "| **ARCore for Jetpack XR** ([releases](https://developer.android.com/jetpack/androidx/releases/xr-arcore): 1.0.0 stable, 1.1.0-alpha03) | Yes, [in developer preview](https://developer.android.com/develop/xr/jetpack-xr-sdk/arcore/mobile), through Google Play Services for AR. No locally persistent anchors, face tracking or eye tracking on phones | **No**, perception only. You write or connect the renderer |"
+  },
+  {
+    "file": "docs/docs/ar-android-phone-sceneview-or-jetpack-xr.md",
+    "line": 21,
+    "version": "1.1.0-alpha03",
+    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
+    "context": "| **ARCore for Jetpack XR** ([releases](https://developer.android.com/jetpack/androidx/releases/xr-arcore): 1.0.0 stable, 1.1.0-alpha03) | Yes, [in developer preview](https://developer.android.com/develop/xr/jetpack-xr-sdk/arcore/mobile), through Google Play Services for AR. No locally persistent anchors, face tracking or eye tracking on phones | **No**, perception only. You write or connect the renderer |"
+  },
+  {
+    "file": "docs/docs/ar-android-phone-sceneview-or-jetpack-xr.md",
+    "line": 22,
+    "version": "1.0.0-rc02",
+    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
+    "context": "| **Jetpack Compose for XR** ([releases](https://developer.android.com/jetpack/androidx/releases/xr-compose): 1.0.0-rc02, 1.1.0-alpha01) | The app runs, but [`Subspace`](https://developer.android.com/reference/kotlin/androidx/xr/compose/spatial/Subspace.composable) renders nothing on phones and tablets | **No**, made for XR headsets and wired XR glasses |"
+  },
+  {
+    "file": "docs/docs/ar-android-phone-sceneview-or-jetpack-xr.md",
+    "line": 22,
+    "version": "1.1.0-alpha01",
+    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
+    "context": "| **Jetpack Compose for XR** ([releases](https://developer.android.com/jetpack/androidx/releases/xr-compose): 1.0.0-rc02, 1.1.0-alpha01) | The app runs, but [`Subspace`](https://developer.android.com/reference/kotlin/androidx/xr/compose/spatial/Subspace.composable) renders nothing on phones and tablets | **No**, made for XR headsets and wired XR glasses |"
+  },
+  {
+    "file": "docs/docs/ar-android-phone-sceneview-or-jetpack-xr.md",
+    "line": 23,
+    "version": "1.0.1",
+    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
+    "context": "| **Jetpack SceneCore** ([releases](https://developer.android.com/jetpack/androidx/releases/xr-scenecore): 1.0.1 stable, 1.1.0-alpha03) | Made for XR headsets and wired XR glasses | **No** |"
+  },
+  {
+    "file": "docs/docs/ar-android-phone-sceneview-or-jetpack-xr.md",
+    "line": 23,
+    "version": "1.1.0-alpha03",
+    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
+    "context": "| **Jetpack SceneCore** ([releases](https://developer.android.com/jetpack/androidx/releases/xr-scenecore): 1.0.1 stable, 1.1.0-alpha03) | Made for XR headsets and wired XR glasses | **No** |"
   },
   {
     "file": "docs/docs/architecture.md",
@@ -1883,6 +1932,13 @@
     "context": "packages keep their names, `.sfb` models convert to `.glb`, and AGP 8.5.1+ and `minSdk` 24"
   },
   {
+    "file": "docs/docs/filament-jetpack-compose.md",
+    "line": 15,
+    "version": "1.77.3",
+    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
+    "context": "SceneView {{ sceneview_version }} brings Filament 1.77.3 as a regular Gradle dependency (`filament-android`, `gltfio-android`, `filament-utils-android`). Your app needs `compileSdk = 37`, Kotlin 2.3+ and `minSdk` 24 ([requirements](quickstart.md#requirements))."
+  },
+  {
     "file": "docs/docs/migration.md",
     "line": 25,
     "version": "1.24.1",
@@ -2203,5 +2259,12 @@
     "version": "1.77.3",
     "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
     "context": "The three [Filament 1.77.3 release AARs](https://github.com/google/filament/releases/tag/v1.77.3)"
+  },
+  {
+    "file": "docs/docs/recipes/ar-furniture-placement-compose.md",
+    "line": 67,
+    "version": "4.83.0",
+    "reason": "SceneView release in which the documented behavior changed; historical.",
+    "context": "Since 4.83.0, `AutoPlacementScene` draws a soft contact shadow under the chair by default. It captures the"
   }
 ]

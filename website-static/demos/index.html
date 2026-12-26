@@ -98,18 +98,33 @@
 
 <section class="section" id="browser-tools" aria-labelledby="browser-tools-title">
 <div class="section-head"><h2 id="browser-tools-title">Browser tools &amp; Showcase</h2>
-<p class="lead">No phone needed: open a model, try the web sample, browse the sample apps, or replay a recorded AR session.</p></div>
+<p class="lead">No phone needed: open and inspect STL/3MF/OBJ/GLB files locally, convert formats, try the web sample, or browse the sample apps.</p></div>
 <div class="app-grid demo-grid">
 <article class="card"><a href="/showcase.html"><img class="app-shot demo-shot" src="/assets/demos/capture-showcase.webp" width="1200" height="750" decoding="async" alt="The Showcase page: the Android demo and the web demo sample apps"><h3>Showcase</h3></a><p>The SceneView sample apps for Android on Google Play and the web, with captures and source.</p></article>
-<article class="card"><a href="/view.html"><img class="app-shot demo-shot demo-shot--low" src="/assets/demos/capture-open-model.webp" width="1200" height="675" decoding="async" alt="The Tesla Model 3 sample model opened in 3D from the Open a model page"><h3>Open a model</h3></a><p>Paste the link to a GLB, glTF or 3MF file, or pick a sample model, and view it in 3D.</p></article>
+<article class="card"><a href="/view.html"><img class="app-shot demo-shot demo-shot--low" src="/assets/demos/capture-open-model.webp" width="1200" height="675" decoding="async" alt="The Tesla Model 3 sample model opened in 3D from the Open a model page"><h3>Open &amp; inspect 3D models</h3></a><p>Drop a local STL, 3MF, OBJ, PLY, GLB, glTF, or ZIP — or paste an https link — to view, measure, check print fit, and convert GLB ↔ STL.</p></article>
 <article class="card"><a href="/web-demo/"><img class="app-shot demo-shot" src="/assets/demos/capture-web-demo.webp" width="1200" height="750" decoding="async" alt="The web demo as it opens: its Models catalog and a KitchenAid stand mixer in the photo studio"><h3>Web demo</h3></a><p>Optional Filament.js web sample: models, geometry, lights, animation, text, environments, physics and audio. Alpha.</p></article>
-</div>
-<div class="app-grid demo-grid">
+</div></section>
+
+<section class="section" id="free-tools" aria-labelledby="free-tools-title">
+<div class="section-head"><h2 id="free-tools-title">Zero-upload browser utilities</h2>
+<p class="lead">Everything below runs inside your browser's memory. Dropped models, archives, and APK/AAB packages never leave your device.</p></div>
+<div class="guide-tools-row">
+<article class="card demo-tool">
+<svg class="demo-tool__visual" viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20 32 9l20 11v24L32 55 12 44V20Z"/><path d="M12 20l20 11 20-11M32 31v24"/></svg>
+<div><a href="/stl-viewer/"><h3>STL &amp; 3MF print checker</h3></a><p>Check dimensions in mm/in, closed volume, watertight manifold edges, and Bambu, Prusa, or Ender build-plate fit with zero server upload.</p><a class="btn btn--secondary" href="/stl-viewer/">Open STL &amp; 3MF viewer</a></div>
+</article>
+<article class="card demo-tool">
+<svg class="demo-tool__visual" viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 22h32l-7-7M50 42H18l7 7"/><rect x="10" y="14" width="12" height="16" rx="2"/><rect x="42" y="34" width="12" height="16" rx="2"/></svg>
+<div><a href="/convert/"><h3>GLB ↔ STL &amp; 3MF converter</h3></a><p>Convert STL, 3MF, OBJ, PLY, or glTF into web/AR GLB — or turn uncompressed GLB/3MF/OBJ into scaled millimeter STL directly in your browser.</p><a class="btn btn--secondary" href="/convert/">Open 3D converter</a></div>
+</article>
+<article class="card demo-tool">
+<svg class="demo-tool__visual" viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="12" y="10" width="40" height="44" rx="5"/><path d="M22 24h20M22 34h12M24 44l4 4 10-10"/></svg>
+<div><a href="/16kb/"><h3>Android 16 KB checker</h3></a><p>Drop an APK, AAB, or AAR locally before Google Play's February 1, 2027 deadline to inspect native 16 KB page alignment and Sceneform upgrades.</p><a class="btn btn--secondary" href="/16kb/">Check APK / AAB</a></div>
+</article>
 <article class="card demo-tool">
 <svg class="demo-tool__visual" viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="9" width="54" height="38" rx="4"/><path d="m27 20 15 8-15 8Z"/><path d="M22 56h20M32 47v9"/></svg>
 <div><a href="/rerun/"><h3>AR session viewer</h3></a><p>Replay a recorded SceneView AR debug session from a file link. Powered by Rerun.</p><a class="btn btn--secondary" href="/rerun/">Open session viewer</a></div>
 </article>
-
 </div></section>
 </main>
 
