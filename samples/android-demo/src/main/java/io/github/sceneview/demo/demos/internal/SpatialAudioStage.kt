@@ -16,11 +16,11 @@ import kotlin.math.sin
  */
 internal object SpatialAudioStage {
 
-    const val FLOOR_Y: Float = -0.14f
+    const val FLOOR_Y: Float = -0.18f
     const val EMITTER_Y: Float = 0.0f
-    const val ORBIT_RADIUS: Float = 0.44f
-    const val MAX_DRAG_RADIUS: Float = 0.72f
-    const val QA_ORBIT_ANGLE_RAD: Float = 0.58f
+    const val ORBIT_RADIUS: Float = 0.32f
+    const val MAX_DRAG_RADIUS: Float = 0.56f
+    const val QA_ORBIT_ANGLE_RAD: Float = 0.52f
 
     /** Position on the circular studio orbit for [angleRad]. */
     fun orbitPosition(angleRad: Float, radius: Float = ORBIT_RADIUS): Position =
