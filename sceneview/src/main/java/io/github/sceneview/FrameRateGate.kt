@@ -102,6 +102,16 @@ class FrameRateGate @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) construct
      */
     internal val hasPresented: Boolean get() = presentedFrames >= 2
 
+    // What the counted frames were drawn with: a Filament `View`.
+    private var presentedWith: Any? = null
+
+    /** Names the [view] the next frames are drawn with. Another one than before has drawn nothing. */
+    internal fun presentsWith(view: Any) {
+        if (presentedWith === view) return
+        presentedWith = view
+        presentedFrames = 0
+    }
+
     /**
      * How many times something announced a change, by [requestRender] or by being active. Equal
      * counts mean that nothing did in between, see [io.github.sceneview.material.ShownMaterials].
@@ -271,6 +281,7 @@ class RenderInvalidator {
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
     fun attach(gate: FrameRateGate, view: View) {
         this.view = view
+        gate.presentsWith(view)
         attach(gate)
     }
 

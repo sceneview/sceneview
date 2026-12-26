@@ -3,14 +3,8 @@ name: First frame of a model (emulator trials)
 # What the first display of a model costs the picture, with the loader building its shader
 # programs ahead and with the first draw building them (#3717): tools/first-frame/trials.sh on
 # x86_64 emulators. Their GPU is software, so the milliseconds are not a phone's; the two modes
-# on one machine compare. Not a required check: it only runs when its own files change, or by hand.
+# on one machine compare. By hand only: a build and twelve emulators.
 on:
-  pull_request:
-    paths:
-      - .github/workflows/first-frame.yml
-      - tools/first-frame/**
-      - sceneview/src/androidTest/java/io/github/sceneview/perf/FirstFrameBenchmark.kt
-      - sceneview/src/main/java/io/github/sceneview/loaders/ModelShaders.kt
   workflow_dispatch:
 
 permissions:

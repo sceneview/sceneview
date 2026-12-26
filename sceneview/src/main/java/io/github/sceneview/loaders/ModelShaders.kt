@@ -13,6 +13,7 @@ import io.github.sceneview.EngineRenderInvalidators
 import io.github.sceneview.isValid
 import io.github.sceneview.material.materialOrNull
 import io.github.sceneview.model.Model
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -57,6 +58,9 @@ internal class ModelShaders(private val engine: Engine) {
     @Volatile
     private var silent = false
 
+    // The waits of the loads that are preparing now. Main thread.
+    private val inFlight = ArrayList<CompletableDeferred<Unit>>()
+
     /** The views of the engine that have a frame on screen. Taken when a load starts, for [prepare]. */
     fun viewsOnScreen(): List<View> =
         if (!enabled || silent) emptyList()
@@ -72,52 +76,63 @@ internal class ModelShaders(private val engine: Engine) {
         // A view destroyed while the model loaded is no longer among the engine's.
         val views = viewsOnScreen().filter { view -> onScreenAtRequest.any { it === view } }
         if (views.isEmpty() || !engine.isValid || model.isReleased) return
-        val renderables = engine.renderableManager
-        var animated = model.instance.skinCount > 0
-        val materials = LinkedHashMap<Long, Material>()
-        for (entity in model.renderableEntities) {
-            val renderable = renderables.getInstance(entity)
-            if (renderable == 0) continue
-            if (renderables.getMorphTargetCount(renderable) > 0) animated = true
-            for (primitive in 0 until renderables.getPrimitiveCount(renderable)) {
-                renderables.getMaterialInstanceAt(renderable, primitive).materialOrNull
-                    ?.let { materials[it.nativeObject] = it }
-            }
-        }
+        // An instanced model asked for with no instance has no renderable, and no instance to read.
+        if (model.renderableEntities.isEmpty()) return
+        val materials = model.instance.materialInstances.mapNotNull { it.materialOrNull }.distinctBy { it.nativeObject }
         if (materials.isEmpty()) return
+        val renderables = engine.renderableManager
+        val animated = model.instance.skinCount > 0 || model.renderableEntities.any { entity ->
+            val renderable = renderables.getInstance(entity)
+            renderable != 0 && renderables.getMorphTargetCount(renderable) > 0
+        }
         val skinning = if (animated) FeatureState.INDETERMINATE else FeatureState.DISABLED
-        val built = withTimeoutOrNull(BUDGET_MS) {
-            coroutineScope {
-                // A driver that compiles by itself is only asked how far it is when a frame ends.
-                val frames = launch {
-                    while (true) {
-                        EngineRenderInvalidators.requestRender(engine)
-                        delay(FRAME_MS)
-                    }
-                }
-                suspendCancellableCoroutine<Unit> { continuation ->
-                    val handler = Handler(Looper.getMainLooper())
-                    val answer = Runnable {
-                        silent = false
-                        if (continuation.isActive) continuation.resume(Unit)
-                    }
-                    val last = materials.size * views.size - 1
-                    var asked = 0
-                    for (view in views) {
-                        val shadows = if (view.receivesShadows()) FeatureState.ENABLED else FeatureState.DISABLED
-                        for (material in materials.values) {
-                            // Same queue, the answer on the last one: it comes once all are built.
-                            val isLast = asked++ == last
-                            engine.compile(
-                                Material.CompilerPriorityQueue.HIGH, material, view, shadows, skinning,
-                                handler.takeIf { isLast }, answer.takeIf { isLast },
-                            )
+        // The scene of a view can be destroyed one loop before the view leaves: that view is skipped.
+        val requests = views.mapNotNull { view ->
+            runCatching { view.receivesShadows() }.getOrNull()
+                ?.let { view to if (it) FeatureState.ENABLED else FeatureState.DISABLED }
+        }
+        if (requests.isEmpty()) return
+        // Two loads can ask for the same new program: Filament answers the second one at once,
+        // the program still building for the first. So a load also waits for those begun before it.
+        val earlier = inFlight.toList()
+        val mine = CompletableDeferred<Unit>()
+        inFlight += mine
+        val built = try {
+            withTimeoutOrNull(BUDGET_MS) {
+                coroutineScope {
+                    // A driver that compiles by itself is only asked how far it is when a frame ends.
+                    val frames = launch {
+                        while (true) {
+                            EngineRenderInvalidators.requestRender(engine)
+                            delay(FRAME_MS)
                         }
                     }
-                    engine.flush()
+                    suspendCancellableCoroutine<Unit> { continuation ->
+                        val handler = Handler(Looper.getMainLooper())
+                        // Filament answers each request for what that request added to the queue,
+                        // at once when it added nothing: all of them are waited for.
+                        var unanswered = requests.size * materials.size
+                        val answer = Runnable {
+                            silent = false
+                            if (--unanswered == 0 && continuation.isActive) continuation.resume(Unit)
+                        }
+                        for ((view, shadows) in requests) {
+                            for (material in materials) {
+                                engine.compile(
+                                    Material.CompilerPriorityQueue.HIGH, material, view, shadows, skinning,
+                                    handler, answer,
+                                )
+                            }
+                        }
+                        engine.flush()
+                    }
+                    earlier.forEach { it.await() }
+                    frames.cancel()
                 }
-                frames.cancel()
             }
+        } finally {
+            inFlight -= mine
+            mine.complete(Unit)
         }
         if (built == null) {
             silent = true
