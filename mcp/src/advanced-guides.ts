@@ -580,15 +580,9 @@ SceneView(
     engine = engine,
     renderQuality = RenderQuality.Performance
 ) { /* ... */ }
-
-// Or disable post-processing entirely on the Filament View (no bloom, SSAO, tone mapping, FXAA)
-val view = rememberView(engine) {
-    createView(engine).apply { isPostProcessingEnabled = false }
-}
-SceneView(engine = engine, view = view) {
-    // Simpler rendering, better FPS
-}
 \`\`\`
+
+Keep post-processing itself on. \`view.isPostProcessingEnabled = false\` also removes tone mapping, gamma encoding and dynamic resolution: the colors come out wrong, and the preset loses what makes it fast.
 
 | Effect | Cost | Recommendation |
 |--------|------|----------------|
@@ -633,5 +627,5 @@ For detailed GPU profiling:
 4. **Frustum culling** — break scenes into multiple nodes for automatic culling.
 5. **Copies** — one \`ModelInstance\` per \`ModelNode\`, from \`createInstancedModel(path, count)\`.
 6. **Profile** — use Perfetto or AGI to find real bottlenecks, don't guess.
-7. **Post-processing** — disable what you don't need (\`renderQuality = RenderQuality.Performance\`, or \`view.isPostProcessingEnabled = false\`).
+7. **Post-processing** — lighten it with \`renderQuality = RenderQuality.Performance\`; never turn it off, the colors would be wrong.
 `);

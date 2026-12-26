@@ -50,6 +50,8 @@ describe("getDebugGuide", () => {
 
   it("returns guide for performance", () => {
     const result = getDebugGuide("performance");
+    // Off, Filament also drops tone mapping and gamma encoding: faster, and the wrong colors.
+    expect(result).not.toContain("isPostProcessingEnabled");
     expect(result).toContain("FPS");
     expect(result).toContain("poly");
     expect(result).toContain("KTX2");

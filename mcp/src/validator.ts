@@ -10,6 +10,7 @@ import {
   headersAround,
   LIGHT_BUILDER_CALL,
   lineOf,
+  SCENE_VIEW_AS_VIEW,
   splitArguments,
   withoutCallbacks,
 } from "./kotlin-scan.js";
@@ -456,18 +457,42 @@ const RULES: Rule[] = [
     check(code, lines) {
       const issues: ValidationIssue[] = [];
       const blanked = blankCommentsAndStrings(code);
+      // The first composition always gets `null`, while the file loads: `!!` crashes at every launch.
+      const crash = (name: string, offset: number) =>
+        issues.push({
+          severity: "error",
+          rule: "composable/model-instance-null-check",
+          message: `\`rememberModelInstance\` returns \`null\` on the first composition, while the file loads: \`!!\` throws a NullPointerException each time the screen opens. Guard it: \`${name}?.let { ModelNode(modelInstance = it, ...) }\`.`,
+          line: lineOf(code, offset),
+        });
+      for (const call of blanked.matchAll(/\brememberModelInstance\(/g)) {
+        const close = closingBracket(blanked, call.index + call[0].length - 1);
+        if (close > 0 && /^\s*!!/.test(blanked.slice(close + 1))) {
+          crash("rememberModelInstance(…)", call.index);
+        }
+      }
+      if (issues.length) return issues;
       const assignMatch = /val\s+(\w+)\s*=\s*rememberModelInstance\(/.exec(blanked);
       if (!assignMatch) return issues;
       const varName = assignMatch[1];
-      // `?: return` and `!!` on the call itself leave a non-null value.
       const end = closingBracket(blanked, assignMatch.index + assignMatch[0].length - 1);
-      if (end > 0 && /^\s*(?:\?:|!!)/.test(blanked.slice(end + 1))) return issues;
+      const after = end > 0 ? blanked.slice(end + 1) : "";
+      // `?: return` on the call itself leaves a non-null value.
+      if (/^\s*\?:/.test(after)) return issues;
+      // After `if (x != null)` or `if (x == null) return`, the `!!` is only useless.
+      if (!new RegExp(`\\b${varName}\\s*[!=]=\\s*null`).test(blanked)) {
+        const asserted = new RegExp(`\\bmodelInstance\\s*=\\s*${varName}\\s*!!`).exec(blanked);
+        if (asserted) {
+          crash(varName, asserted.index);
+          return issues;
+        }
+      }
       // A smart cast or a shadowing lambda parameter makes the same name non-null.
       const guarded = new RegExp(
         `\\b${varName}\\s*!=\\s*null|\\b${varName}\\s*==\\s*null|\\b${varName}\\s*\\?:|\\b${varName}\\s*\\?\\.(?:let|also|run|apply)\\b`
       );
       if (guarded.test(code)) return issues;
-      // Flag ModelNode uses where the variable is passed without null-guard (no ?. !! or ?: )
+      // Flag ModelNode uses where the variable is passed without null-guard (no ?. or ?: )
       const unsafe = `modelInstance\\s*=\\s*${varName}\\b(?!\\s*[?!])`;
       if (new RegExp(`ModelNode\\s*\\([^)]*${unsafe}`).test(code)) {
         findLines(lines, new RegExp(unsafe)).forEach((line) => {
@@ -839,6 +864,10 @@ const RULES: Rule[] = [
         [
           /(?<![\w.])(?:AR)?SceneView\s*\(\s*(?:\w*[cC]ontext(?:\(\))?|this)\s*[,)]/,
           "`SceneView` is no Android `View` in 4.x: it is a composable. In a View, show it with `ComposeView(context).apply { setContent { SceneView { } } }`",
+        ],
+        [
+          SCENE_VIEW_AS_VIEW,
+          "`SceneView` and `ARSceneView` are composables in 4.x: no class has these names, so a field of that type, `findViewById` and an XML layout do not compile. Declare the nodes in `SceneView { }`, shown from a View with `ComposeView(context).apply { setContent { SceneView { } } }`",
         ],
         [
           /\bPlacementNode\b/,

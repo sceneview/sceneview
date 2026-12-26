@@ -28,7 +28,7 @@ import kotlin.math.sqrt
  *
  * SceneView {
  *     rememberModelInstance(modelLoader, "models/chair.glb")?.let { chair ->
- *         ModelNode(modelInstance = chair, scaleToUnits = 1f, onPartTap = { part, _ -> selected = part })
+ *         ModelNode(modelInstance = chair, scaleToUnits = 1f, onPartTap = { selected = it.part })
  *     }
  * }
  * Text(selected?.name ?: "Tap a part")
@@ -133,15 +133,26 @@ class ModelPart internal constructor(
     override fun toString() = "ModelPart(name=$name, primitiveIndex=$primitiveIndex)"
 }
 
-/** The part of a model a ray met, and where: see [io.github.sceneview.collision.CollisionSystem.nearestPart]. */
+/**
+ * The part of a model a finger or a ray met, and where.
+ *
+ * @see ModelNode.onPartTap
+ * @see io.github.sceneview.collision.CollisionSystem.nearestPart
+ */
 class ModelPartHit internal constructor(
     /** The part that was hit. */
     val part: ModelPart,
     /**
-     * The point it was hit at, in world space, as [ModelNode.onPartTap] gives it: on the triangles of
-     * the part, or on its box when they are not known.
+     * The point it was hit at, in world space: on the triangles of the part, or on its box when they are
+     * not known.
      */
     val worldPosition: Position,
+    /**
+     * Whether the part was found on its triangles. `false` when it was on its box, which can hold
+     * other parts: while the file of the model is being read, the first time a ray meets it, or for
+     * good when its triangles cannot be read (see [ModelNode.onPartTap]).
+     */
+    val isExact: Boolean,
 )
 
 /**
@@ -170,19 +181,25 @@ internal class ModelPartPicking(private val node: ModelNode) {
 
     val parts: List<ModelPart> = renderables.flatMap { it.parts }
 
-    /** What [ray] picks, if anything before [maxDistance]. */
-    fun pick(ray: PickRay, maxDistance: Double): PartPicker<ModelPart> {
+    /** Where everything drawn is now, for a [pick] to come: the world matrix of each entity it reads. */
+    fun pose(): Map<Int, FloatArray> {
+        val joints = (0 until node.modelInstance.skinCount).flatMap { node.modelInstance.getJointsAt(it).asList() }
+        return (renderables.map { it.node.entity } + joints).associateWith { worldMatrix(it, emptyMap()) }
+    }
+
+    /** What [ray] picks, if anything before [maxDistance], where the model is now or was in [pose]. */
+    fun pick(ray: PickRay, maxDistance: Double, pose: Map<Int, FloatArray>): PartPicker<ModelPart> {
         // Asked each time: a part the app keeps must not keep the triangles of a destroyed model.
         val model = PickGeometries[node.model]
         val picker = PartPicker<ModelPart>(maxDistance)
         val skins = HashMap<Int, FloatArray>()
         for (renderable in renderables) {
             if (!renderable.node.isVisible) continue
-            val world = worldMatrix(renderable.node.entity)
+            val world = worldMatrix(renderable.node.entity, pose)
             val geometry = renderable.position?.takeIf { renderable.node.hasModelGeometry }
                 ?.let { model?.nodes?.getOrNull(it) }
             val joints = geometry?.skin?.takeIf { it in 0 until node.modelInstance.skinCount }
-                ?.let { skin -> skins.getOrPut(skin) { jointMatrices(skin, model?.inverseBinds?.getOrNull(skin)) } }
+                ?.let { skin -> skins.getOrPut(skin) { jointMatrices(skin, model?.inverseBinds?.getOrNull(skin), pose) } }
             for (part in renderable.parts) {
                 val shape = if (geometry == null) null else geometry.shapes.getOrNull(part.primitiveIndex) ?: continue
                 if (shape?.isSurface == false) continue
@@ -220,13 +237,13 @@ internal class ModelPartPicking(private val node: ModelNode) {
         }
     }
 
-    private fun worldMatrix(entity: Int): FloatArray =
-        node.engine.transformManager.let { it.getWorldTransform(it.getInstance(entity), FloatArray(16)) }
+    private fun worldMatrix(entity: Int, pose: Map<Int, FloatArray>): FloatArray =
+        pose[entity] ?: node.engine.transformManager.let { it.getWorldTransform(it.getInstance(entity), FloatArray(16)) }
 
-    private fun jointMatrices(skin: Int, inverseBinds: FloatArray?): FloatArray {
+    private fun jointMatrices(skin: Int, inverseBinds: FloatArray?, pose: Map<Int, FloatArray>): FloatArray {
         val joints = node.modelInstance.getJointsAt(skin)
         val worlds = FloatArray(joints.size * 16)
-        joints.forEachIndexed { index, joint -> worldMatrix(joint).copyInto(worlds, index * 16) }
+        joints.forEachIndexed { index, joint -> worldMatrix(joint, pose).copyInto(worlds, index * 16) }
         return PickMesh.jointMatrices(worlds, inverseBinds)
     }
 }
