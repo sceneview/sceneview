@@ -1,7 +1,7 @@
 name: MCP tests
 
-# Runs the vitest suites of the MCP surface: the `mcp/` npm package and the
-# five vertical packages under `mcp/packages/`.
+# Runs the vitest suites of the MCP surface: the `mcp/` npm package and
+# `rerun-3d-mcp`, under `mcp/packages/`.
 #
 # WHY A NEW WORKFLOW AND NOT A STEP SOMEWHERE (#3201)
 # ---------------------------------------------------
@@ -142,30 +142,9 @@ jobs:
         working-directory: mcp
         run: npm test
 
-      # The five vertical packages are run EXPLICITLY, one step each, even
-      # though the `npm test` above already sweeps them: vitest with no config
-      # picks up everything under `mcp/`, which is coverage by default rather
-      # than by declaration. A `vitest.config.ts` added to `mcp/` tomorrow with
-      # a narrowed `include` would drop all five without a word — and it is the
-      # reachability gate, reading this YAML, that has to be able to see them.
-      # Two of them (automotive, healthcare) have no package.json of their own,
-      # so they borrow this job's toolchain; that is also how they are consumed.
-      - name: Test automotive package
-        working-directory: mcp
-        run: npx vitest run --root packages/automotive
-
-      - name: Test gaming package
-        working-directory: mcp
-        run: npx vitest run --root packages/gaming
-
-      - name: Test healthcare package
-        working-directory: mcp
-        run: npx vitest run --root packages/healthcare
-
-      - name: Test interior package
-        working-directory: mcp
-        run: npx vitest run --root packages/interior
-
+      # Run EXPLICITLY, even though the `npm test` above already sweeps it: a
+      # `vitest.config.ts` in `mcp/` with a narrowed `include` would drop it without
+      # a word, and the reachability gate, reading this YAML, has to see it.
       - name: Test rerun package
         working-directory: mcp
         run: npx vitest run --root packages/rerun
