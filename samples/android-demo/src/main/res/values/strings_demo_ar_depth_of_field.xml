@@ -1,25 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Strings for the `ar-depth-of-field` demo, "Portrait focus" since #4649 (registered by
-     `ArDepthOfFieldFragment.kt`; the id stays so existing links keep working). Android's
-     resource merger fans every `res/values/*.xml` file in, so
-     `R.string.demo_ar_depth_of_field_title` etc. remains globally resolvable. -->
 <resources>
-    <string name="demo_ar_depth_of_field_title">Portrait focus</string>
-    <string name="demo_ar_depth_of_field_subtitle">Keep the desktop fan sharp, blur the room behind it</string>
-    <!-- Before / after switch, as in a phone camera's portrait mode. -->
+    <string name="demo_ar_depth_of_field_title">Mise au point portrait</string>
+    <string name="demo_ar_depth_of_field_subtitle">Gardez le ventilateur net et floutez la pièce derrière</string>
     <string name="portrait_mode_original">Original</string>
     <string name="portrait_mode_portrait">Portrait</string>
-    <!-- Live status over the camera. -->
-    <string name="portrait_status_original">Original: everything is in focus</string>
-    <string name="portrait_status_waiting">Move slowly, then tap your desk to place the fan</string>
-    <string name="portrait_status_subject">Focused on the desktop fan, %1$s away. The room behind it blurs</string>
-    <string name="portrait_status_point">Focused at %1$s. Tap the desktop fan to focus on it again</string>
-    <string name="portrait_status_unsupported">This phone has no ARCore Depth, so the room cannot blur</string>
-    <!-- Settings sheet. -->
-    <string name="portrait_how_title">How it works</string>
-    <string name="portrait_how_body">Tap your desk to place the fan. Like a phone camera\'s portrait mode: the desktop fan stays sharp and the room blurs with its distance, read from ARCore Depth. Walk around it and the focus follows the desktop fan. Tap the room to focus there instead, tap the desktop fan to come back. Switch to Original to compare.</string>
-    <string name="portrait_blur">Blur</string>
-    <string name="portrait_focus_distance">Focus distance</string>
-    <string name="portrait_refocus">Focus on the desktop fan</string>
-    <string name="portrait_focus_point">Focus point</string>
+    <string name="portrait_status_original">Original : tout est net</string>
+    <string name="portrait_status_waiting">Déplacez-vous lentement, puis appuyez sur votre bureau pour placer le ventilateur</string>
+    <string name="portrait_status_subject">Mise au point sur le ventilateur, à %1$s. La pièce derrière est floue</string>
+    <string name="portrait_status_point">Mise au point à %1$s. Appuyez sur le ventilateur pour le rendre net</string>
+    <string name="portrait_status_unsupported">Ce téléphone n\'a pas de profondeur ARCore, la pièce ne peut donc pas être floue</string>
+    <string name="portrait_how_title">Comment ça marche</string>
+    <string name="portrait_how_body">Appuyez sur votre bureau pour placer le ventilateur. Comme le mode portrait de l\'appareil photo d\'un téléphone : le ventilateur du bureau reste net et la pièce se brouille avec la distance, lue à partir de ARCore Depth. Faites le tour et le focus suit le ventilateur du bureau. Appuyez plutôt sur la pièce pour vous y concentrer, appuyez sur le ventilateur du bureau pour revenir. Passez à l\'original pour comparer.</string>
+    <string name="portrait_blur">Flou</string>
+    <string name="portrait_focus_distance">Distance de mise au point</string>
+    <string name="portrait_refocus">Faire la mise au point sur le ventilateur</string>
+    <string name="portrait_focus_point">Point de mise au point</string>
 </resources>

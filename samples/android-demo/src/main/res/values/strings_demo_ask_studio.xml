@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ask_studio_quota_once">Live answers have reached today’s limit. Your questions get the offline answers until the timer ends.</string>
-    <string name="ask_studio_countdown">Live answers back in %1$s</string>
-    <string name="ask_studio_understood">Got it</string>
+    <string name="ask_studio_quota_once">Les réponses en direct ont atteint la limite actuelle. Vos questions reçoivent des réponses hors ligne jusqu\'à la fin du chronomètre.</string>
+    <string name="ask_studio_countdown">Réponses en direct dans %1$s</string>
+    <string name="ask_studio_understood">Compris</string>
 </resources>

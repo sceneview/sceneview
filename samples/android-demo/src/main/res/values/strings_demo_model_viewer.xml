@@ -1,47 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Strings for the unified `model-viewer` demo (registered by
-     `ModelViewerFragment.kt`). Consolidates the retired `multi-model` and
-     `scene-gallery` demos (#2239 Batch 5) — the `model-viewer` id stays the
-     live flagship umbrella (its id + `ModelViewerDemo.kt` file are referenced
-     across docs and kept verbatim), the other two deep-link through
-     `DeepLinkRouter.DEMO_ID_ALIASES`. The Scene Gallery section was removed
-     by #4039; `scene-gallery` now opens the single-model section. Android's resource merger fans every
-     `res/values/*.xml` file in, so `R.string.demo_model_viewer` etc.
-     remains globally resolvable. Adding a new demo never needs to touch
-     this file or `strings.xml` — see #1870. -->
 <resources>
     <string name="demo_model_viewer">Model Viewer</string>
-    <!-- The catalogue and the viewer screen share the same name. -->
     <string name="demo_model_viewer_screen_title">Model Viewer</string>
-    <string name="demo_model_viewer_subtitle">Explore a model in 3D or in your room</string>
-    <string name="demo_model_viewer_loading">Loading model…</string>
-    <string name="demo_model_viewer_surprise">Surprise me</string>
-    <!-- Accessible name of the floating Surprise me pill: the visible label is short, the spoken one says what it does. -->
-    <string name="demo_model_viewer_surprise_hint">Surprise me: load another random model</string>
-
-    <!-- Models sheet (#3828): one picker for both sections. -->
-    <string name="demo_model_picker_title">Models</string>
-    <string name="demo_model_picker_scenes">Scenes</string>
-    <string name="demo_model_picker_models">Single models</string>
-    <string name="demo_model_picker_park_desc">Three models in one scene</string>
-
-    <!-- Multi-Model section — formerly the `multi-model` demo. Its title is the name the Models
-         sheet's card uses too, so the card and the screen it opens agree (#3828). -->
-    <string name="demo_multi_model_title">Park Scene</string>
-    <!-- %1$d models ready so far, %2$d models in the scene. -->
-    <string name="demo_multi_model_loading_fetching">Fetching the models (%1$d of %2$d)…</string>
-    <string name="demo_multi_model_loading_decoding">Decoding the models (%1$d of %2$d)…</string>
-    <!-- Lighting sheet (EnvironmentSheet). "Brightness" rather than "IBL intensity":
-         the slider scales the environment light, and the sheet is read by users. -->
-    <string name="viewer_lighting_title">Lighting</string>
-    <string name="viewer_lighting_brightness">Brightness</string>
-    <string name="viewer_lighting_show_environment">Show environment</string>
-    <string name="viewer_lighting_reset">Reset lighting</string>
-    <string name="viewer_dock_animate">Animate</string>
-    <string name="viewer_dock_recenter">Reset</string>
-    <string name="viewer_camera_distance">Camera distance</string>
-    <string name="viewer_spin_scene">Spin scene</string>
-    <string name="viewer_animation_play">Play</string>
+    <string name="demo_model_viewer_subtitle">Explorez un modèle en 3D ou dans votre pièce</string>
+    <string name="demo_model_viewer_loading">Chargement du modèle…</string>
+    <string name="demo_model_viewer_surprise">Au hasard</string>
+    <string name="demo_model_viewer_surprise_hint">Charger un autre modèle au hasard</string>
+    <string name="demo_model_picker_title">Modèles</string>
+    <string name="demo_model_picker_scenes">Scènes</string>
+    <string name="demo_model_picker_models">Modèles simples</string>
+    <string name="demo_model_picker_park_desc">Trois modèles dans une scène</string>
+    <string name="demo_multi_model_title">Scène de parc</string>
+    <string name="demo_multi_model_loading_fetching">Récupération des modèles (%1$d de %2$d)…</string>
+    <string name="demo_multi_model_loading_decoding">Préparation des modèles (%1$d sur %2$d)…</string>
+    <string name="viewer_lighting_title">Éclairage</string>
+    <string name="viewer_lighting_brightness">Luminosité</string>
+    <string name="viewer_lighting_show_environment">Afficher l\'environnement</string>
+    <string name="viewer_lighting_reset">Réinitialiser l\'éclairage</string>
+    <string name="viewer_dock_animate">Animer</string>
+    <string name="viewer_dock_recenter">Centrer</string>
+    <string name="viewer_camera_distance">Distance de la caméra</string>
+    <string name="viewer_spin_scene">Faire tourner la scène</string>
+    <string name="viewer_animation_play">Lire</string>
     <string name="viewer_animation_pause">Pause</string>
-    <string name="viewer_animation_clip_fallback">Clip %1$d</string>
+    <string name="viewer_animation_clip_fallback">Animation %1$d</string>
 </resources>

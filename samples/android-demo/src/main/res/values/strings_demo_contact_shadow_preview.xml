@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="demo_contact_shadow_preview_title">Contact shadows</string>
-    <string name="demo_contact_shadow_preview_subtitle">Ground objects with soft contact shadows</string>
-    <!-- Dock toggle: concise one-word caption (#3727). -->
-    <string name="contact_shadow_dock_shadows">Shadows</string>
-    <string name="contact_shadow_motion_toggle">Continuous bounce</string>
-    <string name="contact_shadow_lift_label">Lift</string>
-    <string name="contact_shadow_intensity_label">Shadow intensity</string>
+    <string name="demo_contact_shadow_preview_title">Ombres de contact</string>
+    <string name="demo_contact_shadow_preview_subtitle">Ancrez vos objets par une ombre de contact</string>
+    <string name="contact_shadow_dock_shadows">Ombres</string>
+    <string name="contact_shadow_motion_toggle">Rebond continu</string>
+    <string name="contact_shadow_lift_label">Hauteur</string>
+    <string name="contact_shadow_intensity_label">Intensité de l\'ombre</string>
 </resources>

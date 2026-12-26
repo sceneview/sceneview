@@ -47,10 +47,10 @@ def parse(text):
     for step in (AUTO if text.strip() == "auto" else text).split(","):
         moves = []
         for move in step.split("+"):
-            match = re.fullmatch(r"\s*(tap|drag|pinch)((?:\s+\d+(?:\.\d+)?)+)\s*", move)
+            match = re.fullmatch(r"\s*(tap|drag|pinch|wait|dark|font|land|port|home|app|lock|ltap|ldrag)((?:\s+\d+(?:\.\d+)?)+)\s*", move)
             name, numbers = (match[1], [float(n) for n in match[2].split()]) if match else ("", [])
             top = 5 if name == "pinch" else 100
-            if len(numbers) != {"tap": 2, "drag": 4, "pinch": 1}.get(name) or not all(0 < n < top for n in numbers):
+            if len(numbers) != {"tap": 2, "drag": 4, "pinch": 1, "wait": 1, "dark": 1, "font": 1, "land": 1, "port": 1, "home": 1, "app": 1, "lock": 1, "ltap": 2, "ldrag": 4}.get(name) or not all(0 < n < top for n in numbers):
                 raise ValueError(f"`{move.strip()}` is not a gesture: tap X Y, drag X Y X Y (percents) or pinch SCALE")
             moves.append((name, *numbers))
         steps.append(moves)
@@ -68,6 +68,17 @@ def command(step):
         at = [round(v * (HEIGHT if i % 2 else WIDTH) / 100) for i, v in enumerate(n)]
         lines.append({
             "tap": lambda: f"input tap {at[0]} {at[1]}",
+            "wait": lambda: f"sleep {n[0]:g}",
+            "home": lambda: f"input keyevent 3; sleep {n[0]:g}",
+            "app": lambda: f"am start -f 0x30000000 -n {PACKAGE}/io.github.sceneview.demo.MainActivity >/dev/null; sleep 3",
+            "lock": lambda: f"input keyevent 223; sleep {n[0]:g}",
+            "port": lambda: "settings put system user_rotation 0; sleep 6; input keyevent 224; wm dismiss-keyguard",
+            "ltap": lambda: f"input tap {round(n[0] * HEIGHT / 100)} {round(n[1] * WIDTH / 100)}",
+            "ldrag": lambda: f"input swipe {round(n[0] * HEIGHT / 100)} {round(n[1] * WIDTH / 100)} "
+                             f"{round(n[2] * HEIGHT / 100)} {round(n[3] * WIDTH / 100)} {DRAG_MS}",
+            "dark": lambda: "cmd uimode night yes; sleep 3",
+            "font": lambda: f"settings put system font_scale {n[0]:g}; sleep 6",
+            "land": lambda: "settings put system accelerometer_rotation 0; settings put system user_rotation 1; sleep 6",
             "drag": lambda: f"input swipe {at[0]} {at[1]} {at[2]} {at[3]} {DRAG_MS}",
             # `input` has one finger: the debug app plays the second one (QaGestures.kt).
             "pinch": lambda: f"am broadcast -p {PACKAGE} -a io.github.sceneview.demo.QA_GESTURE --es gesture pinch "
@@ -91,7 +102,7 @@ def judge(step, changes, up, now, calm, buzzes, lively=False, restless=False):
     whether the screen came to rest; `buzzes`: vibrations after the finger left; `lively`: it moved before
     anyone touched it; `restless`: the gesture before did not let it rest."""
     alerts = []
-    slides = any(name != "tap" for name, *_ in step)
+    slides = any(name in ("drag", "ldrag", "pinch") for name, *_ in step)
     if slides and not changes:
         alerts.append("nothing on the screen answers this gesture")
     elif slides and changes[0] > up + 1:
@@ -191,6 +202,7 @@ class Screen:
                 break
         # The answer to the finger itself may come with the frame after it left.
         buzzes = vibrations(left + timedelta(seconds=1))
+        self.sound(step)
         calm, restless = end == "calm", bool(self.rows) and not self.rows[-1]["calm"]
         alerts = judge(step, changes, up, now, calm, buzzes, lively, restless) if step else []
         during = [look for look in looks if look[0] <= up] or looks[:1]
@@ -208,6 +220,14 @@ class Screen:
         print(f"[gestures] {self.demo} {write(step) or 'opened'}: {self.rows[-1]['rest']}, {len(looks)} looks, "
               f"{len(changes)} changes, {now:.0f} s {alerts or ''}", flush=True)
         return calm
+
+    def sound(self, step):
+        """What the players of the app do, as the system sees them."""
+        uid = re.search(r"userId=(\d+)", adb("shell", "dumpsys", "package", PACKAGE))
+        lines = [l.strip() for l in adb("shell", "dumpsys", "audio").splitlines()
+                 if uid and f"u/pid:{uid[1]}/" in l and "AudioPlaybackConfiguration" in l]
+        with open(self.out / f"{self.demo}-audio.txt", "a") as f:
+            f.write(f"{write(step) or 'opened'}: {lines}\n")
 
     def crash(self):
         """What closed the app, or nothing. An app that only stopped answering is a warning: this GPU is slow."""
@@ -239,7 +259,7 @@ def board(rows, path):
         for i, (label, image) in enumerate(row["tiles"]):
             tile = image.resize((width, height))
             pen = ImageDraw.Draw(tile)
-            for name, *place in row["step"] if i == 0 else []:
+            for name, *place in [m for m in row["step"] if m[0] in ("tap", "drag")] if i == 0 else []:
                 spots = [(place[j] * width / 100, place[j + 1] * height / 100) for j in range(0, len(place) - 1, 2)]
                 pen.line(spots, (255, 60, 60), 3)
                 for spot in spots[:1]:

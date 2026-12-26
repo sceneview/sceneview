@@ -1,6 +1,6 @@
 <resources>
-    <string name="viewer_file_failed">Couldn’t open this model file.</string>
-    <string name="viewer_file_failed_body">Check that the file is complete and uses a supported format.</string>
-    <string name="viewer_choose_bundled">Choose a built-in model</string>
-    <string name="viewer_home_failed">Couldn’t display the 3D scene.</string>
+    <string name="viewer_file_failed">Impossible d’ouvrir ce fichier 3D.</string>
+    <string name="viewer_file_failed_body">Vérifiez que le fichier est complet et que son format est pris en charge.</string>
+    <string name="viewer_choose_bundled">Choisir un modèle intégré</string>
+    <string name="viewer_home_failed">Impossible d’afficher la scène 3D.</string>
 </resources>

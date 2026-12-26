@@ -1,26 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Strings for the `ar-orbital` demo (registered by
-     `ArOrbitalFragment.kt`). Android's resource merger
-     fans every `res/values/*.xml` file in, so `R.string.demo_ar_orbital_title` etc.
-     remains globally resolvable. Adding a new demo never needs to touch
-     this file or `strings.xml` — see #1870. -->
 <resources>
-    <string name="demo_ar_orbital_title">Catch the flyers</string>
-    <string name="demo_ar_orbital_subtitle">A pocket butterfly garden. Catch all four.</string>
-    <string name="flyer_collection">%1$d / %2$d collected</string>
-    <string name="flyer_score">%1$d pts</string>
-    <string name="flyer_complete">Beautiful catch.</string>
-    <string name="flyer_instruction">Tap a butterfly to catch it</string>
-    <string name="flyer_right">Butterfly to the right, %1$s away</string>
-    <string name="flyer_left">Butterfly to the left, %1$s away</string>
-    <string name="flyer_above">Butterfly above, %1$s away</string>
-    <string name="flyer_below">Butterfly below, %1$s away</string>
-    <string name="flyer_tracking">Move your phone slowly to wake the garden</string>
-    <string name="flyer_result">Four butterflies in %1$.1f s. Best this visit: %2$d pts.</string>
-    <string name="flyer_catch">Catch nearest</string>
-    <string name="flyer_again">Fly again</string>
-    <string name="flyer_recall">Bring them here</string>
-    <string name="flyer_loading">The butterflies are on their way…</string>
-    <string name="flyer_load_failed">The butterflies could not load. Try growing the garden again.</string>
-    <string name="flyer_retry">Try again</string>
+    <string name="demo_ar_orbital_title">Attraper les papillons</string>
+    <string name="demo_ar_orbital_subtitle">Un jardin de papillons de poche. Attrapez les quatre.</string>
+    <string name="flyer_collection">%1$d / %2$d collectés</string>
+    <string name="flyer_score">%1$d points</string>
+    <string name="flyer_complete">Belle prise.</string>
+    <string name="flyer_instruction">Appuyez sur un papillon pour l\'attraper</string>
+    <string name="flyer_right">Papillon à droite, à %1$s</string>
+    <string name="flyer_left">Papillon à gauche, à %1$s</string>
+    <string name="flyer_above">Papillon en haut, à %1$s</string>
+    <string name="flyer_below">Papillon en bas, à %1$s</string>
+    <string name="flyer_tracking">Déplacez lentement votre téléphone pour réveiller le jardin</string>
+    <string name="flyer_result">Quatre papillons en %1$.1f s. Meilleur score de la session : %2$d pts.</string>
+    <string name="flyer_catch">Attraper le plus proche</string>
+    <string name="flyer_again">Rejouer</string>
+    <string name="flyer_recall">Les rapprocher</string>
+    <string name="flyer_loading">Les papillons sont en route…</string>
+    <string name="flyer_load_failed">Impossible de charger les papillons. Réessayez de faire apparaître le jardin.</string>
+    <string name="flyer_retry">Réessayer</string>
 </resources>

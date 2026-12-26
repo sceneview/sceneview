@@ -1,28 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Strings for the `splat-preview` demo (registered by
-     `SplatPreviewFragment.kt`). Android's resource merger fans every
-     `res/values/*.xml` file in, so `R.string.demo_splat_preview_title` etc.
-     remains globally resolvable. Adding a new demo never needs to touch
-     `strings.xml` — see #1870. -->
 <resources>
-    <string name="demo_splat_preview_title">Photographic 3D</string>
-    <string name="demo_splat_preview_subtitle">Explore a photographic capture made of Gaussian splats</string>
-    <string name="demo_splat_preview_loading">Opening the scan…</string>
-
-    <!-- Controls sheet -->
-    <string name="demo_splat_preview_intro">Someone walked around this tree stump filming with a phone. There is no model and no texture here — the scan is stored as coloured points, and that is what you are looking at.</string>
-    <string name="demo_splat_preview_points_label">Points drawn</string>
-    <!-- %1$s = points currently drawn, %2$s = points in the file, both already grouped. -->
-    <string name="demo_splat_preview_points_value">%1$s of %2$s</string>
-    <string name="demo_splat_preview_points_hint">Drawing fewer points is how a big capture keeps a steady frame rate on an older phone. The file still holds every one of them.</string>
-    <!-- %1$s = file size, %2$d = decode time in milliseconds. -->
-    <string name="demo_splat_preview_file">raccoon_family.spz · %1$s · opened in %2$d ms. Capture by Niantic Labs (SPZ samples, MIT), cropped to the stump for this demo.</string>
-    <string name="demo_splat_preview_file_loading">Opening raccoon_family.spz…</string>
-    <!-- Status pill above the controls sheet. %1$s = point count, %2$s = file size. -->
-    <string name="demo_splat_preview_peek">Phone capture · %1$s points · %2$s</string>
-    <string name="demo_splat_preview_megabytes">%1$.1f MB</string>
+    <string name="demo_splat_preview_title">Photographie 3D</string>
+    <string name="demo_splat_preview_subtitle">Explorez une capture photographique composée de splats gaussiens</string>
+    <string name="demo_splat_preview_loading">Ouverture du scan…</string>
+    <string name="demo_splat_preview_intro">Quelqu\'un s\'est promené autour de cette souche d\'arbre en filmant avec un téléphone. Il n\'y a ni modèle ni texture ici - le scan est stocké sous forme de points colorés, et c\'est ce que vous regardez.</string>
+    <string name="demo_splat_preview_points_label">Points tirés</string>
+    <string name="demo_splat_preview_points_value">%1$s de %2$s</string>
+    <string name="demo_splat_preview_points_hint">Gagner moins de points est la façon dont une grande capture maintient une fréquence d\'images stable sur un téléphone plus ancien. Le dossier contient toujours chacun d’entre eux.</string>
+    <string name="demo_splat_preview_file">raccoon_family.spz · %1$s · ouvert dans %2$d ms. Capture par Niantic Labs (démos SPZ, MIT), recadrée jusqu\'au moignon pour cette démo.</string>
+    <string name="demo_splat_preview_file_loading">Ouverture de raccoon_family.spz…</string>
+    <string name="demo_splat_preview_peek">Capture mobile · %1$s points · %2$s</string>
+    <string name="demo_splat_preview_megabytes">%1$.1f Mo</string>
     <string name="demo_splat_preview_opened">%1$s points · %2$s</string>
-    <string name="demo_splat_preview_timing">%1$s · opened in %2$d ms</string>
-    <string name="demo_splat_preview_large">This scan is too large for this device. Try a smaller export.</string>
-    <string name="demo_splat_preview_invalid">Invalid .splat file. Each point needs 32 bytes with a valid position, scale and rotation.</string>
+    <string name="demo_splat_preview_timing">%1$s · ouvert en %2$d ms</string>
+    <string name="demo_splat_preview_large">Ce scan est trop volumineux pour cet appareil. Essayez un export plus petit.</string>
+    <string name="demo_splat_preview_invalid">Fichier .splat invalide. Chaque point doit contenir 32 octets avec une position, une échelle et une rotation valides.</string>
 </resources>

@@ -1,50 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Strings for the `ar-pool` demo (registered by `ArPoolFragment.kt`). Android's resource
-     merger fans every `res/values/*.xml` file in, so `R.string.demo_ar_pool_title` etc.
-     remains globally resolvable. Adding a new demo never needs to touch this file or
-     `strings.xml` — see #1870. -->
 <resources>
-
-    <string name="demo_ar_pool_title">Pool in your garden</string>
-    <string name="demo_ar_pool_subtitle">Configure an in-ground pool at 1:1 or 1:10 tabletop scale</string>
-
-    <!-- Sheet intro: what the user sees and what to do. -->
-    <string name="ar_pool_intro">Preview an in-ground pool cut into your lawn at 1:1 scale, or switch to 1:10 Tabletop to inspect finishes, Roman steps and night lighting indoors on any table. Drag to move and twist to align.</string>
-    <!-- Gesture hint shown once, after the pool lands. -->
-    <string name="ar_pool_hint">Drag to move · Twist to align · Switch 1:10 for tabletop</string>
-
-    <string name="ar_pool_size">Size</string>
-    <!-- One size option: length × width, in whole metres. -->
+    <string name="demo_ar_pool_title">Piscine dans votre jardin</string>
+    <string name="demo_ar_pool_subtitle">Configurer une piscine creusée à l\'échelle de table 1:1 ou 1:10</string>
+    <string name="ar_pool_intro">Prévisualisez une piscine creusée taillée dans votre pelouse à l\'échelle 1:1, ou passez à une table 1:10 pour inspecter les finitions, les marches romaines et l\'éclairage nocturne à l\'intérieur sur n\'importe quelle table. Faites glisser pour déplacer et tournez pour aligner.</string>
+    <string name="ar_pool_hint">Faites glisser pour déplacer · Tournez pour aligner · Commutez 1:10 pour le dessus de table</string>
+    <string name="ar_pool_size">Taille</string>
     <string name="ar_pool_size_option">%1$s × %2$s</string>
-    <!-- Status pill once placed: length × width, surface area and water volume. -->
     <string name="ar_pool_dimensions">%1$s × %2$s · %3$s · %4$s</string>
-    <!-- QA only: the pool is drawn at a sixth of its size to fit an indoor recording. -->
-    <string name="ar_pool_dimensions_miniature">%1$s · shown at 1:6</string>
-    <string name="ar_pool_dimensions_tabletop">1:10 model · %1$s</string>
-
-    <string name="ar_pool_scale">Scale</string>
-    <string name="ar_pool_scale_garden">1:1 Garden</string>
-    <string name="ar_pool_scale_tabletop">1:10 Model</string>
-    <string name="ar_pool_scale_dock">Scale</string>
-    <string name="ar_pool_scale_label">Scale mode: %1$s</string>
-
-    <string name="ar_pool_liner">Liner</string>
-    <string name="ar_pool_liner_white">Carrara</string>
-    <string name="ar_pool_liner_sand">Riviera</string>
-    <string name="ar_pool_liner_gray">Basalt</string>
-    <string name="ar_pool_liner_blue">Aegean</string>
-
-    <string name="ar_pool_coping">Coping stone</string>
-    <string name="ar_pool_coping_limestone">Limestone</string>
-    <string name="ar_pool_coping_travertine">Travertine</string>
-    <string name="ar_pool_coping_basalt">Dark basalt</string>
-    <string name="ar_pool_coping_dock">Stone</string>
-    <string name="ar_pool_coping_label">Coping stone: %1$s</string>
-
-    <!-- Dock caption (one word) and accessible name of the night toggle: the garden goes
-         dark and the two underwater lamps light the pool. -->
-    <string name="ar_pool_night">Night</string>
-    <string name="ar_pool_night_label">Night, pool lights on</string>
-    <string name="ar_pool_night_switch">Night, with underwater LEDs</string>
-
+    <string name="ar_pool_dimensions_miniature">%1$s · présenté au 1:6</string>
+    <string name="ar_pool_dimensions_tabletop">Modèle 1:10 · %1$s</string>
+    <string name="ar_pool_scale">Échelle</string>
+    <string name="ar_pool_scale_garden">Jardin 1:1</string>
+    <string name="ar_pool_scale_tabletop">Modèle 1:10</string>
+    <string name="ar_pool_scale_dock">Échelle</string>
+    <string name="ar_pool_scale_label">Mode échelle : %1$s</string>
+    <string name="ar_pool_liner">Doublure</string>
+    <string name="ar_pool_liner_white">Carrare</string>
+    <string name="ar_pool_liner_sand">Côte d\'Azur</string>
+    <string name="ar_pool_liner_gray">Basalte</string>
+    <string name="ar_pool_liner_blue">Égée</string>
+    <string name="ar_pool_coping">Pierre de couronnement</string>
+    <string name="ar_pool_coping_limestone">Calcaire</string>
+    <string name="ar_pool_coping_travertine">Travertin</string>
+    <string name="ar_pool_coping_basalt">Basalte foncé</string>
+    <string name="ar_pool_coping_dock">Pierre</string>
+    <string name="ar_pool_coping_label">Pierre de couronnement : %1$s</string>
+    <string name="ar_pool_night">Nuit</string>
+    <string name="ar_pool_night_label">Nuit, lumières de la piscine allumées</string>
+    <string name="ar_pool_night_switch">Nuit, avec LED sous-marines</string>
 </resources>

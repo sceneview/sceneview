@@ -1,28 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Strings for the `cosmos` demo (registered by `CosmosFragment.kt`). Android's resource
-     merger fans every `res/values/*.xml` file in, so `R.string.demo_cosmos_title` etc.
-     remains globally resolvable — see #1870. -->
 <resources>
     <string name="demo_cosmos_title">Cosmos</string>
-    <string name="demo_cosmos_subtitle">Watch a galaxy, a star and particle storms glow</string>
-    <string name="demo_cosmos_loading">Lighting up the cosmos</string>
-    <!-- The five segments of the scene switch. -->
-    <string name="demo_cosmos_galaxy">Galaxy</string>
-    <string name="demo_cosmos_star">Star</string>
-    <string name="demo_cosmos_spacetime">Gravity</string>
-    <string name="demo_cosmos_burst">Burst</string>
-    <string name="demo_cosmos_flow">Flow</string>
-    <string name="demo_cosmos_tap_planet">Tap the ringed world to fly to it</string>
-    <!-- The dock's voyage item: a one-word caption, and the full phrase as its accessible name. -->
-    <string name="demo_cosmos_autoplay">Autoplay</string>
-    <string name="demo_cosmos_autoplay_play">Autoplay the four scenes</string>
-    <string name="demo_cosmos_autoplay_pause">Turn off autoplay</string>
-    <string name="demo_cosmos_autoplay_unavailable">Autoplay unavailable while animations are off</string>
-    <string name="demo_cosmos_spacetime_legend">Gravity: every mass bends spacetime</string>
-    <string name="demo_cosmos_speed_label">Time warp: %1$s</string>
-    <string name="demo_cosmos_speed_unavailable">Time warp unavailable while animations are off</string>
-    <string name="demo_cosmos_dock_motion_off">Autoplay and speed are unavailable while animations are off.</string>
-    <string name="demo_cosmos_motion_off_note">Unavailable while animations are off</string>
-    <string name="demo_cosmos_recenter">Recenter</string>
-    <string name="demo_cosmos_recenter_label">Recenter camera on subject</string>
+    <string name="demo_cosmos_subtitle">Regardez une galaxie, une étoile et des tempêtes de particules briller</string>
+    <string name="demo_cosmos_loading">Illuminer le cosmos</string>
+    <string name="demo_cosmos_galaxy">Galaxie</string>
+    <string name="demo_cosmos_star">Étoile</string>
+    <string name="demo_cosmos_spacetime">Gravité</string>
+    <string name="demo_cosmos_burst">Choc</string>
+    <string name="demo_cosmos_flow">Flux</string>
+    <string name="demo_cosmos_tap_planet">Touchez la planète à anneaux pour vous en approcher</string>
+    <string name="demo_cosmos_autoplay">Lecture automatique</string>
+    <string name="demo_cosmos_autoplay_play">Lecture automatique des quatre scènes</string>
+    <string name="demo_cosmos_autoplay_pause">Désactiver la lecture automatique</string>
+    <string name="demo_cosmos_autoplay_unavailable">Lecture automatique indisponible tant que les animations sont désactivées</string>
+    <string name="demo_cosmos_spacetime_legend">Gravité : chaque masse plie l’espace-temps</string>
+    <string name="demo_cosmos_speed_label">Déformation temporelle : %1$s</string>
+    <string name="demo_cosmos_speed_unavailable">Déformation temporelle indisponible tant que les animations sont désactivées</string>
+    <string name="demo_cosmos_dock_motion_off">Animations désactivées. Lecture automatique et réglage de la vitesse indisponibles.</string>
+    <string name="demo_cosmos_motion_off_note">Indisponible tant que les animations sont désactivées</string>
+    <string name="demo_cosmos_recenter">Recentrer</string>
+    <string name="demo_cosmos_recenter_label">Centrer la caméra sur le sujet</string>
 </resources>

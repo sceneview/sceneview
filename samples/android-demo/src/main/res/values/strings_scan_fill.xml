@@ -1,22 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "Fill in the gaps" on a scan's result (ScanFillUi.kt, #5059). -->
 <resources>
-    <string name="scan_fill_offer">Fill in the gaps</string>
-    <string name="scan_fill_title">Fill in the gaps?</string>
-    <string name="scan_fill_body">Your phone works out what the depth sensor missed from the photos of this scan. It takes a few minutes, and downloads 28 MB the first time. Your photos stay on this phone.\n\nThe parts it fills in are an estimate. Your measurements don\'t change.</string>
-    <string name="scan_fill_start">Fill in</string>
-    <string name="scan_fill_preparing">Getting ready…</string>
-    <string name="scan_fill_downloading">Downloading, first time only · %1$d%%</string>
-    <string name="scan_fill_reading">Reading your photos · %1$d of %2$d</string>
-    <string name="scan_fill_building">Building the model…</string>
-    <string name="scan_fill_removing">Going back to what was measured…</string>
-    <string name="scan_fill_failed_offline">The download didn\'t finish. Check your connection and try again.</string>
-    <string name="scan_fill_failed_nothing">The photos of this scan have nothing to add.</string>
-    <string name="scan_fill_failed">The gaps couldn\'t be filled in. Your model is as it was.</string>
-    <string name="scan_fill_failed_big">This scan is too big to fill in.</string>
-    <string name="scan_fill_failed_removing">Couldn\'t go back to the measured model. Try again.</string>
+    <string name="scan_fill_offer">Compléter les trous</string>
+    <string name="scan_fill_title">Compléter les trous ?</string>
+    <string name="scan_fill_body">Votre téléphone déduit des photos de ce scan ce que le capteur de profondeur a manqué. Cela prend quelques minutes et télécharge 28\u00A0Mo la première fois. Vos photos restent sur ce téléphone.\n\nLes parties complétées sont une estimation. Vos mesures ne changent pas.</string>
+    <string name="scan_fill_start">Compléter</string>
+    <string name="scan_fill_preparing">Préparation…</string>
+    <string name="scan_fill_downloading">Téléchargement, une seule fois · %1$d%%</string>
+    <string name="scan_fill_reading">Lecture de vos photos · %1$d sur %2$d</string>
+    <string name="scan_fill_building">Construction du modèle…</string>
+    <string name="scan_fill_removing">Retour à ce qui a été mesuré…</string>
+    <string name="scan_fill_failed_offline">Téléchargement interrompu. Vérifiez la connexion.</string>
+    <string name="scan_fill_failed_nothing">Les photos de ce scan n\'apportent rien de plus.</string>
+    <string name="scan_fill_failed">Échec. Votre modèle n\'a pas changé.</string>
+    <string name="scan_fill_failed_big">Ce scan est trop grand pour être complété.</string>
+    <string name="scan_fill_failed_removing">Le modèle mesuré n\'a pas pu être remis. Réessayez.</string>
     <string name="scan_fill_ok">OK</string>
-    <string name="scan_fill_menu">Filled gaps</string>
-    <string name="scan_fill_saved">Saved on this phone · gaps filled in, estimated</string>
-    <string name="scan_fill_export">Gaps filled in: part of it is an estimate</string>
+    <string name="scan_fill_menu">Trous complétés</string>
+    <string name="scan_fill_saved">Enregistré sur ce téléphone · trous complétés, estimation</string>
+    <string name="scan_fill_export">Trous complétés : une partie est une estimation</string>
 </resources>

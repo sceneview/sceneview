@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <plurals name="home_rail_explore">
-        <item quantity="one">EXPLORE %d SAMPLE</item>
-        <item quantity="other">EXPLORE %d SAMPLES</item>
+        <item quantity="one">%d DÉMO À EXPLORER</item>
+        <item quantity="other">%d DÉMOS À EXPLORER</item>
     </plurals>
     <plurals name="home_rail_more">
-        <item quantity="one">+%d more demo ›</item>
-        <item quantity="other">+%d more demos ›</item>
+        <item quantity="one">+%d autre démo ›</item>
+        <item quantity="other">+%d autres démos ›</item>
     </plurals>
-    <string name="home_rail_cosmos_subtitle">60k stars &amp; warp</string>
-    <string name="home_rail_drone_subtitle">Drone canyon chase</string>
-    <string name="home_rail_physics_subtitle">Bodies &amp; impulses</string>
-    <string name="home_rail_ai_subtitle">Text &amp; photo to 3D</string>
-    <string name="home_rail_lighting_subtitle">HDR studio &amp; IBL</string>
-    <string name="home_rail_product_subtitle">Spins as you scroll</string>
-    <string name="home_dock_anim">Anim</string>
+    <string name="home_rail_cosmos_subtitle">60 000 étoiles et saut</string>
+    <string name="home_rail_drone_subtitle">Drone dans le canyon</string>
+    <string name="home_rail_physics_subtitle">Corps et impulsions</string>
+    <string name="home_rail_ai_subtitle">Du texte ou d’une photo à la 3D</string>
+    <string name="home_rail_lighting_subtitle">Studio HDR et IBL</string>
+    <string name="home_rail_product_subtitle">Produit 3D animé</string>
+    <string name="home_dock_anim">Anim.</string>
 </resources>

@@ -1,16 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Strings for the `ar-surfaces` demo (registered by
-     `ArSurfacesFragment.kt`). Android's resource merger
-     fans every `res/values/*.xml` file in, so `R.string.demo_ar_surfaces_title`
-     etc. remains globally resolvable. Adding a new demo never needs to touch
-     this file or `strings.xml` — see #1870. -->
 <resources>
-    <string name="demo_ar_surfaces_title">Surface rendering</string>
-    <string name="demo_ar_surfaces_subtitle">Dots on floors, dashes on walls, rings on ceilings</string>
-    <string name="ar_surfaces_dock_surfaces_label">Show detected surfaces</string>
+    <string name="demo_ar_surfaces_title">Rendu de surface</string>
+    <string name="demo_ar_surfaces_subtitle">Points sur les sols, tirets sur les murs, anneaux sur les plafonds</string>
+    <string name="ar_surfaces_dock_surfaces_label">Afficher les surfaces détectées</string>
     <string name="ar_surfaces_dock_surfaces_caption">Surfaces</string>
-    <string name="ar_surfaces_status_scanning">Move your phone slowly: dots mark floors, dashes mark walls.</string>
-    <string name="ar_surfaces_status_found">Tap the floor to place %1$s.</string>
-    <string name="ar_surfaces_status_placed">Drag %1$s to move it, twist to turn it, or tap the floor to put it elsewhere.</string>
-    <string name="ar_surfaces_status_move">Move your phone slowly so it can see the room.</string>
+    <string name="ar_surfaces_status_scanning">Déplacez votre téléphone lentement : des points marquent les sols, des tirets marquent les murs.</string>
+    <string name="ar_surfaces_status_found">Appuyez sur le sol pour placer %1$s.</string>
+    <string name="ar_surfaces_status_placed">Faites glisser %1$s pour le déplacer, tournez-le pour le faire pivoter ou appuyez sur le sol pour le placer ailleurs.</string>
+    <string name="ar_surfaces_status_move">Déplacez lentement votre téléphone pour qu\'il puisse voir la pièce.</string>
 </resources>

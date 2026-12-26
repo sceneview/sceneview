@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="demo_product_page_title">Product page</string>
-    <string name="product_page_back">Back</string>
-    <string name="demo_product_page_subtitle">A 3D product that turns as you scroll</string>
+    <string name="demo_product_page_title">Fiche produit</string>
+    <string name="product_page_back">Retour</string>
+    <string name="demo_product_page_subtitle">Un produit 3D qui tourne au défilement</string>
     <string name="product_page_name">Materials Variants Shoe</string>
-    <string name="product_page_description">One sneaker, three colourways. Scroll to turn the sneaker.</string>
-    <string name="product_page_spin_hint">Scroll to spin</string>
-    <string name="product_page_variants_badge">glTF variants</string>
-    <string name="product_page_colour">Colour</string>
-    <string name="product_page_size">Size</string>
-    <string name="product_page_dimensions">Show dimensions</string>
-    <string name="product_page_size_note">Estimated size, scaled to a %1$s length.</string>
-    <string name="product_page_measurements">Width %1$s · Height %2$s · Depth %3$s</string>
-    <string name="product_page_ar">See it in your room</string>
-    <string name="product_page_ar_description">Place the same sneaker at its estimated real size on a surface around you.</string>
-    <string name="product_page_loading">Loading sneaker…</string>
-    <string name="product_page_load_failed">The bundled sneaker could not be loaded.</string>
+    <string name="product_page_description">Une basket, trois coloris. Faites défiler pour la faire tourner.</string>
+    <string name="product_page_spin_hint">Défilez pour tourner</string>
+    <string name="product_page_variants_badge">Variantes glTF</string>
+    <string name="product_page_colour">Coloris</string>
+    <string name="product_page_size">Taille</string>
+    <string name="product_page_dimensions">Afficher les dimensions</string>
+    <string name="product_page_size_note">Taille estimée, ramenée à %1$s de long.</string>
+    <string name="product_page_measurements">Largeur %1$s · Hauteur %2$s · Profondeur %3$s</string>
+    <string name="product_page_ar">La voir chez vous</string>
+    <string name="product_page_ar_description">Posez la même basket à sa taille réelle estimée sur une surface autour de vous.</string>
+    <string name="product_page_loading">Chargement de la basket…</string>
+    <string name="product_page_load_failed">La basket fournie avec l’app n’a pas pu être chargée.</string>
 </resources>

@@ -1,12 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Strings for the `lines-paths` demo (registered by
-     `LinesPathsFragment.kt`). Android's resource merger
-     fans every `res/values/*.xml` file in, so `R.string.demo_lines_paths_title` etc.
-     remains globally resolvable. Adding a new demo never needs to touch
-     this file or `strings.xml` — see #1870. -->
 <resources>
-    <string name="demo_lines_paths_title">Lines &amp; curves</string>
-    <string name="demo_lines_paths_subtitle">Follow animated curves and paths</string>
-    <!-- Loading cover label, shown until the first Filament frame lands. -->
-    <string name="demo_lines_paths_loading">Building the route…</string>
+    <string name="demo_lines_paths_title">Lignes et courbes</string>
+    <string name="demo_lines_paths_subtitle">Suivez les courbes et les chemins animés</string>
+    <string name="demo_lines_paths_loading">Construire le parcours…</string>
 </resources>

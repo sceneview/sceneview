@@ -1,55 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- About → App: the HD pack row. %1$s is the pack size ("48 MB"). Copy shared with iOS. -->
-    <string name="hd_pack_settings_title">HD scenes · %1$s</string>
-    <string name="hd_pack_settings_ready">Downloaded</string>
-    <string name="hd_pack_settings_waiting_wifi">Waiting for Wi-Fi</string>
-    <string name="hd_pack_settings_waiting_network">Waiting for a network</string>
-    <string name="hd_pack_settings_not_downloaded">Not downloaded</string>
-    <string name="hd_pack_settings_failed">Download failed</string>
-    <string name="hd_pack_settings_downloading">Downloading %1$d %%</string>
-    <string name="hd_pack_action_download">Download now</string>
-    <string name="hd_pack_action_remove">Remove</string>
-    <string name="hd_pack_removed">HD scenes removed · %1$s freed</string>
-
-    <!-- "Download now" always states the size before anything is fetched. -->
-    <string name="hd_pack_dialog_title">Download HD scenes?</string>
-    <string name="hd_pack_dialog_body">Full-resolution models, %1$s. They stay on this device until you remove them in About.</string>
-    <!-- Appended to the body only on a metered network. -->
-    <string name="hd_pack_dialog_metered_note">This uses mobile data.</string>
-    <string name="hd_pack_dialog_confirm">Download</string>
-    <string name="hd_pack_dialog_cancel">Cancel</string>
-
-    <!-- The viewer pill while an HD model shows its bundled stand-in: "<model name> · <status>".
-         The name comes from the pack manifest; these are the status halves. Copy shared with iOS. -->
-    <string name="hd_pill_downloading">downloading %1$d %%</string>
-    <string name="hd_pill_waiting_wifi">waiting for Wi-Fi</string>
-    <string name="hd_pill_waiting_network">waiting for a network</string>
-    <string name="hd_pill_download">download %1$s</string>
-    <string name="hd_pill_loading">loading</string>
-    <string name="hd_pill_failed">download failed</string>
-    <!-- The pack is downloading, but another of its files is on the wire before this one. -->
-    <string name="hd_pill_queued">queued</string>
-    <!-- Accessible name of the pill when a tap opens the download dialog. %1$s is the visible text. -->
-    <string name="hd_pill_hint">%1$s. Tap to download it now.</string>
-
-    <!-- Credits sheet: HD pack entries. %1$s author, %2$s licence. -->
-    <string name="credits_hd_section">HD scenes (downloaded)</string>
-    <string name="credits_hd_row_subtitle">by %1$s — %2$s</string>
-    <string name="credits_hd_row_open_cd">Open the source page</string>
-
-    <!-- Model Viewer picker: the museum scans, downloaded with the HD pack. Copy shared with iOS. -->
-    <string name="demo_model_picker_museum">Museum &amp; Space</string>
-
-    <!-- Model Viewer picker: the real-product catalogue (#4560), downloaded per model from the HD pack. -->
-    <string name="demo_model_desc_hd_ikea_nockeby_sofa">2.30 m, real size · HD</string>
-    <string name="demo_model_desc_polyhaven_lounge_chair">1.19 m, real size · plywood and leather</string>
-    <string name="demo_model_desc_polyhaven_modern_arm_chair">1.02 m, real size · leather and oak</string>
-    <string name="demo_model_desc_polyhaven_green_chair">1.06 m, real size · velvet and carved wood</string>
-    <string name="demo_model_desc_polyhaven_metal_stool">47 cm, real size · steel and wood</string>
-    <string name="demo_model_desc_hd_rivet_sloane_sofa">2.14 m, real size · HD</string>
-    <string name="demo_model_desc_hd_stone_beam_dalton_sofa">2.37 m, real size · HD</string>
-    <string name="demo_model_desc_hd_rivet_aiden_armchair">93 cm, real size · HD</string>
-    <string name="demo_model_desc_hd_wishbone_chair">74 cm, real size · HD</string>
-    <string name="demo_model_desc_hd_rivet_arc_floor_lamp">1.93 m, real size · HD</string>
+    <string name="hd_pack_settings_title">Scènes HD ·\u00A0%1$s</string>
+    <string name="hd_pack_settings_ready">Téléchargé</string>
+    <string name="hd_pack_settings_waiting_wifi">En attente du Wi-Fi</string>
+    <string name="hd_pack_settings_waiting_network">En attente d\'un réseau</string>
+    <string name="hd_pack_settings_not_downloaded">Non téléchargé</string>
+    <string name="hd_pack_settings_failed">Échec du téléchargement</string>
+    <string name="hd_pack_settings_downloading">Téléchargement de %1$d %%</string>
+    <string name="hd_pack_action_download">Télécharger</string>
+    <string name="hd_pack_action_remove">Supprimer</string>
+    <string name="hd_pack_removed">Scènes HD supprimées · %1$s libéré</string>
+    <string name="hd_pack_dialog_title">Télécharger des scènes HD ?</string>
+    <string name="hd_pack_dialog_body">Modèles pleine résolution, %1$s. Ils restent sur cet appareil jusqu\'à ce que vous les supprimiez dans À propos.</string>
+    <string name="hd_pack_dialog_metered_note">Cela utilise des données mobiles.</string>
+    <string name="hd_pack_dialog_confirm">Télécharger</string>
+    <string name="hd_pack_dialog_cancel">Annuler</string>
+    <string name="hd_pill_downloading">téléchargement de %1$d %%</string>
+    <string name="hd_pill_waiting_wifi">en attente du Wi-Fi</string>
+    <string name="hd_pill_waiting_network">en attente d\'un réseau</string>
+    <string name="hd_pill_download">télécharger %1$s</string>
+    <string name="hd_pill_loading">chargement</string>
+    <string name="hd_pill_failed">échec du téléchargement</string>
+    <string name="hd_pill_queued">en file d\'attente</string>
+    <string name="hd_pill_hint">%1$s. Appuyez pour le télécharger maintenant.</string>
+    <string name="credits_hd_section">scènes HD (téléchargées)</string>
+    <string name="credits_hd_row_subtitle">par %1$s — %2$s</string>
+    <string name="credits_hd_row_open_cd">Ouvrir la page source</string>
+    <string name="demo_model_picker_museum">Musée &amp; Espace</string>
+    <string name="demo_model_desc_hd_ikea_nockeby_sofa">2,30 m, taille réelle · HD</string>
+    <string name="demo_model_desc_polyhaven_lounge_chair">1,19 m, taille réelle · contreplaqué et cuir</string>
+    <string name="demo_model_desc_polyhaven_modern_arm_chair">1,02 m, taille réelle · cuir et chêne</string>
+    <string name="demo_model_desc_polyhaven_green_chair">1,06 m, taille réelle · velours et bois sculpté</string>
+    <string name="demo_model_desc_polyhaven_metal_stool">47 cm, taille réelle · acier et bois</string>
+    <string name="demo_model_desc_hd_rivet_sloane_sofa">2,14 m, taille réelle · HD</string>
+    <string name="demo_model_desc_hd_stone_beam_dalton_sofa">2,37 m, taille réelle · HD</string>
+    <string name="demo_model_desc_hd_rivet_aiden_armchair">93 cm, taille réelle · HD</string>
+    <string name="demo_model_desc_hd_wishbone_chair">74 cm, taille réelle · HD</string>
+    <string name="demo_model_desc_hd_rivet_arc_floor_lamp">1,93 m, taille réelle · HD</string>
 </resources>

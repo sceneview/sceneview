@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="replay_layer_path">Camera path</string>
-    <string name="replay_layer_path_hint">Where the phone went, stronger is later</string>
-    <string name="replay_layer_photos">Camera photos</string>
-    <string name="replay_layer_photos_hint">A frame every few steps, in its frustum</string>
-    <string name="replay_layer_planes">Planes</string>
-    <string name="replay_layer_planes_hint">Floors in blue, walls in lilac</string>
+    <string name="replay_layer_path">Trajectoire de la caméra</string>
+    <string name="replay_layer_path_hint">Le trajet du téléphone : les parties les plus vives sont les plus récentes</string>
+    <string name="replay_layer_photos">Photos de la caméra</string>
+    <string name="replay_layer_photos_hint">Une photo tous les quelques pas, à son emplacement de capture</string>
+    <string name="replay_layer_planes">Plans</string>
+    <string name="replay_layer_planes_hint">Sols en bleu, murs en lilas</string>
     <string name="replay_layer_points">Points</string>
-    <string name="replay_layer_points_hint">Everything the camera saw</string>
-    <string name="geospatial_unavailable">This phone doesn\'t support Geospatial anchors.</string>
-    <string name="geospatial_failed">Geospatial couldn\'t start on this phone.</string>
-    <string name="geospatial_terrain_explainer">Terrain anchors sit on Google\'s outdoor ground model, placed by latitude and longitude — no plane detection. Stand outside, drop one, walk away: it stays at that spot.</string>
-    <string name="geospatial_rooftop_explainer">Rooftop anchors sit on the building at that latitude and longitude, or on the ground where Google has no building. Point across the street at a building, then drop.</string>
-    <string name="ar_plane_move_slowly">Move the device slowly to scan a surface…</string>
+    <string name="replay_layer_points_hint">Tout ce que la caméra a vu</string>
+    <string name="geospatial_unavailable">Ce téléphone ne prend pas en charge les ancres Geospatial.</string>
+    <string name="geospatial_failed">Impossible de démarrer Geospatial sur ce téléphone.</string>
+    <string name="geospatial_terrain_explainer">Les ancres de terrain sont placées sur le sol extérieur décrit par Google, à une latitude et une longitude, sans détection de plans. Dehors, placez une ancre puis éloignez-vous : elle reste à cet endroit.</string>
+    <string name="geospatial_rooftop_explainer">Les ancres de toiture se posent sur le bâtiment à ces coordonnées, ou au sol si Google ne connaît aucun bâtiment à cet endroit. Visez un bâtiment de l’autre côté de la rue, puis placez l’ancre.</string>
+    <string name="ar_plane_move_slowly">Déplacez lentement le téléphone pour scanner une surface…</string>
 </resources>

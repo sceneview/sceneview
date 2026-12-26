@@ -1,17 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Strings for the `ar-people-occlusion` demo (registered by
-     `ArPeopleOcclusionFragment.kt`). Android's resource merger
-     fans every `res/values/*.xml` file in, so `R.string.demo_ar_people_occlusion_title` etc.
-     remains globally resolvable. Adding a new demo never needs to touch
-     this file or `strings.xml` — see #1870. -->
 <resources>
-    <string name="demo_ar_people_occlusion_title">People hide objects</string>
-    <string name="demo_ar_people_occlusion_subtitle">A person walking in front hides the model</string>
-    <string name="ar_people_comparison">Have someone walk between your phone and the model: wherever ARCore sees a person, the model is hidden. It needs a phone with ARCore Scene Semantics and Depth. Scene Semantics is trained on outdoor scenes, so indoors, or with only a hand in view, it often finds nobody and the model stays in front.</string>
-    <string name="ar_people_requirement">People Occlusion needs ARCore Scene Semantics and the Depth API, and this phone does not offer both. Depth Occlusion works on more phones.</string>
-    <!-- Live status over the camera (#4649): what the occlusion is doing right now. -->
-    <string name="ar_people_status_off">Occlusion off: the model draws over everyone</string>
-    <string name="ar_people_status_starting">Starting people detection…</string>
-    <string name="ar_people_status_searching">No person in view. Ask someone to step in front of the model</string>
-    <string name="ar_people_status_detected">Person detected: they hide the model where they stand in front of it</string>
+    <string name="demo_ar_people_occlusion_title">Les gens cachent des objets</string>
+    <string name="demo_ar_people_occlusion_subtitle">Une personne qui marche devant cache le modèle</string>
+    <string name="ar_people_comparison">Demandez à quelqu\'un de passer entre votre téléphone et le modèle : partout où ARCore voit une personne, le modèle est masqué. Il a besoin d\'un téléphone avec la sémantique et la profondeur de la scène ARCore. Scene Semantics est formé sur des scènes extérieures, donc à l\'intérieur, ou avec seulement une main en vue, il ne trouve souvent personne et le modèle reste devant.</string>
+    <string name="ar_people_requirement">People Occlusion a besoin de la sémantique de scène ARCore et de l\'API Depth, et ce téléphone n\'offre pas les deux. L\'occlusion de profondeur fonctionne sur davantage de téléphones.</string>
+    <string name="ar_people_status_off">Occlusion désactivée : le modèle dessine sur tout le monde</string>
+    <string name="ar_people_status_starting">Démarrage de la détection de personnes…</string>
+    <string name="ar_people_status_searching">Personne en vue. Demandez à quelqu\'un de se placer devant le modèle</string>
+    <string name="ar_people_status_detected">Personne détectée : elle cache le modèle là où elle se tient devant.</string>
 </resources>

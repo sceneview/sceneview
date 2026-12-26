@@ -1,22 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Showcase (home) tab chrome — `ui/home/*`. Demo titles and subtitles live
-     in `strings_demo_<id>.xml`; only the home screen's own strings are here. -->
 <resources>
-    <!-- Header of the shelf right under the hero: the samples we push, in priority order. -->
-    <string name="home_section_featured">Featured</string>
-    <string name="home_browse_title">Browse online models</string>
-    <string name="home_browse_subtitle">Discover models from online collections</string>
-    <string name="home_empty_query">No demo matches \'%1$s\'</string>
-    <string name="home_clear">Clear</string>
-    <string name="home_scene_gesture_hint">Drag to orbit · Pinch to zoom</string>
-    <string name="home_scene_light">Light</string>
-    <string name="home_live_badge_engine">Live 3D · Filament</string>
-    <string name="home_live_badge_fps">Live 3D · %1$d fps</string>
-    <string name="home_live_badge_short">Live 3D</string>
+    <string name="home_section_featured">En vedette</string>
+    <string name="home_browse_title">Parcourir les modèles en ligne</string>
+    <string name="home_browse_subtitle">Découvrez les modèles des collections en ligne</string>
+    <string name="home_empty_query">Aucune démo ne correspond à \'%1$s\'</string>
+    <string name="home_clear">Effacer</string>
+    <string name="home_scene_gesture_hint">Glisser pour tourner · Pincer pour zoomer</string>
+    <string name="home_scene_light">Lumière</string>
+    <string name="home_live_badge_engine">3D temps réel · Filament</string>
+    <string name="home_live_badge_fps">3D temps réel · %1$d ips</string>
+    <string name="home_live_badge_short">3D temps réel</string>
     <string name="home_code_pill">Code</string>
-    <string name="home_hero_headline">3D &amp; AR in Compose</string>
+    <string name="home_hero_headline">3D et AR en Compose</string>
     <string name="home_hero_compose_snippet">SceneView { ModelNode(%1$s) }</string>
-    <string name="home_hero_compose_snippet_cd">View Jetpack Compose code for this 3D scene</string>
-    <string name="home_dock_spin">Spin</string>
+    <string name="home_hero_compose_snippet_cd">Voir le code Jetpack Compose de cette scène 3D</string>
+    <string name="home_dock_spin">Rotation</string>
     <string name="home_dock_surprise">Surprise</string>
 </resources>
