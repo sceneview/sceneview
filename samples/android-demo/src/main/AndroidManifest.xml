@@ -345,6 +345,8 @@
                 <data android:mimeType="application/vnd.ms-pki.stl" />
                 <data android:mimeType="model/obj" />
                 <data android:mimeType="application/x-ply" />
+                <data android:mimeType="application/x-splat" />
+                <data android:mimeType="application/x-spz" />
             </intent-filter>
 
             <intent-filter android:label="@string/open_model_filter_label">
@@ -368,6 +370,10 @@
                 <data android:pathPattern=".*\\.OBJ" />
                 <data android:pathPattern=".*\\.ply" />
                 <data android:pathPattern=".*\\.PLY" />
+                <data android:pathPattern=".*\\.splat" />
+                <data android:pathPattern=".*\\.SPLAT" />
+                <data android:pathPattern=".*\\.spz" />
+                <data android:pathPattern=".*\\.SPZ" />
             </intent-filter>
 
             <!--
@@ -416,6 +422,8 @@
                 <data android:mimeType="application/vnd.ms-pki.stl" />
                 <data android:mimeType="model/obj" />
                 <data android:mimeType="application/x-ply" />
+                <data android:mimeType="application/x-splat" />
+                <data android:mimeType="application/x-spz" />
                 <data android:mimeType="application/octet-stream" />
                 <data android:mimeType="application/zip" />
             </intent-filter>

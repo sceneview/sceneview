@@ -91,6 +91,8 @@ viewer.fitToModels();
 ```
 
 - `loadModel(url)` **adds** a model; the ones loaded before stay.
+- `addSplatNode(url)` accepts INRIA `.ply`, Niantic `.spz` and headerless `.splat`. Keep the
+  `.splat` extension in the URL path. A query string or fragment is fine.
 - A splat scan is drawn whole on a device that keeps up, and with fewer splats on one that does
   not: the node starts with 8 192, measures how late its frames are, and adds splats while the page
   stays responsive. `scan.drawnSplatCount` reads how many are on screen;

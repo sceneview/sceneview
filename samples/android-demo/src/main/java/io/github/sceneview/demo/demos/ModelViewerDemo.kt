@@ -395,7 +395,7 @@ internal fun rememberModelViewerState(homeState: HomeModelViewerState?): ModelVi
     // "Open with SceneView" is delivered once. Keep the staged file and its unit answer
     // above the section switch, including while Park is the section saved for recreation.
     val openedFile = rememberSaveable(stateSaver = OpenedModelSaver) {
-        val pending = if (homeState == null) DemoSettings.openedModel else null
+        val pending = if (homeState == null) DemoSettings.openedModel?.takeUnless { it.isSplat } else null
         if (pending != null) DemoSettings.openedModel = null
         mutableStateOf(pending)
     }
@@ -3280,10 +3280,10 @@ internal fun shouldRestoreViewerOrbit(modelKey: Any?, restored: Boolean, snapsho
  * behind a killed process brings the bundled model back, not a viewer that cannot load.
  */
 internal val OpenedModelSaver: Saver<OpenedModel?, ArrayList<String>> = Saver(
-    save = { opened -> opened?.let { arrayListOf(it.location, it.displayName) } },
+    save = { opened -> opened?.let { arrayListOf(it.location, it.displayName, it.isSplat.toString()) } },
     restore = { saved ->
-        saved.takeIf { it.size == 2 }
-            ?.let { OpenedModel(location = it[0], displayName = it[1]) }
+        saved.takeIf { it.size in 2..3 }
+            ?.let { OpenedModel(location = it[0], displayName = it[1], isSplat = it.getOrNull(2).toBoolean()) }
             ?.takeIf { it.file()?.isFile == true }
     },
 )

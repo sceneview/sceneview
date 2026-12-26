@@ -118,7 +118,7 @@ This viewer has no AR and no VR. For "view in your space" from a page, use
 
 The main entry of the package, `import { createViewer } from "sceneview-web"`, is another viewer
 with another API. Use it for what the one above does not have: Gaussian splats
-(`addSplatNode`, `.ply` and `.spz`), 3MF files, and picking (`hitTest`).
+(`addSplatNode`, `.ply`, `.spz` and `.splat`), 3MF files, and picking (`hitTest`).
 
 ```html
 <canvas id="scene-canvas" style="display:block;width:100%;height:480px"></canvas>

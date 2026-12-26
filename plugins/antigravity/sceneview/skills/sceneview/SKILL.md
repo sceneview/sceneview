@@ -121,9 +121,11 @@ parses them, with `io.github.sceneview.core.model.UnsupportedModelFormat(extensi
 `ModelLoadState.Failed.error`. `rememberModelInstance`, the `suspend` `loadModel` /
 `loadModelInstance` / `loadInstancedModel` and the `*Async` callbacks log it and return `null`
 (or an empty instance list), as for a file a converter cannot parse.
-`ModelFormat.sniff(fileName: String?, head: ByteArray)` also recognises `PLY_SPLAT` and `SPZ`,
-but they require `SplatNode` / `SplatParser`, not mesh loading: they are excluded from
-`supportedFormats` and refused by `ModelConverter` / `ModelLoader` with the same typed error.
+`ModelFormat.sniff(fileName: String?, head: ByteArray)` also recognises `PLY_SPLAT`, `SPZ` and
+`SPLAT`. Use `rememberSplatCloud("splats/scan.splat")` and `cloud?.let { SplatNode(splatCloud = it) }`
+in `SceneView` or `ARSceneView`. Keep the `.splat` extension for headerless captures. For bytes,
+call `SplatParser.parse(bytes, fileName)` or `SplatParser.fromSplat(bytes)`. These formats are excluded
+from `supportedFormats` and refused by `ModelConverter` / `ModelLoader` with the same typed error.
 
 For raw bytes in shared Kotlin code, use `ModelConverter.toGlb(bytes, format, unit)` from
 `io.github.sceneview.core.model`, after `ModelFormat.sniff(fileName, bytes)`. Recognisable bytes
@@ -300,7 +302,7 @@ Every other name: the "Imports" section of `llms.txt`.
 
 7. **Use the same model entry point for GLB/glTF, 3MF, STL, OBJ and PLY meshes on Android.**
    The "Open any 3D file" section above lists units and limits. STEP/FBX/USDZ are refused with
-   `UnsupportedModelFormat`; Gaussian PLY/SPZ need `SplatNode`. Apple and web keep their own
+   `UnsupportedModelFormat`; Gaussian PLY/SPZ/SPLAT need `SplatNode`. Apple and web keep their own
    format support; do not infer their capabilities from Android's `supportedFormats`.
 
 8. **Don't recompose-thrash the loaders.** `rememberEngine` / `rememberModelLoader`

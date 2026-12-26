@@ -94,6 +94,13 @@ class SplatFramingTest {
     }
 
     @Test
+    fun `one splat has an extent even without a spread of centres`() {
+        val framing = scanFraming(shellCloud(radius = 0f, count = 1))
+        assertTrue(framing.cameraPosition.z > framing.target.z)
+        assertTrue(framing.cameraPosition.y.isFinite())
+    }
+
+    @Test
     fun `the camera stands back far enough for the measured radius`() {
         val radius = 0.45f
         val framing = scanFraming(shellCloud(radius = radius))

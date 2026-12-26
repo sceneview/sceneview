@@ -260,7 +260,7 @@ class SceneViewJS {
     }
 
     /**
-     * Loads a Gaussian Splatting file (`.ply` INRIA / `.spz` Niantic) and returns a
+     * Loads a Gaussian Splatting file (INRIA `.ply`, Niantic `.spz`, or `.splat`) and returns a
      * Promise that resolves with the [NodeHandle] of its [io.github.sceneview.web.nodes.SplatNode]
      * once the cloud is parsed and in the scene — the JS mirror of
      * `SceneView.addSplatNode(url)` (#2646 P2). Rejects on fetch/parse failure, on a cloud

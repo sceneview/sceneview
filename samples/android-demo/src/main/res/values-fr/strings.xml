@@ -251,7 +251,7 @@
     <string name="voice_dictation_stop_cd">Arrêter la dictée</string>
     <string name="open_model_filter_label">Ouvrir dans la démo SceneView</string>
     <string name="deep_link_removed_demo">%1$s a été supprimé de l\'application de démonstration SceneView.</string>
-    <string name="open_model_failed">Impossible d\'ouvrir ce fichier — SceneView lit .3mf, .glb, .gltf, .stl, .obj et .ply</string>
+    <string name="open_model_failed">Impossible d\'ouvrir ce fichier — SceneView lit .3mf, .glb, .gltf, .stl, .obj, .ply, .spz et .splat</string>
     <string name="ar_placement_floor">Sol</string>
     <string name="ar_placement_wall">Mur</string>
     <string name="ar_showroom_info">À propos de cette démo de placement</string>

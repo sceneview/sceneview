@@ -31,6 +31,35 @@ class WebLifecycleTest {
     }
 
     @Test
+    fun aSplatUrlPassesTheNameThroughToTheHeaderlessDecoder(): Promise<Unit> {
+        val f = fixture()
+        window.asDynamic().fetch = { _: dynamic ->
+            val response: dynamic = js("({ok: true})")
+            val data = js("new Uint8Array(32)")
+            js("new Float32Array(data.buffer).set([1, -2, 3, 0.25, 0.5, 1])")
+            data.set(arrayOf(255, 0, 0, 255, 255, 128, 128, 128), 24)
+            response.arrayBuffer = { -> Promise.resolve<dynamic>(data.buffer) }
+            Promise.resolve<dynamic>(response)
+        }
+        return cleanup(f, f.viewer.addSplatNode("/scan.SPLAT?x=1#view").then { handle ->
+            val cloud = (handle.node as io.github.sceneview.web.nodes.SplatNode).splatCloud
+            assertEquals(1, cloud.count)
+            assertEquals(-2f, cloud.positions[1])
+            assertEquals(1, f.visibleCount())
+            handle.destroy()
+        })
+    }
+
+    @Test
+    fun aPartialSplatRecordRejectsWithoutCreatingARenderable(): Promise<Unit> {
+        val f = fixture()
+        f.respond() // 16 bytes
+        return cleanup(f, rejection(f.viewer.addSplatNode("/broken.splat")).then {
+            assertEquals(0, f.visibleCount())
+        })
+    }
+
+    @Test
     fun destroyingParentRunsEveryChildDestructorIncludingSplatExactlyOnce() {
         val f = fixture()
         try {

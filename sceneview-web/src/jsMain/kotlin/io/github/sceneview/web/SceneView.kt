@@ -668,7 +668,7 @@ class SceneView internal constructor(
     }
 
     /**
-     * Fetches and parses a Gaussian Splatting file (`.ply` INRIA / `.spz` Niantic) with the shared
+     * Fetches and parses a Gaussian Splatting file (INRIA `.ply`, Niantic `.spz`, or `.splat`) with the shared
      * parsers. [onError] gets a failed fetch or parse, already logged.
      */
     internal fun loadSplatCloud(
@@ -685,7 +685,7 @@ class SceneView internal constructor(
         // A Kotlin/JS ByteArray is an Int8Array: no copy.
         val bytes = org.khronos.webgl.Int8Array(buffer).unsafeCast<ByteArray>()
         val cloud = try {
-            io.github.sceneview.core.splat.SplatParser.parse(bytes)
+            io.github.sceneview.core.splat.SplatParser.parse(bytes, url)
         } catch (e: Throwable) {
             console.error("SceneView: failed to parse splat file from $url", e)
             onError?.invoke(e)

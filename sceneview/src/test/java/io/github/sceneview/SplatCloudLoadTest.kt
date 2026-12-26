@@ -10,6 +10,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import java.io.ByteArrayInputStream
 
 /**
  * The boundary of `rememberSplatCloud(fileLocation)`: whatever reading or decoding the file
@@ -24,7 +25,7 @@ class SplatCloudLoadTest {
         read: suspend () -> ByteArray = { ByteArray(4) },
         parse: suspend (ByteArray) -> SplatCloud,
     ): SplatCloud? = runBlocking {
-        loadSplatCloudOrNull("splats/scan.spz", read, parse) { _, cause -> errors += cause }
+        loadSplatCloudOrNull("splats/scan.spz", { parse(read()) }) { _, cause -> errors += cause }
     }
 
     private fun oneSplat() = SplatCloud(
@@ -70,6 +71,30 @@ class SplatCloudLoadTest {
             fail("the cancellation must propagate")
         } catch (expected: CancellationException) {
             assertTrue(errors.isEmpty())
+        }
+    }
+
+    @Test
+    fun boundedRawInputLeavesRoomForTexturesAndSortEvenWithoutAContentLength() {
+        // Three quarters of 512 bytes hold three points including the renderer's working memory.
+        val bytes = ByteArray(3 * 32) { it.toByte() }
+        assertTrue(bytes.contentEquals(bytes.inputStream().readRawSplatBytes(512)))
+        val error = org.junit.Assert.assertThrows(SplatParseException::class.java) {
+            ByteArray(4 * 32).inputStream().readRawSplatBytes(512)
+        }
+        assertTrue("budget" in error.message.orEmpty())
+    }
+
+    @Test
+    fun shortReadsAndAnInexactLengthHintPreserveEveryByte() {
+        val bytes = ByteArray(32 * 1000) { it.toByte() }
+        for (hint in listOf(0, 1, bytes.size, bytes.size + 1)) {
+            val stream = object : ByteArrayInputStream(bytes) {
+                override fun available() = hint
+                override fun read(dst: ByteArray, offset: Int, length: Int): Int =
+                    super.read(dst, offset, minOf(length, 17))
+            }
+            assertTrue(bytes.contentEquals(stream.readRawSplatBytes(1024L * 1024)))
         }
     }
 

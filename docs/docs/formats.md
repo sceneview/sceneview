@@ -1,13 +1,13 @@
 ---
-title: 3D model formats in SceneView — glTF, GLB, OBJ, STL, PLY, 3MF
-description: "Compare glTF and GLB support across SceneView platforms, including the final Apple release, and see how SceneView detects USD, OBJ, STL, PLY, and 3MF files."
+title: 3D model formats in SceneView — glTF, GLB, OBJ, STL, PLY, 3MF and Gaussian splats
+description: "Compare glTF and GLB support across SceneView platforms, including the final Apple release, and see how SceneView opens mesh files and Gaussian captures in PLY, SPZ and SPLAT."
 ---
 
 # Model Formats
 
-SceneView loads a model from a path, a URI or a byte buffer. **The format is detected from
-the bytes, not from the file name** — a file shared into your app with no extension and a
-`application/octet-stream` MIME type still opens.
+SceneView loads a model from a path, a URI or a byte buffer. Recognizable file headers take
+priority over file names. **Keep the `.splat` extension** on a Gaussian capture because that
+format has no header.
 
 | Format | Extensions | Where it works | Notes |
 |---|---|---|---|
@@ -15,7 +15,8 @@ the bytes, not from the file name** — a file shared into your app with no exte
 | **USDZ / Reality / USD** | `.usdz`, `.reality`, `.usd`, `.usda`, `.usdc` | Apple (iOS · macOS · visionOS), Flutter / React Native on iOS | Loaded by RealityKit through `SceneViewSwift`, already in meters. |
 | **STL** | `.stl` (binary + ASCII) | Android · Apple | Android converts to GLB in memory; Apple reads it through ModelIO. No unit in the file: millimeters assumed. |
 | **OBJ** | `.obj` (+ `.mtl`) | Android · Apple | Android converts to GLB with material colors; Apple reads it through ModelIO with its sidecar `.mtl`. |
-| **PLY** | `.ply` (binary + ASCII) | Android · Apple | Android converts to GLB; both keep vertex colors. |
+| **PLY mesh** | `.ply` (binary + ASCII) | Android · Apple | Android converts to GLB; both keep vertex colors. |
+| **[Gaussian splats](#gaussian-splats)** | `.splat`, `.spz`, `.ply` | Android 3D and AR · Web | 32-byte SPLAT, Niantic SPZ v2–4 and binary little-endian INRIA PLY. |
 | **3MF** | `.3mf` | Android · Web · Apple | Android and `sceneview-web` convert `.3mf` to GLB in memory via `ThreeMfLoader` (parser in `sceneview-core`, Kotlin Multiplatform); Apple parses it in `SceneViewSwift`. Declared units are honored. On the web, `loadModel` and `modelViewer` accept `.3mf` URLs directly, and `sceneview.isThreeMf(bytes)` / `sceneview.threeMfToGlb(bytes)` are also exported for raw bytes. |
 
 On Apple, `ModelFormat.sniff(contentsOf:)` decides the format from the bytes first and the
@@ -33,6 +34,58 @@ iOS. The AR bridge rejects `.glb` and `.gltf` before they reach the importer.
 ---
 
 Apple, Flutter and React Native support describes their final release: these platforms are [end of life](end-of-life.md).
+
+## Gaussian splats
+
+On Android, use the same call for all three formats. Put the file under
+`src/main/assets/splats/` or pass an absolute path, a `file://` or `content://` URI, or an HTTP(S) URL.
+
+```kotlin
+import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberSplatCloud
+
+@Composable
+fun Scan() {
+    val cloud = rememberSplatCloud("splats/room.splat")
+    SceneView {
+        cloud?.let { SplatNode(splatCloud = it) }
+    }
+}
+```
+
+The same `SplatNode` works inside `ARSceneView`. In the Android demo, share the file or
+choose **Open with SceneView**. Gaussian captures open in **Photographic 3D**. The header
+distinguishes an INRIA `.ply` capture from a `.ply` mesh, which opens in the model viewer.
+
+On the web, use the main entry of `sceneview-web` and keep `.splat` in the URL path.
+
+```js
+const scan = await viewer.addSplatNode("/scans/room.splat");
+```
+
+For raw bytes in Kotlin Multiplatform, call
+`io.github.sceneview.core.splat.SplatParser.parse(bytes, fileName)`. The extension is
+case insensitive. Query strings and fragments are ignored. Android also checks the display
+name of a `content://` document. With no file name, `parse(bytes)` recognizes PLY and SPZ
+by their headers. Use `SplatParser.fromSplat(bytes)` for known headerless data.
+
+Each [SPLAT record](https://github.com/antimatter15/splat/blob/main/convert.py) stores a
+position and three linear scales as six little-endian floats, followed by four RGBA bytes
+and four rotation bytes in wxyz order. The parser normalizes the quaternion and returns
+xyzw. It preserves the same axes as the original INRIA PLY. If a capture uses Y down and
+Z forward, set `rotation = Rotation(x = 180f)` on the node in either format.
+
+An empty file, an incomplete 32-byte record, invalid values or an exceeded decode budget
+raise `SplatParseException`. There is no point count or checksum to reveal a missing whole
+record. `rememberSplatCloud` returns `null` while loading or on failure and logs the error.
+Use `io.github.sceneview.loadSplatCloud(context, fileLocation)` from a coroutine to handle
+the error yourself. On the web the promise rejects.
+
+Allow 56 bytes per decoded point in addition to the file and rendering buffers.
+`SplatParser.fromSplat(bytes, maxDecodedBytes)` checks that budget before allocation.
+Android limits the input based on the app heap. Adaptive detail controls how many points
+are drawn each frame, while the whole capture stays in memory.
 
 ## 3MF — 3D-print packages
 

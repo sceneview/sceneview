@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -27,14 +28,16 @@ import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.SceneView
 import io.github.sceneview.core.splat.SplatCloud
+import io.github.sceneview.core.splat.SplatParseException
 import io.github.sceneview.core.splat.SplatParser
 import io.github.sceneview.createDefaultCameraManipulator
 import io.github.sceneview.demo.DemoPreviewPlaceholder
-import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DemoScaffold
+import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import io.github.sceneview.loadSplatCloud
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
@@ -90,42 +93,56 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
     val cameraNode = rememberCameraNode(engine)
     val firstFrame = rememberFirstFrameState(engine)
 
-    // Decode the bundled capture off the main thread (pure CPU, no Filament calls). Null while
+    val opened by rememberSaveable(stateSaver = OpenedModelSaver) {
+        val pending = DemoSettings.openedModel?.takeIf { it.isSplat }
+        if (pending != null) DemoSettings.openedModel = null
+        mutableStateOf(pending)
+    }
+    // Decode the capture off the main thread (pure CPU, no Filament calls). Null while
     // loading — the SplatNode is only declared once the cloud is ready, mirroring the SDK's
     // "returns null while loading, always handle the null case" resource-loading contract.
     var scan by remember { mutableStateOf<LoadedScan?>(null) }
-    var openFailed by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<String?>(null) }
     // How many of the captured points are drawn. 0 until the file is open, then the whole scan:
     // set with the scan, so the first frame that carries it carries all of it.
     var drawnPoints by remember { mutableIntStateOf(0) }
     // How many are on screen: fewer than asked on a phone whose GPU cannot draw them all, where
     // the node holds some back. The readout says this one, the slider keeps what was asked.
     var pointsOnScreen by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(opened) {
+        val file = opened
         try {
-            val bytes = withContext(Dispatchers.IO) {
-                context.assets.open(SPLAT_ASSET).use { it.readBytes() }
-            }
-            val loaded = withContext(Dispatchers.Default) {
+            val loaded = if (file != null) {
+                val size = withContext(Dispatchers.IO) { requireNotNull(file.file()).length() }
                 val startedAt = System.nanoTime()
-                // parse() sniffs the container: the same call opens a .spz or a .ply export.
-                val cloud = SplatParser.parse(bytes)
-                LoadedScan(
-                    cloud = cloud,
-                    framing = scanFraming(cloud),
-                    fileBytes = bytes.size,
-                    decodeMillis = (System.nanoTime() - startedAt) / 1_000_000,
-                )
+                val cloud = loadSplatCloud(context, file.location)
+                withContext(Dispatchers.Default) { loadedScan(cloud, size.toInt(), startedAt) }
+            } else {
+                val bytes = withContext(Dispatchers.IO) {
+                    context.assets.open(SPLAT_ASSET).use { it.readBytes() }
+                }
+                withContext(Dispatchers.Default) {
+                    val startedAt = System.nanoTime()
+                    loadedScan(SplatParser.parse(bytes), bytes.size, startedAt)
+                }
             }
             drawnPoints = loaded.cloud.count
             scan = loaded
         } catch (cancellation: CancellationException) {
             throw cancellation
+        } catch (error: OutOfMemoryError) {
+            Log.w(TAG, "Insufficient memory for scan", error)
+            failure = context.getString(R.string.demo_splat_preview_large)
+            firstFrame.reportContentFailed()
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-            // A capture that cannot be read or decoded is said on the stage, not left as an
-            // empty one — and no longer takes the app down with it (#4459).
-            Log.w(TAG, "Failed to open $SPLAT_ASSET", error)
-            openFailed = true
+            Log.w(TAG, "Failed to open scan", error)
+            failure = if (error is SplatParseException && error.message?.contains("budget") == true) {
+                context.getString(R.string.demo_splat_preview_large)
+            } else if (file?.displayName?.endsWith(".splat", ignoreCase = true) == true) {
+                context.getString(R.string.demo_splat_preview_invalid)
+            } else {
+                context.getString(R.string.viewer_file_failed_body)
+            }
             firstFrame.reportContentFailed()
         }
     }
@@ -160,17 +177,27 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
     }
 
     DemoScaffold(
-        title = stringResource(R.string.demo_splat_preview_title),
+        title = opened?.displayName ?: stringResource(R.string.demo_splat_preview_title),
         onBack = onBack,
         firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
+        contentFailureLabel = failure,
         loadingLabel = stringResource(R.string.demo_splat_preview_loading),
-        peekHeader = scan?.let { splatHeader(it.cloud.count, it.fileBytes, demoStrings()) },
+        peekHeader = scan?.let {
+            val strings = demoStrings()
+            if (opened == null) splatHeader(it.cloud.count, it.fileBytes, strings)
+            else stringResource(
+                R.string.demo_splat_preview_opened,
+                ArDebugFormat.count(it.cloud.count, strings.locale),
+                formatMegabytes(it.fileBytes, strings),
+            )
+        },
         onResetSettings = { drawnPoints = totalPoints },
         dock = listOf(recenterDockItem(recenter)),
         controls = {
-            SplatPreviewControls(
+            if (failure == null) SplatPreviewControls(
+                bundled = opened == null,
                 drawnPoints = drawnPoints,
                 // Until the node has drawn anything the readout follows the slider.
                 pointsOnScreen = if (firstFrame.sceneReady.value) pointsOnScreen else drawnPoints,
@@ -183,7 +210,7 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
     ) {
         // Nothing to draw while the file decodes: the loading cover is the screen until then.
         // A file that could not be opened still gets its stage, under the "could not load" card.
-        if (scan != null || openFailed) {
+        if (scan != null || failure != null) {
             SceneView(
                 modifier = Modifier.fillMaxSize(),
                 engine = engine,
@@ -210,6 +237,9 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
     }
 }
 
+private fun loadedScan(cloud: SplatCloud, bytes: Int, startedAt: Long) =
+    LoadedScan(cloud, scanFraming(cloud), bytes, (System.nanoTime() - startedAt) / 1_000_000)
+
 /** The decoded capture plus the facts the screen reports about the file it came from. */
 private data class LoadedScan(
     val cloud: SplatCloud,
@@ -230,13 +260,16 @@ internal fun SplatPreviewControls(
     decodeMillis: Long,
     onDrawnPointsChange: (Int) -> Unit,
     pointsOnScreen: Int = drawnPoints,
+    bundled: Boolean = true,
 ) {
     val strings = demoStrings()
-    Text(
-        text = stringResource(R.string.demo_splat_preview_intro),
-        style = MaterialTheme.typography.bodyMedium,
-    )
-    Spacer(modifier = Modifier.height(16.dp))
+    if (bundled) {
+        Text(
+            text = stringResource(R.string.demo_splat_preview_intro),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+    }
     LabeledSlider(
         label = stringResource(R.string.demo_splat_preview_points_label),
         value = drawnPoints.toFloat(),
@@ -258,12 +291,12 @@ internal fun SplatPreviewControls(
     Text(
         text = if (totalPoints > 0) {
             stringResource(
-                R.string.demo_splat_preview_file,
+                if (bundled) R.string.demo_splat_preview_file else R.string.demo_splat_preview_timing,
                 formatMegabytes(fileBytes, strings),
                 decodeMillis.toInt(),
             )
         } else {
-            stringResource(R.string.demo_splat_preview_file_loading)
+            stringResource(if (bundled) R.string.demo_splat_preview_file_loading else R.string.demo_splat_preview_loading)
         },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -362,9 +395,12 @@ internal fun scanFraming(cloud: SplatCloud, aspect: Float = PORTRAIT_ASPECT): Sc
         sqrt(dx * dx + dy * dy + dz * dz)
     }
     radii.sort()
-    val subjectRadius = radii[((count - 1) * SUBJECT_QUANTILE).toInt()]
+    // A single point or coincident centres still have a visible extent. Never put the camera
+    // exactly at its target, even for a tiny capture.
+    val subjectRadius = radii[((count - 1) * SUBJECT_QUANTILE).toInt()].takeIf { it > 0f }
+        ?: 3f * cloud.scales.max()
 
-    val distance = splatFramingDistance(radius = subjectRadius, aspect = aspect)
+    val distance = splatFramingDistance(radius = subjectRadius.coerceAtLeast(0.01f), aspect = aspect)
     return ScanFraming(
         target = target,
         cameraPosition = Position(

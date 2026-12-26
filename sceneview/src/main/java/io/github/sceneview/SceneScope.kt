@@ -1718,7 +1718,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * view-dependent back-to-front compositing (#2646).
      *
      * ```kotlin
-     * val cloud = rememberSplatCloud("splats/scan.spz") // .spz or .ply; null while loading
+     * val cloud = rememberSplatCloud("splats/scan.spz") // .spz, .ply or .splat, null while loading
      * SceneView {
      *     cloud?.let { SplatNode(splatCloud = it) }
      * }

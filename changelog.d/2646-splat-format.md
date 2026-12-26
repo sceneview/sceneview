@@ -1,0 +1,2 @@
+<!-- category: Added -->
+- **Open Gaussian scans in `.splat` format.** Pass the file to `rememberSplatCloud` in Android 3D or AR, or to `viewer.addSplatNode` on the web. The Android demo opens shared `.splat`, `.spz` and Gaussian `.ply` files in Photographic 3D. For raw bytes, use `SplatParser.fromSplat(bytes)` or `SplatParser.parse(bytes, fileName)`. Exhaustive Kotlin `when` expressions over `ModelFormat` need a branch for `SPLAT`.

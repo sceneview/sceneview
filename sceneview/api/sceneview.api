@@ -657,6 +657,7 @@ public class io/github/sceneview/SceneScope {
 }
 
 public final class io/github/sceneview/SplatKt {
+	public static final fun loadSplatCloud (Landroid/content/Context;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static final fun rememberSplatCloud (Ljava/lang/String;Landroidx/compose/runtime/Composer;I)Lio/github/sceneview/core/splat/SplatCloud;
 	public static final fun rememberSplatCloud ([Ljava/lang/Object;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;I)Lio/github/sceneview/core/splat/SplatCloud;
 }
