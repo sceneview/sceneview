@@ -187,7 +187,6 @@ internal fun ScanHud(seconds: Float, floorSquareMetres: Float?, label: String? =
  * model's ground to leave it open; `null` once it is gone.
  */
 @Composable
-@Suppress("LongParameterList", "LongMethod") // the recorder's three controls and their states
 internal fun ScanControls(
     instruction: ScanInstruction?,
     doneEnabled: Boolean,

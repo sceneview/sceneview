@@ -365,7 +365,6 @@ private class PointCloudRenderer(private val maxPoints: Int) {
         return projection[5] * viewHeightPx / 2f
     }
 
-    @Suppress("LongParameterList")
     fun rebuild(
         engine: Engine,
         cloud: FeaturePointAccumulator,

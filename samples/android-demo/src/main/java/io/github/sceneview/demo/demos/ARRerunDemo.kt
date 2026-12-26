@@ -1082,7 +1082,6 @@ internal fun RerunLandingScreen(onBack: () -> Unit, state: RerunLandingState, ac
  * What is read once lives in the settings sheet: the layers and their figures.
  */
 @Composable
-@Suppress("LongParameterList") // the demo's shared engine and replay state, handed down once
 private fun RerunReplayScreen(
     onBack: () -> Unit,
     mode: RerunMode,
@@ -1465,7 +1464,6 @@ private fun RerunDeveloperSection() {
  * and nothing on this screen speaks of it.
  */
 @Composable
-@Suppress("LongParameterList", "LongMethod") // one AR session, from start to save
 private fun RerunLiveScreen(
     onBack: () -> Unit,
     liveModels: RerunLiveModels.Owner,

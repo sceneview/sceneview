@@ -775,7 +775,6 @@ private val ModelState.settled: Boolean get() = this == ModelState.Failed || (th
  * [opened] is the kept model when the caller has already read it, so it is not read twice.
  */
 @Composable
-@Suppress("LongMethod", "LongParameterList", "CyclomaticComplexMethod")
 internal fun RerunModelScreen(
     source: RerunModelSource?,
     title: String,
@@ -1476,7 +1475,6 @@ internal fun RerunModelScreen(
  * fills in or takes away (`null` leaves it out).
  */
 @Composable
-@Suppress("LongParameterList")
 private fun ResultMoreMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,

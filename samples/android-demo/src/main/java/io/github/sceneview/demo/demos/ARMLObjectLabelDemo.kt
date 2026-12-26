@@ -531,7 +531,6 @@ private class PendingDetection(
  * be found for returns `null`: the tracker counts that pass toward expiry too, so an object
  * moved to where nothing is known does not keep its label at the old place.
  */
-@Suppress("LongParameterList")
 private fun updateAnchorsFromDetections(
     frame: Frame,
     results: List<DetectedObject>,

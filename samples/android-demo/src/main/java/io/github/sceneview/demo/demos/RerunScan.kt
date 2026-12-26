@@ -679,7 +679,6 @@ internal class ScanDepth(
      * [yuv] (the CPU camera image, lens [image]) along the same ray. `null` for a depth image that
      * cannot be read, that no lens frames, or that comes without its confidence image.
      */
-    @Suppress("ReturnCount", "LoopWithTooManyJumpStatements") // one skip per unusable pixel
     fun copy(
         texture: ScanIntrinsics?,
         image: ScanIntrinsics,

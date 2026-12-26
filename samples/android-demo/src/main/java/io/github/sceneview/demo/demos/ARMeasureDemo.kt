@@ -1850,7 +1850,6 @@ private fun aimChanged(next: MeasureAimView?, shown: MeasureAimView?): Boolean =
  * come from the floor plane of the first point; everything else from the accuracy-ordered
  * hit test (plane, depth point, depth image, feature point).
  */
-@Suppress("LongParameterList")
 private fun findMeasureAim(
     frame: Frame,
     session: Session?,

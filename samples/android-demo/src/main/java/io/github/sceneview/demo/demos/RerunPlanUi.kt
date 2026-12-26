@@ -280,7 +280,6 @@ internal fun RerunPlanScreen(media: RerunReplayMedia?, title: String, date: Stri
  *   drawn on the plan, listed under their walls, and carried by the PDF, DXF and text shares. A
  *   3D Scan has none.
  */
-@Suppress("LongParameterList") // a survey, its heading, its units, and what is laid on its plan
 @Composable
 internal fun RerunPlanView(
     survey: RoomSurvey?,
@@ -394,7 +393,6 @@ internal fun RerunPlanView(
  * @param hint a line above the drawing, for a card that does not show whole.
  * @param openings the doors and windows drawn on their walls (#4783).
  */
-@Suppress("LongParameterList") // a plan, its words, its frame, and what is laid on it
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PlanCard(
@@ -489,7 +487,6 @@ private fun LegendMark(label: String, dashed: Boolean, ink: PlanInk, unit: Float
  * The survey under (or beside) the plan: its figures, its walls — each with its doors and windows,
  * and the walls' net area, when [openings] has them — what is missing, the notes and the shares.
  */
-@Suppress("LongParameterList") // a survey, its words, its heading, its shares and its openings
 @Composable
 private fun SurveyDetails(
     survey: RoomSurvey,
@@ -776,7 +773,6 @@ internal object RoomPlanPdf {
 
     /** One page being written: its canvas, the paint every mark shares, and the paper's ink. */
     private class Pen(val canvas: Canvas, val paint: Paint, val ink: PlanInk) {
-        @Suppress("LongParameterList") // one line of text: where, how big, which ink
         fun text(
             value: String,
             x: Float,
@@ -803,7 +799,6 @@ internal object RoomPlanPdf {
      * Writes the survey to [out] as a PDF, the [openings] marked on its walls drawn on its plan and
      * listed under its walls (#4783): the pages [draw] paints, each on a page of the document.
      */
-    @Suppress("LongParameterList") // a survey, its words, its heading and its openings
     fun write(
         out: OutputStream,
         survey: RoomSurvey,
@@ -830,7 +825,6 @@ internal object RoomPlanPdf {
      * number and what paints them; [page] paints each before it returns. The PDF paints them on
      * its pages ([write]); a test paints them on a bitmap, to read them or to look at them.
      */
-    @Suppress("LongParameterList") // a survey, its words, its heading, its openings and where its pages go
     fun draw(
         survey: RoomSurvey,
         words: PlanWords,
@@ -957,7 +951,6 @@ internal object RoomPlanPdf {
      * down to [MIN_VALUE_SIZE], and cut short with an ellipsis past that: it never runs into the
      * next column.
      */
-    @Suppress("LongParameterList") // a table: its head, its rows, where it stands, how tall and how many columns
     private fun walls(pen: Pen, head: String, rows: List<SurveyRow>, x: Float, y: Float, perColumn: Int, columns: Int) {
         if (rows.isEmpty()) return
         pen.text(head, x, y, HEAD_SIZE, pen.ink.text, bold = true)
@@ -1044,7 +1037,6 @@ internal object RoomPlanPdf {
 }
 
 /** The survey's PDF, written to the share cache and handed to the share sheet; `false` when it could not be. */
-@Suppress("LongParameterList") // where it goes, the survey, its words, its heading and its openings
 private suspend fun sharePlanPdf(
     context: Context,
     survey: RoomSurvey,

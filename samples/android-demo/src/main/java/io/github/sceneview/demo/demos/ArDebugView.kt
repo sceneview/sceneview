@@ -245,7 +245,6 @@ internal class ArDebugRecorder {
         }
     }
 
-    @Suppress("LoopWithTooManyJumpStatements") // guard clauses read better than nested ifs here
     private fun recordPlanes(trace: ArDebugTrace, nanos: Long, session: Session) {
         val seen = HashSet<Plane>()
         val merged = HashSet<Plane>()
@@ -701,7 +700,6 @@ private class ArDebugLayers(engine: Engine, private val materials: Map<DebugLaye
     private val keys = HashMap<Part, Any?>()
     private val out: (DebugLayer) -> DebugMesh = { meshes.getValue(it) }
 
-    @Suppress("LoopWithTooManyJumpStatements") // hidden and unchanged parts skip early
     fun sync(
         frame: ArDebugFrame,
         style: ArDebugStyle,
@@ -859,7 +857,6 @@ private fun skyboxAlpha(transparent: Boolean): Float = if (transparent) 0f else 
  * moves at the camera's rate, not the display's (#4743).
  */
 @Composable
-@Suppress("LongParameterList") // the demo's shared engine, handed down once, and one flag per reading
 internal fun ArDebugSceneView(
     session: ArDebugSession,
     orbit: ArDebugOrbitCamera,

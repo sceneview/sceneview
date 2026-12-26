@@ -181,7 +181,6 @@ internal class ScanCoverageState {
     var recorded: ArDebugTrace? = null
         private set
 
-    @Suppress("LongParameterList") // the live and the replay feeds, one call each
     fun observe(
         frame: ArDebugFrame,
         dense: FloatArray? = null,
@@ -384,7 +383,6 @@ private fun Path.segment(x0: Float, z0: Float, x1: Float, z1: Float) {
  * each mark means, and a tap closes it again. The card grows and shrinks on `motion-spring`.
  */
 @Composable
-@Suppress("LongMethod") // one card, two sizes, drawn by one Canvas
 internal fun ScanCoverageMap(
     state: ScanCoverageState,
     modifier: Modifier = Modifier,

@@ -131,7 +131,6 @@ private sealed interface Prepared {
  * scan has a plan to open (#4714): without one the row stays, disabled, and says why.
  */
 @Composable
-@Suppress("LongMethod")
 internal fun RerunExportSheet(
     source: RerunExportSource,
     onDismiss: () -> Unit,

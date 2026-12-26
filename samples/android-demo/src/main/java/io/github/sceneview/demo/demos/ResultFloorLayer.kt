@@ -80,7 +80,6 @@ internal fun SceneScope.ResultGridLayer(
  * [style]'s camera, rebuilt only past a 5 % step of zoom; [extraOffset] metres further out than the
  * replay's, for a room on a plinth.
  */
-@Suppress("LongParameterList")
 @Composable
 internal fun SceneScope.ResultMeasureLayer(
     measure: RoomMeasure,
