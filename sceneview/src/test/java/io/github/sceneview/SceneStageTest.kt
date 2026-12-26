@@ -115,19 +115,20 @@ class SceneStageTest {
     }
 
     @Test
-    fun `on a dark app the ground carries a faint light around the shadow`() {
+    fun `on a dark app the floor's light is a picture of its own, white and gone before the edge`() {
         val side = 64
-        val pixels = stageGroundPixels(side, dark = true)
+        val light = stageLightPixels(side)
+        assertTrue(light.all { it and 0xFFFFFF == 0xFFFFFF })
         val centre = side / 2
-        // Past the shadow (0.85 radii) and before the edge: light only.
-        val x = centre + (centre * 0.86f).toInt()
-        val pixel = pixels[centre * side + x]
-        assertTrue("alpha of $pixel", pixel ushr 24 in 1..(StageLook.glowOnDark * 255f).toInt())
-        assertEquals(0xFFFFFF, pixel and 0xFFFFFF)
-        // Under the content the shadow wins.
-        val middle = pixels[centre * side + centre]
-        assertTrue(middle ushr 24 >= (StageLook.shadowIntensityOnDark * 255f).toInt())
-        assertTrue(middle and 0xFF < 0x40)
+        assertTrue(light[centre * side + centre] ushr 24 in 1..(StageLook.glowOnDark * 255f + 0.5f).toInt())
+        for (i in 0 until side) {
+            assertEquals(0, light[i] ushr 24)
+            assertEquals(0, light[i * side] ushr 24)
+            assertEquals(0, light[(side - 1) * side + i] ushr 24)
+            assertEquals(0, light[i * side + side - 1] ushr 24)
+        }
+        // The shadow is black on a dark app as on a light one: no pixel mixes the two.
+        assertTrue(stageGroundPixels(side, dark = true).all { it and 0xFFFFFF == 0 })
     }
 
     private val map = 32
@@ -199,16 +200,9 @@ class SceneStageTest {
     }
 
     @Test
-    fun `on a dark app a silhouette carves deep contact out of a soft studio floor pool`() {
+    fun `on a dark app a silhouette is black and deep where the object stands`() {
         val pixels = silhouette(dark = true) { u, v -> u in map / 3..(map * 2 / 3) && v in map / 3..(map * 2 / 3) }
-        val middle = side / 2
-        val rim = side / 2 + side / 4
-        val middleGrey = pixels[middle * side + middle] and 0xFF
-        val rimGrey = pixels[middle * side + rim] and 0xFF
-        // Contact center is deeply shaded; surrounding studio floor carries a subtle bright pool.
-        assertTrue(pixels.alpha(middle, middle) > 160)
-        // Under the object the light is gone: what is left of the picture there is black.
-        assertTrue("expected dark contact grey, got $middleGrey", middleGrey < 0x30)
-        assertTrue("expected rim ($rimGrey) brighter than contact ($middleGrey)", rimGrey > middleGrey)
+        assertTrue(pixels.all { it and 0xFFFFFF == 0 })
+        assertTrue(pixels.alpha(side / 2, side / 2) > 160)
     }
 }

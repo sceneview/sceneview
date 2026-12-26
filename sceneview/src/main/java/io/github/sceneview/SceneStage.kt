@@ -212,7 +212,7 @@ internal fun stageEllipsePixel(radiusFraction: Float, dark: Boolean): Int {
     val intensity = if (dark) StageLook.shadowIntensityOnDark else StageLook.shadowIntensityOnLight
     val bell = (0.42f * exp(-3.5f * r * r) + 0.58f * (1f - smoothstep(0.10f, 0.84f, r))) *
         (1f - smoothstep(0.60f, 0.85f, r))
-    return stageGroundPixel(intensity * bell, r, dark)
+    return stageGroundPixel(intensity * bell)
 }
 
 /**
