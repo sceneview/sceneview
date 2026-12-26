@@ -29,11 +29,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * Accessibility, touch-isolation, and large-font layout tests for [LiftScrubberBar].
  */
 @RunWith(RobolectricTestRunner::class)
+// Without the native Path, a touch inside a rounded clip never reaches what it holds.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "fr-rFR-w360dp-h800dp-notnight-440dpi")
 class ContactShadowLabelsVisibleTest {
 
