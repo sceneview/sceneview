@@ -256,10 +256,7 @@ class ModelPartRenderTest {
         val answers = mutableListOf<ModelPart>()
         try {
             harness.runOnMain {
-                // Files are read one at a time: the robot waits for this one.
-                val slow = models.createModel("unit_cube_1m.glb")
-                PickGeometries.record(slow) { release.await(); null }
-                PickGeometries.request(slow)
+                holdReads(release)
                 robot.onPartTap = { answers += it.part }
             }
             for ((_, pixel) in spots) {
@@ -307,10 +304,13 @@ class ModelPartRenderTest {
             robot.parts[2].setMaterialInstance(painted)
 
             assertFalse(PickGeometries.isReading(robot.model))
+            val release = CountDownLatch(1)
+            holdReads(release)
             robot.onPartTap = { }
             assertTrue(PickGeometries.isReading(robot.model))
             models.destroyModel(robot.model)
             assertFalse(PickGeometries.isReading(robot.model))
+            release.countDown()
             // Filament aborts here on a material that outlived its textures.
             harness.renderFrames(2)
             robot.parts[0].setColor(Color.White)
@@ -320,6 +320,13 @@ class ModelPartRenderTest {
             harness.engine.destroyMaterialInstance(painted)
             harness.renderFrames(2)
         }
+    }
+
+    /** Files are read one at a time: the robot waits for this one. */
+    private fun holdReads(release: CountDownLatch) {
+        val slow = models.createModel("unit_cube_1m.glb")
+        PickGeometries.record(slow) { release.await(5, TimeUnit.SECONDS); null }
+        PickGeometries.request(slow)
     }
 
     // Touch

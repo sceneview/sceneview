@@ -162,7 +162,9 @@ class ModelPartPickingTest {
 
     private fun assertReadOnceAsked(instance: ModelInstance) {
         lateinit var model: ModelNode
+        lateinit var release: CountDownLatch
         onMain {
+            release = holdReads()
             model = ModelNode(instance, autoAnimate = false).also(nodes::addNode)
             // Only their boxes still tell which is which.
             model.renderableNodes.single { it.name == "left" }.position = Position(y = 10f)
@@ -174,6 +176,7 @@ class ModelPartPickingTest {
             assertFalse(first.isExact)
             assertNull(PickGeometries[instance.model])
         }
+        release.countDown()
         awaitRead(instance)
         onMain {
             for ((name, position) in listOf("left" to Position(-0.5f, 10.3f), "right" to Position(0.5f, -9.7f))) {
@@ -256,6 +259,13 @@ class ModelPartPickingTest {
         }
     }
 
+    /** Files are read one at a time: no other one is until the latch opens. */
+    private fun holdReads() = CountDownLatch(1).also { release ->
+        val slow = loader.createModel(twoFaces())
+        PickGeometries.record(slow) { release.await(5, TimeUnit.SECONDS); null }
+        PickGeometries.request(slow)
+    }
+
     private fun awaitRead(instance: ModelInstance) {
         val read = CountDownLatch(1)
         onMain { PickGeometries.whenRead({ listOf(instance.model) }) { read.countDown() } }
@@ -267,6 +277,7 @@ class ModelPartPickingTest {
     fun aHeldTapEndsWithItsModel() {
         var told = false
         onMain {
+            val release = holdReads()
             val engine = createEngine(createEglContext())
             val loader = ModelLoader(engine, InstrumentationRegistry.getInstrumentation().context)
             val model = ModelNode(loader.createModelInstance(twoFaces()), autoAnimate = false)
@@ -277,8 +288,10 @@ class ModelPartPickingTest {
             engine.safeDestroy()
             // The finger is known to have tapped, not swiped, only later.
             held.whenKnown { told = true }
+            release.countDown()
         }
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        // For the answer that must not come.
+        Thread.sleep(300)
         onMain { assertFalse(told) }
     }
 
