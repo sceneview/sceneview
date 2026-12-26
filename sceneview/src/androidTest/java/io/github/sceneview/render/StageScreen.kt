@@ -83,10 +83,10 @@ internal class StageScreen(dark: Boolean) : AutoCloseable {
     fun captureWhenStill(timeoutMillis: Long = 60_000, ready: () -> Boolean): Bitmap {
         val deadline = System.currentTimeMillis() + timeoutMillis
         while (!ready() && System.currentTimeMillis() < deadline) Thread.sleep(250)
-        Thread.sleep(1_000)
+        Thread.sleep(1_500)
         var previous = capture()
         while (System.currentTimeMillis() < deadline) {
-            Thread.sleep(1_000)
+            Thread.sleep(1_500)
             val next = capture()
             if (same(previous, next)) return next
             previous = next

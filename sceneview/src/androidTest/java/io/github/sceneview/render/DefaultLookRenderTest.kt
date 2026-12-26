@@ -37,15 +37,19 @@ class DefaultLookRenderTest {
     fun the_first_example_is_staged_in_the_app() {
         StageScreen(dark = false).use { screen ->
             val staged = screen.shoot("default_look_staged") { loaded ->
-                SceneView(Modifier.fillMaxSize()) { Cube(loaded) }
+                SceneView(Modifier.fillMaxSize(), onFrame = shown(loaded)) { Cube(loaded) }
             }
             val shadowless = screen.shoot("default_look_no_shadow") { loaded ->
-                SceneView(Modifier.fillMaxSize(), stage = SceneStage(groundShadow = false)) {
-                    Cube(loaded)
-                }
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    onFrame = shown(loaded),
+                    stage = SceneStage(groundShadow = false)
+                ) { Cube(loaded) }
             }
             val bare = screen.shoot("default_look_none") { loaded ->
-                SceneView(Modifier.fillMaxSize(), stage = SceneStage.None) { Cube(loaded) }
+                SceneView(Modifier.fillMaxSize(), onFrame = shown(loaded), stage = SceneStage.None) {
+                    Cube(loaded)
+                }
             }
             val app = APP.toArgb()
 
@@ -108,7 +112,15 @@ class DefaultLookRenderTest {
         show {
             Box(Modifier.fillMaxSize().background(APP)) { scene(loaded) }
         }
-        return captureWhenStill { loaded.get() > 0 }.also { comparator.saveToDisk(it, name) }
+        // Frames presented with the model in the scene: a software GPU takes seconds to build
+        // the model's programs, and until then the view is as still as an empty one.
+        return captureWhenStill(timeoutMillis = 120_000) { loaded.get() >= MODEL_FRAMES }
+            .also { comparator.saveToDisk(it, name) }
+    }
+
+    /** `onFrame` counting the frames presented once the model is in the scene. */
+    private fun shown(loaded: AtomicInteger): (Long) -> Unit = {
+        if (loaded.get() > 0) loaded.incrementAndGet()
     }
 
     @Composable
@@ -125,5 +137,8 @@ class DefaultLookRenderTest {
     private companion object {
         /** A colour no default of the library paints. */
         val APP = Color(0xFFCFE3F5)
+
+        /** One for the model, the rest for frames presented with it. */
+        const val MODEL_FRAMES = 4
     }
 }

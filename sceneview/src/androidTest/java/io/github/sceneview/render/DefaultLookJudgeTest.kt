@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +45,7 @@ import org.junit.runners.MethodSorters
 import java.io.File
 import java.net.URL
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * TEMPORARY — not for merge. Renders the default look on real products, before and after, in a
@@ -109,6 +111,56 @@ class DefaultLookJudgeTest {
             variant("focal_28") { StageLook.focalLengthMillimeters = 28.0 }
             variant("reset") { }
         }
+    }
+
+    /**
+     * Time to the first frame presented with the model, and frames presented at rest, with the
+     * stage and without, in alternation. On a software GPU: read the difference, not the values.
+     */
+    @Test
+    fun f_cost() {
+        val lines = StringBuilder("stage,trial,firstModelFrameMs,framesInThreeSecondsAtRest\n")
+        StageScreen(dark = false).use { screen ->
+            for (trial in 0 until 12) {
+                val staged = trial % 2 == 1
+                val modelAt = AtomicLong(0)
+                val firstFrameAt = AtomicLong(0)
+                val frames = AtomicInteger()
+                screen.show {
+                    val onFrame: (Long) -> Unit = {
+                        if (modelAt.get() != 0L) {
+                            firstFrameAt.compareAndSet(0, System.nanoTime())
+                            frames.incrementAndGet()
+                        }
+                    }
+                    Box(Modifier.fillMaxSize().background(LIGHT.top)) {
+                        val content: @Composable SceneScope.() -> Unit = {
+                            rememberModelInstance(modelLoader, "khronos_fox.glb")?.let { instance ->
+                                LaunchedEffect(instance) { modelAt.set(System.nanoTime()) }
+                                ModelNode(modelInstance = instance, autoAnimate = false)
+                            }
+                        }
+                        if (staged) {
+                            SceneView(Modifier.fillMaxSize(), onFrame = onFrame, content = content)
+                        } else {
+                            SceneView(
+                                Modifier.fillMaxSize(), onFrame = onFrame,
+                                stage = SceneStage.None, content = content
+                            )
+                        }
+                    }
+                }
+                val deadline = System.currentTimeMillis() + 90_000
+                while (firstFrameAt.get() == 0L && System.currentTimeMillis() < deadline) Thread.sleep(50)
+                Thread.sleep(6_000)
+                val settled = frames.get()
+                Thread.sleep(3_000)
+                val first = (firstFrameAt.get() - modelAt.get()) / 1_000_000.0
+                lines.append("${if (staged) "studio" else "none"},$trial,$first,${frames.get() - settled}\n")
+            }
+        }
+        Log.i(TAG, lines.toString())
+        File(GoldenImageComparator.outputDir(), "judge_cost.csv").writeText(lines.toString())
     }
 
     private fun sheets(palette: Palette, after: Boolean, full: Boolean) {
@@ -203,7 +255,7 @@ class DefaultLookJudgeTest {
         try {
             show { content(loaded) }
             val started = System.currentTimeMillis()
-            val image = captureWhenStill(timeoutMillis = 45_000) { loaded.get() >= models }
+            val image = captureWhenStill(timeoutMillis = 150_000) { loaded.get() >= models }
             comparator.saveToDisk(image, "judge_$name")
             Log.i(
                 TAG,
@@ -242,18 +294,26 @@ class DefaultLookJudgeTest {
         loaded: AtomicInteger,
         units: Float?,
     ) {
+        // `loaded` counts the scenes that presented three frames with their model in them.
+        val state = remember { IntArray(2) }
+        val onFrame: (Long) -> Unit = {
+            if (state[0] == 1 && ++state[1] == 3) loaded.incrementAndGet()
+        }
+        val mark = { state[0] = 1 }
         if (after) {
-            SceneView(modifier) { Model(product, loaded, units) }
+            SceneView(modifier, onFrame = onFrame) { Model(product, mark, units) }
         } else {
-            SceneView(modifier, stage = SceneStage.None) { Model(product, loaded, units) }
+            SceneView(modifier, onFrame = onFrame, stage = SceneStage.None) {
+                Model(product, mark, units)
+            }
         }
     }
 
     @Composable
-    private fun SceneScope.Model(product: Product, loaded: AtomicInteger, units: Float?) {
+    private fun SceneScope.Model(product: Product, loaded: () -> Unit, units: Float?) {
         val location = product.location ?: return
         rememberModelInstance(modelLoader, location)?.let { instance ->
-            LaunchedEffect(instance) { loaded.incrementAndGet() }
+            LaunchedEffect(instance) { loaded() }
             ModelNode(modelInstance = instance, autoAnimate = false, scaleToUnits = units)
         }
     }
