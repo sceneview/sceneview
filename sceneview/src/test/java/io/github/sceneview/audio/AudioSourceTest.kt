@@ -4,9 +4,13 @@ import android.content.res.AssetFileDescriptor
 import android.content.res.AssetManager
 import android.os.ParcelFileDescriptor
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import io.github.sceneview.testing.HeadlessComposition
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,6 +54,23 @@ class AudioSourceTest {
             source != null || failed()
         }
         assertTrue(source != null || failed())
+        assertNull(source)
+        composition.dispose()
+    }
+
+    @Test
+    fun `changing paths clears the previous source immediately`() = runTest {
+        var path by mutableStateOf("first.wav")
+        var source: AudioSource? = null
+        val composition = HeadlessComposition(this) {
+            CompositionLocalProvider(LocalContext provides RuntimeEnvironment.getApplication()) {
+                source = rememberAudioSource(path)
+            }
+        }
+        composition.settleUntil { composition.frame(); source != null }
+        assertNotNull(source)
+        path = "next.wav"
+        composition.frame()
         assertNull(source)
         composition.dispose()
     }

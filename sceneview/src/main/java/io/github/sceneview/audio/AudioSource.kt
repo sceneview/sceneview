@@ -66,7 +66,7 @@ fun rememberAudioSource(assetPath: String): AudioSource? {
                 Log.w(TAG, "Failed to load audio source $assetPath: ${it.message}")
             }.getOrNull()
         }
-    }.value
+    }.value?.takeIf { it.assetPath == assetPath }
 }
 
 /** A readable clip can lack duration metadata. Let failures to open it reach the caller. */
