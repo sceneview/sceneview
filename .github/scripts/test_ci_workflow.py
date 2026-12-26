@@ -55,6 +55,17 @@ class CIWorkflowTest(unittest.TestCase):
         self.assertIn("github.event_name == 'push' && needs.changes.outputs.push-build == 'true'",
                       self.jobs["build"]["if"])
 
+    def test_demo_tools_and_their_callers_trigger_the_offline_tests(self):
+        paths = {".claude/scripts/lib/maestro.sh", ".github/workflows/device-qa.yml",
+                 "tools/measure-demo-cold-start.sh", "tools/test_demo_tools.py"}
+        self.assertTrue(paths.issubset(self.filters["ci-retry-scripts"]))
+        steps = self.jobs["ci-retry-scripts"]["steps"]
+        checkout = steps[0]["with"]["sparse-checkout"].splitlines()
+        for path in paths:
+            self.assertTrue(any(path.startswith(directory + "/") for directory in checkout), path)
+        self.assertTrue(any("python3 -m unittest tools.test_demo_tools" in s.get("run", "")
+                            for s in steps))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

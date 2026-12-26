@@ -420,6 +420,10 @@ jobs:
               - '.github/scripts/test-pages-build-ensure.sh'
               - '.github/scripts/nightly_legs.py'
               - '.github/scripts/test_nightly_legs.py'
+              - '.github/workflows/device-qa.yml'
+              - '.claude/scripts/lib/maestro.sh'
+              - 'tools/measure-demo-cold-start.sh'
+              - 'tools/test_demo_tools.py'
             play-store-scripts:
               - '.github/workflows/ci.yml'
               - '.github/workflows/play-store.yml'
@@ -679,7 +683,7 @@ jobs:
         run: python3 -m unittest discover -s .github/scripts -p 'test_app_store_*.py' -v
 
   # Offline tests for repository routing, CI network settings, the Pages-build
-  # check and the Maven Central 429 rerun. No Gradle invocation.
+  # check, the Maven Central 429 rerun and demo QA scripts. No Gradle invocation.
   ci-retry-scripts:
     name: CI retry scripts tests
     needs: changes
@@ -694,6 +698,8 @@ jobs:
             .github/scripts
             .github/actions/setup-gradle
             .github/workflows
+            .claude/scripts/lib
+            tools
 
       - name: Run the offline retry-script tests
         run: bash .github/scripts/test-pages-build-ensure.sh
@@ -706,6 +712,9 @@ jobs:
 
       - name: Check what the nightly reruns and reports
         run: python3 .github/scripts/test_nightly_legs.py
+
+      - name: Check cold-start measurements and Maestro installs offline
+        run: python3 -m unittest tools.test_demo_tools
 
   # ── Agent-rule Maven versions ──────────────────────────────────────────
   agent-rules-versions:
