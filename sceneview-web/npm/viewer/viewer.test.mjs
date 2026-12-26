@@ -207,40 +207,28 @@ test("the packed React component runs in Vite, dev and build", async (t) => {
   const browser = await chromium.launch({ channel: "chrome", args: ["--enable-unsafe-swiftshader"] });
   t.after(() => browser.close());
 
-  /** Every state the first viewer goes through, page reloads included, and what onError got. */
-  async function lateDependency(server) {
+  /** Vite answers 504 for the viewer's file: it bundled again, and is about to reload the page. */
+  async function outdatedBundle(server) {
     try {
       const page = await browser.newPage();
-      const states = [];
-      await page.exposeFunction("note", (state) => states.push(state));
-      await page.addInitScript(() => {
-        let last;
-        new MutationObserver(() => {
-          const now = document.getElementById("first")?.dataset.status;
-          if (now && now !== last) window.note((last = now));
-        }).observe(document, { subtree: true, childList: true, attributes: true });
-      });
-      // The reload arrives after the 504 it explains, as on a busy machine.
-      let release;
-      const held = new Promise((resolve) => { release = resolve; });
-      await page.routeWebSocket(/.*/, (socket) => {
-        const vite = socket.connectToServer();
-        vite.onMessage(async (message) => {
-          if (String(message).includes("full-reload")) await held;
-          socket.send(message);
-        });
-      });
-      const outdated = page.waitForResponse((response) => response.status() === 504, { timeout: 45_000 });
+      const status = (value) => page.waitForFunction((value) => document.getElementById("first")?.dataset.status === value, value, { timeout: 45_000 });
+      let outdated = true;
+      await page.route(/\/deps\/viewer-[^/]*\.js/, (route) =>
+        outdated ? route.fulfill({ status: 504, body: "Outdated Optimize Dep" }) : route.continue());
+      const refused = page.waitForResponse((response) => response.status() === 504, { timeout: 45_000 });
       await page.goto(server.resolvedUrls.local[0]);
-      await outdated;
+      await refused;
       await page.waitForTimeout(500);
-      assert.deepEqual(states, ["loading"], "a page that Vite is about to reload is still loading");
+      assert.equal(await page.locator("#first").getAttribute("data-status"), "loading", "the page is about to reload");
       assert.deepEqual(await page.evaluate(() => window.errors), []);
-      const reloaded = page.waitForEvent("load");
-      release();
-      await reloaded;
-      await page.waitForFunction(() => document.getElementById("first")?.dataset.status === "ready", null, { timeout: 45_000 });
-      assert.deepEqual(states, ["loading", "loading", "ready"]);
+
+      // No reload came: the error is real.
+      await status("error");
+      assert.match(await page.evaluate(() => window.errors[0]), /\/deps\/viewer-/);
+
+      outdated = false;
+      await page.reload();
+      await status("ready");
       await page.close();
     } finally {
       await server.close();
@@ -282,8 +270,12 @@ test("the packed React component runs in Vite, dev and build", async (t) => {
       // The published 4.82.1 package blacks out one viewer when another is disposed.
       await page.evaluate(() => window.set({ second: false }));
       await page.waitForFunction(() => !document.getElementById("second"));
-      await page.evaluate(() => window.set({ first: "/cube.glb?c" }));
-      await page.waitForFunction(() => document.getElementById("first").dataset.status === "loading");
+      // Watched from before the change: the cube can load between two polls.
+      await page.evaluate(() => new Promise((loading) => {
+        const first = document.getElementById("first");
+        new MutationObserver(() => first.dataset.status === "loading" && loading()).observe(first, { attributes: true });
+        window.set({ first: "/cube.glb?c" });
+      }));
       await status("first", "ready");
       assert.equal(await page.locator("canvas").count(), 1);
       await page.evaluate(() => window.viewers.first.setMaterial("Paint", { baseColor: "#ff0000" }));
@@ -323,9 +315,8 @@ test("the packed React component runs in Vite, dev and build", async (t) => {
   // while the page loads, it makes Vite bundle again, drop the first files and reload the page.
   const optimizeDeps = { include: ["react/jsx-dev-runtime"] };
   await t.test("vite dev", async () => check(await (await createServer({ ...config, optimizeDeps, server: listen })).listen()));
-  await t.test("vite dev, a dependency found late", async () => {
-    await lateDependency(await (await createServer({ ...config, server: listen })).listen());
-  });
+  await t.test("vite dev, while Vite bundles again", async () =>
+    outdatedBundle(await (await createServer({ ...config, optimizeDeps, server: listen })).listen()));
   await t.test("vite build", async () => {
     await build(config);
     await check(await preview({ ...config, preview: listen }));
