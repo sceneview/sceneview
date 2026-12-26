@@ -2392,5 +2392,40 @@
     "version": "4.83.1",
     "reason": "Upcoming patch release (fixes merged on main): adaptive splat detail and RenderQuality reference.",
     "context": "Adaptive detail and the WebGL context-loss notice ship in **4.83.1 and later**. See [Web quickstart](quickstart-web.md#gaussian-splats-3mf-and-picking)."
+  },
+  {
+    "file": "docs/docs/product-configurator.md",
+    "line": 2,
+    "version": "4.83.1",
+    "reason": "Published release floor for automatic on-demand material writes and documented 4.83.1 configurator limits.",
+    "context": "description: Build a 3D product configurator in Android Jetpack Compose with SceneView (4.83.1 and later) — modify part colors, textures, metallic/roughness finishes, KHR_materials_variants, studio lighting, and AR placement."
+  },
+  {
+    "file": "docs/docs/product-configurator.md",
+    "line": 11,
+    "version": "4.83.1",
+    "reason": "Published release floor for automatic on-demand material writes and documented 4.83.1 configurator limits.",
+    "context": "## Change one part's color, metallic, and roughness (4.83.1 and later)"
+  },
+  {
+    "file": "docs/docs/product-configurator.md",
+    "line": 13,
+    "version": "4.83.1",
+    "reason": "Published release floor for automatic on-demand material writes and documented 4.83.1 configurator limits.",
+    "context": "In **4.83.1 and later**, typed writers in `io.github.sceneview.material` (`setBaseColorFactor`, `setMetallicFactor`, `setRoughnessFactor`, `setBaseColorMap`) automatically schedule SceneView's next rendered frame without a manual `requestRender()` call:"
+  },
+  {
+    "file": "docs/docs/product-configurator.md",
+    "line": 153,
+    "version": "4.83.1",
+    "reason": "Published release floor for automatic on-demand material writes and documented 4.83.1 configurator limits.",
+    "context": "## Part selection limits in 4.83.1 and later"
+  },
+  {
+    "file": "docs/docs/product-configurator.md",
+    "line": 155,
+    "version": "4.83.1",
+    "reason": "Published release floor for automatic on-demand material writes and documented 4.83.1 configurator limits.",
+    "context": "In **4.83.1 and later**, `onSingleTapConfirmed` identifies the tapped `ModelNode`, not an individual sub-mesh or primitive inside a single `.glb` file. Build part tabs, chips, or swatches in Compose UI keyed to your glTF material names (`modelNode.materialInstances`) or child `renderableNodes`."
   }
 ]

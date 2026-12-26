@@ -126,6 +126,8 @@ unsupported model to GLB for Android or Web before loading it.
 
 ## See also
 
+- [Android STL & 3MF Viewer](stl-3mf-viewer.md) — Compose code, `ModelUnit` scaling, real-size AR, and exact loader limits
+- [3D Product Configurator](product-configurator.md) — change part colors, metallic/roughness finishes, textures, and `KHR_materials_variants`
 - [Gaussian Splats](gaussian-splats.md) — `.spz` (v2–v4) and `.ply` captures in 3D, ARCore, and Web
 - [`llms-full.txt`](https://sceneview.dev/llms-full.txt) — the 3MF section in the machine-readable API reference
 - [Nodes Reference](nodes.md) — what to do with a model once it is loaded

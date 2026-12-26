@@ -68,6 +68,8 @@ nav:
     - API Cheatsheet: cheatsheet.md
     - Nodes Reference: nodes.md
     - Model Formats: formats.md
+    - Android STL & 3MF Viewer: stl-3mf-viewer.md
+    - Product Configurator: product-configurator.md
     - Gaussian Splats: gaussian-splats.md
     - Recipes:
       - Overview: recipes.md
