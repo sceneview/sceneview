@@ -69,8 +69,9 @@ private const val NO_PLANE_MESSAGE = "This placement has no ARCore plane. Read p
  * the placement. Read it at the point of use: the content of an `AnchorNode` of your own then moves
  * to the new anchor.
  *
- * The drag of an `AnchorNode` of your own leaves [anchor] as it was, so that nothing is built again
- * under `key(result.anchor)`. The node has the new one: read its `anchor`, or pass `onAnchorChanged`.
+ * The drag of an `AnchorNode` of your own leaves [anchor] as it was, detached, so that nothing is built
+ * again under `key(result.anchor)`. The node has the new one, to host or to save: read its `anchor`, or
+ * pass `onAnchorChanged`.
  */
 class AutoPlacementResult internal constructor(
     anchor: Anchor,

@@ -2417,7 +2417,8 @@ but read `result.anchor` at the point of use, never from a copy. Around an `Anch
 own, write `key(result.anchor) { AnchorNode(anchor = result.anchor) { … } }`: a new anchor makes a
 new node, and before 4.83.1 its content leaves with the old one without the `key`. When the user
 drags that node, the scene follows it, but `result.anchor` stays the one of before, so that the `key`
-builds nothing again: `node.anchor` and `onAnchorChanged` give the new one.
+builds nothing again: `node.anchor` and `onAnchorChanged` give the new one, the one to host as a
+Cloud Anchor or to save.
 `onARCoreAvailability`, `onTrackingFailureChanged`, and `onSessionFailed` expose
 capability, tracking, and camera failures. A refused camera is explained by
 `ARSceneView`'s own card and the wrappers silence their coaching while it is up; on a
@@ -5077,7 +5078,7 @@ Key facts an AI codegen pass must get right:
 - In AR the `AnchorNode` takes the drag and follows the detected planes:
   `AnchorNode(anchor, apply = { isEditable = true }) { ModelNode(…) }`. Leave `isPositionEditable`
   off on the model inside it, or the drag stops there. The node goes up on a table and comes down
-  again; past the edges it only stays on its floor or wall, else it waits. For another rule, set
+  again; next to the table, where there is nothing to stand on, it waits. For another rule, set
   `moveHitTest = { frame, event -> … }` in the same `apply`; `null` leaves the node where it is.
 - When a touch lands on an editable node, the camera orbit/pan/zoom manipulator is
   skipped for the duration of that touch — otherwise the same drag would move the node

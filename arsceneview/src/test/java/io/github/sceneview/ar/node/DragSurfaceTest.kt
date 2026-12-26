@@ -1,14 +1,21 @@
 package io.github.sceneview.ar.node
 
+import com.google.ar.core.DepthPoint
 import com.google.ar.core.HitResult
 import com.google.ar.core.Plane
 import com.google.ar.core.Point
 import com.google.ar.core.Pose
+import com.google.ar.core.Session
 import com.google.ar.core.Trackable
 import com.google.ar.core.TrackingState
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import java.nio.FloatBuffer
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -17,7 +24,18 @@ import kotlin.math.sqrt
  * Where a drag puts a node, in a bedroom: the finger is on the floor, and ARCore answers with the
  * level of the mattress first. Heights and distances come from the replay bench.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(
+    manifest = Config.NONE, sdk = [34], instrumentedPackages = ["com.google.ar.core"],
+    shadows = [DragSurfaceTest.Tracked::class],
+)
 class DragSurfaceTest {
+
+    /** A `DepthPoint` cannot be subclassed: it asks this native call for its state. */
+    @Implements(className = "com.google.ar.core.TrackableBase", isInAndroidSdk = false)
+    class Tracked {
+        @Implementation protected fun getTrackingState(): TrackingState = TrackingState.TRACKING
+    }
 
     /** A detected plane, one meter around its center. */
     private class Patch(val center: Pose, private val kind: Plane.Type) : Plane() {
@@ -43,12 +61,20 @@ class DragSurfaceTest {
 
     private fun Patch.hit(x: Float, meters: Float) = Hit(this, Pose.makeTranslation(x, center.ty(), 0f), meters)
 
-    private fun pointHit(y: Float, meters: Float) = Hit(
+    private fun pointHit(y: Float, meters: Float, x: Float = 0f) = Hit(
         object : Point() {
             override fun getTrackingState() = TrackingState.TRACKING
         },
-        Pose.makeTranslation(0f, y, 0f), meters,
+        Pose.makeTranslation(x, y, 0f), meters,
     )
+
+    private fun depthHit(pose: Pose, meters: Float) = Hit(
+        DepthPoint::class.java.getDeclaredConstructor(Long::class.javaPrimitiveType, Session::class.java)
+            .apply { isAccessible = true }.newInstance(0L, null),
+        pose, meters,
+    )
+
+    private fun depthHit(x: Float, y: Float, meters: Float) = depthHit(Pose.makeTranslation(x, y, 0f), meters)
 
     private val floor = level(-1.26f)
     private val bed = level(-0.70f, x = -3f)
@@ -79,9 +105,48 @@ class DragSurfaceTest {
     }
 
     @Test
+    fun `on a table larger than its detected part, the object follows what ARCore sees of it`() {
+        val onTable = Pose.makeTranslation(-3f, -0.70f, 0f)
+        for (seen in listOf(depthHit(-1.5f, -0.66f, 0.8f), pointHit(-0.75f, 0.8f, x = -1.5f))) {
+            assertSame(seen, drag(bed.hit(-1.5f, 0.77f), seen, from = onTable))
+        }
+        // The same crouched next to an object on the floor, where the floor could be a table.
+        val seen = depthHit(1.5f, -1.24f, 0.9f)
+        val crouched = dragSurface(listOf(floor.hit(1.5f, 0.88f), seen), onFloor, cameraY = -0.6f) { listOf(floor) }
+        assertSame(seen, crouched)
+    }
+
+    @Test
+    fun `the wall is no part of the table that stands against it`() {
+        val onTable = Pose.makeTranslation(-3f, -0.70f, 0f)
+        val half = sqrt(0.5f)
+        val behind = depthHit(Pose(floatArrayOf(-1.8f, -0.62f, 0f), floatArrayOf(half, 0f, 0f, half)), 1f)
+        assertNull(drag(bed.hit(-1.8f, 0.9f), behind, from = onTable))
+        // Across the room, points have the height of the table too.
+        assertNull(drag(bed.hit(0f, 2f), pointHit(-0.72f, 3f, x = 1f), from = onTable))
+    }
+
+    @Test
+    fun `an object does not go under a bed that only the depth shows`() {
+        val mattress = depthHit(0f, -0.72f, 0.8f)
+        assertSame(mattress, drag(mattress, floor.hit(0f, 1.45f), planes = listOf(floor)))
+        // Nor past the edges of the floor.
+        val further = depthHit(2f, -0.72f, 0.8f)
+        assertSame(further, drag(further, floor.hit(2f, 1.45f), planes = listOf(floor)))
+    }
+
+    @Test
+    fun `depth a little above a plane is that plane`() {
+        val target = floor.hit(0f, 1.45f)
+        assertSame(target, drag(depthHit(0f, -1.14f, 1.3f), target))
+        assertSame(target, drag(bed.hit(0f, 0.77f), depthHit(0f, -1.20f, 1.4f), target))
+    }
+
+    @Test
     fun `past the edge of a table, the object waits`() {
         val onBed = Pose.makeTranslation(-3f, -0.70f, 0f)
         assertNull(drag(bed.hit(0f, 0.77f), pointHit(-1.19f, 1.37f), floor.hit(2f, 1.45f), from = onBed))
+        assertNull(drag(bed.hit(0f, 0.77f), depthHit(0f, -1.25f, 1.44f), floor.hit(2f, 1.45f), from = onBed))
         // The same for the only plane there is, too close to the camera for a floor.
         assertNull(drag(bed.hit(0f, 0.77f), from = onBed, planes = listOf(bed)))
     }
@@ -110,6 +175,11 @@ class DragSurfaceTest {
         val wall = Patch(onWall(0f), Plane.Type.VERTICAL)
         fun wallHit(x: Float) = Hit(wall, onWall(x), 2f)
         val planes = listOf(floor, wall)
+
+        val lamp = depthHit(Pose.makeTranslation(0.5f, 0f, -1f), 1f)
+        val inside = wallHit(0.5f)
+        assertSame(inside, drag(lamp, inside, from = onWall(0f), planes = planes))
+        assertSame("From the floor, the lamp hides the wall", lamp, drag(lamp, inside, planes = planes))
 
         val near = wallHit(1.6f)
         assertSame(near, drag(pointHit(0f, 1.8f), near, from = onWall(0f), planes = planes))

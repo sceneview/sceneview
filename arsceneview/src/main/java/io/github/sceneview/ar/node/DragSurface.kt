@@ -14,6 +14,7 @@ import io.github.sceneview.ar.UsableSurfacePolicy
 import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.isVertical
 import io.github.sceneview.ar.isWallPlacementHit
+import io.github.sceneview.ar.outsidePolygonDistance
 import io.github.sceneview.ar.standsOnFloor
 import io.github.sceneview.ar.trackedFloorY
 import kotlin.math.abs
@@ -48,29 +49,62 @@ internal fun dragSurface(
     cameraY: Float,
     planes: () -> Collection<Plane>,
 ): HitResult? {
-    // Real furniture counts: the node goes up on a table and comes down again.
-    hits.firstOrNull { it.isOnDetectedSurface() }?.let { return it }
-    // ARCore grows a wall slowly, and the wall goes on around the patch it knows.
     val isOnWall = abs(pose.getTransformedAxis(1, 1f)[1]) <= UsableSurfacePolicy.WALL_DEPTH_NORMAL_MAX_Y
+    // Real furniture counts: the node goes up on a table and comes down again.
+    hits.firstOrNull { it.isOnDetectedSurface() }?.let { surface ->
+        // A lamp in front of the wall does not take a frame off it.
+        val slidesOnWall = isOnWall && (surface.trackable as? Plane)?.type?.isVertical() == true
+        return if (slidesOnWall) surface else hits.depthInFrontOf(surface) ?: surface
+    }
+    // ARCore grows a wall slowly, and the wall goes on around the patch it knows.
     if (isOnWall) hits.firstOrNull { isWallPlacementHit(it) }?.let { return it }
     val tracked = planes().filter { it.isInUse() }
+    val support = tracked.filter { if (isOnWall) it.type.isVertical() else it.isLevelWith(pose) }
     // No plane there: the app put the node on a depth point, in mid-air, or looks for no plane.
-    if (tracked.none { if (isOnWall) it.type.isVertical() else it.isLevelWith(pose) }) {
-        return hits.firstOrNull { it.trackable !is Plane && it.trackable.trackingState == TrackingState.TRACKING }
+    if (support.isEmpty()) return hits.firstOrNull { it.trackable !is Plane && it.isTracking() }
+    if (isOnWall) return null
+    // The floor goes on past its edges too.
+    if (standsOnFloor(pose.ty(), trackedFloorY(tracked), cameraY)) {
+        hits.firstOrNull {
+            val plane = it.trackable as? Plane
+            plane != null && plane.isInUse() && plane.isLevelWith(pose) && it.distance <= MAX_DRAG_DISTANCE_M
+        }?.let { return hits.depthInFrontOf(it) ?: it }
     }
-    // The floor goes on past its edges too. A table does not.
-    if (isOnWall || !standsOnFloor(pose.ty(), trackedFloorY(tracked), cameraY)) return null
-    return hits.firstOrNull {
-        val plane = it.trackable as? Plane
-        plane != null && plane.isInUse() && plane.isLevelWith(pose) && it.distance <= MAX_DRAG_DISTANCE_M
-    }
+    // A table, only where ARCore sees something at its height: next to it, there is nothing.
+    return hits.firstOrNull { hit -> support.any { hit.continues(it) } }
 }
+
+private fun HitResult.isTracking() = trackable.trackingState == TrackingState.TRACKING
 
 private fun HitResult.isOnDetectedSurface(): Boolean = when (val trackable = trackable) {
     is Plane -> trackable.isInUse() && trackable.isPoseInPolygon(hitPose)
-    is StreetscapeGeometry -> trackable.trackingState == TrackingState.TRACKING
+    is StreetscapeGeometry -> isTracking()
     else -> false
 }
+
+/**
+ * What the finger is really on, when that is not the plane of [surface]: the depth shows a bed that
+ * has no plane yet, and the node must not go under it, on the floor ARCore knows there.
+ */
+private fun List<HitResult>.depthInFrontOf(surface: HitResult): HitResult? {
+    val plane = surface.trackable as? Plane ?: return null
+    return takeWhile { it !== surface }.firstOrNull {
+        it.trackable is DepthPoint && it.isTracking() &&
+            abs(plane.centerPose.inverse().transformPoint(it.hitPose.translation)[1]) > SEAM_FLOOR_TOLERANCE_M
+    }
+}
+
+/**
+ * A point that shows [plane], a tabletop, going on past its edges: at its height, facing up, and no
+ * further than a wall goes on. The wall across the room has points at the height of the table too.
+ */
+private fun HitResult.continues(plane: Plane): Boolean =
+    trackable !is Plane && isTracking() && plane.isLevelWith(hitPose) &&
+        hitPose.getTransformedAxis(1, 1f)[1] >= FACES_UP_MIN_Y &&
+        plane.outsidePolygonDistance(hitPose) <= UsableSurfacePolicy.WALL_POLYGON_TOLERANCE_M
+
+/** Up to 45 degrees: depth is rough at the edge of a table. */
+private const val FACES_UP_MIN_Y = 0.7f
 
 private fun Plane.isInUse() = trackingState == TrackingState.TRACKING && subsumedBy == null
 

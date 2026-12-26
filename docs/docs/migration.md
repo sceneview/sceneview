@@ -102,9 +102,12 @@ outside.
 **Change in behavior.** Your code still compiles. The drag of an editable `AnchorNode` or `PoseNode`
 took the first thing ARCore met under the finger, be it a feature point or the level of a table
 continued past its edges, and could leave the object in mid-air. It now takes the nearest detected
-plane, within its edges. Past them, a node on the floor or on a wall stays on it, and any other waits
-for a surface. A node that is on no detected plane still follows feature points and depth. To get the
-4.83 drag back, set it on the node:
+plane, within its edges, unless the depth shows something in front of it: a bed ARCore has no plane for
+still holds the object. Without depth, in a session that has detected the floor under that bed, the
+object goes to the floor. Past the edges, a node on the floor or on a wall stays on it. One on a table
+follows what ARCore sees at that height, up to 1 m further, and waits next to the table. A node that is
+on no detected plane still follows feature points and depth. To get the 4.83 drag back, set it on the
+node:
 
 ```kotlin
 AnchorNode(
@@ -121,6 +124,10 @@ AnchorNode(
 In an `AutoPlacementScene`, the drag of your own `AnchorNode` now takes `phase` through `ADJUSTING` and
 back to `PLACED`, as with `AutoPlacementNode`, and shows the detected surfaces meanwhile. In 4.83 it
 ended in `RECOVERING`, then `RECOVERY_FAILED`: remove any code that reset the placement for that.
+
+As in 4.83, `AutoPlacementResult.anchor` stays the anchor from before that drag, now detached. To host a
+Cloud Anchor, or to save or share the place, read `anchor` on your `AnchorNode`, or keep the one
+`onAnchorChanged` gives you.
 
 ### A photo panorama lies the way its HDR does ([#4921](https://github.com/sceneview/sceneview/issues/4921))
 

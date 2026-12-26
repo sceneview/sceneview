@@ -22,8 +22,9 @@ import io.github.sceneview.node.Node
  *
  * @param moveHitTest where a one-finger drag puts the node, `null` to leave it where it is. By
  * default, on the nearest plane ARCore has detected under the finger, within its edges: the floor, a
- * table, a wall. Past the edges, only the floor or the wall the node is on goes on. A node that is on
- * no detected plane follows the feature points, and the depth where the session has it.
+ * table, a wall. Where the session has depth, something in front of that plane comes first. Past the
+ * edges, the floor or the wall the node is on goes on, and a table as far as ARCore sees it. A node on
+ * no detected plane follows the feature points and the depth.
  */
 open class PoseNode(
     engine: Engine,
