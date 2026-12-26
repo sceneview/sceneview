@@ -158,7 +158,7 @@ internal fun OverlayCard(
 
 /** Same rule as the Cloud Anchor cards: only the scrim's opacity follows the theme. */
 @Composable
-private fun cardScrim(): Color =
+internal fun cardScrim(): Color =
     if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) ArOverlay.scrimDark else ArOverlay.scrimLight
 
 internal val OnScrimTitle: TextStyle @Composable get() =
