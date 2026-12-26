@@ -264,7 +264,9 @@ fun LightingDemo(onBack: () -> Unit) {
     }
     val environmentFile = when (rig) {
         LightingRig.Image -> environmentOption.file
-        LightingRig.Studio -> STUDIO_ENVIRONMENT_FILE
+        // Reuse the already-resident studio HDR dimmed to STUDIO_IBL_INTENSITY so Image <-> Studio
+        // switches instantaneously on the very next frame with zero HDR decode stall.
+        LightingRig.Studio -> LightingStage.defaultEnvironment.file
         LightingRig.Sun -> sunSkyFile
     }
     // The sky is drawn when the rig is *about* the world around the subject. A studio is a dark
@@ -274,10 +276,16 @@ fun LightingDemo(onBack: () -> Unit) {
         LightingRig.Studio -> false
         LightingRig.Sun -> true
     }
-    // The clock crosses four skies a day, the shortest for 3.3 s: loaded on demand, a slice can
-    // end before its sky is ready and never be seen. So while it runs, the three sky HDRs are
-    // loaded once and kept behind the one on screen; they are released when it stops.
-    val residentSkies = if (sunClockRunning) LightingStage.skyEnvironmentFiles else emptyList()
+    // Keep the opening studio HDR resident so returning from Sun to Image/Studio is instant, and
+    // only warm the other Sun skies once the current hour's sky is already on screen so they never
+    // delay the initial Sun transition.
+    var sunSkyLanded by remember { mutableStateOf(false) }
+    val residentSkies = remember(sunClockRunning, sunSkyLanded) {
+        buildList {
+            add(LightingStage.defaultEnvironment.file)
+            if (sunClockRunning && sunSkyLanded) addAll(LightingStage.skyEnvironmentFiles)
+        }
+    }
     val wantedEnvironmentFile by rememberUpdatedState(environmentFile)
     val presentedEnvironment = rememberResidentEnvironment(
         environmentLoader,
@@ -287,15 +295,13 @@ fun LightingDemo(onBack: () -> Unit) {
         onLoadFailed = { file -> if (file == wantedEnvironmentFile) firstFrame.reportContentFailed() },
     )
     val loadedEnvironment = presentedEnvironment?.resource
+    if (rig == LightingRig.Sun && presentedEnvironment?.file == sunSkyFile) sunSkyLanded = true
     // "Scene ready" is the subject under the rig's own light, not the empty first frames (#4459).
     firstFrame.holdUntil(landed = loadedEnvironment != null)
     firstFrame.holdUntilModels(modelLoader, instancesLoaded = heroInstance != null)
-    // The previous environment stays on screen while the next one loads, and `skyVisible` already
-    // speaks for the next one: Studio to Sun would draw the studio HDR as a sky. So the engine follows
-    // `skyOnScreen`, and only the controls follow `skyVisible`.
-    val presentedSky = remember { PresentedSky(skyVisible) }
-    if (presentedEnvironment?.file == environmentFile) presentedSky.visible = skyVisible
-    val skyOnScreen = presentedSky.visible
+    // Only draw the photographic skybox when the active rig asks for it AND the matching HDR has
+    // landed — prevents a late-arriving Sun skybox from ever flashing onto Image or Studio.
+    val skyOnScreen = skyVisible && presentedEnvironment?.file == environmentFile
     val fallbackEnvironment = remember(environmentLoader) { createEnvironment(environmentLoader) }
     DisposableEffect(fallbackEnvironment) {
         onDispose { environmentLoader.destroyEnvironment(fallbackEnvironment) }
@@ -1046,11 +1052,9 @@ internal fun ScrollingRow(modifier: Modifier = Modifier, choices: @Composable Ro
     )
 }
 
-/** Whether the environment on screen draws its sky — a plain holder, written in composition. */
-private class PresentedSky(var visible: Boolean)
-
 /** Stage right and a little above — the classic key position, and the one the card art was lit at. */
 private const val DEFAULT_KEY_AZIMUTH = 48f
+
 /**
  * The hour the Sun rig opens on: inside the Golden hour bucket, so the pill, the sky and the light
  * agree, and early enough for the sun to outshine the sunset HDR. An hour later it hardly stands out.
@@ -1061,9 +1065,6 @@ private const val DEFAULT_HAZE = 2.5f
 
 private const val DEFAULT_FOG_DENSITY = 0.12f
 private const val FOG_DENSITY_MAX = 0.6f
-
-/** The photo-studio HDR: a dark surround with a few big softboxes, so it fills without modelling. */
-private val STUDIO_ENVIRONMENT_FILE = requireNotNull(DemoSubjects.lighting.environment?.alternate)
 
 /** Ambient floor under the studio rig, lux. Low enough that the key light carves dramatic contrast. */
 private const val STUDIO_IBL_INTENSITY = 1_400f
