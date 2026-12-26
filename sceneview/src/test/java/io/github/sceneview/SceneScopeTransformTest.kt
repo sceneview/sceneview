@@ -199,5 +199,8 @@ class SceneScopeTransformTest {
     class IdentityTransforms {
         @Implementation
         fun getTransform(instance: Int, out: FloatArray): FloatArray = Transform().toFloatArray().copyInto(out)
+
+        @Implementation
+        fun getWorldTransform(instance: Int, out: FloatArray): FloatArray = getTransform(instance, out)
     }
 }

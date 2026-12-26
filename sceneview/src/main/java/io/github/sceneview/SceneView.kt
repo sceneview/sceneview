@@ -1012,8 +1012,10 @@ fun SceneView(
     // dragging/twisting/pinching an editable helmet would also orbit/pan/zoom the camera
     // simultaneously (because both detectors received every event), making per-node
     // editing feel "leaky" and unresponsive.
+    // Both surface listeners outlive a change of collision system.
+    val currentCollisionSystem = rememberUpdatedState(collisionSystem)
     val touchDispatcher: (MotionEvent) -> Unit = { event ->
-        val hitResult = collisionSystem.hitTest(event).firstOrNull { it.node.isTouchable }
+        val hitResult = currentCollisionSystem.value.hitTest(event).firstOrNull { it.node.isTouchable }
         val hitNode = hitResult?.node
         // Touch-target capture (#2845): the node that consumed the ACTION_DOWN keeps the rest of
         // the stream, even the events whose ray misses it. Without this, a press dragged off an
