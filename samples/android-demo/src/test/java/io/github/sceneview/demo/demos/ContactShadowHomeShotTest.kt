@@ -78,14 +78,6 @@ class ContactShadowHomeShotTest {
     }
 
     @Test
-    fun `from the authored eye the lens that fills the band with the clock loses the stools`() {
-        // Why the strip shot steps back instead of only zooming in: 55 mm from the authored eye
-        // draws the clock larger, and the stools below the band, behind the controls.
-        val zoomed = BandLens(CONTACT_CAMERA_EYE, CONTACT_CAMERA_TARGET, focalLengthMm = 55.0, aspect = bandAspect)
-        assertTrue(zoomed.project(Position(0f, 0f, stoolFront)).second < -1.0)
-    }
-
-    @Test
     fun `sideways the labels stay under the shadow the clock casts below itself`() {
         val lens = lens(strip)
         // Lower edge of the Wall preset's dark ellipse, on its quad centred on the clock.

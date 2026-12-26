@@ -46,6 +46,7 @@ class ReplayTapLabelTest {
         assertEquals("Sofa: 4 ft 7 in long, 2 ft 9 in deep, 2 ft 11 in high", described(ReplayTapAnswer(sofa, SceneLabel.Sofa, oneSided = false)))
         assertEquals("the name is on the box", 1, shown("Sofa"))
         assertEquals(1, shown("4 ft 7 in × 2 ft 9 in × 2 ft 11 in"))
+        assertEquals("seen all round", 0, shown("Seen from one side, may measure short"))
     }
 
     @Test
@@ -70,12 +71,5 @@ class ReplayTapLabelTest {
             described(ReplayTapAnswer(sofa, SceneLabel.Sofa, oneSided = true)),
         )
         assertEquals(1, shown("Seen from one side, may measure short"))
-    }
-
-    @Test
-    @Config(qualifiers = "en-rUS")
-    fun `an object seen all round says nothing of the sort`() {
-        described(ReplayTapAnswer(sofa, null, oneSided = false))
-        assertEquals(0, shown("Seen from one side, may measure short"))
     }
 }
