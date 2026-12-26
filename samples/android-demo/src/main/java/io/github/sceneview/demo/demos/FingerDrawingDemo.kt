@@ -621,7 +621,7 @@ private const val STUDIO_RING_RADIUS = 0.58f
 private const val STUDIO_RING_THICKNESS = 0.0028f
 private const val STUDIO_RING_Y = -0.34f
 private val STUDIO_RING_LIGHT = Color(0xFFD5DCE8)
-private val STUDIO_RING_DARK = Color(0xFF2D3748)
+private val STUDIO_RING_DARK = Color(0xFF4F5E78)
 
 /** The point the camera orbits, and every painting plane goes through. */
 private val STAGE_CENTER = Position(0f, 0f, 0f)

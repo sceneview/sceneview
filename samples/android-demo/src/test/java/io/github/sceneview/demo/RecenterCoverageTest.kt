@@ -39,7 +39,7 @@ class RecenterCoverageTest {
         "TwoDInThreeDDemo.kt" to Regex("""remember\(home, recenter\.generation\)"""),
         "DoublePendulumDemo.kt" to Regex("""remember\(shot, recenter\.generation\)"""),
         "DebugOverlayDemo.kt" to Regex("""recenterGeneration = recenter\.generation"""),
-        "FingerDrawingDemo.kt" to Regex("""key = recenter\.generation"""),
+        "FingerDrawingDemo.kt" to Regex("""key\(recenter\.generation\)"""),
     )
 
     @Test
