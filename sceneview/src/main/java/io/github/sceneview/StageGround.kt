@@ -202,10 +202,8 @@ internal fun stageSilhouettePixels(
 internal fun stageGroundPixel(shadow: Float, radius: Float, dark: Boolean, glowScale: Float = 1f): Int {
     val glow = if (dark) StageLook.glowOnDark * glowScale else 0f
     val light = glow * stageDarkGlow(radius)
-    // Squaring (1 - shadow) attenuates overhead studio pool light beneath shadowed interiors so
-    // an open table casts genuine dark shadow instead of staying brighter than a dark screen.
-    val fade = 1f - shadow
-    val lightLeft = light * fade * fade
+    // What the shadow leaves of the light.
+    val lightLeft = light * (1f - shadow)
     val alpha = shadow + lightLeft
     // The light is written as it is, with no curve to undo a tone mapper: whatever colour pipeline
     // the app sets, it can only come out fainter than meant, never as a bright ring.
