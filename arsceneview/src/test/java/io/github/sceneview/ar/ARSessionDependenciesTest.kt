@@ -1062,14 +1062,7 @@ class ARSessionDependenciesTest {
         assertFalse(result.replaceLostAnchor(session, state, 5_000L))
         trackableAnchors[plane] = nativeObject(Anchor::class.java, session)
 
-        val event = MotionEvent.obtain(0L, 5_010L, MotionEvent.ACTION_MOVE, 0f, 0f, 0)
-        try {
-            assertTrue(node.onMoveBegin(
-                MoveGestureDetector(context, object : MoveGestureDetector.SimpleOnMoveListener {}), event,
-            ))
-        } finally {
-            event.recycle()
-        }
+        gesture { detector, event -> assertTrue(node.onMoveBegin(detector, event)) }
         assertEquals("The drag detaches the anchor it shares with the placement", listOf(placed), detached)
         anchorStates[placed] = TrackingState.STOPPED
 
@@ -1078,6 +1071,100 @@ class ARSessionDependenciesTest {
             assertFalse(result.replaceLostAnchor(session, state, now))
             assertSame("At $now ms", placed, result.anchor)
         }
+    }
+
+    private fun gesture(action: (MoveGestureDetector, MotionEvent) -> Unit) {
+        val event = MotionEvent.obtain(0L, 5_010L, MotionEvent.ACTION_MOVE, 0f, 0f, 0)
+        try {
+            action(MoveGestureDetector(context, object : MoveGestureDetector.SimpleOnMoveListener {}), event)
+        } finally {
+            event.recycle()
+        }
+    }
+
+    @Test
+    fun `the scene follows the app's own AnchorNode to the anchor a drag gives it`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val floor = nativeObject(Plane::class.java, session)
+        val table = nativeObject(Plane::class.java, session)
+        planeCenters[table] = Pose.makeTranslation(0f, -0.3f, -1.5f)
+        reportedPlanes[session] = listOf(floor, table)
+        val state = AutoPlacementState()
+        val result = state.placeOn(session, frame(session, 0L), floor)
+        val placed = result.anchor
+        val own = OwnNodePlacement(result, state)
+        val node = AnchorNode(engine, placed).apply { isEditable = true }.also { nodes += it }
+        node.ownNodePlacement = own
+        fun tick(ms: Long): PlacementPhase {
+            node.update(session, frame(session, ms * 1_000_000L))
+            assertFalse(result.replaceLostAnchor(session, state, ms))
+            state.onFrame(FrameInput(ms, true, false, result.anchorTrackingState == TrackingState.TRACKING))
+            return state.phase
+        }
+        assertEquals(PlacementPhase.PLACED, tick(100L))
+
+        val dragged = nativeObject(Anchor::class.java, session)
+        trackableAnchors[table] = dragged
+        gesture { detector, event ->
+            node.onMoveBegin(detector, event)
+            anchorStates[placed] = TrackingState.STOPPED
+            for (ms in 200L..15_200L step 1_000L) assertEquals("At $ms ms", PlacementPhase.ADJUSTING, tick(ms))
+            probeHits = listOf(floorHit(table, -0.3f))
+            assertTrue(node.onMove(detector, event))
+            node.onMoveEnd(detector, event)
+        }
+        for (ms in 16_000L..30_000L step 1_000L) assertEquals("At $ms ms", PlacementPhase.PLACED, tick(ms))
+        assertSame(dragged, node.anchor)
+        assertSame(table, result.planeOrNull)
+        assertEquals(-0.3f, result.pose.ty(), 1e-5f)
+        assertSame("Nothing is built again under key(result.anchor)", placed, result.anchor)
+
+        // ARCore loses that anchor: this time, the object is lost.
+        anchorStates[dragged] = TrackingState.STOPPED
+        assertEquals(PlacementPhase.RECOVERING, tick(31_000L))
+        anchorStates.remove(dragged)
+        assertEquals(PlacementPhase.PLACED, tick(32_000L))
+
+        // The app draws another product: its node finds the object where the drag left it.
+        node.destroy()
+        assertSame(dragged, result.anchor)
+        assertEquals(listOf(placed), detached.distinct())
+        assertEquals(TrackingState.TRACKING, result.anchorTrackingState)
+        result.releaseAnchor()
+        assertEquals(listOf(placed, dragged), detached.distinct())
+    }
+
+    @Test
+    fun `recenter takes the object back from the app's own AnchorNode`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val floor = nativeObject(Plane::class.java, session)
+        val state = AutoPlacementState()
+        val result = state.placeOn(session, frame(session, 0L), floor)
+        val node = AnchorNode(engine, result.anchor).apply { isEditable = true }.also { nodes += it }
+        node.ownNodePlacement = OwnNodePlacement(result, state)
+        node.update(session, frame(session, 100_000_000L))
+        val dragged = nativeObject(Anchor::class.java, session)
+        worldAnchors.addLast(dragged)
+        gesture { detector, event ->
+            node.onMoveBegin(detector, event)
+            node.onMoveEnd(detector, event)
+        }
+        assertSame(dragged, node.anchor)
+        assertSame("A drag that went nowhere keeps the plane", floor, result.planeOrNull)
+        assertEquals(PlacementPhase.PLACED, state.phase)
+
+        val recentered = nativeObject(Anchor::class.java, session)
+        trackableAnchors[floor] = recentered
+        result.relocateTo(checkNotNull(AutoPlacementCandidate(floor, Pose.IDENTITY).createAnchor(session)), state)
+        assertSame(recentered, result.anchor)
+        assertSame(recentered, result.objectAnchor)
+        // The content moves to a node on the new anchor, and the old node leaves with its own.
+        node.destroy()
+        assertSame(recentered, result.anchor)
+        assertTrue(dragged in detached)
+        assertFalse(recentered in detached)
     }
 
     @Test
