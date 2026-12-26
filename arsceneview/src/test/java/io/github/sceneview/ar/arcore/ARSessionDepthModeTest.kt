@@ -222,7 +222,7 @@ class ARSessionDepthModeTest {
             "DepthMeshNode.kt" to "frame.acquireRequestedDepthImage(session)",
             "DepthHitResultNode.kt" to "frame.hitTestDepth(xPx, yPx, session)",
             "HitResultNode.kt" to "depthPoint && !depthOff",
-            "PoseNode.kt" to "!planeOnly || it.trackable !is DepthPoint",
+            "DragSurface.kt" to "!planeOnly || it.trackable !is DepthPoint",
         )
         for ((file, guard) in readers + nodes) {
             assertTrue("$file must read depth through: $guard", guard in sources.getValue(file))

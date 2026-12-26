@@ -4,6 +4,7 @@ import androidx.compose.runtime.AbstractApplier
 import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composition
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -200,6 +201,34 @@ class AnchorChangedAtRuntimeTest {
 
         node.destroy()
         assertTrue("the last node that holds an anchor detaches it", dragged.isDetached)
+    }
+
+    @Test
+    fun `a drag of the app's own node in an AutoPlacementScene builds nothing again`() = runTest {
+        val result = AutoPlacementResult(newAnchor(), null, Pose.IDENTITY, null)
+        val placement = OwnNodePlacement(result, AutoPlacementState())
+        var product by mutableStateOf("chair")
+        val host = Host(this, engine) {
+            CompositionLocalProvider(LocalOwnNodePlacement provides placement) {
+                key(result.anchor, product) { AnchorNode(anchor = result.anchor) { Node() } }
+            }
+        }
+        val node = host.nodes.single() as AnchorNode
+        assertSame(placement, node.ownNodePlacement)
+
+        placement.onMoveBegin(node)
+        val dragged = node.drag()
+        placement.onMoveEnd(node, hasMoved = false, plane = null)
+        host.settle()
+        assertSame(node, host.nodes.single())
+
+        product = "lamp"
+        repeat(2) { host.settle() }
+        val next = host.nodes.single() as AnchorNode
+        assertTrue(node.isDestroyed)
+        assertEquals("The lamp stands where the chair was left", dragged, next.anchor)
+        assertFalse(dragged.isDetached)
+        assertTrue(next.isVisible)
     }
 
     @Test

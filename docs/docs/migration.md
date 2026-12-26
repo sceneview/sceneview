@@ -97,6 +97,31 @@ outside.
   its animations wait for it ([#6111](https://github.com/sceneview/sceneview/pull/6111)). An
   `onFrame` subscriber, or a `canvas.captureStream()`, keeps it drawing.
 
+### A dragged `AnchorNode` stays on real surfaces ([#6156](https://github.com/sceneview/sceneview/pull/6156))
+
+**Change in behavior.** Your code still compiles. The drag of an editable `AnchorNode` or `PoseNode`
+took the first thing ARCore met under the finger, be it a feature point or the level of a table
+continued past its edges, and could leave the object in mid-air. It now takes the nearest detected
+plane, within its edges. Past them, a node on the floor or on a wall stays on it, and any other waits
+for a surface. A node that is on no detected plane still follows feature points and depth. To get the
+4.83 drag back, set it on the node:
+
+```kotlin
+AnchorNode(
+    anchor = anchor,
+    apply = {
+        isEditable = true
+        moveHitTest = { frame, event ->
+            frame.hitTest(event).firstOrNull()?.takeIf { it.trackable.trackingState == TrackingState.TRACKING }
+        }
+    },
+) { /* your model */ }
+```
+
+In an `AutoPlacementScene`, the drag of your own `AnchorNode` now takes `phase` through `ADJUSTING` and
+back to `PLACED`, as with `AutoPlacementNode`, and shows the detected surfaces meanwhile. In 4.83 it
+ended in `RECOVERING`, then `RECOVERY_FAILED`: remove any code that reset the placement for that.
+
 ### A photo panorama lies the way its HDR does ([#4921](https://github.com/sceneview/sceneview/issues/4921))
 
 **Breaking change in behavior**, for the experimental `rememberEquirectEnvironment` and
