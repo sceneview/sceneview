@@ -1,5 +1,6 @@
 package io.github.sceneview
 
+import io.github.sceneview.math.Position
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -126,5 +127,20 @@ class SceneStageTest {
         val middle = pixels[centre * side + centre]
         assertTrue(middle ushr 24 >= (StageLook.shadowIntensityOnDark * 255f).toInt())
         assertTrue(middle and 0xFF < 0x40)
+    }
+
+    @Test
+    fun `the ground lies under what stands, not under what overhangs`() {
+        val foot = Aabb(center = Position(1f, 0.05f, 0f), halfExtent = Position(0.2f, 0.05f, 0.2f))
+        val pole = Aabb(center = Position(1f, 1f, 0f), halfExtent = Position(0.02f, 1f, 0.02f))
+        val shade = Aabb(center = Position(0f, 1.8f, 0f), halfExtent = Position(0.4f, 0.2f, 0.4f))
+        val lamp = listOf(foot, pole, shade).union()
+        val standing = stageFootprint(listOf(foot, pole, shade), lamp)
+        assertEquals(1f, standing.center.x, 1e-5f)
+        assertEquals(0.2f, standing.halfExtent.x, 1e-5f)
+        // One mesh, or parts that do not add up to the framed bounds: the whole footprint.
+        assertEquals(lamp, stageFootprint(listOf(lamp), lamp))
+        val elsewhere = Aabb(center = Position(9f, 9f, 9f), halfExtent = Position(1f, 1f, 1f))
+        assertEquals(lamp, stageFootprint(listOf(foot, elsewhere), lamp))
     }
 }

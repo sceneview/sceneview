@@ -26,6 +26,7 @@ import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.ImageNode
+import io.github.sceneview.node.RenderableNode
 import java.util.Collections
 import java.util.WeakHashMap
 import kotlin.math.abs
@@ -104,10 +105,11 @@ internal object StageLook {
 
     /**
      * The shadow under the content: whole up to [shadowCore] of the footprint's radius, gone at
-     * [shadowReach]. Black is weaker on a dark app, so it is laid on thicker there.
+     * [shadowReach]. On a dark app the light around it does the work, and the shadow stays faint:
+     * a black pool in the middle of it reads as a stain.
      */
     var shadowIntensityOnLight = 0.30f
-    var shadowIntensityOnDark = 0.42f
+    var shadowIntensityOnDark = 0.18f
     var shadowCore = 0.55f
     var shadowReach = 1.45f
 
@@ -117,6 +119,12 @@ internal object StageLook {
      */
     var glowOnDark = 0.065f
     var glowReach = 1.8f
+
+    /** How far above the middle of the content the camera looks, as a share of its height. */
+    var targetLift = 0.04f
+
+    /** The parts within this share of the height from the lowest point are what stands. */
+    var standingSlice = 0.12f
 
     /** Margin left around the content when it is orbited to its widest side. */
     var orbitPadding = 0.05f
@@ -154,6 +162,40 @@ internal fun stageViewDirection(azimuthDegrees: Float, elevationDegrees: Float):
         y = -sin(elevation).toFloat(),
         z = -(cos(azimuth) * cos(elevation)).toFloat(),
     )
+}
+
+/**
+ * What of the content stands on the ground: the union of its parts that reach down to the lowest
+ * [StageLook.standingSlice] of [bounds]. A lamp is then grounded under its foot, not under the
+ * shade it holds out. Falls back to [bounds] when the parts cannot be told from the whole: a
+ * single mesh, or parts measured in another space than [bounds].
+ */
+internal fun stageFootprint(roots: List<Node>, bounds: Aabb): Aabb {
+    val parts = mutableListOf<Aabb>()
+    fun visit(node: Node) {
+        if (!node.isVisible) return
+        if (node is RenderableNode) {
+            val box = runCatching { node.axisAlignedBoundingBox }.getOrNull()?.toAabb()
+            if (box != null && !box.isEmpty) {
+                parts += BoundsAccumulator().apply { add(box, node.worldTransform) }.bounds
+            }
+        }
+        node.childNodes.forEach { visit(it) }
+    }
+    roots.forEach { visit(it) }
+    return stageFootprint(parts, bounds)
+}
+
+internal fun stageFootprint(parts: List<Aabb>, bounds: Aabb): Aabb {
+    if (parts.size < 2) return bounds
+    val whole = parts.union()
+    val tolerance = bounds.diagonal * 0.05f
+    fun far(a: Position, b: Position) =
+        abs(a.x - b.x) > tolerance || abs(a.y - b.y) > tolerance || abs(a.z - b.z) > tolerance
+    if (far(whole.min, bounds.min) || far(whole.max, bounds.max)) return bounds
+    val floor = bounds.min.y + bounds.extents.y * StageLook.standingSlice
+    val standing = parts.filter { it.min.y <= floor }.union()
+    return if (standing.isEmpty) bounds else standing
 }
 
 /** Side, in pixels, of the picture of the ground. Stretched over the footprint, it stays smooth. */
@@ -288,6 +330,7 @@ internal class StageState {
         }
 
     private var framedBounds: Aabb? = null
+    private var footprint: Aabb? = null
 
     /** The manipulator that drives the camera this frame. */
     fun manipulatorOr(
@@ -352,7 +395,10 @@ internal class StageState {
         )
         val smallestSideDp = min(viewportWidth, viewportHeight) / density
         val distance = max(tight.distance, orbitSafe * stageOrbitSlack(smallestSideDp))
-        val fit = CameraFit(eye = tight.target - direction * distance, target = tight.target)
+        // Looking a little above the middle: the content sits lower, where its shadow is, and
+        // leaves the top of a card to what the app writes there.
+        val target = tight.target + Position(y = bounds.extents.y * StageLook.targetLift)
+        val fit = CameraFit(eye = target - direction * distance, target = target)
 
         // Clip planes follow the subject: a few millimetres or a hundred metres both stay inside,
         // through the whole pinch range of the orbit.
@@ -365,6 +411,7 @@ internal class StageState {
         cameraNode.frame(fit)
 
         framedBounds = bounds
+        footprint = stageFootprint(contentRoots, bounds)
         placeGround()
 
         val orbit = CameraGestureDetector.DefaultCameraManipulator(
@@ -385,12 +432,13 @@ internal class StageState {
         }
         // The footprint, never thinner than a quarter of its length: a phone standing on its edge
         // still gets a shadow one can see.
-        val half = bounds.halfExtent
+        val foot = footprint ?: bounds
+        val half = foot.halfExtent
         val longest = max(abs(half.x), abs(half.z))
         val reach = 2f * StageLook.glowReach
         // A hair under the lowest point: a floor the scene brings itself covers this one.
         ground.position = Position(
-            bounds.center.x, bounds.min.y - bounds.diagonal * 0.001f, bounds.center.z
+            foot.center.x, bounds.min.y - bounds.diagonal * 0.001f, foot.center.z
         )
         ground.scale = Scale(
             reach * max(abs(half.x), longest * 0.25f), 1f, reach * max(abs(half.z), longest * 0.25f)
@@ -401,6 +449,7 @@ internal class StageState {
     fun clear() {
         manipulator = null
         framedBounds = null
+        footprint = null
         placeGround()
     }
 }
