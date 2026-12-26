@@ -1,0 +1,557 @@
+package io.github.sceneview
+
+import android.graphics.Bitmap
+import android.os.SystemClock
+import androidx.compose.runtime.withFrameNanos
+import com.google.android.filament.Engine
+import com.google.android.filament.Material
+import com.google.android.filament.Texture
+import dev.romainguy.kotlin.math.Float3
+import dev.romainguy.kotlin.math.Quaternion
+import dev.romainguy.kotlin.math.inverse
+import dev.romainguy.kotlin.math.normalize
+import io.github.sceneview.loaders.MaterialLoader
+import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Scale
+import io.github.sceneview.math.Size
+import io.github.sceneview.node.ContactShadowCapture
+import io.github.sceneview.node.ContactShadowHeightMap
+import io.github.sceneview.node.ImageNode
+import io.github.sceneview.node.ModelNode
+import io.github.sceneview.node.Node
+import io.github.sceneview.node.RenderableNode
+import io.github.sceneview.node.ViewNode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+
+/** One picture of the stage's ground. Never content: it casts no shadow of its own. */
+internal class StageGroundNode(materialLoader: MaterialLoader, bitmap: Bitmap) : ImageNode(
+    materialLoader = materialLoader,
+    bitmap = bitmap,
+    size = Size(1f, 0f, 1f),
+    builderApply = {
+        castShadows(false)
+        receiveShadows(false)
+    },
+)
+
+/**
+ * How the silhouette of the content, seen from below, becomes its shadow. Lengths are in
+ * footprints: 1 is the longer horizontal side of what casts the shadow.
+ */
+internal object StageShadowLook {
+    /** Darkest point, under a surface that touches the ground. */
+    const val peakOnLight = 0.40f
+    const val peakOnDark = 0.24f
+
+    /** The wide, soft part: everything above the ground, however high. */
+    const val bodyShare = 0.62f
+    const val bodyBlur = 0.045f
+
+    /** A surface this high and more casts [bodyHigh] of what one on the ground does. */
+    const val bodyFadeHeight = 0.9f
+    const val bodyHigh = 0.35f
+
+    /** The narrow, dark part: what stands within [contactHeight] of the ground. */
+    const val contactShare = 0.55f
+    const val contactBlur = 0.012f
+    const val contactHeight = 0.10f
+
+    /** Past this many separate objects, they share one picture. */
+    const val maxPatches = 6
+
+    /** How long the content has to stand still before its silhouette is taken. */
+    const val stillMillis = 250L
+}
+
+/**
+ * The picture of a shadow shaped like its object, as straight ARGB of [side] pixels a side.
+ *
+ * [heights] is a square map of [mapSide] cells: for each, how far above the ground the lowest
+ * surface is, in footprints, or infinity where there is none. It covers the middle [boxU] by
+ * [boxV] of the picture, whose whole width and depth are [quadU] and [quadV] footprints. [lift]
+ * raises every height: an object held above the ground casts a paler, contactless shadow. Row 0
+ * of the picture is its far (-Z) edge and column 0 its -X edge; the map's rows run the other way.
+ */
+internal fun stageSilhouettePixels(
+    side: Int, dark: Boolean, heights: FloatArray, mapSide: Int,
+    boxU: Float, boxV: Float, quadU: Float, quadV: Float, lift: Float,
+): IntArray {
+    val look = StageShadowLook
+    val body = FloatArray(side * side)
+    val contact = FloatArray(side * side)
+    for (row in 0 until side) {
+        val v = -((row + 0.5f) / side - 0.5f) / boxV + 0.5f
+        if (v < 0f || v >= 1f) continue
+        for (column in 0 until side) {
+            val u = ((column + 0.5f) / side - 0.5f) / boxU + 0.5f
+            if (u < 0f || u >= 1f) continue
+            val raw = heights[(v * mapSide).toInt() * mapSide + (u * mapSide).toInt()]
+            if (!raw.isFinite()) continue
+            val height = max(raw + lift, 0f)
+            val index = row * side + column
+            body[index] = 1f - (1f - look.bodyHigh) * smooth(height / look.bodyFadeHeight)
+            contact[index] = 1f - smooth(height / look.contactHeight)
+        }
+    }
+    val scratch = FloatArray(side * side)
+    fun soften(values: FloatArray, footprints: Float) {
+        val radiusU = max(1, (footprints / quadU * side).roundToInt())
+        val radiusV = max(1, (footprints / quadV * side).roundToInt())
+        repeat(3) {
+            boxBlur(values, scratch, side, radiusU, horizontal = true)
+            boxBlur(scratch, values, side, radiusV, horizontal = false)
+        }
+    }
+    soften(body, look.bodyBlur)
+    soften(contact, look.contactBlur)
+    val peak = if (dark) look.peakOnDark else look.peakOnLight
+    val pixels = IntArray(side * side)
+    val centre = (side - 1) / 2f
+    for (row in 0 until side) {
+        for (column in 0 until side) {
+            val index = row * side + column
+            val shadow = peak *
+                (look.bodyShare * body[index] + look.contactShare * contact[index]).coerceIn(0f, 1f)
+            val dx = (column - centre) / centre
+            val dy = (row - centre) / centre
+            // The picture's border stays clear whatever the map holds next to it.
+            val border = 1f - smooth((max(abs(dx), abs(dy)) - 0.94f) / 0.06f)
+            pixels[index] = stageGroundPixel(shadow * border, sqrt(dx * dx + dy * dy), dark)
+        }
+    }
+    return pixels
+}
+
+/** One pixel of ground: [shadow] over the light a dark app gets, [radius] 0 at the centre, 1 at the edge. */
+internal fun stageGroundPixel(shadow: Float, radius: Float, dark: Boolean): Int {
+    val glow = if (dark) StageLook.glowOnDark else 0f
+    val light = glow * (1f - smooth(radius))
+    val lightLeft = light * (1f - shadow)
+    val alpha = shadow + lightLeft
+    val grey = if (alpha > 0f) lightLeft / alpha else 0f
+    val a = (alpha * 255f + 0.5f).toInt().coerceIn(0, 255)
+    val g = (grey * 255f + 0.5f).toInt().coerceIn(0, 255)
+    return (a shl 24) or (g shl 16) or (g shl 8) or g
+}
+
+private fun smooth(value: Float): Float {
+    val t = value.coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+/** A box blur of [radius] pixels along one axis, edges counted as empty. */
+private fun boxBlur(input: FloatArray, output: FloatArray, side: Int, radius: Int, horizontal: Boolean) {
+    val stride = if (horizontal) 1 else side
+    val lineStride = if (horizontal) side else 1
+    val window = 2 * radius + 1
+    for (line in 0 until side) {
+        val start = line * lineStride
+        var sum = 0f
+        for (i in 0..minOf(radius, side - 1)) sum += input[start + i * stride]
+        for (i in 0 until side) {
+            output[start + i * stride] = sum / window
+            val entering = i + radius + 1
+            val leaving = i - radius
+            if (entering < side) sum += input[start + entering * stride]
+            if (leaving >= 0) sum -= input[start + leaving * stride]
+        }
+    }
+}
+
+internal fun stageBitmap(pixels: IntArray, side: Int): Bitmap =
+    Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888).apply {
+        // The image material premultiplies: it is handed straight alpha.
+        isPremultiplied = false
+        setPixels(pixels, 0, side, 0, 0, side, side)
+    }
+
+/**
+ * The ground of a staged scene: under each object, a shadow of its own.
+ *
+ * An object that stands still gets the shadow of its silhouette, taken once from below and
+ * softened. The shadow then follows it for free while it is dragged, turned about the vertical
+ * or scaled as a whole. Until the silhouette is there, while the object changes shape, and for a
+ * character that is animated or skinned, the shadow is a soft ellipse under its box.
+ *
+ * Main thread only.
+ */
+internal class StageGround(
+    private val engine: Engine,
+    private val materialLoader: MaterialLoader,
+    private val modelLoader: ModelLoader,
+    private val dark: Boolean,
+    private val addNode: (Node) -> Unit,
+    private val removeNode: (Node) -> Unit,
+    private val requestRender: () -> Unit,
+) {
+    private val pool = stageBitmap(stageGroundPixels(STAGE_GROUND_PIXELS, dark), STAGE_GROUND_PIXELS)
+    private val patches = LinkedHashMap<Any, Patch>()
+    private var decoder: Material? = null
+    private var destroyed = false
+    private var floorY = 0f
+    private val supported = engine.activeFeatureLevel != Engine.FeatureLevel.FEATURE_LEVEL_0 &&
+        Texture.isTextureFormatSupported(engine, Texture.InternalFormat.DEPTH16)
+
+    /** The silhouette of a patch as it was taken, and where its object then stood. */
+    private class Shape(
+        val signature: Int,
+        val heights: FloatArray,
+        /** One footprint, in world units. */
+        val unit: Float,
+        val centre: Position,
+        val minY: Float,
+        val halfX: Float,
+        val halfZ: Float,
+        val anchorPosition: Position,
+        val anchorQuaternion: Quaternion,
+        val anchorScale: Scale,
+    ) {
+        var bitmap: Bitmap? = null
+        var bakedLift = 0f
+    }
+
+    private class Patch(val anchor: Node?, val node: StageGroundNode) {
+        var roots: List<Node> = emptyList()
+        var bounds: Aabb? = null
+        val entities = ArrayList<Int>()
+        val models = ArrayList<ModelNode>()
+        var capturable = false
+        var signature = 0
+        var pose = 0
+        var changedAt = 0L
+        var failed: Long? = null
+        var shape: Shape? = null
+        var lift = 0f
+        var shown: Bitmap? = null
+        var position: Position? = null
+        var scale: Scale? = null
+        var quaternion: Quaternion? = null
+        var visible = false
+        fun key(): Long = signature.toLong() shl 32 or (pose.toLong() and 0xffffffffL)
+    }
+
+    /** Puts every shadow where its object is on this frame. */
+    fun follow(contentRoots: Collection<Node>) {
+        if (destroyed) return
+        val content = contentRoots.filter { it.isVisible && it !is StageGroundNode && it !is ViewNode }
+        val whole = content.size > StageShadowLook.maxPatches
+        val keys: List<Any> = if (whole) listOf(this) else content
+        patches.keys.filter { it !in keys }.forEach { release(patches.remove(it)) }
+        val now = SystemClock.uptimeMillis()
+        val all = BoundsAccumulator()
+        for (key in keys) {
+            val patch = patches.getOrPut(key) {
+                val node = StageGroundNode(materialLoader, pool)
+                node.isTouchable = false
+                node.isVisible = false
+                addNode(node)
+                Patch(anchor = if (whole) null else key as Node, node = node).also { it.shown = pool }
+            }
+            patch.roots = if (whole) content else listOf(key as Node)
+            measure(patch, now)
+            patch.bounds?.let { all.add(it, IDENTITY) }
+        }
+        val floor = all.bounds.takeUnless { it.isEmpty }
+        floor?.let { floorY = it.min.y }
+        for (patch in patches.values) place(patch, floor)
+    }
+
+    fun hide() {
+        for (patch in patches.values) show(patch, false)
+    }
+
+    private fun measure(patch: Patch, now: Long) {
+        val bounds = BoundsAccumulator()
+        var signature = 17
+        var pose = 17
+        patch.entities.clear()
+        patch.models.clear()
+        patch.capturable = supported
+        fun mix(hash: Int, value: Float) = hash * 31 + value.toRawBits()
+        fun mix(hash: Int, node: Node): Int {
+            var h = hash
+            val p = node.position
+            val q = node.quaternion
+            val s = node.scale
+            h = mix(mix(mix(h, p.x), p.y), p.z)
+            h = mix(mix(mix(mix(h, q.x), q.y), q.z), q.w)
+            return mix(mix(mix(h, s.x), s.y), s.z)
+        }
+        fun visit(node: Node, anchor: Boolean) {
+            if (!node.isVisible || node is StageGroundNode || node is ViewNode) return
+            if (anchor) pose = mix(pose, node) else signature = mix(signature, node)
+            if (node is ModelNode) {
+                patch.models.add(node)
+                if (node.skinCount > 0 || node.playingAnimations.isNotEmpty()) patch.capturable = false
+            }
+            if (node is RenderableNode) {
+                val box = runCatching { node.axisAlignedBoundingBox }.getOrNull()?.toAabb()
+                if (box != null && !box.isEmpty) {
+                    bounds.add(box, node.worldTransform)
+                    val c = box.center
+                    val h = box.halfExtent
+                    signature = mix(mix(mix(mix(mix(mix(signature, c.x), c.y), c.z), h.x), h.y), h.z)
+                    patch.entities.add(node.entity)
+                }
+            }
+            node.childNodes.forEach { visit(it, false) }
+        }
+        patch.roots.forEach { visit(it, it === patch.anchor) }
+        if (signature != patch.signature || pose != patch.pose) {
+            patch.signature = signature
+            patch.pose = pose
+            patch.changedAt = now
+        }
+        patch.bounds = bounds.bounds.takeUnless { it.isEmpty }
+    }
+
+    /** The turn about the vertical and the uniform scale that carry [shape] to where its object is. */
+    private fun carried(patch: Patch, shape: Shape): Pair<Quaternion, Float>? {
+        if (shape.signature != patch.signature) return null
+        val anchor = patch.anchor ?: return Quaternion() to 1f
+        val scale = anchor.worldScale
+        val ratio = scale.x / shape.anchorScale.x
+        if (!(ratio > 0f) || !ratio.isFinite()) return null
+        val tolerance = 1e-3f * ratio
+        if (abs(scale.y / shape.anchorScale.y - ratio) > tolerance ||
+            abs(scale.z / shape.anchorScale.z - ratio) > tolerance) return null
+        val turn = normalize(anchor.worldQuaternion * inverse(shape.anchorQuaternion))
+        if (abs(turn.x) > 1e-3f || abs(turn.z) > 1e-3f) return null
+        return turn to ratio
+    }
+
+    private fun place(patch: Patch, floor: Aabb?) {
+        val bounds = patch.bounds
+        if (bounds == null || floor == null) {
+            show(patch, false)
+            return
+        }
+        // A hair under the lowest point: a floor the scene brings itself covers this one.
+        val y = floor.min.y - floor.diagonal * 0.001f
+        val reach = 2f * StageLook.glowReach
+        val shape = patch.shape
+        val carried = shape?.takeIf { it.bitmap != null }?.let { carried(patch, it) }
+        if (shape != null && carried != null) {
+            val (turn, ratio) = carried
+            val anchor = patch.anchor
+            val centre = if (anchor == null) shape.centre else {
+                val offset = turn * Float3(
+                    (shape.centre.x - shape.anchorPosition.x) * ratio, 0f,
+                    (shape.centre.z - shape.anchorPosition.z) * ratio,
+                )
+                anchor.worldPosition + offset
+            }
+            val minY = if (anchor == null) shape.minY
+            else anchor.worldPosition.y + (shape.minY - shape.anchorPosition.y) * ratio
+            patch.lift = (minY - floor.min.y) / (shape.unit * ratio)
+            val longest = max(shape.halfX, shape.halfZ)
+            move(
+                patch, Position(centre.x, y, centre.z), turn,
+                Scale(
+                    reach * max(shape.halfX, longest * 0.25f) * ratio, 1f,
+                    reach * max(shape.halfZ, longest * 0.25f) * ratio,
+                ),
+            )
+            picture(patch, shape.bitmap ?: pool)
+        } else {
+            // The footprint, never thinner than a quarter of its length: a phone standing on its
+            // edge still gets a shadow one can see.
+            val half = bounds.halfExtent
+            val longest = max(abs(half.x), abs(half.z))
+            move(
+                patch, Position(bounds.center.x, y, bounds.center.z), Quaternion(),
+                Scale(
+                    reach * max(abs(half.x), longest * 0.25f), 1f,
+                    reach * max(abs(half.z), longest * 0.25f),
+                ),
+            )
+            picture(patch, pool)
+        }
+        show(patch, true)
+    }
+
+    private fun move(patch: Patch, position: Position, quaternion: Quaternion, scale: Scale) {
+        // Writing a pose asks for a frame: only what moved is written, or a still scene never rests.
+        val tolerance = max(scale.x, scale.z) * 1e-4f
+        fun near(a: Float3, b: Float3?) = b != null && abs(a.x - b.x) <= tolerance &&
+            abs(a.y - b.y) <= tolerance && abs(a.z - b.z) <= tolerance
+        if (!near(position, patch.position)) {
+            patch.position = position
+            patch.node.position = position
+        }
+        if (!near(scale, patch.scale)) {
+            patch.scale = scale
+            patch.node.scale = scale
+        }
+        val last = patch.quaternion
+        if (last == null || abs(last.x - quaternion.x) + abs(last.y - quaternion.y) +
+            abs(last.z - quaternion.z) + abs(last.w - quaternion.w) > 1e-5f) {
+            patch.quaternion = quaternion
+            patch.node.quaternion = quaternion
+        }
+    }
+
+    private fun picture(patch: Patch, bitmap: Bitmap) {
+        if (patch.shown === bitmap) return
+        patch.shown = bitmap
+        patch.node.bitmap = bitmap
+    }
+
+    private fun show(patch: Patch, visible: Boolean) {
+        if (patch.visible == visible) return
+        patch.visible = visible
+        patch.node.isVisible = visible
+    }
+
+    /**
+     * Takes the silhouettes, one object at a time, each once it has stood still for
+     * [StageShadowLook.stillMillis]. Runs until cancelled; a scene at rest costs it a check of a
+     * few fields eight times a second and no frame.
+     */
+    suspend fun keepSilhouettes() {
+        while (!destroyed) {
+            delay(120)
+            val now = SystemClock.uptimeMillis()
+            val patch = patches.values.firstOrNull { wantsSilhouette(it, now) }
+            if (patch != null) {
+                runCatching { takeSilhouette(patch) }.onFailure { failure ->
+                    if (failure is kotlinx.coroutines.CancellationException) throw failure
+                    patch.failed = patch.key()
+                    android.util.Log.w("SceneStage", "Could not take the shadow's silhouette", failure)
+                }
+                continue
+            }
+            // An object raised or lowered keeps its silhouette: only the picture is drawn again.
+            patches.values.firstOrNull { p ->
+                p.visible && p.shape?.bitmap != null && p.shown === p.shape?.bitmap &&
+                    abs(p.lift - (p.shape?.bakedLift ?: 0f)) > 0.02f
+            }?.let { p -> p.shape?.let { bake(p, it) } }
+        }
+    }
+
+    private fun wantsSilhouette(patch: Patch, now: Long): Boolean {
+        if (!patch.capturable || patch.bounds == null || patch.entities.isEmpty()) return false
+        if (now - patch.changedAt < StageShadowLook.stillMillis) return false
+        if (patch.failed == patch.key()) return false
+        val shape = patch.shape ?: return true
+        return carried(patch, shape) == null
+    }
+
+    private suspend fun takeSilhouette(patch: Patch) {
+        val key = patch.key()
+        val bounds = patch.bounds ?: return
+        if (patch.models.any { it.isDestroyed || it.isModelDestroyed }) return
+        // Leaves and fences are cut out of their texture: the silhouette waits for it.
+        if (patch.models.any { modelLoader.textureProgress(it.model) < 1f }) return
+        val size = bounds.halfExtent * 2f
+        val unit = max(max(abs(size.x), abs(size.z)), abs(size.y) * 1e-3f)
+        if (!(unit > 0f) || !unit.isFinite()) {
+            patch.failed = key
+            return
+        }
+        val decoder = decoder
+            ?: materialLoader.createMaterial(ContactShadowCapture.MATERIAL).also { decoder = it }
+        val anchor = patch.anchor
+        val anchorPosition = anchor?.worldPosition ?: Position()
+        val anchorQuaternion = anchor?.worldQuaternion ?: Quaternion()
+        val anchorScale = anchor?.worldScale ?: Scale(1f)
+        val entities = patch.entities.toList()
+        val models = patch.models.toList()
+        val map: ContactShadowHeightMap? = awake {
+            models.forEach { ContactShadowCapture.compileShaders(it, decoder) }
+            if (destroyed || patch.key() != key) return@awake null
+            ContactShadowCapture.captureRegion(
+                engine, entities, dev.romainguy.kotlin.math.scale(Float3(unit)), unit,
+                bounds.min.x / unit, bounds.max.x / unit, bounds.min.z / unit, bounds.max.z / unit,
+                bounds.min.y / unit, bounds.max.y / unit, materialLoader, decoder,
+                requireContact = false,
+            ).also { if (it == null && !destroyed && patch.key() == key) patch.failed = key }
+        }
+        if (map == null || destroyed || patch.key() != key || patches.values.none { it === patch }) return
+        val shape = Shape(
+            signature = patch.signature,
+            heights = map.heights,
+            unit = unit,
+            centre = bounds.center,
+            minY = bounds.min.y,
+            halfX = map.width * unit / 2f,
+            halfZ = map.depth * unit / 2f,
+            anchorPosition = anchorPosition,
+            anchorQuaternion = anchorQuaternion,
+            anchorScale = anchorScale,
+        )
+        bake(patch, shape)
+    }
+
+    private suspend fun bake(patch: Patch, shape: Shape) {
+        // Not placed yet: it stands where it was measured.
+        val lift = if (patch.shape === shape) patch.lift else (shape.minY - floorY) / shape.unit
+        val longest = max(shape.halfX, shape.halfZ)
+        val quadU = 2f * StageLook.glowReach * max(shape.halfX, longest * 0.25f) / shape.unit
+        val quadV = 2f * StageLook.glowReach * max(shape.halfZ, longest * 0.25f) / shape.unit
+        val bitmap = withContext(Dispatchers.Default) {
+            stageBitmap(
+                stageSilhouettePixels(
+                    side = STAGE_SILHOUETTE_PIXELS, dark = dark, heights = shape.heights,
+                    mapSide = ContactShadowHeightMap.SIZE,
+                    boxU = 2f * shape.halfX / shape.unit / quadU,
+                    boxV = 2f * shape.halfZ / shape.unit / quadV,
+                    quadU = quadU, quadV = quadV, lift = lift,
+                ),
+                STAGE_SILHOUETTE_PIXELS,
+            )
+        }
+        if (destroyed || patches.values.none { it === patch }) return
+        shape.bitmap = bitmap
+        shape.bakedLift = lift
+        patch.shape = shape
+        requestRender()
+    }
+
+    /** Keeps an on-demand render loop drawing during [block], whose answer needs frames to arrive. */
+    private suspend fun <T> awake(block: suspend () -> T): T = coroutineScope {
+        val wake = launch {
+            while (isActive) {
+                requestRender()
+                withFrameNanos { }
+            }
+        }
+        try {
+            block()
+        } finally {
+            wake.cancel()
+        }
+    }
+
+    private fun release(patch: Patch?) {
+        patch ?: return
+        removeNode(patch.node)
+        patch.node.destroy()
+    }
+
+    fun destroy() {
+        if (destroyed) return
+        destroyed = true
+        patches.values.forEach(::release)
+        patches.clear()
+        decoder?.let(materialLoader::destroyMaterial)
+        decoder = null
+    }
+
+    private companion object {
+        val IDENTITY = dev.romainguy.kotlin.math.Mat4()
+    }
+}
+
+/** Side, in pixels, of the picture of a silhouette's shadow. */
+internal const val STAGE_SILHOUETTE_PIXELS = 192

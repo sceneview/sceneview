@@ -1,6 +1,5 @@
 package io.github.sceneview
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -17,16 +16,13 @@ import io.github.sceneview.environment.Environment
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
+import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
-import io.github.sceneview.math.Scale
-import io.github.sceneview.math.Size
 import io.github.sceneview.model.AnimationEnvelope
 import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.Node
-import io.github.sceneview.node.ImageNode
-import io.github.sceneview.node.RenderableNode
 import io.github.sceneview.node.ViewNode
 import java.util.Collections
 import java.util.WeakHashMap
@@ -186,24 +182,6 @@ internal fun stageViewDirection(azimuthDegrees: Float, elevationDegrees: Float):
     )
 }
 
-/**
- * The box the ground lies under: the content as it stands now, in world space. A panel of the
- * app's own interface ([ViewNode]) has no shadow to cast, and [ground] is not content.
- */
-internal fun stageGroundBounds(roots: List<Node>, ground: Node?): Aabb {
-    val bounds = BoundsAccumulator()
-    fun visit(node: Node) {
-        if (!node.isVisible || node === ground || node is ViewNode) return
-        if (node is RenderableNode) {
-            val box = runCatching { node.axisAlignedBoundingBox }.getOrNull()?.toAabb()
-            if (box != null && !box.isEmpty) bounds.add(box, node.worldTransform)
-        }
-        node.childNodes.forEach { visit(it) }
-    }
-    roots.forEach { visit(it) }
-    return bounds.bounds
-}
-
 /** Side, in pixels, of the picture of the ground. Stretched over the footprint, it stays smooth. */
 internal const val STAGE_GROUND_PIXELS = 128
 
@@ -336,19 +314,11 @@ internal class StageState {
     var density = 1f
     var isDark = false
 
-    var ground: ImageNode? = null
-        set(value) {
-            field = value
-            // Hidden until [followGround] measures the content on the next frame.
-            groundBounds = null
-            value?.isVisible = false
-        }
+    var ground: StageGround? = null
 
     /** Whether the content was framed, or needs no framing: the ground waits for it. */
     private var settled = false
 
-    /** What the ground lies under, as last measured. */
-    private var groundBounds: Aabb? = null
 
     /** Where the last framing put the camera, to tell an orbit the person has moved. */
     private var homeEye: Position? = null
@@ -417,7 +387,7 @@ internal class StageState {
         if (fitState.lastFit == null && settled) {
             // The content was replaced: its shadow goes with it until the new one is framed.
             settled = false
-            placeGround(null)
+            ground?.hide()
         }
         val padding = if (framingPadding == DEFAULT_FRAMING_PADDING) {
             stagePadding(min(viewportWidth, viewportHeight) / density)
@@ -484,45 +454,14 @@ internal class StageState {
     }
 
     /**
-     * Keeps the ground under the content as it is this frame: a model that turns, is dragged,
+     * Keeps each shadow under its object as it is this frame: a model that turns, is dragged,
      * scaled or joined by another takes its shadow along. A walk of the content's boxes, on
      * rendered frames only.
      */
-    fun followGround(contentRoots: List<Node>) {
-        if (!plan.groundShadow || ground == null) return
+    fun followGround(contentRoots: Collection<Node>) {
+        if (!plan.groundShadow) return
         if (plan.framing && !settled) return
-        val bounds = stageGroundBounds(contentRoots, ground).takeUnless { it.isEmpty }
-        val last = groundBounds
-        if (bounds == last) return
-        if (bounds != null && last != null) {
-            val tolerance = bounds.diagonal * 1e-4f
-            fun near(a: Position, b: Position) = abs(a.x - b.x) <= tolerance &&
-                abs(a.y - b.y) <= tolerance && abs(a.z - b.z) <= tolerance
-            if (near(bounds.center, last.center) && near(bounds.halfExtent, last.halfExtent)) return
-        }
-        placeGround(bounds)
-    }
-
-    private fun placeGround(bounds: Aabb?) {
-        groundBounds = bounds
-        val ground = ground ?: return
-        if (bounds == null || !plan.groundShadow) {
-            ground.isVisible = false
-            return
-        }
-        // The footprint, never thinner than a quarter of its length: a phone standing on its edge
-        // still gets a shadow one can see.
-        val half = bounds.halfExtent
-        val longest = max(abs(half.x), abs(half.z))
-        val reach = 2f * StageLook.glowReach
-        // A hair under the lowest point: a floor the scene brings itself covers this one.
-        ground.position = Position(
-            bounds.center.x, bounds.min.y - bounds.diagonal * 0.001f, bounds.center.z
-        )
-        ground.scale = Scale(
-            reach * max(abs(half.x), longest * 0.25f), 1f, reach * max(abs(half.z), longest * 0.25f)
-        )
-        ground.isVisible = true
+        ground?.follow(contentRoots)
     }
 
     fun clear() {
@@ -532,7 +471,7 @@ internal class StageState {
         touched = false
         homeEye = null
         framedNodes.clear()
-        placeGround(null)
+        ground?.hide()
     }
 }
 
@@ -549,6 +488,7 @@ internal fun rememberStageState(
     isOpaque: Boolean?,
     engine: Engine,
     materialLoader: MaterialLoader,
+    modelLoader: ModelLoader,
     environment: Environment,
     mainLightNode: LightNode?,
     fillLightNode: LightNode?,
@@ -595,41 +535,20 @@ internal fun rememberStageState(
 
     if (plan.groundShadow) {
         val dark = state.isDark
-        LaunchedEffect(state, engine, materialLoader, dark) {
+        LaunchedEffect(state, engine, materialLoader, modelLoader, dark) {
             withFrameNanos { }
             withFrameNanos { }
-            val bitmap = Bitmap.createBitmap(
-                STAGE_GROUND_PIXELS, STAGE_GROUND_PIXELS, Bitmap.Config.ARGB_8888
-            ).apply {
-                // The image material premultiplies: it is handed straight alpha.
-                isPremultiplied = false
-                setPixels(
-                    stageGroundPixels(STAGE_GROUND_PIXELS, dark), 0, STAGE_GROUND_PIXELS,
-                    0, 0, STAGE_GROUND_PIXELS, STAGE_GROUND_PIXELS
-                )
-            }
-            val ground = ImageNode(
-                materialLoader = materialLoader,
-                bitmap = bitmap,
-                size = Size(1f, 0f, 1f),
-                builderApply = {
-                    castShadows(false)
-                    receiveShadows(false)
-                },
+            val ground = StageGround(
+                engine, materialLoader, modelLoader, dark, addNode, removeNode, requestRender
             )
-            ground.isTouchable = false
-            ground.isVisible = false
-            addNode(ground)
             state.ground = ground
             requestRender()
+            ground.keepSilhouettes()
         }
-        DisposableEffect(state, engine, materialLoader, dark) {
+        DisposableEffect(state, engine, materialLoader, modelLoader, dark) {
             onDispose {
-                state.ground?.let { ground ->
-                    state.ground = null
-                    removeNode(ground)
-                    ground.destroy()
-                }
+                state.ground?.destroy()
+                state.ground = null
                 requestRender()
             }
         }

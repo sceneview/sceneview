@@ -18,7 +18,9 @@ import io.github.sceneview.RenderQuality
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberView
+import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
+import io.github.sceneview.math.Size
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.render.StageScreen.Companion.distance
 import org.junit.Assert.assertTrue
@@ -187,6 +189,42 @@ class DefaultLookRenderTest {
     }
 
     @Test
+    fun two_objects_apart_each_have_their_shadow() {
+        StageScreen(dark = false).use { screen ->
+            screen.shoot("default_look_two_apart_before") { loaded ->
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    onFrame = shown(loaded),
+                    stage = SceneStage.Studio
+                ) {
+                    LaunchedEffect(Unit) { loaded.incrementAndGet() }
+                    CubeNode(size = Size(0.4f), position = Position(x = -1.2f, y = 0.2f))
+                    CubeNode(size = Size(0.4f), position = Position(x = 1.2f, y = 0.2f))
+                }
+            }
+            // The silhouettes are taken once the content has stood still.
+            Thread.sleep(4_000)
+            val shot = screen.captureWhenStill { true }
+                .also { comparator.saveToDisk(it, "default_look_two_apart") }
+            // Under one box of the whole scene, the ground between the cubes is in shadow.
+            val shaded = shadowColumns(shot)
+            val first = shaded.indexOf(true)
+            val last = shaded.lastIndexOf(true)
+            assertTrue("no shadow", first >= 0)
+            var gap = 0
+            var widest = 0
+            for (x in first..last) {
+                gap = if (shaded[x]) 0 else gap + 1
+                widest = maxOf(widest, gap)
+            }
+            assertTrue(
+                "the shadow runs from $first to $last of ${shot.width} with no more than $widest clear",
+                widest > shot.width / 10
+            )
+        }
+    }
+
+    @Test
     fun a_dark_object_on_a_see_through_scene_has_smooth_edges() {
         StageScreen(dark = false).use { screen ->
             // Multisampled, as the stage sets it.
@@ -261,11 +299,16 @@ class DefaultLookRenderTest {
 
     /** First and last column where the app is darkened without changing hue: the shadow. */
     private fun shadowSpan(shot: Bitmap): Pair<Int, Int> {
+        val shaded = shadowColumns(shot)
+        return (shaded.indexOf(true).takeIf { it >= 0 } ?: shot.width) to shaded.lastIndexOf(true)
+    }
+
+    /** For each column, whether the app is darkened there without changing hue: the shadow. */
+    private fun shadowColumns(shot: Bitmap): BooleanArray {
         val app = APP.toArgb()
-        var left = shot.width
-        var right = -1
+        val shaded = BooleanArray(shot.width)
         for (y in 0 until shot.height step 2) {
-            for (x in 0 until shot.width step 2) {
+            for (x in 0 until shot.width) {
                 val pixel = shot.getPixel(x, y)
                 val dim = luminance(pixel) / luminance(app).toFloat()
                 if (dim !in 0.6f..0.96f) continue
@@ -274,11 +317,10 @@ class DefaultLookRenderTest {
                     ((app shr 8 and 0xFF) * dim).toInt().shl(8) or
                     ((app and 0xFF) * dim).toInt()
                 if (distance(pixel, tinted) > 6) continue
-                if (x < left) left = x
-                if (x > right) right = x
+                shaded[x] = true
             }
         }
-        return left to right
+        return shaded
     }
 
     private fun StageScreen.shoot(

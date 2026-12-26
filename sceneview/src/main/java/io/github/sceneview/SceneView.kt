@@ -595,6 +595,7 @@ fun SceneView(
         isOpaque = isOpaque,
         engine = engine,
         materialLoader = materialLoader,
+        modelLoader = modelLoader,
         environment = environment,
         mainLightNode = mainLightNode,
         fillLightNode = fillLightNode,
@@ -1442,7 +1443,8 @@ fun SceneView(
                         // The shadow goes where the content is this frame, framed or not.
                         stageState.followGround(
                             if (currentAutoCenterContent.value) {
-                                listOf(contentRoot)
+                                // Each object under the centring node has a shadow of its own.
+                                contentRoot.childNodes
                             } else {
                                 childNodesRef.get()
                             }
