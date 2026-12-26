@@ -1,5 +1,7 @@
 package io.github.sceneview.core.threemf
 
+import io.github.sceneview.core.model.WHITESPACE
+
 /**
  * Streaming reader for the 3MF core specification (plus the colours of the materials extension).
  *
@@ -18,10 +20,11 @@ internal object ThreeMfParser {
     fun parse(xml: String): ThreeMfModel {
         val parser = XmlPullParser(xml)
         val state = ParseState()
-        while (parser.next() != XmlPullParser.END_DOCUMENT) {
-            when (parser.eventType) {
+        while (true) {
+            when (parser.next()) {
                 XmlPullParser.START_TAG -> onStart(parser, state)
                 XmlPullParser.END_TAG -> onEnd(parser, state)
+                else -> break
             }
         }
         if (state.objects.isEmpty()) {
@@ -213,14 +216,13 @@ internal object ThreeMfParser {
         )
     }
 
-    private val WHITESPACE = Regex("\\s+")
     private const val TRANSFORM_VALUES = 12
     private const val RGB_HEX_LENGTH = 6
 }
 
 /** Growable `FloatArray`, so a streamed mesh never boxes a single vertex coordinate. */
 internal class FloatArrayBuilder(initialCapacity: Int = 256) {
-    private var data = FloatArray(initialCapacity)
+    private var data = FloatArray(maxOf(initialCapacity, 1)) // an empty array could not double
     var size = 0
         private set
 
@@ -229,12 +231,14 @@ internal class FloatArrayBuilder(initialCapacity: Int = 256) {
         data[size++] = value
     }
 
+    operator fun get(index: Int): Float = data[index]
+
     fun toArray(): FloatArray = data.copyOf(size)
 }
 
 /** Growable `IntArray`, the index/colour counterpart of [FloatArrayBuilder]. */
 internal class IntArrayBuilder(initialCapacity: Int = 256) {
-    private var data = IntArray(initialCapacity)
+    private var data = IntArray(maxOf(initialCapacity, 1))
     var size = 0
         private set
 

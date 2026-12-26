@@ -176,7 +176,9 @@ class DenseCloudTest {
         assertEquals(3, stats.added)
         assertEquals(3, stats.total)
         assertEquals(3, capped.count)
-        assertArrayEquals(floatArrayOf(0f, 0f, 0f, 0.1f, 0f, 0f), capped.cloud(limit = 2).positions, 1e-6f)
+        assertTrue(capped.saturated)
+        assertEquals(0, capped.compactions)
+        assertArrayEquals(floatArrayOf(0f, 0f, 0f, 0.1f, 0f, 0f), capped.cloud().positions.copyOf(6), 1e-6f)
 
         val big = DenseFusion()
         val n = 50_000
@@ -220,7 +222,7 @@ class DenseCloudTest {
         for (v in 0 until 4) {
             assertEquals(0f, mesh.positions[v * 3 + 2], 1e-6f)
             assertEquals(0.013f, abs(mesh.positions[v * 3]), 1e-6f)
-            assertEquals(DenseSurfels.uvOf(0).first, mesh.uvs[v * 2], 0f)
+            assertEquals(0.5f / DenseSurfels.ATLAS_SIZE, mesh.uvs[v * 2], 0f)
         }
         // The second, floor-like, lies in y = 1.
         for (v in 4 until 8) assertEquals(1f, mesh.positions[v * 3 + 1], 1e-6f)

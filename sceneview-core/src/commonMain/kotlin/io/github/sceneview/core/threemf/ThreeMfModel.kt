@@ -9,11 +9,7 @@ package io.github.sceneview.core.threemf
 class ThreeMfParseException(message: String, cause: Throwable? = null) :
     RuntimeException(message, cause)
 
-/**
- * Raise a [ThreeMfParseException] — a single-throw helper in the spirit of the stdlib `error()`, so
- * the many guard clauses in the ZIP/XML/3MF readers keep each function within detekt's
- * `ThrowsCount` budget and error construction stays in one place.
- */
+/** Raise a [ThreeMfParseException]; returns `Nothing`, so it can end an elvis chain. */
 internal fun threeMfError(message: String, cause: Throwable? = null): Nothing =
     throw ThreeMfParseException(message, cause)
 

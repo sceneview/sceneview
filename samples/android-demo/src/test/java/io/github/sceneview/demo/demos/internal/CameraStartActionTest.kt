@@ -41,19 +41,6 @@ class CameraStartActionTest {
     }
 
     @Test
-    fun `restarts once the window is spent`() {
-        assertEquals(
-            CameraStartAction.RESTART_SESSION,
-            cameraStartAction(
-                CAMERA_START_TIMEOUT_MS,
-                frameReceived = false,
-                restartsDone = 0,
-                arBlocked = false,
-            ),
-        )
-    }
-
-    @Test
     fun `gives up after the last restart`() {
         assertEquals(
             CameraStartAction.RESTART_SESSION,

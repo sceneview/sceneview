@@ -58,8 +58,6 @@ internal fun objectMeasureStatus(strings: io.github.sceneview.demo.common.DemoSt
         ObjectMeasureProvenance.Measured -> R.string.object_dimension_measured
     }, axis.label(strings))
 
-internal fun objectMeasureInputError(parsed: Double?, edited: Boolean): Boolean = edited && parsed == null
-
 @Composable
 internal fun <P> MeasureObjectCard(
     measure: ObjectMeasure<P>,
@@ -175,7 +173,7 @@ internal class ObjectMeasureEditor(
 
     @Composable
     fun Field() {
-        val inputError = objectMeasureInputError(parsed, edited)
+        val inputError = edited && parsed == null
         val imperial = units == MeasureUnitSystem.Imperial
         OutlinedTextField(
             value = input, onValueChange = { input = it }, singleLine = true,

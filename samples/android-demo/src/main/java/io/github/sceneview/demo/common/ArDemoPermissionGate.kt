@@ -4,14 +4,19 @@ package io.github.sceneview.demo.common
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -27,8 +32,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.github.sceneview.ar.ARCameraPermissionRecovery
 import io.github.sceneview.demo.DemoScaffold
+import io.github.sceneview.demo.LocalDemoChromeBottomInset
+import io.github.sceneview.demo.LocalDemoChromeTopInset
+import io.github.sceneview.demo.LocalDemoModeSwitch
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.overMediaEdge
@@ -84,7 +94,10 @@ internal fun ArCameraStagePermissionGate(
     ArCameraPermissionGate(
         permission = permission,
         blocked = { detail, action, onAction, onRequestAgain ->
-            ArPermissionStage(detail, action, onAction, modifier, onRequestAgain)
+            ArPermissionStage(
+                detail, action, onAction, modifier, onRequestAgain,
+                bottomInset = LocalDemoChromeBottomInset.current,
+            )
         },
         content = content,
     )
@@ -153,11 +166,21 @@ private fun ArPermissionScreen(
     onAction: () -> Unit,
     onRequestAgain: (() -> Unit)? = null,
 ) {
-    // No dock: its "Settings" pill opens the demo's own sheet, which has nothing in it here
-    // and reads as the way to the *system* settings the card is talking about.
-    // No scene either: the viewport must not announce "Scene ready" over a permission card.
-    DemoScaffold(title = title, onBack = onBack, dockHidden = true, hasScene = false) {
-        ArPermissionStage(detail, action, onAction, onRequestAgain = onRequestAgain)
+    // Hiding the dock also fades the mode switch. Use the dockless layout when another
+    // mode (such as Collaborative) is reachable without opening the camera.
+    val hasModes = LocalDemoModeSwitch.current != null
+    DemoScaffold(
+        title = title,
+        onBack = onBack,
+        actionsMenu = hasModes,
+        dockHidden = !hasModes,
+        hasScene = false,
+    ) {
+        ArPermissionStage(
+            detail, action, onAction,
+            onRequestAgain = onRequestAgain,
+            bottomInset = if (hasModes) LocalDemoChromeBottomInset.current else 0.dp,
+        )
     }
 }
 
@@ -169,21 +192,42 @@ private fun ArPermissionStage(
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
     onRequestAgain: (() -> Unit)? = null,
+    bottomInset: Dp = 0.dp,
 ) {
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(SceneViewTokens.Stage.background)
-            .padding(SceneViewTokens.Space.lg),
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(horizontal = SceneViewTokens.Space.lg)
+            .padding(
+                top = maxOf(LocalDemoChromeTopInset.current, SceneViewTokens.Space.lg),
+                bottom = maxOf(bottomInset, SceneViewTokens.Space.lg),
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        ArPermissionCard(
-            title = stringResource(R.string.ar_permission_required_title),
-            detail = detail,
-            action = action,
-            onAction = onAction,
-            onRequestAgain = onRequestAgain,
-        )
+        val title = stringResource(R.string.ar_permission_required_title)
+        if (maxHeight < SceneViewTokens.Layout.touchTarget * 4) {
+            CameraRecoveryRow(
+                title = title,
+                action = action,
+                onAction = onAction,
+                buttonModifier = Modifier.widthIn(max = maxWidth * 0.6f),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = SceneViewTokens.ArOverlay.accentProgress,
+                    contentColor = SceneViewTokens.ArOverlay.onAccentProgress,
+                ),
+            ) {
+                Text(detail, style = SceneViewTokens.Type.body, color = SceneViewTokens.ArOverlay.onScrimMuted)
+                if (onRequestAgain != null) {
+                    TextButton(onClick = onRequestAgain) {
+                        Text(stringResource(R.string.ar_permission_allow), color = SceneViewTokens.ArOverlay.onScrim)
+                    }
+                }
+            }
+        } else {
+            ArPermissionCard(title, detail, action, onAction, onRequestAgain)
+        }
     }
 }
 
@@ -214,17 +258,23 @@ internal fun ArPermissionCard(
             .padding(SceneViewTokens.Space.md),
         verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
     ) {
-        Text(
-            text = title,
-            style = SceneViewTokens.Type.card,
-            color = SceneViewTokens.ArOverlay.onScrim,
-        )
-        if (detail != null) {
+        // Measure the actions first. Only the explanation scrolls on a short screen.
+        Column(
+            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+        ) {
             Text(
-                text = detail,
-                style = SceneViewTokens.Type.body,
-                color = SceneViewTokens.ArOverlay.onScrimMuted,
+                text = title,
+                style = SceneViewTokens.Type.card,
+                color = SceneViewTokens.ArOverlay.onScrim,
             )
+            if (detail != null) {
+                Text(
+                    text = detail,
+                    style = SceneViewTokens.Type.body,
+                    color = SceneViewTokens.ArOverlay.onScrimMuted,
+                )
+            }
         }
         if (action != null) {
             Button(

@@ -42,7 +42,18 @@ class Collider(
      * @hide
      */
     fun getTransformedShape(): CollisionShape? {
-        updateCachedWorldShape()
+        if (!::localShape.isInitialized) return null
+
+        val cached = cachedWorldShape
+        if (cached == null) {
+            cachedWorldShape = localShape.transform(transformProvider)
+        } else if (isWorldShapeDirty || localShape.getId().checkChanged(shapeId)) {
+            localShape.transform(transformProvider, cached)
+        } else {
+            return cached
+        }
+        shapeId = localShape.getId().get()
+        isWorldShapeDirty = false
         return cachedWorldShape
     }
 
@@ -64,31 +75,7 @@ class Collider(
         isWorldShapeDirty = true
     }
 
-    private fun doesCachedWorldShapeNeedUpdate(): Boolean {
-        if (!::localShape.isInitialized) {
-            return false
-        }
-
-        val changeId = localShape.getId()
-        return changeId.checkChanged(shapeId) || isWorldShapeDirty || cachedWorldShape == null
-    }
-
     private val transformProvider = TransformProvider {
         node.worldTransform.toMatrix()
-    }
-
-    private fun updateCachedWorldShape() {
-        if (!doesCachedWorldShapeNeedUpdate()) {
-            return
-        }
-
-        if (cachedWorldShape == null) {
-            cachedWorldShape = localShape.transform(transformProvider)
-        } else {
-            localShape.transform(transformProvider, cachedWorldShape!!)
-        }
-
-        val changeId = localShape.getId()
-        shapeId = changeId.get()
     }
 }

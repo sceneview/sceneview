@@ -5,7 +5,9 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.nio.IntBuffer
+import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -44,10 +46,7 @@ object SplatBuffers {
      * this are split into multiple renderables ("batches") sharing the same data textures,
      * each shifted by its `instanceOffset` material parameter.
      *
-     * It was 65535 until #4896: each batch then asked for up to 65535 instances, Filament drew
-     * 32767 of them, and the back half of every batch — a slice of view depth, since the slots
-     * are sorted back to front — was never drawn, which showed as straight-edged gaps along the
-     * batch seams. [FILAMENT_INSTANCE_CLAMP] is that clamp; this cap must never exceed it.
+     * Must never exceed [FILAMENT_INSTANCE_CLAMP]: Filament draws no slot past it (#4896).
      */
     const val MAX_INSTANCES_PER_BATCH = 32767
 
@@ -104,11 +103,22 @@ object SplatBuffers {
     fun visibleInBatch(splatCount: Int, batch: IntRange): Int =
         (splatCount - batch.first).coerceIn(0, batch.count())
 
-    /** Allocates a direct, native-ordered float buffer for one `texWidth²` RGBA data texture. */
-    private fun allocateTexels(textureSize: Int): FloatBuffer =
-        ByteBuffer.allocateDirect(textureSize * textureSize * FLOATS_PER_TEXEL * Float.SIZE_BYTES)
+    /**
+     * Allocates a direct, native-ordered buffer for one `texWidth²` texture of [channels] 32-bit
+     * values per texel, which must hold [count] texels.
+     */
+    private fun allocateTexels(textureSize: Int, count: Int, channels: Int = FLOATS_PER_TEXEL): ByteBuffer {
+        require(textureSize * textureSize >= count) {
+            "textureSize $textureSize (${textureSize * textureSize} texels) < count $count"
+        }
+        return ByteBuffer.allocateDirect(textureSize * textureSize * channels * Int.SIZE_BYTES)
             .order(ByteOrder.nativeOrder())
-            .asFloatBuffer()
+    }
+
+    private fun requireOrderOf(cloud: SplatCloud, order: IntArray) =
+        require(order.size == cloud.count) {
+            "order must have one entry per splat: expected ${cloud.count}, was ${order.size}"
+        }
 
     /**
      * Packs the `splatPositionScale` texture: texel `i` = centre `xyz` of splat [order]`[i]`
@@ -125,13 +135,8 @@ object SplatBuffers {
      * @return a direct, native-ordered buffer of `textureSize² * 4` floats, positioned at 0.
      */
     fun packPositionScale(cloud: SplatCloud, order: IntArray, textureSize: Int): FloatBuffer {
-        require(order.size == cloud.count) {
-            "order must have one entry per splat: expected ${cloud.count}, was ${order.size}"
-        }
-        require(textureSize * textureSize >= cloud.count) {
-            "textureSize $textureSize (${textureSize * textureSize} texels) < count ${cloud.count}"
-        }
-        val buffer = allocateTexels(textureSize)
+        requireOrderOf(cloud, order)
+        val buffer = allocateTexels(textureSize, cloud.count).asFloatBuffer()
         for (i in 0 until cloud.count) {
             val s = order[i]
             val p = s * 3
@@ -149,13 +154,8 @@ object SplatBuffers {
      * [packPositionScale].
      */
     fun packColorOpacity(cloud: SplatCloud, order: IntArray, textureSize: Int): FloatBuffer {
-        require(order.size == cloud.count) {
-            "order must have one entry per splat: expected ${cloud.count}, was ${order.size}"
-        }
-        require(textureSize * textureSize >= cloud.count) {
-            "textureSize $textureSize (${textureSize * textureSize} texels) < count ${cloud.count}"
-        }
-        val buffer = allocateTexels(textureSize)
+        requireOrderOf(cloud, order)
+        val buffer = allocateTexels(textureSize, cloud.count).asFloatBuffer()
         for (i in 0 until cloud.count) {
             val s = order[i]
             val c = s * 3
@@ -179,13 +179,8 @@ object SplatBuffers {
      * @return a direct, native-ordered buffer of `textureSize² * 4` ints, positioned at 0.
      */
     fun packRotationScale(cloud: SplatCloud, order: IntArray, textureSize: Int): IntBuffer {
-        require(order.size == cloud.count) {
-            "order must have one entry per splat: expected ${cloud.count}, was ${order.size}"
-        }
-        require(textureSize * textureSize >= cloud.count) {
-            "textureSize $textureSize (${textureSize * textureSize} texels) < count ${cloud.count}"
-        }
-        val buffer = allocateUintTexels(textureSize, FLOATS_PER_TEXEL)
+        requireOrderOf(cloud, order)
+        val buffer = allocateTexels(textureSize, cloud.count).asIntBuffer()
         for (i in 0 until cloud.count) {
             val s = order[i]
             val q = s * 4
@@ -211,10 +206,7 @@ object SplatBuffers {
     /** [packOrder] of the first [count] entries of [order]; the texels past them stay 0. */
     internal fun packOrder(order: IntArray, count: Int, textureSize: Int): IntBuffer {
         require(count in 0..order.size) { "count $count outside 0..${order.size}" }
-        require(textureSize * textureSize >= count) {
-            "textureSize $textureSize (${textureSize * textureSize} texels) < count $count"
-        }
-        val buffer = allocateUintTexels(textureSize, 1)
+        val buffer = allocateTexels(textureSize, count, channels = 1).asIntBuffer()
         buffer.put(order, 0, count)
         buffer.rewind()
         return buffer
@@ -261,12 +253,6 @@ object SplatBuffers {
         if (remainder > 0x1000 || (remainder == 0x1000 && (half and 1) == 1)) half++
         return sign or half
     }
-
-    /** Allocates a direct, native-ordered int buffer for one `texWidth²` unsigned-int texture. */
-    private fun allocateUintTexels(textureSize: Int, channels: Int): IntBuffer =
-        ByteBuffer.allocateDirect(textureSize * textureSize * channels * Int.SIZE_BYTES)
-            .order(ByteOrder.nativeOrder())
-            .asIntBuffer()
 
     /**
      * Painter's sort: returns the splat indices ordered **back-to-front** (farthest first)
@@ -317,14 +303,37 @@ object SplatBuffers {
         keys: LongArray,
         order: IntArray,
         shown: BooleanArray?,
+    ): Int = sortBackToFront(positions, count, camX, camY, camZ, keys, order, shown, null, count)
+
+    /**
+     * [sortBackToFront] of at most [budget] of the splats that [shown] keeps — the first ones of
+     * [detailOrder] (`null` takes them all, whatever the budget) — into [order]'s first entries,
+     * whose number it returns: `min(budget, number of shown splats)`.
+     */
+    internal fun sortBackToFront(
+        positions: FloatArray,
+        count: Int,
+        camX: Float,
+        camY: Float,
+        camZ: Float,
+        keys: LongArray,
+        order: IntArray,
+        shown: BooleanArray?,
+        detailOrder: IntArray?,
+        budget: Int,
     ): Int {
+        require(detailOrder == null || detailOrder.size >= count) {
+            "detailOrder must hold $count splats, was ${detailOrder?.size}"
+        }
         require(positions.size >= 3 * count) {
             "positions must hold 3 floats per splat: expected >= ${3 * count}, was ${positions.size}"
         }
         require(keys.size >= count && order.size >= count) { "scratch must hold $count splats" }
         require(shown == null || shown.size >= count) { "shown must hold $count splats, was ${shown?.size}" }
         var n = 0
-        for (i in 0 until count) {
+        for (candidate in 0 until count) {
+            if (detailOrder != null && n >= budget) break
+            val i = detailOrder?.get(candidate) ?: candidate
             if (shown != null && !shown[i]) continue
             val dx = positions[i * 3] - camX
             val dy = positions[i * 3 + 1] - camY
@@ -338,6 +347,53 @@ object SplatBuffers {
             order[i] = (keys[n - 1 - i] and 0xFFFFFFFFL).toInt() // reversed = back-to-front
         }
         return n
+    }
+
+    /**
+     * The order in which a cloud gives up its splats when the GPU cannot draw them all: every
+     * splat index once, the ones to keep longest first. A budget of N draws the first N (shown)
+     * entries, so the splats of a budget are always among those of a larger one, and growing the
+     * budget only adds points.
+     *
+     * The order is a weighted shuffle. A plain shuffle keeps every part of the picture equally
+     * thinned, and a quarter of the splats then cost a quarter of the pixels — but an eighth of
+     * them is confetti, because the few large splats that close the surfaces are as likely to go
+     * as the many small ones. Ranking by size alone keeps a solid picture from very few splats,
+     * and nearly all of its pixels: on a GPU limited by blending it would save nothing. So the
+     * shuffle is tilted, not replaced: a splat's odds follow the fourth root of its opacity times
+     * the area of its two largest axes (Efraimidis–Spirakis keys, `-ln(u) / weight`). On the scan
+     * of the Photographic 3D demo, the first 12 % of the splats cover 26 % of the pixels of the
+     * whole, and the first quarter 46 %.
+     *
+     * The same cloud always gives the same order: `u` is a hash of the splat's index.
+     */
+    internal fun detailOrder(cloud: SplatCloud): IntArray {
+        val count = cloud.count
+        val keys = LongArray(count)
+        for (i in 0 until count) {
+            val s = i * 3
+            val a = abs(cloud.scales[s])
+            val b = abs(cloud.scales[s + 1])
+            val c = abs(cloud.scales[s + 2])
+            // The face a flat splat shows: its two largest axes, also when the third is zero.
+            val area = max(a * b, max(b * c, a * c))
+            val weight = sqrt(sqrt(cloud.opacities[i] * area))
+            // A weightless (or NaN) splat gets the largest key there is, and goes last.
+            val key = if (weight > 0f) -ln(unitHash(i)) / weight else Float.POSITIVE_INFINITY
+            // key >= 0 ⇒ its raw IEEE-754 bits sort in numeric order, as in sortBackToFront.
+            keys[i] = (java.lang.Float.floatToRawIntBits(key).toLong() shl 32) or i.toLong()
+        }
+        keys.sort()
+        return IntArray(count) { (keys[it] and 0xFFFFFFFFL).toInt() }
+    }
+
+    /** A fixed pseudo-random number in `(0, 1)` for [index] (the 32-bit finaliser of MurmurHash3). */
+    private fun unitHash(index: Int): Float {
+        var h = index * -0x61c88647
+        h = (h xor (h ushr 16)) * -0x7a143595
+        h = (h xor (h ushr 13)) * -0x3d4d51cb
+        h = h xor (h ushr 16)
+        return ((h ushr 9) + 0.5f) / (1 shl 23)
     }
 
     /**

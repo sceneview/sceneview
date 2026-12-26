@@ -113,25 +113,6 @@ class ScanSaveTest {
         assertTrue(ScanSaveFailure.Other.offersFile)
         assertFalse(ScanSaveFailure.Storage.offersFile)
         assertFalse(ScanSaveFailure.Empty.offersFile)
-        assertFalse(ScanSaveFailure.Refused.offersFile)
-    }
-
-    @Test
-    fun `a part that did not line up says why, and offers a separate scan instead of Try again`() {
-        assertEquals("Couldn't line up this part", englishScanCopy.saveFailedTitle(ScanSaveFailure.Refused))
-        assertEquals("Save as a separate scan", englishScanCopy.saveFailedAction(ScanSaveFailure.Refused))
-        assertEquals(englishScanCopy.SAVE_FAILED, englishScanCopy.saveFailedTitle(ScanSaveFailure.Memory))
-        assertEquals(englishScanCopy.TRY_AGAIN, englishScanCopy.saveFailedAction(ScanSaveFailure.Memory))
-        assertEquals(englishScanCopy.TRY_AGAIN, englishScanCopy.saveFailedAction(null))
-        assertEquals(
-            "This part didn't line up with your scan: too little of what you scanned before is in it. " +
-                "Save it as a separate scan to keep it, or discard it. Your scan stays as it was.",
-            englishScanCopy.saveFailedDetail(ScanSaveFailure.Refused, refusal = RescanRefusal.TooLittleOverlap),
-        )
-        // Every refusal, and a re-scan with no depth points, has a reason of its own.
-        val reasons = (RescanRefusal.entries + null).map(englishScanCopy::rescanRefusedDetail)
-        assertEquals(reasons.size, reasons.toSet().size)
-        assertTrue(englishScanCopy.rescanRefusedDetail(null).contains("no depth points"))
     }
 
     @Test

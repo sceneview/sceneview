@@ -6,9 +6,19 @@ import android.media.PlaybackParams
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import androidx.compose.runtime.mutableStateListOf
+import dev.romainguy.kotlin.math.distance
+import io.github.sceneview.SceneScope
+import io.github.sceneview.loaders.EnvironmentLoader
+import io.github.sceneview.loaders.MaterialLoader
+import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.math.Position
+import io.github.sceneview.node.FilamentWithoutJni
+import io.github.sceneview.node.ModelNodeAfterDestroyTest.Companion.allocateWithoutJni
+import io.github.sceneview.testing.HeadlessComposition
 import java.io.File
 import java.time.Duration
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -105,8 +115,8 @@ class SpatialAudioPlayerTest {
         shadowOf(Looper.getMainLooper()).idle()
 
         assertTrue(native.isReallyPlaying)
-        assertTrue(player.isPlayingState.value)
-        val gain = 0.8f * AudioFalloff.gainFor(falloff, distance3(sourcePosition, listener))
+        assertTrue(player.isPlaying.value)
+        val gain = 0.8f * AudioFalloff.gainFor(falloff, distance(sourcePosition, listener))
         val (panLeft, panRight) = panLR(sourcePosition, listener, right)
         assertTrue("the source is audible", gain * panRight > 0.1f)
         assertEquals(gain * panLeft, native.gainAtSpeedChange.first, 1e-4f)
@@ -125,7 +135,7 @@ class SpatialAudioPlayerTest {
         shadowOf(Looper.getMainLooper()).idle()
 
         assertFalse(shadowOf(nativePlayer(player)).isReallyPlaying)
-        assertFalse(player.isPlayingState.value)
+        assertFalse(player.isPlaying.value)
 
         player.destroy()
     }
@@ -141,7 +151,7 @@ class SpatialAudioPlayerTest {
         player.play()
         assertTrue(native.isReallyPlaying)
         assertFalse(mp.isPlaying)
-        assertTrue(player.isPlayingState.value)
+        assertTrue(player.isPlaying.value)
         player.setPitch(1.25f)
         native.reportedPlaying = null
         player.setPitch(1.5f)
@@ -152,7 +162,7 @@ class SpatialAudioPlayerTest {
         Handler(Looper.getMainLooper()).post { native.invokeCompletionListener() }
         shadowOf(Looper.getMainLooper()).idle()
         player.setPitch(0.75f)
-        assertFalse(player.isPlayingState.value)
+        assertFalse(player.isPlaying.value)
         assertEquals(State.PLAYBACK_COMPLETED, native.state)
         assertEquals(listOf(1f, 1.25f, 1.5f), native.speedChanges)
         player.destroy()
@@ -174,7 +184,7 @@ class SpatialAudioPlayerTest {
         player.play()
         assertEquals(listOf(1f, 0.75f), native.speedsAtStart)
         assertTrue(native.isReallyPlaying)
-        assertTrue(player.isPlayingState.value)
+        assertTrue(player.isPlaying.value)
         player.destroy()
     }
 
@@ -193,12 +203,12 @@ class SpatialAudioPlayerTest {
         player.play()
         assertTrue(native.isReallyPlaying)
         shadowOf(main).idle()
-        assertTrue(player.isPlayingState.value)
+        assertTrue(player.isPlaying.value)
 
         player.stop()
         assertEquals(State.PAUSED, native.state)
         assertFalse(native.isReallyPlaying)
-        assertFalse(player.isPlayingState.value)
+        assertFalse(player.isPlaying.value)
         player.destroy()
     }
 
@@ -207,7 +217,7 @@ class SpatialAudioPlayerTest {
         val player = player(AudioFalloff.Inverse(), volume = 1f)
         val native = replayAsPreviousClipEnds(player)
         assertTrue(native.isReallyPlaying)
-        assertTrue(player.isPlayingState.value)
+        assertTrue(player.isPlaying.value)
         player.setPitch(1.25f)
         assertEquals(1.25f, native.speedChanges.last(), 0f)
 
@@ -241,7 +251,7 @@ class SpatialAudioPlayerTest {
 
         native.reportedPlaying = null
         player.setPitch(1.25f)
-        assertTrue(player.isPlayingState.value)
+        assertTrue(player.isPlaying.value)
         assertEquals(1.25f, native.speedChanges.last(), 0f)
         player.destroy()
     }
@@ -295,13 +305,49 @@ class SpatialAudioPlayerTest {
         player.destroy()
     }
 
-    private fun player(falloff: AudioFalloff, volume: Float): SpatialAudioPlayer {
+    @Test
+    fun `seeking without duration metadata passes the requested position to the player`() {
+        val player = player(AudioFalloff.Inverse(), volume = 1f, durationMs = 0)
+        val looper = shadowOf(Looper.getMainLooper())
+        looper.idle()
+        player.seekTo(500L)
+        looper.idleFor(Duration.ofMillis(100))
+        assertEquals(500, nativePlayer(player).currentPosition)
+        player.destroy()
+    }
+
+    @Test
+    @Config(instrumentedPackages = ["com.google.android.filament"], shadows = [AudioSourceTest.AudioAssets::class])
+    fun `a player is released if composition fails before effects are installed`() = runTest {
+        val scope = SceneScope(
+            FilamentWithoutJni.engine(), allocateWithoutJni(ModelLoader::class.java),
+            allocateWithoutJni(MaterialLoader::class.java), allocateWithoutJni(EnvironmentLoader::class.java),
+            mutableStateListOf()
+        )
+        val source = AudioSource(RuntimeEnvironment.getApplication(), "test.wav", 1000)
+        lateinit var native: ShadowMediaPlayer
+        ShadowMediaPlayer.setCreateListener { _, shadow -> native = shadow }
+        val abandoned = IllegalStateException("abandoned")
+        val failure = runCatching {
+            HeadlessComposition(this) {
+                scope.SpatialAudioNode(source) { throw abandoned }
+            }
+        }.exceptionOrNull()
+        assertEquals(abandoned, failure)
+        assertEquals(State.END, native.state)
+    }
+
+    private fun player(
+        falloff: AudioFalloff,
+        volume: Float,
+        durationMs: Long = MEDIA_DURATION_MS.toLong(),
+    ): SpatialAudioPlayer {
         val file = File.createTempFile("sceneview-spatial-audio", ".wav").apply {
             writeBytes(ByteArray(8))
             deleteOnExit()
         }
         return SpatialAudioPlayer(
-            source = AudioSource(RuntimeEnvironment.getApplication(), "audio/test.wav", MEDIA_DURATION_MS.toLong()),
+            source = AudioSource(RuntimeEnvironment.getApplication(), "audio/test.wav", durationMs),
             initialFalloff = falloff,
             initialLoop = false,
             initialVolume = volume,

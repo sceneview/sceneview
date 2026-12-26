@@ -5,10 +5,9 @@ import io.github.sceneview.demo.common.DemoStrings
 import java.util.Locale
 
 /*
- * On-screen copy of the Rerun Debug demo (#3831), kept pure so a JVM test can hold it to
- * the rule the QA walkthrough broke: someone who opens the demo from the Play Store, with
- * no computer attached, must read what the demo does — not an error about a service they
- * never heard of. Connection steps live in the settings sheet only.
+ * On-screen copy of the Rerun Debug demo (#3831): someone who opens it with no computer attached
+ * must read what the demo does, not an error about a service they never heard of. Connection
+ * steps live in the settings sheet only.
  */
 
 /** What streaming to a computer does, under the sheet's "Advanced" heading. */
@@ -69,11 +68,5 @@ val RERUN_SETUP_STEPS: List<RerunSetupStep> = listOf(
         "From a SceneView checkout, start the recorder:",
         "python3 samples/android-demo/tools/rerun-bridge.py --save recording.rrd",
     ),
-    RerunSetupStep("Come back here. The status turns green and Save appears."),
+    RerunSetupStep("Start scanning. When you leave the camera, the computer writes recording.rrd."),
 )
-
-/**
- * Save is offered only when it can work — while connected, or while a save is already in
- * flight so its progress label stays visible (#2658).
- */
-fun rerunShowsSaveAction(isConnected: Boolean, sharing: Boolean): Boolean = isConnected || sharing

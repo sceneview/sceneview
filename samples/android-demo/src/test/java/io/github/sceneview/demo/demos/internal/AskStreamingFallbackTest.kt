@@ -26,12 +26,12 @@ class AskStreamingFallbackTest {
             fallbackCalled = true
             flow { emit(AnswerChunk.Text("This must not be written")) }
         }
-        val chunks = FallbackStreamingAnswerProvider(primary, fallback).stream("Hello", AskContext()).toList()
+        val chunks = FallbackStreamingAnswerProvider(primary, fallback).stream("Hello", AskLiveContext()).toList()
         assertEquals(listOf(quota), chunks)
         assertFalse(fallbackCalled)
     }
 
-    private val context = AskContext()
+    private val context = AskLiveContext()
     private val fallback = StreamingAnswerProvider { _, _ -> flow {
         emit(AnswerChunk.Text("Script. "))
         emit(AnswerChunk.Done(Doodle.None, ""))
@@ -108,12 +108,11 @@ class AskStreamingFallbackTest {
     }
 
     @Test fun `script preserves text emphasis and human pacing`() = runTest {
-        val chunks = ScriptedStreamingAnswerProvider(
-            AnswerProvider { _, _ -> AskAnswer("Try *warm pasta*.", Doodle.Underline) },
-        ).stream("Food?", context).toList()
-        assertEquals("Try *warm pasta*.", chunks.filterIsInstance<AnswerChunk.Text>().joinToString("") { it.delta })
-        assertEquals(AnswerChunk.Done(Doodle.Underline, "warm pasta"), chunks.last())
-        assertEquals(360L, testScheduler.currentTime)
+        val chunks = ScriptedStreamingAnswerProvider(EnglishDemoStrings)
+            .stream("How far is that wall?", AskLiveContext(distanceAheadMeters = 2.37f)).toList()
+        assertEquals("About *8 ft* away!", chunks.filterIsInstance<AnswerChunk.Text>().joinToString("") { it.delta })
+        assertEquals(AnswerChunk.Done(Doodle.Pointer, "8 ft"), chunks.last())
+        assertEquals(540L, testScheduler.currentTime)
     }
 
     @Test fun `playback draws before done and keeps ticking through a network pause`() = runTest {
@@ -129,7 +128,7 @@ class AskStreamingFallbackTest {
             modelDone = true
             emit(AnswerChunk.Done(Doodle.Arrow, "room"))
         } }
-        val failure = playAskStream(provider, "Hello", context, onFrame = { ink, elapsed ->
+        val failure = playAskStream(provider, "Hello", AskContext(), onFrame = { ink, elapsed ->
             if (!modelDone && ink.strokes.isNotEmpty() && ink.progressOf(0, elapsed).count > 0) {
                 drewBeforeDone = true
             }
@@ -151,7 +150,7 @@ class AskStreamingFallbackTest {
         assertEquals(listOf(spent, AnswerChunk.Text("Script. "), AnswerChunk.Done(Doodle.None, "")),
             provider.stream("Hello", context).toList())
         val seen = mutableListOf<AnswerChunk.Failed>()
-        val failure = playAskStream(provider, "Hello", context, onFrame = { _, _ -> }, nextFrameNanos = {
+        val failure = playAskStream(provider, "Hello", AskContext(), onFrame = { _, _ -> }, nextFrameNanos = {
             delay(16)
             testScheduler.currentTime * 1_000_000L
         }, onFailure = { seen += it })

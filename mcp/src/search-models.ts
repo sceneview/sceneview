@@ -47,6 +47,8 @@ export interface SearchModelsSuccess {
   query: string;
   totalReturned: number;
   keyless?: boolean;
+  /** A catalog did not answer: an empty list does not mean that there is no such model. */
+  partial?: boolean;
 }
 
 export type SearchErrorCode =
@@ -176,8 +178,9 @@ export async function searchModels(options: SearchModelsOptions): Promise<Search
   if (!apiKey) {
     const query = options.query.trim();
     let results: ModelResult[];
+    let partial: boolean;
     try {
-      results = await searchKeyless(query, count);
+      ({ results, partial } = await searchKeyless(query, count));
     } catch {
       return {
         ok: false,
@@ -186,7 +189,14 @@ export async function searchModels(options: SearchModelsOptions): Promise<Search
           "The model catalogs (sceneview.dev, Icosa Gallery, Poly Haven) did not answer. Check the network connection and try again.",
       };
     }
-    return { ok: true, query, results, totalReturned: results.length, keyless: true };
+    return {
+      ok: true,
+      query,
+      results,
+      totalReturned: results.length,
+      keyless: true,
+      ...(partial ? { partial } : {}),
+    };
   }
   const downloadable = options.downloadable !== false; // default: true
   const url = buildSearchUrl({
@@ -285,6 +295,11 @@ export function formatSearchResults(result: SearchModelsResult): string {
   }
 
   if (result.keyless) {
+    if (!result.results.length && result.partial) {
+      return `## No reachable public models found for "${result.query}" yet
+
+A model catalog or a file host did not answer, so this list may be incomplete. Try the same query again in a minute before you change it.`;
+    }
     if (!result.results.length) {
       return `## No reachable public models found for "${result.query}"
 

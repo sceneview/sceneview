@@ -163,6 +163,7 @@ fun AnimatedModel() {
         val node = modelNode?.takeIf { !it.isModelDestroyed } ?: return@LaunchedEffect
         if (isPlaying) {
             for (index in 0 until node.animationCount) node.playAnimation(index)
+            node.requestRender() // a paused scene sleeps, and a new clip does not wake it
         } else {
             node.playingAnimations.clear()
         }
@@ -259,7 +260,7 @@ Nothing runs the validator automatically since #3244 removed the local
 harness (`pre-push-check.sh`, `quality-gate.sh`) — run it by hand before
 touching demo assets. Its could-not-run contract (no `curl` → exit 2, never
 a pass and never a "broken CDN") is self-tested by
-`.claude/scripts/test-validate-demo-assets.sh`, which `mcp-tests.yml` runs
+`.claude/scripts/test-validate-demo-assets.sh`, which `ci.yml` runs
 next to the other shell self-test.
 
 To run it manually:

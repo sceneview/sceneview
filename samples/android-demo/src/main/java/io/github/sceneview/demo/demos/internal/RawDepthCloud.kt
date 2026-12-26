@@ -1,9 +1,8 @@
 package io.github.sceneview.demo.demos.internal
 
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import kotlin.math.ln
-import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Pure-Kotlin helpers for ARCore raw-depth point cloud generation.
@@ -14,15 +13,9 @@ import kotlin.math.max
  * for the corresponding raw-depth pixel — 0 = "unreliable", 255 = "high confidence".
  *
  * [buildCloud] sub-samples and filters the (raw-depth, confidence) image pair into an
- * [IntArray] of `[x, y, depthMm, argbColor]` quadruplets. [canvasPoints] projects those
- * depth pixels into a [FloatArray] of screen-space `[x, y]` pairs, preserving the order
- * so the batched outlines and per-point colors use the same centers on the Compose
- * `Canvas` overlay.
- *
- * Buffer processing and projection use pure Kotlin so they can be unit-tested without
- * ARCore images. See `RawDepthCloudTest`.
- *
- * Closes part of [#1715](https://github.com/sceneview/sceneview/issues/1715).
+ * [IntArray] of `[x, y, depthMm]` triplets. [canvasPoints] projects those depth pixels
+ * into a [FloatArray] of screen-space `[x, y]` pairs, preserving the order so the batched
+ * outlines and colour bands use the same centers on the Compose `Canvas` overlay.
  */
 internal object RawDepthCloud {
 
@@ -42,20 +35,15 @@ internal object RawDepthCloud {
     )
 
     /**
-     * Packed per-point datum, laid out as 4 ints per point in a flat [IntArray] so
-     * a per-frame point cloud is one allocation rather than thousands.
-     *
-     * `[x, y, depthMm, argbColor]`: the depth-image pixel coordinates (for screen-space
-     * draw at fractional `x/width`, `y/height`), the raw depth in millimetres (so the
-     * UI can render a per-point legend or filter further), and the false-color packed
-     * ARGB (turbo-style ramp from [DepthVisualization.falseColorArgb], with logarithmic
-     * depth spacing to distinguish nearby surfaces).
+     * Ints per point of a packed cloud, `[x, y, depthMm]`: the depth-image pixel (drawn at
+     * fractional `x/width`, `y/height`) and its raw depth in millimetres. One flat [IntArray]
+     * is one allocation per frame rather than thousands.
      */
-    const val STRIDE_INTS: Int = 4
+    const val STRIDE_INTS: Int = 3
 
     /**
-     * Build a packed `IntArray` of `[x, y, depthMm, argbColor]` quadruplets from a
-     * raw-depth + confidence image pair.
+     * Build a packed `IntArray` of `[x, y, depthMm]` triplets from a raw-depth +
+     * confidence image pair.
      *
      * @param depthBytes            Raw-depth `Y_16` (little-endian, row-strided) buffer.
      * @param depthRowStrideBytes   Number of bytes between consecutive depth rows.
@@ -67,23 +55,15 @@ internal object RawDepthCloud {
      * @param confidenceThreshold   Minimum confidence (0..255) to keep a point.
      * @param maxPoints             Cap on emitted points so the Compose draw stays cheap.
      * @param rotationDegrees       Clockwise rotation, a multiple of 90, applied to every emitted
-     *                              `(x, y)` so the cloud is upright on screen (#3271 — same fix as
-     *                              [DepthVisualization.depthBufferToArgb] / #3184). ARCore hands
-     *                              back the raw-depth image in the **camera sensor** frame, which
-     *                              does not follow the display: in portrait the image arrives 90°
-     *                              off, so mapping `x/width, y/height` straight onto the screen
-     *                              scatters points into the wrong region — reading as "almost
-     *                              nothing visible" rather than a clean rotation. Use
-     *                              [DepthVisualization.displayRotationToDegrees] to derive it from
-     *                              the current display rotation. `0` (the default) leaves
-     *                              coordinates unchanged.
+     *                              `(x, y)` so the cloud is upright on screen: ARCore hands the
+     *                              image out in the camera-sensor frame, 90° off in portrait.
+     *                              [DepthVisualization.displayRotationToDegrees] gives it.
      *
      * @return Packed array length = `nPoints * STRIDE_INTS`. `x`/`y` are already rotated — the
      *         caller must size its overlay to [DepthVisualization.rotatedWidth] /
      *         [DepthVisualization.rotatedHeight] of ([width], [height], [rotationDegrees]), not to
      *         the raw `width` / `height`, on a quarter turn.
      */
-    @Suppress("NestedBlockDepth") // y→x→confidence→depth nested loops are the canonical depth-cloud pattern
     fun buildCloud(
         depthBytes: ByteBuffer,
         depthRowStrideBytes: Int,
@@ -109,71 +89,45 @@ internal object RawDepthCloud {
         require(rotation % 90 == 0) {
             "rotationDegrees ($rotationDegrees) must be a multiple of 90"
         }
-        val clampedThreshold = confidenceThreshold.coerceIn(0, 255)
+        // Upper bound = number of sampled pixels at this stride.
+        val sampledPerRow = (width + stride - 1) / stride
+        val sampledRows = (height + stride - 1) / stride
+        val capacityPoints = min(sampledPerRow * sampledRows, maxPoints)
+        val out = IntArray(capacityPoints * STRIDE_INTS)
+        var n = 0
 
-        val prevDepthOrder = depthBytes.order()
-        depthBytes.order(ByteOrder.LITTLE_ENDIAN)
-        try {
-            // Upper bound = number of sampled pixels at this stride.
-            val sampledPerRow = (width + stride - 1) / stride
-            val sampledRows = (height + stride - 1) / stride
-            val capacityPoints = max(0, kotlin.math.min(sampledPerRow * sampledRows, maxPoints))
-            val out = IntArray(capacityPoints * STRIDE_INTS)
-            var n = 0
-
-            var y = 0
-            while (y < height && n < capacityPoints) {
-                val depthRow = y * depthRowStrideBytes
-                val confRow = y * confidenceRowStrideBytes
-                var x = 0
-                while (x < width && n < capacityPoints) {
-                    val confIdx = confRow + x
-                    val confidence = confidenceBytes.get(confIdx).toInt() and 0xFF
-                    if (confidence >= clampedThreshold) {
-                        val depthIdx = depthRow + x * 2
-                        val lo = depthBytes.get(depthIdx).toInt() and 0xFF
-                        val hi = depthBytes.get(depthIdx + 1).toInt() and 0xFF
-                        val mm = (hi shl 8) or lo
-                        if (mm > 0) {
-                            val t = (ln(mm.toFloat() / DepthVisualization.NEAR_MM_DEFAULT) /
-                                logDepthRange).coerceIn(0f, 1f)
-                            val color = DepthVisualization.falseColorArgb(t)
-                            // Rotate (x, y) the same way DepthVisualization.depthBufferToArgb
-                            // re-indexes pixels while writing (#3271 / #3184): the destination
-                            // point lands in the *rotated* output frame, matching the display.
-                            val (outX, outY) = when (rotation) {
-                                90 -> (height - 1 - y) to x
-                                180 -> (width - 1 - x) to (height - 1 - y)
-                                270 -> y to (width - 1 - x)
-                                else -> x to y
-                            }
-                            val base = n * STRIDE_INTS
-                            out[base] = outX
-                            out[base + 1] = outY
-                            out[base + 2] = mm
-                            out[base + 3] = color
-                            n++
-                        }
+        var y = 0
+        while (y < height && n < capacityPoints) {
+            val depthRow = y * depthRowStrideBytes
+            val confRow = y * confidenceRowStrideBytes
+            var x = 0
+            while (x < width && n < capacityPoints) {
+                val confidence = confidenceBytes.get(confRow + x).toInt() and 0xFF
+                if (confidence >= confidenceThreshold) {
+                    val depthIdx = depthRow + x * 2
+                    val lo = depthBytes.get(depthIdx).toInt() and 0xFF
+                    val hi = depthBytes.get(depthIdx + 1).toInt() and 0xFF
+                    val mm = (hi shl 8) or lo
+                    if (mm > 0) {
+                        // The pixel's place once the image is turned, as DepthVisualization turns it.
+                        val base = n++ * STRIDE_INTS
+                        out[base] = when (rotation) { 90 -> height - 1 - y; 180 -> width - 1 - x; 270 -> y; else -> x }
+                        out[base + 1] = when (rotation) { 90 -> x; 180 -> height - 1 - y; 270 -> width - 1 - x; else -> y }
+                        out[base + 2] = mm
                     }
-                    x += stride
                 }
-                y += stride
+                x += stride
             }
-            // Compact: if we filtered out many points, return the tightly-sized array so
-            // callers don't iterate over zero padding.
-            return if (n == capacityPoints) {
-                out
-            } else {
-                out.copyOf(n * STRIDE_INTS)
-            }
-        } finally {
-            depthBytes.order(prevDepthOrder)
+            y += stride
         }
+        // Compact: if we filtered out many points, return the tightly-sized array so
+        // callers don't iterate over zero padding.
+        return if (n == capacityPoints) out else out.copyOf(n * STRIDE_INTS)
     }
 
     /**
      * Map already-rotated depth pixels to canvas coordinates, preserving packed order so
-     * the batched outlines and per-point colors share the same centers.
+     * the batched outlines and colour bands share the same centers.
      * Returns packed `[x, y]` pairs for the native Canvas without per-point allocations.
      * [depthWidth] and [depthHeight] must be the positive, post-rotation image dimensions.
      */
@@ -197,33 +151,29 @@ internal object RawDepthCloud {
     /** Colour steps of the batched dots: the turbo ramp in [COLOR_BUCKETS] bands. */
     const val COLOR_BUCKETS: Int = 24
 
-    /** The ramp position (0..1) of a depth, on the same log scale as the packed colour. */
-    fun rampPosition(depthMm: Int): Float {
-        return (ln(depthMm.toFloat() / DepthVisualization.NEAR_MM_DEFAULT) / logDepthRange).coerceIn(0f, 1f)
+    /** The colour band of a depth, in `0 until COLOR_BUCKETS`: even steps of [logDepthRange]. */
+    fun colorBucket(depthMm: Int): Int {
+        val position = (ln(depthMm.toFloat() / DepthVisualization.NEAR_MM_DEFAULT) / logDepthRange).coerceIn(0f, 1f)
+        return (position * COLOR_BUCKETS).toInt().coerceAtMost(COLOR_BUCKETS - 1)
     }
 
-    /** The colour band of a depth, in `0 until buckets`. */
-    fun colorBucket(depthMm: Int, buckets: Int = COLOR_BUCKETS): Int =
-        (rampPosition(depthMm) * buckets).toInt().coerceIn(0, buckets - 1)
-
     /** The ARGB of a band: the ramp at the band's centre. */
-    fun bucketArgb(bucket: Int, buckets: Int = COLOR_BUCKETS): Int =
-        DepthVisualization.falseColorArgb((bucket + .5f) / buckets)
+    fun bucketArgb(bucket: Int): Int = DepthVisualization.falseColorArgb((bucket + .5f) / COLOR_BUCKETS)
 
     /**
      * Canvas centers grouped by colour band, so each band is one native `drawPoints` call
      * instead of one `drawCircle` per point. Index `b` holds band `b`'s packed `[x, y]` pairs.
      */
-    fun bucketedCenters(packed: IntArray, centers: FloatArray, buckets: Int = COLOR_BUCKETS): Array<FloatArray> {
+    fun bucketedCenters(packed: IntArray, centers: FloatArray): Array<FloatArray> {
         val count = pointCount(packed)
-        val sizes = IntArray(buckets)
+        val sizes = IntArray(COLOR_BUCKETS)
         val band = IntArray(count)
         for (i in 0 until count) {
-            band[i] = colorBucket(depthMm(packed, i), buckets)
+            band[i] = colorBucket(depthMm(packed, i))
             sizes[band[i]]++
         }
-        val out = Array(buckets) { FloatArray(sizes[it] * 2) }
-        val fill = IntArray(buckets)
+        val out = Array(COLOR_BUCKETS) { FloatArray(sizes[it] * 2) }
+        val fill = IntArray(COLOR_BUCKETS)
         for (i in 0 until count) {
             val b = band[i]
             out[b][fill[b]++] = centers[i * 2]
@@ -243,7 +193,4 @@ internal object RawDepthCloud {
 
     /** Depth (mm) of the [index]-th point in a packed cloud. */
     fun depthMm(packed: IntArray, index: Int): Int = packed[index * STRIDE_INTS + 2]
-
-    /** ARGB color of the [index]-th point in a packed cloud. */
-    fun argb(packed: IntArray, index: Int): Int = packed[index * STRIDE_INTS + 3]
 }

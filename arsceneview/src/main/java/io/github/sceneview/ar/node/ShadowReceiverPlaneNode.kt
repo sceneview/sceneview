@@ -3,9 +3,13 @@ package io.github.sceneview.ar.node
 import com.google.android.filament.Box
 import com.google.android.filament.Engine
 import com.google.android.filament.Material.CullingMode
+import com.google.android.filament.TextureSampler.CompareFunc
 import com.google.ar.core.Plane
 import com.google.ar.core.TrackingState
+import dev.romainguy.kotlin.math.dot
 import io.github.sceneview.loaders.MaterialLoader
+import io.github.sceneview.math.Direction
+import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 import io.github.sceneview.node.PlaneNode as PlaneMeshNode
 
@@ -27,6 +31,12 @@ import io.github.sceneview.node.PlaneNode as PlaneMeshNode
  *
  * The mesh **receives** shadows and never **casts** them, and — because the material is unlit —
  * it never occludes or lights anything by itself.
+ *
+ * **One shadow per pixel.** ARCore often tracks one floor as several overlapping planes, a few
+ * centimeters apart. Receivers are drawn after the other blended objects, the surface in front
+ * first, and each one writes its depth: where several cover a pixel, only the one in front
+ * darkens it. A table and the floor below it each keep their shadow. Two different planes less
+ * than half a millimeter apart can still add up, and so can two planes that cross each other.
  *
  * **Lighting dependency:** shadows only appear if a shadow-casting directional light exists in
  * the scene. `ARSceneView`'s default `ENVIRONMENTAL_HDR` light estimation drives one; the placed
@@ -82,13 +92,20 @@ open class ShadowReceiverPlaneNode(
      * The material instance applied to the shadow mesh. Exposed for advanced tweaking; prefer
      * the [shadowIntensity] property for the supported parameter. To change its culling, use the
      * two-argument `setCullingMode` and keep `FRONT_AND_BACK` for the shadow pass: this surface
-     * would otherwise cast its own shadow on what is below it.
+     * would otherwise cast its own shadow on what is below it. Keep its depth write and its depth
+     * function too: they are what stops overlapping receivers from adding up.
      */
     val materialInstance = material.defaultInstance.apply {
         setParameter(MATERIAL_SHADOW_INTENSITY, shadowIntensity.coerceIn(0.0f, 1.0f))
         // Under soft shadows Filament draws every receiver into the shadow map, castShadows(false)
         // or not: a table would lay a dark slab on the floor below it (#6001).
         setCullingMode(cullingMode, CullingMode.FRONT_AND_BACK)
+        // One shadow per pixel (#6001): a receiver leaves its depth behind and only draws where
+        // it is strictly in front of what is there, so a receiver behind another one, or a
+        // second one on the same plane, fails the test. Nothing else is hidden by that depth:
+        // DRAW_PRIORITY draws the receivers last.
+        setDepthWrite(true)
+        setDepthFunc(CompareFunc.G)
     }
 
     /**
@@ -128,10 +145,15 @@ open class ShadowReceiverPlaneNode(
             // A flat quad is never worth frustum-culling; culling it (default on) feeds a
             // zero-thickness volume into the shadow-focus math on real devices.
             culling(false)
+            // Filament sorts blended objects back to front, by the center of their bounding box.
+            // Receivers need the opposite, and by their surface: see shadowDrawOrder.
+            priority(DRAW_PRIORITY)
+            globalBlendOrderEnabled(0, true)
         }
     ).also { addChildNode(it) }
 
     private var lastMeshSize = plane.meshSize()
+    private var lastDrawOrder = -1
 
     // The base PlaneNode's init runs `trackable = plane`, whose setter calls update(trackable) —
     // dispatched to THIS override — BEFORE the subclass properties above (meshNode, lastMeshSize)
@@ -151,8 +173,18 @@ open class ShadowReceiverPlaneNode(
         // placed models could not be dragged and floor taps died (#2630).
         isTouchable = false
         meshNode.isTouchable = false
+        applyDrawOrder()
         // Construction is complete — update() may now touch meshNode/lastMeshSize safely.
         constructed = true
+    }
+
+    /** Keeps this receiver's place among the others as ARCore moves its plane. */
+    private fun applyDrawOrder() {
+        val order = shadowDrawOrder(worldQuaternion * Direction(y = 1.0f), worldPosition)
+        if (order != lastDrawOrder) {
+            lastDrawOrder = order
+            meshNode.setBlendOrderAt(0, order)
+        }
     }
 
     /** Overrides the flat plane's degenerate AABB with a valid one (non-zero Y extent). */
@@ -172,6 +204,8 @@ open class ShadowReceiverPlaneNode(
         // instant a plane was detected on-device (#2620, the actual 4.21.0 crash). Bail until the
         // constructor has finished; super.update() above has already applied the pose.
         if (!constructed) return
+
+        applyDrawOrder()
 
         // Follow ARCore's refined plane extents — but only re-upload the quad's vertex buffer
         // when the extents actually changed, not on every frame update.
@@ -226,6 +260,12 @@ open class ShadowReceiverPlaneNode(
         /** Y centre (metres) of the overridden AABB — see [SHADOW_AABB_HALF_HEIGHT]. */
         const val SHADOW_AABB_CENTER_Y = 0.5f
 
+        /**
+         * Filament priority of the shadow mesh: after the blended objects of the default
+         * priority (4), such as plane marks 5 mm below it, which its depth would otherwise hide.
+         */
+        private const val DRAW_PRIORITY = 7
+
         /** Up-facing XZ quad sized to the plane's bounding extents. */
         private fun Plane.meshSize() = Size(
             x = extentX.takeIf { it > 0.0f } ?: DEFAULT_EXTENT_METERS,
@@ -233,4 +273,26 @@ open class ShadowReceiverPlaneNode(
             z = extentZ.takeIf { it > 0.0f } ?: DEFAULT_EXTENT_METERS
         )
     }
+}
+
+/** Height difference (meters) that [shadowDrawOrder] tells apart. */
+internal const val SHADOW_ORDER_STEP_METERS = 0.0005f
+
+/** Filament keeps 15 bits of a blend order. */
+internal const val SHADOW_ORDER_COUNT = 1 shl 15
+
+/**
+ * The blend order of a shadow receiver whose surface passes through [position] and faces
+ * [normal], both in world space. Filament draws lower orders first.
+ *
+ * The order follows how far the surface stands along its own normal: the higher of two floors,
+ * the lower of two ceilings, the wall that stands further into the room. That one is in front
+ * for whoever looks at them, so it draws first and the depth test rejects the other. It tells
+ * apart surfaces [SHADOW_ORDER_STEP_METERS] apart, up to 8 m on each side of the world origin.
+ * Past that the order wraps around: two receivers on either side of the wrap add up as before.
+ */
+internal fun shadowDrawOrder(normal: Direction, position: Position): Int {
+    // Math.round gives 0 for NaN and saturates, where roundToInt throws.
+    val steps = Math.round(dot(normal, position) / SHADOW_ORDER_STEP_METERS).toLong()
+    return Math.floorMod(SHADOW_ORDER_COUNT / 2 - steps, SHADOW_ORDER_COUNT.toLong()).toInt()
 }

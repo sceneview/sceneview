@@ -11,6 +11,8 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.RestrictTo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.NonRestartableComposable
+import androidx.compose.runtime.NonSkippableComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,6 +26,7 @@ import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager
 import com.google.android.filament.Scene as FilamentScene
 import com.google.android.filament.VertexBuffer
+import dev.romainguy.kotlin.math.Float3
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.geometries.Capsule
@@ -61,11 +64,13 @@ import io.github.sceneview.node.LightNode as LightNodeImpl
 import io.github.sceneview.node.LineNode as LineNodeImpl
 import io.github.sceneview.node.MeshNode as MeshNodeImpl
 import io.github.sceneview.node.ModelNode as ModelNodeImpl
+import io.github.sceneview.node.ModelPart
 import io.github.sceneview.node.Node as NodeImpl
 import io.github.sceneview.node.PathNode as PathNodeImpl
 import io.github.sceneview.node.PlaneNode as PlaneNodeImpl
 import io.github.sceneview.node.PhysicsBody
 import io.github.sceneview.node.ReflectionProbeNode as ReflectionProbeNodeComposable
+import io.github.sceneview.node.RenderableNode
 import io.github.sceneview.node.ShapeNode as ShapeNodeImpl
 import io.github.sceneview.node.SphereNode as SphereNodeImpl
 import io.github.sceneview.node.SplatNode as SplatNodeImpl
@@ -115,7 +120,7 @@ annotation class SceneDsl
  * internally to disambiguate.
  *
  * @param engine            The Filament [Engine] shared with the parent [Scene].
- * @param modelLoader       [ModelLoader] for loading glTF/GLB models.
+ * @param modelLoader       [ModelLoader] for loading GLB, glTF, STL, OBJ, PLY and 3MF models.
  * @param materialLoader    [MaterialLoader] for creating material instances.
  * @param environmentLoader [EnvironmentLoader] for loading HDR/KTX environments.
  * @param _nodes            Internal SnapshotStateList backing the scene's root node list.
@@ -135,6 +140,9 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
 ) {
 
     // ── Attachment helpers ────────────────────────────────────────────────────────────────────────
+
+    /** What [attach] adds nodes to: the scene's list here, the parent node in a [NodeScope]. */
+    internal open val container: Any get() = _nodes
 
     /**
      * Attach [node] to this scope's container. Overridden in [NodeScope] to attach to a parent.
@@ -189,26 +197,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
         val node = remember(engine) { NodeImpl(engine = engine).apply(apply) }
-        // Push declarative props to the underlying node only when they actually change —
-        // NOT on every successful recomposition. The previous `SideEffect { node.position =
-        // position }` ran each frame and overwrote any position that a frame-loop driver
-        // (PhysicsBody, animations, camera follow) had just written via `node.onFrame`,
-        // so PhysicsDemo spheres never appeared to move.
-        //
-        // Keyed on the individual scalar components (not the Float3 wrapper): `Float3` from
-        // `dev.romainguy.kotlin.math` is a mutable data class — keying on the wrapper instance
-        // can miss in-place mutations of a retained instance, so we key on the scalar components;
-        // a fresh structurally-equal instance per recomposition keeps the effect idle while a
-        // frame driver owns the node.
-        DisposableEffect(node, position.x, position.y, position.z) {
-            node.position = position; onDispose {}
-        }
-        DisposableEffect(node, rotation.x, rotation.y, rotation.z) {
-            node.rotation = rotation; onDispose {}
-        }
-        DisposableEffect(node, scale.x, scale.y, scale.z) {
-            node.scale = scale; onDispose {}
-        }
+        TransformEffects(node, position, rotation, scale)
         DisposableEffect(node, isVisible) { node.isVisible = isVisible; onDispose {} }
         DisposableEffect(node, isEditable) { node.isEditable = isEditable; onDispose {} }
         NodeLifecycle(node, content)
@@ -217,7 +206,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     // ── ModelNode ─────────────────────────────────────────────────────────────────────────────────
 
     /**
-     * A node that renders a glTF/GLB 3D model.
+     * A node that renders a 3D model loaded from a GLB, glTF, STL, OBJ, PLY or 3MF file.
      *
      * Typically used in combination with [rememberModelInstance] to load a model asynchronously:
      * ```kotlin
@@ -274,6 +263,10 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param isVisible      Whether to render the node.
      * @param isEditable     Turns on pinch to scale and two-finger twist to rotate. A one-finger
      *                       drag also needs [NodeImpl.isPositionEditable], `false` by default.
+     * @param onPartTap      Called with the part of the model that was tapped, such as the seat of a
+     *                       chair, and the point touched, in world space:
+     *                       `onPartTap = { part, _ -> selected = part }`, then
+     *                       `selected?.setColor(Color.Red)` and `selected?.reset()`. See [ModelPart].
      * @param apply          Additional imperative configuration applied once on creation.
      * @param content        Optional child nodes declared in a [NodeScope].
      */
@@ -294,6 +287,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         scale: Scale = Scale(1f),
         isVisible: Boolean = true,
         isEditable: Boolean = false,
+        onPartTap: ((part: ModelPart, worldPosition: Position) -> Unit)? = null,
         apply: ModelNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
@@ -342,12 +336,10 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         // fresh structurally-equal `Rotation` per recomposition keeps the effect idle, leaving any
         // gesture-mutated rotation untouched.
         DisposableEffect(node, position.x, position.y, position.z) {
-            // Additive so a non-zero `centerOrigin` survives — see resolveModelNodePosition.
-            node.position = resolveModelNodePosition(centerOriginOffset, position); onDispose {}
+            // On top of the offset, or any non-zero `centerOrigin` would be lost (#2304).
+            node.position = centerOriginOffset + position; onDispose {}
         }
-        DisposableEffect(node, rotation.x, rotation.y, rotation.z) {
-            node.rotation = rotation; onDispose {}
-        }
+        RotationEffect(node, rotation)
         DisposableEffect(node, scale.x, scale.y, scale.z) {
             // Don't clobber scaleToUnits-computed scale on every recomposition.
             if (scaleToUnits == null) {
@@ -357,6 +349,11 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         }
         DisposableEffect(node, isVisible) { node.isVisible = isVisible; onDispose {} }
         DisposableEffect(node, isEditable) { node.isEditable = isEditable; onDispose {} }
+        // Left alone when `null`: `apply` may have set the node's own.
+        if (onPartTap != null) {
+            SideEffect { node.onPartTap = onPartTap }
+            DisposableEffect(node) { onDispose { node.onPartTap = null } }
+        }
         // Switch animation reactively when animationName changes.
         if (animationName != null) {
             DisposableEffect(node, animationName) {
@@ -368,6 +365,48 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         }
         NodeLifecycle(node, content)
     }
+
+    /**
+     * Binary-compatibility shim for the pre-`onPartTap` descriptor of [ModelNode]: a library compiled
+     * against it keeps linking.
+     */
+    @Deprecated(
+        "Binary-compatibility overload. Use the ModelNode overload that takes `onPartTap`.",
+        level = DeprecationLevel.HIDDEN,
+    )
+    @Composable
+    fun ModelNode(
+        modelInstance: ModelInstance,
+        autoAnimate: Boolean = true,
+        animationName: String? = null,
+        animationLoop: Boolean = true,
+        animationSpeed: Float = 1f,
+        scaleToUnits: Float? = null,
+        centerOrigin: Position? = null,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        isVisible: Boolean = true,
+        isEditable: Boolean = false,
+        apply: ModelNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) = ModelNode(
+        modelInstance = modelInstance,
+        autoAnimate = autoAnimate,
+        animationName = animationName,
+        animationLoop = animationLoop,
+        animationSpeed = animationSpeed,
+        scaleToUnits = scaleToUnits,
+        centerOrigin = centerOrigin,
+        position = position,
+        rotation = rotation,
+        scale = scale,
+        isVisible = isVisible,
+        isEditable = isEditable,
+        onPartTap = null,
+        apply = apply,
+        content = content,
+    )
 
     // ── LightNode ─────────────────────────────────────────────────────────────────────────────────
 
@@ -428,31 +467,20 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 apply()
             }).apply(nodeApply)
         }
-        val prevLightProps = remember { mutableStateOf<List<Any?>?>(null) }
-        SideEffect {
-            // Push the light props on each recomposition so Compose state changes
-            // (sliders, colour pickers, toggles) actually drive the underlying Light.
-            // The builder `apply` block only runs at creation time — without this
-            // SideEffect, sliders that live-modified intensity / direction / colour
-            // silently had no effect on the rendered scene.
+        // The builder `apply` runs only at creation: later values are pushed here.
+        DisposableEffect(node, intensity) {
             intensity?.let { node.intensity = it }
+            onDispose {}
+        }
+        DisposableEffect(node, direction?.x, direction?.y, direction?.z) {
             direction?.let { node.lightDirection = it }
+            onDispose {}
+        }
+        DisposableEffect(node, color?.r, color?.g, color?.b) {
             color?.let { node.color = it }
-            // …and ask for the frame that shows them, on the change and never on the mere
-            // recomposition. `LightManager` reports nothing and the light has not moved, so
-            // under `FrameRatePolicy.OnDemand` a parked scene would keep the old lighting.
-            val current = listOf<Any?>(intensity, direction, color)
-            if (current != prevLightProps.value) {
-                prevLightProps.value = current
-                node.requestRender()
-            }
+            onDispose {}
         }
-        // The transform is component-keyed so a position a gesture or a frame-loop driver wrote
-        // on the runtime node survives a bare recomposition — see SphereNode for the full
-        // rationale (#2653).
-        DisposableEffect(node, position.x, position.y, position.z) {
-            node.position = position; onDispose {}
-        }
+        PositionEffect(node, position)
         NodeLifecycle(node, content)
     }
 
@@ -509,6 +537,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun CubeNode(
         size: Size = Cube.DEFAULT_SIZE,
         center: Position = Cube.DEFAULT_CENTER,
@@ -527,32 +556,9 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 materialInstance = materialInstance
             ).apply(apply)
         }
-        val prevCubeGeometry = remember { mutableStateOf(listOf<Any?>(size, center)) }
-        val prevCubeMaterial = remember { mutableStateOf(materialInstance) }
-        SideEffect {
-            val current = listOf<Any?>(size, center)
-            if (current != prevCubeGeometry.value) {
-                node.updateGeometry(center = center, size = size)
-                prevCubeGeometry.value = current
-            }
-            // Propagate MaterialInstance reassignments — see SphereNode for rationale.
-            if (materialInstance != null && materialInstance != prevCubeMaterial.value) {
-                node.setMaterialInstanceAt(0, materialInstance)
-                prevCubeMaterial.value = materialInstance
-            }
-        }
-        // Transform props are component-keyed so a bare recomposition never re-applies the
-        // declared transform over one a gesture or a frame-loop driver wrote on the runtime
-        // node — see SphereNode for the full rationale (#2639, #2653).
-        DisposableEffect(node, position.x, position.y, position.z) {
-            node.position = position; onDispose {}
-        }
-        DisposableEffect(node, rotation.x, rotation.y, rotation.z) {
-            node.rotation = rotation; onDispose {}
-        }
-        DisposableEffect(node, scale.x, scale.y, scale.z) {
-            node.scale = scale; onDispose {}
-        }
+        OnChangeEffect(size, center) { node.updateGeometry(center = center, size = size) }
+        MaterialEffect(node, materialInstance)
+        TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
 
@@ -573,6 +579,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun SphereNode(
         radius: Float = Sphere.DEFAULT_RADIUS,
         center: Position = Sphere.DEFAULT_CENTER,
@@ -595,43 +602,11 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 materialInstance = materialInstance
             ).apply(apply)
         }
-        val prevSphereGeometry = remember { mutableStateOf(listOf<Any?>(radius, center, stacks, slices)) }
-        val prevSphereMaterial = remember { mutableStateOf(materialInstance) }
-        SideEffect {
-            val current = listOf<Any?>(radius, center, stacks, slices)
-            if (current != prevSphereGeometry.value) {
-                node.updateGeometry(radius = radius, center = center, stacks = stacks, slices = slices)
-                prevSphereGeometry.value = current
-            }
-            // Propagate MaterialInstance reassignments from the caller — without this,
-            // swapping `materialInstance = highlightMaterial` on recomposition leaves the
-            // node with its construction-time material forever. Filament's
-            // `setMaterialInstanceAt(primitiveIndex, newInstance)` is cheap (no geometry
-            // rebuild), so doing it unconditionally on change is fine.
-            if (materialInstance != null && materialInstance != prevSphereMaterial.value) {
-                node.setMaterialInstanceAt(0, materialInstance)
-                prevSphereMaterial.value = materialInstance
-            }
+        OnChangeEffect(radius, center, stacks, slices) {
+            node.updateGeometry(radius = radius, center = center, stacks = stacks, slices = slices)
         }
-        // Push declarative transform props ONLY when they actually change — never on every
-        // recomposition. A bare `SideEffect { node.position = position }` re-runs after each
-        // successful recomposition and clobbers any position a frame-loop driver
-        // (PhysicsBody, animations, camera follow) wrote via `node.onFrame` in between, so
-        // PhysicsDemo spheres never appeared to move. Component-wise keys (not the Float3
-        // wrapper — `dev.romainguy.kotlin.math.Float3` is a mutable data class, so keying on the
-        // wrapper instance can miss in-place mutations of a retained instance; a fresh
-        // structurally-equal `Position` per recomposition keeps the effect idle) let
-        // `DisposableEffect` stay idle while a frame driver owns the node. Mirrors the fix
-        // already applied to the bare `Node` composable above.
-        DisposableEffect(node, position.x, position.y, position.z) {
-            node.position = position; onDispose {}
-        }
-        DisposableEffect(node, rotation.x, rotation.y, rotation.z) {
-            node.rotation = rotation; onDispose {}
-        }
-        DisposableEffect(node, scale.x, scale.y, scale.z) {
-            node.scale = scale; onDispose {}
-        }
+        MaterialEffect(node, materialInstance)
+        TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
 
@@ -652,6 +627,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun CylinderNode(
         radius: Float = Cylinder.DEFAULT_RADIUS,
         height: Float = Cylinder.DEFAULT_HEIGHT,
@@ -674,32 +650,13 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 materialInstance = materialInstance
             ).apply(apply)
         }
-        val prevCylinderGeometry = remember { mutableStateOf(listOf<Any?>(radius, height, center, sideCount)) }
-        val prevCylinderMaterial = remember { mutableStateOf(materialInstance) }
-        SideEffect {
-            val current = listOf<Any?>(radius, height, center, sideCount)
-            if (current != prevCylinderGeometry.value) {
-                node.updateGeometry(
-                    radius = radius, height = height, center = center, sideCount = sideCount
-                )
-                prevCylinderGeometry.value = current
-            }
-            // Propagate MaterialInstance reassignments — see SphereNode for rationale.
-            if (materialInstance != null && materialInstance != prevCylinderMaterial.value) {
-                node.setMaterialInstanceAt(0, materialInstance)
-                prevCylinderMaterial.value = materialInstance
-            }
+        OnChangeEffect(radius, height, center, sideCount) {
+            node.updateGeometry(
+                radius = radius, height = height, center = center, sideCount = sideCount
+            )
         }
-        // Component-keyed transform push — see SphereNode for rationale (#2653).
-        DisposableEffect(node, position.x, position.y, position.z) {
-            node.position = position; onDispose {}
-        }
-        DisposableEffect(node, rotation.x, rotation.y, rotation.z) {
-            node.rotation = rotation; onDispose {}
-        }
-        DisposableEffect(node, scale.x, scale.y, scale.z) {
-            node.scale = scale; onDispose {}
-        }
+        MaterialEffect(node, materialInstance)
+        TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
 
@@ -720,6 +677,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun ConeNode(
         radius: Float = Cone.DEFAULT_RADIUS,
         height: Float = Cone.DEFAULT_HEIGHT,
@@ -742,29 +700,11 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 materialInstance = materialInstance
             ).apply(apply)
         }
-        val prevConeGeometry = remember { mutableStateOf(listOf<Any?>(radius, height, center, sideCount)) }
-        val prevConeMaterial = remember { mutableStateOf(materialInstance) }
-        SideEffect {
-            val current = listOf<Any?>(radius, height, center, sideCount)
-            if (current != prevConeGeometry.value) {
-                node.updateGeometry(radius = radius, height = height, center = center, sideCount = sideCount)
-                prevConeGeometry.value = current
-            }
-            if (materialInstance != null && materialInstance != prevConeMaterial.value) {
-                node.setMaterialInstanceAt(0, materialInstance)
-                prevConeMaterial.value = materialInstance
-            }
+        OnChangeEffect(radius, height, center, sideCount) {
+            node.updateGeometry(radius = radius, height = height, center = center, sideCount = sideCount)
         }
-        // Component-keyed transform push — see SphereNode for rationale (#2653).
-        DisposableEffect(node, position.x, position.y, position.z) {
-            node.position = position; onDispose {}
-        }
-        DisposableEffect(node, rotation.x, rotation.y, rotation.z) {
-            node.rotation = rotation; onDispose {}
-        }
-        DisposableEffect(node, scale.x, scale.y, scale.z) {
-            node.scale = scale; onDispose {}
-        }
+        MaterialEffect(node, materialInstance)
+        TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
 
@@ -786,6 +726,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun TorusNode(
         majorRadius: Float = Torus.DEFAULT_MAJOR_RADIUS,
         minorRadius: Float = Torus.DEFAULT_MINOR_RADIUS,
@@ -810,32 +751,14 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 materialInstance = materialInstance
             ).apply(apply)
         }
-        val prevTorusGeometry = remember { mutableStateOf(listOf<Any?>(majorRadius, minorRadius, center, majorSegments, minorSegments)) }
-        val prevTorusMaterial = remember { mutableStateOf(materialInstance) }
-        SideEffect {
-            val current = listOf<Any?>(majorRadius, minorRadius, center, majorSegments, minorSegments)
-            if (current != prevTorusGeometry.value) {
-                node.updateGeometry(
-                    majorRadius = majorRadius, minorRadius = minorRadius,
-                    center = center, majorSegments = majorSegments, minorSegments = minorSegments
-                )
-                prevTorusGeometry.value = current
-            }
-            if (materialInstance != null && materialInstance != prevTorusMaterial.value) {
-                node.setMaterialInstanceAt(0, materialInstance)
-                prevTorusMaterial.value = materialInstance
-            }
+        OnChangeEffect(majorRadius, minorRadius, center, majorSegments, minorSegments) {
+            node.updateGeometry(
+                majorRadius = majorRadius, minorRadius = minorRadius,
+                center = center, majorSegments = majorSegments, minorSegments = minorSegments
+            )
         }
-        // Component-keyed transform push — see SphereNode for rationale (#2653).
-        DisposableEffect(node, position.x, position.y, position.z) {
-            node.position = position; onDispose {}
-        }
-        DisposableEffect(node, rotation.x, rotation.y, rotation.z) {
-            node.rotation = rotation; onDispose {}
-        }
-        DisposableEffect(node, scale.x, scale.y, scale.z) {
-            node.scale = scale; onDispose {}
-        }
+        MaterialEffect(node, materialInstance)
+        TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
 
@@ -857,6 +780,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun CapsuleNode(
         radius: Float = Capsule.DEFAULT_RADIUS,
         height: Float = Capsule.DEFAULT_HEIGHT,
@@ -881,32 +805,14 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 materialInstance = materialInstance
             ).apply(apply)
         }
-        val prevCapsuleGeometry = remember { mutableStateOf(listOf<Any?>(radius, height, center, capStacks, sideSlices)) }
-        val prevCapsuleMaterial = remember { mutableStateOf(materialInstance) }
-        SideEffect {
-            val current = listOf<Any?>(radius, height, center, capStacks, sideSlices)
-            if (current != prevCapsuleGeometry.value) {
-                node.updateGeometry(
-                    radius = radius, height = height, center = center,
-                    capStacks = capStacks, sideSlices = sideSlices
-                )
-                prevCapsuleGeometry.value = current
-            }
-            if (materialInstance != null && materialInstance != prevCapsuleMaterial.value) {
-                node.setMaterialInstanceAt(0, materialInstance)
-                prevCapsuleMaterial.value = materialInstance
-            }
+        OnChangeEffect(radius, height, center, capStacks, sideSlices) {
+            node.updateGeometry(
+                radius = radius, height = height, center = center,
+                capStacks = capStacks, sideSlices = sideSlices
+            )
         }
-        // Component-keyed transform push — see SphereNode for rationale (#2653).
-        DisposableEffect(node, position.x, position.y, position.z) {
-            node.position = position; onDispose {}
-        }
-        DisposableEffect(node, rotation.x, rotation.y, rotation.z) {
-            node.rotation = rotation; onDispose {}
-        }
-        DisposableEffect(node, scale.x, scale.y, scale.z) {
-            node.scale = scale; onDispose {}
-        }
+        MaterialEffect(node, materialInstance)
+        TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
 
@@ -928,6 +834,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun PlaneNode(
         size: Size = Plane.DEFAULT_SIZE,
         center: Position = Plane.DEFAULT_CENTER,
@@ -950,29 +857,9 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 materialInstance = materialInstance
             ).apply(apply)
         }
-        val prevPlaneGeometry = remember { mutableStateOf(listOf<Any?>(size, center, normal)) }
-        val prevPlaneMaterial = remember { mutableStateOf(materialInstance) }
-        SideEffect {
-            val current = listOf<Any?>(size, center, normal)
-            if (current != prevPlaneGeometry.value) {
-                node.updateGeometry(size = size, center = center, normal = normal)
-                prevPlaneGeometry.value = current
-            }
-            if (materialInstance != null && materialInstance != prevPlaneMaterial.value) {
-                node.setMaterialInstanceAt(0, materialInstance)
-                prevPlaneMaterial.value = materialInstance
-            }
-        }
-        // Component-keyed transform push — see SphereNode for rationale (#2653).
-        DisposableEffect(node, position.x, position.y, position.z) {
-            node.position = position; onDispose {}
-        }
-        DisposableEffect(node, rotation.x, rotation.y, rotation.z) {
-            node.rotation = rotation; onDispose {}
-        }
-        DisposableEffect(node, scale.x, scale.y, scale.z) {
-            node.scale = scale; onDispose {}
-        }
+        OnChangeEffect(size, center, normal) { node.updateGeometry(size = size, center = center, normal = normal) }
+        MaterialEffect(node, materialInstance)
+        TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
 
@@ -1113,27 +1000,13 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 intensity = intensity
             ).apply(apply)
         }
-        val prevContactShadow = remember { mutableStateOf<List<Any?>?>(null) }
         SideEffect {
             node.context = context
             node.intensity = intensity
             node.footprint = footprint
-            val current = listOf<Any?>(context, intensity, footprint)
-            if (current != prevContactShadow.value) {
-                prevContactShadow.value = current
-                node.requestRender()
-            }
         }
-        // Component-keyed transform push — see SphereNode for rationale (#2653).
-        DisposableEffect(node, position.x, position.y, position.z) {
-            node.position = position; onDispose {}
-        }
-        DisposableEffect(node, rotation.x, rotation.y, rotation.z) {
-            node.rotation = rotation; onDispose {}
-        }
-        DisposableEffect(node, scale.x, scale.y, scale.z) {
-            node.scale = scale; onDispose {}
-        }
+        OnChangeEffect(context, intensity, footprint, first = true) { node.requestRender() }
+        TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
 
@@ -1142,7 +1015,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     /**
      * A flat plane node that renders a [Bitmap] image.
      *
-     * The plane size is automatically derived from the image's aspect ratio unless [size] is set.
+     * Unless you specify [size], the plane keeps the image's aspect ratio with a diagonal of one world unit.
      *
      * @param bitmap           The image to display.
      * @param size             Override size. `null` derives size from the bitmap's aspect ratio.
@@ -1152,6 +1025,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun ImageNode(
         bitmap: Bitmap,
         size: Size? = null,
@@ -1172,29 +1046,13 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 normal = normal
             ).apply(apply)
         }
-        val prevBitmap = remember { mutableStateOf(bitmap) }
-        SideEffect {
-            // Guarded: the `remember` above is keyed on `bitmap`, so a *different* bitmap already
-            // produces a different node — re-assigning the same one on every recomposition only
-            // re-uploaded the texture (and, when `size == null`, re-uploaded the vertex buffer
-            // through `updateGeometry`, which is a push invalidation). That made every
-            // recomposition of this screen a reason to draw.
-            if (bitmap !== prevBitmap.value) {
-                node.bitmap = bitmap
-                prevBitmap.value = bitmap
-                node.requestRender()
-            }
+        // The node was built with this bitmap; one that `apply` set must still give way to a new one.
+        OnChangeEffect(bitmap) {
+            node.bitmap = bitmap
+            node.requestRender()
         }
-        // Component-keyed transform push — see SphereNode for rationale (#2653).
-        DisposableEffect(node, position.x, position.y, position.z) {
-            node.position = position; onDispose {}
-        }
-        DisposableEffect(node, rotation.x, rotation.y, rotation.z) {
-            node.rotation = rotation; onDispose {}
-        }
-        DisposableEffect(node, scale.x, scale.y, scale.z) {
-            node.scale = scale; onDispose {}
-        }
+        OnChangeEffect(size, center, normal) { node.updateImageGeometry(size, center, normal) }
+        TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
 
@@ -1209,6 +1067,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content           Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun ImageNode(
         imageFileLocation: String,
         size: Size? = null,
@@ -1229,16 +1088,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 normal = normal
             ).apply(apply)
         }
-        // Component-keyed transform push — see SphereNode for rationale (#2653).
-        DisposableEffect(node, position.x, position.y, position.z) {
-            node.position = position; onDispose {}
-        }
-        DisposableEffect(node, rotation.x, rotation.y, rotation.z) {
-            node.rotation = rotation; onDispose {}
-        }
-        DisposableEffect(node, scale.x, scale.y, scale.z) {
-            node.scale = scale; onDispose {}
-        }
+        OnChangeEffect(size, center, normal) { node.updateImageGeometry(size, center, normal) }
+        TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
 
@@ -1253,6 +1104,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content    Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun ImageNode(
         @DrawableRes imageResId: Int,
         size: Size? = null,
@@ -1273,16 +1125,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 normal = normal
             ).apply(apply)
         }
-        // Component-keyed transform push — see SphereNode for rationale (#2653).
-        DisposableEffect(node, position.x, position.y, position.z) {
-            node.position = position; onDispose {}
-        }
-        DisposableEffect(node, rotation.x, rotation.y, rotation.z) {
-            node.rotation = rotation; onDispose {}
-        }
-        DisposableEffect(node, scale.x, scale.y, scale.z) {
-            node.scale = scale; onDispose {}
-        }
+        OnChangeEffect(size, center, normal) { node.updateImageGeometry(size, center, normal) }
+        TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
 
@@ -1340,30 +1184,17 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 cameraPositionProvider = cameraPositionProvider
             ).apply(apply)
         }
-        val prevBitmap = remember { mutableStateOf(bitmap) }
-        SideEffect {
-            // Guarded: the `remember` above is keyed on `bitmap`, so a *different* bitmap already
-            // produces a different node — re-assigning the same one on every recomposition only
-            // re-uploaded the texture (and, when `size == null`, re-uploaded the vertex buffer
-            // through `updateGeometry`, which is a push invalidation). That made every
-            // recomposition of this screen a reason to draw.
-            if (bitmap !== prevBitmap.value) {
-                node.bitmap = bitmap
-                prevBitmap.value = bitmap
-                node.requestRender()
-            }
+        // The node was built with this bitmap; one that `apply` set must still give way to a new one.
+        OnChangeEffect(bitmap) {
+            node.bitmap = bitmap
+            node.requestRender()
         }
         // Every recomposition, like the callbacks `SceneView` takes: the node was built with the
         // provider of the FIRST composition, and before #4387 kept it for good.
         SideEffect { node.cameraPositionProvider = cameraPositionProvider }
-        // Component-keyed transform push — see SphereNode for rationale (#2653). No `rotation`
-        // param here: a billboard is given a `cameraPositionProvider` to orient it.
-        DisposableEffect(node, position.x, position.y, position.z) {
-            node.position = position; onDispose {}
-        }
-        DisposableEffect(node, scale.x, scale.y, scale.z) {
-            node.scale = scale; onDispose {}
-        }
+        // No `rotation` param: a billboard is given a `cameraPositionProvider` to orient it.
+        PositionEffect(node, position)
+        ScaleEffect(node, scale)
         NodeLifecycle(node, content)
     }
 
@@ -1421,31 +1252,19 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 cameraPositionProvider = cameraPositionProvider
             ).apply(apply)
         }
-        val prevTextProps = remember { mutableStateOf<List<Any?>?>(null) }
         SideEffect {
             node.text = text
             node.fontSize = fontSize
             node.textColor = textColor
             node.backgroundColor = backgroundColor
             node.typeface = typeface
-            // The setters above already skip unchanged values, so the bitmap is only refreshed on
-            // a real edit — but nothing reports that refresh to the render loop.
-            val current = listOf<Any?>(text, fontSize, textColor, backgroundColor, typeface)
-            if (current != prevTextProps.value) {
-                prevTextProps.value = current
-                node.requestRender()
-            }
         }
+        OnChangeEffect(text, fontSize, textColor, backgroundColor, typeface, first = true) { node.requestRender() }
         // Every recomposition — see BillboardNode above (#4387).
         SideEffect { node.cameraPositionProvider = cameraPositionProvider }
-        // Component-keyed transform push — see SphereNode for rationale (#2653). No `rotation`
-        // param here: a label is given a `cameraPositionProvider` to orient it.
-        DisposableEffect(node, position.x, position.y, position.z) {
-            node.position = position; onDispose {}
-        }
-        DisposableEffect(node, scale.x, scale.y, scale.z) {
-            node.scale = scale; onDispose {}
-        }
+        // No `rotation` param: a label is given a `cameraPositionProvider` to orient it.
+        PositionEffect(node, position)
+        ScaleEffect(node, scale)
         NodeLifecycle(node, content)
     }
 
@@ -1455,8 +1274,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * A node that renders video from an Android [android.media.MediaPlayer] onto a flat plane in
      * 3D space.
      *
-     * The plane is auto-sized to the video's aspect ratio (longer edge = 1.0 world unit) unless
-     * you provide an explicit [size]. When the video dimensions become known via
+     * Unless you specify [size], the plane keeps the video's aspect ratio with a diagonal of one
+     * world unit. When the video dimensions become known via
      * [android.media.MediaPlayer.OnVideoSizeChangedListener] the geometry is updated automatically.
      *
      * ```kotlin
@@ -1480,6 +1299,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes in a [NodeScope].
      */
     @Composable
+    @NonSkippableComposable
     fun VideoNode(
         player: MediaPlayer,
         chromaKeyColor: Int? = null,
@@ -1498,16 +1318,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 size = size
             ).apply(apply)
         }
-        // Component-keyed transform push — see SphereNode for rationale (#2653).
-        DisposableEffect(node, position.x, position.y, position.z) {
-            node.position = position; onDispose {}
-        }
-        DisposableEffect(node, rotation.x, rotation.y, rotation.z) {
-            node.rotation = rotation; onDispose {}
-        }
-        DisposableEffect(node, scale.x, scale.y, scale.z) {
-            node.scale = scale; onDispose {}
-        }
+        OnChangeEffect(size) { node.updateVideoSize(size) }
+        TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
 
@@ -1553,6 +1365,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      */
     @ExperimentalSceneViewApi
     @Composable
+    @NonSkippableComposable
     fun VideoNode(
         videoPath: String,
         autoPlay: Boolean = true,
@@ -1684,12 +1497,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         // Every recomposition — see BillboardNode above (#4387).
         SideEffect { node.cameraPositionProvider = cameraPositionProvider }
         val facesCamera = cameraPositionProvider != null
-        // Keyed on scalar components (Float3 is a mutable data class — keying on the wrapper
-        // instance can miss in-place mutations of a retained instance; a fresh structurally-equal
-        // Position per recomposition keeps the effect idle).
-        DisposableEffect(node, position.x, position.y, position.z) {
-            node.position = position; onDispose {}
-        }
+        PositionEffect(node, position)
         // While the node faces the camera it owns its orientation, so `rotation` is not pushed —
         // it would be undone at the next camera move, after showing for however long the camera
         // held still. `facesCamera` is a key so that dropping the provider puts `rotation` back.
@@ -1697,9 +1505,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
             if (!facesCamera) node.rotation = rotation
             onDispose {}
         }
-        DisposableEffect(node, scale.x, scale.y, scale.z) {
-            node.scale = scale; onDispose {}
-        }
+        ScaleEffect(node, scale)
         DisposableEffect(node, isVisible) { node.isVisible = isVisible; onDispose {} }
         NodeLifecycle(node, content)
     }
@@ -1751,29 +1557,9 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 materialInstance = materialInstance
             ).apply(apply)
         }
-        val prevLineGeometry = remember { mutableStateOf(listOf<Any?>(start, end)) }
-        val prevLineMaterial = remember { mutableStateOf(materialInstance) }
-        SideEffect {
-            val current = listOf<Any?>(start, end)
-            if (current != prevLineGeometry.value) {
-                node.updateGeometry(start = start, end = end)
-                prevLineGeometry.value = current
-            }
-            if (materialInstance != null && materialInstance != prevLineMaterial.value) {
-                node.setMaterialInstanceAt(0, materialInstance)
-                prevLineMaterial.value = materialInstance
-            }
-        }
-        // Component-keyed transform push — see SphereNode for rationale (#2653).
-        DisposableEffect(node, position.x, position.y, position.z) {
-            node.position = position; onDispose {}
-        }
-        DisposableEffect(node, rotation.x, rotation.y, rotation.z) {
-            node.rotation = rotation; onDispose {}
-        }
-        DisposableEffect(node, scale.x, scale.y, scale.z) {
-            node.scale = scale; onDispose {}
-        }
+        OnChangeEffect(start, end) { node.updateGeometry(start = start, end = end) }
+        MaterialEffect(node, materialInstance)
+        TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
 
@@ -1824,29 +1610,9 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 materialInstance = materialInstance
             ).apply(apply)
         }
-        val prevPathGeometry = remember { mutableStateOf(listOf<Any?>(points, closed)) }
-        val prevPathMaterial = remember { mutableStateOf(materialInstance) }
-        SideEffect {
-            val current = listOf<Any?>(points, closed)
-            if (current != prevPathGeometry.value) {
-                node.updateGeometry(points = points, closed = closed)
-                prevPathGeometry.value = current
-            }
-            if (materialInstance != null && materialInstance != prevPathMaterial.value) {
-                node.setMaterialInstanceAt(0, materialInstance)
-                prevPathMaterial.value = materialInstance
-            }
-        }
-        // Component-keyed transform push — see SphereNode for rationale (#2653).
-        DisposableEffect(node, position.x, position.y, position.z) {
-            node.position = position; onDispose {}
-        }
-        DisposableEffect(node, rotation.x, rotation.y, rotation.z) {
-            node.rotation = rotation; onDispose {}
-        }
-        DisposableEffect(node, scale.x, scale.y, scale.z) {
-            node.scale = scale; onDispose {}
-        }
+        OnChangeEffect(points, closed) { node.updateGeometry(points = points, closed = closed) }
+        MaterialEffect(node, materialInstance)
+        TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
 
@@ -1921,38 +1687,15 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 materialInstance = materialInstance
             ).apply(apply)
         }
-        val prevTubeGeometry = remember {
-            mutableStateOf(
-                listOf<Any?>(points, radius, radii, radialSegments, closed, capStyle, capacity)
+        OnChangeEffect(points, radius, radii, radialSegments, closed, capStyle, capacity) {
+            node.updateGeometry(
+                points = points, radius = radius, radii = radii,
+                radialSegments = radialSegments, closed = closed,
+                capStyle = capStyle, capacity = capacity,
             )
         }
-        val prevTubeMaterial = remember { mutableStateOf(materialInstance) }
-        SideEffect {
-            val current =
-                listOf<Any?>(points, radius, radii, radialSegments, closed, capStyle, capacity)
-            if (current != prevTubeGeometry.value) {
-                node.updateGeometry(
-                    points = points, radius = radius, radii = radii,
-                    radialSegments = radialSegments, closed = closed,
-                    capStyle = capStyle, capacity = capacity,
-                )
-                prevTubeGeometry.value = current
-            }
-            if (materialInstance != null && materialInstance != prevTubeMaterial.value) {
-                node.setMaterialInstanceAt(0, materialInstance)
-                prevTubeMaterial.value = materialInstance
-            }
-        }
-        // Component-keyed transform push — see SphereNode for rationale (#2653).
-        DisposableEffect(node, position.x, position.y, position.z) {
-            node.position = position; onDispose {}
-        }
-        DisposableEffect(node, rotation.x, rotation.y, rotation.z) {
-            node.rotation = rotation; onDispose {}
-        }
-        DisposableEffect(node, scale.x, scale.y, scale.z) {
-            node.scale = scale; onDispose {}
-        }
+        MaterialEffect(node, materialInstance)
+        TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
 
@@ -2040,13 +1783,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 materialInstance = materialInstance
             ).apply(apply)
         }
-        val prevMeshMaterial = remember { mutableStateOf(materialInstance) }
-        SideEffect {
-            if (materialInstance != null && materialInstance != prevMeshMaterial.value) {
-                node.setMaterialInstanceAt(0, materialInstance)
-                prevMeshMaterial.value = materialInstance
-            }
-        }
+        MaterialEffect(node, materialInstance)
         NodeLifecycle(node, content)
     }
 
@@ -2103,30 +1840,13 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 cameraPositionProvider = cameraPositionProvider
             ).apply(apply)
         }
-        val prevSplatCount = remember { mutableStateOf(splatCount) }
         SideEffect {
             // Cheap var assignments — keep the latest lambda + count without re-keying the node.
             node.cameraPositionProvider = cameraPositionProvider
             node.splatCount = splatCount
             node.shownSplats = shownSplats // a no-op while the same array; re-sorts otherwise
-            // Only the count changes what is drawn; the provider is read per frame.
-            if (splatCount != prevSplatCount.value) {
-                prevSplatCount.value = splatCount
-                node.requestRender()
-            }
         }
-        // Transform props are component-keyed so a bare recomposition never re-applies the
-        // declared transform over one a gesture or a frame-loop driver wrote on the runtime
-        // node — see SphereNode for the full rationale (#2639, #2653).
-        DisposableEffect(node, position.x, position.y, position.z) {
-            node.position = position; onDispose {}
-        }
-        DisposableEffect(node, rotation.x, rotation.y, rotation.z) {
-            node.rotation = rotation; onDispose {}
-        }
-        DisposableEffect(node, scale.x, scale.y, scale.z) {
-            node.scale = scale; onDispose {}
-        }
+        TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
 
@@ -2267,36 +1987,18 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 materialInstance = materialInstance
             ).apply(apply)
         }
-        val prevShapeGeometry = remember { mutableStateOf(listOf<Any?>(polygonPath, polygonHoles, delaunayPoints, normal, uvScale, color)) }
-        val prevShapeMaterial = remember { mutableStateOf(materialInstance) }
-        SideEffect {
-            val current = listOf<Any?>(polygonPath, polygonHoles, delaunayPoints, normal, uvScale, color)
-            if (current != prevShapeGeometry.value) {
-                node.updateGeometry(
-                    polygonPath = polygonPath,
-                    polygonHoles = polygonHoles,
-                    delaunayPoints = delaunayPoints,
-                    normal = normal,
-                    uvScale = uvScale,
-                    color = color
-                )
-                prevShapeGeometry.value = current
-            }
-            if (materialInstance != null && materialInstance != prevShapeMaterial.value) {
-                node.setMaterialInstanceAt(0, materialInstance)
-                prevShapeMaterial.value = materialInstance
-            }
+        OnChangeEffect(polygonPath, polygonHoles, delaunayPoints, normal, uvScale, color) {
+            node.updateGeometry(
+                polygonPath = polygonPath,
+                polygonHoles = polygonHoles,
+                delaunayPoints = delaunayPoints,
+                normal = normal,
+                uvScale = uvScale,
+                color = color
+            )
         }
-        // Component-keyed transform push — see SphereNode for rationale (#2653).
-        DisposableEffect(node, position.x, position.y, position.z) {
-            node.position = position; onDispose {}
-        }
-        DisposableEffect(node, rotation.x, rotation.y, rotation.z) {
-            node.rotation = rotation; onDispose {}
-        }
-        DisposableEffect(node, scale.x, scale.y, scale.z) {
-            node.scale = scale; onDispose {}
-        }
+        MaterialEffect(node, materialInstance)
+        TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
 
@@ -2415,6 +2117,12 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * Attaches [node] to this scope's container on entry and detaches/destroys it on exit.
      * Also runs any nested [content] inside a [NodeScope] receiver.
      *
+     * A composable whose key changed (another model, another anchor) passes a new [node] here. What
+     * [content] declares is still declared, so it moves to the new node as it is: only [node] is
+     * destroyed. Effects are disposed in the reverse order of their declaration, which takes each
+     * child off the old node before that node goes, and run in order, which puts it under the new
+     * one once that one is in the scene.
+     *
      * **Extension point:** subclasses (e.g. [io.github.sceneview.ar.ARSceneScope]) should call this
      * method from their own node composables to get automatic lifecycle management. The [attach] and
      * [detach] methods can be overridden to customize how nodes are added/removed (see [NodeScope]).
@@ -2425,12 +2133,12 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         node: NodeImpl,
         content: (@Composable NodeScope.() -> Unit)?
     ) {
-        DisposableEffect(node) {
-            attach(node)
-            onDispose {
-                detach(node)
-                node.destroy()
-            }
+        // Effects dispose in reverse order. Detach from the current manager before destroying
+        // the node, and keep the node alive when only the manager changes.
+        DisposableEffect(node) { onDispose { node.destroy() } }
+        DisposableEffect(node, container, nodeRemover) {
+            if (!node.isDestroyed) attach(node)
+            onDispose { detach(node) }
         }
         if (content != null) {
             NodeScope(parentNode = node, scope = this).content()
@@ -2438,28 +2146,65 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     }
 }
 
+// ── Effects shared by the node composables ───────────────────────────────────────────────────────
+
 /**
- * Resolves the effective node position for the [SceneScope.ModelNode] composable.
+ * Pushes the declared transform to [node], each part only when it changed: a recomposition for
+ * another reason must not undo what a gesture or a frame-loop driver wrote on the node (#2639, #2653).
  *
- * `ModelNode`'s constructor bakes its `centerOrigin` alignment into the node as a translation
- * (`position -= (center + origin * halfExtent) * scale`, see `centerOriginTranslation`);
- * [centerOriginOffset] is that baked translation, captured once right after construction. The
- * declarative `position` param is then composed **additively** on top of it.
- *
- * This is the fix for a silent no-op: the composable previously assigned `node.position = position`
- * (default `(0,0,0)`) on creation and on every recomposition, which overwrote — and so discarded —
- * any non-zero `centerOrigin`. Passing e.g. `centerOrigin = Position(0,-1,0)` to bottom-align a
- * model therefore did nothing. Composing `position` additively makes `centerOrigin` take effect
- * while still letting callers place the (re-centered) model anywhere. Discovered while fixing the
- * Materials → Occlusion demo (#2304).
- *
- * `internal` rather than private so the JVM unit test can drive the production code directly
- * instead of re-implementing the contract (the `ModelNode` composable itself cannot be exercised
- * under `createComposeRule` — Compose's test dispatcher trips Filament's thread-adoption check,
- * see RenderQualityComposeTest).
+ * Keyed on the components, and never skipped: `Float3` is mutable, so a vector changed in place is
+ * still the same instance.
  */
-internal fun resolveModelNodePosition(centerOriginOffset: Position, position: Position): Position =
-    centerOriginOffset + position
+@Composable
+@NonRestartableComposable
+private fun TransformEffects(node: NodeImpl, position: Position, rotation: Rotation, scale: Scale) {
+    PositionEffect(node, position)
+    RotationEffect(node, rotation)
+    ScaleEffect(node, scale)
+}
+
+@Composable
+@NonRestartableComposable
+private fun PositionEffect(node: NodeImpl, position: Position) =
+    DisposableEffect(node, position.x, position.y, position.z) { node.position = position; onDispose {} }
+
+@Composable
+@NonRestartableComposable
+private fun RotationEffect(node: NodeImpl, rotation: Rotation) =
+    DisposableEffect(node, rotation.x, rotation.y, rotation.z) { node.rotation = rotation; onDispose {} }
+
+@Composable
+@NonRestartableComposable
+private fun ScaleEffect(node: NodeImpl, scale: Scale) =
+    DisposableEffect(node, scale.x, scale.y, scale.z) { node.scale = scale; onDispose {} }
+
+/** Runs [block] after each composition in which [values] differ from the last ones, and after the [first] one. */
+@Composable
+@NonRestartableComposable
+private fun OnChangeEffect(vararg values: Any?, first: Boolean = false, block: () -> Unit) {
+    // A caller can edit a size or center in place. Keep the previous coordinates for comparison.
+    val current = values.map { if (it is Float3) Float3(it) else it }
+    val last = remember { mutableStateOf(if (first) null else current) }
+    SideEffect {
+        if (current != last.value) {
+            block()
+            last.value = current
+        }
+    }
+}
+
+/** Gives [node] another material when the caller passes one; `null` keeps the material it has. */
+@Composable
+@NonRestartableComposable
+private fun MaterialEffect(node: RenderableNode, materialInstance: MaterialInstance?) {
+    val last = remember(node) { mutableStateOf(materialInstance) }
+    SideEffect {
+        if (materialInstance != null && materialInstance != last.value) {
+            node.setMaterialInstanceAt(0, materialInstance)
+            last.value = materialInstance
+        }
+    }
+}
 
 // ── NodeScope ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -2500,6 +2245,8 @@ class NodeScope internal constructor(
     // Mirrors the contract enforced by SceneScope (root) and ARSceneScope.
     nodeRemover = scope.nodeRemover
 ) {
+    override val container: Any get() = parentNode
+
     /**
      * Attaches [node] as a child of [parentNode].
      */

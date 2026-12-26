@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -44,8 +45,9 @@ class DemoCodeSheetTest {
     fun everyLinkedDemoHasItsRecipeInTheApp() {
         val linked = ALL_DEMOS.filter { it.recipe != null }
         assertTrue("Expected at least 10 linked demos", linked.size >= 10)
-        // The Park of the Model Viewer is the one scene whose recipe is not its card's (DemoModeCodeTest).
-        assertEquals(linked.map { it.recipe }.toSet() + "multi-model", DemoRecipes.all.map { it.slug }.toSet())
+        // The Model Viewer's Park and wall placement each have their own recipe.
+        val modeRecipes = setOf("multi-model", "ar-wall-placement")
+        assertEquals(linked.map { it.recipe }.toSet() + modeRecipes, DemoRecipes.all.map { it.slug }.toSet())
         for (demo in linked) assertEquals(demo.recipe, DemoRecipes.forDemo(demo)?.slug)
         for (recipe in DemoRecipes.all) {
             assertTrue("Missing Kotlin snippet for ${recipe.slug}", recipe.kotlinCode.contains("@Composable"))
@@ -98,6 +100,16 @@ class DemoCodeSheetTest {
             .primaryClip?.getItemAt(0)?.text?.toString()
         assertEquals(expectedRecipe.dependencyBlock(BuildConfig.VERSION_NAME), dependency)
         rule.onNodeWithTag(DemoScaffoldTestTags.CODE_SNIPPET).assertIsDisplayed()
+        // The sheet opens on the code, its imports folded; they unfold on a tap.
+        fun shownCode() = rule.onNodeWithTag(DemoScaffoldTestTags.CODE_SNIPPET)
+            .fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+        assertFalse(shownCode().contains("import "))
+        rule.onNodeWithTag(DemoScaffoldTestTags.CODE_IMPORTS).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(expectedRecipe.kotlinCode, shownCode())
+        rule.onNodeWithTag(DemoScaffoldTestTags.CODE_IMPORTS).performClick()
+        rule.waitForIdle()
+        // Folded or not, everything is copied.
         rule.onNodeWithTag(DemoScaffoldTestTags.CODE_COPY).performScrollTo().performClick()
         rule.waitForIdle()
 
@@ -105,6 +117,20 @@ class DemoCodeSheetTest {
         val copied = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
         assertNotNull("Expected copied snippet on clipboard", copied)
         assertEquals(expectedRecipe.kotlinCode, copied)
+    }
+
+    @Test
+    fun onlyTheImportsAreFolded() {
+        for (recipe in DemoRecipes.all) {
+            val imports = leadingImports(recipe.kotlinCode)
+            val hidden = recipe.kotlinCode.take(imports.length).lines().filter { it.isNotBlank() }
+            assertEquals(recipe.slug, imports.count, hidden.size)
+            assertTrue(recipe.slug, hidden.all { it.startsWith("import ") })
+            assertFalse(recipe.slug, recipe.kotlinCode.drop(imports.length).lines().any { it.startsWith("import ") })
+        }
+        val plain = "\n@Composable\nfun Scene() {}"
+        assertEquals(0, leadingImports(plain).length)
+        assertEquals(0, leadingImports("import a.B").length)
     }
 
     @Test

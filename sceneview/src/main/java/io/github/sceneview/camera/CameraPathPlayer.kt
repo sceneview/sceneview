@@ -67,9 +67,6 @@ class CameraPathPlayer(
     loop: Boolean = timeline.loop,
 ) {
 
-    /** Duration of [timeline], read when the timeline is set; observable by composition. */
-    private var durationState by mutableFloatStateOf(timeline.durationSeconds)
-
     /**
      * The move being played. Replacing it keeps the playhead time and brings it into the new
      * duration at once, wrapped when [loop] is set and clamped otherwise: a looping player at
@@ -96,7 +93,7 @@ class CameraPathPlayer(
             if (value === field) return
             if (value.loop != field.loop) loopState = value.loop
             field = value
-            durationState = value.durationSeconds
+            durationSeconds = value.durationSeconds
             setPlayhead(local)
         }
 
@@ -151,7 +148,8 @@ class CameraPathPlayer(
         private set
 
     /** Length of [timeline], in seconds, as read when the timeline was set. */
-    val durationSeconds: Float get() = durationState
+    var durationSeconds: Float by mutableFloatStateOf(timeline.durationSeconds)
+        private set
 
     /** The playhead as a fraction of [durationSeconds], in `[0, 1]`; `0` for an empty timeline. */
     val progress: Float
@@ -259,15 +257,10 @@ class CameraPathPlayer(
                     laps += wrapped.toLong()
                     setPlayhead(next - wrapped * duration)
                 }
-                speed > 0f && next >= duration -> {
-                    setPlayhead(duration)
-                    isPlaying = false
+                else -> {
+                    setPlayhead(next)
+                    if ((speed > 0f && next >= duration) || (speed < 0f && next <= 0.0)) isPlaying = false
                 }
-                speed < 0f && next <= 0.0 -> {
-                    setPlayhead(0.0)
-                    isPlaying = false
-                }
-                else -> setPlayhead(next.coerceIn(0.0, duration))
             }
         }
         return pose

@@ -78,7 +78,6 @@ class ArDebugOrbitCameraTest {
             OrbitBand.STAGE_PORTRAIT to 0.46f,
             OrbitBand.STAGE_LANDSCAPE to 2.1f,
             OrbitBand.CARD to 1.3f,
-            OrbitBand.SCAN to 0.46f,
         )
         for ((band, aspect) in views) for (azimuth in listOf(0f, 35f, 120f, 200f, 310f)) {
             for (elevation in listOf(ArDebugFraming.HOME_ELEVATION, ArDebugFraming.MAP_ELEVATION)) {
@@ -178,18 +177,19 @@ class ArDebugOrbitCameraTest {
         assertEquals(plain.distance, early.distance, 0f)
     }
 
-    @Test
-    fun `a terrace-sized scan is framed whole, from as far as it takes`() {
-        // 20 × 9 m, as a real outdoor scan reads (#4306): the fit stands past the 40 m the camera
-        // used to stop at, which cropped it.
+    /**
+     * A 20 × 9 m terrace, as a real outdoor scan reads (#4306), is framed whole in [band] on a view
+     * of [width] × [height] pixels, from as far as it takes: a stop at 40 m crops it.
+     */
+    private fun assertTerraceFramed(band: OrbitBand, width: Int, height: Int) {
         val terrace = floatArrayOf(-10f, -1.3f, -4.5f, 10f, 1.3f, 4.5f)
-        val aspect = 1080f / 2400f
-        val band = OrbitBand.STAGE_PORTRAIT
+        val camera = ArDebugOrbitCamera(drift = false, band = band)
+        camera.setViewport(width, height)
         var furthest = 0f
         for (azimuth in listOf(0f, 35f, 90f, 200f, 310f)) {
             for (elevation in listOf(ArDebugFraming.HOME_ELEVATION, ArDebugFraming.MAP_ELEVATION)) {
-                val home = ArDebugFraming.home(terrace, azimuth, fov, aspect, elevation, band)
-                val reach = assertFramed(home, band, aspect, terrace)
+                val home = ArDebugFraming.home(terrace, azimuth, fov, camera.aspect, elevation, band)
+                val reach = assertFramed(home, band, camera.aspect, terrace)
                 assertTrue("the terrace fills its band ($reach at $azimuth°, $elevation°)", reach > 0.97)
                 furthest = maxOf(furthest, home.distance)
 
@@ -199,19 +199,20 @@ class ArDebugOrbitCameraTest {
                 assertEquals(home.distance, ArDebugFraming.clamp(home, limits, band.lift, fov).distance, 1e-3f)
                 assertEquals(home.distance * ArDebugFraming.MAX_ZOOM_OUT, limits.maxDistance, 1e-2f)
                 assertTrue(limits.maxDistance + home.distance < ArDebugFraming.FAR_PLANE_M)
+
+                // The camera itself rests on that pose: nothing between the fit and the lens pulls it in.
+                camera.home = home
+                camera.limits = limits
+                camera.snapTo(home)
+                assertEquals(home, camera.pose)
             }
         }
         assertTrue("the terrace is framed from $furthest m", furthest > 50f)
+    }
 
-        // The camera itself rests on that pose: nothing between the fit and the lens pulls it in.
-        val camera = ArDebugOrbitCamera(drift = false, band = band)
-        camera.setViewport(1080, 2400)
-        val home = ArDebugFraming.home(terrace, 35f, fov, camera.aspect, band = band)
-        camera.home = home
-        camera.limits = ArDebugFraming.limits(terrace, home, floorY = terrace[1])
-        camera.snapTo(home)
-        assertEquals(home.distance, camera.pose.distance, 1e-3f)
-        assertFramed(camera.pose, band, camera.aspect, terrace)
+    @Test
+    fun `a terrace-sized scan is framed whole, from as far as it takes`() {
+        assertTerraceFramed(OrbitBand.STAGE_PORTRAIT, width = 1080, height = 2400)
     }
 
     @Test
@@ -286,51 +287,12 @@ class ArDebugOrbitCameraTest {
 
     @Test
     fun `a terrace-sized scan on a phone on its side stays between the cards, in 3D and on the map`() {
-        // The 20 × 9 m scan of the portrait case, in the band a phone on its side leaves: a strip
-        // 640 px wide between the two cards, 568 px tall under the status bar.
-        val terrace = floatArrayOf(-10f, -1.3f, -4.5f, 10f, 1.3f, 4.5f)
-        val aspect = 2400f / 1080f
+        // A strip 640 px wide between the two cards, 568 px tall under the status bar.
         val band = OrbitBand.betweenSides(
             startCardEnd = 880f, endCardStart = 2400f - 760f, top = 72f, bottom = 640f,
             viewWidth = 2400f, viewHeight = 1080f,
         )!!
-        var furthest = 0f
-        for (azimuth in listOf(0f, 35f, 90f, 200f, 310f)) {
-            for (elevation in listOf(ArDebugFraming.HOME_ELEVATION, ArDebugFraming.MAP_ELEVATION)) {
-                val home = ArDebugFraming.home(terrace, azimuth, fov, aspect, elevation, band)
-                val reach = assertFramed(home, band, aspect, terrace)
-                assertTrue("the terrace fills its band ($reach at $azimuth°, $elevation°)", reach > 0.97)
-                furthest = maxOf(furthest, home.distance)
-                corners(terrace).forEach { corner ->
-                    val (x, y) = project(home, band.lift, aspect, corner)
-                    val px = (x + 1.0) / 2.0 * 2400.0
-                    val py = (1.0 - y) / 2.0 * 1080.0
-                    assertTrue("corner at $px px across ($azimuth°, $elevation°)", px > 880.0 && px < 2400.0 - 880.0)
-                    assertTrue("corner at $py px down ($azimuth°, $elevation°)", py in 72.0..640.0)
-                }
-
-                // The narrow strip asks for more distance than the upright phone did: the limits
-                // still hold the fit, and its far side still sits in front of the far plane.
-                val limits = ArDebugFraming.limits(terrace, home, floorY = terrace[1])
-                assertEquals(home.distance, ArDebugFraming.clamp(home, limits, band.lift, fov).distance, 1e-3f)
-                assertEquals(home.distance * ArDebugFraming.MAX_ZOOM_OUT, limits.maxDistance, 1e-2f)
-                assertTrue(
-                    "pinched out from ${home.distance} m, the far side passes the far plane",
-                    limits.maxDistance + home.distance < ArDebugFraming.FAR_PLANE_M,
-                )
-            }
-        }
-
-        // The camera itself rests on the furthest of those fits.
-        val camera = ArDebugOrbitCamera(drift = false, band = band)
-        camera.setViewport(2400, 1080)
-        val home = ArDebugFraming.home(terrace, 90f, fov, camera.aspect, band = band)
-        camera.home = home
-        camera.limits = ArDebugFraming.limits(terrace, home, floorY = terrace[1])
-        camera.snapTo(home)
-        assertEquals(home.distance, camera.pose.distance, 1e-3f)
-        assertFramed(camera.pose, band, camera.aspect, terrace)
-        assertTrue("the terrace is framed from $furthest m", furthest > 50f)
+        assertTerraceFramed(band, width = 2400, height = 1080)
     }
 
     @Test
@@ -355,13 +317,12 @@ class ArDebugOrbitCameraTest {
 
     @Test
     fun `a session still growing leaves room round it`() {
-        val whole = ArDebugFraming.home(room, 35f, fov, 0.46f, band = OrbitBand.SCAN)
-        val growing = ArDebugFraming.home(
-            room, 35f, fov, 0.46f, band = OrbitBand.SCAN, fill = ArDebugFraming.GROWING_FILL,
-        )
+        val band = OrbitBand.STAGE_PORTRAIT
+        val whole = ArDebugFraming.home(room, 35f, fov, 0.46f, band = band)
+        val growing = ArDebugFraming.home(room, 35f, fov, 0.46f, band = band, fill = ArDebugFraming.GROWING_FILL)
 
         assertTrue(growing.distance > whole.distance)
-        assertTrue(assertFramed(growing, OrbitBand.SCAN, 0.46f) < ArDebugFraming.GROWING_FILL + 0.02)
+        assertTrue(assertFramed(growing, band, 0.46f) < ArDebugFraming.GROWING_FILL + 0.02)
     }
 
     @Test

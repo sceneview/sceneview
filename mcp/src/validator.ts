@@ -11,11 +11,15 @@ import {
   LIGHT_BUILDER_CALL,
   lineOf,
   splitArguments,
-  withoutInnerLambdas,
+  withoutCallbacks,
 } from "./kotlin-scan.js";
+import { anchorsReplaced, changesAsleep } from "./lost-changes.js";
 import { readOnceParameters } from "./read-once.js";
 import { composableOverloads, DEPRECATED_SCENES, type Parameter } from "./signatures.js";
 import {
+  choiceForms,
+  choiceParameters,
+  choicesOf,
   didYouMean,
   importsOf,
   isKnownTopLevelFunction,
@@ -186,11 +190,11 @@ const LIVE = new Set(
 /** What to write instead, for the parameters that a screen most often drives. */
 const READ_ONCE_FIXES: Record<string, string> = {
   apply:
-    "Pass the value as a parameter when there is one, such as `intensity` and `color` of `LightNode`. Otherwise keep the node, `apply = { node = this }`, and set it from a `LaunchedEffect`.",
+    "Pass the value as a parameter when there is one, such as `intensity` and `color` of `LightNode`. Otherwise keep the node, `apply = { nodeRef = this }`, set it from a `LaunchedEffect`, and call its `requestRender()` after a change of material or clip.",
   scaleToUnits:
     "Scale a parent: `Node(scale = Scale(factor)) { ModelNode(modelInstance = it, scaleToUnits = 1f) }`.",
   autoAnimate:
-    'For one clip, pass `autoAnimate = false, animationName = if (playing) "Walk" else null`. For all of them, see "Animated model with play and stop" in `sceneview://api`.',
+    'For one clip, pass `autoAnimate = false, animationName = if (playing) "Walk" else null`, and give `SceneView` `frameRatePolicy = if (playing) FrameRatePolicy.Continuous() else FrameRatePolicy.OnDemand()`: a paused scene sleeps, and a new name does not wake it. To keep the time where it stopped, see "Animated model with pause and resume" in `sceneview://api`.',
   animationSpeed:
     "It applies when `animationName` changes. To change it at once, keep the node with `apply = { modelNode = this }` and call its `setAnimationSpeed(index, speed)`.",
   sessionConfiguration:
@@ -549,16 +553,18 @@ const RULES: Rule[] = [
           const text = blanked.slice(start, end);
           const name = /^\s*(\w+)\s*=(?!=)/.exec(text);
           const value = text.slice(name?.[0].length ?? 0);
-          // A callback set in `apply` reads the state each time it runs.
+          // A callback set in `apply` reads the state each time it runs. An `apply` that keeps the
+          // node, `nodeRef = this`, gives it its first look: the rest of the screen changes it.
+          const isKept = /=\s*this\b(?!\s*[.@])|\(\s*this\s*\)/.test(value);
           return {
             name: name?.[1] ?? "",
-            value: name?.[1] === "apply" ? withoutInnerLambdas(value) : value,
+            value: name?.[1] !== "apply" ? value : isKept ? "" : withoutCallbacks(value),
           };
         });
         // `rememberCameraNode(engine) { … }`: for a node, the trailing block declares children.
         if (call.lambda && /^remember\w*CameraNode$/.test(call.name)) {
           const block = blanked.slice(call.lambda.open, call.lambda.close + 1);
-          args.push({ name: "apply", value: withoutInnerLambdas(block) });
+          args.push({ name: "apply", value: withoutCallbacks(block) });
         }
         const headers = headersAround(blanked, call.start);
         const valuesOf = (kept: (name: string) => boolean) =>
@@ -592,6 +598,31 @@ const RULES: Rule[] = [
     },
   },
 
+  // ─── A change that a scene at rest does not show ─────────────────────────
+  {
+    // It compiles, and works until the scene has been still for half a second.
+    id: "api/change-without-render",
+    severity: "warning",
+    check: (code, _lines, source) =>
+      changesAsleep(code, source).map((change) => ({
+        severity: "warning",
+        rule: "api/change-without-render",
+        ...change,
+      })),
+  },
+
+  // ─── An anchor replaced under its content ────────────────────────────────
+  {
+    id: "ar/anchor-replaced",
+    severity: "warning",
+    check: (code, _lines, source) =>
+      anchorsReplaced(code, source).map((change) => ({
+        severity: "warning",
+        rule: "ar/anchor-replaced",
+        ...change,
+      })),
+  },
+
   // ─── `scale` beside `scaleToUnits` ───────────────────────────────────────
   {
     id: "api/ignored-scale",
@@ -606,7 +637,7 @@ const RULES: Rule[] = [
           severity: "warning",
           rule: "api/ignored-scale",
           message:
-            "`ModelNode` ignores `scale` while `scaleToUnits` is set. Change `scaleToUnits`, or scale a parent: `Node(scale = Scale(factor)) { ModelNode(…) }`.",
+            "`ModelNode` ignores `scale` while `scaleToUnits` is set. Choose the size with `scaleToUnits` alone, which is read once. For a scale that changes, scale a parent: `Node(scale = Scale(factor)) { ModelNode(…) }`.",
           line: lineOf(code, call.start),
         });
       }
@@ -975,11 +1006,47 @@ const RULES: Rule[] = [
                 severity: "error",
                 rule: "api/light-color-type",
                 message:
-                  "`LightNode` takes `io.github.sceneview.math.Color`, not Compose's `Color`: write `color = colorOf(Color(…))`, with `import io.github.sceneview.math.colorOf`.",
+                  "`LightNode` takes `io.github.sceneview.math.Color`, not Compose's `Color`: write `color = colorOf(Color(…)).toLinearSpace()`, with `import io.github.sceneview.math.colorOf` and `import io.github.sceneview.math.toLinearSpace`.",
                 line: lineOf(code, call.start),
               },
             ]
       );
+    },
+  },
+
+  // ─── An sRGB color where a material factor is linear ─────────────────────
+  {
+    // It compiles, and paints a paler color than the swatch next to it.
+    id: "api/srgb-material-factor",
+    severity: "warning",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      // `colorOf(composeColor)` and `colorOf(0xFF…)` keep sRGB. `colorOf(r, g, b)` is up to the app.
+      const isSrgb = (value: string): boolean => {
+        const open = /^\s*colorOf\s*\((?!\s*(?:rgb\s*=|[\d.]+f?\s*\)))/.exec(value)?.[0].length;
+        if (!open) return false;
+        const close = closingBracket(value, open - 1);
+        return (
+          !value.slice(close + 1).trim() && splitArguments(value, open - 1, close).length === 1
+        );
+      };
+      const issues: ValidationIssue[] = [];
+      for (const match of blanked.matchAll(/\b(set(?:BaseColor|Emissive)Factor)\s*\(/g)) {
+        const [start, open] = [match.index ?? 0, (match.index ?? 0) + match[0].length - 1];
+        const argument = blanked.slice(open + 1, closingBracket(blanked, open));
+        const name = /^\s*(\w+)\s*$/.exec(argument)?.[1];
+        const value = name
+          ? new RegExp(`\\bval\\s+${name}\\b[^=\\n]*=([^\\n]*)`).exec(blanked)?.[1]
+          : argument;
+        if (!value || !isSrgb(value)) continue;
+        issues.push({
+          severity: "warning",
+          rule: "api/srgb-material-factor",
+          message: `\`${match[1]}\` takes a linear color and \`colorOf(…)\` keeps the sRGB of a Compose color, so the model looks paler than the swatch. Write \`${match[1]}(colorOf(color).toLinearSpace())\`, with \`import io.github.sceneview.math.toLinearSpace\`.`,
+          line: lineOf(code, start),
+        });
+      }
+      return issues;
     },
   },
 
@@ -1468,6 +1535,110 @@ const RULES: Rule[] = [
   },
 
   {
+    // `SurfaceType.TextureView`: an entry that sounds right and does not exist. Enums and sealed
+    // types are the closed lists of the API, so what follows the dot is known.
+    id: "symbols/unknown-choice",
+    severity: "error",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      const otherNames = namesFromElsewhere(blanked);
+      const issues = new Map<string, ValidationIssue>();
+      for (const match of blanked.matchAll(/(?<![\w.])([A-Z]\w*)\.([A-Z]\w*)\b/g)) {
+        const [written, type, entry] = match;
+        if (issues.has(written) || otherNames.has(type)) continue;
+        const choices = choicesOf(type);
+        const members = membersOfClass(type);
+        if (!choices.length || choices.includes(entry) || members?.has(entry)) continue;
+        // `ThreeMfUnit.Default`: the index does not name every constant of a companion.
+        if (members?.has("Companion")) continue;
+        issues.set(written, {
+          severity: "error",
+          rule: "symbols/unknown-choice",
+          message: `\`${written}\` does not exist. \`${type}\` has ${choiceForms(type)
+            .map((each) => `\`${each}\``)
+            .join(", ")}.`,
+          line: lineOf(code, match.index ?? 0),
+        });
+      }
+      return [...issues.values()];
+    },
+  },
+
+  {
+    // `frameRatePolicy = FrameRatePolicy.Continuous`: a class where its instance goes.
+    id: "symbols/class-as-value",
+    severity: "error",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      const otherNames = namesFromElsewhere(blanked);
+      const value = /(?<![=!<>])=\s*(([A-Z]\w*)\.([A-Z]\w*))[^\S\n]*(?=[,)}\n]|$)/g;
+      return [...blanked.matchAll(value)].flatMap(([whole, written, type, entry], index, all) => {
+        const at = all[index]?.index ?? 0;
+        const parameters = otherNames.has(type) ? undefined : choiceParameters(type, entry);
+        const isAlias = /\btypealias\s+\w+\s*$/.test(blanked.slice(0, at));
+        if (parameters === undefined || isAlias || !choicesOf(type).includes(entry)) return [];
+        return {
+          severity: "error" as const,
+          rule: "symbols/class-as-value",
+          message: `\`${written}\` is a class, not a value: create one with \`${written}(${parameters})\`.`,
+          line: lineOf(code, at + whole.indexOf(written)),
+        };
+      });
+    },
+  },
+
+  {
+    // Written by an assistant for an optional name: `const val PAINT: String? = null`.
+    id: "kotlin/const-val-nullable",
+    severity: "error",
+    check(code) {
+      const nullable = /\bconst\s+val\s+(\w+)\s*:\s*[\w.]+\?/g;
+      return [...blankCommentsAndStrings(code).matchAll(nullable)].map((match) => ({
+        severity: "error" as const,
+        rule: "kotlin/const-val-nullable",
+        message: `A \`const val\` cannot be nullable: write \`val ${match[1]}\` without \`const\`.`,
+        line: lineOf(code, match.index ?? 0),
+      }));
+    },
+  },
+
+  {
+    // `Modifier.weight` is a member of `RowScope` and `ColumnScope`: the import finds an internal one.
+    id: "compose/scope-member-import",
+    severity: "error",
+    check(code) {
+      const imported =
+        /^\s*import androidx\.compose\.foundation\.layout\.(weight|align|alignByBaseline|matchParentSize)\s*$/gm;
+      return [...blankCommentsAndStrings(code).matchAll(imported)].map((match) => ({
+        severity: "error" as const,
+        rule: "compose/scope-member-import",
+        message: `Remove this import: \`Modifier.${match[1]}\` comes from the \`Row\`, \`Column\` or \`Box\` around it, and the import does not compile.`,
+        line: lineOf(code, (match.index ?? 0) + match[0].search(/\S/)),
+      }));
+    },
+  },
+
+  {
+    // The collision package has a `Quaternion` of its own, which no node accepts.
+    id: "symbols/collision-quaternion",
+    severity: "error",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      const imported = /^\s*import io\.github\.sceneview\.collision\.Quaternion\s*$/m.exec(blanked);
+      if (!imported || !/\b(?:quaternion|worldQuaternion)\s*=(?!=)/.test(blanked)) return [];
+      return [
+        {
+          severity: "error",
+          rule: "symbols/collision-quaternion",
+          message:
+            "Nodes take the `Quaternion` of kotlin-math, not the one of the collision package: write `import dev.romainguy.kotlin.math.Quaternion`, and build it with `Quaternion.fromAxisAngle(axis, degrees)` or `Rotation(…).toQuaternion()`.",
+          line: lineOf(code, imported.index + imported[0].search(/\S/)),
+        },
+      ];
+    },
+  },
+
+  {
     // `remember<SceneView-ish>` helper that isn't a real top-level function —
     // e.g. an invented `rememberModelInstanceAsync`. Warning, not error: a
     // snippet may legitimately mix non-SceneView Compose libraries whose
@@ -1762,24 +1933,25 @@ const SWIFT_RULES: Rule[] = [
   },
 ];
 
-function detectLanguage(source: string): "kotlin" | "swift" | "kotlin-js" {
+type Language = "kotlin" | "swift" | "web";
+
+function detectLanguage(source: string): Language {
   const code = blankComments(source);
   if (code.includes("io.github.sceneview.web") || code.includes("kotlinx.browser")) {
-    return "kotlin-js";
+    return "web";
   }
   // An Android import settles it: `document.id` and `construct` are ordinary words there.
   if (/^\s*import\s+(?:androidx?|com\.google\.ar|io\.github\.sceneview)\./m.test(code)) {
     return "kotlin";
   }
-  // Heuristic: detect web/Kotlin-JS code
   if (
     code.includes("HTMLCanvasElement") ||
     code.includes("SceneView.create(") ||
-    /["']sceneview-web["']|<script\b|\bdocument\.\w+|\bSceneView\.\w+Viewer\(|\bconst\s+\w+\s*=/.test(
+    /["']sceneview-web(?:\/\w+)?["']|<script\b|<model-viewer\b|\bdocument\.\w+|\bSceneView\.\w+Viewer\(|\bsceneview\.create\w+\(|\bconst\s+\w+\s*=/.test(
       code
     )
   ) {
-    return "kotlin-js";
+    return "web";
   }
   // Heuristic: if the code has Swift markers, validate as Swift
   if (
@@ -1792,89 +1964,61 @@ function detectLanguage(source: string): "kotlin" | "swift" | "kotlin-js" {
   ) {
     return "swift";
   }
+  // Calls on the web viewer with nothing else around them. Kotlin declares with `val` or `fun`.
+  if (/^\s*(?:await\s+)?viewer\.\w+\(/m.test(code) && !/\b(?:val|var|fun)\s/.test(code)) {
+    return "web";
+  }
   return "kotlin";
 }
 
-// ─── Web (Kotlin/JS) validation rules ────────────────────────────────────────
+// ─── Web rules, for the published JavaScript package ─────────────────────────
 
 const WEB_RULES: Rule[] = [
   {
-    id: "web/missing-canvas-null-check",
-    severity: "warning",
+    id: "web/kotlin-not-published",
+    severity: "error",
     check(code, lines) {
-      const issues: ValidationIssue[] = [];
-      if (
-        code.includes("getElementById") &&
-        !code.includes("as?") &&
-        !code.includes("?: ") &&
-        !code.includes("== null")
-      ) {
-        findLines(lines, /getElementById/).forEach((line) => {
-          issues.push({
-            severity: "warning",
-            rule: "web/missing-canvas-null-check",
-            message:
-              "Canvas element lookup should include a null check. Use `as? HTMLCanvasElement` with a null guard.",
-            line,
-          });
-        });
-      }
-      return issues;
-    },
-  },
-  {
-    id: "web/missing-canvas-resize",
-    severity: "info",
-    check(code, lines) {
-      const issues: ValidationIssue[] = [];
-      if (
-        code.includes("SceneView.create(") &&
-        !code.includes("clientWidth") &&
-        !code.includes("resize")
-      ) {
-        issues.push({
-          severity: "info",
-          rule: "web/missing-canvas-resize",
+      const line = lines.findIndex((text) =>
+        /io\.github\.sceneview\.web|kotlinx\.browser/.test(text)
+      );
+      if (line < 0) return [];
+      return [
+        {
+          severity: "error",
+          rule: "web/kotlin-not-published",
           message:
-            "Canvas should be sized before creating SceneView. Set `canvas.width = canvas.clientWidth` and `canvas.height = canvas.clientHeight` before `SceneView.create()`. Or enable `autoResize` (on by default).",
-        });
-      }
-      return issues;
+            'The Kotlin/JS classes of SceneView are on no registry: an app cannot depend on them. Write JavaScript or TypeScript with the npm package `sceneview-web`: `import { modelViewer } from "sceneview-web/viewer"`, or `ModelViewer` from `sceneview-web/react`. See `get_web_setup`.',
+          line: line + 1,
+        },
+      ];
     },
   },
   {
     id: "web/ar-not-supported",
     severity: "error",
     check(code, lines) {
-      const issues: ValidationIssue[] = [];
-      if (code.includes("ARScene") || code.includes("ARSceneView")) {
-        findLines(lines, /ARScene|ARSceneView/).forEach((line) => {
-          issues.push({
-            severity: "error",
-            rule: "web/ar-not-supported",
-            message:
-              "The published `sceneview-web` package has no AR. Its WebXR classes exist only in the repository sources. Use `SceneView.create()` for 3D rendering.",
-            line,
-          });
-        });
-      }
-      return issues;
+      return findLines(lines, /\bARScene/).map((line) => ({
+        severity: "error" as const,
+        rule: "web/ar-not-supported",
+        message:
+          'The published `sceneview-web` package has no AR. For "view in your space" from a page, use `<model-viewer>` with `ar ar-modes="webxr quick-look"`.',
+        line,
+      }));
     },
   },
   {
-    id: "web/missing-start-rendering",
-    severity: "warning",
+    id: "web/no-start-rendering",
+    severity: "error",
     check(code, lines) {
-      const issues: ValidationIssue[] = [];
-      if (code.includes("SceneView.create(") && !code.includes("startRendering")) {
-        issues.push({
-          severity: "warning",
-          rule: "web/missing-start-rendering",
-          message:
-            "Don't forget to call `sceneView.startRendering()` in the `onReady` callback to start the render loop.",
-        });
-      }
-      return issues;
+      // Only the main entry of the package has it, and its factories already start the loop.
+      if (!/\bSceneView\.\w+\(|["']sceneview-web\/\w+["']/.test(code)) return [];
+      return findLines(lines, /\.startRendering\(/).map((line) => ({
+        severity: "error" as const,
+        rule: "web/no-start-rendering",
+        message:
+          "This viewer has no `startRendering()`: it draws by itself as soon as it is created. Remove the call.",
+        line,
+      }));
     },
   },
 ];
@@ -1882,8 +2026,9 @@ const WEB_RULES: Rule[] = [
 export function validateCode(source: string): ValidationIssue[] {
   const lang = detectLanguage(source);
   if (lang !== "kotlin") {
+    const text = lang === "web" ? blankComments(source) : source;
     const rules = lang === "swift" ? SWIFT_RULES : WEB_RULES;
-    return rules.flatMap((rule) => rule.check(source, source.split("\n"), source));
+    return rules.flatMap((rule) => rule.check(text, text.split("\n"), source));
   }
   // An old name in a comment is not used.
   const code = blankComments(source);
@@ -1891,12 +2036,11 @@ export function validateCode(source: string): ValidationIssue[] {
 }
 
 /** What a clean report does and does not prove: a pattern check is easily read as a compiler. */
-const CHECKED_SCOPE: Record<ReturnType<typeof detectLanguage>, string> = {
+const CHECKED_SCOPE: Record<Language, string> = {
   kotlin: `This is a pattern check, not a compiler: SceneView ${LATEST_SCENEVIEW_RELEASE} names, imports, and which arguments its composables take and require are checked, types are not. The proof is a build of your project: \`./gradlew :app:compileDebugKotlin\`, with the name of your module.`,
   swift:
     "This is a pattern check, not a compiler: SceneViewSwift names and signatures are not checked.",
-  "kotlin-js":
-    "This is a pattern check, not a compiler: JavaScript and `sceneview-web` names are not checked.",
+  web: "This is a pattern check, not a compiler: JavaScript and `sceneview-web` names are not checked.",
 };
 
 export function formatValidationReport(issues: ValidationIssue[], code = ""): string {

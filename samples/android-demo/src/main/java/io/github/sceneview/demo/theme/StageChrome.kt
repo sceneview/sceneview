@@ -173,8 +173,9 @@ class StageChrome(
             onCard = colors.onSurface,
             onCardMuted = colors.onSurfaceVariant,
             track = colors.onSurface.copy(alpha = 0.08f),
-            accent = colors.primary,
-            onAccent = colors.onPrimary,
+            // The brand blue, as in the dark theme: the dock is one identity in both.
+            accent = colors.secondary,
+            onAccent = colors.onSecondary,
             liveAccent = LiveEmeraldOnLight,
             lightStatusIcons = false,
             debug = SceneViewTokens.DebugView.Light,

@@ -51,19 +51,17 @@ data class Environment(
     /** Dominant light from an LDR panorama, or null when no concentrated source was found. */
     @io.github.sceneview.ExperimentalSceneViewApi
     val panoramaLight: PanoramaLight?
-        get() = indirectLight?.let { panoramas[it]?.light }
+        get() = indirectLight?.let { panoramas[it] }
 
     internal val isPanorama: Boolean
         get() = indirectLight?.let { panoramas.containsKey(it) } == true
 
     internal fun markPanorama(light: PanoramaLight?) {
-        indirectLight?.let { panoramas[it] = PanoramaMetadata(light) }
+        indirectLight?.let { panoramas[it] = light }
     }
 
-    private class PanoramaMetadata(val light: PanoramaLight?)
-
     private companion object {
-        val panoramas = java.util.Collections.synchronizedMap(java.util.WeakHashMap<IndirectLight, PanoramaMetadata>())
+        val panoramas = java.util.Collections.synchronizedMap(java.util.WeakHashMap<IndirectLight, PanoramaLight?>())
     }
 
     /**

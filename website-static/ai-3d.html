@@ -49,7 +49,7 @@
        gradle/libs.versions.toml `filamentWebsite` + js/filament/RUNTIME.json (#2783) -->
   <script type="text/plain" data-scene-src="js/filament/filament.js"></script>
   <!-- SceneView Web library -->
-  <script type="text/plain" data-scene-src="js/sceneview.js?v=4.82.1"></script>
+  <script type="text/plain" data-scene-src="js/sceneview.js?v=4.83.1"></script>
 
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
@@ -166,27 +166,30 @@
               <div class="example-card__code">
                 <pre class="code"><code><span class="cm">// Gradle: io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}</span>
 <span class="kw">import</span> androidx.compose.foundation.layout.fillMaxSize
+<span class="kw">import</span> androidx.compose.runtime.Composable
 <span class="kw">import</span> androidx.compose.ui.Modifier
 <span class="kw">import</span> io.github.sceneview.SceneView
 <span class="kw">import</span> io.github.sceneview.math.Position
 <span class="kw">import</span> io.github.sceneview.rememberCameraNode
 <span class="kw">import</span> io.github.sceneview.rememberEngine
 <span class="kw">import</span> io.github.sceneview.rememberModelInstance
-<span class="kw">import</span> io.github.sceneview.rememberModelLoader
 
-<span class="kw">val</span> engine = <span class="fn">rememberEngine</span>()
-<span class="kw">val</span> modelLoader = <span class="fn">rememberModelLoader</span>(engine)
-
-<span class="kw">SceneView</span>(
-    modifier = Modifier.<span class="fn">fillMaxSize</span>(),
-    engine = engine,
-    modelLoader = modelLoader,
-    cameraNode = <span class="fn">rememberCameraNode</span>(engine) {
-        position = <span class="fn">Position</span>(<span class="num">0f</span>, <span class="num">0.5f</span>, <span class="num">2f</span>)
-    }
-) {
-    <span class="fn">rememberModelInstance</span>(modelLoader, <span class="str">"models/water_bottle.glb"</span>)?.<span class="fn">let</span> {
-        <span class="kw">ModelNode</span>(modelInstance = it, scaleToUnits = <span class="num">1f</span>)
+<span class="kw">@Composable</span>
+<span class="kw">fun</span> <span class="fn">BottleScreen</span>() {
+    <span class="kw">val</span> engine = <span class="fn">rememberEngine</span>()
+    <span class="fn">SceneView</span>(
+        modifier = Modifier.fillMaxSize(),
+        engine = engine,
+        cameraNode = <span class="fn">rememberCameraNode</span>(engine) {
+            position = <span class="fn">Position</span>(<span class="num">0f</span>, <span class="num">0.5f</span>, <span class="num">2f</span>)
+        }
+    ) {
+        <span class="fn">rememberModelInstance</span>(
+            modelLoader,
+            <span class="str">"https://sceneview.dev/models/platforms/WaterBottle.glb"</span>
+        )?.let {
+            <span class="fn">ModelNode</span>(modelInstance = it, scaleToUnits = <span class="num">1f</span>)
+        }
     }
 }</code></pre>
               </div>
@@ -210,32 +213,30 @@
               <div class="example-card__code">
                 <pre class="code"><code><span class="cm">// Gradle: io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}</span>
 <span class="kw">import</span> androidx.compose.foundation.layout.fillMaxSize
+<span class="kw">import</span> androidx.compose.runtime.Composable
 <span class="kw">import</span> androidx.compose.ui.Modifier
 <span class="kw">import</span> io.github.sceneview.SceneView
 <span class="kw">import</span> io.github.sceneview.math.Position
 <span class="kw">import</span> io.github.sceneview.rememberCameraNode
 <span class="kw">import</span> io.github.sceneview.rememberEngine
 <span class="kw">import</span> io.github.sceneview.rememberModelInstance
-<span class="kw">import</span> io.github.sceneview.rememberModelLoader
 
-<span class="kw">val</span> engine = <span class="fn">rememberEngine</span>()
-<span class="kw">val</span> modelLoader = <span class="fn">rememberModelLoader</span>(engine)
-
-<span class="kw">SceneView</span>(
-    modifier = Modifier.<span class="fn">fillMaxSize</span>(),
-    engine = engine,
-    modelLoader = modelLoader,
-    cameraNode = <span class="fn">rememberCameraNode</span>(engine) {
-        position = <span class="fn">Position</span>(<span class="num">0f</span>, <span class="num">0f</span>, <span class="num">0.5f</span>)
-        <span class="fn">lookAt</span>(<span class="fn">Position</span>(<span class="num">0f</span>, <span class="num">0f</span>, <span class="num">0f</span>))
-    }
-) {
-    <span class="fn">rememberModelInstance</span>(modelLoader, <span class="str">"models/sneaker.glb"</span>)?.<span class="fn">let</span> {
-        <span class="kw">ModelNode</span>(
-            modelInstance = it,
-            scaleToUnits = <span class="num">0.3f</span>,
-            centerOrigin = <span class="fn">Position</span>(<span class="num">0f</span>, <span class="num">0f</span>, <span class="num">0f</span>)
-        )
+<span class="kw">@Composable</span>
+<span class="kw">fun</span> <span class="fn">SneakerScreen</span>() {
+    <span class="kw">val</span> engine = <span class="fn">rememberEngine</span>()
+    <span class="fn">SceneView</span>(
+        modifier = Modifier.fillMaxSize(),
+        engine = engine,
+        cameraNode = <span class="fn">rememberCameraNode</span>(engine) {
+            position = <span class="fn">Position</span>(<span class="num">0f</span>, <span class="num">0f</span>, <span class="num">0.5f</span>)
+        }
+    ) {
+        <span class="fn">rememberModelInstance</span>(
+            modelLoader,
+            <span class="str">"https://sceneview.dev/models/platforms/MaterialsVariantsShoe.glb"</span>
+        )?.let {
+            <span class="fn">ModelNode</span>(modelInstance = it, scaleToUnits = <span class="num">0.3f</span>)
+        }
     }
 }</code></pre>
               </div>
@@ -259,31 +260,30 @@
               <div class="example-card__code">
                 <pre class="code"><code><span class="cm">// Gradle: io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}</span>
 <span class="kw">import</span> androidx.compose.foundation.layout.fillMaxSize
+<span class="kw">import</span> androidx.compose.runtime.Composable
 <span class="kw">import</span> androidx.compose.ui.Modifier
 <span class="kw">import</span> io.github.sceneview.SceneView
 <span class="kw">import</span> io.github.sceneview.math.Position
 <span class="kw">import</span> io.github.sceneview.rememberCameraNode
 <span class="kw">import</span> io.github.sceneview.rememberEngine
 <span class="kw">import</span> io.github.sceneview.rememberModelInstance
-<span class="kw">import</span> io.github.sceneview.rememberModelLoader
 
-<span class="kw">val</span> engine = <span class="fn">rememberEngine</span>()
-<span class="kw">val</span> modelLoader = <span class="fn">rememberModelLoader</span>(engine)
-
-<span class="kw">SceneView</span>(
-    modifier = Modifier.<span class="fn">fillMaxSize</span>(),
-    engine = engine,
-    modelLoader = modelLoader,
-    cameraNode = <span class="fn">rememberCameraNode</span>(engine) {
-        position = <span class="fn">Position</span>(<span class="num">0f</span>, <span class="num">0.5f</span>, <span class="num">2f</span>)
-    }
-) {
-    <span class="fn">rememberModelInstance</span>(modelLoader, <span class="str">"models/phoenix_bird.glb"</span>)?.<span class="fn">let</span> {
-        <span class="kw">ModelNode</span>(
-            modelInstance = it,
-            scaleToUnits = <span class="num">1f</span>,
-            autoAnimate = <span class="kw">true</span>
-        )
+<span class="kw">@Composable</span>
+<span class="kw">fun</span> <span class="fn">PhoenixScreen</span>() {
+    <span class="kw">val</span> engine = <span class="fn">rememberEngine</span>()
+    <span class="fn">SceneView</span>(
+        modifier = Modifier.fillMaxSize(),
+        engine = engine,
+        cameraNode = <span class="fn">rememberCameraNode</span>(engine) {
+            position = <span class="fn">Position</span>(<span class="num">0f</span>, <span class="num">0.5f</span>, <span class="num">2f</span>)
+        }
+    ) {
+        <span class="fn">rememberModelInstance</span>(
+            modelLoader,
+            <span class="str">"https://sceneview.dev/web-demo/models/phoenix_bird.glb"</span>
+        )?.let {
+            <span class="fn">ModelNode</span>(modelInstance = it, scaleToUnits = <span class="num">1f</span>, autoAnimate = <span class="kw">true</span>)
+        }
     }
 }</code></pre>
               </div>
@@ -299,7 +299,7 @@
               <div class="example-card__prompt">
                 <span class="example-card__prompt-text">"Place this camera on my desk using AR"</span>
               </div>
-              <p class="example-card__desc">This tap-to-place example uses the legacy <code>PlacementScene</code>. See the <a href="/docs/migration/#from-placementscene-to-autoplacementscene">placement migration guide</a> for automatic placement with <code>AutoPlacementScene</code>.</p>
+              <p class="example-card__desc">The assistant uses <code>AutoPlacementScene</code>: the camera appears on the desk at its real size, without a tap. Drag to move it, twist to turn it, pinch to resize it.</p>
               <button class="example-card__code-toggle" onclick="this.nextElementSibling.classList.toggle('open')">
 
                 View code
@@ -307,27 +307,36 @@
               <div class="example-card__code">
                 <pre class="code"><code><span class="cm">// Gradle: io.github.sceneview:arsceneview:{{SCENEVIEW_VERSION}}</span>
 <span class="kw">import</span> androidx.compose.foundation.layout.fillMaxSize
+<span class="kw">import</span> androidx.compose.runtime.Composable
 <span class="kw">import</span> androidx.compose.ui.Modifier
-<span class="kw">import</span> io.github.sceneview.ar.PlacementScene
+<span class="kw">import</span> io.github.sceneview.ar.AutoPlacementModel
+<span class="kw">import</span> io.github.sceneview.ar.AutoPlacementScene
+<span class="kw">import</span> io.github.sceneview.ar.rememberAutoPlacementState
 <span class="kw">import</span> io.github.sceneview.rememberEngine
 <span class="kw">import</span> io.github.sceneview.rememberModelInstance
 <span class="kw">import</span> io.github.sceneview.rememberModelLoader
 
-<span class="kw">val</span> engine = <span class="fn">rememberEngine</span>()
-<span class="kw">val</span> modelLoader = <span class="fn">rememberModelLoader</span>(engine)
+<span class="kw">@Composable</span>
+<span class="kw">fun</span> <span class="fn">CameraInMyRoomScreen</span>() {
+    <span class="kw">val</span> engine = <span class="fn">rememberEngine</span>()
+    <span class="kw">val</span> modelLoader = <span class="fn">rememberModelLoader</span>(engine)
+    <span class="kw">val</span> camera = <span class="fn">rememberModelInstance</span>(
+        modelLoader,
+        <span class="str">"https://sceneview.dev/models/platforms/canon_eos_rp_v2.glb"</span>
+    )
+    <span class="kw">val</span> state = <span class="fn">rememberAutoPlacementState</span>()
 
-<span class="kw">PlacementScene</span>(
-    modifier = Modifier.<span class="fn">fillMaxSize</span>(),
-    engine = engine,
-    modelLoader = modelLoader,
-    <span class="cm">// Called once per placed anchor</span>
-    onPlaced = { anchor ->
-        <span class="kw">AnchorNode</span>(anchor = anchor) {
-            <span class="fn">rememberModelInstance</span>(modelLoader, <span class="str">"models/canon_eos_rp_v2.glb"</span>)
-                ?.<span class="fn">let</span> { <span class="kw">ModelNode</span>(modelInstance = it) }
-        }
+    // Finds the desk, places the model without a tap, then drag, pinch and twist
+    <span class="fn">AutoPlacementScene</span>(
+        assetReady = camera != null,
+        modifier = Modifier.fillMaxSize(),
+        state = state,
+        engine = engine,
+        modelLoader = modelLoader
+    ) { placement -&gt;
+        camera?.let { <span class="fn">AutoPlacementModel</span>(placement, state, it) }
     }
-)</code></pre>
+}</code></pre>
               </div>
             </div>
           </div>
@@ -413,7 +422,7 @@
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
 <div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
-<div><p>Demos</p><a href="/demos/">Overview</a><a href="/showcase.html">Showcase</a><a href="/view.html">Open a model</a><a href="/web-demo/">Web demo</a></div>
+<div><p>Demos</p><a href="/demos/">Overview</a><a href="/showcase.html">Showcase</a><a href="/view.html">Open a model</a><a href="/3mf-viewer/">3MF viewer</a><a href="/stl-viewer/">STL viewer</a><a href="/web-demo/">Web demo</a></div>
 <div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
 <div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>
 </div></div>

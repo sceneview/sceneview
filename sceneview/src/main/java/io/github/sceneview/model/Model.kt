@@ -39,10 +39,15 @@ val Model.renderableNames get() = renderableEntities.map { getName(it) }
 val Model.collisionShape get() = restPoseBoundingBox.toVector3Box()
 
 /**
- * The model's bounds in its rest pose, skinning included (#4949): gltfio's [Model.getBoundingBox]
- * for a model without skins, and for a skinned one the box its vertices fill once moved by their
- * joints — not the accessors' unskinned min / max, which for a rig exported in centimetres under
- * an armature scaled by 0.01 is a hundred times too large.
+ * The model's bounds in its rest pose, skinning included (#4949): for a skinned model the box its
+ * vertices fill once moved by their joints — not the accessors' unskinned min / max, which for a
+ * rig exported in centimetres under an armature scaled by 0.01 is a hundred times too large.
+ *
+ * Without skins it is gltfio's [Model.getBoundingBox], or a tighter box inside it when a mesh is
+ * turned: gltfio moves the corners of each mesh's min / max box, so a part leaning by 45° counts
+ * for up to √2 times its width, and the vertices of those meshes are read instead. A model with
+ * morph targets, vertices that cannot be read (Draco, meshopt, sparse data), or more turned
+ * vertices than a load reads (250 000 on the main thread, 2 000 000 off it) keeps gltfio's box.
  *
  * Computed once at load by `ModelLoader`, from the glTF itself: `FilamentInstance
  * .recomputeBoundingBoxes()` is not in gltfio's Java API, and needs the source data SceneView

@@ -100,6 +100,17 @@ class SystemHapticEngineRobolectricTest {
 
     @Test
     @Config(sdk = [Build.VERSION_CODES.N])
+    fun playAmplitudeWaveform_onApi24_keepsZeroIntensitySilent() {
+        val (vibrator, shadow) = vibrator()
+        SystemHapticEngine(vibrator).playAmplitudeWaveform(
+            timings = longArrayOf(5, 50, 30, 20),
+            amplitudes = intArrayOf(0, 0, 0, 255),
+        )
+        assertTrue(longArrayOf(55, 0, 30, 20).contentEquals(shadow.pattern))
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.N])
     fun playAmplitudeWaveform_onApi24_fallsBackToPlainPatternOverload() {
         val (vibrator, shadow) = vibrator()
         val engine = SystemHapticEngine(vibrator)
@@ -195,7 +206,7 @@ class SystemHapticEngineRobolectricTest {
     fun androidSceneViewHaptic_legacyPresets_onApi24_doNotCrash() {
         val (vibrator, shadow) = vibrator()
         val haptic = AndroidSceneViewHaptic(
-            vibratorOrNull = vibrator,
+            engine = SystemHapticEngine(vibrator),
             hasVibratePermission = true,
         )
         // Every legacy-fallback preset must complete on API 24 without a
@@ -249,7 +260,7 @@ class SystemHapticEngineRobolectricTest {
         ShadowLog.clear()
         val (vibrator, shadow) = vibrator()
         val haptic = AndroidSceneViewHaptic(
-            vibratorOrNull = vibrator,
+            engine = SystemHapticEngine(vibrator),
             hasVibratePermission = false,
         )
         haptic.light()

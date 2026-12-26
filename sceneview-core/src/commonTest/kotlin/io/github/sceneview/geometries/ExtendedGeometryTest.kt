@@ -52,6 +52,48 @@ private fun assertOutwardWinding(geometry: GeometryData, label: String) {
 
 class ExtendedGeometryTest {
 
+    @Test
+    fun heightmapFacesUp() {
+        assertOutwardWinding(generateHeightmap(segmentsX = 3, segmentsZ = 2), "heightmap")
+    }
+
+    @Test
+    fun latheFacesOutwardForEitherProfileOrder() {
+        val profile = listOf(Float2(1f, 0f), Float2(0.8f, 0.5f), Float2(0.9f, 1f))
+        for (points in listOf(profile, profile.reversed())) {
+            val lathe = generateLathe(points)
+            assertEquals(96 * 3, lathe.indices.size)
+            assertOutwardWinding(lathe, "lathe $points")
+            // Winding and normals can agree while both face inwards.
+            for (vertex in lathe.vertices) {
+                val p = vertex.position
+                assertTrue(dot(vertex.normal!!, Float3(p.x, 0f, p.z)) > 0f, "Inward normal at $p")
+            }
+        }
+    }
+
+    @Test
+    fun roundedCubeFacesOutward() {
+        assertOutwardWinding(generateRoundedCube(), "rounded cube")
+    }
+
+    @Test
+    fun roundedCubeClosesEachRingAtTheSeam() {
+        val segments = 3
+        val rows = generateRoundedCube(segments = segments).vertices.chunked(segments * 4 + 1)
+        for (row in rows) {
+            assertTrue(length(row.first().position - row.last().position) < 1e-6f)
+        }
+    }
+
+    @Test
+    fun extrusionFacesOutwardForEitherSectionOrder() {
+        val section = listOf(Float2(-1f, -1f), Float2(1f, -1f), Float2(1f, 1f), Float2(-1f, 1f))
+        val path = listOf(Float3(0f), Float3(0f, 2f, 0f))
+        assertOutwardWinding(generateExtrude(section, path), "counter-clockwise section")
+        assertOutwardWinding(generateExtrude(section.reversed(), path), "clockwise section")
+    }
+
     // ----- Torus -----
 
     @Test
@@ -402,6 +444,30 @@ class ExtendedGeometryTest {
         val extrude = generateExtrude(crossSection, path)
         assertTrue(extrude.vertices.isNotEmpty())
         assertTrue(extrude.indices.isNotEmpty())
+    }
+
+    @Test
+    fun extrudeAlongAStraightPathKeepsItsSection() {
+        val section = listOf(Float2(-0.5f, -0.5f), Float2(0.5f, -0.5f), Float2(0f, 0.5f))
+        val path = listOf(Float3(0f, 0f, 0f), Float3(0f, 0f, 1f), Float3(0f, 0f, 2f))
+        val rings = generateExtrude(section, path).vertices.chunked(section.size)
+        assertEquals(3, rings.size)
+        for ((step, ring) in rings.withIndex()) {
+            for ((vertex, first) in ring.zip(rings.first())) {
+                assertEquals(first.position + Float3(0f, 0f, step.toFloat()), vertex.position)
+                assertEquals(first.normal, vertex.normal)
+            }
+        }
+    }
+
+    @Test
+    fun extrudeTurnsItsFrameWhereThePathDoublesBack() {
+        val section = listOf(Float2(1f, 0f), Float2(0f, 1f), Float2(-1f, 0f), Float2(0f, -1f))
+        val path = listOf(Float3(0f, 0f, 0f), Float3(0f, 0f, 1f), Float3(5e-7f, 0f, -1f))
+        val rings = generateExtrude(section, path).vertices.chunked(section.size)
+        // Half a turn around Y: a cross product near zero is not always a straight line
+        assertEquals(-1f, rings[0].first().position.x, 1e-3f)
+        assertEquals(1f, rings[1].first().position.x, 1e-3f)
     }
 
     @Test

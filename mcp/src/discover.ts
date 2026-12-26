@@ -83,7 +83,7 @@ export const DISCOVER_TTL_MS = 300_000;
 export const SERVER_INSTRUCTIONS = [
   "SceneView MCP: the SceneView 3D & AR SDK (Android Jetpack Compose + Filament + ARCore, and the web) as tools and resources, so you write SceneView code that compiles on the first try.",
   "Before writing SceneView code:",
-  "1. Check Android Kotlin signatures with `get_api_surface` or `sceneview://api-surface`. Read `sceneview://api` for 4.x usage. Use `migrate_code` for 2.x or Sceneform code.",
+  '1. Look up Android Kotlin names with `get_api_surface`: signature, members and import, for several names at once (`"ModelNode, AnchorNode"`). `get_node_reference` adds usage and examples. Use `migrate_code` for 2.x or Sceneform code.',
   "2. Start a new Android app with `get_setup`; use `get_sample` for screens and `search_models` for reachable model files (no key needed).",
   "3. Run `validate_code` on any Kotlin you show, and fix what it reports before answering.",
   "Rules that break apps when missed: load models with `rememberModelInstance(modelLoader, path)` inside composables. Filament calls (`modelLoader.createModel*`, `materialLoader.*`) must run on the main thread, never from a background coroutine.",

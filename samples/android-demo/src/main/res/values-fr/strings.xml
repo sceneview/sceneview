@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Démo SceneView</string>
     <string name="glass_pill_subject_separator">" · "</string>
     <string name="glass_pill_subject_label">%1$s · %2$s</string>
     <string name="launcher_label">SceneView</string>
     <string name="tab_about">À propos</string>
-    <string name="tab_ar_view">AR</string>
     <string name="explore_search_placeholder">Rechercher des modèles 3D sur %1$s</string>
     <string name="explore_filter_animated">Animé</string>
     <string name="explore_trending_in_3d">Tendances en 3D</string>
@@ -46,19 +44,12 @@
     <string name="sketchfab_heavy_model_warning">Modèle volumineux (%1$s polygones) — le chargement peut prendre un moment</string>
     <string name="gallery_open_in_model_viewer_app">Ouvrir dans 3D AR Model Viewer</string>
     <string name="gallery_get_model_viewer_app">Installer 3D AR Model Viewer</string>
-    <string name="ar_experiences_title">Réalité augmentée</string>
-    <string name="ar_experiences_tagline">La 3D dans votre pièce : placez, mesurez et posez vos questions.</string>
-    <string name="ar_status_ready">AR disponible sur cet appareil.</string>
     <string name="ar_status_not_installed">AR fonctionne sur cet appareil — ARCore s\'installera au premier lancement.</string>
     <string name="ar_status_apk_old">AR fonctionne sur cet appareil — une mise à jour ARCore est disponible.</string>
     <string name="ar_status_unsupported">L’AR en direct est indisponible sur cet appareil. Vous pouvez explorer les démos ci-dessous pour découvrir le SDK.</string>
     <string name="ar_status_unknown_error">Impossible de vérifier la disponibilité de l’AR. Essayez une démo ci-dessous pour découvrir le SDK.</string>
     <string name="ar_status_checking">Vérification de la disponibilité de l’AR…</string>
     <string name="ar_check_again">Vérifier à nouveau</string>
-    <string name="ar_cta_checking">Vérification…</string>
-    <string name="ar_cta_grant_camera">Accorder l\'accès à la caméra</string>
-    <string name="ar_cta_start_camera">Placer un modèle dans votre pièce</string>
-    <string name="ar_featured_section">En vedette</string>
     <string name="ar_pick_a_model">Choisissez un modèle</string>
     <string name="ar_picker_streaming">Chargement de %1$s…</string>
     <string name="ar_picker_source_streamed">Diffusé</string>
@@ -70,7 +61,6 @@
     <string name="ar_dock_recenter_label">Recentrer le modèle devant vous</string>
     <string name="ar_status_scanning">Balayage des surfaces…</string>
     <string name="ar_permission_required_title">L’accès à la caméra est nécessaire pour l’AR</string>
-    <string name="ar_permission_required_subtitle">Accordez l\'autorisation dans les paramètres système, puis revenez à cet onglet.</string>
     <string name="ar_permission_allow_subtitle">Autoriser l\'accès à la caméra pour démarrer cette démo.</string>
     <string name="ar_permission_fallback_subtitle">Autoriser l\'accès à la caméra pour démarrer AR. Si aucune boîte de dialogue d\'autorisation n\'apparaît, vous pouvez également l\'autoriser dans les paramètres système.</string>
     <string name="ar_permission_blocked_subtitle">L\'accès à la caméra est désactivé pour cette application. Activez-le dans les paramètres système – la démo démarre à votre retour.</string>
@@ -81,8 +71,6 @@
     <string name="samples_chip_preview">Aperçu</string>
     <string name="samples_chip_soon">Bientôt</string>
     <string name="samples_chip_in_review">À tester</string>
-    <string name="samples_chip_new">Nouveau</string>
-    <string name="samples_chip_updated">Mise à jour</string>
     <plurals name="show_more_count">
         <item quantity="one">Afficher %d éléments de plus</item>
         <item quantity="other">Afficher %d éléments de plus</item>
@@ -111,7 +99,6 @@
     <string name="whats_new_since_mark_seen">Compris</string>
     <string name="whats_new_since_mark_seen_hint">Vous pouvez revoir ces mises à jour depuis l\'écran d\'accueil.</string>
     <string name="whats_new_since_open_demo">Ouvrir %s</string>
-    <string name="whats_new_since_action">Nouveautés</string>
     <string name="category_view_3d">Modèles et caméras</string>
     <string name="category_create">Scènes</string>
     <string name="category_play">Jouer et ressentir</string>
@@ -300,7 +287,6 @@
     <string name="spatial_error_version">Version de charge utile non prise en charge. Version 1 attendue.</string>
     <string name="spatial_error_payload">Charge utile spatiale invalide. Vérifiez la version, les champs et le type d\'objet.</string>
     <string name="spatial_share_link">Partager le lien</string>
-    <string name="demo_model_car_concept">Car Concept</string>
     <string name="demo_model_phoenix">Phoenix</string>
     <string name="demo_model_plant">Diffuse Transmission Plant</string>
     <string name="demo_model_desc_car_concept">Vernis graphite et peinture nacrée</string>

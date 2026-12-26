@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 import kotlin.math.abs
 
 class MeasureScreenLabelsTest {
@@ -69,5 +70,37 @@ class MeasureScreenLabelsTest {
             assertTrue("${label.spot.key} covers the reticle", clear)
         }
         assertTrue(placed.first { it.spot.key == "live" }.y < 1170f)
+    }
+
+    @Test fun `the live length, then the room's area, keep their anchor over a segment`() {
+        for (rank in listOf(MeasureLabelRank.Live, MeasureLabelRank.Area)) {
+            val placed = measureScreenLabelLayout(
+                listOf(spot("segment", MeasureLabelRank.Segment, 500f, 800f, 3f), spot("first", rank, 500f, 800f)),
+                1080f, 2340f, 8f,
+            )
+            assertFalse(rank.name, placed.first { it.spot.key == "first" }.leader)
+            assertTrue(rank.name, placed.first { it.spot.key == "segment" }.leader)
+        }
+    }
+
+    @Test
+    fun `one label per segment, plus the walls' height and the room's area`() {
+        val f = MeasureUnitSystem.forLocale(Locale.FRANCE)
+        val len: (Float) -> String = { formatMeasureLength(it, f, Locale.FRANCE) }
+        val area: (Float) -> String = { formatMeasureArea(it, f, Locale.FRANCE) }
+        val square = listOf(Position(0f, 0f, 0f), Position(3f, 0f, 0f), Position(3f, 0f, -4f), Position(0f, 0f, -4f))
+
+        val distance = MeasureFigure(mode = MeasureMode.Distance, points = square)
+        val open = measureFigureLabelSpots(0, distance, square, measureFigureNumbers(distance, square), 0f, len, area)
+        assertEquals(3, open.count { it.rank == MeasureLabelRank.Segment })
+        assertEquals(open.size, open.map { it.key }.toSet().size)
+
+        val room = MeasureFigure(mode = MeasureMode.Room, points = square, closed = true, height = 2.5f)
+        val numbers = measureFigureNumbers(room, square)
+        val roomSpots = measureFigureLabelSpots(1, room, square, numbers, 2.5f, len, area)
+        assertEquals(4, roomSpots.count { it.rank == MeasureLabelRank.Segment })
+        assertEquals(1, roomSpots.count { it.rank == MeasureLabelRank.Height })
+        assertEquals(1, roomSpots.count { it.rank == MeasureLabelRank.Area })
+        assertTrue(roomSpots.all { it.key.startsWith("f1-") })
     }
 }

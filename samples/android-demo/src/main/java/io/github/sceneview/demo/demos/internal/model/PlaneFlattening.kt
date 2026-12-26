@@ -16,7 +16,6 @@ internal class Flattening(
     val facePlane: IntArray,
     val flatArea: Float,
     val totalArea: Float,
-    val snappedVertices: Int,
     /** How far the flat regions' vertices lay from their planes before the snap, RMS: the scan's own noise. */
     val noiseM: Float = 0f,
 )
@@ -31,21 +30,14 @@ internal class Flattening(
  * that is not part of a large flat region — a chair, a plant, a lamp — is left as it is.
  */
 internal object PlaneFlattening {
-    fun flatten(
-        mesh: WorkMesh,
-        minAreaM2: Float = MIN_PLANE_AREA_M2,
-        maxAngleDeg: Float = GROW_ANGLE_DEG,
-        maxDistanceM: Float = GROW_DISTANCE_M,
-        maxSnapM: Float = MAX_SNAP_M,
-        tick: () -> Unit = {},
-    ): Flattening {
+    fun flatten(mesh: WorkMesh, tick: () -> Unit = {}): Flattening {
         val n = mesh.triangleCount
         val faces = FaceGeometry(mesh.positions, mesh.indices)
         val totalArea = faces.areas.sum()
-        if (n == 0) return Flattening(emptyList(), IntArray(0), 0f, 0f, 0)
+        if (n == 0) return Flattening(emptyList(), IntArray(0), 0f, 0f)
         val topology = MeshTopology(mesh.vertexCount, mesh.indices)
-        val minCos = cos(Math.toRadians(maxAngleDeg.toDouble())).toFloat()
-        val grown = grow(topology, faces, minCos, maxDistanceM)
+        val minCos = cos(Math.toRadians(GROW_ANGLE_DEG.toDouble())).toFloat()
+        val grown = grow(topology, faces, minCos)
         tick()
         val grownRegions = grown.max() + 1
         val area = FloatArray(grownRegions)
@@ -54,10 +46,10 @@ internal object PlaneFlattening {
         // unless they lie on one of the planes found ([gather]).
         val keepId = IntArray(grownRegions) { -1 }
         var kept = 0
-        for (r in 0 until grownRegions) if (area[r] >= minAreaM2) keepId[r] = kept++
+        for (r in 0 until grownRegions) if (area[r] >= MIN_PLANE_AREA_M2) keepId[r] = kept++
         val label = IntArray(n) { keepId[grown[it]] }
         var regions = kept
-        var planes = (0 until regions).map { fit(faces, label, it) }
+        var planes = fitAll(faces, label, regions)
         // One wall split in two by a cabinet is still one wall: merge regions on the same plane.
         val merged = mergeCoplanar(faces, label, planes)
         var anchors = planes
@@ -65,19 +57,19 @@ internal object PlaneFlattening {
             for (t in 0 until n) if (label[t] >= 0) label[t] = merged.id[label[t]]
             regions = merged.count
             anchors = merged.anchors
-            planes = (0 until regions).map { fit(faces, label, it) }
+            planes = fitAll(faces, label, regions)
         }
-        if (gather(faces, grown, keepId, label, planes, anchors, minCos, maxSnapM)) {
-            planes = (0 until regions).map { fit(faces, label, it) }
+        if (gather(faces, grown, keepId, label, planes, anchors, minCos)) {
+            planes = fitAll(faces, label, regions)
         }
         absorb(topology, faces, label, planes)
         tick()
         val noise = noise(mesh, label, planes)
-        val snapped = snap(mesh, topology, faces, label, planes, maxSnapM)
+        snap(mesh, topology, faces, label, planes)
         adopt(mesh, topology, label, planes)
         var flatArea = 0f
         for (t in 0 until n) if (label[t] >= 0) flatArea += faces.areas[t]
-        return Flattening(planes, label, flatArea, totalArea, snapped, noise)
+        return Flattening(planes, label, flatArea, totalArea, noise)
     }
 
     /**
@@ -87,7 +79,7 @@ internal object PlaneFlattening {
      * wall stays as scanned. A region joins a plane when its mean normal is within the growing
      * angle of the plane's, it lies on average within [MERGE_DISTANCE_M] of the plane — a second
      * pass of the same wall, drifted a few centimetres behind it, shows through the first one's
-     * holes — every face of it within [maxDistance] (the snap's reach), and it lies within
+     * holes — every face of it within [MAX_SNAP_M] (the snap's reach), and it lies within
      * [GATHER_MARGIN_M] of the plane's own extent. Past [FREE_MERGE_M] from its [anchors] plane —
      * the group's widest sheet as fitted before the merge, not the plane fitted after it, which a
      * second pass merged in pulls towards whatever stands behind the wall — it must also lie where
@@ -96,7 +88,6 @@ internal object PlaneFlattening {
      * exactly where it stands. A curtain's pleats, a cushion, a shelf, a TV turn away or stand
      * off: they stay free. Returns whether any region joined.
      */
-    @Suppress("LongParameterList", "CyclomaticComplexMethod", "NestedBlockDepth")
     private fun gather(
         faces: FaceGeometry,
         grown: IntArray,
@@ -105,7 +96,6 @@ internal object PlaneFlattening {
         planes: List<Plane>,
         anchors: List<Plane>,
         minCos: Float,
-        maxDistance: Float,
     ): Boolean {
         if (planes.isEmpty()) return false
         val n = faces.count
@@ -138,34 +128,18 @@ internal object PlaneFlattening {
         var joined = false
         for (r in 0 until regions) {
             if (keepId[r] >= 0) continue
-            var nx = 0.0
-            var ny = 0.0
-            var nz = 0.0
-            var cx = 0.0
-            var cy = 0.0
-            var cz = 0.0
-            var a = 0.0
-            for (i in start[r] until start[r + 1]) {
-                val t = members[i]
-                val w = faces.areas[t].toDouble() + AREA_EPSILON
-                nx += faces.normals[t * 3] * w
-                ny += faces.normals[t * 3 + 1] * w
-                nz += faces.normals[t * 3 + 2] * w
-                cx += faces.centroids[t * 3] * w
-                cy += faces.centroids[t * 3 + 1] * w
-                cz += faces.centroids[t * 3 + 2] * w
-                a += w
-            }
-            val length = sqrt(nx * nx + ny * ny + nz * nz)
+            val sums = FaceSums(faces)
+            for (i in start[r] until start[r + 1]) sums.add(members[i])
+            val length = sums.length
             if (length <= 0.0) continue
-            cx /= a
-            cy /= a
-            cz /= a
+            val cx = sums.cx / sums.area
+            val cy = sums.cy / sums.area
+            val cz = sums.cz / sums.area
             var best = -1
-            var bestOff = maxDistance
+            var bestOff = MAX_SNAP_M
             for (p in planes.indices) {
                 val plane = planes[p]
-                if ((nx * plane.nx + ny * plane.ny + nz * plane.nz) / length < minCos) continue
+                if ((sums.nx * plane.nx + sums.ny * plane.ny + sums.nz * plane.nz) / length < minCos) continue
                 val o = p * 6
                 if (cx < extent[o] - GATHER_MARGIN_M || cx > extent[o + 3] + GATHER_MARGIN_M ||
                     cy < extent[o + 1] - GATHER_MARGIN_M || cy > extent[o + 4] + GATHER_MARGIN_M ||
@@ -218,7 +192,7 @@ internal object PlaneFlattening {
     }
 
     /** Region growing across edges from the flattest faces first; every face ends in a region. */
-    private fun grow(topology: MeshTopology, faces: FaceGeometry, minCos: Float, maxDistance: Float): IntArray {
+    private fun grow(topology: MeshTopology, faces: FaceGeometry, minCos: Float): IntArray {
         val n = faces.count
         val flatness = FloatArray(n)
         for (t in 0 until n) {
@@ -247,31 +221,18 @@ internal object PlaneFlattening {
             var tail = 0
             queue[tail++] = seed
             label[seed] = id
-            var sumNx = 0.0
-            var sumNy = 0.0
-            var sumNz = 0.0
-            var sumCx = 0.0
-            var sumCy = 0.0
-            var sumCz = 0.0
-            var sumA = 0.0
+            val sums = FaceSums(faces)
             while (head < tail) {
                 val t = queue[head++]
-                val a = faces.areas[t].toDouble() + AREA_EPSILON
-                sumNx += faces.normals[t * 3] * a
-                sumNy += faces.normals[t * 3 + 1] * a
-                sumNz += faces.normals[t * 3 + 2] * a
-                sumCx += faces.centroids[t * 3] * a
-                sumCy += faces.centroids[t * 3 + 1] * a
-                sumCz += faces.centroids[t * 3 + 2] * a
-                sumA += a
-                val length = sqrt(sumNx * sumNx + sumNy * sumNy + sumNz * sumNz)
+                sums.add(t)
+                val length = sums.length
                 if (length <= 0.0) continue
-                val nx = (sumNx / length).toFloat()
-                val ny = (sumNy / length).toFloat()
-                val nz = (sumNz / length).toFloat()
-                val cx = (sumCx / sumA).toFloat()
-                val cy = (sumCy / sumA).toFloat()
-                val cz = (sumCz / sumA).toFloat()
+                val nx = (sums.nx / length).toFloat()
+                val ny = (sums.ny / length).toFloat()
+                val nz = (sums.nz / length).toFloat()
+                val cx = (sums.cx / sums.area).toFloat()
+                val cy = (sums.cy / sums.area).toFloat()
+                val cz = (sums.cz / sums.area).toFloat()
                 for (k in 0 until 3) {
                     val u = topology.neighbours[t * 3 + k]
                     if (u < 0 || label[u] >= 0) continue
@@ -280,7 +241,7 @@ internal object PlaneFlattening {
                     val off = nx * (faces.centroids[u * 3] - cx) +
                         ny * (faces.centroids[u * 3 + 1] - cy) +
                         nz * (faces.centroids[u * 3 + 2] - cz)
-                    if (abs(off) > maxDistance) continue
+                    if (abs(off) > GROW_DISTANCE_M) continue
                     label[u] = id
                     queue[tail++] = u
                 }
@@ -289,36 +250,27 @@ internal object PlaneFlattening {
         return label
     }
 
+    /** Each of [label]'s [count] regions' plane ([fit]). */
+    private fun fitAll(faces: FaceGeometry, label: IntArray, count: Int): List<Plane> {
+        val regions = Members(label, count)
+        return List(count) { fit(faces, regions, it) }
+    }
+
     /**
      * The least-squares plane of region [id]'s face centroids, area-weighted, snapped to gravity:
      * made plumb within [GRAVITY_SNAP_DEG] of it, made level within [GRAVITY_SNAP_DEG] of it when
      * that moves its faces by no more than [LEVEL_SNAP_RMS_M].
      */
-    private fun fit(faces: FaceGeometry, label: IntArray, id: Int): Plane {
-        var a = 0.0
-        var cx = 0.0
-        var cy = 0.0
-        var cz = 0.0
-        var mx = 0.0
-        var my = 0.0
-        var mz = 0.0
-        for (t in 0 until faces.count) {
-            if (label[t] != id) continue
-            val w = faces.areas[t].toDouble() + AREA_EPSILON
-            a += w
-            cx += faces.centroids[t * 3] * w
-            cy += faces.centroids[t * 3 + 1] * w
-            cz += faces.centroids[t * 3 + 2] * w
-            mx += faces.normals[t * 3] * w
-            my += faces.normals[t * 3 + 1] * w
-            mz += faces.normals[t * 3 + 2] * w
-        }
-        cx /= a
-        cy /= a
-        cz /= a
+    private fun fit(faces: FaceGeometry, regions: Members, id: Int): Plane {
+        val own = regions.start[id] until regions.start[id + 1]
+        val sums = FaceSums(faces)
+        for (i in own) sums.add(regions.members[i])
+        val cx = sums.cx / sums.area
+        val cy = sums.cy / sums.area
+        val cz = sums.cz / sums.area
         val cov = DoubleArray(9)
-        for (t in 0 until faces.count) {
-            if (label[t] != id) continue
+        for (i in own) {
+            val t = regions.members[i]
             val w = faces.areas[t].toDouble() + AREA_EPSILON
             val dx = faces.centroids[t * 3] - cx
             val dy = faces.centroids[t * 3 + 1] - cy
@@ -334,14 +286,14 @@ internal object PlaneFlattening {
         cov[6] = cov[2]
         cov[7] = cov[5]
         var normal = smallestEigenvector(cov)
-        if (normal[0] * mx + normal[1] * my + normal[2] * mz < 0) normal = doubleArrayOf(-normal[0], -normal[1], -normal[2])
+        if (normal[0] * sums.nx + normal[1] * sums.ny + normal[2] * sums.nz < 0) normal = doubleArrayOf(-normal[0], -normal[1], -normal[2])
         // Floors, ceilings and worktops are level, walls are plumb: snap the near misses.
         val level = cos(Math.toRadians(GRAVITY_SNAP_DEG))
         val plumb = kotlin.math.sin(Math.toRadians(GRAVITY_SNAP_DEG))
         if (abs(normal[1]) >= level) {
             // Levelled about its centroid, a face (dx, dz) away from it moves by (nx dx + nz dz) / ny.
             val shift = normal[0] * normal[0] * cov[0] + 2.0 * normal[0] * normal[2] * cov[2] + normal[2] * normal[2] * cov[8]
-            if (sqrt(shift.coerceAtLeast(0.0) / a) / abs(normal[1]) <= LEVEL_SNAP_RMS_M) {
+            if (sqrt(shift.coerceAtLeast(0.0) / sums.area) / abs(normal[1]) <= LEVEL_SNAP_RMS_M) {
                 normal = doubleArrayOf(0.0, if (normal[1] > 0) 1.0 else -1.0, 0.0)
             }
         } else if (abs(normal[1]) <= plumb) {
@@ -360,25 +312,10 @@ internal object PlaneFlattening {
      */
     private fun adopt(mesh: WorkMesh, topology: MeshTopology, label: IntArray, planes: List<Plane>) {
         val p = mesh.positions
-        val idx = mesh.indices
-        val queue = IntArray(label.size)
-        var tail = 0
-        for (t in label.indices) if (label[t] >= 0) queue[tail++] = t
-        var head = 0
-        while (head < tail) {
-            val t = queue[head++]
-            val plane = planes[label[t]]
-            for (k in 0 until 3) {
-                val u = topology.neighbours[t * 3 + k]
-                if (u < 0 || label[u] >= 0) continue
-                var on = true
-                for (c in 0 until 3) {
-                    val v = idx[u * 3 + c] * 3
-                    if (abs(plane.distance(p[v], p[v + 1], p[v + 2])) > ON_PLANE_M) on = false
-                }
-                if (!on) continue
-                label[u] = label[t]
-                queue[tail++] = u
+        spread(topology, label, planes) { u, plane ->
+            (0 until 3).all { c ->
+                val v = mesh.indices[u * 3 + c] * 3
+                abs(plane.distance(p[v], p[v + 1], p[v + 2])) <= ON_PLANE_M
             }
         }
     }
@@ -390,23 +327,27 @@ internal object PlaneFlattening {
      */
     private fun absorb(topology: MeshTopology, faces: FaceGeometry, label: IntArray, planes: List<Plane>) {
         val minCos = cos(Math.toRadians(ABSORB_ANGLE_DEG)).toFloat()
-        val queue = IntArray(faces.count)
+        spread(topology, label, planes) { u, plane ->
+            val facing = faces.normals[u * 3] * plane.nx + faces.normals[u * 3 + 1] * plane.ny +
+                faces.normals[u * 3 + 2] * plane.nz
+            val d = plane.distance(faces.centroids[u * 3], faces.centroids[u * 3 + 1], faces.centroids[u * 3 + 2])
+            // A face turned over (|facing| near 1, negative) lying in the plane is the scan's noise
+            // folding over itself: it belongs to the plane, and unfolds there.
+            abs(facing) >= minCos && abs(d) <= ABSORB_DISTANCE_M
+        }
+    }
+
+    /** Grows each plane across edges onto the free faces that [joins] it, in the order they are met. */
+    private inline fun spread(topology: MeshTopology, label: IntArray, planes: List<Plane>, joins: (u: Int, plane: Plane) -> Boolean) {
+        val queue = IntArray(label.size)
         var tail = 0
-        for (t in 0 until faces.count) if (label[t] >= 0) queue[tail++] = t
+        for (t in label.indices) if (label[t] >= 0) queue[tail++] = t
         var head = 0
         while (head < tail) {
             val t = queue[head++]
-            val plane = planes[label[t]]
             for (k in 0 until 3) {
                 val u = topology.neighbours[t * 3 + k]
-                if (u < 0 || label[u] >= 0) continue
-                val facing = faces.normals[u * 3] * plane.nx + faces.normals[u * 3 + 1] * plane.ny +
-                    faces.normals[u * 3 + 2] * plane.nz
-                // A face turned over (|facing| near 1, negative) lying in the plane is the scan's noise
-                // folding over itself: it belongs to the plane, and unfolds there.
-                if (abs(facing) < minCos) continue
-                val d = plane.distance(faces.centroids[u * 3], faces.centroids[u * 3 + 1], faces.centroids[u * 3 + 2])
-                if (abs(d) > ABSORB_DISTANCE_M) continue
+                if (u < 0 || label[u] >= 0 || !joins(u, planes[label[t]])) continue
                 label[u] = label[t]
                 queue[tail++] = u
             }
@@ -423,7 +364,6 @@ internal object PlaneFlattening {
      * group, not against one sheet of it: a door within a centimetre of a second pass beside it is
      * no closer to the wall for that.
      */
-    @Suppress("NestedBlockDepth")
     private fun mergeCoplanar(faces: FaceGeometry, label: IntArray, planes: List<Plane>): Merge {
         val byPlane = Members(label, planes.size)
         // Each plane's area, and where its faces lie on average: a gap is measured there, as
@@ -580,6 +520,31 @@ internal object PlaneFlattening {
         }
     }
 
+    /** A set of faces' normals and centroids summed, weighed by area, and their area. */
+    private class FaceSums(private val faces: FaceGeometry) {
+        var nx = 0.0
+        var ny = 0.0
+        var nz = 0.0
+        var cx = 0.0
+        var cy = 0.0
+        var cz = 0.0
+        var area = 0.0
+
+        /** The length of the summed normal. */
+        val length: Double get() = sqrt(nx * nx + ny * ny + nz * nz)
+
+        fun add(t: Int) {
+            val w = faces.areas[t].toDouble() + AREA_EPSILON
+            nx += faces.normals[t * 3] * w
+            ny += faces.normals[t * 3 + 1] * w
+            nz += faces.normals[t * 3 + 2] * w
+            cx += faces.centroids[t * 3] * w
+            cy += faces.centroids[t * 3 + 1] * w
+            cz += faces.centroids[t * 3 + 2] * w
+            area += w
+        }
+    }
+
     /** Cells of [FOOTPRINT_CELL_M] across [plane]: where on it a set of faces lies. */
     private class Grid(plane: Plane) {
         private val ux: Float
@@ -629,15 +594,13 @@ internal object PlaneFlattening {
     }
 
     /** Moves each vertex of a flat region onto its plane, its two planes' line or three planes' corner. */
-    @Suppress("LongParameterList")
     private fun snap(
         mesh: WorkMesh,
         topology: MeshTopology,
         faces: FaceGeometry,
         label: IntArray,
         planes: List<Plane>,
-        maxSnap: Float,
-    ): Int {
+    ) {
         val p = mesh.positions
         val ids = IntArray(MAX_PLANES_AT_VERTEX)
         val weight = FloatArray(MAX_PLANES_AT_VERTEX)
@@ -653,7 +616,6 @@ internal object PlaneFlattening {
             border[mesh.indices[c]] = true
             border[mesh.indices[c - c % 3 + (c % 3 + 1) % 3]] = true
         }
-        var snapped = 0
         for (v in 0 until mesh.vertexCount) {
             var count = 0
             var free = false
@@ -687,11 +649,11 @@ internal object PlaneFlattening {
             val dx = target[0] - x
             val dy = target[1] - y
             val dz = target[2] - z
-            if (dx * dx + dy * dy + dz * dz > maxSnap * maxSnap) {
+            if (dx * dx + dy * dy + dz * dz > MAX_SNAP_M * MAX_SNAP_M) {
                 // Too far for a corner or an edge: the region's own plane is the safe move.
                 val fallback = onto(planes[ids[0]], x, y, z)
                 val d = planes[ids[0]].distance(x, y, z)
-                if (abs(d) > maxSnap) continue
+                if (abs(d) > MAX_SNAP_M) continue
                 p[v * 3] = fallback[0]
                 p[v * 3 + 1] = fallback[1]
                 p[v * 3 + 2] = fallback[2]
@@ -708,10 +670,8 @@ internal object PlaneFlattening {
                     slideB[v] = ids[1]
                 }
             }
-            snapped++
         }
         relax(mesh, topology, planes, slide, slideA, slideB)
-        return snapped
     }
 
     /**
@@ -721,7 +681,6 @@ internal object PlaneFlattening {
      * vertices evenly again and unfold them; corners, the rim of each region and the rim of each
      * hole hold still.
      */
-    @Suppress("LongParameterList")
     private fun relax(
         mesh: WorkMesh,
         topology: MeshTopology,
@@ -837,7 +796,7 @@ internal object PlaneFlattening {
     }
 
     /** The eigenvector of the smallest eigenvalue of the symmetric 3×3 [m] (row-major), by Jacobi rotations. */
-    internal fun smallestEigenvector(m: DoubleArray): DoubleArray {
+    private fun smallestEigenvector(m: DoubleArray): DoubleArray {
         val a = m.copyOf()
         val v = doubleArrayOf(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
         repeat(JACOBI_SWEEPS) {

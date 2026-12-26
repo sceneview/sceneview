@@ -18,9 +18,9 @@ import kotlin.math.sqrt
 internal enum class GeometryShape { Cube, Sphere, Cylinder, Cone, Torus, Capsule, Plane }
 
 /**
- * Layout + framing arithmetic for [io.github.sceneview.demo.demos.GeometryDemo], and the frustum
- * model the other procedural demos (`TorusKnot`, `LinesPathsScene`) check their own framing
- * against.
+ * Layout + framing arithmetic for [io.github.sceneview.demo.demos.GeometryDemo]. Its notes on the
+ * frustum and the orbit distance hold for the other procedural demos too (`TorusKnot`,
+ * `LinesPathsScene`).
  *
  * ### Layout: a slot per shape, whatever is hidden
  *
@@ -55,32 +55,8 @@ internal enum class GeometryShape { Cube, Sphere, Cylinder, Cone, Torus, Capsule
  */
 internal object GeometryLayout {
 
-    // ── Frustum model (shared with TorusKnot and LinesPathsScene) ────────────────────────────────
-
     /** `CameraNode`'s default focal length, in millimetres. */
     const val FOCAL_LENGTH_MM = 28f
-
-    /** Half of Filament's 24 mm full-frame sensor height. */
-    private const val SENSOR_HALF_HEIGHT_MM = 12f
-
-    /** Width / height of the Play Store phone capture viewport (1440 × 2706, top bar excluded). */
-    const val PHONE_PORTRAIT_ASPECT = 0.532f
-
-    /** The narrowest viewport a procedural demo is expected to meet — a tall phone, chrome on. */
-    const val NARROWEST_EXPECTED_ASPECT = 0.45f
-
-    /** Visible half-height of the frame, in metres, at [distance] from the camera. */
-    fun frameHalfHeight(distance: Float, focalLengthMm: Float = FOCAL_LENGTH_MM): Float {
-        require(distance > 0f) { "distance must be > 0, was $distance" }
-        require(focalLengthMm > 0f) { "focalLengthMm must be > 0, was $focalLengthMm" }
-        return distance * SENSOR_HALF_HEIGHT_MM / focalLengthMm
-    }
-
-    /** Visible half-width of the frame, in metres, at [distance] for a viewport of [aspect]. */
-    fun frameHalfWidth(distance: Float, aspect: Float, focalLengthMm: Float = FOCAL_LENGTH_MM): Float {
-        require(aspect > 0f) { "aspect must be > 0, was $aspect" }
-        return frameHalfHeight(distance, focalLengthMm) * aspect
-    }
 
     // ── Shapes ───────────────────────────────────────────────────────────────────────────────────
 

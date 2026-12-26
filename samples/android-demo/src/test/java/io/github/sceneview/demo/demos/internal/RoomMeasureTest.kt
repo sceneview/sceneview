@@ -85,6 +85,15 @@ class RoomMeasureTest {
     }
 
     @Test
+    fun `a floor without any wall is measured by its own edges`() {
+        val yaw = Math.toRadians(20.0).toFloat()
+        val measure = RoomMeasure.of(listOf(floor(1, 0f, 0f, 5f, 4f, yaw)), floorY)!!
+        assertEquals(yaw, measure.yaw, 1e-3f)
+        assertEquals(5f, measure.width, 1e-3f)
+        assertEquals(4f, measure.depth, 1e-3f)
+    }
+
+    @Test
     fun `a floor grown through its walls stops at them`() {
         // ARCore grows a floor plane past the wall it meets, by a metre on a phone: the rectangle
         // around that floor read 6.4 × 4.6 m for this 3.4 × 4.1 m room, 29 m² for 14.
@@ -145,15 +154,7 @@ class RoomMeasureTest {
     @Test
     fun `the room reads in the Measure units, metric or imperial`() {
         val measure = RoomMeasure.of(room(0f), floorY)!!
-        // One format for every Measure figure: the same strings MeasureUnits gives a segment.
-        val metric = measure.summary(MeasureUnitSystem.Metric, Locale.FRANCE)
-        assertEquals(
-            "${formatMeasureLength(3.4f, MeasureUnitSystem.Metric, Locale.FRANCE)} × " +
-                "${formatMeasureLength(4.1f, MeasureUnitSystem.Metric, Locale.FRANCE)} · " +
-                formatMeasureArea(3.4f * 4.1f, MeasureUnitSystem.Metric, Locale.FRANCE),
-            metric,
-        )
-        assertEquals("3,40 m × 4,10 m · 13,9 m²", metric)
+        assertEquals("3,40 m × 4,10 m · 13,9 m²", measure.summary(MeasureUnitSystem.Metric, Locale.FRANCE))
         assertEquals("11 ft 2 in × 13 ft 5 in · 150 ft²", measure.summary(MeasureUnitSystem.Imperial, Locale.US))
     }
 

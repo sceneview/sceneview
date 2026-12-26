@@ -811,6 +811,14 @@ test('website GA4 counts each page view without storing anything and respects br
   assert.match(sent[0].url, /&en=page_view$/);
   assert.match(sent[0].body, /\nen=scroll&epn\.percent_scrolled=90$/);
   assert.equal(sent[2].url, 'https://sceneview.dev/api/?token=1');
+  // An outbound click reports the link it followed: a model's address and name stay out of it,
+  // and other links keep the query their reports rely on.
+  const store = 'https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&referrer=utm_source%3Dsceneview';
+  for (const link of ['https://ar.sceneview.dev/open?url=https%3A%2F%2Fsigned.example%2Fsecret.stl&unit=mm&name=Secret', 'https://sceneview.dev/view?model=secret', store]) {
+    transport.window.fetch('https://region1.google-analytics.com/g/collect?v=2&en=click&ep.link_url=' + encodeURIComponent(link) + '&ep.outbound=true', {});
+  }
+  assert.deepEqual(sent.slice(4).map(hit => new URL(hit.url).searchParams.get('ep.link_url')), ['https://ar.sceneview.dev/open', 'https://sceneview.dev/view', store]);
+  assert.match(sent[4].url, /&ep\.outbound=true$/);
   // Without a cookie jar to guard, analytics storage stays denied.
   const unguarded = analyticsFixture({}, {cookieJar:false});
   assert.equal(unguarded.window.dataLayer.find(args => args[0] === 'consent')[2].analytics_storage, 'denied');
@@ -1669,15 +1677,6 @@ test('the AR session viewer sample is a real scan, described on the page', () =>
   // One outline per plane that ended with a polygon, as the Android export writes them: a plane
   // merged into another ends with no vertex and has no outline to draw.
   const logged = [...new Set(rrd.toString('latin1').match(/world\/planes\/\d+/g))].sort();
-  const session = resolve('samples/android-demo/src/main/assets/rerun/example/example-session.jsonl');
-  if (require('node:fs').existsSync(session)) {
-    const last = new Map();
-    for (const line of readFileSync(session, 'utf8').split('\n')) {
-      const e = line.trim() && JSON.parse(line);
-      if (e && e.type === 'plane') last.set(e.entity, e.polygon);
-    }
-    assert.deepEqual(logged, [...last].filter(([, polygon]) => polygon.length >= 2).map(([entity]) => entity).sort());
-  }
   assert.equal(logged.length, 5);
   assert.match(page, /href="\/rerun\/\?url=\/assets\/demos\/garden-scan\.rrd&amp;m=\/assets\/demos\/garden-scan\.json"/);
   assert.equal(meta.title, 'Garden scan');

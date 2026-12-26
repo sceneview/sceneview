@@ -8,7 +8,7 @@ import { validateCode } from "../../src/validator.js";
  * The Kotlin this server answers, and the Kotlin of every public page, must pass its own validator.
  *
  * It takes a second and needs no Android SDK. The full check is `:snippets-check`, in
- * `mcp-templates-compile.yml` and `snippets-check.yml`: it compiles the answers and some pages.
+ * `.github/checks/snippets.sh`: it compiles the answers and some pages.
  */
 function kotlinBlocks(markdown: string): string[] {
   return [...markdown.matchAll(/^[ \t]*```kotlin([^\n]*)\n([\s\S]*?)^[ \t]*```/gm)]
@@ -25,7 +25,9 @@ const ALSO_REFUSED = new Set([
   "api/parameter-read-once",
   "api/ignored-scale",
   "api/hdr-file-must-exist",
+  "api/change-without-render",
   "ar/anchor-detached-on-dispose",
+  "ar/anchor-replaced",
 ]);
 
 const ROOT = new URL("../../../", import.meta.url);
@@ -54,8 +56,12 @@ describe("published Kotlin passes validate_code", () => {
     const answers = await collectToolAnswers();
     const errors = answers.flatMap((answer) =>
       errorsIn(answer.markdown)
-        // `migrate_code` answers with the caller's code, which has its files.
-        .filter((e) => !(answer.file.startsWith("migrate_code") && e.startsWith("api/hdr-file")))
+        // `migrate_code` answers with the caller's code: its files, and what it does with them.
+        .filter(
+          (e) =>
+            !answer.file.startsWith("migrate_code") ||
+            !/^api\/(?:hdr-file|change-without-render)/.test(e)
+        )
         .map((error) => `${answer.file}: ${error}`)
     );
     expect(errors).toEqual([]);

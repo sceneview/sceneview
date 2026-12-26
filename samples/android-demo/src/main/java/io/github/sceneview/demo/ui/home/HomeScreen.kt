@@ -78,7 +78,6 @@ import kotlinx.coroutines.delay
 object HomeTestTags {
     const val GRID = "home-grid"
     const val SEARCH_FIELD = "home-search-field"
-    const val HERO = "home-hero"
     const val SUPPORT_ENTRY = "home-support-entry"
     const val TEAM_CARD = "home-team-card"
     const val MENU = "home-menu"
@@ -87,9 +86,6 @@ object HomeTestTags {
     /** Test tag of the full-span header drawn above [category]'s first card (#2239). */
     fun sectionHeader(category: String): String =
         "home-section-" + category.lowercase().replace(Regex("[^a-z0-9]+"), "-")
-
-    /** Retained to assert that the former home entry is absent. */
-    const val WHATS_NEW_ROW = "home-whats-new-row"
 
     /** Test tag of the catalogue's first section. */
     const val FEATURED_SECTION = "home-section-featured"
@@ -102,8 +98,6 @@ object HomeTestTags {
 
     /** Test tag of one demo's row in the home list. */
     fun row(demoId: String): String = "home-row-$demoId"
-
-
 }
 
 /** Unified Samples catalogue; its title, search and filters stay visible while scrolling. */
@@ -421,7 +415,5 @@ private fun EmptySearchState(query: String, onClear: () -> Unit) {
     }
 }
 
-const val HERO_DEMO_ID = "model-viewer"
 internal const val AR_SPOTLIGHT_DEMO_ID = "ar-face"
 internal val FEATURED_IDS = listOf(AR_SPOTLIGHT_DEMO_ID, "ar-rerun", "cosmos", "ar-placement", "model-viewer", "product-page")
-internal val LEGACY_FEATURED_DEMO_IDS = listOf(HERO_DEMO_ID, "cosmos", "splat-preview", "rolling-balls")

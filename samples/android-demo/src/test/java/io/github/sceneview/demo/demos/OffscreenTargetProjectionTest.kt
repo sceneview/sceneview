@@ -9,21 +9,22 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.cos
 import kotlin.math.sqrt
 import kotlin.math.tan
 
 /**
- * Pure-JVM tests for [projectOffscreenTarget] — the world-to-screen-edge projection
- * behind the `ar-orbital` demo's off-screen directional arrows (#1482, #3269).
+ * Pure-JVM tests for [projectTarget] and [ProjectedTarget.asOffscreenTarget] — the
+ * world-to-screen-edge projection behind the `ar-orbital` demo's off-screen directional
+ * arrow (#1482, #3269).
  *
  * No ARCore [com.google.ar.core.Frame]/[com.google.ar.core.Camera] involved: the camera
  * is described purely by a `view · projection` [Transform] plus a world-space
- * [Position], which is exactly what [OrbitalARDemo.kt]'s `computeProjectedTarget`
- * wrapper hands the function once it reads those two values off the real ARCore
- * `Frame`. That split is what makes this testable on the JVM at all.
+ * [Position], the two values [OrbitalARDemo] reads off the real ARCore `Frame`. That
+ * split is what makes this testable on the JVM at all.
  *
  * The camera used throughout: sitting at the world origin, looking down -Z (the OpenGL
- * ES / ARCore `getProjectionMatrix` convention documented on [computeProjectedTarget]),
+ * ES / ARCore `getProjectionMatrix` convention),
  * +Y up — i.e. the view matrix is the identity, so `viewProjection == projection`. The
  * projection is built by hand ([standardPerspective]) rather than via a library helper:
  * `dev.romainguy.kotlin.math.perspective()` was tried first and turned out to use a
@@ -38,6 +39,10 @@ class OffscreenTargetProjectionTest {
 
     // 90° vertical FOV, 1:1 aspect, near/far bracketing every distance used below.
     private val projection: Transform = standardPerspective(fovYDegrees = 90f, aspect = 1f, near = 0.05f, far = 30f)
+
+    /** The arrow drawn for a target, `null` while it is in view. The viewport size plays no part in it. */
+    private fun projectOffscreenTarget(viewProjection: Transform, cameraPosition: Position, targetWorld: Position) =
+        projectTarget(viewProjection, cameraPosition, targetWorld, 1f, 1f).asOffscreenTarget()
 
     @Test
     fun `target dead ahead and well inside the frustum is on-screen`() {
@@ -84,6 +89,15 @@ class OffscreenTargetProjectionTest {
             targetWorld = Position(0f, 0f, 5f),
         )
         assertNotNull("a target behind the camera must never read as on-screen", result)
+    }
+
+    @Test
+    fun `target behind the camera points to the side it is on`() {
+        val right = projectOffscreenTarget(projection, cameraAtOrigin, Position(2f, 0f, 5f))
+        val left = projectOffscreenTarget(projection, cameraAtOrigin, Position(-2f, 0f, 5f))
+        // Turning the way the arrow points must bring the target closer to view, not away from it.
+        assertEquals("behind on the right", 1f, cos(right!!.angleRad), 0.01f)
+        assertEquals("behind on the left", -1f, cos(left!!.angleRad), 0.01f)
     }
 
     @Test

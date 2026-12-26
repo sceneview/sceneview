@@ -17,6 +17,7 @@ the bytes, not from the file name** — a file shared into your app with no exte
 | **OBJ** | `.obj` (+ `.mtl`) | Android · Apple | Android converts to GLB with material colors; Apple reads it through ModelIO with its sidecar `.mtl`. |
 | **PLY** | `.ply` (binary + ASCII) | Android · Apple | Android converts to GLB; both keep vertex colors. |
 | **3MF** | `.3mf` | Android · Web · Apple | Android and `sceneview-web` convert `.3mf` to GLB in memory via `ThreeMfLoader` (parser in `sceneview-core`, Kotlin Multiplatform); Apple parses it in `SceneViewSwift`. Declared units are honored. On the web, `loadModel` and `modelViewer` accept `.3mf` URLs directly, and `sceneview.isThreeMf(bytes)` / `sceneview.threeMfToGlb(bytes)` are also exported for raw bytes. |
+| **Gaussian splats (`.spz`, `.ply`)** | `.spz` (v2–v4), `.ply` (binary LE) | Android · Web (Alpha) | Parsed in pure Kotlin by `SplatParser` (`sceneview-core`) and rendered via `SplatNode` / `addSplatNode`. `.splat` is not supported yet. See [Gaussian splats](gaussian-splats.md). |
 
 On Apple, `ModelFormat.sniff(contentsOf:)` decides the format from the bytes first and the
 extension second, and `MeshAsset.load(contentsOf:)` opens the STL / OBJ / PLY / 3MF files.
@@ -116,8 +117,16 @@ if (ThreeMfLoader.isThreeMf(bytes)) {
 Use the support table above for formats available on each target. Convert an
 unsupported model to GLB for Android or Web before loading it.
 
+### Free browser tools (zero upload)
+
+- [3D Model Viewer & Inspector](https://sceneview.dev/view) — drop local `.stl`, `.3mf`, `.obj`, `.ply`, `.glb`, `.gltf`, or `.zip` files (or pass `?url=`) to check dimensions, volume and open edges, and export GLB or STL.
+- [3MF Viewer](https://sceneview.dev/3mf-viewer/) — open a Bambu Studio, OrcaSlicer or PrusaSlicer project plate by plate, in its filament colors, measure each part and save it as STL or GLB.
+- [Free STL Viewer & Print Checker](https://sceneview.dev/stl-viewer/) — check overall dimensions in mm/cm/m/in, triangle count, open edges, and whether that size fits a Bambu Lab, Prusa, or Creality build volume, directly in browser memory.
+- [GLB ↔ STL / 3MF Converter](https://sceneview.dev/convert/) — turn `.stl`, `.3mf`, `.obj`, `.ply`, and `.gltf` + `.bin` into binary `.glb` for web/AR, or convert uncompressed `.glb` and `.gltf` models into scaled millimeter binary `.stl` for slicers.
+
 ## See also
 
+- [Gaussian Splats](gaussian-splats.md) — `.spz` (v2–v4) and `.ply` captures in 3D, ARCore, and Web
 - [`llms-full.txt`](https://sceneview.dev/llms-full.txt) — the 3MF section in the machine-readable API reference
 - [Nodes Reference](nodes.md) — what to do with a model once it is loaded
 - [Quickstart](quickstart.md) — the shortest path to a rendered model

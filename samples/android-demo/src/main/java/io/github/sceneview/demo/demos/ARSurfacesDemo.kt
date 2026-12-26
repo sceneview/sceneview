@@ -54,7 +54,6 @@ import io.github.sceneview.demo.demos.internal.SurfaceShowcaseBanner
 import io.github.sceneview.demo.demos.internal.SurfaceShowcaseState
 import io.github.sceneview.demo.demos.internal.surfaceShowcaseBanner
 import io.github.sceneview.demo.common.rememberCatalogueProduct
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.gesture.NodeEditingListener
 import io.github.sceneview.gesture.NodeScaleEdit
 import io.github.sceneview.math.Position
@@ -103,9 +102,6 @@ fun ARSurfacesDemo(onBack: () -> Unit) {
     val cameraStream = rememberARCameraStream(materialLoader) {
         createARCameraStream(materialLoader).apply { isDepthOcclusionEnabled = true }
     }
-    // Replay a recorded ARCore dataset when the device-QA harness deep-links this demo
-    // with `--es ar_playback_file <path>` (#1576). `null` for every normal launch.
-    val arPlaybackDataset = rememberArPlaybackDataset()
     // The bundled real-size Vespa stands on the detected floor.
     val subject = io.github.sceneview.demo.common.rememberBundledSubject(modelLoader, DemoSubjects.arSurfaces.assetPath, DemoSubjects.arSurfaces.realSizeMetres)
 
@@ -221,7 +217,6 @@ fun ARSurfacesDemo(onBack: () -> Unit) {
                 engine = engine,
                 modelLoader = modelLoader,
                 materialLoader = materialLoader,
-                playbackDataset = arPlaybackDataset,
                 // Fading the surfaces only stops drawing them: detection, hit tests and
                 // the gestures on the subject keep working.
                 planeRenderer = showcase.planesVisible,

@@ -23,8 +23,8 @@ import kotlin.math.sqrt
  * grid at all.
  *
  * **What this does NOT cover.** [CenterPlaneFinder.find] itself, which needs a live ARCore
- * `Frame` (native session) and is exercised by the device-QA harness —
- * `bash .claude/scripts/device-qa.sh --platform=android`. Its ARCore-facing part is
+ * `Frame` (native session) and is exercised by the nightly AR replay
+ * (`.claude/scripts/ar-emulator-ci.sh`). Its ARCore-facing part is
  * deliberately thin: filter to tracked, non-subsumed `HORIZONTAL_UPWARD_FACING` planes, read
  * each `centerPose` once, then delegate to the functions tested here.
  */

@@ -3,56 +3,57 @@
  *
  * CI compiles the result as a whole file (`tools/extract-doc-snippets.js`), so a name that is
  * missing here fails the build instead of reaching anyone.
+ *
+ * Each name is written as in code: an extension after its dot, with `(` when it is a function. Any
+ * other name after a dot is a member: `Math.PI`, `view.width`.
  */
 const PACKAGES: Record<string, string> = {
   "android.graphics": "Bitmap BitmapFactory Paint",
   "android.view": "MotionEvent",
   "androidx.compose.animation.core": "animateFloatAsState spring",
+  "androidx.compose.foundation": ".background(",
   "androidx.compose.foundation.gestures": "detectTransformGestures",
   "androidx.compose.foundation.layout":
-    "Arrangement Box Column Row Spacer fillMaxSize fillMaxWidth padding",
-  "androidx.compose.material3": "Button Card Slider Text",
+    "Arrangement Box Column Row Spacer .fillMaxSize( .fillMaxWidth( .height( .padding( .width(",
+  "androidx.compose.foundation.shape": "RoundedCornerShape",
+  "androidx.compose.material3":
+    "Button ButtonDefaults Card CardDefaults FilterChip MaterialTheme OutlinedTextField Slider Text",
   "androidx.compose.runtime":
-    "Composable DisposableEffect LaunchedEffect SideEffect mutableFloatStateOf mutableIntStateOf mutableStateOf remember withFrameNanos",
+    "Composable DisposableEffect LaunchedEffect SideEffect key mutableFloatStateOf mutableIntStateOf mutableStateOf remember withFrameNanos",
   "androidx.compose.ui": "Alignment Modifier",
   "androidx.compose.ui.graphics": "Color",
-  "androidx.compose.ui.input.pointer": "pointerInput",
-  "androidx.compose.ui.platform": "LocalContext",
-  "androidx.compose.ui.unit": "dp",
-  "com.google.android.filament": "LightManager",
-  "com.google.ar.core": "Anchor Config Frame Plane",
+  "androidx.compose.ui.input.pointer": ".pointerInput(",
+  "androidx.compose.ui.platform": "LocalContext LocalView",
+  "androidx.compose.ui.text.font": "FontWeight",
+  "androidx.compose.ui.unit": ".dp .sp",
+  "com.google.android.filament": "LightManager View",
+  "com.google.ar.core": "Anchor AugmentedImage Config Frame Future Plane Session",
   "io.github.sceneview":
-    "SceneView createEnvironment rememberCameraManipulator rememberCameraNode rememberCollisionSystem rememberEngine rememberEnvironment rememberEnvironmentLoader rememberMainLightNode rememberMaterialLoader rememberModelInstance rememberModelLoader rememberOnGestureListener rememberView rememberViewNodeManager",
+    "ExperimentalSceneViewApi SceneView createEnvironment rememberCameraManipulator rememberCameraNode rememberCollisionSystem rememberEngine rememberEnvironment rememberEnvironmentLoader rememberMainLightNode rememberMaterialLoader rememberModelInstance rememberModelLoader rememberOnGestureListener rememberRenderInvalidator rememberScene rememberView rememberViewNodeManager",
   "io.github.sceneview.ar":
     "ARSceneView AutoPlacementModel AutoPlacementNode AutoPlacementScene rememberAutoPlacementState",
-  "io.github.sceneview.ar.arcore": "createAnchorOrNull",
+  "io.github.sceneview.ar.arcore":
+    ".addAugmentedImage( .createAnchorOrNull( .getUpdatedAugmentedImages(",
+  "io.github.sceneview.ar.node": "CloudAnchorNode",
+  "io.github.sceneview.environment": "rememberHDREnvironment",
   "io.github.sceneview.math": "Direction Position Rotation Scale Size",
+  "io.github.sceneview.node": "DynamicSkyNode",
   "kotlin.math": "PI abs cos sin",
 };
 
 const IMPORTS = new Map(
   Object.entries(PACKAGES).flatMap(([pkg, names]) =>
-    names.split(" ").map((name) => [name, `${pkg}.${name}`] as const)
+    names.split(" ").map((name) => [name, `${pkg}.${name.replace(/\W/g, "")}`] as const)
   )
 );
-
-/** Extensions are called after a dot. Any other name after a dot is a member: `Math.PI`. */
-const EXTENSIONS = new Set([
-  "createAnchorOrNull",
-  "dp",
-  "fillMaxSize",
-  "fillMaxWidth",
-  "padding",
-  "pointerInput",
-]);
 
 /** The import lines `code` needs, sorted, followed by an empty line. */
 export function kotlinImports(code: string): string[] {
   const text = code.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/\/\/.*$/gm, "");
   const found = new Set<string>();
-  for (const [, dot, name] of text.matchAll(/(\.)?([A-Za-z_]\w*)/g)) {
+  for (const [name] of text.matchAll(/\.\w+\(?|[A-Za-z_]\w*/g)) {
     const fqn = IMPORTS.get(name);
-    if (fqn && Boolean(dot) === EXTENSIONS.has(name)) found.add(fqn);
+    if (fqn) found.add(fqn);
   }
   if (/\bby\s+(remember|animate)/.test(text)) found.add("androidx.compose.runtime.getValue");
   if (/\bvar\s+\w+\s+by\s/.test(text)) found.add("androidx.compose.runtime.setValue");

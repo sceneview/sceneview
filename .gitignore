@@ -114,7 +114,7 @@ mcp/.DS_Store
 # committed copy was never used by anything. Same "no committed generated
 # artefact" decision as #1928 (`mcp/src/generated/llms-txt.ts`).
 mcp/dist/
-# The vertical packages build dist/ in `prepare` (npm install and publish), like
+# rerun-3d-mcp builds dist/ in `prepare` (npm install and publish), like
 # mcp/dist/ above: a committed copy drifted to an old SDK version (#4441).
 mcp/packages/*/dist/
 mcp/llms.txt
@@ -220,7 +220,7 @@ docs/docs/contributing.md
 .secrets/
 
 # ── Signing & keystore artefacts (defense in depth) ───────
-# The Play Store keystore is decoded transiently in CI (.github/workflows/play-store.yml)
+# The Play Store keystore is decoded transiently in CI (.github/release/app.sh)
 # and rm'd in `if: always()`, but a workflow interrupted between decode and rm could
 # leak it via failure artifacts. These patterns also block accidental `git add -A`
 # after running release tooling locally.
@@ -256,7 +256,7 @@ docs/docs/*-contribution.md
 # ── Large media (binaries, not source) ────────────────────
 /video/
 
-# ── Shared asset catalog (downloaded via tools/download-assets.sh) ──
+# ── Shared asset catalog ──
 /assets/models/
 /assets/environments/
 /assets/textures/
@@ -292,11 +292,6 @@ samples/web-demo/playwright-report/
 # force-added (`git add -f`); this note exists because `git status` will
 # NEVER show it as modified-untracked — always `git add -f` after editing it.
 
-# Local MCP workspace artifacts (not canonical — canonical code is in mcp/packages/)
-mcp-automotive/
-mcp-healthcare/
-mcp-gaming/
-mcp-interior/
 mcp-strategy-report.md
 
 # AR test fixtures — actual MP4 recordings stay LOCAL only.
@@ -344,12 +339,6 @@ __pycache__/
 # before pushing — it is a review aid, not a listing asset (#2796). The broad
 # pattern also covers any legacy `.mosaic.png` left inside the graphics dir.
 .mosaic*.png
-
-# Device-QA harness output — a *result*, never a source. Committed by accident in
-# #3050, which silently froze the release gate: release-checklist.sh takes the
-# fast path whenever this file exists, so every release was graded against one
-# 2026-07-12 run instead of dispatching its own.
-device-qa-report.json
 
 # ── Binary 3D assets (assets/manifest.json) ───────────────
 # Materialised by `bash tools/fetch-assets.sh` from the `assets-v1` GitHub Release;

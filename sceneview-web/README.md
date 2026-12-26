@@ -3,9 +3,22 @@
 A 3D model viewer for web pages, drawn by **Filament.js** (WebGL2 and WebAssembly), the rendering
 engine of SceneView Android.
 
+It opens **GLB and glTF**: `sceneview-web/react` and `sceneview-web/viewer`. The
+[main entry](#the-main-entry-splats-3mf-picking), `sceneview-web`, also opens **3MF** and
+**Gaussian splats** (`.ply`, `.spz`).
+
 ```bash
 npm install sceneview-web
 ```
+
+The render loop pauses off-screen or at zero size. Animations resume with the latest camera
+settings and video frame. Off-screen, `toDataURL()` and `toBlob()` draw one frame, even at setup.
+In React and `sceneview-web/viewer`, `onFrame` keeps the loop active until you unsubscribe.
+Model and lighting loads and resizes can also draw one frame for full-page screenshots.
+
+Take the stream **after the viewer is ready**. A successful `canvas.captureStream()` keeps the
+viewer drawing off-screen until `dispose()`, even after recording stops. Background tabs can
+throttle or suspend `requestAnimationFrame` while the animation clock continues to advance.
 
 ## React
 
@@ -91,6 +104,14 @@ viewer.fitToModels();
 ```
 
 - `loadModel(url)` **adds** a model; the ones loaded before stay.
+- A splat scan is drawn whole on a device that keeps up, and with fewer splats on one that does
+  not: the node starts with 8 192, measures how late its frames are, and adds splats while the page
+  stays responsive. `scan.drawnSplatCount` reads how many are on screen;
+  `scan.setAdaptiveDetail(false)` draws them all on every device (benchmarks, screenshot tests).
+- If the browser takes the WebGL context away (graphics memory ran out), the view stops and covers
+  its canvas with a short notice and a Reload button. To react yourself, listen to
+  `webglcontextlost` on the canvas and call `preventDefault()`: the notice then stays away.
+  `data-sceneview-context-notice="off"` on the canvas turns it off too.
 - Nothing sets a color, a material or an animation: the first animation of the file plays.
 - It draws at one canvas pixel per CSS pixel. `dispose()` does not release the WebGL context, and
   browsers keep about 16 of them: prefer `sceneview-web/viewer` for a page that opens and closes viewers.
@@ -100,7 +121,7 @@ From a CDN, load Filament.js first, at the version the bundle was built against:
 ```html
 <canvas id="scene-canvas" style="width:100%;height:100vh"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.82.1/sceneview-web.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.83.1/sceneview-web.js"></script>
 <script>
   sceneview.modelViewer("scene-canvas", "https://sceneview.dev/models/platforms/ToyCar.glb").catch(console.error);
 </script>

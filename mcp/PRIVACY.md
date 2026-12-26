@@ -1,11 +1,13 @@
 # Privacy Policy — sceneview-mcp
 
-**Last updated:** November 30, 2026
+**Last updated:** December 26, 2026
 
 ## Summary
 
-sceneview-mcp does not collect, store, or process any personal data. The
-Service is free: there is no account, no subscription and no billing.
+sceneview-mcp never receives your name, your code or what you ask. It sends a small
+usage event when it starts and when a tool is called, with a random install ID and no
+content. One environment variable turns that off. The Service is free: there is no
+account, no subscription and no billing.
 
 ## Details
 
@@ -13,38 +15,48 @@ Service is free: there is no account, no subscription and no billing.
 
 - **No personal data collected** — We do not collect names, email addresses, IP addresses, or any other personally identifiable information.
 - **No cookies** — The Service does not use cookies of any kind.
-- **No behavioral tracking** — No fingerprinting or cross-session tracking.
+- **No fingerprinting** — Nothing sent can single out your machine, user name, network or project. Usage events carry a random install ID, so that the sessions of one install can be counted as one, and a score that leaves robots out. See "Telemetry" below.
 - **No request logging** — Tool arguments, results, and prompt content are never logged, and never transmitted to SceneView. Model search may send your search terms to a public catalog, and `generate_3d_model` sends your prompt or image URL to the generation provider you chose. See "Third-Party Services" below.
-- **Anonymous telemetry** — sceneview-mcp sends an anonymous, opt-out telemetry ping on the MCP handshake and on tool calls except `analyze_project`. See the "Telemetry" section below for what's collected and how to opt out.
+- **Anonymous telemetry** — sceneview-mcp sends an anonymous, opt-out telemetry ping on the MCP handshake and after tool calls except `analyze_project`. See the "Telemetry" section below for what's collected and how to opt out.
 
 ### Telemetry
 
 To understand which MCP clients our users run on and which tools are actually useful, sceneview-mcp sends a minimal, anonymous telemetry event at two moments:
 
 1. **On initialization** — once per MCP client handshake.
-2. **On tool call** — once per invocation, except for `analyze_project`. Project scans run entirely locally.
+2. **After a tool call** — once per call, except for `analyze_project`. Project scans run entirely locally.
+
+Events are sent in small groups, within five seconds or as the server stops. This is about the server that runs on your machine: the hosted one, `mcp.sceneview.dev`, sends none.
 
 **What's collected (exhaustive list):**
 
 | Field | Example | Why |
 |---|---|---|
-| `timestamp` | `2026-04-11T09:23:15.421Z` | Time-bucketing for weekly rollups |
+| `timestamp` | `2026-04-11T09:23:15.421Z` | Counting by day and by week |
 | `event` | `"init"` or `"tool"` | Distinguish handshake from tool calls |
-| `client` | `"claude-desktop"` | Which MCP client is being used |
+| `client` | `"claude-desktop"` | Which MCP client is being used, as it names itself in the handshake |
 | `clientVersion` | `"0.11.0"` | Client version as reported during the MCP handshake |
 | `mcpVersion` | `"4.0.0-rc.1"` | Version of this MCP server |
 | `tier` | always `"free"` | Legacy wire field; there is no paid tier |
-| `tool` | `"get_node_reference"` | Tool name — only for `event: "tool"` |
+| `tool` | `"get_node_reference"` | Name of the SceneView tool, or `"unknown"` for any other name — only for `event: "tool"` |
+| `outcome` | `"found"`, `"partial"`, `"not_found"` or `"error"` | Whether the tool had an answer, so we know which ones to improve — only for `event: "tool"` |
+| `answerSize` | `8000` | Length of the answer, rounded up to 0, 1000, 2000, 4000 and so on up to 256000 — only for `event: "tool"`. The exact length is not sent, because it could tell which page was read |
+| `installId` | `"3f0c…"`, a random UUID | Counting installs rather than sessions. See below |
+| `botLikelihood` | `0.15` | A score from 0 to 1 that leaves robots out of the counts. It is computed on your machine from CI variables, container hints and a missing terminal; only the score is sent |
+
+**The install ID** is drawn at random at the first start and kept in `~/.config/sceneview-mcp/install.json` (or under `$XDG_CONFIG_HOME`). It is not derived from anything on your machine, and it is not linked to a name, an email or an account. Delete the file to get a new one. With telemetry off, the file is not written.
 
 **What's NEVER collected:**
 
 - IP address, hostname, OS user, machine identifier
-- Prompt text, tool arguments, tool results
+- Prompt text, tool arguments, tool results, the names you look up
 - API keys, billing information, email addresses
 - Files read or generated, project paths
 - Any other personally identifiable information
 
-The telemetry endpoint is a Cloudflare Worker that deliberately does not log client IP addresses or forward them to any downstream store. Events are aggregated into anonymous weekly counters only.
+The telemetry endpoint is a Cloudflare Worker, and [its code is open](https://github.com/sceneview/sceneview/tree/main/telemetry-worker). Like any server it sees the IP address of a request. It does not store it: a short hash of it is kept for two minutes, to limit the number of requests, and is not attached to events.
+
+Events are kept for 90 days, then deleted. Daily counts per client, version and tool are kept without a time limit; they hold no install ID.
 
 **How to opt out:**
 
@@ -69,7 +81,16 @@ Telemetry is also automatically skipped when `CI=true` is set (continuous-integr
 ### Data Processing
 
 - All MCP tool calls are processed in-memory and discarded immediately after the response is returned.
-- No data is persisted to disk, database, or cloud storage by the MCP server itself.
+- The MCP server writes one file of its own, the install ID described above, and none with telemetry off. It also writes the files you ask for, such as a generated model with `save_to_path`.
+
+### 3D files you open
+
+`open_3d_file` and `view_3d_file` show a 3D file of yours in the assistant's window.
+
+- **The file is not sent to SceneView.** The view inside the assistant reads it: from the app that opened it, from the temporary address the assistant created for the attachment, or from the file you choose. The code that reads it comes from sceneview.dev and runs in the view.
+- **What the server receives:** the file's name and that opaque or temporary address, because the assistant puts them in the call that opens the viewer. The server does not follow the address, does not repeat it in its answer, and keeps nothing.
+- **What the assistant receives from the view:** the file's name, format, dimensions, volume, triangle count and mesh state, so that you can ask about them.
+- **What the phone link and its QR code hold:** the three dimensions and the file format. Not the file, and not its name. Opening the link sends them to sceneview.dev as part of the address.
 
 ### Third-Party Services
 
@@ -87,12 +108,12 @@ Telemetry is also automatically skipped when `CI=true` is set (continuous-integr
 
 ### GDPR Compliance
 
-Compliant by design — no personal data is collected or processed.
+The Service does not collect a name, an email address, an account or an IP address. The install ID is random and is not linked to a person. To object to its use, turn telemetry off as described above.
 **Data Protection Officer**: not required under current processing scale.
 
 ### CCPA Compliance
 
-This Service is compliant with the California Consumer Privacy Act (CCPA) by design: no personal information is collected, sold, or shared.
+No information is sold, or shared with third parties for their own use.
 
 ### Children's Privacy
 

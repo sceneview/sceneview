@@ -67,6 +67,7 @@ function create(canvas, options = {}) {
   scene.add(shadow);
   const clock = new Clock();
   let model, mixer, disposed = false, generation = 0;
+  const frameCallbacks = new Set();
   const size = new Vector3();
   const center = new Vector3();
   function resize() {
@@ -100,6 +101,7 @@ function create(canvas, options = {}) {
     mixer?.update(delta);
     controls.update(delta);
     renderer.render(scene, camera);
+    frameCallbacks.forEach(callback => callback());
   });
   const viewer = {
     async loadModel(modelUrl) {
@@ -133,6 +135,26 @@ function create(canvas, options = {}) {
       renderer.render(scene, camera);
     },
     getModelSize() { return size.toArray(); },
+    // Same meaning as in SceneView.js: the eye is at
+    // [target.x + sin(angle) * radius, height, target.z + cos(angle) * radius].
+    getCameraOrbit() {
+      const { x, y, z } = camera.position, target = controls.target;
+      return {
+        angle: Math.atan2(x - target.x, z - target.z), height: y,
+        radius: Math.hypot(x - target.x, z - target.z), target: target.toArray(), fov: camera.fov,
+      };
+    },
+    setCameraOrbit(pose) {
+      const { angle, height, radius, target } = { ...viewer.getCameraOrbit(), ...pose };
+      controls.target.fromArray(target);
+      camera.position.set(target[0] + Math.sin(angle) * radius, height, target[2] + Math.cos(angle) * radius);
+      controls.update();
+    },
+    /** The model stands on y = 0, centred. */
+    getModelBounds() {
+      return model ? { min: [-size.x / 2, 0, -size.z / 2], max: [size.x / 2, size.y, size.z / 2] } : null;
+    },
+    onFrame(callback) { frameCallbacks.add(callback); return () => frameCallbacks.delete(callback); },
     frameModel,
     setAutoRotate(enabled) { controls.autoRotate = enabled; },
     dispose() {

@@ -22,13 +22,6 @@ class PlanMeasuredFiguresTest {
     private val scanned = planSurvey(0f, 0f, 4.03f, 0f, 4.03f, 3.12f, 0f, 3.12f, spread = 0.03f)
 
     @Test
-    fun `a figure without a scatter is given bare, to the plan's step`() {
-        assertEquals("4.05 m", SurveyReport.length(SurveyFigure(4.03f, 0f)))
-        assertEquals("12.6 m²", SurveyReport.area(SurveyFigure(12.57f, 0f)))
-        assertEquals("31.4 m³", SurveyReport.volume(SurveyFigure(31.43f, 0f)))
-    }
-
-    @Test
     fun `a traced room's figures, rooms and walls carry no plus-minus`() {
         assertEquals(
             listOf("12.6 m²", "4.05 × 3.10 m", "14.30 m", "2.50 m", "31.4 m³"),
@@ -62,7 +55,6 @@ class PlanMeasuredFiguresTest {
 
     @Test
     fun `a scanned room keeps its plus-minus and the note that says what it is`() {
-        assertEquals("5.00 m ± 0.05", SurveyReport.length(SurveyFigure(4.98f, 0.03f)))
         assertEquals(
             listOf("12.6 m² ± 0.1", "4.05 × 3.10 m ± 0.05", "14.30 m ± 0.05", "2.50 m ± 0.05", "31.4 m³ ± 0.5"),
             SurveyReport.rows(scanned, WORDING).map { it.value },

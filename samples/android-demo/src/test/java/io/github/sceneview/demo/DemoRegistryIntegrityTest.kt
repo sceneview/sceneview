@@ -8,8 +8,6 @@ import org.junit.Test
 import java.io.File
 import io.github.sceneview.demo.fragments.TwoDInThreeDFragment
 import io.github.sceneview.demo.ui.home.FEATURED_IDS
-import io.github.sceneview.demo.ui.home.LEGACY_FEATURED_DEMO_IDS
-import io.github.sceneview.demo.ui.home.HERO_DEMO_ID
 import io.github.sceneview.demo.ui.home.samplesSections
 
 /**
@@ -224,7 +222,7 @@ class DemoRegistryIntegrityTest {
             assertEquals(listed.filter { it.status != DemoStatus.Working }.map { it.id }.toSet(), sections.labs.map { it.id }.toSet())
         }
         val ids = ALL_DEMOS.map { it.id }.toSet()
-        assertTrue((FEATURED_IDS + LEGACY_FEATURED_DEMO_IDS).all { it in ids })
+        assertTrue(FEATURED_IDS.all { it in ids })
     }
 
     @Test
@@ -264,8 +262,10 @@ class DemoRegistryIntegrityTest {
         )
         val diagnostics = ALL_DEMOS.filter { it.category == DemoCategory.DEV_TOOLS && it.isArDemo }
         assertEquals(expected, diagnostics.map { it.id }.toSet())
-        assertTrue(diagnostics.filterNot { it.id == "ar-xr" }.all { it.opensCameraOnEntry })
-        assertFalse(diagnostics.single { it.id == "ar-xr" }.opensCameraOnEntry)
+        assertEquals(
+            setOf("ar-xr", "ar-cloud-anchor"),
+            diagnostics.filterNot { it.opensCameraOnEntry }.map { it.id }.toSet(),
+        )
     }
 
     @Test
@@ -332,7 +332,7 @@ class DemoRegistryIntegrityTest {
     fun `every AR demo asks for the camera on entry, except the demos that open without one`() {
         val arDemos = ALL_DEMOS.filter { it.isArDemo }
         assertEquals(
-            setOf("ar-placement", "ar-rerun", "ar-splat-room", "ar-xr", "meshy-voyage"),
+            setOf("ar-placement", "ar-rerun", "ar-splat-room", "ar-xr", "meshy-voyage", "ar-cloud-anchor"),
             arDemos.filterNot { it.opensCameraOnEntry }.map { it.id }.toSet(),
         )
         assertTrue("the AR demos behind the route gate", arDemos.count { it.opensCameraOnEntry } > 0)

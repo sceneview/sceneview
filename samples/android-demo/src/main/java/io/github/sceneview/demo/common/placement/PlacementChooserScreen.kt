@@ -47,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,13 +73,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.demo.DemoModeCode
 import io.github.sceneview.demo.DemoRecipeButton
+import io.github.sceneview.demo.LocalDemoModeCode
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
 import io.github.sceneview.demo.demos.internal.productPageVariantLabel
 import io.github.sceneview.demo.theme.DesignTokens
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.demoAccent
+
+internal val WallPlacementCode = DemoModeCode(
+    recipe = "ar-wall-placement",
+    sourcePath = "src/main/java/io/github/sceneview/demo/demos/WallPlacementDemo.kt",
+)
 
 /**
  * The pre-camera showroom for the placement flow. The chooser and the in-AR picker
@@ -93,9 +101,8 @@ fun PlacementChooserScreen(
     onBack: () -> Unit,
     title: String,
     teaches: String,
-    modifier: Modifier = Modifier,
-    wallMode: Boolean = false,
-    onWallModeChange: (Boolean) -> Unit = {},
+    wallMode: Boolean,
+    onWallModeChange: (Boolean) -> Unit,
 ) {
     val armedModel = models.armed(picker, wallMode)
     val ctaState = placementCtaState(arSupported = arSupported, hasArmedModel = armedModel != null)
@@ -104,7 +111,7 @@ fun PlacementChooserScreen(
     var showInfo by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
@@ -120,7 +127,11 @@ fun PlacementChooserScreen(
                         }
                     },
                     actions = {
-                        DemoRecipeButton()
+                        CompositionLocalProvider(
+                            LocalDemoModeCode provides if (wallMode) WallPlacementCode else null,
+                        ) {
+                            DemoRecipeButton()
+                        }
                         IconButton(onClick = { showInfo = true }) {
                             Icon(
                                 imageVector = Icons.Outlined.Info,

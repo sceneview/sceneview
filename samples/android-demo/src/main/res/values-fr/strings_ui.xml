@@ -37,11 +37,6 @@
     <string name="ui_1_s_2">"  · %1$s"</string>
     <string name="ui_the_camera_frame_recorded_at_this_moment">Image de la caméra enregistrée à cet instant</string>
     <string name="ui_1_s_3">%1$s.</string>
-    <string name="ui_1_s_events_recorded">%1$s événements enregistrés.</string>
-    <string name="ui_saved_on_your_computer">Enregistré sur votre ordinateur :</string>
-    <string name="ui_copy_path">Copier le chemin</string>
-    <string name="ui_hosted_recording">Enregistrement hébergé :</string>
-    <string name="ui_copy_viewer_url">Copier l\'URL de la visionneuse</string>
     <string name="ui_1_s_2_s_3_s">#%1$s · %2$s · %3$s</string>
     <string name="ui_curve">Courbe</string>
     <string name="ui_control_points">Points de contrôle</string>
@@ -75,12 +70,6 @@
     <string name="ui_map_view">Vue carte</string>
     <string name="ui_camera_frames">Images de la caméra</string>
     <string name="ui_this_file_carries_no_unit_so_it_opened_in_millimeters_1_s_across">Ce fichier n’indique aucune unité. Il a été ouvert en millimètres et mesure %1$s. Un modèle de cette taille est généralement conçu en mètres.</string>
-    <string name="ui_path_copied">Chemin copié</string>
-    <string name="ui_viewer_url_copied">URL de la visionneuse copiée</string>
-    <string name="ui_ar_session_sceneview">Séance AR — SceneView</string>
-    <string name="ui_share_ar_session">Partager la session AR</string>
-    <string name="ui_viewer_url">URL du lecteur</string>
-    <string name="ui_path">Chemin</string>
     <string name="ui_model_1_s">Modèle %1$s</string>
     <string name="ui_single_model">Modèle unique</string>
     <string name="ui_multi_model">Multimodèle</string>
@@ -102,8 +91,7 @@
     <string name="ui_fill_the_screen_with_a_poster_a_book_cover_or_a_photo_and_tap_sna">Cadrez une affiche, une couverture de livre ou une photo en plein écran, puis appuyez sur Prendre cette photo. Une nuée de papillons en jaillit et tourbillonne autour de vous, maintenant et chaque fois que vous regardez à nouveau cette image. Pas de photo sous la main ? Affichez ce code sur un autre écran.</string>
     <string name="raw_depth_distance_hint">Les points de profondeur sont colorés selon leur distance (rouge : %1$s, bleu : %2$s). Déplacez le curseur vers la droite pour retirer les points peu fiables. Le bruit diminue d’abord aux bords des objets.</string>
     <string name="ui_your_device_doesn_t_support_arcore_raw_depth_try_a_pixel_4_depth">Votre appareil ne prend pas en charge la profondeur brute ARCore. Essayez un téléphone Pixel 4+/compatible avec la profondeur.</string>
-    <string name="ui_to_view_drop_the_rrd_file_onto_sceneview_dev_rerun_n_nto_share_ho">Pour afficher : déposez le fichier .rrd sur sceneview.dev/rerun/.\n\nPour partager : hébergez le fichier sur une adresse HTTPS publique se terminant par .rrd, avec des requêtes d\'origine croisée (CORS) autorisées. Envoyez ensuite https://sceneview.dev/rerun/?url=&lt;encoded-public-url&gt; en utilisant cette adresse.</string>
-    <string name="ui_tap_a_shape_to_light_it_up_the_tap_is_a_ray_cast_through_the_libr">Appuyez sur une forme pour l’éclairer : le système de collision détecte votre appui dans la scène. Appuyez sur l’une des faces de la carte flottante pour interagir avec son interface Compose.</string>
+    <string name="ui_tap_a_shape_to_light_it_up_the_tap_is_a_ray_cast_through_the_libr">Appuyez sur une forme pour l’éclairer : le système de collision détecte votre appui dans la scène. Appuyez sur une partie du grille-pain pour la colorer, et encore une fois pour annuler. Appuyez sur l’une des faces de la carte flottante pour interagir avec son interface Compose.</string>
     <string name="ui_couldn_t_load_model">Impossible de charger le modèle</string>
     <string name="ui_not_enough_light">Pas assez de lumière</string>
     <string name="ui_moving_too_fast">Mouvement trop rapide</string>
@@ -119,14 +107,10 @@
     <string name="ui_stop_test">Arrêter le test</string>
     <string name="ui_start_stress_test">Démarrer le test de résistance</string>
     <string name="ui_reset_colors">Réinitialiser les couleurs</string>
-    <string name="ui_couldn_t_save">Impossible d\'enregistrer</string>
     <string name="ui_map">Carte</string>
     <string name="ui_room_from_walls">Pièce depuis les murs</string>
     <string name="ui_loading_the_recorded_session">Chargement de la session enregistrée…</string>
     <string name="ui_layers">Couches</string>
-    <string name="ui_planes">Plans</string>
-    <string name="ui_shown">Affiché</string>
-    <string name="ui_hidden">Masqué</string>
     <string name="ui_drag_to_orbit_pinch_to_zoom_double_tap_to_recenter">Faites glisser pour orbiter · pincez pour zoomer · appuyez deux fois pour recentrer</string>
     <string name="ui_nothing_mapped_yet_move_the_phone_slowly_around_the_room">Rien n\'est encore cartographié : déplacez lentement le téléphone dans la pièce.</string>
     <string name="ui_host">Héberger</string>
@@ -136,7 +120,6 @@
     <string name="ui_anchor_code">Code d\'ancrage</string>
     <string name="ui_copied_to_clipboard">Copié dans le presse-papiers</string>
     <string name="ui_asset_source_1_s">Source du modèle : %1$s</string>
-    <string name="ui_open_the_3d_view">Ouvrir la vue 3D</string>
     <string name="ui_session_timeline">Chronologie de la session</string>
     <string name="object_dimension_value">%1$s : %2$s</string>
     <string name="ui_manual">" · manuel"</string>
@@ -205,7 +188,6 @@
     <string name="ui_geospatial_stopped_on_an_internal_error_leave_the_demo_and_open_i">Geospatial s\'est arrêté suite à une erreur interne. Quittez la démo et rouvrez-la.</string>
     <string name="ui_saved_on_your_phone_nothing_leaves_it_unless_you_share_it">Enregistré sur votre téléphone. Rien ne le quitte à moins que vous le partagiez.</string>
     <string name="ui_move_the_phone_slowly_around_a_space_1_s">Déplacez lentement le téléphone dans un espace. %1$s</string>
-    <string name="ui_move_slowly_to_get_started">Déplacez-vous lentement pour commencer.</string>
     <string name="ui_move_around_a_space_and_watch_it_take_shape">Déplacez-vous dans un espace et regardez-le prendre forme.</string>
     <string name="ui_start_scanning">Commencer le scan</string>
     <string name="ui_see_an_example">Voir un exemple</string>
@@ -261,10 +243,7 @@
     <string name="ui_adjusting_detail_for_a_larger_space">Ajustement des détails pour un espace plus grand</string>
     <string name="ui_this_scan_is_full_save_it_to_keep_what_you_have">Ce scan a atteint sa limite. Enregistrez-le pour conserver vos captures.</string>
     <string name="ui_scan_paused_point_at_an_area_you_already_scanned">Scan en pause. Visez une zone déjà scannée.</string>
-    <string name="ui_review_your_scan">Vérifier le scan</string>
-    <string name="ui_keep_scanning_to_add_more_or_save_it_on_this_phone">Continuez à scanner pour ajouter des détails, ou enregistrez le scan sur ce téléphone.</string>
     <string name="ui_nothing_captured_yet">Rien n\'a encore été capturé</string>
-    <string name="ui_move_the_phone_slowly_around_the_space_then_tap_stop_and_review_a">Déplacez lentement le téléphone dans l’espace, puis appuyez à nouveau sur Arrêter et vérifier.</string>
     <string name="ui_save_scan">Enregistrer le scan</string>
     <string name="ui_saving_scan">Enregistrement du scan…</string>
     <string name="ui_discard">Abandonner</string>
@@ -317,11 +296,6 @@
     <string name="ui_floor_walls_and_the_details_inside">Sol, murs et détails intérieurs.</string>
     <string name="ui_add_rooms_one_at_a_time">Ajoutez des pièces une par une.</string>
     <string name="ui_a_garden_a_yard_or_a_terrace">Un jardin, une cour ou une terrasse.</string>
-    <string name="scan_object_range_hint">Faites le tour à bout de bras. Tout ce qui dépasse %1$s est exclu.</string>
-    <string name="ui_stand_in_front_of_its_opening_and_film_the_inside_you_get_its_ins">Placez-vous devant l’ouverture et filmez l’intérieur. Vous obtenez ses dimensions et celles de la plus grande boîte qui peut y tenir. Fonctionne aussi pour une niche, un espace libre ou un coffre de voiture.</string>
-    <string name="ui_walk_along_the_walls_you_get_a_3d_model_and_a_floor_plan_with_mea">Longez les murs. Vous obtenez un modèle 3D et un plan coté de la pièce.</string>
-    <string name="ui_finish_a_room_then_start_the_next_you_get_a_plan_of_each_room_and">Terminez une pièce, puis commencez la suivante. Vous obtenez un plan de chaque pièce et le total.</string>
-    <string name="ui_walk_slowly_across_it_you_get_a_3d_model_and_a_map_of_the_ground">Traversez-le lentement. Vous obtenez un modèle 3D et une carte du terrain.</string>
     <string name="ui_scan_an_object">Scanner un objet</string>
     <string name="ui_scan_a_cupboard_or_shelf">Scanner une armoire ou une étagère</string>
     <string name="ui_scan_a_room">Scanner une pièce</string>
@@ -337,15 +311,11 @@
     <string name="scan_object_distance_hint">Pointer l\'objet, à une distance de %1$s à %2$s</string>
     <string name="scan_space_distance_hint">Visez l’intérieur, à une distance de %1$s à %2$s</string>
     <string name="scan_area_distance_hint">Pointer le sol ou ce qui se trouve dessus, à une distance de %1$s à %2$s</string>
-    <string name="ui_save_and_finish">Enregistrer et terminer</string>
     <string name="ui_start">Démarrer</string>
     <string name="ui_your_home">Votre logement</string>
     <string name="ui_scan_another_room">Scanner une autre pièce</string>
     <string name="ui_open_plan">Ouvrir le plan</string>
     <string name="ui_measuring">Mesure en cours…</string>
-    <string name="ui_review_room_1_s">Vérifier la pièce %1$s</string>
-    <string name="ui_save_this_room_and_go_on_to_the_next_one_or_save_and_finish_to_se">Enregistrez cette pièce et passez à la suivante, ou enregistrez et terminez pour voir le plan de chaque pièce.</string>
-    <string name="ui_scan_this_room_or_finish_with_the_rooms_already_saved">Scannez cette pièce, ou terminez avec les pièces déjà enregistrées.</string>
     <string name="ui_room_1_s_saved_walk_to_room_2_s_then_tap_start_nothing_is_capture">Pièce %1$s enregistrée. Rendez-vous à la pièce %2$s, puis appuyez sur Démarrer. Rien n\'est capturé en chemin.</string>
     <string name="ui_opening_your_room">Ouverture de votre pièce…</string>
     <string name="ui_this_room_could_not_be_opened_scan_it_again_or_pick_another_scan">Impossible d’ouvrir cette pièce. Scannez-la à nouveau ou choisissez un autre scan.</string>
@@ -373,15 +343,6 @@
     <string name="ui_d_points">%,d points</string>
     <string name="ui_1_s_the_room_at_its_own_size">%1$s · la pièce en taille réelle</string>
     <string name="dollhouse_footprint">%1$s · %2$s × %3$s</string>
-    <string name="ui_checking_for_parts_you_missed">Recherche des zones manquantes…</string>
-    <string name="ui_nothing_left_to_fix">Aucune zone à corriger</string>
-    <string name="ui_walls_and_floor_are_covered_tap_1_s_or_keep_scanning_to_add_more">Les murs et le sol sont couverts. Appuyez sur %1$s ou continuez à scanner pour compléter.</string>
-    <string name="ui_next_part">Zone suivante</string>
-    <string name="ui_1_part_you_fixed_still_looks_thin_this_is_as_far_as_it_goes">Une zone corrigée reste peu détaillée : le scan ne peut pas faire mieux ici.</string>
-    <string name="ui_1_s_parts_you_fixed_still_look_thin_this_is_as_far_as_they_go">%1$s zones corrigées restent peu détaillées : le scan ne peut pas faire mieux ici.</string>
-    <string name="ui_fix_part_1_s_of_2_s_3_s">Corriger la zone %1$s sur %2$s, %3$s</string>
-    <string name="ui_fix_now">Corriger maintenant</string>
-    <string name="ui_build_anyway">Construire quand même</string>
     <string name="ui_1_part_to_fix_before_you_leave">1 zone à corriger avant de quitter</string>
     <string name="ui_1_s_parts_to_fix_before_you_leave">%1$s zones à corriger avant de quitter</string>
     <string name="scan_review_part_size">%1$s · %2$s</string>
@@ -529,7 +490,6 @@
     <string name="geo_camera_fix">Caméra : %1$s · altitude %2$s · ±%3$s · ±%4$.0f°</string>
     <string name="geo_camera_waiting">Caméra : position en attente</string>
     <string name="geo_no_location">position inconnue</string>
-    <string name="demo_code_sheet_title">Recette Compose</string>
     <string name="demo_code_badge_3d">Jetpack Compose</string>
     <string name="demo_code_badge_ar">AR + Compose</string>
     <string name="demo_code_dependency_label">Dépendance Gradle</string>
@@ -537,6 +497,10 @@
     <string name="demo_code_copied">Copié</string>
     <string name="demo_code_copy_dependency_cd">Copier la dépendance Gradle</string>
     <string name="demo_code_lines_count">%1$d lignes</string>
+    <plurals name="demo_code_imports">
+        <item quantity="one">%1$d import</item>
+        <item quantity="other">%1$d imports</item>
+    </plurals>
     <string name="demo_code_prompt_label">Prompt pour agent IA</string>
     <string name="demo_code_copy_prompt">Copier le prompt</string>
     <string name="demo_code_open_docs">Doc de la recette</string>

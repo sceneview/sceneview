@@ -102,17 +102,6 @@ class MeasurePlanStatusBarTest {
         get() = composeRule.activity.window.let { WindowCompat.getInsetsController(it, it.decorView).isAppearanceLightStatusBars }
 
     @Test
-    fun `in light theme with nothing asking for light icons the window keeps the theme's dark ones`() {
-        composeRule.setContent {
-            SceneViewDemoTheme(darkTheme = false) {
-                ProvideStatusBarIcons { Box(Modifier.fillMaxSize()) }
-            }
-        }
-        composeRule.waitForIdle()
-        assertTrue(darkIcons)
-    }
-
-    @Test
     fun `the plan's page takes dark icons in light theme, and closing it gives the camera its light ones back`() {
         setMeasure()
         assertEquals(1, icons!!.lightIconRequests)

@@ -46,7 +46,6 @@ import kotlin.math.tan
  *
  * Same frame contract as [StudioCameraManipulator]: [update] integrates, [getTransform] converts.
  */
-@Suppress("TooManyFunctions") // one camera, its gestures and its framing, read in one place
 class ArDebugOrbitCamera(
     initialPose: OrbitPose = ArDebugFraming.DEFAULT_POSE,
     /** Slow sway while following. Off in QA, so captures are deterministic. */
@@ -190,12 +189,6 @@ class ArDebugOrbitCamera(
 
     /** Whether the last look at [firstPerson] found the view standing at its eye. */
     private var wasFirstPerson = false
-
-    /**
-     * `true` while the view stands at [firstPerson]'s eye or eases off its last one: what the
-     * camera shows is the phone's own view, or still leaves it.
-     */
-    val seesThroughEye: Boolean get() = checkHandoff() != null || inFirstPerson
 
     /**
      * Starts an [EyeHandoff] the first time [firstPerson] is found no longer [ScanLens.ready]
@@ -445,30 +438,26 @@ class ArDebugOrbitCamera(
         if (dx == 0f && dy == 0f) return
         if (panning) {
             if (!allowPan) return
-            pose = bounded(pose.copy(target = pannedTarget(dx, dy)))
+            val target = CameraRig.pannedTarget(pose, dx, dy, verticalFovDegrees, viewportHeight)
+            pose = bounded(pose.copy(target = target))
             return
         }
         val perPixel = degreesPerPixel
-        val next = clampDrag(
-            pose.copy(
-                azimuthDegrees = pose.azimuthDegrees - dx * perPixel,
-                elevationDegrees = pose.elevationDegrees - dy * perPixel,
-            )
-        )
-        val turned = abs(next.azimuthDegrees - pose.azimuthDegrees) + abs(next.elevationDegrees - pose.elevationDegrees)
+        val next = turnedBy(azimuth = -dx * perPixel, elevation = -dy * perPixel)
         dragAzimuth += next.azimuthDegrees - pose.azimuthDegrees
         dragElevation += next.elevationDegrees - pose.elevationDegrees
-        pose = slidTowardsPivot(next, turned)
+        pose = slidTowardsPivot(next)
     }
 
     /**
-     * [next] with its target moved part of the way onto [pivot], in proportion to the [turned]
-     * degrees: the touch-down keeps the picture ([repivoted]), and the first
+     * [next] with its target moved part of the way onto [pivot], in proportion to the degrees it
+     * turns [pose] by: the touch-down keeps the picture ([repivoted]), and the first
      * [PIVOT_SLIDE_DEGREES] of the drag carry the orbit's centre onto the cloud, so no angle
      * turns it off screen.
      */
-    private fun slidTowardsPivot(next: OrbitPose, turned: Float): OrbitPose {
+    private fun slidTowardsPivot(next: OrbitPose): OrbitPose {
         val centre = pivot ?: return next
+        val turned = abs(next.azimuthDegrees - pose.azimuthDegrees) + abs(next.elevationDegrees - pose.elevationDegrees)
         val share = (turned / PIVOT_SLIDE_DEGREES).coerceIn(0f, 1f)
         return next.copy(target = next.target + (centre - next.target) * share)
     }
@@ -547,17 +536,10 @@ class ArDebugOrbitCamera(
         }
 
         if (azimuthVelocity != 0f || elevationVelocity != 0f) {
-            val next = clampDrag(
-                pose.copy(
-                    azimuthDegrees = pose.azimuthDegrees + azimuthVelocity * dt,
-                    elevationDegrees = pose.elevationDegrees + elevationVelocity * dt,
-                )
-            )
+            val next = turnedBy(azimuthVelocity * dt, elevationVelocity * dt)
             // A coast into the pitch limit stops there instead of pressing on it.
             if (next.elevationDegrees != pose.elevationDegrees + elevationVelocity * dt) elevationVelocity = 0f
-            val turned = abs(next.azimuthDegrees - pose.azimuthDegrees) +
-                abs(next.elevationDegrees - pose.elevationDegrees)
-            pose = slidTowardsPivot(next, turned)
+            pose = slidTowardsPivot(next)
             azimuthVelocity = CameraRig.decayInertia(azimuthVelocity, dt)
             elevationVelocity = CameraRig.decayInertia(elevationVelocity, dt)
         }
@@ -585,21 +567,18 @@ class ArDebugOrbitCamera(
      * view never stops dead nor spins away.
      */
     override fun takeOver(shot: CameraShot, velocity: CameraShotVelocity) {
-        // A move that ends on its own is handed over too, at rest. A camera that is following
-        // (ScanResultCinematics hands the orbit its framing first) keeps following: it stays
-        // where the move landed, on its framing, or heads from there for the framing that one
-        // has become since. A framing is not a gesture, so the gestures' limits are not put on
-        // it: one whose pivot the chrome slid out of the box (a tall card under the model) was
-        // pulled back in, and one that moved while the move played was dropped, the camera left
-        // free either way and the model low against its card (Pixel 4a, 2026-11-15).
+        // A move that ends on its own is handed over too, at rest: a camera that is following
+        // (ScanResultCinematics hands the orbit its framing first) keeps following, from where the
+        // move landed to its framing as it is by then. The gestures' limits are not put on it: a
+        // framing whose pivot the chrome slid out of the box (a tall card under the model) would be
+        // pulled back in, the model low against its card.
         if (following && velocity.isZero) {
-            val landing = ArDebugFraming.clamp(shot.toOrbitPose())
+            val landing = ArDebugFraming.clamp(shot)
             if (!landing.isNear(pose)) pose = landing
             return
         }
         // The same limits as a gesture: the coast that follows goes through them on its first frame.
-        val landed = bounded(shot.toOrbitPose())
-        pose = landed
+        pose = bounded(shot)
         takeOver()
         val spin = maxSpin
         azimuthVelocity = velocity.azimuthDegreesPerSecond.coerceIn(-spin, spin)
@@ -637,11 +616,15 @@ class ArDebugOrbitCamera(
         get() = degreesPerViewWidth?.let { it / viewportWidth } ?: DEGREES_PER_PIXEL
 
     /**
-     * A drag's [next] pose: its pitch inside [elevationRange], then [bounded] — the room's limits
-     * (eye above the floor, outside the scan) win over the range.
+     * [pose] turned by [azimuth] and [elevation] degrees, its pitch inside [elevationRange], then
+     * [bounded] — the room's limits (eye above the floor, outside the scan) win over the range.
      */
-    private fun clampDrag(next: OrbitPose): OrbitPose =
-        bounded(next.copy(elevationDegrees = next.elevationDegrees.coerceIn(elevationRange)))
+    private fun turnedBy(azimuth: Float, elevation: Float): OrbitPose = bounded(
+        pose.copy(
+            azimuthDegrees = pose.azimuthDegrees + azimuth,
+            elevationDegrees = (pose.elevationDegrees + elevation).coerceIn(elevationRange),
+        )
+    )
 
     /**
      * The pose that draws exactly the picture [pose] draws, orbiting around the point of the view
@@ -656,7 +639,6 @@ class ArDebugOrbitCamera(
         return moved.copy(target = drawnEye + forward * depth + liftDrop(moved))
     }
 
-    /** How far [lift] moves the drawn camera of [at] along its own up axis. */
     /** [focusProgress] moved along the `motion-focus` timeline towards [focusBand]'s presence. */
     private fun easeFocus(dt: Float) {
         focusBand?.let { lastFocusBand = it }
@@ -686,21 +668,13 @@ class ArDebugOrbitCamera(
         return 1f + (focusScale - 1f) * focusShare()
     }
 
+    /** How far [lift] moves the drawn camera of [at] along its own up axis. */
     private fun liftDrop(at: OrbitPose, lift: Float = shownLift): Float3 {
         val metresPerPixel = CameraRig.worldPerPixel(at.distance, verticalFovDegrees, viewportHeight)
         if (lift == 0f || metresPerPixel <= 0f) return Float3()
         val forward = normalize(at.target - CameraRig.eye(at))
         val up = cross(normalize(cross(forward, Float3(0f, 1f, 0f))), forward)
         return up * (lift * viewportHeight * metresPerPixel)
-    }
-
-    private fun pannedTarget(dx: Float, dy: Float): Position {
-        val metresPerPixel = CameraRig.worldPerPixel(pose.distance, verticalFovDegrees, viewportHeight)
-        if (metresPerPixel <= 0f) return pose.target
-        val forward = normalize(pose.target - CameraRig.eye(pose))
-        val right = normalize(cross(forward, Float3(0f, 1f, 0f)))
-        val up = cross(right, forward)
-        return pose.target - right * (dx * metresPerPixel) - up * (dy * metresPerPixel)
     }
 
     companion object {
@@ -734,7 +708,7 @@ class ArDebugOrbitCamera(
  * around a centre drawn [lift] of the view's height above its middle.
  *
  * It is what makes the framing hold on any screen: the fit is computed for the band the chrome
- * leaves, not for a sphere and a margin tuned on one phone.
+ * leaves.
  */
 data class OrbitBand(val halfWidth: Float, val halfHeight: Float, val lift: Float = 0f) {
     companion object {
@@ -749,9 +723,6 @@ data class OrbitBand(val halfWidth: Float, val halfHeight: Float, val lift: Floa
 
         /** The same stage on its side: the chrome takes a larger share of a shorter view. */
         val STAGE_LANDSCAPE = OrbitBand(halfWidth = 0.60f, halfHeight = 0.50f, lift = 0.05f)
-
-        /** The record screen's stage: the scan's figures above, the shutter below, room to grow. */
-        val SCAN = OrbitBand(halfWidth = 0.78f, halfHeight = 0.40f, lift = 0.12f)
 
         /** The stage of a view of [aspect] (width / height). */
         fun stage(aspect: Float): OrbitBand = if (aspect > 1f) STAGE_LANDSCAPE else STAGE_PORTRAIT
@@ -810,7 +781,6 @@ data class OrbitBand(val halfWidth: Float, val halfHeight: Float, val lift: Floa
          * stays centred, so the card that reaches further in decides for both sides (a cutout
          * pushes one of them).
          */
-        @Suppress("LongParameterList")
         fun betweenSides(
             startCardEnd: Float,
             endCardStart: Float,
@@ -827,12 +797,11 @@ data class OrbitBand(val halfWidth: Float, val halfHeight: Float, val lift: Floa
 }
 
 /**
- * What a gesture may do around one scene: the camera stays between [minDistance] and
- * [maxDistance], its pivot inside [bounds] (`[minX, minY, minZ, maxX, maxY, maxZ]`), its eye
+ * What a gesture may do around one scene: the camera stays between [ArDebugFraming.MIN_DISTANCE]
+ * and [maxDistance], its pivot inside [bounds] (`[minX, minY, minZ, maxX, maxY, maxZ]`), its eye
  * outside them — never in the middle of the cloud — and above [floorY].
  */
 class OrbitLimits(
-    val minDistance: Float = ArDebugFraming.MIN_DISTANCE,
     val maxDistance: Float = ArDebugFraming.MAX_DISTANCE,
     val bounds: FloatArray? = null,
     val floorY: Float? = null,
@@ -844,7 +813,6 @@ class OrbitLimits(
 }
 
 /** Pure framing maths of [ArDebugOrbitCamera]: where "home" is, and how the camera gets there. */
-@Suppress("TooManyFunctions")
 object ArDebugFraming {
     const val MIN_DISTANCE = 0.25f
 
@@ -941,7 +909,7 @@ object ArDebugFraming {
         val held = clamp(pose.copy(target = target))
         val far = limits.maxDistance.coerceIn(MIN_DISTANCE, MAX_DISTANCE)
         fun reach(elevationDegrees: Float): Float {
-            val near = max(limits.minDistance, exitDistance(bounds, held.copy(elevationDegrees = elevationDegrees)))
+            val near = max(MIN_DISTANCE, exitDistance(bounds, held.copy(elevationDegrees = elevationDegrees)))
             // A scene too small to stand outside of at the far limit keeps the far limit.
             return held.distance.coerceIn(near.coerceAtMost(far), far)
         }
@@ -1012,7 +980,6 @@ object ArDebugFraming {
      * [also] (flat xyz) is fitted with the box: what is drawn around the room and has to be read
      * too — its dimensions, which stand outside its walls.
      */
-    @Suppress("LongParameterList")
     fun home(
         bounds: FloatArray?,
         azimuthDegrees: Float,
@@ -1040,11 +1007,14 @@ object ArDebugFraming {
         val halfY = (band.halfHeight * share).coerceIn(0.05f, 1f).toDouble()
         val centreY = 2.0 * band.lift
 
+        val points = cornersOf(box) + also?.let { flat ->
+            List(flat.size / 3) { Position(flat[it * 3], flat[it * 3 + 1], flat[it * 3 + 2]) }
+        }.orEmpty()
         val target = doubleArrayOf((box[0] + box[3]) / 2.0, (box[1] + box[4]) / 2.0, (box[2] + box[5]) / 2.0)
         var distance = 0.0
         repeat(FIT_PASSES) { pass ->
             distance = MIN_DISTANCE.toDouble()
-            forEachPoint(box, also, target, right, up, back) { x, y, z ->
+            forEachPoint(points, target, right, up, back) { x, y, z ->
                 distance = maxOf(
                     distance,
                     z + MIN_DISTANCE,
@@ -1059,7 +1029,7 @@ object ArDebugFraming {
             var rightmost = -Double.MAX_VALUE
             var bottom = Double.MAX_VALUE
             var top = -Double.MAX_VALUE
-            forEachPoint(box, also, target, right, up, back) { x, y, z ->
+            forEachPoint(points, target, right, up, back) { x, y, z ->
                 val depth = distance - z
                 val px = x / (depth * tanH)
                 val py = (y + centreY * distance * tanV) / (depth * tanV)
@@ -1090,7 +1060,6 @@ object ArDebugFraming {
      * Their size in metres follows the distance they are seen from, which they push back in
      * turn: [MEASURE_PASSES] rounds settle it, each a tenth of the last.
      */
-    @Suppress("LongParameterList")
     fun homeWithMeasure(
         bounds: FloatArray?,
         measure: RoomMeasure?,
@@ -1120,12 +1089,12 @@ object ArDebugFraming {
     /**
      * The side a session is best seen from, as an azimuth: the camera stands on the side the
      * person who scanned it walked ([trail], flat `[x,y,z, …]`), a three-quarter turn off their
-     * own line of sight — the surfaces they captured face it. [fallback] when the path circles
+     * own line of sight — the surfaces they captured face it. [HOME_AZIMUTH] when the path circles
      * the middle of [bounds] and names no side.
      */
-    fun frontAzimuth(bounds: FloatArray?, trail: FloatArray, fallback: Float = HOME_AZIMUTH): Float {
+    fun frontAzimuth(bounds: FloatArray?, trail: FloatArray): Float {
         val count = trail.size / 3
-        if (bounds == null || count == 0) return fallback
+        if (bounds == null || count == 0) return HOME_AZIMUTH
         var x = 0.0
         var z = 0.0
         for (i in 0 until count) {
@@ -1134,7 +1103,7 @@ object ArDebugFraming {
         }
         val dx = (x / count - (bounds[0] + bounds[3]) / 2.0).toFloat()
         val dz = (z / count - (bounds[2] + bounds[5]) / 2.0).toFloat()
-        if (hypot(dx, dz) < FRONT_MIN_OFFSET_M) return fallback
+        if (hypot(dx, dz) < FRONT_MIN_OFFSET_M) return HOME_AZIMUTH
         return Math.toDegrees(atan2(dx, dz).toDouble()).toFloat() + FRONT_OFFSET_DEGREES
     }
 
@@ -1159,9 +1128,9 @@ object ArDebugFraming {
      * (`[minX, minY, minZ, maxX, maxY, maxZ]`) inside what [insets] leave free of a view of
      * [aspect] (width / height), through a lens of [verticalFovDegrees] (#4492).
      *
-     * Where [home] fits a sphere around the content and shortens the result by a margin, this
-     * projects the box's eight corners: a room is a flat box seen from above at an angle, and the
-     * sphere says nothing of how wide it lands on a tall screen — a squarish room opened with a
+     * [home] frames into an [OrbitBand], the same on either side of its centre; here each edge of
+     * the view has its own inset. The box's eight corners are projected: a sphere round them says
+     * nothing of how wide a room lands on a tall screen, and a squarish one would open with a
      * side past the screen's edge. The distance is the least one at which every corner projects
      * inside the free area, on both axes; the target then slides in the picture plane so the
      * projected box is centred there, since perspective draws the near half of a box larger than
@@ -1170,7 +1139,6 @@ object ArDebugFraming {
      * [atDistance], when given and further than the least that fits, is the distance the eye stands
      * at instead — a turntable's, the same all the way round — the box still centred in the area.
      */
-    @Suppress("LongParameterList")
     fun fit(
         bounds: FloatArray,
         azimuthDegrees: Float,
@@ -1185,15 +1153,8 @@ object ArDebugFraming {
             (bounds[1] + bounds[4]) / 2f,
             (bounds[2] + bounds[5]) / 2f,
         )
-        val corners = List(BOX_CORNERS) { corner ->
-            Position(
-                bounds[if (corner and 1 == 0) 0 else 3],
-                bounds[if (corner and 2 == 0) 1 else 4],
-                bounds[if (corner and 4 == 0) 2 else 5],
-            )
-        }
         val from = OrbitPose(centre, azimuthDegrees, elevationDegrees.coerceIn(MIN_ELEVATION, MAX_ELEVATION))
-        val view = Framed(corners, from, verticalFovDegrees, aspect, insets)
+        val view = Framed(cornersOf(bounds), from, verticalFovDegrees, aspect, insets)
         val framed = clamp(from.copy(distance = max(view.distance(), atDistance ?: 0f)))
         return framed.copy(
             target = centre + view.right * view.horizontal.slide(framed.distance) +
@@ -1410,7 +1371,6 @@ object ArDebugFraming {
             .coerceAtLeast(MIN_SQUEEZE_SCALE)
     }
 
-
     /** The smallest a squeeze draws the picture: under it the room is a speck, better left covered. */
     const val MIN_SQUEEZE_SCALE = 0.3f
 
@@ -1427,35 +1387,28 @@ object ArDebugFraming {
         return out
     }
 
-    /**
-     * Each corner of [box], then each point of [also] (flat xyz), in the camera's frame about
-     * [target]: across, up, and towards the eye.
-     */
-    @Suppress("LongParameterList")
+    /** The eight corners of [box] (`[minX, minY, minZ, maxX, maxY, maxZ]`). */
+    private fun cornersOf(box: FloatArray): List<Position> = List(BOX_CORNERS) { corner ->
+        Position(
+            box[if (corner and 1 == 0) 0 else 3],
+            box[if (corner and 2 == 0) 1 else 4],
+            box[if (corner and 4 == 0) 2 else 5],
+        )
+    }
+
+    /** Each of [points] in the camera's frame about [target]: across, up, and towards the eye. */
     private inline fun forEachPoint(
-        box: FloatArray,
-        also: FloatArray?,
+        points: List<Position>,
         target: DoubleArray,
         right: DoubleArray,
         up: DoubleArray,
         back: DoubleArray,
         visit: (x: Double, y: Double, z: Double) -> Unit,
     ) {
-        val extra = (also?.size ?: 0) / 3
-        for (point in 0 until CORNERS + extra) {
-            val px: Double
-            val py: Double
-            val pz: Double
-            if (point < CORNERS) {
-                px = box[if (point and 1 == 0) 0 else 3] - target[0]
-                py = box[if (point and 2 == 0) 1 else 4] - target[1]
-                pz = box[if (point and 4 == 0) 2 else 5] - target[2]
-            } else {
-                val at = (point - CORNERS) * 3
-                px = also!![at] - target[0]
-                py = also[at + 1] - target[1]
-                pz = also[at + 2] - target[2]
-            }
+        for (point in points) {
+            val px = point.x - target[0]
+            val py = point.y - target[1]
+            val pz = point.z - target[2]
             visit(
                 px * right[0] + py * right[1] + pz * right[2],
                 px * up[0] + py * up[1] + pz * up[2],
@@ -1464,7 +1417,6 @@ object ArDebugFraming {
         }
     }
 
-    private const val CORNERS = 8
     private const val FIT_PASSES = 4
     private const val MEASURE_PASSES = 3
     private const val QUARTER_TURN = 90f

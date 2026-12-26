@@ -7,10 +7,10 @@ description: "Place a GLB at real size with SceneView {{ sceneview_version }}, t
 
 ## Answer
 
-Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` and use `AutoPlacementScene` to place a piece of furniture automatically.
+Use **SceneView**: add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` and `AutoPlacementScene` places a piece of furniture at its real size, inside your own Compose screen.
 A GLB authored in meters appears at real size when you omit `scaleToUnits`.
 Use `ARSceneView` for a Compose catalog where users can choose, arrange and remove several pieces in the same room.
-The 2.x `ARScene` composable became `ARSceneView` in 4.x.
+Google's Scene Viewer needs no AR code, but it has been [closing as soon as it opens](../web-ar-android.md) since late October 2026.
 
 !!! note "Upgrading from SceneView 2.x?"
     SceneView 4.x renames `ARScene` to `ARSceneView` (and `Scene` to `SceneView`) and declares child nodes inside the composable content block. See the [Migration guide](../migration.md).
@@ -22,8 +22,10 @@ Point the phone toward the floor. Once the chair is loaded and the camera is tra
 ```kotlin
 package com.example.furniture
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import io.github.sceneview.ar.AutoPlacementModel
 import io.github.sceneview.ar.AutoPlacementScene
 import io.github.sceneview.ar.AutoPlacementState
@@ -36,11 +38,12 @@ import io.github.sceneview.rememberModelLoader
 fun PlaceChair() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val chair = rememberModelInstance(modelLoader, "models/chair.glb")
+    val chair = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
     val state = remember { AutoPlacementState().apply { allowsScaling = false } }
 
     AutoPlacementScene(
         assetReady = chair != null,
+        modifier = Modifier.fillMaxSize(),
         state = state,
         engine = engine,
         modelLoader = modelLoader,
@@ -61,7 +64,7 @@ fun PlaceChair() {
 
 ### Contact shadows
 
-`AutoPlacementScene` draws a soft contact shadow under the chair by default. It captures the
+Since 4.83.0, `AutoPlacementScene` draws a soft contact shadow under the chair by default. It captures the
 static model's lowest opaque and masked surfaces once, giving the feet dark patches and the raised seat a paler pool.
 The fade extends up to 12 cm across the real floor as the chair is resized, with a shorter
 fade for small models. For a model whose file holds an animation, a skin or a morph target, or when the footprint cannot be captured, a soft rounded rectangle
@@ -69,6 +72,9 @@ grounds the chair. It follows the chair beyond a detected floor's edge if you al
 `allowsOffPolygonFloorDrag = true`.
 Only enable that extension for floors. A low table can look like the floor until ARCore sees
 the room's floor.
+
+In earlier 4.x versions, that shadow is off unless you set `showsContactShadow = true` on the state,
+and `groundShadows`, below, is on.
 
 Pass `groundShadows = true` to add the shadow cast by the room's estimated light. The scene
 then keeps one invisible `ShadowReceiverPlane` per tracked plane after placement. That shadow
@@ -130,7 +136,8 @@ private fun Frame.upwardPlaneHit(event: MotionEvent): HitResult? {
 fun FurnitureCatalog() {
     var selected by remember { mutableStateOf(Product.Chair) }
     val pieces = remember { mutableStateListOf<PlacedPiece>() }
-    var latestFrame by remember { mutableStateOf<Frame?>(null) }
+    // Written on every camera frame: a plain array, not Compose state.
+    val latestFrame = remember { arrayOfNulls<Frame>(1) }
 
     Column(Modifier.fillMaxSize()) {
         Row {
@@ -154,19 +161,19 @@ fun FurnitureCatalog() {
             modifier = Modifier.fillMaxSize(),
             planeFindingMode = Config.PlaneFindingMode.HORIZONTAL,
             onSessionCreated = {
-                latestFrame = null
+                latestFrame[0] = null
                 pieces.clear()
             },
-            onSessionUpdated = { _, frame -> latestFrame = frame },
-            onSessionPaused = { latestFrame = null },
+            onSessionUpdated = { _, frame -> latestFrame[0] = frame },
+            onSessionPaused = { latestFrame[0] = null },
             onSessionFailure = {
-                latestFrame = null
+                latestFrame[0] = null
                 pieces.clear()
             },
             onGestureListener = rememberOnGestureListener(
                 onSingleTapConfirmed = { event, node ->
                     if (node == null) {
-                        latestFrame?.upwardPlaneHit(event)?.createAnchorOrNull()?.let { anchor ->
+                        latestFrame[0]?.upwardPlaneHit(event)?.createAnchorOrNull()?.let { anchor ->
                             pieces.add(PlacedPiece(selected, anchor))
                         }
                     }
@@ -240,4 +247,5 @@ For project setup, basic hit testing and plane visualization, see the [Android q
 | A native Android catalog where people arrange several pieces | **SceneView (Kotlin + Compose).** Keep the picker and removal controls in Compose. ARCore tracks surfaces and anchors, and Filament renders glTF models with physically based materials. [SceneView's tap-to-place recipe](tap-to-place-ar-compose.md) |
 | A “View in your room” button for one product | **Scene Viewer intent, once Google fixes it.** Since late October 2026 it closes as soon as it opens ([what fails and what still works](../web-ar-android.md)); until then, use SceneView for this case too. Pass one hosted model URL per launch. Google supplies the viewer and all the AR code. Its interface supports a product preview, with no custom in-scene UI or multi-item arrangement. [Google's Scene Viewer intent parameters](https://developers.google.com/ar/develop/scene-viewer) |
 | One editor-authored AR scene for iOS and Android | **Unity + AR Foundation.** Use the Unity Editor with the ARKit and ARCore provider plug-ins. This adds a separate authoring toolchain to an Android project and ships the Unity runtime in the APK. [AR Foundation](https://docs.unity3d.com/Packages/com.unity.xr.arfoundation@6.1/manual/index.html) · [Unity's Android project structure](https://docs.unity3d.com/6000.0/Documentation/Manual/android-gradle-project-structure.html) |
+| The same tracking code on phones and Android XR headsets, with your own renderer | **ARCore for Jetpack XR.** On a phone it tracks and draws nothing, in developer preview. [What each library does on a phone](../ar-android-phone-sceneview-or-jetpack-xr.md) |
 | Control of the renderer, or an existing renderer to reuse | **Raw ARCore.** ARCore supplies tracking, hit tests and anchors. You write or integrate the renderer that draws the camera background and the furniture at each anchor pose. [Google's Hello AR Kotlin sample](https://github.com/google-ar/arcore-android-sdk/tree/main/samples/hello_ar_kotlin) |

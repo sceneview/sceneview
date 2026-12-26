@@ -23,10 +23,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Concurrent stress regression — `acceptance #3` of umbrella
- * [#1094](https://github.com/sceneview/sceneview/issues/1094), demanded by reviewer R1 of
- * CORR-B (PR [#1134](https://github.com/sceneview/sceneview/pull/1134)) as a follow-up to
- * the JVM-level pinning suite (`LightEstimatorRobustnessTest`).
+ * Concurrent stress of `LightEstimator.destroy()` against late AR frames
+ * ([#1094](https://github.com/sceneview/sceneview/issues/1094)).
  *
  * ## What this verifies on a real device
  *
@@ -70,18 +68,9 @@ import java.util.concurrent.atomic.AtomicReference
  *    `update()` cleanup branch, which reads the gate first and touches the
  *    cubemap fields only while it reads false.
  *
- * The pure-JVM file `LightEstimatorRobustnessTest` still owns the algorithmic
- * pins for the destroy-gate / texture-leak / buffer-race trio shipped in
- * PR #1134. A second JVM file
- * `arsceneview/src/test/.../LightEstimatorConcurrentDestroyTest.kt` (same name,
- * different source set, on purpose) is the algorithmic mirror of the
- * concurrent-destroy stress and runs on every `:arsceneview:test` invocation
- * in CI without a device.
- *
- * This file is the JNI-grounded companion smoke test that catches the failure
- * mode the two JVM files can't see — a freed-engine `destroyTexture` call
- * SIGSEGVing on a native handle, or an `IllegalStateException` from
- * Filament's "use after destroy" check.
+ * It catches a freed-engine `destroyTexture` call SIGSEGVing on a native handle, or an
+ * `IllegalStateException` from Filament's "use after destroy" check. No JVM test can: a copy of
+ * the gate in plain Kotlin keeps passing whatever `LightEstimator` does.
  *
  * To run: `./gradlew :arsceneview:connectedDebugAndroidTest`.
  */

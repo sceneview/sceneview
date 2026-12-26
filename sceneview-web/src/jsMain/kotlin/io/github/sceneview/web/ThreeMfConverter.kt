@@ -3,8 +3,6 @@ package io.github.sceneview.web
 import io.github.sceneview.core.threemf.ThreeMfLoader
 import org.khronos.webgl.ArrayBuffer
 import org.khronos.webgl.Int8Array
-import org.khronos.webgl.Uint8Array
-import org.khronos.webgl.get
 
 /**
  * Converts a **3MF** payload to GLB before it reaches Filament.js, so `.3mf` loads through every
@@ -23,12 +21,6 @@ import org.khronos.webgl.get
  */
 internal object ThreeMfConverter {
 
-    /** `PK` — the local-file-header magic every ZIP, and so every 3MF, starts with. */
-    private const val ZIP_MAGIC_0 = 0x50 // 'P'
-    private const val ZIP_MAGIC_1 = 0x4B // 'K'
-    private const val ZIP_MAGIC_2 = 0x03
-    private const val ZIP_MAGIC_3 = 0x04
-
     /**
      * Returns the GLB for a 3MF [buffer], or [buffer] itself for anything else — a glTF, a GLB, a
      * plain ZIP, a truncated file.
@@ -36,27 +28,13 @@ internal object ThreeMfConverter {
      * A recognized but unreadable 3MF rejects the model load with its parse error.
      */
     fun convert(buffer: ArrayBuffer): ArrayBuffer {
-        if (!startsWithZipMagic(buffer)) return buffer
         // Kotlin/JS ByteArray IS an Int8Array — view the payload, no copy (as loadSplatCloud does).
         val bytes = Int8Array(buffer).unsafeCast<ByteArray>()
+        // Compares the ZIP magic before reading anything else.
         if (!ThreeMfLoader.isThreeMf(bytes)) return buffer
         val glb = ThreeMfLoader.toGlb(bytes)
         console.log("SceneView: converted a 3MF payload to GLB (${glb.size} bytes)")
         return glb.toArrayBuffer()
-    }
-
-    /** `true` when [buffer] is a 3MF: ZIP magic, then a `3D/3dmodel.model` part. */
-    fun isThreeMf(buffer: ArrayBuffer): Boolean =
-        startsWithZipMagic(buffer) &&
-            ThreeMfLoader.isThreeMf(Int8Array(buffer).unsafeCast<ByteArray>())
-
-    private fun startsWithZipMagic(buffer: ArrayBuffer): Boolean {
-        if (buffer.byteLength < 4) return false
-        val head = Uint8Array(buffer, 0, 4)
-        return head[0].toInt() == ZIP_MAGIC_0 &&
-            head[1].toInt() == ZIP_MAGIC_1 &&
-            head[2].toInt() == ZIP_MAGIC_2 &&
-            head[3].toInt() == ZIP_MAGIC_3
     }
 }
 

@@ -11,14 +11,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ScatterPlot
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,7 +26,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
@@ -259,31 +256,11 @@ fun LinesPathsDemo(onBack: () -> Unit) {
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Toggleable on the whole row so tapping the label flips the state and UiAutomator
-            // finds a clickable ancestor — same contract as the Fog switch in LightingDemo.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .toggleable(value = showPoints, onValueChange = { showPoints = it }),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.ui_control_points), style = MaterialTheme.typography.bodyLarge)
-                Switch(checked = showPoints, onCheckedChange = null)
-            }
+            SwitchRow(stringResource(R.string.ui_control_points), showPoints) { showPoints = it }
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .toggleable(value = animating, onValueChange = { animating = it }),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.demo_geometry_animate), style = MaterialTheme.typography.bodyLarge)
-                Switch(checked = animating, onCheckedChange = null)
-            }
+            SwitchRow(stringResource(R.string.demo_geometry_animate), animating) { animating = it }
         },
     ) {
         SceneView(

@@ -1,8 +1,4 @@
-/**
- * advanced-guides.ts
- *
- * Animation, gesture, and performance guides for SceneView developers.
- */
+/** The animation, gesture and performance guides. */
 
 import { withKotlinImports } from "./kotlin-imports.js";
 import { SAMPLES } from "./samples.js";
@@ -166,6 +162,7 @@ import io.github.sceneview.ar.arcore.createAnchorOrNull
 import io.github.sceneview.rememberOnGestureListener
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -195,21 +192,24 @@ fun ARAnimatedModel() {
                     latestFrame?.hitTest(event)
                         ?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }
                         ?.createAnchorOrNull()
-                        // Replacing the state key disposes the old AnchorNode, which detaches its anchor.
+                        // The old AnchorNode leaves the composition and detaches its anchor.
                         ?.let { anchor = it }
                 }
             }
         )
     ) {
         anchor?.let { a ->
-            AnchorNode(anchor = a) {
-                modelInstance?.let { instance ->
-                    ModelNode(
-                        modelInstance = instance,
-                        scaleToUnits = 0.5f,
-                        autoAnimate = false,
-                        animationName = "Walk"
-                    )
+            // A new anchor makes a new AnchorNode: without the key, the model of the old one is lost.
+            key(a) {
+                AnchorNode(anchor = a) {
+                    modelInstance?.let { instance ->
+                        ModelNode(
+                            modelInstance = instance,
+                            scaleToUnits = 0.5f,
+                            autoAnimate = false,
+                            animationName = "Walk"
+                        )
+                    }
                 }
             }
         }
@@ -220,6 +220,7 @@ fun ARAnimatedModel() {
 ## Key Takeaways
 
 1. **Embedded animations** — \`autoAnimate\`, or \`animationName\` + \`animationLoop\` + \`animationSpeed\` on \`ModelNode\`.
+   A scene at rest sleeps after half a second: after \`node.playAnimation(…)\`, or \`animationName\` going from \`null\` to a name, call \`node.requestRender()\`.
 2. **Compose animations** — \`animateFloatAsState\`, \`rememberInfiniteTransition\`, \`Animatable\` feed node parameters.
 3. **Smooth following** — \`node.transform(position = …, smooth = true, smoothSpeed = …)\`.
 4. **Your own motion** — drive it from \`SceneView(onAnimationFrame = …)\`, set back to \`null\` when it ends. \`onFrame\` only observes: SceneView draws on demand, and a motion driven from there freezes.

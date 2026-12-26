@@ -76,11 +76,14 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.LocalDemoChromeBottomInset
 import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.demoStrings
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import io.github.sceneview.demo.demos.internal.LiveStat
 import io.github.sceneview.demo.demos.internal.TakeQuality
@@ -153,9 +156,12 @@ internal fun OverlayCard(
     }
 }
 
-/** Same rule as the Cloud Anchor cards: only the scrim's opacity follows the theme. */
+/**
+ * The ground of a card over the camera: only the scrim's opacity follows the theme. The theme's
+ * darkness, not the system's: previews and the in-app override set it.
+ */
 @Composable
-private fun cardScrim(): Color =
+internal fun cardScrim(): Color =
     if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) ArOverlay.scrimDark else ArOverlay.scrimLight
 
 internal val OnScrimTitle: TextStyle @Composable get() =
@@ -182,10 +188,7 @@ internal fun StatsRow(stats: List<LiveStat>, modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * What is being captured, live: elapsed time and file size, then frames, distance, surfaces
- * and placements — the panel the QA walkthrough asked for ("show live what can be saved").
- */
+/** What is being captured, live: time and file size, then frames, distance, surfaces, placements. */
 @Composable
 internal fun LiveCaptureCard(
     elapsedMillis: Long,
@@ -294,14 +297,7 @@ internal fun SavedTakeCard(
                 )
             }
         }
-        Text(
-            text = qualityLine,
-            style = if (quality == TakeQuality.Unsteady) {
-                SceneViewTokens.Type.body.copy(color = ArOverlay.accentGuidance)
-            } else {
-                OnScrimBody
-            },
-        )
+        QualityLine(quality, qualityLine)
         Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             Button(onClick = onReplay) {
                 Icon(Icons.Rounded.PlayArrow, contentDescription = null)
@@ -311,6 +307,13 @@ internal fun SavedTakeCard(
             FilledTonalButton(onClick = onShare) { Text(stringResource(R.string.ar_rec_share)) }
         }
     }
+}
+
+/** How steady a take was, in the guidance colour when parts of it may not replay. */
+@Composable
+private fun QualityLine(quality: TakeQuality, line: String) {
+    val unsteady = quality == TakeQuality.Unsteady
+    Text(line, style = if (unsteady) SceneViewTokens.Type.body.copy(color = ArOverlay.accentGuidance) else OnScrimBody)
 }
 
 /** The end of a replay: what it held, how steady it was, and where it lost its place. */
@@ -334,14 +337,7 @@ internal fun ReplayReportCard(
             Text(title, style = OnScrimCaption, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         StatsRow(stats)
-        Text(
-            text = qualityLine,
-            style = if (quality == TakeQuality.Unsteady) {
-                SceneViewTokens.Type.body.copy(color = ArOverlay.accentGuidance)
-            } else {
-                OnScrimBody
-            },
-        )
+        QualityLine(quality, qualityLine)
         if (lostReasons.isNotEmpty()) {
             Column {
                 Text(
@@ -360,8 +356,7 @@ internal fun ReplayReportCard(
 
 /**
  * Camera-style shutter: a ring with a red disc that turns into a rounded square while
- * recording. Greyed out until the camera has its bearings — a take started before that
- * fails, and the failure used to surface as a developer message.
+ * recording. Greyed out until the camera has its bearings: a take started before that fails.
  */
 @Composable
 internal fun RecordShutter(
@@ -427,37 +422,21 @@ internal fun RecordShutter(
                         val edge = ShutterGaugeEdge.toPx()
                         // Every stroke on the same circle, inside the button whatever its width.
                         val inset = stroke / 2f + edge
-                        val topLeft = Offset(inset, inset)
-                        val ring = Size(size.width - inset * 2f, size.height - inset * 2f)
+                        fun ring(color: Color, width: Float, turn: Float = 1f, cap: StrokeCap = StrokeCap.Butt) = drawArc(
+                            color = color,
+                            startAngle = RING_START_DEGREES,
+                            sweepAngle = FULL_TURN_DEGREES * turn,
+                            useCenter = false,
+                            topLeft = Offset(inset, inset),
+                            size = Size(size.width - inset * 2f, size.height - inset * 2f),
+                            style = Stroke(width = width, cap = cap),
+                        )
                         // The shade the gauge stands on: the camera behind may be a white wall.
-                        drawArc(
-                            color = ArOverlay.cameraDim,
-                            startAngle = RING_START_DEGREES,
-                            sweepAngle = FULL_TURN_DEGREES,
-                            useCenter = false,
-                            topLeft = topLeft,
-                            size = ring,
-                            style = Stroke(width = stroke + edge * 2f),
-                        )
-                        drawArc(
-                            color = ArOverlay.onScrim.copy(alpha = ringAlpha * RING_TRACK_ALPHA),
-                            startAngle = RING_START_DEGREES,
-                            sweepAngle = FULL_TURN_DEGREES,
-                            useCenter = false,
-                            topLeft = topLeft,
-                            size = ring,
-                            style = Stroke(width = stroke),
-                        )
+                        ring(ArOverlay.cameraDim, stroke + edge * 2f)
+                        ring(ArOverlay.onScrim.copy(alpha = ringAlpha * RING_TRACK_ALPHA), stroke)
                         if (filled > 0f) {
-                            drawArc(
-                                color = ArOverlay.onScrim.copy(alpha = ringAlpha),
-                                startAngle = RING_START_DEGREES,
-                                sweepAngle = FULL_TURN_DEGREES * filled,
-                                useCenter = false,
-                                topLeft = topLeft,
-                                size = ring,
-                                style = Stroke(width = stroke + ShutterGaugePulse.toPx() * beat.value, cap = StrokeCap.Round),
-                            )
+                            val pulse = ShutterGaugePulse.toPx() * beat.value
+                            ring(ArOverlay.onScrim.copy(alpha = ringAlpha), stroke + pulse, turn = filled, cap = StrokeCap.Round)
                         }
                     }
                 }
@@ -492,8 +471,7 @@ private const val FULL_TURN_DEGREES = 360f
 /**
  * Every recording on the phone, newest first, each with a frame from the take, its length,
  * its size and what it holds. Tapping one replays it in place; Share, Save to Downloads and
- * Delete sit behind the row's overflow menu. Replaces the old list, which had no picture and
- * whose "Open" left the app for a video player chooser.
+ * Delete sit behind the row's overflow menu.
  */
 @Composable
 internal fun RecordingsGallery(
@@ -506,7 +484,7 @@ internal fun RecordingsGallery(
     onDelete: (File) -> Unit,
     onRecord: () -> Unit,
 ) {
-    val recordingStrings = io.github.sceneview.demo.common.demoStrings()
+    val recordingStrings = demoStrings()
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + LocalDemoChromeTopInset.current
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
         LocalDemoChromeBottomInset.current + Space.md
@@ -578,7 +556,7 @@ private fun RecordingRow(
     onSaveToDownloads: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val recordingStrings = io.github.sceneview.demo.common.demoStrings()
+    val recordingStrings = demoStrings()
     val details by produceState(library.cached(file), file.absolutePath, file.lastModified()) {
         value = library.details(file)
     }
@@ -689,7 +667,7 @@ private const val PLAY_BADGE_ALPHA = 0.6f
 
 /** A 4:3 frame of the take, or its placeholder while it decodes. */
 @Composable
-private fun Thumbnail(image: ImageBitmap?, width: androidx.compose.ui.unit.Dp, onMedia: Boolean) {
+private fun Thumbnail(image: ImageBitmap?, width: Dp, onMedia: Boolean) {
     val shape = RoundedCornerShape(SceneViewTokens.Radius.sm)
     val placeholder = if (onMedia) SceneViewTokens.Glass.surface else MaterialTheme.colorScheme.surfaceContainerHigh
     Box(
@@ -731,7 +709,7 @@ private fun GalleryEmptyState(onRecord: () -> Unit, modifier: Modifier = Modifie
         Text(
             text = stringResource(R.string.ar_rec_empty_body),
             style = SceneViewTokens.Type.body.copy(color = ArOverlay.onScrimMuted),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            textAlign = TextAlign.Center,
         )
         Spacer(Modifier.size(Space.sm))
         Button(onClick = onRecord) { Text(stringResource(R.string.ar_rec_step_record)) }
@@ -740,10 +718,7 @@ private fun GalleryEmptyState(onRecord: () -> Unit, modifier: Modifier = Modifie
 
 // ── Settings sheet ───────────────────────────────────────────────────────────────────────
 
-/**
- * "What a recording keeps" — the sheet's first section, replacing the old "How this helps"
- * wall of text. The sheet follows the app theme, so this uses theme colours.
- */
+/** "What a recording keeps", first in the sheet, which follows the app theme: hence its colours. */
 @Composable
 internal fun RecordingKeepsSection() {
     Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
@@ -758,11 +733,7 @@ internal fun RecordingKeepsSection() {
             R.string.ar_rec_keeps_placements_title, R.string.ar_rec_keeps_placements_body,
             DemoSubjects.arRecordPlayback.displayName,
         )
-        Text(
-            text = stringResource(R.string.ar_rec_keeps_rebuilt),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        HintText(stringResource(R.string.ar_rec_keeps_rebuilt))
     }
 }
 
@@ -778,11 +749,7 @@ private fun KeepsItem(title: Int, body: Int, vararg bodyArgs: Any) {
         Spacer(Modifier.width(Space.sm + Space.xs))
         Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
             Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
-            Text(
-                stringResource(body, *bodyArgs),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            HintText(stringResource(body, *bodyArgs))
         }
     }
 }

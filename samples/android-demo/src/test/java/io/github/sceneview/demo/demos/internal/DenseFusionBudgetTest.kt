@@ -13,19 +13,10 @@ import kotlin.math.floor
  * so every room keeps its surfaces and the count never stops at a cap.
  *
  * One synthetic walk ([ScanWalkthrough]: four furnished rooms, then back into the first, with
- * a sensor's depth noise) is fused three ways and shared by the tests: unbounded (the reference),
- * with the old fixed 500 k cap, and on the smallest phone budget.
+ * a sensor's depth noise) is fused twice and shared by the tests: unbounded (the reference) and
+ * on the smallest phone budget.
  */
 class DenseFusionBudgetTest {
-    @Test
-    fun `the old fixed cap is hit in the second room and drops every room after it`() {
-        val fixed = Runs.fixed
-        assertTrue("one room of real depth already fills half the old cap", Runs.unboundedRoomPoints[0] > 250_000)
-        assertTrue(fixed.fusion.saturated)
-        assertEquals(DenseFusion.MAX_POINTS, fixed.fusion.count)
-        assertEquals("rooms 3 and 4 are lost", 0, fixed.roomCells[2] + fixed.roomCells[3])
-    }
-
     @Test
     fun `the adaptive map keeps every room of a flat within its budget, and never fills up`() {
         val run = Runs.adaptive
@@ -61,20 +52,10 @@ class DenseFusionBudgetTest {
     fun `the replay's reveal counts rise to exactly the saved cloud`() {
         val run = Runs.adaptive
         val atFrames = IntArray(run.walk.frameCount / REVEAL_STEP) { (it + 1) * REVEAL_STEP }
-        val reveal = run.fusion.revealCounts(atFrames)
+        val reveal = run.fusion.savedRevealCounts(atFrames)
         for (k in 1 until reveal.size) assertTrue(reveal[k] >= reveal[k - 1])
-        assertEquals(run.fusion.cloud(minViews = DenseFusion.MIN_VIEWS).count, reveal.last())
-        assertEquals(0, run.fusion.revealCounts(intArrayOf(0))[0])
-    }
-
-    @Test
-    fun `a map that is not allowed to coarsen keeps the old cap`() {
-        val capped = DenseFusion(maxPoints = 3, maxLevel = 0)
-        val line = FloatArray(30) { if (it % 3 == 0) it / 3 * 0.1f else 0f }
-        val samples = DenseSamples(10, line, FloatArray(30), IntArray(10), ByteArray(10) { -1 })
-        assertEquals(3, capped.add(samples).total)
-        assertTrue(capped.saturated)
-        assertEquals(0, capped.compactions)
+        assertEquals(run.fusion.savedCloud().count, reveal.last())
+        assertEquals(0, run.fusion.savedRevealCounts(intArrayOf(0))[0])
     }
 
     @Test
@@ -130,14 +111,13 @@ class DenseFusionBudgetTest {
         assertEquals(4f, width(1) / width(0), 1e-3f)
     }
 
-    /** One walk, fused three ways, measured at the end of each room. */
+    /** The walk through one fusion, measured at the end of each room. */
     private class Run(val walk: ScanWalkthrough, val fusion: DenseFusion) {
         var maxCount = 0
         val cellsAtRoomEnds = ArrayList<Int>()
         val confirmedAtRoomEnds = ArrayList<Int>()
         val savedAtRoomEnds = ArrayList<Int>()
         lateinit var roomCells: IntArray
-        lateinit var roomPoints: IntArray
 
         fun play(checkpoints: Boolean): Run {
             val perRoom = walk.frameCount / walk.rooms.size
@@ -152,7 +132,6 @@ class DenseFusionBudgetTest {
                 }
             }
             val saved = fusion.cloud(minViews = DenseFusion.MIN_VIEWS)
-            roomPoints = walk.pointsPerRoom(saved)
             roomCells = IntArray(ScanWalkthrough.ROOMS)
             for (cell in coveredCells(saved)) {
                 val room = floor((cell.first * CELL_M + ROOM_HALF_M) / ScanWalkthrough.ROOM_SPACING_M).toInt()
@@ -166,8 +145,6 @@ class DenseFusionBudgetTest {
         val walk = ScanWalkthrough(yawSteps = YAW_STEPS)
         val unbounded by lazy { Run(walk, DenseFusion(maxPoints = 4_000_000, maxLevel = 0)).play(checkpoints = false) }
         val unboundedRoomCells by lazy { unbounded.roomCells }
-        val unboundedRoomPoints by lazy { unbounded.roomPoints }
-        val fixed by lazy { Run(walk, DenseFusion(maxPoints = DenseFusion.MAX_POINTS, maxLevel = 0)).play(false) }
         val adaptive by lazy { Run(walk, DenseFusion(maxPoints = BUDGET)).play(checkpoints = true) }
     }
 

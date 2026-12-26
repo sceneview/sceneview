@@ -1,8 +1,4 @@
-/**
- * extra-guides.ts
- *
- * Material, collision, model optimization, and web rendering guides.
- */
+/** The material, collision, model optimization and web rendering guides. */
 
 import { withKotlinImports } from "./kotlin-imports.js";
 import { WEB_MODEL_VIEWER_PAGE } from "./web-setup.js";
@@ -76,6 +72,62 @@ SceneView(engine = engine, modelLoader = modelLoader) {
 \`\`\`
 
 The factor multiplies the base color texture: a red factor on a blue texture gives a dark result.
+
+\`apply\` runs once, when the node is created. To change the color while the model is on screen, keep the node and write from an effect or a click:
+
+\`\`\`kotlin
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Slider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import io.github.sceneview.SceneView
+import io.github.sceneview.material.setBaseColorFactor
+import io.github.sceneview.material.setRoughnessFactor
+import io.github.sceneview.math.colorOf
+import io.github.sceneview.math.toLinearSpace
+import io.github.sceneview.node.ModelNode as ModelNodeImpl
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
+@Composable
+fun RecolorableChair(color: Color) {
+    val engine = rememberEngine()
+    val modelLoader = rememberModelLoader(engine)
+    val instance = rememberModelInstance(modelLoader, "models/chair.glb")
+    val nodeRef = remember(instance) { arrayOfNulls<ModelNodeImpl>(1) }
+    var roughness by remember { mutableFloatStateOf(0.5f) }
+
+    // Runs again for each new model, color or roughness.
+    LaunchedEffect(instance, color, roughness) {
+        val node = nodeRef[0] ?: return@LaunchedEffect
+        node.materialInstances.flatten()
+            .filter { it.name == "Fabric" } // the name of the material in the file
+            .forEach { material ->
+                // The factor is linear, a Compose color is not.
+                material.setBaseColorFactor(colorOf(color).toLinearSpace())
+                material.setRoughnessFactor(roughness)
+            }
+        node.requestRender() // the scene sleeps once nothing moves, and does not see these writes
+    }
+
+    Column {
+        SceneView(modifier = Modifier.fillMaxWidth().weight(1f), engine = engine, modelLoader = modelLoader) {
+            instance?.let {
+                ModelNode(modelInstance = it, scaleToUnits = 1.0f, apply = { nodeRef[0] = this })
+            }
+        }
+        Slider(value = roughness, onValueChange = { roughness = it })
+    }
+}
+\`\`\`
 
 ## Environment Lighting
 
@@ -184,15 +236,18 @@ fun ARTapToPlaceScreen() {
                     latestFrame?.hitTest(event)
                         ?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }
                         ?.createAnchorOrNull()
-                        // Replacing the state key disposes the old AnchorNode, which detaches its anchor.
+                        // The old AnchorNode leaves the composition and detaches its anchor.
                         ?.let { anchor = it }
                 }
             }
         )
     ) {
         anchor?.let { a ->
-            AnchorNode(anchor = a) {
-                modelInstance?.let { ModelNode(modelInstance = it, scaleToUnits = 0.5f, isEditable = true) }
+            // A new anchor makes a new AnchorNode: without the key, the model of the old one is lost.
+            key(a) {
+                AnchorNode(anchor = a) {
+                    modelInstance?.let { ModelNode(modelInstance = it, scaleToUnits = 0.5f, isEditable = true) }
+                }
             }
         }
     }

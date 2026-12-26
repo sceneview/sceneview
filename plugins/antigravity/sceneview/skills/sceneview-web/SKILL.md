@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   author: SceneView
   source: https://github.com/sceneview/sceneview
-  last-updated: '2026-12-23'
+  last-updated: '2026-12-26'
   keywords: sceneview, sceneview-web, 3d, web, webgl, wasm, filament, filament.js, model viewer, javascript, gltf, glb
 ---
 
@@ -21,7 +21,7 @@ Android compiled to WebAssembly (WebGL2). Pick the entry by what the user has:
 | Vue, Svelte or modules, with a bundler | `sceneview-web/viewer`, from 4.83 |
 | Gaussian splats, 3MF files or picking | the main entry of `sceneview-web`: [another API](references/splats-and-picking.md) |
 
-- **npm package** — `sceneview-web` (currently `4.82.1`), with TypeScript
+- **npm package** — `sceneview-web` (currently `4.83.1`), with TypeScript
   declarations. Run `npm view sceneview-web version` before you import `/react` or
   `/viewer`: below 4.83 they do not exist, so load the two script tags in the app.
 - **Browsers** — Chrome 79+, Edge 79+, Firefox 78+, Safari 15+.
@@ -73,7 +73,7 @@ canvas and no `dispose()`. A `ref` gives the viewer.
 ```js
 import { modelViewer } from 'sceneview-web/viewer';
 
-const viewer = await modelViewer(document.querySelector('canvas'), '/models/chair.glb', { studio: 'light' });
+const viewer = await modelViewer('viewer', '/models/chair.glb', { studio: 'light' }); // the id of a <canvas>, or the element
 // when the component goes away:
 viewer.dispose();
 ```

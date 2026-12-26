@@ -37,6 +37,8 @@ class PlaneBakeTest {
         assertNull(PlaneBake.rectOf(DebugPlane(1, DebugPlaneKind.Floor, floatArrayOf(0f, 0f, 0f, 1f, 0f, 0f))))
         val line = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0f, 2f, 0f, 0f)
         assertNull(PlaneBake.rectOf(DebugPlane(1, DebugPlaneKind.Floor, line)))
+        val huge = floatArrayOf(0f, 0f, 0f, 1e10f, 0f, 0f, 0f, 0f, 1e10f)
+        assertNull(PlaneBake.rectOf(DebugPlane(1, DebugPlaneKind.Floor, huge)))
     }
 
     @Test

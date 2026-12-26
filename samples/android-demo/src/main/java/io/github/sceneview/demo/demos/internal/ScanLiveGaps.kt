@@ -25,63 +25,31 @@ internal object ScanLiveGaps {
      * [ground]'s gaps. Each aims at the centre of its missing cell nearest their mean, so always
      * at the gap itself: the middle of an L-shaped gap's bounds lies on floor already scanned.
      */
-    @Suppress("NestedBlockDepth")
     fun of(ground: ScanGround): List<Gap> {
         val columns = ground.columns
-        val rows = ground.rows
-        val seen = BooleanArray(columns * rows)
-        val gaps = ArrayList<Gap>()
-        val piece = ArrayList<Int>()
-        val stack = ArrayDeque<Int>()
-        for (start in 0 until columns * rows) {
-            if (seen[start] || ground.at(start % columns, start / columns) != ScanGround.MISSING) continue
-            seen[start] = true
-            stack.addLast(start)
-            piece.clear()
-            var scanned = 0
-            var open = 0
-            while (stack.isNotEmpty()) {
-                val at = stack.removeLast()
-                piece += at
-                for ((dc, dr) in NEIGHBOURS) {
-                    val nc = at % columns + dc
-                    val nr = at / columns + dr
-                    when (ground.at(nc, nr)) {
-                        ScanGround.MISSING -> {
-                            val next = nr * columns + nc
-                            if (!seen[next]) {
-                                seen[next] = true
-                                stack.addLast(next)
-                            }
-                        }
+        return connectedPieces(columns, ground.rows) { ground.at(it % columns, it / columns) == ScanGround.MISSING }
+            .mapNotNull { piece ->
+                var scanned = 0
+                var open = 0
+                for (at in piece) for ((dc, dr) in RescanZones.NEIGHBOURS) {
+                    when (ground.at(at % columns + dc, at / columns + dr)) {
+                        ScanGround.MISSING -> Unit
                         ScanGround.OUTSIDE -> open++
                         else -> scanned++
                     }
                 }
+                val area = piece.size * ground.cellM * ground.cellM
+                if (area >= MIN_M2 && scanned >= ENCLOSED * (scanned + open)) gap(ground, piece, area) else null
             }
-            val area = piece.size * ground.cellM * ground.cellM
-            if (area >= MIN_M2 && scanned >= ENCLOSED * (scanned + open)) gaps += gap(ground, piece, area)
-        }
-        return gaps
     }
 
     private fun gap(ground: ScanGround, piece: List<Int>, area: Float): Gap {
         val m = ground.cellM
-        var c0 = Int.MAX_VALUE
-        var r0 = Int.MAX_VALUE
-        var c1 = Int.MIN_VALUE
-        var r1 = Int.MIN_VALUE
         var sumC = 0f
         var sumR = 0f
         for (at in piece) {
-            val c = at % ground.columns
-            val r = at / ground.columns
-            c0 = minOf(c0, c)
-            c1 = maxOf(c1, c)
-            r0 = minOf(r0, r)
-            r1 = maxOf(r1, r)
-            sumC += c
-            sumR += r
+            sumC += at % ground.columns
+            sumR += at / ground.columns
         }
         val meanC = sumC / piece.size
         val meanR = sumR / piece.size
@@ -91,10 +59,7 @@ internal object ScanLiveGaps {
             dc * dc + dr * dr
         }
         return Gap(
-            bounds = floatArrayOf(
-                ground.originX + c0 * m, ground.originZ + r0 * m,
-                ground.originX + (c1 + 1) * m, ground.originZ + (r1 + 1) * m,
-            ),
+            bounds = cellBounds(piece, ground.columns, m, ground.originX, ground.originZ),
             aim = (ground.originX + (nearest % ground.columns + HALF) * m) to
                 (ground.originZ + (nearest / ground.columns + HALF) * m),
             area = area,
@@ -102,5 +67,4 @@ internal object ScanLiveGaps {
     }
 
     private const val HALF = 0.5f
-    private val NEIGHBOURS = arrayOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
 }

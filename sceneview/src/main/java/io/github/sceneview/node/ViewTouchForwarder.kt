@@ -65,11 +65,8 @@ internal fun isBackFaceHit(localRayDirection: Float3): Boolean = localRayDirecti
  *   `view_texture_*.mat` then shade `uv.x = uv.x + uvOffset.x * (1 - 2 * uv.x)` — plain `1 - uv.x`.
  *   Pixels move on screen but the quad does not, so the mapping has to mirror with them: without
  *   this, in a `Row { Button("Cancel"); Button("OK") }`, tapping the visible "Cancel" fires "OK".
- * - **Back-face pick** ([isBackFaceHit]) — the material is double-sided and un-mirrors its UVs on
- *   the back face, so a quad orbited past edge-on keeps reading correctly on screen. The mapping
- *   used to stay front-face regardless (the "known limitation" this replaces), so every touch on a
- *   quad turned away from the viewer landed on the horizontally mirrored pixel: on a spinning card
- *   the "Tap me" button simply stopped working for half of every turn (#3329).
+ * - **Back-face pick** ([isBackFaceHit]) — the double-sided material un-mirrors its UVs on the
+ *   back face so that it reads correctly from there too, and the mapping mirrors with it (#3329).
  */
 internal fun shouldMirrorX(
     invertFrontFaceWinding: Boolean,
@@ -79,8 +76,6 @@ internal fun shouldMirrorX(
 /**
  * Dispatches picked [MotionEvent]s into an embedded [View] hierarchy, and owns the touch-target
  * state machine that goes with it (#2845).
- *
- * ### Why a state machine is needed
  *
  * A [ViewNode]'s events arrive from the scene's picking ray, not from Android's view dispatch, so
  * the usual guarantees of [View.dispatchTouchEvent] have to be re-established here:
@@ -93,23 +88,13 @@ internal fun shouldMirrorX(
  *   synthetic `ACTION_CANCEL`; the rest of the gesture is then swallowed (it belongs to no one)
  *   rather than being handed mid-stream to the gesture/camera detectors, which never saw its
  *   `DOWN`.
- *
- * ### Why a drag is handed back to the scene (#4033)
- *
- * A Material `Card`, a `Surface`, a `Button`: nearly every Compose container consumes the `DOWN`
- * it is hit by, clickable or not. Holding the whole stream on that alone meant a one-finger drag
- * that happened to start on a card never orbited the camera, and the scene read as broken.
- *
- * Android solves the same conflict between a `ScrollView` and the button under the finger with
- * `requestDisallowInterceptTouchEvent`: the parent takes the gesture over once it becomes a drag,
- * unless a child that wants the drag (a scrollable list, a slider) has claimed it. This class plays
- * the parent: once the pointer has travelled further than the touch slop from its `DOWN`, or a
- * second pointer comes down, and nothing inside [target] has claimed the gesture
- * ([onContentClaimedGesture]), the embedded view gets an `ACTION_CANCEL` and the rest of the
- * stream is handed back ([handedBack]). Compose claims it for every pointer-input node that
- * consumes movement — `AndroidComposeView` calls `requestDisallowInterceptTouchEvent(true)` when a
- * scroll, a drag or a slider takes the change — so an inner list keeps scrolling exactly as it did.
- * A tap never travels that far and still lands on the button.
+ * - **A drag goes back to the scene** (#4033). Nearly every Compose container consumes the `DOWN`
+ *   it is hit by, clickable or not, which must not keep a drag from the camera: once the pointer
+ *   has travelled further than the touch slop, or a second pointer comes down, [target] gets an
+ *   `ACTION_CANCEL` and the rest of the stream is handed back ([handedBack]) — unless something
+ *   inside it has claimed the gesture ([onContentClaimedGesture]). Compose claims it for every
+ *   pointer input that consumes movement, so an inner list keeps scrolling. A tap never travels
+ *   that far.
  *
  * While the pointer is on the quad the distance is measured in **view pixels** — the space the
  * content's own scrollables measure their slop in — so a card rendered larger than its view (a

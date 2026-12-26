@@ -1,11 +1,10 @@
 package io.github.sceneview.environment
 
-import android.util.Log
 import androidx.compose.runtime.Composable
 import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.loaders.EnvironmentLoader
+import io.github.sceneview.loaders.loadOrNull
 import io.github.sceneview.rememberEnvironment
-import kotlinx.coroutines.CancellationException
 
 private const val TAG = "EnvironmentPresets"
 
@@ -69,16 +68,8 @@ fun rememberHDREnvironment(
     ) {
         // loadHDREnvironment reads and decodes the HDR off the main thread, then runs only the
         // Filament upload + IBL prefilter on Main — a 2k equirect no longer stalls composition.
-        try {
-            environmentLoader.loadHDREnvironment(
-                url = assetFileLocation,
-                createSkybox = createSkybox
-            )
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-            Log.w(TAG, "Failed to load HDR environment $assetFileLocation", error)
-            null
+        loadOrNull(TAG, "Failed to load HDR environment $assetFileLocation") {
+            environmentLoader.loadHDREnvironment(url = assetFileLocation, createSkybox = createSkybox)
         }
     }
 }
@@ -110,16 +101,8 @@ fun rememberKTXEnvironment(
         skyboxAssetFile,
         release = environmentLoader::destroyEnvironment,
     ) {
-        try {
-            environmentLoader.loadKTX1Environment(
-                iblUrl = iblAssetFile,
-                skyboxUrl = skyboxAssetFile,
-            )
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-            Log.w(TAG, "Failed to load KTX environment", error)
-            null
+        loadOrNull(TAG, "Failed to load KTX environment") {
+            environmentLoader.loadKTX1Environment(iblUrl = iblAssetFile, skyboxUrl = skyboxAssetFile)
         }
     }
 }
@@ -131,6 +114,11 @@ fun rememberKTXEnvironment(
  * shape gives `null` and a log line with its size. The main light is estimated from the photo: see
  * [io.github.sceneview.loaders.EnvironmentLoader.loadEquirectEnvironment].
  */
+@Deprecated(
+    "rememberEnvironment(environmentLoader, url) does the same, reads a .hdr too, and returns the " +
+        "default neutral environment instead of null while the photo loads.",
+    ReplaceWith("rememberEnvironment(environmentLoader, url)", "io.github.sceneview.rememberEnvironment")
+)
 @ExperimentalSceneViewApi
 @Composable
 fun rememberEquirectEnvironment(

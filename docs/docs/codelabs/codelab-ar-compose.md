@@ -260,7 +260,7 @@ ARSceneView(
 )
 ```
 
-The state now goes from one anchor to another, so wrap the node of Step 5 in a `key`: `key(a) { AnchorNode(anchor = a) { … } }`. Without it, the model disappears when the new anchor replaces the old one.
+The state now goes from one anchor to another, so wrap the node of Step 5 in a `key`: `key(a) { AnchorNode(anchor = a) { … } }`. Before 4.83.1, the model disappears without it. From 4.83.1 you can leave it out: the model then moves to the new anchor as it is.
 
 ---
 

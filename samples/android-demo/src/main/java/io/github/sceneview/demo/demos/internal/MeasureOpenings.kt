@@ -1,7 +1,6 @@
 package io.github.sceneview.demo.demos.internal
 
 import io.github.sceneview.math.Position
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -35,19 +34,6 @@ data class MeasureOpening(val from: Float, val to: Float, val bottom: Float, val
 data class MeasureWallPoint(val along: Float, val up: Float, val wall: Int = 0)
 
 /**
- * Where the camera ray ([origin], [direction]) meets the wall standing [height] metres on the
- * floor line [a]–[b], in the wall's frame and kept on the wall. `null` when the ray runs along
- * the wall, points away from it, or lands more than [MEASURE_OPENING_SLACK_M] off its edges.
- */
-fun measureWallPointFromRay(
-    origin: Position,
-    direction: Position,
-    a: Position,
-    b: Position,
-    height: Float,
-): MeasureWallPoint? = measureFigureWallPointFromRay(origin, direction, listOf(a, b), closed = false, height)
-
-/**
  * Where the camera ray ([origin], [direction]) meets the walls standing [height] metres on a
  * figure's floor [outline] — looping back to its first point when [closed] — in the frame of the
  * wall it meets, and kept on it. `null` when it meets none within [MEASURE_OPENING_SLACK_M] of its
@@ -65,41 +51,23 @@ fun measureFigureWallPointFromRay(
     height: Float,
     onWall: Int? = null,
 ): MeasureWallPoint? {
-    val walls = wallCount(outline, closed)
-    var best: WallHit? = null
-    var bestWall = -1
-    var bestOnWall = false
-    for (i in 0 until walls) {
-        if (onWall != null && i != onWall) continue
-        val hit = wallRayHit(origin, direction, outline[i], outline[(i + 1) % outline.size]) ?: continue
-        if (hit.along < -MEASURE_OPENING_SLACK_M || hit.along > hit.length + MEASURE_OPENING_SLACK_M) continue
-        val within = hit.along >= 0f && hit.along <= hit.length
-        val current = best
-        if (current == null || (within && !bestOnWall) || (within == bestOnWall && hit.t < current.t)) {
-            best = hit
-            bestWall = i
-            bestOnWall = within
-        }
-    }
-    val hit = best ?: return null
-    if (hit.up < -MEASURE_OPENING_SLACK_M || hit.up > height + MEASURE_OPENING_SLACK_M) return null
-    return MeasureWallPoint(hit.along.coerceIn(0f, hit.length), hit.up.coerceIn(0f, height), bestWall)
+    val slack = MEASURE_OPENING_SLACK_M
+    val (wall, hit) = measureOutlineEdges(outline, closed)
+        .mapIndexedNotNull { i, (a, b) -> measureWallHit(origin, direction, a, b, MIN_WALL_LENGTH_M)?.let { i to it } }
+        .filter { (i, hit) -> (onWall == null || i == onWall) && !(hit.along < -slack || hit.along > hit.length + slack) }
+        .minWithOrNull(compareBy({ (_, hit) -> !(hit.along >= 0f && hit.along <= hit.length) }, { (_, hit) -> hit.t }))
+        ?: return null
+    if (hit.up < -slack || hit.up > height + slack) return null
+    return MeasureWallPoint(hit.along.coerceIn(0f, hit.length), hit.up.coerceIn(0f, height), wall)
 }
 
 /**
- * The wall of a figure's floor [outline] (looping back when [closed]) that [opening] stands on.
- * `null` when the outline has no such wall.
- */
-fun measureOpeningWall(opening: MeasureOpening, outline: List<Position>, closed: Boolean): Int? =
-    opening.wall.takeIf { it in 0 until wallCount(outline, closed) }
-
-/**
- * [opening] kept on the wall it stands on ([measureOpeningWall]), as long as that wall is now.
- * `null` without that wall.
+ * [opening] kept on the wall of a figure's floor [outline] (looping back when [closed]) it stands
+ * on, as long as that wall is now. `null` when the outline has no such wall.
  */
 fun measureOpeningOnWall(opening: MeasureOpening, outline: List<Position>, closed: Boolean): MeasureOpening? {
-    val wall = measureOpeningWall(opening, outline, closed) ?: return null
-    val length = measureDistanceMeters(outline[wall], outline[(wall + 1) % outline.size])
+    val (a, b) = measureOutlineEdges(outline, closed).getOrNull(opening.wall) ?: return null
+    val length = measureDistanceMeters(a, b)
     return opening.copy(from = opening.from.coerceIn(0f, length), to = opening.to.coerceIn(0f, length))
 }
 
@@ -141,18 +109,18 @@ fun measureOpeningsArea(openings: List<MeasureOpening>, width: Float, height: Fl
         val right = xs[i + 1]
         val spans = boxes.filter { it.from <= left && it.to >= right }.map { it.bottom to it.top }.sortedBy { it.first }
         var covered = 0f
-        var start = Float.NaN
-        var end = Float.NaN
+        var start = 0f
+        var end = 0f
         for ((bottom, top) in spans) {
-            if (start.isNaN() || bottom > end) {
-                if (!start.isNaN()) covered += end - start
+            if (bottom > end) {
+                covered += end - start
                 start = bottom
                 end = top
             } else if (top > end) {
                 end = top
             }
         }
-        if (!start.isNaN()) covered += end - start
+        covered += end - start
         area += covered * (right - left)
     }
     return area
@@ -167,28 +135,18 @@ fun measureFigureOpeningsArea(openings: List<MeasureOpening>, segments: List<Flo
         measureOpeningsArea(openings.filter { it.wall == wall }, segments[wall], height).toDouble()
     }.toFloat()
 
-/** The four corners of [opening] on the wall [a]–[b] (its foot), in world space, for drawing. */
-fun measureOpeningCorners(opening: MeasureOpening, a: Position, b: Position): List<Position> {
-    val ex = b.x - a.x
-    val ez = b.z - a.z
-    val length = sqrt(ex * ex + ez * ez).takeIf { it >= MIN_WALL_LENGTH_M } ?: return emptyList()
-    fun at(along: Float, up: Float) = Position(a.x + ex / length * along, a.y + up, a.z + ez / length * along)
-    return listOf(
-        at(opening.from, opening.bottom),
-        at(opening.to, opening.bottom),
-        at(opening.to, opening.top),
-        at(opening.from, opening.top),
-    )
-}
-
 /**
  * The four corners of [opening], on the wall of a figure's floor [outline] (looping back when
  * [closed]) it stands on, in world space, for drawing.
  */
 fun measureFigureOpeningCorners(opening: MeasureOpening, outline: List<Position>, closed: Boolean): List<Position> {
-    val wall = measureOpeningWall(opening, outline, closed) ?: return emptyList()
-    val local = measureOpeningOnWall(opening, outline, closed) ?: return emptyList()
-    return measureOpeningCorners(local, outline[wall], outline[(wall + 1) % outline.size])
+    val on = measureOpeningOnWall(opening, outline, closed) ?: return emptyList()
+    val (a, b) = measureOutlineEdges(outline, closed)[opening.wall]
+    val ex = b.x - a.x
+    val ez = b.z - a.z
+    val length = sqrt(ex * ex + ez * ez).takeIf { it >= MIN_WALL_LENGTH_M } ?: return emptyList()
+    fun at(along: Float, up: Float) = Position(a.x + ex / length * along, a.y + up, a.z + ez / length * along)
+    return listOf(at(on.from, on.bottom), at(on.to, on.bottom), at(on.to, on.top), at(on.from, on.top))
 }
 
 /** How far off a wall's edges an aim still marks a corner on the edge itself. */
@@ -198,31 +156,3 @@ const val MEASURE_OPENING_SLACK_M = 0.1f
 const val MEASURE_OPENING_MIN_SIDE_M = 0.1f
 
 private const val MIN_WALL_LENGTH_M = 0.05f
-private const val RAY_PARALLEL_EPSILON = 1e-4f
-
-/** How many walls stand on [outline]: one per pair of points, and the closing one on a loop. */
-private fun wallCount(outline: List<Position>, closed: Boolean): Int = when {
-    closed && outline.size >= MeasureBoard.MIN_OUTLINE_POINTS -> outline.size
-    else -> (outline.size - 1).coerceAtLeast(0)
-}
-
-/** Where a ray meets the plane of the wall [a]–[b]: how far along the ray, and where on the wall. */
-private class WallHit(val t: Float, val along: Float, val up: Float, val length: Float)
-
-/** `null` when the wall is too short, or the ray runs along its plane or points away from it. */
-private fun wallRayHit(origin: Position, direction: Position, a: Position, b: Position): WallHit? {
-    val ex = b.x - a.x
-    val ez = b.z - a.z
-    val length = sqrt(ex * ex + ez * ez)
-    if (length < MIN_WALL_LENGTH_M) return null
-    val nx = -ez / length
-    val nz = ex / length
-    val denominator = direction.x * nx + direction.z * nz
-    if (abs(denominator) < RAY_PARALLEL_EPSILON) return null
-    val t = ((a.x - origin.x) * nx + (a.z - origin.z) * nz) / denominator
-    if (t <= 0f) return null
-    val hx = origin.x + direction.x * t
-    val hy = origin.y + direction.y * t
-    val hz = origin.z + direction.z * t
-    return WallHit(t = t, along = ((hx - a.x) * ex + (hz - a.z) * ez) / length, up = hy - a.y, length = length)
-}

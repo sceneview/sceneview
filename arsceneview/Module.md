@@ -1,12 +1,13 @@
 # Module arsceneview
 
-AR scene rendering for Jetpack Compose, powered by ARCore and Google Filament.
+AR scene rendering for Jetpack Compose, powered by ARCore and Google Filament. Opens the same files
+as `sceneview`: GLB, glTF, STL, OBJ, PLY, 3MF and Gaussian splats (`.ply`, `.spz`).
 
 ## Quick start
 
 ```kotlin
 dependencies {
-    implementation("io.github.sceneview:arsceneview:4.82.1")
+    implementation("io.github.sceneview:arsceneview:4.83.1")
 }
 ```
 

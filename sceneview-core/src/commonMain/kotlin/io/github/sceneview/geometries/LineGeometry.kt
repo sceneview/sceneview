@@ -1,7 +1,6 @@
 package io.github.sceneview.geometries
 
 import dev.romainguy.kotlin.math.Float3
-import io.github.sceneview.rendering.Vertex
 
 /**
  * Generates a single line segment between two 3D points.
@@ -15,11 +14,4 @@ import io.github.sceneview.rendering.Vertex
 fun generateLine(
     start: Float3 = Float3(0f),
     end: Float3 = Float3(x = 1f)
-): GeometryData {
-    val vertices = listOf(
-        Vertex(position = start),
-        Vertex(position = end)
-    )
-    val indices = listOf(0, 1)
-    return GeometryData(vertices, indices)
-}
+): GeometryData = generatePath(listOf(start, end))

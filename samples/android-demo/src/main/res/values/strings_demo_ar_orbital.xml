@@ -11,6 +11,10 @@
     <string name="flyer_score">%1$d pts</string>
     <string name="flyer_complete">Beautiful catch.</string>
     <string name="flyer_instruction">Tap a butterfly to catch it</string>
+    <string name="flyer_right">Butterfly to the right, %1$s away</string>
+    <string name="flyer_left">Butterfly to the left, %1$s away</string>
+    <string name="flyer_above">Butterfly above, %1$s away</string>
+    <string name="flyer_below">Butterfly below, %1$s away</string>
     <string name="flyer_tracking">Move your phone slowly to wake the garden</string>
     <string name="flyer_result">Four butterflies in %1$.1f s. Best this visit: %2$d pts.</string>
     <string name="flyer_catch">Catch nearest</string>

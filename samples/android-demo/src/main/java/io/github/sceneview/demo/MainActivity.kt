@@ -74,6 +74,7 @@ import io.github.sceneview.demo.telemetry.PushPromptHost
 import io.github.sceneview.demo.telemetry.SampleTelemetry
 import io.github.sceneview.demo.telemetry.Telemetry
 import io.github.sceneview.demo.ui.RootScreen
+import io.github.sceneview.demo.ui.home.HomeRenderer
 import io.github.sceneview.demo.ui.home.LocalHomePosterDrawn
 import io.github.sceneview.demo.sponsors.SponsorsScreen
 import io.github.sceneview.demo.sponsors.rememberSponsorsFeed
@@ -209,6 +210,8 @@ class MainActivity : ComponentActivity() {
         // Usage statistics + push (demo app only). A no-op in a build without a Firebase config,
         // and Firebase itself only starts once the consent allows it (telemetry/Telemetry.kt).
         Telemetry.ensureInit(this)
+        // After it, so that a crash report can say what the device renders with.
+        HomeRenderer.warmUp()
         // `--es push_qa <sample-id>` (debug builds only): posts a "What's new" notification through
         // the same path as a received push (DemoPushNotifier), so the channel, the opt-out checks
         // and the tap into the sample can be seen without sending anything through FCM.

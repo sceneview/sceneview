@@ -180,25 +180,6 @@ class ScanResultFramingTest {
     }
 
     @Test
-    fun `the gestures keep the eye out of the room and above its floor`() {
-        val frame = req(room(yaw = 30f).frame())
-        val home = frame.pose(40f, 28f, FOV, ASPECT, FramingInsets.None)
-        val limits = frame.limits(home)
-        assertEquals(home.distance * ArDebugFraming.MAX_ZOOM_OUT, limits.maxDistance, 1e-3f)
-        assertEquals(frame.local[1], req(limits.floorY), 0f)
-        val bounds = req(limits.bounds)
-        // The room's corners, turned into the world, are all inside the gestures' box.
-        for (a in listOf(-HALF_A, HALF_A)) {
-            for (b in listOf(-HALF_B, HALF_B)) {
-                val x = a * cos(Math.toRadians(30.0)).toFloat() - b * sin(Math.toRadians(30.0)).toFloat()
-                val z = a * sin(Math.toRadians(30.0)).toFloat() + b * cos(Math.toRadians(30.0)).toFloat()
-                assertTrue(x >= bounds[0] - 0.06f && x <= bounds[3] + 0.06f)
-                assertTrue(z >= bounds[2] - 0.06f && z <= bounds[5] + 0.06f)
-            }
-        }
-    }
-
-    @Test
     fun `a model's glb is read to the same frame as its vertices`() {
         val cloud = room(yaw = 15f, nearShare = 0.5f)
         val positions = cloud.positions.toFloatArray()
@@ -225,51 +206,19 @@ class ScanResultFramingTest {
         assertEquals(0f, req(flat.frame()).yawDegrees, 0f)
         val unturned = ScanResultFrame.unturned(floatArrayOf(-1f, 0f, -2f, 1f, 2f, 2f))
         assertEquals(0f, unturned.yawDegrees, 0f)
-        assertEquals(-2f, unturned.worldBounds[2], 1e-5f)
-    }
-
-    @Test
-    fun `an object opens lower than a room, at a three-quarter, a room from above, square on`() {
-        assertEquals(ScanResultFraming.OBJECT_ELEVATION, ScanResultFraming.elevation(ScanScope.Object), 0f)
-        assertEquals(ScanResultFraming.ROOM_ELEVATION, ScanResultFraming.elevation(ScanScope.Room), 0f)
-        assertEquals(ScanResultFraming.ROOM_ELEVATION, ScanResultFraming.elevation(null), 0f)
-        assertTrue(ScanResultFraming.ROOM_ELEVATION in 35f..40f)
-        assertTrue(ScanResultFraming.OBJECT_ELEVATION < ScanResultFraming.ROOM_ELEVATION)
-        assertEquals(ScanResultFraming.THREE_QUARTER, ScanResultFraming.offset(ScanScope.Object), 0f)
-        assertEquals(0f, ScanResultFraming.offset(ScanScope.Room), 0f)
     }
 
     @Test
     fun `a scan with no walls to read is turned along its footprint's long side`() {
         // A garden path, 6 m by 1 m, turned 20° in the world: nothing stands up to say its way.
         val path = Cloud(20f).apply { floor(3f, 0.5f) }
-        assertTrue(ScanResultFraming.wallCoherence(path.normals.toFloatArray()) < ScanResultFraming.MIN_WALL_COHERENCE)
+        assertNull(ScanResultFraming.wallsYawDegrees(path.normals.toFloatArray()))
         val frame = req(path.frame())
         assertEquals(20f, frame.yawDegrees, 0.5f)
         assertEquals(6f, frame.local[3] - frame.local[0], 0.3f)
         assertEquals(1f, frame.local[5] - frame.local[2], 0.1f)
         // A room's walls still say it, whatever its footprint.
-        assertTrue(ScanResultFraming.wallCoherence(room(15f).normals.toFloatArray()) > 0.9f)
-    }
-
-    @Test
-    fun `a long room opens on the side it fills a tall screen most from, square on`() {
-        // 2 m wide, 8 m long, cut at 1.2 m, its walls saying the long side: on a tall screen
-        // the long side across is a sliver, seen down its length it fills the width.
-        val long = ScanResultFrame(0f, floatArrayOf(-1f, 0f, -4f, 1f, 1.2f, 4f), 90f, 1f)
-        val zone = FramingInsets(left = 0.04f, top = 0.14f, right = 0.04f, bottom = 0.22f)
-        val area = RerunResultView.area(zone)
-        val elevation = ScanResultFraming.ROOM_ELEVATION
-        val turned = long.widestSide(elevation, FOV, ASPECT, area)
-        assertTrue("down its length: ${turned.frontDegrees}", turned.frontDegrees == 0f || turned.frontDegrees == 180f)
-        val across = long.pose(elevation, 0f, FOV, ASPECT, area)
-        val down = turned.pose(elevation, 0f, FOV, ASPECT, area)
-        assertTrue("closer: ${down.distance} vs ${across.distance}", down.distance < across.distance * ScanResultFrame.SIDE_GAIN)
-        // Square on: the eye straight on the side, so the box stands straight on the screen.
-        assertEquals(0f, down.azimuthDegrees % 90f, 1e-3f)
-        // A room near square keeps the front its walls give.
-        val square = ScanResultFrame(0f, floatArrayOf(-2f, 0f, -1.8f, 2f, 1.2f, 1.8f), 0f, 1f)
-        assertTrue(square.widestSide(elevation, FOV, ASPECT, area) === square)
+        assertNotNull(ScanResultFraming.wallsYawDegrees(room(15f).normals.toFloatArray()))
     }
 
     private fun <T : Any> req(value: T?): T {

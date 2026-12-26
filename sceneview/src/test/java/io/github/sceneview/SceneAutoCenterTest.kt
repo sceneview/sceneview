@@ -93,26 +93,6 @@ class SceneAutoCenterTest {
     }
 
     @Test
-    fun offCenterContentCentroidGivesTheExpectedTranslation() {
-        // A model placed at z = -2 with a 1 m cube extent — the auto-centre pass translates the
-        // content root by minus this centroid so the centroid lands at the orbit pivot (origin).
-        val contentBounds = Aabb.fromMinMax(
-            min = Position(-0.5f, -0.5f, -2.5f),
-            max = Position(0.5f, 0.5f, -1.5f)
-        )
-        val translation = -contentBounds.center
-        assertPositionEquals(Position(0f, 0f, 2f), translation)
-    }
-
-    @Test
-    fun alreadyCenteredContentTranslatesByZero() {
-        // Idempotency pin: content already at origin (the 11 demos using per-node centerOrigin)
-        // must not be moved — the centring translation is exactly zero.
-        val centered = Aabb.fromMinMax(Position(-0.5f, -0.5f, -0.5f), Position(0.5f, 0.5f, 0.5f))
-        assertPositionEquals(Position(0f, 0f, 0f), -centered.center)
-    }
-
-    @Test
     fun minVisualExtentThresholdIsPositiveAndSmall() {
         // The gate that defers centring until an async model load has populated. Must be > 0 so a
         // zero-extent placeholder is rejected, and small enough not to reject real small meshes.

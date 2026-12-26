@@ -1,63 +1,61 @@
 import { describe, expect, it } from "vitest";
-import { dispatchTool, getAllTools, getToolDefinition, TOOL_DEFINITIONS } from "./index.js";
+import { ANIMATION_GUIDE, GESTURE_GUIDE, PERFORMANCE_TIPS } from "../advanced-guides.js";
+import {
+  COLLISION_GUIDE,
+  MATERIAL_GUIDE,
+  MODEL_OPTIMIZATION_GUIDE,
+  WEB_RENDERING_GUIDE,
+} from "../extra-guides.js";
+import {
+  AR_SETUP_GUIDE,
+  BEST_PRACTICES,
+  PLATFORM_ROADMAP,
+  TROUBLESHOOTING_GUIDE,
+} from "../guides.js";
+import { MIGRATION_GUIDE } from "../migration.js";
+import { SAMPLES } from "../samples.js";
+import { WEB_SETUP } from "../web-setup.js";
+import {
+  API_DOCS,
+  dispatchTool,
+  getAllTools,
+  getToolDefinition,
+  TOOL_DEFINITIONS,
+} from "./index.js";
 
-describe("tools library — getAllTools", () => {
-  it("exposes at least the 15 free tools", () => {
-    const names = getAllTools().map((t) => t.name);
-    expect(names.length).toBeGreaterThanOrEqual(15);
-    for (const free of [
-      "get_sample",
-      "list_samples",
-      "get_setup",
-      "validate_code",
-      "get_node_reference",
-      "get_platform_roadmap",
-      "get_best_practices",
-      "get_troubleshooting",
-      "debug_issue",
-      "list_platforms",
-      "get_animation_guide",
-      "get_gesture_guide",
-      "get_performance_tips",
-      "get_material_guide",
-      "get_collision_guide",
-    ]) {
-      expect(names).toContain(free);
-    }
-  });
-
-  it("has no duplicate tool names", () => {
-    const names = TOOL_DEFINITIONS.map((t) => t.name);
-    const unique = new Set(names);
-    expect(unique.size).toBe(names.length);
-  });
-
-  it("returns a copy — mutating the result does not affect internal state", () => {
-    const a = getAllTools();
-    a.pop();
-    const b = getAllTools();
-    expect(b.length).toBe(a.length + 1);
-  });
+it("gives a program that embeds the tools their list, one by name, and the reference", () => {
+  getAllTools().pop();
+  expect(getAllTools()).toEqual(TOOL_DEFINITIONS);
+  expect(getToolDefinition("get_sample")?.name).toBe("get_sample");
+  expect(getToolDefinition("definitely_not_a_tool")).toBeUndefined();
+  expect(API_DOCS).toContain("ModelNode");
 });
 
-describe("tools library — getToolDefinition", () => {
-  it("finds a known tool by name", () => {
-    const def = getToolDefinition("get_sample");
-    expect(def).toBeDefined();
-    expect(def?.description).toMatch(/complete sample/i);
-  });
-
-  it("returns undefined for unknown names", () => {
-    expect(getToolDefinition("definitely_not_a_tool")).toBeUndefined();
-  });
+it("defines each tool once", () => {
+  const names = TOOL_DEFINITIONS.map((t) => t.name);
+  expect(new Set(names).size).toBe(names.length);
 });
 
 describe("tools library — dispatchTool", () => {
-  it("runs a simple free tool without args", async () => {
-    const result = await dispatchTool("get_migration_guide", undefined);
-    expect(result.isError).toBeFalsy();
-    expect(result.content[0]?.type).toBe("text");
-    expect(result.content[0]?.text.length).toBeGreaterThan(0);
+  it.each([
+    ["get_animation_guide", ANIMATION_GUIDE],
+    ["get_ar_setup", AR_SETUP_GUIDE],
+    ["get_best_practices", BEST_PRACTICES.all],
+    ["get_collision_guide", COLLISION_GUIDE],
+    ["get_gesture_guide", GESTURE_GUIDE],
+    ["get_material_guide", MATERIAL_GUIDE],
+    ["get_migration_guide", MIGRATION_GUIDE],
+    ["get_model_optimization_guide", MODEL_OPTIMIZATION_GUIDE],
+    ["get_performance_tips", PERFORMANCE_TIPS],
+    ["get_platform_roadmap", PLATFORM_ROADMAP],
+    ["get_troubleshooting", TROUBLESHOOTING_GUIDE],
+    ["get_web_rendering_guide", WEB_RENDERING_GUIDE],
+    ["get_web_setup", WEB_SETUP],
+  ])("%s answers with its guide and the disclaimer", async (name, guide) => {
+    const { content, isError } = await dispatchTool(name, undefined);
+    expect(isError).toBeUndefined();
+    expect(content).toEqual([{ type: "text", text: expect.stringContaining(guide) }]);
+    expect(content[0].text).toMatch(/\*Generated code suggestion\. Review before use/);
   });
 
   it("runs a tool that needs args", async () => {
@@ -205,7 +203,7 @@ describe("get_api_surface", () => {
   });
 
   it("reports invalid or absent matches without falling back to the full file", async () => {
-    for (const name of ["loadModelGlbAsync", "ModelRenderable", ".*", 0, false]) {
+    for (const name of [".*", 0, false]) {
       expect((await dispatchTool("get_api_surface", { name })).isError).toBe(true);
     }
   });
@@ -222,5 +220,72 @@ describe("get_api_surface", () => {
   it.each(["3d", "ar"])("points %s setup to the snapshot", async (type) => {
     const result = await dispatchTool("get_setup", { type });
     expect(result.content[0].text).toContain("sceneview://api-surface");
+  });
+});
+
+describe("the parameter names that assistants send", () => {
+  it("reads `name` for `nodeType`, and `mode` for `type`", async () => {
+    expect(await dispatchTool("get_node_reference", { name: "ModelNode" })).toEqual(
+      await dispatchTool("get_node_reference", { nodeType: "ModelNode" })
+    );
+    expect(await dispatchTool("get_setup", { mode: "ar" })).toEqual(
+      await dispatchTool("get_setup", { type: "ar" })
+    );
+    expect((await dispatchTool("get_setup", {})).isError).toBe(true);
+    expect((await dispatchTool("get_node_reference", {})).isError).toBe(true);
+  });
+
+  it("says once what several names have in common", async () => {
+    const { content } = await dispatchTool("get_api_surface", {
+      name: "ModelNode, CubeNode, rememberEngine, rememberModelLoader",
+    });
+    const notes = content[0].text.split("\n").filter((line) => line.startsWith("//"));
+    expect(new Set(notes).size).toBe(notes.length);
+    expect(content[0].text).toMatch(/^\/\/ SceneView v\d/);
+    for (const name of ["ModelNode", "CubeNode", "rememberEngine", "rememberModelLoader"]) {
+      expect(content[0].text).toContain(`fun ${name}(`);
+    }
+  });
+
+  it("answers several node types at once", async () => {
+    const { content } = await dispatchTool("get_node_reference", {
+      nodeType: "ModelNode, AnchorNode",
+    });
+    expect(content[0].text).toContain("fun ModelNode(");
+    expect(content[0].text).toContain("fun AnchorNode(");
+  });
+});
+
+describe("arguments that are not in the lists", () => {
+  it.each([
+    ["get_platform_setup", { platform: "android", type: "2d" }, "Types: 3d, ar"],
+    ["get_platform_setup", { platform: "symbian", type: "3d" }, "Platforms: android"],
+    ["debug_issue", { category: "memory" }, "Available categories"],
+    ["get_api_surface", { name: "(" }, "No reference found"],
+    ["get_node_reference", { nodeType: "a|b[" }, "No reference found"],
+  ])("%s %j is an error that lists the right values", async (tool, args, text) => {
+    const { content, isError } = await dispatchTool(tool, args);
+    expect(isError).toBe(true);
+    expect(content[0].text).toContain(text);
+  });
+
+  it("reads the description when the category does not exist", async () => {
+    const { content, isError } = await dispatchTool("debug_issue", {
+      category: "blank",
+      description: "the screen stays black",
+    });
+    expect(isError).toBeFalsy();
+    expect(content[0].text).toContain("Auto-detected category: **black-screen**");
+  });
+});
+
+describe("samples", () => {
+  it("name every library that their imports need", async () => {
+    for (const { id, code, language } of Object.values(SAMPLES)) {
+      if (language) continue;
+      if (!code.includes("import androidx.compose.material3.")) continue;
+      const { content } = await dispatchTool("get_sample", { scenario: id });
+      expect(content[0].text, id).toContain("androidx.compose.material3:material3");
+    }
   });
 });

@@ -8,6 +8,7 @@ import io.github.sceneview.core.stl.StlLoader
 import io.github.sceneview.core.stl.StlParseException
 import java.nio.Buffer
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /**
  * Normalise meshes before JNI; native glTF buffers retain their identity and position.
@@ -37,7 +38,7 @@ internal fun Buffer.toModelGlb(fileName: String? = null, unit: ModelUnit? = null
     // The unsupported extension, null when there is none or it names a supported format.
     val extension = (byExtension.exceptionOrNull() as? UnsupportedModelFormat)?.extension
     // Any ZIP may be a 3MF, whatever its name says, except a known other ZIP-based format.
-    val mayBeThreeMf = source.startsWithZipMagic() && extension !in NON_THREE_MF_ZIP_EXTENSIONS
+    val mayBeThreeMf = source.hasAscii(source.position(), "PK\u0003\u0004") && extension !in NON_THREE_MF_ZIP_EXTENSIONS
     val mayBeStl = source.hasBinaryStlSize() || source.hasAsciiStlHeader()
     // OBJ has no magic: a long comment header can push its first vertex past the prefix.
     val mayBeObj = prefix.isObjPreamble(isCut = source.remaining() > prefix.size)
@@ -96,13 +97,14 @@ private fun ByteArray.isObjPreamble(isCut: Boolean): Boolean {
 
 private val OBJ_PREAMBLE_KEYWORDS = setOf("", "v", "vn", "vt", "o", "g", "mtllib", "usemtl", "s", "l", "p")
 
-private fun ByteBuffer.startsWithZipMagic(): Boolean =
-    remaining() >= 4 && "PK\u0003\u0004".indices.all { get(position() + it) == "PK\u0003\u0004"[it].code.toByte() }
+/** Whether the bytes from the absolute index [at] spell the ASCII [text]. */
+internal fun ByteBuffer.hasAscii(at: Int, text: String): Boolean =
+    at + text.length <= limit() && text.indices.all { get(at + it) == text[it].code.toByte() }
 
 /** Scan the root asset key without copying embedded data or imposing a JSON-property order. */
 private fun ByteBuffer.isNativeGltf(): Boolean {
     val start = position()
-    if (remaining() >= 4 && "glTF".indices.all { get(start + it) == "glTF"[it].code.toByte() }) return true
+    if (hasAscii(start, "glTF")) return true
     var at = start
     if (remaining() >= 3 && get(at) == 0xef.toByte() && get(at + 1) == 0xbb.toByte() && get(at + 2) == 0xbf.toByte()) at += 3
     at = skipModelSpaces(at)
@@ -118,9 +120,7 @@ private fun ByteBuffer.isNativeGltf(): Boolean {
                     at += if (get(at) == '\\'.code.toByte()) 2 else 1
                 }
                 if (at >= limit()) return false
-                val isAsset = depth == 1 && at - keyStart == 6 &&
-                    "asset".indices.all { get(keyStart + 1 + it) == "asset"[it].code.toByte() }
-                if (isAsset) {
+                if (depth == 1 && hasAscii(keyStart, "\"asset\"")) {
                     at = skipModelSpaces(at + 1)
                     if (at < limit() && get(at++) == ':'.code.toByte()) {
                         at = skipModelSpaces(at)
@@ -144,25 +144,25 @@ private fun ByteBuffer.skipModelSpaces(start: Int): Int {
 /** Binary STL has no magic; the complete remaining size must agree with its unsigned count. */
 private fun ByteBuffer.hasBinaryStlSize(): Boolean {
     if (remaining() < 84 || (remaining() - 84) % 50 != 0) return false
-    var count = 0L
-    repeat(4) { count = count or ((get(position() + 80 + it).toLong() and 255) shl (it * 8)) }
+    val count = duplicate().order(ByteOrder.LITTLE_ENDIAN).getInt(position() + 80).toUInt().toLong()
     return count == (remaining() - 84).toLong() / 50
 }
 
 private fun ByteBuffer.hasAsciiStlHeader(): Boolean {
     var at = position()
-    while (at < limit() && get(at).toInt().let { it == 32 || it in 9..13 }) at++
+    while (at < limit() && isStlSpace(at)) at++
     if (!hasStlToken(at, "solid")) return false
     at += 5
     while (at < limit()) {
         val value = get(at).toInt()
         if (value !in 32..126 && value !in 9..13) return false
-        if (get(at - 1).toInt().let { it == 32 || it in 9..13 } && hasStlToken(at, "facet")) return true
+        if (isStlSpace(at - 1) && hasStlToken(at, "facet")) return true
         at++
     }
     return false
 }
 
 private fun ByteBuffer.hasStlToken(at: Int, token: String): Boolean =
-    at + token.length <= limit() && token.indices.all { get(at + it) == token[it].code.toByte() } &&
-        (at + token.length == limit() || get(at + token.length).toInt().let { it == 32 || it in 9..13 })
+    hasAscii(at, token) && (at + token.length == limit() || isStlSpace(at + token.length))
+
+private fun ByteBuffer.isStlSpace(at: Int): Boolean = get(at).toInt().let { it == 32 || it in 9..13 }

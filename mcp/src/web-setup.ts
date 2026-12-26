@@ -52,7 +52,8 @@ SceneView
   })
   .catch((error) => console.error(error));`);
 
-export const WEB_REACT_VIEWER = `// npm install sceneview-web   (4.83 or later: \`npm view sceneview-web version\`)
+export const WEB_REACT_VIEWER = `"use client"; // Next.js: the viewer runs in the browser
+// npm install sceneview-web   (4.83 or later: \`npm view sceneview-web version\`)
 import { useRef } from "react";
 import { ModelViewer } from "sceneview-web/react";
 import type { SceneView } from "sceneview-web/viewer";
@@ -107,7 +108,7 @@ The element needs a height. A new \`src\` replaces the model; unmounting release
 import { modelViewer } from "sceneview-web/viewer";
 
 const viewer = await modelViewer(document.querySelector("canvas"), "/models/chair.glb", { studio: "light" });
-viewer.dispose(); // when the canvas leaves the page
+// When the canvas leaves the page: viewer.dispose();
 \`\`\`
 
 Vite, webpack 5 and Next.js emit \`filament.wasm\` and the lighting. For another bundler, serve the \`.wasm\` and \`.ktx\` files of \`node_modules/sceneview-web/viewer/\` from one folder and call \`setAssetsUrl("/folder/")\` first.
