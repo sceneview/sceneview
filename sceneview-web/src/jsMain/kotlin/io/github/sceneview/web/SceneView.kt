@@ -20,7 +20,9 @@ import io.github.sceneview.web.nodes.defaultMainLightConfig
 import kotlinx.browser.window
 import org.khronos.webgl.ArrayBuffer
 import org.khronos.webgl.Uint8Array
+import org.w3c.dom.Element
 import org.w3c.dom.HTMLCanvasElement
+import org.w3c.dom.events.Event
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -618,9 +620,73 @@ class SceneView internal constructor(
     /** Enable automatic viewport resizing when the canvas CSS size changes. */
     var autoResize = true
 
+    /**
+     * `true` once the browser has taken this canvas's WebGL context away — graphics memory
+     * ran out, the GPU process restarted, or too many contexts are open. Filament cannot
+     * resume on a restored context, so nothing is drawn from then on, and this stays `true`
+     * even if the browser restores the context: the page has to build a new viewer (in
+     * practice, reload).
+     */
+    var isContextLost: Boolean = false
+        private set
+
+    /**
+     * Called once when the WebGL context is lost ([isContextLost]). Set it to tell the visitor
+     * your own way, or to rebuild the viewer. While it is `null` the view says so itself: a
+     * short notice with a Reload button covers the canvas and follows its size, so the page is
+     * never left with a blank rectangle and no explanation.
+     *
+     * The notice also stays away from a page that handles the loss without this property: one
+     * whose own `webglcontextlost` listener calls `preventDefault()`, or whose canvas carries
+     * `data-sceneview-context-notice="off"`. It is removed if the context is restored.
+     */
+    var onContextLost: (() -> Unit)? = null
+
+    private var contextLostNotice: ContextLostNotice? = null
+
+    private val contextLostListener: (Event) -> Unit = { handleContextLost(it) }
+    private val contextRestoredListener: (Event) -> Unit = { removeContextLostNotice() }
+
+    init {
+        canvas.addEventListener(CONTEXT_LOST_EVENT, contextLostListener)
+        canvas.addEventListener(CONTEXT_RESTORED_EVENT, contextRestoredListener)
+    }
+
+    private fun removeContextLostNotice() {
+        contextLostNotice?.remove()
+        contextLostNotice = null
+    }
+
+    private fun handleContextLost(event: Event) {
+        if (isContextLost || destroyed) return
+        isContextLost = true
+        // Every draw would be an error on a lost context, for ever: stop asking for frames.
+        stopRendering()
+        console.error(
+            "SceneView: the browser took the WebGL context of this canvas away " +
+                "(graphics memory ran out, or the GPU process restarted). The view has " +
+                "stopped; create a new viewer or reload the page. See SceneView.onContextLost."
+        )
+        val handler = onContextLost
+        if (handler != null) {
+            handler()
+            return
+        }
+        // Once every listener of the event has run: a page that calls preventDefault() in its
+        // own, registered after this one, is handling the loss and wants no notice from here.
+        window.setTimeout({
+            if (!destroyed && !event.defaultPrevented &&
+                canvas.getAttribute(CONTEXT_NOTICE_ATTRIBUTE) != "off"
+            ) {
+                removeContextLostNotice()
+                contextLostNotice = ContextLostNotice(canvas).also { it.show() }
+            }
+        }, 0)
+    }
+
     /** Start the render loop using requestAnimationFrame. */
     fun startRendering() {
-        if (isRunning) return
+        if (isRunning || isContextLost) return
         isRunning = true
         lastTimestamp = 0.0
         renderLoop(0.0)
@@ -1592,6 +1658,9 @@ class SceneView internal constructor(
             it(CancellationException("SceneView destroyed"))
         }
         stopRendering()
+        canvas.removeEventListener(CONTEXT_LOST_EVENT, contextLostListener)
+        canvas.removeEventListener(CONTEXT_RESTORED_EVENT, contextRestoredListener)
+        removeContextLostNotice()
         cameraController?.dispose()
 
         // Tear down the retained node tree (#2024). Snapshot every tracked
@@ -1757,6 +1826,10 @@ class SceneView internal constructor(
         animationFrameId = window.requestAnimationFrame(renderLoopRef)
     }
 }
+
+private const val CONTEXT_LOST_EVENT = "webglcontextlost"
+private const val CONTEXT_RESTORED_EVENT = "webglcontextrestored"
+private const val CONTEXT_NOTICE_ATTRIBUTE = "data-sceneview-context-notice"
 
 /**
  * DSL builder for SceneView configuration.

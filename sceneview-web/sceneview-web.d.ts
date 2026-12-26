@@ -65,6 +65,17 @@ export interface NodeHandle {
   /** Whether the node is currently marked visible. */
   readonly visible: boolean;
 
+  /** For a Gaussian-splat node: how many splats are on screen now. Fewer than
+   *  the file holds on a device that cannot draw them all, where the node holds
+   *  some back (see {@link setAdaptiveDetail}). `0` for any other node. */
+  readonly drawnSplatCount: number;
+
+  /** For a Gaussian-splat node: `false` draws every splat on every device —
+   *  for a benchmark, a screenshot test, or a scan sized for your slowest
+   *  device. The default, `true`, starts with a few thousand splats and adds
+   *  more while the frames stay responsive. A no-op for any other node. */
+  setAdaptiveDetail(on: boolean): void;
+
   /** Parent `child` under this node (child keeps its local transform, so its
    *  world transform recomposes under this node). */
   addChild(child: NodeHandle): void;

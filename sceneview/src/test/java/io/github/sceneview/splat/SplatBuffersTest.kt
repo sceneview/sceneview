@@ -3,6 +3,7 @@ package io.github.sceneview.splat
 import io.github.sceneview.core.splat.SplatCloud
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -135,6 +136,107 @@ class SplatBuffersTest {
         assertThrows(IllegalArgumentException::class.java) {
             SplatBuffers.sortBackToFront(positions, 500, 0f, 0f, 0f, keys, order, BooleanArray(10))
         }
+    }
+
+    // ── detailOrder (which splats a weak GPU gives up first, #6058) ─────────────────────────────
+
+    /** [count] splats, every other one a hundred times wider than its neighbour. */
+    private fun mixedSizes(count: Int) = SplatCloud(
+        count = count,
+        positions = FloatArray(3 * count) { i -> ((i * 7919) % 1000) / 100f - 5f },
+        scales = FloatArray(3 * count) { i -> if ((i / 3) % 2 == 0) 0.5f else 0.005f },
+        rotations = FloatArray(4 * count) { i -> if (i % 4 == 3) 1f else 0f },
+        colors = FloatArray(3 * count),
+        opacities = FloatArray(count) { 0.8f },
+    )
+
+    @Test
+    fun detailOrderHoldsEverySplatOnceAndIsTheSameEveryTime() {
+        val cloud = mixedSizes(4_000)
+        val detail = SplatBuffers.detailOrder(cloud)
+
+        assertArrayEquals(IntArray(4_000) { it }, detail.sortedArray())
+        assertArrayEquals("A budget must keep the same splats from one sort to the next", detail, SplatBuffers.detailOrder(cloud))
+    }
+
+    @Test
+    fun aBudgetedSortKeepsExactlyTheBudgetAndABiggerBudgetOnlyAddsSplats() {
+        val cloud = mixedSizes(4_000)
+        val detail = SplatBuffers.detailOrder(cloud)
+        val keys = LongArray(4_000)
+        val order = IntArray(4_000)
+        val all = SplatBuffers.sortBackToFront(cloud.positions, 4_000, 9f, -2f, 4f)
+        var smaller = emptySet<Int>()
+
+        for (budget in listOf(0, 1, 500, 1_000, 3_999, 4_000, 10_000)) {
+            val n = SplatBuffers.sortBackToFront(cloud.positions, 4_000, 9f, -2f, 4f, keys, order, null, detail, budget)
+            val kept = order.copyOf(n)
+            val expected = detail.take(budget).toSet()
+
+            assertEquals(minOf(budget, 4_000), n)
+            // The full back-to-front order with the splats over budget taken out, nothing moved.
+            assertArrayEquals(all.filter { it in expected }.toIntArray(), kept)
+            assertTrue("budget $budget lost splats of a smaller one", kept.toSet().containsAll(smaller))
+            smaller = kept.toSet()
+        }
+    }
+
+    @Test
+    fun aBudgetCountsTheShownSplatsOnly() {
+        val cloud = mixedSizes(4_000)
+        val detail = SplatBuffers.detailOrder(cloud)
+        val shown = BooleanArray(4_000) { it % 4 != 0 }
+        val order = IntArray(4_000)
+
+        // Hiding a quarter of the cloud must not thin what is left: 1 000 splats are drawn.
+        val n = SplatBuffers.sortBackToFront(cloud.positions, 4_000, 0f, 0f, 0f, LongArray(4_000), order, shown, detail, 1_000)
+
+        assertEquals(1_000, n)
+        assertEquals(detail.filter { shown[it] }.take(1_000).toSet(), order.copyOf(n).toSet())
+        // Fewer shown splats than the budget: all of them, and no more.
+        val few = BooleanArray(4_000) { it < 300 }
+        assertEquals(300, SplatBuffers.sortBackToFront(cloud.positions, 4_000, 0f, 0f, 0f, LongArray(4_000), order, few, detail, 1_000))
+        assertThrows(IllegalArgumentException::class.java) {
+            SplatBuffers.sortBackToFront(cloud.positions, 4_000, 0f, 0f, 0f, LongArray(4_000), order, null, IntArray(10), 5)
+        }
+    }
+
+    @Test
+    fun largeSplatsAreFavouredButSmallOnesAreNotLeftForLast() {
+        val detail = SplatBuffers.detailOrder(mixedSizes(4_000))
+
+        // Even indices are the wide splats: ten times the weight (fourth root of the area).
+        val wideInFirstTenth = detail.take(400).count { it % 2 == 0 }
+        val wideInFirstHalf = detail.take(2_000).count { it % 2 == 0 }
+
+        assertTrue("wide splats in the first tenth: $wideInFirstTenth of 400", wideInFirstTenth in 320..399)
+        // Ranked by size alone, the first half would be the 2 000 wide splats and nothing else.
+        assertTrue("wide splats in the first half: $wideInFirstHalf of 2000", wideInFirstHalf in 1_500..1_990)
+    }
+
+    @Test
+    fun aSplatThatWeighsNothingGoesLast() {
+        val base = mixedSizes(100)
+        val cloud = SplatCloud(
+            100, base.positions, base.scales, base.rotations, base.colors,
+            FloatArray(100) { if (it == 7) 0f else if (it == 42) Float.NaN else 0.8f },
+        )
+
+        assertEquals(setOf(7, 42), SplatBuffers.detailOrder(cloud).takeLast(2).toSet())
+    }
+
+    @Test
+    fun aFlatSplatWeighsItsFaceNotNothing() {
+        val base = mixedSizes(1_000)
+        // Every splat perfectly flat: one axis is zero, as some trainers export surfaces.
+        val flat = FloatArray(3 * 1_000) { i -> if (i % 3 == 2) 0f else base.scales[i] }
+        val cloud = SplatCloud(1_000, base.positions, flat, base.rotations, base.colors, base.opacities)
+
+        val detail = SplatBuffers.detailOrder(cloud)
+
+        // Weightless splats would come out in file order; these are shuffled, wide ones first.
+        assertFalse(detail.contentEquals(IntArray(1_000) { it }))
+        assertTrue(detail.take(100).count { it % 2 == 0 } > 80)
     }
 
     // ── visibleInBatch (splatCount LOD cut) ───────────────────────────────────────────────────

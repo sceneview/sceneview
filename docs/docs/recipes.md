@@ -878,7 +878,7 @@ fun TapToPlaceScreen() {
         )
     ) {
         anchor?.let { a ->
-            key(a) { // without it, the model disappears when a new anchor replaces the old one
+            key(a) { // before 4.83.1, the model disappears without it
                 AnchorNode(anchor = a) {
                     instance?.let {
                         ModelNode(

@@ -33,7 +33,6 @@ class AutoPlacementStateTest {
         state.cameraFailed()
         val frame = FrameInput(0L, tracking = true, surfaceAvailable = true)
         assertEquals(PlacementPhase.CAMERA_ERROR, state.phase)
-        assertEquals(FrameEffect.NONE, state.onFrame(frame))
 
         state.cameraResumed()
 
@@ -428,15 +427,17 @@ class AutoPlacementStateTest {
     }
 
     @Test
-    fun `camera failure is only reachable from initializing`() {
-        val stuck = AutoPlacementState()
-        stuck.cameraFailed()
-        assertEquals(PlacementPhase.CAMERA_ERROR, stuck.phase)
-        // Frames after the verdict change nothing — the host recreates the session.
-        stuck.requestPlacement()
-        assertEquals(FrameEffect.NONE, stuck.onFrame(FrameInput(0L, true, surfaceAvailable = true)))
-        assertEquals(PlacementPhase.CAMERA_ERROR, stuck.phase)
-        assertEquals(0, stuck.placementsCreated)
+    fun `a start-up deadline only fires before the first frame, and a late frame ends it`() {
+        val slow = AutoPlacementState()
+        slow.cameraFailed()
+        assertEquals(PlacementPhase.CAMERA_ERROR, slow.phase)
+        // The camera was slow, not broken: its first frame clears the error and places.
+        slow.requestPlacement()
+        assertEquals(FrameEffect.NONE, slow.onFrame(FrameInput(0L, tracking = false, surfaceAvailable = false)))
+        assertEquals(PlacementPhase.INITIALIZING, slow.phase)
+        assertTrue(slow.hasCameraFrame)
+        assertEquals(FrameEffect.PLACE, slow.onFrame(FrameInput(16L, true, surfaceAvailable = true)))
+        assertEquals(1, slow.placementsCreated)
 
         val running = AutoPlacementState()
         running.requestPlacement()

@@ -82,3 +82,12 @@ internal fun filmicColorGrading(engine: Engine): dynamic {
     val builder: dynamic = js("Filament.ColorGrading.Builder()")
     return builder.toneMapping(js("Filament.ColorGrading\$ToneMapping.FILMIC")).build(engine)
 }
+
+/**
+ * Creates a Filament entity through the runtime `Filament` global.
+ *
+ * Not through the external [EntityManager]: Filament's classes are captured at module load, before
+ * `Filament.init()` attaches them, so the companion is still undefined. And `unsafeCast`, never
+ * `as`: entities are not instances of a runtime class.
+ */
+internal fun newEntity(): Entity = js("Filament.EntityManager.get().create()").unsafeCast<Entity>()

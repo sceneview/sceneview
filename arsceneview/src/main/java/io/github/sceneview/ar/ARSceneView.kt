@@ -1756,6 +1756,11 @@ fun ARSceneView(
         }
     }
 
+    // The light estimate scales this light every frame. Once this view stops driving it, it gets
+    // back the color and intensity its owner gave it: lit again, here or in a 3D view, it starts
+    // from those instead of being dimmed a second time.
+    ARMainLightBaseline(mainLightNode, baselineMainLightColorRef, baselineMainLightIntensityRef)
+
     // ── Fill light node ───────────────────────────────────────────────────────────────────────────
     //
     // Mirrors the 3D `Scene` v4.1.0 two-light setup (main + fill at 30%) so the AR scene
@@ -2067,6 +2072,13 @@ fun ARSceneView(
         }
     }
 
+    // The loop below outlives a change of environment or main light. It reads the current ones:
+    // the environment it started with may be destroyed by the next frame, and a new light is
+    // scaled from its own color and intensity.
+    val currentEnvironment by rememberUpdatedState(environment)
+    val currentMainLightNode by rememberUpdatedState(mainLightNode)
+    val currentBaselineColorRef by rememberUpdatedState(baselineMainLightColorRef)
+    val currentBaselineIntensityRef by rememberUpdatedState(baselineMainLightIntensityRef)
     LaunchedEffect(engine, renderer, view, scene, cameraStream) {
         // Previous frame time for the node-edit coast's time step; 0 = none yet (or paused).
         var lastFrameTimeNanos = 0L
@@ -2123,12 +2135,12 @@ fun ARSceneView(
                                     cameraNode = cameraNode,
                                     cameraStream = cameraStreamRef.get(),
                                     lightEstimator = lightEstimator,
-                                    mainLightNode = mainLightNode,
-                                    environment = environment,
+                                    mainLightNode = currentMainLightNode,
+                                    environment = currentEnvironment,
                                     arPlaneRenderer = arPlaneRenderer,
                                     childNodes = childNodes,
-                                    baselineMainLightColorRef = baselineMainLightColorRef,
-                                    baselineMainLightIntensityRef = baselineMainLightIntensityRef,
+                                    baselineMainLightColorRef = currentBaselineColorRef,
+                                    baselineMainLightIntensityRef = currentBaselineIntensityRef,
                                     builtIndirectLightRef = builtIndirectLightRef,
                                     emissiveFollowsLightEstimate =
                                         emissiveFollowsLightEstimateRef.get(),

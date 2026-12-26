@@ -4,6 +4,7 @@ import io.github.sceneview.math.Rotation
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -42,6 +43,9 @@ internal object DemoMath {
         val eyeOffset: Triple<Float, Float, Float>,
     )
 
+    /** A horizontal circle swept by a turning subject, relative to its rest-box centre. */
+    data class SpinRing(val y: Float, val radius: Float)
+
     /**
      * Frames a model of the given AABB [extentX] × [extentY] × [extentZ] so that it spans [fill]
      * of the **visible** viewport band — the area between [topInset] (identity row) and
@@ -53,7 +57,7 @@ internal object DemoMath {
      * - `dHorizontal = (extentX / 2) / (tan(vfov/2) · aspect · horizontalFill)`
      *
      * The larger wins (fit, not cover); the horizontal one is measured to the box's front face,
- * `extentZ / 2` closer than the centre. The distance is measured to the bbox centre and the
+     * `extentZ / 2` closer than the centre. The distance is measured to the bbox centre and the
      * height is the plain Y extent: an AABB is already looser than the silhouette, and folding
      * the depth into the height (`ey·cos p + ez·sin p`) shrank deep models like the Fox to a
      * third of the band; a [DEPTH_ALLOWANCE] share of the depth is added instead.
@@ -61,6 +65,8 @@ internal object DemoMath {
      * The look-at target is shifted along the camera's up vector by the visible band's offset
      * from the viewport centre, expressed at the target distance — a band whose centre sits
      * above the viewport centre needs a target *below* the model so the model appears higher.
+     * For an animated subject, [spinProfile] bounds the clip at all angles. A closer
+     * [verticalFitScale] can only bring the camera as close as those limits allow.
      *
      * Degenerate inputs (non-finite / non-positive extents or sizes) fall back to safe values.
      *
@@ -86,6 +92,8 @@ internal object DemoMath {
         fill: Float = VIEWER_FILL,
         horizontalFill: Float = VIEWER_HORIZONTAL_FILL,
         pitchDegrees: Float = VIEWER_PITCH_DEGREES,
+        verticalFitScale: Float = 1f,
+        spinProfile: List<SpinRing> = emptyList(),
     ): ViewerFraming {
         fun safe(v: Float) = if (v.isFinite() && v > 0f) v else 0f
         val ex = safe(extentX); val ey = safe(extentY); val ez = safe(extentZ)
@@ -114,14 +122,38 @@ internal object DemoMath {
         // model (a streamed treasure chest) projected past `horizontalFill` and the model ran
         // into both screen edges. At the front face, `horizontalFill` is the widest the box can
         // ever draw, so the margin it leaves is a real one.
-        val fit = max(dVertical + ez * DEPTH_ALLOWANCE, dHorizontal + ez / 2f)
-        val distance = if (fit.isFinite() && fit > 0f) fit.coerceIn(MIN_VIEWER_DISTANCE, MAX_VIEWER_DISTANCE)
+        // A closer shot of a flying subject may use less height. Its wings still need
+        // the full turned width and depth at the front of the box throughout the clip.
+        val scale = verticalFitScale.takeIf { it > 0f && it <= 1f } ?: 1f
+        val fit = max((dVertical + ez * DEPTH_ALLOWANCE) * scale, dHorizontal + ez / 2f)
+        var distance = if (fit.isFinite() && fit > 0f) fit.coerceIn(MIN_VIEWER_DISTANCE, MAX_VIEWER_DISTANCE)
         else DEGENERATE_VIEWER_DISTANCE
 
         // Visible-band centre relative to the viewport centre, in half-viewport units; screen Y
         // grows downwards, so a band centred above the middle yields a negative value.
         val bandOffset = ((top - bottom) / 2f) / (height / 2f)
-        val shift = bandOffset * distance * halfTan
+        var shift = bandOffset * distance * halfTan
+        if (spinProfile.isNotEmpty() && top + bottom < height) {
+            // A point fits above the lower edge when -up + bottomSlope * depth is at most
+            // bottomSlope * distance - shift. The upper edge has the opposite signs.
+            // Maximise each expression over all yaws of each ring, including perspective.
+            val topSlope = halfTan * (1f - 2f * top / height)
+            val bottomSlope = halfTan * (1f - 2f * bottom / height)
+            val sideSlope = halfTan * width / height
+            val upper = spinProfile.maxOf { (y, r) ->
+                y * (cosP + topSlope * sinP) + r * abs(topSlope * cosP - sinP)
+            }
+            val lower = spinProfile.maxOf { (y, r) ->
+                y * (bottomSlope * sinP - cosP) + r * abs(bottomSlope * cosP + sinP)
+            }
+            val sideFactor = hypot(1f / sideSlope, cosP)
+            val horizontal = spinProfile.maxOf { (y, r) -> y * sinP + r * sideFactor }
+            // Keep the intended zoom whenever a change of aim alone can fit both edges.
+            distance = maxOf(distance, horizontal, (upper + lower) / (topSlope + bottomSlope))
+                .coerceAtMost(MAX_VIEWER_DISTANCE)
+            val centred = bandOffset * distance * halfTan
+            shift = max(upper - topSlope * distance, min(centred, bottomSlope * distance - lower))
+        }
         // Camera up vector for an eye pitched `p` above the target, looking down at it.
         val targetOffset = Triple(0f, shift * cosP, -shift * sinP)
         val eyeOffset = Triple(0f, targetOffset.second + distance * sinP, targetOffset.third + distance * cosP)

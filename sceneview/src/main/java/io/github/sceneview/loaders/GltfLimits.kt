@@ -227,32 +227,45 @@ internal object GltfLimits {
         }
 
         /** Collect joint tips while computing the rest pose, without decoding mesh buffers twice. */
-        fun framingData(resource: (String) -> Buffer? = { null }): Pair<FloatArray?, GltfAnimationData?> {
+        fun framingData(
+            resource: (String) -> Buffer? = { null },
+            maxRigidVertices: Long = RIGID_VERTICES_ON_MAIN,
+        ): Pair<FloatArray?, GltfAnimationData?> {
             val animations = json?.optJSONArray("animations")?.length() ?: 0
             val nodes = json?.optJSONArray("nodes")?.length() ?: 0
-            if (!GltfAnimationData.withinLimits(nodes, animations)) return restPoseBounds(resource) to null
+            if (!GltfAnimationData.withinLimits(nodes, animations)) {
+                return restPoseBounds(resource, maxRigidVertices = maxRigidVertices) to null
+            }
             val tips = mutableMapOf<Int, GltfRestPose.JointTip>()
-            val bounds = restPoseBounds(resource, tips)
+            val bounds = restPoseBounds(resource, tips, maxRigidVertices)
             return bounds to readAnimationData(resource, if (bounds != null) tips else emptyMap())
         }
 
+        /** Whether it declares a skin: [restPoseBounds] then follows the joints. */
+        val hasSkins: Boolean get() = (json?.optJSONArray("skins")?.length() ?: 0) > 0
+
         /**
-         * The rest-pose bounds of its skinned meshes, skinning included, as
-         * `[minX, minY, minZ, maxX, maxY, maxZ]` (see [GltfRestPose]); `null` when it has none, or
-         * when they cannot be told and gltfio's box stands.
+         * Its rest-pose bounds as `[minX, minY, minZ, maxX, maxY, maxZ]` (see [GltfRestPose]):
+         * skinning included with skins, and without any ([hasSkins]) its vertices where a turned
+         * mesh makes gltfio's box too large. `null` when gltfio's box stands.
          *
          * @param resource the external resource a relative URI names, as in [violations].
+         * @param maxRigidVertices the most vertices read for a model without skins.
          */
         @Suppress("TooGenericExceptionCaught", "SwallowedException")
         fun restPoseBounds(
             resource: (uri: String) -> Buffer? = { null },
             tips: MutableMap<Int, GltfRestPose.JointTip>? = null,
+            maxRigidVertices: Long = RIGID_VERTICES_ON_MAIN,
         ): FloatArray? {
             val json = json ?: return null
-            if (json.optJSONArray("skins")?.length()?.takeIf { it > 0 } == null) return null
             return try {
                 val gltf = Gltf(json, glb, bin, resource)
-                GltfRestPose.bounds(json, gltf::accessorFloats, tips)
+                if (hasSkins) {
+                    GltfRestPose.bounds(json, gltf::accessorFloats, tips)
+                } else {
+                    GltfRestPose.rigidBounds(json, gltf::accessorFloats, maxRigidVertices)
+                }
             } catch (_: RuntimeException) {
                 null
             } catch (_: OutOfMemoryError) {
@@ -1055,6 +1068,14 @@ internal object GltfLimits {
     private const val EMISSIVE_STRENGTH_EXTENSION = "KHR_materials_emissive_strength"
     /** The most components [Gltf.accessorFloats] reads at once: 64 MB of floats. */
     private const val MAX_READ_COMPONENTS = 16L * 1024 * 1024
+
+    /**
+     * The most vertices [Parsed.restPoseBounds] reads to tighten a model without skins; past it,
+     * gltfio's box stands. About 10 ns a vertex on a desktop JVM: a few milliseconds where a
+     * synchronous load holds the main thread, and no such concern on a background dispatcher.
+     */
+    const val RIGID_VERTICES_ON_MAIN = 250_000L
+    const val RIGID_VERTICES_OFF_MAIN = 2_000_000L
     private val INDEX_TYPES = setOf(5121, 5123, 5125)
     private val CORE_TEXTURES = listOf("normalTexture", "occlusionTexture", "emissiveTexture")
     private val EXTENSION_TEXTURES = listOf(

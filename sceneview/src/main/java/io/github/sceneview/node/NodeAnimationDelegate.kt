@@ -12,6 +12,9 @@ import io.github.sceneview.math.slerp
 import io.github.sceneview.math.toColumnsFloatArray
 import io.github.sceneview.math.toTransform
 
+/** Rounding of a matrix rebuilt from the position, rotation and scale of the node. */
+private const val REACHED_DELTA = 1e-5f
+
 /**
  * Handles smooth (interpolated) transform animation for a [Node].
  *
@@ -53,6 +56,13 @@ class NodeAnimationDelegate(
                 // nothing about the next glide: without this the first step of that glide would
                 // span the whole pause between the two (capped, but a visibly larger step).
                 if (value == null) lastFrameTimeNanos = null
+            }
+            // A node already there has nowhere to glide: a `SideEffect` that repeats its target
+            // must not keep the scene awake.
+            if (value != null && node.attachedScene != null &&
+                !value.equals(node.transform, delta = REACHED_DELTA)
+            ) {
+                node.requestRender()
             }
         }
 

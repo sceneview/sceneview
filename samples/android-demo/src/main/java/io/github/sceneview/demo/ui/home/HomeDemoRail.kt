@@ -14,20 +14,25 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -50,6 +55,14 @@ private val CardSpacing = 10.dp
 private val CardPeek = 24.dp
 private val CardHeight = 84.dp
 private val CardPadding = 8.dp
+private val RailLap = 24.dp
+private val RailTitleLift = 6.dp
+
+/** From this text size a card holds two lines: the whole title is worth more than half of each label. */
+private const val TITLE_ONLY_FONT_SCALE = 1.5f
+
+@Composable
+private fun railShowsSubtitles(): Boolean = LocalDensity.current.fontScale < TITLE_ONLY_FONT_SCALE
 
 private val DemoEntry.railSubtitleRes: Int
     get() = when (id) {
@@ -67,19 +80,40 @@ private fun railCardWidth(demos: List<DemoEntry>, moreLabel: String?, railWidthP
     val titleStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
     val subtitleStyle = MaterialTheme.typography.labelSmall
     var widest = moreLabel?.let { measurer.measure(it, titleStyle, softWrap = false).size.width } ?: 0
+    val subtitles = railShowsSubtitles()
     for (demo in demos) {
-        widest = maxOf(
-            widest,
-            measurer.measure(stringResource(demo.titleRes), titleStyle, softWrap = false).size.width,
-            measurer.measure(stringResource(demo.railSubtitleRes), subtitleStyle, softWrap = false).size.width,
-        )
+        widest = maxOf(widest, measurer.measure(stringResource(demo.titleRes), titleStyle, softWrap = false).size.width)
+        if (subtitles) {
+            val subtitle = stringResource(demo.railSubtitleRes)
+            widest = maxOf(widest, measurer.measure(subtitle, subtitleStyle, softWrap = false).size.width)
+        }
     }
     return with(LocalDensity.current) {
+        val preferred = (widest + 2 * CardPadding.roundToPx()).toDp().coerceIn(138.dp, 240.dp)
+        // At large sizes even a single word can be wider than half the rail.
+        if (!subtitles) {
+            val oneCard = railWidthPx - 2 * RailInset.roundToPx()
+            return@with preferred.coerceAtMost(oneCard.coerceAtLeast(1).toDp())
+        }
         // The third card starts after two gaps. Round down only after reserving the full peek.
         val available = railWidthPx - RailInset.roundToPx() -
             2 * CardSpacing.roundToPx() - ceil(CardPeek.toPx()).toInt()
-        val preferred = (widest + 2 * CardPadding.roundToPx()).toDp().coerceIn(138.dp, 240.dp)
         preferred.coerceAtMost((available / 2).coerceAtLeast(1).toDp())
+    }
+}
+
+/**
+ * The rail's ground: a sheet whose rounded top laps over the scene. Drawn above the rail's own
+ * bounds, so the scene keeps its size, its framing and its launch poster.
+ */
+private fun Modifier.railSheet(ground: Color, edge: Color): Modifier = drawBehind {
+    val lap = RailLap.toPx()
+    val line = 1.dp.toPx()
+    val corner = CornerRadius(lap)
+    // Taller than the rail by its radius: the bottom corners fall outside, under the clip.
+    clipRect(top = -lap) {
+        drawRoundRect(edge, Offset(0f, -lap), Size(size.width, size.height + 2 * lap), corner)
+        drawRoundRect(ground, Offset(0f, line - lap), Size(size.width, size.height + 2 * lap), corner)
     }
 }
 
@@ -94,12 +128,11 @@ internal fun HomeDemoRail(
     val dark = MaterialTheme.demoDarkTheme
     Column(
         modifier.fillMaxWidth().heightIn(min = 114.dp)
-            .background(if (dark) Color(0xFF191F2A).copy(alpha = 0.78f) else Color(0xFFF7F5F1).copy(alpha = 0.88f))
+            .railSheet(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.outlineVariant)
             .testTag("home-demo-rail"),
     ) {
-        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 24.dp).padding(horizontal = RailInset),
+            Modifier.fillMaxWidth().offset(y = -RailTitleLift).heightIn(min = 25.dp).padding(horizontal = RailInset),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -166,34 +199,40 @@ private fun HomeDemoRailCard(demo: DemoEntry, dark: Boolean, cardWidth: Dp, onCl
         }
         val titleStyle = MaterialTheme.typography.labelMedium
         val subtitleStyle = MaterialTheme.typography.labelSmall
-        val titleLines = with(LocalDensity.current) {
+        val showSubtitle = railShowsSubtitles()
+        val titleLines = if (!showSubtitle) 2 else with(LocalDensity.current) {
             val threeLines = 2 * titleStyle.lineHeight.roundToPx() + subtitleStyle.lineHeight.roundToPx()
             if (threeLines <= CardHeight.roundToPx() - CardPadding.roundToPx()) 2 else 1
         }
+        val ink = Color(0xFF080A0E)
+        val titleGround = ink.copy(alpha = 0.60f)
         Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                .testTag("home-rail-${demo.id}-gradient")
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to Color.Transparent,
-                        0.38f to Color(0xFF080A0E).copy(alpha = 0.42f),
-                        1.0f to Color(0xFF080A0E).copy(alpha = 0.86f),
-                    ),
-                )
-                .padding(start = CardPadding, end = CardPadding, bottom = CardPadding),
+                .testTag("home-rail-${demo.id}-gradient"),
         ) {
-            // Keep the original 15 dp of fade above a default-size title. Measure labels first
-            // so only this space shrinks when the text grows or wraps.
-            Spacer(Modifier.weight(1f, fill = false).height(15.dp))
-            Text(
-                stringResource(demo.titleRes), color = Color.White,
-                style = titleStyle, fontWeight = FontWeight.Bold,
-                maxLines = titleLines, overflow = TextOverflow.Ellipsis,
+            // Only the fade may shrink. Even on a white preview the first line starts on
+            // 60% ink, wherever the measured labels put it.
+            Spacer(
+                Modifier.weight(1f, fill = false).height(15.dp).fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, titleGround))),
             )
-            Text(
-                stringResource(demo.railSubtitleRes), color = Color.White.copy(alpha = 0.9f),
-                style = subtitleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(titleGround, ink.copy(alpha = 0.86f))))
+                    .padding(start = CardPadding, end = CardPadding, bottom = CardPadding),
+            ) {
+                Text(
+                    stringResource(demo.titleRes), color = Color.White,
+                    style = titleStyle, fontWeight = FontWeight.Bold,
+                    maxLines = titleLines, overflow = TextOverflow.Ellipsis,
+                )
+                if (showSubtitle) {
+                    Text(
+                        stringResource(demo.railSubtitleRes), color = Color.White.copy(alpha = 0.9f),
+                        style = subtitleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
         Box(Modifier.matchParentSize().border(1.dp, rimColor, cardShape))
     }

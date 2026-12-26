@@ -528,7 +528,6 @@
     <string name="geo_camera_fix">Camera: %1$s · altitude %2$s · ±%3$s · ±%4$.0f°</string>
     <string name="geo_camera_waiting">Camera: no location yet</string>
     <string name="geo_no_location">no location</string>
-    <string name="demo_code_sheet_title">Compose recipe</string>
     <string name="demo_code_badge_3d">Jetpack Compose</string>
     <string name="demo_code_badge_ar">AR + Compose</string>
     <string name="demo_code_dependency_label">Gradle dependency</string>
@@ -536,6 +535,10 @@
     <string name="demo_code_copied">Copied</string>
     <string name="demo_code_copy_dependency_cd">Copy Gradle dependency</string>
     <string name="demo_code_lines_count">%1$d lines</string>
+    <plurals name="demo_code_imports">
+        <item quantity="one">%1$d import</item>
+        <item quantity="other">%1$d imports</item>
+    </plurals>
     <string name="demo_code_prompt_label">AI coding prompt</string>
     <string name="demo_code_copy_prompt">Copy prompt</string>
     <string name="demo_code_open_docs">Recipe docs</string>

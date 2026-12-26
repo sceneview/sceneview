@@ -88,8 +88,9 @@ fun SceneWithPreviousGestures() {
 - **Buttons that move the camera:** stop calling `scroll()` or `jumpToBookmark()` on the Filament
   `Manipulator` you gave to `DefaultCameraManipulator`, in a subclass too. Gestures no longer move
   it: after a drag, `scroll()` makes the camera jump back near its starting point, and after a pinch
-  or a double tap, `jumpToBookmark()` may do nothing. Zoom through the `CameraManipulator`, then
-  ask for a frame, and change `key` to go back to the start:
+  or a double tap, `jumpToBookmark()` may do nothing. Zoom through the `CameraManipulator`, and
+  change `key` to go back to the start. In 4.83.0, also call `requestRender()` on a
+  `rememberRenderInvalidator()` after the zoom: a scene at rest did not see it.
 
 ```kotlin
 import androidx.compose.foundation.layout.Column
@@ -103,19 +104,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberCameraManipulator
-import io.github.sceneview.rememberRenderInvalidator
 
 @Composable
 fun SceneWithCameraButtons() {
     var resets by remember { mutableIntStateOf(0) }
     // If you build your own manipulator, do it in the `creator` lambda: a new key calls it again.
     val cameraManipulator = rememberCameraManipulator(orbitRadius = 3f, key = resets)
-    val renderInvalidator = rememberRenderInvalidator()
     Column {
         SceneView(
             modifier = Modifier.weight(1f),
             cameraManipulator = cameraManipulator,
-            renderInvalidator = renderInvalidator,
         ) {
             // your content
         }
@@ -123,8 +121,6 @@ fun SceneWithCameraButtons() {
             // Two fingers moving 100 px apart. No scrollEnd(): the zoom would glide on.
             cameraManipulator.scrollBegin(0, 0, 0f)
             cameraManipulator.scrollUpdate(0, 0, prevSeparation = 0f, currSeparation = 100f)
-            // Without this, a scene at rest shows the zoom only at the next touch.
-            renderInvalidator.requestRender()
         }) { Text("Zoom in") }
         Button(onClick = { resets++ }) { Text("Reset the view") }
     }
@@ -158,7 +154,8 @@ attach the entity to the transform of the `Node`.
 When ARCore drops the anchor right after the placement, the scene now replaces it
 ([#4907](https://github.com/sceneview/sceneview/issues/4907)). Around an `AnchorNode` of your own,
 write `key(placement.anchor) { AnchorNode(anchor = placement.anchor) { … } }`: a new anchor makes a
-new node, and without the `key` your model leaves with the old one.
+new node, and in 4.83.0 your model leaves with the old one without the `key`. From 4.83.1 the model
+moves to the new node as it is, with or without it.
 
 ### Directional shadows show again ([#5996](https://github.com/sceneview/sceneview/pull/5996))
 
@@ -633,7 +630,7 @@ on each render-loop tick, even when the GPU declines to present; `maxFps` still 
 - **Direct Filament edits are the one thing the default cannot see.** Anything written below the
   scene graph leaves nothing to invalidate on. The full list, and it is a list rather than an
   example, because the cost of missing one is a frozen image:
-  - a `MaterialInstance` parameter (`setParameter`) on an instance you already hold;
+  - a `MaterialInstance` parameter (Filament's own `setParameter`) on an instance you already hold;
   - a light property written through `LightManager` rather than through the node;
   - a `Skybox` or `IndirectLight` assigned straight onto the Filament `Scene`;
   - morph-target weights and bone transforms written through `RenderableManager`;
@@ -668,12 +665,13 @@ forever, and reads as "the slider is broken".
 `lightNode.intensity`, `lightNode.color`, `lightNode.lightDirection`, `cameraNode.setExposure(…)`,
 a projection, `focusDistance`, a node's transform, `materialInstance` / `setMaterialInstanceAt`,
 `setGeometry`, `setLayerVisible`, morph weights or bone matrices *through the node*, shadow flags,
-priority, culling, blend order — all of these invalidate on their own. You do not call
-`requestRender()` after them, and you do not need `Continuous()` to make them show.
+priority, culling, blend order — all of these invalidate on their own. From 4.83.1, so do an
+animation that starts, a node's `onFrame`, and the setters of `io.github.sceneview.material`
+(`setColor`, `setBaseColorFactor`…). You do not call `requestRender()` after them, and you do not need `Continuous()` to make them show.
 
-**One exception: a `CameraManipulator` you call yourself.** `scrollUpdate()`, `grabUpdate()` or
-`doubleTapZoom()` from a button, not from a touch on the scene, does not wake a scene at rest. Call
-`renderInvalidator.requestRender()` after it.
+The same goes for `scrollUpdate()`, `grabUpdate()` or `doubleTapZoom()` called from a button on one of
+SceneView's camera manipulators. Only a `CameraManipulator` class you wrote yourself still needs
+`renderInvalidator.requestRender()` after a move that no touch on the scene made.
 
 **Anything you change on a raw Filament object does not.** The SDK hands these out and never sees
 them again, so nothing is left to observe the write:
@@ -682,7 +680,7 @@ them again, so nothing is left to observe the write:
 // Raw Filament object → the SDK cannot see this. Ask for the frame yourself.
 indirectLight.intensity = 30_000f
 indirectLight.setRotation(rotation)
-materialInstance.setParameter("baseColorFactor", color)
+materialInstance.setParameter("roughnessFactor", 0.2f)
 view.ambientOcclusionOptions = options
 scene.skybox = skybox
 lightManager.setIntensity(instance, lux)   // through the manager, not the node
@@ -744,6 +742,8 @@ Two things to check in every per-frame callback you own:
 - **Does it drive motion?** Move it to `SceneView(onAnimationFrame = …)`. A non-null callback
   declares continuous activity under `OnDemand()` without `requestRender()` or a policy switch.
   Pass `null` while paused. Use `FrameRatePolicy.Continuous()` for work driven outside this callback.
+  A node, a light or, from 4.83.1, a material that `onFrame` changes does ask for one more frame, so
+  a motion that never pauses keeps playing there. Its first half second without a change ends it.
 - **Does it apply a change the user just made?** Then apply it **outside** `onFrame` and request the
   frame after: `onFrame` runs after presentation, so a pose written there lands in the *next* frame.
   One `requestRender()` would draw the old pose, then park one frame behind, permanently.
@@ -770,7 +770,7 @@ The callback you drive from keeps the loop awake; the callback you watch from do
 | | when it runs | effect on the loop |
 |---|---|---|
 | `SceneView(onAnimationFrame = …)` | before scene updates and rendering | **pins** — pass `null` to let the scene park |
-| `SceneView(onFrame = …)` | after its frame was presented | **none** — it is an observer |
+| `SceneView(onFrame = …)` | after its frame was presented | **none** by itself — it is an observer; only a change it writes asks for one more frame |
 | `node.onFrame = { … }` | before the frame is drawn | **pins** — a non-null slot asks for a frame every tick |
 
 `Node.onFrame` is a *driver*: custom per-frame simulations and procedural motion step there, and a driver that only runs
