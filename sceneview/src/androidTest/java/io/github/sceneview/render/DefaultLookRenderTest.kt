@@ -225,6 +225,48 @@ class DefaultLookRenderTest {
     }
 
     @Test
+    fun on_a_dark_screen_the_shadow_grounds_the_object_on_its_floor_pool() {
+        StageScreen(dark = false).use { screen ->
+            val darkApp = Color(0xFF14161B)
+            val loaded = AtomicInteger()
+            screen.show {
+                Box(Modifier.fillMaxSize().background(darkApp)) {
+                    SceneView(
+                        Modifier.fillMaxSize(),
+                        onFrame = shown(loaded),
+                        stage = SceneStage(darkBackground = true),
+                    ) {
+                        LaunchedEffect(Unit) { loaded.incrementAndGet() }
+                        // Four legs supporting a raised seat, so the floor pool shows under it
+                        // while the contact crease carves beneath each leg.
+                        for (lx in listOf(-0.35f, 0.35f)) for (lz in listOf(-0.35f, 0.35f)) {
+                            CubeNode(size = Size(0.06f, 0.4f, 0.06f), position = Position(lx, 0.2f, lz))
+                        }
+                        CubeNode(size = Size(0.85f, 0.08f, 0.85f), position = Position(y = 0.44f))
+                    }
+                }
+            }
+            Thread.sleep(3_500)
+            val shot = screen.captureWhenStill(timeoutMillis = 120_000) { loaded.get() >= MODEL_FRAMES }
+                .also { comparator.saveToDisk(it, "default_look_dark_grounded") }
+            val bgLum = luminance(darkApp.toArgb())
+            var poolBrighter = 0
+            var contactDarker = 0
+            for (y in shot.height / 2 until shot.height * 4 / 5 step 2) {
+                for (x in shot.width / 6 until shot.width * 5 / 6 step 2) {
+                    val pixel = shot.getPixel(x, y)
+                    val lum = luminance(pixel)
+                    // Neutral floor pixels only (exclude the white/grey table geometry).
+                    if (lum in (bgLum + 3)..(bgLum + 45)) poolBrighter++
+                    if (lum < bgLum - 4) contactDarker++
+                }
+            }
+            assertTrue("expected a studio floor pool brighter than dark bg ($poolBrighter px)", poolBrighter > 40)
+            assertTrue("expected a contact shadow darker than dark bg ($contactDarker px)", contactDarker > 20)
+        }
+    }
+
+    @Test
     fun a_dark_object_on_a_see_through_scene_has_smooth_edges() {
         StageScreen(dark = false).use { screen ->
             // Multisampled, as the stage sets it.
