@@ -1,11 +1,20 @@
 package io.github.sceneview.demo.demos
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CollaborativePieceTest {
+
+    @Test
+    fun `a piece must fit on the floor even when tapped diagonally at the rim`() {
+        val piece = CollaborativePiece.Phoenix
+        assertTrue(piece.fitsOnFloor(0.6f, -0.6f))
+        assertFalse(piece.fitsOnFloor(1.4f, 0f))
+        assertFalse(piece.fitsOnFloor(-1f, 1f))
+    }
 
     @Test
     fun `every approved model resolves by key and points to a real PBR asset`() {

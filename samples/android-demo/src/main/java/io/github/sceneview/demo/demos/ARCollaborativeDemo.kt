@@ -36,6 +36,7 @@ import io.github.sceneview.node.ContactShadowContext
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -125,6 +126,12 @@ internal enum class CollaborativePiece(
         shadowFootprint = DemoSubjects.arCollaborative.realSizeMetres * 1.1f,
     ),
     ;
+
+    internal fun fitsOnFloor(x: Float, z: Float): Boolean {
+        // Half the footprint's diagonal keeps even a rotated corner on the disc.
+        val limit = FLOOR_RADIUS - extentMeters / sqrt(2f)
+        return limit >= 0f && x * x + z * z <= limit * limit
+    }
 
     companion object {
         fun fromKey(key: String): CollaborativePiece? = entries.firstOrNull { it.key == key } ?: if (key in setOf("sofa", "armchair", "lamp", "stool", "car")) Phoenix else null
@@ -260,6 +267,7 @@ fun ARCollaborativeDemo(onBack: () -> Unit) {
                         bottom = if (wide || index == 1) bottom else 0.dp,
                     ),
                 ) { point ->
+                    if (!selectedPiece.fitsOnFloor(point.x, point.z)) return@SharedSpacePane
                     val session = if (index == 0) alice else bob
                     val peerId = if (index == 0) "alice" else "bob"
                     val keys = ownKeys[index]
@@ -393,9 +401,7 @@ private fun SharedSpacePane(
                 if (ray != null && ray.direction.y < -1e-4f) {
                     val distance = -ray.origin.y / ray.direction.y
                     val point = ray.origin + ray.direction * distance
-                    if (distance >= 0f && point.x * point.x + point.z * point.z <= FLOOR_RADIUS * FLOOR_RADIUS) {
-                        onPlace(point)
-                    }
+                    if (distance >= 0f) onPlace(point)
                 }
             }),
         ) {
