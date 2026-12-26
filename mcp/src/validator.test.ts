@@ -1043,6 +1043,12 @@ describe("symbols/unknown-parameter", () => {
     expect(hasRule("SceneView { ShadowGround(size = Size(1f, 0f, 1f)) }", RULE)).toBe(false);
   });
 
+  it("checks both AutoPlacementNode overloads in the wall recipe", () => {
+    expect(hasRule("AutoPlacementNode(placement, state, bogus = 1f)", RULE)).toBe(true);
+    expect(validateCode("AutoPlacementNode(placement, state, size = frame) { }")).toEqual([]);
+    expect(validateCode(SAMPLES["ar-wall-placement"].code)).toEqual([]);
+  });
+
   it("fires on an engine passed to a node composable", () => {
     expect(hasRule(`ARSceneView { HitResultNode(engine = engine) { } }`, RULE)).toBe(true);
     expect(hasRule(`SceneView { SphereNode(engine, radius = 1f) }`, RULE)).toBe(true);
@@ -1393,6 +1399,11 @@ describe("symbols/missing-argument", () => {
     validateCode(code)
       .filter(({ rule }) => rule === RULE)
       .map(({ message }) => message);
+
+  it("requires the placement, state and content of an AutoPlacementNode", () => {
+    expect(messages("AutoPlacementNode()")[0]).toContain("placement");
+    expect(messages("AutoPlacementNode(placement, state)")[0]).toContain("content");
+  });
 
   it("names the argument and where it comes from", () => {
     const [message] = messages("SceneView { ViewNode { Text(label) } }");
