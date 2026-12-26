@@ -548,6 +548,8 @@ class DeepLinkRouterTest {
             "ar-fog" to "lighting",
             "ar-scene-mesh" to "ar-geospatial-anchors",
             "ar-depth-collider" to "rolling-balls",
+            "ar-surfaces" to "ar-plane-node",
+            "ar-plane-renderer-v2" to "ar-plane-node",
         )
         expected.forEach { (retired, card) ->
             assertEquals("validate('$retired')", card, DeepLinkRouter.validate(retired, ALL_DEMOS))
@@ -563,14 +565,11 @@ class DeepLinkRouterTest {
             )
             assertNull("'$retired' is retired", ALL_DEMOS.find { it.id == retired })
         }
-        // 42 since #4603 folded `lighting-lab` into `lighting`, plus Finger Drawing (#4082) and
-        // Pool in the garden; 41 since wave 1 of the AR catalogue clean-up retired three AR ids
-        // and hid a fourth (`ar-ml-object-label`, registered but unlisted as Point & Ask's
-        // on-device fallback); 42 with Camera Path; 43 with Model Thumbnails; 44 with Matter;
-        // Meshy Voyage brought the total to 48. Removing Materials leaves 47.
+        // Consolidating `ar-surfaces` into redesigned `ar-plane-node` (#3959) brings the count
+        // from 47 to 46 while keeping `ar-surfaces` and `ar-plane-renderer-v2` resolvable.
         assertEquals(
-            "Android registers 47 demos including Product page and Meshy Voyage",
-            47,
+            "Android registers 46 demos after consolidating ar-surfaces into ar-plane-node",
+            46,
             ALL_DEMOS.size,
         )
     }

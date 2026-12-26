@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -167,6 +168,7 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
     var totalDetected by remember { mutableIntStateOf(0) }
     var showcase by remember { mutableStateOf(PlaneNodeShowcaseState()) }
     var snapshots by remember { mutableStateOf<List<PlaneSnapshot>>(emptyList()) }
+    var anchoredFloorWorld by remember { mutableStateOf<Position?>(null) }
     var cameraPosition by remember { mutableStateOf(Position()) }
     var cameraY by remember { mutableStateOf<Float?>(null) }
     val lastSnapshotSampleMs = remember { longArrayOf(0L) }
@@ -189,6 +191,9 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
     }
 
     val locale = LocalLocale.current.platformLocale
+    val labelsFontSize = with(LocalDensity.current) {
+        SceneViewTokens.Type.card.fontSize.toPx()
+    }
     val floorRoleLabel = stringResource(R.string.demo_ar_plane_node_role_floor)
     val tableRoleLabel = stringResource(R.string.demo_ar_plane_node_role_table)
     val wallRoleLabel = stringResource(R.string.demo_ar_plane_node_role_wall)
@@ -223,14 +228,6 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
         title = stringResource(R.string.demo_ar_plane_node_title),
         onBack = onBack,
         chromeToggleOnTap = false,
-        peekHeader = if (summary.totalCount == 0) {
-            stringResource(R.string.demo_ar_plane_node_scanning_title)
-        } else {
-            stringResource(
-                R.string.demo_ar_plane_node_area_mapped,
-                PlaneNodeShowcase.formatAreaSqMeters(summary.totalAreaSqMeters, locale),
-            )
-        },
         dock = listOf(
             DockItem(
                 icon = Icons.Filled.Grain,
@@ -287,6 +284,7 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
             OutlinedButton(
                 onClick = {
                     showcase = showcase.onReset()
+                    anchoredFloorWorld = null
                     resetFeedbackShown = true
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -358,13 +356,14 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
         Box(modifier = Modifier.fillMaxSize()) {
             ARSceneView(
                 lifecycle = rememberHostLifecycle(),
-                onSessionFailure = { failureEvent ->
+                onSessionFailure = { failure ->
                     arSessionFailed = true
-                    if (sessionState.onFailure(failureEvent)) {
+                    if (sessionState.onFailure(failure)) {
                         snapshots = emptyList()
                         totalDetected = 0
                         cameraReady = false
                         isTracking = false
+                        anchoredFloorWorld = null
                         showcase = showcase.onReset()
                     }
                 },
@@ -399,6 +398,14 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                             cameraY = camTrans[1]
                         }
                         val nextSnapshots = capturePlaneSnapshots(session, camPos)
+                        if (anchoredFloorWorld == null && showcase.pinnedFloor == null) {
+                            anchoredFloorWorld = computeInitialFloorWorldAnchor(
+                                snapshots = nextSnapshots,
+                                cameraPos = camPos,
+                                cameraPose = frame.camera.pose,
+                                cameraY = camTrans[1],
+                            )
+                        }
                         if (PlaneNodeShowcase.hasMeaningfulUpdate(snapshots, nextSnapshots)) {
                             snapshots = nextSnapshots
                         }
@@ -431,8 +438,20 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                 ),
             ) {
                 val snapshotsByKey = remember(snapshots) { snapshots.associateBy { it.key } }
-                val activeFloorPin = remember(showcase.pinnedFloor, summary.defaultFloorKey, planes) {
-                    resolveAttachment(showcase.pinnedFloor, summary.defaultFloorKey, planes)
+                val activeFloorPin = remember(
+                    showcase.pinnedFloor,
+                    anchoredFloorWorld,
+                    summary.defaultFloorKey,
+                    planes,
+                    snapshotsByKey,
+                ) {
+                    resolveHorizontalAttachment(
+                        pinned = showcase.pinnedFloor,
+                        anchoredWorld = anchoredFloorWorld,
+                        defaultKey = summary.defaultFloorKey,
+                        planes = planes,
+                        snapshotsByKey = snapshotsByKey,
+                    )
                 }
                 val activeTablePin = remember(showcase.pinnedTable, summary.defaultTableKey, planes) {
                     resolveAttachment(showcase.pinnedTable, summary.defaultTableKey, planes)
@@ -509,6 +528,23 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                             }
 
                             if (floorAnchor != null) {
+                                if (showcase.outlinesVisible) {
+                                    val collarRing = remember(floorAnchor.localX, floorAnchor.localZ, normalSign) {
+                                        PlaneNodeShowcase.buildSurfaceRing(
+                                            centerX = floorAnchor.localX,
+                                            centerZ = floorAnchor.localZ,
+                                            innerRadius = 0.22f,
+                                            outerRadius = 0.24f,
+                                            yOffset = CONTOUR_OFFSET_METERS * normalSign,
+                                        )
+                                    }
+                                    PlanePolygonMesh(
+                                        engine = engine,
+                                        mesh = collarRing,
+                                        material = roleMaterials.outline,
+                                        priority = CONTOUR_PRIORITY,
+                                    )
+                                }
                                 HorizontalSubjectOnPlane(
                                     arScope = this@ARSceneView,
                                     plane = plane,
@@ -519,8 +555,26 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                                     sizeMeters = DemoSubjects.arPlaneNodeFloor.realSizeMetres,
                                     shadowContext = ContactShadowContext.Floor,
                                     badgeText = badgeText,
+                                    labelsFontSize = labelsFontSize,
                                 )
                             } else if (tableAnchor != null) {
+                                if (showcase.outlinesVisible) {
+                                    val collarRing = remember(tableAnchor.localX, tableAnchor.localZ, normalSign) {
+                                        PlaneNodeShowcase.buildSurfaceRing(
+                                            centerX = tableAnchor.localX,
+                                            centerZ = tableAnchor.localZ,
+                                            innerRadius = 0.14f,
+                                            outerRadius = 0.156f,
+                                            yOffset = CONTOUR_OFFSET_METERS * normalSign,
+                                        )
+                                    }
+                                    PlanePolygonMesh(
+                                        engine = engine,
+                                        mesh = collarRing,
+                                        material = roleMaterials.outline,
+                                        priority = CONTOUR_PRIORITY,
+                                    )
+                                }
                                 HorizontalSubjectOnPlane(
                                     arScope = this@ARSceneView,
                                     plane = plane,
@@ -531,8 +585,26 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                                     sizeMeters = DemoSubjects.arPlaneNodeTable.realSizeMetres,
                                     shadowContext = ContactShadowContext.TableTop,
                                     badgeText = badgeText,
+                                    labelsFontSize = labelsFontSize,
                                 )
                             } else if (wallAnchor != null) {
+                                if (showcase.outlinesVisible) {
+                                    val wallRing = remember(wallAnchor.localX, wallAnchor.localZ, normalSign) {
+                                        PlaneNodeShowcase.buildSurfaceRing(
+                                            centerX = wallAnchor.localX,
+                                            centerZ = wallAnchor.localZ,
+                                            innerRadius = 0.19f,
+                                            outerRadius = 0.208f,
+                                            yOffset = CONTOUR_OFFSET_METERS * normalSign,
+                                        )
+                                    }
+                                    PlanePolygonMesh(
+                                        engine = engine,
+                                        mesh = wallRing,
+                                        material = roleMaterials.outline,
+                                        priority = CONTOUR_PRIORITY,
+                                    )
+                                }
                                 WallClockOnPlane(
                                     plane = plane,
                                     normalSign = normalSign,
@@ -542,10 +614,12 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                                     subject = wallSubject,
                                     sizeMeters = DemoSubjects.arPlaneNodeWall.realSizeMetres,
                                     badgeText = badgeText,
+                                    labelsFontSize = labelsFontSize,
                                 )
                             } else if (badgeText != null) {
                                 SurfaceBadgeTextNode(
                                     text = badgeText,
+                                    fontSize = labelsFontSize,
                                     position = Position(x = 0f, y = UNOCCUPIED_BADGE_OFFSET_METERS * normalSign, z = 0f),
                                     cameraWorldPosition = cameraPosition,
                                 )
@@ -699,6 +773,7 @@ private fun NodeScope.HorizontalSubjectOnPlane(
     sizeMeters: Float,
     shadowContext: ContactShadowContext,
     badgeText: String?,
+    labelsFontSize: Float,
 ) {
     val localCam = plane.centerPose.inverse().transformPoint(
         floatArrayOf(cameraWorldPosition.x, cameraWorldPosition.y, cameraWorldPosition.z),
@@ -744,6 +819,7 @@ private fun NodeScope.HorizontalSubjectOnPlane(
     if (badgeText != null) {
         SurfaceBadgeTextNode(
             text = badgeText,
+            fontSize = labelsFontSize,
             position = Position(x = localX, y = grounding.height + SUBJECT_BADGE_GAP_METERS, z = localZ),
             cameraWorldPosition = cameraWorldPosition,
         )
@@ -760,6 +836,7 @@ private fun NodeScope.WallClockOnPlane(
     subject: CatalogueProduct,
     sizeMeters: Float,
     badgeText: String?,
+    labelsFontSize: Float,
 ) {
     val wallEuler = wallClockLocalEuler(plane, normalSign)
     val shadowSize = sizeMeters * WALL_SHADOW_SPAN
@@ -786,7 +863,8 @@ private fun NodeScope.WallClockOnPlane(
         if (badgeText != null) {
             SurfaceBadgeTextNode(
                 text = badgeText,
-                position = Position(x = 0f, y = -(sizeMeters * 0.5f + SUBJECT_BADGE_GAP_METERS), z = 0.04f),
+                fontSize = labelsFontSize,
+                position = Position(x = 0f, y = sizeMeters * 0.5f + SUBJECT_BADGE_GAP_METERS, z = 0.04f),
                 cameraWorldPosition = cameraWorldPosition,
             )
         }
@@ -796,15 +874,16 @@ private fun NodeScope.WallClockOnPlane(
 @Composable
 private fun SceneScope.SurfaceBadgeTextNode(
     text: String,
+    fontSize: Float,
     position: Position,
     cameraWorldPosition: Position,
 ) {
     TextNode(
         text = text,
-        fontSize = 38f,
+        fontSize = fontSize,
         textColor = SceneViewTokens.ArOverlay.onScrim.toArgb(),
         backgroundColor = SceneViewTokens.ArOverlay.scrimLight.toArgb(),
-        widthMeters = 0.44f,
+        widthMeters = 0.48f,
         heightMeters = 0.105f,
         position = position,
         cameraPositionProvider = { cameraWorldPosition },
@@ -844,10 +923,10 @@ private fun rememberRoleMaterials(materialLoader: MaterialLoader): PlaneRoleMate
     val materials = remember(materialLoader) {
         PlaneRoleMaterials(
             loader = materialLoader,
-            floor = materialPair(materialLoader, FloorAccentColor, fillAlpha = 0.14f),
-            table = materialPair(materialLoader, TableAccentColor, fillAlpha = 0.15f),
-            wall = materialPair(materialLoader, WallAccentColor, fillAlpha = 0.14f),
-            ceiling = materialPair(materialLoader, CeilingAccentColor, fillAlpha = 0.10f),
+            floor = materialPair(materialLoader, FloorAccentColor, fillAlpha = 0.18f),
+            table = materialPair(materialLoader, TableAccentColor, fillAlpha = 0.18f),
+            wall = materialPair(materialLoader, WallAccentColor, fillAlpha = 0.16f),
+            ceiling = materialPair(materialLoader, CeilingAccentColor, fillAlpha = 0.11f),
         )
     }
     DisposableEffect(materials) { onDispose { materials.destroyAll() } }
@@ -894,6 +973,56 @@ private fun capturePlaneSnapshots(session: Session, cameraPos: Position): List<P
         )
     }
     return result
+}
+
+private fun computeInitialFloorWorldAnchor(
+    snapshots: List<PlaneSnapshot>,
+    cameraPos: Position,
+    cameraPose: Pose,
+    cameraY: Float,
+): Position? {
+    val summary = PlaneNodeShowcase.summarize(snapshots, cameraY)
+    val floorPlane = summary.defaultFloorKey as? Plane ?: return null
+    val snapshot = snapshots.firstOrNull { it.key === floorPlane } ?: return null
+    val look = cameraPose.getTransformedAxis(2, -1f)
+    val horizLen = hypot(look[0], look[2]).coerceAtLeast(1e-3f)
+    val worldTarget = floatArrayOf(
+        cameraPos.x + (look[0] / horizLen) * FOREGROUND_ANCHOR_DISTANCE_METERS,
+        floorPlane.centerPose.ty(),
+        cameraPos.z + (look[2] / horizLen) * FOREGROUND_ANCHOR_DISTANCE_METERS,
+    )
+    val localTarget = floorPlane.centerPose.inverse().transformPoint(worldTarget)
+    val (localX, localZ) = PlaneNodeShowcase.defaultAttachmentPoint(
+        outlineXz = snapshot.outlineXz,
+        preferredLocalX = localTarget[0],
+        preferredLocalZ = localTarget[2],
+    )
+    val anchoredWorld = floorPlane.centerPose.transformPoint(floatArrayOf(localX, 0f, localZ))
+    return Position(anchoredWorld[0], anchoredWorld[1], anchoredWorld[2])
+}
+
+private fun resolveHorizontalAttachment(
+    pinned: PinnedPlaneAttachment?,
+    anchoredWorld: Position?,
+    defaultKey: Any?,
+    planes: List<Plane>,
+    snapshotsByKey: Map<Plane, PlaneSnapshot>,
+): PinnedPlaneAttachment? {
+    if (pinned != null) return resolveAttachment(pinned, defaultKey, planes)
+    val fallback = (defaultKey as? Plane)?.let { PlaneNodeShowcase.resolveSurvivingPlane(it) }
+        ?.takeIf { it in planes && it.trackingState == TrackingState.TRACKING }
+        ?: return null
+    val snapshot = snapshotsByKey[fallback]
+    val local = anchoredWorld?.let {
+        fallback.centerPose.inverse().transformPoint(floatArrayOf(it.x, it.y, it.z))
+    }
+    if (local == null) return PinnedPlaneAttachment(fallback, 0f, 0f)
+    val clamped = if (snapshot != null && !PlaneNodeShowcase.isPointInPolygonXz(snapshot.outlineXz, local[0], local[2])) {
+        PlaneNodeShowcase.defaultAttachmentPoint(snapshot.outlineXz, local[0], local[2], edgeInsetFactor = 0.72f)
+    } else {
+        local[0] to local[2]
+    }
+    return PinnedPlaneAttachment(fallback, clamped.first, clamped.second)
 }
 
 private fun resolveAttachment(
@@ -971,9 +1100,10 @@ private const val CONTOUR_OFFSET_METERS = 0.004f
 private const val PROP_SURFACE_LIFT_METERS = 0.005f
 private const val WALL_CLOCK_LIFT_METERS = 0.014f
 private const val UNOCCUPIED_BADGE_OFFSET_METERS = 0.07f
-private const val SUBJECT_BADGE_GAP_METERS = 0.09f
-private const val FLOOR_BORDER_HALF_WIDTH_METERS = 0.009f
-private const val WALL_BORDER_HALF_WIDTH_METERS = 0.010f
+private const val SUBJECT_BADGE_GAP_METERS = 0.08f
+private const val FLOOR_BORDER_HALF_WIDTH_METERS = 0.012f
+private const val WALL_BORDER_HALF_WIDTH_METERS = 0.011f
+private const val FOREGROUND_ANCHOR_DISTANCE_METERS = 1.35f
 private const val HORIZONTAL_SHADOW_SPAN = 1.45f
 private const val WALL_SHADOW_SPAN = 1.45f
 private const val FILL_PRIORITY = 3

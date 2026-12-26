@@ -160,4 +160,24 @@ class PlaneNodeShowcaseTest {
         assertEquals(0f, PlaneNodeShowcase.facingYawDegrees(0f, 1f), 1e-4f)
         assertEquals(90f, PlaneNodeShowcase.facingYawDegrees(1f, 0f), 1e-4f)
     }
+
+    @Test
+    fun `defaultAttachmentPoint biases large polygons toward foreground without crossing boundary`() {
+        val square = squareOutline(2.0f, 2.0f)
+        assertTrue(PlaneNodeShowcase.isPointInPolygonXz(square, 0f, 0f))
+        assertFalse(PlaneNodeShowcase.isPointInPolygonXz(square, 2.5f, 0f))
+
+        val (x, z) = PlaneNodeShowcase.defaultAttachmentPoint(square, preferredLocalX = 4.0f, preferredLocalZ = 0f, edgeInsetFactor = 0.65f)
+        assertEquals(1.30f, x, 0.05f)
+        assertEquals(0f, z, 1e-3f)
+        assertTrue(PlaneNodeShowcase.isPointInPolygonXz(square, x, z))
+    }
+
+    @Test
+    fun `buildSurfaceRing produces a closed collar mesh around anchored props`() {
+        val ring = PlaneNodeShowcase.buildSurfaceRing(0.5f, -0.3f, innerRadius = 0.2f, outerRadius = 0.22f, segments = 24, yOffset = 0.004f)
+        assertEquals(48, ring.vertices.size)
+        assertEquals(144, ring.indices.size)
+        assertTrue(ring.vertices.all { kotlin.math.abs(it.position.y - 0.004f) < 1e-6f })
+    }
 }

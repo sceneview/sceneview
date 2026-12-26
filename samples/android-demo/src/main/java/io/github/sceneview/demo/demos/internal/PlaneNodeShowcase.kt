@@ -448,4 +448,103 @@ internal object PlaneNodeShowcase {
     /** World yaw (degrees) around +Y so an upright floor/table subject faces the camera. */
     fun facingYawDegrees(dx: Float, dz: Float): Float =
         if (hypot(dx, dz) < 1e-4f) 0f else Math.toDegrees(atan2(dx.toDouble(), dz.toDouble())).toFloat()
+
+    /** Ray-casting point-in-polygon test in plane-local XZ coordinates. */
+    fun isPointInPolygonXz(outlineXz: FloatArray, x: Float, z: Float): Boolean {
+        val n = outlineXz.size / 2
+        if (n < 3) return false
+        var inside = false
+        var j = n - 1
+        for (i in 0 until n) {
+            val xi = outlineXz[i * 2]
+            val zi = outlineXz[i * 2 + 1]
+            val xj = outlineXz[j * 2]
+            val zj = outlineXz[j * 2 + 1]
+            val crossesY = (zi > z) != (zj > z)
+            if (crossesY) {
+                val intersectX = (xj - xi) * (z - zi) / ((zj - zi).takeIf { abs(it) > 1e-6f } ?: 1e-6f) + xi
+                if (x < intersectX) inside = !inside
+            }
+            j = i
+        }
+        return inside
+    }
+
+    /**
+     * Picks an automatic resting point inside [outlineXz] biased toward `(preferredLocalX, preferredLocalZ)`
+     * and pulled back from the polygon boundary by [edgeInsetFactor] so large floor planes host props
+     * comfortably in the viewer's foreground instead of hugging a far wall.
+     */
+    fun defaultAttachmentPoint(
+        outlineXz: FloatArray,
+        preferredLocalX: Float,
+        preferredLocalZ: Float,
+        edgeInsetFactor: Float = 0.65f,
+    ): Pair<Float, Float> {
+        val n = outlineXz.size / 2
+        if (n < 3) return 0f to 0f
+        var cx = 0f
+        var cz = 0f
+        for (i in 0 until n) {
+            cx += outlineXz[i * 2]
+            cz += outlineXz[i * 2 + 1]
+        }
+        cx /= n
+        cz /= n
+
+        val dx = preferredLocalX - cx
+        val dz = preferredLocalZ - cz
+        if (hypot(dx, dz) < 1e-4f) return cx to cz
+
+        var low = 0f
+        var high = 1f
+        repeat(10) {
+            val mid = (low + high) * 0.5f
+            if (isPointInPolygonXz(outlineXz, cx + dx * mid, cz + dz * mid)) {
+                low = mid
+            } else {
+                high = mid
+            }
+        }
+        val t = (low * edgeInsetFactor).coerceIn(0f, 1f)
+        return (cx + dx * t) to (cz + dz * t)
+    }
+
+    /**
+     * Builds a thin closed annulus on the plane (`y = yOffset`) around `(centerX, centerZ)` so every
+     * anchored prop visibly carries its surface-role ring even when huge floor edges extend out of view.
+     */
+    fun buildSurfaceRing(
+        centerX: Float,
+        centerZ: Float,
+        innerRadius: Float,
+        outerRadius: Float,
+        segments: Int = 40,
+        yOffset: Float = 0.004f,
+    ): PlaneMeshData {
+        val vertices = ArrayList<Geometry.Vertex>(segments * 2)
+        val step = (Math.PI * 2.0) / segments
+        for (i in 0 until segments) {
+            val angle = i * step
+            val cosA = kotlin.math.cos(angle).toFloat()
+            val sinA = kotlin.math.sin(angle).toFloat()
+            vertices += Geometry.Vertex(
+                position = Position(centerX + cosA * outerRadius, yOffset, centerZ + sinA * outerRadius),
+            )
+            vertices += Geometry.Vertex(
+                position = Position(centerX + cosA * innerRadius, yOffset, centerZ + sinA * innerRadius),
+            )
+        }
+        val indices = ArrayList<Int>(segments * 6)
+        for (i in 0 until segments) {
+            val next = (i + 1) % segments
+            val o0 = i * 2
+            val i0 = o0 + 1
+            val o1 = next * 2
+            val i1 = o1 + 1
+            indices += o0; indices += o1; indices += i1
+            indices += o0; indices += i1; indices += i0
+        }
+        return PlaneMeshData(vertices, indices)
+    }
 }
