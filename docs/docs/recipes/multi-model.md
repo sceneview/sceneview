@@ -2,7 +2,7 @@
 # Generated from samples/recipes/multi-model.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/multi-model.md
 title: "Multi-Model Scene"
-description: "Display multiple 3D models in a single scene with different positions. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Display multiple 3D models in a single scene with different positions. Jetpack Compose code for SceneView {{ sceneview_version }}, imports included."
 ---
 
 # Multi-Model Scene

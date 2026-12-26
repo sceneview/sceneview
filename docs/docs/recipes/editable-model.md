@@ -2,7 +2,7 @@
 # Generated from samples/recipes/editable-model.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/editable-model.md
 title: "Editable Model (Drag, Rotate, Scale)"
-description: "Let the user drag, rotate, and scale a 3D model with gestures. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Let the user drag, rotate, and scale a 3D model with gestures. Jetpack Compose code for SceneView {{ sceneview_version }}, imports included."
 ---
 
 # Editable Model (Drag, Rotate, Scale)

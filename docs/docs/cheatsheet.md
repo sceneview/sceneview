@@ -429,7 +429,7 @@ different mechanism (EV-stop post-process via CIColorControls) — do not copy v
 
 | Node | Key Parameters |
 |---|---|
-| `ModelNode` | `modelInstance`, `scaleToUnits`, `centerOrigin`, `position`, `rotation`, `isEditable`, `autoAnimate`, `animationName`, `animationLoop` |
+| `ModelNode` | `modelInstance`, `scaleToUnits`, `centerOrigin`, `position`, `rotation`, `isEditable`, `autoAnimate`, `animationName`, `animationLoop`, `onPartTap` |
 | `CubeNode` | `size: Size`, `materialInstance` |
 | `SphereNode` | `radius: Float`, `materialInstance` |
 | `CylinderNode` | `radius`, `height`, `materialInstance` |
@@ -478,6 +478,10 @@ node.editingInertia = Inertia.None     // stop dead on release (default: a flick
 node.isTouchable = true
 node.onSingleTapConfirmed = { event -> true }
 node.onFrame = { frameTimeNanos -> }
+
+// One part of a model: the seat of a chair, not the whole chair
+modelNode.onPartTap = { hit -> hit.part.setColor(Color.Red) }  // hit.part.reset() undoes it
+modelNode.parts.forEach { println(it.name) }
 
 // Smooth movement
 node.transform(position = Position(2f, 0f, 0f), smooth = true, smoothSpeed = 5f)

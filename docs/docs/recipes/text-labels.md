@@ -2,7 +2,7 @@
 # Generated from samples/recipes/text-labels.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/text-labels.md
 title: "3D Text Labels"
-description: "Add floating text labels in a 3D scene. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Add floating text labels in a 3D scene. Jetpack Compose code for SceneView {{ sceneview_version }}, imports included."
 ---
 
 # 3D Text Labels

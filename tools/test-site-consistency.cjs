@@ -688,12 +688,21 @@ test('answer pages and shared comparison tables stay aligned and truthful', () =
       nav: 'product-configurator.md',
       h1: /id="answer-title">How do I build a 3D product configurator on Android\?</,
       img: '/assets/demos/configurator-after-dark.webp',
+      call: 'onPartTap = { hit ->',
     },
   ]) {
     const html = read(page.html);
     assert.match(html, page.h1, `${page.html} question heading`);
     assert.ok(html.includes(page.img), `${page.html} studio render ${page.img}`);
-    assert.ok(read(page.doc), `${page.doc} exists`);
+    const doc = read(page.doc);
+    if (page.call) {
+      const first = [html.match(/<pre[^>]*><code>([\s\S]*?)<\/code>/)[1], doc.match(/```kotlin\n([\s\S]*?)```/)[1]];
+      for (const code of first) {
+        assert.ok(code.replaceAll('&gt;', '>').includes(page.call), `${page.html}: the first example answers the question`);
+      }
+    }
+    // `key(url)` around a scene builds the whole surface again at each product.
+    for (const text of [html, doc]) assert.doesNotMatch(text, /^\s*key\((?:modelUrl|url)\) \{/m, page.html);
     assert.ok(mkdocs.includes(page.nav), `docs/mkdocs.yml must list ${page.nav}`);
   }
 });

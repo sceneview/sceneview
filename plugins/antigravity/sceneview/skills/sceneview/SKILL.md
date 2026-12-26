@@ -142,7 +142,7 @@ parses them, with `io.github.sceneview.core.model.UnsupportedModelFormat(extensi
 `loadModelInstance` / `loadInstancedModel` and the `*Async` callbacks log it and return `null`
 (or an empty instance list), as for a file a converter cannot parse.
 `ModelFormat.sniff(fileName: String?, head: ByteArray)` also recognises `PLY_SPLAT`, `SPZ` and
-`SPLAT`. Use `rememberSplatCloud("splats/scan.spz")` and `cloud?.let { SplatNode(splatCloud = it) }`
+`SPLAT`. Use `rememberSplatCloud("splats/scan.splat")` and `cloud?.let { SplatNode(splatCloud = it) }`
 in `SceneView` or `ARSceneView`. Headerless `.splat` captures need 4.84 (`ModelFormat.SPLAT`
 included): keep their extension, and for bytes call `SplatParser.parse(bytes, fileName)` or
 `SplatParser.fromSplat(bytes)`. Before it, `SplatParser.parse(bytes)` reads `.ply` and `.spz`.
@@ -239,6 +239,12 @@ fun ModelViewer() {
 }
 ```
 
+**Let the user tap one part of a model and color it** (4.84): `ModelNode(modelInstance = it, onPartTap = { hit -> selected = hit.part })`,
+then `selected?.setColor(color)`; `keepTexture = true` keeps its texture, `reset()` undoes. A part is one
+piece of mesh with one material. `onPartTap` goes by name: a trailing lambda is `content`. Before 4.84, a tap
+gives the whole `ModelNode`; write the materials of `modelNode.materialInstances` by `name` instead. Screens:
+the recipes "Tap a Part" and "3D Product Configurator" in [recipes](references/recipes.md).
+
 Use `AutoPlacementScene` and `AutoPlacementModel` to place a model in AR.
 The model keeps its authored size and accepts gestures anywhere on screen. After 600 ms
 of tracked search without a usable plane, the default `PlacementSurface.SURFACE` tries an estimated floor. A world
@@ -256,6 +262,12 @@ A soft contact shadow follows the model past the edge.
 silently. After two seconds or five failed attempts, the model stays in place.
 Call `ARHapticFeedback(state)` to enable `ARHapticEvent.InvalidMove` feedback on failure.
 
+**A phone without ARCore needs no `try`, no `ArCoreApk.requestInstall`.** The AR scenes ask for the camera,
+offer to install or update ARCore, and never open a session on a phone that cannot run it. Pass
+`onARCoreAvailability = { if (it == ARCoreAvailability.Unsupported) … }` and show the model in `SceneView { }`
+there. The app declares `android.hardware.camera.ar` with `android:required="false"`. Complete screen:
+[AR when ARCore is missing](https://sceneview.dev/docs/recipes/ar-without-arcore/).
+
 Use `surface = PlacementSurface.WALL` for walls. The
 [placement recipe](references/recipes.md#place-a-model-in-ar) shows the complete screen.
 
@@ -265,9 +277,9 @@ Use `surface = PlacementSurface.WALL` for walls. The
 | --- | --- |
 | nothing | the nodes inside `SceneView { }` and `ARSceneView { }`: `ModelNode`, `AnchorNode`, `CubeNode`, `LightNode`, `ContactShadow`, `PlacementReticle`… The classes of the same name are types: importing them does not give the composable |
 | `io.github.sceneview` | `SceneView`, `rememberEngine`, `rememberModelLoader`, `rememberMaterialLoader`, `rememberEnvironmentLoader`, `rememberModelInstance`, `rememberModelLoadState`, `ModelLoadState`, `rememberCameraNode`, `rememberCameraManipulator`, `rememberOnGestureListener`, `rememberEnvironment`, `rememberMainLightNode`, `rememberFillLightNode`, `rememberView`, `rememberViewNodeManager`, `rememberCollisionSystem`, `rememberSurfaceMirrorer`, `rememberRenderInvalidator`, `rememberMediaPlayer`, `MediaPlayerState`, `SurfaceType`, `FrameRatePolicy`, `RenderQuality`, `createEnvironment`, `safeDestroyGeometry`, `ExperimentalSceneViewApi` |
-| `io.github.sceneview.ar` | `ARSceneView`, `rememberARCameraNode`, `AutoPlacementScene`, `AutoPlacementModel`, `rememberAutoPlacementState`, `PlacementSize`, `PlacementSurface`, `ARHapticFeedback`, `PlaneDiscoveryGuide`, `frontCameraConfig`, `highestResolutionCameraConfig`, `placementHit`, `wallFacingRotation` |
+| `io.github.sceneview.ar` | `ARSceneView`, `ARCoreAvailability`, `toARCoreAvailability`, `rememberARCameraNode`, `AutoPlacementScene`, `AutoPlacementModel`, `rememberAutoPlacementState`, `PlacementSize`, `PlacementSurface`, `ARHapticFeedback`, `PlaneDiscoveryGuide`, `frontCameraConfig`, `highestResolutionCameraConfig`, `placementHit`, `wallFacingRotation` |
 | `io.github.sceneview.math` | `Position`, `Position2`, `Rotation`, `Scale`, `Size`, `Direction`, `colorOf` |
-| `io.github.sceneview.node` | `DynamicSkyNode` and `FogNode`, the two composables to import; `ContactShadowContext`; the class behind each node, to name a type |
+| `io.github.sceneview.node` | `DynamicSkyNode` and `FogNode`, the two composables to import; `ContactShadowContext`; `ModelPart`; the class behind each node, to name a type |
 | `io.github.sceneview.model` | `ModelInstance`, to name the type |
 | `io.github.sceneview.core.model` | `ModelUnit`, `ModelFormat`, `ModelConverter`, `UnsupportedModelFormat` |
 | `io.github.sceneview.geometries` | `Geometry` |
@@ -277,11 +289,11 @@ Use `surface = PlacementSurface.WALL` for walls. The
 | `io.github.sceneview.capture` | `rememberSceneRecorder`, `PhotoFormat`, `VideoSettings`, `CaptureOverlay` |
 | `io.github.sceneview.snapshot` | `rememberModelThumbnail`, `rememberModelSnapshot` |
 | `io.github.sceneview.haptic` | `rememberHapticFeedback`, `ARHapticEvent` |
-| `io.github.sceneview.ar.arcore` | `rememberDetectedPlanes`, and extensions of the ARCore types: `createAnchorOrNull`, `getUpdatedPlanes`, `addAugmentedImage`, `getUpdatedAugmentedImages`, `cameraImage`, `depthImage`, `toArgbBitmap`, `position`, `rotation` (of an ARCore pose) |
+| `io.github.sceneview.ar.arcore` | `rememberDetectedPlanes`, and extensions of the ARCore types: `awaitAvailability`, `createAnchorOrNull`, `getUpdatedPlanes`, `addAugmentedImage`, `getUpdatedAugmentedImages`, `cameraImage`, `depthImage`, `toArgbBitmap`, `position`, `rotation` (of an ARCore pose) |
 | `io.github.sceneview.ar.scene` | `SceneUnderstanding` |
 | `io.github.sceneview.ar.recording` | `rememberARRecorder`, `ARRecorder` |
 | `io.github.sceneview.compose` | `SceneViewer`, `ModelSource`, `EnvironmentSource`, `Lighting`, `rememberCameraState` |
-| `com.google.ar.core` | `Anchor`, `AugmentedFace`, `AugmentedImage`, `AugmentedImageDatabase`, `Config`, `Frame`, `HitResult`, `Plane`, `Pose`, `Session`, `TrackingFailureReason`, `TrackingState` |
+| `com.google.ar.core` | `Anchor`, `ArCoreApk`, `AugmentedFace`, `AugmentedImage`, `AugmentedImageDatabase`, `Config`, `Frame`, `HitResult`, `Plane`, `Pose`, `Session`, `TrackingFailureReason`, `TrackingState` |
 | `dev.romainguy.kotlin.math` | `Quaternion`, `Float3`. The composables take a rotation in degrees; a quaternion is a property of the node |
 | `com.google.android.filament` | `Engine`, `LightManager`, `MaterialInstance`, `RenderableManager`, `View` |
 

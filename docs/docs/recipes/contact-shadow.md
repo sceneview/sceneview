@@ -2,7 +2,7 @@
 # Generated from samples/recipes/contact-shadow.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/contact-shadow.md
 title: "Contact Shadow (procedural, works on walls)"
-description: "Ground an object against a surface — including a wall — with a soft contact shadow, without a shadow-casting light aimed at that surface. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Ground an object against a surface — including a wall — with a soft contact shadow, without a shadow-casting light aimed at that surface."
 ---
 
 # Contact Shadow (procedural, works on walls)

@@ -36,10 +36,11 @@ One Kotlin file each, imports included, compiled against the current SDK. Shorte
 | [AR Face Filter](recipes/ar-face.md) | Apply a 3D AR face filter overlay using the front camera. |
 | [AR Placement (automatic)](recipes/ar-tap-to-place.md) | Place a 3D model on a real surface at its real size, without a tap. |
 | [AR Wall Placement](recipes/ar-wall-placement.md) | Hang a framed picture, TV, clock or shelf on a real wall and drag it along the wall. |
+| [AR When ARCore Is Missing (3D fallback)](recipes/ar-without-arcore.md) | Show AR on a phone with ARCore and the same model in 3D on a phone without it, with no crash. |
 | [AR Camera Exposure](recipes/camera-exposure.md) | Fix a washed-out or too-dark AR camera preview. |
 | [Contact Shadow (procedural, works on walls)](recipes/contact-shadow.md) | Ground an object against a surface — including a wall — with a soft contact shadow, without a shadow-casting light aimed at that surface. |
 | [Editable Model (Drag, Rotate, Scale)](recipes/editable-model.md) | Let the user drag, rotate, and scale a 3D model with gestures. |
-| [Environment Lighting (HDR/IBL)](recipes/environment-lighting.md) | Set up realistic lighting with an HDR environment. |
+| [Environment Lighting (360° photo or HDR)](recipes/environment-lighting.md) | Light a scene with a 360° photo or an HDR file: sky, reflections and sun. |
 | [Ground Shadow Catcher (3D scene)](recipes/ground-shadow-catcher.md) | Show a soft contact shadow under a model in a non-AR `SceneView`, without a visible floor. |
 | [Tap a Part of a Model (Color Configurator)](recipes/model-parts.md) | Tell which part of a 3D model was tapped, change its color or material, and undo. |
 | [Display a 3D GLB model in Jetpack Compose (Model Viewer)](recipes/model-viewer.md) | Show a 3D GLB or glTF model in Jetpack Compose that the user can orbit, zoom and pan, rendered by Google Filament. |
@@ -47,7 +48,7 @@ One Kotlin file each, imports included, compiled against the current SDK. Shorte
 | [Physics Simulation](recipes/physics.md) | Add gravity and bounce physics to objects in a scene. |
 | [Point & Ask — explain what the camera sees (on-device AI)](recipes/point-and-ask.md) | Build an AR app where the user taps and AI explains what the camera sees. |
 | [Procedural Geometry](recipes/procedural-geometry.md) | Create 3D shapes without any model files. |
-| [3D Product Configurator](recipes/product-configurator.md) | Build a 3D product configurator in Jetpack Compose where tapping a part changes its color or material finish and switching glTF variants changes the base edition. |
+| [3D Product Configurator](recipes/product-configurator.md) | Build a 3D product configurator in Jetpack Compose: tap a part to change its color or finish, and switch the glTF variants. |
 | [Product Page (3D Hero + View in Your Space AR)](recipes/product-page.md) | Build a product page with a 3D hero that rotates as the page scrolls and a View in your space AR button. |
 | [3D Text Labels](recipes/text-labels.md) | Add floating text labels in a 3D scene. |
 

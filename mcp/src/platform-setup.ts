@@ -83,11 +83,14 @@ the metadata inside \`<application>\`:
 /** The AR facts that hold for a new app and for one that exists. */
 const AR_SCREEN = `### Camera Permission at Runtime
 
-For an AR Optional app, check availability before opening the AR screen. In a composable, use
-\`awaitAvailability\` (\`import io.github.sceneview.ar.arcore.awaitAvailability\`) with
-\`ArCoreApk.getInstance().awaitAvailability(context).isSupported\` in a LaunchedEffect. Keep the 3D screen available on unsupported devices.
-SceneView's default handler requests camera access and checks ARCore installation in a
+SceneView's default handler requests camera access and offers to install or update ARCore in a
 \`ComponentActivity\`. Without one, handle both before showing the scene.
+
+For an AR Optional app, ask before opening the AR screen, and show the model in \`SceneView { }\` on a phone
+without AR. In a LaunchedEffect, \`ArCoreApk.getInstance().awaitAvailability(context)\`
+(\`import io.github.sceneview.ar.arcore.awaitAvailability\`) answers, and
+\`.toARCoreAvailability() == ARCoreAvailability.Unsupported\` (\`io.github.sceneview.ar\`) is such a phone.
+The complete screen: \`get_sample("ar-without-arcore")\`.
 
 ### Place a Model Automatically
 

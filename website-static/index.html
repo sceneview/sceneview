@@ -97,7 +97,9 @@
     { "@type": "Question", "name": "How is SceneView different from Unity or a game engine?",
       "acceptedAnswer": { "@type": "Answer", "text": "SceneView is a UI library, not an engine you embed. A 3D scene is a Compose component or web canvas inside your existing app, with the same state, navigation and build. A game engine fits full games and editor-driven content; SceneView fits product viewers, AR placement and 3D inside an app's own UI." } },
     { "@type": "Question", "name": "Which 3D formats does SceneView support?",
-      "acceptedAnswer": { "@type": "Answer", "text": "glTF and GLB, rendered by Filament on Android, desktop and the web. STL, OBJ, PLY and 3MF files are converted on load. For 3D Gaussian splatting, SceneView reads .spz (v2 to v4) and binary little-endian .ply captures on Android and Web (Alpha). USDZ remains available through the end-of-life SceneViewSwift {{SCENEVIEW_EOL_VERSION}} package." } },
+      "acceptedAnswer": { "@type": "Answer", "text": "glTF and GLB, rendered by Filament on Android, desktop and the web. STL, OBJ, PLY and 3MF files are converted on load. For 3D Gaussian splatting, SceneView reads .splat, .spz (v2 to v4) and binary little-endian .ply captures on Android and Web (Alpha). USDZ remains available through the end-of-life SceneViewSwift {{SCENEVIEW_EOL_VERSION}} package." } },
+    { "@type": "Question", "name": "Can I build a 3D product configurator on Android?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Give ModelNode an onPartTap: it tells you which part of the model was tapped, and hit.part.setColor(color) changes only that part. glTF KHR_materials_variants, finishes and textures work too." } },
     { "@type": "Question", "name": "Can AI coding assistants use SceneView?",
       "acceptedAnswer": { "@type": "Answer", "text": "Yes. SceneView publishes an MCP server (sceneview-mcp) and an API index (llms.txt), so any assistant that supports the Model Context Protocol can read the current API instead of guessing it. The docs give the setup for each client." } },
     { "@type": "Question", "name": "What is SceneView's license?",
@@ -405,18 +407,45 @@ fun ModelScreen() {
 </a>
 </article>
 </div>
+<div class="actions"><a class="btn btn--secondary" href="/android-stl-3mf-viewer.html">STL &amp; 3MF on Android</a><a class="btn btn--secondary" href="/product-configurator.html">3D product configurator</a><a class="btn btn--secondary" href="/3mf-viewer/">3MF viewer</a><a class="btn btn--secondary" href="/stl-viewer/">STL viewer</a><a class="btn btn--secondary" href="/convert/">3MF, STL and GLB converter</a><a class="btn btn--secondary" href="/demos/">All interactive demos</a><a class="btn btn--secondary" href="/docs/formats/">Supported 3D formats</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Android Demo on Google Play</a></div>
+</section>
+
+<!-- 5b · NEW IN THE LATEST RELEASE — one sentence per thing; the full list is /docs/whats-new/ -->
+<section class="section" id="new" aria-labelledby="new-title">
+<div class="section-head">
+<h2 id="new-title">New in SceneView 4.84</h2>
+<p class="lead">One number to change in Gradle.</p>
+</div>
+<div class="splats-info-grid">
+<article class="card splat-spotlight">
+<a class="splat-spotlight__link" href="/product-configurator.html">
+<img class="splat-spotlight__img theme-dark-only" src="/assets/demos/configurator-after-dark.webp" width="800" height="640" loading="lazy" decoding="async" alt="An armchair whose wood is now pale oak and whose metal is now brass, drawn by SceneView">
+<img class="splat-spotlight__img theme-light-only" src="/assets/demos/configurator-after-light.webp" width="800" height="640" loading="lazy" decoding="async" alt="An armchair whose wood is now pale oak and whose metal is now brass, drawn by SceneView">
+<div class="splat-spotlight__body">
+<span class="bento-tag">Android · Jetpack Compose</span>
+<h3>Let people color a model, part by part</h3>
+<p>Tap the velvet, the wood or the metal: <code>onPartTap</code> gives you that part, and <code>setColor</code> changes only that one.</p>
+<span class="splat-spotlight__cta">Build a configurator&nbsp;→</span>
+</div>
+</a>
+</article>
 <article class="card splat-spotlight">
 <a class="splat-spotlight__link" href="/gaussian-splats.html">
 <img class="splat-spotlight__img" src="/assets/demos/splat-raccoon.webp" width="800" height="640" loading="lazy" decoding="async" alt="Three raccoons on a tree stump rendered from a 233,808-point .spz Gaussian splat capture in SceneView on Android">
 <div class="splat-spotlight__body">
 <span class="bento-tag">Android · ARCore · Web (Alpha)</span>
-<h3>Gaussian splats (<code>.spz</code> &amp; <code>.ply</code>)</h3>
-<p>Render photographed 3D scenes natively on Filament with <code>SplatNode</code> — adaptive detail on modest GPUs in 4.83.1 and later.</p>
-<span class="splat-spotlight__cta">Explore Gaussian splats&nbsp;→</span>
+<h3>Open a <code>.splat</code> scan</h3>
+<p>A place photographed with a phone, shown in 3D or in AR with <code>SplatNode</code>, as with <code>.spz</code> and <code>.ply</code> files.</p>
+<span class="splat-spotlight__cta">Show a scan&nbsp;→</span>
 </div>
 </a>
 </article>
-<div class="actions"><a class="btn btn--secondary" href="/android-stl-3mf-viewer.html">STL &amp; 3MF on Android</a><a class="btn btn--secondary" href="/product-configurator.html">3D product configurator</a><a class="btn btn--secondary" href="/3mf-viewer/">3MF viewer</a><a class="btn btn--secondary" href="/stl-viewer/">STL viewer</a><a class="btn btn--secondary" href="/convert/">3MF, STL and GLB converter</a><a class="btn btn--secondary" href="/demos/">All interactive demos</a><a class="btn btn--secondary" href="/docs/formats/">Supported 3D formats</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Android Demo on Google Play</a></div>
+</div>
+<ul class="hero-clarity-strip" aria-label="Also new">
+<li><strong>Light it with a 360° photo</strong><span>One panorama gives the background, the reflections and the sun: <a href="/docs/recipes/environment-lighting/"><code>rememberEnvironment</code>&nbsp;→</a></span></li>
+<li><strong>AR on a phone without ARCore</strong><span>The scene offers to install it, and tells your app when to show the model in 3D: <a href="/docs/recipes/ar-without-arcore/">handle every phone&nbsp;→</a></span></li>
+<li><strong>A broken file no longer closes the app</strong><span><code>loadModelInstance</code> gives <code>null</code> instead of an exception in your coroutine: <a href="/docs/whats-new/">everything new&nbsp;→</a></span></li>
+</ul>
 </section>
 
 <!-- 6 · BUILT WITH SCENEVIEW — Real flagship apps & products shipped with SceneView -->
@@ -686,8 +715,8 @@ fun ModelScreen() {
 <div class="faq-list">
 <details><summary>Is SceneView the successor of Sceneform?</summary><p>Yes. When Google archived Sceneform, the community kept it going as <code>com.gorisse.thomas.sceneform</code>, and SceneView grew out of that line with a Compose-first API on Filament. The <a href="/docs/migration/">migration guide</a> covers the move from Sceneform.</p></details>
 <details><summary>How is SceneView different from Unity or a game engine?</summary><p>SceneView is a UI library, not an engine you embed. A 3D scene is a Compose component or web canvas inside your existing app, with the same state, navigation and build. A game engine fits full games and editor-driven content; SceneView fits product viewers, AR placement and 3D inside an app’s own UI.</p></details>
-<details><summary>Which 3D formats does SceneView support?</summary><p>glTF and GLB, rendered by Filament on Android, desktop and the web. STL, OBJ, PLY and 3MF files are converted on load — see <a href="/android-stl-3mf-viewer.html">STL and 3MF on Android</a>. For 3D Gaussian splatting, SceneView reads <code>.spz</code> (v2–v4) and binary little-endian <code>.ply</code> captures on Android and Web (Alpha) — see <a href="/gaussian-splats.html">Gaussian splats</a>. USDZ remains available through the end-of-life SceneViewSwift {{SCENEVIEW_EOL_VERSION}} package.</p></details>
-<details><summary>Can I build a 3D product configurator on Android?</summary><p>Yes. Modify individual material colors, metallic, roughness, and textures on a <code>ModelNode</code> from Compose state, or switch baked glTF <code>KHR_materials_variants</code> in <strong>4.83.1 and later</strong> — see <a href="/product-configurator.html">3D product configurator on Android</a>.</p></details>
+<details><summary>Which 3D formats does SceneView support?</summary><p>glTF and GLB, rendered by Filament on Android, desktop and the web. STL, OBJ, PLY and 3MF files are converted on load — see <a href="/android-stl-3mf-viewer.html">STL and 3MF on Android</a>. For 3D Gaussian splatting, SceneView reads <code>.splat</code>, <code>.spz</code> (v2–v4) and binary little-endian <code>.ply</code> captures on Android and Web (Alpha) — see <a href="/gaussian-splats.html">Gaussian splats</a>. USDZ remains available through the end-of-life SceneViewSwift {{SCENEVIEW_EOL_VERSION}} package.</p></details>
+<details><summary>Can I build a 3D product configurator on Android?</summary><p>Yes. Give <code>ModelNode</code> an <code>onPartTap</code>: it tells you which part of the model was tapped, and <code>hit.part.setColor(color)</code> changes only that part. glTF <code>KHR_materials_variants</code>, finishes and textures work too. See <a href="/product-configurator.html">3D product configurator on Android</a>.</p></details>
 <details><summary>Can AI coding assistants use SceneView?</summary><p>Yes. SceneView publishes an MCP server (<code>sceneview-mcp</code>) and an API index (<code>llms.txt</code>), so any assistant that supports the Model Context Protocol can read the current API instead of guessing it. The <a href="/docs/ai-agents/">docs</a> give the setup for each client.</p></details>
 <details><summary>What is SceneView’s license?</summary><p>Apache 2.0. The sample 3D models keep their own licenses, listed on the <a href="/credits.html">credits page</a>.</p></details>
 </div>

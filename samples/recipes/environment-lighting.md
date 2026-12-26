@@ -1,22 +1,22 @@
-# Recipe: Environment Lighting (HDR/IBL)
+# Recipe: Environment Lighting (360° photo or HDR)
 
-**Intent:** "Set up realistic lighting with an HDR environment"
+**Intent:** "Light a scene with a 360° photo or an HDR file: sky, reflections and sun"
 
-**Prompt:** "Render a 3D GLB model in Jetpack Compose lit by an HDR environment map for reflections and a shadow-casting directional light."
+**Prompt:** "Render a 3D GLB model in Jetpack Compose lit by a 360° panorama photo or an HDR file, with its reflections on the model, the panorama in the background and the shadow of the model on the ground."
 
 **Demo:** `lighting`
 
 ## Android (Kotlin + Jetpack Compose)
 
+Needs SceneView 4.84 or later: `rememberEnvironment(environmentLoader, url)` does not exist before it.
+
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.google.android.filament.LightManager
 import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.SceneView
-import io.github.sceneview.environment.rememberHDREnvironment
-import io.github.sceneview.math.Direction
+import io.github.sceneview.math.Position
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
@@ -29,29 +29,27 @@ fun ModelWithEnvironment() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
-    val model = rememberModelInstance(modelLoader, "models/helmet.glb")
-    val studioLight = rememberEnvironment(environmentLoader) // built in, no file
-    // null while it loads, or if the file is missing: the built-in light is used then
-    val hdr = rememberHDREnvironment(environmentLoader, "environments/studio_2k.hdr")
+    val model = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")
+    // Your own panorama in src/main/assets/environments/: a .jpg, .png or .webp twice as wide as high,
+    // or a .hdr. The built-in light stays until it is loaded, and if it cannot be read.
+    val environment = rememberEnvironment(environmentLoader, "environments/street.jpg")
 
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
         modelLoader = modelLoader,
-        // An HDR environment gives both indirect lighting (IBL) and a skybox
-        environment = hdr ?: studioLight,
+        environmentLoader = environmentLoader,
+        environment = environment,
     ) {
+        // Shows nothing but the shadow of the model
+        ShadowGround()
         model?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
+            ModelNode(
+                modelInstance = instance,
+                scaleToUnits = 1.0f,
+                centerOrigin = Position(0f, -1f, 0f), // stands on the ground
+            )
         }
-
-        // Optional: sunlight. It takes the place of the default key light, which is weaker
-        LightNode(
-            type = LightManager.Type.DIRECTIONAL,
-            intensity = 30_000f, // lux; the default key light has 10,000
-            direction = Direction(0f, -1f, -1f),
-            apply = { castShadows(true) }, // Filament-builder extras go in apply
-        )
     }
 }
 ```
@@ -125,9 +123,14 @@ These are the HDR files bundled with `android-demo` under
 
 ## Key Points
 
-- `rememberHDREnvironment(environmentLoader, "environments/studio_2k.hdr")` loads the HDR file off the main thread and returns `null` while it loads, or if the file is missing. `environmentLoader.createHDREnvironment(…)` throws `FileNotFoundException` when the file is missing, and the app closes
-- HDR environments provide **Image-Based Lighting** (IBL) for realistic reflections
-- They also set the skybox (background) — pass `createSkybox = false` to keep a solid background
-- Combine IBL with `LightNode` for direct light sources (sun, lamps)
-- `LightNode`'s `apply` is a **named parameter**, not a trailing lambda: `apply = { ... }`
-- All HDR files should be in `src/main/assets/environments/` for Android
+- One call for a photo and for an HDR file: `rememberEnvironment(environmentLoader, "environments/studio_2k.hdr")`.
+  It also takes an `https://`, `file://` or `content://` address, and reads the file off the main thread
+- The panorama is the background and the reflections. A photo also gives the main light its direction and its
+  strength, up to 110,000 lux, so shadows fall away from its sun or its lamp. Do not pass a `mainLightNode` then
+- An `.hdr` leaves the default main light as it is. For a sun of your own, declare it in the scene; it takes the
+  place of the default one: `LightNode(type = LightManager.Type.DIRECTIONAL, intensity = 30_000f, direction = Direction(0f, -1f, -1f), apply = { castShadows(true) })`
+- A photo must cover the whole sphere, twice as wide as high. The panorama mode of a phone gives a strip: it is
+  refused, and the log says its size
+- To light with the file and keep a plain background, use `rememberHDREnvironment(environmentLoader, "environments/studio_2k.hdr", createSkybox = false)`,
+  which returns `null` until the file is loaded
+- Before 4.84: `rememberHDREnvironment(environmentLoader, path) ?: rememberEnvironment(environmentLoader)` for an `.hdr`

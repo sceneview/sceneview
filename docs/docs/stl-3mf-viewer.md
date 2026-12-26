@@ -1,5 +1,5 @@
 ---
-description: Load .stl, .3mf, .obj, and .ply 3D-printing models in an Android Jetpack Compose or ARCore app with SceneView — millimeters by default, the unit a 3MF declares, and pure-Kotlin converters.
+description: "Open STL, 3MF, OBJ and PLY files in an Android app with one line of Jetpack Compose: real size in millimeters, dimensions, and AR at true scale."
 ---
 
 # How do I preview STL and 3MF files in an Android app?
@@ -26,7 +26,7 @@ import io.github.sceneview.rememberModelInstance
 
 @Composable
 fun PrintModelPreview(
-    // Also an asset path ("models/part.stl") or a content:// URI. A URL needs the INTERNET permission.
+    // Also an asset path ("models/part.stl") or a content:// URI. SceneView declares the INTERNET permission.
     fileLocation: String = "https://sceneview.dev/models/printed-icosahedron.3mf",
     overrideUnit: ModelUnit? = null, // null: a 3MF keeps its own unit, STL/OBJ/PLY are read as millimeters
 ) {

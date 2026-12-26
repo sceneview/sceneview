@@ -135,6 +135,14 @@ export function navLabel(title) {
 
 const sentence = (text) => (/[.!?]$/.test(text) ? text : `${text}.`);
 
+/** What a search engine shows under the title. It cuts near 160 characters, so the version comes when it fits. */
+export function metaDescription(intent) {
+  const version = '{{ sceneview_version }}';
+  const text = sentence(intent).replaceAll('`', '');
+  const long = `${text} Jetpack Compose code for SceneView ${version}, imports included.`;
+  return long.length - version.length + '4.84.0'.length <= 160 ? long : text;
+}
+
 /** The Kotlin file of a recipe, and the SceneView library it needs. */
 function kotlinSample(markdown) {
   const code = markdown.match(/^```kotlin\n([\s\S]*?)^```/m)?.[1] ?? '';
@@ -207,7 +215,7 @@ export function renderRecipePage(recipe, markdown, { ids, versions, demoTitles }
 ${GENERATED} samples/recipes/${recipe.id}.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/${recipe.id}.md
 title: ${JSON.stringify(recipe.title)}
-description: ${JSON.stringify(`${sentence(recipe.intent).replaceAll('`', '')} A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included.`)}
+description: ${JSON.stringify(metaDescription(recipe.intent))}
 ---
 
 # ${recipe.title}
