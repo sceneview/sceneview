@@ -50,9 +50,10 @@ export const DEPRECATED_SCENES: Record<string, string> = {
 function readComposables(surface: string): Map<string, Parameter[][]> {
   const result = new Map<string, Parameter[][]>();
   for (const line of surface.split("\n")) {
-    const match = /@Composable\s+(?:inline\s+)?fun\s+(?:<[^>]+>\s+)?(?:[\w.]+\.)?(\w+)\(/.exec(
-      line
-    );
+    const match =
+      /@Composable\s+(?:@\w+\s+)*(?:inline\s+)?fun\s+(?:<[^>]+>\s+)?(?:[\w.]+\.)?(\w+)\(/.exec(
+        line
+      );
     if (!match) continue;
     const open = match.index + match[0].length - 1;
     const close = closingBracket(line, open);

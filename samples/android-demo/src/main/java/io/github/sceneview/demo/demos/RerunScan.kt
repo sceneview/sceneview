@@ -491,6 +491,8 @@ internal class ScanCapture(
         val cloud = map?.takeIf { it.fusion.count > 0 }
             ?.let { m -> withContext(Dispatchers.Default) { m.savedCloud() } }
             ?.takeIf { it.count > 0 }
+        // Poses and photos can arrive before the first piece of replayable geometry.
+        if (cloud == null && trace.mapPointCount == 0 && trace.lastPlanes().isEmpty()) return null
         // The live counts were the confirmed points as they stood; a later compaction merged some
         // of them, so the replay's reveal is recomputed against the cloud really saved.
         val timeline = if (map != null && cloud != null) {

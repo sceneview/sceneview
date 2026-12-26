@@ -38,6 +38,7 @@ import io.github.sceneview.ar.ARCameraPermissionRecovery
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.LocalDemoChromeBottomInset
 import io.github.sceneview.demo.LocalDemoChromeTopInset
+import io.github.sceneview.demo.LocalDemoModeSwitch
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.overMediaEdge
@@ -165,11 +166,21 @@ private fun ArPermissionScreen(
     onAction: () -> Unit,
     onRequestAgain: (() -> Unit)? = null,
 ) {
-    // No dock: its "Settings" pill opens the demo's own sheet, which has nothing in it here
-    // and reads as the way to the *system* settings the card is talking about.
-    // No scene either: the viewport must not announce "Scene ready" over a permission card.
-    DemoScaffold(title = title, onBack = onBack, dockHidden = true, hasScene = false) {
-        ArPermissionStage(detail, action, onAction, onRequestAgain = onRequestAgain)
+    // Hiding the dock also fades the mode switch. Use the dockless layout when another
+    // mode (such as Collaborative) is reachable without opening the camera.
+    val hasModes = LocalDemoModeSwitch.current != null
+    DemoScaffold(
+        title = title,
+        onBack = onBack,
+        actionsMenu = hasModes,
+        dockHidden = !hasModes,
+        hasScene = false,
+    ) {
+        ArPermissionStage(
+            detail, action, onAction,
+            onRequestAgain = onRequestAgain,
+            bottomInset = if (hasModes) LocalDemoChromeBottomInset.current else 0.dp,
+        )
     }
 }
 

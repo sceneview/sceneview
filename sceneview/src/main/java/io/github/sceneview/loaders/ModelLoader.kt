@@ -1,6 +1,7 @@
 package io.github.sceneview.loaders
 
 import android.content.Context
+import android.net.Uri
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
@@ -1791,10 +1792,16 @@ class ModelLoader(
          * The location of [resourceFileName], a resource a glTF names relative to itself, next to
          * [baseFileName]. A file at the root of `assets/` (no folder) gets the bare name.
          */
-        fun getFolderPath(baseFileName: String, resourceFileName: String) =
-            baseFileName.substringBeforeLast('/', missingDelimiterValue = "").let { folder ->
-                if (folder.isEmpty()) resourceFileName else "$folder/$resourceFileName"
+        fun getFolderPath(baseFileName: String, resourceFileName: String): String {
+            val folder = baseFileName.substringBeforeLast('/', missingDelimiterValue = "")
+            // FileLoader tries the literal path first. Strip URI suffixes before decoding
+            // the glTF reference so escaped '?' and '#' remain part of the file name.
+            if (baseFileName.startsWith('/') && !baseFileName.startsWith("/android_asset/")) {
+                val path = resourceFileName.substringBefore('?').substringBefore('#')
+                return "$folder/${Uri.decode(path)}"
             }
+            return if (folder.isEmpty()) resourceFileName else "$folder/$resourceFileName"
+        }
     }
 }
 

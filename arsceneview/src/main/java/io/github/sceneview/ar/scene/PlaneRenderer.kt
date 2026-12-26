@@ -264,7 +264,7 @@ class PlaneRenderer(
                 // outdated height must not set the height of the ones still drawn.
                 val surfaces = surfaceMerger.merge(visualizers.keys.associateWith(PlaneSurface::of))
                 visualizers.forEach { plane, visualizer ->
-                    surfaces[plane]?.let(visualizer::updatePlane) ?: visualizer.updatePlane()
+                    visualizer.updatePlane(surfaces[plane] ?: PlaneSurface.of(plane))
                 }
                 refreshFocusAndVisibility(frame)
             } catch (e: Exception) {

@@ -74,7 +74,7 @@ describe("SAMPLE_IDS", () => {
     expect(IOS_IDS).toHaveLength(8);
   });
 
-  it("has 50 total samples (38 Android [17 CI recipes + 21 hand-written] + 8 iOS + 4 Web)", () => {
+  it("has 50 total samples (38 Android [18 CI recipes + 20 hand-written] + 8 iOS + 4 Web)", () => {
     expect(RECIPE_SAMPLE_IDS).toHaveLength(GENERATED_RECIPES.length);
     expect(SAMPLE_IDS).toHaveLength(50);
   });
@@ -203,6 +203,19 @@ describe("AR samples", () => {
     expect(code).toContain("latestFrame?.hitTest(view.width / 2f, view.height / 2f)");
     // A tap on the reticle must still count as empty space.
     expect(code).toContain("isTouchable = false");
+  });
+
+  it("serves automatic wall placement from a compiled Android recipe", () => {
+    const sample = SAMPLES["ar-wall-placement"];
+    expect(sample.compiledInCi).toBe(true);
+    expect(sample.demoId).toBe("ar-placement");
+    expect(sample.code).toContain("surface = PlacementSurface.WALL");
+    expect(sample.code).toContain("AutoPlacementScene(");
+    // Apply the bitmap's aspect ratio inside the border, even for a panorama.
+    expect(sample.code).toContain("Size(imageWidth, imageWidth * picture.height / picture.width)");
+    expect(sample.code).toContain("Size(width, imageSize.y + 2 * border,");
+    expect(sample.code).toMatch(/key\(width\)\s*\{\s*ImageNode\(/);
+    expect(sample.code).toContain("size = imageSize,");
   });
 
   it("ar-model-viewer places the loaded model automatically at its authored size (from ar-tap-to-place recipe)", () => {

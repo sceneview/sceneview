@@ -35,6 +35,7 @@ One Kotlin file each, imports included, compiled against the current SDK. Shorte
 | [Animated Model with Controls](recipes/animated-model.md) | Load an animated model and control its animation playback. |
 | [AR Face Filter](recipes/ar-face.md) | Apply a 3D AR face filter overlay using the front camera. |
 | [AR Placement (automatic)](recipes/ar-tap-to-place.md) | Place a 3D model on a real surface at its real size, without a tap. |
+| [AR Wall Placement](recipes/ar-wall-placement.md) | Hang a framed picture, TV, clock or shelf on a real wall and drag it along the wall. |
 | [AR Camera Exposure](recipes/camera-exposure.md) | Fix a washed-out or too-dark AR camera preview. |
 | [Contact Shadow (procedural, works on walls)](recipes/contact-shadow.md) | Ground an object against a surface — including a wall — with a soft contact shadow, without a shadow-casting light aimed at that surface. |
 | [Editable Model (Drag, Rotate, Scale)](recipes/editable-model.md) | Let the user drag, rotate, and scale a 3D model with gestures. |
