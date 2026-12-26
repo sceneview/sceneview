@@ -22,6 +22,9 @@ describe("readNames", () => {
     "signature of ModelNode",
     "SceneScope.ModelNode",
     "ModelNodeImpl",
+    "ModelNode(",
+    "ModelNode(modelInstance = f(x), ",
+    "what is ModelNode?",
   ])("reads %s as ModelNode", (text) => {
     expect(readNames(text)).toEqual([{ name: "ModelNode" }]);
   });

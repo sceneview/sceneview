@@ -78,6 +78,8 @@ describe("POST /v1/events", () => {
       "get_node_info",
       null, // install_id — not set in validPayload() → bound as null
       null, // bot_likelihood — not set in validPayload() → bound as null
+      null, // outcome — not set in validPayload() → bound as null
+      null, // answer_size — not set in validPayload() → bound as null
     ]);
   });
 

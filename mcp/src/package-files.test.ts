@@ -152,6 +152,20 @@ describe("npm tarball includes every runtime module imported by src/index.ts", (
     ).toEqual([]);
   });
 
+  it("declares every npm package that it imports", () => {
+    // `zod` came along with the MCP SDK: found by luck in a flat node_modules, missing with pnpm.
+    const { dependencies } = JSON.parse(readFileSync(resolve(MCP_ROOT, "package.json"), "utf8"));
+    const imported = [...requiredSrcPaths].flatMap((path) =>
+      [
+        ...readFileSync(path, "utf8").matchAll(
+          /^(?:import|export)\s(?!type\b)[^'"`;]*?from\s+"((?:@[\w-]+\/)?[a-z][\w-]*)(?:\/[^"]*)?";$/gm
+        ),
+      ].map((match) => match[1])
+    );
+    expect(imported).toContain("zod");
+    expect(imported.filter((name) => !(name in dependencies))).toEqual([]);
+  });
+
   it("does not leak *.test.js files into the tarball", () => {
     const leaked = tarballFiles.filter((p) => p.endsWith(".test.js"));
     expect(leaked, `${leaked.length} test files leaked: ${leaked.join(", ")}`).toEqual([]);
@@ -160,6 +174,10 @@ describe("npm tarball includes every runtime module imported by src/index.ts", (
   it("does not leak fixtures into the tarball", () => {
     const leaked = tarballFiles.filter((p) => p.includes("__fixtures__"));
     expect(leaked, `${leaked.length} fixture files leaked: ${leaked.join(", ")}`).toEqual([]);
+  });
+
+  it("ships the privacy policy and the terms that the README links to", () => {
+    expect(tarballFiles).toEqual(expect.arrayContaining(["PRIVACY.md", "TERMS.md"]));
   });
 
   it("ships the entry point dist/index.js", () => {

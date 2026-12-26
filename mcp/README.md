@@ -567,7 +567,7 @@ If sceneview-mcp saves you time, you can [sponsor SceneView on Open Collective](
 
 ## Anonymous telemetry
 
-Enabled by default (MCP client name/version and tool names — no personal data, no prompt content). Opt out with `SCENEVIEW_TELEMETRY=0`. See [PRIVACY.md](./PRIVACY.md#telemetry) for the full payload shape.
+Enabled by default: MCP client name and version, tool names, whether the tool had an answer and its rounded size, a random install ID kept on your machine between sessions, and a score that leaves robots out. Never your prompts, your code or what you look up. Events are deleted after 90 days. Opt out with `SCENEVIEW_TELEMETRY=0`. See [PRIVACY.md](./PRIVACY.md#telemetry) for the full payload shape.
 
 ---
 

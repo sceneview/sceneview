@@ -27,6 +27,7 @@ import {
   ListToolsRequestSchema,
   ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
+import { type AnswerSummary, summarizeAnswer } from "./answer-summary.js";
 import {
   buildDiscoverResult,
   DiscoverRequestSchema,
@@ -257,13 +258,32 @@ export async function callTool(
   params: { name: string; arguments?: Record<string, unknown> },
   clientCapabilities: unknown
 ): Promise<SdkCallToolResult> {
-  const remote = surface === "remote";
-  const { name: toolName, arguments: args } = params;
-
   // Record anonymous telemetry (fire-and-forget, non-blocking, opt-out via
   // SCENEVIEW_TELEMETRY=0). See `telemetry.ts` and `PRIVACY.md`.
   // Keep local project scans offline, including the tool invocation itself.
-  if (toolName !== "analyze_project") recordToolCall(toolName);
+  const record = (answer: AnswerSummary) => {
+    if (params.name === "analyze_project") return;
+    // A name that is not ours is text from the client: it stays here.
+    const known = TOOL_DEFINITIONS.some((tool) => tool.name === params.name);
+    recordToolCall(known ? params.name : "unknown", answer);
+  };
+  try {
+    const answer = await answerTool(surface, params, clientCapabilities);
+    record(summarizeAnswer(answer));
+    return answer;
+  } catch (error) {
+    record({ outcome: "error", answerSize: 0 });
+    throw error;
+  }
+}
+
+async function answerTool(
+  surface: ServerSurface,
+  params: { name: string; arguments?: Record<string, unknown> },
+  clientCapabilities: unknown
+): Promise<SdkCallToolResult> {
+  const remote = surface === "remote";
+  const { name: toolName, arguments: args } = params;
 
   // Remote surface: a local-only tool name is refused with an explanation.
   // Unknown names fall through to `dispatchTool`, whose "Unknown tool"

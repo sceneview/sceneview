@@ -292,11 +292,14 @@ export function migrateCode(code: string): MigrationResult {
     if (declared.kept.has("Scene") && rule.id.startsWith("rename-scene")) continue;
     if (declared.kept.has("ARScene") && rule.id.startsWith("rename-arscene")) continue;
     const current = result;
+    // A title or a comment that says "Scene (2026)" is not a call.
+    const blanked = blankCommentsAndStrings(current);
     const single = new RegExp(rule.pattern.source, rule.pattern.flags);
     result = current.replace(single, (...args) => {
       // …groups, offset, string: there is no named group in the rules.
       const offset = args[args.length - 2] as number;
       const groups = args.slice(0, -2) as string[];
+      if (blanked[offset] !== current[offset]) return groups[0];
       const after =
         typeof rule.replacement === "string"
           ? rule.replacement.replace(/\$(\d)/g, (_, index) => groups[Number(index)] ?? "")

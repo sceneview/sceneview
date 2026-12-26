@@ -73,10 +73,14 @@ import {
   findNodeSection,
   parseNodeSections,
 } from "../node-reference.js";
-import { getPlatformSetup, type Platform, type SetupType } from "../platform-setup.js";
+import {
+  getPlatformSetup,
+  PLATFORM_IDS,
+  type Platform,
+  type SetupType,
+} from "../platform-setup.js";
 import { buildPreviewUrl, formatPreviewResponse, validatePreviewInput } from "../preview.js";
 import { readOnceParameters } from "../read-once.js";
-import { SAMPLE_IDS } from "../samples.js";
 import { formatSearchResults, searchModels } from "../search-models.js";
 import { buildSpatialAnswerSpec, spatialAnswerUrl } from "../spatial-answer-link.js";
 import {
@@ -96,7 +100,12 @@ import {
 } from "../symbols.js";
 import { formatValidationReport, validateCode } from "../validator.js";
 import { WEB_SETUP } from "../web-setup.js";
-import { WIDGET_3D_VIEWER_URI, WIDGET_SHOW_IN_SPACE_URI } from "../widgets.js";
+import {
+  WIDGET_3D_VIEWER_URI,
+  WIDGET_MODEL_ORIGINS,
+  WIDGET_SHOW_IN_SPACE_URI,
+  widgetCanLoad,
+} from "../widgets.js";
 import type { DispatchContext, ToolResult, ToolTextContent } from "./types.js";
 
 // ─── Legal disclaimer (identical to index.ts 4.0.0) ─────────────────────
@@ -117,6 +126,9 @@ export const API_DOCS = LLMS_TXT;
 
 const ANDROID_DOCS = androidSections(API_DOCS);
 
+const MATERIAL3_REQUIREMENT =
+  "Jetpack Compose Material 3 (`androidx.compose.material3:material3`); SceneView does not bring it.";
+
 /** Parsed node-reference sections, shared across `get_node_reference` calls. */
 const NODE_SECTIONS = parseNodeSections(API_DOCS);
 
@@ -134,6 +146,8 @@ function canReadLocalDisk(ctx: DispatchContext): boolean {
  * it. `undefined` for a name that SceneView does not declare.
  */
 function referenceOf(asked: string): string | undefined {
+  // No declaration has these characters, and a pattern made of the name would not compile.
+  if (/[()[\]{}*+?|\\^$]/.test(asked)) return undefined;
   const name = currentName(asked) ?? asked;
   const section = findNodeSection(NODE_SECTIONS, name);
   const lines = [`## \`${section?.name ?? name}\` — API Reference`, ``];
@@ -292,8 +306,15 @@ export async function dispatchTool(
               ...gradleDeps.map((dep) => `implementation("${dep}")`),
               `\`\`\``,
             ];
-      if (sample.requirements?.length) {
-        depBlock.push(``, `**Also needs:**`, ...sample.requirements.map((r) => `- ${r}`));
+      const requirements = [...(sample.requirements ?? [])];
+      if (
+        /\bimport androidx\.compose\.material3\./.test(sample.code) &&
+        !requirements.some((each) => each.includes("material3"))
+      ) {
+        requirements.push(MATERIAL3_REQUIREMENT);
+      }
+      if (requirements.length) {
+        depBlock.push(``, `**Also needs:**`, ...requirements.map((r) => `- ${r}`));
       }
       const codeLang = sample.language ?? "kotlin";
       const codeLabel = isIos
@@ -413,8 +434,11 @@ export async function dispatchTool(
 
       // A section title of the documentation can hold several words.
       const section = findNodeSection(NODE_SECTIONS, nodeType.trim());
-      const { content } = section
-        ? { content: [{ type: "text" as const, text: referenceOf(nodeType.trim()) ?? "" }] }
+      const { content, isError } = section
+        ? {
+            content: [{ type: "text" as const, text: referenceOf(nodeType.trim()) ?? "" }],
+            isError: false,
+          }
         : inOneAnswer(nodeType, (asked) => {
             const known = knownElsewhere(asked);
             const reference = known ?? referenceOf(asked.name);
@@ -422,7 +446,7 @@ export async function dispatchTool(
               ? { content: [{ type: "text", text: reference }] }
               : { isError: true, content: [{ type: "text", text: unknownName(asked.name) }] };
           });
-      return { content: withDisclaimer(content) };
+      return { content: withDisclaimer(content), ...(isError ? { isError } : {}) };
     }
 
     // ── get_platform_roadmap ────────────────────────────────────────────────
@@ -527,6 +551,17 @@ export async function dispatchTool(
           isError: true,
         };
       }
+      if (!PLATFORM_IDS.includes(platform) || (setupType !== "3d" && setupType !== "ar")) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Unknown setup: platform "${platform}", type "${setupType}". Platforms: ${PLATFORM_IDS.join(", ")}. Types: 3d, ar.`,
+            },
+          ],
+          isError: true,
+        };
+      }
       const guide = getPlatformSetup(platform, setupType);
       return { content: withDisclaimer([{ type: "text", text: guide }]) };
     }
@@ -550,6 +585,9 @@ export async function dispatchTool(
       let category = args?.category as DebugCategory | undefined;
       const desc = args?.description as string | undefined;
 
+      // "memory" is not a category, and the description may still say which one it is.
+      const asked = category;
+      if (asked && !DEBUG_CATEGORIES.includes(asked)) category = undefined;
       if (!category && desc) {
         category = autoDetectIssue(desc) ?? undefined;
       }
@@ -558,7 +596,7 @@ export async function dispatchTool(
           content: [
             {
               type: "text",
-              text: `${desc ? "No category matches this description. Call again with the closest `category`." : "Please provide a `category` or `description`."}\n\nAvailable categories: ${DEBUG_CATEGORIES.join(", ")}`,
+              text: `${asked ? `Unknown category "${asked}". ` : ""}${desc ? "No category matches this description. Call again with the closest `category`." : "Please provide a `category` or `description`."}\n\nAvailable categories: ${DEBUG_CATEGORIES.join(", ")}`,
             },
           ],
           isError: true,
@@ -957,6 +995,22 @@ export async function dispatchTool(
 
       // The text block is for clients that do not render the widget: it
       // gives the assistant something to say about what was shown.
+      if (!widgetCanLoad(modelUrl)) {
+        const input = { modelUrl, title };
+        const page = validatePreviewInput(modelUrl)
+          ? ""
+          : ` Give the user this page instead. It opens the file in a browser if its host allows other sites: ${buildPreviewUrl(input).previewUrl}`;
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Nothing is shown: the inline viewer may not load files from this address (${modelUrl}). It loads from: ${WIDGET_MODEL_ORIGINS.join(", ")}.${page}`,
+            },
+          ],
+          isError: true,
+        };
+      }
+
       const summary = `Loading 3D viewer for ${title} (${modelUrl}).${
         ar ? " AR mode is available on supported mobile devices." : ""
       }`;

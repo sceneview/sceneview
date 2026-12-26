@@ -1,15 +1,17 @@
 import { Hono } from "hono";
-import type { MiddlewareHandler } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
+import { audienceFilter } from "./audience.js";
 import type { Env } from "./env.js";
 import { isRateLimited } from "./rate-limit.js";
 import { rollupYesterday } from "./rollup.js";
+import { weeklyReport, weekOf } from "./weekly.js";
 
 const app = new Hono<{ Bindings: Env }>();
 
 // ── CORS — ingestion only ────────────────────────────────────────────────────
 // The ingestion routes accept events from any origin (npx, browser, etc.).
-// The read routes (stats, timeseries, top-clients, funnel, export) send no
+// The read routes (stats, timeseries, top-clients, funnel, weekly, export) send no
 // CORS headers at all, so a third-party web page cannot read them from a
 // visitor's browser.
 const ingestionCors = cors({
@@ -90,6 +92,12 @@ app.get("/health", (c) => {
 // ── Payload validation ───────────────────────────────────────────────────────
 const VALID_EVENTS = new Set(["init", "tool"]);
 const VALID_TIERS = new Set(["free", "pro"]);
+const VALID_OUTCOMES = new Set(["found", "partial", "not_found", "error"]);
+// The only sizes the sender knows. An exact length is refused: each reference
+// page has its own, so storing one would tell which page a developer read.
+const VALID_ANSWER_SIZES = new Set([
+  0, 1_000, 2_000, 4_000, 8_000, 16_000, 32_000, 64_000, 128_000, 256_000,
+]);
 const MAX_STRING_LEN = 128;
 
 // Bot exclusion threshold — events with bot_likelihood >= this are filtered
@@ -105,6 +113,11 @@ function botFilter(includeBots: boolean): string {
     : ` AND (bot_likelihood IS NULL OR bot_likelihood < ${BOT_THRESHOLD})`;
 }
 
+/** Leaves our own tests and machines out, unless `?include_own=1`. */
+function ownFilter(c: Context<{ Bindings: Env }>): string {
+  return c.req.query("include_own") === "1" ? "" : audienceFilter(c.env);
+}
+
 interface EventPayload {
   timestamp: string;
   event: "init" | "tool";
@@ -115,6 +128,8 @@ interface EventPayload {
   tool?: string;
   installId?: string;
   botLikelihood?: number;
+  outcome?: string;
+  answerSize?: number;
 }
 
 function validatePayload(body: unknown): EventPayload | null {
@@ -159,6 +174,10 @@ function validatePayload(body: unknown): EventPayload | null {
       return null;
   }
 
+  // outcome and answerSize are optional, and must be values the sender can produce.
+  if (b.outcome !== undefined && !VALID_OUTCOMES.has(b.outcome as string)) return null;
+  if (b.answerSize !== undefined && !VALID_ANSWER_SIZES.has(b.answerSize as number)) return null;
+
   return {
     timestamp: b.timestamp,
     event: b.event as "init" | "tool",
@@ -170,8 +189,27 @@ function validatePayload(body: unknown): EventPayload | null {
     installId: typeof b.installId === "string" ? b.installId : undefined,
     botLikelihood:
       typeof b.botLikelihood === "number" ? b.botLikelihood : undefined,
+    outcome: b.outcome as string | undefined,
+    answerSize: b.answerSize as number | undefined,
   };
 }
+
+const INSERT_EVENT = `INSERT INTO events (timestamp, event, client, client_ver, mcp_ver, tier, tool, install_id, bot_likelihood, outcome, answer_size)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+
+const eventValues = (p: EventPayload) => [
+  p.timestamp,
+  p.event,
+  p.client,
+  p.clientVersion,
+  p.mcpVersion,
+  p.tier,
+  p.tool ?? null,
+  p.installId ?? null,
+  p.botLikelihood ?? null,
+  p.outcome ?? null,
+  p.answerSize ?? null,
+];
 
 // ── POST /v1/events ──────────────────────────────────────────────────────────
 app.post("/v1/events", async (c) => {
@@ -212,21 +250,8 @@ app.post("/v1/events", async (c) => {
 
   // Insert into D1 — fire-and-forget style but we await for correctness
   try {
-    await c.env.DB.prepare(
-      `INSERT INTO events (timestamp, event, client, client_ver, mcp_ver, tier, tool, install_id, bot_likelihood)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-      .bind(
-        payload.timestamp,
-        payload.event,
-        payload.client,
-        payload.clientVersion,
-        payload.mcpVersion,
-        payload.tier,
-        payload.tool ?? null,
-        payload.installId ?? null,
-        payload.botLikelihood ?? null,
-      )
+    await c.env.DB.prepare(INSERT_EVENT)
+      .bind(...eventValues(payload))
       .run();
   } catch (e) {
     // D1 write failed — log but don't fail the client.
@@ -292,26 +317,8 @@ app.post("/v1/batch", async (c) => {
 
   // Batch insert with D1 batch API
   try {
-    const stmt = c.env.DB.prepare(
-      `INSERT INTO events (timestamp, event, client, client_ver, mcp_ver, tier, tool, install_id, bot_likelihood)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    );
-
-    await c.env.DB.batch(
-      validated.map((p) =>
-        stmt.bind(
-          p.timestamp,
-          p.event,
-          p.client,
-          p.clientVersion,
-          p.mcpVersion,
-          p.tier,
-          p.tool ?? null,
-          p.installId ?? null,
-          p.botLikelihood ?? null,
-        ),
-      ),
-    );
+    const stmt = c.env.DB.prepare(INSERT_EVENT);
+    await c.env.DB.batch(validated.map((p) => stmt.bind(...eventValues(p))));
   } catch (e) {
     console.error("D1 batch insert failed", e);
     return c.json({ ok: true, accepted: validated.length, stored: false }, 202, {
@@ -334,7 +341,7 @@ app.get("/v1/stats", requireStatsToken, async (c) => {
   const window = `-${days} days`;
   const period = days === 1 ? "24h" : `${days}d`;
   const includeBots = c.req.query("include_bots") === "1";
-  const bf = botFilter(includeBots);
+  const bf = botFilter(includeBots) + ownFilter(c);
 
   try {
     const [totals, topTools, versions, tiers, clientVers, bots] = await Promise.all([
@@ -401,7 +408,7 @@ app.get("/v1/stats", requireStatsToken, async (c) => {
            COUNT(DISTINCT install_id) as unique_installs
          FROM events
          WHERE ingested > datetime('now', ?)
-           AND bot_likelihood IS NOT NULL AND bot_likelihood >= ${BOT_THRESHOLD}`,
+           AND bot_likelihood IS NOT NULL AND bot_likelihood >= ${BOT_THRESHOLD}${ownFilter(c)}`,
       )
         .bind(window)
         .first(),
@@ -438,6 +445,7 @@ app.get("/v1/timeseries", requireStatsToken, async (c) => {
 
   // today's date string (UTC) — rollups exist for dates strictly before today
   const todayStr = new Date().toISOString().slice(0, 10);
+  const own = ownFilter(c);
 
   type TimeseriesRow = { time: string; value: number; label?: string };
 
@@ -459,7 +467,7 @@ app.get("/v1/timeseries", requireStatsToken, async (c) => {
         c.env.DB.prepare(
           `SELECT ? as time, COUNT(*) as value
            FROM events
-           WHERE date(ingested) = ?`,
+           WHERE date(ingested) = ?${own}`,
         )
           .bind(todayStr, todayStr)
           .first<{ time: string; value: number }>(),
@@ -482,7 +490,7 @@ app.get("/v1/timeseries", requireStatsToken, async (c) => {
         c.env.DB.prepare(
           `SELECT ? as time, tool as label, COUNT(*) as value
            FROM events
-           WHERE date(ingested) = ? AND event = 'tool' AND tool IS NOT NULL
+           WHERE date(ingested) = ? AND event = 'tool' AND tool IS NOT NULL${own}
            GROUP BY tool
            ORDER BY value DESC`,
         )
@@ -505,7 +513,7 @@ app.get("/v1/timeseries", requireStatsToken, async (c) => {
         c.env.DB.prepare(
           `SELECT ? as time, mcp_ver as label, COUNT(*) as value
            FROM events
-           WHERE date(ingested) = ?
+           WHERE date(ingested) = ?${own}
            GROUP BY mcp_ver
            ORDER BY value DESC`,
         )
@@ -528,7 +536,7 @@ app.get("/v1/timeseries", requireStatsToken, async (c) => {
         c.env.DB.prepare(
           `SELECT ? as time, client as label, COUNT(*) as value
            FROM events
-           WHERE date(ingested) = ?
+           WHERE date(ingested) = ?${own}
            GROUP BY client
            ORDER BY value DESC`,
         )
@@ -556,7 +564,7 @@ app.get("/v1/top-clients", requireStatsToken, async (c) => {
   );
   const window = `-${days} days`;
   const includeBots = c.req.query("include_bots") === "1";
-  const bf = botFilter(includeBots);
+  const bf = botFilter(includeBots) + ownFilter(c);
 
   try {
     const result = await c.env.DB.prepare(
@@ -593,7 +601,7 @@ app.get("/v1/funnel", requireStatsToken, async (c) => {
   );
   const window = `-${days} days`;
   const includeBots = c.req.query("include_bots") === "1";
-  const bf = botFilter(includeBots);
+  const bf = botFilter(includeBots) + ownFilter(c);
 
   try {
     // Group by install_id when present, fall back to client for legacy events.
@@ -647,6 +655,19 @@ app.get("/v1/funnel", requireStatsToken, async (c) => {
   }
 });
 
+// ── Weekly report — the one to read on Monday ────────────────────────────────
+// Last complete week by default; `?week=YYYY-MM-DD` gives the week of that day.
+app.get("/v1/weekly", requireStatsToken, async (c) => {
+  const week = weekOf(c.req.query("week"));
+  if (!week) return c.json({ error: "invalid_week", format: "YYYY-MM-DD" }, 400);
+  const includeBots = c.req.query("include_bots") === "1";
+  try {
+    return c.json(await weeklyReport(c.env.DB, week, botFilter(includeBots) + ownFilter(c)));
+  } catch {
+    return c.json({ error: "query_failed" }, 500);
+  }
+});
+
 // ── Export endpoint (CSV download for analytics) ─────────────────────────────
 // The export never carries install_id, raw or hashed. Its rows are close to
 // unique (millisecond timestamp, client, versions, tool), so two exports with
@@ -665,6 +686,8 @@ app.get("/v1/export", requireStatsToken, async (c) => {
     return c.json({ error: "invalid_event_type", valid: ["init", "tool"] }, 400);
   }
 
+  const own = ownFilter(c);
+
   try {
     let query: string;
     let bindings: (string | number)[];
@@ -673,14 +696,14 @@ app.get("/v1/export", requireStatsToken, async (c) => {
       query = `SELECT timestamp, event, client, client_ver, mcp_ver, tier, tool, bot_likelihood
                FROM events
                WHERE ingested >= datetime('now', '-' || ? || ' days')
-                 AND event = ?
+                 AND event = ?${own}
                ORDER BY ingested DESC
                LIMIT 10000`;
       bindings = [days, eventType];
     } else {
       query = `SELECT timestamp, event, client, client_ver, mcp_ver, tier, tool, bot_likelihood
                FROM events
-               WHERE ingested >= datetime('now', '-' || ? || ' days')
+               WHERE ingested >= datetime('now', '-' || ? || ' days')${own}
                ORDER BY ingested DESC
                LIMIT 10000`;
       bindings = [days];
@@ -898,6 +921,6 @@ export { app };
 export default {
   fetch: app.fetch,
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(rollupYesterday(env.DB));
+    ctx.waitUntil(rollupYesterday(env.DB, audienceFilter(env)));
   },
 };
