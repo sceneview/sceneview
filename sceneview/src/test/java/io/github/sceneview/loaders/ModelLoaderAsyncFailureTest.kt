@@ -102,6 +102,26 @@ class ModelLoaderAsyncFailureTest {
     }
 
     @Test
+    fun `the null-returning suspend loads return null for a file that cannot be read`() {
+        // What `LaunchedEffect { model = modelLoader.loadModelInstance(url) }` meets in airplane
+        // mode or on a dead link. The documented result is `null`; the `IOException` came out
+        // instead, and an exception out of a `LaunchedEffect` ends the app.
+        for (location in listOf("http://127.0.0.1:1/model.glb", "models/does-not-exist.glb")) {
+            assertNull(location, awaitSuspend { loader.loadModel(location) }.getOrThrow())
+            assertNull(location, awaitSuspend { loader.loadModelInstance(location) }.getOrThrow())
+            assertEquals(location, emptyList<Any>(), awaitSuspend { loader.loadInstancedModel(location, 2) }.getOrThrow())
+        }
+        assertTrue(warnings().any { it.startsWith("Could not read http://127.0.0.1:1/model.glb") })
+    }
+
+    @Test
+    fun `awaitModelInstance still throws the read failure`() {
+        val failure = awaitSuspend { loader.awaitModelInstance("http://127.0.0.1:1/model.glb") }.exceptionOrNull()
+
+        assertTrue("got $failure", failure is java.io.IOException)
+    }
+
+    @Test
     fun `the loader still loads after a failed load`() {
         awaitModel { loader.loadModelAsync("models/does-not-exist.glb", onResult = it) }
 
