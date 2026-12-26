@@ -1338,6 +1338,7 @@ main>.page-intro{max-width:min(var(--grid),calc(100% - var(--gutter) * 2));}
 .vs-mobile-pick label{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid var(--outline);background:var(--surface);cursor:pointer;}
 .sv-compare-wrap{max-width:100%;overflow-x:auto;margin-bottom:28px;border:1px solid var(--hairline);border-radius:16px;background:var(--surface);padding:6px 18px;}
 .comparison-table--full{margin:0;width:100%;}
+.comparison-table--full :is(th,td){text-align:left;}
 .faq-list{display:grid;gap:10px;margin-bottom:18px;}
 .faq-list details{border:1px solid var(--hairline);border-radius:14px;background:var(--surface);padding:14px 18px;}
 .faq-list details[open]{border-color:rgba(96,165,250,.55);}
