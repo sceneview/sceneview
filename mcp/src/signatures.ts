@@ -14,6 +14,7 @@ export interface Parameter {
  */
 const NEXT_RELEASE: Record<string, Parameter> = {
   ModelNode: { name: "onPartTap", type: "((ModelPartHit)->Unit)?", optional: true },
+  SceneView: { name: "stage", type: "SceneStage", optional: true },
 };
 
 let composables: Map<string, Parameter[][]> | undefined;
