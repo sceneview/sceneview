@@ -179,13 +179,9 @@ open class CameraGestureDetector(
      *                           a sensible default ORBIT-mode manipulator. In ORBIT mode it only
      *                           measures pointer moves: read the camera from [getTransform], not
      *                           from it, and move the camera through this class, not through it.
-     * @param pinchZoomSpeed     Per-pixel zoom multiplier applied to the inter-finger separation
-     *                           delta during a pinch gesture. Lower values = smoother zoom. The
-     *                           default `1/18` (≈ 0.056) was re-tuned in #1427: the v4.0.x `1/30`
-     *                           value felt too sluggish on-device ("hyper lent"), while the
-     *                           pre-v4.0.x `1/10` lurched the camera through the target during
-     *                           fast pinches. `1/18` sits between the two. Set to a higher value
-     *                           (e.g. `1/5`) to restore the legacy fast-zoom feel.
+     * @param pinchZoomSpeed     Zoom gain per damped pixel of finger separation. At the default
+     *                           `1/60` ([DEFAULT_PINCH_ZOOM_SPEED]) and default damping, a 200 px
+     *                           pinch roughly halves or doubles the camera-to-target distance.
      * @param pinchZoomDamping   Non-linear damping exponent applied to the zoom delta. Values < 1
      *                           soften large pinches without sacrificing small-pinch precision
      *                           (sqrt-style curve). The default `0.7` is a gentle knee; set to
