@@ -3,7 +3,12 @@ package io.github.sceneview.demo
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.PatternMatcher
 import androidx.compose.runtime.saveable.SaverScope
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.ComposeNavigator
+import androidx.navigation.compose.composable
+import androidx.navigation.createGraph
 import io.github.sceneview.core.model.ModelFormat
 import io.github.sceneview.core.splat.SplatParseException
 import io.github.sceneview.core.threemf.ThreeMfUnit
@@ -153,6 +158,53 @@ class OpenedModelIntentTest {
         assertTrue(OpenedModelIntent.looksLikeModel("desk.SPLAT", null))
         assertTrue(OpenedModelIntent.looksLikeModel(null, "application/x-splat"))
         assertTrue(OpenedModelIntent.looksLikeModel(null, "application/x-spz"))
+        OpenedModelIntent.sweep(context, keep = null)
+    }
+
+    @Test
+    fun `a decoded hash in the shared name survives staging`() {
+        val source = temporary("scan #1.splat").apply { writeBytes(ByteArray(32)) }
+        val opened = openFile(source)
+        assertEquals("splat-preview", opened.demoId)
+        assertEquals("scan #1.splat", opened.displayName)
+        assertTrue(opened.location.endsWith(".splat"))
+        OpenedModelIntent.sweep(RuntimeEnvironment.getApplication(), keep = null)
+    }
+
+    @Test
+    fun `a new capture replaces the previous viewer and its AR placement`() {
+        val nav = NavHostController(RuntimeEnvironment.getApplication())
+        nav.navigatorProvider.addNavigator(ComposeNavigator())
+        nav.graph = nav.createGraph(startDestination = "list") {
+            composable("list") {}
+            composable("demo/{id}") {}
+        }
+        nav.navigate("demo/model-viewer")
+        nav.navigate("demo/ar-placement")
+        nav.navigateToOpenedModel(OpenedModel("file:///cache/opened-model.splat", "scan.splat", isSplat = true))
+        assertEquals("splat-preview", nav.currentBackStackEntry?.arguments?.getString("id"))
+        assertTrue(nav.popBackStack())
+        assertEquals("list", nav.currentDestination?.route)
+    }
+
+    @Test
+    fun `a long PLY comment does not hide the Gaussian properties`() {
+        val context = RuntimeEnvironment.getApplication()
+        val file = temporary("room.ply").apply {
+            val properties = listOf(
+                "x", "y", "z", "f_dc_0", "f_dc_1", "f_dc_2", "opacity",
+                "scale_0", "scale_1", "scale_2", "rot_0", "rot_1", "rot_2", "rot_3",
+            )
+            writeText(
+                "ply\r\nformat binary_little_endian 1.0\r\ncomment end_header ${"x".repeat(4200)}\r\n" +
+                    "element vertex 1\r\n" + properties.joinToString("") { "property float $it\r\n" } +
+                    "end_header\r\n"
+            )
+            appendBytes(ByteBuffer.allocate(56).order(ByteOrder.LITTLE_ENDIAN).putFloat(40, 1f).array())
+        }
+        val opened = openFile(file)
+        assertEquals("splat-preview", opened.demoId)
+        assertEquals(1, runBlocking { loadSplatCloud(context, opened.location) }.count)
         OpenedModelIntent.sweep(context, keep = null)
     }
 
@@ -407,6 +459,20 @@ class OpenedModelIntentTest {
         assertNull(OpenedModelIntent.detectFormat(json))
 
         assertNull(OpenedModelIntent.detectFormat(temporary("empty")))
+    }
+
+    @Test
+    fun `manifest matches multi-dot scan names without matching a different extension`() {
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        val paths = Regex("""android:path(Pattern|Suffix)="([^"]+)"""")
+            .findAll(manifest).groupBy({ it.groupValues[1] }, { it.groupValues[2].replace("\\\\", "\\") })
+        val legacy = paths.getValue("Pattern").map { PatternMatcher(it, PatternMatcher.PATTERN_SIMPLE_GLOB) }
+        for (path in listOf("/room.v2.splat", "/scans.2026/room.v2.SPLAT")) {
+            assertTrue(path, legacy.any { it.match(path) })
+        }
+        assertFalse(legacy.any { it.match("/room.v2.splat.zip") })
+        val suffixes = paths.getValue("Suffix")
+        assertTrue(suffixes.containsAll(listOf(".splat", ".SPLAT")))
     }
 
     @Test

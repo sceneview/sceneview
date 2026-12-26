@@ -100,7 +100,8 @@ object SplatParser {
 
     /**
      * Detect PLY and SPZ by content. Only try headerless SPLAT if [fileName] ends in `.splat`
-     * (case insensitive, ignoring a URL query or fragment). Length alone is ambiguous.
+     * (case insensitive). Pass a decoded name, an absolute URL or the path of a relative URL.
+     * An absolute URL's query and fragment are ignored. Length alone is ambiguous.
      */
     fun parse(bytes: ByteArray, fileName: String?): SplatCloud =
         parse(bytes, fileName, DEFAULT_MAX_DECODED_BYTES)

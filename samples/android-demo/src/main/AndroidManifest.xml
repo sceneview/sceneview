@@ -374,6 +374,26 @@
                 <data android:pathPattern=".*\\.SPLAT" />
                 <data android:pathPattern=".*\\.spz" />
                 <data android:pathPattern=".*\\.SPZ" />
+                <!-- Simple globs stop at the first dot. Cover two and three dots on
+                     older devices and any number with pathSuffix from API 31. -->
+                <data android:pathPattern=".*\\..*\\.splat" />
+                <data android:pathPattern=".*\\..*\\..*\\.splat" />
+                <data android:pathSuffix=".splat" tools:targetApi="31" />
+                <data android:pathPattern=".*\\..*\\.SPLAT" />
+                <data android:pathPattern=".*\\..*\\..*\\.SPLAT" />
+                <data android:pathSuffix=".SPLAT" tools:targetApi="31" />
+                <data android:pathPattern=".*\\..*\\.spz" />
+                <data android:pathPattern=".*\\..*\\..*\\.spz" />
+                <data android:pathSuffix=".spz" tools:targetApi="31" />
+                <data android:pathPattern=".*\\..*\\.SPZ" />
+                <data android:pathPattern=".*\\..*\\..*\\.SPZ" />
+                <data android:pathSuffix=".SPZ" tools:targetApi="31" />
+                <data android:pathPattern=".*\\..*\\.ply" />
+                <data android:pathPattern=".*\\..*\\..*\\.ply" />
+                <data android:pathSuffix=".ply" tools:targetApi="31" />
+                <data android:pathPattern=".*\\..*\\.PLY" />
+                <data android:pathPattern=".*\\..*\\..*\\.PLY" />
+                <data android:pathSuffix=".PLY" tools:targetApi="31" />
             </intent-filter>
 
             <!--

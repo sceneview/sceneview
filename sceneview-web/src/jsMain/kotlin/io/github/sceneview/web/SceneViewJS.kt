@@ -265,7 +265,7 @@ class SceneViewJS {
      * once the cloud is parsed and in the scene — the JS mirror of
      * `SceneView.addSplatNode(url)` (#2646 P2). Rejects on fetch/parse failure, on a cloud
      * of more than 2^24 (16 777 216) splats — the limit of the order texture, named in the
-     * error — or on an uninitialised viewer.
+     * error — or if the viewer is uninitialised or disposed during loading.
      */
     @JsName("addSplatNode")
     fun addSplatNode(url: String): Promise<NodeHandle> {

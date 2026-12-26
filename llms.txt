@@ -1837,7 +1837,8 @@ only to sort for another viewpoint.
 **Parsing bytes in Kotlin Multiplatform.** Import `io.github.sceneview.core.splat.SplatParser`.
 `SplatParser.parse(bytes)` recognizes binary little-endian INRIA PLY and Niantic SPZ v2–3
 (gzip) and v4 (ZSTD). `SplatParser.parse(bytes, fileName)` also accepts headerless `.splat`.
-Keep the extension in the path or URL (case insensitive, query and fragment ignored).
+Pass a decoded file name or an absolute URL (case insensitive, URL query and fragment ignored).
+For a relative URL, pass its path. A literal `#` in a document name is preserved.
 For `content://` Android also checks the provider's display name. With no name, call
 `SplatParser.fromSplat(bytes)` explicitly. A length divisible by 32 alone is ambiguous.
 `fromPly(bytes)` and `fromSpz(bytes)` remain available.
@@ -1849,7 +1850,8 @@ the rotation to xyzw and uses RGBA directly. For a Y-down, Z-forward capture use
 Invalid or partial records throw `SplatParseException`. Pass `maxDecodedBytes` as the last
 argument to `parse(bytes, fileName, maxDecodedBytes)`, `fromSplat` or `fromSpz` to cap
 decoding (default 1 GiB for SPLAT and SPZ). SPLAT needs 56 decoded bytes per point in
-addition to the 32 input bytes. Android reserves room for sorting and texture uploads.
+addition to the 32 input bytes. Android budgets the file, cloud, sorting and texture
+uploads against the remaining app heap. A missing whole record cannot be detected.
 
 **Adaptive detail (on by default, nothing to set).** Every splat costs the GPU on every frame,
 and a scan that a recent phone draws at full rate can hold a modest one for seconds on one frame,
@@ -1873,8 +1875,8 @@ SceneView {
 
 **Web (#2646 P2):** the same rendering ships in `sceneview-web`:
 `viewer.addSplatNode(url)` (`.ply` / `.spz` / `.splat`) → `Promise<NodeHandle>`. Splats are oriented ellipses with the Android projection (#4046) and display the stored
-color on the bundle's Filmic view; a cloud holds at most 2^24 splats (above that the promise
-rejects with the limit in the message). The painter's sort re-runs on camera
+color on the bundle's Filmic view. The limit is 2^24 splats. Larger raw files are rejected
+before decoding. Disposing the viewer rejects pending splat loads. The painter's sort re-runs on camera
 motion automatically (the web node feeds it the live camera position). Detail adapts to the
 device, with nothing to set: the node starts with 8 192 splats, measures how late its frames are
 (a WebGL 2 sync object per frame), and adds splats while the page stays responsive; a device that

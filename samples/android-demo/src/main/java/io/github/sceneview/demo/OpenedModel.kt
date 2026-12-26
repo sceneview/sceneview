@@ -202,11 +202,7 @@ object OpenedModelIntent {
      * Internal rather than private so `OpenedModelIntentTest` can point it at real bytes.
      */
     internal fun detectFormat(file: File, name: String? = file.name): ModelFormat? {
-        val header = runCatching {
-            file.inputStream().use { stream ->
-                ByteArray(HEADER_BYTES).let { it.copyOf(maxOf(stream.read(it), 0)) }
-            }
-        }.getOrNull() ?: return null
+        val header = runCatching { readHeader(file) }.getOrNull() ?: return null
         // Keep the extension hint for the two capture formats only. Mesh handling below
         // retains the existing complete-file checks for 3MF and binary STL.
         val captureHint = name?.takeIf { it.endsWith(".splat", true) || it.endsWith(".spz", true) }
@@ -224,6 +220,24 @@ object OpenedModelIntent {
             ObjLoader.isObj(header) -> ModelFormat.OBJ
             else -> null
         }
+    }
+
+    // PLY comments can push the vertex properties past the normal sniff prefix. Only
+    // grow for PLY, and bound the read even if the terminator is missing.
+    private fun readHeader(file: File): ByteArray = file.inputStream().use { input ->
+        var header = ByteArray(HEADER_BYTES)
+        var size = 0
+        while (size < header.size) {
+            val read = input.read(header, size, header.size - size)
+            if (read < 0) break
+            size += read
+            if (size == header.size && size < MAX_PLY_HEADER_BYTES && PlyLoader.isPly(header) &&
+                header.decodeToString().lineSequence().none { it.trim() == "end_header" }
+            ) {
+                header = header.copyOf(minOf(size * 2, MAX_PLY_HEADER_BYTES))
+            }
+        }
+        if (size == header.size) header else header.copyOf(size)
     }
 
     private fun isThreeMfFile(file: File): Boolean {
@@ -341,6 +355,7 @@ object OpenedModelIntent {
     private const val STAGED_FILE_NAME = "opened-model"
 
     private const val HEADER_BYTES = 4096 + 1
+    private const val MAX_PLY_HEADER_BYTES = 1024 * 1024
     private const val MaxSniffBytes = 64L * 1024 * 1024
     private val ZipMagic = byteArrayOf(0x50, 0x4B, 0x03, 0x04)
 }

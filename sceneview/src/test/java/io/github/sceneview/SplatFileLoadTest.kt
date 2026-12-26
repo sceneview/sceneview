@@ -39,13 +39,36 @@ class SplatFileLoadTest {
     }
 
     @Test
+    fun hashesAreLiteralInLocalPathsAndDecodedDocumentNames() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val file = folder.newFile("scan #1.splat").apply { writeBytes(point) }
+        for (path in listOf(file.absolutePath, Uri.fromFile(file).toString())) {
+            assertEquals(1, loadSplatCloud(context, path).count)
+        }
+    }
+
+    @Test
+    fun allocationFailureInThePublicLoaderIsAParseError() {
+        val context = RuntimeEnvironment.getApplication()
+        val uri = Uri.parse("content://documents.test/document/large.splat")
+        val failure = OutOfMemoryError("simulated input allocation")
+        shadowOf(context.contentResolver).registerInputStream(uri, object : java.io.InputStream() {
+            override fun read(): Int = throw failure
+        })
+        val error = assertThrows(SplatParseException::class.java) {
+            runBlocking { loadSplatCloud(context, uri.toString()) }
+        }
+        assertEquals(failure, error.cause)
+    }
+
+    @Test
     fun aDocumentIdUsesTheDisplayNameFromTheProvider() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val uri = Uri.parse("content://documents.test/document/42")
         val resolver = shadowOf(context.contentResolver)
         resolver.setCursor(uri, RoboCursor().apply {
             setColumnNames(listOf(OpenableColumns.DISPLAY_NAME))
-            setResults(arrayOf(arrayOf<Any>("shared.SpLaT")))
+            setResults(arrayOf(arrayOf<Any>("shared #1.SpLaT")))
         })
         resolver.registerInputStream(uri, point.inputStream())
         assertEquals(1, loadSplatCloud(context, uri.toString()).count)

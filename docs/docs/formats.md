@@ -66,9 +66,11 @@ const scan = await viewer.addSplatNode("/scans/room.splat");
 
 For raw bytes in Kotlin Multiplatform, call
 `io.github.sceneview.core.splat.SplatParser.parse(bytes, fileName)`. The extension is
-case insensitive. Query strings and fragments are ignored. Android also checks the display
-name of a `content://` document. With no file name, `parse(bytes)` recognizes PLY and SPZ
-by their headers. Use `SplatParser.fromSplat(bytes)` for known headerless data.
+case insensitive. Pass a decoded file name such as `scan #1.splat` or an absolute URL.
+For relative URLs, pass just the path. The web viewer handles both URL forms and ignores
+queries and fragments. Android also checks the display name of a `content://` document.
+With no file name, `parse(bytes)` recognizes PLY and SPZ by their headers. Use
+`SplatParser.fromSplat(bytes)` for known headerless data.
 
 Each [SPLAT record](https://github.com/antimatter15/splat/blob/main/convert.py) stores a
 position and three linear scales as six little-endian floats, followed by four RGBA bytes
@@ -77,15 +79,19 @@ xyzw. It preserves the same axes as the original INRIA PLY. If a capture uses Y 
 Z forward, set `rotation = Rotation(x = 180f)` on the node in either format.
 
 An empty file, an incomplete 32-byte record, invalid values or an exceeded decode budget
-raise `SplatParseException`. There is no point count or checksum to reveal a missing whole
-record. `rememberSplatCloud` returns `null` while loading or on failure and logs the error.
-Use `io.github.sceneview.loadSplatCloud(context, fileLocation)` from a coroutine to handle
-the error yourself. On the web the promise rejects.
+raise `SplatParseException`. The decoder rejects recognizable mesh headers, including OBJ
+vertex lines. Without a header or checksum it cannot detect every unrelated byte sequence
+or a missing whole record. `rememberSplatCloud` returns `null` while loading or on failure
+and logs the error. To handle the error yourself, call
+`io.github.sceneview.loadSplatCloud(context, fileLocation)` from a coroutine.
+On the web the promise rejects.
 
 Allow 56 bytes per decoded point in addition to the file and rendering buffers.
 `SplatParser.fromSplat(bytes, maxDecodedBytes)` checks that budget before allocation.
-Android limits the input based on the app heap. Adaptive detail controls how many points
-are drawn each frame, while the whole capture stays in memory.
+Android budgets the raw file, decoded arrays, sorting and texture uploads against the
+remaining app heap. Adaptive detail controls how many points are drawn each frame, while
+the whole capture stays in memory. The web viewer rejects a raw file above 16,777,216 points
+before allocating the decoded arrays. Disposing the viewer rejects pending splat loads.
 
 ## 3MF — 3D-print packages
 

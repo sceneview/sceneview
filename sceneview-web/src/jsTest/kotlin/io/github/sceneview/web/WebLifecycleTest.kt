@@ -4,6 +4,7 @@ import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.math.Position
 import io.github.sceneview.web.nodes.GeometryConfig
 import io.github.sceneview.web.nodes.Node
+import io.github.sceneview.web.splat.SplatWebBuffers
 import kotlinx.browser.window
 import kotlin.js.Promise
 import kotlin.test.AfterTest
@@ -30,9 +31,7 @@ class WebLifecycleTest {
         activeFixture = null
     }
 
-    @Test
-    fun aSplatUrlPassesTheNameThroughToTheHeaderlessDecoder(): Promise<Unit> {
-        val f = fixture()
+    private fun respondWithSplat() {
         window.asDynamic().fetch = { _: dynamic ->
             val response: dynamic = js("({ok: true})")
             val data = js("new Uint8Array(32)")
@@ -41,12 +40,73 @@ class WebLifecycleTest {
             response.arrayBuffer = { -> Promise.resolve<dynamic>(data.buffer) }
             Promise.resolve<dynamic>(response)
         }
+    }
+
+    @Test
+    fun aSplatUrlPassesTheNameThroughToTheHeaderlessDecoder(): Promise<Unit> {
+        val f = fixture()
+        respondWithSplat()
         return cleanup(f, f.viewer.addSplatNode("/scan.SPLAT?x=1#view").then { handle ->
             val cloud = (handle.node as io.github.sceneview.web.nodes.SplatNode).splatCloud
             assertEquals(1, cloud.count)
             assertEquals(-2f, cloud.positions[1])
             assertEquals(1, f.visibleCount())
             handle.destroy()
+        })
+    }
+
+    @Test
+    fun aQueryOrFragmentCannotIdentifyARelativeUrlAsSplat(): Promise<Unit> {
+        val f = fixture()
+        respondWithSplat()
+        return cleanup(f, Promise.all(arrayOf(
+            rejection(f.viewer.addSplatNode("scan?next=.splat")),
+            rejection(f.viewer.addSplatNode("scan#.splat")),
+        )).then { assertEquals(0, f.visibleCount()) })
+    }
+
+    @Test
+    fun oversizedSplatIsRefusedBeforeDecodingAnyRecords(): Promise<Unit> {
+        val f = fixture()
+        val count = SplatWebBuffers.MAX_SPLATS + 1
+        // Report the large response size without allocating 512 MiB. If decoding starts,
+        // the one record actually backing the view would fail with an invalid scale instead.
+        val buffer = js("new ArrayBuffer(32)")
+        val descriptor = js("({})")
+        descriptor.value = count * 32
+        js("Object").defineProperty(buffer, "byteLength", descriptor)
+        window.asDynamic().fetch = { _: dynamic ->
+            val response: dynamic = js("({ok: true})")
+            response.arrayBuffer = { -> Promise.resolve<dynamic>(buffer) }
+            Promise.resolve<dynamic>(response)
+        }
+        return cleanup(f, f.viewer.addSplatNode("/huge.SPLAT?file=.ply#view").then(
+            onFulfilled = { fail("oversized cloud was accepted") },
+            onRejected = { error ->
+                assertTrue("2^24" in error.message.orEmpty(), error.message)
+                assertTrue(count.toString() in error.message.orEmpty())
+                assertEquals(0, f.visibleCount())
+            },
+        ))
+    }
+
+    @Test
+    fun disposingViewerRejectsPendingSplatEvenIfFetchNeverCompletes(): Promise<Unit> {
+        val f = fixture()
+        window.asDynamic().fetch = { _: dynamic -> Promise<dynamic> { _, _ -> } }
+        val result = rejection(f.viewer.addSplatNode("/pending.splat"))
+        f.viewer.dispose()
+        return cleanup(f, result)
+    }
+
+    @Test
+    fun disposingViewerRejectsSplatAndIgnoresLateResponse(): Promise<Unit> {
+        val f = fixture()
+        f.respond()
+        val result = rejection(f.viewer.addSplatNode("/late.splat"))
+        f.viewer.dispose()
+        return cleanup(f, result.then { lifecycleTick() }.then {
+            assertEquals(0, f.visibleCount())
         })
     }
 

@@ -76,11 +76,11 @@ class SplatCloudLoadTest {
 
     @Test
     fun boundedRawInputLeavesRoomForTexturesAndSortEvenWithoutAContentLength() {
-        // Three quarters of 512 bytes hold three points including the renderer's working memory.
-        val bytes = ByteArray(3 * 32) { it.toByte() }
+        // Keep the 32-byte input as well as the decoded cloud and renderer within 3/4 of 512.
+        val bytes = ByteArray(2 * 32) { it.toByte() }
         assertTrue(bytes.contentEquals(bytes.inputStream().readRawSplatBytes(512)))
         val error = org.junit.Assert.assertThrows(SplatParseException::class.java) {
-            ByteArray(4 * 32).inputStream().readRawSplatBytes(512)
+            ByteArray(3 * 32).inputStream().readRawSplatBytes(512)
         }
         assertTrue("budget" in error.message.orEmpty())
     }
@@ -99,11 +99,22 @@ class SplatCloudLoadTest {
     }
 
     @Test
+    fun occupiedHeapIsNotAvailableToDecodeOrRenderTheNextCloud() {
+        val mib = 1L shl 20
+        // 65 MiB used. 15 MiB free in the current heap plus 48 MiB of possible growth.
+        val available = splatHeapHeadroom(maxMemory = 128 * mib, totalMemory = 80 * mib, freeMemory = 15 * mib)
+        assertEquals(63 * mib, available)
+        // The old limit admitted 786,432 points, requiring 24 MiB of input and 42 MiB of arrays.
+        assertTrue(splatDecodeBudget(available, fileBytes = 24 * mib) < 42 * mib)
+        assertEquals(0L, splatHeapHeadroom(128 * mib, 128 * mib, 0))
+    }
+
+    @Test
     fun theDecodeBudgetIsThreeQuartersOfTheHeapLeftAfterTheFile() {
         val mib = 1L shl 20
-        assertEquals(180 * mib, splatDecodeBudget(maxMemory = 256 * mib, fileBytes = 16 * mib))
-        assertEquals(12 * mib, splatDecodeBudget(maxMemory = 16 * mib, fileBytes = 0))
+        assertEquals(180 * mib, splatDecodeBudget(availableHeap = 256 * mib, fileBytes = 16 * mib))
+        assertEquals(12 * mib, splatDecodeBudget(availableHeap = 16 * mib, fileBytes = 0))
         // A file larger than the heap limit cannot leave a negative budget.
-        assertEquals(0L, splatDecodeBudget(maxMemory = 16 * mib, fileBytes = 32 * mib))
+        assertEquals(0L, splatDecodeBudget(availableHeap = 16 * mib, fileBytes = 32 * mib))
     }
 }

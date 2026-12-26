@@ -1,5 +1,6 @@
 package io.github.sceneview.core.splat
 
+import io.github.sceneview.core.model.ModelFormat
 import kotlin.math.abs
 
 /**
@@ -8,6 +9,7 @@ import kotlin.math.abs
  */
 internal object RawSplatParser {
     private const val STRIDE = 32
+    private const val SNIFF_BYTES = 4097
 
     // Both renderers upload xyz and the 3-sigma radius to an RGBA16F texture.
     private const val HALF_MAX = 65504f
@@ -17,6 +19,10 @@ internal object RawSplatParser {
         if (bytes.size % STRIDE != 0) {
             splatError("SPLAT: truncated record (file size ${bytes.size} is not a multiple of 32 bytes)")
         }
+        // Even a complete ASCII OBJ can satisfy every numeric check below. Keep the text
+        // detectors bounded regardless of the capture size, before allocating the cloud.
+        val head = if (bytes.size <= SNIFF_BYTES) bytes else bytes.copyOf(SNIFF_BYTES)
+        ModelFormat.sniffContent(head)?.let { splatError("SPLAT: found $it data instead of raw splats") }
         val count = bytes.size / STRIDE
         val needed = count.toLong() * DECODED_BYTES_PER_POINT
         if (needed > maxDecodedBytes) {

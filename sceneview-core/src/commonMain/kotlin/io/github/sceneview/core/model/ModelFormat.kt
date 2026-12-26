@@ -36,7 +36,7 @@ enum class ModelFormat {
             return sniffContent(head) ?: byExtension ?: throw UnsupportedModelFormat(extension)
         }
 
-        private fun sniffContent(bytes: ByteArray): ModelFormat? = when {
+        internal fun sniffContent(bytes: ByteArray): ModelFormat? = when {
             bytes.hasPrefix("glTF") -> GLB
             bytes.hasPrefix(NGSP_MAGIC) || bytes.isGzipSpz() -> SPZ
             ThreeMfLoader.isThreeMf(bytes) -> THREE_MF
@@ -126,6 +126,14 @@ class UnsupportedModelFormat(val extension: String?) : IllegalArgumentException(
 
 internal val WHITESPACE = Regex("\\s+")
 
-internal fun modelExtension(fileName: String?): String? = fileName
-    ?.substringBefore('?')?.substringBefore('#')?.substringAfterLast('/')
-    ?.substringAfterLast('.', "")?.lowercase()?.takeIf { it.isNotEmpty() }
+internal fun modelExtension(fileName: String?): String? {
+    if (fileName == null) return null
+    // Document display names and local paths are already decoded. Only URL callers
+    // have a query or a fragment. The web loader passes the path for relative URLs.
+    val path = if ("://" in fileName || fileName.startsWith("//")) {
+        fileName.substringBefore('?').substringBefore('#')
+    } else {
+        fileName
+    }
+    return path.substringAfterLast('/').substringAfterLast('.', "").lowercase().takeIf { it.isNotEmpty() }
+}

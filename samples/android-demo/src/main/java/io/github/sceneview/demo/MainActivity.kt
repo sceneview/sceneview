@@ -783,12 +783,7 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
         DemoSettings.openedModel = opened
         val id = opened.demoId
         Telemetry.nextEntryId = id to id
-        navController.navigate("demo/$id") {
-            // Only the most recently opened file still has a cache copy.
-            val current = navController.currentBackStackEntry?.arguments?.getString("id")
-            val previous = current?.takeIf { it == "model-viewer" || it == "splat-preview" } ?: id
-            popUpTo("demo/$previous") { inclusive = true }
-        }
+        navController.navigateToOpenedModel(opened)
         activity?.consumePendingOpenedModel()
     }
 
@@ -1117,6 +1112,11 @@ internal fun CosmosHomeTransition(
             }
         }
     }
+}
+
+/** Publishing a new file removes the cached file used by both the old viewer and its AR screen. */
+internal fun NavHostController.navigateToOpenedModel(opened: OpenedModel) {
+    navigate("demo/${opened.demoId}") { popUpTo("list") }
 }
 
 /**

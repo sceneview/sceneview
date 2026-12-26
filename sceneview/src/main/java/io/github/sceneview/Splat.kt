@@ -87,11 +87,13 @@ fun rememberSplatCloud(fileLocation: String): SplatCloud? {
  * @throws SplatParseException for an invalid capture or a cloud that exceeds the memory budget.
  * @throws java.io.IOException if the file cannot be read.
  */
-suspend fun loadSplatCloud(context: Context, fileLocation: String): SplatCloud {
-    val maxMemory = Runtime.getRuntime().maxMemory()
+suspend fun loadSplatCloud(context: Context, fileLocation: String): SplatCloud = try {
+    val heap = Runtime.getRuntime()
+    val available = splatHeapHeadroom(heap.maxMemory(), heap.totalMemory(), heap.freeMemory())
     val (name, bytes) = withContext(Dispatchers.IO) {
         val uri = Uri.parse(fileLocation)
-        val name = splatFileName(context, uri)
+        // Parsing a bare path as a URI would drop everything after a literal '#' or '?'.
+        val name = if (uri.scheme == null) fileLocation.substringAfterLast('/') else splatFileName(context, uri)
         val stream = when (splatSourceKind(uri.scheme, fileLocation)) {
             SplatSourceKind.Asset -> context.assets.open(fileLocation)
             SplatSourceKind.File -> File(fileLocation).inputStream()
@@ -101,21 +103,25 @@ suspend fun loadSplatCloud(context: Context, fileLocation: String): SplatCloud {
         }
         name to stream.use {
             if (name?.endsWith(".splat", ignoreCase = true) == true) {
-                it.readRawSplatBytes(maxMemory)
+                it.readRawSplatBytes(available)
             } else {
                 it.readBytes()
             }
         }
     }
-    return withContext(Dispatchers.Default) {
-        val budget = splatDecodeBudget(maxMemory, bytes.size.toLong())
+    withContext(Dispatchers.Default) {
+        val budget = splatDecodeBudget(available, bytes.size.toLong())
         val cloud = SplatParser.parse(bytes, name, budget)
         if (cloud.count == 0) throw SplatParseException("Empty splat cloud")
-        if (cloud.count > maxRenderPoints(maxMemory)) {
+        if (cloud.count * RENDER_BYTES_PER_POINT > budget) {
             throw SplatParseException("Rendering ${cloud.count} splats would exceed the memory budget")
         }
         cloud
     }
+} catch (error: OutOfMemoryError) {
+    // The heap snapshot cannot account for concurrent allocations or fragmentation.
+    currentCoroutineContext().ensureActive()
+    throw SplatParseException("Cannot load this scan within the available Java heap budget", error)
 }
 
 /**
@@ -148,27 +154,28 @@ internal suspend fun loadSplatCloudOrNull(
         null
     }
 
-/**
- * How many bytes decoding a splat file may allocate, on a heap limited to [maxMemory] bytes
- * (`Runtime.maxMemory()`) that already holds the [fileBytes] of the file: three quarters of what
- * is left. The last quarter is the margin for the rest of the app, and for the buffers `SplatNode`
- * builds from the cloud.
- */
-internal fun splatDecodeBudget(maxMemory: Long, fileBytes: Long): Long =
-    ((maxMemory - fileBytes) / 4 * 3).coerceAtLeast(0L)
+/** Free space within the current heap plus the space by which it can still grow. */
+internal fun splatHeapHeadroom(maxMemory: Long, totalMemory: Long, freeMemory: Long): Long =
+    (maxMemory - (totalMemory - freeMemory).coerceAtLeast(0L)).coerceAtLeast(0L)
+
+/** Leave a quarter of the available heap after the input for the rest of the app. */
+internal fun splatDecodeBudget(availableHeap: Long, fileBytes: Long): Long =
+    ((availableHeap - fileBytes) / 4 * 3).coerceAtLeast(0L)
 
 // Adaptive detail reduces draw cost, but the node still allocates the whole cloud (56 bytes
 // per point), sort keys and order (12), identity order (4) and four upload buffers (52).
-// Round up to 128 and leave the same quarter of the heap free as the decoder.
-private fun maxRenderPoints(maxMemory: Long): Long = splatDecodeBudget(maxMemory, 0) / 128
+private const val RENDER_BYTES_PER_POINT = 128L
+private const val RAW_BYTES_PER_POINT = 32L
 
 /**
  * Most files and assets report the complete size through available(). Use it only as a hint:
  * a pipe or a chunked HTTP response can report zero, and a short read is not EOF. Read straight
  * into the result in the common case, and cap growth even when there is no Content-Length.
  */
-internal fun InputStream.readRawSplatBytes(maxMemory: Long): ByteArray {
-    val limit = minOf(maxRenderPoints(maxMemory) * 32, Int.MAX_VALUE.toLong()).toInt()
+internal fun InputStream.readRawSplatBytes(availableHeap: Long): ByteArray {
+    // The source may still be live when the node starts uploading its textures.
+    val points = splatDecodeBudget(availableHeap, 0) / (RAW_BYTES_PER_POINT + RENDER_BYTES_PER_POINT)
+    val limit = minOf(points * RAW_BYTES_PER_POINT, Int.MAX_VALUE.toLong()).toInt()
     val hint = available().takeIf { it in 1..limit } ?: minOf(DEFAULT_BUFFER_SIZE, limit)
     var bytes = ByteArray(hint)
     var size = 0

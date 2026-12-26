@@ -64,12 +64,31 @@ class RawSplatParserTest {
         assertEquals(1, SplatParser.parse(first, url).count)
         assertFailsWith<UnsupportedModelFormat> { ModelFormat.sniff(null, first) }
         assertFailsWith<SplatParseException> { SplatParser.parse(first) }
-        for (name in listOf("scan.ply", "scan.spz", "scan.ksplat", "scan?next=.splat", "scan#.splat")) {
+        for (name in listOf("scan.ply", "scan.spz", "scan.ksplat", "https://host/scan?next=.splat", "//host/scan#.splat")) {
             assertFailsWith<SplatParseException> { SplatParser.parse(first, name) }
         }
         // A valid float can have the same low two bytes as gzip magic.
         val collision = first.copyOf().apply { bytesOf(0x1f, 0x8b).copyInto(this) }
         assertEquals(1, SplatParser.parse(collision, url).count)
+    }
+
+    @Test
+    fun aDecodedSplatNameCanContainAHash() {
+        for (name in listOf("scan #1.splat", "scan#1.splat", "/scans/scan?.splat")) {
+            assertEquals(ModelFormat.SPLAT, ModelFormat.sniff(name, first))
+            assertEquals(1, SplatParser.parse(first, name).count)
+        }
+    }
+
+    @Test
+    fun anObjWhoseVerticesPassAllNumericSplatChecksIsStillAMesh() {
+        val obj = ("v 0 0 0\nv 1 0 0\nv 0 1 0\ng wheel\n" +
+            "v 0 0 1\nf 1 2 3\nf 2 3 4\ng other\n").encodeToByteArray()
+        assertEquals(64, obj.size)
+        assertEquals(ModelFormat.OBJ, ModelFormat.sniff("scan.splat", obj))
+        val error = assertFailsWith<SplatParseException> { SplatParser.parse(obj, "scan.splat") }
+        assertTrue("OBJ" in error.message.orEmpty())
+        assertFailsWith<SplatParseException> { SplatParser.fromSplat(obj) }
     }
 
     @Test
