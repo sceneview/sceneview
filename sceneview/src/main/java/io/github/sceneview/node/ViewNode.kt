@@ -311,12 +311,7 @@ class ViewNode(
         engine = engine,
         windowManager = windowManager,
         materialLoader = materialLoader,
-        view = ComposeView(materialLoader.context).apply {
-            // Dispose of the Composition when the view's LifecycleOwner
-            // is destroyed
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent(content)
-        },
+        view = ownedComposeView(materialLoader.context, content),
         unlit = unlit,
         invertFrontFaceWinding = invertFrontFaceWinding,
         cameraPositionProvider = cameraPositionProvider
@@ -440,6 +435,8 @@ class ViewNode(
         if (isDestroyed) return
         surfaceTexture.setOnFrameAvailableListener(null)
         windowManager.removeView(layout)
+        // The composition of a `content` lambda ends with its node, not with the activity.
+        layout.getChildAt(0)?.let(::releaseOwnedComposeView)
         // Capture MI before super.destroy() removes the renderable component (after which
         // getMaterialInstanceAt would fail). Order: renderable (via super) → MI → texture → stream
         // → surface/surfaceTexture. The texture/stream destroys are frame-deferred via
@@ -564,10 +561,10 @@ class ViewNode(
 
             // Sanity that the surface is valid.
             val viewSurface = surface.takeIf { it.isValid } ?: return
-            val surfaceCanvas = viewSurface.lockCanvas(null)
-            surfaceCanvas.drawColor(android.graphics.Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-            super.dispatchDraw(surfaceCanvas)
-            viewSurface.unlockCanvasAndPost(surfaceCanvas)
+            viewSurface.drawSoftware { surfaceCanvas ->
+                surfaceCanvas.drawColor(android.graphics.Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+                super.dispatchDraw(surfaceCanvas)
+            }
         }
     }
 
@@ -740,4 +737,89 @@ class ViewNode(
 internal fun Context.findActivity(): ComponentActivity? {
     return generateSequence(this) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<ComponentActivity>()
         .firstOrNull()
+}
+
+/**
+ * The `ComposeView`s that [ViewNode] made for a `content` lambda and has to end itself. A view
+ * handed to the node by its caller is not in it, and is left as it is.
+ */
+private val ownedComposeViews: MutableSet<View> = java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+
+/** The view of a `ViewNode(content = …)`, whose composition [releaseOwnedComposeView] ends. */
+@androidx.annotation.MainThread
+internal fun ownedComposeView(context: Context, content: @Composable () -> Unit): ComposeView =
+    ComposeView(context).apply {
+        // Kept across the window detach of a paused activity, and ended with the activity at the
+        // latest; the node ends it sooner, when it is destroyed.
+        setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+        setContent(content)
+        ownedComposeViews += this
+    }
+
+/**
+ * Ends the composition of a view made by [ownedComposeView]; does nothing for any other view.
+ *
+ * `DisposeOnViewTreeLifecycleDestroyed` waits for the activity, and registers an observer on its
+ * lifecycle that holds the view. Without this, each node destroyed while the activity lives (a
+ * screen left in a single-activity app, a card switched off) kept its view, its node and what the
+ * lambda captured, and its effects and animations kept running.
+ *
+ * @return whether [view] was one of them.
+ */
+@androidx.annotation.MainThread
+internal fun releaseOwnedComposeView(view: View): Boolean {
+    if (!ownedComposeViews.remove(view)) return false
+    (view as ComposeView).disposeComposition()
+    // Replacing the strategy unregisters the observer the previous one left on the activity.
+    view.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+    return true
+}
+
+/**
+ * Draws on a software canvas of this surface and posts it, whatever [draw] does.
+ *
+ * A hardware bitmap cannot be drawn on a software canvas: Android throws, from inside the window
+ * traversal, which ends the app. Image loaders (Coil, Glide) decode to hardware bitmaps by default,
+ * so an `AsyncImage` in a `ViewNode` did exactly that when its picture arrived. That one refusal is
+ * logged, once per process, and the frame is posted with what was drawn before it: the drawing
+ * stops at the image, so what the view draws after it is missing too until the loader is told to
+ * decode in software. A surface locked this way cannot be switched to a hardware canvas.
+ *
+ * @return `false` when the content could not be drawn in full.
+ */
+internal inline fun Surface.drawSoftware(draw: (Canvas) -> Unit): Boolean {
+    val canvas = lockCanvas(null)
+    try {
+        draw(canvas)
+        return true
+    } catch (refused: RuntimeException) {
+        if (!refused.isHardwareBitmapRefusal()) throw refused
+        warnHardwareBitmapOnce(refused)
+        return false
+    } finally {
+        unlockCanvasAndPost(canvas)
+    }
+}
+
+/**
+ * The exception of `BaseCanvas` for a hardware bitmap on a software canvas: an
+ * `IllegalStateException` on Android 8.0 and 8.1, an `IllegalArgumentException` since Android 9,
+ * with the same message.
+ */
+internal fun RuntimeException.isHardwareBitmapRefusal(): Boolean =
+    (this is IllegalArgumentException || this is IllegalStateException) &&
+        message?.contains("hardware bitmaps") == true
+
+private var warnedHardwareBitmap = false
+
+internal fun warnHardwareBitmapOnce(refused: RuntimeException) {
+    if (warnedHardwareBitmap) return
+    warnedHardwareBitmap = true
+    Log.w(
+        "ViewNode",
+        "A hardware bitmap cannot be drawn in a ViewNode, which draws its view in software. " +
+            "Ask the image loader for a software bitmap: allowHardware(false) with Coil, " +
+            "disallowHardwareConfig() with Glide.",
+        refused
+    )
 }

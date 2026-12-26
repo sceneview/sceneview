@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.node.ModelNode
+import io.github.sceneview.node.addInternalFrameStep
 
 /**
  * Observable animation state for a [ModelNode].
@@ -132,14 +133,9 @@ fun rememberModelAnimationState(modelNode: ModelNode): ModelAnimationState {
     // `ModelNode.isFrameActive` already reports a glTF animation in flight, which is the real reason
     // this state would need frames.
     DisposableEffect(modelNode) {
-        val previousOnFrame = modelNode.internalOnFrame
-        modelNode.internalOnFrame = { frameTimeNanos ->
-            previousOnFrame?.invoke(frameTimeNanos)
-            state.update(frameTimeNanos)
-        }
-        onDispose {
-            modelNode.internalOnFrame = previousOnFrame
-        }
+        // Added beside whatever else steps this node (a `PhysicsNode`), in either leaving order.
+        val removeStep = modelNode.addInternalFrameStep { frameTimeNanos -> state.update(frameTimeNanos) }
+        onDispose { removeStep() }
     }
 
     return state

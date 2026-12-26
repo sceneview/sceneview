@@ -187,6 +187,24 @@ open class DepthMeshNode(
     var onMeshRebuilt: ((DepthMeshSnapshot) -> Unit)? = onMeshRebuilt
 
     /**
+     * The [io.github.sceneview.ar.physics.DepthCollider] built on this mesh, told of each rebuild
+     * before [onMeshRebuilt].
+     *
+     * Its own slot: [onMeshRebuilt] is the app's, and `rememberDepthMesh` writes its parameter
+     * into it after every composition. A collider that lived there was removed by the first one.
+     */
+    @set:MainThread
+    internal var colliderListener: ((DepthMeshSnapshot) -> Unit)? = null
+
+    /** Makes [snapshot] the latest one and tells the collider, then the app. */
+    @MainThread
+    internal fun publish(snapshot: DepthMeshSnapshot) {
+        latestSnapshot = snapshot
+        colliderListener?.invoke(snapshot)
+        onMeshRebuilt?.invoke(snapshot)
+    }
+
+    /**
      * Pulls the latest depth image off [frame], rebuilds the mesh if [refreshIntervalMs] has
      * elapsed, and uploads the new geometry to Filament.
      *
@@ -268,8 +286,7 @@ open class DepthMeshNode(
                 worldTransform = transform,
                 timestampMs = now,
             )
-            latestSnapshot = snapshot
-            onMeshRebuilt?.invoke(snapshot)
+            publish(snapshot)
         } finally {
             depthImage.close()
         }

@@ -1574,6 +1574,9 @@ fun ARSceneView(
         }
     }
 
+    // ARCore refuses some modes on a session that runs: geospatial with only approximate location,
+    // image stabilization on a phone without it, faces on the back camera. An exception thrown in a
+    // `LaunchedEffect` ends the app, so each effect below goes through [configureOrKeep].
     // ── Flash mode reactivity (#1732) ─────────────────────────────────────────────────────────────
     //
     // Reconfigure only when the new flashMode differs from the session's current mode.
@@ -1589,7 +1592,7 @@ fun ARSceneView(
         if (!flashModeGate.shouldApply(flashMode)) return@LaunchedEffect
         val session = arCore.session ?: return@LaunchedEffect
         if (session.config.flashMode != flashMode) {
-            session.configure { config -> config.flashMode = flashMode }
+            session.configureOrKeep("flashMode = $flashMode") { config -> config.flashMode = flashMode }
         }
     }
 
@@ -1607,7 +1610,7 @@ fun ARSceneView(
         if (!planeFindingModeGate.shouldApply(planeFindingMode)) return@LaunchedEffect
         val session = arCore.session ?: return@LaunchedEffect
         if (session.config.planeFindingMode != planeFindingMode) {
-            session.configure { config -> config.planeFindingMode = planeFindingMode }
+            session.configureOrKeep("planeFindingMode = $planeFindingMode") { config -> config.planeFindingMode = planeFindingMode }
         }
     }
     val depthModeGate = remember { ChangeGate(depthRequest) }
@@ -1618,10 +1621,12 @@ fun ARSceneView(
             session.isDepthModeSupported(Config.DepthMode.AUTOMATIC)
         }
         if (change.reconfigure) {
-            session.configure { config ->
+            val applied = session.configureOrKeep("depthMode = ${change.mode}") { config ->
                 config.depthMode = change.mode
                 if (depthRequest.callbackOwnsDepth) sessionConfigurationRef.get()?.invoke(session, config)
             }
+            // The session runs the depth mode it had: who may use its depth image has not changed.
+            if (!applied) return@LaunchedEffect
         }
         // Switching implicit ↔ explicit AUTOMATIC changes who can use the same depth image.
         session.planeOnlyDepth = change.planeOnly
@@ -1631,7 +1636,7 @@ fun ARSceneView(
         if (!instantPlacementModeGate.shouldApply(instantPlacementMode)) return@LaunchedEffect
         val session = arCore.session ?: return@LaunchedEffect
         if (session.config.instantPlacementMode != instantPlacementMode) {
-            session.configure { config -> config.instantPlacementMode = instantPlacementMode }
+            session.configureOrKeep("instantPlacementMode = $instantPlacementMode") { config -> config.instantPlacementMode = instantPlacementMode }
         }
     }
     val geospatialModeGate = remember { ChangeGate(geospatialMode) }
@@ -1639,7 +1644,7 @@ fun ARSceneView(
         if (!geospatialModeGate.shouldApply(geospatialMode)) return@LaunchedEffect
         val session = arCore.session ?: return@LaunchedEffect
         if (session.config.geospatialMode != geospatialMode) {
-            session.configure { config -> config.geospatialMode = geospatialMode }
+            session.configureOrKeep("geospatialMode = $geospatialMode") { config -> config.geospatialMode = geospatialMode }
         }
     }
     val streetscapeGeometryModeGate = remember { ChangeGate(streetscapeGeometryMode) }
@@ -1647,7 +1652,7 @@ fun ARSceneView(
         if (!streetscapeGeometryModeGate.shouldApply(streetscapeGeometryMode)) return@LaunchedEffect
         val session = arCore.session ?: return@LaunchedEffect
         if (session.config.streetscapeGeometryMode != streetscapeGeometryMode) {
-            session.configure { config -> config.streetscapeGeometryMode = streetscapeGeometryMode }
+            session.configureOrKeep("streetscapeGeometryMode = $streetscapeGeometryMode") { config -> config.streetscapeGeometryMode = streetscapeGeometryMode }
         }
     }
     val cloudAnchorModeGate = remember { ChangeGate(cloudAnchorMode) }
@@ -1655,7 +1660,7 @@ fun ARSceneView(
         if (!cloudAnchorModeGate.shouldApply(cloudAnchorMode)) return@LaunchedEffect
         val session = arCore.session ?: return@LaunchedEffect
         if (session.config.cloudAnchorMode != cloudAnchorMode) {
-            session.configure { config -> config.cloudAnchorMode = cloudAnchorMode }
+            session.configureOrKeep("cloudAnchorMode = $cloudAnchorMode") { config -> config.cloudAnchorMode = cloudAnchorMode }
         }
     }
     val augmentedFaceModeGate = remember { ChangeGate(augmentedFaceMode) }
@@ -1663,7 +1668,7 @@ fun ARSceneView(
         if (!augmentedFaceModeGate.shouldApply(augmentedFaceMode)) return@LaunchedEffect
         val session = arCore.session ?: return@LaunchedEffect
         if (session.config.augmentedFaceMode != augmentedFaceMode) {
-            session.configure { config -> config.augmentedFaceMode = augmentedFaceMode }
+            session.configureOrKeep("augmentedFaceMode = $augmentedFaceMode") { config -> config.augmentedFaceMode = augmentedFaceMode }
         }
     }
     val imageStabilizationModeGate = remember { ChangeGate(imageStabilizationMode) }
@@ -1671,7 +1676,7 @@ fun ARSceneView(
         if (!imageStabilizationModeGate.shouldApply(imageStabilizationMode)) return@LaunchedEffect
         val session = arCore.session ?: return@LaunchedEffect
         if (session.config.imageStabilizationMode != imageStabilizationMode) {
-            session.configure { config -> config.imageStabilizationMode = imageStabilizationMode }
+            session.configureOrKeep("imageStabilizationMode = $imageStabilizationMode") { config -> config.imageStabilizationMode = imageStabilizationMode }
         }
     }
     val semanticModeGate = remember { ChangeGate(semanticMode) }
@@ -1679,7 +1684,7 @@ fun ARSceneView(
         if (!semanticModeGate.shouldApply(semanticMode)) return@LaunchedEffect
         val session = arCore.session ?: return@LaunchedEffect
         if (session.config.semanticMode != semanticMode) {
-            session.configure { config -> config.semanticMode = semanticMode }
+            session.configureOrKeep("semanticMode = $semanticMode") { config -> config.semanticMode = semanticMode }
         }
     }
     val updateModeGate = remember { ChangeGate(updateMode) }
@@ -1687,7 +1692,7 @@ fun ARSceneView(
         if (!updateModeGate.shouldApply(updateMode)) return@LaunchedEffect
         val session = arCore.session ?: return@LaunchedEffect
         if (session.config.updateMode != updateMode) {
-            session.configure { config -> config.updateMode = updateMode }
+            session.configureOrKeep("updateMode = $updateMode") { config -> config.updateMode = updateMode }
         }
     }
     val focusModeGate = remember { ChangeGate(focusMode) }
@@ -1695,7 +1700,7 @@ fun ARSceneView(
         if (!focusModeGate.shouldApply(focusMode)) return@LaunchedEffect
         val session = arCore.session ?: return@LaunchedEffect
         if (session.config.focusMode != focusMode) {
-            session.configure { config -> config.focusMode = focusMode }
+            session.configureOrKeep("focusMode = $focusMode") { config -> config.focusMode = focusMode }
         }
     }
 
@@ -3347,3 +3352,18 @@ fun ARScene(
     lifecycle = lifecycle,
     content = content
 )
+
+/**
+ * Applies [change] to a running session, and says whether ARCore took it.
+ *
+ * A mode ARCore refuses leaves the session running with the configuration it had. That is not a
+ * failed session, so `onSessionFailed` is not called: the refusal is logged with [what] was asked.
+ */
+internal fun ARSession.configureOrKeep(what: String, change: (Config) -> Unit): Boolean =
+    try {
+        configure(change)
+        true
+    } catch (@Suppress("TooGenericExceptionCaught") refused: Exception) {
+        android.util.Log.w("ARSceneView", "ARCore refused $what on the running session; it keeps its configuration", refused)
+        false
+    }

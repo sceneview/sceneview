@@ -410,8 +410,7 @@ class SceneView internal constructor(
             onError: ((Throwable) -> Unit)? = null,
             onReady: (SceneView) -> Unit
         ) {
-            // Step 1: Initialize Filament WASM module and preload any assets
-            init(assets) {
+            val start: () -> Unit = {
                 try {
                     // Step 2: Create the Filament engine with WebGL2 context
                     // Use dynamic call because webpack externals + Kotlin companion objects
@@ -542,7 +541,21 @@ class SceneView internal constructor(
                     onError?.invoke(e)
                 }
             }
+            // Step 1: Initialize Filament WASM module and preload any assets
+            if (assets.isEmpty() && filamentIsReady()) start() else init(assets, start)
         }
+
+        /**
+         * Whether Filament's module is loaded already, by an earlier viewer.
+         *
+         * `Filament.init` calls back only the listeners it holds when the module becomes ready. One
+         * handed over after that is stored and never called: with filament.js loaded from a
+         * `<script>` tag, a viewer created once another was up (a second tab of the page, a dialog)
+         * never resolved and its canvas stayed blank, with no error. The npm bundle wraps `init`
+         * for the same reason (`npm/filament-browser-footer.js`).
+         */
+        private fun filamentIsReady(): Boolean =
+            js("typeof Filament !== 'undefined' && Filament.isReady === true").unsafeCast<Boolean>()
     }
 
     /** Resize the viewport to match the canvas dimensions. Call on window resize. */
@@ -755,8 +768,10 @@ class SceneView internal constructor(
         modelLoadCancellations[assetKey]?.invoke(CancellationException("Model load replaced: $url"))
         val loader = assetLoader ?: engine.createAssetLoader().also { assetLoader = it }
 
-        // Derive the base path for resolving relative resource URIs
-        val basePath = url.substringBeforeLast('/') + "/"
+        // The folder of the model, to resolve the files a `.gltf` names. Absolute: the loader
+        // resolves each of them with `new URL(name, basePath)`, which throws on a relative base,
+        // so `loadModel("models/chair.gltf")` was rejected while the same `.glb` loaded.
+        val basePath = absoluteUrl(url).substringBeforeLast('/') + "/"
 
         // #2332: keep the render gate "active" for the whole async load so the
         // model streams in smoothly, then settles. Decrement exactly once on the
@@ -1700,6 +1715,10 @@ class SceneView internal constructor(
         // frees engine-side component bookkeeping only.
         engine.destroyEntity(cameraEntity)
         engine.destroySwapChain(swapChain)
+        // Run the destroy commands on this engine's own WebGL context before it goes. Filament.js
+        // makes a context current in `execute()` only, so without this `Engine.destroy` flushed
+        // them into the context of whichever viewer drew last: the other viewer of the page.
+        engine.execute()
         val filament: dynamic = js("Filament")
         filament.Engine.destroy(engine)
     }
@@ -1960,4 +1979,14 @@ class SceneViewBuilder(private val sceneView: SceneView) {
             )
         }
     }
+}
+
+/**
+ * [url] resolved against the page, as `fetch` resolves it. A string the browser cannot resolve is
+ * returned as it is, and fails where it is fetched.
+ */
+internal fun absoluteUrl(url: String): String = try {
+    js("new URL(url, document.baseURI).href").unsafeCast<String>()
+} catch (_: Throwable) {
+    url
 }

@@ -89,6 +89,7 @@ class ARSessionResumeFailureTest {
         // A session an earlier test left closing must not be counted by this one.
         sessionTeardown.awaitIdle()
         closedSessions.clear()
+        configureFailure = null
         published.clear()
         ShadowLog.clear()
         arCore = newARCore(onSessionResumed = { resumedCallbacks++ })
@@ -121,6 +122,28 @@ class ARSessionResumeFailureTest {
         // The shadow makes close synchronous and native-free; remove the arbiter's client too.
         arCore.session?.close()
         arCore.destroy()
+    }
+
+    @Test
+    fun `a mode ARCore refuses on a running session is logged and the session goes on`() {
+        arCore.resume(context, handler = null)
+        val session = arCore.session!!
+        // What ARCore answers to geospatial with approximate location, or to image stabilization
+        // on a phone without it, when a Compose switch turns the mode on.
+        configureFailure = com.google.ar.core.exceptions.UnsupportedConfigurationException("refused")
+
+        val applied = session.configureOrKeep("focusMode = AUTO") {
+            it.focusMode = com.google.ar.core.Config.FocusMode.AUTO
+        }
+
+        assertFalse(applied)
+        // Not a lost session: `onSessionFailed` means its objects are gone.
+        assertTrue(failures.isEmpty())
+        assertTrue(session.isResumed)
+        assertTrue(ShadowLog.getLogsForTag("ARSceneView").any { "focusMode = AUTO" in it.msg })
+
+        configureFailure = null
+        assertTrue(session.configureOrKeep("focusMode = AUTO") { it.focusMode = com.google.ar.core.Config.FocusMode.AUTO })
     }
 
     @Test
@@ -627,6 +650,12 @@ class ARSessionResumeFailureTest {
             geometryFailure?.let { throw it }
         }
 
+        @Suppress("UNUSED_PARAMETER")
+        @Implementation
+        protected fun configure(config: com.google.ar.core.Config) {
+            configureFailure?.let { throw it }
+        }
+
         @Implementation
         protected fun getConfig(): com.google.ar.core.Config? {
             configReadFailure?.let { throw it }
@@ -655,5 +684,6 @@ class ARSessionResumeFailureTest {
         var updateFailure: Exception? = null
         var configReadFailure: Exception? = null
         val closedSessions: MutableList<Session> = Collections.synchronizedList(mutableListOf())
+        var configureFailure: Exception? = null
     }
 }
