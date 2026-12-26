@@ -491,7 +491,7 @@ gh workflow run preview.yml --ref <branch> -f demos=home,model-viewer
 gh workflow run preview.yml --ref <branch> -f suffix=.floordrag    # an APK that installs next to the store one
 gh workflow run preview.yml --ref <branch> -f platform=ios
 gh run list -w preview.yml -b <branch> -L 1                        # the run id
-gh run download <run-id> -D /tmp/preview                           # artifacts `apk` and `captures`
+gh run download <run-id> -n captures -D /tmp/preview               # `-n apk` for the app itself: 340 MB
 ```
 
 `demos` takes ids from `DemoRegistry`, plus `home` for the first screen. Anyone can download
