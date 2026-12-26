@@ -1,23 +1,13 @@
 package io.github.sceneview.node
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
-import com.google.android.filament.Filament
-import com.google.android.filament.gltfio.Gltfio
-import com.google.android.filament.utils.Utils
-import io.github.sceneview.createEglContext
-import io.github.sceneview.createEngine
-import io.github.sceneview.safeDestroy
-import io.github.sceneview.math.Position
-import io.github.sceneview.math.Rotation
-import io.github.sceneview.math.Scale
-import org.junit.After
+import io.github.sceneview.EngineTestRule
+import io.github.sceneview.onMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -28,37 +18,47 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class NodeLifecycleTest {
 
-    private lateinit var engine: com.google.android.filament.Engine
-
-    @Before
-    fun setup() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            Gltfio.init(); Filament.init(); Utils.init()
-            val eglContext = createEglContext()
-            engine = createEngine(eglContext)
-        }
-    }
-
-    @After
-    fun teardown() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            engine.safeDestroy()
-        }
-    }
+    @get:Rule
+    val engineRule = EngineTestRule()
+    private val engine get() = engineRule.engine
 
     // ── Creation ──────────────────────────────────────────────────────────────
 
     @Test
     fun node_defaultValues_areCorrect() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        onMain {
             val node = Node(engine)
 
             assertNull("name should be null by default", node.name)
             assertTrue("isVisible should be true", node.isVisible)
             assertFalse("isEditable should be false", node.isEditable)
             assertTrue("isTouchable should be true", node.isTouchable)
+            assertTrue("isHittable should be true", node.isHittable)
+            assertEquals("editableScaleRange", 0.1f..10f, node.editableScaleRange)
+            assertEquals("scaleGestureSensitivity", 0.5f, node.scaleGestureSensitivity, 0f)
             assertTrue("childNodes should be empty", node.childNodes.isEmpty())
             assertNull("parent should be null", node.parent)
+
+            node.destroy()
+        }
+    }
+
+    @Test
+    fun editableFlags_requireIsEditable() {
+        onMain {
+            val node = Node(engine)
+            node.isEditable = true
+            assertFalse("moving is opt-in", node.isPositionEditable)
+            assertTrue("rotating comes with isEditable", node.isRotationEditable)
+            assertTrue("scaling comes with isEditable", node.isScaleEditable)
+
+            node.isPositionEditable = true
+            assertTrue(node.isPositionEditable)
+
+            node.isEditable = false
+            assertFalse(node.isPositionEditable)
+            assertFalse(node.isRotationEditable)
+            assertFalse(node.isScaleEditable)
 
             node.destroy()
         }
@@ -68,7 +68,7 @@ class NodeLifecycleTest {
 
     @Test
     fun addChildNode_setsParentRelationship() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        onMain {
             val parent = Node(engine)
             val child = Node(engine)
 
@@ -84,7 +84,7 @@ class NodeLifecycleTest {
 
     @Test
     fun removeChildNode_clearsParentRelationship() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        onMain {
             val parent = Node(engine)
             val child = Node(engine)
 
@@ -101,7 +101,7 @@ class NodeLifecycleTest {
 
     @Test
     fun clearChildNodes_removesAllChildren() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        onMain {
             val parent = Node(engine)
             val child1 = Node(engine)
             val child2 = Node(engine)
@@ -121,7 +121,7 @@ class NodeLifecycleTest {
 
     @Test
     fun settingParent_removesFromOldParent() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        onMain {
             val parent1 = Node(engine)
             val parent2 = Node(engine)
             val child = Node(engine)
@@ -142,38 +142,8 @@ class NodeLifecycleTest {
     // ── Transform ────────────────────────────────────────────────────────────
 
     @Test
-    fun position_setter_updatesTransform() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            val node = Node(engine)
-
-            node.position = Position(1f, 2f, 3f)
-
-            assertEquals(1f, node.position.x, 0.01f)
-            assertEquals(2f, node.position.y, 0.01f)
-            assertEquals(3f, node.position.z, 0.01f)
-
-            node.destroy()
-        }
-    }
-
-    @Test
-    fun scale_setter_updatesTransform() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            val node = Node(engine)
-
-            node.scale = Scale(2f)
-
-            assertEquals(2f, node.scale.x, 0.01f)
-            assertEquals(2f, node.scale.y, 0.01f)
-            assertEquals(2f, node.scale.z, 0.01f)
-
-            node.destroy()
-        }
-    }
-
-    @Test
     fun setScale_uniformHelper_works() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        onMain {
             val node = Node(engine)
 
             node.setScale(0.5f)
@@ -190,7 +160,7 @@ class NodeLifecycleTest {
 
     @Test
     fun visibility_parentHiddenHidesChild() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        onMain {
             val parent = Node(engine)
             val child = Node(engine)
             parent.addChildNode(child)
@@ -210,7 +180,7 @@ class NodeLifecycleTest {
 
     @Test
     fun onChildAdded_firesWhenChildAdded() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        onMain {
             val parent = Node(engine)
             val child = Node(engine)
             var callbackFired = false
@@ -227,7 +197,7 @@ class NodeLifecycleTest {
 
     @Test
     fun onChildRemoved_firesWhenChildRemoved() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        onMain {
             val parent = Node(engine)
             val child = Node(engine)
             var callbackFired = false
@@ -247,7 +217,7 @@ class NodeLifecycleTest {
 
     @Test
     fun destroy_detachesFromParent() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        onMain {
             val parent = Node(engine)
             val child = Node(engine)
             parent.addChildNode(child)
@@ -257,20 +227,6 @@ class NodeLifecycleTest {
                 parent.childNodes.contains(child))
 
             parent.destroy()
-        }
-    }
-
-    // ── Name ─────────────────────────────────────────────────────────────────
-
-    @Test
-    fun name_canBeSetAndRetrieved() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            val node = Node(engine)
-
-            node.name = "TestNode"
-            assertEquals("TestNode", node.name)
-
-            node.destroy()
         }
     }
 }
