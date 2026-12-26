@@ -6,6 +6,7 @@ import androidx.compose.runtime.withFrameNanos
 import com.google.android.filament.Engine
 import com.google.android.filament.Material
 import com.google.android.filament.Texture
+import com.google.android.filament.utils.TextureType
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Quaternion
 import dev.romainguy.kotlin.math.inverse
@@ -41,6 +42,9 @@ internal class StageGroundNode(materialLoader: MaterialLoader, bitmap: Bitmap) :
     materialLoader = materialLoader,
     bitmap = bitmap,
     size = Size(1f, 0f, 1f),
+    // StageGround encodes linear (grey, alpha) pixels rather than sRGB colour; SRGB8_A8 would
+    // apply pow(grey, 2.2) before blending, crushing dark-mode studio glow under soft shadow veils.
+    type = TextureType.DATA,
     builderApply = {
         castShadows(false)
         receiveShadows(false)
@@ -176,7 +180,7 @@ internal fun stageSilhouettePixels(
     soften(veil, look.veilBlur * massScale)
 
     val peak = if (dark) look.peakOnDark else look.peakOnLight
-    val glowScale = if (dark && minHeight.isFinite()) 1f - 0.75f * smooth(minHeight / 0.7f) else 1f
+    val glowScale = if (dark && minHeight.isFinite()) 1f - 0.88f * smooth(minHeight / 0.7f) else 1f
     val pixels = IntArray(side * side)
     val centre = (side - 1) / 2f
     for (row in 0 until side) {

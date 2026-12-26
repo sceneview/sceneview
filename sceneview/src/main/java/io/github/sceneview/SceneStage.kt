@@ -203,7 +203,7 @@ internal const val STAGE_GROUND_PIXELS = 192
  */
 internal fun stageDarkGlow(radiusFraction: Float): Float {
     val r = radiusFraction.coerceAtLeast(0f)
-    return exp(-2.0f * r * r) * (1f - smoothstep(0.45f, 1.0f, r))
+    return exp(-1.7f * r * r) * (1f - smoothstep(0.45f, 1.0f, r))
 }
 
 /** One pixel of the fallback/animated ellipse at normalized quad radius [radiusFraction] (`0..1`). */
