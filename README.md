@@ -1,4 +1,11 @@
-<p align="center"><a href="https://sceneview.dev/"><img src="website-static/assets/brand/sceneview-hero-banner.png" alt="SceneView — Declarative 3D & AR for Jetpack Compose & Web (Apache 2.0)" width="100%"> </a></p>
+<p align="center">
+  <a href="https://sceneview.dev/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="website-static/assets/brand/sceneview-readme-hero-dark.webp">
+      <img src="website-static/assets/brand/sceneview-readme-hero-light.webp" alt="SceneView — 3D and AR for Jetpack Compose: animated Phoenix glTF in Filament alongside Android ARCore room surfaces and lantern placement" width="100%">
+    </picture>
+  </a>
+</p>
 
 > **Declarative 3D & AR for Jetpack Compose — and the web.**
 
@@ -248,7 +255,7 @@ Replace the old scene and node APIs with these 4.x composables.
 
 | Platform | Status | Install | Demo / capture |
 |---|---|---|---|
-| Android 3D / AR | Stable | `io.github.sceneview:sceneview:4.83.1` / `io.github.sceneview:arsceneview:4.83.1` | [Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) · <img src="website-static/assets/demos/runs-on-android.jpg" alt="SceneView Android Demo rendering a PBR chronograph watch in Jetpack Compose" height="160"> |
+| Android 3D / AR | Stable | `io.github.sceneview:sceneview:4.83.1` / `io.github.sceneview:arsceneview:4.83.1` | [Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) · <picture><source media="(prefers-color-scheme: dark)" srcset="website-static/assets/demos/runs-on-android-dark.webp"><img src="website-static/assets/demos/runs-on-android-light.webp" alt="SceneView Android Demo rendering a 3D Phoenix model in Jetpack Compose" height="180"></picture> |
 | Web | Alpha | `npm install sceneview-web` or [script tags](#web) | [Web demo](https://sceneview.dev/web-demo/) · <img src="website-static/assets/demos/runs-on-web.jpg" alt="SceneView Web Demo rendering Mars Perseverance Rover in Filament.js WebGL2" height="100"> |
 | Compose Multiplatform / desktop (JVM) | Alpha — viewer subset | `io.github.sceneview:sceneview-compose:4.83.1` | [Desktop sample](samples/desktop-demo/) |
 | Android TV | Alpha | Android 3D artifact | [TV sample](samples/android-tv-demo/) |
