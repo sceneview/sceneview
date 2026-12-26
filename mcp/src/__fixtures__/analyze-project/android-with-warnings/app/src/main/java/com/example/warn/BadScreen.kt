@@ -2,8 +2,7 @@ package com.example.warn
 
 import androidx.compose.runtime.Composable
 import com.google.ar.sceneform.ux.ArFragment
-import com.google.android.filament.LightManager
-import io.github.sceneview.SceneView
+import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.TransformableNode
 import io.github.sceneview.loaders.ModelLoader
 import kotlinx.coroutines.Dispatchers
@@ -18,10 +17,8 @@ fun loadBad(scope: CoroutineScope, modelLoader: ModelLoader) {
 
 @Composable
 fun BadLight(engine: Any) {
-    SceneView {
-        LightNode(type = LightManager.Type.SUN) {
-            intensity(100_000f)
-        }
+    LightNode(engine = engine, type = 0) {
+        intensity(100_000f)
     }
     val t = TransformableNode(engine)
     val af = ArFragment()

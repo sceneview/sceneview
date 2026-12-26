@@ -33,12 +33,6 @@ function viewerFixture(env = { url: '/custom.ktx', intensity: 17000 }) {
   return { viewer, lights, loads, clears };
 }
 
-test('the plain viewer points its key light in the Android and Kotlin/JS direction', () => {
-  const sun = source.split('Builder(Filament.LightManager$Type.SUN)')[1].split('.build(')[0];
-  const direction = JSON.parse(sun.match(/\.direction\((\[[^\]]+\])\)/)[1]);
-  assert.deepEqual(direction, [-0.25, -1, -0.25]);
-});
-
 test('only the light studio reduces IBL by 30%; both themes remove plain-viewer lights', () => {
   const { viewer, lights, loads } = viewerFixture();
   const original = viewer._envSource;

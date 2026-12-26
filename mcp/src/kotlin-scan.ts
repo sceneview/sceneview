@@ -107,10 +107,6 @@ export function splitArguments(
   open: number,
   close: number
 ): Array<{ start: number; end: number }> {
-  return splitTopLevel(blanked, open, close, ",");
-}
-
-function splitTopLevel(blanked: string, open: number, close: number, separators: string) {
   const args: Array<{ start: number; end: number }> = [];
   let start = open + 1;
   for (let i = open + 1; i <= close; i++) {
@@ -119,7 +115,7 @@ function splitTopLevel(blanked: string, open: number, close: number, separators:
       const end = closingBracket(blanked, i);
       if (end < 0) break;
       i = end;
-    } else if (separators.includes(c) || i === close) {
+    } else if (c === "," || i === close) {
       if (blanked.slice(start, i).trim()) args.push({ start, end: i });
       start = i + 1;
     }
@@ -239,81 +235,6 @@ export function lineOf(code: string, offset: number): number {
   return code.slice(0, offset).split("\n").length;
 }
 
-// Symbols the snippet declares itself (`fun MyShowcaseScene(…)`, `class ShelfNode(…) :
-// Node(engine)`) exist by definition — they are the caller's own wrappers, not calls into
-// SceneView, and the SDK's naming idiom (`WallPlacementScene`, `PhysicsNode`) makes such
-// suffixes natural. The optional parts skip a generic parameter list and a receiver type.
-export function locallyDeclaredNames(code: string): Set<string> {
-  const declaration =
-    /\bfun\s+(?:<[^>]*>\s+)?(?:[^(=\n]*\.)?(\w+)\s*\(|\b(?:class|interface|object|typealias)\s+(\w+)/g;
-  return new Set([...code.matchAll(declaration)].map(([, fun, type]) => fun ?? type));
-}
-
-/** The names above and those that an import takes from another package than SceneView's. */
-export function namesFromElsewhere(code: string): Set<string> {
-  const names = locallyDeclaredNames(code);
-  for (const [, path, alias] of code.matchAll(
-    /^\s*import\s+(?!io\.github\.sceneview\.|com\.google\.ar\.sceneform\.)([\w.]+)(?:\s+as\s+(\w+))?\s*$/gm
-  )) {
-    names.add(alias ?? path.slice(path.lastIndexOf(".") + 1));
-  }
-  return names;
-}
-
-export const ENGINE_ARGUMENT = /^(?:engine\s*=(?!=)|(?:\w+\.)*engine$)/;
-
 /** Filament light settings. They belong to `apply`, not to the block that declares child nodes. */
-const LIGHT_BUILDER_CALL =
-  /^(intensity|intensityCandela|color|direction|position|castShadows|castLight|falloff|spotLightCone|sunAngularRadius|sunHaloSize|sunHaloFalloff|shadowOptions|lightChannel)\s*\(/;
-const LIGHT_TYPE = /^(?:type\s*=(?!=)|(?:com\.google\.android\.filament\.)?LightManager\.Type\.)/;
-
-/** Only standalone settings belong to the builder. A child can call e.g. pose.position(). */
-export function misplacedLightBlocks(
-  code: string,
-  onUncertain?: (line: number) => void
-): KotlinCall[] {
-  if (!code.includes("LightNode")) return [];
-  const blanked = blankCommentsAndStrings(code);
-  const otherNames = namesFromElsewhere(blanked);
-  // A local callback or a function parameter can have the same name as a builder method.
-  for (const [, local, parameter] of blanked.matchAll(/\b(?:val|var)\s+(\w+)|\b(\w+)\s*:\s*\(/g)) {
-    otherNames.add(local ?? parameter);
-  }
-  if (otherNames.has("LightNode")) return [];
-  const text = (part: { start: number; end: number }) => blanked.slice(part.start, part.end).trim();
-  return findCalls(blanked, "LightNode").filter(({ start, open, close, lambda }) => {
-    if (!lambda || blanked.slice(0, start).trimEnd().endsWith(".")) return false;
-    const args = splitArguments(blanked, open, close).map(text);
-    // The constructor takes (engine, type, ...), whatever the engine expression is called.
-    const named = /^\w+\s*=(?!=)/;
-    if (
-      args.some((arg) => ENGINE_ARGUMENT.test(arg)) ||
-      (args.length > 1 && !named.test(args[0]) && LIGHT_TYPE.test(args[1]))
-    ) {
-      return false;
-    }
-
-    const statements = splitTopLevel(blanked, lambda.open, lambda.close, ";\n").map(text);
-    const settings = statements.filter((statement) => {
-      const match = LIGHT_BUILDER_CALL.exec(statement);
-      return match && !otherNames.has(match[1]);
-    });
-    if (!settings.length) return false;
-    // A computed argument may itself call a composable, which cannot run in the builder.
-    if (
-      !args.some((arg) => LIGHT_TYPE.test(arg)) ||
-      args.some((arg, index) => !named.test(arg) && (index > 0 || !LIGHT_TYPE.test(arg))) ||
-      args.some((arg) => /^(?:apply|content)\s*=/.test(arg)) ||
-      settings.length !== statements.length ||
-      settings.some((s) => {
-        const open = s.indexOf("(");
-        const value = s.slice(open + 1, -1).trim();
-        return closingBracket(s, open) !== s.length - 1 || !value || /[(){}]/.test(value);
-      })
-    ) {
-      onUncertain?.(lineOf(code, start));
-      return false;
-    }
-    return true;
-  });
-}
+export const LIGHT_BUILDER_CALL =
+  /\b(?:intensity|intensityCandela|color|direction|position|castShadows|castLight|falloff|spotLightCone|sunAngularRadius|sunHaloSize|sunHaloFalloff|shadowOptions|lightChannel)\s*\(/;

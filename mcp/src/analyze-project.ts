@@ -23,7 +23,6 @@
 import { constants, promises as fs, type Stats } from "node:fs";
 import path from "node:path";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
-import { lineOf, misplacedLightBlocks } from "./kotlin-scan.js";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -171,6 +170,7 @@ const SCENEFORM_IMPORT = /^\s*import\s+(?:static\s+)?com\.google\.ar\.sceneform\
  *
  * Covered:
  *   - threading: Filament/ModelLoader calls inside a background launch block
+ *   - API misuse: LightNode trailing-lambda bug
  *   - 2.x deprecated APIs: ArSceneView, TransformableNode, PlacementNode,
  *     ViewRenderable, loadModelAsync, Sceneform imports
  */
@@ -189,6 +189,17 @@ const ANTI_PATTERNS: AntiPatternDetector[] = [
       /\blaunch\s*\(?\s*Dispatchers\.(IO|Default)\b/.test(contents) ||
       /\blaunch\s*\{/.test(contents) ||
       /\bwithContext\s*\(\s*Dispatchers\.(IO|Default)\b/.test(contents),
+  },
+
+  // ─── API: LightNode(...) { ... } trailing-lambda bug ───────────────────────
+  {
+    id: "api/light-node-trailing-lambda",
+    languages: new Set(["kotlin"]),
+    pattern: /\bLightNode\s*\([^)]*\)\s*\{/,
+    message:
+      "The trailing lambda of `LightNode` declares child nodes: light settings do not resolve " +
+      "there. Use the parameters, `LightNode(type = LightManager.Type.DIRECTIONAL, intensity = " +
+      "10_000f)`, or the named one, `apply = { castShadows(true) }`.",
   },
 
   // ─── Deprecated 2.x APIs ───────────────────────────────────────────────────
@@ -1157,19 +1168,6 @@ function scanFileForAntiPatterns(
   contents: string,
   { warnings, migration }: AnalysisResult
 ): void {
-  // A LightNode block may declare children. Only light builder calls are misplaced.
-  if (language === "kotlin" && contents.includes("LightNode")) {
-    for (const { start } of misplacedLightBlocks(contents)) {
-      warnings.push({
-        file,
-        line: lineOf(contents, start),
-        type: "api/light-node-trailing-lambda",
-        message:
-          "The trailing lambda of `LightNode` declares child nodes. Pass light settings as " +
-          "parameters such as `intensity = 10_000f` or use `apply = { castShadows(true) }`.",
-      });
-    }
-  }
   let importLines = 0;
   let deprecated = false;
   const lines = contents.split("\n");

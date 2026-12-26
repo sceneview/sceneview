@@ -5,14 +5,11 @@ import {
   blankCommentsAndStrings,
   closingBracket,
   composeStates,
-  ENGINE_ARGUMENT,
   enclosingBlockEnd,
   findCalls,
   headersAround,
+  LIGHT_BUILDER_CALL,
   lineOf,
-  locallyDeclaredNames,
-  misplacedLightBlocks,
-  namesFromElsewhere,
   splitArguments,
   withoutCallbacks,
 } from "./kotlin-scan.js";
@@ -115,7 +112,7 @@ function composableCalls(code: string): ComposableCall[] {
     ) {
       continue;
     }
-    const passesEngine = args.some((arg) => ENGINE_ARGUMENT.test(arg));
+    const passesEngine = args.some((arg) => /^(?:engine\s*=(?!=)|(?:\w+\.)*engine$)/.test(arg));
     // `remember(engine) { SphereNode(engine, …) }` is the node class, not the composable. So is
     // `ImageNode(materialLoader, …)`.
     const isClass =
@@ -203,6 +200,27 @@ const READ_ONCE_FIXES: Record<string, string> = {
   sessionConfiguration:
     "Use the typed parameter instead, such as `planeFindingMode`, `focusMode` or `flashMode`: those follow state.",
 };
+
+// Symbols the snippet declares itself (`fun MyShowcaseScene(…)`, `class ShelfNode(…) :
+// Node(engine)`) exist by definition — they are the caller's own wrappers, not calls into
+// SceneView, and the SDK's naming idiom (`WallPlacementScene`, `PhysicsNode`) makes such
+// suffixes natural. The optional parts skip a generic parameter list and a receiver type.
+function locallyDeclaredNames(code: string): Set<string> {
+  const declaration =
+    /\bfun\s+(?:<[^>]*>\s+)?(?:[^(=\n]*\.)?(\w+)\s*\(|\b(?:class|interface|object|typealias)\s+(\w+)/g;
+  return new Set([...code.matchAll(declaration)].map(([, fun, type]) => fun ?? type));
+}
+
+/** The names above and those that an import takes from another package than SceneView's. */
+function namesFromElsewhere(code: string): Set<string> {
+  const names = locallyDeclaredNames(code);
+  for (const [, path, alias] of code.matchAll(
+    /^\s*import\s+(?!io\.github\.sceneview\.|com\.google\.ar\.sceneform\.)([\w.]+)(?:\s+as\s+(\w+))?\s*$/gm
+  )) {
+    names.add(alias ?? path.slice(path.lastIndexOf(".") + 1));
+  }
+  return names;
+}
 
 function outdatedSceneViewVersionIssue(
   artifact: string,
@@ -633,13 +651,15 @@ const RULES: Rule[] = [
     severity: "error",
     check(code) {
       const issues: ValidationIssue[] = [];
-      for (const { start } of misplacedLightBlocks(code)) {
+      for (const call of composableCalls(code)) {
+        // A trailing lambda that only declares child nodes is correct.
+        if (call.name !== "LightNode" || !LIGHT_BUILDER_CALL.test(call.lambda ?? "")) continue;
         issues.push({
           severity: "error",
           rule: "api/light-node-trailing-lambda",
           message:
             "The trailing lambda of `LightNode` declares child nodes: light settings do not resolve there. Use the parameters, `LightNode(type = LightManager.Type.DIRECTIONAL, intensity = 10_000f, direction = Direction(y = -1f))`, or the named one, `apply = { castShadows(true) }`. Inside `SceneView { }` there is no `engine` parameter.",
-          line: lineOf(code, start),
+          line: call.line,
         });
       }
       return issues;

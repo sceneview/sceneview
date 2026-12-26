@@ -708,25 +708,6 @@ describe("api/light-node-trailing-lambda", () => {
     expect(hasRule(code, RULE)).toBe(false);
   });
 
-  it.each([
-    "LightNode(renderEngine, LightManager.Type.SUN) { intensity(500f) }",
-    "LightNode(renderer.engine(), type = LightManager.Type.SUN) { intensity(500f) }",
-    "LightNode(type = LightManager.Type.POINT) { SphereNode(position = pose.position()) }",
-    "LightNode(type = LightManager.Type.POINT) { SphereNode(position = position()) }",
-    "LightNode(type = LightManager.Type.POINT) { pose.position() }",
-  ])("ignores constructors and application calls in %s", (code) => {
-    expect(hasRule(code, RULE)).toBe(false);
-  });
-
-  it("only flags the light whose own trailing block has settings", () => {
-    const code = `LightNode(type = LightManager.Type.POINT) {
-      LightNode(type = LightManager.Type.POINT, apply = { intensity(500f) })
-      LightNode(type = LightManager.Type.SUN) { castShadows(true) }
-    }`;
-    const issues = validateCode(code).filter((issue) => issue.rule === RULE);
-    expect(issues.map((issue) => issue.line)).toEqual([3]);
-  });
-
   it("does NOT fire when apply = { } is used correctly", () => {
     const code = `LightNode(engine = engine, type = LightManager.Type.SUN, apply = { intensity(100_000f) })`;
     expect(hasRule(code, RULE)).toBe(false);

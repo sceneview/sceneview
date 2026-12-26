@@ -402,7 +402,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "migrate_code",
     description:
-      "Rewrites Kotlin code written for Sceneform, SceneView 2.x or 3.x to 4.x. Renames `Scene` to `SceneView` and `ARScene` or `ArSceneView` to `ARSceneView`, moves models from `childNodes` into the block, replaces old calls and Sceneform imports, and moves standalone `LightNode` settings into `apply`. An ambiguous light block leaves the code unchanged with a warning. Returns the code and a detailed changelog.",
+      "Rewrites Kotlin code written for Sceneform, SceneView 2.x or 3.x to 4.x. Applies the renames (`Scene` → `SceneView`, `ARScene` and `ArSceneView` → `ARSceneView`), moves the models of a `childNodes` list into the block, replaces old calls (`loadModelAsync` → `rememberModelInstance`, `Engine.create` → `rememberEngine`), moves light settings out of the trailing lambda of `LightNode`, and replaces Sceneform imports. What it cannot translate becomes a block comment. Returns the code with a detailed changelog.",
     inputSchema: {
       type: "object",
       properties: {
