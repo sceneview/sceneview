@@ -1,2 +1,0 @@
-<!-- category: Changed -->
-- **The node composables share the code that pushes their parameters ([#6045](https://github.com/sceneview/sceneview/pull/6045)).** `ModelNode`, `CubeNode`, `LightNode` and eleven others each repeated the same effects for position, rotation, scale, geometry and material. They now share them, and the rule that a gesture survives a recomposition is tested on the real composables. The public API and the behaviour are unchanged.
