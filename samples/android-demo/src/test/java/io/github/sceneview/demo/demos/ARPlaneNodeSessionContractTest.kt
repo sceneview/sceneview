@@ -15,12 +15,12 @@ class ARPlaneNodeSessionContractTest {
     fun `the showcase enables depth occlusion, horizontal and vertical planes, and PlaneNode content`() {
         val source = File("src/main/java/io/github/sceneview/demo/demos/ARPlaneNodeDemo.kt").readText()
         assertTrue(
-            "Occlusion requires a depth-producing ARCore session",
+            "ARCore depth supports PlaneRenderer depth occlusion without fragmenting floor polygons",
             source.contains("depthMode = Config.DepthMode.AUTOMATIC"),
         )
-        assertTrue(
-            "Depth occlusion must be enabled on the ARCameraStream passed to ARSceneView",
-            source.contains("isDepthOcclusionEnabled = true") && source.contains("cameraStream = cameraStream"),
+        assertFalse(
+            "Hardware camera-stream depth occlusion stays off so floor fills and contours remain unbroken",
+            source.contains("isDepthOcclusionEnabled = true"),
         )
         assertTrue(
             "Both horizontal and vertical planes must be enabled",

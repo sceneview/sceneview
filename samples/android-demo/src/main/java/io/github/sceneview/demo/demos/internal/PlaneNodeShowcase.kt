@@ -547,4 +547,27 @@ internal object PlaneNodeShowcase {
         }
         return PlaneMeshData(vertices, indices)
     }
+
+    /**
+     * Returns `true` when an auto-placed preview point (`targetX`, `targetZ`) sits outside the
+     * camera's forward horizontal cone (`cos < minCos`) and at least `0.35 m` away, so the demo
+     * can re-seed an untouched initial preview if the user walks or turns toward a new area.
+     */
+    fun isAutoPreviewOffscreen(
+        camPosX: Float,
+        camPosZ: Float,
+        forwardX: Float,
+        forwardZ: Float,
+        targetX: Float,
+        targetZ: Float,
+        minCos: Float = 0.65f,
+    ): Boolean {
+        val fwdLen = hypot(forwardX, forwardZ)
+        val dx = targetX - camPosX
+        val dz = targetZ - camPosZ
+        val toLen = hypot(dx, dz)
+        if (fwdLen < 1e-4f || toLen < 0.35f) return false
+        val dot = ((forwardX / fwdLen) * (dx / toLen)) + ((forwardZ / fwdLen) * (dz / toLen))
+        return dot < minCos
+    }
 }

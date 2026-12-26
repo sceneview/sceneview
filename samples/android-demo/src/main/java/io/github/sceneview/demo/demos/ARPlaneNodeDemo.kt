@@ -71,8 +71,6 @@ import io.github.sceneview.ar.ARSceneScope
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.ArGuidanceCue
 import io.github.sceneview.ar.arcore.rememberDetectedPlanes
-import io.github.sceneview.ar.createARCameraStream
-import io.github.sceneview.ar.rememberARCameraStream
 import io.github.sceneview.ar.rememberARCameraNode
 import io.github.sceneview.ar.rememberArGuidanceState
 import io.github.sceneview.ar.rememberHostLifecycle
@@ -127,8 +125,8 @@ import kotlin.math.hypot
  * ARCore understand about a room from the very first frame a plane appears:
  *
  * - **SDK surface marks** (`PlaneRenderer`: white dots on floors and tables, upright dashes on
- *   walls, hollow rings on ceilings) occluded behind nearer furniture via `DepthMode.AUTOMATIC` and
- *   `ARCameraStream.isDepthOcclusionEnabled`.
+ *   walls, hollow rings on ceilings) softly occluded behind nearer furniture via
+ *   `DepthMode.AUTOMATIC` while keeping hardware camera-stream depth off so floor outlines stay unbroken.
  * - **Live growing polygon outlines & translucent fills** drawn in each [PlaneNode]'s own local
  *   XZ polygon as ARCore expands it while the phone moves.
  * - **Semantic role badges & real grounded 3D objects** automatically attached per detected role
@@ -142,9 +140,6 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val cameraNode = rememberARCameraNode(engine)
-    val cameraStream = rememberARCameraStream(materialLoader) {
-        createARCameraStream(materialLoader).apply { isDepthOcclusionEnabled = true }
-    }
 
     val floorSubject = rememberBundledSubject(
         modelLoader,
@@ -172,6 +167,7 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
     var cameraPosition by remember { mutableStateOf(Position()) }
     var cameraY by remember { mutableStateOf<Float?>(null) }
     val lastSnapshotSampleMs = remember { longArrayOf(0L) }
+    val lastAutoFloorAnchorMs = remember { longArrayOf(0L) }
 
     val planes by rememberDetectedPlanes(
         session = arSession,
@@ -375,7 +371,6 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                 planeRenderer = showcase.marksVisible,
                 depthMode = Config.DepthMode.AUTOMATIC,
                 planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL,
-                cameraStream = cameraStream,
                 onSessionCreated = { session -> arSession = session },
                 onARCoreAvailability = {
                     arCoreAvailability = it
@@ -398,13 +393,31 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                             cameraY = camTrans[1]
                         }
                         val nextSnapshots = capturePlaneSnapshots(session, camPos)
-                        if (anchoredFloorWorld == null && showcase.pinnedFloor == null) {
-                            anchoredFloorWorld = computeInitialFloorWorldAnchor(
+                        val forward = frame.camera.pose.getTransformedAxis(2, -1f)
+                        val currentFloorAnchor = anchoredFloorWorld
+                        val shouldSeedAutoFloor = showcase.pinnedFloor == null && (
+                            currentFloorAnchor == null || (
+                                nowMs - lastAutoFloorAnchorMs[0] >= AUTO_FLOOR_REANCHOR_COOLDOWN_MS &&
+                                    PlaneNodeShowcase.isAutoPreviewOffscreen(
+                                        camPosX = camPos.x,
+                                        camPosZ = camPos.z,
+                                        forwardX = forward[0],
+                                        forwardZ = forward[2],
+                                        targetX = currentFloorAnchor.x,
+                                        targetZ = currentFloorAnchor.z,
+                                    )
+                                )
+                            )
+                        if (shouldSeedAutoFloor) {
+                            computeInitialFloorWorldAnchor(
                                 snapshots = nextSnapshots,
                                 cameraPos = camPos,
                                 cameraPose = frame.camera.pose,
                                 cameraY = camTrans[1],
-                            )
+                            )?.let {
+                                anchoredFloorWorld = it
+                                lastAutoFloorAnchorMs[0] = nowMs
+                            }
                         }
                         if (PlaneNodeShowcase.hasMeaningfulUpdate(snapshots, nextSnapshots)) {
                             snapshots = nextSnapshots
@@ -619,7 +632,7 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                             } else if (badgeText != null) {
                                 SurfaceBadgeTextNode(
                                     text = badgeText,
-                                    fontSize = labelsFontSize,
+                                    labelsFontSize = labelsFontSize,
                                     position = Position(x = 0f, y = UNOCCUPIED_BADGE_OFFSET_METERS * normalSign, z = 0f),
                                     cameraWorldPosition = cameraPosition,
                                 )
@@ -819,7 +832,7 @@ private fun NodeScope.HorizontalSubjectOnPlane(
     if (badgeText != null) {
         SurfaceBadgeTextNode(
             text = badgeText,
-            fontSize = labelsFontSize,
+            labelsFontSize = labelsFontSize,
             position = Position(x = localX, y = grounding.height + SUBJECT_BADGE_GAP_METERS, z = localZ),
             cameraWorldPosition = cameraWorldPosition,
         )
@@ -863,8 +876,8 @@ private fun NodeScope.WallClockOnPlane(
         if (badgeText != null) {
             SurfaceBadgeTextNode(
                 text = badgeText,
-                fontSize = labelsFontSize,
-                position = Position(x = 0f, y = sizeMeters * 0.5f + SUBJECT_BADGE_GAP_METERS, z = 0.04f),
+                labelsFontSize = labelsFontSize,
+                position = Position(x = 0f, y = -(sizeMeters * 0.5f + SUBJECT_BADGE_GAP_METERS), z = 0.04f),
                 cameraWorldPosition = cameraWorldPosition,
             )
         }
@@ -874,17 +887,17 @@ private fun NodeScope.WallClockOnPlane(
 @Composable
 private fun SceneScope.SurfaceBadgeTextNode(
     text: String,
-    fontSize: Float,
+    labelsFontSize: Float,
     position: Position,
     cameraWorldPosition: Position,
 ) {
     TextNode(
         text = text,
-        fontSize = fontSize,
+        fontSize = labelsFontSize,
         textColor = SceneViewTokens.ArOverlay.onScrim.toArgb(),
         backgroundColor = SceneViewTokens.ArOverlay.scrimLight.toArgb(),
-        widthMeters = 0.48f,
-        heightMeters = 0.105f,
+        widthMeters = 0.54f,
+        heightMeters = 0.115f,
         position = position,
         cameraPositionProvider = { cameraWorldPosition },
         apply = {
@@ -923,10 +936,10 @@ private fun rememberRoleMaterials(materialLoader: MaterialLoader): PlaneRoleMate
     val materials = remember(materialLoader) {
         PlaneRoleMaterials(
             loader = materialLoader,
-            floor = materialPair(materialLoader, FloorAccentColor, fillAlpha = 0.18f),
-            table = materialPair(materialLoader, TableAccentColor, fillAlpha = 0.18f),
-            wall = materialPair(materialLoader, WallAccentColor, fillAlpha = 0.16f),
-            ceiling = materialPair(materialLoader, CeilingAccentColor, fillAlpha = 0.11f),
+            floor = materialPair(materialLoader, FloorAccentColor, fillAlpha = 0.12f),
+            table = materialPair(materialLoader, TableAccentColor, fillAlpha = 0.14f),
+            wall = materialPair(materialLoader, WallAccentColor, fillAlpha = 0.12f),
+            ceiling = materialPair(materialLoader, CeilingAccentColor, fillAlpha = 0.10f),
         )
     }
     DisposableEffect(materials) { onDispose { materials.destroyAll() } }
@@ -938,7 +951,7 @@ private fun materialPair(
     color: Color,
     fillAlpha: Float,
 ): RoleMaterialPair = RoleMaterialPair(
-    outline = materialLoader.createUnlitColorInstance(color.copy(alpha = 0.94f))
+    outline = materialLoader.createUnlitColorInstance(color.copy(alpha = 0.96f))
         .also { it.setCullingMode(Material.CullingMode.NONE) },
     fill = materialLoader.createUnlitColorInstance(color.copy(alpha = fillAlpha))
         .also { it.setCullingMode(Material.CullingMode.NONE) },
@@ -1101,9 +1114,10 @@ private const val PROP_SURFACE_LIFT_METERS = 0.005f
 private const val WALL_CLOCK_LIFT_METERS = 0.014f
 private const val UNOCCUPIED_BADGE_OFFSET_METERS = 0.07f
 private const val SUBJECT_BADGE_GAP_METERS = 0.08f
-private const val FLOOR_BORDER_HALF_WIDTH_METERS = 0.012f
-private const val WALL_BORDER_HALF_WIDTH_METERS = 0.011f
+private const val FLOOR_BORDER_HALF_WIDTH_METERS = 0.015f
+private const val WALL_BORDER_HALF_WIDTH_METERS = 0.012f
 private const val FOREGROUND_ANCHOR_DISTANCE_METERS = 1.35f
+private const val AUTO_FLOOR_REANCHOR_COOLDOWN_MS = 1_500L
 private const val HORIZONTAL_SHADOW_SPAN = 1.45f
 private const val WALL_SHADOW_SPAN = 1.45f
 private const val FILL_PRIORITY = 3

@@ -34,9 +34,7 @@ import com.google.ar.core.Plane
 import com.google.ar.core.Session
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.rememberDetectedPlanes
-import io.github.sceneview.ar.createARCameraStream
 import io.github.sceneview.ar.rememberARCameraNode
-import io.github.sceneview.ar.rememberARCameraStream
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Position2
 import io.github.sceneview.math.Rotation
@@ -52,9 +50,6 @@ fun RoomSurfacesAR() {
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val cameraNode = rememberARCameraNode(engine)
-    val cameraStream = rememberARCameraStream(materialLoader) {
-        createARCameraStream(materialLoader).apply { isDepthOcclusionEnabled = true }
-    }
     val lantern = rememberModelInstance(modelLoader, LANTERN_URL)
 
     val floorFill = remember(materialLoader) {
@@ -81,7 +76,6 @@ fun RoomSurfacesAR() {
         planeRenderer = true,
         depthMode = Config.DepthMode.AUTOMATIC,
         planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL,
-        cameraStream = cameraStream,
         onSessionCreated = { session -> arSession = session },
     ) {
         planes.forEach { plane ->
@@ -139,7 +133,7 @@ private const val LANTERN_URL = "https://sceneview.dev/models/platforms/Lantern.
 | --- | --- |
 | Live plane list | `rememberDetectedPlanes(session, onUpdated = { ... })` |
 | Plane-following node | `PlaneNode(plane = plane) { ... }` |
-| Surface marks & depth | `planeRenderer = true`, `DepthMode.AUTOMATIC`, `isDepthOcclusionEnabled = true` |
+| Surface marks & depth | `planeRenderer = true`, `DepthMode.AUTOMATIC` |
 | Growing local footprint | `plane.polygon` normalized XZ vertices inside `PlaneNode` |
 | Horizontal & vertical | `Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL` |
 

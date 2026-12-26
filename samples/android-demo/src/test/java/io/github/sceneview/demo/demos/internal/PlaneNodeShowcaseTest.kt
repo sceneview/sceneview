@@ -180,4 +180,38 @@ class PlaneNodeShowcaseTest {
         assertEquals(144, ring.indices.size)
         assertTrue(ring.vertices.all { kotlin.math.abs(it.position.y - 0.004f) < 1e-6f })
     }
+
+    @Test
+    fun `isAutoPreviewOffscreen only triggers beyond horizontal FOV and away from camera`() {
+        assertFalse(
+            PlaneNodeShowcase.isAutoPreviewOffscreen(
+                camPosX = 0f,
+                camPosZ = 0f,
+                forwardX = 0f,
+                forwardZ = -1f,
+                targetX = 0.3f,
+                targetZ = -1.2f,
+            ),
+        )
+        assertTrue(
+            PlaneNodeShowcase.isAutoPreviewOffscreen(
+                camPosX = 0f,
+                camPosZ = 0f,
+                forwardX = 0f,
+                forwardZ = -1f,
+                targetX = 1.4f,
+                targetZ = 0.2f,
+            ),
+        )
+        assertFalse(
+            PlaneNodeShowcase.isAutoPreviewOffscreen(
+                camPosX = 0f,
+                camPosZ = 0f,
+                forwardX = 0f,
+                forwardZ = -1f,
+                targetX = 0.1f,
+                targetZ = 0.1f,
+            ),
+        )
+    }
 }
