@@ -1,9 +1,4 @@
-/**
- * platform-setup.ts
- *
- * Setup guides for every supported SceneView platform.
- * Consolidates Android, iOS, Web, Flutter, React Native, Desktop, and TV.
- */
+/** The setup guide of each platform, in 3D and in AR. */
 
 import { androidStarterProject } from "./android-starter.js";
 import { ANDROID_TOOLCHAIN, ANDROID_TOOLCHAIN_SHORT } from "./android-toolchain.js";
@@ -16,27 +11,6 @@ import {
 import { withKotlinImports } from "./kotlin-imports.js";
 import { SAMPLES } from "./samples.js";
 import { WEB_SETUP } from "./web-setup.js";
-
-export type Platform = "android" | "ios" | "web" | "flutter" | "react-native" | "desktop" | "tv";
-export type SetupType = "3d" | "ar";
-
-export const PLATFORM_IDS: Platform[] = [
-  "android",
-  "ios",
-  "web",
-  "flutter",
-  "react-native",
-  "desktop",
-  "tv",
-];
-
-interface PlatformSetup {
-  name: string;
-  renderer: string;
-  status: string;
-  guide3d: string;
-  guideAr: string | null;
-}
 
 const ANDROID_3D = `## SceneView Android — 3D Setup
 
@@ -219,12 +193,16 @@ ${SAMPLES["ar-model-viewer"].code}
 
 ${AR_SESSION}`;
 
-export const APPLE_GLTF_ROW =
-  '| glTF/GLB | SceneViewSwift 4.65.0+ imports glTF 2.0 with `try await ModelNode.load("models/fox.glb")`. If a file requires Draco or meshopt, re-export it with uncompressed geometry. |';
+const APPLE_END_OF_LIFE = `> **End of life:** SceneViewSwift 4.68.0 (November 2026) is the last release. No new releases; published versions stay installable. Do not start new code on it. See https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md`;
+
+const CAMERA_USAGE = `\`\`\`xml
+<key>NSCameraUsageDescription</key>
+<string>This app uses the camera for augmented reality.</string>
+\`\`\``;
 
 const IOS_3D = `## SceneViewSwift — iOS/macOS/visionOS 3D Setup
 
-> **End of life:** SceneViewSwift 4.68.0 (November 2026) is the last release. No new releases; published versions stay installable. Do not start new code on it. See https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md
+${APPLE_END_OF_LIFE}
 
 ### 1. SPM Dependency
 
@@ -300,7 +278,7 @@ struct ContentView: View {
 |--------|---------|
 | USDZ   | Native — recommended for iOS |
 | .reality | Native — RealityKit format |
-${APPLE_GLTF_ROW}
+| glTF/GLB | SceneViewSwift 4.65.0+ imports glTF 2.0 with \`try await ModelNode.load("models/fox.glb")\`. If a file requires Draco or meshopt, re-export it with uncompressed geometry. |
 
 ### 5. Available Node Types
 
@@ -333,7 +311,7 @@ SceneViewSwift provides ${IOS_NODE_TYPE_COUNT} node types:
 
 const IOS_AR = `## SceneViewSwift — iOS AR Setup
 
-> **End of life:** SceneViewSwift 4.68.0 (November 2026) is the last release. No new releases; published versions stay installable. Do not start new code on it. See https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md
+${APPLE_END_OF_LIFE}
 
 ### 1. SPM Dependency
 
@@ -343,10 +321,7 @@ const IOS_AR = `## SceneViewSwift — iOS AR Setup
 
 ### 2. Info.plist — Camera Permission (Required)
 
-\`\`\`xml
-<key>NSCameraUsageDescription</key>
-<string>This app uses the camera for augmented reality.</string>
-\`\`\`
+${CAMERA_USAGE}
 
 ### 3. Minimum Platform
 
@@ -419,6 +394,39 @@ ARSceneView(
 
 - \`.onSessionStarted { arView in ... }\` — called once when the AR session starts`;
 
+/** For an app that needs AR. */
+const AR_REQUIRED_MANIFEST = `\`\`\`xml
+<uses-permission android:name="android.permission.CAMERA" />
+<uses-feature android:name="android.hardware.camera.ar" android:required="true" />
+<application>
+    <!-- arsceneview declares "optional": overriding it needs xmlns:tools="http://schemas.android.com/tools" on <manifest> -->
+    <meta-data android:name="com.google.ar.core" android:value="required" tools:replace="android:value" />
+</application>
+\`\`\``;
+
+const FLUTTER_PODFILE = `### 3. iOS Setup
+
+Both lines in \`ios/Podfile\` are required — skipping the second one fails the
+build with \`Unable to find a specification for 'SceneViewSwift'\`:
+
+\`\`\`ruby
+platform :ios, '18.0'
+
+target 'Runner' do
+  use_frameworks!
+  pod 'SceneViewSwift',
+      :podspec => 'https://raw.githubusercontent.com/sceneview/sceneview/main/SceneViewSwift.podspec'
+  flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
+end
+\`\`\`
+
+Adding \`SceneViewSwift\` as a **Swift package** in Xcode does not work: the bridge
+is itself a pod and compiles inside the generated \`Pods.xcodeproj\`, which cannot
+see a package added to \`Runner.xcodeproj\`. \`:podspec\` reads from the mutable
+\`main\` branch because no released tag carries the root podspec yet; the sources
+it pulls are tag-pinned via \`s.source\`, and this becomes a tagged coordinate once
+a release includes it.`;
+
 const FLUTTER_3D = `## SceneView Flutter — 3D Setup
 
 SceneView Flutter uses **PlatformView** to embed native SceneView (Android: Filament, iOS: RealityKit).
@@ -450,28 +458,7 @@ android {
 }
 \`\`\`
 
-### 3. iOS Setup
-
-Both lines in \`ios/Podfile\` are required — skipping the second one fails the
-build with \`Unable to find a specification for 'SceneViewSwift'\`:
-
-\`\`\`ruby
-platform :ios, '18.0'
-
-target 'Runner' do
-  use_frameworks!
-  pod 'SceneViewSwift',
-      :podspec => 'https://raw.githubusercontent.com/sceneview/sceneview/main/SceneViewSwift.podspec'
-  flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
-end
-\`\`\`
-
-Adding \`SceneViewSwift\` as a **Swift package** in Xcode does not work: the bridge
-is itself a pod and compiles inside the generated \`Pods.xcodeproj\`, which cannot
-see a package added to \`Runner.xcodeproj\`. \`:podspec\` reads from the mutable
-\`main\` branch because no released tag carries the root podspec yet; the sources
-it pulls are tag-pinned via \`s.source\`, and this becomes a tagged coordinate once
-a release includes it.
+${FLUTTER_PODFILE}
 
 ### 4. Basic 3D Scene
 
@@ -531,44 +518,13 @@ dependencies:
 
 ### 2. Android Manifest
 
-\`\`\`xml
-<uses-permission android:name="android.permission.CAMERA" />
-<uses-feature android:name="android.hardware.camera.ar" android:required="true" />
-<application>
-    <!-- arsceneview declares "optional": overriding it needs xmlns:tools="http://schemas.android.com/tools" on <manifest> -->
-    <meta-data android:name="com.google.ar.core" android:value="required" tools:replace="android:value" />
-</application>
-\`\`\`
+${AR_REQUIRED_MANIFEST}
 
-### 3. iOS Setup
-
-Both lines in \`ios/Podfile\` are required — skipping the second one fails the
-build with \`Unable to find a specification for 'SceneViewSwift'\`:
-
-\`\`\`ruby
-platform :ios, '18.0'
-
-target 'Runner' do
-  use_frameworks!
-  pod 'SceneViewSwift',
-      :podspec => 'https://raw.githubusercontent.com/sceneview/sceneview/main/SceneViewSwift.podspec'
-  flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
-end
-\`\`\`
-
-Adding \`SceneViewSwift\` as a **Swift package** in Xcode does not work: the bridge
-is itself a pod and compiles inside the generated \`Pods.xcodeproj\`, which cannot
-see a package added to \`Runner.xcodeproj\`. \`:podspec\` reads from the mutable
-\`main\` branch because no released tag carries the root podspec yet; the sources
-it pulls are tag-pinned via \`s.source\`, and this becomes a tagged coordinate once
-a release includes it.
+${FLUTTER_PODFILE}
 
 ### 4. iOS Info.plist
 
-\`\`\`xml
-<key>NSCameraUsageDescription</key>
-<string>This app uses the camera for augmented reality.</string>
-\`\`\`
+${CAMERA_USAGE}
 
 ### 5. Basic AR Scene
 
@@ -591,6 +547,12 @@ class MyARScreen extends StatelessWidget {
     );
   }
 }
+\`\`\``;
+
+const REACT_NATIVE_PODFILE = `\`\`\`ruby
+platform :ios, '18.0'
+pod 'SceneViewSwift',
+    :podspec => 'https://raw.githubusercontent.com/sceneview/sceneview/main/SceneViewSwift.podspec'
 \`\`\``;
 
 const REACT_NATIVE_3D = `## SceneView React Native — 3D Setup
@@ -625,11 +587,7 @@ an explicit coordinate (use \`:path => '<repo-root>'\` from a checkout), and a
 stock React Native Podfile's 13.4 target is below its iOS 18.0 floor. A Swift
 package added in Xcode does not work here: this module compiles inside
 \`Pods.xcodeproj\`, which cannot see the host project's packages.
-\`\`\`ruby
-platform :ios, '18.0'
-pod 'SceneViewSwift',
-    :podspec => 'https://raw.githubusercontent.com/sceneview/sceneview/main/SceneViewSwift.podspec'
-\`\`\`
+${REACT_NATIVE_PODFILE}
 
 ### 4. Basic 3D Scene
 
@@ -669,11 +627,7 @@ deployment target is below its iOS 18.0 floor. A Swift package added in Xcode
 does not replace that line — this module compiles inside \`Pods.xcodeproj\`,
 which cannot see the host project's packages.
 
-\`\`\`ruby
-platform :ios, '18.0'
-pod 'SceneViewSwift',
-    :podspec => 'https://raw.githubusercontent.com/sceneview/sceneview/main/SceneViewSwift.podspec'
-\`\`\`
+${REACT_NATIVE_PODFILE}
 
 \`\`\`bash
 npm install @sceneview-sdk/react-native
@@ -683,22 +637,12 @@ cd ios && pod install
 ### 2. Android Permissions
 
 Add to \`AndroidManifest.xml\`:
-\`\`\`xml
-<uses-permission android:name="android.permission.CAMERA" />
-<uses-feature android:name="android.hardware.camera.ar" android:required="true" />
-<application>
-    <!-- arsceneview declares "optional": overriding it needs xmlns:tools="http://schemas.android.com/tools" on <manifest> -->
-    <meta-data android:name="com.google.ar.core" android:value="required" tools:replace="android:value" />
-</application>
-\`\`\`
+${AR_REQUIRED_MANIFEST}
 
 ### 3. iOS Permissions
 
 Add to \`Info.plist\`:
-\`\`\`xml
-<key>NSCameraUsageDescription</key>
-<string>This app uses the camera for augmented reality.</string>
-\`\`\`
+${CAMERA_USAGE}
 
 ### 4. Basic AR Scene
 
@@ -866,7 +810,15 @@ fun TVModelViewer() {
 - **No AR** — Android TV has no camera/sensors for AR
 - **Performance** — TV SoCs are weaker than phones; limit to <50K triangles`;
 
-const SETUPS: Record<Platform, PlatformSetup> = {
+interface PlatformSetup {
+  name: string;
+  renderer: string;
+  status: string;
+  guide3d: string;
+  guideAr?: string;
+}
+
+const SETUPS = {
   android: {
     name: "Android (Jetpack Compose)",
     renderer: "Filament (OpenGL ES / Vulkan)",
@@ -886,7 +838,6 @@ const SETUPS: Record<Platform, PlatformSetup> = {
     renderer: "Filament.js (WebGL2 / WASM)",
     status: "Alpha",
     guide3d: WEB_SETUP,
-    guideAr: null,
   },
   flutter: {
     name: "Flutter (PlatformView bridge)",
@@ -907,42 +858,30 @@ const SETUPS: Record<Platform, PlatformSetup> = {
     renderer: "Filament (sceneview-compose)",
     status: "Alpha",
     guide3d: DESKTOP_3D,
-    guideAr: null,
   },
   tv: {
     name: "Android TV",
     renderer: "Filament (OpenGL ES)",
     status: "Alpha",
     guide3d: TV_3D,
-    guideAr: null,
   },
-};
+} satisfies Record<string, PlatformSetup>;
+
+export type Platform = keyof typeof SETUPS;
+export type SetupType = "3d" | "ar";
+
+export const PLATFORM_IDS = Object.keys(SETUPS) as Platform[];
 
 export function getPlatformSetup(platform: Platform, type: SetupType): string {
-  const setup = SETUPS[platform];
-  if (!setup) {
-    return `Unknown platform "${platform}". Available: ${PLATFORM_IDS.join(", ")}`;
-  }
+  const setup: PlatformSetup = SETUPS[platform];
+  if (!setup) return `Unknown platform "${platform}". Available: ${PLATFORM_IDS.join(", ")}`;
 
-  if (type === "ar" && !setup.guideAr) {
-    return `# ${setup.name}\n\n**Status:** ${setup.status}\n**Renderer:** ${setup.renderer}\n\n> AR is not supported on ${setup.name}. Only 3D scenes are available on this platform.\n\nUse \`get_platform_setup\` with \`type: "3d"\` for 3D setup instructions.`;
+  const { name, renderer, status } = setup;
+  const guide = type === "ar" ? setup.guideAr : setup.guide3d;
+  if (!guide) {
+    return `# ${name}\n\n**Status:** ${status}\n**Renderer:** ${renderer}\n\n> AR is not supported on ${name}. Only 3D scenes are available on this platform.\n\nUse \`get_platform_setup\` with \`type: "3d"\` for 3D setup instructions.`;
   }
-
-  const guide = type === "ar" ? setup.guideAr! : setup.guide3d;
   return withKotlinImports(
-    `# ${setup.name}\n\n**Status:** ${setup.status} | **Renderer:** ${setup.renderer}\n\n${guide}`
-  );
-}
-
-export function listPlatforms(): string {
-  const header = `## SceneView — Supported Platforms\n\n| Platform | Renderer | Status | 3D | AR |\n|----------|----------|--------|-----|-----|\n`;
-  const rows = PLATFORM_IDS.map((id) => {
-    const s = SETUPS[id];
-    return `| ${s.name} | ${s.renderer} | ${s.status} | Yes | ${s.guideAr ? "Yes" : "No"} |`;
-  }).join("\n");
-  return (
-    header +
-    rows +
-    "\n\nUse `get_platform_setup` with a specific platform for full setup instructions."
+    `# ${name}\n\n**Status:** ${status} | **Renderer:** ${renderer}\n\n${guide}`
   );
 }

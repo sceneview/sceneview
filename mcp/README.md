@@ -182,11 +182,7 @@ npm ci                                # its `prepare` step writes dist/
 zip -r sceneview-mcp.mcpb manifest.json package.json dist/sceneview-mcp.js dist/THIRD_PARTY_LICENSES.txt
 ```
 
-The manifest is not published as a `.mcpb` artefact by CI: it is the descriptor, and packing it
-stays a manual step for whoever needs a bundle. `mcp/src/packaging.test.ts` keeps its name,
-version, licence, entry point and Node range equal to `package.json`'s — and does the same for
-[`server.json`](server.json) and the root `gemini-extension.json` — because nothing else would
-notice them drifting.
+CI publishes no `.mcpb`: packing one stays a manual step for whoever needs a bundle.
 
 ### Use as a remote connector
 
@@ -236,8 +232,6 @@ Setting `SKETCHFAB_API_KEY` selects Sketchfab search. HTTP always omits
 `search_android_docs` and `fetch_android_doc`.
 Run `npx sceneview-mcp` to use them. A local stdio client lists all 36 tools.
 
-**Inline 3D viewer.** `view_3d_model` returns `structuredContent` plus `_meta.ui.resourceUri = ui://widget/3d-viewer.html`; the widget (SceneView.js + Filament.js, served by `resources/read` with the `text/html;profile=mcp-app` mime type and its `_meta.ui.csp`) renders the model inline in ChatGPT and any MCP Apps host.
-
 **A file of the user.** `open_3d_file` declares a [file entrypoint](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#file-extension-entrypoint) for `.stl`, `.3mf`, `.glb`, `.obj` and `.ply`. ChatGPT desktop then hands the file to `ui://widget/3d-file.html`, which reads it with `resources/read` on the host: the bytes never reach this server, local or hosted. `view_3d_file` opens the same view from a conversation. In a host without that API, Claude included, the person chooses or drops the file.
 
 Smoke test with curl (the `Accept` header is required by the spec):
@@ -247,17 +241,15 @@ curl -s http://127.0.0.1:3333/mcp \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}'
-# {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-11-25","capabilities":{"resources":{},"tools":{}},"serverInfo":{"name":"sceneview-mcp","version":"4.x.y"}}}
+# {"result":{"protocolVersion":"2025-11-25",…,"serverInfo":{"name":"sceneview-mcp","version":"4.x.y"},…},"jsonrpc":"2.0","id":1}
 ```
 
 Point the ChatGPT connector / OpenAI `mcp` tool at `https://<your-host>/mcp`.
 
-**Already hosted.** You do not have to run it yourself to get a public URL: the same code is
-deployed at `https://mcp.sceneview.dev/mcp` (`GET /health` answers `{"status":"ok"}`), which is
-what the [remote connector](#use-as-a-remote-connector) above points at. Only the deployed Worker
-answers MCP `2026-07-28` and serves the skills; `--http` speaks `2025-11-25` and earlier. Self-host HTTP to manage
-your own Sketchfab key or rate limits. To run `analyze_project` against a local checkout, configure your
-local MCP client to launch `npx sceneview-mcp` over stdio. HTTP disables project scans even on localhost.
+Self-host only to manage your own Sketchfab key or rate limits: the [remote
+connector](#use-as-a-remote-connector) above is the same code, already deployed. Only that Worker
+answers MCP `2026-07-28` and serves the skills; `--http` speaks `2025-11-25` and earlier. To run
+`analyze_project`, launch `npx sceneview-mcp` over stdio: HTTP disables project scans even on localhost.
 
 ---
 
@@ -272,33 +264,27 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 | Tool | What it does | Ask your assistant |
 |---|---|---|
 | `validate_code` | Checks generated Kotlin against the real public API: names, imports, the arguments a composable takes and requires, did-you-mean suggestions. Swift and web code get pattern checks. It is not a compiler: the proof is a build | *"Check this SceneView code for mistakes"* |
-| `get_api_surface` | Published Android Kotlin signatures, defaults and imports | *"Show the AutoPlacementModel overloads"* |
-| `get_node_reference` | The exact signature, defaults and example for any node or composable, instead of an invented one | *"What are the parameters of ModelNode?"* |
+| `get_api_surface` | Published Android Kotlin signatures, defaults, members and imports of one or several names (`ModelNode, AnchorNode`) or of a `package`; without filters, an index of every public name | *"Show the AutoPlacementModel overloads"* |
+| `get_node_reference` | The import, exact signature, defaults and example for any node or composable, instead of an invented one | *"What are the parameters of ModelNode?"* |
 | `list_samples` | Browse 49 scenarios (including CI-compiled Android recipes) by tag (`recipe`, `ar`, `3d`, `ios`, `animation`, `geometry`, …) | *"What SceneView samples involve AR planes?"* |
-| `get_sample` | Returns one of them complete and compilable, in Kotlin or Swift | *"Give me the AR plane-placement sample in Kotlin"* |
+| `get_sample` | Returns one of them complete and compilable: Kotlin, Swift or web | *"Give me the AR plane-placement sample in Kotlin"* |
 | `get_setup` | Complete Android Gradle project and 3D or AR setup | *"Set up SceneView in my Android app"* |
 | `get_ar_setup` | Permissions, session options, plane detection, image tracking | *"Add ARCore plane detection to this screen"* |
 
-### Full tool reference
+### The other tools
 
 #### Setup & integration
 
 | Tool | What it does |
 |---|---|
-| `get_api_surface` | Published Kotlin signatures, members and imports of one or several names (`ModelNode, AnchorNode`) or of a `package`; without filters, an index of every public name |
-| `get_setup` | Complete Android Gradle project and 3D or AR setup |
 | `get_ios_setup` | SPM dependency, Info.plist, SwiftUI for iOS / macOS / visionOS (`SceneViewSwift` 4.68.0, end of life) |
 | `get_web_setup` | The `sceneview-web` npm package (JavaScript, Filament.js WASM) for browser-based 3D |
-| `get_ar_setup` | Permissions, session options, plane detection, image tracking |
 | `get_platform_setup` | Unified setup guide for any platform (Android, iOS, Web, Flutter, RN, Desktop, TV) |
 
 #### Code generation & migration
 
 | Tool | What it does |
 |---|---|
-| `get_sample` | Returns a complete, compilable code sample for any of 49 scenarios (CI-compiled Android recipes + Kotlin/Swift/Web samples) |
-| `list_samples` | Browse all samples, filter by tag (`recipe`, `ar`, `3d`, `ios`, `animation`, `geometry`, ...) |
-| `validate_code` | Checks generated code against 30+ rules before presenting it to the user. For Kotlin, the names and arguments come from the real public API, with did-you-mean suggestions |
 | `migrate_code` | Automatically migrates SceneView 2.x / 3.x code with detailed changelog |
 | `get_migration_guide` | Every breaking change with before/after code |
 | `generate_scene` | Turns a scene description into a compilable `SceneView { }` or `AutoPlacementScene { }` Kotlin composable |
@@ -309,7 +295,6 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 
 | Tool | What it does |
 |---|---|
-| `get_node_reference` | API reference for any node or composable: import, exact signature, defaults, examples |
 | `list_platforms` | Supported platforms with their status, renderer, and framework |
 | `get_platform_roadmap` | Multi-platform status and timeline |
 
@@ -342,11 +327,13 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 | Resource URI | What it provides |
 |---|---|
 | `sceneview://api` | Complete SceneView 4.x API reference (the full `llms.txt`) |
+| `sceneview://api-surface` | Published Kotlin signatures, the source of `get_api_surface` |
 | `sceneview://known-issues` | Live open issues from GitHub (cached 10 min) |
 | `examples://demo-with-settings` | DemoScaffold v2 pattern — full-screen scene + Material 3 bottom sheet |
 | `examples://sketchfab-streaming` | Streaming Sketchfab CC-BY models into a demo instead of bundling GLBs |
 | `ui://widget/3d-viewer.html` | The 3D viewer widget (`text/html;profile=mcp-app`) that `view_3d_model` renders into |
 | `ui://widget/3d-file.html` | The file viewer that `view_3d_file` and `open_3d_file` render into |
+| `ui://widget/show-in-space.html` | The widget of `show_in_space` |
 
 ---
 
@@ -408,8 +395,6 @@ Without `save_to_path`, the parametric GLB (up to 512 KB) comes back base64-enco
 
 ### AI modes — bring your own key
 
-Three providers, all bring-your-own-key:
-
 | `provider` | Key | Model | Approx. cost per model |
 |---|---|---|---|
 | `"trellis"` | `RUNWARE_API_KEY` ([my.runware.ai/keys](https://my.runware.ai/keys)) | Microsoft [TRELLIS.2](https://github.com/microsoft/TRELLIS.2) (MIT weights) on [Runware](https://runware.ai) — `fast` = 1024³, `hd` = 1536³ | ~$0.01–0.03, billed by compute time (November 2026) |
@@ -425,10 +410,7 @@ Tripo's two quality tiers:
 | `"fast"` (default) | P1 (`P1-20260311`) | low-poly, AR-ready | ~25–30 s | ~$0.10–0.25 of your credits |
 | `"hd"` | H3.1 (`v3.1-20260211`) | quad mesh, detailed geometry + textures | up to ~100 s | ~$0.41 of your credits |
 
-**Bring your own key (BYOK).** SceneView never proxies the request or holds your key — generations are billed to **your** Runware, Tripo or Meshy account. To set it up:
-
-1. Create an API key at [my.runware.ai/keys](https://my.runware.ai/keys) (TRELLIS.2) or [platform.tripo3d.ai/api-keys](https://platform.tripo3d.ai/api-keys) (Tripo, new accounts get free trial credits) or [meshy.ai/developers/keys](https://www.meshy.ai/developers/keys) (Meshy)
-2. Set `RUNWARE_API_KEY`, `TRIPO_API_KEY` or `MESHY_API_KEY` in your MCP client config:
+Create a key at one of the providers above (new Tripo accounts get free trial credits) and set it in your MCP client config. SceneView never proxies the request or holds your key:
 
 ```json
 {
@@ -567,7 +549,6 @@ Enabled by default: MCP client name and version, tool names, whether the tool ha
 ```bash
 cd mcp
 npm install
-npm run prepare  # Copy llms.txt + build TypeScript
 npm test         # vitest suite
 npm run lint     # Biome (repo-root biome.json) — lint + format + import assists
 npm run lint:fix # same, applying the safe fixes
@@ -597,7 +578,6 @@ mcp/
     search-models.ts     # Public model search and optional Sketchfab search
     generate-model.ts    # Tripo BYOK text/image -> GLB generation
     analyze-project.ts   # Local project scanner
-  llms.txt               # Bundled API reference (copied from repo root)
 ```
 
 ## Contributing

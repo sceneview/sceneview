@@ -17,8 +17,8 @@ it("embeds the override, repository snapshot or standalone copy in priority orde
     mkdirSync(join(root, "mcp/scripts"), { recursive: true });
     copyFileSync(new URL("../scripts/embed-api-surface.js", import.meta.url), script);
     copyFileSync(
-      new URL("../scripts/write-if-changed.js", import.meta.url),
-      join(root, "mcp/scripts/write-if-changed.js")
+      new URL("../scripts/files.js", import.meta.url),
+      join(root, "mcp/scripts/files.js")
     );
     writeFileSync(join(root, "mcp/package.json"), '{"type":"module"}');
     writeFileSync(join(root, "mcp/sceneview-api.kt"), "local");
