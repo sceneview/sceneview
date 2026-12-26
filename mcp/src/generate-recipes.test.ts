@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { GeneratedRecipe } from "./generated/recipes.js";
 
 const generator = new URL("../scripts/generate-recipes.js", import.meta.url);
-const writer = new URL("../scripts/write-if-changed.js", import.meta.url);
+const writer = new URL("../scripts/files.js", import.meta.url);
 const GITHUB_BLOB_BASE = "https://github.com/sceneview/sceneview/blob/main/samples/recipes";
 
 const SAMPLE_KOTLIN = [
@@ -52,7 +52,7 @@ describe("generate-recipes", () => {
     mkdirSync(recipesDir, { recursive: true });
     writeFileSync(join(root, "mcp/package.json"), '{"type":"module"}');
     copyFileSync(generator, script);
-    copyFileSync(writer, join(root, "mcp/scripts/write-if-changed.js"));
+    copyFileSync(writer, join(root, "mcp/scripts/files.js"));
   });
 
   afterEach(() => rmSync(root, { recursive: true, force: true }));
