@@ -64,6 +64,7 @@ android {
         buildConfigField 'String', 'VERSION_NAME', "\"${project.properties['VERSION_NAME']}\""
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunnerArguments.put('class', 'io.github.sceneview.render.ShadowFactsTest')
     }
 
     buildTypes {
