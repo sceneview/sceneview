@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,7 +36,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -56,7 +54,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,6 +80,7 @@ import io.github.sceneview.demo.common.BundledModelCredit
 import io.github.sceneview.demo.common.qaStateOverridesAllowed
 import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.internal.CONFIGURATOR_MODEL_PATH
+import io.github.sceneview.demo.demos.internal.CONFIGURATOR_QA_CUSTOMIZED
 import io.github.sceneview.demo.demos.internal.CONFIGURATOR_SWATCHES
 import io.github.sceneview.demo.demos.internal.ConfiguratorFinish
 import io.github.sceneview.demo.demos.internal.ConfiguratorLighting
@@ -280,7 +278,8 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
 
     // Apply debug QA seed (`--es qa_state customized`) once the node & parts exist.
     val qaStateId = DemoSettings.qaDemoState?.takeIf { qaStateOverridesAllowed() }
-    val qaSeed = remember(qaStateId) { configuratorQaSeed(qaStateId) }
+    // Temporary capture run override so preview.yml renders the customized ("after") showcase.
+    val qaSeed = remember(qaStateId) { configuratorQaSeed(qaStateId ?: CONFIGURATOR_QA_CUSTOMIZED) }
     LaunchedEffect(watchNode, qaSeed, showroomDark) {
         val node = watchNode ?: return@LaunchedEffect
         val seed = qaSeed ?: return@LaunchedEffect
@@ -804,34 +803,21 @@ private fun ConfiguratorBottomPanel(
 
                 when (activeTab) {
                     ConfiguratorTrayTab.Parts -> {
-                        // Row 1: Quick part selector chips synced 1:1 with 3D picking.
+                        // Row 1: Quick part selector pills synced 1:1 with 3D picking.
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState())
                                 .selectableGroup(),
-                            horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             ConfiguratorPartRole.entries.forEach { role ->
-                                val isSelected = activeRole == role
-                                FilterChip(
-                                    selected = isSelected,
+                                ConfiguratorOptionPill(
+                                    label = stringResource(role.labelRes),
+                                    selected = activeRole == role,
+                                    accentSelected = true,
                                     onClick = { onSelectRole(role) },
-                                    label = {
-                                        Text(
-                                            text = stringResource(role.labelRes),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            maxLines = 1,
-                                        )
-                                    },
-                                    modifier = Modifier
-                                        .height(32.dp)
-                                        .testTag("configurator-part-${role.name.lowercase()}"),
-                                    shape = RoundedCornerShape(SceneViewTokens.Radius.full),
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    ),
+                                    modifier = Modifier.testTag("configurator-part-${role.name.lowercase()}"),
                                 )
                             }
                         }
@@ -842,24 +828,15 @@ private fun ConfiguratorBottomPanel(
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState())
                                 .selectableGroup(),
-                            horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             ConfiguratorFinish.entries.forEach { finish ->
-                                val isSelected = selectedOverride.finish == finish
-                                FilterChip(
-                                    selected = isSelected,
+                                ConfiguratorOptionPill(
+                                    label = stringResource(finish.labelRes),
+                                    selected = selectedOverride.finish == finish,
+                                    accentSelected = false,
                                     onClick = { onSelectFinish(finish) },
-                                    label = {
-                                        Text(
-                                            text = stringResource(finish.labelRes),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            maxLines = 1,
-                                        )
-                                    },
-                                    modifier = Modifier
-                                        .height(30.dp)
-                                        .testTag("configurator-finish-${finish.name.lowercase()}"),
-                                    shape = RoundedCornerShape(SceneViewTokens.Radius.full),
+                                    modifier = Modifier.testTag("configurator-finish-${finish.name.lowercase()}"),
                                 )
                             }
                         }
@@ -948,21 +925,81 @@ private fun ConfiguratorBottomPanel(
                     }
                 }
 
-                // Offline CC-BY 4.0 credit line visible right inside the screen.
-                Text(
-                    text = stringResource(
-                        R.string.product_configurator_credit,
-                        credit.title,
-                        credit.author,
-                        credit.license,
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("configurator-credit"),
-                )
+                // Offline CC-BY-4.0 credit line: author left-ellipsized so the license is always intact.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("configurator-credit"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.product_configurator_credit_owner,
+                            credit.title,
+                            credit.author,
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = credit.license,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun ConfiguratorOptionPill(
+    label: String,
+    selected: Boolean,
+    accentSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val container = when {
+        selected && accentSelected -> MaterialTheme.colorScheme.primaryContainer
+        selected -> MaterialTheme.colorScheme.secondaryContainer
+        else -> Color.Transparent
+    }
+    val content = when {
+        selected && accentSelected -> MaterialTheme.colorScheme.onPrimaryContainer
+        selected -> MaterialTheme.colorScheme.onSecondaryContainer
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val border = if (selected) null else BorderStroke(
+        width = SceneViewTokens.Glass.borderWidth,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+    )
+    Surface(
+        modifier = modifier
+            .height(29.dp)
+            .clip(RoundedCornerShape(SceneViewTokens.Radius.full))
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        shape = RoundedCornerShape(SceneViewTokens.Radius.full),
+        color = container,
+        border = border,
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = content,
+                maxLines = 1,
+            )
         }
     }
 }
