@@ -117,6 +117,36 @@ class CollaborativeSessionTest {
     }
 
     @Test
+    fun `a new connection receives a hello without sending one`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val alice = session(hub.join("alice"), "Alice")
+        alice.start()
+        advanceUntilIdle() // No endpoints yet, as during Nearby discovery.
+
+        val probe = WireProbe(hub)
+        advanceUntilIdle()
+        assertEquals(listOf(CollaborativeWireFormat.hello("alice", "Alice")), probe.lines)
+    }
+
+    @Test
+    fun `a session starting after its transport connected gets the name with the first pose`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val alice = session(hub.join("alice"), "Alice")
+        alice.start()
+        advanceUntilIdle()
+
+        val bob = session(hub.join("bob"), "Bob")
+        advanceUntilIdle() // Alice's connection hello arrives before Bob subscribes.
+        bob.start()
+        alice.broadcastLocalPose(at(1f), identity)
+        advanceUntilIdle()
+
+        assertEquals("Alice", bob.participants.single().displayName)
+        assertTrue(bob.participants.single().hasPose)
+        assertEquals("Bob", alice.participants.single().displayName)
+    }
+
+    @Test
     fun `a session never lists itself as a participant`() = runTest {
         val hub = LoopbackCollaborativeTransport.LoopbackHub()
         val alice = session(hub.join("alice"), "Alice")
@@ -255,7 +285,8 @@ class CollaborativeSessionTest {
         assertTrue(alice.isStarted)
         assertTrue(alice.placedNodes.isEmpty())
         assertTrue(alice.sharedCloudAnchorId == null)
-        assertTrue(bob.participants.any { it.id == "alice" })
+        assertEquals("Alice", bob.participants.single().displayName)
+        assertEquals("Bob", alice.participants.single().displayName)
     }
 
     @Test

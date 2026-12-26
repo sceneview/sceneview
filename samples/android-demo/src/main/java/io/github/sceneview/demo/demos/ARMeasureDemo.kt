@@ -108,6 +108,7 @@ import io.github.sceneview.demo.BuildConfig
 import io.github.sceneview.demo.common.ForcedTrackingFailure
 import io.github.sceneview.demo.common.LocalStatusBarIcons
 import io.github.sceneview.demo.common.QaCameraBackdrop
+import io.github.sceneview.demo.common.onBlockingArFailure
 import io.github.sceneview.demo.common.qaCameraBackdropEnabled
 import io.github.sceneview.demo.common.qaCameraBackdropSurfaceType
 import io.github.sceneview.demo.common.rememberQaCameraBackdropActive
@@ -964,11 +965,10 @@ fun MeasureScreen(onBack: () -> Unit) {
                     if (qaBackdrop) QaCameraBackdrop(seed = "ar-measure")
                     ARSceneView(
                         lifecycle = rememberHostLifecycle(),
-                        onSessionFailure = {
+                        onSessionFailure = onBlockingArFailure {
                             arSessionFailed = true
-                            // The scaffold removes the scene and closes the session on every
-                            // failure: its anchors, hits and planes are freed native objects that
-                            // Undo, Clear or Share would read (#5132).
+                            // The scaffold closes the session here. Forget its anchors, hits and
+                            // planes before Undo, Clear or Share can read them (#5132).
                             forgetMeasureSession(sessionState, aimControl, objectCandidate)
                             qaPoints.clear()
                             aim = null

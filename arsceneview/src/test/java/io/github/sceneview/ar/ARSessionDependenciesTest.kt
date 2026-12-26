@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.IntSize
@@ -44,7 +45,9 @@ import io.github.sceneview.ar.node.AnchorNode
 import io.github.sceneview.ar.node.AugmentedFaceNode
 import io.github.sceneview.ar.node.ReticleNode
 import io.github.sceneview.ar.node.TrackableNode
+import io.github.sceneview.ar.physics.DepthColliderWiringTest
 import io.github.sceneview.gesture.MoveGestureDetector
+import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Position
 import io.github.sceneview.ar.scene.OwnedVisualizers
 import io.github.sceneview.ar.scene.PlaneRenderer
@@ -1106,6 +1109,29 @@ class ARSessionDependenciesTest {
         assertSame(third, result.anchor)
         assertSame(third, node.anchor)
         assertEquals(1, state.placementsCreated)
+    }
+
+    @Test
+    @Config(shadows = [
+        SessionDependencyShadows.MaterialHandles::class,
+        DepthColliderWiringTest.VertexBuffers::class,
+        DepthColliderWiringTest.IndexBuffers::class,
+        DepthColliderWiringTest.Renderables::class,
+    ])
+    fun `changing the reticle tint keeps all three materials live until disposal`() {
+        val loader = MaterialLoader(engine, context)
+        val live = ReflectionHelpers.getField<List<MaterialInstance>>(loader, "materialInstances")
+        var tint by mutableStateOf(Color.White)
+        composePlacedNode(content = { PlacementReticleVisual(loader, ReticlePhase.READY, tint) }) { _, rule ->
+            val original = rule.runOnIdle {
+                assertEquals(3, live.size)
+                tint = Color.Red
+                live.toList()
+            }
+            rule.runOnIdle { assertEquals(original, live) }
+        }
+        assertTrue(live.isEmpty())
+        loader.destroy()
     }
 
     @Test

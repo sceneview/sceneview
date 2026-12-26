@@ -31,6 +31,59 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ## SceneView 4.83.x → 4.84 (Android)
 
+### `ModelNode` takes `onPartTap` before `apply` ([#4386](https://github.com/sceneview/sceneview/issues/4386))
+
+**Source break**, in two cases:
+
+- The `ModelNode` composable has a new `onPartTap` parameter, between `isEditable` and `apply`. A call
+  that passes `apply` by position no longer compiles: name it, `apply = { … }`. A trailing lambda is
+  still `content`, and a library compiled against 4.83 still finds the previous function.
+- The `ModelNode` class has new `parts` and `onPartTap` members, and neither can be overridden. Rename
+  yours if your subclass declares one with the same name.
+
+### Loaded models keep their triangles in Java memory ([#4386](https://github.com/sceneview/sceneview/issues/4386))
+
+**Breaking change in behavior.** Your code still compiles. To tell which part of a model was tapped,
+`ModelLoader` now keeps the triangles of each model it loads, whether you use `onPartTap` or not:
+about 1.3 MB of Java heap for 100,000 triangles, and at most 24 MB for all the models of the app.
+Models compressed with Draco or meshopt, and those over a million triangles, keep none.
+
+`rememberModelInstance`, `loadModel`, `loadModelInstance` and `awaitModelInstance` read them off the
+main thread. `createModel`, `createModelInstance` and `createInstancedModel` read them on the main
+thread, before they return, when you pass a `Buffer` or when the model has separate files (a `.gltf`
+and its `.bin`). If that call now holds your interface for too long, load the model by its location with
+one of the first four.
+
+### Rolling bodies slow down, then stop ([#6102](https://github.com/sceneview/sceneview/issues/6102))
+
+**Breaking change in behavior.** Your code still compiles. On a level static floor, once a
+`PhysicsNode`, a `PhysicsBody` or a `simulateStep` body stops bouncing, it now rolls on, loses 0.5
+m/s every second and falls asleep with a velocity of zero. At 1 m/s that is about 1 m of rolling. In
+4.83 it stopped dead at the end of its bounces or, at 60 frames per second and from some heights,
+never stopped. A body under a tilted `gravity`, or on the surface a `floorProvider` gives, still
+never sleeps. As before, a new `velocity` does not wake a body that sleeps; a new `gravity` does.
+
+### Generated meshes face outward ([#6102](https://github.com/sceneview/sceneview/issues/6102))
+
+**Breaking change in behavior.** Your code still compiles. The triangles of `generateHeightmap`,
+`generateLathe`, `generateRoundedCube`, and of `generateExtrude` with a counter-clockwise section,
+faced inward, so a single-sided material showed the inside of the shape. They now face outward. If you
+reversed the indices or culled the front faces to make up for it, remove that: it would now hide the
+outside.
+
+### Smaller changes in behavior ([#6102](https://github.com/sceneview/sceneview/issues/6102))
+
+- `AnimatableModel.animate(repeat = false)` plays the animations once. It repeated them forever: pass
+  `true` if you relied on that.
+- The `ImageNode` composable follows a new `size`, `center` or `normal`, and `VideoNode` a new `size`.
+  In 4.83 only their first values counted.
+- The `LightNode` composable writes `intensity`, `direction` and `color` when they change, no longer at
+  each recomposition. A value you set on the node itself now stays.
+- `rememberAudioSource` stays `null` when the file is missing. It returned a silent source.
+- On the web, a `sceneview-web` viewer that is scrolled out of view or has no size stops drawing, and
+  its animations wait for it ([#6111](https://github.com/sceneview/sceneview/pull/6111)). An
+  `onFrame` subscriber, or a `canvas.captureStream()`, keeps it drawing.
+
 ### A photo panorama lies the way its HDR does ([#4921](https://github.com/sceneview/sceneview/issues/4921))
 
 **Breaking change in behavior**, for the experimental `rememberEquirectEnvironment` and
