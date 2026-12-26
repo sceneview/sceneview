@@ -1865,10 +1865,10 @@ premultiplied-alpha blending. Clouds above 32767 splats (Filament's instance cap
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 
-// Loads .spz (v2–v4), INRIA .ply or .splat off the main thread. null while loading or if it can't be read.
+// Loads .spz (v2–v4), INRIA .ply or, from 4.84, .splat off the main thread. null while loading or if it can't be read.
 // fileLocation: asset path ("splats/scan.spz"), absolute path, or file:// content:// http(s):// URI
 @Composable fun rememberSplatCloud(fileLocation: String): SplatCloud?
-// Android coroutine variant. Throws SplatParseException on invalid or over-budget data.
+// Android coroutine variant, from 4.84. Throws SplatParseException on invalid or over-budget data.
 suspend fun loadSplatCloud(context: Context, fileLocation: String): SplatCloud
 // Builds a cloud from your own arrays; creator runs again when a key changes.
 @Composable fun rememberSplatCloud(vararg keys: Any?, creator: () -> SplatCloud): SplatCloud
@@ -1876,7 +1876,7 @@ suspend fun loadSplatCloud(context: Context, fileLocation: String): SplatCloud
 
 Usage:
 ```kotlin
-val cloud = rememberSplatCloud("splats/scan.splat") // SplatCloud? — null while loading
+val cloud = rememberSplatCloud("splats/scan.spz") // SplatCloud? — null while loading; "scan.splat" needs 4.84
 SceneView {
     cloud?.let { SplatNode(splatCloud = it) }        // re-sorts off the main thread as the camera moves
 }
@@ -1890,7 +1890,7 @@ only to sort for another viewpoint.
 
 **Parsing bytes in Kotlin Multiplatform.** Import `io.github.sceneview.core.splat.SplatParser`.
 `SplatParser.parse(bytes)` recognizes binary little-endian INRIA PLY and Niantic SPZ v2–3
-(gzip) and v4 (ZSTD). `SplatParser.parse(bytes, fileName)` also accepts headerless `.splat`.
+(gzip) and v4 (ZSTD). From 4.84, `SplatParser.parse(bytes, fileName)` also accepts headerless `.splat`.
 Pass a decoded file name or an absolute URL (case insensitive, URL query and fragment ignored).
 For a relative URL, pass its path. A literal `#` in a document name is preserved.
 For `content://` Android also checks the provider's display name. With no name, call
