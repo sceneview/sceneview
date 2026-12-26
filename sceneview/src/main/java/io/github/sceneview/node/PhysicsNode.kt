@@ -150,8 +150,17 @@ class PhysicsBody(
         private const val FLOOR_DECELERATION = 0.5f
     }
 
-    /** Current linear velocity in m/s (world space). */
+    /**
+     * Current linear velocity in m/s (world space).
+     *
+     * Assigning a velocity other than zero wakes a sleeping body, even the same one twice: a push
+     * is a push. Write it from an event, not from a composition that runs again.
+     */
     var velocity: Position = initialVelocity
+        set(value) {
+            field = value
+            if (isAsleep && (value.x != 0f || value.y != 0f || value.z != 0f)) wake()
+        }
 
     /**
      * Gravitational acceleration vector in m/s², in the node's parent frame.
@@ -163,15 +172,19 @@ class PhysicsBody(
         set(value) {
             if (field != value) {
                 field = value
-                isAsleep = false
-                // A scene at rest asks no node whether it moves: ask for the frame that will.
-                node.requestRender()
+                wake()
             }
         }
 
-    /** True once the body has come to rest on the floor. */
+    /** True once the body has come to rest on the floor, until a push or a new [gravity] wakes it. */
     var isAsleep: Boolean = false
         private set
+
+    private fun wake() {
+        isAsleep = false
+        // A scene at rest asks no node whether it moves: ask for the frame that will.
+        node.requestRender()
+    }
 
     /**
      * Advance the simulation by [frameTimeNanos] nanoseconds from [prevFrameTimeNanos].

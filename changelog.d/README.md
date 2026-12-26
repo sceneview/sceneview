@@ -142,10 +142,9 @@ written before the marker existed, would have been caught. Negated forms
 a fragment trips the heuristic without being breaking, opt out explicitly with
 `<!-- breaking: false -->`, which always wins.
 
-Why it matters: `release.yml`'s `publish-rn` job derives the npm version straight
-from the git tag, so a patch tag publishes a source-breaking change to
-`@sceneview-sdk/react-native` as a semver patch — the one version class every
-consumer's caret range picks up without review.
+Why it matters: the release publishes `sceneview-web` to npm at the same version,
+so a patch release ships a source-breaking change as a semver patch — the one
+version class every consumer's caret range picks up without review.
 
 ## At release time
 
