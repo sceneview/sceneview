@@ -735,7 +735,7 @@ import SceneViewDepthML
 let estimator = try await DepthModelStore.shared.estimator(from: .pinnedDownload()) { fraction in }
 ARSceneView(configuration: ARSessionConfiguration(planeDetection: .both))
     .depthSource(.auto(ml: estimator))          // LiDAR when present, else the estimator at 5 Hz
-    .onDepthFrame { frame in /* frame?.depth(atX:y:) in meters */ }
+    .onDepthFrame { frame in /* frame?.depth(atX:y:) in metres */ }
     .onDepthSourceState { state in /* drive a status card */ }
 
 // SceneViewSwift
@@ -743,15 +743,15 @@ public struct ARDepthFrame: Sendable {
     public enum Source: String, Sendable, Hashable { case native, ml }
     public let timestamp: TimeInterval
     public let width: Int, height: Int
-    public let millimeters: [UInt16]                 // 0 = no depth
+    public let millimetres: [UInt16]                 // 0 = no depth
     public let confidence: [UInt8]?                  // 0 (none) to 255 (high), same layout; optional
     public let intrinsics: simd_float3x3             // of the depth map
     public let cameraTransform: simd_float4x4
     public let source: Source
-    public init(timestamp: TimeInterval, width: Int, height: Int, millimeters: [UInt16],
+    public init(timestamp: TimeInterval, width: Int, height: Int, millimetres: [UInt16],
                 confidence: [UInt8]? = nil, intrinsics: simd_float3x3,
                 cameraTransform: simd_float4x4, source: Source)
-    public func depth(atX x: Int, y: Int) -> Float?          // meters
+    public func depth(atX x: Int, y: Int) -> Float?          // metres
     public func worldPoint(atX x: Int, y: Int) -> SIMD3<Float>?
 }
 public enum DepthSource: Sendable {
@@ -855,7 +855,7 @@ public struct ModelNode: @unchecked Sendable {
     public func scale(_ uniform: Float) -> ModelNode
     public func rotation(_ rotation: simd_quatf) -> ModelNode
     public func scaleToUnits(_ units: Float = 1.0) -> ModelNode
-    public var worldSize: SIMD3<Float>          // width, height, depth in world meters (own bounds × world scale; rotation ignored)
+    public var worldSize: SIMD3<Float>          // width, height, depth in world metres (own bounds × world scale; rotation ignored)
     public var worldBoundingBox: BoundingBox    // world AABB after every transform; min.y = floor contact
     public func centerOrigin(_ target: SIMD3<Float> = .zero) -> ModelNode  // absolute: moves the bounds centre to `target`
     public func centerOrigin(normalized origin: SIMD3<Float>) -> ModelNode  // normalized (-1..1, 0 = centre) — Android `centerOrigin(Position)` parity
