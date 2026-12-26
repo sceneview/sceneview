@@ -263,12 +263,6 @@ class MainActivity : ComponentActivity() {
         openedDelivery = OpenedFileDelivery.restore(savedInstanceState)
         if (openedDelivery.consumed) redeliverUnreadScan(intent) else stageOpenedModel(intent)
         configureReplay(intent)
-        if (BuildConfig.DEBUG && intent?.getStringExtra("qa_locale") == "fr") {
-            val cfg = android.content.res.Configuration(resources.configuration)
-            cfg.setLocale(java.util.Locale.FRENCH)
-            @Suppress("DEPRECATION")
-            resources.updateConfiguration(cfg, resources.displayMetrics)
-        }
         setContent {
             SceneViewDemoTheme {
                 // The only writer of the status-bar icon appearance: screens request light

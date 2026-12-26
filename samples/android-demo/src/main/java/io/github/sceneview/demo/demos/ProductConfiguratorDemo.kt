@@ -302,10 +302,11 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
     val onFrame: (Long) -> Unit = remember(firstFrame, modelLoader, modelDrain, renderInvalidator) {
         { nanos ->
             firstFrame.onFrame(nanos)
-            if (hasModelRef.get() && modelFramesSeen.intValue < COVER_FRAMES &&
-                runCatching { modelLoader.progress >= 1f }.getOrDefault(true)
-            ) {
-                if (modelFramesSeen.intValue < COVER_FRAMES - 1) {
+            if (hasModelRef.get() && modelFramesSeen.intValue < COVER_FRAMES) {
+                val resourcesReady = runCatching { modelLoader.progress >= 1f }.getOrDefault(true)
+                if (!resourcesReady) {
+                    renderInvalidator.requestRender()
+                } else if (modelFramesSeen.intValue < COVER_FRAMES - 1) {
                     modelFramesSeen.intValue++
                     renderInvalidator.requestRender()
                 } else {
@@ -313,6 +314,9 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
                 }
             }
         }
+    }
+    LaunchedEffect(modelInstance) {
+        if (modelInstance != null) renderInvalidator.requestRender()
     }
 
     val rawExtents = remember(modelInstance) {
