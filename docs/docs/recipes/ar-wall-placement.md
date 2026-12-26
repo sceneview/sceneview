@@ -18,10 +18,10 @@ Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` 
 
 In the Android demo, select **Wall** in **Place a model**, then open **Get the code**.
 
-Pass a bitmap and the outer frame width in metres to `ARPictureOnWall`. Allow more than
+Pass a bitmap and the outer frame width in meters to `ARPictureOnWall`. Allow more than
 4 cm for the two 2 cm borders. The picture keeps its aspect ratio. Point the camera at a
 wall and move slowly until ARCore detects a vertical plane. The picture appears without a tap.
-The bottom centre of the frame rests against the wall, with +Y up and +Z facing the room.
+The bottom center of the frame rests against the wall, with +Y up and +Z facing the room.
 
 ```kotlin
 import android.graphics.Bitmap
