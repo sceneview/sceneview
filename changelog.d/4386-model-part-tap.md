@@ -9,5 +9,5 @@
   `ModelNode.parts` lists them all, and `HitResult.part` gives the one a hit test met. A model
   compressed with Draco or meshopt, or of more than a million triangles, is told by the box of each
   part.
-- **Demo app: "Select objects" has a pair of sunglasses that answers part by part.** Tap an earhook or
-  the frame to color it, and again to undo.
+- **Demo app: "Select objects" has a toaster that answers part by part.** Tap its body, its lever or
+  a letter of its name to color it, and again to undo.

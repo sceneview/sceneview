@@ -68,8 +68,8 @@ import io.github.sceneview.sample.rememberMaterialInstance
  *
  * - **Ray hit-test** — tapping a primitive ray-casts through the library's `CollisionSystem`
  *   and swaps its material.
- * - **Parts of a model** — tapping the sunglasses colors the part under the finger, an earhook or
- *   the frame, and tapping it again gives its material back (`ModelNode(onPartTap = …)`, #4386).
+ * - **Parts of a model** — tapping the toaster colors the part under the finger, its body or
+ *   its lever, and tapping it again gives its material back (`ModelNode(onPartTap = …)`, #4386).
  * - **Live Compose in 3D** — a `ViewNode` card floating over the same shapes receives the
  *   forwarded touch stream, so its `Button` really clicks.
  *
@@ -177,10 +177,10 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
         onScroll = { _, _, _, _ -> onHeroGesture() },
     )
 
-    val sunglasses = rememberModelInstance(modelLoader, "models/khronos_sunglasses.glb")
+    val toaster = rememberModelInstance(modelLoader, "models/smeg_toaster.glb")
 
     val firstFrame = rememberFirstFrameState(engine)
-    firstFrame.holdUntilModels(modelLoader, sunglasses != null)
+    firstFrame.holdUntilModels(modelLoader, toaster != null)
     // The card's first frames are the empty texture the ComposeView has not drawn into yet;
     // holding the "first frame" signal back keeps the loading veil up until the scene is real.
     //
@@ -321,15 +321,15 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                     }
                 }
 
-                // One model, eight parts: the frame and the temples share a glTF material, and only the
-                // one under the finger changes.
-                sunglasses?.let {
+                // One model, sixteen parts: the lid, the base and the lever share a glTF material, and
+                // only the one under the finger changes.
+                toaster?.let {
                     ModelNode(
                         modelInstance = it,
-                        scaleToUnits = PickingLayout.SUNGLASSES_SIZE,
+                        scaleToUnits = PickingLayout.TOASTER_SIZE,
                         centerOrigin = Position(0f),
-                        position = PickingLayout.SUNGLASSES_POSITION,
-                        rotation = Rotation(x = 18f, y = -28f),
+                        position = PickingLayout.TOASTER_POSITION,
+                        rotation = Rotation(x = 14f, y = -30f),
                         onPartTap = { part ->
                             coloredParts = if (part in coloredParts) {
                                 part.reset()
@@ -420,8 +420,8 @@ private object PickingLayout {
     const val CARD_SCALE = 0.35f
 
     /** Below the shapes, clear of the action bar. */
-    val SUNGLASSES_POSITION = Position(x = 0f, y = -0.72f, z = 0f)
-    const val SUNGLASSES_SIZE = 0.8f
+    val TOASTER_POSITION = Position(x = 0f, y = -0.65f, z = 0f)
+    const val TOASTER_SIZE = 0.55f
 
     private const val COLUMN_X = 0.25f
     private const val CUBE_Y = -0.30f

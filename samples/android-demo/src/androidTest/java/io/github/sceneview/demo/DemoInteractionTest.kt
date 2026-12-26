@@ -958,10 +958,10 @@ class DemoInteractionTest {
         device.click((w * 0.81).toInt(), cubeY);   Thread.sleep(400)  // cube   4
         screenshot("86_collision_after_taps")
 
-        // #4386: the sunglasses below the shapes answer part by part.
-        device.click((w * 0.50).toInt(), (h * 0.72).toInt()); Thread.sleep(600)
-        device.click((w * 0.40).toInt(), (h * 0.73).toInt()); Thread.sleep(600)
-        screenshot("86b_collision_sunglasses_parts")
+        // #4386: the toaster below the shapes answers part by part, here its body then its lid.
+        device.click((w * 0.49).toInt(), (h * 0.77).toInt()); Thread.sleep(600)
+        device.click((w * 0.49).toInt(), (h * 0.675).toInt()); Thread.sleep(600)
+        screenshot("86b_collision_toaster_parts")
 
         tap("Reset Colors")
         screenshot("87_collision_after_reset")
