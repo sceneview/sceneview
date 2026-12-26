@@ -263,8 +263,8 @@ enum class UserProperty(val key: String) {
 }
 
 /**
- * Crash-report keys: what the device renders with. Device facts only — never anything about the
- * user or what they opened. Nothing sets them today, and #4439 needs them back.
+ * Crash-report keys: what the device renders with, read once at launch. Device facts only —
+ * never anything about the user or what they opened.
  */
 enum class CrashKey(val key: String) {
     /** `GL_RENDERER`, for example `Adreno (TM) 740`; `none` when no ES 3 context exists. */
