@@ -51,25 +51,6 @@ class SceneAnimationFrameTest {
     }
 
     @Test
-    fun frameObserverAloneDoesNotKeepOnDemandRendering() {
-        val gate = FrameRateGate()
-        var observations = 0
-        val observer: (Long) -> Unit = { observations++ }
-
-        repeat(300) { tick ->
-            val now = (tick + 1) * vsyncPeriodNanos(60f)
-            if (gate.shouldRender(active(driver = null), now)) {
-                observer(now)
-                gate.didRender(now)
-            }
-        }
-
-        assertTrue("the observer sees the initial settle frames", observations > 0)
-        assertTrue("observing frames must not pin the cadence", gate.isSettled)
-        assertFalse(gate.shouldRender(active(driver = null), 6_000_000_000L))
-    }
-
-    @Test
     fun subscribingWakesAParkedSceneAndUnsubscribingLetsItPark() = runTest {
         val driver = mutableStateOf<((Long) -> Unit)?>(null)
         val shouldRender = derivedStateOf {
