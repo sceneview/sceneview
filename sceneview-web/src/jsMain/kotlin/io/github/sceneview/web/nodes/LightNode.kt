@@ -19,8 +19,8 @@ import io.github.sceneview.web.bindings.float3
  * light entity under this node's pivot — so moving/rotating the node moves the
  * light, exactly like Android `LightNode` owning its light entity.
  *
- * [destroy] frees this node's pivot. The `SceneView` light tracker owns the
- * light entity and releases its components during `SceneView.destroy()`.
+ * [destroy] releases the light from the scene and its tracker before freeing
+ * the pivot. This also applies when a parent node is destroyed.
  *
  * The runtime mutators ([intensity] / [color] / [direction] / [position]) push
  * straight through the Filament `LightManager` *instance* bindings
@@ -40,6 +40,16 @@ class LightNode internal constructor(
     /** See [Node]'s secondary constructor. */
     constructor(engine: Engine, type: LightType, entity: Entity = EntityManager.get().create()) :
         this(FilamentNodeBackend(engine, entity), type)
+
+    internal var onReleaseLight: (() -> Unit)? = null
+
+    override fun destroy() {
+        if (isDestroyed) return
+        controller = null
+        onReleaseLight?.invoke()
+        onReleaseLight = null
+        super.destroy()
+    }
 
     /**
      * The engine-side seam pushing runtime mutations to the Filament

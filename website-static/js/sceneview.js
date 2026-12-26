@@ -2183,7 +2183,7 @@
       }
       this._anim = index;
       this._animLoop = !(options && options.loop === false);
-      this._animStart = performance.now();
+      this._animStart = this._viewer._animationTime();
       this._animDone = false;
       this._viewer.requestRender();
       return this;
@@ -2213,7 +2213,7 @@
     _tick(now) {
       if (!this._animator || this._anim < 0 || this._animDone) return;
       try {
-        var t = (now - this._animStart) / 1000;
+        var t = Math.max(0, now - this._animStart) / 1000;
         var dur = this._animator.getAnimationDuration(this._anim) || 0;
         if (dur > 0) {
           if (this._animLoop) t -= Math.floor(t / dur) * dur;
@@ -2262,16 +2262,16 @@
       this._orbitHeight = 0.8;
       this._orbitTarget = [0, 0, 0];
       this._running = true;
-      // Visibility gating (#2508): the render loop only draws when the canvas is
-      // both on-screen (IntersectionObserver) and in a visible tab. Off-screen or
-      // tab-hidden, the rAF loop self-suspends — no GPU/CPU/battery drain — and
-      // resumes cleanly when visibility returns. The orbit animates by fixed
-      // per-frame increments (not delta-time), so suspending simply freezes the
-      // angle; there is no time-step jump on resume.
+      // The animation clock stops with the loop, unless a capture needs frames.
+      this._pausedAt = null;
+      this._pausedMs = 0;
+      this._captureTracks = new Set();
+      this._restoreCanvas = [];
+      this._emitting = false;
       this._onScreen = true;       // updated by IntersectionObserver
       this._tabVisible = (typeof document === 'undefined') ||
         document.visibilityState !== 'hidden';
-      this._rafId = null;          // pending requestAnimationFrame handle, if any
+      this._rafId = null;          // next frame (a timer only for a hidden-tab capture)
       this._primeRafId = null;     // pending off-screen redraw retry (#3690), if any
       this._listeners = [];        // {target, type, handler, options} for dispose() cleanup
       this._intersectionObserver = null;
@@ -2361,7 +2361,7 @@
       this._setupControls();
       this._setupResizeObserver();
       this._setupVisibilityGating();
-      this._startRenderLoop();
+      this._syncActivity();
     }
 
     // ---------------------------------------------------------------
@@ -2742,9 +2742,9 @@
       return scene;
     }
 
-    /** Resolves once the canvas is on screen in a visible tab (or the viewer is disposed). @private */
+    /** Also let a capture load the rest of the scene it is recording. @private */
     _whenVisible() {
-      if (this._disposed || (this._onScreen && this._tabVisible)) return Promise.resolve();
+      if (this._disposed || this._shouldRender()) return Promise.resolve();
       var self = this;
       return new Promise(function(resolve) { (self._visibleWaiters = self._visibleWaiters || []).push(resolve); });
     }
@@ -3260,7 +3260,7 @@
      * - 'onDemand': only while something moves (auto-rotate, drag, inertia, a playing
      *   animation, textures still decoding, a video quad), then the loop parks until
      *   requestRender(), an input event, a camera call or a scene change wakes it.
-     * Both modes still stop off-screen and in hidden tabs.
+     * Both modes stop off-screen and in hidden tabs unless a capture needs frames.
      *
      * @param {'continuous'|'onDemand'} mode
      * @returns {SceneViewInstance} this (for chaining)
@@ -3300,15 +3300,19 @@
     /**
      * Run `callback(canvas)` after every drawn frame, synchronously, while the WebGL
      * drawing buffer still holds the image: the place to copy the canvas elsewhere
-     * (a reflection, a thumbnail) with drawImage. Errors are caught and logged.
+     * (a reflection, a thumbnail) with drawImage. A subscriber keeps the viewer
+     * active off-screen until it unsubscribes. Errors are caught and logged.
      *
      * @param {function(HTMLCanvasElement): void} callback
      * @returns {function(): void} call it to unsubscribe
      */
     onFrame(callback) {
-      if (typeof callback !== 'function') return () => {};
+      if (!this._running || typeof callback !== 'function') return () => {};
       this._frameCallbacks.add(callback);
-      return () => { this._frameCallbacks.delete(callback); };
+      this._syncActivity();
+      return () => {
+        if (this._frameCallbacks.delete(callback) && !this._shouldRender()) this._syncActivity();
+      };
     }
 
     /**
@@ -3321,7 +3325,7 @@
     }
 
     _isIdle() {
-      if (this._autoRotate || this._isDragging || this._reveal || this._cameraAnim) return false;
+      if (this._autoRotate || this._isDragging || this._reveal || this._cameraAnim || this._captureTracks.size) return false;
       if (this._velocityAngle !== 0 || this._velocityHeight !== 0) return false;
       if (this._pendingLoads > 0) return false;
       // Video quads are not listed: each new video frame wakes the loop itself.
@@ -3984,7 +3988,7 @@
     _finishReveal() {
       var rv = this._reveal;
       if (!rv) return;
-      var k = rv.start === null ? 0 : Math.min(1, (performance.now() - rv.start) / _STUDIO_REVEAL_MS);
+      var k = rv.start === null ? 0 : Math.min(1, (this._animationTime() - rv.start) / _STUDIO_REVEAL_MS);
       var back = Math.pow(1 - k, 3), t1 = this._orbitTarget[1];
       this._orbitRadius *= 1 + 0.12 * back;
       this._orbitHeight = t1 + (this._orbitHeight - t1) * (1 + 0.12 * back);
@@ -4690,7 +4694,13 @@
         if (!self._running || !self._videoElements.has(entity)) return;
 
         var vi = self._videoElements.get(entity);
-        if (!vi || vi.video.paused || vi.video.ended) {
+        // Park the texture producer too. Even without a draw, copying pixels,
+        // chroma keying and uploading them would otherwise run for every frame.
+        if (!self._shouldRender()) {
+          vi.resume = updateFrame;
+          return;
+        }
+        if (vi.video.paused || vi.video.ended) {
           // Schedule next check even when paused
           requestAnimationFrame(updateFrame);
           return;
@@ -4711,12 +4721,9 @@
             vi.ctx.putImageData(imgData, 0, 0);
           }
 
-          // Update the Filament texture, and wake an 'onDemand' loop for it. Not while
-          // the canvas is off-screen or the tab hidden: the gate (#2508) draws nothing
-          // there, and a playing video must not turn into one full render per frame.
-          // The loop redraws with the current texture when the canvas comes back.
+          // Update the Filament texture and wake an 'onDemand' loop for it.
           self._updateQuadTexture(entity, vi.canvas);
-          if (self._shouldRender()) self.requestRender();
+          self.requestRender();
         }
 
         // Use requestVideoFrameCallback if available (more efficient)
@@ -4727,11 +4734,7 @@
         }
       }
 
-      // Start the loop
-      if ('requestVideoFrameCallback' in vInfo.video) {
-        vInfo.video.requestVideoFrameCallback(updateFrame);
-      }
-      // Also use rAF as a fallback kickstarter
+      // Start a single chain. updateFrame selects the next callback.
       requestAnimationFrame(updateFrame);
     }
 
@@ -5526,10 +5529,7 @@
       if (this._abort) this._abort.abort();
 
       // Stop any pending animation frame so the loop cannot draw after teardown.
-      if (this._rafId !== null) {
-        cancelAnimationFrame(this._rafId);
-        this._rafId = null;
-      }
+      this._cancelFrame();
       if (this._primeRafId) {
         cancelAnimationFrame(this._primeRafId);
         this._primeRafId = null;
@@ -5550,6 +5550,9 @@
       this._billboards.clear();
       // onFrame() callbacks capture page state (a mirror canvas, a component): drop them.
       this._frameCallbacks.clear();
+      this._captureTracks.clear();
+      this._restoreCanvas.forEach(function(restore) { restore(); });
+      this._restoreCanvas = [];
       this._renderRequested = false;
 
       // Remove every tracked event listener (#2508 / #2507 LOW) — the 11 canvas
@@ -5710,7 +5713,7 @@
         return this.requestRender();
       }
       this._cameraAnim = {
-        start: performance.now(),
+        start: this._animationTime(),
         duration: durationMs,
         from: { radius: startRadius, height: startHeight, angle: startAngle, target: startTarget },
         to: { radius: radiusGoal, height: heightGoal, angle: angleGoal, target: targetGoal }
@@ -5934,37 +5937,104 @@
 
       if (typeof IntersectionObserver !== 'undefined') {
         this._intersectionObserver = new IntersectionObserver(function(entries) {
-          for (var i = 0; i < entries.length; i++) {
-            self._onScreen = entries[i].isIntersecting;
-          }
-          self._maybeResume();
-        }, { rootMargin: '0px' });
+          var entry = entries[entries.length - 1];
+          self._onScreen = entry.isIntersecting && entry.intersectionRect.width > 0 && entry.intersectionRect.height > 0;
+          self._syncActivity();
+        }, { threshold: [0, 0.000001] });
         this._intersectionObserver.observe(this._canvas);
       }
 
       // Tab-hidden gate — shared across all viewers via document. Tracked so
       // dispose() removes it (the captured `self` would otherwise leak the engine).
       var onVisibility = function() {
-        self._tabVisible = document.visibilityState !== 'hidden';
-        self._maybeResume();
+        var visible = document.visibilityState !== 'hidden';
+        if (self._tabVisible === visible) return;
+        self._cancelFrame();
+        self._tabVisible = visible;
+        self._syncActivity();
       };
       this._addListener(document, 'visibilitychange', onVisibility);
+
+      // There is no DOM event for a capture starting. Observe calls only on
+      // this canvas and restore any host-supplied methods on disposal.
+      var canvas = this._canvas;
+      function wrap(name, before, after) {
+        var original = canvas[name];
+        if (typeof original !== 'function') return;
+        var own = Object.getOwnPropertyDescriptor(canvas, name);
+        function wrapped() {
+          if (this === canvas && before) before();
+          var result = original.apply(this, arguments);
+          if (this === canvas && after) after(result);
+          return result;
+        }
+        try { Object.defineProperty(canvas, name, { configurable: true, writable: true, value: wrapped }); }
+        catch (_) { return; }
+        self._restoreCanvas.push(function() {
+          if (canvas[name] !== wrapped) return;
+          if (own) Object.defineProperty(canvas, name, own);
+          else delete canvas[name];
+        });
+      }
+      wrap('captureStream', null, function(stream) {
+        if (!self._running) return;
+        stream.getVideoTracks().forEach(function(track) { self._captureTracks.add(track); });
+        self._syncActivity();
+      });
+      function snapshot() {
+        // WebGL discards the buffer after compositing. Inside onFrame the
+        // pixels are already available and another draw would recurse.
+        if (self._running && !self._emitting && !(self._onScreen && self._tabVisible)) self._drawFrame();
+      }
+      wrap('toDataURL', snapshot);
+      wrap('toBlob', snapshot);
     }
 
     /** True only when the loop is allowed to draw this frame. */
     _shouldRender() {
-      return this._running && this._onScreen && this._tabVisible;
+      // stop() changes readyState without dispatching an 'ended' event.
+      if (this._captureTracks.size) {
+        for (const track of this._captureTracks) {
+          if (track.readyState === 'ended') this._captureTracks.delete(track);
+        }
+      }
+      return this._running && ((this._onScreen && this._tabVisible)
+        || this._frameCallbacks.size > 0 || this._captureTracks.size > 0);
     }
 
-    /**
-     * Re-arm the render loop if it suspended while it should now be running.
-     * Idempotent — never schedules a second concurrent rAF.
-     */
-    _maybeResume() {
-      if (this._visibleWaiters && this._onScreen && this._tabVisible) this._flushVisibleWaiters();
-      if (this._rafId === null && this._shouldRender()) {
-        this._startRenderLoop();
+    /** Use the same clock for the camera, studio reveal and every glTF clip. */
+    _animationTime() {
+      return (this._pausedAt === null ? performance.now() : this._pausedAt) - this._pausedMs;
+    }
+
+    _cancelFrame() {
+      if (this._rafId !== null) {
+        if (this._tabVisible) cancelAnimationFrame(this._rafId);
+        else clearTimeout(this._rafId);
+        this._rafId = null;
       }
+      this._lastTickAt = null;
+    }
+
+    _syncActivity() {
+      if (!this._running) return;
+      if (!this._shouldRender()) {
+        if (this._pausedAt === null) this._pausedAt = performance.now();
+        this._cancelFrame();
+        return;
+      }
+      if (this._pausedAt !== null) {
+        this._pausedMs += performance.now() - this._pausedAt;
+        this._pausedAt = null;
+        this._videoElements.forEach(function(vi) {
+          if (vi.resume) {
+            requestAnimationFrame(vi.resume);
+            vi.resume = null;
+          }
+        });
+      }
+      if (this._visibleWaiters) this._flushVisibleWaiters();
+      this._startRenderLoop();
     }
 
     _setupResizeObserver() {
@@ -5978,23 +6048,28 @@
 
     _startRenderLoop() {
       var self = this;
-      // Guard against a double-start (e.g. _maybeResume racing the initial call).
+      // Guard against a double-start when visibility and a capture change together.
       if (self._rafId !== null) return;
+      // Only a live recording or mirror needs frames when the browser suspends
+      // rAF for a hidden tab. The browser can still throttle background timers.
+      function capture() { render(performance.now()); }
+      function schedule() {
+        self._rafId = self._tabVisible ? requestAnimationFrame(render) : setTimeout(capture, 1000 / 30);
+      }
       function render(now) {
-        // Suspend the loop when disposed, off-screen, or the tab is hidden
-        // (#2508). Clearing _rafId and returning (without re-arming) stops all
-        // GPU/CPU work; _maybeResume() restarts it when visibility returns.
+        // The last recording track may have stopped since the previous frame.
         if (!self._shouldRender()) {
-          self._rafId = null;
-          self._lastTickAt = null;
+          self._syncActivity();
           return;
         }
+        var frameId = self._rafId;
+        now -= self._pausedMs;
 
         // Auto-rotate: 30°/sec ÷ 60fps (matches model-viewer). The studio is a slower
         // turntable, timed so a 120 Hz screen or a dropped frame does not change its pace.
         var lastTick = self._lastTickAt;
         self._lastTickAt = now;
-        var dt = lastTick ? Math.min(0.1, Math.max(0.001, (now - lastTick) / 1000)) : 1 / 60;
+        var dt = lastTick === null ? 0 : Math.min(0.1, Math.max(0.001, (now - lastTick) / 1000));
         if (self._cameraAnim) {
           var anim = self._cameraAnim;
           var p = Math.min(1, Math.max(0, (now - anim.start) / anim.duration));
@@ -6038,18 +6113,20 @@
         // more frame: the flag is cleared here and re-read once the frame is out.
         self._renderRequested = false;
         var drawn = self._drawFrame();
+        // An onFrame callback can dispose, unsubscribe, or start a new capture.
+        if (self._rafId !== frameId) return;
         // The studio steps its quality down when the GPU falls behind. Every tick counts,
         // drawn or skipped: their timestamps carry the browser's own cadence.
-        if (self._studio) self._studioTrackFrame(now, drawn);
+        if (self._studio && self._tabVisible) self._studioTrackFrame(now, drawn);
         if (drawn && self._renderMode === 'onDemand' && self._isIdle()
             && !self._renderRequested) {
           self._rafId = null;
           self._lastTickAt = null;
           return;
         }
-        self._rafId = requestAnimationFrame(render);
+        schedule();
       }
-      self._rafId = requestAnimationFrame(render);
+      schedule();
     }
 
     /**
@@ -6093,8 +6170,8 @@
           // eases onto the framed pose. Its clock starts once the textures are on, or
           // after 4 s without them.
           var reveal = self._reveal;
-          if (reveal.start === null && !self._studioDressing()) reveal.start = performance.now();
-          var k = reveal.start === null ? 0 : Math.min(1, (performance.now() - reveal.start) / _STUDIO_REVEAL_MS);
+          if (reveal.start === null && !self._studioDressing()) reveal.start = self._animationTime();
+          var k = reveal.start === null ? 0 : Math.min(1, (self._animationTime() - reveal.start) / _STUDIO_REVEAL_MS);
           var back = Math.pow(1 - k, 3);
           r *= 1 + 0.12 * back;
           h = t[1] + (h - t[1]) * (1 + 0.12 * back);
@@ -6140,6 +6217,7 @@
      */
     _emitFrame() {
       if (this._frameCallbacks.size === 0) return;
+      this._emitting = true;
       for (const callback of this._frameCallbacks) {
         try {
           callback(this._canvas);
@@ -6147,6 +6225,7 @@
           console.error('SceneView: onFrame callback failed', e);
         }
       }
+      this._emitting = false;
     }
 
     /**
@@ -6172,7 +6251,7 @@
       function attempt() {
         self._primeRafId = null;
         // The running loop draws the next frame anyway; a disposed viewer never.
-        if (self._rafId !== null || !self._running) return;
+        if (self._rafId !== null || !self._running || !self._tabVisible) return;
         // beginFrame() skips a frame while the GPU is still behind, and a parked
         // loop would never ask again: retry on the next few animation frames.
         if (!self._drawFrame() && ++attempts < 10) {
@@ -6290,7 +6369,7 @@
 
       this._animationIndex = index;
       this._animationLoop = loop !== false; // default true
-      this._animationStart = performance.now();
+      this._animationStart = this._animationTime();
       this._animationPauseTime = -1;
       this._animationDone = false;
       return this.requestRender();
@@ -6302,7 +6381,7 @@
      */
     pauseAnimation() {
       if (this._animationIndex >= 0 && this._animationPauseTime < 0) {
-        this._animationPauseTime = performance.now();
+        this._animationPauseTime = this._animationTime();
       }
       return this;
     }
@@ -6313,7 +6392,7 @@
      */
     resumeAnimation() {
       if (this._animationIndex < 0 || this._animationPauseTime < 0) return this;
-      this._animationStart += performance.now() - this._animationPauseTime;
+      this._animationStart += this._animationTime() - this._animationPauseTime;
       this._animationPauseTime = -1;
       return this.requestRender();
     }
@@ -6333,7 +6412,7 @@
       if (!this._animator || this._animationIndex < 0) return;
       try {
         // A paused clip keeps its pose, whatever else redraws the scene.
-        var now = this._animationPauseTime < 0 ? performance.now() : this._animationPauseTime;
+        var now = this._animationPauseTime < 0 ? this._animationTime() : this._animationPauseTime;
         var elapsedMs = now - this._animationStart;
         var t = elapsedMs / 1000;
         var dur = 0;

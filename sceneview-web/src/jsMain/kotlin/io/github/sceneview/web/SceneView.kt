@@ -60,8 +60,10 @@ class SceneView internal constructor(
     private val colorGrading: dynamic,
 ) {
     private var animationFrameId: Int? = null
+    private var captureTimer: Int? = null
     private var isRunning = false
     private var lastTimestamp = 0.0
+    private val activity = CanvasActivity(canvas, ::updateLoop, ::snapshot)
 
     /**
      * On-demand render gate (#2332). The render loop runs every animation frame
@@ -149,23 +151,27 @@ class SceneView internal constructor(
      */
     private var contentRoot: Node? = null
 
-    /**
-     * Tracks the Filament `IndirectLight` (IBL) handle currently bound to the
-     * scene so [loadEnvironment] can destroy a previous IBL before binding a
-     * new one and [destroy] can release it — without this the GPU resource
-     * leaks (issue #1496).
-     */
-    private val indirectLight = EnvironmentResourceTracker<IndirectLight> {
-        engine.destroyIndirectLight(it)
+    // Filament owns neither the cubemap referenced by the light/skybox nor
+    // the Ktx1Bundle whose bytes back the asynchronous texture upload.
+    private class Environment<T>(val handle: T, val bundle: dynamic)
+    private var environmentRequest = 0
+    private val indirectLight = EnvironmentResourceTracker<Environment<IndirectLight>> {
+        val texture = it.handle.getReflectionsTexture()
+        engine.destroyIndirectLight(it.handle)
+        releaseCubemap(texture, it.bundle)
     }
 
-    /**
-     * Tracks the Filament `Skybox` handle currently bound to the scene, for the
-     * same leak-free replacement / teardown reason as [indirectLight]
-     * (issue #1496).
-     */
-    private val skybox = EnvironmentResourceTracker<Skybox> {
-        engine.destroySkybox(it)
+    private val skybox = EnvironmentResourceTracker<Environment<Skybox>> {
+        val texture = it.handle.getTexture()
+        engine.destroySkybox(it.handle)
+        releaseCubemap(texture, it.bundle)
+    }
+
+    private fun releaseCubemap(texture: Texture?, bundle: dynamic) {
+        texture?.let { engine.destroyTexture(it) }
+        // A replacement can arrive before the first frame, even while parked.
+        engine.execute()
+        bundle.delete()
     }
 
     /** Resource jobs also retain assets detached while loading. */
@@ -409,7 +415,7 @@ class SceneView internal constructor(
             onReady: (SceneView) -> Unit
         ) {
             // Step 1: Initialize Filament WASM module and preload any assets
-            init(assets) {
+            val initialize: () -> Unit = {
                 try {
                     // Step 2: Create the Filament engine with WebGL2 context
                     // Use dynamic call because webpack externals + Kotlin companion objects
@@ -540,6 +546,10 @@ class SceneView internal constructor(
                     onError?.invoke(e)
                 }
             }
+            // Filament 1.52.3 only drains init callbacks once. A second script
+            // viewer created after the first one resolved can use the live module.
+            if (assets.isEmpty() && js("Filament.isReady") == true) initialize()
+            else init(assets, initialize)
         }
     }
 
@@ -607,17 +617,58 @@ class SceneView internal constructor(
 
     /** Start the render loop using requestAnimationFrame. */
     fun startRendering() {
-        if (isRunning) return
+        if (isRunning || destroyed) return
         isRunning = true
-        lastTimestamp = 0.0
-        renderLoop(0.0)
+        if (activity.visible || activity.capturing()) {
+            requestRender()
+            renderLoop(0.0)
+        }
     }
 
     /** Stop the render loop. */
     fun stopRendering() {
         isRunning = false
+        parkLoop()
+    }
+
+    private fun parkLoop() {
         animationFrameId?.let { window.cancelAnimationFrame(it) }
         animationFrameId = null
+        captureTimer?.let { window.clearTimeout(it) }
+        captureTimer = null
+        lastTimestamp = 0.0
+    }
+
+    private fun updateLoop() {
+        if (!isRunning) return
+        if (!activity.visible && !activity.capturing()) {
+            parkLoop()
+            return
+        }
+        // A tab switch also changes the clock of an ongoing capture.
+        val scheduled = if (activity.tabVisible) animationFrameId else captureTimer
+        if (scheduled != null) return
+        parkLoop()
+        requestRender()
+        scheduleFrame()
+    }
+
+    private fun scheduleFrame() {
+        if (activity.tabVisible) {
+            animationFrameId = window.requestAnimationFrame(renderLoopRef)
+        } else {
+            // Browsers suspend rAF in background tabs. Only a live recording
+            // reaches here. The browser may still throttle background timers.
+            captureTimer = window.setTimeout({ renderLoop(window.performance.now()) }, 1000 / 30)
+        }
+    }
+
+    private fun snapshot() {
+        if (!isRunning || activity.visible) return
+        // WebGL normally discards its drawing buffer after compositing.
+        // Paint synchronously for the readback without starting a second loop.
+        requestRender()
+        renderFrame(0.0)
     }
 
     /**
@@ -914,6 +965,7 @@ class SceneView internal constructor(
 
     /** Load an IBL (Image-Based Lighting) from a KTX file URL. */
     fun loadEnvironment(iblUrl: String, skyboxUrl: String? = null) {
+        val request = ++environmentRequest
         // #2332: each KTX fetch is an in-flight load — keep the gate active until
         // it lands, decrementing exactly once on success or error.
         pendingLoads++
@@ -923,27 +975,25 @@ class SceneView internal constructor(
         }
 
         // Fetch and create IBL (indirect lighting) from a KTX1 file
-        window.fetch(iblUrl).then { it.arrayBuffer() }.then { buffer ->
+        window.fetch(iblUrl).then {
+            if (!it.ok) error("Failed to fetch IBL (HTTP ${it.status})")
+            it.arrayBuffer()
+        }.then { buffer ->
             // #1597 (Tier-2): if destroy() ran while the fetch was in flight,
             // the engine/scene are freed WASM handles — bail out before
             // touching them, but still settle so pendingLoads never leaks.
             // Same pattern as loadModel's `superseded` guard.
-            if (destroyed) {
-                console.log(
-                    "SceneView: dropped stale IBL load for $iblUrl " +
-                        "(SceneView destroyed before fetch resolved)",
-                )
+            if (destroyed || request != environmentRequest) {
                 settleIbl()
                 return@then
             }
             // Uint8Array view, not the raw ArrayBuffer — see loadModel (embind
             // BindingError otherwise).
-            val ibl = engine.createIblFromKtx1(Uint8Array(buffer.unsafeCast<ArrayBuffer>()))
-            // Destroy the previous IBL (if any) before swapping it out, so a
-            // 2nd loadEnvironment / loadDefaultEnvironment call does not leak
-            // the prior GPU resource (issue #1496).
-            indirectLight.replaceWith(ibl)
+            val options = js("({})")
+            val ibl = engine.createIblFromKtx1(Uint8Array(buffer.unsafeCast<ArrayBuffer>()), options)
+            // Detach the old light before its tracker frees it.
             scene.setIndirectLight(ibl)
+            indirectLight.replaceWith(Environment(ibl, options.ktx))
             console.log("SceneView: IBL loaded from $iblUrl")
             settleIbl()
         }.catch { error ->
@@ -958,22 +1008,23 @@ class SceneView internal constructor(
             fun settleSky() {
                 if (!skySettled) { skySettled = true; pendingLoads--; requestRender() }
             }
-            window.fetch(url).then { it.arrayBuffer() }.then { buffer ->
+            window.fetch(url).then {
+                if (!it.ok) error("Failed to fetch skybox (HTTP ${it.status})")
+                it.arrayBuffer()
+            }.then { buffer ->
                 // #1597 (Tier-2): same destroy() guard as the IBL above — never
                 // touch a freed engine/scene, but always settle the counter.
-                if (destroyed) {
-                    console.log(
-                        "SceneView: dropped stale skybox load for $url " +
-                            "(SceneView destroyed before fetch resolved)",
-                    )
+                if (destroyed || request != environmentRequest) {
                     settleSky()
                     return@then
                 }
-                // Uint8Array view, not the raw ArrayBuffer — see loadModel.
-                val sky = engine.createSkyFromKtx1(Uint8Array(buffer.unsafeCast<ArrayBuffer>()))
-                // Same leak-free swap as the IBL above (issue #1496).
-                skybox.replaceWith(sky)
+                // createSkyFromKtx1 consumes the descriptor and accepts an existing
+                // bundle, but unlike the IBL helper it never hands a new bundle back.
+                val descriptor = js("Filament").Buffer(Uint8Array(buffer.unsafeCast<ArrayBuffer>()))
+                val options = js("({ktx: new Filament.Ktx1Bundle(descriptor)})")
+                val sky = engine.createSkyFromKtx1(descriptor, options)
                 scene.setSkybox(sky)
+                skybox.replaceWith(Environment(sky, options.ktx))
                 console.log("SceneView: Skybox loaded from $url")
                 settleSky()
             }.catch { error ->
@@ -1085,6 +1136,13 @@ class SceneView internal constructor(
 
     fun addLight(config: LightConfig) {
         buildLightEntity(config)
+    }
+
+    internal fun releaseLight(entity: Entity) {
+        if (!lightEntities.remove(entity)) return
+        scene.remove(entity)
+        engine.destroyEntity(entity)
+        requestRender()
     }
 
     /**
@@ -1577,6 +1635,7 @@ class SceneView internal constructor(
             it(CancellationException("SceneView destroyed"))
         }
         stopRendering()
+        activity.dispose()
         cameraController?.dispose()
 
         // Tear down the retained node tree (#2024). Snapshot every tracked
@@ -1604,8 +1663,7 @@ class SceneView internal constructor(
         models.clear()
 
         // Filament.js destroyEntity releases all attached components, including the light.
-        lightEntities.forEach { entity -> engine.destroyEntity(entity) }
-        lightEntities.clear()
+        lightEntities.toList().forEach(::releaseLight)
 
         // Destroy the environment GPU resources — IBL + skybox (issue #1496).
         // Detach from the scene first so the engine never holds a dangling
@@ -1635,26 +1693,22 @@ class SceneView internal constructor(
         filament.Engine.destroy(engine)
     }
 
-    /**
-     * The render loop -- called every frame via requestAnimationFrame.
-     *
-     * Each frame ALWAYS:
-     * 1. Auto-resizes viewport if CSS size changed
-     * 2. Updates orbit camera controller (rotation, damping)
-     * 3. Advances glTF animations
-     * 4. Calls engine.execute() to process pending async operations
-     *
-     * …then submits a GPU frame (beginFrame/renderView/endFrame) **only when the
-     * scene is dirty** — the camera moved, an animation is playing, an async
-     * load is in flight, the auto-center pass is still running, a resize was
-     * just applied, or a mutation called [requestRender] (#2332). The rAF loop
-     * itself is never gated, so an idle static scene keeps ticking cheaply and
-     * resumes painting the instant anything changes — the gate can only ever
-     * cost a stale frame, never a frozen canvas. See [RenderGate].
-     */
+    /** Suspend the whole loop before layout, animation, or engine work. */
     private fun renderLoop(timestamp: Double) {
         if (!isRunning) return
+        val capturing = activity.capturing()
+        if (!activity.visible && !capturing) {
+            parkLoop()
+            return
+        }
+        val deltaSeconds = if (lastTimestamp > 0) (timestamp - lastTimestamp) / 1000.0 else 0.0
+        lastTimestamp = timestamp
+        if (capturing) requestRender()
+        renderFrame(deltaSeconds)
+        if (isRunning) scheduleFrame()
+    }
 
+    private fun renderFrame(deltaSeconds: Double) {
         // Auto-resize viewport if canvas CSS size changed. resize() marks the
         // scene dirty, so a resize while otherwise idle still repaints.
         if (autoResize) {
@@ -1668,13 +1722,6 @@ class SceneView internal constructor(
 
         // A final framing pass still paints on the tick that latches the gate.
         val autoCenterActive = refreshContentCentering()
-
-        // Track animation time. Resolved BEFORE the camera update, which needs
-        // the same step: driving the orbit camera off the frame count instead
-        // made auto-rotation and inertia run at the display's refresh rate —
-        // twice too fast on a 120 Hz panel (#3711).
-        val deltaSeconds = if (lastTimestamp > 0) (timestamp - lastTimestamp) / 1000.0 else 0.0
-        lastTimestamp = timestamp
 
         // Update orbit camera — reports whether the eye/target actually moved
         // this frame (auto-rotate, damping tail, or a fresh drag/zoom/pan).
@@ -1734,8 +1781,6 @@ class SceneView internal constructor(
                 renderGate.didRender()
             }
         }
-
-        animationFrameId = window.requestAnimationFrame(renderLoopRef)
     }
 }
 

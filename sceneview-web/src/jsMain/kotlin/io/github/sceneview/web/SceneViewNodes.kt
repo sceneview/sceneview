@@ -270,6 +270,7 @@ fun SceneView.addLightNode(config: LightConfig, parent: Node? = null): LightNode
     val node = LightNode(engine, config.type, newEntity())
     addNode(node, parent)
     val lightEntity = buildLightEntity(config)
+    node.onReleaseLight = { releaseLight(lightEntity) }
     node.adoptChildEntity(lightEntity)
 
     // Seed the node's cached light state from `config` BEFORE wiring the
