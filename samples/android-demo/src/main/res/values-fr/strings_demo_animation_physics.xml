@@ -4,7 +4,6 @@
     <string name="demo_animation_physics_subtitle">Lire, mettre en pause, parcourir et fondre deux animations sur le Phénix</string>
     <string name="demo_animation_physics_loading">Chargement de %1$s…</string>
     <string name="demo_animation_physics_no_clip">Aucun clip d\'animation disponible</string>
-    <string name="demo_animation_physics_clip_loading">Chargement…</string>
     <string name="demo_animation_physics_scrub">Parcourir les poses · met la lecture en pause</string>
     <string name="demo_animation_physics_time">%1$.1f / %2$.1f s</string>
     <string name="demo_animation_physics_blend_to">Fondre avec un deuxième clip</string>
@@ -28,8 +27,5 @@
     <string name="demo_animation_physics_play">Lire</string>
     <string name="demo_animation_physics_speed_value">%1$.1f×</string>
     <string name="demo_animation_physics_lux">%1$d lux</string>
-    <string name="demo_animation_physics_clip_status">%1$s · %2$.1f / %3$.1f s</string>
-    <string name="demo_animation_physics_playing">Lecture en cours</string>
     <string name="demo_animation_physics_paused">En pause</string>
-    <string name="demo_animation_physics_blend_status">%1$s → %2$s · mélange %3$d%%</string>
 </resources>

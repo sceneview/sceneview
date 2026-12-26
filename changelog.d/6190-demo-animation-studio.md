@@ -1,2 +1,2 @@
 <!-- category: Changed -->
-- **Android demo — Animation**: staged the animated glTF showcase on the light/dark Atelier studio backdrop (`isOpaque = false` + live DPCF `ShadowGround`), expanded hero framing for winged subjects, and added a constant-height on-stage Play/Pause + timeline scrub bar with TalkBack labels.
+- **Android demo — Animation**: the animated glTF showcase stands on the light/dark Atelier studio backdrop (`isOpaque = false` + live DPCF `ShadowGround`), with a camera that keeps the beating wings on screen all the way round, upright, sideways and in full screen, and a constant-height on-stage Play/Pause + timeline scrub bar with TalkBack labels ([#6190](https://github.com/sceneview/sceneview/pull/6190)).

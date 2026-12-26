@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -50,16 +51,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.View
+import io.github.sceneview.Aabb
 import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.FrameRatePolicy
 import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
+import io.github.sceneview.demo.DEMO_FRAMING_FILL
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
@@ -67,9 +69,9 @@ import io.github.sceneview.demo.LoadingScrim
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.rememberShowcaseModelInstance as rememberModelInstance
 import io.github.sceneview.demo.demoSceneFrame
+import io.github.sceneview.demo.demos.internal.AnimationStage
 import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.driving
-import io.github.sceneview.demo.fitOrbitRadius
 import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
@@ -84,6 +86,7 @@ import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 import io.github.sceneview.math.Transform
+import io.github.sceneview.model.animationEnvelope
 import io.github.sceneview.model.model
 import io.github.sceneview.model.restPoseBoundingBox
 import io.github.sceneview.node.ModelNode as ModelNodeImpl
@@ -124,10 +127,11 @@ private data class AnimationModel(
     @StringRes val nameRes: Int,
     val bundledAssetPath: String,
     val scaleToUnits: Float,
+    val fill: Float = DEMO_FRAMING_FILL,
 )
 
 private val ANIMATION_MODELS = listOf(
-    AnimationModel(R.string.demo_model_phoenix, "models/phoenix_bird.glb", 1f),
+    AnimationModel(R.string.demo_model_phoenix, "models/phoenix_bird.glb", 1f, AnimationStage.WINGED_FILL),
     AnimationModel(R.string.demo_model_plant, "models/khronos_diffuse_transmission_plant.glb", 1f),
 )
 
@@ -225,52 +229,35 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
             if (clipsLoading) R.string.demo_animation_physics_clip else R.string.demo_animation_physics_no_clip,
         )
 
-    // Framing (#3820) — measured from the subject, never assumed. The node is grounded
-    // (`centerOrigin = (0, -1, 0)`: feet on y = 0, centred on the vertical axis) and scaled so its
-    // largest side is `scaleToUnits`, so its world size is the glTF box scaled by that same factor.
+    // Framing (#3820) — measured from the subject, never assumed, and over every pose of its clips: a
+    // beating wing goes well past the box the bird rests in. The node is grounded
+    // (`centerOrigin = (0, -1, 0)`: feet on y = 0, centered on the vertical axis) and scaled so its
+    // largest side is `scaleToUnits`; `stageBounds` does the same to the box.
     // Every shot below is in multiples of the fit radius and the subject's height.
-    val subjectSize = remember(modelInstance, activeModel) {
+    val subject = remember(modelInstance, activeModel) {
         val units = activeModel.scaleToUnits
-        val fallback = Position(units * 0.6f, units, units * 0.6f)
-        val extents = modelInstance?.let { instance ->
-            runCatching { instance.model.restPoseBoundingBox.toAabb() }.getOrNull()
-                ?.takeUnless { it.isEmpty }?.extents
-        } ?: return@remember fallback
-        val largest = maxOf(extents.x, extents.y, extents.z)
-        if (!(largest > 0f)) fallback
-        else Position(extents.x * units / largest, extents.y * units / largest, extents.z * units / largest)
+        modelInstance?.let { instance ->
+            runCatching {
+                AnimationStage.stageBounds(
+                    rest = instance.model.restPoseBoundingBox.toAabb(),
+                    motion = instance.model.animationEnvelope((0 until instance.animator.animationCount).toList())
+                        .bounds.toAabb(),
+                    units = units,
+                )
+            }.getOrNull()
+        } ?: Aabb(center = Position(0f, 0.5f, 0f) * units, halfExtent = Position(0.3f, 0.5f, 0.3f) * units)
     }
-    val configuration = LocalConfiguration.current
-    val screenAspect = remember(configuration.screenWidthDp, configuration.screenHeightDp) {
-        val width = configuration.screenWidthDp.toFloat()
-        val height = configuration.screenHeightDp.toFloat()
-        if (width > 0f && height > 0f) width / height else 0.47f
-    }
-    // Wide winged subjects (Phoenix) frame tight across their wingspan without cylindrical diagonal
-    // bloat so they command the portrait viewport; tall upright subjects (Plant) keep a calm margin.
-    val isWideSubject = subjectSize.x > subjectSize.y * 1.15f
-    val baseRadius = remember(subjectSize, screenAspect, isWideSubject) {
-        val tightFit = fitOrbitRadius(
-            extentX = subjectSize.x,
-            extentY = subjectSize.y,
-            extentZ = subjectSize.z,
-            aspect = screenAspect,
-            elevationDegrees = ANIMATION_ORBIT_ELEVATION_DEGREES,
-            fill = 1f,
-            azimuthInvariant = false,
-        )
-        tightFit * if (isWideSubject) ANIMATION_WIDE_DISTANCE_SCALE else ANIMATION_TALL_DISTANCE_SCALE
+    // Width over height of what the bars leave free. The scene below measures it.
+    var freeAspect by remember { mutableFloatStateOf(PORTRAIT_FREE_ASPECT) }
+    val baseRadius = remember(subject, freeAspect, activeModel) {
+        AnimationStage.orbitRadius(subject, freeAspect, activeModel.fill)
     }
     // Eye height above the target for the orbit: low enough for a heroic silhouette while still
     // revealing the cast shadow on the floor below.
-    val elevationRadians = Math.toRadians(ANIMATION_ORBIT_ELEVATION_DEGREES.toDouble())
+    val elevationRadians = Math.toRadians(AnimationStage.ELEVATION_DEGREES.toDouble())
     val baseYHeight = baseRadius * kotlin.math.tan(elevationRadians).toFloat()
-    val subjectHeight = subjectSize.y
-    // Aim slightly lower on wide soaring subjects so the spread wings climb cleanly into the
-    // upper-middle frame instead of leaving the top half empty.
-    val target = remember(subjectHeight, isWideSubject) {
-        Position(0f, subjectHeight * if (isWideSubject) 0.26f else 0.48f, 0f)
-    }
+    val subjectHeight = subject.max.y
+    val target = remember(subject) { Position(0f, subject.center.y, 0f) }
 
     // Vertical field of view of the default lens. VERTIGO animates away from it.
     val defaultFovDegrees = DemoMath.DEFAULT_FOV_DEGREES
@@ -300,7 +287,11 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
     // `awaitResumed()` while the app is in the background and goes on from there.
     // `LifecycleAwareLaunchedEffect` would run the block again from the top on every return, and
     // each arm's `snapTo` would throw the camera back to its start (#936).
-    LifecyclePausingLaunchedEffect(cameraMode, DemoSettings.qaMode, activeModel, baseRadius, subjectHeight) { gate ->
+    //
+    // The turntable does not start over when only the distance changes, which is what full screen does:
+    // the effect after this one moves the camera in or out, and the turn goes on.
+    val shotRadius = if (cameraMode == CameraMode.HERO && !DemoSettings.qaMode) null else baseRadius
+    LifecyclePausingLaunchedEffect(cameraMode, DemoSettings.qaMode, activeModel, shotRadius, subject) { gate ->
         // QA freeze — match the hero-orbit helper so screenshot tests stay stable.
         if (DemoSettings.qaMode) {
             yawAnim.snapTo(ANIMATION_START_YAW_DEGREES)
@@ -462,6 +453,12 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
         }
     }
 
+    LaunchedEffect(baseRadius) {
+        if (cameraMode != CameraMode.HERO || DemoSettings.qaMode || radiusAnim.value == baseRadius) return@LaunchedEffect
+        launch { yHeightAnim.animateTo(baseYHeight, tween(CUT_EASE_MILLIS, easing = FastOutSlowInEasing)) }
+        radiusAnim.animateTo(baseRadius, tween(CUT_EASE_MILLIS, easing = FastOutSlowInEasing))
+    }
+
     // Our own camera node, so that VERTIGO can drive its field of view.
     val cameraNode = rememberCameraNode(engine)
 
@@ -565,25 +562,23 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
             ),
             recenterDockItem(recenter),
         ),
-        bottomOverlay = if (compactHeight) null else {
-            {
-                AnimationTimelinePill(
-                    clipTime = if (duration > 0f) clipTime.coerceIn(0f, duration) else 0f,
-                    duration = duration,
-                    isPlaying = playing,
-                    enabled = duration > 0f,
-                    onTogglePlay = {
-                        if (duration <= 0f) return@AnimationTimelinePill
-                        if (!isPlaying && clipTime >= duration) clipTime = 0f
-                        isPlaying = !isPlaying
-                    },
-                    onScrub = {
-                        if (duration <= 0f) return@AnimationTimelinePill
-                        isPlaying = false
-                        clipTime = it
-                    },
-                )
-            }
+        bottomOverlay = {
+            AnimationTimelinePill(
+                clipTime = if (duration > 0f) clipTime.coerceIn(0f, duration) else 0f,
+                duration = duration,
+                isPlaying = playing,
+                enabled = duration > 0f,
+                onTogglePlay = {
+                    if (duration <= 0f) return@AnimationTimelinePill
+                    if (!isPlaying && clipTime >= duration) clipTime = 0f
+                    isPlaying = !isPlaying
+                },
+                onScrub = {
+                    if (duration <= 0f) return@AnimationTimelinePill
+                    isPlaying = false
+                    clipTime = it
+                },
+            )
         },
         controls = {
             // One chip per clip in the GLB. The clips land when the model does, often while the sheet
@@ -748,9 +743,11 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
             Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
         }
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
+            val frame = demoSceneFrame()
+            SideEffect { freeAspect = frame.restingAspect }
             SceneView(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = demoSceneFrame().contentPadding,
+                contentPadding = frame.contentPadding,
                 // The subject stands at the origin and the camera aims at its middle: auto-centring
                 // would move it out of that frame (#3820).
                 autoCenterContent = false,
@@ -872,7 +869,7 @@ private fun AnimationTimelinePill(
             value = clipTime,
             onValueChange = onScrub,
             enabled = enabled,
-            valueRange = 0f..duration.coerceAtLeast(1f),
+            valueRange = 0f..duration.coerceAtLeast(0.0001f),
             modifier = Modifier
                 .weight(1f)
                 .semantics { contentDescription = scrubLabel },
@@ -943,14 +940,8 @@ private class ScriptedCameraManipulator(
     override fun update(deltaTime: Float) {}
 }
 
-/** Low heroic look-down: shows open wings soaring upward while keeping the ground shadow visible. */
-private const val ANIMATION_ORBIT_ELEVATION_DEGREES = 11f
-
-/** Distance multiplier for wide winged subjects so the Phoenix fills ~80 % of portrait width. */
-private const val ANIMATION_WIDE_DISTANCE_SCALE = 0.72f
-
-/** Distance multiplier for tall upright subjects (Plant) so foliage clears top and bottom chrome. */
-private const val ANIMATION_TALL_DISTANCE_SCALE = 0.96f
+/** The free area of an upright phone, until the scene has measured its own. */
+private const val PORTRAIT_FREE_ASPECT = 0.7f
 
 /** Dramatic front three-quarter angle showing full wingspan & iridescent plumage. */
 private const val ANIMATION_START_YAW_DEGREES = 26f
