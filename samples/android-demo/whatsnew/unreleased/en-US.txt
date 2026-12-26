@@ -1,0 +1,6 @@
+Select objects: tap a part of the toaster to color it, and again to undo.
+AR: turning a model with two fingers no longer jumps.
+Shared anchors: the Collaborative room opens without the camera. Furniture placed near the edge stays on the floor.
+3D Scan: a photo alone no longer saves an empty scan.
+"Get the code" opens the wall recipe when you pick Wall.
+TalkBack: hear which model is selected, where the butterflies are, and the whole answer in Ask in AR.

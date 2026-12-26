@@ -1263,7 +1263,7 @@
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 337,
     "version": "9.4.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Android Gradle Plugin | 9.4.1 (tested in CI) |"
   },
   {
@@ -2222,56 +2222,56 @@
     "file": "docs/docs/quickstart.md",
     "line": 189,
     "version": "2.3.20",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Kotlin | **2.3** | Required by Filament. Tested with 2.3.20. |"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 190,
     "version": "9.0.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Android Gradle Plugin | **9.0.1** | Tested with 9.0.1 and 9.4.1. With 9.0.1, Gradle only warns that `compileSdk` 37 is newer than the plugin. |"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 190,
     "version": "9.0.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Android Gradle Plugin | **9.0.1** | Tested with 9.0.1 and 9.4.1. With 9.0.1, Gradle only warns that `compileSdk` 37 is newer than the plugin. |"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 190,
     "version": "9.4.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Android Gradle Plugin | **9.0.1** | Tested with 9.0.1 and 9.4.1. With 9.0.1, Gradle only warns that `compileSdk` 37 is newer than the plugin. |"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 190,
     "version": "9.0.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Android Gradle Plugin | **9.0.1** | Tested with 9.0.1 and 9.4.1. With 9.0.1, Gradle only warns that `compileSdk` 37 is newer than the plugin. |"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 192,
     "version": "2026.03.01",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Compose BOM | the one of your project | Tested with 2026.03.01 and 2026.09.00. |"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 192,
     "version": "2026.09.00",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Compose BOM | the one of your project | Tested with 2026.03.01 and 2026.09.00. |"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 198,
     "version": "8.9.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "On `compileSdk` 36 with AGP 8.9.1 and JVM target 21, use SceneView **4.34.0** with Kotlin 2.3 or"
   },
   {
@@ -2313,21 +2313,21 @@
     "file": "docs/docs/quickstart.md",
     "line": 214,
     "version": "2.3.20",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "dependencies { classpath(\"org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.20\") }"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 217,
     "version": "9.4.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "id(\"com.android.application\") version \"9.4.1\" apply false"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 218,
     "version": "2.3.20",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "id(\"org.jetbrains.kotlin.plugin.compose\") version \"2.3.20\" apply false"
   },
   {

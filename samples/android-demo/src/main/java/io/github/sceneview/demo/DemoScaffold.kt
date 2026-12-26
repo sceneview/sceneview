@@ -2529,10 +2529,9 @@ internal fun BoxScope.FirstFrameCover(
     }
     val dismissed = rendered || timedOut
     // The cover's accessibility name. TalkBack announces it, and it is also the handle the
-    // device-QA flow waits on: `SceneView(onFrame = …)` fires only for a frame that reached the
+    // screenshot tests wait on: `SceneView(onFrame = …)` fires only for a frame that reached the
     // surface (#3444), so "this node is gone and the stalled card is not up" is the app's own
-    // statement that the viewport has real pixels — the thing `.maestro/android/flows/demo.yaml`
-    // asserts before it captures a demo's screenshot.
+    // statement that the viewport has real pixels.
     val loadingContentDescription = stringResource(R.string.demo_loading_scene_cd)
     val fade by animateFloatAsState(
         targetValue = if (dismissed) 0f else 1f,

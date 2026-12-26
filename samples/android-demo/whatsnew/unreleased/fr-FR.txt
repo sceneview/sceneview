@@ -1,0 +1,6 @@
+Sélectionner des objets : touchez une partie du grille-pain pour la colorer, encore une fois pour annuler.
+AR : tourner un modèle à deux doigts ne saute plus.
+Ancres partagées : la pièce Collaboratif s'ouvre sans la caméra. Un meuble posé près du bord reste sur le sol.
+3D Scan : une photo seule n'enregistre plus un scan vide.
+« Le code » ouvre la recette du mur quand vous choisissez Mur.
+TalkBack : modèle sélectionné, position des papillons et réponse entière dans Ask in AR.
