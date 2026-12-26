@@ -6479,8 +6479,7 @@ SceneView(
     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
     surfaceType = SurfaceType.TextureSurface, // a TextureView. SurfaceType.Surface is faster
     isOpaque = false,
-    cameraNode = myCamera,
-)
+) { … }
 ```
 
 `stage = SceneStage.None` gives the opaque black background back without setting anything else.
