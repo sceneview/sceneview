@@ -23,6 +23,11 @@ public class ShadowFilamentEngine {
     private static final long PLACEHOLDER_HANDLE = 1L;
 
     @Implementation
+    protected static boolean nDestroyScene(long nativeEngine, long nativeScene) {
+        return nativeScene != 0;
+    }
+
+    @Implementation
     protected static boolean nDestroyTexture(long nativeEngine, long nativeTexture) {
         return true;
     }
