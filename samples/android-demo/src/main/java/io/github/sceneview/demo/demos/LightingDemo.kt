@@ -768,13 +768,19 @@ fun LightingDemo(onBack: () -> Unit) {
                         intensity = if (isDark) 0.44f else 0.34f,
                         position = Position(y = LightingStage.FLOOR_TOP + 0.001f),
                     )
-                } else {
-                    ShadowGround(
-                        size = Size(x = 6f, y = 0f, z = 6f),
-                        position = Position(y = LightingStage.FLOOR_TOP),
-                        shadowIntensity = if (isDark) 0.44f else 0.40f,
-                    )
                 }
+                // Keep ShadowGround mounted across all rigs (intensity 0 in Image mode where no
+                // directional light exists) so shadow_receiver.filamat is already compiled at
+                // startup and switching Image -> Studio happens on the very next frame.
+                ShadowGround(
+                    size = Size(x = 6f, y = 0f, z = 6f),
+                    position = Position(y = LightingStage.FLOOR_TOP),
+                    shadowIntensity = when {
+                        rig == LightingRig.Image -> 0f
+                        isDark -> 0.44f
+                        else -> 0.40f
+                    },
+                )
                 heroInstance?.let { instance ->
                     // Centre before rotating: an off-origin GLB must turn about its own bounds,
                     // not swing out of frame around its authored pivot.
