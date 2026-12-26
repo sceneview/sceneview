@@ -29,14 +29,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 
 /**
  * Accessibility, touch-isolation, and large-font layout tests for [LiftScrubberBar].
  */
 @RunWith(RobolectricTestRunner::class)
-// Without the native Path, a touch inside a rounded clip never reaches what it holds.
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "fr-rFR-w360dp-h800dp-notnight-440dpi")
 class ContactShadowLabelsVisibleTest {
 
@@ -99,8 +96,9 @@ class ContactShadowLabelsVisibleTest {
         // Small steps, as a finger sends them: whatever sits around the slider sees each move first
         // or last, and one that consumes it cancels the drag.
         composeRule.onNodeWithContentDescription("Hauteur").performTouchInput {
-            down(Offset(width * 0.05f, centerY))
-            repeat(20) { moveBy(Offset(width * 0.03f, 0f)) }
+            // Well inside: the slider's semantics reach 10 dp past what a finger can take on each side.
+            down(Offset(width * 0.2f, centerY))
+            repeat(20) { moveBy(Offset(width * 0.025f, 0f)) }
             up()
         }
         composeRule.waitForIdle()
