@@ -654,8 +654,8 @@ public class io/github/sceneview/SceneScope {
 	public final fun LightNode (Lcom/google/android/filament/LightManager$Type;Ljava/lang/Float;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float4;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 	public final fun LineNode (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 	public final fun MeshNode (Lcom/google/android/filament/RenderableManager$PrimitiveType;Lcom/google/android/filament/VertexBuffer;Lcom/google/android/filament/IndexBuffer;Lcom/google/android/filament/Box;Lcom/google/android/filament/MaterialInstance;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+	public final fun ModelNode (Lcom/google/android/filament/gltfio/FilamentInstance;ZLjava/lang/String;ZFLjava/lang/Float;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;ZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final synthetic fun ModelNode (Lcom/google/android/filament/gltfio/FilamentInstance;ZLjava/lang/String;ZFLjava/lang/Float;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;ZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
-	public final fun ModelNode (Lcom/google/android/filament/gltfio/FilamentInstance;ZLjava/lang/String;ZFLjava/lang/Float;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;ZZLkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final fun Node (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;ZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 	public final fun NodeLifecycle (Lio/github/sceneview/node/Node;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;I)V
 	public final fun PathNode (Ljava/util/List;ZLcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
@@ -3032,6 +3032,7 @@ public final class io/github/sceneview/loaders/ModelLoader {
 	public final fun destroyModel (Lcom/google/android/filament/gltfio/FilamentAsset;)V
 	public final fun getAssetLoader ()Lcom/google/android/filament/gltfio/AssetLoader;
 	public final fun getEngine ()Lcom/google/android/filament/Engine;
+	public final fun getKeepPartTriangles ()Z
 	public final fun getMaterialProvider ()Lcom/google/android/filament/gltfio/UbershaderProvider;
 	public final fun getProgress ()F
 	public final fun getResourceLoader ()Lcom/google/android/filament/gltfio/ResourceLoader;
@@ -3061,6 +3062,7 @@ public final class io/github/sceneview/loaders/ModelLoader {
 	public final fun loadModelInstanceAsync (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lkotlinx/coroutines/Job;
 	public static synthetic fun loadModelInstanceAsync$default (Lio/github/sceneview/loaders/ModelLoader;Ljava/lang/String;Lio/github/sceneview/core/model/ModelUnit;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlinx/coroutines/Job;
 	public static synthetic fun loadModelInstanceAsync$default (Lio/github/sceneview/loaders/ModelLoader;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlinx/coroutines/Job;
+	public final fun setKeepPartTriangles (Z)V
 	public final fun setResourceLoader (Lcom/google/android/filament/gltfio/ResourceLoader;)V
 	public final fun updateLoad ()V
 }
@@ -3618,7 +3620,7 @@ public class io/github/sceneview/node/ModelNode : io/github/sceneview/node/Node 
 	public final fun getModelInstance ()Lcom/google/android/filament/gltfio/FilamentInstance;
 	public final fun getNodes ()Ljava/util/List;
 	public final fun getOnFrameError ()Lkotlin/jvm/functions/Function1;
-	public final fun getOnPartTap ()Lkotlin/jvm/functions/Function2;
+	public final fun getOnPartTap ()Lkotlin/jvm/functions/Function1;
 	public final fun getParts ()Ljava/util/List;
 	public final fun getPlayingAnimations ()Ljava/util/Map;
 	public final fun getRenderableNodes ()Ljava/util/List;
@@ -3651,7 +3653,7 @@ public class io/github/sceneview/node/ModelNode : io/github/sceneview/node/Node 
 	public final fun setMorphWeights ([FI)V
 	public static synthetic fun setMorphWeights$default (Lio/github/sceneview/node/ModelNode;[FIILjava/lang/Object;)V
 	public final fun setOnFrameError (Lkotlin/jvm/functions/Function1;)V
-	public final fun setOnPartTap (Lkotlin/jvm/functions/Function2;)V
+	public final fun setOnPartTap (Lkotlin/jvm/functions/Function1;)V
 	public final fun setPlayingAnimations (Ljava/util/Map;)V
 	public final fun setPriority (I)V
 	public final fun setScreenSpaceContactShadows (Z)V
@@ -3758,6 +3760,7 @@ public final class io/github/sceneview/node/ModelPartHit {
 	public static final field $stable I
 	public final fun getPart ()Lio/github/sceneview/node/ModelPart;
 	public final fun getWorldPosition ()Ldev/romainguy/kotlin/math/Float3;
+	public final fun isExact ()Z
 }
 
 public class io/github/sceneview/node/Node : android/view/GestureDetector$OnContextClickListener, android/view/GestureDetector$OnDoubleTapListener, android/view/GestureDetector$OnGestureListener, io/github/sceneview/collision/TransformProvider, io/github/sceneview/gesture/MoveGestureDetector$OnMoveListener, io/github/sceneview/gesture/RotateGestureDetector$OnRotateListener, io/github/sceneview/gesture/ScaleGestureDetector$OnScaleListener {
