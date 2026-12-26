@@ -46,7 +46,7 @@ import kotlin.math.sin
  * alongside `demo-parameters-report.html`.
  *
  * ### Why this exists
- * `FINAL_QA_REPORT.md` (since removed) lists 31/31 PASS but the automated `qa-android-demos.sh` only asserts
+ * An early QA report listed 31/31 PASS, but the script behind it only asserted
  * "app didn't crash on entry". A Fog demo with density 0 looks identical to a Fog demo with
  * density 1 through that lens. These tests take ~500ms each headless — covering 20 variations
  * in ~10s versus ~10 min of ADB UI automation.
