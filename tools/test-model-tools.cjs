@@ -12,6 +12,7 @@ const ROOT = path.resolve(__dirname, '..');
 const SITE = path.resolve(ROOT, process.env.SITE_ROOT || 'website-static');
 const TOOLS = require(path.join(SITE, 'assets/model-tools.js'));
 const readSite = (rel) => fs.readFileSync(path.join(SITE, rel), 'utf8');
+const TOOL_PAGES = ['view.html', 'stl-viewer/index.html', '3mf-viewer/index.html', 'convert/index.html'];
 
 function makeZip(entries) {
   const locals = [];
@@ -357,7 +358,7 @@ test('printer build-plate evaluator checks direct fit, 90-degree bed rotation, a
 });
 
 test('tool pages maintain privacy copy, wheel gate, honest ARMV claims, and discovery links', () => {
-  for (const rel of ['view.html', 'stl-viewer/index.html', 'convert/index.html']) {
+  for (const rel of TOOL_PAGES) {
     const html = readSite(rel);
     assert.ok(html.includes('model-tools.js'), `${rel}: loads model-tools.js`);
     assert.ok(html.includes('view-tools.js'), `${rel}: loads view-tools.js`);
@@ -366,9 +367,9 @@ test('tool pages maintain privacy copy, wheel gate, honest ARMV claims, and disc
     assert.ok(html.includes('https://apps.apple.com/app/id6790808866'), `${rel}: App Store ARMV bridge`);
     assert.match(html, /zero upload|never uploaded|nothing is uploaded/i, `${rel}: explicit zero-upload guarantee`);
   }
-  // Honest claims for shipped 3D AR Viewer (no unshipped 2D cross-section, hole/wall measurement, free inspection, or app-side ZIP/OBJ/3MF promises)
+  // Honest claims for shipped 3D AR Viewer (no unshipped 2D cross-section, hole/wall measurement or app-side ZIP promises; 3MF on Android only, from 3.6.31)
   const unshippedArmvPattern = /cross-section|hole diameter|wall thickness|slice 2D|cut a 2D|free on Android|extract ZIP archives directly on your phone|Open ZIP packs|3D AR Viewer opens STL, OBJ, 3MF, ZIP/i;
-  for (const rel of ['index.html', 'view.html', 'stl-viewer/index.html', 'convert/index.html', 'assets/view-tools.js']) {
+  for (const rel of ['index.html', ...TOOL_PAGES, 'assets/view-tools.js']) {
     assert.doesNotMatch(readSite(rel), unshippedArmvPattern, `${rel}: must only claim shipped 3D AR Viewer features`);
   }
   const openHtml = readSite('open/index.html');
@@ -763,24 +764,146 @@ test('a 3MF in one file is measured, colored and exported whole', async () => {
 test('a 3MF this page cannot vouch for is shown without numbers', async () => {
   const cube = box(0, 0, 0, 10, 10, 10);
   const single = `<object id="1">${meshXml(cube)}</object>`;
-  const other = modelXml(`<object id="1">${meshXml(cube)}</object>`, '');
+  const settings = (subtype) => [{ name: 'Metadata/model_settings.config', data: `<config><object id="1"><part id="1" subtype="${subtype}"></part></object></config>` }];
+  const cut = `<object id="1"><components><component objectid="8"/><component objectid="9"/></components></object><object id="8">${meshXml(cube)}</object><object id="9">${meshXml(box(2, 2, 2, 4, 4, 12))}</object>`;
   const cases = {
-    'parts in several files': [threeMf(modelXml(`${single}<object id="2"><components><component p:path="/3D/Objects/arm.model" objectid="1" transform="1 0 0 0 1 0 0 0 1 300 0 0"/></components></object>`, '<item objectid="1"/><item objectid="2"/>'), [{ name: '3D/Objects/arm.model', data: other, compress: true }]), 24, /several files/],
     'a part that is missing': [threeMf(modelXml(`${single}<object id="2"><components><component objectid="7"/></components></object>`, '<item objectid="1"/><item objectid="2"/>')), 12, /not in the file/],
-    'several plates': [threeMf(modelXml(single, '<item objectid="1"/>'), [{ name: 'Metadata/model_settings.config', data: '<config><plate></plate><plate></plate></config>' }]), 12, /2 build plates/],
-    'a modifier': [threeMf(modelXml(single, '<item objectid="1"/>'), [{ name: 'Metadata/model_settings.config', data: '<config><part id="1" subtype="negative_part"></part></config>' }]), 12, /cut-outs/],
+    'two units': [threeMf(modelXml('<object id="1"><components><component p:path="/3D/Objects/a.model" objectid="1"/></components></object>', '<item objectid="1"/>'),
+      [{ name: '3D/Objects/a.model', data: modelXml(single, '', 'inch') }]), 12, /one unit/],
+    'a cut-out': [threeMf(modelXml(cut, '<item objectid="1"/>'), [{ name: 'Metadata/model_settings.config', data: '<config><object id="1"><part id="8" subtype="normal_part"></part><part id="9" subtype="negative_part"></part></object></config>' }]), 12, /cuts a shape out/],
   };
   for (const [name, [buffer, triangles, reason]] of Object.entries(cases)) {
     const { modelState, previewGlbBytes } = await read([{ name: 'project.3mf', buffer }]);
     assert.equal(TOOLS.isMeasured(modelState), false, name);
     assert.match(modelState.unmeasured.join(' '), reason, name);
+    assert.doesNotMatch(modelState.notes.join(' '), /This is the size|Measured straight/, name);
     assert.equal(modelState.analysis.watertight, false, name);
     assert.throws(() => TOOLS.exportBinaryStlBytes(modelState, {}), undefined, name);
     assert.equal(TOOLS.inspectGlb(previewGlbBytes, 'p.glb').analysis.triangles, triangles, `${name}: every part that could be read is shown`);
     assert.match(TOOLS.describeModel(modelState), /not measured/, name);
   }
+  // A modifier changes how the part is printed, not its shape: left out, and nothing to say.
+  for (const subtype of ['modifier_part', 'support_enforcer', 'support_blocker']) {
+    const { modelState } = await read([{ name: 'project.3mf', buffer: threeMf(modelXml(cut, '<item objectid="1"/>'), [{ name: 'Metadata/model_settings.config', data: `<config><object id="1"><part id="8" subtype="normal_part"></part><part id="9" subtype="${subtype}"></part></object></config>` }]) }]);
+    assert.equal(TOOLS.describeModel(modelState), '3MF · 10.0 × 10.0 × 10.0 mm · 12 triangles', subtype);
+  }
+  const whole = await read([{ name: 'project.3mf', buffer: threeMf(modelXml(single, '<item objectid="1"/>'), settings('normal_part')) }]);
+  assert.equal(TOOLS.isMeasured(whole.modelState), true);
   await assert.rejects(read([{ name: 'sliced.gcode.3mf', buffer: threeMf(modelXml('', ''), [{ name: 'Metadata/plate_1.gcode', data: 'G1' }]) }]), /sliced print/);
   await assert.rejects(read([{ name: 'loop.3mf', buffer: threeMf(modelXml('<object id="1"><components><component objectid="1"/></components></object>', '<item objectid="1"/>')) }]), /This file is damaged/);
+});
+
+// ─── Slicer projects ─────────────────────────────────────────────────────────
+
+// Written by Bambu Studio 02.09.02.62 from four STL files of ours: 2 plates, 5 parts, 4 filaments.
+const samplePlanter = () => fs.readFileSync(path.join(SITE, 'models/sample-planter-project.3mf'));
+const openPart = (files, selectedPart) => TOOLS.inspectAndPrepare({ files, selectedPart }, { inflateRaw });
+const sizeOf = modelState => { const m = TOOLS.computeMeasurements(modelState, 'mm', 100); return [m.mm.w, m.mm.d, m.mm.h]; };
+
+test('a project written by Bambu Studio opens plate by plate and part by part, at the size of its STL files', async () => {
+  const project = [{ name: 'planter.3mf', buffer: samplePlanter() }];
+  const first = await read(project);
+  assert.equal(first.selectedPart, first.projectParts[0].key);
+  assert.deepEqual(first.projectParts.map(p => [p.group, p.label]), [
+    ['Plate 1: Planter', 'Plate 1: Planter · both parts'], ['Plate 1: Planter', 'planter_1'], ['Plate 1: Planter', 'saucer_1'],
+    ['Plate 2: Hooks and label', 'Plate 2: Hooks and label · all 3 parts'], ['Plate 2: Hooks and label', 'hook_1'], ['Plate 2: Hooks and label', 'hook_2'], ['Plate 2: Hooks and label', 'label_1'],
+  ]);
+  assert.match(first.modelState.notes.join(' '), /size of 2 parts together/);
+  assert.deepEqual(first.modelState.materialGroups.map(g => [g.name, g.triCount]), [['#D96C47', 1728], ['#F1E4CC', 768]], 'the filament of each part');
+  // Size and volume as `BambuStudio --info` gives them for the STL each part came from. On the plate
+  // the planter is turned by 137 degrees: its size is that of the part, not of its shadow.
+  const stl = { planter_1: [[82, 82, 64], 45.324], saucer_1: [[92, 92, 8], 20.421], hook_1: [[36, 52, 8], 4.182], hook_2: [[36, 52, 8], 4.182], label_1: [[86, 16, 2.4], 2.940] };
+  for (const { key, label, size } of first.projectParts.filter(p => p.label in stl)) {
+    const { modelState } = await openPart(project, key);
+    sizeOf(modelState).forEach((value, axis) => { near(value, stl[label][0][axis], 1e-2, label); near(size[axis], value, 1e-2, `${label} in the list`); });
+    near(TOOLS.computeMeasurements(modelState, 'mm', 100).volumeCm3, stl[label][1], 1e-2, label);
+    assert.equal(modelState.saveAs, label);
+    const saved = TOOLS.parseStl(TOOLS.exportBinaryStlBytes(modelState, { outputInMillimeters: true }), 'out.stl');
+    sizeOf(saved).forEach((value, axis) => near(value, stl[label][0][axis], 1e-2, `${label} saved as STL`));
+  }
+  // A key that is not in this file falls back to the first plate.
+  assert.equal((await openPart(project, 'plate-9')).selectedPart, first.projectParts[0].key);
+});
+
+test('parts that are not printed stay out, and a part alone has nothing to choose', async () => {
+  const cube = `<object id="1">${meshXml(box(0, 0, 0, 10, 10, 10))}</object>`;
+  const skipped = await read([{ name: 'a.3mf', buffer: threeMf(modelXml(cube, '<item objectid="1"/><item objectid="1" transform="1 0 0 0 1 0 0 0 1 500 0 0" printable="0"/>')) }]);
+  assert.deepEqual(sizeOf(skipped.modelState), [10, 10, 10]);
+  assert.match(skipped.modelState.notes.join(' '), /not printed, and left out/);
+  assert.equal(skipped.projectParts, null);
+  const copies = await read([{ name: 'a.3mf', buffer: threeMf(modelXml(cube, '<item objectid="1"/><item objectid="1" transform="1 0 0 0 1 0 0 0 1 30 0 0"/>')) }]);
+  assert.deepEqual(copies.projectParts.map(p => p.label), ['Both parts together', 'Part 1 (2 copies)']);
+  assert.deepEqual(sizeOf(copies.modelState), [40, 10, 10]);
+  // The production extension lets the main file place parts it does not hold.
+  const outside = await read([{ name: 'a.3mf', buffer: threeMf(modelXml('', '<item objectid="1" p:path="/3D/Objects/a.model"/>'), [{ name: '3D/Objects/a.model', data: modelXml(cube, '') }]) }]);
+  assert.deepEqual(sizeOf(outside.modelState), [10, 10, 10]);
+});
+
+test('painted faces are cut along the paint for the eye and GLB, and STL keeps the author’s mesh', async () => {
+  const cube = meshXml(box(0, 0, 0, 10, 10, 10));
+  const area = (state, name) => {
+    const g = state.materialGroups.find(group => group.name === name);
+    let sum = 0;
+    for (let t = g ? g.triStart : 0; g && t < g.triStart + g.triCount; t++) {
+      const p = state.positions.subarray(t * 9, t * 9 + 9);
+      const u = [p[3] - p[0], p[4] - p[1], p[5] - p[2]], v = [p[6] - p[0], p[7] - p[1], p[8] - p[2]];
+      sum += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2;
+    }
+    return sum;
+  };
+  // 8: the whole face in filament 2. 841: cut in two halves, filament 2 then 1. 0C: filament 3.
+  const paint = (attribute) => ['8', '841', '0C'].reduce((xml, code, i) => xml.replace(`v1="${i * 3}" v2`, `${attribute}="${code}" v1="${i * 3}" v2`), cube);
+  const bambu = threeMf(modelXml(`<object id="1">${paint('paint_color')}</object>`, '<item objectid="1"/>'), [
+    { name: 'Metadata/project_settings.config', data: '{"filament_colour":["#FF0000","#00FF00","#0000FFFF"]}' }]);
+  const prusa = threeMf(modelXml(`<object id="1">${paint('slic3rpe:mmu_segmentation')}</object>`, '<item objectid="1"/>'), [
+    { name: 'Metadata/Slic3r_PE.config', data: '; extruder_colour = ;#00FF00;\n; filament_colour = #FF0000;#123456;#0000FF\n' },
+    { name: 'Metadata/Slic3r_PE_model.config', data: '<config><object id="1"><metadata type="object" key="extruder" value="1"/><volume firstid="0" lastid="11"><metadata type="volume" key="volume_type" value="ModelPart"/></volume></object></config>' }]);
+  for (const [name, buffer] of Object.entries({ bambu, prusa })) {
+    const { modelState } = await read([{ name: `${name}.3mf`, buffer }]);
+    near(area(modelState.painted, '#00FF00'), 50 + 25, 1e-3, `${name}: filament 2`);
+    near(area(modelState.painted, '#0000FF'), 50, 1e-3, `${name}: filament 3`);
+    near(area(modelState.painted, '#FF0000'), 600 - 125, 1e-3, `${name}: what is not painted`);
+    assert.equal(modelState.painted.positions.length / 9, 13);
+    assert.equal(TOOLS.parseStl(TOOLS.exportBinaryStlBytes(modelState, {}), 'o.stl').analysis.triangles, 12);
+    assert.equal(TOOLS.inspectGlb(TOOLS.exportGlbBytes(modelState, {}), 'o.glb').analysis.triangles, 13);
+  }
+  const unpainted = await read([{ name: 'a.3mf', buffer: threeMf(modelXml(`<object id="1">${paint('paint_color')}</object>`, '<item objectid="1"/>')) }]);
+  assert.equal(unpainted.modelState.painted, null, 'without filament colors there is nothing to show');
+  // PrusaSlicer keeps every volume in one mesh: a negative one is a range of its triangles.
+  const cutOut = threeMf(modelXml(`<object id="1">${meshXml([...box(0, 0, 0, 10, 10, 10), ...box(3, 3, 3, 6, 6, 20)])}</object>`, '<item objectid="1"/>'), [
+    { name: 'Metadata/Slic3r_PE_model.config', data: '<config><object id="1"><volume firstid="0" lastid="11"><metadata type="volume" key="volume_type" value="ModelPart"/></volume><volume firstid="12" lastid="23"><metadata type="volume" key="volume_type" value="NegativeVolume"/></volume></object></config>' }]);
+  const cut = await read([{ name: 'cut.3mf', buffer: cutOut }]);
+  assert.match(cut.modelState.unmeasured.join(' '), /cuts a shape out/);
+  assert.equal(TOOLS.inspectGlb(cut.previewGlbBytes, 'p.glb').analysis.triangles, 12);
+});
+
+test('a 3MF with 64-bit sizes opens, as the calibration files of OrcaSlicer have them', async () => {
+  const model = modelXml(`<object id="1">${meshXml(box(0, 0, 0, 10, 20, 30))}</object>`, '<item objectid="1"/>');
+  const small = threeMf(model);
+  const end = small.lastIndexOf(Buffer.from([0x50, 0x4b, 5, 6]));
+  const start = small.readUInt32LE(end + 16);
+  const u64 = (...values) => { const b = Buffer.alloc(values.length * 8); values.forEach((v, i) => b.writeBigUInt64LE(BigInt(v), i * 8)); return b; };
+  const table = [];
+  for (let at = start; at < end;) {
+    const head = Buffer.from(small.subarray(at, at + 46)), name = small.subarray(at + 46, at + 46 + head.readUInt16LE(28));
+    // Another extra field first, then the sizes, in the order of the format.
+    const extra = Buffer.concat([Buffer.from([0x0a, 0, 4, 0, 1, 2, 3, 4, 1, 0, 24, 0]), u64(head.readUInt32LE(24), head.readUInt32LE(20), head.readUInt32LE(42))]);
+    for (const field of [20, 24, 42]) head.writeUInt32LE(0xffffffff, field);
+    head.writeUInt16LE(extra.length, 30);
+    table.push(head, name, extra);
+    at += 46 + name.length;
+  }
+  const directory = Buffer.concat(table), entries = small.readUInt16LE(end + 10);
+  const record = Buffer.alloc(24);
+  record.writeUInt32LE(0x06064b50, 0);
+  const tail = Buffer.from(small.subarray(end));
+  tail.writeUInt16LE(0xffff, 10); tail.writeUInt32LE(0xffffffff, 12); tail.writeUInt32LE(0xffffffff, 16);
+  const locator = Buffer.concat([Buffer.from([0x50, 0x4b, 6, 7, 0, 0, 0, 0]), u64(start + directory.length), Buffer.from([1, 0, 0, 0])]);
+  // The record is 56 bytes: 24 of header, then entries on this disk, entries, size and place of the table.
+  const wide = Buffer.concat([small.subarray(0, start), directory, record, u64(entries, entries, directory.length, start), locator, tail]);
+  assert.deepEqual(sizeOf((await read([{ name: 'wide.3mf', buffer: wide }])).modelState), [10, 20, 30]);
+  wide.writeUInt32LE(0, wide.length - 42); // the short fields point to a 64-bit record that is not there
+  await assert.rejects(read([{ name: 'wide.3mf', buffer: wide }]), /damaged/);
 });
 
 // ─── Files that lie, swell or call home ──────────────────────────────────────
@@ -895,7 +1018,7 @@ function openToolPage(rel, options = {}) {
     fetch: async (url) => { log.fetches.push(url); return options.fetch(url); },
     scrollTo() {}, addEventListener: on(listeners),
     document: {
-      readyState: 'loading', activeElement: null, head: element(), body: Object.assign(element(), { getAttribute: () => 'view' }), documentElement: { getAttribute: () => 'dark' },
+      readyState: 'loading', activeElement: null, head: element(), body: Object.assign(element(), { getAttribute: name => (name === 'data-tool-mode' && (/<body[^>]*\bdata-tool-mode="([^"]*)"/.exec(html) || [])[1]) || null }), documentElement: { getAttribute: () => 'dark' },
       getElementById: id => ids.get(id) || null, querySelector: () => null,
       querySelectorAll: selector => byData.get((/^\[(data-vt-[\w-]+)\]$/.exec(selector) || [])[1]) || [],
       createElement: () => { const el = element(); queueMicrotask(() => el.onload?.()); return el; }, createTextNode: text => ({ textContent: text }),
@@ -923,7 +1046,7 @@ const answer = buffer => ({ ok: true, status: 200, headers: { get: () => null },
 
 test('the name of a file, dropped or linked, reaches neither the page title nor analytics', async () => {
   const secret = 'confidential-part';
-  for (const rel of ['view.html', 'stl-viewer/index.html', 'convert/index.html']) {
+  for (const rel of TOOL_PAGES) {
     const page = openToolPage(rel);
     await page.tools.openLocalFiles([file(`${secret}.stl`, bracket())]);
     assert.equal(page.el('vp-name').textContent, `${secret}.stl`, `${rel}: the name is on the page`);
@@ -1146,12 +1269,69 @@ test('the rotation button says what the model is doing', async () => {
   assert.equal(page.viewer._autoRotate, true, 'one tap starts it again');
 });
 
-test('the pages say before a file is chosen that slicer projects are a preview only', () => {
-  for (const rel of ['stl-viewer/index.html', 'convert/index.html', 'view.html']) {
-    const lead = /<p class="vp-lead lead">([\s\S]*?)<\/p>/.exec(readSite(rel))[1].replace(/<[^>]+>/g, '');
-    assert.match(lead, /Bambu Studio and OrcaSlicer projects/, rel);
-    assert.match(lead, /export the part as STL/, rel);
+test('the tool pages offer the parts of a project, and no phone greys a 3MF out of its file picker', () => {
+  for (const rel of TOOL_PAGES) {
+    const html = readSite(rel);
+    assert.match(html, /id="vt-part-bar" hidden>[\s\S]{0,120}for="vt-part-select"[\s\S]{0,120}id="vt-part-select"/, rel);
+    assert.match(/<p class="vp-lead lead">([\s\S]*?)<\/p>/.exec(html)[1], /Bambu Studio, OrcaSlicer (?:and|or) PrusaSlicer project/, rel);
+    assert.doesNotMatch(html, /preview only|3D only/i, rel);
+    // Android and iOS filter by type: a 3MF is known there by one of these, or by none at all.
+    for (const type of ['.3mf', 'model/3mf', 'application/vnd.ms-package.3dmanufacturing-3dmodel+xml', 'application/octet-stream']) {
+      assert.ok(/id="vt-file"[^>]*accept="([^"]*)"/.exec(html)[1].split(',').includes(type), `${rel}: ${type}`);
+    }
   }
+});
+
+test('choosing a part of a project measures and saves that part, and says nothing of it to analytics', async () => {
+  const page = openToolPage('3mf-viewer/index.html');
+  await page.tools.openLocalFiles([file('planter.3mf', samplePlanter())]);
+  const groups = page.el('vt-part-select').children;
+  assert.equal(page.el('vt-part-bar').hidden, false);
+  assert.deepEqual(groups.map(g => g.label), ['Plate 1: Planter', 'Plate 2: Hooks and label']);
+  const saucer = groups[0].children.find(o => /saucer/.test(o.textContent));
+  assert.equal(saucer.textContent, 'saucer_1 · 92.0 × 92.0 × 8.00 mm');
+  page.choose('vt-part-select', saucer.value);
+  await page.settle(() => page.log.loaded.length === 2);
+  assert.equal(page.el('vt-dim-w').textContent, '92.0 mm');
+  assert.equal(page.el('vt-part-select').value, saucer.value);
+  assert.equal(page.el('vp-name').textContent, 'planter.3mf');
+  page.el('vt-export-stl').click();
+  page.el('vt-export-glb').click();
+  assert.deepEqual(page.log.downloads.map(d => d.name), ['saucer_1.stl', 'saucer_1.glb']);
+  assert.deepEqual(page.log.events.map(e => e[1]), ['tool_file_opened', 'tool_part_chosen', 'tool_export_stl', 'tool_export_glb']);
+  assert.doesNotMatch(JSON.stringify(page.log.events), /planter|saucer|plate|92/i);
+  // The next file has no parts: the choice goes away.
+  await page.tools.openSample('bracket-stl');
+  assert.equal(page.el('vt-part-bar').hidden, true);
+  // A part whose name is a path or holds signs a disk refuses is saved all the same.
+  const named = threeMf(modelXml(`<object id="1">${meshXml(box(0, 0, 0, 1, 1, 1))}</object><object id="2">${meshXml(box(0, 0, 0, 2, 2, 2))}</object>`, '<item objectid="1"/><item objectid="2"/>'),
+    [{ name: 'Metadata/model_settings.config', data: '<config><object id="1"><metadata key="name" value="a/b: &quot;c&quot; &amp; d.step"/></object></config>' }]);
+  await page.tools.openLocalFiles([file('x.3mf', named)]);
+  page.choose('vt-part-select', page.el('vt-part-select').children[1].value);
+  await page.settle(() => page.el('vt-dim-w').textContent === '1.00 mm');
+  page.el('vt-export-stl').click();
+  assert.equal(page.log.downloads.at(-1).name, 'a b c & d.stl');
+});
+
+test('the step to the phone names the file each version on sale opens, and one store', async () => {
+  const android = 'Mozilla/5.0 (Linux; Android 16) Chrome/150', iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) Version/27.0 Safari';
+  const lead = async (userAgent, name, buffer) => {
+    const page = openToolPage('3mf-viewer/index.html', { userAgent });
+    await page.tools.openLocalFiles([file(name, buffer)]);
+    assert.equal(page.el('vt-armv-play').hidden, userAgent === iphone, 'Google Play');
+    assert.equal(page.el('vt-armv-ios').hidden, userAgent === android, 'App Store');
+    return page.el('vt-armv-lead').textContent;
+  };
+  assert.match(await lead(android, 'p.3mf', samplePlanter()), /version 3\.6\.31 or later\) opens this same \.3mf file/);
+  // The iPhone version on sale does not read slicer projects: a GLB from this page does the job.
+  assert.match(await lead(iphone, 'p.3mf', samplePlanter()), /^Download the \.glb above and install 3D AR Viewer/);
+  assert.match(await lead(iphone, 'p.stl', bracket()), /opens this same \.stl file/);
+  assert.match(await lead(undefined, 'p.3mf', samplePlanter()), /Android opens this \.3mf as it is \(version 3\.6\.31 or later\)\. For an iPhone, send the \.glb/);
+  // A sample is not on the phone yet.
+  const page = openToolPage('3mf-viewer/index.html', { userAgent: android, fetch: () => answer(samplePlanter()) });
+  await page.tools.openSample('project-3mf');
+  assert.match(page.el('vt-armv-lead').textContent, /^Download the \.glb above/);
+  assert.match(page.el('vt-armv-play').href, /utm_campaign%3D3mf_viewer$/);
 });
 
 test('a model this page cannot vouch for shows no number, no verdict and no download', async () => {
@@ -1159,14 +1339,14 @@ test('a model this page cannot vouch for shows no number, no verdict and no down
   await page.tools.openSample('bracket-stl');
   const cube = meshXml(box(0, 0, 0, 10, 10, 10));
   const project = threeMf(modelXml('<object id="1"><components><component p:path="/3D/Objects/a.model" objectid="1"/></components></object>', '<item objectid="1"/>'),
-    [{ name: '3D/Objects/a.model', data: modelXml(`<object id="1">${cube}</object>`, '') }]);
+    [{ name: '3D/Objects/a.model', data: modelXml(`<object id="1">${cube}</object>`, '', 'inch') }]);
   await page.tools.openLocalFiles([file('project.3mf', project)]);
   assert.equal(page.log.loaded.length, 2, 'the preview is there');
   for (const id of ['vt-dim-w', 'vt-dim-d', 'vt-dim-h', 'vt-volume', 'vt-area']) assert.equal(page.el(id).textContent, '—', id);
   assert.equal(page.el('vt-plate-verdict').textContent, 'Not checked');
   assert.equal(page.el('vt-export-glb').disabled, true);
   assert.equal(page.el('vt-export-stl').disabled, true);
-  assert.match(page.el('vt-topo-note').textContent, /several files.*export the part as STL/);
+  assert.match(page.el('vt-topo-note').textContent, /one unit.*export the part as STL/);
 });
 
 test('the file opened last is the one shown, whatever finishes late', async () => {
@@ -1233,7 +1413,7 @@ test('only a GLB or STL link is handed to the app', async () => {
     await page.settle(() => page.el('vt-workbench').hidden === false);
     assert.equal(page.el('vt-armv-open-url').hidden, !direct, name);
     assert.equal(page.el('vp-armv').hidden, !direct, name);
-    if (!direct) assert.match(page.el('vt-armv-lead').textContent, /Download this model as \.glb above/);
+    if (!direct) assert.match(page.el('vt-armv-lead').textContent, /^Download the \.glb above/);
     if (name === 'part.stl') {
       assert.match(page.el('vt-armv-open-url').href, /&unit=mm#/);
       page.press('data-vt-unit', 'in');

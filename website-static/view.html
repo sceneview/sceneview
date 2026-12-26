@@ -88,7 +88,7 @@
           <p class="crumbs"><a href="/demos/">All demos</a></p>
           <div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Zero Upload · 100% Local in Your Browser</span></div>
           <h1 id="vp-empty-title" class="vp-title">Open, inspect &amp; convert any 3D model</h1>
-          <p class="vp-lead lead">Drop local <strong>.stl</strong>, <strong>.3mf</strong>, <strong>.obj</strong>, <strong>.ply</strong>, <strong>.glb</strong>, <strong>.gltf</strong>, or <strong>.zip</strong> files — or paste an https link — to measure, check bed fit, and convert GLB ↔ STL. Bambu Studio and OrcaSlicer projects show in 3D only: export the part as STL to measure or convert it here.</p>
+          <p class="vp-lead lead">Drop local <strong>.stl</strong>, <strong>.3mf</strong>, <strong>.obj</strong>, <strong>.ply</strong>, <strong>.glb</strong>, <strong>.gltf</strong>, or <strong>.zip</strong> files — or paste an https link — to measure, check bed fit, and convert GLB ↔ STL. Bambu Studio, OrcaSlicer and PrusaSlicer projects open plate by plate, or part by part.</p>
 
           <div class="vt-entry-grid">
             <div class="card vt-panel">
@@ -97,7 +97,7 @@
               <div class="vt-drop" id="vt-drop">
                 <span class="vt-drop-formats">.STL · .3MF · .OBJ (+MTL) · .PLY · .GLB · .GLTF · .ZIP</span>
                 <div><label class="btn btn--primary" for="vt-file">Choose 3D file(s)</label></div>
-                <input id="vt-file" class="file-input" type="file" multiple accept=".glb,.gltf,.3mf,.stl,.obj,.ply,.zip,.bin,.mtl,.png,.jpg,.jpeg,.webp">
+                <input id="vt-file" class="file-input" type="file" multiple accept=".glb,.gltf,.3mf,.stl,.obj,.ply,.zip,.bin,.mtl,.png,.jpg,.jpeg,.webp,model/3mf,application/vnd.ms-package.3dmanufacturing-3dmodel+xml,application/vnd.ms-3mfdocument,model/stl,application/sla,application/vnd.ms-pki.stl,application/octet-stream">
               </div>
               <div class="vt-sample-row">
                 <span class="note">Try instantly:</span>
@@ -127,7 +127,8 @@
                 <span>Files dropped here stay strictly inside your browser's memory. Remote links fetch straight from their host.</span>
               </p>
               <div class="vt-tools-nav">
-                <a class="vt-sample-pill" href="/stl-viewer/">STL &amp; 3MF Print Checker →</a>
+                <a class="vt-sample-pill" href="/3mf-viewer/">3MF viewer →</a>
+                <a class="vt-sample-pill" href="/stl-viewer/">STL viewer and print checker →</a>
                 <a class="vt-sample-pill" href="/convert/">GLB ↔ STL Converter →</a>
               </div>
             </div>
@@ -334,6 +335,10 @@
           <label for="vt-archive-select">Archive model:</label>
           <span class="select-control"><select id="vt-archive-select" class="field"></select></span>
         </div>
+        <div class="vt-archive-bar" id="vt-part-bar" hidden>
+          <label for="vt-part-select">Plate or part:</label>
+          <span class="select-control"><select id="vt-part-select" class="field"></select></span>
+        </div>
 
         <div class="vt-workspace-layout">
           <div class="vt-stage-col">
@@ -356,6 +361,7 @@
             </div>
 
             <div class="vt-stage-tools" id="vt-stage-tools" hidden>
+              <a class="vt-sample-pill" id="vt-to-phone" data-vt-armv-track="stage" href="#vt-armv-bridge">See it in your room</a>
               <button type="button" class="vt-sample-pill" id="vt-reset-view">Reset camera</button>
               <button type="button" class="vt-sample-pill" id="vt-toggle-rotate" aria-pressed="true">Pause rotation</button>
             </div>
@@ -480,11 +486,11 @@
 
             <section class="card vt-box vt-armv-bridge" id="vt-armv-bridge" aria-labelledby="vt-armv-title">
               <p class="vt-armv-kicker">Continue on your phone · 3D AR Viewer</p>
-              <h2 id="vt-armv-title">Place at 1:1 scale in 3D AR Viewer</h2>
+              <h2 id="vt-armv-title">See it in your room at its real size</h2>
               <p class="note" id="vt-armv-lead"></p>
               <div class="vt-armv-actions">
                 <a class="btn vt-armv-primary" id="vt-armv-open-url" data-vt-armv-track="open_url" href="#" hidden>Open in 3D AR Viewer</a>
-                <a class="btn btn--primary" id="vt-armv-play" data-vt-armv-track="play_store" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&amp;referrer=utm_source%3Dsceneview%26utm_medium%3Dweb_tools%26utm_campaign%3Dchristmas_tools" target="_blank" rel="noopener">Google Play</a>
+                <a class="btn btn--primary" id="vt-armv-play" data-vt-armv-track="play_store" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&amp;referrer=utm_source%3Dsceneview%26utm_medium%3Dweb_tools%26utm_campaign%3Dview" target="_blank" rel="noopener">Google Play</a>
                 <a class="btn btn--secondary" id="vt-armv-ios" data-vt-armv-track="app_store" href="https://apps.apple.com/app/id6790808866" target="_blank" rel="noopener">App Store</a>
                 <button type="button" class="vt-sample-pill" id="vt-armv-qr-toggle">QR for phone</button>
               </div>
