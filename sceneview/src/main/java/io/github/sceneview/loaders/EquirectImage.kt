@@ -29,10 +29,18 @@ private const val MAX_PANORAMA_LIGHT = 110_000f
  * Share of the light it receives that the ground of a photo sends back, taken on the low side
  * (grass, soil, tarmac, a wooden floor): the brighter the ground, the more light the photo's
  * sources must have sent, and what the visible sky does not account for was in the burnt pixels.
- * Measured on 24 panoramas against their HDR originals: the clipped sun came out 7 times too weak
- * without this balance, 1.7 times with it.
+ * A ground brighter than that in the photo is taken for a pale one (snow, sand, white tiles) rather
+ * than for a ground under a stronger sun: a light too weak passes, a hard light on an overcast day
+ * does not. Measured on 24 panoramas against their HDR originals: the clipped sun came out 7 times
+ * too weak without this balance, 2.2 times with it, and never more than twice too strong.
  */
 private const val GROUND_ALBEDO = 0.15
+
+/** A source at least this strong, next to the strongest, sent its share of the hidden light. */
+private const val RIVAL = 0.5
+
+/** The most 4.83 gave a light, in lux: what a source keeps of its own when it shares the rest. */
+private const val MEASURED_PANORAMA_LIGHT = 20_000f
 
 /** How far up the brightest level a source's core starts, when the source itself is too wide. */
 private const val CORE_LEVEL = 0.97
@@ -221,7 +229,12 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
     val mean = total / weightSum
     // The light the burnt pixels hid, on a horizontal ground: none when the visible sky already
     // lights the ground as much as the photo shows.
-    val hidden = if (groundWeight > 0) PI * ground / groundWeight / GROUND_ALBEDO - received else 0.0
+    val hidden = if (groundWeight > 0) {
+        val level = ground / groundWeight
+        PI * level / max(GROUND_ALBEDO, level) - received
+    } else {
+        0.0
+    }
     val lowest = maxOf(0.15, mean + 0.12 * (1 - mean))
     var top = 255
     while (true) {
@@ -275,6 +288,11 @@ private fun strongestSource(
     val seen = BooleanArray(peaks.size)
     val queue = IntArray(peaks.size)
     var bestScore = 0.0
+    // The score of every source above the horizon, to share the hidden light between equals.
+    val scores = ArrayList<Double>()
+    // The hidden light the strongest source would have sent alone, in lux, and its light without.
+    var alone = 0f
+    var measured = 0f
     var light: FoundLight? = null
     var wide: Towards? = null
     var found = false
@@ -361,6 +379,7 @@ private fun strongestSource(
         found = true
         if (dy < -0.985 * length) continue
         val score = energy + BURNT_WEIGHT * burnt
+        if (dy > 0) scores += score
         if (score <= bestScore) continue
         bestScore = score
         // Only the strongest source gives the direction. When it is no sun or lamp (too wide,
@@ -386,20 +405,32 @@ private fun strongestSource(
         }
         val color = maxOf(red, green, blue)
         // A clipped source was brighter than the photo can say: a sun covers so few pixels that
-        // they alone would give a few hundred lux. It sent what the ground received and the
-        // visible sky did not send, and at least about as much as its surroundings (pi * mean);
-        // less for a broad source, already in the ambient light, and less for a speck.
-        val hidden = max(PI * mean, hiddenOnGround / sin(elevation)) *
-            (1 - area / 0.25) * min(1.0, burnt / SOLID_SOURCE)
+        // they alone would give a few hundred lux. It sent at least about as much as its
+        // surroundings (pi * mean), and what the ground received and the visible sky did not
+        // send; less for a broad source, already in the ambient light, and less for a speck.
+        val clipped = (1 - area / 0.25) * min(1.0, burnt / SOLID_SOURCE)
+        measured = (PANORAMA_IBL_INTENSITY * (energy * 4 + PI * mean * clipped)).toFloat()
+            .coerceAtMost(MEASURED_PANORAMA_LIGHT)
+        alone = (PANORAMA_IBL_INTENSITY * (energy * 4 + max(PI * mean, hiddenOnGround / sin(elevation)) * clipped))
+            .toFloat().coerceAtMost(MAX_PANORAMA_LIGHT)
         light = FoundLight(
             PanoramaLight(
                 Direction((-sin(azimuth) * cos(elevation)).toFloat(), -sin(elevation).toFloat(),
                     (cos(azimuth) * cos(elevation)).toFloat()),
                 colorOf((red/color).toFloat(), (green/color).toFloat(), (blue/color).toFloat()),
-                (PANORAMA_IBL_INTENSITY * (energy * 4 + hidden)).toFloat().coerceAtMost(MAX_PANORAMA_LIGHT)
+                alone
             ),
             towards, burnt >= SPECK
         )
+    }
+    // Four ceiling lamps each sent a quarter of what the floor received: the strongest source
+    // keeps what the photo measured of it and its share of the rest, among the sources that
+    // count next to it.
+    light = light?.let { strongest ->
+        val share = bestScore / scores.filter { it >= RIVAL * bestScore }.sum()
+        val intensity = (measured + (alone - measured).coerceAtLeast(0f) * share.toFloat())
+            .coerceAtMost(MAX_PANORAMA_LIGHT)
+        FoundLight(strongest.light.copy(intensity = intensity), strongest.towards, strongest.clipped)
     }
     return if (found) StrongestSource(light, wide) else null
 }

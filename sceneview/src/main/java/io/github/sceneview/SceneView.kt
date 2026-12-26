@@ -2112,9 +2112,10 @@ fun rememberEnvironment(
  * light its direction and strength, so shadows fall away from its sun or lamp (see
  * [EnvironmentLoader.loadEquirectEnvironment]).
  *
- * The file is read and decoded off the main thread. Until it is ready, and when it cannot be read,
- * this returns the default neutral environment, so the scene is lit from the first frame; when
- * [url] changes, the current environment stays until the next one is ready.
+ * The file is read and decoded off the main thread. Until it is ready, this returns the default
+ * neutral environment, so the scene is lit from the first frame, and keeps returning it when the
+ * file cannot be read. When [url] changes, the current environment stays until the next one is
+ * ready, and stays for good when the next one cannot be read: the log says why.
  */
 @ExperimentalSceneViewApi
 @Composable

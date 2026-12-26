@@ -167,25 +167,47 @@ class EquirectImageTest {
 
     @Test
     fun aClippedSunSendsWhatTheGroundReceivedAndTheVisibleSkyDidNot() {
-        fun intensity(sky: Int, ground: Int, source: Int): Float {
+        fun intensity(sky: Int, ground: Int, source: Int, rows: IntRange = 126..129): Float {
             val bitmap = Bitmap.createBitmap(1024, 512, Bitmap.Config.ARGB_8888)
             bitmap.eraseColor(Color.rgb(sky, sky, sky))
             for (y in 256 until 512) for (x in 0 until 1024) bitmap.setPixel(x, y, Color.rgb(ground, ground, ground))
-            // 45 degrees up.
-            for (y in 126..129) for (x in 510..513) bitmap.setPixel(x, y, Color.rgb(source, source, source))
+            // 45 degrees up, unless told otherwise.
+            for (y in rows) for (x in 510..513) bitmap.setPixel(x, y, Color.rgb(source, source, source))
             return checkNotNull(prepareEquirectImage(bitmap) {}.light).intensity
         }
         val grey = 0.2159 // sRGB 128 in linear light
-        // A ground as bright as the sky reflects 15 % of what it receives: the sky sends pi * grey,
-        // the sun the rest, from 45 degrees.
-        val balanced = (13_500 * (Math.PI * grey / 0.15 - Math.PI * grey) / Math.sin(Math.PI / 4)).toFloat()
-        assertEquals(balanced, intensity(sky = 128, ground = 128, source = 255), balanced * 0.1f)
+        val dim = 0.0998 // sRGB 90
+        // A ground of sRGB 90 under a sky of 128 reflects 15 % of what it receives: the sky sends
+        // pi * grey, the sun the rest, from 45 degrees.
+        val balanced = (13_500 * (Math.PI * dim / 0.15 - Math.PI * grey) / Math.sin(Math.PI / 4)).toFloat()
+        assertEquals(balanced, intensity(sky = 128, ground = 90, source = 255), balanced * 0.1f)
         // A dark ground received no more than the sky sends: the sun lights as much as its surroundings.
         val dark = intensity(sky = 128, ground = 40, source = 255)
         assertTrue("a dark ground asks for a weak sun: $dark", dark in 4_000f..12_000f)
-        assertEquals("no more than a sun at noon", 110_000f, intensity(sky = 128, ground = 200, source = 255), 1f)
+        // A ground brighter than 15 % in the photo is a pale ground: it received pi at most.
+        val pale = (13_500 * (Math.PI - Math.PI * grey) / Math.sin(Math.PI / 4)).toFloat()
+        assertEquals(pale, intensity(sky = 128, ground = 128, source = 255), pale * 0.1f)
+        assertEquals("snow is no stronger sun", pale, intensity(sky = 128, ground = 240, source = 255), pale * 0.1f)
+        // 20 degrees up: the same light on the ground takes a stronger sun.
+        assertEquals("no more than a sun at noon", 110_000f,
+            intensity(sky = 60, ground = 128, source = 255, rows = 198..201), 1f)
         assertTrue("a lamp at night stays dim", intensity(sky = 20, ground = 20, source = 255) < 3_000f)
         assertTrue("a source the photo could measure is not boosted", intensity(128, 128, 235) < 500f)
+    }
+
+    @Test
+    fun equalLampsShareTheLightTheFloorReceived() {
+        fun room(vararg lamps: Double): Float {
+            val bitmap = Bitmap.createBitmap(1024, 512, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(Color.rgb(150, 150, 150))
+            for (y in 256 until 512) for (x in 0 until 1024) bitmap.setPixel(x, y, Color.rgb(140, 110, 80))
+            lamps.forEach { bitmap.disc(azimuth = it, elevation = 60.0, radius = 3.0, level = 255) }
+            return checkNotNull(prepareEquirectImage(bitmap) {}.light).intensity
+        }
+        val one = room(45.0)
+        val four = room(45.0, 135.0, -45.0, -135.0)
+        assertTrue("one lamp alone lights the floor: $one", one > 25_000f)
+        assertTrue("four lamps: each sent a quarter, $four against $one", four < one * 0.6f && four > one * 0.25f)
     }
 
     /** A disc of [radius] degrees around ([azimuth], [elevation]), on a 1024 x 512 panorama. */
