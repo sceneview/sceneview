@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -176,6 +177,13 @@ object FileLoader {
         }
         return stream?.use { ByteBuffer.wrap(it.readFully(onProgress = onProgress, checkCancelled = checkCancelled)) }
     }
+
+    /** Reads again what [loadFileBuffer] read, or throws. `null` for a URL no longer in `FileCache`: never downloaded twice. */
+    internal fun readAgain(context: Context, fileLocation: String): ByteBuffer? =
+        when (Uri.parse(fileLocation).scheme) {
+            "http", "https" -> FileCache.get(context.fileCacheDir, fileLocation)
+            else -> readFileBuffer(context, fileLocation) ?: throw FileNotFoundException(fileLocation)
+        }
 
     /** Prefer a literal disk path, then accept the escaped paths and URI suffixes older apps use. */
     @JvmSynthetic

@@ -13,7 +13,7 @@ export interface Parameter {
  * the last one. An entry the surface holds does nothing, and can go.
  */
 const NEXT_RELEASE: Record<string, Parameter> = {
-  ModelNode: { name: "onPartTap", type: "((ModelPart,Position)->Unit)?", optional: true },
+  ModelNode: { name: "onPartTap", type: "((ModelPartHit)->Unit)?", optional: true },
 };
 
 let composables: Map<string, Parameter[][]> | undefined;

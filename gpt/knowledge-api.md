@@ -1021,7 +1021,7 @@ SceneView {
     scale: Scale = Scale(1f),
     isVisible: Boolean = true,
     isEditable: Boolean = false,
-    onPartTap: ((part: ModelPart, worldPosition: Position) -> Unit)? = null,
+    onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
     apply: ModelNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
@@ -1044,7 +1044,7 @@ var selected by remember { mutableStateOf<ModelPart?>(null) }
 Column {
     SceneView(modifier = Modifier.weight(1f)) {
         rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
-            ModelNode(modelInstance = it, scaleToUnits = 1f, onPartTap = { part, _ -> selected = part })
+            ModelNode(modelInstance = it, scaleToUnits = 1f, onPartTap = { selected = it.part })
         }
     }
     Text(selected?.name ?: "Tap a part")
@@ -1054,15 +1054,23 @@ Column {
 ```
 - A `ModelPart` is one glTF mesh primitive, a piece of mesh with one material: `name` (its glTF node),
   `materialName`, `node: ModelNode`, `renderableNode`, `primitiveIndex`.
-- `onPartTap = { part, worldPosition -> }`: `worldPosition` is the point touched on the part, in world
-  space, to pin a label there.
+- `onPartTap = { hit -> }` gets a `ModelPartHit`: `hit.part`, `hit.worldPosition`, the point touched on the
+  part, in world space, to pin a label there, and `hit.isExact`, `false` when the part was told by its box.
 - Picked on the triangles of the model, where the node and its animation (skins included) have them as
   the finger lands. Called with `onSingleTapConfirmed`: not for a drag, a long press, a double tap, a
   tap beside the model or on a touchable node in front. The `node` of `onSingleTapConfirmed` is the one
   whose box is the nearest: it can be another model.
+- An app that asks for no part pays nothing. Setting `onPartTap` has the file of the model read again in
+  the background, for its triangles: about 1.3 MB of Java heap for 100,000, until the model is destroyed.
+  A tap, or a `nearestPart`, does the same for the other touchable models it may be on: one can hide
+  another. A tap that comes first is answered once those under the finger are read, or 2 seconds later
+  by their boxes. If a new tap comes meanwhile, only that one is answered.
 - Picked by the box of each part instead: a Draco or meshopt model, one of more than a million
-  triangles, or one loaded once the models of the app keep 24 MB of triangles. Morph targets and
-  `EXT_mesh_gpu_instancing` are not followed.
+  triangles, one asked about once the others keep 24 MB of triangles, and one that cannot be read
+  again: created from a `Buffer`, with buffers a `resourceResolver` of yours reads, or from a URL no
+  longer in `FileCache`. For these last three, set `modelLoader.keepPartTriangles = true` before loading
+  the model; the log asks for it when it is needed. Morph targets and `EXT_mesh_gpu_instancing` are not
+  followed.
 - `setColor(color: Color, keepTexture: Boolean = false)`: exactly this color, in place of the base color
   texture; `keepTexture = true` multiplies the texture.
 - `copyMaterialInstance()`: draws the part with a copy of its material and returns the copy, for any
@@ -1073,7 +1081,8 @@ Column {
   of them: `node.parts.filter { it.materialName == part.materialName }.forEach { it.setColor(color) }`.
 - Without a tap: `node.parts: List<ModelPart>`, e.g. `node.parts.first { it.name == "Seat" }`. From a
   gesture or a ray of your own: `collisionSystem.nearestPart(motionEvent)`, `nearestPart(ray)`. Both
-  return a `ModelPartHit?`: `hit.part` and `hit.worldPosition`, the two of `onPartTap`.
+  return a `ModelPartHit?`, and at once: `hit.isExact` is `false` from the first ray that meets the model
+  until its triangles are read, and for good where they cannot be.
 
 Reactive animation example (Fox, CC BY 4.0, by PixelMannen, tomkranis, AsoboStudio and scurest):
 ```kotlin
@@ -2415,7 +2424,10 @@ When ARCore drops the object's anchor right after the placement while the camera
 tracking, the scene puts a new anchor at the same spot on the same surface: no code needed,
 but read `result.anchor` at the point of use, never from a copy. Around an `AnchorNode` of your
 own, write `key(result.anchor) { AnchorNode(anchor = result.anchor) { … } }`: a new anchor makes a
-new node, and before 4.83.1 its content leaves with the old one without the `key`.
+new node, and before 4.83.1 its content leaves with the old one without the `key`. When the user
+drags that node, the scene follows it, but `result.anchor` stays the one of before, so that the `key`
+builds nothing again: `node.anchor` and `onAnchorChanged` give the new one, the one to host as a
+Cloud Anchor or to save.
 `onARCoreAvailability`, `onTrackingFailureChanged`, and `onSessionFailed` expose
 capability, tracking, and camera failures. A refused camera is explained by
 `ARSceneView`'s own card and the wrappers silence their coaching while it is up; on a
@@ -5074,7 +5086,9 @@ Key facts an AI codegen pass must get right:
   `isPositionEditable = true` takes the drag and does not move.
 - In AR the `AnchorNode` takes the drag and follows the detected planes:
   `AnchorNode(anchor, apply = { isEditable = true }) { ModelNode(…) }`. Leave `isPositionEditable`
-  off on the model inside it, or the drag stops there.
+  off on the model inside it, or the drag stops there. The node goes up on a table and comes down
+  again; next to the table, where there is nothing to stand on, it waits. For another rule, set
+  `moveHitTest = { frame, event -> … }` in the same `apply`; `null` leaves the node where it is.
 - When a touch lands on an editable node, the camera orbit/pan/zoom manipulator is
   skipped for the duration of that touch — otherwise the same drag would move the node
   AND orbit the camera.
@@ -6421,7 +6435,7 @@ SceneView(
 ```
 
 `node` is the node whose collider the finger met: for a model, its box. For the part of the model under
-the finger, use `ModelNode(onPartTap = { part, worldPosition -> })`, see "ModelNode".
+the finger, use `ModelNode(onPartTap = { hit -> })`, see "ModelNode".
 
 ---
 
@@ -6840,6 +6854,7 @@ val hitNode: Node? = fromPixels.firstOrNull()?.nodeOrNull
 val hit: ModelPartHit? = collisionSystem.nearestPart(Ray(origin = Position(0f), direction = Direction(z = -1f)))
 val part: ModelPart? = hit?.part
 val touched: Position? = hit?.worldPosition   // the point met on the part, in world space
+val onTriangles: Boolean? = hit?.isExact   // false: on its box, while the model is read again for its triangles
 ```
 
 A renderable node's collider tracks its geometry: every `updateGeometry(...)` overload

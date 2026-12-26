@@ -25,6 +25,7 @@ import io.github.sceneview.math.Transform
 import io.github.sceneview.model.Model
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.AnimationEnvelope
+import io.github.sceneview.model.PickGeometries
 import io.github.sceneview.model.animationClipReplaces
 import io.github.sceneview.model.animationEnvelope
 import io.github.sceneview.model.camerasEntities
@@ -253,25 +254,48 @@ open class ModelNode(
      * Called with the part of this model a finger tapped, the seat of a chair and not only the chair,
      * and the point it touched there, in world space: where to pin a label.
      *
+     * ```kotlin
+     * node.onPartTap = { hit -> hit.part.setColor(Color.Red) }
+     * ```
+     *
      * The part is the one drawn under the finger: found on the triangles of the model, where the
      * node and its animation have them as the finger lands. Nothing is called when the finger lands
      * beside the model, inside its box, or on another touchable node drawn in front. The call comes with
      * `onSingleTapConfirmed`: a double tap, a drag or a long press is not a tap on a part. The node
      * given there is the one whose box is the nearest, which can be another one.
      *
-     * A part is told by its box instead, and the point is on that box, in a model compressed with
-     * Draco or meshopt, or of more than a million triangles, or once the models of the app keep 24 MB
-     * of triangles. Morph targets and `EXT_mesh_gpu_instancing` are not followed.
+     * Setting it has the file of the model read again in the background, for its triangles: they are
+     * kept until the model is destroyed, about 1.3 MB of Java heap for 100,000. A finger does the same
+     * for the other touchable models it may be on, since one can hide another. A tap that comes first
+     * is answered once those under the finger are read, or 2 seconds later with the boxes of those that
+     * are not. A new tap takes its place.
+     *
+     * A part is told by its box instead, and [ModelPartHit.isExact] is `false`, in a model compressed
+     * with Draco or meshopt, or of more than a million triangles, or once the models asked about keep
+     * 24 MB of triangles. So it is when the file cannot be read again: a model created from a `Buffer`,
+     * for example. The log then says why, and `ModelLoader.keepPartTriangles` is the way out. Such a
+     * model hides nothing from this one, unless it has an `onPartTap` too. Morph targets and
+     * `EXT_mesh_gpu_instancing` are not followed.
      *
      * While it is set, the part is looked for each time a finger lands, whatever gesture follows.
      *
      * @see ModelPart
      */
-    var onPartTap: ((part: ModelPart, worldPosition: Position) -> Unit)? = null
+    var onPartTap: ((hit: ModelPartHit) -> Unit)? = null
+        set(value) {
+            field = value
+            if (value != null) PickGeometries.request(model)
+        }
 
-    /** What [ray] picks of this model, if anything before [maxDistance]. */
-    internal fun pickPart(ray: PickRay, maxDistance: Double = PickMesh.MISS): PartPicker<ModelPart> =
-        if (isModelDestroyed) PartPicker(maxDistance) else partPicking.pick(ray, maxDistance)
+    /** Where this model is drawn now, for a [pickPart] to come. */
+    internal fun partPose(): Map<Int, FloatArray> = if (isModelDestroyed) emptyMap() else partPicking.pose()
+
+    /** What [ray] picks of this model, if anything before [maxDistance], where it is now or was in [pose]. */
+    internal fun pickPart(
+        ray: PickRay,
+        maxDistance: Double = PickMesh.MISS,
+        pose: Map<Int, FloatArray> = emptyMap(),
+    ): PartPicker<ModelPart> = if (isModelDestroyed) PartPicker(maxDistance) else partPicking.pick(ray, maxDistance, pose)
 
     /**
      * Called when an exception occurs during the model's frame (e.g. bone matrix update, popRenderable).

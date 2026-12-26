@@ -10,6 +10,7 @@ import com.google.ar.core.Pose
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.InstantPlacement
+import io.github.sceneview.ar.OwnNodePlacement
 import io.github.sceneview.ar.PlacementTrackableKind
 import io.github.sceneview.gesture.MoveGestureDetector
 import java.util.Collections
@@ -44,6 +45,9 @@ open class AnchorNode(
                 pose = if (it.refinement.isComplete) it.anchor.pose else it.refinement.heldPose
             }
         }
+
+    /** The [io.github.sceneview.ar.AutoPlacementScene] object that the app draws with this node. */
+    internal var ownNodePlacement: OwnNodePlacement? = null
 
     /**
      * The node world positioned anchor
@@ -124,7 +128,9 @@ open class AnchorNode(
             super.isVisible = value
         }
 
-    private var isMoving = false
+    /** A drag holds the node, which has no anchor until it ends. */
+    internal var isMoving = false
+        private set
 
     /**
      * The finger is up but the dragged node has no anchor yet: the camera was not tracking at
@@ -142,7 +148,6 @@ open class AnchorNode(
 
         if (awaitsReleaseAnchor && anchorAtRelease()) {
             awaitsReleaseAnchor = false
-            isMoving = false
         }
         if (isMoving) return
 
@@ -221,6 +226,7 @@ open class AnchorNode(
             isMoving = true
             awaitsReleaseAnchor = false
             lastMoveTrackable = null
+            ownNodePlacement?.onMoveBegin(this)
         }
         return true
     }
@@ -229,13 +235,9 @@ open class AnchorNode(
         super.onMoveEnd(detector, e)
 
         if (isPositionEditable) {
-            if (anchorAtRelease()) {
-                isMoving = false
-            } else {
-                // No anchor can be made this frame. Keep the node frozen and visible where the
-                // finger left it rather than on the detached (STOPPED) anchor; update() retries.
-                awaitsReleaseAnchor = true
-            }
+            // No anchor can be made this frame? Keep the node frozen and visible where the
+            // finger left it rather than on the detached (STOPPED) anchor; update() retries.
+            awaitsReleaseAnchor = !anchorAtRelease()
         }
     }
 
@@ -269,6 +271,8 @@ open class AnchorNode(
             DragReleaseAnchor.WAIT -> null
         } ?: return false
         anchor = newAnchor
+        isMoving = false
+        ownNodePlacement?.onMoveEnd(this, hasMoved = lastMoveTrackable != null, plane)
         lastMoveTrackable = null
         return true
     }
@@ -278,7 +282,9 @@ open class AnchorNode(
         // second destroy() — a parent node tearing down its children after the composable
         // already did — can come after that session was closed.
         if (isDestroyed) return
-        if (declaredNodes.remove(this) && declaredNodes.any { it.anchor == anchor }) {
+        val isShared = declaredNodes.remove(this) && declaredNodes.any { it.anchor == anchor }
+        val isKept = ownNodePlacement?.onDestroy(this) == true
+        if (isShared || isKept) {
             instantPlacement = null
         } else {
             detachAnchor()
