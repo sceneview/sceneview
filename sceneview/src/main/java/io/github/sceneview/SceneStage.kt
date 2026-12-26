@@ -1,5 +1,6 @@
 package io.github.sceneview
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -24,15 +25,15 @@ import io.github.sceneview.model.AnimationEnvelope
 import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.Node
-import io.github.sceneview.node.ShadowGroundNode
+import io.github.sceneview.node.ImageNode
 import java.util.Collections
 import java.util.WeakHashMap
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
-import kotlin.math.tan
 
 /**
  * What [SceneView] sets up for a scene that says nothing about its background, its lights or its
@@ -40,7 +41,7 @@ import kotlin.math.tan
  *
  * [Studio], the default, places the model in the app instead of on a black rectangle:
  * - the view is see-through, so the colour, gradient or card behind it shows;
- * - a soft shadow falls on an invisible ground under the content;
+ * - a soft shadow lies under the content, and on a dark app a faint light with it;
  * - the camera stands three-quarters above the content and frames all of it with air around,
  *   closer in a thumbnail than on a full screen. Orbit, pan and pinch start from there.
  *
@@ -60,7 +61,7 @@ import kotlin.math.tan
  * the direct surface; the background is then opaque.
  *
  * @param transparentBackground The app shows behind the content.
- * @param groundShadow A soft shadow under the content, lit from the upper left.
+ * @param groundShadow A soft contact shadow under the content.
  * @param framing A three-quarter view that fits the content, with margins.
  */
 @Immutable
@@ -101,32 +102,24 @@ internal object StageLook {
     /** A short telephoto (36° vertical): the default 28 mm stretches a product seen from close. */
     var focalLengthMillimeters = 37.0
 
-    /** Key light from the upper left, so the shadow falls on the side the camera looks at. */
-    var keyAzimuthDegrees = -28f
-    var keyElevationDegrees = 70f
+    /**
+     * The shadow under the content: whole up to [shadowCore] of the footprint's radius, gone at
+     * [shadowReach]. Black is weaker on a dark app, so it is laid on thicker there.
+     */
+    var shadowIntensityOnLight = 0.30f
+    var shadowIntensityOnDark = 0.42f
+    var shadowCore = 0.55f
+    var shadowReach = 1.45f
 
-    /** Shadow penumbra, as a fraction of the content's diagonal (Filament wants world units). */
-    var shadowSoftness = 0.05f
-
-    /** Black is weaker on a dark app, so the shadow is laid on thicker there. */
-    var shadowIntensityOnLight = 0.25f
-    var shadowIntensityOnDark = 0.5f
+    /**
+     * On a dark app, a faint light on the ground out to [glowReach] footprint radii: without
+     * it a black object and its shadow melt into the screen.
+     */
+    var glowOnDark = 0.065f
+    var glowReach = 1.8f
 
     /** Margin left around the content when it is orbited to its widest side. */
     var orbitPadding = 0.05f
-
-    /**
-     * Share of the distance that holds every side which the camera keeps: under 1, a long object
-     * orbited to its widest side grazes the edge instead of standing small from the front.
-     */
-    var orbitSlack = 0.85f
-
-    /**
-     * Shadow map of a view at least [largeViewDp] on its shorter side: the default 1024 shows
-     * its texels along the edge of a shadow that fills a screen.
-     */
-    var largeShadowMapSize = 2048
-    const val largeViewDp = 360f
 }
 
 /**
@@ -134,9 +127,19 @@ internal object StageLook {
  * [smallestSideDp] is the shorter side of the view.
  */
 internal fun stageFill(smallestSideDp: Float): Float = when {
-    smallestSideDp < 160f -> 0.88f
-    smallestSideDp < 360f -> 0.82f
-    else -> 0.76f
+    smallestSideDp < 160f -> 0.78f
+    else -> 0.72f
+}
+
+/**
+ * Share of the distance that holds every side of the content which the camera keeps. Under 1, a
+ * long object orbited to its widest side grazes the edge instead of standing small from the
+ * front; a thumbnail, which nobody orbits, is framed for the side it shows.
+ */
+internal fun stageOrbitSlack(smallestSideDp: Float): Float = when {
+    smallestSideDp < 160f -> 0f
+    smallestSideDp < 360f -> 0.7f
+    else -> 0.85f
 }
 
 /** [stageFill] as the `padding` the framing functions take (`fill = 1 / (1 + padding)`). */
@@ -153,17 +156,41 @@ internal fun stageViewDirection(azimuthDegrees: Float, elevationDegrees: Float):
     )
 }
 
+/** Side, in pixels, of the picture of the ground. Stretched over the footprint, it stays smooth. */
+internal const val STAGE_GROUND_PIXELS = 128
+
 /**
- * Side of the square ground that catches the whole shadow of [bounds] under a light
- * [keyElevationDegrees] above the horizon: the footprint, the throw of the tallest point and the
- * penumbra.
+ * The picture laid under the content, as straight (not premultiplied) ARGB: a round shadow, and
+ * on a [dark] app the faint light around it. Its edge is [StageLook.glowReach] footprint radii
+ * from the centre and fully transparent.
  */
-internal fun stageGroundSide(bounds: Aabb, keyElevationDegrees: Float, softness: Float): Float {
-    val half = bounds.halfExtent
-    val footprint = sqrt(half.x * half.x + half.z * half.z)
-    val elevation = Math.toRadians(keyElevationDegrees.coerceIn(10f, 90f).toDouble())
-    val shadowThrow = (2f * half.y / tan(elevation)).toFloat()
-    return 2f * (footprint + shadowThrow) + (0.5f + 4f * softness) * bounds.diagonal
+internal fun stageGroundPixels(side: Int, dark: Boolean): IntArray {
+    val pixels = IntArray(side * side)
+    val shadow = if (dark) StageLook.shadowIntensityOnDark else StageLook.shadowIntensityOnLight
+    val glow = if (dark) StageLook.glowOnDark else 0f
+    val centre = (side - 1) / 2f
+    for (y in 0 until side) {
+        for (x in 0 until side) {
+            val dx = (x - centre) / centre
+            val dy = (y - centre) / centre
+            val radius = sqrt(dx * dx + dy * dy) * StageLook.glowReach
+            val dark0 = shadow * (1f - smoothstep(StageLook.shadowCore, StageLook.shadowReach, radius))
+            val light = glow * (1f - smoothstep(0f, StageLook.glowReach, radius))
+            // The shadow over the light.
+            val lightLeft = light * (1f - dark0)
+            val alpha = dark0 + lightLeft
+            val grey = if (alpha > 0f) lightLeft / alpha else 0f
+            val a = (alpha * 255f + 0.5f).toInt().coerceIn(0, 255)
+            val g = (grey * 255f + 0.5f).toInt().coerceIn(0, 255)
+            pixels[y * side + x] = (a shl 24) or (g shl 16) or (g shl 8) or g
+        }
+    }
+    return pixels
+}
+
+private fun smoothstep(from: Float, to: Float, value: Float): Float {
+    val t = ((value - from) / (to - from)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
 }
 
 /** What the stage does for one `SceneView` call, see [resolveStage]. */
@@ -253,9 +280,8 @@ internal class StageState {
 
     var density = 1f
     var isDark = false
-    var keyLight: LightNode? = null
 
-    var ground: ShadowGroundNode? = null
+    var ground: ImageNode? = null
         set(value) {
             field = value
             placeGround()
@@ -324,7 +350,8 @@ internal class StageState {
             padding = StageLook.orbitPadding,
             elevationDegrees = StageLook.cameraElevationDegrees.toDouble(),
         )
-        val distance = max(tight.distance, orbitSafe * StageLook.orbitSlack)
+        val smallestSideDp = min(viewportWidth, viewportHeight) / density
+        val distance = max(tight.distance, orbitSafe * stageOrbitSlack(smallestSideDp))
         val fit = CameraFit(eye = tight.target - direction * distance, target = tight.target)
 
         // Clip planes follow the subject: a few millimetres or a hundred metres both stay inside,
@@ -337,12 +364,6 @@ internal class StageState {
         // of those states shows the content out of its clip planes on the way.
         cameraNode.frame(fit)
 
-        keyLight?.updateShadowOptions {
-            shadowBulbRadius = StageLook.shadowSoftness * diagonal
-            if (min(viewportWidth, viewportHeight) / density >= StageLook.largeViewDp) {
-                mapSize = StageLook.largeShadowMapSize
-            }
-        }
         framedBounds = bounds
         placeGround()
 
@@ -362,15 +383,18 @@ internal class StageState {
             ground.isVisible = false
             return
         }
-        val side = stageGroundSide(bounds, StageLook.keyElevationDegrees, StageLook.shadowSoftness)
-        val height = max(bounds.extents.y, side * 0.01f)
+        // The footprint, never thinner than a quarter of its length: a phone standing on its edge
+        // still gets a shadow one can see.
+        val half = bounds.halfExtent
+        val longest = max(abs(half.x), abs(half.z))
+        val reach = 2f * StageLook.glowReach
         // A hair under the lowest point: a floor the scene brings itself covers this one.
         ground.position = Position(
             bounds.center.x, bounds.min.y - bounds.diagonal * 0.001f, bounds.center.z
         )
-        ground.scale = Scale(side, height, side)
-        ground.shadowIntensity =
-            if (isDark) StageLook.shadowIntensityOnDark else StageLook.shadowIntensityOnLight
+        ground.scale = Scale(
+            reach * max(abs(half.x), longest * 0.25f), 1f, reach * max(abs(half.z), longest * 0.25f)
+        )
         ground.isVisible = true
     }
 
@@ -382,9 +406,9 @@ internal class StageState {
 }
 
 /**
- * Resolves the stage of this `SceneView` call and keeps its ground and key light in step.
+ * Resolves the stage of this `SceneView` call and keeps its ground in step.
  *
- * The ground's material is built two frames after the first composition, not in it: nothing of the
+ * The ground's picture is built two frames after the first composition, not in it: nothing of the
  * stage stands between the call and its first frame.
  */
 @Composable
@@ -438,36 +462,37 @@ internal fun rememberStageState(
         }
     }
 
-    DisposableEffect(state, mainLightNode, plan.groundShadow) {
-        val light = mainLightNode
-        val previousDirection = light?.lightDirection
-        if (plan.groundShadow && light != null) {
-            light.lightDirection = stageViewDirection(
-                StageLook.keyAzimuthDegrees, StageLook.keyElevationDegrees
-            )
-            state.keyLight = light
-            requestRender()
-        }
-        onDispose {
-            if (plan.groundShadow && light != null && previousDirection != null) {
-                light.lightDirection = previousDirection
-                state.keyLight = null
-                requestRender()
-            }
-        }
-    }
-
     if (plan.groundShadow) {
-        LaunchedEffect(state, engine, materialLoader) {
+        val dark = state.isDark
+        LaunchedEffect(state, engine, materialLoader, dark) {
             withFrameNanos { }
             withFrameNanos { }
-            val ground = ShadowGroundNode(engine, materialLoader, Size(1f, 0f, 1f))
+            val bitmap = Bitmap.createBitmap(
+                STAGE_GROUND_PIXELS, STAGE_GROUND_PIXELS, Bitmap.Config.ARGB_8888
+            ).apply {
+                // The image material premultiplies: it is handed straight alpha.
+                isPremultiplied = false
+                setPixels(
+                    stageGroundPixels(STAGE_GROUND_PIXELS, dark), 0, STAGE_GROUND_PIXELS,
+                    0, 0, STAGE_GROUND_PIXELS, STAGE_GROUND_PIXELS
+                )
+            }
+            val ground = ImageNode(
+                materialLoader = materialLoader,
+                bitmap = bitmap,
+                size = Size(1f, 0f, 1f),
+                builderApply = {
+                    castShadows(false)
+                    receiveShadows(false)
+                },
+            )
+            ground.isTouchable = false
             ground.isVisible = false
             addNode(ground)
             state.ground = ground
             requestRender()
         }
-        DisposableEffect(state, engine, materialLoader) {
+        DisposableEffect(state, engine, materialLoader, dark) {
             onDispose {
                 state.ground?.let { ground ->
                     state.ground = null

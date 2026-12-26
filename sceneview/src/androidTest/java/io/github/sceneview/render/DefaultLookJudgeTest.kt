@@ -97,30 +97,26 @@ class DefaultLookJudgeTest {
                 screen.full(LIGHT, product, after = true, name = "variant_$name")
             }
             variant("a_default") { }
-            variant("d_el_78") { StageLook.keyElevationDegrees = 78f }
-            variant("f_shadow_0.35") { StageLook.shadowIntensityOnLight = 0.35f }
-            variant("h_camera_az_40", fox) { StageLook.cameraAzimuthDegrees = 40f }
+            variant("b_shadow_0.45") { StageLook.shadowIntensityOnLight = 0.45f }
+            variant("c_shadow_0.2") { StageLook.shadowIntensityOnLight = 0.2f }
+            variant("d_reach_1.8") { StageLook.shadowReach = 1.8f }
+            variant("e_core_0.8") { StageLook.shadowCore = 0.8f }
+            variant("f_camera_az_40", fox) { StageLook.cameraAzimuthDegrees = 40f }
             InstrumentationRegistry.getInstrumentation().runOnMainSync { defaults.apply() }
         }
     }
 
     /** The numbers of [StageLook] as the library ships them. */
     private class Look {
-        val softness = StageLook.shadowSoftness
         val onLight = StageLook.shadowIntensityOnLight
-        val keyElevation = StageLook.keyElevationDegrees
-        val keyAzimuth = StageLook.keyAzimuthDegrees
+        val core = StageLook.shadowCore
+        val reach = StageLook.shadowReach
         val cameraAzimuth = StageLook.cameraAzimuthDegrees
-        val slack = StageLook.orbitSlack
-        val map = StageLook.largeShadowMapSize
         fun apply() {
-            StageLook.shadowSoftness = softness
             StageLook.shadowIntensityOnLight = onLight
-            StageLook.keyElevationDegrees = keyElevation
-            StageLook.keyAzimuthDegrees = keyAzimuth
+            StageLook.shadowCore = core
+            StageLook.shadowReach = reach
             StageLook.cameraAzimuthDegrees = cameraAzimuth
-            StageLook.orbitSlack = slack
-            StageLook.largeShadowMapSize = map
         }
     }
 

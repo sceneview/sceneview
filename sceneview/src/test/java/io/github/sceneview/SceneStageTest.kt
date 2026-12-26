@@ -1,11 +1,9 @@
 package io.github.sceneview
 
-import io.github.sceneview.math.Position
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 
@@ -70,11 +68,14 @@ class SceneStageTest {
     }
 
     @Test
-    fun `a thumbnail is filled more than a full screen`() {
-        assertEquals(0.88f, stageFill(72f))
-        assertEquals(0.82f, stageFill(200f))
-        assertEquals(0.76f, stageFill(411f))
-        assertEquals(1f / 0.76f - 1f, stagePadding(411f), 1e-6f)
+    fun `a thumbnail is filled more than a full screen, and framed for the side it shows`() {
+        assertEquals(0.78f, stageFill(72f))
+        assertEquals(0.72f, stageFill(200f))
+        assertEquals(0.72f, stageFill(411f))
+        assertEquals(1f / 0.72f - 1f, stagePadding(411f), 1e-6f)
+        assertEquals(0f, stageOrbitSlack(72f))
+        assertTrue(stageOrbitSlack(200f) < stageOrbitSlack(411f))
+        assertTrue(stageOrbitSlack(411f) <= 1f)
     }
 
     @Test
@@ -92,13 +93,38 @@ class SceneStageTest {
     }
 
     @Test
-    fun `the ground holds the footprint and the whole throw of the shadow`() {
-        val tall = Aabb(center = Position(0f, 1f, 0f), halfExtent = Position(0.1f, 1f, 0.1f))
-        val side = stageGroundSide(tall, keyElevationDegrees = 45f, softness = 0f)
-        // At 45° a 2 m pole throws a 2 m shadow from its foot.
-        assertTrue("side $side", side / 2f > 2f + 0.1f)
-        val flat = Aabb(center = Position(0f, 0f, 0f), halfExtent = Position(1f, 0.01f, 1f))
-        val flatSide = stageGroundSide(flat, keyElevationDegrees = 54f, softness = 0.05f)
-        assertTrue("side $flatSide", flatSide > 2f * 1.41f && abs(flatSide) < 8f)
+    fun `the ground is a shadow that fades to nothing before its edge`() {
+        val side = 64
+        val pixels = stageGroundPixels(side, dark = false)
+        fun alpha(x: Int, y: Int) = pixels[y * side + x] ushr 24
+        val centre = side / 2
+        assertEquals((StageLook.shadowIntensityOnLight * 255f + 0.5f).toInt(), alpha(centre, centre))
+        // Black, whatever its strength.
+        assertTrue(pixels.all { it and 0xFFFFFF == 0 })
+        // Nothing on the border, so the quad has no edge to show.
+        for (i in 0 until side) {
+            assertEquals(0, alpha(i, 0))
+            assertEquals(0, alpha(i, side - 1))
+            assertEquals(0, alpha(0, i))
+            assertEquals(0, alpha(side - 1, i))
+        }
+        // Fading from the centre out, never back up.
+        for (x in centre until side - 1) assertTrue(alpha(x, centre) >= alpha(x + 1, centre))
+    }
+
+    @Test
+    fun `on a dark app the ground carries a faint light around the shadow`() {
+        val side = 64
+        val pixels = stageGroundPixels(side, dark = true)
+        val centre = side / 2
+        // Past the shadow (1.45 radii of 1.8) and before the edge: light only.
+        val x = centre + (centre * 1.5f / 1.8f).toInt()
+        val pixel = pixels[centre * side + x]
+        assertTrue("alpha of $pixel", pixel ushr 24 in 1..(0.065f * 255f).toInt())
+        assertEquals(0xFFFFFF, pixel and 0xFFFFFF)
+        // Under the content the shadow wins.
+        val middle = pixels[centre * side + centre]
+        assertTrue(middle ushr 24 >= (StageLook.shadowIntensityOnDark * 255f).toInt())
+        assertTrue(middle and 0xFF < 0x40)
     }
 }

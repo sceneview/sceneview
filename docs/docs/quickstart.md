@@ -85,9 +85,9 @@ fun ModelScreen() {
 Click **Run**. The model is the Khronos Toy Car (CC0, 2 MB), downloaded on first launch. Drag to
 orbit, pinch to zoom, and use two fingers to pan.
 
-![Two captures of the app: the Toy Car seen from the front on a black background, then turned a quarter with a finger](/assets/docs/quickstart-toy-car.webp){ width="720" height="360" }
+![Two captures: the Toy Car seen from three-quarters above, on a light screen then on a dark one, with a faint shadow under it](/assets/docs/quickstart-toy-car.webp){ width="720" height="360" }
 
-*This page's code, running on an Android 13 emulator: at launch, then after a drag.*
+*The scene of this page at launch, on an Android emulator: over a light screen, then over a dark one.*
 
 An emulator with OpenGL ES 3.0 works too. For AR, use a phone that supports ARCore.
 
