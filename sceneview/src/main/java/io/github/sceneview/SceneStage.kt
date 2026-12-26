@@ -12,7 +12,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalDensity
 import com.google.android.filament.Engine
-import com.google.android.filament.View
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.loaders.EnvironmentLoader
@@ -107,7 +106,7 @@ internal object StageLook {
     var keyElevationDegrees = 70f
 
     /** Shadow penumbra, as a fraction of the content's diagonal (Filament wants world units). */
-    var shadowSoftness = 0.3f
+    var shadowSoftness = 0.05f
 
     /** Black is weaker on a dark app, so the shadow is laid on thicker there. */
     var shadowIntensityOnLight = 0.25f
@@ -122,11 +121,15 @@ internal object StageLook {
      */
     var orbitSlack = 0.85f
 
-    /** Filter of the ground shadow while the view still has the one it was created with. */
-    var shadowType: View.ShadowType? = View.ShadowType.PCSS
-    var penumbraScale = 1f
-    var vsmBlurWidth = 0f
-    var shadowMapSize = 0
+    /**
+     * Shadow map of a view at least [largeViewDp] on its shorter side: the default 1024 shows
+     * its texels along the edge of a shadow that fills a screen.
+     */
+    var largeShadowMapSize = 2048
+    const val largeViewDp = 360f
+
+    /** TEMPORARY: what each framing was computed from. */
+    var trace: ((String) -> Unit)? = null
 }
 
 /**
@@ -274,8 +277,6 @@ internal class StageState {
      *
      * @param framingPadding The caller's `framingPadding`; the container-sized margin replaces
      * its default only.
-     * @param canGlide A frame was already shown: a later framing of the same content is reached
-     * by a glide, the first one is cut to.
      */
     fun frame(
         fitState: SceneAutoFitState,
@@ -286,7 +287,6 @@ internal class StageState {
         fitMode: FitMode?,
         animationEnvelope: AnimationEnvelope?,
         swapContinuity: CameraSwapContinuity,
-        canGlide: Boolean,
         viewportWidth: Int,
         viewportHeight: Int,
     ): Boolean {
@@ -304,7 +304,6 @@ internal class StageState {
         val direction = stageViewDirection(
             StageLook.cameraAzimuthDegrees, StageLook.cameraElevationDegrees
         )
-        val shown = cameraNode.transform
         val framed = if (autoCentered) {
             fitState.maybeFitAutoCentered(
                 cameraNode, contentRoots.first(), padding, fitMode, animationEnvelope, direction
@@ -335,15 +334,20 @@ internal class StageState {
         val diagonal = bounds.diagonal
         cameraNode.near = max(distance * 0.01f, 1e-4f)
         cameraNode.far = distance * 8f + diagonal * 4f
-        val glide = !first && canGlide
-        // A glide starts from the pose on screen, which the fit above has just overwritten.
-        if (glide) cameraNode.transform = shown else cameraNode.frame(fit)
+        // Cut, never glide: until the framing latches, the content is still arriving — a model
+        // decoded, then scaled, then its animation measured — and a camera gliding between two
+        // of those states shows the content out of its clip planes on the way.
+        cameraNode.frame(fit)
+        StageLook.trace?.invoke(
+            "first=$first view=${viewportWidth}x$viewportHeight " +
+                "bounds=${bounds.min}..${bounds.max} tight=${tight.distance} orbit=$orbitSafe"
+        )
 
         keyLight?.updateShadowOptions {
             shadowBulbRadius = StageLook.shadowSoftness * diagonal
-            if (StageLook.shadowMapSize > 0) mapSize = StageLook.shadowMapSize
-            if (StageLook.penumbraScale != 1f) penumbraScale = StageLook.penumbraScale
-            if (StageLook.vsmBlurWidth > 0f) vsm.blurWidth = StageLook.vsmBlurWidth
+            if (min(viewportWidth, viewportHeight) / density >= StageLook.largeViewDp) {
+                mapSize = StageLook.largeShadowMapSize
+            }
         }
         framedBounds = bounds
         placeGround()
@@ -352,7 +356,7 @@ internal class StageState {
             eyePosition = fit.eye,
             targetPosition = fit.target,
         ).apply { modelBoundingRadius = diagonal / 2f }
-        if (!glide) swapContinuity.cutTo(orbit)
+        swapContinuity.cutTo(orbit)
         manipulator = orbit
         return true
     }
@@ -395,7 +399,6 @@ internal fun rememberStageState(
     surfaceType: SurfaceType?,
     isOpaque: Boolean?,
     engine: Engine,
-    view: View,
     materialLoader: MaterialLoader,
     environment: Environment,
     mainLightNode: LightNode?,
@@ -441,17 +444,9 @@ internal fun rememberStageState(
         }
     }
 
-    DisposableEffect(state, view, mainLightNode, plan.groundShadow) {
+    DisposableEffect(state, mainLightNode, plan.groundShadow) {
         val light = mainLightNode
         val previousDirection = light?.lightDirection
-        // The filter belongs to whoever set it: the stage only replaces the one the view was
-        // created with, and puts it back.
-        val filter = StageLook.shadowType?.takeIf {
-            plan.groundShadow && light != null && view.shadowType == CREATION_SHADOW_TYPE
-        }
-        if (filter != null) {
-            view.shadowType = filter
-        }
         if (plan.groundShadow && light != null) {
             light.lightDirection = stageViewDirection(
                 StageLook.keyAzimuthDegrees, StageLook.keyElevationDegrees
@@ -460,7 +455,6 @@ internal fun rememberStageState(
             requestRender()
         }
         onDispose {
-            if (filter != null && view.shadowType == filter) view.shadowType = CREATION_SHADOW_TYPE
             if (plan.groundShadow && light != null && previousDirection != null) {
                 light.lightDirection = previousDirection
                 state.keyLight = null

@@ -20,7 +20,6 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import com.google.android.filament.View
 import io.github.sceneview.RenderInvalidator
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
@@ -89,6 +88,7 @@ class DefaultLookJudgeTest {
         val vase = products.first { it.label == "vase_light" }
         val headphones = products.first { it.label == "headphones_black" }
         val lamp = products.first { it.label == "lamp_tall" }
+        val fox = products.first { it.label == "fox_huge" }
         val defaults = Look()
         StageScreen(dark = false).use { screen ->
             fun variant(name: String, product: Product = vase, change: () -> Unit) {
@@ -98,42 +98,19 @@ class DefaultLookJudgeTest {
                 }
                 screen.full(LIGHT, product, after = true, name = "variant_$name")
             }
-            variant("a_dpcf_soft_0.05") {
-                StageLook.shadowType = View.ShadowType.DPCF
-                StageLook.shadowSoftness = 0.05f
-            }
-            variant("b_dpcf_soft_0.4") {
-                StageLook.shadowType = View.ShadowType.DPCF
-                StageLook.shadowSoftness = 0.4f
-            }
-            variant("c_pcss_soft_0.1") { StageLook.shadowSoftness = 0.1f }
-            variant("d_pcss_soft_0.3") { }
-            variant("e_pcss_soft_0.8") { StageLook.shadowSoftness = 0.8f }
-            variant("f_pcss_soft_0.3_scale_3") { StageLook.penumbraScale = 3f }
-            variant("g_vsm_blur_8") {
-                StageLook.shadowType = View.ShadowType.VSM
-                StageLook.vsmBlurWidth = 8f
-            }
-            variant("h_vsm_blur_24") {
-                StageLook.shadowType = View.ShadowType.VSM
-                StageLook.vsmBlurWidth = 24f
-            }
-            variant("i_pcss_el_80") { StageLook.keyElevationDegrees = 80f }
-            variant("j_pcss_el_60") { StageLook.keyElevationDegrees = 60f }
-            variant("k_pcss_az_-60") { StageLook.keyAzimuthDegrees = -60f }
-            variant("l_pcss_map_2048") { StageLook.shadowMapSize = 2048 }
-            variant("m_pcss_shadow_0.4") { StageLook.shadowIntensityOnLight = 0.4f }
-            variant("n_slack_1") { StageLook.orbitSlack = 1f }
-            variant("o_headphones_vsm_24", headphones) {
-                StageLook.shadowType = View.ShadowType.VSM
-                StageLook.vsmBlurWidth = 24f
-            }
-            variant("p_lamp_vsm_24", lamp) {
-                StageLook.shadowType = View.ShadowType.VSM
-                StageLook.vsmBlurWidth = 24f
-            }
-            variant("q_lamp_pcss_el_80", lamp) { StageLook.keyElevationDegrees = 80f }
-            variant("r_camera_az_40") { StageLook.cameraAzimuthDegrees = 40f }
+            variant("a_default") { }
+            variant("b_soft_0.1") { StageLook.shadowSoftness = 0.1f }
+            variant("c_map_1024") { StageLook.largeShadowMapSize = 1024 }
+            variant("d_el_78") { StageLook.keyElevationDegrees = 78f }
+            variant("e_el_62") { StageLook.keyElevationDegrees = 62f }
+            variant("f_shadow_0.35") { StageLook.shadowIntensityOnLight = 0.35f }
+            variant("g_shadow_0.18") { StageLook.shadowIntensityOnLight = 0.18f }
+            variant("h_camera_az_40") { StageLook.cameraAzimuthDegrees = 40f }
+            variant("i_fox_slack_1", fox) { StageLook.orbitSlack = 1f }
+            variant("j_fox_slack_0.7", fox) { StageLook.orbitSlack = 0.7f }
+            variant("k_fox_camera_az_40", fox) { StageLook.cameraAzimuthDegrees = 40f }
+            variant("l_lamp_el_78", lamp) { StageLook.keyElevationDegrees = 78f }
+            variant("m_headphones_el_78", headphones) { StageLook.keyElevationDegrees = 78f }
             InstrumentationRegistry.getInstrumentation().runOnMainSync { defaults.apply() }
         }
     }
@@ -146,7 +123,7 @@ class DefaultLookJudgeTest {
         val keyAzimuth = StageLook.keyAzimuthDegrees
         val cameraAzimuth = StageLook.cameraAzimuthDegrees
         val slack = StageLook.orbitSlack
-        val type = StageLook.shadowType
+        val map = StageLook.largeShadowMapSize
         fun apply() {
             StageLook.shadowSoftness = softness
             StageLook.shadowIntensityOnLight = onLight
@@ -154,10 +131,7 @@ class DefaultLookJudgeTest {
             StageLook.keyAzimuthDegrees = keyAzimuth
             StageLook.cameraAzimuthDegrees = cameraAzimuth
             StageLook.orbitSlack = slack
-            StageLook.shadowType = type
-            StageLook.penumbraScale = 1f
-            StageLook.vsmBlurWidth = 0f
-            StageLook.shadowMapSize = 0
+            StageLook.largeShadowMapSize = map
         }
     }
 
@@ -301,6 +275,7 @@ class DefaultLookJudgeTest {
     ) {
         val loaded = AtomicInteger()
         try {
+            TRACE.append("== $name\n")
             show { content(loaded) }
             val started = System.currentTimeMillis()
             val deadline = started + 60_000
@@ -399,9 +374,12 @@ class DefaultLookJudgeTest {
 
         private lateinit var products: List<Product>
 
+        private val TRACE = StringBuilder()
+
         @JvmStatic
         @BeforeClass
         fun prepare() {
+            StageLook.trace = { line -> synchronized(TRACE) { TRACE.append(line).append('\n') } }
             Log.i(TAG, "display before: " + StageScreen.shell("wm size") + StageScreen.shell("wm density"))
             StageScreen.shell("wm size 720x1280")
             StageScreen.shell("wm density 280")
@@ -437,6 +415,8 @@ class DefaultLookJudgeTest {
         @JvmStatic
         @AfterClass
         fun restore() {
+            StageLook.trace = null
+            File(GoldenImageComparator.outputDir(), "judge_trace.csv").writeText(TRACE.toString())
             StageScreen.shell("wm size reset")
             StageScreen.shell("wm density reset")
             StageScreen.shell("cmd uimode night no")

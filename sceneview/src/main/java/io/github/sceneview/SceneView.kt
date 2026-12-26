@@ -597,7 +597,6 @@ fun SceneView(
         surfaceType = surfaceType,
         isOpaque = isOpaque,
         engine = engine,
-        view = view,
         materialLoader = materialLoader,
         environment = environment,
         mainLightNode = mainLightNode,
@@ -1412,7 +1411,6 @@ fun SceneView(
                                     fitMode = currentFitMode.value,
                                     animationEnvelope = currentAnimationEnvelope.value,
                                     swapContinuity = cameraSwapContinuity,
-                                    canGlide = lastPresentNanosRef.get() != 0L,
                                     viewportWidth = viewport.width,
                                     viewportHeight = viewport.height,
                                 )
