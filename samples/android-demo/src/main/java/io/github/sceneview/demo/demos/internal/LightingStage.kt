@@ -2,7 +2,6 @@ package io.github.sceneview.demo.demos.internal
 
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoStrings
-import io.github.sceneview.demo.theme.Atelier
 import androidx.compose.ui.graphics.Color
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
@@ -77,9 +76,9 @@ object LightingStage {
      * studio contrast.
      */
     val FLOOR_COLOR: Color = Color(0xFF1A202C)
-    val FLOOR_COLOR_LIGHT: Color = Color(0xFFEBE8E0)
+    val FLOOR_COLOR_LIGHT: Color = Color(0xFFF6F5F2)
     const val FLOOR_ROUGHNESS: Float = 0.42f
-    const val FLOOR_ROUGHNESS_LIGHT: Float = 0.36f
+    const val FLOOR_ROUGHNESS_LIGHT: Float = 0.34f
     const val FLOOR_REFLECTANCE: Float = 0.58f
 
     fun floorColor(isDark: Boolean): Color = if (isDark) FLOOR_COLOR else FLOOR_COLOR_LIGHT
@@ -87,7 +86,7 @@ object LightingStage {
     fun floorRoughness(isDark: Boolean): Float = if (isDark) FLOOR_ROUGHNESS else FLOOR_ROUGHNESS_LIGHT
 
     fun stageBackdropColor(isDark: Boolean): Color =
-        if (isDark) Atelier.InkSurface else Atelier.Surface
+        if (isDark) Color(0xFF141923) else Color(0xFFDAD8D2)
 
     /**
      * Room the framing keeps beside and in front of the hero: two balls of [PROBE_RADIUS] standing

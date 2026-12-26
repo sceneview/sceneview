@@ -141,17 +141,8 @@ object StageFade {
  * own instance because the polygon offset that lets it win the depth test is set per instance.
  */
 @Composable
-fun SceneScope.LightingStageFloor(isDark: Boolean = true) {
+fun SceneScope.LightingStageFloor(isDark: Boolean = true, receiveShadows: Boolean = true) {
     val floorMaterial = rememberFloorMaterial(materialLoader, isDark)
-    val insetInstance = rememberFloorMaterial(materialLoader, isDark)
-    val insetMaterial = remember(insetInstance) {
-        insetInstance.apply {
-            setPolygonOffset(
-                LightingStage.SHADOW_FLOOR_DEPTH_OFFSET,
-                LightingStage.SHADOW_FLOOR_DEPTH_OFFSET,
-            )
-        }
-    }
     CubeNode(
         size = Size(LightingStage.FLOOR_SIZE, LightingStage.FLOOR_THICKNESS, LightingStage.FLOOR_SIZE),
         materialInstance = floorMaterial,
@@ -161,12 +152,23 @@ fun SceneScope.LightingStageFloor(isDark: Boolean = true) {
             isShadowReceiver = false
         },
     )
-    PlaneNode(
-        size = Size(x = LightingStage.SHADOW_FLOOR_SIZE, y = 0f, z = LightingStage.SHADOW_FLOOR_SIZE),
-        materialInstance = insetMaterial,
-        position = LightingStage.shadowFloorCenter,
-        apply = { isShadowCaster = false },
-    )
+    if (receiveShadows) {
+        val insetInstance = rememberFloorMaterial(materialLoader, isDark)
+        val insetMaterial = remember(insetInstance) {
+            insetInstance.apply {
+                setPolygonOffset(
+                    LightingStage.SHADOW_FLOOR_DEPTH_OFFSET,
+                    LightingStage.SHADOW_FLOOR_DEPTH_OFFSET,
+                )
+            }
+        }
+        PlaneNode(
+            size = Size(x = LightingStage.SHADOW_FLOOR_SIZE, y = 0f, z = LightingStage.SHADOW_FLOOR_SIZE),
+            materialInstance = insetMaterial,
+            position = LightingStage.shadowFloorCenter,
+            apply = { isShadowCaster = false },
+        )
+    }
 }
 
 @Composable

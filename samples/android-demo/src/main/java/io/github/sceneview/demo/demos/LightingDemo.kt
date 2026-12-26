@@ -153,7 +153,9 @@ fun LightingDemo(onBack: () -> Unit) {
     var environmentOption by remember { mutableStateOf(LightingStage.defaultEnvironment) }
     var environmentRotation by remember { mutableFloatStateOf(0f) }
     var imageIblIntensity by remember { mutableFloatStateOf(LightingStage.IBL_INTENSITY_DEFAULT) }
-    var showSky by remember { mutableStateOf(true) }
+    // Open on a clean infinity cyclorama so the HDR lights the watch cleanly and environment
+    // rotation works immediately without showing a cropped room photograph behind the watch.
+    var showSky by remember { mutableStateOf(false) }
 
     var keyAzimuth by remember { mutableFloatStateOf(DEFAULT_KEY_AZIMUTH) }
     var keyIntensity by remember { mutableFloatStateOf(LightingStage.KEY_INTENSITY_DEFAULT) }
@@ -442,7 +444,7 @@ fun LightingDemo(onBack: () -> Unit) {
         onResetSettings = {
             environmentOption = LightingStage.defaultEnvironment
             environmentRotation = 0f
-            showSky = true
+            showSky = false
             keyAzimuth = DEFAULT_KEY_AZIMUTH
             keyIntensity = LightingStage.KEY_INTENSITY_DEFAULT
             keyColor = LightingStage.keyColors.first()
@@ -740,7 +742,7 @@ fun LightingDemo(onBack: () -> Unit) {
                 }
 
                 // ── The stage ────────────────────────────────────────────────────────────────
-                LightingStageFloor(isDark = isDark)
+                LightingStageFloor(isDark = isDark, receiveShadows = rig != LightingRig.Image)
                 if (rig == LightingRig.Image) {
                     // IBL casts no directional shadow; a subtle contact shadow anchors the watch
                     // cleanly to the studio sweep without inventing a fake light source.
