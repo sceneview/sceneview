@@ -22,6 +22,15 @@ class FileLoaderPathTest {
 
     private fun modelFile(): File = tempFolder.newFile("model.glb").apply { writeBytes(bytes) }
 
+    @Test
+    fun `URI delimiters in a bare file name are literal`() {
+        for (name in listOf("room#1.glb", "room?.glb", "room%20.glb")) {
+            val file = tempFolder.newFile(name).apply { writeBytes(bytes) }
+            assertArrayEquals(bytes, read(file.absolutePath))
+            assertArrayEquals(bytes, read(Uri.fromFile(file).toString()))
+        }
+    }
+
     private fun read(location: String): ByteArray {
         val buffer = FileLoader.readFileBuffer(context, location)!!
         return ByteArray(buffer.remaining()).also { buffer.get(it) }
