@@ -1012,8 +1012,9 @@ fun SceneView(
     // dragging/twisting/pinching an editable helmet would also orbit/pan/zoom the camera
     // simultaneously (because both detectors received every event), making per-node
     // editing feel "leaky" and unresponsive.
-    // Both surface listeners outlive a change of collision system.
+    // Both surface listeners outlive changes to the collision system and the app's callback.
     val currentCollisionSystem = rememberUpdatedState(collisionSystem)
+    val currentOnTouchEvent = rememberUpdatedState(onTouchEvent)
     val touchDispatcher: (MotionEvent) -> Unit = { event ->
         val hitResult = currentCollisionSystem.value.hitTest(event).firstOrNull { it.node.isTouchable }
         val hitNode = hitResult?.node
@@ -1031,7 +1032,7 @@ fun SceneView(
         val capturedNode = capturedTouchNodeRef.get()?.takeIf { it !== hitNode }
         var consumedByNode = false
         // The raw callback keeps its absolute priority, capture or not.
-        if (onTouchEvent?.invoke(event, hitResult) != true) {
+        if (currentOnTouchEvent.value?.invoke(event, hitResult) != true) {
             consumedByNode = capturedNode?.onCapturedTouchEvent(event) == true ||
                     (hitResult != null && hitNode?.onTouchEvent(event, hitResult) == true)
             if (!consumedByNode) {

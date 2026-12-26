@@ -96,10 +96,13 @@ class SceneComposeParentInterceptionTest {
         val paused = object : LifecycleOwner {
             override val lifecycle = LifecycleRegistry(this)
         }
-        var collisions by mutableStateOf(CollisionSystem(view))
+        val first = CollisionSystem(view)
+        var collisions by mutableStateOf(first)
         lateinit var target: Node
-        val hits = mutableListOf<Node?>()
+        val firstHits = mutableListOf<Node?>()
+        val secondHits = mutableListOf<Node?>()
         composeRule.setContent {
+            val hits = if (collisions === first) firstHits else secondHits
             SceneView(
                 modifier = Modifier.size(200.dp).testTag("scene"),
                 surfaceType = surfaceType, engine = engine, view = view, renderer = renderer,
@@ -120,13 +123,14 @@ class SceneComposeParentInterceptionTest {
         val surface = composeRule.onNodeWithTag("scene")
         surface.performTouchInput { click() }
         composeRule.runOnIdle {
-            assertSame(target, hits.single())
+            assertSame(target, firstHits.single())
             collisions = CollisionSystem(view)
         }
         surface.performTouchInput { click() }
         composeRule.runOnIdle {
             assertSame(collisions, target.collisionSystem)
-            assertEquals(listOf(target, target), hits)
+            assertSame(target, firstHits.single())
+            assertSame(target, secondHits.single())
         }
     }
 
