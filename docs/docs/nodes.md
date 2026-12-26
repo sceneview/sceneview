@@ -711,7 +711,7 @@ SceneView {
 ```
 
 With a JPEG, PNG or WebP panorama loaded by
-`rememberEquirectEnvironment(environmentLoader, url)`, SceneView automatically
+`rememberEnvironment(environmentLoader, url)` (v4.84+; `rememberEquirectEnvironment` in 4.83), SceneView automatically
 uses the estimated directional light when the image contains a concentrated source,
 or a weak overhead light for soft shadows otherwise. The photo must be a full 2:1 panorama;
 its light is an estimate, never lower than 15° above the horizon. The ground is excluded from automatic framing.

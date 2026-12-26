@@ -61,6 +61,7 @@ import io.github.sceneview.camera.CinematicCameraManipulator
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.collision.HitResult
 import io.github.sceneview.environment.Environment
+import io.github.sceneview.environment.rememberRetainedResource
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.gesture.CameraViewportSeed
 import io.github.sceneview.gesture.GestureDetector
@@ -2092,6 +2093,39 @@ fun rememberEnvironment(
     }
 ) = remember(environmentLoader, isOpaque, key, environment).releaseOnExit {
     environmentLoader.destroyEnvironment(it)
+}
+
+/**
+ * A 360° photo as the sky and the light of the scene, in one line:
+ *
+ * ```kotlin
+ * SceneView(environment = rememberEnvironment(environmentLoader, "environments/street.jpg")) {
+ *     ShadowGround()
+ *     // your model
+ * }
+ * ```
+ *
+ * [url] is an ordinary equirectangular JPEG, PNG or WebP, twice as wide as high, or a Radiance
+ * `.hdr`: an asset path, a file, a content URI or an HTTPS URL. A photo also gives the default main
+ * light its direction and strength, so shadows fall away from its sun or lamp (see
+ * [EnvironmentLoader.loadEquirectEnvironment]).
+ *
+ * The file is read and decoded off the main thread. Until it is ready, and when it cannot be read,
+ * this returns the default neutral environment, so the scene is lit from the first frame; when
+ * [url] changes, the current environment stays until the next one is ready.
+ */
+@ExperimentalSceneViewApi
+@Composable
+fun rememberEnvironment(environmentLoader: EnvironmentLoader, url: String): Environment {
+    val neutral = rememberEnvironment(environmentLoader)
+    val loaded = rememberRetainedResource(
+        owner = environmentLoader,
+        url,
+        release = environmentLoader::destroyEnvironment
+    ) {
+        environmentLoader.loadEnvironment(url)
+    }
+    return loaded ?: neutral
 }
 
 /**

@@ -5469,6 +5469,20 @@ engine lifecycle.
 ### Ordinary 360° panoramas (Android, v4.83+)
 
 `rememberEquirectEnvironment`, `loadEquirectEnvironment` and `ShadowGround` do not exist in 4.82.x and earlier.
+`rememberEnvironment(environmentLoader, url)` and `loadEnvironment(url)` do not exist in 4.83.x and earlier.
+
+The shortest form (v4.84+): one line for the sky and the light, one for the ground shadow.
+
+```kotlin
+SceneView(environment = rememberEnvironment(environmentLoader, "environments/street.jpg")) {
+    ShadowGround()
+    // your model
+}
+```
+
+`rememberEnvironment(environmentLoader, url)` reads a 360° JPEG, PNG or WebP, or a Radiance `.hdr`
+(the content of the file decides, not its name). It never returns null: the default neutral
+environment lights the scene until the file is loaded, and stays if it cannot be read.
 
 Use a JPEG, PNG or WebP equirectangular image as the sky and image-based lighting.
 The image must cover the full sphere, twice as wide as high (within 5 %). A partial or
@@ -5476,10 +5490,14 @@ cylindrical phone panorama returns null and logs its size: pad it to 2:1 first.
 The loader prepares cubemaps off Main, with sky faces up to 1024 pixels. The image centre faces the default camera (-Z). The sky compensates
 for the default camera exposure and PBR Neutral tone mapper, limiting clipped
 highlights to avoid bloom. Lighting uses a smaller prefiltered cubemap. The directional
-light is an estimate, at most 20,000 lux: it comes from the strongest source of the
-photo, raised to at least 15° above the horizon. When that source is wide, overhead or below
-the horizon (a lit floor, a window, a table lamp seen from above), a weaker one is never used
-instead: a weak overhead light gives soft grounding shadows. Pass your own `mainLightNode` when you know the real one.
+light is an estimate, at most 110,000 lux (20,000 in 4.83): it comes from the strongest source of
+the photo, raised to at least 15° above the horizon. A source the photo burnt to white was brighter
+than the photo can say: it is given the light the ground of the photo received and its visible sky
+did not send (v4.84+), so a sunny photo gives a strong sun and an overcast one does not. A sun in a
+wide glow is found at its burnt core, and a burnt sun overhead shines straight down. When the
+source is wide without a burnt core, or below the horizon (a lit floor, a window, a table lamp
+seen from above), a weaker one is never used instead: a weak overhead light gives soft grounding
+shadows. Pass your own `mainLightNode` when you know the real one.
 The GPU prefilter may take 100–200 ms or longer depending on hardware.
 
 ```kotlin
@@ -5490,7 +5508,6 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.environment.rememberEquirectEnvironment
 import io.github.sceneview.math.Position
 
 @OptIn(ExperimentalSceneViewApi::class)
@@ -5498,9 +5515,8 @@ import io.github.sceneview.math.Position
 fun PanoramaModel() {
     val engine = rememberEngine()
     val loader = rememberEnvironmentLoader(engine)
-    val fallback = rememberEnvironment(loader)
-    val panorama = rememberEquirectEnvironment(loader, "environments/panorama.jpg")
-    SceneView(engine = engine, environmentLoader = loader, environment = panorama ?: fallback) {
+    val panorama = rememberEnvironment(loader, "environments/panorama.jpg")
+    SceneView(engine = engine, environmentLoader = loader, environment = panorama) {
         ShadowGround()
         rememberModelInstance(modelLoader, "models/model.glb")?.let { model ->
             ModelNode(modelInstance = model, scaleToUnits = 1f, centerOrigin = Position(0f, -1f, 0f))
@@ -5509,8 +5525,11 @@ fun PanoramaModel() {
 }
 ```
 
-The same helper accepts HTTPS, file and content URIs. It returns null during the
+The same helper accepts HTTPS, file and content URIs. In 4.83, use
+`rememberEquirectEnvironment(loader, url) ?: rememberEnvironment(loader)` instead (import
+`io.github.sceneview.environment.rememberEquirectEnvironment`): it returns null during the
 initial load or on initial failure. For imperative code use the suspend
+`EnvironmentLoader.loadEnvironment(url)` (v4.84+, a photo or an HDR),
 `EnvironmentLoader.loadEquirectEnvironment(url)` or
 `loadEquirectEnvironment(bitmap)` / `loadEquirectEnvironment(buffer: ByteBuffer)`.
 Read `environment.panoramaLight` for the estimated ray direction, linear RGB and
@@ -5545,6 +5564,7 @@ from automatic framing. In ARSceneView use `ShadowReceiverPlane(plane = plane)` 
 | `rememberEnvironment(environmentLoader) { ... }` | `Environment` | Custom environment from lambda |
 | `rememberEnvironment(environmentLoader, key = hdrPath) { ... }` | `Environment` | Pass `key` when the factory depends on a changing value (e.g. an HDR path from a slider) — the lambda is otherwise memoized once and the skybox never swaps |
 | `rememberHDREnvironment(environmentLoader, "env.hdr")` | `Environment?` | `@ExperimentalSceneViewApi` — async HDR load from assets; `null` only on the initial load, then retains the current environment until a path replacement is fully ready |
+| `rememberEnvironment(environmentLoader, url)` | `Environment` | v4.84+, experimental — a 360° JPEG, PNG or WebP (or a `.hdr`) as sky and lighting; the neutral environment until loaded, never null |
 | `rememberEquirectEnvironment(environmentLoader, url)` | `Environment?` | v4.83+, experimental — ordinary 360° sky and lighting, retains previous environment while loading |
 | `rememberKTXEnvironment(environmentLoader, iblAssetFile, skyboxAssetFile)` | `Environment?` | `@ExperimentalSceneViewApi` — async pre-filtered KTX1 IBL/skybox load; retains the current environment until both replacement resources are ready |
 | `rememberCameraNode(engine) { ... }` | `CameraNode` | Custom camera; the block runs once, when the node is created |

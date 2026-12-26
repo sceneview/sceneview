@@ -21,7 +21,21 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 internal const val PANORAMA_IBL_INTENSITY = 13_500f
-private const val MAX_PANORAMA_LIGHT = 20_000f
+
+/** A sun at noon, in lux: the estimate never claims more. */
+private const val MAX_PANORAMA_LIGHT = 110_000f
+
+/**
+ * Share of the light it receives that the ground of a photo sends back, taken on the low side
+ * (grass, soil, tarmac, a wooden floor): the brighter the ground, the more light the photo's
+ * sources must have sent, and what the visible sky does not account for was in the burnt pixels.
+ * Measured on 24 panoramas against their HDR originals: the clipped sun came out 7 times too weak
+ * without this balance, 1.7 times with it.
+ */
+private const val GROUND_ALBEDO = 0.15
+
+/** How far up the brightest level a source's core starts, when the source itself is too wide. */
+private const val CORE_LEVEL = 0.97
 
 /**
  * How many times its white a burnt pixel counts when the sources of a photo are compared: a sun
@@ -179,9 +193,15 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
     val unit = 2 * PI * PI / (width.toDouble() * height)
     var total = 0.0
     var weightSum = 0.0
+    // What the upper half sends down on a horizontal ground, and how bright the lower half is
+    // (without the tripod, straight down).
+    var received = 0.0
+    var ground = 0.0
+    var groundWeight = 0.0
     for (y in 0 until height) {
         checkCancelled()
         val weight = sin(PI * (y + 0.5) / height)
+        val up = cos(PI * (y + 0.5) / height)
         val row = cellOf(y, height, h) * w
         var sum = 0.0
         for (x in 0 until width) {
@@ -193,8 +213,17 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
         }
         total += sum * weight
         weightSum += weight * width
+        if (up > 0) {
+            received += sum * weight * unit * up
+        } else if (up > -0.985) {
+            ground += sum * weight
+            groundWeight += weight * width
+        }
     }
     val mean = total / weightSum
+    // The light the burnt pixels hid, on a horizontal ground: none when the visible sky already
+    // lights the ground as much as the photo shows.
+    val hidden = if (groundWeight > 0) PI * ground / groundWeight / GROUND_ALBEDO - received else 0.0
     val lowest = maxOf(0.15, mean + 0.12 * (1 - mean))
     var top = 255
     while (true) {
@@ -202,28 +231,54 @@ private fun estimateLight(pixels: IntArray, width: Int, height: Int, checkCancel
         var topArea = areaByLevel[top]
         while (top > 0 && topArea < SPECK) topArea += areaByLevel[--top]
         val threshold = maxOf(lowest, top / 255.0 * 0.75)
-        strongestSource(pixels, width, height, w, h, peaks, mean, threshold.toFloat(), checkCancelled)
-            ?.let { return it.light }
+        val strongest = strongestSource(
+            pixels, width, height, w, h, peaks, mean, hidden, threshold.toFloat(), checkCancelled
+        )
+        if (strongest != null) {
+            // A sun in haze or behind thin cloud burns a wide glow, too wide to give a direction:
+            // its burnt core does, when it has one. Only the core of that glow: a lesser source
+            // elsewhere would cast shadows the photo contradicts.
+            val glow = strongest.wide ?: return strongest.light?.light
+            val core = top / 255.0 * CORE_LEVEL
+            if (core <= threshold) return null
+            return strongestSource(
+                pixels, width, height, w, h, peaks, mean, hidden, core.toFloat(), checkCancelled
+            )?.light?.takeIf { it.clipped && it.towards.dot(glow) > COS_SAME_SOURCE }?.light
+        }
         // Several specks, together larger than one: look below them.
         top = (threshold * 255).toInt()
         if (threshold <= lowest || top == 0) return null
     }
 }
 
-/** The strongest source, whose [light] is `null` when it gives no direction. */
-private class StrongestSource(val light: PanoramaLight?)
+/** A core counts as the centre of a glow within 30 degrees of the middle of that glow. */
+private const val COS_SAME_SOURCE = 0.866
+
+private class Towards(val x: Double, val y: Double, val z: Double) {
+    fun dot(other: Towards) = x * other.x + y * other.y + z * other.z
+}
+
+/** A [light], the unit vector [towards] its source, and whether the photo [clipped] that source. */
+private class FoundLight(val light: PanoramaLight, val towards: Towards, val clipped: Boolean)
+
+/**
+ * The strongest source, whose [light] is `null` when it gives no direction. [wide] points to its
+ * middle when the only reason is that it is too wide or in pieces.
+ */
+private class StrongestSource(val light: FoundLight?, val wide: Towards?)
 
 /** Groups the pixels from [threshold] up into sources; `null` when there are only specks. */
 private fun strongestSource(
     pixels: IntArray, width: Int, height: Int, w: Int, h: Int, peaks: FloatArray, mean: Double,
-    threshold: Float, checkCancelled: () -> Unit
+    hiddenOnGround: Double, threshold: Float, checkCancelled: () -> Unit
 ): StrongestSource? {
     val unit = 2 * PI * PI / (width.toDouble() * height)
     fun bright(x: Int, y: Int) = luminance(pixels[y * width + x]) >= threshold
     val seen = BooleanArray(peaks.size)
     val queue = IntArray(peaks.size)
     var bestScore = 0.0
-    var light: PanoramaLight? = null
+    var light: FoundLight? = null
+    var wide: Towards? = null
     var found = false
     for (start in peaks.indices) {
         if (start % w == 0) checkCancelled()
@@ -242,6 +297,9 @@ private fun strongestSource(
         var blue = 0.0
         var polar = false
         var burnt = 0.0
+        var burntRed = 0.0
+        var burntGreen = 0.0
+        var burntBlue = 0.0
         while (index < count) {
             if (index % 1024 == 0) checkCancelled()
             val i = queue[index++]
@@ -260,7 +318,12 @@ private fun strongestSource(
                     val level = luminance(color)
                     if (level < threshold) continue
                     // Red and green at their top, whatever the blue: a low sun is burnt and still yellow.
-                    if (min(color shr 16 and 255, color shr 8 and 255) >= 250 || level >= 0.95f) burnt += weight
+                    if (min(color shr 16 and 255, color shr 8 and 255) >= 250 || level >= 0.95f) {
+                        burnt += weight
+                        burntRed += linear[color shr 16 and 255] * weight
+                        burntGreen += linear[color shr 8 and 255] * weight
+                        burntBlue += linear[color and 255] * weight
+                    }
                     val excess = (level - mean).coerceAtLeast(0.0) * weight
                     area += weight
                     energy += excess
@@ -303,26 +366,44 @@ private fun strongestSource(
         if (score <= bestScore) continue
         bestScore = score
         // Only the strongest source gives the direction. When it is no sun or lamp (too wide,
-        // overhead, below the horizon, in pieces), a lesser one would cast shadows the photo
-        // contradicts: no direction at all, and the soft overhead light takes over.
+        // below the horizon, in pieces, or a pale patch at the top of the photo), a lesser one
+        // would cast shadows the photo contradicts: no direction at all, and the soft overhead
+        // light takes over. A burnt source overhead is a sun at noon or a ceiling lamp.
         light = null
-        if (polar || area > 0.25 || dy <= 0 || length < energy * 0.97) continue
+        wide = null
+        if (dy <= 0 || polar && burnt < SPECK) continue
+        val towards = Towards(dx / length, dy / length, dz / length)
+        if (area > 0.25 || length < energy * 0.97) {
+            wide = towards
+            continue
+        }
         val elevation = max(asin(dy / length), PI / 12)
         val azimuth = atan2(dx, -dz)
+        // A burnt source has the colour of its burnt pixels: the glow around a sun at noon is the
+        // blue of the sky, and that light would tint the model.
+        if (burnt >= SPECK) {
+            red = burntRed
+            green = burntGreen
+            blue = burntBlue
+        }
         val color = maxOf(red, green, blue)
         // A clipped source was brighter than the photo can say: a sun covers so few pixels that
-        // they alone would give a few hundred lux. Assume it lights the scene about as much as
-        // its surroundings do (pi * mean), less for a broad source, already in the ambient light,
-        // and less for a speck.
-        val hidden = PI * mean * (1 - area / 0.25) * min(1.0, burnt / SOLID_SOURCE)
-        light = PanoramaLight(
-            Direction((-sin(azimuth) * cos(elevation)).toFloat(), -sin(elevation).toFloat(),
-                (cos(azimuth) * cos(elevation)).toFloat()),
-            colorOf((red/color).toFloat(), (green/color).toFloat(), (blue/color).toFloat()),
-            (PANORAMA_IBL_INTENSITY * (energy * 4 + hidden)).toFloat().coerceAtMost(MAX_PANORAMA_LIGHT)
+        // they alone would give a few hundred lux. It sent what the ground received and the
+        // visible sky did not send, and at least about as much as its surroundings (pi * mean);
+        // less for a broad source, already in the ambient light, and less for a speck.
+        val hidden = max(PI * mean, hiddenOnGround / sin(elevation)) *
+            (1 - area / 0.25) * min(1.0, burnt / SOLID_SOURCE)
+        light = FoundLight(
+            PanoramaLight(
+                Direction((-sin(azimuth) * cos(elevation)).toFloat(), -sin(elevation).toFloat(),
+                    (cos(azimuth) * cos(elevation)).toFloat()),
+                colorOf((red/color).toFloat(), (green/color).toFloat(), (blue/color).toFloat()),
+                (PANORAMA_IBL_INTENSITY * (energy * 4 + hidden)).toFloat().coerceAtMost(MAX_PANORAMA_LIGHT)
+            ),
+            towards, burnt >= SPECK
         )
     }
-    return if (found) StrongestSource(light) else null
+    return if (found) StrongestSource(light, wide) else null
 }
 
 /** What the tone mapper makes of a scene white of 1, just below the bloom threshold. */

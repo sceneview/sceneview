@@ -182,8 +182,18 @@ class EnvironmentLoader(
         indirectLightApply: IndirectLight.Builder.() -> Unit,
         textureOptions: HDRLoader.Options,
         createSkybox: Boolean
+    ): Environment? = loadHDREnvironmentOffMain(
+        context.loadFileBuffer(url) ?: return null,
+        indirectLightSpecularFilter, indirectLightApply, textureOptions, createSkybox
+    )
+
+    private suspend fun loadHDREnvironmentOffMain(
+        buffer: ByteBuffer,
+        indirectLightSpecularFilter: Boolean,
+        indirectLightApply: IndirectLight.Builder.() -> Unit,
+        textureOptions: HDRLoader.Options,
+        createSkybox: Boolean
     ): Environment? {
-        val buffer = context.loadFileBuffer(url) ?: return null
         // The RGBE decode is pure CPU work: run it off the main thread. A file the Kotlin decoder
         // does not support falls back to HDRLoader, which decodes on Main with the upload.
         val image = withContext(Dispatchers.Default) { decodeRgbeOrNull(buffer) }
@@ -416,6 +426,24 @@ class EnvironmentLoader(
     )
 
     /**
+     * Loads a sky and its lighting from one file, whatever it is: an ordinary 360° JPEG, PNG or
+     * WebP photo (as [loadEquirectEnvironment] does) or a Radiance `.hdr` (as [loadHDREnvironment]
+     * does). The content of the file decides, not its name. `null` when it cannot be read.
+     */
+    @io.github.sceneview.ExperimentalSceneViewApi
+    suspend fun loadEnvironment(url: String): Environment? = panoramaOrNull {
+        val buffer = context.loadFileBuffer(url) ?: return@panoramaOrNull null
+        // Radiance files start with "#?RADIANCE" or "#?RGBE".
+        val isHdr = buffer.remaining() > 2 && buffer.get(buffer.position()) == '#'.code.toByte() &&
+            buffer.get(buffer.position() + 1) == '?'.code.toByte()
+        if (isHdr) {
+            loadHDREnvironmentOffMain(buffer, true, {}, HDRLoader.Options(), true)
+        } else {
+            loadEquirectEnvironment(buffer)
+        }
+    }
+
+    /**
      * Loads an ordinary JPEG, PNG or WebP panorama from an asset, file, content URI or URL.
      *
      * The image must be a full equirectangular panorama, twice as wide as high (within 5 %): a
@@ -423,9 +451,10 @@ class EnvironmentLoader(
      * the sphere it covers. Its centre is seen towards -Z.
      *
      * [Environment.panoramaLight] is an estimate, not a measure: the strongest source of the
-     * photo gives its direction, raised to at least 15° above the horizon. When that source is wide,
-     * overhead or below the horizon it is `null`, a weaker one is never used instead, and the default
-     * main light is a soft overhead one.
+     * photo gives its direction, raised to at least 15° above the horizon, and a source the photo
+     * burnt to white is given the light its ground received and its visible sky did not send. When
+     * that source is wide without a burnt core, or below the horizon, it is `null`, a weaker one is
+     * never used instead, and the default main light is a soft overhead one.
      */
     @io.github.sceneview.ExperimentalSceneViewApi
     suspend fun loadEquirectEnvironment(url: String): Environment? = panoramaOrNull {

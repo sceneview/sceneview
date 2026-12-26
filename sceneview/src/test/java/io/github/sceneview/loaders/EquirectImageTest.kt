@@ -165,16 +165,71 @@ class EquirectImageTest {
     }
 
     @Test
-    fun clippedSunLightsAsMuchAsItsSurroundingsAndFollowsTheirBrightness() {
-        fun intensity(surroundings: Int, source: Int): Float {
+    fun aClippedSunSendsWhatTheGroundReceivedAndTheVisibleSkyDidNot() {
+        fun intensity(sky: Int, ground: Int, source: Int): Float {
             val bitmap = Bitmap.createBitmap(1024, 512, Bitmap.Config.ARGB_8888)
-            bitmap.eraseColor(Color.rgb(surroundings, surroundings, surroundings))
+            bitmap.eraseColor(Color.rgb(sky, sky, sky))
+            for (y in 256 until 512) for (x in 0 until 1024) bitmap.setPixel(x, y, Color.rgb(ground, ground, ground))
+            // 45 degrees up.
             for (y in 126..129) for (x in 510..513) bitmap.setPixel(x, y, Color.rgb(source, source, source))
             return checkNotNull(prepareEquirectImage(bitmap) {}.light).intensity
         }
-        val ambient = 13_500f * Math.PI.toFloat() * 0.2159f // sRGB 128 in linear light
-        assertEquals(ambient, intensity(surroundings = 128, source = 255), ambient * 0.1f)
-        assertTrue("a lamp at night stays dim", intensity(surroundings = 20, source = 255) < 1_000f)
-        assertTrue("a source the photo could measure is not boosted", intensity(128, 235) < 500f)
+        val grey = 0.2159 // sRGB 128 in linear light
+        // A ground as bright as the sky reflects 15 % of what it receives: the sky sends pi * grey,
+        // the sun the rest, from 45 degrees.
+        val balanced = (13_500 * (Math.PI * grey / 0.15 - Math.PI * grey) / Math.sin(Math.PI / 4)).toFloat()
+        assertEquals(balanced, intensity(sky = 128, ground = 128, source = 255), balanced * 0.1f)
+        // A dark ground received no more than the sky sends: the sun lights as much as its surroundings.
+        val dark = intensity(sky = 128, ground = 40, source = 255)
+        assertTrue("a dark ground asks for a weak sun: $dark", dark in 4_000f..12_000f)
+        assertEquals("no more than a sun at noon", 110_000f, intensity(sky = 128, ground = 200, source = 255), 1f)
+        assertTrue("a lamp at night stays dim", intensity(sky = 20, ground = 20, source = 255) < 3_000f)
+        assertTrue("a source the photo could measure is not boosted", intensity(128, 128, 235) < 500f)
+    }
+
+    /** A disc of [radius] degrees around ([azimuth], [elevation]), on a 1024 x 512 panorama. */
+    private fun Bitmap.disc(azimuth: Double, elevation: Double, radius: Double, level: Int) {
+        fun towards(az: Double, el: Double) = doubleArrayOf(
+            Math.sin(Math.toRadians(az)) * Math.cos(Math.toRadians(el)), Math.sin(Math.toRadians(el)),
+            -Math.cos(Math.toRadians(az)) * Math.cos(Math.toRadians(el))
+        )
+        val centre = towards(azimuth, elevation)
+        for (y in 0 until height) for (x in 0 until width) {
+            val pixel = towards((x + 0.5) / width * 360 - 180, 90 - (y + 0.5) / height * 180)
+            val cos = centre[0] * pixel[0] + centre[1] * pixel[1] + centre[2] * pixel[2]
+            if (cos >= Math.cos(Math.toRadians(radius))) setPixel(x, y, Color.rgb(level, level, level))
+        }
+    }
+
+    @Test
+    fun aSunInAWideGlowIsFoundAtItsBurntCore() {
+        val bitmap = Bitmap.createBitmap(1024, 512, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.GRAY)
+        // A low sun to the right, off the middle of a glow 25 degrees wide: too wide for a direction.
+        bitmap.disc(azimuth = 90.0, elevation = 30.0, radius = 25.0, level = 236)
+        assertNull("the glow alone gives no direction", prepareEquirectImage(bitmap) {}.light)
+        bitmap.disc(azimuth = 100.0, elevation = 25.0, radius = 2.0, level = 255)
+        val light = checkNotNull(prepareEquirectImage(bitmap) {}.light)
+        assertEquals(-Math.sin(Math.toRadians(100.0)) * Math.cos(Math.toRadians(25.0)), light.direction.x.toDouble(), 0.03)
+        assertEquals(-Math.sin(Math.toRadians(25.0)), light.direction.y.toDouble(), 0.03)
+    }
+
+    @Test
+    fun aBurntLampAwayFromAWideGlowDoesNotTakeItsPlace() {
+        val bitmap = Bitmap.createBitmap(1024, 512, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.GRAY)
+        bitmap.disc(azimuth = 90.0, elevation = 30.0, radius = 25.0, level = 236)
+        bitmap.disc(azimuth = -90.0, elevation = 40.0, radius = 1.0, level = 255)
+        assertNull(prepareEquirectImage(bitmap) {}.light)
+    }
+
+    @Test
+    fun aBurntSunOverheadShinesStraightDown() {
+        val bitmap = Bitmap.createBitmap(1024, 512, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.GRAY)
+        bitmap.disc(azimuth = 40.0, elevation = 87.0, radius = 3.0, level = 255)
+        val light = checkNotNull(prepareEquirectImage(bitmap) {}.light)
+        assertTrue("straight down: ${light.direction}", light.direction.y < -0.99f)
+        assertTrue("with the light of a sun: ${light.intensity}", light.intensity > 20_000f)
     }
 }

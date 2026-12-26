@@ -548,6 +548,7 @@ public final class io/github/sceneview/SceneKt {
 	public static final fun rememberCollisionSystem (Lcom/google/android/filament/View;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)Lio/github/sceneview/collision/CollisionSystem;
 	public static final fun rememberEngine (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)Lcom/google/android/filament/Engine;
 	public static final fun rememberEnvironment (Lcom/google/android/filament/Engine;ZLjava/lang/Object;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)Lio/github/sceneview/environment/Environment;
+	public static final fun rememberEnvironment (Lio/github/sceneview/loaders/EnvironmentLoader;Ljava/lang/String;Landroidx/compose/runtime/Composer;I)Lio/github/sceneview/environment/Environment;
 	public static final fun rememberEnvironment (Lio/github/sceneview/loaders/EnvironmentLoader;ZLjava/lang/Object;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)Lio/github/sceneview/environment/Environment;
 	public static final fun rememberEnvironmentLoader (Lcom/google/android/filament/Engine;Landroid/content/Context;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)Lio/github/sceneview/loaders/EnvironmentLoader;
 	public static final fun rememberFillLightNode (Lcom/google/android/filament/Engine;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)Lio/github/sceneview/node/LightNode;
@@ -2843,6 +2844,7 @@ public final class io/github/sceneview/loaders/EnvironmentLoader {
 	public final fun destroyEnvironment (Lio/github/sceneview/environment/Environment;)V
 	public final fun getEngine ()Lcom/google/android/filament/Engine;
 	public final fun getIblPrefilter ()Lio/github/sceneview/environment/IBLPrefilter;
+	public final fun loadEnvironment (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun loadEquirectEnvironment (Landroid/graphics/Bitmap;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun loadEquirectEnvironment (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun loadEquirectEnvironment (Ljava/nio/ByteBuffer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

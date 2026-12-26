@@ -223,6 +223,41 @@ class PanoramaRenderTest {
         }
     }
 
+    /** One call reads a photo or an HDR: the content of the file decides, not its name. */
+    @Test
+    fun oneCallLoadsAPhotoOrAnHdrWhateverTheFileIsCalled() {
+        RenderTestCapabilities.assumeGpuReadbackAvailable()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val harness = RenderTestHarness(16, 16)
+        val photo = File(context.cacheDir, "one-call-photo.bin")
+        val hdr = File(context.cacheDir, "one-call-hdr.bin")
+        lateinit var loader: EnvironmentLoader
+        try {
+            val image = Bitmap.createBitmap(64, 32, Bitmap.Config.ARGB_8888)
+            image.eraseColor(Color.rgb(90, 110, 125))
+            photo.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            image.recycle()
+            // A flat (not run-length encoded) Radiance file of one colour.
+            hdr.outputStream().use { out ->
+                out.write("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 32 +X 64\n".toByteArray(Charsets.US_ASCII))
+                repeat(64 * 32) { out.write(byteArrayOf(200.toByte(), 150.toByte(), 100, 129.toByte())) }
+            }
+            harness.runOnMain { loader = EnvironmentLoader(harness.engine, context) }
+            val fromPhoto = checkNotNull(runBlocking { loader.loadEnvironment(photo.absolutePath) }) { "the photo" }
+            val fromHdr = checkNotNull(runBlocking { loader.loadEnvironment(hdr.absolutePath) }) { "the HDR" }
+            assertTrue("a photo is a panorama", fromPhoto.isPanorama)
+            assertTrue("an HDR keeps the default lights", !fromHdr.isPanorama)
+            assertTrue(fromPhoto.skybox != null && fromHdr.skybox != null && fromHdr.indirectLight != null)
+            assertTrue("a file that is neither gives null",
+                runBlocking { loader.loadEnvironment(File(context.cacheDir, "one-call-missing.bin").absolutePath) } == null)
+        } finally {
+            photo.delete()
+            hdr.delete()
+            harness.runOnMain { loader.destroy() }
+            harness.destroy()
+        }
+    }
+
     private fun brightness(pixel: Int) = (Color.red(pixel) + Color.green(pixel) + Color.blue(pixel)) / 3
 
     private fun distance(a: Int, b: Int) =
