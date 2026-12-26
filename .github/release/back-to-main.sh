@@ -6,6 +6,10 @@
 #   back-to-main.sh <X.Y.Z> <commit of the release> <folder>      the folder becomes a worktree of main
 source "$(dirname "$0")/../checks/lib.sh"
 version="$1" release="$2" scripts="$PWD/.github/release"
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+  git config user.name 'github-actions[bot]'
+  git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+fi
 main="$(git rev-parse origin/main)"
 base="$(git merge-base "$main" "$release")"
 git worktree add --quiet -B "back-to-main/$version" "$3" "$main"
