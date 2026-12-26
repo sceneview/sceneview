@@ -31,10 +31,10 @@
   ],
   "server": {
     "type": "node",
-    "entry_point": "dist/index.js",
+    "entry_point": "dist/sceneview-mcp.js",
     "mcp_config": {
       "command": "node",
-      "args": ["${__dirname}/dist/index.js"]
+      "args": ["${__dirname}/dist/sceneview-mcp.js"]
     }
   },
   "compatibility": {
