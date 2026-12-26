@@ -283,9 +283,15 @@ public constructor(
             onTransportMessage(run, peerId, bytes)
         }
 
-        // Drop participants whose transport link died.
+        // Nearby drops broadcasts while discovery is still looking for a peer.
+        val hello = CollaborativeWireFormat.hello(localPeerId, displayName)
+        var knownPeers = transport.peers.value
         transport.peers
-            .onEach { live -> retainParticipants(run, live) }
+            .onEach { live ->
+                retainParticipants(run, live)
+                if (live.any { it !in knownPeers }) enqueue(run, OUTBOX_HELLO, hello)
+                knownPeers = live
+            }
             .launchIn(run.scope)
 
         // Reader loop — merges inbound lines one at a time, in arrival order.
@@ -317,7 +323,7 @@ public constructor(
             }
         }
 
-        enqueue(run, OUTBOX_HELLO, CollaborativeWireFormat.hello(localPeerId, displayName))
+        enqueue(run, OUTBOX_HELLO, hello)
     }
 
     /**

@@ -117,6 +117,23 @@ class CollaborativeSessionTest {
     }
 
     @Test
+    fun `a peer connecting after the first hello gets the display name with its first pose`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val alice = session(hub.join("alice"), "Alice")
+        alice.start()
+        advanceUntilIdle() // No endpoints yet, as during Nearby discovery.
+
+        val bob = session(hub.join("bob"), "Bob")
+        bob.start()
+        alice.broadcastLocalPose(at(1f), identity)
+        advanceUntilIdle()
+
+        assertEquals("Alice", bob.participants.single().displayName)
+        assertTrue(bob.participants.single().hasPose)
+        assertEquals("Bob", alice.participants.single().displayName)
+    }
+
+    @Test
     fun `a session never lists itself as a participant`() = runTest {
         val hub = LoopbackCollaborativeTransport.LoopbackHub()
         val alice = session(hub.join("alice"), "Alice")
