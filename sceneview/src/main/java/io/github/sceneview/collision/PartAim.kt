@@ -2,7 +2,6 @@ package io.github.sceneview.collision
 
 import dev.romainguy.kotlin.math.Ray
 import dev.romainguy.kotlin.math.normalize
-import io.github.sceneview.isValid
 import io.github.sceneview.model.PickGeometries
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.ModelPart
@@ -45,12 +44,7 @@ internal class PartAim(private val ray: Ray, private val models: List<ModelNode>
         val isKnown = models.none { PickGeometries.isReading(it.model) }
         if (isKnown) return hit().let { hit -> HeldAim { action -> hit?.let(action) } }
         val poses = models.associateWith { it.partPose() }
-        return HeldAim { action ->
-            PickGeometries.whenRead(models.map { it.model }) {
-                // The screen may have closed since, and an engine destroyed first leaves its models as they were.
-                if (models.all { it.engine.isValid }) hit(poses)?.let(action)
-            }
-        }
+        return HeldAim { action -> PickGeometries.whenRead(models.map { it.model }) { hit(poses)?.let(action) } }
     }
 }
 

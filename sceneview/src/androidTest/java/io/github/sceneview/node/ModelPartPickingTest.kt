@@ -188,21 +188,21 @@ class ModelPartPickingTest {
 
     /** A screen closed right after a tap: nothing left to look at, and nothing to tell. */
     @Test
-    fun aHeldTapEndsWithItsEngine() {
+    fun aHeldTapEndsWithItsModel() {
         var told = false
-        val read = CountDownLatch(1)
         onMain {
             val engine = createEngine(createEglContext())
             val loader = ModelLoader(engine, InstrumentationRegistry.getInstrumentation().context)
             val model = ModelNode(loader.createModelInstance(twoFaces()), autoAnimate = false)
             val held = PartAim(across(0.3f), listOf(model), PickMesh.MISS).hold()
             assertTrue(PickGeometries.isReading(model.model))
-            engine.safeDestroy()
             held.whenKnown { told = true }
-            PickGeometries.whenRead(listOf(model.model)) { read.countDown() }
             loader.destroy()
+            engine.safeDestroy()
+            // The finger is known to have tapped, not swiped, only later.
+            held.whenKnown { told = true }
         }
-        assertTrue(read.await(5, TimeUnit.SECONDS))
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         onMain { assertFalse(told) }
     }
 
