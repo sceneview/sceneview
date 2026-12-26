@@ -353,9 +353,3 @@ private fun slerpInto(a: FloatArray, b: FloatArray, t: Float, out: FloatArray) {
 private fun dot(a: FloatArray, b: FloatArray) = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 private fun hypot3(x: Float, y: Float, z: Float) = sqrt(x * x + y * y + z * z)
-
-/** GLSL's `smoothstep`: 0 up to [edge0], 1 from [edge1] on, eased in between. */
-internal fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
-    val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
-    return t * t * (3f - 2f * t)
-}

@@ -346,14 +346,9 @@ class ScanCopy(private val strings: DemoStrings) {
 
     /**
      * What the "Couldn't save" card says under its title: why the save failed and what to do,
-     * [scanBytes] being what the scan needs on the phone, [refusal] why a part scanned again did
-     * not line up (#4815). `null` — a failure not yet read — says what it always said.
+     * [scanBytes] being what the scan needs on the phone. `null`: a failure not yet read.
      */
-    fun saveFailedDetail(
-        failure: ScanSaveFailure?,
-        scanBytes: Long = 0L,
-        refusal: RescanRefusal? = null,
-    ): String = when (failure) {
+    fun saveFailedDetail(failure: ScanSaveFailure?, scanBytes: Long = 0L): String = when (failure) {
         ScanSaveFailure.Memory ->
             strings.get(R.string.ui_your_phone_ran_out_of_memory_saving_this_long_scan_it_is_still_he)
         ScanSaveFailure.Storage ->
@@ -364,41 +359,8 @@ class ScanCopy(private val strings: DemoStrings) {
             strings.get(R.string.ui_this_scan_caught_no_camera_path_points_or_surfaces_so_there_is_no)
         ScanSaveFailure.Other ->
             strings.get(R.string.ui_something_went_wrong_saving_this_scan_it_is_still_here_try_again)
-        ScanSaveFailure.Refused -> rescanRefusedDetail(refusal)
         null -> SAVE_FAILED_DETAIL
     }
-
-    /** The card's title: a part that did not line up was never a failed write. */
-    fun saveFailedTitle(failure: ScanSaveFailure?): String =
-        if (failure == ScanSaveFailure.Refused) RESCAN_REFUSED_TITLE else SAVE_FAILED
-
-    /**
-     * The card's main action: Try again, or — for a part that did not line up, which lines up
-     * no better a second time — Save as a separate scan.
-     */
-    fun saveFailedAction(failure: ScanSaveFailure?): String =
-        if (failure == ScanSaveFailure.Refused) SAVE_SEPARATE else TRY_AGAIN
-
-    /**
-     * Why a part scanned again (#4736) did not line up on its scan, [why] being what lining it up
-     * came to (`null`: the re-scan held no depth points), and what keeps it (#4815).
-     */
-    fun rescanRefusedDetail(why: RescanRefusal?): String {
-        val reason = when (why) {
-            RescanRefusal.TooLittleOverlap -> strings.get(R.string.ui_too_little_of_what_you_scanned_before_is_in_it)
-            RescanRefusal.NoFloor -> strings.get(R.string.ui_it_shows_no_floor_to_line_it_up_on)
-            RescanRefusal.NoWalls -> strings.get(R.string.ui_it_shows_no_wall_to_line_it_up_on)
-            RescanRefusal.Unconstrained -> strings.get(R.string.ui_it_shows_too_little_of_the_walls_around_it_to_hold_it_in_place)
-            RescanRefusal.Ambiguous -> strings.get(R.string.ui_two_places_in_your_scan_fit_it_equally_well)
-            RescanRefusal.Contradicts -> strings.get(R.string.ui_lined_up_it_would_put_surfaces_where_your_scan_saw_open_space)
-            RescanRefusal.NoNormals -> strings.get(R.string.ui_your_scan_holds_no_surface_directions_to_line_it_up_on)
-            null -> strings.get(R.string.ui_it_holds_no_depth_points_to_line_up)
-        }
-        return strings.get(R.string.ui_this_part_didn_t_line_up_with_your_scan_1_s_save_it_as_a_separate , reason)
-    }
-
-    val RESCAN_REFUSED_TITLE: String get() = strings.get(R.string.ui_couldn_t_line_up_this_part)
-    val SAVE_SEPARATE: String get() = strings.get(R.string.ui_save_as_a_separate_scan)
 
     /** A save that failed after its capture screen was left (#4500): said on the landing. */
     val SAVE_FAILED_AWAY: String get() = strings.get(R.string.ui_couldn_t_save_your_last_scan)
@@ -500,8 +462,7 @@ class ScanCopy(private val strings: DemoStrings) {
     val ROOM_DONE: String get() = strings.get(R.string.ui_room_complete_tap_stop_and_review)
 
     /**
-     * Walls closed, floor still hatched on the map ([CaptureChrome.complete]): never "Room
-     * complete" over a floor the map says is still to scan.
+     * Walls closed, floor still hatched on the map: never "Room complete" over a floor the map says is still to scan.
      */
     val FLOOR_LEFT: String get() = strings.get(R.string.ui_walls_done_now_walk_over_the_hatched_floor)
 

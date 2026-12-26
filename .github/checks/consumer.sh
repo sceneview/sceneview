@@ -27,6 +27,11 @@ consumer() { # <folder> <task and options>...
 floor=(-Pandroid.builtInKotlin=false -Pandroid.newDsl=false -Psv="$version")
 consumer tools/consumer-floor :app:assembleDebug :app:checkDependencyMetadata "${floor[@]}"
 consumer tools/consumer-floor :app:assembleDebug "${floor[@]}" -Pjvm=11
+# The API reference inside the AARs stays out of the app.
+if unzip -l tools/consumer-floor/app/build/outputs/apk/debug/app-debug.apk | grep llms.txt; then
+  echo "::error::The app ships llms.txt"
+  exit 1
+fi
 
 # The projects that the MCP server's get_setup tool answers with.
 (cd mcp && npm ci --no-audit --no-fund && npm run build)

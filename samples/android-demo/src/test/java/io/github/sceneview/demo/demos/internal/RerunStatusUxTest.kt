@@ -57,22 +57,4 @@ class RerunStatusUxTest {
         )
         RERUN_SETUP_STEPS.forEach { assertPlain(it.text) }
     }
-
-    @Test
-    fun `save is offered only when it can work`() {
-        assertFalse(rerunShowsSaveAction(isConnected = false, sharing = false))
-        assertTrue(rerunShowsSaveAction(isConnected = true, sharing = false))
-        assertTrue(rerunShowsSaveAction(isConnected = false, sharing = true))
-    }
-
-    @Test
-    fun `save labels and failures carry no jargon either`() {
-        listOf(
-            rerunSaveActionUx(EnglishDemoStrings, sharing = false, isConnected = false).label,
-            rerunSaveActionUx(EnglishDemoStrings, sharing = false, isConnected = true).label,
-            rerunSaveActionUx(EnglishDemoStrings, sharing = true, isConnected = true).label,
-            rerunSaveFailureMessage(EnglishDemoStrings, null),
-            rerunSaveFailureMessage(EnglishDemoStrings, "sidecar is in live mode; restart with --save"),
-        ).forEach(::assertPlain)
-    }
 }

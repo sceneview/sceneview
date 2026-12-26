@@ -86,7 +86,6 @@ internal class LiveWallLayer(engine: Engine, private val materialLoader: Materia
         }
 
         /** A ribbon from a to b, [wx]/[wy]/[wz] wide across it, centred on the line. */
-        @Suppress("LongParameterList") // two points and a width vector, flat for a render loop
         fun ribbon(
             mesh: DebugMesh,
             ax: Float, ay: Float, az: Float,

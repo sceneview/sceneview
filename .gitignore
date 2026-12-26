@@ -114,7 +114,7 @@ mcp/.DS_Store
 # committed copy was never used by anything. Same "no committed generated
 # artefact" decision as #1928 (`mcp/src/generated/llms-txt.ts`).
 mcp/dist/
-# The vertical packages build dist/ in `prepare` (npm install and publish), like
+# rerun-3d-mcp builds dist/ in `prepare` (npm install and publish), like
 # mcp/dist/ above: a committed copy drifted to an old SDK version (#4441).
 mcp/packages/*/dist/
 mcp/llms.txt
@@ -292,11 +292,6 @@ samples/web-demo/playwright-report/
 # force-added (`git add -f`); this note exists because `git status` will
 # NEVER show it as modified-untracked — always `git add -f` after editing it.
 
-# Local MCP workspace artifacts (not canonical — canonical code is in mcp/packages/)
-mcp-automotive/
-mcp-healthcare/
-mcp-gaming/
-mcp-interior/
 mcp-strategy-report.md
 
 # AR test fixtures — actual MP4 recordings stay LOCAL only.

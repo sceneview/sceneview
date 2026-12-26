@@ -10,24 +10,15 @@ import com.google.android.filament.Fence
 import io.github.sceneview.isValid
 
 /**
- * "Has Filament's backend executed everything queued so far?", asked **without blocking the
- * main thread** (#3799).
+ * "Has Filament's backend executed everything queued so far?", asked **without blocking the main
+ * thread**: `Engine.flushAndWait()` holds it for the whole shader-link time, seconds on a software
+ * GL, and input queued behind it raises an ANR.
  *
- * The demo used to answer it with `Engine.flushAndWait()`, which waits with no bound. On a
- * software GL, the backend links every material program the first frames need before it reaches
- * the fence. On `emulator-5554` that took long enough for the main thread to sit in
- * `Fence.wait(WAIT_FOR_EVER)` for seconds. A BACK press or focus change queued behind it
- * crossed the 5 s input-dispatch limit, and the system raised an ANR.
+ * One fence, polled with a zero timeout every [DRAIN_POLL_MS] on the main looper. Each poll
+ * flushes: a render-on-demand scene that has parked queues no frame that would flush the fence.
  *
- * This creates the same fence once, then polls it with a zero timeout every [DRAIN_POLL_MS] on
- * the main looper. `Fence.wait(FLUSH, 0)` flushes the command stream and returns at once. The
- * flush matters: a render-on-demand scene that has parked queues no frame that would flush the
- * fence for us. The answer is the same driver truth `flushAndWait` gave, delivered as a
- * callback instead of a stall.
- *
- * One-shot: [start] is a no-op after its first call. [cancel] runs when the owner leaves the
- * composition. Remembered after `rememberEngine()`, it is forgotten before the engine is
- * destroyed, so the fence is released first and a poll never touches a dead engine.
+ * One-shot: [start] is a no-op after its first call. Remember it **after** `rememberEngine()`: it
+ * is then forgotten first, so the fence is released before the engine is destroyed.
  */
 internal class BackendDrainWait(
     private val newProbe: () -> DrainProbe?,

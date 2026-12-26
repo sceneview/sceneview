@@ -21,12 +21,10 @@ import org.robolectric.RobolectricTestRunner
  * 1. `<provider android:authorities="${applicationId}.fileprovider">` in
  *    `AndroidManifest.xml` — verified via `PackageManager.getProviderInfo`.
  * 2. The provider points at `@xml/file_paths` — verified via the metadata
- *    on the registered ProviderInfo. The actual content of file_paths.xml
- *    (the `external-files-path` entry covering `ar-recordings/`) cannot be
- *    sanely tested under Robolectric — its filesystem mock layout doesn't
- *    match the real `getExternalFilesDir(null)` prefix the runtime
- *    FileProvider expects, so we instead exercise the URI generation in an
- *    instrumented `androidTest` once a device is connected.
+ *    on the registered ProviderInfo.
+ *
+ * Not tested anywhere: the `external-files-path` entry for `ar-recordings/` in that file, without which
+ * `getUriForFile` throws too. Robolectric's storage paths differ from a device's: check Share by hand.
  */
 @RunWith(RobolectricTestRunner::class)
 class ARRecordPlaybackShareTest {

@@ -90,7 +90,7 @@
     <string name="ui_fill_the_screen_with_a_poster_a_book_cover_or_a_photo_and_tap_sna">Fill the screen with a poster, a book cover or a photo and tap Snap. Butterflies burst out of it and swirl around you, now and every time you look at it again. No picture at hand? Show this code on another screen.</string>
     <string name="raw_depth_distance_hint">Raw depth samples are colored by distance (red = %1$s, blue = %2$s). Drag the slider right to drop low-confidence samples — the noise should fall away at object edges first.</string>
     <string name="ui_your_device_doesn_t_support_arcore_raw_depth_try_a_pixel_4_depth">Your device doesn\'t support ARCore raw depth. Try a Pixel 4+ / depth-capable phone.</string>
-    <string name="ui_tap_a_shape_to_light_it_up_the_tap_is_a_ray_cast_through_the_libr">Tap a shape to light it up: the tap is a ray cast through the library\'s CollisionSystem. Tap the floating card — either face — and the touch is forwarded into the real Compose tree rendered on it.</string>
+    <string name="ui_tap_a_shape_to_light_it_up_the_tap_is_a_ray_cast_through_the_libr">Tap a shape to light it up: the tap is a ray cast through the library\'s CollisionSystem. Tap a part of the toaster to color it, and again to undo. Tap the floating card — either face — and the touch is forwarded into the real Compose tree rendered on it.</string>
     <string name="ui_couldn_t_load_model">Couldn\'t load model</string>
     <string name="ui_not_enough_light">Not enough light</string>
     <string name="ui_moving_too_fast">Moving too fast</string>

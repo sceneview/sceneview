@@ -112,10 +112,7 @@ internal fun canyonNoise(x: Float, y: Float, seed: Int, period: Int = 0): Float 
     )
 }
 
-internal fun canyonSmoothstep(from: Float, to: Float, value: Float): Float {
-    val t = ((value - from) / (to - from)).coerceIn(0f, 1f)
-    return t * t * (3f - 2f * t)
-}
+internal fun canyonSmoothstep(from: Float, to: Float, value: Float): Float = smoothstep(from, to, value)
 
 internal fun canyonMix(a: Float, b: Float, fraction: Float) = a + (b - a) * fraction
 

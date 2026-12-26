@@ -91,6 +91,7 @@ nav:
         - "Editable Model": recipes/editable-model.md
         - "Environment Lighting": recipes/environment-lighting.md
         - "Ground Shadow Catcher": recipes/ground-shadow-catcher.md
+        - "Tap a Part of a Model": recipes/model-parts.md
         - "Display a 3D GLB model in Jetpack Compose": recipes/model-viewer.md
         - "Multi-Model Scene": recipes/multi-model.md
         - "Physics Simulation": recipes/physics.md

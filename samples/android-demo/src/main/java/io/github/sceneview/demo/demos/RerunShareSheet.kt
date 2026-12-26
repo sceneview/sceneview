@@ -16,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -194,14 +193,7 @@ internal fun RerunShareSheet(session: RerunStoredSession, onDismiss: () -> Unit)
                         .fillMaxWidth()
                         .heightIn(min = SceneViewTokens.Layout.touchTarget)
                         .testTag(SHARE_SEND_TAG),
-                ) {
-                    Icon(Icons.Outlined.Share, contentDescription = null)
-                    Text(
-                        text = stringResource(R.string.scan_share),
-                        style = Type.label,
-                        modifier = Modifier.padding(start = Space.sm),
-                    )
-                }
+                ) { ButtonLabel(Icons.Outlined.Share, stringResource(R.string.scan_share)) }
                 TextButton(
                     onClick = onDismiss,
                     modifier = Modifier

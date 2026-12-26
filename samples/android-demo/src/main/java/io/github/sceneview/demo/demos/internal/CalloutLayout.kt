@@ -120,7 +120,7 @@ internal object CalloutLayout {
     }
 
     /** Turns a quad's +Z towards the eye, subtracting its parent's yaw for a local rotation. */
-    fun billboardYawDegrees(world: Position, camera: Position, parentYaw: Float = 0f): Float {
+    fun billboardYawDegrees(world: Position, camera: Position, parentYaw: Float): Float {
         val dx = camera.x - world.x
         val dz = camera.z - world.z
         if (dx * dx + dz * dz < 1e-4f) return 0f

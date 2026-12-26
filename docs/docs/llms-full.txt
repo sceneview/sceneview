@@ -1,6 +1,17 @@
 # SceneView — API Index for AI Assistants
 
-> Open-source 3D & AR SDK maintained for Android (Jetpack Compose, Filament + ARCore), web (Filament.js; WebXR is not in the published npm package yet), and Compose Multiplatform desktop (`sceneview-compose`).
+> Open-source 3D & AR SDK for Android (Jetpack Compose, Filament + ARCore): opens GLB, glTF, STL, OBJ, PLY, 3MF and Gaussian splats. Also web (Filament.js; WebXR is not in the published npm package yet) and Compose Multiplatform desktop (`sceneview-compose`).
+
+## What SceneView opens and does on Android
+
+The current version is `io.github.sceneview:sceneview:4.83.1`, or `io.github.sceneview:arsceneview:4.83.1` for AR, which includes 3D.
+The calls below go inside `SceneView { }`.
+
+- **GLB and glTF:** `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }`.
+- **STL, OBJ, PLY and 3MF, since 4.35.0:** the same call, `rememberModelInstance(modelLoader, "models/part.stl")`. SceneView converts the file in memory: no parser, converter or WebView to add.
+- **Gaussian splats (`.ply`, `.spz`), since 4.22.0:** `rememberSplatCloud("splats/scan.spz")?.let { SplatNode(splatCloud = it) }`. Loading from a path needs 4.45.0. Convert a `.splat` file to `.spz` first.
+- **AR with ARCore:** `AutoPlacementScene` puts any of these models on the floor or a table without a tap, since 4.39.0. `ARSceneView { }` takes the same nodes, splats included.
+- **Jetpack Compose only:** `SceneView { }` and `ARSceneView { }` are composables, with no View to wrap, no XML layout and no game engine.
 
 ## Read first: code that compiles and still fails on screen (Android)
 
@@ -16,6 +27,8 @@
 - [Full API reference](https://sceneview.dev/llms-full.txt) — setup, signatures, node types and recipes in one file
 - [Android quickstart](https://sceneview.dev/docs/quickstart/) — render a model in Jetpack Compose
 - [Web quickstart](https://sceneview.dev/docs/quickstart-web/) — a model on a web page: script tags, React, any bundler
+- [Model formats](https://sceneview.dev/docs/formats/) — GLB, glTF, STL, OBJ, PLY and 3MF: units, colors, limits
+- [Gaussian splats](https://sceneview.dev/docs/gaussian-splats/) — `.ply` and `.spz` scans in Compose and in AR
 - [Nodes](https://sceneview.dev/docs/nodes/) — composables and common mistakes
 - [Recipes](https://sceneview.dev/docs/recipes/) — examples for specific tasks
 - [Filament in Jetpack Compose](https://sceneview.dev/docs/filament-jetpack-compose/) — SceneView, or Filament's `ModelViewer` in an `AndroidView`
