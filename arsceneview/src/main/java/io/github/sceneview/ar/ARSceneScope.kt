@@ -95,7 +95,7 @@ import io.github.sceneview.math.Position
  * etc.) are used internally to disambiguate. The composable is the primary API surface.
  *
  * @param engine            The Filament [Engine] shared with the parent [ARSceneView].
- * @param modelLoader       [ModelLoader] for loading glTF/GLB models.
+ * @param modelLoader       [ModelLoader] for loading GLB, glTF, STL, OBJ, PLY and 3MF models.
  * @param materialLoader    [MaterialLoader] for creating material instances.
  * @param environmentLoader [EnvironmentLoader] for loading HDR environments.
  * @param _nodes            Internal SnapshotStateList backing the scene's root node list.
