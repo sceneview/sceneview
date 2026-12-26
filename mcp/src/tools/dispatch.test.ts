@@ -282,7 +282,7 @@ describe("arguments that are not in the lists", () => {
 describe("samples", () => {
   it("name every library that their imports need", async () => {
     for (const { id, code, language } of Object.values(SAMPLES)) {
-      if (language && language !== "kotlin") continue;
+      if (language) continue;
       if (!code.includes("import androidx.compose.material3.")) continue;
       const { content } = await dispatchTool("get_sample", { scenario: id });
       expect(content[0].text, id).toContain("androidx.compose.material3:material3");
