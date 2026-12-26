@@ -337,7 +337,7 @@ object LightingStage {
      */
     fun skyEnvironmentFor(hour: Float): EnvironmentOption = when {
         hour < NIGHT_END_HOUR || hour >= NIGHT_START_HOUR ->
-            environments.first { it.id == "rooftop-night" }
+            environments.first { it.id == "night-sky" }
         hour < GOLDEN_MORNING_END_HOUR || hour >= GOLDEN_EVENING_START_HOUR ->
             environments.first { it.id == "sunset" }
         else -> environments.first { it.id == "cloudy" }
@@ -455,8 +455,7 @@ object LightingStage {
 
     /**
      * [STAGE_FADE_SKY_TINT] for the Sun rig at [hour]: lower at golden hour, whose sunset sky
-     * holds a sun low enough to bleed into the floor's samples, and lowest at night, whose sky is
-     * a floodlit rooftop — at a full pinch-out its lamps washed the whole floor white.
+     * holds a sun low enough to bleed into the floor's samples, and lowest at night.
      */
     fun stageFadeSkyTint(hour: Float): Float = when {
         hour < NIGHT_END_HOUR || hour >= NIGHT_START_HOUR -> NIGHT_FADE_SKY_TINT
