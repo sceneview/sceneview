@@ -23,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -56,7 +55,6 @@ import io.github.sceneview.demo.demos.internal.CurveKind
 import io.github.sceneview.demo.demos.internal.LinesPathsScene
 import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
-import io.github.sceneview.demo.fitOrbitRadius
 import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
@@ -80,24 +78,76 @@ import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.rememberUnlitMaterialInstance
 import io.github.sceneview.sample.ui.LabeledSlider
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /** One full lap of the marker around the route, in nanoseconds. */
 private const val LAP_DURATION_NANOS = 9_000_000_000.0
 
 /**
- * **Lines, paths, splines and point sets** — architectural 3D strokes on [SceneStage.Studio].
+ * **Lines, paths, splines and point sets** — the reference for drawing strokes in 3D.
  *
- * Uses solid geometry ([TubeNode]) rather than 1-pixel `PrimitiveType.LINES`, framed automatically
- * with a studio ground shadow so elevation above the dashed ground track reads clearly in both
- * light and dark themes. All curves keep constant point counts ([LinesPathsScene.ROUTE_SAMPLES],
- * [LinesPathsScene.TRAIL_SAMPLES], [LinesPathsScene.DASH_SAMPLES]) so switching curve modes or
- * dragging stroke thickness rewrites existing Filament buffers without reallocating.
+ * ### The thing this demo exists to teach
+ *
+ * `LineNode` and `PathNode` draw with Filament's `PrimitiveType.LINES`. Every mobile GL and
+ * Vulkan backend rasterizes that at exactly **one device pixel**, and none of them honor a
+ * width request. On a 420 dpi phone that is ~0.4 dp: a line drawn that way is correct and
+ * nobody can see it ([#3397](https://github.com/sceneview/sceneview/issues/3397),
+ * [#3425](https://github.com/sceneview/sceneview/issues/3425)).
+ *
+ * A stroke you can see has to be **geometry**. `TubeNode` sweeps a circular cross-section along
+ * a polyline with rotation-minimizing frames, so a line has a radius in meters, catches the
+ * scene's light, occludes correctly, casts a shadow and anti-aliases like anything else on
+ * screen. That is what every stroke here is built from, and it is the recipe to copy:
+ *
+ * ```kotlin
+ * SceneView(engine = engine, materialLoader = materialLoader) {
+ *     TubeNode(
+ *         points = catmullRomSpline(controlPoints, segments = 24),
+ *         radius = 0.011f,          // meters — a 22 mm stroke
+ *         closed = true,
+ *         materialInstance = rememberMaterialInstance(materialLoader, color),
+ *     )
+ * }
+ * ```
+ *
+ * ### What is on screen
+ *
+ * One point set, drawn five ways, so the relationship between them is visible at a glance:
+ *
+ * - **Route** — a closed path through eight control points, swept as a tube. The curve chips
+ *   rebuild it as a raw **polyline**, a polyline with **rounded** corners (quadratic Bezier
+ *   fillets) or an interpolating **spline** (centripetal Catmull-Rom).
+ * - **Marker and trail** — a sphere traveling the route at constant speed with a brighter tube
+ *   behind it, both sampled by **arc length** so they move evenly whichever curve is selected.
+ * - **Ground track** — the same eight points flattened to a plane and drawn as a **dashed**
+ *   polyline that marches while the animation runs.
+ * - **Control points** — the point set itself, as lit spheres rather than raw GL points.
+ * - **Drop stems** — a thin tube from each control point down to its place on the ground track,
+ *   so the height of the loop can be read from any angle.
+ *
+ * Curves, arc-length sampling and framing live in [LinesPathsScene] as pure functions, covered
+ * by `LinesPathsSceneTest`.
+ *
+ * ### The studio around it
+ *
+ * The scene draws no background of its own: `isOpaque = false` on a [SurfaceType.TextureSurface]
+ * lets the Compose gradient behind it show through, and a `ShadowGround` — which draws nothing
+ * but the shadow it receives — puts the loop's shadow on that gradient. The camera is placed by
+ * hand, at the distance [LinesPathsScene.cameraDistance] fits to the area the controls leave free.
+ *
+ * ### Why the buffers never reallocate
+ *
+ * Every route is [LinesPathsScene.ROUTE_SAMPLES] points long whatever the curve kind, every
+ * dash is [LinesPathsScene.DASH_SAMPLES] and the trail is [LinesPathsScene.TRAIL_SAMPLES]. Point
+ * counts are therefore constant for the life of the screen, so changing the curve, dragging the
+ * stroke slider or advancing the animation re-uploads vertices into the Filament buffers the
+ * tubes already own — no reallocation, nothing to free, and the dashes and the trail can be
+ * rewritten every frame.
  */
 @Composable
 fun LinesPathsDemo(onBack: () -> Unit) {
+    // Inspection mode (Android Studio @Preview pane, Robolectric tests): bypass the
+    // Filament-backed body BEFORE rememberEngine(), which needs .so files LayoutLib lacks.
     if (LocalInspectionMode.current) {
         DemoPreviewPlaceholder(title = stringResource(R.string.demo_lines_paths_title), onBack = onBack)
         return
@@ -121,12 +171,14 @@ fun LinesPathsDemo(onBack: () -> Unit) {
         renderInvalidator.requestRender()
     }
 
+    // Lap progress in [0, 1). Driven off the Choreographer rather than an InfiniteTransition so
+    // it pauses with the lifecycle (#936) and freezes at a fixed phase in QA mode. Read it inside
+    // the scene only: it changes every frame, and whoever reads it recomposes every frame.
     var progress by remember { mutableFloatStateOf(LinesPathsScene.STATIC_PROGRESS) }
     LifecycleAwareLaunchedEffect(animating, DemoSettings.qaMode) {
-        if (!animating || DemoSettings.qaMode) {
-            progress = LinesPathsScene.STATIC_PROGRESS
-            return@LifecycleAwareLaunchedEffect
-        }
+        // Paused, the marker stays where it is; only a QA capture needs the same phase every time.
+        if (DemoSettings.qaMode) progress = LinesPathsScene.STATIC_PROGRESS
+        if (!animating || DemoSettings.qaMode) return@LifecycleAwareLaunchedEffect
         var lastNanos = 0L
         while (true) {
             withFrameNanos { nanos ->
@@ -142,25 +194,6 @@ fun LinesPathsDemo(onBack: () -> Unit) {
     val routeLength = remember(route) { LinesPathsScene.totalLength(route, closed = true) }
     val locale = LocalLocale.current.platformLocale
     val strokeRadius = LinesPathsScene.strokeRadius(strokeMillimetres)
-
-    val markerDistance = progress * routeLength
-    val markerPosition = LinesPathsScene.sampleAt(route, closed = true, distance = markerDistance)
-    val trailLength = routeLength * LinesPathsScene.TRAIL_FRACTION
-    val trail = LinesPathsScene.span(
-        points = route,
-        closed = true,
-        startDistance = markerDistance - trailLength,
-        length = trailLength,
-        samples = LinesPathsScene.TRAIL_SAMPLES,
-    )
-    val dashes = LinesPathsScene.dashes(
-        points = LinesPathsScene.groundTrack,
-        closed = true,
-        count = LinesPathsScene.DASH_COUNT,
-        dutyCycle = LinesPathsScene.DASH_DUTY_CYCLE,
-        phase = progress,
-        samples = LinesPathsScene.DASH_SAMPLES,
-    )
 
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val compactHeight = isDemoCompactHeight()
@@ -244,7 +277,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
             Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
         }
         val studioEnvironment = rememberEnvironment(environmentLoader, isOpaque = false)
-        val cameraNode = rememberCameraNode(engine) { focalLength = STUDIO_FOCAL_LENGTH_MM }
+        val cameraNode = rememberCameraNode(engine) { focalLength = LinesPathsScene.FOCAL_LENGTH_MM }
 
         val routeMaterial = rememberMaterialInstance(
             materialLoader,
@@ -276,25 +309,8 @@ fun LinesPathsDemo(onBack: () -> Unit) {
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
             val frame = demoSceneFrame()
-            val orbitDistance = remember(frame.restingAspect) {
-                fitOrbitRadius(
-                    extentX = LOOP_FRAMING_EXTENT_XZ,
-                    extentY = LOOP_FRAMING_EXTENT_Y,
-                    extentZ = LOOP_FRAMING_EXTENT_XZ,
-                    aspect = frame.restingAspect,
-                    elevationDegrees = CAMERA_ELEVATION_DEG,
-                    fill = HERO_FILL,
-                    focalLengthMm = STUDIO_FOCAL_LENGTH_MM,
-                )
-            }
-            val orbitHome = remember(orbitDistance) {
-                val az = Math.toRadians(CAMERA_AZIMUTH_DEG.toDouble())
-                val el = Math.toRadians(CAMERA_ELEVATION_DEG.toDouble())
-                Position(
-                    x = (orbitDistance * sin(az) * cos(el)).toFloat(),
-                    y = (orbitDistance * sin(el)).toFloat(),
-                    z = (orbitDistance * cos(az) * cos(el)).toFloat(),
-                )
+            val orbitHome = remember(frame.restingAspect) {
+                LinesPathsScene.cameraHome(LinesPathsScene.cameraDistance(frame.restingAspect))
             }
             val cameraManipulator = rememberCameraManipulator(
                 orbitHomePosition = orbitHome,
@@ -315,6 +331,9 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                 cameraManipulator = cameraManipulator,
                 surfaceType = SurfaceType.TextureSurface,
                 isOpaque = false,
+                // The dashes move every frame: a bounding box that changes 60 times a second would
+                // have the library re-center the scene continuously. LinesPathsScene.SCENE_LIFT
+                // centers it instead, once.
                 autoCenterContent = false,
                 renderInvalidator = renderInvalidator,
             ) {
@@ -330,20 +349,41 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                         },
                     )
                 }
-                // Real directional shadow catcher aligned under the ground track so only the
-                // elevated curve's true silhouette casts onto the studio floor.
+                // Just under the ground track. Only what stands above it casts: the route, the
+                // marker with its trail, and the control points.
                 ShadowGround(
                     size = Size(6f, 0f, 6f),
                     position = Position(y = LinesPathsScene.GROUND_Y + LinesPathsScene.SCENE_LIFT - 0.014f),
                     shadowIntensity = if (isDark) SHADOW_INTENSITY_DARK else SHADOW_INTENSITY_LIGHT,
                 )
                 Node(position = Position(y = LinesPathsScene.SCENE_LIFT)) {
+                    // Marker position and the trail behind it, both by arc length so the speed is
+                    // constant.
+                    val markerDistance = progress * routeLength
+                    val markerPosition = LinesPathsScene.sampleAt(route, closed = true, distance = markerDistance)
+                    val trailLength = routeLength * LinesPathsScene.TRAIL_FRACTION
+                    val trail = LinesPathsScene.span(
+                        points = route,
+                        closed = true,
+                        startDistance = markerDistance - trailLength,
+                        length = trailLength,
+                        samples = LinesPathsScene.TRAIL_SAMPLES,
+                    )
+                    val dashes = LinesPathsScene.dashes(
+                        points = LinesPathsScene.groundTrack,
+                        closed = true,
+                        count = LinesPathsScene.DASH_COUNT,
+                        dutyCycle = LinesPathsScene.DASH_DUTY_CYCLE,
+                        phase = progress,
+                        samples = LinesPathsScene.DASH_SAMPLES,
+                    )
+
                     // Dashed ground projection loop resting below the elevated 3D spline.
                     dashes.forEachIndexed { index, dash ->
                         key(index) {
                             TubeNode(
                                 points = dash,
-                                radius = strokeRadius * GROUND_TRACK_RATIO,
+                                radius = strokeRadius * LinesPathsScene.GROUND_STROKE_RATIO,
                                 radialSegments = LinesPathsScene.TUBE_SEGMENTS,
                                 materialInstance = groundMaterial,
                                 apply = {
@@ -403,7 +443,6 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                         }
                     }
                 }
-                SideEffect { renderInvalidator.requestRender() }
             }
         }
     }
@@ -433,15 +472,8 @@ private fun CurveModeBar(curve: CurveKind, onSelect: (CurveKind) -> Unit) {
     }
 }
 
-private const val GROUND_TRACK_RATIO = 0.56f
 private const val DROP_STEM_RADIUS = 0.0034f
 
-private const val STUDIO_FOCAL_LENGTH_MM = 37.0
-private const val CAMERA_AZIMUTH_DEG = 26f
-private const val CAMERA_ELEVATION_DEG = 27f
-private const val HERO_FILL = 0.88f
-private const val LOOP_FRAMING_EXTENT_XZ = 1.30f
-private const val LOOP_FRAMING_EXTENT_Y = 0.72f
 private const val SHADOW_INTENSITY_LIGHT = 0.34f
 private const val SHADOW_INTENSITY_DARK = 0.24f
 

@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.fitOrbitRadius
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.catmullRomSpline
 import io.github.sceneview.math.quadraticBezier
@@ -60,7 +61,8 @@ internal enum class CurveKind(@androidx.annotation.StringRes val label: Int) {
  *
  * The route sweeps a circle about +Y, so its horizontal half-extent is rotation-invariant and
  * equals [LOOP_RADIUS] plus the stroke radius — the widest the scene can ever be.
- * [CAMERA_DISTANCE] is derived from that, and `LinesPathsSceneTest` pins the margin it delivers.
+ * [cameraDistance] fits it to the area the controls leave free, and `LinesPathsSceneTest` turns
+ * the whole scene in front of that camera to pin the margin it delivers.
  *
  * **Precondition:** the demo passes `autoCenterContent = false` and lifts the scene by
  * [SCENE_LIFT] itself. The dashes move every frame, so letting the library re-centre on a
@@ -354,20 +356,20 @@ internal object LinesPathsScene {
     // ── Stroke width ──────────────────────────────────────────────────────────────────────────
 
     /**
-     * Thinnest stroke the slider offers, in millimetres of **diameter**.
+     * Thinnest stroke the slider offers, in millimeters of **diameter**.
      *
-     * The floor is a product decision, not a range: at [CAMERA_DISTANCE] on a 1080-wide portrait
-     * phone this projects to ~5 px, so even the thinnest setting is unambiguously a line (#3397).
+     * The floor is a product decision, not a range: at [cameraDistance] on a 1080-wide portrait
+     * phone this projects to ~4 px, so even the thinnest setting is unambiguously a line (#3397).
      */
     const val MIN_STROKE_MM = 8f
 
-    /** Thickest stroke the slider offers, in millimetres of **diameter** — ~22 px. */
+    /** Thickest stroke the slider offers, in millimeters of **diameter** — ~17 px. */
     const val MAX_STROKE_MM = 36f
 
     /**
      * Default stroke, in millimetres of diameter.
      *
-     * 16 mm at [CAMERA_DISTANCE] projects to ~10 px on a 1080-wide portrait phone — a stroke you
+     * 22 mm at [cameraDistance] projects to ~10 px on a 1080-wide portrait phone — a stroke you
      * cannot miss, unlike `PrimitiveType.LINES`, 1 px wide at any distance (#3397).
      */
     const val DEFAULT_STROKE_MM = 22f
@@ -382,44 +384,58 @@ internal object LinesPathsScene {
     }
 
     /** The ground track is drawn quieter than the route — this fraction of the main stroke. */
-    const val GROUND_STROKE_RATIO = 1f
+    const val GROUND_STROKE_RATIO = 0.56f
 
     // ── Framing ───────────────────────────────────────────────────────────────────────────────
 
+    /** The camera's lens, in millimeters. Longer than SceneView's 28 mm, so the loop looks less stretched. */
+    const val FOCAL_LENGTH_MM = 37.0
+
     /**
-     * Camera-to-scene distance, in metres.
+     * How far above the loop's plane the camera opens.
      *
-     * Chosen so the loop fills ~72 % of a portrait phone's width at the default stroke — big enough
-     * to read at Play Store thumbnail size, with margin on every side — and still clears the frame
-     * of the narrowest phone expected with the stroke slider at maximum (`LinesPathsSceneTest`).
+     * Measured on the QA emulator, not chosen: at 18° the loop goes nearly edge-on and reads as an
+     * arc rather than a closed path, and the dashed ground track collapses onto the route instead
+     * of sitting below it. 27° keeps both readable from every side while still showing the loop's
+     * depth rather than flattening it into a plan view.
      */
-    const val CAMERA_DISTANCE = 3.9f
+    const val CAMERA_ELEVATION_DEGREES = 27f
+
+    /** How far round the loop the camera opens: a quarter view, never square to an axis. */
+    const val CAMERA_AZIMUTH_DEGREES = 26f
+
+    /** Width and depth of the box the camera is fitted to: the loop, its control points included. */
+    private const val FRAMING_EXTENT_XZ = 1.30f
+
+    /** Height of that box, from under the ground track to over the marker at the top of the wave. */
+    private const val FRAMING_EXTENT_Y = 0.72f
+
+    /** Share of the free area that box spans once swept about +Y; the loop itself spans ~62 %. */
+    private const val FRAMING_FILL = 0.88f
 
     /**
-     * Sine of the camera's elevation above the scene centre — ~27°.
-     *
-     * Measured on the QA emulator, not chosen: at 18° the loop went nearly edge-on for part of
-     * every orbit and read as an arc rather than a closed path, and the dashed ground track
-     * collapsed onto the route instead of sitting below it. 27° keeps both readable through a
-     * full revolution while still showing the loop's depth rather than flattening it into a
-     * plan view.
+     * How far the camera stands, in meters, to frame the scene in a free area of this [aspect]
+     * (width over height). Fitted for a full turn: going round the loop never clips it.
      */
-    const val ELEVATION_RATIO = 0.46f
+    fun cameraDistance(aspect: Float): Float = fitOrbitRadius(
+        extentX = FRAMING_EXTENT_XZ,
+        extentY = FRAMING_EXTENT_Y,
+        extentZ = FRAMING_EXTENT_XZ,
+        aspect = aspect,
+        elevationDegrees = CAMERA_ELEVATION_DEGREES,
+        fill = FRAMING_FILL,
+        focalLengthMm = FOCAL_LENGTH_MM,
+    )
 
-    /**
-     * Horizontal orbit radius to pass to `rememberHeroOrbitCameraManipulator` for a camera
-     * [distance] metres from the scene. Paired with [orbitHeight] the eye is exactly [distance]
-     * away, because the manipulator places it at `(radius·sin θ, height, radius·cos θ)`.
-     */
-    fun orbitRadius(distance: Float = CAMERA_DISTANCE): Float {
-        require(distance > 0f) { "distance must be > 0, was $distance" }
-        return distance * sqrt(1f - ELEVATION_RATIO * ELEVATION_RATIO)
-    }
-
-    /** Orbit height paired with [orbitRadius] — see there. */
-    fun orbitHeight(distance: Float = CAMERA_DISTANCE): Float {
-        require(distance > 0f) { "distance must be > 0, was $distance" }
-        return distance * ELEVATION_RATIO
+    /** Where the camera opens, and where Recenter brings it back: [distance] meters from the origin. */
+    fun cameraHome(distance: Float): Position {
+        val azimuth = CAMERA_AZIMUTH_DEGREES / 360f * TAU
+        val elevation = CAMERA_ELEVATION_DEGREES / 360f * TAU
+        return Position(
+            x = distance * sin(azimuth) * cos(elevation),
+            y = distance * sin(elevation),
+            z = distance * cos(azimuth) * cos(elevation),
+        )
     }
 
     // ── Internals ─────────────────────────────────────────────────────────────────────────────

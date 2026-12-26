@@ -1,16 +1,24 @@
 package io.github.sceneview.demo.demos.internal
 
 import dev.romainguy.kotlin.math.angle
+import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.degrees
 import dev.romainguy.kotlin.math.distance
+import dev.romainguy.kotlin.math.dot
 import dev.romainguy.kotlin.math.length
+import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.math.Position
+import io.github.sceneview.verticalFovDegreesForFocalLength
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
+import kotlin.math.asin
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
+import kotlin.math.tan
 
 /**
  * JVM coverage for [LinesPathsScene] — the curves, arc-length sampling and framing behind the
@@ -24,8 +32,8 @@ import kotlin.math.hypot
  *     would look fine and quietly leak GPU memory on every curve switch.
  *  2. **Arc-length honesty.** The marker and the dashes are placed by distance travelled, not by
  *     sample index — the difference is invisible on a circle and glaring on a spline.
- *  3. **Framing.** The loop must clear a phone-portrait frame at the widest stroke, the same
- *     arithmetic [GeometryLayout] owns.
+ *  3. **Framing.** The loop must clear the frame at the widest stroke and from every side, through
+ *     the camera the demo opens with.
  */
 class LinesPathsSceneTest {
 
@@ -343,51 +351,48 @@ class LinesPathsSceneTest {
 
     @Test
     fun `even the thinnest stroke is thicker than a device pixel`() {
-        // The regression this whole rebuild exists to prevent. At CAMERA_DISTANCE a
-        // 1080-wide portrait frame spans 2 * frameHalfWidth metres, so one pixel is that
-        // over 1080. The thinnest stroke must be worth several of them.
-        val frameWidthMetres = 2f * frameHalfWidth(LinesPathsScene.CAMERA_DISTANCE, PHONE_PORTRAIT_ASPECT)
-        val metresPerPixel = frameWidthMetres / 1080f
-        val thinnest = 2f * LinesPathsScene.strokeRadius(LinesPathsScene.MIN_STROKE_MM)
-        assertTrue(
-            "the thinnest stroke is ${thinnest / metresPerPixel} px — barely better than LINES",
-            thinnest / metresPerPixel > 4f,
-        )
+        // The regression this whole rebuild exists to prevent: `PrimitiveType.LINES` is 1 px.
+        val pixels = pixelsOnPhone(LinesPathsScene.MIN_STROKE_MM)
+        assertTrue("the thinnest stroke is $pixels px — barely better than LINES", pixels > 3.5f)
     }
 
     @Test
     fun `the default stroke reads at nearly ten pixels`() {
-        val frameWidthMetres = 2f * frameHalfWidth(LinesPathsScene.CAMERA_DISTANCE, PHONE_PORTRAIT_ASPECT)
-        val metresPerPixel = frameWidthMetres / 1080f
-        val default = 2f * LinesPathsScene.strokeRadius(LinesPathsScene.DEFAULT_STROKE_MM)
-        val pixels = default / metresPerPixel
-        assertTrue("the default stroke is only $pixels px wide", pixels > 8f)
+        val pixels = pixelsOnPhone(LinesPathsScene.DEFAULT_STROKE_MM)
+        assertTrue("the default stroke is only $pixels px wide", pixels > 9f)
     }
 
     // ── Framing ───────────────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `the orbit radius and height give exactly the camera distance`() {
-        val radius = LinesPathsScene.orbitRadius()
-        val height = LinesPathsScene.orbitHeight()
-        assertEquals(LinesPathsScene.CAMERA_DISTANCE, hypot(radius, height), 1e-3f)
+    fun `the camera opens at the fitted distance, looking down on the loop`() {
+        val distance = LinesPathsScene.cameraDistance(PHONE_FREE_ASPECT)
+        val eye = LinesPathsScene.cameraHome(distance)
+        assertEquals(distance, length(eye), 1e-3f)
+        assertEquals(
+            LinesPathsScene.CAMERA_ELEVATION_DEGREES,
+            degrees(asin(eye.y / distance)),
+            1e-2f,
+        )
     }
 
     @Test
     fun `the loop fills most of a phone-portrait frame without touching the edges`() {
-        val halfWidth = LinesPathsScene.LOOP_RADIUS +
-            LinesPathsScene.strokeRadius(LinesPathsScene.DEFAULT_STROKE_MM)
-        val fill = halfWidth / frameHalfWidth(LinesPathsScene.CAMERA_DISTANCE, PHONE_PORTRAIT_ASPECT)
-        assertTrue("the loop fills only ${fill * 100}% — too small to read", fill > 0.6f)
-        assertTrue("the loop fills ${fill * 100}% — it is clipped", fill < 0.85f)
+        for (aspect in listOf(PHONE_FREE_ASPECT, PHONE_PORTRAIT_ASPECT)) {
+            val (across, _) = widestReach(aspect)
+            assertTrue("aspect $aspect: the scene fills only ${across * 100}% — too small", across > 0.55f)
+            assertTrue("aspect $aspect: the scene fills ${across * 100}% — too tight", across < 0.85f)
+        }
     }
 
     @Test
-    fun `the widest stroke still clears the narrowest expected frame`() {
-        val halfWidth = LinesPathsScene.LOOP_RADIUS +
-            LinesPathsScene.strokeRadius(LinesPathsScene.MAX_STROKE_MM)
-        val fill = halfWidth / frameHalfWidth(LinesPathsScene.CAMERA_DISTANCE, NARROWEST_EXPECTED_ASPECT)
-        assertTrue("clipped at the widest stroke: ${fill * 100}%", fill < 1f)
+    fun `going round the loop never clips the widest stroke, whatever the free area`() {
+        // From the narrowest portrait phone to a phone held sideways.
+        for (aspect in listOf(NARROWEST_EXPECTED_ASPECT, PHONE_FREE_ASPECT, 1.5f, 3f)) {
+            val (across, up) = widestReach(aspect)
+            assertTrue("aspect $aspect: clipped on the sides, ${across * 100}%", across < 1f)
+            assertTrue("aspect $aspect: clipped at the top or bottom, ${up * 100}%", up < 1f)
+        }
     }
 
     @Test
@@ -418,6 +423,48 @@ class LinesPathsSceneTest {
 
     // ── Fixtures ──────────────────────────────────────────────────────────────────────────────
 
+    /** Half of what the demo's lens shows of a unit-distance plane, vertically. */
+    private val tanY = tan(Math.toRadians(verticalFovDegreesForFocalLength(LinesPathsScene.FOCAL_LENGTH_MM) / 2.0))
+        .toFloat()
+
+    /** Width, in pixels of a 1080-wide portrait phone, of a stroke at the center of the opening shot. */
+    private fun pixelsOnPhone(strokeMillimeters: Float): Float {
+        val frameWidth = 2f * LinesPathsScene.cameraDistance(PHONE_FREE_ASPECT) * tanY * PHONE_FREE_ASPECT
+        return 2f * LinesPathsScene.strokeRadius(strokeMillimeters) / (frameWidth / 1080f)
+    }
+
+    /**
+     * Largest share of the half-frame — across, then up — that anything drawn reaches while the
+     * scene makes a full turn in front of the camera the demo opens with. Every curve kind, the
+     * widest stroke, the marker's radius everywhere it travels.
+     */
+    private fun widestReach(aspect: Float): Pair<Float, Float> {
+        val distance = LinesPathsScene.cameraDistance(aspect)
+        val back = normalize(LinesPathsScene.cameraHome(distance))
+        val right = normalize(cross(Position(0f, 1f, 0f), back))
+        val up = cross(back, right)
+        val stroke = LinesPathsScene.strokeRadius(LinesPathsScene.MAX_STROKE_MM)
+        val drawn = CurveKind.entries.flatMap { LinesPathsScene.route(it) }
+            .map { it to maxOf(LinesPathsScene.MARKER_RADIUS, stroke) } +
+            LinesPathsScene.groundTrack.map { it to stroke * LinesPathsScene.GROUND_STROKE_RATIO }
+        var across = 0f
+        var upward = 0f
+        for (turn in 0 until 360 step 15) {
+            val angle = Math.toRadians(turn.toDouble()).toFloat()
+            for ((point, radius) in drawn) {
+                val turned = Position(
+                    x = point.x * cos(angle) + point.z * sin(angle),
+                    y = point.y + LinesPathsScene.SCENE_LIFT,
+                    z = point.z * cos(angle) - point.x * sin(angle),
+                )
+                val depth = distance - dot(turned, back)
+                across = maxOf(across, (abs(dot(turned, right)) + radius) / (depth * tanY * aspect))
+                upward = maxOf(upward, (abs(dot(turned, up)) + radius) / (depth * tanY))
+            }
+        }
+        return across to upward
+    }
+
     private fun unitSquare() = listOf(
         Position(0f, 0f, 0f),
         Position(1f, 0f, 0f),
@@ -431,5 +478,10 @@ class LinesPathsSceneTest {
         val steps = route.indices.map { route[(it + 1) % route.size] - route[it] }
         assertTrue("$kind repeats a point", steps.all { length(it) > 0f })
         return steps.indices.maxOf { degrees(angle(steps[it], steps[(it + 1) % steps.size])) }
+    }
+
+    private companion object {
+        /** Free area between the title row and the controls on a 360 × 800 dp phone. */
+        const val PHONE_FREE_ASPECT = 0.85f
     }
 }

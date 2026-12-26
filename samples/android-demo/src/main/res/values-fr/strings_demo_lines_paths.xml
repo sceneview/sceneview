@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="demo_lines_paths_title">Lignes et courbes</string>
-    <string name="demo_lines_paths_subtitle">Courbes, raccords et tracés 3D animés</string>
+    <string name="demo_lines_paths_subtitle">Suivez les courbes et les tracés animés</string>
     <string name="demo_lines_paths_loading">Préparation du tracé…</string>
 </resources>
