@@ -42,12 +42,13 @@ the [source](https://github.com/sceneview/sceneview).
 
 ```kotlin
 import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberModelInstance
 
 @Composable
 fun ModelScreen() {
-    SceneView {
+    SceneView(stage = SceneStage.Studio) {
         rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
@@ -58,6 +59,10 @@ fun ModelScreen() {
 Inside `SceneView`, the scope provides `modelLoader` and the `ModelNode` composable.
 No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying class.
 The safe call skips the node while the model loads or if loading fails.
+
+`stage = SceneStage.Studio` puts the model in your screen: its background shows behind the model,
+a soft shadow grounds it and the camera starts three-quarters above it. Without it the scene is an
+opaque black view, front-on.
 
 Check for newer releases in `https://repo1.maven.org/maven2/io/github/sceneview/sceneview/maven-metadata.xml`
 or on `https://central.sonatype.com/artifact/io.github.sceneview/sceneview`.
@@ -277,6 +282,7 @@ The entry points and the `remember…` helpers of their parameters are in `io.gi
 or `io.github.sceneview.ar` (AR):
 ```kotlin
 import io.github.sceneview.ModelLoadState
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberEngine

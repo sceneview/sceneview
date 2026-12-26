@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Demo app: Performance test opens on a block of 27 spheres in studio light, light or dark ([#3960](https://github.com/sceneview/sceneview/issues/3960)).** The stress test fills a cube with up to 1,000 spheres under a camera that stays where you put it, Recenter glides back without rebuilding the scene, and the screen draws nothing while nothing moves. Stress test and Reset are in the dock.

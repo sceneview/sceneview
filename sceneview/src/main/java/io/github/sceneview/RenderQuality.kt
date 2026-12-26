@@ -139,7 +139,37 @@ internal data class RenderQualitySpec(
     val shadows: Boolean,
     /** `null`: left as the view has it ([createView] sets [CREATION_SHADOW_TYPE]). */
     val shadowType: ShadowType?,
+    val fxaa: Boolean = true,
 )
+
+/** Samples that draw the silhouettes of a see-through staged scene, see [seeThrough]. */
+internal const val SEE_THROUGH_MSAA_SAMPLES = 4
+
+/**
+ * This preset for a scene the stage made see-through ([io.github.sceneview.SceneStage]).
+ *
+ * FXAA finds edges by their contrast, and around the content of a see-through view there is
+ * transparent black, not the screen the app shows behind it: a dark object has no edge to smooth
+ * and keeps its stairs, a light one is blended with black. Multisampling resolves the coverage of
+ * each edge pixel instead, which is right over any screen. It costs the resolve of a multisampled
+ * target on every rendered frame, so [RenderQuality.Performance] keeps what it asked for.
+ */
+internal fun RenderQualitySpec.seeThrough(quality: RenderQuality): RenderQualitySpec =
+    if (quality == RenderQuality.Performance) {
+        this
+    } else {
+        copy(msaaSampleCount = maxOf(msaaSampleCount, SEE_THROUGH_MSAA_SAMPLES), fxaa = false)
+    }
+
+/**
+ * [applyRenderQuality] for `SceneView`: [stagedSeeThrough] is whether its stage made the scene
+ * see-through. Same contract: written when the preset or the stage changes, and a tweak made
+ * after it stays.
+ */
+internal fun View.applyStagedRenderQuality(quality: RenderQuality, stagedSeeThrough: Boolean) {
+    val spec = quality.spec(isArView = this in filmicViews)
+    applyRenderQualitySpec(if (stagedSeeThrough) spec.seeThrough(quality) else spec)
+}
 
 /**
  * Shadow filter a view gets at creation ([createView], `createARView`): soft shadows from one
@@ -247,7 +277,7 @@ internal fun View.applyRenderQualitySpec(spec: RenderQualitySpec) {
         enabled = spec.msaaSampleCount > 1
         if (spec.msaaSampleCount > 1) sampleCount = spec.msaaSampleCount
     }
-    antiAliasing = AntiAliasing.FXAA
+    antiAliasing = if (spec.fxaa) AntiAliasing.FXAA else AntiAliasing.NONE
     ambientOcclusionOptions = ambientOcclusionOptions.apply {
         enabled = spec.ssao
         spec.ssaoQuality?.let { quality = it }
