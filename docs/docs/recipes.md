@@ -530,7 +530,8 @@ SceneView(
 
 Pass a custom `creator` to `rememberCameraManipulator`. On the default orbit manipulator,
 `minZoomDistanceFactor` and `maxZoomDistanceFactor` clamp the camera distance as multiples of
-its starting distance, and `pinchZoomSpeed` tunes the zoom speed. Combine with
+its starting distance, and `pinchZoomSpeed` tunes the zoom speed: at `1`, the default, the model
+follows the fingers on every screen (fingers spread by 1.4, camera 1.4 times closer). Combine with
 `editableScaleRange` on interactive nodes to limit pinch-to-scale on individual objects.
 
 ```kotlin
@@ -544,7 +545,7 @@ SceneView(
             CameraGestureDetector.DefaultCameraManipulator(
                 eyePosition = Position(0f, 1f, 3f),
                 targetPosition = Position(0f, 0f, 0f),
-                pinchZoomSpeed = 1f / 30f     // default 1/60; higher zooms faster
+                pinchZoomSpeed = 2f           // default 1 follows the fingers; 2 zooms twice as far
             ).apply {
                 minZoomDistanceFactor = 0.5f  // no closer than half the starting distance
                 maxZoomDistanceFactor = 2f    // no farther than twice the starting distance

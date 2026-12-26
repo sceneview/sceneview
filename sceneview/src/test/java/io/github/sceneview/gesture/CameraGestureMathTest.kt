@@ -3,59 +3,63 @@ package io.github.sceneview.gesture
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.abs
-import kotlin.math.sign
+import kotlin.math.ln
 
 class CameraGestureMathTest {
 
     @Test fun pinchZoomDelta_zeroSeparationDelta_returnsZero() {
-        assertEquals(0f, pinchZoomDelta(100f, 100f, speed = 0.1f, damping = 0.7f), 1e-6f)
+        assertEquals(0f, pinchZoomDelta(100f, 100f, speed = 1f), 1e-6f)
     }
 
-    @Test fun pinchZoomDelta_subPixelDelta_isLinear() {
-        val d = pinchZoomDelta(100f, 99.5f, speed = 1f, damping = 0.7f)
-        assertEquals(0.5f, d, 1e-6f)
-    }
-
-    @Test fun pinchZoomDelta_subPixelNegative_isLinear() {
-        val d = pinchZoomDelta(99.5f, 100f, speed = 1f, damping = 0.7f)
-        assertEquals(-0.5f, d, 1e-6f)
-    }
-
-    @Test fun pinchZoomDelta_dampingOne_isLinearInLargeDelta() {
-        val d = pinchZoomDelta(300f, 100f, speed = 1f, damping = 1f)
-        assertEquals(200f, d, 1e-3f)
+    @Test fun pinchZoomDelta_isTheLogOfTheFingerRatio() {
+        assertEquals(ln(2f), pinchZoomDelta(300f, 150f, speed = 1f), 1e-6f)
+        assertEquals(-ln(2f), pinchZoomDelta(150f, 300f, speed = 1f), 1e-6f)
     }
 
     @Test fun pinchZoomDelta_signPreserved_pinchIn() {
-        val d = pinchZoomDelta(300f, 100f, speed = 1f, damping = 0.7f)
+        val d = pinchZoomDelta(300f, 100f, speed = 1f)
         assertTrue("expected positive delta for pinch-in (prev > curr)", d > 0f)
     }
 
     @Test fun pinchZoomDelta_signPreserved_pinchOut() {
-        val d = pinchZoomDelta(100f, 300f, speed = 1f, damping = 0.7f)
+        val d = pinchZoomDelta(100f, 300f, speed = 1f)
         assertTrue("expected negative delta for pinch-out (prev < curr)", d < 0f)
     }
 
     @Test fun pinchZoomDelta_speedScalesOutput() {
-        val baseline = pinchZoomDelta(300f, 100f, speed = 1f, damping = 0.7f)
-        val scaled = pinchZoomDelta(300f, 100f, speed = 0.5f, damping = 0.7f)
+        val baseline = pinchZoomDelta(300f, 100f, speed = 1f)
+        val scaled = pinchZoomDelta(300f, 100f, speed = 0.5f)
         assertEquals(baseline * 0.5f, scaled, 1e-4f)
     }
 
-    @Test fun pinchZoomDelta_dampingBelowOne_softensLargeDeltas() {
-        val rawAbs = abs(300f - 100f) // 200
-        val damped = abs(pinchZoomDelta(300f, 100f, speed = 1f, damping = 0.7f))
-        assertTrue("damping<1 should yield |damped| < |raw| for |delta|>1", damped < rawAbs)
+    @Test fun pinchZoomDelta_manySmallStepsAddUpToOneLargeStep() {
+        // What the per-event pixel curve lacked: 120 events a second or 30, the pinch is the same.
+        var separation = 100f
+        var steps = 0f
+        repeat(72) {
+            val next = separation + 100f / 72f
+            steps += pinchZoomDelta(separation, next, speed = 1f)
+            separation = next
+        }
+        assertEquals(pinchZoomDelta(100f, 200f, speed = 1f), steps, 1e-4f)
+    }
+
+    @Test fun pinchZoomDelta_onlyTheRatioCounts_notThePixels() {
+        assertEquals(
+            pinchZoomDelta(126f, 176.4f, speed = 1f), pinchZoomDelta(504f, 705.6f, speed = 1f), 1e-5f,
+        )
+    }
+
+    @Test fun pinchZoomDelta_fingersOnTheSamePoint_moveNothing() {
+        assertEquals(0f, pinchZoomDelta(0f, 100f, speed = 1f), 0f)
+        assertEquals(0f, pinchZoomDelta(100f, 0f, speed = 1f), 0f)
+        assertEquals(0f, pinchZoomDelta(Float.NaN, 100f, speed = 1f), 0f)
     }
 
     @Test fun pinchZoomDelta_defaultConstants_haveExpectedValues() {
-        // #1427 re-tuned this 1/30 → 1/18 while the dolly step was still a fixed number of world
-        // units. #3426 made the step a *ratio* of the camera-to-target distance, so the constant's
-        // unit changed with it (log-distance per damped pixel) and 1/60 is the value that puts one
-        // full-screen pinch at ≈ ln 2. See RelativeZoomTest for the behaviour that pins it.
-        assertEquals(1f / 60f, CameraGestureDetector.DefaultCameraManipulator.DEFAULT_PINCH_ZOOM_SPEED, 1e-6f)
-        assertEquals(0.7f, CameraGestureDetector.DefaultCameraManipulator.DEFAULT_PINCH_ZOOM_DAMPING, 1e-6f)
+        // 1: the subject follows the fingers. Until 4.84 the speed was a gain per damped pixel,
+        // 1/60, which made the zoom depend on the screen. See PinchFollowsTheFingersTest.
+        assertEquals(1f, CameraGestureDetector.DefaultCameraManipulator.DEFAULT_PINCH_ZOOM_SPEED, 0f)
     }
 
     @Test fun nextFov_pinchOut_decreasesFov() {

@@ -1,42 +1,38 @@
 package io.github.sceneview.gesture
 
-import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
-import kotlin.math.sign
 
 
 /**
- * Maps a two-finger pinch gesture's pointer-separation delta into a
- * non-linear "zoom delta" suitable for translating the camera along its
- * forward axis or shrinking a perspective FOV.
+ * Maps a step of a two-finger pinch to a "zoom delta": the natural log of the ratio the
+ * camera-to-target distance is multiplied by (see [zoomedDistance]).
  *
- * Pinch-out (fingers spreading) returns a negative number and pinch-in a
- * positive one — the convention the orbit / dolly camera manipulators
- * consume in [CameraGestureDetector]. A power curve flattens the response
- * once `|delta| > 1 px` so a fast pinch doesn't teleport across the scene,
- * while small movements stay linear (1:1 px-to-zoom mapping under 1 px).
+ * The step is the **ratio** of the finger separations, not their difference in pixels:
+ * `speed · ln(prev / curr)`. Ratios multiply, so a whole pinch only depends on where the fingers
+ * started and where they ended: the same gesture gives the same zoom on a 360 px and on a 1440 px
+ * screen, at 30 or 120 touch events a second. At `speed = 1` the subject follows the fingers, as a
+ * photo or a map does: fingers spread by 1.4, camera 1.4 times closer.
  *
- * @param prevSeparation pointer separation, in pixels, on the previous frame.
- * @param currSeparation pointer separation, in pixels, on the current frame.
- * @param speed multiplicative gain applied at the end. Higher = faster zoom.
- * @param damping exponent (typically `0.6f .. 0.9f`) applied to large
- *   separation deltas — `1.0` is linear, `<1.0` compresses fast pinches.
+ * Until 4.84 the step was `|Δpx|^damping · speed` per event, which made a pinch 1.6 to 10 times
+ * stronger from one phone to the next.
+ *
+ * Pinch-out (fingers spreading) returns a negative number and pinch-in a positive one — the
+ * convention the orbit / dolly camera manipulators consume in [CameraGestureDetector].
+ *
+ * @param prevSeparation pointer separation, in pixels, on the previous event.
+ * @param currSeparation pointer separation, in pixels, on the current event.
+ * @param speed how far the camera travels for a given spread of the fingers, as an exponent on
+ *   their ratio: `1` follows the fingers, `2` zooms by 4 when they spread by 2.
  */
 internal fun pinchZoomDelta(
     prevSeparation: Float,
     currSeparation: Float,
     speed: Float,
-    damping: Float,
 ): Float {
-    val delta = prevSeparation - currSeparation
-    val absDelta = abs(delta)
-    val damped = if (absDelta > 1f) {
-        sign(delta) * exp(ln(absDelta) * damping)
-    } else {
-        delta
-    }
-    return damped * speed
+    if (!(prevSeparation > 0f) || !(currSeparation > 0f)) return 0f
+    val delta = ln(prevSeparation / currSeparation) * speed
+    return if (delta.isFinite()) delta else 0f
 }
 
 /**
@@ -120,14 +116,16 @@ internal const val MIN_ORBIT_DISTANCE: Float = 1e-3f
  * ```
  *
  * @param distance       Current camera-to-target distance.
- * @param prevSeparation Pointer separation, in pixels, on the previous frame.
- * @param currSeparation Pointer separation, in pixels, on the current frame.
+ * @param prevSeparation Pointer separation, in pixels, on the previous event.
+ * @param currSeparation Pointer separation, in pixels, on the current event.
  * @param minDistance    Closest the camera may get. Must be `> 0`.
  * @param maxDistance    Furthest the camera may get.
- * @param speed          Pinch gain — see
- *                       [CameraGestureDetector.DefaultCameraManipulator.DEFAULT_PINCH_ZOOM_SPEED].
- * @param damping        Damping exponent — see
- *                       [CameraGestureDetector.DefaultCameraManipulator.DEFAULT_PINCH_ZOOM_DAMPING].
+ * @param speed          Exponent on the ratio of the finger separations: `1`, the default,
+ *                       follows the fingers (spread by 1.4, 1.4 times closer); `2` zooms twice as
+ *                       far in ratio. Until 4.84 this was a gain per pixel, `1/60` by default:
+ *                       multiply a value written for it by 60.
+ * @param damping        Ignored since 4.85: the pinch is a ratio, there is no pixel step left to
+ *                       damp. Kept so existing calls compile.
  */
 @JvmOverloads
 fun zoomedDistanceForPinch(
@@ -137,10 +135,11 @@ fun zoomedDistanceForPinch(
     minDistance: Float,
     maxDistance: Float,
     speed: Float = CameraGestureDetector.DefaultCameraManipulator.DEFAULT_PINCH_ZOOM_SPEED,
+    @Suppress("UNUSED_PARAMETER")
     damping: Float = CameraGestureDetector.DefaultCameraManipulator.DEFAULT_PINCH_ZOOM_DAMPING,
 ): Float = zoomedDistance(
     distance = distance,
-    zoomDelta = pinchZoomDelta(prevSeparation, currSeparation, speed, damping),
+    zoomDelta = pinchZoomDelta(prevSeparation, currSeparation, speed),
     minDistance = minDistance,
     maxDistance = maxDistance,
 )

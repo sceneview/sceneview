@@ -29,6 +29,31 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.84.x → 4.85 (Android)
+
+### The pinch follows the fingers
+
+**Breaking change in behavior.** Spreading two fingers by 1.4 now brings the orbit camera 1.4
+times closer, on every screen. Until 4.84 the zoom was computed from pixels, event by event: the
+same gesture zoomed by 1.5 on one phone and hit the zoom limit on another. With the defaults you
+change nothing.
+
+- **`pinchZoomSpeed`** is now an exponent on the ratio of the finger separations, `1` by default
+  (was a gain per pixel, `1/60`). Multiply the value you pass by 60: `pinchZoomSpeed = 1f / 30f`
+  becomes `pinchZoomSpeed = 2f`. The same goes for the `speed` argument of
+  `zoomedDistanceForPinch`.
+- **`pinchZoomDamping`** and the `damping` argument of `zoomedDistanceForPinch` are ignored:
+  remove them.
+- **A zoom button** that calls `scrollUpdate` passes a ratio, not a number of pixels:
+  `scrollUpdate(0, 0, prevSeparation = 0f, currSeparation = 100f)` no longer moves the camera.
+  Write `scrollUpdate(0, 0, prevSeparation = 100f, currSeparation = 150f)` to come 1.5 times
+  closer.
+- **Your own `CameraManipulator`**: the first `scrollUpdate` of a pinch now starts from where the
+  second finger landed, the separation `scrollBegin` receives. To follow the fingers, multiply your
+  distance by `prevSeparation / currSeparation`, or call `zoomedDistanceForPinch`.
+
+---
+
 ## SceneView 4.83.x → 4.84 (Android)
 
 ### Handle a failed model read
@@ -281,9 +306,9 @@ fun SceneWithCameraButtons() {
             // your content
         }
         Button(onClick = {
-            // Two fingers moving 100 px apart. No scrollEnd(): the zoom would glide on.
-            cameraManipulator.scrollBegin(0, 0, 0f)
-            cameraManipulator.scrollUpdate(0, 0, prevSeparation = 0f, currSeparation = 100f)
+            // Two fingers spreading by 1.5: 1.5 times closer. No scrollEnd(): the zoom would glide on.
+            cameraManipulator.scrollBegin(0, 0, 100f)
+            cameraManipulator.scrollUpdate(0, 0, prevSeparation = 100f, currSeparation = 150f)
         }) { Text("Zoom in") }
         Button(onClick = { resets++ }) { Text("Reset the view") }
     }
