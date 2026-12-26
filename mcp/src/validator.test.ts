@@ -1029,6 +1029,17 @@ describe("symbols/unknown-parameter", () => {
     expect(issue?.message).toContain("scaleToUnits");
   });
 
+  it("checks a composable with an opt-in annotation", () => {
+    expect(hasRule("SceneView { ShadowGround(radius = 1f) }", RULE)).toBe(true);
+    expect(hasRule("SceneView { ShadowGround(size = Size(1f, 0f, 1f)) }", RULE)).toBe(false);
+  });
+
+  it("checks both AutoPlacementNode overloads in the wall recipe", () => {
+    expect(hasRule("AutoPlacementNode(placement, state, bogus = 1f)", RULE)).toBe(true);
+    expect(validateCode("AutoPlacementNode(placement, state, size = frame) { }")).toEqual([]);
+    expect(validateCode(SAMPLES["ar-wall-placement"].code)).toEqual([]);
+  });
+
   it("fires on an engine passed to a node composable", () => {
     expect(hasRule(`ARSceneView { HitResultNode(engine = engine) { } }`, RULE)).toBe(true);
     expect(hasRule(`SceneView { SphereNode(engine, radius = 1f) }`, RULE)).toBe(true);
@@ -1169,88 +1180,75 @@ describe("formatValidationReport", () => {
   });
 });
 
-// ─── Web (Kotlin/JS) validation rules ──────────────────────────────────────
+// ─── Web rules, for the published JavaScript package ───────────────────────
 
-describe("web/ar-not-supported", () => {
-  const RULE = "web/ar-not-supported";
+describe("web rules", () => {
+  const rules = (code: string) =>
+    validateCode(code).map((issue) => `${issue.severity} ${issue.rule}`);
 
-  it("fires when ARScene used in web code", () => {
+  it("accepts the JavaScript that the web skill and the web setup give", () => {
+    // Each of these got wrong advice from rules written for Kotlin: `as? HTMLCanvasElement`,
+    // `startRendering()`, or the checks of Android code.
+    for (const code of [
+      `const viewer = await SceneView.create('viewer', { studio: 'light' });
+await viewer.loadModel('/models/chair.glb');`,
+      `const canvas = document.getElementById('viewer');
+const viewer = await sceneview.createViewer('viewer');
+canvas.addEventListener('click', (event) => viewer.pickNode(event.offsetX, event.offsetY));`,
+      `import { ModelViewer } from "sceneview-web/react";
+
+export default function Product() {
+  return <ModelViewer src="/models/chair.glb" style={{ height: 480 }} />;
+}`,
+      `sceneview.createViewer(canvasId).then((viewer) => viewer.startRendering())`,
+      `viewer.addNode()                 // an empty group
+viewer.addCubeNode(size)
+viewer.startRendering()`,
+      `<model-viewer src="chair.glb" ar ar-modes="webxr quick-look" camera-controls></model-viewer>`,
+    ]) {
+      expect(rules(code), code).toEqual([]);
+      expect(formatValidationReport([], code)).toContain("JavaScript and `sceneview-web` names");
+    }
+  });
+
+  it("refuses Kotlin for the web, which no app can depend on", () => {
     const code = `
 import io.github.sceneview.web.SceneView
 import kotlinx.browser.document
-ARSceneView(modifier = Modifier.fillMaxSize())
-`;
-    expect(hasRule(code, RULE)).toBe(true);
-  });
-
-  it("does not fire for 3D-only web code", () => {
-    const code = `
-import io.github.sceneview.web.SceneView
-import kotlinx.browser.document
-SceneView.create(canvas = canvas, configure = {})
-`;
-    expect(hasRule(code, RULE)).toBe(false);
-  });
-});
-
-describe("web/missing-start-rendering", () => {
-  const RULE = "web/missing-start-rendering";
-
-  it("fires when SceneView.create used without startRendering", () => {
-    const code = `
-import io.github.sceneview.web.SceneView
 SceneView.create(canvas = canvas, configure = {}, onReady = { })
 `;
-    expect(hasRule(code, RULE)).toBe(true);
+    expect(rules(code)).toEqual(["error web/kotlin-not-published"]);
+    expect(validateCode(code)[0].line).toBe(2);
+    expect(validateCode(code)[0].message).toContain("sceneview-web/viewer");
   });
 
-  it("does not fire when startRendering is called", () => {
-    const code = `
-import io.github.sceneview.web.SceneView
-SceneView.create(canvas = canvas, configure = {}, onReady = { it.startRendering() })
-`;
-    expect(hasRule(code, RULE)).toBe(false);
-  });
-});
-
-describe("web/missing-canvas-resize", () => {
-  const RULE = "web/missing-canvas-resize";
-
-  it("fires when canvas not sized before SceneView.create", () => {
-    const code = `
-import io.github.sceneview.web.SceneView
-val canvas = document.getElementById("c") as HTMLCanvasElement
-SceneView.create(canvas = canvas, configure = {}, onReady = { it.startRendering() })
-`;
-    expect(hasRule(code, RULE)).toBe(true);
+  it("refuses AR, and names what works in a page", () => {
+    const code = `const viewer = await SceneView.create('viewer');
+const scene = new ARSceneView();`;
+    expect(rules(code)).toEqual(["error web/ar-not-supported"]);
+    expect(validateCode(code)[0].message).toContain("<model-viewer>");
+    expect(
+      rules(`const viewer = await SceneView.create('viewer'); // no ARSceneView here`)
+    ).toEqual([]);
   });
 
-  it("does not fire when clientWidth is used", () => {
-    const code = `
-import io.github.sceneview.web.SceneView
-val canvas = document.getElementById("c") as HTMLCanvasElement
-canvas.width = canvas.clientWidth
-SceneView.create(canvas = canvas, configure = {}, onReady = { it.startRendering() })
-`;
-    expect(hasRule(code, RULE)).toBe(false);
-  });
-});
-
-describe("web language detection", () => {
-  it("detects kotlin-js from sceneview.web import", () => {
-    const code = `import io.github.sceneview.web.SceneView`;
-    // Should not trigger Android-only rules
-    expect(hasRule(code, "threading/filament-off-main-thread")).toBe(false);
+  it("refuses startRendering() on a viewer that does not have it", () => {
+    expect(
+      rules(`const viewer = await SceneView.modelViewer('viewer', '/chair.glb');
+viewer.startRendering();`)
+    ).toEqual(["error web/no-start-rendering"]);
+    expect(
+      rules(`import { modelViewer } from 'sceneview-web/viewer';
+const viewer = await modelViewer('viewer', '/chair.glb');
+viewer.startRendering();`)
+    ).toEqual(["error web/no-start-rendering"]);
   });
 
-  it("detects kotlin-js from kotlinx.browser import", () => {
-    const code = `
-import kotlinx.browser.document
-val canvas = document.getElementById("c") as HTMLCanvasElement
-SceneView.create(canvas = canvas, configure = {}, onReady = { it.startRendering() })
-`;
-    // Should trigger web rules, not Android rules
-    expect(hasRule(code, "web/missing-canvas-resize")).toBe(true);
+  it("still reads Android code as Android code", () => {
+    const code = `val viewer = remember { Viewer() }
+viewer.show()
+modelLoader.createModelInstanceAsync("models/chair.glb")`;
+    expect(hasRule(code, "symbols/unknown-member")).toBe(true);
   });
 });
 
@@ -1380,6 +1378,11 @@ describe("symbols/missing-argument", () => {
       .filter(({ rule }) => rule === RULE)
       .map(({ message }) => message);
 
+  it("requires the placement, state and content of an AutoPlacementNode", () => {
+    expect(messages("AutoPlacementNode()")[0]).toContain("placement");
+    expect(messages("AutoPlacementNode(placement, state)")[0]).toContain("content");
+  });
+
   it("names the argument and where it comes from", () => {
     const [message] = messages("SceneView { ViewNode { Text(label) } }");
     expect(message).toContain("`ViewNode` needs `windowManager: ViewNode.WindowManager`");
@@ -1501,7 +1504,7 @@ import com.google.android.filament.Engine
     expect(hasRule(code, RULE)).toBe(false);
   });
 
-  it("never sees web imports — they route to the kotlin-js rule set", () => {
+  it("never sees web imports — they route to the web rule set", () => {
     // `io.github.sceneview.web.*` is not in the index (no committed dump),
     // but detectLanguage routes such snippets to WEB_RULES before the
     // symbol rules run. Guard the routing so this stays true.

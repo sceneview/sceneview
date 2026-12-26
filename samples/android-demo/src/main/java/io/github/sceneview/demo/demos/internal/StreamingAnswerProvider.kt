@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.common.DemoStrings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.cancelAndJoin
@@ -39,10 +40,7 @@ internal sealed interface AnswerChunk {
 }
 
 internal fun interface StreamingAnswerProvider {
-    fun stream(question: String, context: AskContext): Flow<AnswerChunk>
-
-    fun stream(question: String, context: AskLiveContext): Flow<AnswerChunk> =
-        stream(question, AskContext(distanceAheadMeters = context.distanceAheadMeters))
+    fun stream(question: String, context: AskLiveContext): Flow<AnswerChunk>
 
     /** Default providers have no upload; the proxy signals only after writing its body. */
     fun streamAfterUpload(
@@ -56,24 +54,25 @@ internal fun interface StreamingAnswerProvider {
 }
 
 /** Keeps the offline/default answer on exactly the same rendering path as a live answer. */
-internal class ScriptedStreamingAnswerProvider(
-    private val provider: AnswerProvider,
-    private val wordDelayMillis: Long = 180L,
-) : StreamingAnswerProvider {
-    override fun stream(question: String, context: AskContext): Flow<AnswerChunk> = flow {
-        val answer = provider.answer(question, context)
+internal class ScriptedStreamingAnswerProvider(private val strings: DemoStrings) : StreamingAnswerProvider {
+    override fun stream(question: String, context: AskLiveContext): Flow<AnswerChunk> = flow {
+        val answer = ScriptedAnswerProvider.answer(question, AskContext(context.distanceAheadMeters), strings)
         val words = answer.text.split(Regex("\\s+")).filter(String::isNotEmpty)
         words.forEachIndexed { index, word ->
-            if (index > 0) delay(wordDelayMillis)
+            if (index > 0) delay(WORD_DELAY_MILLIS)
             emit(AnswerChunk.Text(word + if (index < words.lastIndex) " " else ""))
         }
         val emphasis = Regex("\\*([^*]+)\\*").find(answer.text)?.groupValues?.get(1).orEmpty()
         emit(AnswerChunk.Done(answer.doodle, emphasis))
     }
+
+    private companion object {
+        const val WORD_DELAY_MILLIS = 180L
+    }
 }
 
 /**
- * Waits at most [startupTimeoutMillis] after upload for nonempty text. A failure before any text, or
+ * Waits at most [STARTUP_TIMEOUT_MILLIS] after upload for nonempty text. A failure before any text, or
  * during that initial window, switches to the script. A later failure terminates the reply.
  *
  * Failed ends an attempt; Text after Failed begins a replacement answer. Renderers must
@@ -83,16 +82,8 @@ internal class ScriptedStreamingAnswerProvider(
 internal class FallbackStreamingAnswerProvider(
     private val primary: StreamingAnswerProvider,
     private val fallback: StreamingAnswerProvider,
-    private val startupTimeoutMillis: Long = 2_500L,
     private val nowMillis: () -> Long = { System.nanoTime() / 1_000_000L },
 ) : StreamingAnswerProvider {
-    init {
-        require(startupTimeoutMillis > 0)
-    }
-
-    override fun stream(question: String, context: AskContext): Flow<AnswerChunk> =
-        stream(question, AskLiveContext(distanceAheadMeters = context.distanceAheadMeters))
-
     override fun stream(question: String, context: AskLiveContext): Flow<AnswerChunk> = flow {
         var useFallback = false
         coroutineScope {
@@ -117,7 +108,7 @@ internal class FallbackStreamingAnswerProvider(
                     val event = if (hasText || started == null) {
                         events.receiveCatching().getOrNull()
                     } else {
-                        val remaining = startupTimeoutMillis - (nowMillis() - checkNotNull(started))
+                        val remaining = STARTUP_TIMEOUT_MILLIS - (nowMillis() - checkNotNull(started))
                         if (remaining <= 0) null else withTimeoutOrNull(remaining) {
                             events.receiveCatching().getOrNull()
                         }
@@ -142,7 +133,7 @@ internal class FallbackStreamingAnswerProvider(
                         is AnswerChunk.Failed -> {
                             emit(chunk)
                             useFallback = !isAskQuotaFailure(chunk.reason) &&
-                                (!hasText || (started?.let { nowMillis() - it } ?: 0L) <= startupTimeoutMillis)
+                                (!hasText || (started?.let { nowMillis() - it } ?: 0L) <= STARTUP_TIMEOUT_MILLIS)
                             break
                         }
                     }
@@ -153,6 +144,10 @@ internal class FallbackStreamingAnswerProvider(
             }
         }
         if (useFallback) emitAll(fallback.stream(question, context))
+    }
+
+    private companion object {
+        const val STARTUP_TIMEOUT_MILLIS = 2_500L
     }
 }
 

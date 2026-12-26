@@ -1257,7 +1257,10 @@ fun ARSceneView(
     // once the session has paused; `createAnchor()` then throws SessionPausedException from the
     // main looper. The guard logs and drops that gesture instead of crashing the app.
     val safeGestureListener = remember(onGestureListener) { onGestureListener?.arSessionSafe() }
-    SideEffect { gestureDetector.listener = safeGestureListener }
+    SideEffect {
+        gestureDetector.listener = safeGestureListener
+        gestureDetector.collisionSystem = collisionSystem
+    }
     // A drag released mid-flick coasts along its surface, not across the screen: the phone turning
     // mid-coast must not carry the object with the camera.
     val moveCoastSpace = remember(view) { ARMoveCoastSpace(view) }

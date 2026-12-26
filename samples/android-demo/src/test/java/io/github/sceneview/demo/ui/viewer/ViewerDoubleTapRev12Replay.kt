@@ -233,7 +233,7 @@ internal class Rev12ExploreReplay(var measuredR: Float, var measuredLookAt: Floa
     }
     override fun recompose() = Unit
     fun load(startTicks: Int = 4) { ev("loaded"); instance = true; R = measuredR; lookAtY = measuredLookAt; off = R * 0.06f
-        orbit = mkOrbit(); continuity.contentShown = true; continuity.drive(orbit); opening.startOver(); progress = 0f; startIn = startTicks }
+        orbit = mkOrbit(); continuity.contentShown = true; continuity.drive(orbit); progress = 0f; startIn = startTicks }
     fun reframe(newR: Float) { ev("reframe($newR)"); R = newR; off = R * 0.06f; orbit = mkOrbit(); continuity.drive(orbit) }
 }
 

@@ -239,7 +239,7 @@ kotlin {
 }
 ```
 
-**Older toolchain?** Pick a combination tested by `consumer-floor.yml`.
+**Older toolchain?** Pick a combination tested by `tools/consumer-floor`.
 
 | SceneView | compileSdk | AGP | Kotlin | App JVM target |
 |---|---|---|---|---|
@@ -300,6 +300,7 @@ import io.github.sceneview.audio.rememberAudioSource
 import io.github.sceneview.camera.rememberCameraPathPlayer
 import io.github.sceneview.camera.rememberCinematicCameraManipulator
 import io.github.sceneview.capture.rememberSceneRecorder
+import io.github.sceneview.environment.rememberEquirectEnvironment
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.environment.rememberKTXEnvironment
 import io.github.sceneview.gesture.NodeEditingOverlay

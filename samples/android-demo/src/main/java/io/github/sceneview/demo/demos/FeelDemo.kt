@@ -18,7 +18,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -305,8 +304,8 @@ fun FeelDemo(onBack: () -> Unit) {
     }
     // Wait for the actual lit scene before starting; reduced motion/QA dismiss it permanently.
     val simulation = remember { FeelSimulation(openingEnabled = true) }
-    // Every visit, until the first press of that visit (QA 29/11: "on comprend pas tout de suite
-    // ce qu'on doit faire"). Once per install, someone who skipped it on day one never saw it again.
+    // Shown on every visit, until the first press. Once per install was not enough: someone who
+    // skipped it never saw it again.
     val hint = remember {
         MatterHint(object : MatterHint.Store {
             override val done get() = false

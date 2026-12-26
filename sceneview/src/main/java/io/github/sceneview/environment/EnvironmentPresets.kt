@@ -114,6 +114,11 @@ fun rememberKTXEnvironment(
  * shape gives `null` and a log line with its size. The main light is estimated from the photo: see
  * [io.github.sceneview.loaders.EnvironmentLoader.loadEquirectEnvironment].
  */
+@Deprecated(
+    "rememberEnvironment(environmentLoader, url) does the same, reads a .hdr too, and returns the " +
+        "default neutral environment instead of null while the photo loads.",
+    ReplaceWith("rememberEnvironment(environmentLoader, url)", "io.github.sceneview.rememberEnvironment")
+)
 @ExperimentalSceneViewApi
 @Composable
 fun rememberEquirectEnvironment(

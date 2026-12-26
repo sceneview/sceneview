@@ -15,14 +15,10 @@ import kotlin.math.min
 
 /**
  * The scan's geometry, as seen from its photos: [points] the dense cloud's flat world xyz
- * (`DenseCloud.positions`, empty on a sparse-tier scan), each standing for a [voxelM] cube, and
- * the scan's [planes]. Single-threaded, like the bake it serves.
+ * (`DenseCloud.positions`, empty on a sparse-tier scan), and the scan's [planes].
+ * Single-threaded, like the bake it serves.
  */
-class BakeOcclusion(
-    private val points: FloatArray,
-    planes: List<DebugPlane>,
-    private val voxelM: Float = DenseFusion.VOXEL_M,
-) {
+class BakeOcclusion(private val points: FloatArray, planes: List<DebugPlane>) {
     private val slabs = planes.mapNotNull(PlaneSlab::of)
 
     private val views = object : LinkedHashMap<DebugPose, OcclusionView>(CACHE_VIEWS, LOAD_FACTOR, true) {
@@ -50,7 +46,7 @@ class BakeOcclusion(
 
     /** The depth picture of the camera at [pose] through [lens], built once and kept for a while. */
     fun viewOf(pose: DebugPose, lens: ReplayLens): OcclusionView =
-        views.getOrPut(pose) { OcclusionView.build(pose, lens, points, voxelM, slabs) }
+        views.getOrPut(pose) { OcclusionView(pose, lens, points, slabs) }
 
     companion object {
         /** Photos whose depth picture is kept: about one plane's worth, shared by its neighbours. */
@@ -68,13 +64,30 @@ class BakeOcclusion(
  * [-1, 1], `y` up): per cell, the nearest depth along the view axis of a dense point, and the
  * nearest and second-nearest plane, so a plane can ask what stands in front of it but itself.
  */
-class OcclusionView private constructor(
-    private val rows: Int,
-    private val pointDepth: FloatArray,
-    private val planeDepth: FloatArray,
-    private val planeId: IntArray,
-    private val secondDepth: FloatArray,
+class OcclusionView internal constructor(
+    private val pose: DebugPose,
+    private val lens: ReplayLens,
+    points: FloatArray,
+    slabs: List<PlaneSlab>,
 ) {
+    private val rows = max(1, (COLUMNS * lens.halfHeightPerDepth / lens.halfWidthPerDepth + 0.5f).toInt())
+    private val pointDepth = FloatArray(COLUMNS * rows) { Float.POSITIVE_INFINITY }
+    private val planeDepth = FloatArray(COLUMNS * rows) { Float.POSITIVE_INFINITY }
+    private val planeId = IntArray(COLUMNS * rows) { PlaneBake.NO_PLANE }
+    private val secondDepth = FloatArray(COLUMNS * rows) { Float.POSITIVE_INFINITY }
+
+    // The camera's axes in world space: a world offset's view coordinates are its dot products
+    // with them, with no allocation per point — the splat runs once per dense point per photo, a
+    // hundred thousand times each.
+    private val right = pose.rotate(1f, 0f, 0f)
+    private val up = pose.rotate(0f, 1f, 0f)
+    private val back = pose.rotate(0f, 0f, 1f)
+
+    init {
+        splat(points)
+        if (slabs.isNotEmpty()) cast(slabs)
+    }
+
     /**
      * The nearest depth at normalised ([x], [y]) of anything but the plane [exclude]:
      * [Float.POSITIVE_INFINITY] where the photo saw nothing the scan knows of.
@@ -97,43 +110,14 @@ class OcclusionView private constructor(
 
         /** Nothing nearer the lens than this hides anything. */
         private const val NEAR_M = 0.05f
-
-        private const val NO_PLANE = Int.MIN_VALUE
-
-        internal fun build(
-            pose: DebugPose,
-            lens: ReplayLens,
-            points: FloatArray,
-            voxelM: Float,
-            slabs: List<PlaneSlab>,
-        ): OcclusionView {
-            val rows = max(1, (COLUMNS * lens.halfHeightPerDepth / lens.halfWidthPerDepth + 0.5f).toInt())
-            val view = OcclusionView(
-                rows,
-                FloatArray(COLUMNS * rows) { Float.POSITIVE_INFINITY },
-                FloatArray(COLUMNS * rows) { Float.POSITIVE_INFINITY },
-                IntArray(COLUMNS * rows) { NO_PLANE },
-                FloatArray(COLUMNS * rows) { Float.POSITIVE_INFINITY },
-            )
-            // The camera's axes in world space: a world offset's view coordinates are its dot
-            // products with them, with no allocation per point — the splat runs once per dense
-            // point per photo, a hundred thousand times each.
-            val axes = CameraAxes(pose.rotate(1f, 0f, 0f), pose.rotate(0f, 1f, 0f), pose.rotate(0f, 0f, 1f))
-            view.splat(pose, axes, lens, points, voxelM)
-            if (slabs.isNotEmpty()) view.cast(pose, axes, lens, slabs)
-            return view
-        }
     }
 
-    /** A camera's right ([right]), up ([up]) and backward ([back]) axes, in world space. */
-    internal class CameraAxes(val right: Vec3, val up: Vec3, val back: Vec3)
-
     /** Every dense point, drawn as the square of cells its voxel covers, nearest wins. */
-    private fun splat(pose: DebugPose, axes: CameraAxes, lens: ReplayLens, points: FloatArray, voxelM: Float) {
+    private fun splat(points: FloatArray) {
         val cellPerDepth = 2f * lens.halfWidthPerDepth / COLUMNS
-        val (rx, ry, rz) = axes.right
-        val (ux, uy, uz) = axes.up
-        val (bx, by, bz) = axes.back
+        val (rx, ry, rz) = right
+        val (ux, uy, uz) = up
+        val (bx, by, bz) = back
         val toCol = COLUMNS / (2f * lens.halfWidthPerDepth)
         val toRow = rows / (2f * lens.halfHeightPerDepth)
         for (i in 0 until points.size / 3) {
@@ -146,7 +130,7 @@ class OcclusionView private constructor(
             val col = floor((rx * dx + ry * dy + rz * dz) / depth * toCol + COLUMNS / 2f).toInt()
             val row = floor(rows / 2f - (ux * dx + uy * dy + uz * dz) / depth * toRow).toInt()
             if (nearGrid(col, row)) {
-                val radius = ceil(SPLAT_SCALE * voxelM / 2f / (cellPerDepth * depth)).toInt().coerceIn(1, MAX_SPLAT)
+                val radius = ceil(SPLAT_SCALE * DenseFusion.VOXEL_M / 2f / (cellPerDepth * depth)).toInt().coerceIn(1, MAX_SPLAT)
                 fill(col, row, radius, depth)
             }
         }
@@ -168,10 +152,10 @@ class OcclusionView private constructor(
     }
 
     /** Each cell's ray, met against every plane's polygon: nearest and second nearest kept. */
-    private fun cast(pose: DebugPose, axes: CameraAxes, lens: ReplayLens, slabs: List<PlaneSlab>) {
-        val (rx, ry, rz) = axes.right
-        val (ux, uy, uz) = axes.up
-        val (bx, by, bz) = axes.back
+    private fun cast(slabs: List<PlaneSlab>) {
+        val (rx, ry, rz) = right
+        val (ux, uy, uz) = up
+        val (bx, by, bz) = back
         for (row in 0 until rows) {
             val y = (1f - (row + 0.5f) / rows * 2f) * lens.halfHeightPerDepth
             for (col in 0 until COLUMNS) {
@@ -222,7 +206,6 @@ internal class PlaneSlab private constructor(
      * The ray parameter where `from + ray · t` meets the polygon, [Float.NEGATIVE_INFINITY] if it
      * misses. Plain floats: it runs for every cell of every photo against every plane.
      */
-    @Suppress("LongParameterList") // a point and a direction, unboxed
     fun hit(fx: Float, fy: Float, fz: Float, rx: Float, ry: Float, rz: Float): Float {
         val facing = rx * normal.x + ry * normal.y + rz * normal.z
         if (abs(facing) < PARALLEL) return Float.NEGATIVE_INFINITY
@@ -244,22 +227,8 @@ internal class PlaneSlab private constructor(
         return contains(dx * a.x + dy * a.y + dz * a.z, dx * b.x + dy * b.y + dz * b.z)
     }
 
-    /** Even-odd test of (`u`, `v`) against [outline]. */
-    private fun contains(u: Float, v: Float): Boolean {
-        if (u !in bounds[0]..bounds[1] || v !in bounds[2]..bounds[3]) return false
-        val n = outline.size / 2
-        var inside = false
-        var j = n - 1
-        for (i in 0 until n) {
-            val ui = outline[i * 2]
-            val vi = outline[i * 2 + 1]
-            val uj = outline[j * 2]
-            val vj = outline[j * 2 + 1]
-            if ((vi > v) != (vj > v) && u < (uj - ui) * (v - vi) / (vj - vi) + ui) inside = !inside
-            j = i
-        }
-        return inside
-    }
+    private fun contains(u: Float, v: Float) =
+        u in bounds[0]..bounds[1] && v in bounds[2]..bounds[3] && insidePolygon(outline, u, v)
 
     companion object {
         private const val PARALLEL = 1e-5f

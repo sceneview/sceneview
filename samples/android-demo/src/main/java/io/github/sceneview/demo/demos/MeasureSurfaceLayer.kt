@@ -21,15 +21,15 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * What Measure draws on the surfaces ARCore found, instead of the library's dot grid (QA video
- * 2026-11-29, "PlaneRenderer à refaire"): the way Google Measure and Apple Mesure show them.
+ * What Measure draws on the surfaces ARCore found, instead of the library's dot grid: the way
+ * Google Measure and Apple Mesure show them.
  *
  * - While nothing is aimed at yet, each detected plane is a faint white veil, so the floor and
  *   the table read as surfaces you can measure on, without a pattern over the room.
  * - Where the centre of the screen meets a surface, a ring lies **on** that surface, tilted with
  *   it: on the floor it is an ellipse, on a wall it stands up. A soft light fades out around it,
- *   so the surface shows where you aim and nowhere else (the polygon outlines read as rendering
- *   bugs on the device). The ring tightens and turns Cobalt when the aim locks onto a point, a
+ *   so the surface shows where you aim and nowhere else (polygon outlines read as rendering
+ *   bugs). The ring tightens and turns Cobalt when the aim locks onto a point, a
  *   corner or an edge.
  *
  * Both are plain meshes built here and hung in the scene ([nodes]); [syncPlanes] and [syncRing]

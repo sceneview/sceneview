@@ -98,7 +98,6 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
-import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -645,9 +644,16 @@ private fun CatchFeedbackRing(feedback: CatchFeedback, progress: Float) {
  * behind them is the camera and never `surface`.
  */
 @Composable
-private fun OffscreenTargetArrow(target: OffscreenTarget) {
-    val locale = LocalLocale.current.platformLocale
-    Canvas(modifier = Modifier.fillMaxSize()) {
+internal fun OffscreenTargetArrow(target: OffscreenTarget) {
+    val dirX = cos(target.angleRad)
+    val dirY = sin(target.angleRad)
+    val direction = when {
+        abs(dirX) >= abs(dirY) -> if (dirX > 0) R.string.flyer_right else R.string.flyer_left
+        dirY > 0 -> R.string.flyer_below
+        else -> R.string.flyer_above
+    }
+    val distanceText = formatMeasureLength(target.distanceMeters, LocalLocale.current.platformLocale)
+    Canvas(modifier = Modifier.fillMaxSize(), contentDescription = stringResource(direction, distanceText)) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
 
         // Keep the arrow fully inside the viewport: inset the clamp rectangle by enough to fit
@@ -657,8 +663,6 @@ private fun OffscreenTargetArrow(target: OffscreenTarget) {
         val halfH = max(1f, center.y - margin)
 
         // Cast a ray from the centre towards the target, up to that rectangle.
-        val dirX = cos(target.angleRad)
-        val dirY = sin(target.angleRad)
         val tX = if (dirX != 0f) halfW / abs(dirX) else Float.MAX_VALUE
         val tY = if (dirY != 0f) halfH / abs(dirY) else Float.MAX_VALUE
         val hit = if (tX <= tY) {
@@ -675,19 +679,18 @@ private fun OffscreenTargetArrow(target: OffscreenTarget) {
             textAlign = android.graphics.Paint.Align.CENTER
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         }
-        drawOffscreenTargetArrow(target, hit.x, hit.y, labelPaint, locale)
+        drawOffscreenTargetArrow(target.angleRad, hit.x, hit.y, labelPaint, distanceText)
     }
 }
 
 /** The glyph and its label, with the glyph's anchor point at ([arrowX], [arrowY]). */
 private fun DrawScope.drawOffscreenTargetArrow(
-    target: OffscreenTarget,
+    angleRad: Float,
     arrowX: Float,
     arrowY: Float,
     labelPaint: android.graphics.Paint,
-    locale: Locale,
+    distanceText: String,
 ) {
-    val angleRad = target.angleRad
     val dirX = cos(angleRad)
     val dirY = sin(angleRad)
 
@@ -742,7 +745,6 @@ private fun DrawScope.drawOffscreenTargetArrow(
     val labelOffset = SceneViewTokens.Space.x3l.toPx()
     val labelX = arrowX - dirX * labelOffset
     val labelY = arrowY - dirY * labelOffset
-    val distanceText = formatMeasureLength(target.distanceMeters, locale)
 
     val metrics = labelPaint.fontMetrics
     val pillHalfWidth =

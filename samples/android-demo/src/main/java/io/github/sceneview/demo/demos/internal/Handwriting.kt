@@ -119,6 +119,10 @@ internal class InkStroke(
     val times: FloatArray,
 ) {
     val duration: Float get() = times.last()
+
+    /** The same stroke, [dx] and [dy] further along the block. */
+    fun movedBy(dx: Float, dy: Float, id: Int = this.id) =
+        InkStroke(id, kind, points.map { InkPoint(it.x + dx, it.y + dy) }, radii, times)
 }
 
 /**
@@ -159,7 +163,6 @@ internal data class HandwritingStyle(
  * @param lines      The words of each line, as written.
  * @param bounds     Every stroke's extent, doodle included.
  * @param textBounds The extent of the words alone.
- * @param emphasis   The extent of the emphasised words, if the answer marked any.
  * @param pointAt    Where a [Doodle.Pointer] ends, if the answer has one.
  */
 internal class Handwriting(
@@ -168,7 +171,6 @@ internal class Handwriting(
     val starts: FloatArray,
     val bounds: InkBox,
     val textBounds: InkBox,
-    val emphasis: InkBox?,
     val pointAt: InkPoint? = null,
 ) {
     /** The point of the block that goes on the anchor: the pointer's tip, else the centre. */
@@ -241,23 +243,19 @@ internal object HandwritingLayout {
      * renders as a speck. It is written as a short fat tick instead ([dotTick], [toDot]).
      */
     private fun isDot(stroke: List<InkPoint>) =
-        stroke.maxOf { it.x } - stroke.minOf { it.x } <= DOT_EXTENT &&
-            stroke.maxOf { it.y } - stroke.minOf { it.y } <= DOT_EXTENT
+        boxOf(stroke).let { it.width <= DOT_EXTENT && it.height <= DOT_EXTENT }
 
     /** A dot's stroke, in grid units: a short tick through its centre, rising like a pen tap. */
     private fun dotTick(stroke: List<InkPoint>): List<InkPoint> {
-        val cx = (stroke.minOf { it.x } + stroke.maxOf { it.x }) / 2f
-        val cy = (stroke.minOf { it.y } + stroke.maxOf { it.y }) / 2f
+        val box = boxOf(stroke)
         return listOf(
-            InkPoint(cx - DOT_TICK_X, cy - DOT_TICK_Y),
-            InkPoint(cx + DOT_TICK_X, cy + DOT_TICK_Y),
+            InkPoint(box.centerX - DOT_TICK_X, box.centerY - DOT_TICK_Y),
+            InkPoint(box.centerX + DOT_TICK_X, box.centerY + DOT_TICK_Y),
         )
     }
 
     /** Words with their emphasis flags, the `*` markers taken out. */
-    internal data class Word(val text: String, val emphasised: BooleanArray) {
-        override fun toString(): String = "Word(textLength=${text.length})"
-    }
+    internal class Word(val text: String, val emphasised: BooleanArray)
 
     fun parse(text: String): List<Word> {
         var emphasised = false
@@ -389,7 +387,7 @@ internal object HandwritingLayout {
         }
 
         val textLines = raw.map { resample(smooth(it.points), style.pointSpacing) }
-        val textBounds = textLines.map(::boxOf).reduceOrNull(InkBox::union) ?: InkBox(0f, 0f, 0f, 0f)
+        val textBounds = boundsOf(textLines)
         val doodleLines = emphasis
             ?.let { doodleStrokes(doodle, it, lineBoxes[emphasisLine] ?: it, textBounds, Random(seed), style) }
             .orEmpty()
@@ -423,10 +421,10 @@ internal object HandwritingLayout {
             starts += clock
             clock += stroke.duration + style.strokeGap
         }
-        val bounds = strokes.map { boxOf(it.points) }.reduceOrNull(InkBox::union) ?: InkBox(0f, 0f, 0f, 0f)
+        val bounds = boundsOf(strokes.map { it.points })
         // A pointer's shaft is the first doodle line and ends on its tip.
         val pointAt = if (doodle == Doodle.Pointer) doodleLines.firstOrNull()?.last() else null
-        return Handwriting(lines, strokes, starts.toFloatArray(), bounds, textBounds, emphasis, pointAt)
+        return Handwriting(lines, strokes, starts.toFloatArray(), bounds, textBounds, pointAt)
     }
 
     /** One stroke before timing: its points, the pause before it (s), and whether it is a dot. */
@@ -481,7 +479,8 @@ internal object HandwritingLayout {
     /** Never more than this: on a far wall the words are already large. */
     const val MAX_SCALE = 3f
 
-    private fun lineWidth(line: List<String>): Float =
+    /** Width of the words of [line] and the spaces between them, in grid units. */
+    internal fun lineWidth(line: List<String>): Float =
         line.sumOf { wordWidth(it).toDouble() }.toFloat() + (line.size - 1) * HersheyFont.SPACE_ADVANCE
 
     /**
@@ -526,7 +525,7 @@ internal object HandwritingLayout {
             distances[i] = distances[i - 1] + line[i - 1].distanceTo(line[i])
             times[i] = times[i - 1] + stepEffort(line, i) * secondsPerMetre
         }
-        // A dot is a stroke of no length: give it the time a pen takes to tap.
+        // A stroke of no length still gets the time a pen takes to tap.
         if (times.last() <= 0f) times[times.lastIndex] = DOT_SECONDS
         val length = distances.last()
         val radii = List(line.size) { i -> radius * pressure(distances[i], length, style.taperLength, i) }
@@ -535,7 +534,7 @@ internal object HandwritingLayout {
 
     /** A dot: pressed evenly, no taper, made in the time a pen takes to tap. */
     private fun toDot(id: Int, line: List<InkPoint>, radius: Float): InkStroke {
-        val times = FloatArray(line.size) { i -> DOT_SECONDS * i / (line.size - 1).coerceAtLeast(1) }
+        val times = FloatArray(line.size) { i -> DOT_SECONDS * i / (line.size - 1) }
         return InkStroke(id, InkKind.Text, line, List(line.size) { radius }, times)
     }
 
@@ -545,8 +544,7 @@ internal object HandwritingLayout {
      */
     internal fun pressure(distance: Float, length: Float, taper: Float, index: Int): Float {
         val fromEnd = min(distance, length - distance)
-        val t = (fromEnd / max(taper, 1e-6f)).coerceIn(0f, 1f)
-        val eased = t * t * (3f - 2f * t)
+        val eased = smoothstep(fromEnd / max(taper, 1e-6f))
         val wobble = 1f + 0.06f * sin(index * 0.37f)
         return (0.38f + 0.62f * eased) * wobble
     }
@@ -579,7 +577,6 @@ internal object HandwritingLayout {
 
     /** Evenly spaced points along [points], [spacing] apart, both ends kept. */
     internal fun resample(points: List<InkPoint>, spacing: Float): List<InkPoint> {
-        if (points.size < 2) return listOf(points.first(), points.first())
         val length = polylineLength(points)
         if (length < spacing) return listOf(points.first(), points.last())
         val count = ceil(length / spacing).toInt()
@@ -614,6 +611,10 @@ internal object HandwritingLayout {
     private fun boxOf(points: List<InkPoint>) = InkBox(
         points.minOf { it.x }, points.minOf { it.y }, points.maxOf { it.x }, points.maxOf { it.y },
     )
+
+    /** The box round all of [lines], empty when there is none. */
+    internal fun boundsOf(lines: List<List<InkPoint>>): InkBox =
+        lines.map(::boxOf).reduceOrNull(InkBox::union) ?: InkBox(0f, 0f, 0f, 0f)
 
     // ── Doodles ──────────────────────────────────────────────────────────────────────────
 
@@ -745,13 +746,17 @@ internal object HandwritingLayout {
         }
         val before = shaft[n - 2]
         val heading = atan2(tip.y - before.y, tip.x - before.x)
-        val barb = cap * 0.5f
+        return listOf(shaft, arrowHead(tip, heading, barb = cap * 0.5f))
+    }
+
+    /** The two-stroke head of an arrow that reaches [tip] going [heading] (radians). */
+    internal fun arrowHead(tip: InkPoint, heading: Float, barb: Float): List<InkPoint> {
         val spread = 0.5f
         fun barbEnd(sign: Float) = InkPoint(
             tip.x - barb * cos(heading + sign * spread),
             tip.y - barb * sin(heading + sign * spread),
         )
-        return listOf(shaft, listOf(barbEnd(1f), tip, barbEnd(-1f)))
+        return listOf(barbEnd(1f), tip, barbEnd(-1f))
     }
 
     /** How far (in capital heights) other words must be for an arrow to come in from that side. */

@@ -14,7 +14,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -45,7 +43,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.FrameRatePolicy
@@ -64,8 +61,6 @@ import io.github.sceneview.demo.common.StageSkyFog
 import io.github.sceneview.demo.common.rememberStageSkybox
 import io.github.sceneview.demo.common.themedStageSky
 import io.github.sceneview.math.Position
-import dev.romainguy.kotlin.math.Quaternion
-import dev.romainguy.kotlin.math.rotation as rotationMatrix
 import io.github.sceneview.math.Transform
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
@@ -88,56 +83,23 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import io.github.sceneview.model.restPoseBoundingBox
 
-/**
- * Animation demo — authored Phoenix and Plant clips with a model carousel,
- * cinematic camera shots, and play / pause / speed / loop controls.
- *
- * The id stays `animation-physics` so existing deep links, the home card preview and
- * the render golden keep resolving. Its Physics tab, the tray of rolling balls, is
- * its own demo since #4083: see [RollingBallsDemo]. The retired `physics` deep link
- * routes there through [io.github.sceneview.demo.DeepLinkRouter.DEMO_ID_ALIASES].
- */
-@Composable
-fun AnimationPhysicsDemo(onBack: () -> Unit) {
-    AnimationSection(onBack)
-}
-
-// ─── Animation section ──────────────────────────────────────────────────────
-// Formerly AnimationDemo.
-//
-// Demonstrates model animation playback controls: play/pause, speed, and loop mode.
-//
-// The glTF animator shares one timeline for playback, scrubbing and blending.
-// Animation poses are applied on the main thread.
-//
-// Cinematic camera (Phase 3 — real cinematic shots)
-// --------------------------------------------------
 /** Loading completion is a content change even when the selected chip stays the same. */
 internal fun animationContentKey(activeModel: Any, modelInstance: Any?): Any = activeModel to modelInstance
 
-// The four scripted modes are not generic primitives ("orbit", "dolly", "crane") any
-// more — each one is a real cinematic shot type with its own keyframed choreography:
-//
-//   - HERO    — slow heroic low-angle orbit with a 2 s pause at the front-3/4 hold
-//   - REVEAL  — close-up chest framing pulls back to a slight high-angle wide shot
-//   - VERTIGO — Hitchcock dolly-zoom (radius and FOV move in opposite directions)
-//   - TRACKING — straight-line lateral pass with a per-frame lookAt back at the subject
-//   - FREE    — user gesture only (DefaultCameraManipulator), no scripted motion
-//
-// The single [ScriptedCameraManipulator] is parameterized on lambdas (yaw, radius,
-// yHeight, *and* a full-eye override) so TRACKING can leave the orbit circle and
-// move along a straight line while still re-aiming at the subject every frame.
-//
-// FOV control (for the dolly-zoom shot) goes through the SDK's [CameraNode] —
-// we own the camera node via [rememberCameraNode] and call `setProjection(fov, ...)`
-// each composition pass, driven by an [Animatable]. Since `setProjection` clamps
-// silently (0 < fov < 180) and only no-ops while `view == null`, this is safe to call
-// before the first frame.
-private enum class CameraMode { HERO, REVEAL, VERTIGO, TRACKING, FREE }
+/**
+ * The camera shots: [HERO] a slow turntable, [REVEAL] a close-up that pulls back to a wide frame,
+ * [VERTIGO] a dolly zoom (distance and field of view move in opposite directions), [TRACKING] a
+ * straight lateral pass aimed at the subject, [FREE] the user's own gestures.
+ */
+private enum class CameraMode(@StringRes val labelRes: Int) {
+    HERO(R.string.demo_animation_physics_camera_hero),
+    REVEAL(R.string.demo_animation_physics_camera_reveal),
+    VERTIGO(R.string.demo_animation_physics_camera_vertigo),
+    TRACKING(R.string.demo_animation_physics_camera_tracking),
+    FREE(R.string.demo_animation_physics_camera_free),
+}
 
 /** Authored glTF clips; playback, scrubbing and blending share the same animator. */
 private data class AnimationModel(
@@ -151,9 +113,16 @@ private val ANIMATION_MODELS = listOf(
     AnimationModel(R.string.demo_model_plant, "models/khronos_diffuse_transmission_plant.glb", 1f),
 )
 
+/**
+ * Animation demo — the clips of two models, Phoenix and Plant: play, scrub and blend them, set their
+ * speed, loop them or play them once, under five camera shots.
+ *
+ * The id stays `animation-physics`, from when the tray of [RollingBallsDemo] was its second tab:
+ * deep links, the home card preview and the render golden resolve through it.
+ */
 @OptIn(ExperimentalSceneViewApi::class)
 @Composable
-private fun AnimationSection(onBack: () -> Unit) {
+fun AnimationPhysicsDemo(onBack: () -> Unit) {
     // Open on Phoenix; every subject is bundled for offline use.
     var selectedModelIndex by remember { mutableIntStateOf(0) }
     var isPlaying by remember { mutableStateOf(true) }
@@ -165,10 +134,7 @@ private fun AnimationSection(onBack: () -> Unit) {
     // Default shot is the slow turntable (#3820): one steady turn, no holds or speed changes, so
     // the eye stays on the animation instead of on the camera.
     var cameraMode by remember { mutableStateOf(CameraMode.HERO) }
-    // IBL intensity — exposed as a slider so users can dial atmospheric vs neutral.
-    // Default 10_000 lux matches SceneView's balanced IBL default (#1075); a lower
-    // default left the model reading as a black silhouette (#1468). Range 0–10_000
-    // still lets users dial down to a darker, atmospheric look.
+    // SceneView's own IBL default. Far below it the model reads as a black silhouette (#1468).
     var iblIntensity by remember { mutableFloatStateOf(10_000f) }
 
     val engine = rememberEngine()
@@ -181,12 +147,8 @@ private fun AnimationSection(onBack: () -> Unit) {
         rememberModelInstance(modelLoader, fileLocation = activeFileLocation)
     }
 
-
-    // Studio stage (#3820): studio HDR light. #4624 put the subject on the floor the other
-    // showcase demos stand on (2D in 3D, Geometry): the themed stage sky, its horizon fog and a
-    // ground plane under the feet, light and dark. The grey backdrop it replaces left the product
-    // floating in a void with nothing to walk on, and in light theme the chrome over it stayed
-    // the dark media scrim.
+    // Studio HDR light, on the stage the other showcase demos share: the themed sky, its horizon
+    // fog and a floor under the feet, in light and dark.
     val hdrEnvironment = rememberHDREnvironment(
         environmentLoader,
         "environments/studio_2k.hdr",
@@ -205,32 +167,19 @@ private fun AnimationSection(onBack: () -> Unit) {
         lightEnvironment.copy(skybox = stageSkybox)
     }
 
-    // Pin the IBL intensity to the slider value — near SceneView's balanced 10k default a
-    // subject is lit, far below it reads as an unlit black silhouette (#1468). Re-runs whenever
-    // the active environment OR the slider value change, so dragging it updates in real time.
     LaunchedEffect(activeEnvironment, iblIntensity) {
         activeEnvironment.indirectLight?.intensity = iblIntensity
-        // `IndirectLight` is a raw Filament object — the SDK hands it out and never sees it
-        // again — so dimming it reaches the engine and nothing else. Under `OnDemand` the new
-        // ambient would sit there with no frame coming to show it (#3718).
+        // A raw Filament object: the SDK does not see the change, so ask for the frame that shows it.
         renderInvalidator.requestRender()
     }
 
-    // Captured ref to the ModelNode once it's created — used by the LaunchedEffect
-    // below to drive play/pause/speed/loop imperatively.
+    // The node in the scene, posed by `onFrame` while playing and by an effect below when paused.
     val modelNodeRef = remember { androidx.compose.runtime.mutableStateOf<ModelNodeImpl?>(null) }
 
-    // Only the node built from the instance we hold right now. On a subject switch the
-    // previous model is destroyed as soon as its key changes (see `key` above), but the
-    // ref is only cleared once the scene's own composition drops the old node — later, often not
-    // until the new subject has loaded. Reading `animationCount` or posing that stale node in
-    // between is a native use-after-free (#3801).
+    // Only the node of the instance held right now. A subject switch destroys the old model at
+    // once (see `key` above), but the ref is cleared later, when the scene drops the old node:
+    // reading or posing that node in between is a native use-after-free (#3801).
     val node = modelNodeRef.value?.takeIf { it.modelInstance === modelInstance }
-    // `LocalResources`, not `LocalContext.current.getString(…)`: a `Context` read is not
-    // invalidated by a configuration change, so the "Clip N" fallbacks would keep the
-    // previous locale's wording after an in-place locale switch
-    // (`LocalContextGetResourceValueCall`, #3660). Keying the `remember` on `resources`
-    // is what actually re-derives the list when that happens.
     val animationNames = remember(node, activeModel) {
         if (node == null) emptyList() else (0 until node.animationCount).map { node.modelInstance.animator.getAnimationName(it) }
     }
@@ -246,14 +195,7 @@ private fun AnimationSection(onBack: () -> Unit) {
         node ?: return@LaunchedEffect
         selectedAnim = 0
     }
-    LaunchedEffect(node, selectedAnim, DemoSettings.qaMode) {
-        node ?: return@LaunchedEffect
-        for (index in 0 until node.animationCount) node.stopAnimation(index)
-        if (selectedAnim !in animationNames.indices) selectedAnim = 0
-    }
-    // No node yet means the subject is still loading, which is not the same thing as a subject
-    // that has no clip: the card used to read "No animation clip available" for the whole load
-    // (#3801). Until the node lands, the card names the slot and says it is loading.
+    // No node yet: the subject is loading, which is not the same as a subject without a clip.
     val clipsLoading = node == null
     val clipName = animationNames.getOrNull(selectedAnim)
         ?: stringResource(
@@ -263,8 +205,7 @@ private fun AnimationSection(onBack: () -> Unit) {
     // Framing (#3820) — measured from the subject, never assumed. The node is grounded
     // (`centerOrigin = (0, -1, 0)`: feet on y = 0, centred on the vertical axis) and scaled so its
     // largest side is `scaleToUnits`, so its world size is the glTF box scaled by that same factor.
-    // Every shot below is expressed in multiples of the fit radius and the subject's height, so a
-    // 60 cm fan and a 35 cm drone both land centred at the same screen size.
+    // Every shot below is in multiples of the fit radius and the subject's height.
     val subjectSize = remember(modelInstance, activeModel) {
         val units = activeModel.scaleToUnits
         val fallback = Position(units * 0.6f, units, units * 0.6f)
@@ -276,11 +217,8 @@ private fun AnimationSection(onBack: () -> Unit) {
         if (!(largest > 0f)) fallback
         else Position(extents.x * units / largest, extents.y * units / largest, extents.z * units / largest)
     }
-    val hoverHeight = 0f
     val baseRadius = io.github.sceneview.demo.rememberFitOrbitRadius(
-        subjectSize.x + if (hoverHeight > 0f) 0.16f else 0f,
-        subjectSize.y + if (hoverHeight > 0f) 0.05f else 0f,
-        subjectSize.z + if (hoverHeight > 0f) 0.10f else 0f,
+        subjectSize.x, subjectSize.y, subjectSize.z,
         elevationDegrees = ANIMATION_ORBIT_ELEVATION_DEGREES,
         fill = ANIMATION_FILL,
     )
@@ -289,11 +227,9 @@ private fun AnimationSection(onBack: () -> Unit) {
     val baseYHeight = baseRadius * kotlin.math.tan(elevationRadians).toFloat()
     val subjectHeight = subjectSize.y
     // Aim at the middle of the grounded subject: head and feet equidistant from the frame edges.
-    val target = remember(subjectHeight, hoverHeight) { Position(0f, subjectHeight * 0.5f + hoverHeight, 0f) }
+    val target = remember(subjectHeight) { Position(0f, subjectHeight * 0.5f, 0f) }
 
-    // Default lens FOV (vertical, degrees). Filament's default focal length of 28 mm
-    // works out to ~46° vertical FOV on a phone aspect — we drive this directly so the
-    // VERTIGO shot can compress/expand it while radius moves in opposition.
+    // Vertical field of view of the default lens. VERTIGO animates away from it.
     val defaultFovDegrees = DemoMath.DEFAULT_FOV_DEGREES
 
     // Animatables that drive the scripted camera. yaw/radius/yHeight are spherical
@@ -307,39 +243,20 @@ private fun AnimationSection(onBack: () -> Unit) {
     // it instead of (yaw,radius,yHeight). null means scripted spherical mode is active.
     val trackingEye = remember { androidx.compose.runtime.mutableStateOf<Position?>(null) }
 
-    // The one camera writer of the screen. Every shot below opens with a `snapTo` of its
-    // start pose, the scripted and the
-    // free manipulator are different instances and a new subject rebuilds both — each of those
-    // drew the new pose on the very next frame, a cut of up to half a turn. `SceneView` is handed
-    // this manipulator instead, for good, and it eases from the pose on screen into whatever the
-    // current source shows.
+    // The one source of scripted poses, for the life of the screen; `roundTripCamera` below takes over
+    // for the user's gestures. Every shot opens with a `snapTo` and a new subject rebuilds the script:
+    // this eases from the pose on screen into whatever comes next, where either would be a cut.
     val continuity = rememberContinuousCameraManipulator(pivot = target)
     val subjectShown = rememberUpdatedState(modelInstance != null)
 
-    // Cinematic easings — FastOutSlowInEasing is Material's standard, EaseInOutCubic
-    // is a slightly more dramatic S-curve we use for the hero pause-and-resume.
+    // A more dramatic S-curve than Material's FastOutSlowInEasing, for the long dolly moves.
     val easeInOutCubic: Easing = remember { CubicBezierEasing(0.65f, 0.0f, 0.35f, 1.0f) }
 
-    // ---------------------------------------------------------------------------
-    // Mode driver: each case below is a self-contained cinematic loop. We
-    // canonicalize all Animatable values at entry, then run a `while (true)`
-    // sequence of `animateTo` calls. Cancellation comes for free because Compose
-    // tears down the effect when `cameraMode` changes.
-    //
-    // Lifecycle pausing (#974): this uses `LifecyclePausingLaunchedEffect`, the
-    // STATE-PRESERVING lifecycle helper — not `LifecycleAwareLaunchedEffect`.
-    // The plain `repeatOnLifecycle` helper re-runs the block from the top on
-    // every `onStart`, and every `when (cameraMode)` arm begins with
-    // `xAnim.snapTo(initialValue)`, so a user who Alt-Tabs mid-orbit would see
-    // the camera teleport back to yaw=0 on return (#936 review → migration
-    // reverted in `de692709`). `LifecyclePausingLaunchedEffect` instead hands
-    // the body a `gate` whose `awaitResumed()` SUSPENDS the running coroutine
-    // in place while backgrounded: the coroutine is never cancelled, every
-    // `Animatable.value` is preserved, and the loop resumes exactly where it
-    // paused. We drop one `gate.awaitResumed()` before each tween/delay so the
-    // loop parks on a clean boundary — stopping the per-frame Compose snapshot
-    // writes that were the residual background drain (~5-10 mW, #936).
-    // ---------------------------------------------------------------------------
+    // One arm per shot: snap to its start pose, then loop over `animateTo` until another shot is
+    // picked and cancels the effect. `LifecyclePausingLaunchedEffect` parks the loop at
+    // `awaitResumed()` while the app is in the background and goes on from there.
+    // `LifecycleAwareLaunchedEffect` would run the block again from the top on every return, and
+    // each arm's `snapTo` would throw the camera back to its start (#936).
     LifecyclePausingLaunchedEffect(cameraMode, DemoSettings.qaMode, activeModel, baseRadius, subjectHeight) { gate ->
         // QA freeze — match the hero-orbit helper so screenshot tests stay stable.
         if (DemoSettings.qaMode) {
@@ -351,10 +268,8 @@ private fun AnimationSection(onBack: () -> Unit) {
             return@LifecyclePausingLaunchedEffect
         }
 
-        // A shot's clock starts when its subject is on screen and frames are being drawn again. It
-        // used to run on under the loading scrim and through the freeze of the model's first
-        // frame, so the reveal showed the camera wherever the script had got to — a quarter of a
-        // turn from the frame the scrim had been dimming.
+        // A shot's clock starts when its subject is on screen and frames are being drawn again, not
+        // under the loading scrim or during the freeze of the model's first frame.
         var staged = false
         suspend fun awaitStage() {
             gate.awaitResumed()
@@ -375,10 +290,8 @@ private fun AnimationSection(onBack: () -> Unit) {
         when (cameraMode) {
             CameraMode.HERO -> {
                 // Turntable (#3820): the fit radius at a slight look-down, one full turn every
-                // ANIMATION_TURN_MILLIS at constant speed. The old shot broke the turn into four
-                // legs with holds and changes of pace; on screen that read as the camera lurching,
-                // not as the subject moving. Linear from 30° to 390° and a snap back to 30° is the
-                // same pose, so the loop has no seam.
+                // ANIMATION_TURN_MILLIS at constant speed, so the eye stays on the subject. The snap
+                // back by 360° is the same pose: the loop has no seam.
                 radiusAnim.snapTo(baseRadius)
                 yHeightAnim.snapTo(baseYHeight)
                 yawAnim.snapTo(ANIMATION_START_YAW_DEGREES)
@@ -439,16 +352,14 @@ private fun AnimationSection(onBack: () -> Unit) {
                     fovAnim.snapTo(60f)
                     // Park on the vertigo-start boundary while backgrounded.
                     awaitStage()
-                    // Vertigo IN: 10 s. Radius grows 2 → 5, FOV shrinks 60 → 25.
-                    // The subject stays roughly the same screen size; the background
-                    // appears to crush in. Easing: gentle ease-in-out for the build.
+                    // In, 10 s: the camera backs off while the lens closes from 60° to 25°.
                     val vIn = tween<Float>(10_000, easing = easeInOutCubic)
                     val syncR = launch { radiusAnim.animateTo(far, vIn) }
                     fovAnim.animateTo(25f, vIn)
                     syncR.join()
                     // Hold at the extreme for 1 s — lets the eye register the warp.
                     kotlinx.coroutines.delay(1_000)
-                    // Vertigo OUT: 8 s. Reverse — radius 5 → 2, FOV 25 → 60.
+                    // Out, 8 s: the same move backwards.
                     awaitStage()
                     val vOut = tween<Float>(8_000, easing = easeInOutCubic)
                     val syncR2 = launch { radiusAnim.animateTo(near, vOut) }
@@ -460,19 +371,9 @@ private fun AnimationSection(onBack: () -> Unit) {
             }
 
             CameraMode.TRACKING -> {
-                // Lateral tracking shot — camera flies past the subject in a straight
-                // line, lookAt re-aims every frame. We sweep along the X axis from
-                // -4 m → +4 m at a fixed Z standoff of 2.5 m, so the soldier is always
-                // centered in frame as the camera passes.
-                //
-                // Camera Y is absolute here (eyeOverride bypasses spherical math). The
-                // soldier's feet sit at y=0 and head at y≈1.0; previous yLevel=0.4 was
-                // BELOW his chest (target.y=0.5), so we ended up looking UP at him with
-                // the floor cropped — soldier appeared to float. Bumped to 1.4 (above
-                // his head) so the shot looks slightly DOWN, keeping the rooftop ground
-                // line visible underneath the walking soldier.
-                // Standoff, track length and height scale with the subject (#3820): the old
-                // metres were tuned for a 1 m soldier and left a small subject a speck.
+                // Straight lateral pass along X, aimed at the subject on every frame. Standoff, track
+                // length and height scale with the subject. The eye is just above its head, so the
+                // shot looks slightly down and keeps the ground in view.
                 val zStandoff = baseRadius * 0.9f
                 val yLevel = subjectHeight + baseRadius * 0.15f
                 val startX = -baseRadius * 1.3f
@@ -501,9 +402,7 @@ private fun AnimationSection(onBack: () -> Unit) {
                             targetValue = towards,
                             animationSpec = tween(8_000, easing = easeInOutCubic),
                         )
-                        // 1 s hold, then the dolly runs back the way it came. The loop used to
-                        // jump to the start of the track — a 116° cut — and swinging round the
-                        // subject in 1.2 s instead was still a whip pan.
+                        // 1 s hold, then the dolly runs back the way it came: no cut, no whip pan.
                         kotlinx.coroutines.delay(1_000)
                         towards = if (towards == endX) startX else endX
                     }
@@ -520,24 +419,17 @@ private fun AnimationSection(onBack: () -> Unit) {
         }
     }
 
-    // Camera node — we own it ourselves so VERTIGO can drive `setProjection(fov)`.
-    // The default FOV is 45° vertical (a 50 mm-equivalent "natural" cinema lens).
+    // Our own camera node, so that VERTIGO can drive its field of view.
     val cameraNode = rememberCameraNode(engine)
 
-    // Drive the FOV from the Animatable. We use a snapshotFlow so the call only
-    // fires when fovAnim.value actually changes, instead of restarting a coroutine
-    // on every frame. setProjection silently no-ops while the SceneView's internal
-    // `view` field is null, so it's safe to call even before the first frame.
+    // `setProjection` does nothing until the scene has a view, so this may run before a frame.
     LaunchedEffect(cameraNode) {
         androidx.compose.runtime.snapshotFlow { fovAnim.value }.collect { fov ->
             cameraNode.setProjection(fovInDegrees = fov.toDouble())
         }
     }
 
-    // Single manipulator drives all scripted modes via provider lambdas. TRACKING
-    // sets `eyeOverride` to take the lambda over the spherical math; the other modes
-    // leave it null so the (yaw, radius, yHeight) path runs.
-    //
+    // One manipulator for every scripted shot.
     val scriptedManipulator = remember(activeModel, target) {
         ScriptedCameraManipulator(
             target = target,
@@ -547,11 +439,8 @@ private fun AnimationSection(onBack: () -> Unit) {
             eyeOverrideProvider = { trackingEye.value },
         )
     }
-    // The loading scrim is translucent — the rooftop shows through it — so a new subject's camera
-    // is eased in like any other change, and is in place by the time the scrim lifts. Hence the
-    // default `contentShown = true`, where Model Viewer and the Explore viewer pass
-    // `instance != null`: what this screen has to wait for is its script, and `awaitStage()`
-    // already parks that on the subject and on steady frames.
+    // `contentShown` keeps its default, true: the stage shows through the loading scrim, so a new
+    // subject's camera eases in like any other change. The script itself waits in `awaitStage()`.
     val activeManipulator = continuity.driving(
         source = scriptedManipulator,
     )
@@ -574,13 +463,10 @@ private fun AnimationSection(onBack: () -> Unit) {
     // "Scene ready" waits for the HDR: the fallback-lit frames are not the demo's picture (#4174).
     firstFrame.holdUntil(landed = hdrEnvironment != null)
 
-    // ── Who keeps this screen awake (#3718) ──────────────────────────────────────────────
-    //
     // Continuous frames advance the clock while playing. A paused scrub applies the pose
-    // immediately and requests one frame, so it also works with rendering on demand.
+    // immediately and requests one frame, so it also works with rendering on demand (#3718).
     val playing = isPlaying && !DemoSettings.qaMode
-    // A clip picked while the subject plays eases in from the pose on screen (#4624): a chip used
-    // to cut the product from mid-stride to the first frame of the next clip in one frame.
+    // A clip picked while the subject plays cross-fades in from the pose on screen (#4624).
     val clipFade = remember(node) { ClipFade() }
     val selectClip: (Int) -> Unit = { index ->
         if (index != selectedAnim) {
@@ -601,8 +487,9 @@ private fun AnimationSection(onBack: () -> Unit) {
         }
         animator.updateBoneMatrices()
     }
-    LaunchedEffect(playing, clipTime, selectedAnim, blendIndex, blendWeight, node) {
-        if (playing) return@LaunchedEffect
+    // Composed only while paused: a playing clip writes `clipTime` on every frame, and reading it
+    // here would recompose the whole screen each time.
+    if (!playing) LaunchedEffect(clipTime, selectedAnim, blendIndex, blendWeight, node) {
         val animatedNode = node ?: return@LaunchedEffect
         if (selectedAnim !in animationNames.indices || duration <= 0f) return@LaunchedEffect
         applyPose(animatedNode)
@@ -618,9 +505,8 @@ private fun AnimationSection(onBack: () -> Unit) {
         sceneReady = firstFrame.sceneReady,
         topOverlay = {
             Column(
-                // `surface-container`, DESIGN.md's card role — not `surface`: in dark, `surface`
-                // (#0D1117) is one step off the `stage-background` loading cover (#0B0F16) and the
-                // card vanished into it while the subject loaded (#3883). Light is #FFFFFF either way.
+                // `surfaceContainer`, DESIGN.md's card role: in dark, plain `surface` vanishes into
+                // the loading cover (#3883).
                 modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md)
                     .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.small)
                     .padding(SceneViewTokens.Space.sm),
@@ -637,7 +523,7 @@ private fun AnimationSection(onBack: () -> Unit) {
                     } else {
                         stringResource(R.string.demo_animation_physics_clip_status,
                             stringResource(
-                                if (isPlaying && !DemoSettings.qaMode) {
+                                if (playing) {
                                     R.string.demo_animation_physics_playing
                                 } else {
                                     R.string.demo_animation_physics_paused
@@ -666,23 +552,10 @@ private fun AnimationSection(onBack: () -> Unit) {
             }
         },
         controls = {
-            // Animation picker — one chip per animation defined in the GLB. Names come
-            // from the Filament Animator (gltf animation names). Plays only the selected
-            // one to avoid the "stacked animations" visual mess of playing all at once.
-            //
-            // `AnimatedVisibility(fadeIn/fadeOut)`, not a raw `if` (#3810): the whole
-            // `controls` column already sits under `DemoScaffold`'s own
-            // `animateContentSize()`, and `animationNames` flips from empty to populated
-            // in the same recomposition the model finishes loading in — often while the
-            // sheet's own open animation is still running. A raw `if` inserts this fully
-            // laid-out block in one frame, so `animateContentSize`'s lookahead pass (sized
-            // for the *old*, shorter column) and the actual pass (sized for the *new* one)
-            // disagree for a frame: a child measured against the stale width can paint at
-            // a position its own track hasn't caught up to yet — seen as a slider thumb
-            // floating with no track/label under it. `fadeIn`/`fadeOut` (no
-            // expand/shrink — that would just reintroduce the same size race a second
-            // way) hands the appear/disappear to `AnimatedVisibility`'s own crossfade
-            // instead, which composes the block at its final size from the first frame.
+            // One chip per clip in the GLB. The clips land when the model does, often while the sheet
+            // is still opening: these blocks fade in at their final size, because a plain `if` (or an
+            // expand/shrink) races the scaffold's `animateContentSize` and draws a slider's thumb away
+            // from its track for a frame (#3810).
             AnimatedVisibility(visible = animationNames.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
                 Column {
                     Text(
@@ -690,13 +563,7 @@ private fun AnimationSection(onBack: () -> Unit) {
                         style = MaterialTheme.typography.labelLarge,
                     )
                     Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    ScrollingRow {
                         animationNames.forEachIndexed { index, name ->
                             FilterChip(
                                 selected = selectedAnim == index,
@@ -709,9 +576,6 @@ private fun AnimationSection(onBack: () -> Unit) {
                 }
             }
 
-            // Same race, same fix as above: `duration` goes from `0f` to the clip's real
-            // length the instant the model node loads, which is exactly when this slider
-            // would otherwise snap into the column mid-resize.
             AnimatedVisibility(visible = duration > 0f, enter = fadeIn(), exit = fadeOut()) {
                 LabeledSlider(
                     label = stringResource(R.string.demo_animation_physics_scrub),
@@ -721,19 +585,13 @@ private fun AnimationSection(onBack: () -> Unit) {
                     valueText = stringResource(R.string.demo_animation_physics_time, clipTime, duration),
                 )
             }
-            // Same race again: `animationNames.size > 1` flips from `false` to `true`
-            // alongside `animationNames.isNotEmpty()` above, the same instant the model
-            // loads.
             AnimatedVisibility(visible = animationNames.size > 1, enter = fadeIn(), exit = fadeOut()) {
                 Column {
                     Text(
                         stringResource(R.string.demo_animation_physics_blend_to),
                         style = MaterialTheme.typography.labelLarge,
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-                    ) {
+                    ScrollingRow {
                         animationNames.forEachIndexed { index, name ->
                             if (index != selectedAnim) FilterChip(
                                 selected = blendIndex == index,
@@ -754,11 +612,7 @@ private fun AnimationSection(onBack: () -> Unit) {
                     )
                 }
             }
-            Text(
-                stringResource(R.string.demo_animation_physics_animation_explainer),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            HintText(stringResource(R.string.demo_animation_physics_animation_explainer))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -815,13 +669,7 @@ private fun AnimationSection(onBack: () -> Unit) {
             // Each product is available offline, with two motions to compare and blend.
             Text(stringResource(R.string.demo_animation_physics_subject), style = MaterialTheme.typography.labelLarge)
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            ScrollingRow {
                 ANIMATION_MODELS.forEachIndexed { index, model ->
                     FilterChip(
                         selected = selectedModelIndex == index,
@@ -835,18 +683,9 @@ private fun AnimationSection(onBack: () -> Unit) {
             }
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
 
-            // Cinematic camera picker. Hero (heroic low-angle orbit), Reveal
-            // (close-up to wide pullback), Vertigo (Hitchcock dolly-zoom), Tracking
-            // (lateral pass), Free (user gesture only).
             Text(stringResource(R.string.demo_animation_physics_camera), style = MaterialTheme.typography.labelLarge)
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            ScrollingRow {
                 CameraMode.entries.forEach { camMode ->
                     FilterChip(
                         selected = cameraMode == camMode,
@@ -854,26 +693,13 @@ private fun AnimationSection(onBack: () -> Unit) {
                             if (camMode != cameraMode && camMode != CameraMode.FREE) roundTripCamera.resumeScriptedSource()
                             cameraMode = camMode
                         },
-                        label = {
-                            Text(
-                                when (camMode) {
-                                    CameraMode.HERO -> stringResource(R.string.demo_animation_physics_camera_hero)
-                                    CameraMode.REVEAL -> stringResource(R.string.demo_animation_physics_camera_reveal)
-                                    CameraMode.VERTIGO -> stringResource(R.string.demo_animation_physics_camera_vertigo)
-                                    CameraMode.TRACKING ->
-                                        stringResource(R.string.demo_animation_physics_camera_tracking)
-                                    CameraMode.FREE -> stringResource(R.string.demo_animation_physics_camera_free)
-                                }
-                            )
-                        }
+                        label = { Text(stringResource(camMode.labelRes)) },
                     )
                 }
             }
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
 
             // IBL intensity of the studio HDR.
-            // 0 lux gives a pitch-black scene (only the directional sun left), 5 000 lux
-            // is the atmospheric default, 10 000 lux pushes into over-exposed neutral.
             LabeledSlider(
                 label = stringResource(R.string.demo_animation_physics_ibl),
                 value = iblIntensity,
@@ -886,9 +712,8 @@ private fun AnimationSection(onBack: () -> Unit) {
         Box(modifier = Modifier.fillMaxSize()) {
             SceneView(
                 modifier = Modifier.fillMaxSize(),
-                // The subject is placed and framed explicitly (grounded at the origin, camera on
-                // its mid-height). Auto-centring would move the content's centroid to the origin
-                // behind the camera's back — the soldier sat in the bottom third (#3820).
+                // The subject stands at the origin and the camera aims at its middle: auto-centring
+                // would move it out of that frame (#3820).
                 autoCenterContent = false,
                 onFrame = { nanos ->
                     firstFrame.onFrame(nanos)
@@ -912,9 +737,6 @@ private fun AnimationSection(onBack: () -> Unit) {
                         }
                     }
                 },
-                // Continuous *only* while the clip is running — see the block above
-                // `DemoScaffold`. Pausing returns the screen to on-demand, and a paused scene
-                // here presents nothing at all.
                 frameRatePolicy = if (playing) {
                     FrameRatePolicy.Continuous()
                 } else {
@@ -940,20 +762,15 @@ private fun AnimationSection(onBack: () -> Unit) {
                     ModelNode(
                         modelInstance = instance,
                         scaleToUnits = activeModel.scaleToUnits,
-                        // Grounded exactly (#3820): feet on y = 0, centred on the vertical axis
-                        // whatever the asset's authored pivot. The manual half-height lift this
-                        // replaces assumed a bbox-centred pivot, which only the soldier had.
+                        // Feet on y = 0, centred on the vertical axis, whatever the asset's pivot.
                         centerOrigin = Position(0f, -1f, 0f),
                         // autoAnimate = false so the ModelNode init doesn't fire-and-forget
                         // embedded animations — the scene frame callback applies the product motion.
                         autoAnimate = false,
                         apply = { modelNodeRef.value = this },
                     )
-                    // Clean up the ref when the node leaves composition — but only if it is still
-                    // this instance's node. On a subject switch the new node's `apply` runs during
-                    // composition, before the old instance's `onDispose`; clearing unconditionally
-                    // wiped the new node, which then never animated and left the card on its
-                    // no-node state for good (#3801).
+                    // Clear the ref only while it still holds this instance's node: on a subject
+                    // switch the new node's `apply` runs before this `onDispose` (#3801).
                     DisposableEffect(instance) {
                         onDispose {
                             if (modelNodeRef.value?.modelInstance === instance) modelNodeRef.value = null
@@ -990,9 +807,6 @@ private class ScriptedCameraManipulator(
 ) : CameraGestureDetector.CameraManipulator {
 
     fun currentEye(): Position {
-        // TRACKING (or any future linear-path mode) supplies an absolute eye and
-        // bypasses the spherical math — we still re-aim at the target via lookAt so
-        // the soldier stays centered in frame as the camera flies past.
         eyeOverrideProvider()?.let { return it }
         val rad = Math.toRadians(yawProvider().toDouble()).toFloat()
         return Position(

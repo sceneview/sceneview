@@ -29,8 +29,6 @@ test('release assembly resolves dependency and schema from VERSION_NAME and writ
     assert.ok(html.includes(`sceneview:${version}`));
     assert.ok(html.includes(`filament@${filamentWeb}`));
     assert.match(html, /SDK EOL 4\.68\.0; demo 4\.69\.10/);
-    const workflow = fs.readFileSync(path.resolve(fs.realpathSync(__dirname), '../.github/workflows/docs.yml'),'utf8');
-    assert.ok(workflow.indexOf('run: python3 tools/prepare-site.py') < workflow.indexOf('cp -r website-static/. site/'));
   } finally {fs.rmSync(dir,{recursive:true});}
 });
 async function dataFixture({count=2876,cached=null,fail=false,install=false}={}) {
@@ -220,6 +218,7 @@ test('viewer coherence: real controls, orbit limits, home updates, compat mouse 
     _minRadius: 0.5, _maxRadius: 20, _fov: 45, _dampingFactor: 0.95,
     _dragHeightScale: 1, _autoRotate: true, _wantsAutoRotate: true,
     _studioClampLimits() {}, _applyProjection() {},
+    _animationTime: () => now,
     _finishReveal() {}, requestRender() { return this; },
     setOrbitLimits, _clampOrbit: clampOrbit, _frameBox: frameBox, _studioFrame: studioFrame,
     _startCameraAnim: startCameraAnim, _toggleDoubleTapZoom: toggleDoubleTapZoom,

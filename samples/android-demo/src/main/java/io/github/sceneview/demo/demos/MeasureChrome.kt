@@ -120,8 +120,7 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /*
- * Measure's screen, rebuilt on the system Measure apps (QA video 2026-11-29: 5/10, "trop petit",
- * "tout mélangé", "incompréhensible", "copier les apps qui font ça"):
+ * Measure's screen, laid out as the system Measure apps are:
  *
  * - the lines, the points and the lengths are drawn flat over the camera at one size whatever the
  *   distance ([MeasureOverlay]), the length being measured big on its own line;
@@ -129,11 +128,10 @@ import kotlinx.coroutines.suspendCancellableCoroutine
  *   left, Done (or the annotated capture) on its right — nothing else in the thumb's way;
  * - the modes are camera-app words above it, the measurements a list behind one button.
  *
- * Colours are SceneView's Cobalt over-media tokens (`plans/design-system-2026/da-commune`), kept
- * local to this screen.
+ * Colours are SceneView's Cobalt over-media tokens, kept local to this screen.
  */
 
-/** Cobalt over-media tokens for Measure (DA commune, SceneView dark). */
+/** Cobalt over-media tokens for Measure (SceneView dark). */
 internal object MeasureInk {
     val accent = Color(0xFF6EA8FF)
     /** SceneView's family Cobalt: the length being measured, the one main action. */
@@ -368,7 +366,7 @@ private fun DrawScope.drawMeasureOverlayClipped(
 
 /**
  * The card at the foot of a shared photo: what was measured and its number, the way the list
- * shows it, so the picture says the total on its own (Gemini review, 2026-11-29).
+ * shows it, so the picture says the total on its own.
  */
 internal fun DrawScope.drawMeasureCaption(row: MeasureListRow, textMeasurer: TextMeasurer) {
     val pad = 18.dp.toPx()

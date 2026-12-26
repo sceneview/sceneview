@@ -44,12 +44,14 @@ const RECIPE_TAGS: Record<string, string[]> = {
   "animated-model": ["model", "animation"],
   "ar-face": ["face-tracking", "model"],
   "ar-tap-to-place": ["model", "anchor", "plane-detection", "placement", "gestures"],
+  "ar-wall-placement": ["placement", "plane-detection", "gestures", "image"],
   "blender-to-sceneview": ["model", "pipeline"],
   "camera-exposure": ["camera", "exposure"],
   "contact-shadow": ["model", "shadow"],
   "editable-model": ["model", "gestures", "environment"],
   "environment-lighting": ["environment", "lighting", "model"],
   "ground-shadow-catcher": ["model", "shadow"],
+  "model-parts": ["model", "gestures"],
   "model-viewer": ["model", "environment", "camera", "animation"],
   "multi-model": ["model", "multi-model", "environment"],
   physics: ["physics", "geometry", "animation"],
@@ -1675,82 +1677,6 @@ fun ARSurfaceCursorScreen() {
             }
         }
     }
-}`,
-  },
-
-  "ar-wall-placement": {
-    title: "AR Wall Placement",
-    description:
-      "Hangs a framed picture, or a TV, a clock or a shelf, on a real wall. A drag slides it along the wall.",
-    tags: ["ar", "placement", "plane-detection", "gestures", "image"],
-    prompt:
-      "Create an AR screen that hangs a framed picture on a real wall and lets the user drag it along the wall.",
-    code: `import android.graphics.Bitmap
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import io.github.sceneview.ar.AutoPlacementNode
-import io.github.sceneview.ar.AutoPlacementScene
-import io.github.sceneview.ar.PlacementSurface
-import io.github.sceneview.ar.rememberAutoPlacementState
-import io.github.sceneview.math.Direction
-import io.github.sceneview.math.Position
-import io.github.sceneview.math.Size
-import io.github.sceneview.node.Node
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
-
-@Composable
-fun ARPictureOnWall(picture: Bitmap, width: Float = 0.5f) { // meters
-    val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
-    val state = rememberAutoPlacementState()
-    val wood = remember(materialLoader) {
-        materialLoader.createColorInstance(Color(0xFF3B2A1E), roughness = 0.7f)
-    }
-    val frame = Size(width, width * picture.height / picture.width, 0.02f)
-    val border = 0.02f
-
-    // Finds a wall, coaches the user meanwhile, and hangs the content there without a tap.
-    // A drag slides it along the wall, or onto another one.
-    AutoPlacementScene(
-        assetReady = true,
-        modifier = Modifier.fillMaxSize(),
-        state = state,
-        surface = PlacementSurface.WALL,
-        engine = engine,
-        materialLoader = materialLoader,
-        groundShadows = false,
-    ) { placement ->
-        // Origin: the bottom center of the back, on the wall. +Y is up, +Z faces the room.
-        AutoPlacementNode(placement, state) {
-            CubeNode(
-                size = frame,
-                position = Position(y = frame.y / 2f, z = frame.z / 2f),
-                materialInstance = wood,
-                apply = { moveAsOne() },
-            )
-            ImageNode(
-                bitmap = picture,
-                size = Size(frame.x - 2 * border, frame.y - 2 * border),
-                normal = Direction(z = 1f),
-                position = Position(y = frame.y / 2f, z = frame.z + 0.001f),
-                apply = { moveAsOne() },
-            )
-        }
-        // A GLB instead (a TV, a clock, a shelf), authored with +Y up and +Z to the front:
-        // AutoPlacementModel(placement, state, modelInstance, size = PlacementSize.RealWorld)
-    }
-}
-
-// A touch on any part moves the whole placement, never the part alone.
-private fun Node.moveAsOne() {
-    isEditable = true
-    isPositionEditable = false
-    isRotationEditable = false
-    isScaleEditable = false
 }`,
   },
 

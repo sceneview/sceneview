@@ -35,7 +35,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.sceneview.node.ContactShadowContext
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
+import kotlin.math.sqrt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -125,6 +127,13 @@ internal enum class CollaborativePiece(
         shadowFootprint = DemoSubjects.arCollaborative.realSizeMetres * 1.1f,
     ),
     ;
+
+    internal fun clampToFloor(point: Position): Position {
+        // Half the footprint's diagonal keeps even a rotated corner on the disc.
+        val limit = (FLOOR_RADIUS - extentMeters / sqrt(2f)).coerceAtLeast(0f)
+        val distance = hypot(point.x, point.z)
+        return if (distance > limit) point * (limit / distance) else point
+    }
 
     companion object {
         fun fromKey(key: String): CollaborativePiece? = entries.firstOrNull { it.key == key } ?: if (key in setOf("sofa", "armchair", "lamp", "stool", "car")) Phoenix else null
@@ -259,7 +268,8 @@ fun ARCollaborativeDemo(onBack: () -> Unit) {
                         top = if (wide || index == 0) top else 0.dp,
                         bottom = if (wide || index == 1) bottom else 0.dp,
                     ),
-                ) { point ->
+                ) { tap ->
+                    val point = selectedPiece.clampToFloor(tap)
                     val session = if (index == 0) alice else bob
                     val peerId = if (index == 0) "alice" else "bob"
                     val keys = ownKeys[index]
