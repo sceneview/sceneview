@@ -116,7 +116,8 @@ internal class PickGeometryStore<K : Any>(
      * @param models asked again each time one of them is read: what is known then can spare the others.
      */
     fun whenRead(models: () -> Collection<K>, action: () -> Unit) {
-        fun readings() = models().mapNotNull { entries[it]?.reading }.filter { it.isActive }
+        // A set: two instances of a model are read once, and `select` refuses the same job twice.
+        fun readings() = models().mapNotNullTo(HashSet()) { model -> entries[model]?.reading?.takeIf { it.isActive } }
         if (readings().isEmpty()) return action()
         main.launch {
             withTimeoutOrNull(MAX_WAIT_MS) {

@@ -107,6 +107,18 @@ class PickGeometryStoreTest {
     }
 
     @Test
+    fun `two instances of a model under a finger are one read`() = runTest {
+        val store = store()
+        store.record("chair") { { geometry() } }
+        store.request("chair")
+        var answers = 0
+        store.whenRead({ listOf("chair", "chair") }) { answers++ }
+        background.runAll()
+        runCurrent()
+        assertEquals(1, answers)
+    }
+
+    @Test
     fun `a tap is answered as soon as the models read so far settle it`() = runTest {
         val store = store()
         val models = listOf("chair", "table")
