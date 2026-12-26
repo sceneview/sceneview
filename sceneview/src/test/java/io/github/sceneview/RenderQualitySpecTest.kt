@@ -42,6 +42,13 @@ class RenderQualitySpecTest {
     }
 
     @Test
+    fun adaptiveStartsAsDefault() {
+        // A GPU that keeps up must not see the difference: AdaptiveQuality only lowers from here.
+        assertEquals(RenderQuality.Default.spec(), RenderQuality.Adaptive.spec())
+        assertEquals(RenderQuality.Default.spec(isArView = true), RenderQuality.Adaptive.spec(isArView = true))
+    }
+
+    @Test
     fun onlyCinematicAndPerformanceWriteTheShadowFilterAndSsaoQuality() {
         listOf(RenderQuality.Cinematic, RenderQuality.Performance).forEach { quality ->
             val spec = quality.spec()

@@ -49,6 +49,14 @@ presented, then disappears immediately. This extra is independent of `qa_mode`, 
 in release builds, and resets to false on the next intent that omits it. Use the installed
 debug package id if it was built with a custom `demoApplicationIdSuffix`.
 
+To compare what `RenderQuality.Adaptive` can give up on a slow phone, a debug build also takes
+`--es quality <spec>`: `default`, `adaptive`, or the savings to hold while a scene moves, joined by
+`+` (a percentage of the width and height, `shadows`, `ssao`):
+
+```bash
+adb shell am start -S -n io.github.sceneview.demo.qa/io.github.sceneview.demo.MainActivity --es demo rolling-balls --es quality 67+shadows+ssao
+```
+
 A debug build is a **separate app** that installs next to the Play Store one instead of
 replacing it: application id `io.github.sceneview.demo.qa`, version `<version>-qa`,
 launcher label **SV QA** and an icon with an amber **QA** badge (themed icon included). Uninstall it with

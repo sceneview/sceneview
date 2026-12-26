@@ -31,7 +31,7 @@ SceneView(
     mainLightNode = rememberMainLightNode(engine),     // 10,000 lux, directional; null to disable
     isOpaque = true,
     frameRatePolicy = FrameRatePolicy.OnDemand(),       // default: draw on change, then park. Continuous(); maxFps caps either
-    renderQuality = RenderQuality.Default,              // Cinematic / Default / Performance
+    renderQuality = RenderQuality.Default,              // Cinematic / Default / Performance / Adaptive (fluid on weak phones)
     onGestureListener = rememberOnGestureListener(
         onSingleTapConfirmed = { event, node -> /* node is null on the background */ }
     ),

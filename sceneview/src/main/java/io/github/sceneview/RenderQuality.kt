@@ -1,6 +1,8 @@
 package io.github.sceneview
 
 import androidx.annotation.RestrictTo
+import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.compositionLocalOf
 import com.google.android.filament.View
 import com.google.android.filament.View.AntiAliasing
 import com.google.android.filament.View.QualityLevel
@@ -14,9 +16,10 @@ import com.google.android.filament.View.ShadowType
  * dynamic resolution, etc. individually.
  *
  * Choose the preset based on what the user is doing in the scene:
- * - [Default] — the out-of-the-box look: a single product model reads as a studio product shot
- *   (soft shadows, tuned SSAO, subtle bloom, PBR Neutral tone mapping) at a cost a mid-range
- *   phone (Adreno 618 class) holds at 60 fps.
+ * - [Default] — the out-of-the-box look, on every phone: a single product model reads as a studio
+ *   product shot (soft shadows, tuned SSAO, subtle bloom, PBR Neutral tone mapping).
+ * - [Adaptive] — the same look, with less of it while the scene moves on a phone that cannot draw it
+ *   at 30 fps.
  * - [Cinematic] for hero shots and marketing captures on flagship GPUs: 4× MSAA, high-quality
  *   SSAO, contact-hardening shadows, a HIGH HDR buffer.
  * - [Performance] for low-end Android devices, many-model scenes or battery-sensitive flows —
@@ -48,7 +51,8 @@ enum class RenderQuality {
     Cinematic,
 
     /**
-     * The out-of-the-box `SceneView` look: a premium product shot at mid-range cost.
+     * The out-of-the-box `SceneView` look, a premium product shot, identical on every phone and
+     * whatever frame rate it gets there. [Adaptive] starts from it and keeps a weak phone fluid.
      *
      * - Shadows: on, soft (`ShadowType.DPCF`) from a high key light
      *   ([DEFAULT_MAIN_LIGHT_DIRECTION])
@@ -82,7 +86,46 @@ enum class RenderQuality {
      * - Tone mapping: unchanged
      */
     Performance,
+
+    /**
+     * [Default], kept fluid on a phone that cannot draw it at 30 fps.
+     *
+     * The cost of every frame is read back. As long as it stays under 33 ms, and whenever the scene
+     * is at rest, the picture is exactly [Default]. After five late frames in a row, a scene that
+     * **moves** is drawn with less, one step at a time:
+     *
+     * 1. 67 % of the width and height, upscaled;
+     * 2. if that is not enough for 25 fps: 50 %, `ShadowType.PCF` shadows and no SSAO.
+     *
+     * A step that saves nothing is undone, because the slowness is elsewhere (draw calls, uploads).
+     * The look comes back once frames are cheap again. The next scene starts at the step the last one
+     * ended on.
+     *
+     * **It only lowers what you left at its default.** A shadow filter, SSAO or
+     * `dynamicResolutionOptions` you set yourself is never touched, and an option you write while it
+     * is lowered is yours from then on. One thing cannot be seen: SSAO turned off while it is
+     * lowered comes back at rest, so an SSAO switch should pass [Default] along.
+     *
+     * Use it for a whole app with [LocalRenderQuality]. Only the `SceneView` composable measures:
+     * applied to a [View] by hand ([applyRenderQuality]) or to an `ARSceneView`, this preset is
+     * [Default]. It is [Default] too on a CPU rasteriser (an emulator without a GPU). In screenshot
+     * tests, pass [Default]: what this preset draws depends on the phone.
+     */
+    Adaptive,
 }
+
+/**
+ * The [RenderQuality] of every `SceneView` below it that is not given one.
+ *
+ * ```kotlin
+ * CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) {
+ *     MyApp()
+ * }
+ * ```
+ *
+ * `ARSceneView` does not read it: its look is tuned over the camera image.
+ */
+val LocalRenderQuality: ProvidableCompositionLocal<RenderQuality> = compositionLocalOf { RenderQuality.Default }
 
 /**
  * Applies a [RenderQuality] preset to this Filament [View].
@@ -142,11 +185,14 @@ internal data class RenderQualitySpec(
 )
 
 /**
- * Shadow filter a view gets at creation ([createView], `createARView`): soft shadows from one
- * blocker search over the same shadow map, so the edge of a cast shadow reads as studio light
- * instead of a pixel-sharp cut-out, for a few taps more than Filament's PCF. Set at creation
- * rather than by [RenderQuality.Default], so re-applying the preset never overwrites a
+ * Shadow filter a view gets at creation ([createView], `createARView`): soft shadows, so the edge
+ * of a cast shadow reads as studio light instead of a pixel-sharp cut-out. Set at creation rather
+ * than by [RenderQuality.Default], so re-applying the preset never overwrites a
  * `view.setShadowType(...)` made by the caller.
+ *
+ * Not cheap: since Filament 1.75 `DPCF` falls back to `PCSS` (a blurred RGBA16F shadow map with
+ * mip levels, and a blocker search per lit pixel). [RenderQuality.Adaptive] can move a
+ * weak phone to PCF.
  */
 internal val CREATION_SHADOW_TYPE = ShadowType.DPCF
 
@@ -179,7 +225,8 @@ internal fun View.applyCreationRenderDefaults() {
 internal fun RenderQuality.spec(isArView: Boolean = false): RenderQualitySpec {
     val base = when (this) {
         RenderQuality.Cinematic -> CINEMATIC_SPEC
-        RenderQuality.Default -> DEFAULT_SPEC
+        // `SceneView` lowers Adaptive from there (AdaptiveQuality.kt).
+        RenderQuality.Default, RenderQuality.Adaptive -> DEFAULT_SPEC
         RenderQuality.Performance -> PERFORMANCE_SPEC
     }
     return if (isArView) base.copy(ssao = false, bloom = false) else base
