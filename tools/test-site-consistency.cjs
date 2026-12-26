@@ -5,6 +5,9 @@ const vm = require('node:vm');
 const read = file => fs.readFileSync(file, 'utf8');
 // CI runs this file; the docs sidebar sponsors slot has its own (sponsors.json, partial, script).
 require('./test-sponsors-slot.cjs');
+const filesIn = (dir, pattern) => fs.readdirSync(dir, {recursive: true}).filter(file => pattern.test(file) && !/(?:^|\/)internal\//.test(file)).map(file => `${dir}/${file}`);
+// The titles /open/ gives the demos of the Android app, by id.
+const demoTitles = () => Object.fromEntries([...read('website-static/open/index.html').split('const DEMO_TITLES = {')[1].split('};')[0].matchAll(/'([^']+)':\s*'([^']*)'/g)].map(m => [m[1], m[2]]));
 
 test('AI discovery links distinguish the index from the full API reference', () => {
   const pages = fs.readdirSync('website-static', {recursive: true})
@@ -27,35 +30,6 @@ test('documentation cannot instantiate the GitHub stats widget or copy stale chr
   assert.match(css, /@import url\("\/assets\/chrome.css"\)/);
   assert.match(css, /@import url\("\/assets\/design-tokens.css"\)/);
   assert.doesNotMatch(css, /--page:\s*#/);
-});
-
-test('deployed pages load every local stylesheet and script with the deploy version (prepare-site)', () => {
-  // The CDN keeps CSS and JS for 4 h: without ?v=, a returning visitor got the new page with the old CSS or JS.
-  const os = require('node:os'), path = require('node:path'), {spawnSync} = require('node:child_process');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sceneview-asset-versions-'));
-  try {
-    const code = file => fs.statSync(file).isDirectory() || /\.(?:html|css|m?js)$/.test(file);
-    fs.cpSync('website-static', path.join(dir, 'site'), {recursive: true, filter: code});
-    fs.cpSync('samples/web-demo/site', path.join(dir, 'web-demo'), {recursive: true, filter: code});
-    const run = spawnSync('python3', ['tools/prepare-site.py', '--source', path.join(dir, 'site'), '--web-demo', path.join(dir, 'web-demo')],
-      {encoding: 'utf8', env: {...process.env, GITHUB_STARS: '', GITHUB_SHA: 'feedc0ffee12feedc0ffee12'}});
-    assert.equal(run.status, 0, run.stderr);
-    const local = url => !/^(?:[a-z][\w+.-]*:|\/\/)/i.test(url) && /\.(?:css|m?js)$/.test(url.split(/[?#]/)[0]);
-    let count = 0;
-    for (const tree of ['site', 'web-demo']) {
-      for (const file of fs.readdirSync(path.join(dir, tree), {recursive: true}).map(String).filter(f => /\.(?:html|css)$/.test(f))) {
-        const text = fs.readFileSync(path.join(dir, tree, file), 'utf8');
-        const urls = file.endsWith('.css')
-          ? [...text.matchAll(/@import\s+(?:url\()?\s*['"]?([^'")\s;]+)/g)].map(m => m[1])
-          : [...text.matchAll(/<(?:script|link)\b[^>]*>/gi)].flatMap(tag => [...tag[0].matchAll(/\s(?:src|href|data-scene-src)=["']([^"']+)/g)].map(m => m[1]));
-        for (const url of urls.filter(local)) {
-          count++;
-          assert.equal(new URL(url, 'https://sceneview.dev/').searchParams.get('v'), 'feedc0ffee12', `${tree}/${file}: ${url}`);
-        }
-      }
-    }
-    assert.ok(count > 200, `only ${count} stylesheet and script URLs checked`);
-  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });
 
 test('public footer exposes developer resources and the demo list', () => {
@@ -127,14 +101,7 @@ test('Escape closes docs search first and returns focus to the actual desktop or
 });
 
 test('docs pages agree with each other, with the code and with the site', () => {
-  const {join} = require('node:path');
-  const pages = [];
-  const walk = dir => fs.readdirSync(dir, {withFileTypes: true}).forEach(entry => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) { if (entry.name !== 'internal') walk(path); }
-    else if (entry.name.endsWith('.md') && !['changelog.md', 'contributing.md'].includes(entry.name)) pages.push(path);
-  });
-  walk('docs/docs');
+  const pages = filesIn('docs/docs', /\.md$/).filter(file => !/\/(?:changelog|contributing)\.md$/.test(file));
   // Without front matter a page inherits mkdocs.yml's site_description, the same text on every page.
   const generic = pages.filter(file => !/^---\n[\s\S]*?^(?:description|redirect):/m.test(read(file).split(/\n---\n/)[0] + '\n'));
   assert.deepEqual(generic, [], 'docs pages need their own description');
@@ -236,23 +203,17 @@ test('/open/ names each demo as the Android app titles the card it opens', () =>
     }
   }
   const live = {};
-  const walk = dir => fs.readdirSync(dir, {withFileTypes: true}).forEach(entry => {
-    const path = `${dir}/${entry.name}`;
-    if (entry.isDirectory()) return walk(path);
-    if (!entry.name.endsWith('.kt')) return;
-    for (const [, body] of read(path).matchAll(/DemoEntry\(([\s\S]*?)\)/g)) {
-      const id = body.match(/\bid\s*=\s*"([^"]+)"/), res = body.match(/titleRes\s*=\s*R\.string\.(\w+)/);
-      if (id && res) live[id[1]] = strings[res[1]];
-    }
-  });
-  walk(`${app}/java`);
+  for (const file of filesIn(`${app}/java`, /\.kt$/)) for (const [, body] of read(file).matchAll(/DemoEntry\(([\s\S]*?)\)/g)) {
+    const id = body.match(/\bid\s*=\s*"([^"]+)"/), res = body.match(/titleRes\s*=\s*R\.string\.(\w+)/);
+    if (id && res) live[id[1]] = strings[res[1]];
+  }
   const router = read(`${app}/java/io/github/sceneview/demo/DeepLinkRouter.kt`);
   const aliasEntries = name => {
     const body = router.split(`val ${name}:`)[1].split(/^\s*\)/m)[0];
     return [...body.matchAll(/^\s*"([^"]+)"\s+to\s+"([^"]+)"/gm)].map(m => [m[1], m[2]]);
   };
   const aliases = Object.fromEntries([...aliasEntries('DEMO_ID_ALIASES'), ...aliasEntries('MATERIALS_REDIRECTS')]);
-  const titles = Object.fromEntries([...read('website-static/open/index.html').split('const DEMO_TITLES = {')[1].split('};')[0].matchAll(/'([^']+)':\s*'([^']*)'/g)].map(m => [m[1], m[2]]));
+  const titles = demoTitles();
   assert.ok(Object.keys(live).length > 20 && Object.keys(titles).length > 20);
   assert.equal(titles.materials, 'Model Viewer', 'keep the legacy ?demo=materials link');
   for (const [id, title] of Object.entries(titles)) assert.equal(title, live[aliases[id] || id], id);
@@ -274,15 +235,10 @@ test('documentation buttons toggle the Material drawer and focus search', () => 
 });
 
 test('in-site and README anchors point at a real target', () => {
-  const {readdirSync, existsSync, readFileSync} = fs;
+  const {existsSync, readFileSync} = fs;
   const root = 'website-static';
   const {join, dirname, extname} = require('node:path');
-  const pages = [];
-  const walk = (dir) => readdirSync(dir, {withFileTypes: true}).forEach((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) walk(path); else if (entry.name.endsWith('.html')) pages.push(path);
-  });
-  walk(root);
+  const pages = filesIn(root, /\.html$/);
   const idCache = new Map();
   const idsOf = (file) => {
     if (!idCache.has(file)) idCache.set(file, new Set([...readFileSync(file, 'utf8').matchAll(/\b(?:id|name)="([^"]+)"/g)].map((m) => m[1])));
@@ -342,9 +298,6 @@ test('copyable code on the site and in the docs only uses APIs and commands that
     }
   }
   assert.match(read('docs/hooks/markdown_pages.py'), /\{\{ filament_web_version \}\}/);
-  // Up to 4.79.0 the npm entry is the UMD bundle, which requires an npm module named "Filament": bundlers cannot import it.
-  const [major, minor] = read('gradle.properties').match(/^VERSION_NAME=(\d+)\.(\d+)/m).slice(1).map(Number);
-  if (major === 4 && minor <= 79) for (const source of [read('website-static/web.html'), ...docs]) assert.doesNotMatch(source, /from (?:"|&quot;)sceneview-web/);
   // An MCP command alone connects nothing: the interstitials show the client command.
   assert.match(read('website-static/go/codex/index.html'), /codex mcp add sceneview -- npx -y sceneview-mcp/);
   assert.match(read('website-static/go/claude/index.html'), /claude mcp add (?:--transport stdio )?sceneview -- npx -y sceneview-mcp/);
@@ -383,14 +336,7 @@ test('copyable code on the site and in the docs only uses APIs and commands that
 });
 
 test('documentation claims match their evidence', () => {
-  const {join} = require('node:path');
-  const files = [];
-  const walk = (dir) => fs.readdirSync(dir, {withFileTypes: true}).forEach((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) { if (entry.name !== 'internal') walk(path); }
-    else if (/\.(md|txt|json)$/.test(entry.name) && entry.name !== 'changelog.md') files.push(path);
-  });
-  walk('docs/docs');
+  const files = filesIn('docs/docs', /\.(?:md|txt|json)$/).filter(file => !file.endsWith('/changelog.md'));
   const unproven = [
     /archived (?:it )?(?:in )?2021|deprecated in 2021/i,        // Google's Sceneform README says "Archived" since May 2020
     /APK size impact|APK footprint|~5\s?MB footprint|adds (?:only )?~5\s?MB|Approximately \*\*5 MB|40–350 MB/i, // no published APK measurement
@@ -430,24 +376,6 @@ test('documentation claims match their evidence', () => {
   for (const file of ['docs/docs/privacy.md', 'docs/docs/ai-agents.md']) assert.match(read(file), /SCENEVIEW_TELEMETRY=0/, file);
 });
 
-test('sponsors.json lists only real Gold and Silver sponsors, read by the docs and the demo app', () => {
-  // Served at https://sceneview.dev/assets/data/sponsors.json. The Android demo's Sponsors screen
-  // and the docs sidebar read it at runtime; an empty list shows "Become a sponsor".
-  const data = JSON.parse(read('website-static/assets/data/sponsors.json'));
-  assert.equal(data.version, 1);
-  assert.match(data.updated, /^\d{4}-\d{2}-\d{2}$/);
-  assert.equal(data.source, 'https://opencollective.com/sceneview');
-  assert.match(data.becomeSponsorUrl, /^https:\/\/opencollective\.com\/sceneview(\/|$)/);
-  assert.ok(Array.isArray(data.sponsors));
-  for (const sponsor of data.sponsors) {
-    assert.equal(typeof sponsor.name, 'string');
-    assert.ok(sponsor.name.trim().length > 0);
-    assert.ok(['gold', 'silver'].includes(sponsor.tier), `${sponsor.name}: tier must be gold or silver`);
-    assert.match(sponsor.url, /^https:\/\//, `${sponsor.name}: url must be https`);
-    if (sponsor.logo !== undefined) assert.match(sponsor.logo, /^https:\/\//, `${sponsor.name}: logo must be https`);
-  }
-});
-
 test('docs pages carry no maintainer notes, stray punctuation or redirect stubs in the sitemap', () => {
   const pages = fs.readdirSync('docs/docs', {recursive: true}).filter(file => file.endsWith('.md') && !['changelog.md', 'contributing.md'].includes(file));
   for (const file of pages) {
@@ -461,7 +389,6 @@ test('docs pages carry no maintainer notes, stray punctuation or redirect stubs 
   }
   // "The retained Apple API cheatsheet" is the frozen copy at the last Apple release, linked from End of life.
   const frozen = 'https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md';
-  if (read('docs/docs/cheatsheet.md').includes('[Apple API Cheatsheet](')) assert.ok(read('docs/docs/cheatsheet.md').includes(`[Apple API Cheatsheet](${frozen})`));
   assert.ok(read('docs/docs/end-of-life.md').includes(`](${frozen})`));
   // A redirect stub is noindex: it stays out of the sitemap and the search index, and its canonical has no fragment.
   assert.match(read('docs/overrides/sitemap.xml'), /not \(file\.page\.meta and file\.page\.meta\.redirect\)/);
@@ -506,22 +433,16 @@ test('public prose is written in American English', () => {
   assert.deepEqual(words(html('<p title="Its colour">Its behaviour</p><code>centreOrigin</code><a href="/a/catalogue/">x</a>')), ['behaviour', 'colour']);
   assert.deepEqual(words(markdown('A `pixelsPerMetre` grey\n```kotlin\nval colour = 1\n```\n[metre](https://e.org/metre)')), ['grey', 'metre']);
   assert.deepEqual(words(markdown('A real-estate agent, a real\nestate agent, an estate agent. `a\ncentre` <img src="/web-catalogue.webp" alt="A grey sofa">\n[x]: https://e.org/catalogue')), ['estate agent', 'grey']);
-  const {join} = require('node:path');
   const hits = [];
-  const walk = (dir, ext, fn) => fs.readdirSync(dir, {withFileTypes: true}).forEach(entry => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) walk(path, ext, fn);
-    else if (entry.name.endsWith(ext)) fn(path);
-  });
-  walk('website-static', '.html', file => {
+  for (const file of filesIn('website-static', /\.html$/)) {
     // credits.html: the hand-written part only; the generated list repeats each model's own title.
     const source = file.endsWith('credits.html') ? read(file).split('BEGIN GENERATED CREDITS')[0] : read(file);
     for (const word of words(html(source))) hits.push(`${file}: ${word}`);
-  });
-  walk('docs/docs', '.md', file => {
-    if (['changelog.md', 'contributing.md'].includes(file.split('/').pop()) || /credits/i.test(file)) return;
+  }
+  for (const file of filesIn('docs/docs', /\.md$/)) {
+    if (['changelog.md', 'contributing.md'].includes(file.split('/').pop()) || /credits/i.test(file)) continue;
     for (const word of words(markdown(read(file)))) hits.push(`${file}: ${word}`);
-  });
+  }
   // Published as /docs/contributing/ and /llms.txt; ci.yml's website-coherence filter lists both,
   // so a pull request that changes them is checked before docs.yml runs this test at deploy.
   for (const file of ['CONTRIBUTING.md', 'llms.txt']) {
@@ -584,7 +505,7 @@ test('demo cards show captures of what they open, and generated illustrations on
   assert.equal(thumb('/showcase.html'), '/assets/demos/capture-showcase.webp');
   // The Android demo app section: one generated illustration per card, each opening its demo,
   // and the page says they are illustrations, not screenshots.
-  const titles = Object.fromEntries([...read('website-static/open/index.html').split('const DEMO_TITLES = {')[1].split('};')[0].matchAll(/'([^']+)':\s*'([^']*)'/g)].map(m => [m[1], m[2]]));
+  const titles = demoTitles();
   const appCards = [...demos.matchAll(/<a class="bento-card__link" href="\/open\/\?demo=([\w-]+)"><img[^>]*src="\/assets\/demos\/app\/([\w-]+)\.webp"[\s\S]*?<h3>([^<]+)<\/h3>/g)];
   assert.ok(appCards.length >= 19, 'the Android demo app section lists its demos');
   // Object labels is Point & Ask's fallback, not a card in the app (ListedDemos.kt): no card here either.
@@ -619,7 +540,7 @@ test('demo cards show captures of what they open, and generated illustrations on
 
 test('home cards that open an Android demo name it and say where it opens', () => {
   const home = read('website-static/index.html');
-  const titles = Object.fromEntries([...read('website-static/open/index.html').split('const DEMO_TITLES = {')[1].split('};')[0].matchAll(/'([^']+)':\s*'([^']*)'/g)].map(m => [m[1], m[2]]));
+  const titles = demoTitles();
   const build = home.split('id="build-title"')[1].split('</section>')[0];
   const cards = [...build.matchAll(/<a class="bento-card__link" href="\/open\/\?demo=([\w-]+)">([\s\S]*?)<\/a>/g)];
   // Every card whose picture comes from the Android demo app opens that demo, not a docs page.

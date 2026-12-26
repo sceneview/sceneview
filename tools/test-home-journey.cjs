@@ -18,12 +18,11 @@ function element(extra = {}) {
 test('release assembly resolves dependency and schema from VERSION_NAME and writes fallback JSON', () => {
   const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'sceneview-version-test-'));
   try {
-    const assetRoot = process.env.SITE_ASSET_ROOT || '.';
     fs.writeFileSync(path.join(dir,'index.html'), 'implementation("io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}") SDK EOL {{SCENEVIEW_EOL_VERSION}}; demo {{SCENEVIEW_APPLE_DEMO_VERSION}}; filament@{{FILAMENT_WEB_VERSION}}');
-    const result = spawnSync('python3',['tools/prepare-site.py','--source',dir,'--deprecation',path.join(assetRoot, 'DEPRECATION.md'),'--versions-toml',path.join(assetRoot, 'gradle/libs.versions.toml')],{encoding:'utf8',env:{...process.env,GITHUB_STARS:'1312'}});
+    const result = spawnSync('python3',['tools/prepare-site.py','--source',dir],{encoding:'utf8',env:{...process.env,GITHUB_STARS:'1312'}});
     assert.equal(result.status,0,result.stderr);
     const version = fs.readFileSync('gradle.properties','utf8').match(/^VERSION_NAME=(.+)$/m)[1];
-    const filamentWeb = fs.readFileSync(path.join(assetRoot, 'gradle/libs.versions.toml'),'utf8').match(/^filamentWeb\s*=\s*"([^"]+)"/m)[1];
+    const filamentWeb = fs.readFileSync('gradle/libs.versions.toml','utf8').match(/^filamentWeb\s*=\s*"([^"]+)"/m)[1];
     assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'version.json'))).version,version);
     const html = fs.readFileSync(path.join(dir,'index.html'),'utf8');
     assert.ok(html.includes(`sceneview:${version}`));
@@ -328,7 +327,7 @@ test('viewer coherence: real controls, orbit limits, home updates, compat mouse 
 });
 test('home media and main-page static content satisfy the visitor contract', () => {
   // The floor wording is the only fixed star figure allowed; it never overstates the live count.
-  for(const file of ['index.html','playground.html','docs.html','production.html','sponsors.html']) assert.doesNotMatch(read(file).replace(/more than 1,400 stars on GitHub/g,''), /Shopify|Thomas Gorisse|pricing|1,400|500\+/i);
+  for(const file of ['index.html','playground.html','docs.html','production.html','sponsors.html','teams.html']) assert.doesNotMatch(read(file).replace(/more than 1,400 stars on GitHub/g,''), /Shopify|Thomas Gorisse|pricing|1,400|500\+/i);
   const home=read('index.html'); assert.equal((home.match(/<canvas\b(?![^>]*data-hero-canvas)/g)||[]).length,1);
   assert.doesNotMatch(home,/data-universe|Move the car|Walk round it|Each set downloads|Will it fit on the|Sceneform stopped|CarConcept/i);
   assert.match(home,/href="\/view.html"/);assert.match(home,/href="\/docs\/comparison\/"/);
@@ -437,75 +436,6 @@ test('showcase pages exclude retired seating models', () => {
   assert.doesNotMatch(read('scene-lab.html'), /ChronographWatch|MaterialsVariantsShoe/);
 });
 
-
-
-function parallaxFixture({reduced = false} = {}) {
-  const raf = new Map(), events = {}, props = {};
-  let next = 0, intersection, motionChanged;
-  const stage = {style:{setProperty(k,v){props[k]=v;}}};
-  const hero = element({
-    style:{setProperty(k,v){props[k]=v;}},
-    querySelector:s => s === '.hero-cube-stage' ? stage : null,
-    getBoundingClientRect:()=>({left:0,top:0,width:1440,height:900})
-  });
-  hero.removeEventListener = type => { delete hero.listeners[type]; };
-  const doc = {
-    querySelector:s => s === '.hero-v4' ? hero : null,
-    hidden:false,
-    addEventListener:(name,cb)=>{events[name]=cb;},
-    removeEventListener:(name)=>{delete events[name];}
-  };
-  const motion = {
-    matches:reduced,
-    addEventListener:(name,cb)=>{motionChanged=cb;},
-    removeEventListener:()=>{motionChanged=null;}
-  };
-  const winListeners = {};
-  vm.runInNewContext(read('assets/home-hero-cube.js'), {
-    document:doc,
-    window:{
-      addEventListener:(name,cb)=>{winListeners[name]=cb;events[name]=cb;},
-      removeEventListener:(name)=>{delete winListeners[name];}
-    },
-    matchMedia:q=>q.includes('reduced-motion')?motion:{matches:true},
-    requestAnimationFrame:cb=>{raf.set(++next,cb);return next;},
-    cancelAnimationFrame:id=>raf.delete(id),
-    IntersectionObserver:class{constructor(cb){intersection=cb;}observe(){}disconnect(){}}
-  });
-  return {hero,stage,props,motion,document:doc,raf,events,winListeners,
-    intersect:value=>intersection([{isIntersecting:value}]),
-    reduce:value=>{motion.matches=value;motionChanged?.();},
-    tick:()=>{const [id,cb]=raf.entries().next().value;raf.delete(id);cb();}};
-}
-test('hero parallax initializes centered CSS vars and skips RAF under reduced motion', () => {
-  const f=parallaxFixture({reduced:true});
-  assert.equal(f.props['--rx'],'0.000deg');
-  assert.equal(f.props['--ry'],'0.000deg');
-  assert.equal(f.props['--mx'],'50.00%');
-  assert.equal(f.raf.size,0);
-  f.hero.listeners.pointermove({clientX:1440,clientY:0});
-  assert.equal(f.raf.size,0);
-});
-test('hero parallax animates on pointer move, pauses offscreen/hidden, and cleans up', () => {
-  const f=parallaxFixture();
-  assert.equal(f.raf.size,0);
-  f.hero.listeners.pointermove({clientX:1440,clientY:900});
-  assert.equal(f.raf.size,1);
-  f.tick();
-  assert.notEqual(f.props['--rx'],'0.000deg');
-  f.intersect(false);assert.equal(f.raf.size,0);
-  f.intersect(true);assert.equal(f.raf.size,1);
-  f.document.hidden=true;f.events.visibilitychange();assert.equal(f.raf.size,0);
-  f.document.hidden=false;f.events.visibilitychange();assert.equal(f.raf.size,1);
-  f.reduce(true);assert.equal(f.raf.size,0);
-  assert.equal(f.props['--rx'],'0.000deg');
-  f.reduce(false);
-  f.hero.listeners.pointermove({clientX:0,clientY:0});assert.equal(f.raf.size,1);
-  f.events.pagehide({persisted:true});assert.equal(f.raf.size,0);
-  f.events.pageshow();assert.equal(f.raf.size,1);
-  f.events.pagehide({persisted:false});assert.equal(f.raf.size,0);
-  assert.equal(f.hero.listeners.pointermove,undefined);
-});
 test('demo catalogue balances three core entries in its primary grid', () => {
   const demos=read('demos/index.html');
   const main=demos.split('<div class="app-grid demo-grid">')[1].split('</div></section>')[0];

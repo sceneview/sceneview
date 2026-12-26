@@ -41,8 +41,7 @@ for (const guide of ['quickstart','upgrading-from-2-3']) {
  });
 }
 test('historical versions require an exact context and a reason',()=>{
- const entry={file:'docs/docs/example.md',line:1,version:'4.2.0',context:'Since 4.2.0.',reason:'Historical API introduction.'};
- const r=check(write=>{write(entry.file,entry.context);write('tools/docs-version-exceptions.json',JSON.stringify([entry]));});
+ const r=check(write=>{write('docs/docs/example.md','Since 4.2.0.');write('tools/docs-version-exceptions.json',JSON.stringify({'docs/docs/example.md':{'Historical API introduction.':['Since 4.2.0.']}}));});
  assert.equal(r.code,0,r.output);
 });
 test('missing chrome override fails',()=>{const r=check((write,dir)=>rmSync(join(dir,'docs/overrides/partials/footer.html')));assert.equal(r.code,1);assert.match(r.output,/Missing/);});

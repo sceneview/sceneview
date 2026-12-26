@@ -22,12 +22,14 @@ check(JSON.stringify(links) === JSON.stringify(['/', '/demos/', '/docs/', '/prod
 check(/href="\/docs\/" aria-current="page"/.test(header), 'Docs link must be active');
 check(read('docs/overrides/main.html').includes('/assets/theme.js'), 'Docs must load the shared theme controller');
 check(/text:\s*Inter\s*\n\s*code:\s*JetBrains Mono/.test(config), 'Only Inter and JetBrains Mono are allowed');
-const exceptions = JSON.parse(read('tools/docs-version-exceptions.json'));
+// {page: {reason: [line, ...]}}: the only lines that may spell out a version. Repeat a line the page repeats.
 const expected = new Map();
-const key = (file, version, context) => JSON.stringify([file,version,context]);
-for (const item of exceptions) {
- check(!!item.reason, `${item.file}: version exception needs a reason`);
- const k = key(item.file,item.version,item.context); expected.set(k,(expected.get(k)||0)+1);
+const key = (file, line) => JSON.stringify([file,line]);
+for (const [file, reasons] of Object.entries(JSON.parse(read('tools/docs-version-exceptions.json')))) {
+ for (const [reason, lines] of Object.entries(reasons)) {
+  check(!!reason, `${file}: version exception needs a reason`);
+  for (const line of lines) expected.set(key(file,line),(expected.get(key(file,line))||0)+1);
+ }
 }
 // GitHub renders these guides without the MkDocs hook. Only accept the
 // release labels and coordinates managed by sync-versions.sh. Normalize
@@ -66,9 +68,10 @@ function walk(dir) {
    if(!fence) {
     check(!/^\s*#\d{3,}\b/.test(line), `${name}:${i+1}: issue number parsed as a heading`);
    }
-   for(const m of line.matchAll(/(?<![\d.])\b\d+\.\d+\.\d+(?:-[\w.]+)?(?!\d|\.\d)/g)) {
-    versions++; const k=key(name,m[0],line.trim()), count=expected.get(k)||0;
-    check(count>0,`${name}:${i+1}: handwritten version ${m[0]} requires a token or a documented historical/external exception`);
+   const found=line.match(/(?<![\d.])\b\d+\.\d+\.\d+(?:-[\w.]+)?(?!\d|\.\d)/g);
+   if(found) {
+    versions+=found.length; const k=key(name,line.trim()), count=expected.get(k)||0;
+    check(count>0,`${name}:${i+1}: handwritten version ${found.join(', ')} requires a token or a documented historical/external exception`);
     if(count)expected.set(k,count-1);
    }
   }

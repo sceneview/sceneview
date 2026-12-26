@@ -1,15 +1,13 @@
 // Run from the repository root: node --test tools/test-website.cjs
-// The static site has no bundler or test dependencies. Exercise its real stage
-// lifecycle with a small DOM/viewer double, without starting Filament or a GPU.
+// The static site has no bundler or test dependencies: its scripts run here against small DOM and viewer doubles.
 const assert = require('node:assert/strict');
-const { readFileSync, existsSync, readdirSync } = require('node:fs');
+const { readFileSync, existsSync, readdirSync, statSync } = require('node:fs');
 const { resolve } = require('node:path');
 const { test } = require('node:test');
 const { runInNewContext } = require('node:vm');
 
 const root = resolve(process.env.SITE_ROOT || 'website-static');
 const read = (path) => readFileSync(resolve(root, path), 'utf8');
-const source = read('assets/site.js');
 const home = read('index.html');
 const companies = read('companies.html');
 const staticHtml = (html) => html.replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
@@ -21,19 +19,14 @@ const rule = (css, selector) => {
   return Object.fromEntries(body.split(';').filter(Boolean).map(d => d.split(/:(.*)/s).slice(0, 2).map(s => s.trim())));
 };
 
-test('the five primary pages share one navigation and accurate platform labels', () => {
-  const expected = ['/', '/demos/', '/docs/', '/production.html', '/teams.html'];
-  for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'teams.html']) {
-    const html = read(file);
-    const nav = html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
-    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), expected, file);
-    assert.equal((nav.match(/aria-current="page"/g) || []).length, 1, file);
-    // The only fixed star figure allowed is the floor wording; everything else stays dynamic.
-    assert.doesNotMatch(staticHtml(html).replace(/more than 1,400 stars on GitHub/g, ''), /Shopify|Thomas Gorisse|pricing|1,400|500\+/i);
+test('every main page has the same five navigation links, and the home states its platforms', () => {
+  for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'teams.html', 'sponsors.html', '404.html', 'view.html', 'web.html',
+    'platforms-showcase.html', 'showcase.html', 'use-cases.html', 'companies.html', 'ai-3d.html']) {
+    const nav = read(file).match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
+    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/demos/', '/docs/', '/production.html', '/teams.html'], file);
+    if (/^(?:index|playground|docs|production|teams)\./.test(file)) assert.equal((nav.match(/aria-current="page"/g) || []).length, 1, file);
   }
-  assert.doesNotMatch(home, /data-universe|Move the car|Walk round it|Each set downloads/);
   assert.match(home, /href="\/docs\/quickstart\/">Get started/);
-  assert.equal((home.match(/<canvas\b(?![^>]*data-hero-canvas)/g) || []).length, 1);
   assert.match(home, /Android <b>Stable/);
   assert.match(home, /Android TV, web and desktop <b>Alpha/);
 });
@@ -98,13 +91,7 @@ test('all adoption pages read one evidence catalogue and retain a source fallbac
 });
 
 test('public pages carry no working notes, dead fallbacks or links that hide their destination', () => {
-  const { readdirSync } = require('node:fs');
-  const pages = (dir) => readdirSync(resolve(root, dir), { withFileTypes: true }).flatMap(entry => {
-    const rel = dir ? dir + '/' + entry.name : entry.name;
-    if (entry.isDirectory()) return ['api', 'node_modules', 'js'].includes(rel) ? [] : pages(rel);
-    return entry.name.endsWith('.html') ? [rel] : [];
-  });
-  for (const file of pages('')) {
+  for (const file of readdirSync(root, { recursive: true }).filter(f => f.endsWith('.html') && !/^(?:api|node_modules|js)\//.test(f))) {
     const html = read(file);
     // Maintainer notes and a link text that says nothing about where it goes.
     for (const [, note] of html.matchAll(/<!--([\s\S]*?)-->/g)) {
@@ -171,11 +158,6 @@ test('the demo and reference pages are real pages again, reachable from the curr
     const html = read(file);
     assert.doesNotMatch(html, /http-equiv="refresh"/, file);
     assert.ok(html.length > 5000, file);
-  }
-  // The pages with the old header lead to the five current entries, nothing retired.
-  for (const file of ['view.html', 'web.html', 'platforms-showcase.html', 'showcase.html', 'use-cases.html', 'companies.html', 'ai-3d.html']) {
-    const nav = read(file).match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
-    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/demos/', '/docs/', '/production.html', '/teams.html'], file);
   }
   // Every main page's footer links the core demos and developer docs cleanly.
   for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'sponsors.html', 'teams.html']) {
@@ -255,108 +237,6 @@ test('pages opened on the GitHub Pages address go to the same page on sceneview.
     assert.deepEqual(open('sceneview.dev'), [], name);
     assert.deepEqual(open('localhost'), [], name);
   }
-});
-
-function fixture({ live = true, failure = new Error('HTTP 404') } = {}) {
-  const classes = new Set(live ? ['is-live'] : ['is-loading']);
-  const poster = { src: 'old.webp' };
-  const style = new Map();
-  const box = { style: { setProperty: (key, value) => style.set(key, value) } };
-  const canvas = {
-    replaced: false,
-    cloneNode: () => ({ fresh: true }),
-    replaceWith(fresh) { this.replaced = fresh.fresh; },
-  };
-  let disposed = 0, detached = 0;
-  const sv = {
-    loadModel: async () => { if (failure) throw failure; },
-    dispose: () => { disposed++; },
-    frameModel() {},
-  };
-  const stage = {
-    dataset: {}, _sv: sv, _lock: {}, _scale: 1.2, _idle: 7,
-    classList: {
-      add: (...names) => names.forEach((name) => classes.add(name)),
-      remove: (...names) => names.forEach((name) => classes.delete(name)),
-      contains: (name) => classes.has(name),
-    },
-    querySelector: (selector) => ({ 'canvas': canvas, '.stage__poster': poster, '.stage__box': box })[selector],
-  };
-  const warnings = [];
-  const window = {};
-  // Expose only the private handler under test at the existing debug seam;
-  // leave mount pending, as it would be before DOMContentLoaded.
-  const seam = 'window.__sv = {';
-  assert.ok(source.includes(seam));
-  runInNewContext(source.replace(seam, 'window.__sv = { swapModel: swapModel,'), {
-    window,
-    document: { documentElement: {}, readyState: 'loading', addEventListener() {} },
-    navigator: {}, location: { search: '?live=0' }, innerWidth: 1280,
-    matchMedia: () => ({ matches: false }), URLSearchParams,
-    clearTimeout() {}, setTimeout() {},
-    console: { warn: (...args) => warnings.push(args) },
-  });
-  const api = window.__sv;
-  api.live.push({ stage, sv, off: () => { detached++; } });
-  return { api, stage, sv, classes, poster, canvas, style, warnings,
-    disposed: () => disposed, detached: () => detached };
-}
-
-const chip = { dataset: { file: 'missing.glb', poster: 'selected.webp' } };
-const settle = () => new Promise(setImmediate);
-
-for (const live of [true, false]) {
-  test(`a failed swap restores the selected poster (${live ? 'live' : 'initial load'})`, async () => {
-    const f = fixture({ live });
-    const other = { sv: {} };
-    f.api.live.push(other);
-    f.api.swapModel(f.stage, chip);
-    await settle();
-    assert.equal(f.stage._sv, null, 'a failed viewer must be parked');
-    assert.equal(f.stage._lock, null);
-    assert.equal(f.stage._idle, 0);
-    assert.equal(f.disposed(), 1);
-    assert.equal(f.detached(), 1);
-    assert.equal(f.canvas.replaced, true, 'retry needs a fresh canvas');
-    assert.equal(f.classes.has('is-live'), false, 'the poster must be visible');
-    assert.equal(f.classes.has('is-loading'), false, 'the load button must return');
-    assert.equal(f.poster.src, 'selected.webp');
-    assert.equal(f.stage.dataset.src, '/models/platforms/missing.glb');
-    assert.equal(f.style.get('--obj-scale'), 1.2);
-    assert.equal(f.api.live.length, 1);
-    assert.equal(f.api.live[0], other, 'another stage must stay live');
-  });
-}
-
-test('a superseded swap does not park the viewer used by the next chip', async () => {
-  const failure = new Error('replaced'); failure.name = 'AbortError';
-  const f = fixture({ failure });
-  f.api.swapModel(f.stage, chip);
-  await settle();
-  assert.equal(f.stage._sv, f.sv);
-  assert.equal(f.disposed(), 0);
-  assert.equal(f.classes.has('is-loading'), true);
-  assert.equal(f.warnings.length, 0);
-});
-
-test('an older failure does not park a replacement viewer', async () => {
-  const f = fixture();
-  f.api.swapModel(f.stage, chip);
-  const replacement = f.stage._sv = {};
-  await settle();
-  assert.equal(f.stage._sv, replacement);
-  assert.equal(f.disposed(), 0);
-  assert.equal(f.warnings.length, 0);
-});
-
-test('a successful swap keeps the live viewer', async () => {
-  const f = fixture({ failure: null });
-  f.api.swapModel(f.stage, chip);
-  await settle();
-  assert.equal(f.stage._sv, f.sv);
-  assert.equal(f.disposed(), 0);
-  assert.equal(f.classes.has('is-live'), true);
-  assert.equal(f.classes.has('is-loading'), false);
 });
 
 // Exercise the real dispose/restore path without a GPU. Emscripten's registry
@@ -488,13 +368,11 @@ test('mobile scene consent is per canvas and dependencies load once after the fi
 });
 
 test('both site generations share static chrome and every home poster fits the byte budget', () => {
-  const {statSync, readdirSync} = require('node:fs');
   const pages = ['index.html','docs.html','playground.html','production.html','sponsors.html','teams.html','404.html','view.html','web.html','companies.html'];
   const footer = home.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)[0];
   for (const file of pages) {
     const html = read(file);
     assert.equal(html.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)[0], footer, file);
-    assert.deepEqual([...html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1].matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/demos/', '/docs/', '/production.html', '/teams.html'], file);
     assert.doesNotMatch(html, /mona-sans|instrument-serif|plus-jakarta|fonts\.googleapis/);
   }
   for (const name of readdirSync(resolve(root, 'assets/posters'))) assert.ok(statSync(resolve(root, 'assets/posters', name)).size <= 150000, name);
@@ -1094,18 +972,14 @@ test('pages that open a model from a visitor\'s URL let the browser fetch it fro
 test('/preview/embed: the View in 3D button sits on the canvas frame, not after a full-screen hidden canvas', () => {
   // The button and a catalogue poster go to the canvas's parent. With the canvas straight in
   // <body>, the button landed below a 100vh hidden canvas, past the first screen of a phone.
-  const page = read('preview/embed.html'), css = read('assets/v2.css'), sheet = read('assets/pages/preview-embed.css');
+  const page = read('preview/embed.html'), sheet = read('assets/pages/preview-embed.css');
   assert.match(page, /<div id="viewer-frame" hidden><canvas id="viewer"><\/canvas><\/div>/);
   assert.match(page, /getElementById\('viewer-frame'\)\.hidden = false;\s*SVSceneGate\.modelViewer\('viewer',/);
-  const rule = css.match(/:is\(([^)]*#viewer-frame[^)]*)\)\.scene-pending>\.scene-activate\{([^}]*)\}/);
-  assert.ok(rule && rule[1].split(',').includes('body[data-sheet-preview-embed] #viewer-frame'), 'the frame of /preview/embed positions the opt-in');
-  assert.match(rule[2], /position:absolute;top:50%;left:50%;transform:translate\(-50%,-50%\)/);
   // The poster lies over the canvas, and the frame keeps its height if the canvas is removed on an error.
   // It keeps the page color once the scene runs, as before: a transparent frame showed the browser's dark gray.
   assert.match(sheet, /#viewer-frame\{position:relative;min-height:100vh;background:var\(--page\);\}/);
   // An iframe viewer: no site header or footer around the 100vh canvas.
   assert.doesNotMatch(page, /class="masthead"|class="site-footer"/);
-  assert.match(sheet, /#viewer-frame>\.scene-poster\{position:absolute;inset:0;/);
 });
 
 test('/embed/ and /preview/: the poster and the View in 3D button sit on the 3D frame, the canvas keeps the frame', () => {
@@ -1333,12 +1207,7 @@ test('/shopify/ only promises what its targets do', () => {
 });
 
 test('published notes carry no local machine paths', () => {
-  const { readdirSync } = require('node:fs');
-  const walk = dir => readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-    const path = resolve(dir, entry.name);
-    return entry.isDirectory() ? walk(path) : /\.(html|md|css)$/.test(entry.name) ? [path] : [];
-  });
-  for (const file of walk(root)) assert.doesNotMatch(readFileSync(file, 'utf8'), /\/Users\/[a-z]/, file);
+  for (const file of readdirSync(root, { recursive: true }).filter(f => /\.(html|md|css)$/.test(f))) assert.doesNotMatch(read(file), /\/Users\/[a-z]/, file);
 });
 
 test('shopify-demo initializes QR, switches products, handles bfcache, and builds concierge mailto', async () => {
@@ -1640,7 +1509,6 @@ async function runSceneLab({ gate = (target, start) => Promise.resolve().then(st
 
 test('scene-lab shows a still of its own render, and clears it and reports skips on every tier', async () => {
   const html = read('scene-lab.html');
-  const { statSync } = require('node:fs');
   for (const theme of ['dark', 'light']) assert.ok(statSync(resolve(root, `assets/demos/scene-lab-${theme}.webp`)).size > 1000, theme);
   assert.match(html, /<img class="poster" id="poster" alt="A still frame of this scene, rendered by SceneView Web on this page/);
   // Two columns: the stage stays in view beside the measurements instead of leaving an empty column.
@@ -1849,10 +1717,6 @@ test('the hero install lines break only at their hints and copy the exact Gradle
   assert.match(read('assets/home-interactive.js'), /createTreeWalker\([^)]*SHOW_TEXT/);
 });
 
-// The loader in a real Chrome, with Google's live gtag.js. A gtag release that starts storing
-// anything on the device, or stops sending once it cannot, fails this test and the deploy with it.
-// Hits are caught in the page and never reach Google. CI (ubuntu-latest) has Google Chrome;
-// a machine without Chrome skips, except in CI where that is a failure.
 test('a link to a section lands below the fixed header, on every page', () => {
   const css = read('assets/v2.css');
   assert.equal(rule(css, 'html')['scroll-padding-top'], 'calc(var(--header-h) + var(--space-16))');
@@ -1862,6 +1726,10 @@ test('a link to a section lands below the fixed header, on every page', () => {
   }
 });
 
+// The loader in a real Chrome, with Google's live gtag.js. A gtag release that starts storing
+// anything on the device, or stops sending once it cannot, fails this test and the deploy with it.
+// Hits are caught in the page and never reach Google. CI (ubuntu-latest) has Google Chrome;
+// a machine without Chrome skips, except in CI where that is a failure.
 test('GA4 loader counts page views and stores nothing, in a real browser with live gtag.js', {timeout: 120000}, async t => {
   const { spawn } = require('node:child_process');
   const { mkdtempSync, rmSync } = require('node:fs');

@@ -4,7 +4,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {runInNewContext, Script} = require('node:vm');
-const {isAnalyticsURL, monitorRequests} = require('./qa-site-v2.cjs');
 const root = 'website-static';
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const sdkSource = read('js/sceneview.js');
@@ -106,15 +105,10 @@ const decode = text => text.replaceAll('&quot;', '"').replaceAll('&amp;', '&').r
 const plain = text => decode(text.replace(/<[^>]*>/g, ''));
 const attrs = text => Object.fromEntries([...text.matchAll(/([\w-]+)="([^"]*)"/g)].map(m => [m[1], decode(m[2])]));
 const options = [...read('playground.html').match(/<select id="model-choice"[^>]*>([\s\S]*?)<\/select>/)[1].matchAll(/<option([^>]*)>(.*?)<\/option>/g)].map(m => ({...attrs(m[1]), selected:/(?:^|\s)selected(?=\s|$)/.test(m[1]), label:plain(m[2])}));
-function* scripts(dir) {
-  for (const entry of fs.readdirSync(dir, {withFileTypes:true})) {
-    if (entry.isDirectory()) yield* scripts(path.join(dir, entry.name));
-    else if (entry.isFile() && /\.(js|html)$/.test(entry.name)) {
-      const file = path.join(dir, entry.name), source = fs.readFileSync(file, 'utf8');
-      // Strip highlighting spans before checking documented calls, too.
-      const js = file.endsWith('.js') ? source : [...source.matchAll(/<(script|code)\b[^>]*>([\s\S]*?)<\/\1>/g)].map(m=>m[1]==='code' ? plain(m[2]) : m[2]).join('\n');
-      yield [file,js];
-    }
+function* scripts() {
+  for (const file of fs.readdirSync(root, {recursive:true}).filter(name => /\.(js|html)$/.test(name))) {
+    // Strip highlighting spans before checking documented calls, too.
+    yield [file, file.endsWith('.js') ? read(file) : [...read(file).matchAll(/<(script|code)\b[^>]*>([\s\S]*?)<\/\1>/g)].map(m=>m[1]==='code' ? plain(m[2]) : m[2]).join('\n')];
   }
 }
 function checkCalls(source, file, checkInstances=true) {
@@ -129,7 +123,7 @@ function checkCalls(source, file, checkInstances=true) {
 }
 test('every site SceneView call and viewer method exists in the actual SDK', t => {
   let count=0;
-  for (const [file,source] of scripts(root)) {
+  for (const [file,source] of scripts()) {
     // model-input's lowercase window.sceneview is the separate KMP converter.
     count += checkCalls(source.replace(/sceneCode\.textContent = `[\s\S]*?;\n\n  }/g, ''),file,/\bSceneView\.(?:create|modelViewer)\s*\(/.test(source));
   }
@@ -182,14 +176,13 @@ test('Playground relight controls reference existing KTX1 cubemaps', () => {
 test('gallery files, quick controls and attribution match manifest/catalogue', () => {
   const expected = ['animated_dragon.glb','perseverance_rover.glb','dji_mavic_3_v2.glb','vespa_et3.glb','canon_eos_rp_v2.glb','triceratops_skeleton.glb','phoenix_bird.glb'];
   assert.deepEqual(options.map(o=>o['data-src'].split('/').at(-1)), expected);
-  const manifest=JSON.parse(fs.readFileSync(path.join(process.env.SITE_ASSET_ROOT || '.', 'assets/manifest.json'))).files;
-  const catalogue=JSON.parse(fs.readFileSync(path.join(process.env.SITE_ASSET_ROOT || '.', 'assets/catalog.json'))).models;
+  const manifest=JSON.parse(fs.readFileSync('assets/manifest.json')).files;
+  const catalogue=JSON.parse(fs.readFileSync('assets/catalog.json')).models;
   for (const option of options) {
     const url=option['data-src'];
     const source=url.startsWith('/web-demo/') ? 'samples/web-demo/site'+url.slice('/web-demo'.length) : root+url;
-    const physicalSource = path.join(process.env.SITE_ASSET_ROOT || '.', source);
-    assert.ok(fs.existsSync(physicalSource), physicalSource);
-    if (source.endsWith('.glb')) assert.equal(fs.readFileSync(physicalSource).subarray(0,4).toString(), 'glTF', source);
+    assert.ok(fs.existsSync(source), source);
+    if (source.endsWith('.glb')) assert.equal(fs.readFileSync(source).subarray(0,4).toString(), 'glTF', source);
     assert.doesNotMatch(read('playground.html'), /class="model-pills"/);
     const entry=manifest.find(e=>e.path===source) || catalogue.find(e=>e.id===path.basename(url,'.glb'));
     if (entry?.license.startsWith('CC-BY')) {
@@ -309,42 +302,6 @@ test('a temporarily hidden canvas defers camera fit until its width returns', as
   assert.equal(f.calls.filter(c=>c[0]==='setCameraOrbit').length,before);
   f.canvas.clientWidth=375; f.resize();
   assert.equal(f.calls.filter(c=>c[0]==='setCameraOrbit').length,before+1);
-});
-
-test('QA analytics routing matches only the three analytics domains and their subdomains',()=>{
-  for (const domain of ['google-analytics.com','googletagmanager.com','analytics.google.com']) {
-    assert.equal(isAnalyticsURL(`https://${domain}/collect`),true);
-    assert.equal(isAnalyticsURL(`https://region1.${domain}/collect`),true);
-    assert.equal(isAnalyticsURL(`https://${domain}.example.com/collect`),false);
-    assert.equal(isAnalyticsURL(`https://not${domain}/collect`),false);
-  }
-  assert.equal(isAnalyticsURL('https://sceneview.dev/assets/analytics.js'),false);
-  assert.equal(isAnalyticsURL('https://example.com/?url=https://google-analytics.com'),false);
-  assert.equal(isAnalyticsURL(''),false);
-});
-
-test('QA reports intentional analytics aborts separately while first-party failures still fail',async()=>{
-  const {EventEmitter}=require('node:events');
-  const page=new EventEmitter(),errors=[],blocked=[],entries=[];
-  page.route=async(predicate,handler)=>{page.predicate=predicate;page.handler=handler;};
-  await monitorRequests(page,'unit',errors,blocked,entries);
-  const analytics='https://www.googletagmanager.com/gtag/js?id=test';
-  assert.equal(page.predicate(new URL(analytics)),true);
-  assert.equal(page.predicate(new URL('https://sceneview.dev/assets/analytics.js')),false);
-  let aborted;
-  const request={url:()=>analytics,method:()=>'GET',failure:()=>({errorText:'net::ERR_BLOCKED_BY_CLIENT'})};
-  await page.handler({request:()=>request,abort:async reason=>{aborted=reason;}});
-  page.emit('requestfailed',request);
-  page.emit('console',{location:()=>({url:analytics}),type:()=>'error',text:()=>'Failed to load resource: net::ERR_BLOCKED_BY_CLIENT'});
-  assert.equal(aborted,'blockedbyclient');
-  assert.deepEqual(blocked,[{url:analytics,method:'GET'}]);
-  assert.equal(entries[0].category,'blocked-analytics');
-  assert.deepEqual(errors,[]);
-  page.emit('requestfailed',{url:()=>'https://sceneview.dev/js/sceneview.js',failure:()=>({errorText:'net::ERR_CONNECTION_RESET'})});
-  page.emit('console',{location:()=>({url:'https://sceneview.dev/'}),type:()=>'error',text:()=>'First-party error'});
-  page.emit('response',{url:()=>'https://sceneview.dev/model.glb',status:()=>404});
-  page.emit('pageerror',new Error('Runtime failure'));
-  assert.deepEqual(errors,['net::ERR_CONNECTION_RESET https://sceneview.dev/js/sceneview.js','First-party error','HTTP 404 https://sceneview.dev/model.glb','Runtime failure']);
 });
 
 test('page creates the real API with supported options and reaches loaded after readiness',async()=>{

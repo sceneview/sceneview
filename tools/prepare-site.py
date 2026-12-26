@@ -152,7 +152,7 @@ def version_tree(root, token, site=None):
     return changed
 
 
-def prepare(source, properties, deprecation=Path(__file__).resolve().parents[1] / "DEPRECATION.md", versions_toml=Path(__file__).resolve().parents[1] / "gradle/libs.versions.toml", web_demo=None, asset_version=None):
+def prepare(source, properties, deprecation=REPO / "DEPRECATION.md", versions_toml=REPO / "gradle/libs.versions.toml", web_demo=None, asset_version=None):
     matches = re.findall(r'^VERSION_NAME\s*=\s*(\S+)\s*$', properties.read_text(), re.M)
     if len(matches) != 1 or not re.fullmatch(r'\d+\.\d+\.\d+(?:[-+][\w.-]+)?', matches[0]):
         raise ValueError('Expected one valid VERSION_NAME in gradle.properties')
@@ -187,13 +187,7 @@ def prepare(source, properties, deprecation=Path(__file__).resolve().parents[1] 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, default=Path('website-static'))
-    parser.add_argument('--properties', type=Path, default=Path('gradle.properties'))
-    parser.add_argument("--deprecation", type=Path, default=Path(__file__).resolve().parents[1] / "DEPRECATION.md")
-    parser.add_argument("--versions-toml", type=Path, default=Path(__file__).resolve().parents[1] / "gradle/libs.versions.toml")
+    source = parser.parse_args().source
     # docs.yml copies samples/web-demo/site to /web-demo/ after this script: the deploy run
     # (no --source) versions its URLs in place too. A run on another --source leaves it alone.
-    parser.add_argument('--web-demo', type=Path, help='also version this tree (default with no --source: samples/web-demo/site)')
-    args = parser.parse_args()
-    if args.web_demo is None and args.source == Path('website-static'):
-        args.web_demo = Path('samples/web-demo/site')
-    prepare(args.source, args.properties, args.deprecation, args.versions_toml, args.web_demo)
+    prepare(source, Path('gradle.properties'), web_demo=Path('samples/web-demo/site') if source == Path('website-static') else None)
