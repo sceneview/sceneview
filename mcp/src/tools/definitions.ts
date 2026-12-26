@@ -89,7 +89,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_setup",
     description:
-      "Returns a complete Android Compose project with Gradle settings, plugins, toolchain, dependencies, launcher and manifest, plus 3D or AR setup.",
+      "Returns a complete new Android Compose project with Gradle settings, plugins, toolchain, dependencies, launcher and manifest, for 3D or AR. For a new app; the answer for adding AR to an existing one is a separate, shorter guide.",
     inputSchema: {
       type: "object",
       properties: {
@@ -210,7 +210,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_ar_setup",
     description:
-      "Returns detailed AR setup instructions — AndroidManifest permissions and features, Gradle dependencies, ARCore session configuration options (depth, light estimation, instant placement, plane detection, image tracking, cloud anchors), and a complete working AR starter template.",
+      "Returns what to add to an existing Android app for AR: the dependency and toolchain versions, the manifest, camera permission and ARCore availability, a complete screen that places a 3D model, and the ARCore session options (depth, light estimation, instant placement, plane detection, image tracking, cloud anchors).",
     inputSchema: {
       type: "object",
       properties: {},
