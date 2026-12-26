@@ -66,8 +66,8 @@ import java.nio.Buffer
 import java.nio.ByteBuffer
 
 /**
- * Consumes a blob of glTF 2.0 content (either JSON or GLB) and produces a [Model] object, which is
- * a bundle of Filament textures, vertex buffers, index buffers, etc.
+ * Loads a GLB, glTF, STL, OBJ, PLY or 3MF file and produces a [Model] object, which is a bundle of
+ * Filament textures, vertex buffers, index buffers, etc.
  *
  * A [Model] is composed of 1 or more [ModelInstance] objects which contain entities and components.
  *

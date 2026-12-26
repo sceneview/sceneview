@@ -119,7 +119,7 @@ annotation class SceneDsl
  * internally to disambiguate.
  *
  * @param engine            The Filament [Engine] shared with the parent [Scene].
- * @param modelLoader       [ModelLoader] for loading glTF/GLB models.
+ * @param modelLoader       [ModelLoader] for loading GLB, glTF, STL, OBJ, PLY and 3MF models.
  * @param materialLoader    [MaterialLoader] for creating material instances.
  * @param environmentLoader [EnvironmentLoader] for loading HDR/KTX environments.
  * @param _nodes            Internal SnapshotStateList backing the scene's root node list.
@@ -205,7 +205,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     // ── ModelNode ─────────────────────────────────────────────────────────────────────────────────
 
     /**
-     * A node that renders a glTF/GLB 3D model.
+     * A node that renders a 3D model loaded from a GLB, glTF, STL, OBJ, PLY or 3MF file.
      *
      * Typically used in combination with [rememberModelInstance] to load a model asynchronously:
      * ```kotlin

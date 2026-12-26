@@ -41,8 +41,7 @@ import kotlin.math.abs
 /**
  * Create the ModelNode from a loaded model instance.
  *
- * Use your own single [ModelLoader] instance to load your
- * glTF from different .glTF/.glb resource locations.
+ * Use your own single [ModelLoader] instance to load your GLB, glTF, STL, OBJ, PLY and 3MF files.
  *
  * @see ModelLoader
  */

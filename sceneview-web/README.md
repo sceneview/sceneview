@@ -3,6 +3,10 @@
 A 3D model viewer for web pages, drawn by **Filament.js** (WebGL2 and WebAssembly), the rendering
 engine of SceneView Android.
 
+It opens **GLB and glTF**: `sceneview-web/react` and `sceneview-web/viewer`. The
+[main entry](#the-main-entry-splats-3mf-picking), `sceneview-web`, also opens **3MF** and
+**Gaussian splats** (`.ply`, `.spz`).
+
 ```bash
 npm install sceneview-web
 ```
