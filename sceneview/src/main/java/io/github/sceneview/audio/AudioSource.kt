@@ -69,7 +69,7 @@ fun rememberAudioSource(assetPath: String): AudioSource? {
     }.value
 }
 
-/** Duration of the asset, or `0` when it cannot be read. */
+/** A readable clip can lack duration metadata. Let failures to open it reach the caller. */
 private fun probeDurationMs(context: Context, assetPath: String): Long {
     val retriever = MediaMetadataRetriever()
     return try {
@@ -79,9 +79,6 @@ private fun probeDurationMs(context: Context, assetPath: String): Long {
         retriever
             .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
             ?.toLongOrNull() ?: 0L
-    } catch (t: Throwable) {
-        Log.w(TAG, "Could not read duration for $assetPath: ${t.message}")
-        0L
     } finally {
         runCatching { retriever.release() }
     }
