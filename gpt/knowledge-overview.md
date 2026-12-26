@@ -60,9 +60,9 @@ Inside `SceneView`, the scope provides `modelLoader` and the `ModelNode` composa
 No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying class.
 The safe call skips the node while the model loads or if loading fails.
 
-`stage = SceneStage.Studio` puts the model in your screen: its background shows behind the model,
-a soft shadow grounds it and the camera starts three-quarters above it. Without it the scene is an
-opaque black view, front-on.
+From 4.84, `stage = SceneStage.Studio` puts the model in your screen: its background shows behind
+the model, a soft shadow grounds it and the camera starts three-quarters above it. Without it, and
+in every earlier version, the scene is an opaque black view, front-on.
 
 Check for newer releases in `https://repo1.maven.org/maven2/io/github/sceneview/sceneview/maven-metadata.xml`
 or on `https://central.sonatype.com/artifact/io.github.sceneview/sceneview`.
