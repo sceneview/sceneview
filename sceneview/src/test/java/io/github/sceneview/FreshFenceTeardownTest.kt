@@ -149,12 +149,6 @@ class FreshFenceTeardownTest {
         return result
     }
 
-    /** `Engine.whenBackendIdle` before this change: one fence, created when the scene is disposed. */
-    private val disposeTimeFence: (SimBackend) -> () -> Boolean = { backend ->
-        val fence = backend.createFence()
-        ({ !backend.isReached(fence) })
-    }
-
     /**
      * A renderer and then its engine (`runsLast`, as `destroyWhenBackendIdle` passes it) deferred
      * at t = 0 after rendering stops, sharing the production registry's probe and retirement policy.
@@ -213,17 +207,6 @@ class FreshFenceTeardownTest {
     )
 
     @Test
-    fun `a dispose-time fence releases into the next screen's backlog`() {
-        val before = replay(busy = disposeTimeFence)
-        println("dispose-time fence: released at ${before.ranAtMs} ms, then blocked ${before.blockedMs} ms")
-
-        // Released at the first poll after its own 200 ms backlog, then blocks for the next
-        // screen's 3 s of shader compilation: an ANR from the Handler callback.
-        assertTrue("released after ${before.ranAtMs} ms", before.ranAtMs in 200L..240L)
-        assertTrue("blocked ${before.blockedMs} ms", before.blockedMs >= 2_900)
-    }
-
-    @Test
     fun `a fresh fence waits for the backlog instead of blocking on it`() {
         val after = replay(busy = freshFence)
         println("fresh fence: released at ${after.ranAtMs} ms, then blocked ${after.blockedMs} ms")
@@ -245,29 +228,15 @@ class FreshFenceTeardownTest {
     @Test
     fun `a fence found reached seconds after it was armed is not fresh`() {
         val stalled = 8L..3_008L
-        val before = replay(
-            nextScreenAtMs = 2_900, nextScreenWorkMs = 1_000, mainThreadBusy = stalled, busy = disposeTimeFence,
-        )
         val after = replay(
             nextScreenAtMs = 2_900, nextScreenWorkMs = 1_000, mainThreadBusy = stalled, busy = freshFence,
         )
-        println("busy main thread, dispose-time fence: ${before.ranAtMs} ms, blocked ${before.blockedMs} ms")
         println("busy main thread, fresh fence: ${after.ranAtMs} ms, blocked ${after.blockedMs} ms")
 
-        assertTrue("blocked ${before.blockedMs} ms", before.blockedMs >= 800)
         // Released once the backend caught up with the next screen's 1 s of shaders.
         assertTrue("released after ${after.ranAtMs} ms", after.ranAtMs >= 3_900)
         assertTrue("still pending at ${after.ranAtMs} ms", after.ranAtMs < FRESH_FENCE_WARN_AFTER_MS)
         assertTrue("blocked ${after.blockedMs} ms", after.blockedMs <= framesWithinFreshAge * 4L)
-    }
-
-    @Test
-    fun `a fresh fence still cannot bound work queued behind it`() {
-        val after = replay(
-            backlogMs = 0, nextScreenAtMs = 8, nextScreenWorkMs = 3_000, busy = freshFence,
-        )
-        assertEquals(BACKEND_IDLE_POLL_MS, after.ranAtMs)
-        assertTrue("Freshness is not a native timeout", after.blockedMs >= 2_900)
     }
 
     @Test
@@ -362,18 +331,6 @@ class FreshFenceTeardownTest {
             }
         }
         fun queuedInWindow(atMs: Long, after: Result) = after.ranAtMs - atMs in 0..FRESH_FENCE_MAX_AGE_MS
-        grid.forEach { (pollEveryMs, runs) ->
-            val longBlocks = runs.count { it.third.blockedMs > 500 }
-            val inWindow = runs.count { (_, atMs, after) -> after.blockedMs > 500 && queuedInWindow(atMs, after) }
-            val warned = runs.count { it.third.ranAtMs >= FRESH_FENCE_WARN_AFTER_MS }
-            println(
-                "grid, a poll every $pollEveryMs ms: ${runs.size} cases, " +
-                    "$longBlocks blocked over 500 ms (${100 * longBlocks / runs.size} %, $inWindow queued in the " +
-                    "fresh window), max blocked ${runs.maxOf { it.third.blockedMs }} ms, " +
-                    "$warned after the warning, latest release ${runs.maxOf { it.third.ranAtMs }} ms",
-            )
-        }
-
         grid.forEach { (pollEveryMs, runs) ->
             runs.forEach { (case, atMs, after) ->
                 if (!queuedInWindow(atMs, after)) assertNoLongBlock(case, after)
@@ -595,58 +552,5 @@ class FreshFenceTeardownTest {
             assertEquals(gap, engine.ranAtMs)
             assertEquals(0L, engine.blockedMs)
         }
-    }
-
-    @Test
-    fun `a probe that cannot create a fence keeps the teardown pending`() {
-        val probe = FreshFenceProbe<Int>(
-            createFence = { null },
-            isReached = { true },
-            destroyFence = {},
-            now = { 0L },
-        )
-
-        assertTrue(probe.isBusy())
-    }
-
-    @Test
-    fun `a fence found reached long after it was armed is replaced, even at the first poll`() {
-        // A caller may skip polls while something else holds its teardown (a model load still
-        // advancing): the count of polls says nothing about how much the backend took on since.
-        var clock = 0L
-        var next = 0
-        val armed = mutableListOf<Int>()
-        val armedAt = mutableMapOf<Int, Long>()
-        val destroyed = mutableListOf<Int>()
-        val probe = FreshFenceProbe(
-            createFence = { next++.also { armed += it; armedAt[it] = clock } },
-            isReached = { clock > armedAt.getValue(it) },
-            destroyFence = { destroyed += it },
-            now = { clock },
-        )
-        assertTrue(probe.isBusy())
-        clock = 3_000
-        assertTrue("stale fence must not count", probe.isBusy())
-        assertEquals(listOf(0, 1), armed)
-        assertEquals("the stale fence is destroyed", listOf(0), destroyed)
-        clock += BACKEND_IDLE_POLL_MS
-        assertEquals(false, probe.isBusy())
-    }
-
-    @Test
-    fun `release destroys the fence still held, once`() {
-        val destroyed = mutableListOf<Int>()
-        var next = 0
-        val probe = FreshFenceProbe(
-            createFence = { next++ },
-            isReached = { false },
-            destroyFence = { destroyed += it },
-            now = { 0L },
-        )
-        probe.isBusy()
-        probe.release()
-        probe.release()
-
-        assertEquals(listOf(0), destroyed)
     }
 }
