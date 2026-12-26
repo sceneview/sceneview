@@ -5251,12 +5251,13 @@ class ModelLoader(engine: Engine, context: Context, ...) {   // from rememberMod
     fun createModel(@RawRes rawResId: Int, releaseSourceData: Boolean = true, ...): Model
     fun createModel(file: File, releaseSourceData: Boolean = true, ...): Model
 
-    // Safe from any thread. If the loader cannot read or parse the file, it logs the failure.
-    // Check loadModel and loadModelInstance for null, or loadInstancedModel for an empty list.
+    // Safe from any thread. If reading the model file throws IOException, the loader logs it.
+    // loadModel and loadModelInstance return null. loadInstancedModel returns an empty list.
     suspend fun loadModel(fileLocation: String, ...): Model?
     fun loadModelAsync(fileLocation: String, ..., onResult: (Model?) -> Unit): Job      // never throws: onResult(null)
     suspend fun loadModelInstance(fileLocation: String, ...): ModelInstance?
     fun loadModelInstanceAsync(fileLocation: String, ..., onResult: (ModelInstance?) -> Unit): Job
+    // loadInstancedModel can still throw IllegalArgumentException if Filament rejects the bytes.
     suspend fun loadInstancedModel(fileLocation: String, count: Int, ...): List<ModelInstance>
     fun loadInstancedModelAsync(fileLocation: String, count: Int, ..., onResult: (List<ModelInstance>) -> Unit): Job
 

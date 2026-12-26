@@ -61,7 +61,7 @@ One Kotlin file each, imports included, compiled against the current SDK. Shorte
 Use the HTTPS link to a downloadable model file from your asset provider.
 
 `rememberModelInstance` accepts both **asset paths** and **https URLs**.
-It returns `null` while the file downloads, so always handle the null case.
+It returns `null` while the file downloads and if the load fails.
 
 ```kotlin
 @Composable
@@ -192,9 +192,11 @@ fun GeneratedModel(url: String) {
 ```
 
 Outside Compose, `modelLoader.awaitModelInstance(location) { progress -> }` waits for textures
-(or a stall) and throws on failure, including an `IOException` if the read fails. For a fallback
-without an exception, check `loadModel` or `loadModelInstance` for `null`, or `loadInstancedModel`
-for an empty list.
+(or a stall) and throws on failure, including the original `IOException` if the read fails.
+
+To load a fallback on a read error, check `loadModel` or `loadModelInstance` for `null`, or
+`loadInstancedModel` for an empty list. If Filament rejects the model after a successful read,
+`loadInstancedModel` can throw `IllegalArgumentException`.
 
 ### Switch between models dynamically
 

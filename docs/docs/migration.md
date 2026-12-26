@@ -38,10 +38,16 @@ HTTP error or an offline device now gives `null` from `loadModel` and `loadModel
 an empty list from `loadInstancedModel`. For example, use
 `modelLoader.loadModelInstance(url) ?: modelLoader.loadModelInstance("models/fallback.glb")`.
 
-If you need the exception, `awaitModelInstance` still throws it and `rememberModelLoadState`
-exposes it as `ModelLoadState.Failed.error`. Android `SceneViewer` now uses `awaitModelInstance`
+After a successful read, `loadInstancedModel` can still throw `IllegalArgumentException` if
+Filament rejects the model.
+
+To get the original `IOException`, use `awaitModelInstance` or read `ModelLoadState.Failed.error`
+from `rememberModelLoadState`. Android `SceneViewer` now uses `awaitModelInstance`
 for `ModelSource.Asset`. It waits for textures and rejects unsupported required glTF extensions.
 `SceneViewerError.cause` carries the read or parse exception.
+
+For thumbnails, `ModelThumbnailState.Failed.reason` now says `could not load the model` when
+the read fails. Look for the original error under the `ModelLoader` tag in Logcat.
 
 ### A photo panorama lies the way its HDR does ([#4921](https://github.com/sceneview/sceneview/issues/4921))
 
