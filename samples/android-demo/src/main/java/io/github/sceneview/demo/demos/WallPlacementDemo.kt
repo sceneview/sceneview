@@ -30,6 +30,7 @@ import io.github.sceneview.demo.common.placement.placementTitle
 import io.github.sceneview.demo.common.placement.extentScaledTo
 import io.github.sceneview.demo.common.placement.rememberPlacementModelLoadState
 import io.github.sceneview.demo.demos.internal.DemoMath
+import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.ar.ARHapticFeedback
 import io.github.sceneview.loaders.MaterialLoader
@@ -202,7 +203,7 @@ private fun WallPlacementExperience(onBack: () -> Unit, model: PlacementModel, o
                 )
             }
         }
-        PlacementCameraStartup(state, availability, replaying = playbackDataset != null, onRestart = onRestart)
+        PlacementCameraStartup(state, availability, replaying = rememberArPlaybackDataset() != null, onRestart = onRestart)
     }
     if (show3D) {
         // Each scene owns a different instance; the AR anchor still owns its model's entities.
