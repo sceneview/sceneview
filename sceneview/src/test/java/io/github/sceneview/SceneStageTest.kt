@@ -130,7 +130,8 @@ class SceneStageTest {
         assertTrue(middle and 0xFF < 0x40)
     }
 
-    private val map = 32
+    // More cells than the picture has pixels under them, as the capture has.
+    private val map = 64
     private val side = 96
 
     /** A silhouette map with a surface at [height] over the cells [cells] says are covered. */
@@ -179,7 +180,7 @@ class SceneStageTest {
 
     @Test
     fun `a wire casts a line, not the pool of a solid`() {
-        val wire = silhouette { u, _ -> u == map / 2 }
+        val wire = silhouette { u, _ -> u / 2 == map / 4 }
         val solid = silhouette { _, _ -> true }
         val middle = side / 2
         assertTrue(wire.alpha(middle, middle) in 32..(solid.alpha(middle, middle) * 2 / 3))

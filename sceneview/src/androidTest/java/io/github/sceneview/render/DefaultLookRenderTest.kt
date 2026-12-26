@@ -8,6 +8,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -186,6 +190,76 @@ class DefaultLookRenderTest {
                 wide > narrow * 1.15f
             )
         }
+    }
+
+    @Test
+    fun an_object_that_turns_without_a_pause_gets_the_shadow_of_its_shape() {
+        StageScreen(dark = false).use { screen ->
+            val turning = mutableStateOf(true)
+            screen.show {
+                Box(Modifier.fillMaxSize().background(APP)) {
+                    var angle by remember { mutableFloatStateOf(20f) }
+                    if (turning.value) LaunchedEffect(Unit) {
+                        val start = withFrameNanos { it }
+                        // A plate: a turn every nine seconds, a new angle on every frame.
+                        while (true) angle = 20f + (withFrameNanos { it } - start) / 1e9f * 40f
+                    }
+                    SceneView(Modifier.fillMaxSize(), stage = SceneStage.Studio) {
+                        // One object of twelve thin bars. The ellipse under its box is darkest
+                        // in the middle of the floor; its own shadow leaves the middle clear.
+                        Node(rotation = Rotation(y = angle)) {
+                            val t = 0.03f
+                            for (a in listOf(-0.5f, 0.5f)) for (b in listOf(-0.5f, 0.5f)) {
+                                CubeNode(size = Size(1f, t, t), position = Position(0f, a + 0.5f, b))
+                                CubeNode(size = Size(t, 1f, t), position = Position(a, 0.5f, b))
+                                CubeNode(size = Size(t, t, 1f), position = Position(a, b + 0.5f, 0f))
+                            }
+                        }
+                    }
+                }
+            }
+            // It never stands still: time for a software GPU to build the programs and for a
+            // silhouette to be taken on the way, if one can be.
+            Thread.sleep(20_000)
+            val turned = screen.capture().also { comparator.saveToDisk(it, "default_look_wire_turning") }
+            turning.value = false
+            Thread.sleep(2_000)
+            val still = screen.captureWhenStill { true }
+                .also { comparator.saveToDisk(it, "default_look_wire_still") }
+            val onThePlate = floorMiddle(turned)
+            val atRest = floorMiddle(still)
+            assertTrue(
+                "the middle of the floor keeps $onThePlate of its light under the turning object " +
+                    "and $atRest once it stands: it had the ellipse, not its shadow",
+                kotlin.math.abs(onThePlate - atRest) < 0.06f
+            )
+        }
+    }
+
+    /**
+     * How much of the app's light is left in the middle of the shadow, where the screen's middle
+     * column crosses it: the object turns about that column.
+     */
+    private fun floorMiddle(shot: Bitmap): Float {
+        val app = APP.toArgb()
+        fun light(x: Int, y: Int): Float? {
+            val pixel = shot.getPixel(x, y)
+            val dim = luminance(pixel) / luminance(app).toFloat()
+            val tinted = (0xFF shl 24) or
+                ((app shr 16 and 0xFF) * dim).toInt().shl(16) or
+                ((app shr 8 and 0xFF) * dim).toInt().shl(8) or
+                ((app and 0xFF) * dim).toInt()
+            return dim.takeIf { it in 0.3f..1.02f && distance(pixel, tinted) <= 6 }
+        }
+        val x = shot.width / 2
+        val shaded = (0 until shot.height).filter { y -> light(x, y)?.let { it < 0.93f } == true }
+        assertTrue("no shadow on the middle column", shaded.isNotEmpty())
+        val y = (shaded.first() + shaded.last()) / 2
+        val around = buildList {
+            for (dy in -4..4) for (dx in -4..4) light(x + dx, y + dy)?.let { add(it) }
+        }
+        assertTrue("the middle of the shadow is hidden", around.isNotEmpty())
+        return around.average().toFloat()
     }
 
     @Test

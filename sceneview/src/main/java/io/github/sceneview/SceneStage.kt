@@ -51,9 +51,10 @@ import kotlin.math.sqrt
  *   frame the scene again. Only content that is entirely new does. An activity that is created
  *   again (a rotation without `configChanges`) starts from the framed view, as any scene does.
  *
- * The shape is the object's silhouette seen from below, taken once when the object has stood
- * still for a quarter of a second, smoothly crossfading over the initial ellipse, and then carried
- * along for nothing while the object is dragged, turned about the vertical or scaled as a whole.
+ * The shape is the object's silhouette seen from below, taken once when its shape has held for a
+ * quarter of a second, smoothly crossfading over the initial ellipse, and then carried along for
+ * nothing while the object is dragged, turned about the vertical or scaled as a whole. An object
+ * that turns on a plate without a pause gets it too: seen from the object, nothing changes.
  * Until then, while an object changes shape or leans, and for a model that plays an animation or
  * has a skeleton, the shadow is a soft ellipse under the object's box: under a character animated
  * by its skeleton it stays where the rest pose stands. Up to six objects each have their own
