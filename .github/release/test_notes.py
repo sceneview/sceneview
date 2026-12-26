@@ -10,6 +10,9 @@ class NotesTest(unittest.TestCase):
         self.assertEqual(notes(LOG, "4.2.1"), "### Fixed\n\n- One.\n")
         self.assertEqual(notes(LOG, "4.2.10"), "- Ten.\n")
 
+    def test_the_introduction_comes_first(self):
+        self.assertEqual(notes(LOG, "4.2.10", "Hello.\n\n"), "Hello.\n\n- Ten.\n")
+
     def test_a_missing_or_empty_section_stops_the_release(self):
         for version in ("4.2", "9.9.9"):
             with self.assertRaises(SystemExit):
