@@ -679,21 +679,29 @@ class FingerDrawingTest {
     }
 
     @Test
-    fun `multi-touch pinch cancels cleanly without adding a stroke and recovers on next gesture`() {
+    fun `multi-touch pinch hands off to camera without adding a stroke and recovers on next gesture`() {
         val session = FingerTouchSession()
-        // Pinch onset: primary down followed immediately by second finger before commit -> ZERO stroke!
+        // Pinch onset: primary down followed immediately by second finger before commit -> ZERO stroke,
+        // and session hands remaining multi-touch events directly to CameraGestureDetector!
         assertTrue(session.onPrimaryDown())
+        assertEquals(false, session.handedOffToCamera)
         assertTrue(session.canMove(pointerCount = 1))
-        assertEquals(false, session.onSecondaryOrCancel())
+        assertEquals(false, session.onSecondaryDown())
+        assertEquals(true, session.handedOffToCamera)
         assertEquals(false, session.canMove(pointerCount = 2))
         assertEquals(false, session.canMove(pointerCount = 1))
-        assertEquals(false, session.onPrimaryUp())
+        // Lifting one finger then the last resets handoff cleanly without painting a dot.
+        session.onAllPointersUp()
+        assertEquals(false, session.handedOffToCamera)
 
-        // Committed single-finger stroke interrupted by second finger reports wasCommitted = true.
+        // Committed single-finger stroke interrupted by second finger reports wasCommitted = true
+        // and hands the multi-touch stream to the camera.
         assertTrue(session.onPrimaryDown())
         session.onCommitStroke()
-        assertEquals(true, session.onSecondaryOrCancel())
+        assertEquals(true, session.onSecondaryDown())
+        assertEquals(true, session.handedOffToCamera)
         assertEquals(false, session.onPrimaryUp())
+        assertEquals(false, session.handedOffToCamera)
 
         // cancelActive drops a stub stroke without changing committed strokes.
         val afterCancel = FingerDrawing.starterDrawing()
@@ -708,6 +716,7 @@ class FingerDrawingTest {
 
         // Next consecutive single-finger gesture recovers cleanly.
         assertTrue(session.onPrimaryDown())
+        assertEquals(false, session.handedOffToCamera)
         assertTrue(session.canMove(pointerCount = 1))
         assertTrue(session.onPrimaryUp())
     }

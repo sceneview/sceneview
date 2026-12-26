@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="demo_finger_drawing_title">Dessiner en 3D</string>
-    <string name="demo_finger_drawing_subtitle">Peignez dans l\'air, puis contournez-le</string>
-    <string name="demo_finger_drawing_explainer">Chaque trait est un tube généré dans Kotlin à partir du trajet de votre doigt et dessiné par un MeshNode. Dessinez, faites tourner la scène avec Orbite, puis dessinez à nouveau sous le nouvel angle.</string>
-    <string name="demo_finger_drawing_ar_explainer">Chaque trait est un tube généré dans Kotlin et accroché à une ancre ARCore à portée de bras devant le téléphone. Maintenez votre doigt immobile et déplacez le téléphone pour parcourir la pièce.</string>
+    <string name="demo_finger_drawing_subtitle">Peignez dans l\'air, puis tournez autour</string>
+    <string name="demo_finger_drawing_explainer">Chaque trait est un tube 3D généré en Kotlin à partir du trajet de votre doigt et dessiné par un TubeNode. Dessinez à un doigt, pincez ou glissez à deux doigts pour zoomer et tourner autour, ou activez Orbite pour tourner d\'un seul doigt.</string>
+    <string name="demo_finger_drawing_ar_explainer">Chaque trait est un tube généré en Kotlin et accroché à une ancre ARCore à portée de bras devant le téléphone. Maintenez votre doigt immobile et déplacez le téléphone pour dessiner dans la pièce.</string>
     <string name="demo_finger_drawing_draw_hint">Dessiner avec un doigt</string>
     <string name="demo_finger_drawing_orbit_hint">Faites glisser pour regarder autour de votre dessin</string>
     <string name="demo_finger_drawing_ar_draw_hint">Dessinez avec un doigt ou maintenez-le immobile et déplacez le téléphone</string>
@@ -21,7 +21,7 @@
     <string name="demo_finger_drawing_colour_mint">Menthe</string>
     <string name="demo_finger_drawing_colour_orchid">Orchidée</string>
     <string name="demo_finger_drawing_thickness">Épaisseur</string>
-    <string name="demo_finger_drawing_thickness_value">%1$d DP</string>
+    <string name="demo_finger_drawing_thickness_value">%1$d dp</string>
     <plurals name="demo_finger_drawing_strokes">
         <item quantity="one">%1$d trait</item>
         <item quantity="other">%1$d traits</item>

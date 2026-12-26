@@ -448,6 +448,10 @@ internal object FingerDrawing {
  * - Defers committing a stroke on `ACTION_DOWN` until the single finger drags past touch slop or
  *   lifts cleanly on `ACTION_UP`, so a two-finger pinch (`ACTION_DOWN` followed ~20 ms later by
  *   `ACTION_POINTER_DOWN`) **never** leaves a stray dot or increments the stroke counter.
+ * - As soon as a second finger lands (`ACTION_POINTER_DOWN`), hands the remainder of the touch
+ *   stream over to `SceneView`'s camera manipulator ([handedOffToCamera] = `true`) until all
+ *   pointers lift (`ACTION_UP` / `ACTION_CANCEL`), so **one finger draws, two fingers zoom and
+ *   orbit directly without switching modes**.
  * - If a second finger lands after a tiny accidental nudge during pinch onset, signals the caller
  *   to discard the tiny active stroke rather than keeping a stub.
  * - If a second finger lands mid-way through a deliberate stroke, closes that stroke cleanly and
@@ -458,11 +462,12 @@ internal class FingerTouchSession {
         private set
     var committed: Boolean = false
         private set
-    private var waitForAllPointersUp: Boolean = false
+    var handedOffToCamera: Boolean = false
+        private set
 
     /** Begins tracking a primary finger down; stroke creation is deferred until move or clean up. */
     fun onPrimaryDown(): Boolean {
-        waitForAllPointersUp = false
+        handedOffToCamera = false
         drawingDown = true
         committed = false
         return true
@@ -470,23 +475,42 @@ internal class FingerTouchSession {
 
     /** Marks the deferred single-finger gesture as a committed live stroke. */
     fun onCommitStroke() {
-        if (drawingDown && !waitForAllPointersUp) committed = true
+        if (drawingDown && !handedOffToCamera) committed = true
     }
 
     /** Returns `true` if a single-finger `ACTION_MOVE` may extend (or start) the stroke. */
     fun canMove(pointerCount: Int): Boolean =
-        drawingDown && !waitForAllPointersUp && pointerCount == 1
+        drawingDown && !handedOffToCamera && pointerCount == 1
 
     /**
-     * Ends the gesture when a second finger touches down or system cancels.
+     * Hands the active gesture to the camera when a second finger touches down.
      * Returns `true` only if a stroke had already been committed to [Drawing].
      */
-    fun onSecondaryOrCancel(): Boolean {
+    fun onSecondaryDown(): Boolean {
         val wasCommitted = drawingDown && committed
         drawingDown = false
         committed = false
-        waitForAllPointersUp = true
+        handedOffToCamera = true
         return wasCommitted
+    }
+
+    /**
+     * Ends a gesture on `ACTION_CANCEL` or mode toggle (no camera handoff).
+     * Returns `true` only if a stroke had already been committed to [Drawing].
+     */
+    fun onCancel(): Boolean {
+        val wasCommitted = drawingDown && committed
+        drawingDown = false
+        committed = false
+        handedOffToCamera = false
+        return wasCommitted
+    }
+
+    /** Resets camera handoff once the last finger lifts (`ACTION_UP`). */
+    fun onAllPointersUp() {
+        drawingDown = false
+        committed = false
+        handedOffToCamera = false
     }
 
     /**
@@ -494,10 +518,10 @@ internal class FingerTouchSession {
      * Returns `true` if the gesture stayed single-finger all the way through (never saw a 2nd finger).
      */
     fun onPrimaryUp(): Boolean {
-        val wasCleanSingleFinger = drawingDown && !waitForAllPointersUp
+        val wasCleanSingleFinger = drawingDown && !handedOffToCamera
         drawingDown = false
         committed = false
-        waitForAllPointersUp = false
+        handedOffToCamera = false
         return wasCleanSingleFinger
     }
 }

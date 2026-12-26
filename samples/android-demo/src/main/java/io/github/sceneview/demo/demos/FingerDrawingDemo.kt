@@ -1,5 +1,3 @@
-@file:OptIn(io.github.sceneview.ExperimentalSceneViewApi::class)
-
 package io.github.sceneview.demo.demos
 
 import android.view.MotionEvent
@@ -61,9 +59,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.View
+import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
+import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DockItem
@@ -110,21 +110,26 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Finger Drawing, 3D mode — paint in the air with one finger, then walk the camera around
- * what you made.
+ * Finger Drawing, 3D mode — paint in the air with one finger, and zoom or orbit directly with two.
  *
- * Opens in [SceneStage.Studio] with a sculpted 3D starter composition over a studio turntable
- * ring so first-time users see light/dark showroom depth, wet-enamel reflections and a grounded
- * contact shadow immediately instead of an empty screen.
+ * Opens on a transparent `SurfaceType.TextureSurface` (`isOpaque = false`) over the light/dark
+ * Atelier studio gradient with a real directional `ShadowGround` shadow catcher and a pre-sculpted
+ * 3D starter composition so first-time users immediately see depth, glossy reflections and a real
+ * cast shadow instead of an empty screen.
  *
- * - `View.screenToRay` turns a touch into a ray, and a plane intersection anchored on the live
- *   camera pose puts every new stroke facing the viewer even after rotating 90°.
- * - [StrokeMesh] draws one stroke with a capacity-backed [TubeNode].
- * - `onTouchEvent` consumes single-finger draws, closes cleanly on multi-touch (`ACTION_POINTER_DOWN`
- *   / `ACTION_CANCEL`) and hands gestures to [SceneStage.Studio] when **Orbit** is toggled on.
+ * - `View.screenToRay` turns a single-finger touch into a ray, and a plane intersection anchored on
+ *   the live camera pose puts every new stroke facing the viewer even after rotating 90°.
+ * - [StrokeMesh] draws each stroke with a capacity-backed [TubeNode] and gentle 3D depth relief.
+ * - `onTouchEvent` consumes single-finger draws, discards any pinch-onset stub when a second finger
+ *   lands (`ACTION_POINTER_DOWN`), and hands the multi-touch stream straight through to
+ *   `CameraGestureDetector` via [TwoFingerOrbitManipulator] so **one finger draws and two fingers
+ *   zoom or orbit in 3D without tapping a mode button**. The **Orbit** dock button remains available
+ *   for one-handed orbiting.
  *
  * @param brush Colour and thickness, shared with [FingerDrawingArDemo] so a mode switch keeps them.
  */
+// ShadowGround is currently @ExperimentalSceneViewApi while stage shadow APIs settle.
+@OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBrush()) {
     // Inspection mode (Android Studio @Preview pane, Robolectric tests): bypass the
@@ -149,6 +154,9 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
 
     LaunchedEffect(view) {
         view.setShadowType(View.ShadowType.DPCF)
+        renderInvalidator.requestRender()
+    }
+    LaunchedEffect(drawing) {
         renderInvalidator.requestRender()
     }
 
@@ -210,6 +218,18 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
         )
     }
 
+    fun discardOrCloseActiveForMultiTouch(eventTime: Long) {
+        val wasCommitted = pen.session.onSecondaryDown()
+        if (wasCommitted) {
+            val active = drawing.active
+            val isPinchOnsetStub = active != null &&
+                (active.points.size <= 3 || (eventTime - pen.downTimeMillis) < PINCH_CANCEL_WINDOW_MS)
+            drawing = if (isPinchOnsetStub) drawing.cancelActive() else drawing.penUp()
+        }
+        pen.pendingPoint = null
+        pen.steady = null
+    }
+
     fun penTouch(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -247,29 +267,59 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
                     pen.steady = null
                 } else {
                     pen.pendingPoint = null
-                    pen.session.onSecondaryOrCancel()
+                    pen.session.onCancel()
+                    return false
                 }
+                return true
             }
 
-            MotionEvent.ACTION_MOVE -> if (pen.session.canMove(event.pointerCount)) {
-                var next = drawing
-                if (!pen.session.committed) {
-                    val movedDp = hypot(event.x - pen.downX, event.y - pen.downY) / density
-                    if (movedDp < DRAW_START_SLOP_DP) return true
-                    next = commitPendingStroke(next)
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                // Second finger landed: erase any pinch-onset start/stub and hand the gesture
+                // straight to SceneView's CameraGestureDetector so two fingers pinch-zoom and
+                // orbit without tapping a button.
+                discardOrCloseActiveForMultiTouch(event.eventTime)
+                return false
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                if (pen.session.handedOffToCamera) return false
+                if (event.pointerCount > 1) {
+                    discardOrCloseActiveForMultiTouch(event.eventTime)
+                    return false
                 }
-                for (i in 0 until event.historySize) {
-                    next = extend(
-                        from = next,
-                        x = event.getHistoricalX(i),
-                        y = event.getHistoricalY(i),
-                        timeMillis = event.getHistoricalEventTime(i),
-                    )
+                if (pen.session.canMove(event.pointerCount)) {
+                    var next = drawing
+                    if (!pen.session.committed) {
+                        val movedDp = hypot(event.x - pen.downX, event.y - pen.downY) / density
+                        if (movedDp < DRAW_START_SLOP_DP) return true
+                        next = commitPendingStroke(next)
+                    }
+                    for (i in 0 until event.historySize) {
+                        next = extend(
+                            from = next,
+                            x = event.getHistoricalX(i),
+                            y = event.getHistoricalY(i),
+                            timeMillis = event.getHistoricalEventTime(i),
+                        )
+                    }
+                    drawing = extend(next, event.x, event.y, event.eventTime)
                 }
-                drawing = extend(next, event.x, event.y, event.eventTime)
+                return true
+            }
+
+            MotionEvent.ACTION_POINTER_UP -> {
+                // Keep camera handoff active until the last finger lifts so the trailing single
+                // finger lifting off after a pinch/orbit never paints a stray dot.
+                return !pen.session.handedOffToCamera
             }
 
             MotionEvent.ACTION_UP -> {
+                if (pen.session.handedOffToCamera) {
+                    pen.session.onAllPointersUp()
+                    pen.pendingPoint = null
+                    pen.steady = null
+                    return false
+                }
                 val wasCommitted = pen.session.committed
                 if (pen.session.onPrimaryUp()) {
                     drawing = if (wasCommitted) {
@@ -281,10 +331,11 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
                 }
                 pen.pendingPoint = null
                 pen.steady = null
+                return true
             }
 
-            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> {
-                val wasCommitted = pen.session.onSecondaryOrCancel()
+            MotionEvent.ACTION_CANCEL -> {
+                val wasCommitted = pen.session.onCancel()
                 if (wasCommitted) {
                     val active = drawing.active
                     val isPinchOnsetStub = active != null &&
@@ -293,9 +344,10 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
                 }
                 pen.pendingPoint = null
                 pen.steady = null
+                return false
             }
         }
-        return true
+        return false
     }
 
     val strokeCount = drawing.strokeCount
@@ -335,7 +387,8 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
                 onClick = {
                     orbiting = !orbiting
                     orbitHintSeen = false
-                    if (pen.session.onSecondaryOrCancel()) drawing = drawing.penUp()
+                    if (pen.session.onCancel()) drawing = drawing.penUp()
+                    pen.pendingPoint = null
                     pen.steady = null
                 },
                 selected = orbiting,
@@ -397,11 +450,20 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
                     z = (orbitDistance * cos(az) * cos(el)).toFloat(),
                 )
             }
-            val cameraManipulator = rememberCameraManipulator(
+            val baseCameraManipulator = rememberCameraManipulator(
                 orbitHomePosition = orbitHome,
                 targetPosition = STAGE_CENTER,
                 key = recenter.generation,
             )
+            // In draw mode, two-finger drag orbits around the sculpture (`strafe = false`) while
+            // two-finger pinch zooms (`scrollBegin`/`scrollUpdate`), so inspecting the drawing
+            // never requires toggling the Orbit button.
+            val cameraManipulator = remember(baseCameraManipulator) {
+                TwoFingerOrbitManipulator(
+                    delegate = baseCameraManipulator,
+                    twoFingerOrbits = { !orbiting },
+                )
+            }
 
             SceneView(
                 modifier = Modifier.fillMaxSize(),
@@ -435,7 +497,6 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
                     shadowIntensity = if (isDark) SHADOW_INTENSITY_DARK else SHADOW_INTENSITY_LIGHT,
                 )
                 DrawingMeshes(drawing, paints, renderInvalidator::requestRender, castShadows = true)
-                SideEffect { renderInvalidator.requestRender() }
             }
         }
     }
@@ -465,6 +526,19 @@ private fun QuickInkBar(selectedColorIndex: Int, onSelectColor: (Int) -> Unit) {
                 onClick = { onSelectColor(index) },
             )
         }
+    }
+}
+
+/**
+ * Maps two-finger drag to 3D orbit (`strafe = false`) while draw mode is active, so one finger
+ * paints and two fingers both pinch-zoom and orbit the sculpture without switching modes.
+ */
+private class TwoFingerOrbitManipulator(
+    private val delegate: CameraGestureDetector.CameraManipulator,
+    private val twoFingerOrbits: () -> Boolean,
+) : CameraGestureDetector.CameraManipulator by delegate {
+    override fun grabBegin(x: Int, y: Int, strafe: Boolean) {
+        delegate.grabBegin(x, y, if (twoFingerOrbits()) false else strafe)
     }
 }
 
@@ -594,6 +668,7 @@ internal fun SceneScope.StrokeMesh(
         capacity = FingerDrawing.capacityFor(line.size),
         materialInstance = materialInstance,
         apply = {
+            isTouchable = false
             isShadowCaster = castShadows
             isShadowReceiver = false
         },
