@@ -36,10 +36,10 @@ class RescanZoneMeshTest {
                 RescanZoneMesh.dashes(b[3] - b[0]) + RescanZoneMesh.dashes(b[4] - b[1]) +
                     RescanZoneMesh.dashes(b[5] - b[2])
                 )
-        } * RescanZoneMesh.TRIANGLES_PER_DASH
+        } * BOX_TRIANGLES
         assertEquals(expected, mesh.triangleCount)
         // More than the twelve plain beams of a solid frame: it is dashed.
-        assertTrue(mesh.triangleCount > 2 * 12 * RescanZoneMesh.TRIANGLES_PER_DASH)
+        assertTrue(mesh.triangleCount > 2 * 12 * BOX_TRIANGLES)
         val h = RescanZoneMesh.BEAM_M / 2f
         assertArrayEquals(floatArrayOf(-h, -h, -1f - h, 2.15f + h, 2.4f + h, 2f + h), mesh.bounds()!!, 1e-5f)
     }
@@ -99,7 +99,7 @@ class RescanZoneMeshTest {
     @Test
     fun `the veil is each box itself, closed`() {
         val veil = RescanZoneMesh.veil(listOf(floor, wall))
-        assertEquals(2 * RescanZoneMesh.TRIANGLES_PER_VEIL, veil.triangleCount)
+        assertEquals(2 * BOX_TRIANGLES, veil.triangleCount)
         assertArrayEquals(floatArrayOf(0f, 0f, -1f, 2.15f, 2.4f, 2f), veil.bounds()!!, 1e-6f)
         for (v in 0 until veil.vertexCount) {
             val p = FloatArray(3) { veil.positions[v * 3 + it] }
@@ -125,6 +125,8 @@ class RescanZoneMeshTest {
     }
 
     private companion object {
+        /** A closed box, a dash or a veil: six faces of two triangles. */
+        const val BOX_TRIANGLES = 12
         const val EPS = 1e-5f
     }
 }
