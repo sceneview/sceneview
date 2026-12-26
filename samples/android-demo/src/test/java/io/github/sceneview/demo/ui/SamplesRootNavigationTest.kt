@@ -9,15 +9,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -153,14 +154,13 @@ class SamplesRootNavigationTest {
         rule.onNodeWithTag(HomeTestTags.COUNT).assertIsDisplayed()
         rule.onNodeWithText(resources.getQuantityString(R.plurals.samples_demo_count, count, count)).assertIsDisplayed()
         rule.onNodeWithTag(HomeTestTags.GRID).performScrollToNode(hasTestTag(HomeTestTags.ONLINE))
-        rule.onNodeWithTag(HomeTestTags.ONLINE).performClick()
-        waitForDisplayed(hasContentDescription("Navigate back"))
+        openGallery()
         // Both the toolbar and system Back return to the same Samples tab.
-        rule.onNodeWithContentDescription("Navigate back").performClick()
+        rule.onNodeWithContentDescription(resources.getString(R.string.cd_back_button)).assertIsDisplayed().performClick()
         rule.onNodeWithTag("root-tab-Samples").assertIsSelected()
         waitForDisplayed(hasTestTag(HomeTestTags.GRID))
         waitForDisplayed(hasTestTag(HomeTestTags.ONLINE))
-        rule.onNodeWithTag(HomeTestTags.ONLINE).performClick()
+        openGallery()
         rule.runOnIdle { back.onBackPressed() }
         rule.onNodeWithTag("root-tab-Samples").assertIsSelected()
         waitForDisplayed(hasTestTag(HomeTestTags.GRID))
@@ -171,9 +171,16 @@ class SamplesRootNavigationTest {
         waitForDisplayed(hasTestTag("home-model-viewer"))
     }
 
-    /** A NavHost transition is not Compose idling: the page may not be there on the first idle frame. */
-    private fun waitForDisplayed(matcher: SemanticsMatcher) = rule.waitUntil(5_000) {
-        runCatching { rule.onNode(matcher).assertIsDisplayed() }.isSuccess
+    @OptIn(ExperimentalTestApi::class)
+    private fun openGallery() {
+        rule.onNodeWithTag(HomeTestTags.ONLINE).performClick()
+        // The loading page has its own Back button. The source picker appears only after
+        // the gallery has replaced that page and finished entering, even with no feeds.
+        rule.waitUntilExactlyOneExists(hasText(rule.activity.getString(R.string.explore_browse_by_source)), 5_000)
+    }
+
+    private fun waitForDisplayed(matcher: SemanticsMatcher) = rule.waitUntil(matcher.description, 5_000) {
+        rule.onNode(matcher).isDisplayed()
     }
 
     @Test fun `legacy AR targets select Samples with AR without changing demo routes`() {

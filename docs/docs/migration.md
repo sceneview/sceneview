@@ -61,7 +61,8 @@ one of the first four.
 m/s every second and falls asleep with a velocity of zero. At 1 m/s that is about 1 m of rolling. In
 4.83 it stopped dead at the end of its bounces or, at 60 frames per second and from some heights,
 never stopped. A body under a tilted `gravity`, or on the surface a `floorProvider` gives, still
-never sleeps. As before, a new `velocity` does not wake a body that sleeps; a new `gravity` does.
+never sleeps. Writing a `velocity` other than zero to a `PhysicsBody` at rest now sets it off again,
+as a new `gravity` does; 4.83 ignored it.
 
 ### Generated meshes face outward ([#6102](https://github.com/sceneview/sceneview/issues/6102))
 
@@ -70,6 +71,11 @@ never sleeps. As before, a new `velocity` does not wake a body that sleeps; a ne
 faced inward, so a single-sided material showed the inside of the shape. They now face outward. If you
 reversed the indices or culled the front faces to make up for it, remove that: it would now hide the
 outside.
+
+### `ModelFormat` has a `SPLAT` value ([#2646](https://github.com/sceneview/sceneview/issues/2646))
+
+**Source break** if your code lists every `ModelFormat` in a `when` without an `else`: add a branch for
+`SPLAT`, the headerless Gaussian scan. Open it with `rememberSplatCloud`, as `SPZ` and `PLY_SPLAT`.
 
 ### Smaller changes in behavior ([#6102](https://github.com/sceneview/sceneview/issues/6102))
 
@@ -80,6 +86,13 @@ outside.
 - The `LightNode` composable writes `intensity`, `direction` and `color` when they change, no longer at
   each recomposition. A value you set on the node itself now stays.
 - `rememberAudioSource` stays `null` when the file is missing. It returned a silent source.
+- A custom `ARPermissionHandler` is asked `requestARCoreInstall(false)` on each return from the ARCore
+  installer, and at each resume after that, until it returns `false`
+  ([#6116](https://github.com/sceneview/sceneview/issues/6116)). Return `false` once ARCore is ready:
+  the session starts then. In 4.83 it was asked once.
+- An `ARSceneView` in a `Dialog` now finds the host activity: it asks for the camera permission and
+  checks ARCore there ([#6116](https://github.com/sceneview/sceneview/issues/6116)). In 4.83 it had no
+  handler and did neither. Pass `permissionHandler = null` if your app does both itself.
 - On the web, a `sceneview-web` viewer that is scrolled out of view or has no size stops drawing, and
   its animations wait for it ([#6111](https://github.com/sceneview/sceneview/pull/6111)). An
   `onFrame` subscriber, or a `canvas.captureStream()`, keeps it drawing.
