@@ -593,7 +593,7 @@ internal fun planeDepthConfigurationKey(
  *                                 shutter 1.2 s — 1.0 ≈ ISO 100 ≈ EV 0). **Not a signed EV-stop bias**: negative values clamp to zero
  *                                 (full black). Realistic range ~0.05 - ~16. Prefer leaving `null`:
  *                                 the [ARDefaultCameraNode] default (f/12, 1/200 s, ISO 200 ≈
- *                                 EV 11.6) matches the main and fill lights, on back and front
+ *                                 EV100 13.8) matches the main and fill lights, on back and front
  *                                 cameras. To darken or brighten by a number of stops, call
  *                                 `setExposure(aperture, shutterSpeed, sensitivity)` on your own
  *                                 [cameraNode].

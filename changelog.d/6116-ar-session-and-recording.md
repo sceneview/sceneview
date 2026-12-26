@@ -1,0 +1,3 @@
+<!-- category: Fixed -->
+- **Android AR ([#6116](https://github.com/sceneview/sceneview/issues/6116)).** Users can retry a cancelled ARCore installation and grant camera access inside a dialog. Changing the placement reticle tint keeps its materials alive. Throttled hit tests use elapsed time, and peers that connect after a collaborative session starts receive the display name.
+- **AR recording and Rerun.** Repeated updates to one plane count once and keep the same Rerun entity. The Android bridge queues each frame as a unit. Android and Swift now recognise Save & Share replies from the Python sidecar.
