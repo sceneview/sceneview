@@ -78,5 +78,5 @@ The camera permission is asked for once when the view appears. `overlay` default
 
 ## Limits
 
-- Bearing hold in `Rotation` and the picture-to-pose delay have been checked on an emulator and by unit tests, not yet measured on a range of real phones.
+- On an emulator, the `Tilt` mode and the pitch in `Rotation` have been checked. Bearing hold in `Rotation` and the picture-to-pose delay are covered by unit tests only: they have not been measured on an emulator or on a real phone yet.
 - Two `ARFallbackSceneView`s on screen compete for the one back camera.
