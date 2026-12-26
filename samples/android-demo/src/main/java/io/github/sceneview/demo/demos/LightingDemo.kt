@@ -1,8 +1,5 @@
 package io.github.sceneview.demo.demos
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -48,14 +45,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,12 +78,10 @@ import io.github.sceneview.createEnvironment
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoModeCode
 import io.github.sceneview.demo.DemoScaffold
-import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.LoadingScrim
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.LightingStage
-import io.github.sceneview.demo.demos.internal.DemoSubjects
 import io.github.sceneview.demo.demos.internal.LightingStageFloor
 import io.github.sceneview.demo.demos.internal.StageFade
 import io.github.sceneview.demo.demos.internal.rememberResidentEnvironment
@@ -100,7 +93,6 @@ import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
 import io.github.sceneview.demo.ui.overMediaEdge
-import io.github.sceneview.demo.ui.viewer.ViewerBackdrop
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.math.Position
@@ -130,15 +122,17 @@ import io.github.sceneview.sample.ui.LabeledSlider
  * - [LightingRig.Studio]: three analytic lights. A directional key that casts a soft DPCF shadow
  *   onto `ShadowGround`, a cool point fill opposite and a cold spot rim behind; fill and rim keep
  *   their ratio to the key.
- * - [LightingRig.Sun]: `DynamicSkyNode`, a sun on a clock, a sky HDR that follows the hour, and
- *   a live directional sun shadow on `ShadowGround`.
+ * - [LightingRig.Sun]: `DynamicSkyNode` opening on Golden Hour (`16.5 h`) with a matching sky HDR
+ *   and a live directional sun shadow on `ShadowGround`. The hour stays steady until the user drags
+ *   **Time of day** in Settings, and sky, lighting, shadow and status pill always commit together
+ *   in one atomic frame once the matching HDR is ready ([resolveCommittedLightingStage]).
  *
  * Every rig also has exposure (a camera setting, not a light), a `ReflectionProbeNode` and a
  * `FogNode`, both off at first, and switches for SSAO, MSAA, FXAA and dithering, all on.
  *
  * Every Filament call runs on the main thread. `rememberModelInstance` and
  * `rememberResidentEnvironment` read their files in the background and build on main; the
- * environment on screen stays until the next one is ready.
+ * previously committed stage stays completely intact until the next one is ready.
  */
 // RenderQuality, ReflectionProbeNode, FogNode and DynamicSkyNode are currently @ExperimentalSceneViewApi.
 @OptIn(ExperimentalSceneViewApi::class)
@@ -209,7 +203,8 @@ fun LightingDemo(onBack: () -> Unit) {
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
     val cameraNode = rememberCameraNode(engine)
-    // Held here rather than left to `SceneView`'s default so the stage fade can be written to it.
+    // Held here rather than left to `SceneView`'s default so shadow type, fog and post-processing
+    // toggles can be configured directly on the Filament view.
     val view = rememberView(engine)
     // Held here because `ReflectionProbeNode` writes the probe's IBL into the Filament scene.
     val scene = rememberScene(engine)
@@ -244,93 +239,75 @@ fun LightingDemo(onBack: () -> Unit) {
     val stageBackdropColor = LightingStage.stageBackdropColor(isDark)
 
 
-    // Animate runs the sun as well as the camera; QA mode freezes both.
     val firstFrame = rememberFirstFrameState(engine)
-    val sunClockEnabled = rig == LightingRig.Sun && orbiting && !DemoSettings.qaMode
-
-    // The clock writes `hour` every frame. What this scope needs from it changes far less often, so
-    // it goes through `derivedStateOf`: reading `hour` here would recompose the whole screen at 60 Hz.
-    val sunSkyFile by remember { derivedStateOf { LightingStage.skyEnvironmentFor(hour).file } }
-    val sunStatus by remember(lightingStrings) {
-        derivedStateOf { "%.1f".format(lightingStrings.locale, hour) to LightingStage.periodLabel(hour, lightingStrings) }
-    }
-    val environmentFile = when (rig) {
+    val wantedEnvironmentFile = when (rig) {
         LightingRig.Image -> environmentOption.file
         // Reuse the already-resident studio HDR dimmed to STUDIO_IBL_INTENSITY so Image <-> Studio
         // switches instantaneously on the very next frame with zero HDR decode stall.
         LightingRig.Studio -> LightingStage.defaultEnvironment.file
-        LightingRig.Sun -> sunSkyFile
+        LightingRig.Sun -> LightingStage.skyEnvironmentFor(hour).file
     }
-    // The sky is drawn when the rig is *about* the world around the subject. A studio is a dark
-    // surround by definition, so Studio never draws one.
-    val skyVisible = when (rig) {
-        LightingRig.Image -> showSky
-        LightingRig.Studio -> false
-        LightingRig.Sun -> true
-    }
-    // Once the opening Image frame is ready, quietly pre-warm the golden-hour Sun sky in RAM so
-    // tapping Sun reveals the sunset immediately instead of waiting for a 2K HDR decode; secondary
-    // Sun skies only pre-warm after the current Sun sky is already on screen.
-    var sunSkyLanded by remember { mutableStateOf(false) }
+    // Once the opening Image frame is ready, quietly keep the golden-hour Sun sky warm in RAM
+    // alongside the default studio HDR so Image <-> Studio <-> Sun all swap atomically in one
+    // frame without waiting for a 2K HDR decode.
     val openingReady = firstFrame.sceneReady.value
     val goldenHourSkyFile = remember { LightingStage.skyEnvironmentFor(DEFAULT_HOUR).file }
-    val residentSkies = remember(openingReady, rig, orbiting, sunSkyLanded) {
+    val residentSkies = remember(openingReady) {
         buildList {
             add(LightingStage.defaultEnvironment.file)
             if (openingReady) add(goldenHourSkyFile)
-            if (rig == LightingRig.Sun && orbiting && !DemoSettings.qaMode && sunSkyLanded) {
-                addAll(LightingStage.skyEnvironmentFiles)
-            }
         }
     }
-    val wantedEnvironmentFile by rememberUpdatedState(environmentFile)
+    val currentWantedFile by rememberUpdatedState(wantedEnvironmentFile)
     val presentedEnvironment = rememberResidentEnvironment(
         environmentLoader,
-        environmentFile,
+        wantedEnvironmentFile,
         warm = residentSkies,
         // A sky kept warm behind the one on screen can fail without the stage missing anything.
-        onLoadFailed = { file -> if (file == wantedEnvironmentFile) firstFrame.reportContentFailed() },
+        onLoadFailed = { file -> if (file == currentWantedFile) firstFrame.reportContentFailed() },
     )
     val loadedEnvironment = presentedEnvironment?.resource
-    if (rig == LightingRig.Sun && presentedEnvironment?.file == sunSkyFile) sunSkyLanded = true
-    // Only advance the Sun clock once the current hour's sky has actually landed on screen: this
-    // guarantees tapping Sun always reveals Golden Hour instead of racing into Night while an HDR
-    // is still decoding.
-    val sunClockRunning = sunClockEnabled && heroInstance != null &&
-        firstFrame.rendered.value && presentedEnvironment?.file == sunSkyFile
-    LaunchedEffect(sunClockRunning) {
-        if (!sunClockRunning) return@LaunchedEffect
-        var last = withFrameNanos { it }
-        while (true) {
-            withFrameNanos { now ->
-                hour = LightingStage.advanceSunClock(hour, (now - last) / 1_000_000_000f)
-                last = now
-            }
-        }
+
+    // Atomic stage commitment by construction: skybox, IBL, lights, shadow, backdrop and status
+    // pill ALWAYS read `activeStage`, which only advances when `presentedEnvironment` actually
+    // holds `wantedEnvironmentFile`. Until then, the complete previous stage stays untouched —
+    // never an orange sunset light on Image, never a mismatched hour label, never a blank veil.
+    var committedStage by remember {
+        mutableStateOf(
+            CommittedLightingStage(
+                rig = rig,
+                environmentOption = environmentOption,
+                environmentFile = wantedEnvironmentFile,
+                hour = hour,
+                showSky = showSky,
+            ),
+        )
     }
+    val activeStage = resolveCommittedLightingStage(
+        previous = committedStage,
+        wantedRig = rig,
+        wantedEnvironmentOption = environmentOption,
+        wantedEnvironmentFile = wantedEnvironmentFile,
+        wantedHour = hour,
+        wantedShowSky = showSky,
+        presentedFile = presentedEnvironment?.file,
+    )
+    SideEffect {
+        if (committedStage != activeStage) committedStage = activeStage
+    }
+
     // "Scene ready" is the subject under the rig's own light, not the empty first frames (#4459).
     firstFrame.holdUntil(landed = loadedEnvironment != null)
     firstFrame.holdUntilModels(modelLoader, instancesLoaded = heroInstance != null)
-    // Only draw the photographic skybox when the active rig asks for it AND the matching HDR has
-    // landed — prevents a late-arriving Sun skybox from ever flashing onto Image or Studio.
-    val skyOnScreen = skyVisible && presentedEnvironment?.file == environmentFile
 
-    // Smooth sky entry: when a photographic sky appears (e.g. Image/Studio -> Sun, or Show sky ON),
-    // veil ONLY the distant skybox (distance = orbitRadius + 12 m, far behind the watch) with the
-    // Atelier backdrop colour and melt maximumOpacity from 1 -> 0 over 420 ms. Skipped in QA mode.
-    val skyVeilOpacity = remember { Animatable(0f) }
-    val activeSkyKey = if (skyOnScreen) presentedEnvironment?.file else null
-    LaunchedEffect(activeSkyKey, DemoSettings.qaMode) {
-        if (activeSkyKey == null || DemoSettings.qaMode) {
-            skyVeilOpacity.snapTo(0f)
-        } else {
-            skyVeilOpacity.snapTo(1f)
-            skyVeilOpacity.animateTo(
-                targetValue = 0f,
-                animationSpec = tween(durationMillis = SKY_FADE_IN_MILLIS, easing = FastOutSlowInEasing),
-            )
-        }
+    // The sky is drawn only when the committed stage asks for it AND its exact HDR is presented.
+    val skyVisible = when (activeStage.rig) {
+        LightingRig.Image -> activeStage.showSky
+        LightingRig.Studio -> false
+        LightingRig.Sun -> true
     }
+    val skyOnScreen = skyVisible && presentedEnvironment?.file == activeStage.environmentFile
+
     val fallbackEnvironment = remember(environmentLoader) { createEnvironment(environmentLoader) }
     DisposableEffect(fallbackEnvironment) {
         onDispose { environmentLoader.destroyEnvironment(fallbackEnvironment) }
@@ -346,7 +323,7 @@ fun LightingDemo(onBack: () -> Unit) {
     } else {
         null
     }
-    // Soft DPCF shadows so Studio's spot key and Sun's golden-hour shadow fall softly across ShadowGround.
+    // Soft DPCF shadows so Studio's directional key and Sun's golden-hour shadow fall softly across ShadowGround.
     LaunchedEffect(view) {
         view.setShadowType(View.ShadowType.DPCF)
     }
@@ -376,42 +353,18 @@ fun LightingDemo(onBack: () -> Unit) {
     val effectiveRotation = if (skyOnScreen) 0f else environmentRotation
     // The IBL is dimmed for the analytic rigs: at full strength the ambient does the modelling
     // the key light is there to do, and moving the key barely changes the frame.
-    val iblIntensity = when (rig) {
+    val iblIntensity = when (activeStage.rig) {
         LightingRig.Image -> imageIblIntensity
         LightingRig.Studio -> STUDIO_IBL_INTENSITY
         LightingRig.Sun -> SUN_IBL_INTENSITY
     }
     // Read here, not in the `SideEffect`: state read only inside a lambda does not re-run it (#3718).
     val cameraSensitivity = LightingStage.sensitivityFor(exposure)
-    val skyVeil = skyVeilOpacity.value
-    val skyVeilColor = remember(isDark) {
-        ViewerBackdrop.linearBeforeNeutral(if (isDark) Atelier.InkSurface else Atelier.Surface)
-    }
     SideEffect {
-        // Without FogNode, only apply a distant sky-only veil while a photographic sky is fading
-        // in (`distance = orbitRadius + 12 m` leaves the watch and ShadowGround 100 % untouched).
         if (cameraNode.far != LightingStage.STAGE_FAR) cameraNode.far = LightingStage.STAGE_FAR
+        StageFade.release(view)
         if (!fogEnabled) {
-            StageFade.release(view)
-            if (skyOnScreen && skyVeil > 0.005f) {
-                view.fogOptions = view.fogOptions.also { fog ->
-                    fog.enabled = true
-                    fog.distance = orbitRadius + SKY_VEIL_START_BEHIND_WATCH
-                    fog.density = SKY_VEIL_DENSITY
-                    fog.cutOffDistance = Float.POSITIVE_INFINITY
-                    fog.maximumOpacity = skyVeil
-                    fog.heightFalloff = 0f
-                    fog.height = 0f
-                    fog.inScatteringSize = -1f
-                    fog.skyColor = null
-                    fog.fogColorFromIbl = false
-                    skyVeilColor.copyInto(fog.color)
-                }
-            } else {
-                view.fogOptions = view.fogOptions.also { it.enabled = false }
-            }
-        } else {
-            StageFade.release(view)
+            view.fogOptions = view.fogOptions.also { it.enabled = false }
         }
         // Only `enabled` is written, so the qualities `RenderQuality.Cinematic` set (4× MSAA,
         // high-quality SSAO) survive a switch turned off and on again. Going through the setters
@@ -453,12 +406,6 @@ fun LightingDemo(onBack: () -> Unit) {
     val selectRig: (LightingRig) -> Unit = { next ->
         if (next != rig) {
             io.github.sceneview.demo.telemetry.logSampleModeChange(sampleId, next.analyticsMode)
-            if (next == LightingRig.Studio || (next == LightingRig.Image && !showSky)) {
-                // Clear any active photographic skybox synchronously on mode change so a late
-                // frame from Sun can never flash behind Image or Studio.
-                scene.skybox = null
-                renderInvalidator.requestRender()
-            }
             if (next == LightingRig.Sun) {
                 // Always enter Sun on Golden Hour so switching back to Sun opens cleanly.
                 hour = DEFAULT_HOUR
@@ -470,16 +417,16 @@ fun LightingDemo(onBack: () -> Unit) {
     DemoScaffold(
         themedStage = true,
         title = stringResource(R.string.demo_lighting_title),
-        modeCode = rig.code,
+        modeCode = activeStage.rig.code,
         onBack = onBack,
         firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
         loadingLabel = stringResource(R.string.demo_lighting_loading),
-        peekHeader = if (compactHeight) null else when (rig) {
+        peekHeader = if (compactHeight) null else when (activeStage.rig) {
             LightingRig.Image -> stringResource(
                 R.string.demo_lighting_status_image,
-                stringResource(environmentOption.label),
+                stringResource(activeStage.environmentOption.label),
                 environmentRotation.toInt(),
             )
             LightingRig.Studio -> stringResource(
@@ -490,8 +437,8 @@ fun LightingDemo(onBack: () -> Unit) {
             )
             LightingRig.Sun -> stringResource(
                 R.string.demo_lighting_status_sun,
-                sunStatus.first,
-                sunStatus.second,
+                "%.1f".format(lightingStrings.locale, activeStage.hour),
+                LightingStage.periodLabel(activeStage.hour, lightingStrings),
             )
         },
         bottomOverlay = if (compactHeight) null else {
@@ -733,9 +680,10 @@ fun LightingDemo(onBack: () -> Unit) {
         val ground = LocalStageChrome.current.ground
         // Seamless studio backdrop behind the transparent TextureSurface: light Atelier gallery
         // for Image, deeper theatrical contrast for Studio's three-point lights (hidden behind
-        // the full-screen HDR skybox when Sun or Draw the sky is active).
-        val stageBackdropBrush = remember(rig, isDark, ground) {
-            when (rig) {
+        // the full-screen HDR skybox when Sun or Draw the sky is active). Driven by `activeStage`
+        // so backdrop, skybox, IBL and lights always switch on the same frame.
+        val stageBackdropBrush = remember(activeStage.rig, isDark, ground) {
+            when (activeStage.rig) {
                 LightingRig.Studio -> if (isDark) {
                     Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(0xFF222938), androidx.compose.ui.graphics.Color(0xFF0A0D14)))
                 } else {
@@ -800,8 +748,8 @@ fun LightingDemo(onBack: () -> Unit) {
                         cameraPosition = cameraPosition,
                     )
                 }
-                // On, the view's fog is the library's `FogNode`; off, the view carries the stage
-                // fade (set from the `SideEffect` and `onFrame`). Only one writes it at a time.
+                // On, the view's fog is the library's `FogNode`; off, the SideEffect disables view
+                // fog so the seamless transparent studio backdrop or HDR skybox renders cleanly.
                 if (fogEnabled) {
                     FogNode(
                         view = view,
@@ -815,12 +763,12 @@ fun LightingDemo(onBack: () -> Unit) {
                 // Without fog, the transparent surface shows the seamless Atelier studio backdrop
                 // (or full-screen skybox in Sun / Draw-the-sky mode) with zero horizon cut:
                 // - Image: soft radial ContactShadow under the watch (IBL casts no directional shadow).
-                // - Studio & Sun: real transparent ShadowGround catching the spot key / sun shadow.
+                // - Studio & Sun: real transparent ShadowGround catching the key / sun shadow.
                 // With fog enabled, LightingStageFloor provides a ground plane for volumetric fog.
                 if (fogEnabled) {
-                    LightingStageFloor(isDark = isDark, receiveShadows = rig != LightingRig.Image)
+                    LightingStageFloor(isDark = isDark, receiveShadows = activeStage.rig != LightingRig.Image)
                 }
-                if (rig == LightingRig.Image) {
+                if (activeStage.rig == LightingRig.Image) {
                     ContactShadow(
                         size = Size(x = heroFootprint * 1.15f, y = 0f, z = heroFootprint * 1.15f),
                         context = ContactShadowContext.Floor,
@@ -835,7 +783,7 @@ fun LightingDemo(onBack: () -> Unit) {
                     size = Size(x = 6f, y = 0f, z = 6f),
                     position = Position(y = LightingStage.FLOOR_TOP),
                     shadowIntensity = when {
-                        rig == LightingRig.Image -> 0f
+                        activeStage.rig == LightingRig.Image -> 0f
                         isDark -> 0.44f
                         else -> 0.40f
                     },
@@ -856,7 +804,7 @@ fun LightingDemo(onBack: () -> Unit) {
                     }
                 }
                 // ── The rig ──────────────────────────────────────────────────────────────────
-                when (rig) {
+                when (activeStage.rig) {
                     // The environment is the rig. It casts no shadow: the contact under the subject
                     // is ambient occlusion.
                     LightingRig.Image -> Unit
@@ -900,7 +848,7 @@ fun LightingDemo(onBack: () -> Unit) {
                     }
 
                     LightingRig.Sun -> DynamicSkyNode(
-                        timeOfDay = hour,
+                        timeOfDay = activeStage.hour,
                         turbidity = haze,
                         sunIntensity = LightingStage.SUN_INTENSITY,
                     )
@@ -1134,15 +1082,45 @@ private const val FOG_DENSITY_MAX = 0.6f
 /** Ambient floor under the studio rig, lux. Low enough for crisp modelling while keeping dial hands legible. */
 private const val STUDIO_IBL_INTENSITY = 3_400f
 
+/**
+ * Snapshot of the Lighting stage currently presented on screen. Skybox, IBL, lights, cast shadow,
+ * backdrop and status pill all read this single object so they can never disagree mid-transition.
+ */
+internal data class CommittedLightingStage(
+    val rig: LightingRig,
+    val environmentOption: LightingStage.EnvironmentOption,
+    val environmentFile: String,
+    val hour: Float,
+    val showSky: Boolean,
+)
+
+/**
+ * Advances [previous] to the requested stage only when [presentedFile] matches
+ * [wantedEnvironmentFile]; otherwise keeps [previous] completely intact so the scene never mixes
+ * one rig's sky or IBL with another rig's lights, backdrop or status label.
+ */
+internal fun resolveCommittedLightingStage(
+    previous: CommittedLightingStage,
+    wantedRig: LightingRig,
+    wantedEnvironmentOption: LightingStage.EnvironmentOption,
+    wantedEnvironmentFile: String,
+    wantedHour: Float,
+    wantedShowSky: Boolean,
+    presentedFile: String?,
+): CommittedLightingStage = if (presentedFile == wantedEnvironmentFile) {
+    CommittedLightingStage(
+        rig = wantedRig,
+        environmentOption = wantedEnvironmentOption,
+        environmentFile = wantedEnvironmentFile,
+        hour = wantedHour,
+        showSky = wantedShowSky,
+    )
+} else {
+    previous
+}
+
 /** Converts the studio key slider (cd at RIG_RADIUS) to directional lux for crisp watch-face illumination. */
 private const val STUDIO_KEY_LUX_PER_CD = 0.90f
-
-/** Duration of the smooth skybox reveal fade-in when entering Sun or turning Show sky on. */
-private const val SKY_FADE_IN_MILLIS = 420
-
-/** Distance behind the orbit target where the sky-only reveal veil begins (leaves watch & shadow untouched). */
-private const val SKY_VEIL_START_BEHIND_WATCH = 12f
-private const val SKY_VEIL_DENSITY = 0.5f
 
 /** The sun rig keeps a fuller ambient: an outdoor sky *is* a big source. */
 private const val SUN_IBL_INTENSITY = 14_000f

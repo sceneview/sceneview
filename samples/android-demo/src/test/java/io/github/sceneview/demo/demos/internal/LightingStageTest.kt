@@ -81,4 +81,12 @@ class LightingStageTest {
         val darkGround = requireNotNull(LightingStage.groundToneFor(LightingStage.defaultEnvironment.file, isDark = true))
         assertTrue("light studio ground must be brighter than dark studio ground", lightGround.red > darkGround.red)
     }
+
+    @Test
+    fun `sun night bucket uses the starry night sky instead of the rooftop parking lot`() {
+        assertEquals("night-sky", LightingStage.skyEnvironmentFor(22f).id)
+        assertEquals("night-sky", LightingStage.skyEnvironmentFor(3f).id)
+        assertEquals("sunset", LightingStage.skyEnvironmentFor(16.5f).id)
+        assertEquals("cloudy", LightingStage.skyEnvironmentFor(12f).id)
+    }
 }
