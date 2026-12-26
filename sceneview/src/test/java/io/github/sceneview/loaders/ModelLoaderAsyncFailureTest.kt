@@ -16,7 +16,6 @@ import io.github.sceneview.utils.FileLoader
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -160,7 +159,10 @@ class ModelLoaderAsyncFailureTest {
         FileLoader.httpFetcher = FileLoader.HttpFetcher { _, _ -> throw denied }
 
         assertUnreadable(url)
-        assertSame(denied, awaitSuspend { loader.awaitModelInstance(url) }.exceptionOrNull())
+        // Coroutine stack trace recovery may copy the exception across dispatchers.
+        val failure = awaitSuspend { loader.awaitModelInstance(url) }.exceptionOrNull()
+        assertTrue("$failure", failure is SecurityException)
+        assertEquals(denied.message, failure?.message)
     }
 
     @Test
@@ -185,7 +187,9 @@ class ModelLoaderAsyncFailureTest {
         val cancelled = CancellationException("Read cancelled")
         FileLoader.httpFetcher = FileLoader.HttpFetcher { _, _ -> throw cancelled }
 
-        assertSame(cancelled, awaitSuspend { loader.loadModelInstance(url) }.exceptionOrNull())
+        val failure = awaitSuspend { loader.loadModelInstance(url) }.exceptionOrNull()
+        assertTrue("$failure", failure is CancellationException)
+        assertEquals(cancelled.message, failure?.message)
         assertFalse(warnings().any { it.startsWith("Could not read $url") })
     }
 
