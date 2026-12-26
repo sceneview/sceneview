@@ -18,6 +18,7 @@ import com.google.ar.core.exceptions.CameraNotAvailableException
 import com.google.ar.core.exceptions.MissingGlContextException
 import com.google.ar.core.exceptions.SessionPausedException
 import io.github.sceneview.ar.DeferredCameraPause
+import io.github.sceneview.ar.OwedCamera
 import io.github.sceneview.ar.beginSessionClose
 import io.github.sceneview.ar.closeSessionInOrder
 import io.github.sceneview.ar.node.ARCameraNode
@@ -85,6 +86,9 @@ class ARSession(
 
     @Volatile
     internal var pendingHostPause: DeferredCameraPause? = null
+
+    /** Set by a recorder that could not switch the camera on again, until the session resumes. */
+    internal var owedCamera: OwedCamera? = null
 
     private val closeGate = SessionCloseGate()
 
@@ -227,6 +231,7 @@ class ARSession(
         // Only once ARCore did resume: a throw above (camera busy, permission revoked) leaves the
         // session paused, and the frame loop must not call `update()` on it.
         isResumed = true
+        owedCamera = null
 
         // Don't remove this code-block. It is important to correctly set the DisplayGeometry for
         // the ArCore-Session if for example the permission Dialog is shown on the screen.

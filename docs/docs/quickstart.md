@@ -29,7 +29,7 @@ import io.github.sceneview.rememberModelInstance
 @Composable
 fun ModelScreen() {
     SceneView {
-        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
     }
@@ -42,8 +42,8 @@ No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying
 Use the 4.x Compose API for new code. Do not use 2.x or 3.x APIs such as
 `Scene`, `ARScene`, `rememberNodes` and `childNodes`.
 
-Check the requirements below, then follow Steps 1 to 5. Step 3 supplies the Toy Car
-asset. Step 4 creates the engine and loaders explicitly so the screen can share them.
+Check the requirements below, then follow Steps 1 to 5. This screen loads the
+hosted Toy Car; Step 3 puts it in your app. Step 4 creates the engine and loaders explicitly so the screen can share them.
 
 ![The Khronos Toy Car rendered by SceneView](/assets/home/vp-car.webp){ width="480" height="240" }
 
@@ -352,6 +352,7 @@ camera features to the app.
 - **Try it on a device** — Install the [SceneView Android demo on Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) to explore 3D and AR.
 
 - **Add HDR lighting** — Download a `.hdr` environment map into `src/main/assets/environments/` and pass `rememberHDREnvironment(environmentLoader, "environments/sky_2k.hdr") ?: rememberEnvironment(environmentLoader)` to the `environment` parameter of `SceneView`.
+- **Change Filament objects** — Materials, post-processing and the render loop: [Filament in Jetpack Compose](filament-jetpack-compose.md).
 - **Try AR** — Place a model in the real world with [`AutoPlacementScene`](cheatsheet.md#automatic-placement-recommended).
 - **Need a custom 3D model?** — See the [Blender pipeline](recipes/blender-pipeline.md) for authoring a model in Blender and exporting `.glb` for SceneView.
 - **Explore the samples** — The [samples page](samples.md) covers model animation, camera manipulation, cloud anchors, and more.
