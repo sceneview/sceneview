@@ -31,6 +31,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -139,6 +140,13 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
     var orbitAngleRad by remember { mutableFloatStateOf(SpatialAudioStage.QA_ORBIT_ANGLE_RAD) }
     var customPosition by remember { mutableStateOf<Position?>(null) }
     var waveProgress by remember { mutableFloatStateOf(QA_WAVE_PROGRESS) }
+    // Camera target tracks the speaker itself so pinching in zooms directly into the sound source.
+    var focusTarget by remember {
+        val initial = SpatialAudioStage.orbitPosition(SpatialAudioStage.QA_ORBIT_ANGLE_RAD)
+        mutableStateOf(Position(initial.x, SPEAKER_TARGET_Y, initial.z))
+    }
+    var preservedCameraEye by remember { mutableStateOf<Position?>(null) }
+    var focusGeneration by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(qaMode, autoOrbit, audioEnabled) {
         if (qaMode) return@LaunchedEffect
@@ -162,8 +170,8 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
     val latestSourcePosition by rememberUpdatedState(sourcePosition)
     val activeFalloff = remember(falloffMode) {
         when (falloffMode) {
-            FalloffMode.Inverse -> AudioFalloff.Inverse(refDistance = 1.45f, maxDistance = 7.5f)
-            FalloffMode.Linear -> AudioFalloff.Linear(refDistance = 1.15f, maxDistance = 5.5f)
+            FalloffMode.Inverse -> AudioFalloff.Inverse(refDistance = 1.35f, maxDistance = 6.5f)
+            FalloffMode.Linear -> AudioFalloff.Linear(refDistance = 1.05f, maxDistance = 4.5f)
         }
     }
 
@@ -197,6 +205,10 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
             autoOrbit = true
             customPosition = null
             orbitAngleRad = SpatialAudioStage.QA_ORBIT_ANGLE_RAD
+            val initial = SpatialAudioStage.orbitPosition(SpatialAudioStage.QA_ORBIT_ANGLE_RAD)
+            focusTarget = Position(initial.x, SPEAKER_TARGET_Y, initial.z)
+            preservedCameraEye = null
+            focusGeneration++
             if (!qaMode) audioController?.play()
             recenter.recenter()
         },
@@ -224,6 +236,14 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                             }
                         }
                         customPosition = null
+                        focusTarget = Position(0f, SPEAKER_TARGET_Y, 0f)
+                        preservedCameraEye = null
+                        focusGeneration++
+                    } else {
+                        val pos = latestSourcePosition
+                        focusTarget = Position(pos.x, SPEAKER_TARGET_Y, pos.z)
+                        preservedCameraEye = null
+                        focusGeneration++
                     }
                     autoOrbit = next
                 },
@@ -269,20 +289,41 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                     focalLengthMm = STUDIO_FOCAL_LENGTH_MM,
                 )
             }
-            val orbitHome = remember(orbitDistance) {
+            val orbitHome = remember(orbitDistance, focusTarget) {
                 val az = Math.toRadians(CAMERA_AZIMUTH_DEG.toDouble())
                 val el = Math.toRadians(CAMERA_ELEVATION_DEG.toDouble())
                 Position(
-                    x = (orbitDistance * sin(az) * cos(el)).toFloat(),
-                    y = (orbitDistance * sin(el)).toFloat() + STAGE_TARGET.y,
-                    z = (orbitDistance * cos(az) * cos(el)).toFloat(),
+                    x = focusTarget.x + (orbitDistance * sin(az) * cos(el)).toFloat(),
+                    y = focusTarget.y + (orbitDistance * sin(el)).toFloat(),
+                    z = focusTarget.z + (orbitDistance * cos(az) * cos(el)).toFloat(),
                 )
             }
             val cameraManipulator = rememberCameraManipulator(
-                orbitHomePosition = orbitHome,
-                targetPosition = STAGE_TARGET,
-                key = recenter.generation,
+                orbitHomePosition = preservedCameraEye ?: orbitHome,
+                targetPosition = focusTarget,
+                key = Pair(recenter.generation, focusGeneration),
             )
+            // Keep RecenterCoverageTest's canonical `key = recenter.generation` contract clear:
+            // recentering resets any custom drag eye offset back to the home distance.
+            LaunchedEffect(recenter.generation) {
+                preservedCameraEye = null
+                val pos = latestSourcePosition
+                focusTarget = Position(pos.x, SPEAKER_TARGET_Y, pos.z)
+            }
+
+            fun refitCameraOnSpeaker(speakerPos: Position) {
+                val camera = view.camera
+                if (camera != null) {
+                    camera.getPosition(cameraPosScratch)
+                    preservedCameraEye = Position(
+                        cameraPosScratch[0].toFloat(),
+                        cameraPosScratch[1].toFloat(),
+                        cameraPosScratch[2].toFloat(),
+                    )
+                }
+                focusTarget = Position(speakerPos.x, SPEAKER_TARGET_Y, speakerPos.z)
+                focusGeneration++
+            }
 
             SceneView(
                 modifier = Modifier.fillMaxSize(),
@@ -322,9 +363,16 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                             if (projected != null) customPosition = projected
                             true
                         }
-                        MotionEvent.ACTION_UP -> dragSession.onPrimaryUp()
-                        MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL ->
-                            dragSession.onSecondaryOrCancel()
+                        MotionEvent.ACTION_UP -> {
+                            val endedDrag = dragSession.onPrimaryUp()
+                            if (endedDrag) refitCameraOnSpeaker(latestSourcePosition)
+                            endedDrag
+                        }
+                        MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> {
+                            val cancelledDrag = dragSession.onSecondaryOrCancel()
+                            if (cancelledDrag) refitCameraOnSpeaker(latestSourcePosition)
+                            cancelledDrag
+                        }
                         else -> false
                     }
                 },
@@ -635,12 +683,12 @@ private const val QA_WAVE_PROGRESS = 0.28f
 private const val READOUT_EPSILON_M = 0.01f
 private const val INITIAL_DISTANCE_M = 1.8f
 private const val STUDIO_FOCAL_LENGTH_MM = 37.0
-private const val CAMERA_AZIMUTH_DEG = 26f
-private const val CAMERA_ELEVATION_DEG = 24f
+private const val CAMERA_AZIMUTH_DEG = 24f
+private const val CAMERA_ELEVATION_DEG = 22f
 private const val HERO_FILL = 0.90f
-private const val STAGE_FRAMING_EXTENT_XZ = 0.96f
-private const val STAGE_FRAMING_EXTENT_Y = 0.56f
-private val STAGE_TARGET = Position(0.06f, 0.02f, 0.04f)
+private const val STAGE_FRAMING_EXTENT_XZ = 0.66f
+private const val STAGE_FRAMING_EXTENT_Y = 0.44f
+private const val SPEAKER_TARGET_Y = 0.04f
 private val WAVE_PHASES = listOf(0f, 1f / 3f, 2f / 3f)
 private val HUD_MAX_WIDTH = 340.dp
 private val METER_HEIGHT = 4.dp
