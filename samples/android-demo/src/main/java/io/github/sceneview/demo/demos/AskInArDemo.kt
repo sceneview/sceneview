@@ -547,10 +547,6 @@ private fun AskInArScene(
                 "live: snapshot distance=${liveContext.distanceAheadMeters ?: "null"} " +
                     "image=${imageBytes ?: "null"} after ${SystemClock.elapsedRealtime() - liveStarted} ms",
             )
-            val answerContext = AskContext(
-                distanceAheadMeters = liveContext.distanceAheadMeters,
-                room = room,
-            )
             state.handwriting = IncrementalHandwriting().snapshot()
             // Hung on the spot the phone aimed at when the question was asked, read with the
             // room: by the time the snapshot is sent the camera may have turned away from it.
@@ -567,7 +563,6 @@ private fun AskInArScene(
             val failed = playAskStream(
                 provider = provider,
                 question = question,
-                context = answerContext,
                 liveContext = liveContext,
                 onFailure = { failure ->
                     if (failure.budget) {
