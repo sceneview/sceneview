@@ -73,6 +73,7 @@ import io.github.sceneview.demo.fitOrbitRadius
 import io.github.sceneview.demo.demos.internal.Drawing
 import io.github.sceneview.demo.demos.internal.FingerDrawing
 import io.github.sceneview.demo.demos.internal.FingerDrawingPlacement
+import io.github.sceneview.demo.demos.internal.FingerPaint
 import io.github.sceneview.demo.demos.internal.FingerTouchSession
 import io.github.sceneview.demo.demos.internal.SteadyPen
 import io.github.sceneview.demo.demos.internal.Stroke
@@ -117,8 +118,9 @@ import kotlin.math.sin
  * 3D starter composition so first-time users immediately see depth, glossy reflections and a real
  * cast shadow instead of an empty screen.
  *
- * - `View.screenToRay` turns a single-finger touch into a ray, and a plane intersection anchored on
- *   the live camera pose puts every new stroke facing the viewer even after rotating 90°.
+ * - `View.screenToRay` turns a single-finger touch into a ray, and a plane intersection into a point.
+ *   The plane faces the camera and goes through the center of the stage: three strokes from three
+ *   angles are a sculpture, not a sketch.
  * - [StrokeMesh] draws each stroke with a capacity-backed [TubeNode] and gentle 3D depth relief.
  * - `onTouchEvent` consumes single-finger draws, discards any pinch-onset stub when a second finger
  *   lands (`ACTION_POINTER_DOWN`), and hands the multi-touch stream straight through to
@@ -126,7 +128,8 @@ import kotlin.math.sin
  *   zoom or orbit in 3D without tapping a mode button**. The **Orbit** dock button remains available
  *   for one-handed orbiting.
  *
- * @param brush Colour and thickness, shared with [FingerDrawingArDemo] so a mode switch keeps them.
+ * @param brush Shared with [FingerDrawingArDemo]: a mode switch keeps the color. Each mode has its own
+ *              thickness, [FingerPaint].
  */
 // ShadowGround is currently @ExperimentalSceneViewApi while stage shadow APIs settle.
 @OptIn(ExperimentalSceneViewApi::class)
@@ -139,8 +142,10 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
         return
     }
 
-    var drawing by remember { mutableStateOf(FingerDrawing.starterDrawing()) }
+    val sample = remember { FingerDrawing.starterDrawing() }
+    var drawing by remember { mutableStateOf(sample) }
     var orbiting by rememberSaveable { mutableStateOf(false) }
+    // The orbit hint has done its job at the first drag; it comes back with the next Orbit.
     var orbitHintSeen by remember { mutableStateOf(false) }
 
     val engine = rememberEngine()
@@ -150,7 +155,7 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
     val renderInvalidator = rememberRenderInvalidator()
     val recenter = rememberCameraRecenter()
     val firstFrame = rememberFirstFrameState(engine)
-    val paints = rememberPaintMaterials(materialLoader)
+    val paints = rememberPaintMaterials(materialLoader, FingerPaint.Studio)
 
     LaunchedEffect(view) {
         view.setShadowType(View.ShadowType.DPCF)
@@ -199,7 +204,7 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
         pen.steady = followed
         return from.penMove(
             point = followed.paint,
-            targetRadius = FingerDrawing.radiusFor(brush.thicknessDp, pen.unitsPerDp, pen.speed),
+            targetRadius = FingerDrawing.radiusFor(brush.thicknessDp(FingerPaint.Studio), pen.unitsPerDp, pen.speed),
         )
     }
 
@@ -212,7 +217,7 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
         pen.arcLength = 0f
         return base.penDown(
             point = start,
-            radius = FingerDrawing.radiusFor(brush.thicknessDp, pen.unitsPerDp, 0f),
+            radius = FingerDrawing.radiusFor(brush.thicknessDp(FingerPaint.Studio), pen.unitsPerDp, 0f),
             colorIndex = brush.colorIndex,
             spacing = FingerDrawing.RING_SPACING_DP * pen.unitsPerDp,
         )
@@ -233,6 +238,8 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
     fun penTouch(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                // The plane and the scale are fixed for the whole stroke: it is as thick on screen as
+                // the slider says, wherever the camera stands.
                 val camera = view.camera ?: return false
                 camera.getPosition(cameraPositionScratch)
                 val eye = Position(
@@ -294,6 +301,8 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
                         if (movedDp < DRAW_START_SLOP_DP) return true
                         next = commitPendingStroke(next)
                     }
+                    // Every sample the system batched into this event, not only the last: at 120 Hz
+                    // touch and 60 Hz frames, half the finger's path is in the history.
                     for (i in 0 until event.historySize) {
                         next = extend(
                             from = next,
@@ -323,6 +332,8 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
                 val wasCommitted = pen.session.committed
                 if (pen.session.onPrimaryUp()) {
                     drawing = if (wasCommitted) {
+                        // The lift is a sample too: a finger that rested before leaving has given the
+                        // paint the time to reach it, and the stroke ends where the finger did.
                         extend(drawing, event.x, event.y, event.eventTime).penUp()
                     } else {
                         // Clean single-finger tap: paint a glossy enamel dot.
@@ -350,7 +361,16 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
         return false
     }
 
+    // Undo and Clear. There is nothing to look around on an empty stage, so the tap that empties it
+    // hands the finger back to the pen: Orbit is for a drawing.
+    fun erase(remaining: Drawing) {
+        drawing = remaining
+        if (remaining.isEmpty) orbiting = false
+    }
+
     val strokeCount = drawing.strokeCount
+    // Nobody has drawn yet: the pill says how to, rather than count the strokes of the sample.
+    val onlySample = drawing.active == null && drawing.strokes === sample.strokes
     val compactHeight = isDemoCompactHeight()
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
@@ -361,10 +381,13 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
         themedStage = true,
+        // There from the first frame, and always one line: a pill that appeared with the first stroke
+        // would grow the chrome, the stage would center itself above it, and the paint would slide
+        // out from under the finger.
         peekHeader = when {
             compactHeight -> null
             orbiting && !orbitHintSeen -> stringResource(R.string.demo_finger_drawing_orbit_hint)
-            strokeCount == 0 -> stringResource(R.string.demo_finger_drawing_draw_hint)
+            !orbiting && (strokeCount == 0 || onlySample) -> stringResource(R.string.demo_finger_drawing_draw_hint)
             else -> pluralStringResource(R.plurals.demo_finger_drawing_strokes, strokeCount, strokeCount)
         },
         bottomOverlay = if (compactHeight) null else {
@@ -377,7 +400,7 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
         },
         onResetSettings = {
             brush.reset()
-            drawing = FingerDrawing.starterDrawing()
+            drawing = sample
             orbiting = false
         },
         dock = listOf(
@@ -392,17 +415,18 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
                     pen.steady = null
                 },
                 selected = orbiting,
+                enabled = !drawing.isEmpty,
             ),
             DockItem(
                 icon = Icons.AutoMirrored.Outlined.Undo,
                 label = stringResource(R.string.demo_finger_drawing_undo),
-                onClick = { drawing = drawing.undo() },
+                onClick = { erase(drawing.undo()) },
                 enabled = !drawing.isEmpty,
             ),
             DockItem(
                 icon = Icons.Rounded.DeleteSweep,
                 label = stringResource(R.string.demo_finger_drawing_clear),
-                onClick = { drawing = drawing.clear() },
+                onClick = { erase(drawing.clear()) },
                 enabled = !drawing.isEmpty,
             ),
             recenterDockItem(recenter),
@@ -411,11 +435,12 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
             FingerDrawingControls(
                 explainer = stringResource(R.string.demo_finger_drawing_explainer),
                 brush = brush,
+                paint = FingerPaint.Studio,
                 canUndo = !drawing.isEmpty,
-                onUndo = { drawing = drawing.undo() },
-                onClear = { drawing = drawing.clear() },
+                onUndo = { erase(drawing.undo()) },
+                onClear = { erase(drawing.clear()) },
                 onRestoreSample = {
-                    drawing = FingerDrawing.starterDrawing()
+                    drawing = sample
                     orbiting = false
                 },
             )
@@ -467,6 +492,8 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
 
             SceneView(
                 modifier = Modifier.fillMaxSize(),
+                // What the chrome and the settings sheet cover: the camera centers the drawing in what
+                // they leave free, and `screenToRay` follows, so the paint stays under the finger.
                 contentPadding = frame.contentPadding,
                 engine = engine,
                 view = view,
@@ -477,6 +504,7 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
                 cameraManipulator = cameraManipulator,
                 surfaceType = SurfaceType.TextureSurface,
                 isOpaque = false,
+                // Centering the scene on its bounds would slide every stroke at each new one.
                 autoCenterContent = false,
                 renderInvalidator = renderInvalidator,
                 onFrame = firstFrame.onFrame,
@@ -562,28 +590,36 @@ private class Pen {
 }
 
 /**
- * The brush of both Finger Drawing modes: the colour and the thickness the next stroke is
- * painted with. It is held above the 3D | AR switch (`FingerDrawingFragment`), so a colour
- * picked in one mode is still the one in hand in the other.
+ * The brush of both Finger Drawing modes: the color the next stroke is painted with, and how thick
+ * each mode paints it. It is held above the 3D | AR switch (`FingerDrawingFragment`), so a color picked
+ * in one mode is still the one in hand in the other. The thickness is not shared: what is a ribbon on
+ * the stage would be a pipe in the room ([FingerPaint]).
  */
 @Stable
-class FingerBrush internal constructor(colorIndex: Int, thicknessDp: Float) {
-    /** Index of the colour in the palette. */
+class FingerBrush internal constructor(colorIndex: Int, thicknessesDp: List<Float>) {
+    /** Index of the color in the palette. */
     var colorIndex by mutableIntStateOf(colorIndex)
 
-    /** Stroke width at rest, in dp of screen. */
-    var thicknessDp by mutableFloatStateOf(thicknessDp)
+    // One per `FingerPaint`, in the order they are declared.
+    private val thicknesses = thicknessesDp.map { mutableFloatStateOf(it) }
 
-    /** Back to the first colour and the default thickness. */
+    /** Width of a stroke in this mode for a slow finger, in dp of screen. */
+    internal fun thicknessDp(paint: FingerPaint): Float = thicknesses[paint.ordinal].floatValue
+
+    internal fun setThicknessDp(paint: FingerPaint, value: Float) {
+        thicknesses[paint.ordinal].floatValue = value
+    }
+
+    /** Back to the first color and to the default thickness of each mode. */
     fun reset() {
         colorIndex = 0
-        thicknessDp = FingerDrawing.DEFAULT_THICKNESS_DP
+        FingerPaint.entries.forEach { setThicknessDp(it, it.defaultThicknessDp) }
     }
 
     internal companion object {
         val Saver: Saver<FingerBrush, Any> = listSaver(
-            save = { listOf(it.colorIndex.toFloat(), it.thicknessDp) },
-            restore = { FingerBrush(colorIndex = it[0].toInt(), thicknessDp = it[1]) },
+            save = { brush -> listOf(brush.colorIndex.toFloat()) + FingerPaint.entries.map(brush::thicknessDp) },
+            restore = { FingerBrush(colorIndex = it[0].toInt(), thicknessesDp = it.drop(1)) },
         )
     }
 }
@@ -592,34 +628,32 @@ class FingerBrush internal constructor(colorIndex: Int, thicknessDp: Float) {
 @Composable
 fun rememberFingerBrush(): FingerBrush =
     rememberSaveable(saver = FingerBrush.Saver) {
-        FingerBrush(colorIndex = 0, thicknessDp = FingerDrawing.DEFAULT_THICKNESS_DP)
+        FingerBrush(colorIndex = 0, thicknessesDp = FingerPaint.entries.map { it.defaultThicknessDp })
     }
 
 /**
- * The paint: one glossy, non-metallic material per palette colour — wet enamel. The gloss is
+ * The paint: one glossy, non-metallic material per palette color — wet enamel. The gloss is
  * what gives a tube its volume: the studio highlight runs along it and breaks where it turns.
  */
 @Composable
-internal fun rememberPaintMaterials(materialLoader: MaterialLoader): List<MaterialInstance> =
+internal fun rememberPaintMaterials(materialLoader: MaterialLoader, paint: FingerPaint): List<MaterialInstance> =
     PAINT_COLORS.map { color ->
-        val paint = rememberMaterialInstance(
+        val material = rememberMaterialInstance(
             materialLoader = materialLoader,
             color = color,
             metallic = 0f,
-            roughness = PAINT_ROUGHNESS,
-            reflectance = PAINT_REFLECTANCE,
+            roughness = paint.roughness,
+            reflectance = paint.reflectance,
         )
         // A stroke that crosses itself tightly can show the inside of its own tube for a
         // ring or two; double-sided, that inside is lit like the outside instead of being a
         // hole. Per-instance override on the ubershader: no .filamat recompile.
-        DisposableEffect(paint) {
-            paint.setDoubleSided(true)
+        DisposableEffect(material) {
+            material.setDoubleSided(true)
             onDispose { }
         }
-        paint
+        material
     }
-
-/** Swatch strip and stroke controls for both Finger Drawing modes. */
 
 /** Every stroke of [drawing], the one under the finger last. */
 @Composable
@@ -681,6 +715,7 @@ internal fun SceneScope.StrokeMesh(
 internal fun FingerDrawingControls(
     explainer: String,
     brush: FingerBrush,
+    paint: FingerPaint,
     canUndo: Boolean,
     onUndo: () -> Unit,
     onClear: () -> Unit,
@@ -708,12 +743,13 @@ internal fun FingerDrawingControls(
     }
     Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
 
+    val thicknessDp = brush.thicknessDp(paint)
     LabeledSlider(
         label = stringResource(R.string.demo_finger_drawing_thickness),
-        value = brush.thicknessDp,
-        onValueChange = { brush.thicknessDp = it },
-        valueRange = FingerDrawing.MIN_THICKNESS_DP..FingerDrawing.MAX_THICKNESS_DP,
-        valueText = stringResource(R.string.demo_finger_drawing_thickness_value, brush.thicknessDp.roundToInt()),
+        value = thicknessDp,
+        onValueChange = { brush.setThicknessDp(paint, it) },
+        valueRange = paint.thicknessDp,
+        valueText = stringResource(R.string.demo_finger_drawing_thickness_value, thicknessDp.roundToInt()),
     )
     Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
 
@@ -783,9 +819,6 @@ private val PAINT_COLOR_NAMES = listOf(
     R.string.demo_finger_drawing_colour_orchid,
 )
 
-private const val PAINT_ROUGHNESS = 0.22f
-private const val PAINT_REFLECTANCE = 0.68f
-
 private const val STUDIO_FOCAL_LENGTH_MM = 37.0
 private const val CAMERA_AZIMUTH_DEG = 24f
 private const val CAMERA_ELEVATION_DEG = 18f
@@ -849,6 +882,7 @@ private fun FingerDrawingControlsPreview() {
             FingerDrawingControls(
                 explainer = "Every stroke is a tube generated in Kotlin.",
                 brush = rememberFingerBrush(),
+                paint = FingerPaint.Studio,
                 canUndo = true,
                 onUndo = {},
                 onClear = {},

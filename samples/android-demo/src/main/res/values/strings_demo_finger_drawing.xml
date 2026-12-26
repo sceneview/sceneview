@@ -16,7 +16,7 @@
     <string name="demo_finger_drawing_clear">Clear</string>
     <string name="demo_finger_drawing_clear_all">Clear all</string>
     <string name="demo_finger_drawing_restore_sample">Restore sculpture</string>
-    <string name="demo_finger_drawing_colour">Colour</string>
+    <string name="demo_finger_drawing_colour">Color</string>
     <string name="demo_finger_drawing_colour_coral">Coral</string>
     <string name="demo_finger_drawing_colour_azure">Azure</string>
     <string name="demo_finger_drawing_colour_amber">Amber</string>

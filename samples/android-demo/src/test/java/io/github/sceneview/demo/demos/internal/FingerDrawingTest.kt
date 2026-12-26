@@ -5,6 +5,7 @@ import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.dot
 import dev.romainguy.kotlin.math.length
 import dev.romainguy.kotlin.math.normalize
+import io.github.sceneview.demo.demos.FingerBrush
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import org.junit.Assert.assertEquals
@@ -661,6 +662,22 @@ class FingerDrawingTest {
                     FingerDrawing.ringEstimate(stroke) >= FingerDrawing.line(stroke).size,
                 )
             }
+        }
+    }
+
+    @Test
+    fun `the room keeps its fine line whatever is painted on the stage`() {
+        val brush = FingerBrush(colorIndex = 0, thicknessesDp = FingerPaint.entries.map { it.defaultThicknessDp })
+        assertEquals(12f, brush.thicknessDp(FingerPaint.Room), 0f)
+        assertEquals(4f..28f, FingerPaint.Room.thicknessDp)
+        brush.setThicknessDp(FingerPaint.Studio, 44f)
+        assertEquals(12f, brush.thicknessDp(FingerPaint.Room), 0f)
+        brush.setThicknessDp(FingerPaint.Room, 5f)
+        assertEquals(44f, brush.thicknessDp(FingerPaint.Studio), 0f)
+        brush.reset()
+        for (paint in FingerPaint.entries) {
+            assertEquals(paint.defaultThicknessDp, brush.thicknessDp(paint), 0f)
+            assertTrue(paint.defaultThicknessDp in paint.thicknessDp)
         }
     }
 

@@ -56,6 +56,24 @@ internal data class Stroke(
 }
 
 /**
+ * The brush of each mode. Same tubes and same palette; the width and the gloss belong to the place.
+ *
+ * @property thicknessDp What the slider offers, in dp of screen for a slow finger.
+ */
+internal enum class FingerPaint(
+    val thicknessDp: ClosedFloatingPointRange<Float>,
+    val defaultThicknessDp: Float,
+    val roughness: Float,
+    val reflectance: Float,
+) {
+    /** On the studio stage: ribbons broad enough to carry a highlight and to cast a shadow. */
+    Studio(thicknessDp = 8f..44f, defaultThicknessDp = 24f, roughness = 0.22f, reflectance = 0.68f),
+
+    /** In the room, at arm's length: a line fine enough to write with, which does not hide the room. */
+    Room(thicknessDp = 4f..28f, defaultThicknessDp = 12f, roughness = 0.28f, reflectance = 0.6f),
+}
+
+/**
  * What the Finger Drawing demo has on stage: the finished strokes, oldest first, and the one
  * under the finger. Every edit returns a new value, so undo is "drop the last element" and
  * the whole behaviour is unit-tested without a touch screen.
@@ -234,10 +252,6 @@ internal object FingerDrawing {
 
     /** Distance between two generated rings, in dp on screen at pen-down. */
     const val RING_SPACING_DP: Float = 2.5f
-
-    const val MIN_THICKNESS_DP: Float = 8f
-    const val MAX_THICKNESS_DP: Float = 44f
-    const val DEFAULT_THICKNESS_DP: Float = 24f
 
     private const val EPSILON = 1e-6f
 
