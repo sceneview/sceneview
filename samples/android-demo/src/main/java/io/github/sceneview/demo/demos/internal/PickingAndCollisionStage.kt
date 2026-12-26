@@ -178,6 +178,10 @@ internal class TotemKineticSimulation(
     private var attractElapsed: Float = 0f
     private var freeSettleElapsed: Float = 0f
     private var postReleaseContacts: Int = 0
+    private var heldContacts: Int = 0
+    private var heldAnchorX: Float = 0f
+    private var heldAnchorY: Float = 0f
+    private var heldAnchorZ: Float = 0f
     private val pairCooldowns = mutableMapOf<Pair<TotemPartId, TotemPartId>, Float>()
 
     // Active drag basis frozen at ACTION_DOWN so camera azimuth never distorts drag travel.
@@ -199,6 +203,7 @@ internal class TotemKineticSimulation(
         attractElapsed = 0f
         freeSettleElapsed = 0f
         postReleaseContacts = 0
+        heldContacts = 0
         attractCuePlayed = qaMode
         pairCooldowns.clear()
         if (qaMode) seedQaState(qaState)
@@ -256,10 +261,14 @@ internal class TotemKineticSimulation(
         attractCuePlayed = true
         freeSettleElapsed = 0f
         postReleaseContacts = 0
+        heldContacts = 0
         selectedPart = id
         val piece = pieces.getValue(id)
         piece.grabbed = true
         piece.vx = 0f; piece.vy = 0f; piece.vz = 0f
+        heldAnchorX = piece.x
+        heldAnchorY = piece.y
+        heldAnchorZ = piece.z
         dragRightX = cos(cameraYawRadians)
         dragRightZ = -sin(cameraYawRadians)
         dragOriginX = piece.x
@@ -284,6 +293,19 @@ internal class TotemKineticSimulation(
     ): TotemCollisionEvent? {
         val piece = pieces.getValue(id)
         if (!piece.grabbed) return null
+
+        // Refill the held contact budget only when the held piece genuinely travelled >= 2 cm,
+        // so finger tremor or pressing steadily against a neighbor can never buzz in a loop.
+        val adx = piece.x - heldAnchorX
+        val ady = piece.y - heldAnchorY
+        val adz = piece.z - heldAnchorZ
+        val refillSq = PickingStageMath.HELD_REFILL_TRAVEL_METERS * PickingStageMath.HELD_REFILL_TRAVEL_METERS
+        if (adx * adx + ady * ady + adz * adz >= refillSq) {
+            heldContacts = 0
+            heldAnchorX = piece.x
+            heldAnchorY = piece.y
+            heldAnchorZ = piece.z
+        }
 
         val prevX = piece.x; val prevY = piece.y; val prevZ = piece.z
         val prevRight = dragSlideRight; val prevUp = dragSlideUp
@@ -553,11 +575,15 @@ internal class TotemKineticSimulation(
         strength: Float,
         countTowardReleaseCap: Boolean,
     ): Boolean {
-        if (countTowardReleaseCap && postReleaseContacts >= PickingStageMath.MAX_POST_RELEASE_CONTACTS) return false
+        if (countTowardReleaseCap) {
+            if (postReleaseContacts >= PickingStageMath.MAX_POST_RELEASE_CONTACTS) return false
+        } else {
+            if (heldContacts >= PickingStageMath.MAX_HELD_CONTACTS) return false
+        }
         val pair = if (mover.ordinal < hit.ordinal) mover to hit else hit to mover
         if (pair in pairCooldowns) return false
         pairCooldowns[pair] = 0.22f
-        if (countTowardReleaseCap) postReleaseContacts++
+        if (countTowardReleaseCap) postReleaseContacts++ else heldContacts++
 
         val glow = (0.52f + 0.24f * strength).coerceAtMost(0.76f)
         pieces.getValue(mover).contactGlow = maxOf(pieces.getValue(mover).contactGlow, glow)
@@ -730,6 +756,8 @@ internal object PickingStageMath {
     const val BOX_MAX_Z = 0.16f
     const val IMPACT_SPEED_THRESHOLD = 0.12f
     const val MAX_POST_RELEASE_CONTACTS = 3
+    const val MAX_HELD_CONTACTS = 3
+    const val HELD_REFILL_TRAVEL_METERS = 0.02f
     const val SOFT_SETTLE_DELAY_SEC = 1.1f
     const val HARD_SETTLE_DEADLINE_SEC = 1.75f
     const val POS_EPS = 0.0005f
