@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -58,7 +59,9 @@ class SplatFileLoadTest {
         val error = assertThrows(SplatParseException::class.java) {
             runBlocking { loadSplatCloud(context, uri.toString()) }
         }
-        assertEquals(failure, error.cause)
+        // runBlocking may hand over a copy of the exception, with the caller's stack trace.
+        assertTrue("${error.cause}", error.cause is OutOfMemoryError)
+        assertEquals(failure.message, error.cause?.message)
     }
 
     @Test
