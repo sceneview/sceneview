@@ -116,6 +116,12 @@ internal object CosmosSpacetime {
         -cos(LIGHT_ELEVATION_DEGREES * DEG) * sin(LIGHT_AZIMUTH_DEGREES * DEG),
     )
 
+    /** The way to the light on the sheet's plane, and the slopes its penumbra lies between. */
+    private val TOWARD_X = LIGHT[0] / sqrt(LIGHT[0] * LIGHT[0] + LIGHT[2] * LIGHT[2])
+    private val TOWARD_Z = LIGHT[2] / sqrt(LIGHT[0] * LIGHT[0] + LIGHT[2] * LIGHT[2])
+    private val SLOPE_LOW = tan(LIGHT_ELEVATION_DEGREES * DEG) - HORIZON_SOFTNESS
+    private val SLOPE_HIGH = tan(LIGHT_ELEVATION_DEGREES * DEG) + HORIZON_SOFTNESS
+
     /** How far away the worlds' "sun" is put along [LIGHT]: far enough to read as parallel. */
     const val SUN_DISTANCE = 1000f
 
@@ -265,11 +271,6 @@ internal object CosmosSpacetime {
 
     // ─── Profile ───────────────────────────────────────────────────────────────────────────
 
-    fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
-        val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
-        return t * t * (3f - 2f * t)
-    }
-
     /** The rim window at distance [r] from the centre: 1 inside 0.85 R, 0 at R. */
     fun window(r: Float): Float = 1f - smoothstep(WINDOW_START, SHEET_RADIUS, r)
 
@@ -286,22 +287,16 @@ internal object CosmosSpacetime {
      * 1 lit, 0 in the hollow's shadow. Baked once into [horizonMap].
      */
     fun horizonVisibility(x: Float, z: Float): Float {
-        val lh = sqrt(LIGHT[0] * LIGHT[0] + LIGHT[2] * LIGHT[2])
-        val lx = LIGHT[0] / lh
-        val lz = LIGHT[2] / lh
         val h0 = starOnly(x, z)
-        val te = tan(LIGHT_ELEVATION_DEGREES * DEG)
-        val low = te - HORIZON_SOFTNESS
-        val high = te + HORIZON_SOFTNESS
         // Two exits that leave the answer unchanged: the sheet never rises above 0, so no step
-        // past −h0 / low can reach the penumbra; and a slope past it is full shadow already.
-        val last = (min(HORIZON_REACH, -h0 / low) / HORIZON_STEP).toInt()
+        // past −h0 / SLOPE_LOW can reach the penumbra; and a slope past it is full shadow already.
+        val last = (min(HORIZON_REACH, -h0 / SLOPE_LOW) / HORIZON_STEP).toInt()
         var steepest = -Float.MAX_VALUE
         var peak = 0
         var k = HORIZON_COARSE
-        while (k <= last && steepest < high) {
+        while (k <= last && steepest < SLOPE_HIGH) {
             val s = k * HORIZON_STEP
-            val slope = (starOnly(x + s * lx, z + s * lz) - h0) / s
+            val slope = (starOnly(x + s * TOWARD_X, z + s * TOWARD_Z) - h0) / s
             if (slope > steepest) {
                 steepest = slope
                 peak = k
@@ -314,10 +309,10 @@ internal object CosmosSpacetime {
         for (fine in from..to) {
             if (fine % HORIZON_COARSE == 0) continue
             val s = fine * HORIZON_STEP
-            val slope = (starOnly(x + s * lx, z + s * lz) - h0) / s
+            val slope = (starOnly(x + s * TOWARD_X, z + s * TOWARD_Z) - h0) / s
             if (slope > steepest) steepest = slope
         }
-        return 1f - smoothstep(low, high, steepest)
+        return 1f - smoothstep(SLOPE_LOW, SLOPE_HIGH, steepest)
     }
 
     /** Centre of horizon-map texel [i] along x (or z), world units. */
@@ -707,10 +702,7 @@ internal class SpacetimeField {
      */
     fun restAbove(cx: Float, cz: Float, radius: Float): Float {
         var rim = -Float.MAX_VALUE
-        for (i in 0 until REST_SAMPLES) {
-            val a = 2f * PI.toFloat() * i / REST_SAMPLES
-            rim = max(rim, height(cx + radius * cos(a), cz + radius * sin(a)))
-        }
+        for (i in 0 until CIRCLE step REST_STEP) rim = max(rim, height(cx + radius * COS[i], cz + radius * SIN[i]))
         return max(height(cx, cz) + radius * (1f - CosmosSpacetime.SINK), rim + CosmosSpacetime.CLEAR * radius)
     }
 
@@ -739,10 +731,9 @@ internal class SpacetimeField {
     fun ringGap(cx: Float, y: Float, cz: Float): Float {
         var worst = Float.MAX_VALUE
         for (radius in RING_EDGES) {
-            for (i in 0 until GAP_SAMPLES) {
-                val a = 2f * PI.toFloat() * i / GAP_SAMPLES
-                val ca = cos(a)
-                val sa = sin(a)
+            for (i in 0 until CIRCLE) {
+                val ca = COS[i]
+                val sa = SIN[i]
                 val qx = cx + radius * (ca * u[0] + sa * v[0])
                 val qy = y + radius * (ca * u[1] + sa * v[1])
                 val qz = cz + radius * (ca * u[2] + sa * v[2])
@@ -757,38 +748,29 @@ internal class SpacetimeField {
         var gx = 0f
         var gz = 0f
         for (radius in RING_EDGES) {
-            for (i in 0 until PLANE_SAMPLES) {
-                val a = 2f * PI.toFloat() * i / PLANE_SAMPLES
-                gradient(cx + radius * cos(a), cz + radius * sin(a), gradient)
+            for (i in 0 until CIRCLE step PLANE_STEP) {
+                gradient(cx + radius * COS[i], cz + radius * SIN[i], gradient)
                 gx += gradient[0]
                 gz += gradient[1]
             }
         }
-        val n = (2 * PLANE_SAMPLES).toFloat()
+        val n = (2 * CIRCLE / PLANE_STEP).toFloat()
         gx /= n
         gz /= n
-        val m = sqrt(gx * gx + 1f + gz * gz)
-        ringNormal[0] = -gx / m
-        ringNormal[1] = 1f / m
-        ringNormal[2] = -gz / m
+        setNormalized(ringNormal, -gx, 1f, -gz)
         // u: +x projected onto the plane; v = n × u.
         val d = ringNormal[0]
-        val ux = 1f - d * ringNormal[0]
-        val uy = -d * ringNormal[1]
-        val uz = -d * ringNormal[2]
-        val ul = sqrt(ux * ux + uy * uy + uz * uz)
-        u[0] = ux / ul
-        u[1] = uy / ul
-        u[2] = uz / ul
-        v[0] = ringNormal[1] * u[2] - ringNormal[2] * u[1]
-        v[1] = ringNormal[2] * u[0] - ringNormal[0] * u[2]
-        v[2] = ringNormal[0] * u[1] - ringNormal[1] * u[0]
+        setNormalized(u, 1f - d * d, -d * ringNormal[1], -d * ringNormal[2])
+        crossInto(ringNormal, u, v)
     }
 
     private companion object {
-        const val REST_SAMPLES = 48
-        const val PLANE_SAMPLES = 24
-        const val GAP_SAMPLES = 96
+        /** Points round a circle: the ring edges take them all, a ball's rim and the ring plane some. */
+        const val CIRCLE = 96
+        const val REST_STEP = 2
+        const val PLANE_STEP = 4
+        val COS = FloatArray(CIRCLE) { cos(2f * PI.toFloat() * it / CIRCLE) }
+        val SIN = FloatArray(CIRCLE) { sin(2f * PI.toFloat() * it / CIRCLE) }
         val RING_EDGES = floatArrayOf(CosmosSystem.RING_INNER, CosmosSystem.RING_OUTER)
     }
 }
