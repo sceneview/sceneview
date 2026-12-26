@@ -108,7 +108,7 @@ From a CDN, load Filament.js first, at the version the bundle was built against:
 ```html
 <canvas id="scene-canvas" style="width:100%;height:100vh"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.83.0/sceneview-web.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.83.1/sceneview-web.js"></script>
 <script>
   sceneview.modelViewer("scene-canvas", "https://sceneview.dev/models/platforms/ToyCar.glb").catch(console.error);
 </script>
