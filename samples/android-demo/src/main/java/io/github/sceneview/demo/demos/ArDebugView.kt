@@ -58,6 +58,7 @@ import com.google.android.filament.VertexBuffer
 import com.google.android.filament.VertexBuffer.AttributeType
 import com.google.android.filament.VertexBuffer.VertexAttribute
 import com.google.android.filament.utils.KTX1Loader
+import com.google.ar.core.Anchor
 import com.google.ar.core.Frame
 import com.google.ar.core.Plane
 import com.google.ar.core.Pose
@@ -147,8 +148,8 @@ import kotlin.math.roundToInt
 
 /**
  * Copies what ARCore reports each frame into the view's [ArDebugTrace]: the display-oriented
- * camera pose every frame, the feature points at [POINTS_INTERVAL_NS] and the planes at
- * [PLANES_INTERVAL_NS]. Main thread, from `onSessionUpdated`.
+ * camera pose every frame, the feature points at [POINTS_INTERVAL_NS], the planes at
+ * [PLANES_INTERVAL_NS], and every anchor once. Main thread, from `onSessionUpdated`.
  *
  * Nothing is recorded while tracking is lost: a pose ARCore does not vouch for would draw a
  * trail jumping across the room. A room scan (Record mode, [ScanCapture]) rides on the same
@@ -161,8 +162,10 @@ internal class ArDebugRecorder {
     private val planesGate = IntervalGate(PLANES_INTERVAL_NS)
     private val planeIds = HashMap<Plane, Int>()
     private val livePlanes = HashSet<Plane>()
-    // Counted apart from the map: a closed session's planes leave it, not their ids.
+    private val anchorIds = HashMap<Anchor, Int>()
+    // Counted apart from the maps: a closed session's planes and anchors leave them, not their ids.
     private var lastPlaneId = 0
+    private var lastAnchorId = 0
     private var recordedFor: ArDebugTrace? = null
 
     /**
@@ -185,6 +188,7 @@ internal class ArDebugRecorder {
         trace: ArDebugTrace,
         session: Session,
         frame: Frame,
+        anchors: List<Anchor>,
         scan: ScanCapture? = null,
     ) {
         if (trace !== recordedFor) reset(trace)
@@ -220,6 +224,13 @@ internal class ArDebugRecorder {
         if (planesGate.isDue(nanos)) {
             planesGate.mark(nanos)
             recordPlanes(trace, nanos, session)
+        }
+
+        for (anchor in anchors) {
+            if (anchor in anchorIds || anchor.trackingState != TrackingState.TRACKING) continue
+            val id = ++lastAnchorId
+            anchorIds[anchor] = id
+            trace.addAnchor(nanos, id, anchor.pose.toDebugPose())
         }
     }
 
@@ -283,13 +294,14 @@ internal class ArDebugRecorder {
     fun clear() = reset(null)
 
     /**
-     * Forgets the planes of a session a fatal failure closed (#5132): reading one is
+     * Forgets the planes and anchors of a session a fatal failure closed (#5132): reading one is
      * a native crash. The trace keeps what they drew, and the next session's get new ids. The
      * capture is held as after a slip: the new session's world does not line up with the old one.
      */
     fun forgetSession() {
         planeIds.clear()
         livePlanes.clear()
+        anchorIds.clear()
         continuity.holdForNewWorld()
     }
 
@@ -299,7 +311,9 @@ internal class ArDebugRecorder {
         planesGate.reset()
         planeIds.clear()
         livePlanes.clear()
+        anchorIds.clear()
         lastPlaneId = 0
+        lastAnchorId = 0
         continuity.reset()
     }
 

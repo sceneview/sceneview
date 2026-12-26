@@ -56,6 +56,19 @@ class SplatFramingTest {
     }
 
     @Test
+    fun `the framed radius fits inside the portrait frustum`() {
+        val radius = 0.32f
+        val distance = splatFramingDistance(radius = radius)
+        val tanHalfHorizontal = halfWidthAt(distance) / distance
+        val tanSilhouette = silhouetteHalfWidth(distance, radius = radius)
+        assertTrue(
+            "Silhouette angle $tanSilhouette must stay inside the frustum half-angle " +
+                "$tanHalfHorizontal at distance $distance",
+            tanSilhouette < tanHalfHorizontal,
+        )
+    }
+
+    @Test
     fun `the margin is small - the subject still fills most of the frame`() {
         val radius = 0.32f
         val distance = splatFramingDistance(radius = radius)
