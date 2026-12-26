@@ -54,6 +54,10 @@ On-demand scenes restore full detail at rest. `Continuous` counts as motion. Use
 captures or manual switches. `ARSceneView` and `applyRenderQuality` treat `Adaptive` as `Default`.
 
 ```kotlin
+import androidx.compose.runtime.CompositionLocalProvider
+import io.github.sceneview.LocalRenderQuality
+import io.github.sceneview.RenderQuality
+
 // Set a default for every SceneView that omits renderQuality.
 CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) { MyApp() }
 ```

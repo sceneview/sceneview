@@ -29,6 +29,7 @@ class AdaptiveQualityCompositionTest {
         val gate = FrameRateGate()
         val preset = mutableStateOf<RenderQuality?>(null)
         val policy = mutableStateOf<FrameRatePolicy>(FrameRatePolicy.Continuous())
+        var hardware = false
         var probes = 0
         var hook: AdaptiveQuality? = null
         val composition = HeadlessComposition(this) {
@@ -36,7 +37,10 @@ class AdaptiveQualityCompositionTest {
             CompositionLocalProvider(LocalAdaptiveSavings provides AdaptiveSavings(0.67f)) {
                 hook = rememberAdaptiveQuality(
                     preset.value ?: LocalRenderQuality.current, scene, view, renderer, policy.value, gate
-                ) { probes++; true }
+                ) {
+                    probes++
+                    hardware
+                }
             }
         }
         try {
@@ -47,8 +51,16 @@ class AdaptiveQualityCompositionTest {
             }
             assertEquals(0, probes)
             preset.value = RenderQuality.Adaptive
-            composition.frame()
+            repeat(2) { composition.frame() }
             assertEquals(1, probes)
+            assertNull("Software rendering keeps the default", hook)
+
+            preset.value = null
+            composition.frame()
+            hardware = true
+            preset.value = RenderQuality.Adaptive
+            repeat(2) { composition.frame() } // The probe runs in an effect after composition.
+            assertEquals(2, probes)
             checkNotNull(hook).beforeFrame(1_000_000_000L, true, 1, false, true)
             assertEquals(0.67f, view.dynamicResolutionOptions.maxScale, 0f)
             val active = hook
