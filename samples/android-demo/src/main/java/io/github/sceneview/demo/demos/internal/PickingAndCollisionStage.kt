@@ -106,11 +106,11 @@ internal class PickingArenaSimulation(qaMode: Boolean = false) {
     }
 
     fun seedQaShowcase() {
-        val dish = bodies.getValue(PickingSubjectId.Dish).apply { resetToHome(); x = -0.31f; z = 0.03f; flash = 0.65f; recoilRoll = 6f }
-        val butterfly = bodies.getValue(PickingSubjectId.Butterfly).apply { resetToHome(); x = 0.03f; z = 0.09f; flash = 0.65f; recoilRoll = -8f }
-        val clock = bodies.getValue(PickingSubjectId.Clock).apply { resetToHome(); x = 0.37f; z = -0.04f; hopOffset = 0.025f }
+        val dish = bodies.getValue(PickingSubjectId.Dish).apply { resetToHome(); x = -0.32f; z = 0.04f; flash = 0.65f; recoilRoll = 6f }
+        val butterfly = bodies.getValue(PickingSubjectId.Butterfly).apply { resetToHome(); x = 0.01f; z = 0.09f; flash = 0.65f; recoilRoll = -8f }
+        val clock = bodies.getValue(PickingSubjectId.Clock).apply { resetToHome(); x = 0.39f; z = -0.05f; hopOffset = 0.025f }
         val mid = Position((dish.x + butterfly.x) * 0.5f, 0.14f, (dish.z + butterfly.z) * 0.5f)
-        waves.clear(); waves.add(CollisionWave(mid, ageSeconds = PickingStageMath.SHOCKWAVE_DURATION_SEC * 0.28f, strength = 1f))
+        waves.clear(); waves.add(CollisionWave(mid, ageSeconds = PickingStageMath.SHOCKWAVE_DURATION_SEC * 0.25f, strength = 1f))
         markerPosition = Position(clock.x + 0.055f, clock.restingCenterY + 0.042f, clock.z + 0.055f)
         markerPulseAge = 0.16f; attractCuePlayed = true
     }
@@ -360,7 +360,7 @@ internal fun applyPartGlow(part: ModelPart, color: Color, intensity: Float) {
 }
 
 internal object PickingStageMath {
-    const val ARENA_RADIUS = 0.58f; const val STAGE_VIEW_RADIUS = 0.78f; const val FLOOR_Y = 0f
+    const val ARENA_RADIUS = 0.60f; const val STAGE_VIEW_RADIUS = 0.78f; const val FLOOR_Y = 0f
     const val CAMERA_ELEVATION_DEGREES = 22f; const val CAMERA_AZIMUTH_DEGREES = 8f
     const val SHOCKWAVE_DURATION_SEC = 0.60f; const val FLASH_DURATION_SEC = 0.52f; const val MARKER_SETTLE_SEC = 0.45f
     const val COLLISION_COOLDOWN_SEC = 0.24f; const val ATTRACT_DELAY_SEC = 0.35f; const val ATTRACT_SPEED = 0.92f

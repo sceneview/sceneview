@@ -453,14 +453,14 @@ private fun syncSceneNodes(
         pair.first.isVisible = wave != null
         pair.second.isVisible = wave != null
         if (wave != null) {
-            val t = wave.progress; val fade = (1f - t) * (1f - t)
+            val t = wave.progress; val fade = 1f - t * t
             val innerScale = 0.55f + t * 2.0f; val outerScale = 0.45f + t * 2.4f
             pair.first.position = wave.center; pair.first.scale = Scale(innerScale)
             pair.second.position = Position(wave.center.x, 0.012f, wave.center.z)
             pair.second.scale = Scale(outerScale, 1f, outerScale)
-            mats.waveInner[i].setColor(flashColor.copy(alpha = (0.94f * fade).coerceIn(0f, 0.96f)))
+            mats.waveInner[i].setColor(flashColor.copy(alpha = (0.96f * fade).coerceIn(0f, 0.96f)))
             val outerTone = if (flashColor == Color(0xFFFF6D1F)) Color(0xFFFFB703) else Color(0xFFE11D48)
-            mats.waveOuter[i].setColor(outerTone.copy(alpha = (0.85f * fade).coerceIn(0f, 0.90f)))
+            mats.waveOuter[i].setColor(outerTone.copy(alpha = (0.92f * fade).coerceIn(0f, 0.95f)))
         }
     }
 }
