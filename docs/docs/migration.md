@@ -34,9 +34,9 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 ### A photo panorama lies the way its HDR does ([#4921](https://github.com/sceneview/sceneview/issues/4921))
 
 **Breaking change in behavior**, for the experimental `rememberEquirectEnvironment` and
-`loadEquirectEnvironment` of 4.83 only. Your code still compiles. In 4.83 the centre of a JPEG,
+`loadEquirectEnvironment` of 4.83 only. Your code still compiles. In 4.83 the center of a JPEG,
 PNG or WebP panorama faced the default camera (-Z), half a turn away from the same panorama loaded
-as a `.hdr`. From 4.84 both lie the same way, the centre of the image at +Z: a scene keeps its
+as a `.hdr`. From 4.84 both lie the same way, the center of the image at +Z: a scene keeps its
 view and its sun when you replace an HDR with the photo made from it. To keep a 4.83 view, turn
 your camera and your models half a turn around the vertical axis (negate their `x` and `z`), or
 shift the image by half its width. The direction of the estimated light follows the image.
