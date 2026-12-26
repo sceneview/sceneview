@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""summary.py <trials.jsonl>… — the trials of tools/first-frame/trials.sh as a Markdown table.
+"""summary.py <trials.jsonl | logcat>… — the trials of FirstFrameBenchmark as a Markdown table.
+
+Reads the JSON lines of tools/first-frame/trials.sh, or a logcat with the test's `FirstFrame` lines.
 
 One row per scenario, model and mode: the median over its trials and, in brackets, the lowest and
 the highest. `first` counts the trials that ran first for their model on that emulator boot.
@@ -22,7 +24,10 @@ def main(paths):
     trials = []
     for path in paths:
         with open(path) as lines:
-            trials += [json.loads(line) for line in lines if line.strip()]
+            for line in lines:
+                start = line.find('{"')
+                if start >= 0 and '"scenario"' in line:
+                    trials.append(json.loads(line[start:]))
     if not trials:
         print("No trial.")
         return

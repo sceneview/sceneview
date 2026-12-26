@@ -15,7 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.test.core.app.ActivityScenario
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.filament.Engine
 import com.google.android.filament.Fence
@@ -34,23 +33,29 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToLong
 
 /**
  * What the first display of a model costs the picture, from `rememberModelInstance` to the first
  * frame that shows it with its textures: how long the picture was held, and how many frames it
- * missed. One model and one process per run, since a program is only built once per process:
- * `tools/first-frame/trials.sh` runs it, clearing the driver's shader cache in between.
+ * missed.
  *
  * - [swap]: the scene is already on screen, a cube turning in it, when the model is asked for.
  *   What is held then is a picture somebody is looking at.
  * - [firstScreen]: the model is asked for with the scene, as a first 3D screen does.
  *
+ * A program is only built once per process, and the driver keeps it on disk: every trial needs
+ * its own process and cleared app data. `tools/first-frame/trials.sh` does it with one
+ * `am instrument` per trial; on Firebase Test Lab the orchestrator does (`--use-orchestrator`,
+ * `clearPackageData=true`), each test of this class being one trial.
+ *
  * Skipped without its arguments:
- * - `model`: an asset of this test APK, `first-frame/khronos_toy_car.glb`;
- * - `shaders`: `ahead` (the default, the loader builds the programs before handing the model out)
- *   or `atDraw` (the first draw builds them, as before 4.84.0).
+ * - `models`: assets of this test APK under `first-frame/`, without `.glb`, separated by `+`
+ *   (`khronos_fox+khronos_toy_car`);
+ * - `shaders`: `ahead` (the loader builds the programs before handing the model out), `atDraw`
+ *   (the first draw builds them, as before 4.84.0), or both, the default: `atDraw+ahead`.
  *
  * The result is one `FirstFrame` log line and the `firstFrame` instrumentation status, in JSON:
  * - `shownMs`, `completeMs`: from the request to the first frame with the model, then with its
@@ -63,12 +68,10 @@ import kotlin.math.roundToLong
  * thread has run every command queued before it, a frame's draws and the program builds they
  * waited for included.
  */
-@RunWith(AndroidJUnit4::class)
-class FirstFrameBenchmark {
+@RunWith(Parameterized::class)
+class FirstFrameBenchmark(private val model: String?, private val shaders: String) {
 
-    private val arguments: Bundle = InstrumentationRegistry.getArguments()
-    private val model: String? = arguments.getString("model")
-    private val ahead: Boolean = arguments.getString("shaders") != "atDraw"
+    private val ahead: Boolean = shaders != "atDraw"
 
     @Test
     fun swap() = measure("swap", sceneFirst = true)
@@ -77,10 +80,11 @@ class FirstFrameBenchmark {
     fun firstScreen() = measure("firstScreen", sceneFirst = false)
 
     private fun measure(scenario: String, sceneFirst: Boolean) {
-        assumeTrue("Run by tools/first-frame/trials.sh, with -e model <asset>", model != null)
+        assumeTrue("Run by tools/first-frame/trials.sh, with -e models <names>", model != null)
+        val asset = "first-frame/$model.glb"
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val probe = Probe()
-        var location by mutableStateOf(if (sceneFirst) null else model)
+        var location by mutableStateOf(if (sceneFirst) null else asset)
         val cube = arrayOfNulls<Node>(1)
         ActivityScenario.launch(ComponentActivity::class.java).use { host ->
             host.onActivity { activity ->
@@ -120,7 +124,7 @@ class FirstFrameBenchmark {
                     assertTrue("The scene never drew", probe.await(STARTUP_TIMEOUT_S) { probe.framesReached >= WARM_FRAMES })
                     instrumentation.runOnMainSync {
                         probe.request()
-                        location = model
+                        location = asset
                     }
                 }
                 val complete = probe.await(LOAD_TIMEOUT_S) { probe.isComplete }
@@ -291,10 +295,22 @@ class FirstFrameBenchmark {
         }
     }
 
-    private companion object {
-        const val TAG = "FirstFrame"
-        const val WARM_FRAMES = 90
-        const val STARTUP_TIMEOUT_S = 60L
-        const val LOAD_TIMEOUT_S = 90L
+    companion object {
+        /** One trial per model and mode; a single skipped one without the `models` argument. */
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0} {1}")
+        fun trials(): List<Array<Any?>> {
+            val arguments = InstrumentationRegistry.getArguments()
+            val separators = Regex("[+,: ]+")
+            val models = arguments.getString("models")?.split(separators)?.filter { it.isNotEmpty() }
+                ?: return listOf(arrayOf<Any?>(null, "ahead"))
+            val shaders = (arguments.getString("shaders") ?: "atDraw+ahead").split(separators).filter { it.isNotEmpty() }
+            return models.flatMap { model -> shaders.map { arrayOf<Any?>(model, it) } }
+        }
+
+        private const val TAG = "FirstFrame"
+        private const val WARM_FRAMES = 90
+        private const val STARTUP_TIMEOUT_S = 60L
+        private const val LOAD_TIMEOUT_S = 90L
     }
 }

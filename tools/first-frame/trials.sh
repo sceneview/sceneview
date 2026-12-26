@@ -23,6 +23,15 @@
 # by git).
 #
 # Each trial appends one JSON line to <out-dir>/trials.jsonl; `summary.py` turns them into a table.
+#
+# On Firebase Test Lab, one run for all of it, each test in its own process with cleared data
+# (--app is any APK: the test APK instruments itself):
+#   gcloud firebase test android run --type instrumentation \
+#     --app sceneview-debug-androidTest.apk --test sceneview-debug-androidTest.apk \
+#     --device model=a05s,version=34 --use-orchestrator --timeout 20m \
+#     --test-targets "class io.github.sceneview.perf.FirstFrameBenchmark" \
+#     --environment-variables clearPackageData=true,models=khronos_fox+khronos_lantern+khronos_toy_car+khronos_sunglasses+phoenix_bird
+# then `summary.py` on the run's logcat: it reads the `FirstFrame` lines.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -53,7 +62,7 @@ for pass in $(seq 1 "${PASSES:-3}"); do
         log="$OUT/$scenario-$model-$mode-$pass.txt"
         adb shell am instrument -w -r \
           -e class "io.github.sceneview.perf.FirstFrameBenchmark#$scenario" \
-          -e model "first-frame/$model.glb" -e shaders "$mode" \
+          -e models "$model" -e shaders "$mode" \
           "$PACKAGE/androidx.test.runner.AndroidJUnitRunner" > "$log" 2>&1 || true
         result=$(sed -n 's/^INSTRUMENTATION_STATUS: firstFrame=//p' "$log" | tr -d '\r' | tail -1)
         if [ -n "$result" ]; then
