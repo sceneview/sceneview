@@ -1253,20 +1253,22 @@ fun SceneView(
                         shouldPresent = {
                             val gesture = gestureInFlightRef.get()
                             val loading = modelLoader.isLoading
-                            val coasting = cameraPending || gestureDetector.isCoasting
+                            val coasting = gestureDetector.isCoasting
+                            val activeNode = frameActivity.hasActiveNode
+                            val animation = currentOnAnimationFrame.value != null
                             val active = isSceneFrameActive(
                                 gestureInFlight = gesture,
                                 cameraMoved = cameraMoved,
                                 // A node edit coasting after release moves the scene with no
                                 // finger down and, in a scene with no manipulator, no camera.
-                                cameraPending = coasting,
-                                hasActiveNode = frameActivity.hasActiveNode,
+                                cameraPending = cameraPending || coasting,
+                                hasActiveNode = activeNode,
                                 // Not `progress < 1f`: Filament reports 0 for a loader that was
                                 // never asked for an async load, which read as "loading" for the
                                 // lifetime of every procedural scene. See [isAsyncLoadPending].
                                 isLoading = loading,
                                 isMirroring = surfaceMirrorer?.mirroredSurfaces?.isNotEmpty() == true,
-                                hasAnimationFrame = currentOnAnimationFrame.value != null,
+                                hasAnimationFrame = animation,
                                 // Exactly the condition of the work this guard waits for — the
                                 // same `if`s the update block above runs the passes under. See
                                 // [isFramingPending] for the two ways a looser guard held every
@@ -1289,6 +1291,9 @@ fun SceneView(
                             )
                             // Both questions of [FrameRatePolicy] — the mode and the optional cap —
                             // in the order that keeps them independent. See [shouldPresentFrame].
+                            // A stationary camera can keep the gate awake for a countdown. Capture
+                            // actual invalidations before the gate consumes them and counts activity.
+                            val requested = adaptive != null && frameRateGate.isDirty
                             val present = shouldPresentFrame(
                                 policy = policy,
                                 frameTimeNanos = frameTimeNanos,
@@ -1299,8 +1304,8 @@ fun SceneView(
                                 vsyncPeriodNanos = vsyncPeriodNanos(sceneRenderer.refreshRate)
                             ) { frameRateGate.shouldRender(active, frameTimeNanos) }
                             if (present) adaptive?.beforeFrame(
-                                frameTimeNanos, active || policy is FrameRatePolicy.Continuous,
-                                frameRateGate.askedCount, loading,
+                                frameTimeNanos, activeNode || animation || policy is FrameRatePolicy.Continuous,
+                                requested, loading,
                                 interacting = gesture || cameraMoved || coasting
                             )
                             present

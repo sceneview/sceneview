@@ -298,7 +298,8 @@ Measure the real cost on your target devices with Android GPU Inspector.
     }
     ```
 
-    Use `adb logcat -s SceneView` to see changes and compare frame costs. Use `Default` for captures.
+    In debug builds, use `adb logcat -s SceneView` to see which changes took effect and compare
+    frame costs. Use `Default` for captures.
 
 Enable effects selectively based on device tier (see [Device Tiers](#device-tiers)
 below).

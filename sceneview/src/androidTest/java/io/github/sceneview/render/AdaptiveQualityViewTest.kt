@@ -5,7 +5,9 @@ import com.google.android.filament.View
 import com.google.android.filament.View.ShadowType
 import io.github.sceneview.AdaptiveSavings
 import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.RenderQuality
 import io.github.sceneview.ViewQuality
+import io.github.sceneview.applyRenderQuality
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -43,6 +45,65 @@ class AdaptiveQualityViewTest {
         assertTrue(view.ambientOcclusionOptions.enabled)
         assertSame(options, view.dynamicResolutionOptions)
         assertFalse(options.enabled)
+    }
+
+    @Test
+    fun switchingFromAFixedPresetRestoresTheAdaptiveStartingPoint() = harness.runOnMain {
+        for (preset in listOf(RenderQuality.Performance, RenderQuality.Cinematic)) {
+            view.applyRenderQuality(preset)
+            view.applyRenderQuality(RenderQuality.Adaptive)
+            val quality = ViewQuality(view)
+            quality.write(AdaptiveSavings(0.67f))
+            assertEquals(0.67f, view.dynamicResolutionOptions.maxScale, 0f)
+            assertEquals(ShadowType.DPCF, view.shadowType)
+            quality.write(minimum)
+            assertFalse(view.ambientOcclusionOptions.enabled)
+            assertEquals(ShadowType.PCF, view.shadowType)
+            quality.write(full)
+            assertEquals(ShadowType.DPCF, view.shadowType)
+            assertTrue(view.ambientOcclusionOptions.enabled)
+            assertFalse(view.dynamicResolutionOptions.enabled)
+        }
+    }
+
+    @Test
+    fun switchingPresetsPreservesEditsToThePreviousPresetsOptions() = harness.runOnMain {
+        view.applyRenderQuality(RenderQuality.Performance)
+        view.shadowType = ShadowType.VSM
+        view.dynamicResolutionOptions = view.dynamicResolutionOptions.apply { quality = View.QualityLevel.HIGH }
+        view.ambientOcclusionOptions = view.ambientOcclusionOptions.apply { upsampling = View.QualityLevel.HIGH }
+        view.applyRenderQuality(RenderQuality.Adaptive)
+        ViewQuality(view).write(minimum)
+        assertEquals(ShadowType.VSM, view.shadowType)
+        assertEquals(View.QualityLevel.HIGH, view.dynamicResolutionOptions.quality)
+        assertEquals(View.QualityLevel.HIGH, view.ambientOcclusionOptions.upsampling)
+        assertTrue(view.ambientOcclusionOptions.enabled)
+    }
+
+    @Test
+    fun anInPlaceSharpnessEditDoesNotLeaveTheViewAtHalfResolution() = harness.runOnMain {
+        val quality = ViewQuality(view)
+        quality.write(minimum)
+        view.dynamicResolutionOptions = view.dynamicResolutionOptions.apply { sharpness = 0.45f }
+        quality.write(full)
+        with(view.dynamicResolutionOptions) {
+            assertFalse(enabled)
+            assertFalse(homogeneousScaling)
+            assertEquals(View.QualityLevel.LOW, this.quality)
+            assertEquals(1f, maxScale, 0f)
+            assertEquals(0.45f, sharpness, 0f)
+        }
+    }
+
+    @Test
+    fun anEditedBoundSurvivesWhileTheOtherBoundReturnsToItsDefault() = harness.runOnMain {
+        val quality = ViewQuality(view)
+        quality.write(AdaptiveSavings(0.67f))
+        view.dynamicResolutionOptions = view.dynamicResolutionOptions.apply { maxScale = 0.9f }
+        quality.write(full)
+        assertFalse(view.dynamicResolutionOptions.enabled)
+        assertEquals(0.5f, view.dynamicResolutionOptions.minScale, 0f)
+        assertEquals(0.9f, view.dynamicResolutionOptions.maxScale, 0f)
     }
 
     @Test

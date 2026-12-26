@@ -7,6 +7,7 @@ import com.google.android.filament.View
 import com.google.android.filament.View.AntiAliasing
 import com.google.android.filament.View.QualityLevel
 import com.google.android.filament.View.ShadowType
+import java.util.WeakHashMap
 
 /**
  * Rendering quality preset for a [SceneView].
@@ -68,8 +69,8 @@ enum class RenderQuality {
      * The shadow filter and the SSAO quality/upsampling are **creation defaults**, not preset
      * values: [createView] and `createARView` set them once, and this preset leaves them as they
      * are, so a `view.setShadowType(...)` or an `ambientOcclusionOptions` quality made before or
-     * after it survives. Only [Cinematic] and [Performance] write those three fields — a view
-     * moved from either back to [Default] keeps their values.
+     * after it survives. A view moved from [Cinematic] or [Performance] back to [Default]
+     * keeps their values. [Adaptive] clears those preset overrides.
      */
     Default,
 
@@ -95,9 +96,10 @@ enum class RenderQuality {
      * [FrameRatePolicy.OnDemand] restores full detail before parking. [FrameRatePolicy.Continuous]
      * treats the scene as moving. Use [Default] for repeatable screenshots and manual switches.
      *
-     * Adaptation respects custom shadow filters, SSAO settings and resolution scaling applied
-     * after the preset. An edit identical to the current adaptive setting cannot be detected.
-     * Software rendering, `ARSceneView` and direct [applyRenderQuality] calls use [Default].
+     * On a reused view, restores creation defaults for settings left by [Performance] or
+     * [Cinematic]. Adaptation respects custom shadow filters, SSAO settings and scaling applied
+     * after the preset. An edit identical to the current setting cannot be detected.
+     * Software rendering, `ARSceneView` and direct [applyRenderQuality] calls skip adaptation.
      */
     Adaptive,
 }
@@ -139,8 +141,36 @@ fun View.applyRenderQuality(quality: RenderQuality) {
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
 fun View.applyRenderQuality(quality: RenderQuality, isArView: Boolean) {
-    applyRenderQualitySpec(quality.spec(isArView = isArView))
+    val spec = quality.spec(isArView)
+    if (!isArView && quality == RenderQuality.Adaptive) {
+        fixedSettings.remove(this)?.let { previous ->
+            if (shadowType == previous.spec.shadowType) shadowType = CREATION_SHADOW_TYPE
+            // These are live objects. applyRenderQualitySpec submits both below.
+            ambientOcclusionOptions.takeIf { it === previous.occlusion }?.apply {
+                if (this.quality == previous.spec.ssaoQuality) this.quality = CREATION_SSAO_QUALITY
+                if (upsampling == previous.spec.ssaoUpsampling) upsampling = CREATION_SSAO_QUALITY
+            }
+            dynamicResolutionOptions.takeIf { it === previous.scaler }?.apply {
+                homogeneousScaling = false
+                if (this.quality == QualityLevel.MEDIUM) this.quality = QualityLevel.LOW
+            }
+        }
+    }
+    applyRenderQualitySpec(spec)
+    if (spec.shadowType != null && !isArView) {
+        val scaler = if (spec.dynamicResolution) dynamicResolutionOptions else fixedSettings[this]?.scaler
+        fixedSettings[this] = FixedSettings(spec, ambientOcclusionOptions, scaler)
+    }
 }
+
+// Default intentionally leaves these fields alone. Only undo known preset writes on entry to
+// Adaptive, including a Performance scaler that survived a later switch to Cinematic or Default.
+private class FixedSettings(
+    val spec: RenderQualitySpec,
+    val occlusion: View.AmbientOcclusionOptions,
+    val scaler: View.DynamicResolutionOptions?,
+)
+private val fixedSettings = WeakHashMap<View, FixedSettings>()
 
 /**
  * Everything a [RenderQuality] preset writes to a [View], as plain values so the presets can be

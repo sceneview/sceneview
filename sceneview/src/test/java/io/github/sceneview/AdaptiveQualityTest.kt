@@ -47,10 +47,13 @@ class AdaptiveQualityTest {
             loading: Boolean = false,
             accepted: Boolean = true,
             elapsed: Long = period,
+            cameraPending: Boolean = false,
         ) {
             now += elapsed
-            if (!shouldPresentFrame(policy, now, lastPresent, period) { gate.shouldRender(active, now) }) return
-            adaptive.beforeFrame(now, active || policy is FrameRatePolicy.Continuous, gate.askedCount, loading, drag)
+            val awake = isSceneFrameActive(drag, false, cameraPending, active, loading, false, false)
+            val requested = gate.isDirty
+            if (!shouldPresentFrame(policy, now, lastPresent, period) { gate.shouldRender(awake, now) }) return
+            adaptive.beforeFrame(now, active || policy is FrameRatePolicy.Continuous, requested, loading, drag)
             if (!accepted) return
             lastPresent = now
             presented = quality
@@ -150,6 +153,63 @@ class AdaptiveQualityTest {
         assertEquals(full, presented)
         assertTrue(gate.isSettled)
         assertEquals(0, reads)
+    }
+
+    @Test
+    fun aStationaryCameraWaitingToResumeAnOrbitDoesNotLowerDetail() = with(Scene(90)) {
+        repeat(18) { tick(100.0, drag = true, accepted = it % 9 == 0) }
+        repeat(270) { tick(100.0, active = false, cameraPending = true, accepted = it % 9 == 0) }
+        assertFalse(gate.isSettled)
+        assertTrue(writes.toString(), writes.isEmpty())
+        repeat(90) { tick(100.0, active = false) }
+        assertTrue(gate.isSettled)
+    }
+
+    @Test
+    fun aTrialDecidedOnTheLastMovingFrameDoesNotStartOnAStillImage() = with(Scene()) {
+        repeat(11) {
+            gate.requestRender()
+            tick(100.0, active = false, drag = true, elapsed = 100_000_000)
+        }
+        assertTrue("Full to Reduced" in log)
+        gate.requestRender() // ACTION_UP also invalidates the view.
+        repeat(10) { tick(100.0, active = false, elapsed = 100_000_000) }
+        assertTrue(writes.isEmpty())
+    }
+
+    @Test
+    fun shortGesturesCannotInheritAnUnprovenSaving() = with(Scene()) {
+        repeat(12) { tick(100.0, elapsed = 100_000_000) }
+        assertEquals(reduced, presented)
+        repeat(5) {
+            repeat(10) { tick(100.0, active = false, elapsed = 100_000_000) }
+            repeat(5) { tick(100.0, drag = true, elapsed = 100_000_000) }
+            assertEquals(full, presented)
+        }
+    }
+
+    @Test
+    fun aCheaperModelCannotConfirmThePreviousModelsTrial() = with(Scene()) {
+        repeat(12) { tick(100.0, elapsed = 100_000_000) }
+        assertEquals(reduced, presented)
+        tick(100.0, loading = true)
+        repeat(120) { tick(20.0) }
+        assertEquals(full, presented)
+    }
+
+    @Test
+    fun reportsMissingThenAvailableTimingsOnceAndSkipsHistoryForForcedSavings() {
+        with(Scene()) {
+            repeat(120) { tick(0.0) }
+            repeat(120) { tick(10.0) }
+            assertEquals(1, log.count { "No usable" in it })
+            assertEquals(1, log.count { "First GPU" in it })
+        }
+        with(Scene(held = reduced)) {
+            repeat(120) { tick(10.0) }
+            assertEquals(0, reads)
+            assertEquals(1, log.count { "Forced" in it })
+        }
     }
 
     @Test

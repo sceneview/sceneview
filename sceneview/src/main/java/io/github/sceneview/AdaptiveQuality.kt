@@ -44,6 +44,10 @@ private val hardwareRendering by lazy {
     runCatching { OpenGL.queryRenderer() }.getOrNull()?.isCpuRasterizer() == false
 }
 
+private fun logQuality(message: String) {
+    if (BuildConfig.DEBUG) Log.d("SceneView", "Adaptive quality: $message")
+}
+
 @Composable
 internal fun rememberAdaptiveQuality(
     quality: RenderQuality,
@@ -55,13 +59,14 @@ internal fun rememberAdaptiveQuality(
     probe: suspend () -> Boolean = { withContext(Dispatchers.Default) { hardwareRendering } },
 ): AdaptiveQuality? {
     if (quality != RenderQuality.Adaptive) return null
-    val supported = produceState(false) { value = probe() }
+    val supported = produceState(false) {
+        value = probe()
+        logQuality("Hardware probe: $value")
+    }
     if (!supported.value) return null
     val held = LocalAdaptiveSavings.current
     val adaptive = remember(scene, view, renderer, policy.maxFps, held) {
-        AdaptiveQuality(policy.maxFps, renderer::getFrameInfoHistory, ViewQuality(view)::write, held) {
-            Log.i("SceneView", "Adaptive quality: $it")
-        }
+        AdaptiveQuality(policy.maxFps, renderer::getFrameInfoHistory, ViewQuality(view)::write, held, ::logQuality)
     }
     // Continuous bypasses the gate. Switching back to OnDemand must still present a sharp frame.
     LaunchedEffect(adaptive, policy) { gate.requestRender() }
@@ -100,7 +105,6 @@ internal class AdaptiveQuality(
     private var readFrom = NEVER
     private var lastChange = NEVER
     private var lastMotion = NEVER
-    private var lastRequest = 0
     private var measure = false
     private var interacting = false
     private var written = Step.Full.savings
@@ -115,26 +119,40 @@ internal class AdaptiveQuality(
     private val costs = LongArray(6) // Five slow shader compilations alone must never trigger a drop.
     private var samples = 0
     private var easyFrames = 0
+    private var emptyReads = 0 // Negative after the first usable duration.
+
+    init {
+        if (held != null) log("Forced $held")
+    }
 
     /** Called after the frame cap and the gate. A single occasional invalidation isn't motion. */
-    fun beforeFrame(now: Long, active: Boolean, requests: Int, loading: Boolean, interacting: Boolean) {
-        val changed = requests != lastRequest
-        lastRequest = requests
-        if (active || (changed && now - lastChange < REST)) lastMotion = now
-        if (changed) lastChange = now
-        val moving = now - lastMotion < REST
+    fun beforeFrame(now: Long, animating: Boolean, requested: Boolean, loading: Boolean, interacting: Boolean) {
+        val moving = animating || interacting || (requested && now - lastChange < REST)
+        // ACTION_UP invalidates once more. It must not extend a run of drag events.
+        if (interacting || animating) lastChange = NEVER else if (requested) lastChange = now
+        if (moving) lastMotion = now
+        val idle = now - lastMotion >= REST
         // Don't repeat a failed experiment in the middle of the same orbit.
         if (!this.interacting && now >= retryAt) retryAt = NEVER
         this.interacting = interacting
-        if (loading || readFrom == NEVER) resetWindow(now + 500 * MS)
-        if (!moving) resetWindow(now)
-        val next = if (moving) held ?: step.savings else Step.Full.savings
+        val warmingUp = loading || readFrom == NEVER
+        if (idle || warmingUp) {
+            // A trial needs comparable samples on both sides of the switch.
+            step = confirmed
+            baseline = 0L
+            resetWindow(if (warmingUp) now + 500 * MS else now)
+        }
+        val next = when {
+            idle -> Step.Full.savings
+            !moving && !loading -> written // Never start a trial during the settle window.
+            else -> held ?: step.savings
+        }
         if (next != written) {
             write(next)
             written = next
             resetWindow(now + 200 * MS) // A new shader variant may compile after a switch.
         }
-        measure = moving && (active || changed) && held == null && now >= readFrom
+        measure = moving && held == null && now >= readFrom
     }
 
     fun restore() {
@@ -147,8 +165,16 @@ internal class AdaptiveQuality(
         for (i in readFrames(frames) - 1 downTo 0) {
             val frame = frames[i]
             if (frame.beginFrame < readFrom || frame.gpuFrameDuration <= 0L) continue
+            if (BuildConfig.DEBUG && emptyReads >= 0) {
+                log("First GPU duration: ${frame.gpuFrameDuration / MS} ms")
+                emptyReads = -1
+            }
             readFrom = frame.beginFrame + 1
             if (sample(frame.gpuFrameDuration, frame.beginFrame)) break
+        }
+        if (BuildConfig.DEBUG && emptyReads in 0 until costs.size) {
+            emptyReads++
+            if (emptyReads == costs.size) log("No usable GPU duration after $emptyReads reads")
         }
     }
 
@@ -241,6 +267,9 @@ internal class ViewQuality(private val view: View) {
             occlusion = null
         }
         if (scale != savings.resolutionScale) resolution(savings.resolutionScale)
+        if (BuildConfig.DEBUG) {
+            logQuality("Requested $savings. Applied scale=$scale, PCF=$shadows, SSAO off=${occlusion != null}")
+        }
     }
 
     private fun resolution(next: Float) {
@@ -251,21 +280,34 @@ internal class ViewQuality(private val view: View) {
                 current.sharpness != defaultScale.sharpness
             ) return
             original = current
-        } else if (current !== scaled || !current.enabled || current.minScale != scale ||
-            current.maxScale != scale || !current.homogeneousScaling || current.quality != QualityLevel.MEDIUM ||
-            current.sharpness != defaultScale.sharpness
+            scaled = DynamicResolutionOptions().apply {
+                enabled = true
+                homogeneousScaling = true
+                quality = QualityLevel.MEDIUM
+            }
+        } else if (current !== scaled) {
+            scale = 1f
+            return // The app replaced the whole scaler.
+        } else if (next == 1f || !current.enabled || !current.homogeneousScaling ||
+            current.minScale != scale || current.maxScale != scale || current.quality != QualityLevel.MEDIUM
         ) {
-            return // The app took over.
+            // Merge in-place edits into the original. The two flags started false, so disabling
+            // either on the live object also agrees with the original.
+            view.dynamicResolutionOptions = checkNotNull(original).apply {
+                if (current.minScale != scale) minScale = current.minScale
+                if (current.maxScale != scale) maxScale = current.maxScale
+                if (current.quality != QualityLevel.MEDIUM) quality = current.quality
+                if (current.sharpness != defaultScale.sharpness) sharpness = current.sharpness
+            }
+            scaled = null
+            scale = 1f
+            return
         }
         // Pin both bounds so Filament's refresh-rate target cannot lower the scale again.
-        scaled = if (next < 1f) DynamicResolutionOptions().apply {
-            enabled = true
+        view.dynamicResolutionOptions = checkNotNull(scaled).apply {
             minScale = next
             maxScale = next
-            homogeneousScaling = true
-            quality = QualityLevel.MEDIUM
-        } else null
-        view.dynamicResolutionOptions = scaled ?: checkNotNull(original)
+        }
         scale = next
     }
 }
