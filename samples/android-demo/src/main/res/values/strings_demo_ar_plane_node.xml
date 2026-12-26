@@ -2,31 +2,18 @@
 <!-- Strings for the `ar-plane-node` demo (registered by `ArPlaneNodeFragment.kt`). -->
 <resources>
     <string name="demo_ar_plane_node_title">Room surfaces</string>
-    <string name="demo_ar_plane_node_subtitle">See floors, tables, and walls map live with objects placed on them</string>
+    <string name="demo_ar_plane_node_subtitle">See floors, tables, and walls trace live with a lantern anchored on them</string>
     <string name="demo_ar_plane_node_scanning_title">Looking for room surfaces…</string>
-    <string name="demo_ar_plane_node_scan_prompt">Move your phone slowly toward a bright floor, table, or wall.</string>
-    <string name="demo_ar_plane_node_tap_hint">Tap any outlined surface to move its object there.</string>
-    <string name="demo_ar_plane_node_reset_feedback">Default surface objects restored.</string>
+    <string name="demo_ar_plane_node_scan_prompt">Move your phone slowly toward a floor, table, or wall.</string>
+    <string name="demo_ar_plane_node_tap_hint">Tap any surface to move the lantern there.</string>
+    <string name="demo_ar_plane_node_reset_feedback">Lantern returned to the main surface.</string>
     <string name="demo_ar_plane_node_role_floor">Floor</string>
     <string name="demo_ar_plane_node_role_table">Table</string>
     <string name="demo_ar_plane_node_role_wall">Wall</string>
     <string name="demo_ar_plane_node_role_ceiling">Ceiling</string>
-    <string name="demo_ar_plane_node_area_mapped">%1$s m² mapped</string>
     <string name="demo_ar_plane_node_area_mapped_inline">· %1$s m²</string>
-    <string name="demo_ar_plane_node_dock_marks_label">Show surface dots and wall dashes</string>
-    <string name="demo_ar_plane_node_dock_marks_caption">Marks</string>
-    <string name="demo_ar_plane_node_dock_outlines_label">Show growing plane outlines</string>
-    <string name="demo_ar_plane_node_dock_outlines_caption">Outlines</string>
-    <string name="demo_ar_plane_node_dock_objects_label">Show anchored objects on surfaces</string>
-    <string name="demo_ar_plane_node_dock_objects_caption">Objects</string>
-    <string name="demo_ar_plane_node_controls_about">PlaneNode follows every ARCore plane as you move: its polygon grows live, floors and walls stay distinct, and objects stay anchored on them.</string>
-    <string name="demo_ar_plane_node_switch_marks">Surface marks</string>
-    <string name="demo_ar_plane_node_switch_marks_hint">Dots on floors and tables, dashes on walls, rings on ceilings</string>
-    <string name="demo_ar_plane_node_switch_outlines">Polygon outlines</string>
-    <string name="demo_ar_plane_node_switch_outlines_hint">Color-coded borders that grow as ARCore maps more area</string>
-    <string name="demo_ar_plane_node_switch_labels">Type &amp; size badges</string>
-    <string name="demo_ar_plane_node_switch_objects">Anchored objects</string>
-    <string name="demo_ar_plane_node_reset_button">Reset surface objects</string>
+    <string name="demo_ar_plane_node_dock_surfaces_label">Show or hide surface marks and outlines</string>
+    <string name="demo_ar_plane_node_dock_surfaces_caption">Surfaces</string>
     <plurals name="demo_ar_plane_node_count_floor">
         <item quantity="one">%d floor</item>
         <item quantity="other">%d floors</item>

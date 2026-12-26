@@ -1,14 +1,14 @@
 # Recipe: AR Plane Node & Room Surfaces
 
-**Intent:** "Detect floors, tables, and walls with growing outlines and objects anchored onto them"
+**Intent:** "Detect floors, tables, and walls with live growing boundaries and a 3D model anchored onto them"
 
-**Prompt:** "Build an Android AR screen in Jetpack Compose with ARSceneView and PlaneNode that detects horizontal and vertical surfaces, renders distinct floor vs wall footprints as their polygons grow, labels them, and keeps a 3D model anchored on a detected surface."
+**Prompt:** "Build an Android AR screen in Jetpack Compose with ARSceneView and PlaneNode that detects horizontal and vertical surfaces, traces each plane's growing polygon with distinct floor vs wall colors, and anchors a 3D model with a size label onto the detected floor."
 
 **Demo:** `ar-plane-node`
 
 ## Android (Kotlin + Jetpack Compose)
 
-The lantern asset (`Lantern.glb`, Khronos Group, CC0) is loaded from the SceneView CDN.
+The lantern (`Lantern.glb`, Khronos Group, CC0) loads from the SceneView CDN.
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,21 +42,13 @@ fun RoomSurfacesAR() {
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val cameraNode = rememberARCameraNode(engine)
-    val lantern = rememberModelInstance(modelLoader, LANTERN_URL)
-
-    val floorFill = remember(materialLoader) {
-        materialLoader.createUnlitColorInstance(Color(0x2B1F8BFF))
-    }
-    val wallFill = remember(materialLoader) {
-        materialLoader.createUnlitColorInstance(Color(0x2BFF7A1A))
-    }
+    val lantern = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/Lantern.glb")
+    val floorTint = remember(materialLoader) { materialLoader.createUnlitColorInstance(Color(0x2B4F8CF6)) }
+    val wallTint = remember(materialLoader) { materialLoader.createUnlitColorInstance(Color(0x2BFF8C42)) }
 
     var arSession by remember { mutableStateOf<Session?>(null) }
-    var polygonRevision by remember { mutableIntStateOf(0) }
-    val planes by rememberDetectedPlanes(
-        session = arSession,
-        onUpdated = { polygonRevision++ },
-    )
+    var revision by remember { mutableIntStateOf(0) }
+    val planes by rememberDetectedPlanes(session = arSession, onUpdated = { revision++ })
     val floorHost = planes.firstOrNull { it.type == Plane.Type.HORIZONTAL_UPWARD_FACING }
 
     ARSceneView(
@@ -68,46 +60,30 @@ fun RoomSurfacesAR() {
         planeRenderer = true,
         depthMode = Config.DepthMode.AUTOMATIC,
         planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL,
-        onSessionCreated = { session -> arSession = session },
+        onSessionCreated = { arSession = it },
     ) {
         planes.forEach { plane ->
             val isWall = plane.type == Plane.Type.VERTICAL
-            val badge = String.format(
-                Locale.US,
-                "%s · %.1f×%.1f m",
-                if (isWall) "Wall" else "Floor",
-                maxOf(plane.extentX, plane.extentZ),
-                minOf(plane.extentX, plane.extentZ),
-            )
             key(plane) {
                 PlaneNode(plane = plane) {
-                    val footprint = remember(plane, polygonRevision) {
-                        val buffer = plane.polygon
-                        val count = buffer.limit() / 2
-                        List(count) { i -> Position2(buffer.get(i * 2), buffer.get(i * 2 + 1)) }
+                    val footprint = remember(plane, revision) {
+                        val buf = plane.polygon
+                        List(buf.limit() / 2) { i -> Position2(buf.get(i * 2), buf.get(i * 2 + 1)) }
                     }
                     if (footprint.size >= 3) {
                         ShapeNode(
                             polygonPath = footprint,
-                            materialInstance = if (isWall) wallFill else floorFill,
+                            materialInstance = if (isWall) wallTint else floorTint,
                             rotation = Rotation(x = 90f),
                             position = Position(y = 0.002f),
                         )
                     }
-                    TextNode(
-                        text = badge,
-                        fontSize = 36f,
-                        widthMeters = 0.42f,
-                        heightMeters = 0.10f,
-                        position = Position(y = if (plane == floorHost) 0.56f else 0.07f),
-                        cameraPositionProvider = { cameraNode.worldPosition },
-                    )
                     if (plane == floorHost && lantern != null) {
-                        ModelNode(
-                            modelInstance = lantern,
-                            scaleToUnits = 0.45f,
-                            centerOrigin = Position(y = -1f),
-                            autoAnimate = false,
+                        ModelNode(modelInstance = lantern, scaleToUnits = 0.45f, centerOrigin = Position(y = -1f))
+                        TextNode(
+                            text = String.format(Locale.US, "Floor · %.1f × %.1f m", plane.extentX, plane.extentZ),
+                            position = Position(y = 0.54f),
+                            cameraPositionProvider = { cameraNode.worldPosition },
                         )
                     }
                 }
@@ -115,31 +91,14 @@ fun RoomSurfacesAR() {
         }
     }
 }
-
-private const val LANTERN_URL = "https://sceneview.dev/models/platforms/Lantern.glb"
-```
-
-## iOS (Swift + SwiftUI)
-
-```swift
-import SceneView
-
-struct RoomSurfacesAR: View {
-    @State private var planes: [UUID: ARPlaneAnchor] = [:]
-
-    var body: some View {
-        ARSceneView(planeDetection: [.horizontal, .vertical])
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
 ```
 
 ## Key concepts
 
-| Concept | Android | iOS |
-|---|---|---|
-| Live plane list | `rememberDetectedPlanes(session, onUpdated = { ... })` | `ARPlaneAnchor` updates via session delegate |
-| Plane-following node | `PlaneNode(plane = plane) { ... }` | `PlaneNode(anchor = planeAnchor)` |
-| Surface marks & depth | `planeRenderer = true`, `DepthMode.AUTOMATIC` | ARKit mesh / scene reconstruction |
-| Growing local footprint | `plane.polygon` normalized XZ vertices inside `PlaneNode` | `anchor.geometry.boundaryVertices` |
-| Horizontal & vertical | `Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL` | `planeDetection: [.horizontal, .vertical]` |
+| Concept | Android |
+|---|---|
+| Live plane list | `rememberDetectedPlanes(session, onUpdated = { ... })` |
+| Plane-following node | `PlaneNode(plane = plane) { ... }` |
+| Surface marks & depth | `planeRenderer = true`, `Config.DepthMode.AUTOMATIC` |
+| Growing local footprint | `plane.polygon` XZ vertices inside `PlaneNode` |
+| Horizontal & vertical | `Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL` |

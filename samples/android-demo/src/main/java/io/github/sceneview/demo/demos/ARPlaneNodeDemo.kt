@@ -12,21 +12,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Grain
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.TouchApp
-import androidx.compose.material.icons.outlined.AspectRatio
-import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,7 +59,6 @@ import dev.romainguy.kotlin.math.Quaternion
 import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.NodeScope
-import io.github.sceneview.SceneScope
 import io.github.sceneview.ar.ARCoachingOverlay
 import io.github.sceneview.ar.ARCoreAvailability
 import io.github.sceneview.ar.ARSceneScope
@@ -121,18 +115,14 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
- * AR showcase demo — **Room surfaces** (`ar-plane-node`, #3959): shows what `PlaneNode` and
- * ARCore understand about a room from the very first frame a plane appears:
+ * AR showcase demo — **Room surfaces** (`ar-plane-node`, #3959): one unified look at what
+ * ARCore and `PlaneNode` understand about a room.
  *
- * - **SDK surface marks** (`PlaneRenderer`: white dots on floors and tables, upright dashes on
- *   walls, hollow rings on ceilings) softly occluded behind nearer furniture via
- *   `DepthMode.AUTOMATIC` while keeping hardware camera-stream depth off so floor outlines stay unbroken.
- * - **Live growing polygon outlines & translucent fills** drawn in each [PlaneNode]'s own local
- *   XZ polygon as ARCore expands it while the phone moves.
- * - **Semantic role badges & real grounded 3D objects** automatically attached per detected role
- *   (`Floor` plant, `Table` ceramic vase, `Wall` clock with wall contact shadow) so a first-time
- *   visitor sees both plane boundaries and real anchored objects immediately, and can tap any
- *   outlined surface to move an object there.
+ * - SDK surface marks (`PlaneRenderer`: dots on floors/tables, upright dashes on walls, rings on
+ *   ceilings) paired with one crisp growing perimeter outline per substantial [PlaneNode].
+ * - One grounded Lantern (`khronos_lantern.glb`) automatically rests on the primary horizontal
+ *   surface (never auto-spawned onto noisy wall guesses) and moves to any surface you tap.
+ * - Live HUD pill counts floors, tables, walls, and mapped m² as you move around the room.
  */
 @Composable
 fun ARPlaneNodeDemo(onBack: () -> Unit) {
@@ -141,33 +131,22 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
     val materialLoader = rememberMaterialLoader(engine)
     val cameraNode = rememberARCameraNode(engine)
 
-    val floorSubject = rememberBundledSubject(
+    val subject = rememberBundledSubject(
         modelLoader,
-        DemoSubjects.arPlaneNodeFloor.assetPath,
-        DemoSubjects.arPlaneNodeFloor.realSizeMetres,
+        DemoSubjects.arPlaneNode.assetPath,
+        DemoSubjects.arPlaneNode.realSizeMetres,
     )
-    val tableSubject = rememberBundledSubject(
-        modelLoader,
-        DemoSubjects.arPlaneNodeTable.assetPath,
-        DemoSubjects.arPlaneNodeTable.realSizeMetres,
-    )
-    val wallSubject = rememberBundledSubject(
-        modelLoader,
-        DemoSubjects.arPlaneNodeWall.assetPath,
-        DemoSubjects.arPlaneNodeWall.realSizeMetres,
-    )
+    val outlineMaterials = rememberRoleOutlineMaterials(materialLoader)
 
-    val materials = rememberRoleMaterials(materialLoader)
     val sessionState = remember { PlaneNodeSessionState<Session, Frame>() }
     var arSession by sessionState::arSession
     var totalDetected by remember { mutableIntStateOf(0) }
     var showcase by remember { mutableStateOf(PlaneNodeShowcaseState()) }
     var snapshots by remember { mutableStateOf<List<PlaneSnapshot>>(emptyList()) }
-    var anchoredFloorWorld by remember { mutableStateOf<Position?>(null) }
-    var cameraPosition by remember { mutableStateOf(Position()) }
+    var autoHostWorld by remember { mutableStateOf<Position?>(null) }
     var cameraY by remember { mutableStateOf<Float?>(null) }
-    val lastSnapshotSampleMs = remember { longArrayOf(0L) }
-    val lastAutoFloorAnchorMs = remember { longArrayOf(0L) }
+    val lastSampleMs = remember { longArrayOf(0L) }
+    val lastAutoSeedMs = remember { longArrayOf(0L) }
 
     val planes by rememberDetectedPlanes(
         session = arSession,
@@ -182,18 +161,15 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
     var tapHintSeen by remember { mutableStateOf(false) }
     var resetFeedbackShown by remember { mutableStateOf(false) }
 
-    val summary = remember(snapshots, cameraY) {
-        PlaneNodeShowcase.summarize(snapshots, cameraY)
-    }
-
+    val summary = remember(snapshots, cameraY) { PlaneNodeShowcase.summarize(snapshots, cameraY) }
     val locale = LocalLocale.current.platformLocale
-    val labelsFontSize = with(LocalDensity.current) {
-        SceneViewTokens.Type.card.fontSize.toPx()
-    }
-    val floorRoleLabel = stringResource(R.string.demo_ar_plane_node_role_floor)
-    val tableRoleLabel = stringResource(R.string.demo_ar_plane_node_role_table)
-    val wallRoleLabel = stringResource(R.string.demo_ar_plane_node_role_wall)
-    val ceilingRoleLabel = stringResource(R.string.demo_ar_plane_node_role_ceiling)
+    val labelsFontSize = with(LocalDensity.current) { SceneViewTokens.Type.card.fontSize.toPx() }
+    val roleLabels = mapOf(
+        PlaneSurfaceRole.Floor to stringResource(R.string.demo_ar_plane_node_role_floor),
+        PlaneSurfaceRole.Table to stringResource(R.string.demo_ar_plane_node_role_table),
+        PlaneSurfaceRole.Wall to stringResource(R.string.demo_ar_plane_node_role_wall),
+        PlaneSurfaceRole.Ceiling to stringResource(R.string.demo_ar_plane_node_role_ceiling),
+    )
 
     LaunchedEffect(summary.totalCount > 0) {
         if (summary.totalCount > 0 && !tapHintSeen) {
@@ -201,7 +177,6 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
             tapHintSeen = true
         }
     }
-
     LaunchedEffect(resetFeedbackShown) {
         if (resetFeedbackShown) {
             kotlinx.coroutines.delay(RESET_FEEDBACK_DURATION_MS)
@@ -227,70 +202,26 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
         dock = listOf(
             DockItem(
                 icon = Icons.Filled.Grain,
-                label = stringResource(R.string.demo_ar_plane_node_dock_marks_label),
-                caption = stringResource(R.string.demo_ar_plane_node_dock_marks_caption),
-                selected = showcase.marksVisible,
-                onClick = { showcase = showcase.onToggleMarks() },
+                label = stringResource(R.string.demo_ar_plane_node_dock_surfaces_label),
+                caption = stringResource(R.string.demo_ar_plane_node_dock_surfaces_caption),
+                selected = showcase.surfacesVisible,
+                onClick = { showcase = showcase.onToggleSurfaces() },
             ),
             DockItem(
-                icon = Icons.Outlined.AspectRatio,
-                label = stringResource(R.string.demo_ar_plane_node_dock_outlines_label),
-                caption = stringResource(R.string.demo_ar_plane_node_dock_outlines_caption),
-                selected = showcase.outlinesVisible,
-                onClick = { showcase = showcase.onToggleOutlines() },
-            ),
-            DockItem(
-                icon = Icons.Outlined.Category,
-                label = stringResource(R.string.demo_ar_plane_node_dock_objects_label),
-                caption = stringResource(R.string.demo_ar_plane_node_dock_objects_caption),
-                selected = showcase.objectsVisible,
-                onClick = { showcase = showcase.onToggleObjects() },
-            ),
-        ),
-        controls = {
-            Text(
-                text = stringResource(R.string.demo_ar_plane_node_controls_about),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(SceneViewTokens.Space.md))
-            SwitchRow(
-                label = stringResource(R.string.demo_ar_plane_node_switch_marks),
-                checked = showcase.marksVisible,
-                hint = stringResource(R.string.demo_ar_plane_node_switch_marks_hint),
-                onCheckedChange = { showcase = showcase.copy(marksVisible = it) },
-            )
-            SwitchRow(
-                label = stringResource(R.string.demo_ar_plane_node_switch_outlines),
-                checked = showcase.outlinesVisible,
-                hint = stringResource(R.string.demo_ar_plane_node_switch_outlines_hint),
-                onCheckedChange = { showcase = showcase.copy(outlinesVisible = it) },
-            )
-            SwitchRow(
-                label = stringResource(R.string.demo_ar_plane_node_switch_labels),
-                checked = showcase.labelsVisible,
-                onCheckedChange = { showcase = showcase.copy(labelsVisible = it) },
-            )
-            SwitchRow(
-                label = stringResource(R.string.demo_ar_plane_node_switch_objects),
-                checked = showcase.objectsVisible,
-                onCheckedChange = { showcase = showcase.copy(objectsVisible = it) },
-            )
-            Spacer(Modifier.height(SceneViewTokens.Space.sm))
-            OutlinedButton(
+                icon = Icons.Filled.Refresh,
+                label = stringResource(R.string.ar_dock_reset_label),
+                caption = stringResource(R.string.ar_dock_reset_caption),
                 onClick = {
                     showcase = showcase.onReset()
-                    anchoredFloorWorld = null
+                    autoHostWorld = null
                     resetFeedbackShown = true
                 },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.demo_ar_plane_node_reset_button))
-            }
-            if (DemoSettings.qaMode) {
-                Spacer(Modifier.height(SceneViewTokens.Space.sm))
-                ForceTrackingFailureMenu()
-            }
+            ),
+        ),
+        controls = if (DemoSettings.qaMode) {
+            { ForceTrackingFailureMenu() }
+        } else {
+            null
         },
         topOverlay = {
             RoomSurfacesHudPill(
@@ -301,65 +232,42 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
         bottomOverlay = {
             val coachingActive = arCoreAvailability != null || arSessionFailed || guidance.isCoaching
             val failureText = trackingFailureMessage(failure)
-            val statusText: String?
-            val statusTone: DemoStatusTone
-            val statusIcon: androidx.compose.ui.graphics.vector.ImageVector?
-            when {
-                coachingActive -> {
-                    statusText = null
-                    statusTone = DemoStatusTone.Progress
-                    statusIcon = null
-                }
-                resetFeedbackShown -> {
-                    statusText = stringResource(R.string.demo_ar_plane_node_reset_feedback)
-                    statusTone = DemoStatusTone.Guidance
-                    statusIcon = Icons.Outlined.Category
-                }
-                failureText != null -> {
-                    statusText = failureText
-                    statusTone = DemoStatusTone.Guidance
-                    statusIcon = null
-                }
-                summary.totalCount == 0 -> {
-                    statusText = stringResource(R.string.demo_ar_plane_node_scan_prompt)
-                    statusTone = DemoStatusTone.Progress
-                    statusIcon = null
-                }
-                !tapHintSeen -> {
-                    statusText = stringResource(R.string.demo_ar_plane_node_tap_hint)
-                    statusTone = DemoStatusTone.Guidance
-                    statusIcon = Icons.Filled.TouchApp
-                }
-                else -> {
-                    statusText = null
-                    statusTone = DemoStatusTone.Progress
-                    statusIcon = null
-                }
-            }
-            AnimatedVisibility(
-                visible = statusText != null,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                DemoStatusBanner(
-                    text = statusText,
-                    tone = statusTone,
-                    icon = statusIcon,
+            val (text, tone, icon) = when {
+                coachingActive -> Triple(null, DemoStatusTone.Progress, null)
+                resetFeedbackShown -> Triple(
+                    stringResource(R.string.demo_ar_plane_node_reset_feedback),
+                    DemoStatusTone.Guidance,
+                    Icons.Filled.Refresh,
                 )
+                failureText != null -> Triple(failureText, DemoStatusTone.Guidance, null)
+                summary.totalCount == 0 -> Triple(
+                    stringResource(R.string.demo_ar_plane_node_scan_prompt),
+                    DemoStatusTone.Progress,
+                    null,
+                )
+                !tapHintSeen -> Triple(
+                    stringResource(R.string.demo_ar_plane_node_tap_hint),
+                    DemoStatusTone.Guidance,
+                    Icons.Filled.TouchApp,
+                )
+                else -> Triple(null, DemoStatusTone.Progress, null)
+            }
+            AnimatedVisibility(visible = text != null, enter = fadeIn(), exit = fadeOut()) {
+                DemoStatusBanner(text = text, tone = tone, icon = icon)
             }
         },
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             ARSceneView(
                 lifecycle = rememberHostLifecycle(),
-                onSessionFailure = { failure ->
+                onSessionFailure = { err ->
                     arSessionFailed = true
-                    if (sessionState.onFailure(failure)) {
+                    if (sessionState.onFailure(err)) {
                         snapshots = emptyList()
                         totalDetected = 0
                         cameraReady = false
                         isTracking = false
-                        anchoredFloorWorld = null
+                        autoHostWorld = null
                         showcase = showcase.onReset()
                     }
                 },
@@ -368,7 +276,7 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                 cameraNode = cameraNode,
                 modelLoader = modelLoader,
                 materialLoader = materialLoader,
-                planeRenderer = showcase.marksVisible,
+                planeRenderer = showcase.surfacesVisible,
                 depthMode = Config.DepthMode.AUTOMATIC,
                 planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL,
                 onSessionCreated = { session -> arSession = session },
@@ -382,46 +290,39 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                     sessionState.latestFrame = frame
                     cameraReady = true
                     isTracking = frame.camera.trackingState == TrackingState.TRACKING
+                    val nowMs = SystemClock.elapsedRealtime()
+                    if (nowMs - lastSampleMs[0] < SNAPSHOT_INTERVAL_MS) return@ARSceneView
+                    lastSampleMs[0] = nowMs
                     val camTrans = frame.camera.pose.translation
                     val camPos = Position(camTrans[0], camTrans[1], camTrans[2])
-                    val nowMs = SystemClock.elapsedRealtime()
-                    if (nowMs - lastSnapshotSampleMs[0] >= SNAPSHOT_INTERVAL_MS) {
-                        lastSnapshotSampleMs[0] = nowMs
-                        cameraPosition = camPos
-                        val prevY = cameraY
-                        if (prevY == null || abs(camTrans[1] - prevY) >= CAMERA_Y_STEP_METERS) {
-                            cameraY = camTrans[1]
-                        }
-                        val nextSnapshots = capturePlaneSnapshots(session, camPos)
-                        val forward = frame.camera.pose.getTransformedAxis(2, -1f)
-                        val currentFloorAnchor = anchoredFloorWorld
-                        val shouldSeedAutoFloor = showcase.pinnedFloor == null && (
-                            currentFloorAnchor == null || (
-                                nowMs - lastAutoFloorAnchorMs[0] >= AUTO_FLOOR_REANCHOR_COOLDOWN_MS &&
-                                    PlaneNodeShowcase.isAutoPreviewOffscreen(
-                                        camPosX = camPos.x,
-                                        camPosZ = camPos.z,
-                                        forwardX = forward[0],
-                                        forwardZ = forward[2],
-                                        targetX = currentFloorAnchor.x,
-                                        targetZ = currentFloorAnchor.z,
-                                    )
+                    val prevY = cameraY
+                    if (prevY == null || abs(camTrans[1] - prevY) >= CAMERA_Y_STEP_METERS) {
+                        cameraY = camTrans[1]
+                    }
+                    val nextSnapshots = capturePlaneSnapshots(session, camPos)
+                    val forward = frame.camera.pose.getTransformedAxis(2, -1f)
+                    val currentWorld = autoHostWorld
+                    val needsSeed = showcase.pinned == null && (
+                        currentWorld == null || (
+                            nowMs - lastAutoSeedMs[0] >= AUTO_REANCHOR_COOLDOWN_MS &&
+                                PlaneNodeShowcase.isAutoPreviewOffscreen(
+                                    camPosX = camPos.x,
+                                    camPosZ = camPos.z,
+                                    forwardX = forward[0],
+                                    forwardZ = forward[2],
+                                    targetX = currentWorld.x,
+                                    targetZ = currentWorld.z,
                                 )
                             )
-                        if (shouldSeedAutoFloor) {
-                            computeInitialFloorWorldAnchor(
-                                snapshots = nextSnapshots,
-                                cameraPos = camPos,
-                                cameraPose = frame.camera.pose,
-                                cameraY = camTrans[1],
-                            )?.let {
-                                anchoredFloorWorld = it
-                                lastAutoFloorAnchorMs[0] = nowMs
-                            }
+                        )
+                    if (needsSeed) {
+                        computeInitialHostWorldAnchor(nextSnapshots, camPos, frame.camera.pose, camTrans[1])?.let {
+                            autoHostWorld = it
+                            lastAutoSeedMs[0] = nowMs
                         }
-                        if (PlaneNodeShowcase.hasMeaningfulUpdate(snapshots, nextSnapshots)) {
-                            snapshots = nextSnapshots
-                        }
+                    }
+                    if (PlaneNodeShowcase.hasMeaningfulUpdate(snapshots, nextSnapshots)) {
+                        snapshots = nextSnapshots
                     }
                 },
                 onGestureListener = rememberOnGestureListener(
@@ -430,211 +331,64 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                         val hit = frame.planeSurfaceHit(event) ?: return@rememberOnGestureListener
                         val plane = hit.trackable as? Plane ?: return@rememberOnGestureListener
                         val localPos = plane.centerPose.inverse().transformPoint(hit.hitPose.translation)
-                        val role = summary.rolesByKey[plane] ?: PlaneNodeShowcase.classifyRole(
-                            plane = PlaneSnapshot(
-                                key = plane,
-                                type = plane.type,
-                                centerX = plane.centerPose.tx(),
-                                centerY = plane.centerPose.ty(),
-                                centerZ = plane.centerPose.tz(),
-                                extentX = plane.extentX,
-                                extentZ = plane.extentZ,
-                                area = 0f,
-                                outlineXz = FloatArray(0),
-                            ),
-                            floorY = null,
-                            cameraY = cameraY,
-                        )
-                        showcase = showcase.onPinSurface(role, plane, localPos[0], localPos[2])
+                        showcase = showcase.onPinSurface(plane, localPos[0], localPos[2])
                         tapHintSeen = true
                     },
                 ),
             ) {
                 val snapshotsByKey = remember(snapshots) { snapshots.associateBy { it.key } }
-                val activeFloorPin = remember(
-                    showcase.pinnedFloor,
-                    anchoredFloorWorld,
-                    summary.defaultFloorKey,
-                    planes,
-                    snapshotsByKey,
-                ) {
-                    resolveHorizontalAttachment(
-                        pinned = showcase.pinnedFloor,
-                        anchoredWorld = anchoredFloorWorld,
-                        defaultKey = summary.defaultFloorKey,
-                        planes = planes,
-                        snapshotsByKey = snapshotsByKey,
-                    )
-                }
-                val activeTablePin = remember(showcase.pinnedTable, summary.defaultTableKey, planes) {
-                    resolveAttachment(showcase.pinnedTable, summary.defaultTableKey, planes)
-                }
-                val activeWallPin = remember(showcase.pinnedWall, summary.defaultWallKey, planes) {
-                    resolveAttachment(showcase.pinnedWall, summary.defaultWallKey, planes)
+                val activeHost = remember(showcase.pinned, autoHostWorld, summary.defaultHostKey, planes, snapshotsByKey) {
+                    resolveHostAttachment(showcase.pinned, autoHostWorld, summary.defaultHostKey, planes, snapshotsByKey)
                 }
 
                 planes.forEach { plane ->
                     if (plane.subsumedBy != null) return@forEach
                     val snapshot = snapshotsByKey[plane]
                     val role = summary.rolesByKey[plane] ?: fallbackRole(plane.type)
-                    val roleLabel = when (role) {
-                        PlaneSurfaceRole.Floor -> floorRoleLabel
-                        PlaneSurfaceRole.Table -> tableRoleLabel
-                        PlaneSurfaceRole.Wall -> wallRoleLabel
-                        PlaneSurfaceRole.Ceiling -> ceilingRoleLabel
-                    }
-                    val hostsFloor = showcase.objectsVisible && activeFloorPin?.planeKey == plane
-                    val hostsTable = showcase.objectsVisible && !hostsFloor && activeTablePin?.planeKey == plane
-                    val hostsWall = showcase.objectsVisible && !hostsFloor && !hostsTable && activeWallPin?.planeKey == plane
-                    val roleMaterials = materials.forRole(role)
                     val normalSign = snapshot?.normalSign ?: 1f
 
                     key(plane) {
                         PlaneNode(plane = plane) {
-                            if (showcase.outlinesVisible && snapshot != null &&
-                                PlaneNodeShowcase.isPlaneSubstantial(plane.type, snapshot.extentX, snapshot.extentZ)
+                            if (showcase.surfacesVisible && snapshot != null &&
+                                PlaneNodeShowcase.isPlaneSubstantial(plane.type, snapshot.extentX, snapshot.extentZ, snapshot.area)
                             ) {
-                                val fillMesh = remember(snapshot) {
-                                    PlaneNodeShowcase.buildConvexFill(
-                                        outlineXz = snapshot.outlineXz,
-                                        yOffset = FILL_OFFSET_METERS * normalSign,
-                                    )
-                                }
-                                val ribbonMesh = remember(snapshot) {
+                                val ribbon = remember(snapshot) {
                                     PlaneNodeShowcase.buildContourRibbon(
                                         outlineXz = snapshot.outlineXz,
-                                        halfWidth = if (role == PlaneSurfaceRole.Wall) WALL_BORDER_HALF_WIDTH_METERS else FLOOR_BORDER_HALF_WIDTH_METERS,
+                                        halfWidth = CONTOUR_HALF_WIDTH_METERS,
                                         yOffset = CONTOUR_OFFSET_METERS * normalSign,
                                     )
                                 }
-                                fillMesh?.let { mesh ->
-                                    PlanePolygonMesh(
+                                ribbon?.let {
+                                    PlaneOutlineMesh(
                                         engine = engine,
-                                        mesh = mesh,
-                                        material = roleMaterials.fill,
-                                        priority = FILL_PRIORITY,
-                                    )
-                                }
-                                ribbonMesh?.let { mesh ->
-                                    PlanePolygonMesh(
-                                        engine = engine,
-                                        mesh = mesh,
-                                        material = roleMaterials.outline,
-                                        priority = CONTOUR_PRIORITY,
+                                        mesh = it,
+                                        material = outlineMaterials.forRole(role),
                                     )
                                 }
                             }
 
-                            val floorAnchor = if (hostsFloor) activeFloorPin else null
-                            val tableAnchor = if (hostsTable) activeTablePin else null
-                            val wallAnchor = if (hostsWall) activeWallPin else null
-                            val showBadge = showcase.labelsVisible && snapshot != null && plane in summary.labelKeys
-                            val badgeText = if (showBadge && snapshot != null) {
-                                PlaneNodeShowcase.formatSurfaceBadge(
-                                    roleLabel = roleLabel,
-                                    extentX = snapshot.extentX,
-                                    extentZ = snapshot.extentZ,
-                                    locale = locale,
-                                )
-                            } else {
-                                null
-                            }
-
-                            if (floorAnchor != null) {
-                                if (showcase.outlinesVisible) {
-                                    val collarRing = remember(floorAnchor.localX, floorAnchor.localZ, normalSign) {
-                                        PlaneNodeShowcase.buildSurfaceRing(
-                                            centerX = floorAnchor.localX,
-                                            centerZ = floorAnchor.localZ,
-                                            innerRadius = 0.22f,
-                                            outerRadius = 0.24f,
-                                            yOffset = CONTOUR_OFFSET_METERS * normalSign,
-                                        )
-                                    }
-                                    PlanePolygonMesh(
-                                        engine = engine,
-                                        mesh = collarRing,
-                                        material = roleMaterials.outline,
-                                        priority = CONTOUR_PRIORITY,
+                            if (activeHost?.planeKey == plane) {
+                                val badge = snapshot?.let {
+                                    PlaneNodeShowcase.formatSurfaceBadge(
+                                        roleLabel = roleLabels.getValue(role),
+                                        extentX = it.extentX,
+                                        extentZ = it.extentZ,
+                                        locale = locale,
                                     )
                                 }
-                                HorizontalSubjectOnPlane(
+                                LanternOnPlane(
                                     arScope = this@ARSceneView,
                                     plane = plane,
-                                    localX = floorAnchor.localX,
-                                    localZ = floorAnchor.localZ,
-                                    cameraWorldPosition = cameraPosition,
-                                    subject = floorSubject,
-                                    sizeMeters = DemoSubjects.arPlaneNodeFloor.realSizeMetres,
-                                    shadowContext = ContactShadowContext.Floor,
-                                    badgeText = badgeText,
-                                    labelsFontSize = labelsFontSize,
-                                )
-                            } else if (tableAnchor != null) {
-                                if (showcase.outlinesVisible) {
-                                    val collarRing = remember(tableAnchor.localX, tableAnchor.localZ, normalSign) {
-                                        PlaneNodeShowcase.buildSurfaceRing(
-                                            centerX = tableAnchor.localX,
-                                            centerZ = tableAnchor.localZ,
-                                            innerRadius = 0.14f,
-                                            outerRadius = 0.156f,
-                                            yOffset = CONTOUR_OFFSET_METERS * normalSign,
-                                        )
-                                    }
-                                    PlanePolygonMesh(
-                                        engine = engine,
-                                        mesh = collarRing,
-                                        material = roleMaterials.outline,
-                                        priority = CONTOUR_PRIORITY,
-                                    )
-                                }
-                                HorizontalSubjectOnPlane(
-                                    arScope = this@ARSceneView,
-                                    plane = plane,
-                                    localX = tableAnchor.localX,
-                                    localZ = tableAnchor.localZ,
-                                    cameraWorldPosition = cameraPosition,
-                                    subject = tableSubject,
-                                    sizeMeters = DemoSubjects.arPlaneNodeTable.realSizeMetres,
-                                    shadowContext = ContactShadowContext.TableTop,
-                                    badgeText = badgeText,
-                                    labelsFontSize = labelsFontSize,
-                                )
-                            } else if (wallAnchor != null) {
-                                if (showcase.outlinesVisible) {
-                                    val wallRing = remember(wallAnchor.localX, wallAnchor.localZ, normalSign) {
-                                        PlaneNodeShowcase.buildSurfaceRing(
-                                            centerX = wallAnchor.localX,
-                                            centerZ = wallAnchor.localZ,
-                                            innerRadius = 0.19f,
-                                            outerRadius = 0.208f,
-                                            yOffset = CONTOUR_OFFSET_METERS * normalSign,
-                                        )
-                                    }
-                                    PlanePolygonMesh(
-                                        engine = engine,
-                                        mesh = wallRing,
-                                        material = roleMaterials.outline,
-                                        priority = CONTOUR_PRIORITY,
-                                    )
-                                }
-                                WallClockOnPlane(
-                                    plane = plane,
+                                    role = role,
                                     normalSign = normalSign,
-                                    localX = wallAnchor.localX,
-                                    localZ = wallAnchor.localZ,
-                                    cameraWorldPosition = cameraPosition,
-                                    subject = wallSubject,
-                                    sizeMeters = DemoSubjects.arPlaneNodeWall.realSizeMetres,
-                                    badgeText = badgeText,
+                                    localX = activeHost.localX,
+                                    localZ = activeHost.localZ,
+                                    subject = subject,
+                                    sizeMeters = DemoSubjects.arPlaneNode.realSizeMetres,
+                                    badgeText = badge,
                                     labelsFontSize = labelsFontSize,
-                                )
-                            } else if (badgeText != null) {
-                                SurfaceBadgeTextNode(
-                                    text = badgeText,
-                                    labelsFontSize = labelsFontSize,
-                                    position = Position(x = 0f, y = UNOCCUPIED_BADGE_OFFSET_METERS * normalSign, z = 0f),
-                                    cameraWorldPosition = cameraPosition,
+                                    cameraPositionProvider = { cameraNode.worldPosition },
                                 )
                             }
                         }
@@ -651,108 +405,10 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
 }
 
 @Composable
-private fun RoomSurfacesHudPill(
-    summary: PlaneDiscoverySummary,
-    areaText: String,
-) {
-    val shape = MaterialTheme.shapes.large
-    Surface(
-        modifier = Modifier.overMediaEdge(shape),
-        color = SceneViewTokens.Glass.scrim,
-        contentColor = SceneViewTokens.Glass.onGlass,
-        shape = shape,
-    ) {
-        if (summary.totalCount == 0) {
-            Column(
-                modifier = Modifier.padding(
-                    horizontal = SceneViewTokens.Space.md,
-                    vertical = SceneViewTokens.Space.sm,
-                ),
-                verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
-            ) {
-                Text(
-                    text = stringResource(R.string.demo_ar_plane_node_scanning_title),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RoleLegendChip(FloorAccentColor, stringResource(R.string.demo_ar_plane_node_role_floor))
-                    RoleLegendChip(TableAccentColor, stringResource(R.string.demo_ar_plane_node_role_table))
-                    RoleLegendChip(WallAccentColor, stringResource(R.string.demo_ar_plane_node_role_wall))
-                }
-            }
-        } else {
-            Row(
-                modifier = Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .padding(
-                        horizontal = SceneViewTokens.Space.md,
-                        vertical = SceneViewTokens.Space.sm,
-                    ),
-                horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (summary.floorCount > 0) {
-                    RoleLegendChip(
-                        FloorAccentColor,
-                        pluralStringResource(R.plurals.demo_ar_plane_node_count_floor, summary.floorCount, summary.floorCount),
-                    )
-                }
-                if (summary.tableCount > 0) {
-                    RoleLegendChip(
-                        TableAccentColor,
-                        pluralStringResource(R.plurals.demo_ar_plane_node_count_table, summary.tableCount, summary.tableCount),
-                    )
-                }
-                if (summary.wallCount > 0) {
-                    RoleLegendChip(
-                        WallAccentColor,
-                        pluralStringResource(R.plurals.demo_ar_plane_node_count_wall, summary.wallCount, summary.wallCount),
-                    )
-                }
-                if (summary.ceilingCount > 0) {
-                    RoleLegendChip(
-                        CeilingAccentColor,
-                        pluralStringResource(R.plurals.demo_ar_plane_node_count_ceiling, summary.ceilingCount, summary.ceilingCount),
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.demo_ar_plane_node_area_mapped_inline, areaText),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = SceneViewTokens.Glass.onGlassMuted,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun RoleLegendChip(color: Color, label: String) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .background(color = color, shape = CircleShape),
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = SceneViewTokens.Glass.onGlass,
-        )
-    }
-}
-
-@Composable
-private fun SceneScope.PlanePolygonMesh(
+private fun NodeScope.PlaneOutlineMesh(
     engine: Engine,
     mesh: PlaneNodeShowcase.PlaneMeshData,
     material: MaterialInstance,
-    priority: Int,
 ) {
     val geometry = remember(engine, mesh) {
         Geometry.Builder(PrimitiveType.TRIANGLES)
@@ -770,28 +426,25 @@ private fun SceneScope.PlanePolygonMesh(
         apply = {
             isShadowCaster = false
             isShadowReceiver = false
-            setPriority(priority)
+            setPriority(CONTOUR_PRIORITY)
         },
     )
 }
 
 @Composable
-private fun NodeScope.HorizontalSubjectOnPlane(
+private fun NodeScope.LanternOnPlane(
     arScope: ARSceneScope,
     plane: Plane,
+    role: PlaneSurfaceRole,
+    normalSign: Float,
     localX: Float,
     localZ: Float,
-    cameraWorldPosition: Position,
     subject: CatalogueProduct,
     sizeMeters: Float,
-    shadowContext: ContactShadowContext,
     badgeText: String?,
     labelsFontSize: Float,
+    cameraPositionProvider: () -> Position,
 ) {
-    val localCam = plane.centerPose.inverse().transformPoint(
-        floatArrayOf(cameraWorldPosition.x, cameraWorldPosition.y, cameraWorldPosition.z),
-    )
-    val yaw = PlaneNodeShowcase.facingYawDegrees(localCam[0] - localX, localCam[2] - localZ)
     val instance = subject.instance
     val grounding = remember(instance, sizeMeters) {
         val bounds = instance?.model?.restPoseBoundingBox?.toAabb()
@@ -801,122 +454,173 @@ private fun NodeScope.HorizontalSubjectOnPlane(
             sizeMeters = sizeMeters,
         )
     }
-    val shadowExtent = sizeMeters * HORIZONTAL_SHADOW_SPAN
-    ContactShadow(
-        size = Size(x = shadowExtent, y = 0f, z = shadowExtent),
-        context = shadowContext,
-        normal = Direction(y = 1f),
-        intensity = shadowContext.intensity,
-        position = Position(x = localX, y = PROP_SURFACE_LIFT_METERS - 0.001f, z = localZ),
-    ) {
-        val decal = parentNode
-        arScope.GroundContact(
-            center = { decal.takeIf { !it.isDestroyed && it.isVisible }?.worldPosition },
-            radius = shadowContactRadius(shadowExtent, shadowExtent, 1f),
-        )
-    }
-    if (instance != null) {
+    val shadowSpan = sizeMeters * SHADOW_SPAN_RATIO
+
+    if (role == PlaneSurfaceRole.Wall) {
         Node(
-            position = Position(x = localX, y = PROP_SURFACE_LIFT_METERS, z = localZ),
-            rotation = Rotation(y = yaw),
+            position = Position(x = localX, y = WALL_LIFT_METERS * normalSign, z = localZ),
+            rotation = wallLocalEuler(plane, normalSign),
         ) {
-            ModelNode(
-                modelInstance = instance,
-                scale = Scale(grounding.scale),
-                position = grounding.offset,
-                autoAnimate = false,
-                apply = { isShadowCaster = false },
+            ContactShadow(
+                size = Size(x = shadowSpan, y = shadowSpan, z = 0f),
+                context = ContactShadowContext.Wall,
+                normal = Direction(z = 1f),
+                intensity = ContactShadowContext.Wall.intensity,
+                position = Position(z = -0.004f),
+            )
+            if (instance != null) {
+                ModelNode(
+                    modelInstance = instance,
+                    scaleToUnits = sizeMeters,
+                    centerOrigin = Position(z = -1f),
+                    autoAnimate = false,
+                    apply = { isShadowCaster = false },
+                )
+            }
+            if (badgeText != null) {
+                TextNode(
+                    text = badgeText,
+                    fontSize = labelsFontSize,
+                    textColor = SceneViewTokens.ArOverlay.onScrim.toArgb(),
+                    backgroundColor = SceneViewTokens.ArOverlay.scrimLight.toArgb(),
+                    widthMeters = BADGE_WIDTH_METERS,
+                    heightMeters = BADGE_HEIGHT_METERS,
+                    position = Position(y = -(sizeMeters * 0.5f + BADGE_GAP_METERS), z = 0.04f),
+                    cameraPositionProvider = cameraPositionProvider,
+                    apply = {
+                        isShadowCaster = false
+                        isShadowReceiver = false
+                    },
+                )
+            }
+        }
+    } else {
+        val shadowContext = if (role == PlaneSurfaceRole.Table) ContactShadowContext.TableTop else ContactShadowContext.Floor
+        ContactShadow(
+            size = Size(x = shadowSpan, y = 0f, z = shadowSpan),
+            context = shadowContext,
+            normal = Direction(y = 1f),
+            intensity = shadowContext.intensity,
+            position = Position(x = localX, y = HORIZ_LIFT_METERS - 0.001f, z = localZ),
+        ) {
+            val decal = parentNode
+            arScope.GroundContact(
+                center = { decal.takeIf { !it.isDestroyed && it.isVisible }?.worldPosition },
+                radius = shadowContactRadius(shadowSpan, shadowSpan, 1f),
             )
         }
-    }
-    if (badgeText != null) {
-        SurfaceBadgeTextNode(
-            text = badgeText,
-            labelsFontSize = labelsFontSize,
-            position = Position(x = localX, y = grounding.height + SUBJECT_BADGE_GAP_METERS, z = localZ),
-            cameraWorldPosition = cameraWorldPosition,
-        )
-    }
-}
-
-@Composable
-private fun NodeScope.WallClockOnPlane(
-    plane: Plane,
-    normalSign: Float,
-    localX: Float,
-    localZ: Float,
-    cameraWorldPosition: Position,
-    subject: CatalogueProduct,
-    sizeMeters: Float,
-    badgeText: String?,
-    labelsFontSize: Float,
-) {
-    val wallEuler = wallClockLocalEuler(plane, normalSign)
-    val shadowSize = sizeMeters * WALL_SHADOW_SPAN
-    Node(
-        position = Position(x = localX, y = WALL_CLOCK_LIFT_METERS * normalSign, z = localZ),
-        rotation = wallEuler,
-    ) {
-        ContactShadow(
-            size = Size(x = shadowSize, y = shadowSize, z = 0f),
-            context = ContactShadowContext.Wall,
-            normal = Direction(z = 1f),
-            intensity = ContactShadowContext.Wall.intensity,
-            position = Position(x = 0f, y = 0f, z = -0.005f),
-        )
-        subject.instance?.let { instance ->
-            ModelNode(
-                modelInstance = instance,
-                scaleToUnits = sizeMeters,
-                centerOrigin = Position(z = -1f),
-                autoAnimate = false,
-                apply = { isShadowCaster = false },
-            )
+        if (instance != null) {
+            Node(position = Position(x = localX, y = HORIZ_LIFT_METERS, z = localZ)) {
+                ModelNode(
+                    modelInstance = instance,
+                    scale = Scale(grounding.scale),
+                    position = grounding.offset,
+                    autoAnimate = false,
+                    apply = { isShadowCaster = false },
+                )
+            }
         }
         if (badgeText != null) {
-            SurfaceBadgeTextNode(
+            TextNode(
                 text = badgeText,
-                labelsFontSize = labelsFontSize,
-                position = Position(x = 0f, y = -(sizeMeters * 0.5f + SUBJECT_BADGE_GAP_METERS), z = 0.04f),
-                cameraWorldPosition = cameraWorldPosition,
+                fontSize = labelsFontSize,
+                textColor = SceneViewTokens.ArOverlay.onScrim.toArgb(),
+                backgroundColor = SceneViewTokens.ArOverlay.scrimLight.toArgb(),
+                widthMeters = BADGE_WIDTH_METERS,
+                heightMeters = BADGE_HEIGHT_METERS,
+                position = Position(x = localX, y = grounding.height + BADGE_GAP_METERS, z = localZ),
+                cameraPositionProvider = cameraPositionProvider,
+                apply = {
+                    isShadowCaster = false
+                    isShadowReceiver = false
+                },
             )
         }
     }
 }
 
 @Composable
-private fun SceneScope.SurfaceBadgeTextNode(
-    text: String,
-    labelsFontSize: Float,
-    position: Position,
-    cameraWorldPosition: Position,
-) {
-    TextNode(
-        text = text,
-        fontSize = labelsFontSize,
-        textColor = SceneViewTokens.ArOverlay.onScrim.toArgb(),
-        backgroundColor = SceneViewTokens.ArOverlay.scrimLight.toArgb(),
-        widthMeters = 0.54f,
-        heightMeters = 0.115f,
-        position = position,
-        cameraPositionProvider = { cameraWorldPosition },
-        apply = {
-            isShadowCaster = false
-            isShadowReceiver = false
-        },
-    )
+private fun RoomSurfacesHudPill(summary: PlaneDiscoverySummary, areaText: String) {
+    val shape = MaterialTheme.shapes.large
+    Surface(
+        modifier = Modifier.overMediaEdge(shape),
+        color = SceneViewTokens.Glass.scrim,
+        contentColor = SceneViewTokens.Glass.onGlass,
+        shape = shape,
+    ) {
+        if (summary.totalCount == 0) {
+            Column(
+                modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md, vertical = SceneViewTokens.Space.sm),
+                verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
+            ) {
+                Text(
+                    text = stringResource(R.string.demo_ar_plane_node_scanning_title),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
+                    RoleDotChip(FloorAccentColor, stringResource(R.string.demo_ar_plane_node_role_floor))
+                    RoleDotChip(TableAccentColor, stringResource(R.string.demo_ar_plane_node_role_table))
+                    RoleDotChip(WallAccentColor, stringResource(R.string.demo_ar_plane_node_role_wall))
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = SceneViewTokens.Space.md, vertical = SceneViewTokens.Space.sm),
+                horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (summary.floorCount > 0) {
+                    RoleDotChip(
+                        FloorAccentColor,
+                        pluralStringResource(R.plurals.demo_ar_plane_node_count_floor, summary.floorCount, summary.floorCount),
+                    )
+                }
+                if (summary.tableCount > 0) {
+                    RoleDotChip(
+                        TableAccentColor,
+                        pluralStringResource(R.plurals.demo_ar_plane_node_count_table, summary.tableCount, summary.tableCount),
+                    )
+                }
+                if (summary.wallCount > 0) {
+                    RoleDotChip(
+                        WallAccentColor,
+                        pluralStringResource(R.plurals.demo_ar_plane_node_count_wall, summary.wallCount, summary.wallCount),
+                    )
+                }
+                if (summary.ceilingCount > 0) {
+                    RoleDotChip(
+                        CeilingAccentColor,
+                        pluralStringResource(R.plurals.demo_ar_plane_node_count_ceiling, summary.ceilingCount, summary.ceilingCount),
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.demo_ar_plane_node_area_mapped_inline, areaText),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = SceneViewTokens.Glass.onGlassMuted,
+                )
+            }
+        }
+    }
 }
 
-private class RoleMaterialPair(val outline: MaterialInstance, val fill: MaterialInstance)
+@Composable
+private fun RoleDotChip(color: Color, label: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(modifier = Modifier.size(8.dp).background(color = color, shape = CircleShape))
+        Text(text = label, style = MaterialTheme.typography.labelMedium, color = SceneViewTokens.Glass.onGlass)
+    }
+}
 
-private class PlaneRoleMaterials(
+private class RoleOutlineMaterials(
     private val loader: MaterialLoader,
-    val floor: RoleMaterialPair,
-    val table: RoleMaterialPair,
-    val wall: RoleMaterialPair,
-    val ceiling: RoleMaterialPair,
+    val floor: MaterialInstance,
+    val table: MaterialInstance,
+    val wall: MaterialInstance,
+    val ceiling: MaterialInstance,
 ) {
-    fun forRole(role: PlaneSurfaceRole): RoleMaterialPair = when (role) {
+    fun forRole(role: PlaneSurfaceRole): MaterialInstance = when (role) {
         PlaneSurfaceRole.Floor -> floor
         PlaneSurfaceRole.Table -> table
         PlaneSurfaceRole.Wall -> wall
@@ -924,49 +628,30 @@ private class PlaneRoleMaterials(
     }
 
     fun destroyAll() {
-        listOf(floor, table, wall, ceiling).forEach { pair ->
-            loader.destroyMaterialInstance(pair.outline)
-            loader.destroyMaterialInstance(pair.fill)
-        }
+        listOf(floor, table, wall, ceiling).forEach { loader.destroyMaterialInstance(it) }
     }
 }
 
 @Composable
-private fun rememberRoleMaterials(materialLoader: MaterialLoader): PlaneRoleMaterials {
-    val materials = remember(materialLoader) {
-        PlaneRoleMaterials(
-            loader = materialLoader,
-            floor = materialPair(materialLoader, FloorAccentColor, fillAlpha = 0.12f),
-            table = materialPair(materialLoader, TableAccentColor, fillAlpha = 0.14f),
-            wall = materialPair(materialLoader, WallAccentColor, fillAlpha = 0.12f),
-            ceiling = materialPair(materialLoader, CeilingAccentColor, fillAlpha = 0.10f),
-        )
+private fun rememberRoleOutlineMaterials(loader: MaterialLoader): RoleOutlineMaterials {
+    val materials = remember(loader) {
+        fun line(color: Color) = loader.createUnlitColorInstance(color.copy(alpha = 0.92f))
+            .also { it.setCullingMode(Material.CullingMode.NONE) }
+        RoleOutlineMaterials(loader, line(FloorAccentColor), line(TableAccentColor), line(WallAccentColor), line(CeilingAccentColor))
     }
     DisposableEffect(materials) { onDispose { materials.destroyAll() } }
     return materials
 }
-
-private fun materialPair(
-    materialLoader: MaterialLoader,
-    color: Color,
-    fillAlpha: Float,
-): RoleMaterialPair = RoleMaterialPair(
-    outline = materialLoader.createUnlitColorInstance(color.copy(alpha = 0.96f))
-        .also { it.setCullingMode(Material.CullingMode.NONE) },
-    fill = materialLoader.createUnlitColorInstance(color.copy(alpha = fillAlpha))
-        .also { it.setCullingMode(Material.CullingMode.NONE) },
-)
 
 private fun capturePlaneSnapshots(session: Session, cameraPos: Position): List<PlaneSnapshot> {
     val tracked = session.getAllTrackables(Plane::class.java)
     val result = ArrayList<PlaneSnapshot>(tracked.size)
     for (plane in tracked) {
         if (plane.trackingState != TrackingState.TRACKING || plane.subsumedBy != null) continue
-        val polygonBuffer = plane.polygon
-        val limit = polygonBuffer.limit()
+        val limit = plane.polygon.limit()
         if (limit < 6) continue
         val outline = FloatArray(limit)
-        polygonBuffer.duplicate().get(outline)
+        plane.polygon.duplicate().get(outline)
         val center = plane.centerPose.translation
         val axis = plane.centerPose.getTransformedAxis(1, 1f)
         val dot = axis[0] * (cameraPos.x - center[0]) +
@@ -975,9 +660,7 @@ private fun capturePlaneSnapshots(session: Session, cameraPos: Position): List<P
         result += PlaneSnapshot(
             key = plane,
             type = plane.type,
-            centerX = center[0],
             centerY = center[1],
-            centerZ = center[2],
             extentX = plane.extentX,
             extentZ = plane.extentZ,
             area = PlaneNodeShowcase.polygonArea(outline),
@@ -988,66 +671,40 @@ private fun capturePlaneSnapshots(session: Session, cameraPos: Position): List<P
     return result
 }
 
-private fun computeInitialFloorWorldAnchor(
+private fun computeInitialHostWorldAnchor(
     snapshots: List<PlaneSnapshot>,
     cameraPos: Position,
     cameraPose: Pose,
     cameraY: Float,
 ): Position? {
     val summary = PlaneNodeShowcase.summarize(snapshots, cameraY)
-    val floorPlane = summary.defaultFloorKey as? Plane ?: return null
-    val snapshot = snapshots.firstOrNull { it.key === floorPlane } ?: return null
+    val hostPlane = summary.defaultHostKey as? Plane ?: return null
+    val snapshot = snapshots.firstOrNull { it.key == hostPlane } ?: return null
     val look = cameraPose.getTransformedAxis(2, -1f)
     val horizLen = hypot(look[0], look[2]).coerceAtLeast(1e-3f)
     val worldTarget = floatArrayOf(
-        cameraPos.x + (look[0] / horizLen) * FOREGROUND_ANCHOR_DISTANCE_METERS,
-        floorPlane.centerPose.ty(),
-        cameraPos.z + (look[2] / horizLen) * FOREGROUND_ANCHOR_DISTANCE_METERS,
+        cameraPos.x + (look[0] / horizLen) * FOREGROUND_DISTANCE_METERS,
+        hostPlane.centerPose.ty(),
+        cameraPos.z + (look[2] / horizLen) * FOREGROUND_DISTANCE_METERS,
     )
-    val localTarget = floorPlane.centerPose.inverse().transformPoint(worldTarget)
-    val (localX, localZ) = PlaneNodeShowcase.defaultAttachmentPoint(
-        outlineXz = snapshot.outlineXz,
-        preferredLocalX = localTarget[0],
-        preferredLocalZ = localTarget[2],
-    )
-    val anchoredWorld = floorPlane.centerPose.transformPoint(floatArrayOf(localX, 0f, localZ))
-    return Position(anchoredWorld[0], anchoredWorld[1], anchoredWorld[2])
+    val localTarget = hostPlane.centerPose.inverse().transformPoint(worldTarget)
+    val (lx, lz) = PlaneNodeShowcase.defaultAttachmentPoint(snapshot.outlineXz, localTarget[0], localTarget[2])
+    val world = hostPlane.centerPose.transformPoint(floatArrayOf(lx, 0f, lz))
+    return Position(world[0], world[1], world[2])
 }
 
-private fun resolveHorizontalAttachment(
+private fun resolveHostAttachment(
     pinned: PinnedPlaneAttachment?,
-    anchoredWorld: Position?,
+    autoWorld: Position?,
     defaultKey: Any?,
     planes: List<Plane>,
     snapshotsByKey: Map<Any, PlaneSnapshot>,
-): PinnedPlaneAttachment? {
-    if (pinned != null) return resolveAttachment(pinned, defaultKey, planes)
-    val fallback = (defaultKey as? Plane)?.let { PlaneNodeShowcase.resolveSurvivingPlane(it) }
-        ?.takeIf { it in planes && it.trackingState == TrackingState.TRACKING }
-        ?: return null
-    val snapshot = snapshotsByKey[fallback]
-    val local = anchoredWorld?.let {
-        fallback.centerPose.inverse().transformPoint(floatArrayOf(it.x, it.y, it.z))
-    }
-    if (local == null) return PinnedPlaneAttachment(fallback, 0f, 0f)
-    val clamped = if (snapshot != null && !PlaneNodeShowcase.isPointInPolygonXz(snapshot.outlineXz, local[0], local[2])) {
-        PlaneNodeShowcase.defaultAttachmentPoint(snapshot.outlineXz, local[0], local[2], edgeInsetFactor = 0.72f)
-    } else {
-        local[0] to local[2]
-    }
-    return PinnedPlaneAttachment(fallback, clamped.first, clamped.second)
-}
-
-private fun resolveAttachment(
-    pinned: PinnedPlaneAttachment?,
-    defaultKey: Any?,
-    planes: List<Plane>,
 ): PinnedPlaneAttachment? {
     if (pinned != null) {
         val original = pinned.planeKey as? Plane
         val survivor = PlaneNodeShowcase.resolveSurvivingPlane(original)
         if (survivor != null && survivor in planes && survivor.trackingState == TrackingState.TRACKING) {
-            return if (survivor === original) {
+            return if (survivor == original) {
                 pinned
             } else {
                 val world = original!!.centerPose.transformPoint(floatArrayOf(pinned.localX, 0f, pinned.localZ))
@@ -1056,24 +713,30 @@ private fun resolveAttachment(
             }
         }
     }
-    val fallback = (defaultKey as? Plane)?.let { PlaneNodeShowcase.resolveSurvivingPlane(it) }
+    val host = (defaultKey as? Plane)?.let { PlaneNodeShowcase.resolveSurvivingPlane(it) }
         ?.takeIf { it in planes && it.trackingState == TrackingState.TRACKING }
         ?: return null
-    return PinnedPlaneAttachment(fallback, 0f, 0f)
+    val local = autoWorld?.let { host.centerPose.inverse().transformPoint(floatArrayOf(it.x, it.y, it.z)) }
+        ?: return PinnedPlaneAttachment(host, 0f, 0f)
+    val snapshot = snapshotsByKey[host]
+    val (lx, lz) = if (snapshot != null && !PlaneNodeShowcase.isPointInPolygonXz(snapshot.outlineXz, local[0], local[2])) {
+        PlaneNodeShowcase.defaultAttachmentPoint(snapshot.outlineXz, local[0], local[2], edgeInsetFactor = 0.72f)
+    } else {
+        local[0] to local[2]
+    }
+    return PinnedPlaneAttachment(host, lx, lz)
 }
 
-private fun wallClockLocalEuler(plane: Plane, normalSign: Float): Rotation {
+private fun wallLocalEuler(plane: Plane, normalSign: Float): Rotation {
     val axis = plane.centerPose.getTransformedAxis(1, 1f)
     val roomNormal = Direction(axis[0] * normalSign, axis[1] * normalSign, axis[2] * normalSign)
-    val horizSq = roomNormal.x * roomNormal.x + roomNormal.z * roomNormal.z
-    if (horizSq <= WALL_NORMAL_EPS_SQ) return Rotation()
+    if (roomNormal.x * roomNormal.x + roomNormal.z * roomNormal.z <= 1e-6f) return Rotation()
     val forward = normalize(roomNormal)
     val right = normalize(cross(Direction(0f, 1f, 0f), forward))
     val up = normalize(cross(forward, right))
     val worldQuat = Mat4(right = right, up = up, forward = forward).toQuaternion()
     val worldWallRot = Pose.makeRotation(worldQuat.x, worldQuat.y, worldQuat.z, worldQuat.w)
-    val localPose = plane.centerPose.extractRotation().inverse().compose(worldWallRot)
-    val q = localPose.rotationQuaternion
+    val q = plane.centerPose.extractRotation().inverse().compose(worldWallRot).rotationQuaternion
     return Quaternion(q[0], q[1], q[2], q[3]).toEulerAngles()
 }
 
@@ -1104,23 +767,19 @@ private val TableAccentColor = Color(0xFF00D4B8)
 private val WallAccentColor = SceneViewTokens.ArOverlay.meshStructure
 private val CeilingAccentColor = Color(0xFFF5B942)
 
-private const val SNAPSHOT_INTERVAL_MS = 120L
-private const val CAMERA_Y_STEP_METERS = 0.03f
+private const val SNAPSHOT_INTERVAL_MS = 300L
+private const val CAMERA_Y_STEP_METERS = 0.04f
 private const val TAP_HINT_DURATION_MS = 5_000L
 private const val RESET_FEEDBACK_DURATION_MS = 2_000L
-private const val FILL_OFFSET_METERS = 0.002f
+private const val AUTO_REANCHOR_COOLDOWN_MS = 1_500L
+private const val CONTOUR_HALF_WIDTH_METERS = 0.011f
 private const val CONTOUR_OFFSET_METERS = 0.004f
-private const val PROP_SURFACE_LIFT_METERS = 0.005f
-private const val WALL_CLOCK_LIFT_METERS = 0.014f
-private const val UNOCCUPIED_BADGE_OFFSET_METERS = 0.07f
-private const val SUBJECT_BADGE_GAP_METERS = 0.08f
-private const val FLOOR_BORDER_HALF_WIDTH_METERS = 0.015f
-private const val WALL_BORDER_HALF_WIDTH_METERS = 0.012f
-private const val FOREGROUND_ANCHOR_DISTANCE_METERS = 1.35f
-private const val AUTO_FLOOR_REANCHOR_COOLDOWN_MS = 1_500L
-private const val HORIZONTAL_SHADOW_SPAN = 1.45f
-private const val WALL_SHADOW_SPAN = 1.45f
-private const val FILL_PRIORITY = 3
+private const val HORIZ_LIFT_METERS = 0.005f
+private const val WALL_LIFT_METERS = 0.012f
+private const val BADGE_WIDTH_METERS = 0.52f
+private const val BADGE_HEIGHT_METERS = 0.11f
+private const val BADGE_GAP_METERS = 0.08f
+private const val FOREGROUND_DISTANCE_METERS = 1.25f
+private const val SHADOW_SPAN_RATIO = 1.45f
 private const val CONTOUR_PRIORITY = 5
-private const val WALL_NORMAL_EPS_SQ = 1e-6f
 private const val MAX_PLACE_DISTANCE_METERS = 5.0f

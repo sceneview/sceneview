@@ -29,7 +29,7 @@ class FeaturePlacementGroundShadowsTest {
     @Test
     fun `surface marks stay depth-occluded and toggleable alongside local contact shadows`() {
         val source = File("src/main/java/io/github/sceneview/demo/demos/ARPlaneNodeDemo.kt").readText()
-        assertTrue(source.contains("planeRenderer = showcase.marksVisible"))
+        assertTrue(source.contains("planeRenderer = showcase.surfacesVisible"))
         assertTrue(source.contains("ContactShadowContext.Floor"))
         assertTrue(source.contains("ContactShadowContext.TableTop"))
         assertTrue(source.contains("ContactShadowContext.Wall"))

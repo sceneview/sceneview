@@ -1063,7 +1063,7 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 
 - `ar-rerun` — 3D Scan. Move around a space and watch it take shape in 3D.
 - `ar-splat-room` — Room model. The room you recorded, standing on your table as a miniature.
-- `ar-plane-node` — Room surfaces. See floors, tables, and walls map live with objects placed on them.
+- `ar-plane-node` — Room surfaces. See floors, tables, and walls trace live with a lantern anchored on them.
 - `ar-measure` — Measure your space. Distances, walls rising to their height, whole rooms.
 - `ar-depth-occlusion` — Objects hide objects. Real surfaces hide virtual content.
 - `ar-people-occlusion` — People hide objects. A person walking in front hides the model.

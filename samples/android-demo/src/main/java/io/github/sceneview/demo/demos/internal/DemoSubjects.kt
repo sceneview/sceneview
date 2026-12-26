@@ -66,9 +66,7 @@ internal object DemoSubjects {
     val pointAndAskProps = listOf(canon, kitchenAid, smeg)
     val arPlacement = DemoSubject("models/air_jordan_1.glb", "Air Jordan 1", 0.3f)
     val arWallPlacement = lantern
-    val arPlaneNodeFloor = DemoSubject("models/khronos_diffuse_transmission_plant.glb", "Diffuse Transmission Plant", 0.55f)
-    val arPlaneNodeTable = DemoSubject("models/polyhaven_antique_ceramic_vase.glb", "Antique Ceramic Vase", 0.32f)
-    val arPlaneNodeWall = DemoSubject("models/polyhaven_wall_clock.glb", "Wall Clock", 0.34f)
+    val arPlaneNode = DemoSubject("models/khronos_lantern.glb", "Lantern", 0.45f)
     val arCloudAnchor = DemoSubject("models/khronos_lantern.glb", "Lantern", 0.5f)
     val arCollaborative = DemoSubject("models/khronos_lantern.glb", "Lantern", 0.5f)
     val arGeospatial = DemoSubject("models/vespa_et3.glb", "Vespa ET3", 1.8f)
