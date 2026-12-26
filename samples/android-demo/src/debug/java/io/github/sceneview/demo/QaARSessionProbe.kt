@@ -89,7 +89,7 @@ internal class ReplayCameraProbe(val replay: ARReplayProbe) : ARSessionProbe {
             freshFrames++
         }
         replay.onSessionFrame(session, frame, nodes)
-        if (fresh) holdWhen?.let { accepts -> holdOnceSettled(ReplayModelSight.read(frame, nodes), accepts) }
+        if (fresh) holdWhen?.let { accepts -> holdOnceSettled(ReplayModelSight.read(frame, nodes, session), accepts) }
     }
 
     private fun holdOnceSettled(sight: ReplayModelSight?, accepts: (ReplayModelSight) -> Boolean) {

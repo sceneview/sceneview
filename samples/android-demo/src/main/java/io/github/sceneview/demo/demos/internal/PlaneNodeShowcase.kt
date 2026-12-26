@@ -113,6 +113,10 @@ internal object PlaneNodeShowcase {
     private const val SAFE_NDC_MAX_X = 0.78f
     private const val SAFE_NDC_MIN_Y = -0.58f
     private const val SAFE_NDC_MAX_TOP_Y = 0.56f
+    private const val BASE_VISIBLE_NDC_MAX_X = 0.90f
+    private const val BASE_VISIBLE_NDC_MIN_Y = -0.85f
+    private const val BASE_VISIBLE_NDC_MAX_Y = 0.78f
+    private const val MIN_REANCHOR_MOVE_METERS = 0.25f
 
     data class PlaneMeshData(
         val vertices: List<Geometry.Vertex>,
@@ -392,6 +396,48 @@ internal object PlaneNodeShowcase {
             abs(top.first) <= SAFE_NDC_MAX_X &&
             base.second >= SAFE_NDC_MIN_Y &&
             top.second <= SAFE_NDC_MAX_TOP_Y
+    }
+
+    /** `true` while the lantern's base itself remains inside the visible camera frame. */
+    fun isBaseVisibleOnScreen(
+        viewProj: FloatArray,
+        worldX: Float,
+        worldY: Float,
+        worldZ: Float,
+    ): Boolean {
+        if (viewProj.size < 16) return true
+        val base = projectNdc(viewProj, worldX, worldY, worldZ) ?: return false
+        return abs(base.first) <= BASE_VISIBLE_NDC_MAX_X &&
+            base.second in BASE_VISIBLE_NDC_MIN_Y..BASE_VISIBLE_NDC_MAX_Y
+    }
+
+    /**
+     * Decides whether an unpinned lantern should move from `current` to `candidate`.
+     *
+     * Prevents 1-second hopping in postures where the full lantern + badge cannot fit inside the
+     * central safe band (seated 40–60 cm above a table, landscape, or holding the phone nearly
+     * level): while the base is still visible on screen, only re-anchor if `candidate` itself
+     * fits inside the safe viewport and moves by at least [minMoveMeters].
+     */
+    fun shouldReanchorAutoLantern(
+        viewProj: FloatArray,
+        currentX: Float,
+        currentY: Float,
+        currentZ: Float,
+        candidateX: Float,
+        candidateY: Float,
+        candidateZ: Float,
+        topHeightMeters: Float,
+        minMoveMeters: Float = MIN_REANCHOR_MOVE_METERS,
+    ): Boolean {
+        if (isLanternInSafeViewport(viewProj, currentX, currentY, currentZ, topHeightMeters)) {
+            return false
+        }
+        if (hypot(candidateX - currentX, candidateZ - currentZ) < minMoveMeters) return false
+        if (!isBaseVisibleOnScreen(viewProj, currentX, currentY, currentZ)) {
+            return isBaseVisibleOnScreen(viewProj, candidateX, candidateY, candidateZ)
+        }
+        return isLanternInSafeViewport(viewProj, candidateX, candidateY, candidateZ, topHeightMeters)
     }
 
     private fun projectNdc(m: FloatArray, x: Float, y: Float, z: Float): Pair<Float, Float>? {

@@ -149,6 +149,7 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
     var cameraY by remember { mutableStateOf<Float?>(null) }
     val lastSampleMs = remember { longArrayOf(0L) }
     val lastAutoSeedMs = remember { longArrayOf(0L) }
+    val lastBootstrappedDetected = remember { intArrayOf(0) }
     val projMatrix = remember { FloatArray(16) }
     val viewMatrix = remember { FloatArray(16) }
     val viewProjMatrix = remember { FloatArray(16) }
@@ -274,6 +275,7 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                     if (sessionState.onFailure(failure)) {
                         snapshots = emptyList()
                         totalDetected = 0
+                        lastBootstrappedDetected[0] = 0
                         cameraReady = false
                         isTracking = false
                         autoHostWorld = null
@@ -301,10 +303,14 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                     val trackingNow = frame.camera.trackingState == TrackingState.TRACKING
                     isTracking = trackingNow
                     val nowMs = SystemClock.elapsedRealtime()
+                    val detectedNow = totalDetected
                     val needsInitialPlacement = trackingNow &&
-                        (snapshots.isEmpty() || (showcase.pinned == null && autoHostWorld == null))
+                        showcase.pinned == null &&
+                        autoHostWorld == null &&
+                        detectedNow > lastBootstrappedDetected[0]
                     if (!needsInitialPlacement && nowMs - lastSampleMs[0] < SNAPSHOT_INTERVAL_MS) return@ARSceneView
                     lastSampleMs[0] = nowMs
+                    if (needsInitialPlacement) lastBootstrappedDetected[0] = detectedNow
                     val camPose = frame.camera.pose
                     val camTrans = camPose.translation
                     val camPos = Position(camTrans[0], camTrans[1], camTrans[2])
@@ -314,26 +320,41 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                     }
                     val nextSnapshots = capturePlaneSnapshots(session, camPos)
                     val currentWorld = autoHostWorld
-                    val needsSeed = showcase.pinned == null && (
-                        currentWorld == null || (
-                            nowMs - lastAutoSeedMs[0] >= AUTO_REANCHOR_COOLDOWN_MS && run {
-                                frame.camera.getProjectionMatrix(projMatrix, 0, NEAR_CLIP_METERS, FAR_CLIP_METERS)
-                                frame.camera.getViewMatrix(viewMatrix, 0)
-                                Matrix.multiplyMM(viewProjMatrix, 0, projMatrix, 0, viewMatrix, 0)
-                                !PlaneNodeShowcase.isLanternInSafeViewport(
+                    if (showcase.pinned == null) {
+                        if (currentWorld == null) {
+                            computeInitialHostWorldAnchor(nextSnapshots, camPos, camPose, camTrans[1])?.let {
+                                autoHostWorld = it
+                                lastAutoSeedMs[0] = nowMs
+                            }
+                        } else if (nowMs - lastAutoSeedMs[0] >= AUTO_REANCHOR_COOLDOWN_MS) {
+                            frame.camera.getProjectionMatrix(projMatrix, 0, NEAR_CLIP_METERS, FAR_CLIP_METERS)
+                            frame.camera.getViewMatrix(viewMatrix, 0)
+                            Matrix.multiplyMM(viewProjMatrix, 0, projMatrix, 0, viewMatrix, 0)
+                            val topHeight = DemoSubjects.arPlaneNode.realSizeMetres + BADGE_GAP_METERS + BADGE_HEIGHT_METERS
+                            if (!PlaneNodeShowcase.isLanternInSafeViewport(
                                     viewProj = viewProjMatrix,
                                     worldX = currentWorld.x,
                                     worldY = currentWorld.y,
                                     worldZ = currentWorld.z,
-                                    topHeightMeters = DemoSubjects.arPlaneNode.realSizeMetres + BADGE_GAP_METERS + BADGE_HEIGHT_METERS,
+                                    topHeightMeters = topHeight,
                                 )
+                            ) {
+                                val candidate = computeInitialHostWorldAnchor(nextSnapshots, camPos, camPose, camTrans[1])
+                                if (candidate != null && PlaneNodeShowcase.shouldReanchorAutoLantern(
+                                        viewProj = viewProjMatrix,
+                                        currentX = currentWorld.x,
+                                        currentY = currentWorld.y,
+                                        currentZ = currentWorld.z,
+                                        candidateX = candidate.x,
+                                        candidateY = candidate.y,
+                                        candidateZ = candidate.z,
+                                        topHeightMeters = topHeight,
+                                    )
+                                ) {
+                                    autoHostWorld = candidate
+                                    lastAutoSeedMs[0] = nowMs
+                                }
                             }
-                            )
-                        )
-                    if (needsSeed) {
-                        computeInitialHostWorldAnchor(nextSnapshots, camPos, camPose, camTrans[1])?.let {
-                            autoHostWorld = it
-                            lastAutoSeedMs[0] = nowMs
                         }
                     }
                     if (PlaneNodeShowcase.hasMeaningfulUpdate(snapshots, nextSnapshots)) {

@@ -308,12 +308,12 @@ class ARReplayHarnessTest {
         var backgroundStdDev: Float? = null
         var nextScreenshotMillis = 0L
         var observationEnd: String
-        var surfaceTapFailure: String? = null
+        var surfaceTap: SurfaceTapGrade? = null
         while (true) {
             if (drawn == null && cameraProbe?.held == true) {
                 val outcome = proveModelDrawn(item, cameraProbe)
                 drawn = outcome.first
-                surfaceTapFailure = outcome.second
+                surfaceTap = outcome.second
             }
             val elapsed = SystemClock.uptimeMillis() - start
             val end = if (!requiresCamera && elapsed >= NO_SESSION_WINDOW_MILLIS) {
@@ -399,7 +399,7 @@ class ARReplayHarnessTest {
         if (drawn == null && verdict == VERDICT_REPLAYED && provesModel && cameraProbe != null) {
             val outcome = proveModelDrawn(item, cameraProbe)
             drawn = outcome.first
-            surfaceTapFailure = outcome.second
+            surfaceTap = outcome.second
         }
         onMain { cameraProbe?.holdWhen = null }
         val final = if (!item.overlay && finalHoldMillis > 0 && shot != null && verdict != VERDICT_SKIPPED) {
@@ -411,21 +411,33 @@ class ARReplayHarnessTest {
         // app process; using all logs from that PID is conservative across corpus entries.
         val log = device.executeShellCommand("logcat -d --pid=${android.os.Process.myPid()} -v brief")
         val runtimeFailure = ReplayHarnessPolicy.hasRuntimeFailure(log)
+        val requiresStrictProof = item.demoId in SURFACE_TAP_DEMOS && provesModel && verdict == VERDICT_REPLAYED
+        val drawnFailed = drawn?.failed == true || (requiresStrictProof && drawn?.graded != true)
+        val effectiveSurfaceTap = if (requiresStrictProof) {
+            surfaceTap ?: SurfaceTapGrade(
+                passed = false,
+                measured = drawn?.let { "skipped (${it.measured})" } ?: "skipped (no held frame)",
+            )
+        } else {
+            surfaceTap
+        }
         // A crash during the final hold is still a crash, never a tracking-only retry.
         return DemoResult(
             item, when {
                 !isDemoProcessAlive() -> VERDICT_CRASHED
-                overlay?.failure != null || drawn?.failed == true || surfaceTapFailure != null -> VERDICT_FAILED
+                overlay?.failure != null || drawnFailed || effectiveSurfaceTap?.passed == false -> VERDICT_FAILED
                 else -> verdict
             },
             observation, results,
             overlay?.failure
                 ?: drawn?.takeIf { it.failed }?.let { "MODEL_DRAWN: ${it.measured}" }
-                ?: surfaceTapFailure
+                ?: drawn?.takeIf { requiresStrictProof && !it.graded }?.let { "MODEL_DRAWN: not graded (${it.measured})" }
+                ?: effectiveSurfaceTap?.takeIf { !it.passed }?.let { "SURFACE_TAP: ${it.measured}" }
                 ?: reason,
             final,
             overlay = overlay,
             drawn = drawn,
+            surfaceTap = effectiveSurfaceTap,
             observationEnd = observationEnd,
             observationMillis = observationMillis,
             runtimeFailure = runtimeFailure,
@@ -484,7 +496,7 @@ class ARReplayHarnessTest {
      * [SURFACE_TAP_DEMOS]) taps the contoured floor beside the model to verify overlays never
      * swallow surface taps, then lets the recording go on.
      */
-    private fun proveModelDrawn(item: ReplayItem, probe: ReplayCameraProbe): Pair<ReplayModelDrawn, String?> {
+    private fun proveModelDrawn(item: ReplayItem, probe: ReplayCameraProbe): Pair<ReplayModelDrawn, SurfaceTapGrade?> {
         try {
             val deadline = SystemClock.uptimeMillis() + MODEL_IN_SIGHT_WAIT_MILLIS
             while (!probe.held) {
@@ -508,12 +520,12 @@ class ARReplayHarnessTest {
             saveScreenshot("${item.captureKey}-with-model", with.bitmap)
             saveScreenshot("${item.captureKey}-without-model", without.bitmap)
             val result = drawn ?: ReplayModelDrawn.ungraded("the camera image moved between the pictures", sight)
-            val tapFailure = if (item.demoId in SURFACE_TAP_DEMOS && result.graded && !result.failed && sight.rect != null) {
-                proveSurfaceTapMovesModel(item, model, sight.rect)
+            val tapGrade = if (item.demoId in SURFACE_TAP_DEMOS && result.graded && !result.failed && sight.rect != null) {
+                proveSurfaceTapMovesModel(item, model, sight)
             } else {
                 null
             }
-            return result to tapFailure
+            return result to tapGrade
         } finally {
             // At once: ARCore loses the placement of a session left without updates for long.
             onMain { probe.holdWhen = null }
@@ -521,15 +533,17 @@ class ARReplayHarnessTest {
     }
 
     /**
-     * While the AR frame is held (so auto-placement cannot move the model on its own), taps the
-     * detected floor beside [model]'s base and verifies [model]'s world position actually shifts.
-     * Catches non-interactive overlays (like plane contour ribbons) intercepting surface taps.
+     * While the AR frame is held (so auto-placement cannot move the model on its own), taps
+     * interior points projected from the tracked host plane's polygon (falling back to offsets
+     * beside [model]'s base) and verifies [model]'s world position actually shifts. Catches
+     * non-interactive overlays (like plane contour ribbons) intercepting surface taps.
      */
     private fun proveSurfaceTapMovesModel(
         item: ReplayItem,
         model: ModelNode,
-        rect: ScreenRect,
-    ): String? {
+        sight: ReplayModelSight,
+    ): SurfaceTapGrade {
+        val rect = requireNotNull(sight.rect) { "model rect required for surface tap" }
         var beforeX = 0f
         var beforeZ = 0f
         onMain {
@@ -539,16 +553,20 @@ class ARReplayHarnessTest {
                 beforeZ = p.z
             }
         }
-        val centerX = ((rect.left + rect.right) * 0.5f).coerceIn(0.20f, 0.80f)
-        val leftX = (rect.left - 0.14f).coerceIn(0.16f, 0.78f)
-        val rightX = (rect.right + 0.14f).coerceIn(0.22f, 0.84f)
-        val forwardY = (rect.bottom + 0.08f).coerceIn(0.42f, 0.66f)
-        val closerY = (rect.bottom + 0.12f).coerceIn(0.46f, 0.68f)
-        val candidates = if (rect.left >= 1f - rect.right) {
-            listOf(leftX to forwardY, centerX to closerY, rightX to forwardY)
-        } else {
-            listOf(rightX to forwardY, centerX to closerY, leftX to forwardY)
+        val fallback = run {
+            val centerX = ((rect.left + rect.right) * 0.5f).coerceIn(0.20f, 0.80f)
+            val leftX = (rect.left - 0.14f).coerceIn(0.16f, 0.78f)
+            val rightX = (rect.right + 0.14f).coerceIn(0.22f, 0.84f)
+            val forwardY = (rect.bottom + 0.08f).coerceIn(0.42f, 0.66f)
+            val closerY = (rect.bottom + 0.12f).coerceIn(0.46f, 0.68f)
+            if (rect.left >= 1f - rect.right) {
+                listOf(leftX to forwardY, centerX to closerY, rightX to forwardY)
+            } else {
+                listOf(rightX to forwardY, centerX to closerY, leftX to forwardY)
+            }
         }
+        val candidates = sight.surfaceTapPoints.ifEmpty { fallback }
+        val sourceLabel = if (sight.surfaceTapPoints.isNotEmpty()) "projected host polygon" else "fallback offsets"
         var maxMoved = 0f
         for ((nx, ny) in candidates) {
             val px = (nx * device.displayWidth).toInt().coerceIn(1, device.displayWidth - 2)
@@ -566,15 +584,18 @@ class ARReplayHarnessTest {
                 }
                 if (moved > maxMoved) maxMoved = moved
                 if (moved >= MIN_SURFACE_TAP_MOVE_METERS) {
-                    Log.i("ARReplayHarnessTest", "${item.key}: SURFACE_TAP moved model ${String.format(java.util.Locale.ROOT, "%.2f", moved)} m")
+                    val measured = "moved model ${String.format(java.util.Locale.ROOT, "%.2f", moved)} m ($sourceLabel)"
+                    Log.i("ARReplayHarnessTest", "${item.key}: SURFACE_TAP $measured")
                     awaitRenderer(model)
                     takeScreenshot()?.let { saveScreenshot("${item.captureKey}-after-tap", it.bitmap) }
-                    return null
+                    return SurfaceTapGrade(passed = true, measured = measured)
                 }
             }
         }
-        return "SURFACE_TAP: tapping contoured floor did not move model " +
-            "(moved ${String.format(java.util.Locale.ROOT, "%.3f", maxMoved)} m, expected >= $MIN_SURFACE_TAP_MOVE_METERS m)"
+        return SurfaceTapGrade(
+            passed = false,
+            measured = "moved ${String.format(java.util.Locale.ROOT, "%.3f", maxMoved)} m across ${candidates.size} tap(s) ($sourceLabel)",
+        )
     }
 
     /**
@@ -722,6 +743,12 @@ class ARReplayHarnessTest {
         val passed: Boolean,
     )
 
+    private data class SurfaceTapGrade(
+        val passed: Boolean,
+        val measured: String,
+        val expected: String = "tapping contoured floor moves model >= $MIN_SURFACE_TAP_MOVE_METERS m",
+    )
+
     private data class DemoResult(
         val item: ReplayItem,
         val verdict: String,
@@ -737,6 +764,7 @@ class ARReplayHarnessTest {
         val cameraGrade: CameraGrade? = null,
         val overlay: ReplayOverlayCheck? = null,
         val drawn: ReplayModelDrawn? = null,
+        val surfaceTap: SurfaceTapGrade? = null,
         val hasCapture: Boolean = false,
     ) {
         val key: String get() = item.key
@@ -821,9 +849,25 @@ class ARReplayHarnessTest {
                         .put("personSamples", sight.person.count { it })
                 }
                 obj.put("modelDrawn", drawn)
-                if (it.graded) checks.put(
-                    JSONObject().put("check", "MODEL_DRAWN").put("passed", !it.failed)
-                        .put("measured", it.measured).put("expected", ReplayModelDrawn.EXPECTED),
+                val strictDrawn = r.item.demoId in SURFACE_TAP_DEMOS
+                if (it.graded || strictDrawn) checks.put(
+                    JSONObject().put("check", "MODEL_DRAWN")
+                        .put("passed", it.graded && !it.failed)
+                        .put("measured", if (it.graded) it.measured else "not graded: ${it.measured}")
+                        .put("expected", ReplayModelDrawn.EXPECTED),
+                )
+            } ?: if (r.surfaceTap != null) {
+                checks.put(
+                    JSONObject().put("check", "MODEL_DRAWN")
+                        .put("passed", false)
+                        .put("measured", "not graded: no held frame")
+                        .put("expected", ReplayModelDrawn.EXPECTED),
+                )
+            } else Unit
+            r.surfaceTap?.let { tap ->
+                checks.put(
+                    JSONObject().put("check", "SURFACE_TAP").put("passed", tap.passed)
+                        .put("measured", tap.measured).put("expected", tap.expected),
                 )
             }
             r.final?.let { f ->

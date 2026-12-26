@@ -79,9 +79,10 @@ Each demo gets the checks it can pass (`ARReplayHarnessTest.CHECKS`):
 - `ar-cloud-anchor` gets the plane, frame and scene brightness checks. CI lacks the Cloud
   API key, so replay cannot verify hosting. A configured build waits for a detected surface.
 - Labs demos are opened for the sweep (in-memory Labs store, nothing persisted).
-- `ar-plane-node` gets frames, brightness, plane, `MODEL_COVERAGE`, `MODEL_DRAWN`
-  (plane-hosted Lantern without an anchor), and `SURFACE_TAP` (tapping the contoured
-  floor moves the Lantern). (`ar-surfaces` merged into `ar-plane-node`.)
+- `ar-plane-node` gets frames, brightness, plane, `MODEL_COVERAGE`, strict `MODEL_DRAWN`
+  (an ungraded or timed-out capture fails the run), and `SURFACE_TAP` (tapping a projected
+  point on the contoured host plane moves the Lantern; recorded in `checks`, skipped fails).
+  (`ar-surfaces` merged into `ar-plane-node`.)
 - **plane demos**: frames, brightness and plane (`ar-measure`).
 - **every other demo**: frames and brightness.
 

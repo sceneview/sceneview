@@ -8,6 +8,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.tan
 
 class PlaneNodeShowcaseTest {
@@ -194,6 +196,125 @@ class PlaneNodeShowcaseTest {
         assertFalse(PlaneNodeShowcase.isLanternInSafeViewport(vp, worldX = 0.9f, worldY = -0.25f, worldZ = -1.6f, topHeightMeters = 0.58f))
         // Behind the camera.
         assertFalse(PlaneNodeShowcase.isLanternInSafeViewport(vp, worldX = 0f, worldY = -0.25f, worldZ = 1.0f, topHeightMeters = 0.58f))
+    }
+
+    /** Builds an OpenGL column-major View-Projection matrix for a camera at `(0, camY, 0)` pitched down by [pitchDownDeg]. */
+    private fun viewProjMatrix(
+        camY: Float = 0f,
+        pitchDownDeg: Float = 0f,
+        fovYDeg: Float = 55f,
+        aspect: Float = 9f / 16f,
+        near: Float = 0.1f,
+        far: Float = 50f,
+    ): FloatArray {
+        val p = perspectiveMatrix(fovYDeg, aspect, near, far)
+        val rad = Math.toRadians(pitchDownDeg.toDouble())
+        val c = cos(rad).toFloat()
+        val s = sin(rad).toFloat()
+        // Camera rotated by -pitchDownDeg around X (looking downward), translated to (0, camY, 0).
+        // View = Rx(+pitchDownDeg) * T(0, -camY, 0), column-major.
+        val v = floatArrayOf(
+            1f, 0f, 0f, 0f,
+            0f, c, s, 0f,
+            0f, -s, c, 0f,
+            0f, -c * camY, -s * camY, 1f,
+        )
+        val out = FloatArray(16)
+        for (col in 0 until 4) {
+            for (row in 0 until 4) {
+                var sum = 0f
+                for (k in 0 until 4) sum += p[k * 4 + row] * v[col * 4 + k]
+                out[col * 4 + row] = sum
+            }
+        }
+        return out
+    }
+
+    @Test
+    fun `shouldReanchorAutoLantern does not hop when seated at a desk, in landscape, or standing level`() {
+        val topHeight = 0.59f
+
+        // 1. Seated at a desk: phone 50 cm above table (y = 0), pitched 35° down.
+        // At ~0.75 m distance a 0.59 m lantern + badge spans more than the safe band, so neither
+        // current nor candidate fits in isLanternInSafeViewport — must NOT hop every second.
+        val seatedVp = viewProjMatrix(camY = 0.50f, pitchDownDeg = 35f, fovYDeg = 55f, aspect = 9f / 16f)
+        assertTrue(PlaneNodeShowcase.isBaseVisibleOnScreen(seatedVp, 0f, 0f, -0.75f))
+        assertFalse(PlaneNodeShowcase.isLanternInSafeViewport(seatedVp, 0f, 0f, -0.75f, topHeight))
+        assertFalse(
+            "Seated at a desk must not hop to a candidate that also overflows the safe band",
+            PlaneNodeShowcase.shouldReanchorAutoLantern(
+                viewProj = seatedVp,
+                currentX = 0f, currentY = 0f, currentZ = -0.75f,
+                candidateX = 0.35f, candidateY = 0f, candidateZ = -0.80f,
+                topHeightMeters = topHeight,
+            ),
+        )
+
+        // 2. Landscape phone: narrow vertical FOV (34°), standing 1.3 m above floor, 40° down.
+        val landscapeVp = viewProjMatrix(camY = 1.30f, pitchDownDeg = 40f, fovYDeg = 34f, aspect = 16f / 9f)
+        assertTrue(PlaneNodeShowcase.isBaseVisibleOnScreen(landscapeVp, 0f, 0f, -1.45f))
+        assertFalse(PlaneNodeShowcase.isLanternInSafeViewport(landscapeVp, 0f, 0f, -1.45f, topHeight))
+        assertFalse(
+            "Landscape must not hop when candidate also exceeds the narrow vertical safe band",
+            PlaneNodeShowcase.shouldReanchorAutoLantern(
+                viewProj = landscapeVp,
+                currentX = 0f, currentY = 0f, currentZ = -1.45f,
+                candidateX = 0.40f, candidateY = 0f, candidateZ = -1.45f,
+                topHeightMeters = topHeight,
+            ),
+        )
+
+        // 3. Standing nearly level (10° down): floor 1.15 m ahead is below the bottom of the frame.
+        val levelVp = viewProjMatrix(camY = 1.35f, pitchDownDeg = 10f, fovYDeg = 55f, aspect = 9f / 16f)
+        assertFalse(PlaneNodeShowcase.isBaseVisibleOnScreen(levelVp, 0f, 0f, -1.15f))
+        assertFalse(
+            "Holding the phone level must not hop between off-screen floor points",
+            PlaneNodeShowcase.shouldReanchorAutoLantern(
+                viewProj = levelVp,
+                currentX = 0f, currentY = 0f, currentZ = -1.15f,
+                candidateX = 0.35f, candidateY = 0f, candidateZ = -1.15f,
+                topHeightMeters = topHeight,
+            ),
+        )
+    }
+
+    @Test
+    fun `shouldReanchorAutoLantern moves once when tilting down or panning off-screen then settles`() {
+        val topHeight = 0.59f
+        val portraitVp = viewProjMatrix(camY = 1.35f, pitchDownDeg = 40f, fovYDeg = 55f, aspect = 9f / 16f)
+
+        // Current lantern far ahead (z = -2.6 m) climbs above the top HUD; closer floor candidate
+        // (z = -1.55 m) fits cleanly inside the safe viewport -> moves once, then settles.
+        assertFalse(PlaneNodeShowcase.isLanternInSafeViewport(portraitVp, 0f, 0f, -2.60f, topHeight))
+        assertTrue(PlaneNodeShowcase.isLanternInSafeViewport(portraitVp, 0f, 0f, -1.55f, topHeight))
+        assertTrue(
+            PlaneNodeShowcase.shouldReanchorAutoLantern(
+                viewProj = portraitVp,
+                currentX = 0f, currentY = 0f, currentZ = -2.60f,
+                candidateX = 0f, candidateY = 0f, candidateZ = -1.55f,
+                topHeightMeters = topHeight,
+            ),
+        )
+        // Once moved to candidate, subsequent ticks settle (false).
+        assertFalse(
+            PlaneNodeShowcase.shouldReanchorAutoLantern(
+                viewProj = portraitVp,
+                currentX = 0f, currentY = 0f, currentZ = -1.55f,
+                candidateX = 0.40f, candidateY = 0f, candidateZ = -1.55f,
+                topHeightMeters = topHeight,
+            ),
+        )
+
+        // Panned far off to the left (base left screen) -> brings lantern back onto visible floor.
+        assertFalse(PlaneNodeShowcase.isBaseVisibleOnScreen(portraitVp, -2.5f, 0f, -1.55f))
+        assertTrue(
+            PlaneNodeShowcase.shouldReanchorAutoLantern(
+                viewProj = portraitVp,
+                currentX = -2.5f, currentY = 0f, currentZ = -1.55f,
+                candidateX = 0f, candidateY = 0f, candidateZ = -1.55f,
+                topHeightMeters = topHeight,
+            ),
+        )
     }
 
     @Test
