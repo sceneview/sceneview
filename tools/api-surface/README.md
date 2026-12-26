@@ -26,8 +26,8 @@ looks for the file named by `SCENEVIEW_API_SURFACE`, then the repository
 snapshot, then `api-surface/sceneview-api.kt` or `sceneview-api.kt` inside the
 standalone MCP package.
 
-`release-fast.yml` runs `--ref HEAD --version "$RELEASE_VERSION"` when preparing
-the bump PR. The header identifies the SDK version and omits the commit SHA
+`release.yml` runs `--ref HEAD --version <X.Y.Z>` when it prepares the release
+branch. The header identifies the SDK version and omits the commit SHA
 because the tag lands on a later merge. MCP CI compares bytes against the
 merge tree for a bump and the latest stable tag otherwise. Changes to
 `*/api/*.api` trigger the workflow, which also checks coverage against `HEAD`

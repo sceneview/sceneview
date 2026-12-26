@@ -1,245 +1,267 @@
-name: Nightly full CI
+name: Nightly
 
-# WHY THIS EXISTS (#1324)
-# ----------------------
-# After the main-CI slimming pass (#1311 / #1321), several heavy workflows
-# are strictly path-gated on `main`:
-#   - `CI`               — per-job path filter; skips jobs whose scope is untouched.
-#   - `Render Tests`     — runs only on render-affecting source changes.
-#   - `Build sample APKs`— runs only on real code/build-script changes.
-#   - `Deploy ... Play Store` — tag-only.
-# That is the right trade-off for the high-merge-rate cycle, but it means
-# NO single scheduled run exercises the full validation surface end-to-end.
+# What is too slow for a pull request, once a night on main: every check of ci.yml, the rendering
+# tests, the AR demos on recorded sessions, the release build of the demo. Red opens one issue, and
+# green closes it. A night with nothing new on main since the last green one does nothing.
 #
-# This workflow closes that gap: once a night it runs the heavy legs whose
-# inputs changed since the last successful scheduled run. If `main` HEAD is
-# unchanged, the already-green result is reused and no heavy runner starts.
-#
-# It REUSES the existing workflows via `workflow_call` instead of duplicating
-# their job bodies. A manual dispatch still bypasses every path gate and runs
-# the complete validation surface.
-#
-# It is deliberately NOT a required check — it is a scheduled safety net,
-# not a PR gate.
+# One part, on any branch:  gh workflow run nightly-ci.yml --ref <branch> -f part=ar -f demos=ar-pool
 
 on:
   schedule:
-    # 04:00 UTC daily — low-traffic window.
-    - cron: '0 4 * * *'
+    - cron: '17 1 * * *'
   workflow_dispatch:
+    inputs:
+      part:
+        type: choice
+        options: [all, checks, render, ar, app, apple]
+        default: all
+      demos:
+        description: "`ar` only: demo ids, comma-separated (empty: all of them)"
+        default: ''
 
 concurrency:
-  group: nightly-ci
-  cancel-in-progress: true
+  group: nightly-${{ github.ref }}-${{ inputs.part }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
+env:
+  PART: ${{ inputs.part || 'all' }}
+
 jobs:
-  # ── Changes since the last successful scheduled run ───────────────────────
-  # The 2026-10-19 audit measured 2.9 runner-hours per night re-running the
-  # same SHA already covered by push CI. Scheduled runs reuse the last green
-  # night's SHA for per-leg path gates and skip every heavy workflow when HEAD
-  # is identical. A manual dispatch always runs everything.
-  nightly-changes:
-    name: Detect changes since last successful nightly
+  plan:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       actions: read
       contents: read
     outputs:
-      run-heavy: ${{ steps.changes.outputs.run-heavy }}
-      base-sha: ${{ steps.changes.outputs.base-sha }}
+      part: ${{ steps.plan.outputs.part }}
+      apple: ${{ steps.plan.outputs.apple }}
     steps:
-      - name: Find the last successful scheduled SHA
-        id: changes
+      - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          CURRENT_SHA: ${{ github.sha }}
-          EVENT_NAME: ${{ github.event_name }}
+          REPO: repos/${{ github.repository }}
         run: |
           set -euo pipefail
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            echo "run-heavy=true" >> "$GITHUB_OUTPUT"
-            echo "base-sha=" >> "$GITHUB_OUTPUT"
-            echo "Manual dispatch — running every nightly leg."
-            exit 0
+          apple='["compose-ios", "ios"]'
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            green="$(gh api "$REPO/actions/workflows/nightly-ci.yml/runs?event=schedule&status=success&per_page=1" -q '.workflow_runs[0].head_sha // ""')"
+            [ "$green" != "$GITHUB_SHA" ] || PART=nothing
+            # The Mac runs for the Compose library and the end-of-life iOS code only when they changed.
+            if [ -n "$green" ]; then
+              files="$(gh api --paginate "$REPO/compare/$green...$GITHUB_SHA" -q '.files[]?.filename')"
+              apple="$(python3 -c '
+          import json, sys
+          files = sys.stdin.read().split()
+          rows = {"compose-ios": ("sceneview-compose/", "gradle/"), "ios": ("SceneViewSwift/", "samples/ios-demo/")}
+          print(json.dumps([row for row, paths in rows.items() if any(f.startswith(paths) for f in files)]))' <<<"$files")"
+            fi
           fi
-          LAST_SHA=$(gh run list --repo "$REPO" --workflow nightly-ci.yml \
-            --event schedule --status success -L 1 --json headSha \
-            --jq '.[0].headSha // ""' 2>/dev/null || true)
-          if [ -z "$LAST_SHA" ]; then
-            echo "run-heavy=true" >> "$GITHUB_OUTPUT"
-            echo "base-sha=" >> "$GITHUB_OUTPUT"
-            echo "::warning::No successful scheduled nightly found; running every leg."
-          elif [ "$LAST_SHA" = "$CURRENT_SHA" ]; then
-            echo "run-heavy=false" >> "$GITHUB_OUTPUT"
-            echo "base-sha=$LAST_SHA" >> "$GITHUB_OUTPUT"
-            echo "HEAD matches the last successful nightly ($LAST_SHA); skipping heavy legs."
-          else
-            echo "run-heavy=true" >> "$GITHUB_OUTPUT"
-            echo "base-sha=$LAST_SHA" >> "$GITHUB_OUTPUT"
-            echo "Diffing nightly legs from $LAST_SHA to $CURRENT_SHA."
-          fi
+          echo "part=$PART" | tee -a "$GITHUB_OUTPUT"
+          echo "apple=$apple" | tee -a "$GITHUB_OUTPUT"
 
-  # ── Full CI build/lint/test (path filter bypassed) ────────────────────────
-  # Scheduled runs dispatch only changed path groups; manual runs force all.
-  full-ci:
-    name: Full CI (forced)
-    needs: nightly-changes
-    if: needs.nightly-changes.outputs.run-heavy == 'true'
-    # A called workflow cannot ask for more than its caller grants. `ci.yml`'s
-    # `ar-replay-verdict` reads PR labels, so without `pull-requests: read` here
-    # the whole nightly fails at startup and no job runs.
+  checks:
+    needs: plan
+    if: contains(fromJSON('["all", "checks"]'), needs.plan.outputs.part)
     permissions:
       contents: read
-      pull-requests: read
-      # Required by ci.yml's purge job permission declaration, even when skipped.
-      actions: write
+      checks: read
     uses: ./.github/workflows/ci.yml
     with:
-      force-all: ${{ github.event_name == 'workflow_dispatch' || needs.nightly-changes.outputs.base-sha == '' }}
-      base-sha: ${{ needs.nightly-changes.outputs.base-sha }}
+      checks: all
     secrets: inherit
 
-  # ── Render tests (emulator + iOS Simulator + Playwright web) ──────────────
-  render-tests:
-    name: Render tests
-    needs: nightly-changes
-    if: needs.nightly-changes.outputs.run-heavy == 'true'
-    permissions:
-      contents: read
-      pull-requests: read
-    uses: ./.github/workflows/render-tests.yml
-    with:
-      base-sha: ${{ needs.nightly-changes.outputs.base-sha }}
-    secrets: inherit
-
-  # ── Device-QA harness (Maestro Android + Playwright web) ──────────────────
-  # The autonomous cross-platform device-QA orchestrator (umbrella #1560,
-  # slice #1566). Path-gated on `main` so it does not run per-push for
-  # unrelated changes; the nightly run forces it so a harness/demo regression
-  # still surfaces within 24h. Its Android leg is `continue-on-error`
-  # internally (SwiftShader/Maestro flake), so it does not spam issues.
-  device-qa:
-    name: Device QA
-    needs: nightly-changes
-    if: needs.nightly-changes.outputs.run-heavy == 'true'
-    uses: ./.github/workflows/device-qa.yml
-    with:
-      base-sha: ${{ needs.nightly-changes.outputs.base-sha }}
-    secrets: inherit
-
-  # ── Nightly health surfacing (#2732) ──────────────────────────────────────
-  # v1 reported from the END of the run (`needs: [full-ci, render-tests]`,
-  # `if: needs.full-ci.result == 'failure'`) and was blind three ways:
-  #   - a CANCELLED run kills its own report job — the 2026-07-09→07-16 week
-  #     of nightly `cancelled` runs (hang → next night's concurrency cancel)
-  #     produced zero reports;
-  #   - `cancelled` never matched `== 'failure'` anyway;
-  #   - `render-tests` result was ignored and `device-qa` wasn't in `needs`.
-  # v2 therefore grades from the START of the run, where nothing can be
-  # cancelled yet: it looks at the last TWO completed *scheduled* nights
-  # (run-level conclusion covers every leg — any non-success of full-ci /
-  # render-tests / device-qa flips the run) and opens/updates the tracking
-  # issue only when BOTH were bad — the 2-consecutive-nights anti-noise rule,
-  # which absorbs one-off SwiftShader or runner flakes. Leg-level detail is
-  # pulled from the most recent bad run's job list; `skipped` sub-jobs are
-  # NOT named (path-gated skips inside the reused workflows are legitimate),
-  # a leg-level `cancelled` or `failure` is. Manual workflow_dispatch runs
-  # are excluded from the streak (`--event schedule`) so a manual green run
-  # cannot mask a sick schedule.
-  nightly-health:
-    name: Nightly health check (last 2 nights)
+  render:
+    needs: plan
+    if: contains(fromJSON('["all", "render"]'), needs.plan.outputs.part)
     runs-on: ubuntu-latest
-    timeout-minutes: 8
-    permissions:
-      contents: read
-      issues: write
-      actions: read
-      checks: read # tells a leg that failed from one GitHub never started
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-gradle
+      - run: ./gradlew :sceneview:assembleDebugAndroidTest --stacktrace
+      - uses: ./.github/actions/emulator
         with:
-          sparse-checkout: .github/scripts
+          script: bash .github/checks/render.sh
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: render
+          path: |
+            sceneview/build/reports/androidTests/
+            sceneview/build/outputs/connected_android_test_additional_output/
+          if-no-files-found: ignore
+          retention-days: 7
 
-      - name: Grade the last two completed nights
+  ar-build:
+    needs: plan
+    if: contains(fromJSON('["all", "ar"]'), needs.plan.outputs.part)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      shards: ${{ steps.shards.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: shards
         env:
+          DEMOS: ${{ inputs.demos }}
+        run: |
+          if [ -n "$DEMOS" ]; then
+            shards="$(python3 -c 'import json, sys; print(json.dumps([{"shard": "1/1", "demos": sys.argv[1]}]))' "$DEMOS")"
+          else
+            shards="$(python3 .claude/scripts/ar-demo-ids.py --shards 5)"
+          fi
+          echo "shards=$shards" | tee -a "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/fetch-assets
+        with:
+          scopes: android
+      - uses: ./.github/actions/setup-gradle
+      - run: |
+          ./gradlew :samples:android-demo:assembleDebug :samples:android-demo:assembleDebugAndroidTest --stacktrace
+          mkdir apks
+          find samples/android-demo/build/outputs/apk -name '*.apk' -exec cp {} apks/ \;
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ar-apks
+          path: apks/
+          if-no-files-found: error
+          retention-days: 3
+
+  # Through the bench that ARMV and Will It Fit call, so that it is tried every night too.
+  ar:
+    needs: ar-build
+    strategy:
+      fail-fast: false
+      matrix:
+        plan: ${{ fromJSON(needs.ar-build.outputs.shards) }}
+    uses: ./.github/workflows/ar-emulator-bench.yml
+    with:
+      apk-artifact: ar-apks
+      artifact-name: ar-${{ strategy.job-index }}
+      sceneview-ref: ${{ github.sha }}
+      timeout-minutes: 65
+      not-measured: fail
+      command: bash .github/checks/ar.sh ${{ matrix.plan.shard }} ${{ matrix.plan.demos }}
+
+  app:
+    needs: plan
+    if: contains(fromJSON('["all", "app"]'), needs.plan.outputs.part)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      code: ${{ steps.version.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/fetch-assets
+        with:
+          scopes: android
+      - uses: ./.github/actions/setup-gradle
+      - id: version
+        run: echo "code=$(( $(date +%s) / 60 ))" >> "$GITHUB_OUTPUT"
+      - run: bash .github/release/app.sh aab app
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          VERSION_SUFFIX: -${{ github.sha }}
+          ARCORE_API_KEY: ${{ secrets.ARCORE_API_KEY }}
+          GOOGLE_SERVICES_BASE64: ${{ secrets.DEMO_GOOGLE_SERVICES_JSON_BASE64 }}
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          SCENEVIEW_DEMO_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          SCENEVIEW_DEMO_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          SCENEVIEW_DEMO_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+      # `ar` opens the AR demos.
+      - run: echo "DEMOS=$(python3 .claude/scripts/ar-demo-ids.py --not-ar)" | tee -a "$GITHUB_ENV"
+      - uses: ./.github/actions/emulator
+        with:
+          script: bash .github/release/app-starts.sh captures app/sceneview-android-demo.aab
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-captures
+          path: captures/
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app
+          path: app/
+          compression-level: 0
+          retention-days: 3
+
+  # The build that started goes to the internal track of Google Play, where maintainers get it.
+  internal:
+    needs: app
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: play-store-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: app
+          path: app
+      - run: |
+          version="$(sed -n 's/^VERSION_NAME=//p' gradle.properties)-$GITHUB_SHA"
+          python3 .github/scripts/play_store_notes.py "$version" --output-dir "$RUNNER_TEMP/notes"
+          node .github/release/play.mjs publish internal app/sceneview-android-demo.aab "$version" ${{ needs.app.outputs.code }} "$RUNNER_TEMP/notes"
+        env:
+          PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON }}
+
+  apple:
+    name: ${{ matrix.check }}
+    needs: plan
+    if: contains(fromJSON('["all", "apple"]'), needs.plan.outputs.part) && needs.plan.outputs.apple != '[]'
+    runs-on: ${{ matrix.check == 'ios' && 'xcode-27' || 'macos-15' }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        check: ${{ fromJSON(needs.plan.outputs.apple) }}
+    steps:
+      - uses: actions/checkout@v7
+      - if: matrix.check == 'ios'
+        uses: ./.github/actions/fetch-assets
+        with:
+          scopes: ios
+      - if: matrix.check == 'compose-ios'
+        uses: ./.github/actions/setup-gradle
+      - run: bash .github/checks/${{ matrix.check }}.sh
+
+  report:
+    needs: [plan, checks, render, ar-build, ar, app, internal, apple]
+    if: ${{ always() && github.event_name == 'schedule' && needs.plan.outputs.part != 'nothing' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - env:
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          CURRENT_RUN_ID: ${{ github.run_id }}
+          GH_REPO: ${{ github.repository }}
+          RED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: |
           set -euo pipefail
-          # Our concurrency group cancels a still-running previous night when
-          # this run starts; give that dying run a bounded window to reach a
-          # terminal state so the streak is graded on fresh data (otherwise
-          # the grading is off by one night — still correct, just staler).
-          for attempt in 1 2 3 4; do
-            NEWEST_OTHER=$(gh run list --repo "$REPO" --workflow=nightly-ci.yml \
-              --event schedule --limit 3 --json databaseId,status \
-              --jq "[.[] | select(.databaseId != ${CURRENT_RUN_ID})][0].status" 2>/dev/null || echo "")
-            [ "$NEWEST_OTHER" = "in_progress" ] || [ "$NEWEST_OTHER" = "queued" ] || break
-            echo "Previous night still terminating (attempt $attempt/4) — waiting 30s..."
-            sleep 30
-          done
-          # `|| echo "[]"` (a valid empty array, NOT ""): under `set -e` an
-          # unguarded transient API blip would red this job, flip the run
-          # conclusion, and feed a manufactured "bad night" back into the
-          # very signal this job grades (review finding, PR #2743). An empty
-          # array degrades to the honest "nothing to grade" branch instead.
-          RUNS=$(gh run list --repo "$REPO" --workflow=nightly-ci.yml \
-            --event schedule --status completed --limit 2 \
-            --json databaseId,conclusion,url,createdAt,headSha 2>/dev/null || echo "[]")
-          COUNT=$(jq 'length' <<<"$RUNS")
-          if [ "$COUNT" -lt 2 ]; then
-            echo "Fewer than 2 completed scheduled nights on record — nothing to grade."
-            exit 0
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          title='Nightly is red'
+          issue="$(gh issue list --author 'app/github-actions' --search "in:title \"$title\"" --json number -q '.[0].number // ""')"
+          if [ "$RED" = false ]; then
+            [ -z "$issue" ] || gh issue close "$issue" --comment "Green again on ${GITHUB_SHA:0:10}: $run"
+            exit
           fi
-          C1=$(jq -r '.[0].conclusion' <<<"$RUNS")   # most recent completed night
-          C2=$(jq -r '.[1].conclusion' <<<"$RUNS")   # the night before it
-          echo "Last two scheduled nights: $C1 (newest), $C2"
-          if [ "$C1" = "success" ]; then
-            echo "Most recent night is green — healthy."
-            exit 0
-          fi
-          if [ "$C2" = "success" ]; then
-            echo "One bad night ($C1) — holding fire (anti-noise #2732: reports need 2 consecutive bad nights)."
-            exit 0
-          fi
-          # Both nights are described: two reds in a row can have two unrelated
-          # causes, and a leg can be red only because GitHub had no runner.
-          night() { # INDEX
-            local id legs
-            id=$(jq -r ".[$1].databaseId" <<<"$RUNS")
-            jq -r ".[$1] | \"**\(.createdAt[0:10])** on \(.headSha[0:10]): \(.conclusion), \(.url)\"" <<<"$RUNS"
-            legs=$(python3 .github/scripts/nightly_legs.py legs "$id" 2>/dev/null \
-              || echo "_job details unavailable_")
-            printf '%s\n' "${legs:-_no per-job detail (run-level only)_}"
-          }
-          BODY=$(printf '%s\n' \
-            "The last **2 finished scheduled nights** were not green (#2732). The night that starts now is not graded yet." \
-            "" \
-            "$(night 0)" \
-            "" \
-            "$(night 1)" \
-            "" \
-            "A leg marked *never started* says nothing about the code: GitHub had no runner for it. \`nightly-rerun.yml\` asks again, unless another leg ran and failed." \
-            "" \
-            "If the full-ci leg hung, the unit-test job uploads a thread-dump artifact since #2716 — check the run's artifacts for the culprit test." \
-            "" \
-            "A cancelled night usually means the run hung until the next night's concurrency group killed it — treat it as a failure, not noise.")
-          EXISTING=$(gh issue list --repo "$REPO" --state open \
-            --search "\"Nightly CI unhealthy\" in:title" \
-            --json number --jq '.[0].number' 2>/dev/null || echo "")
-          if [ -z "$EXISTING" ]; then
-            gh issue create --repo "$REPO" \
-              --title "Nightly CI unhealthy — 2+ consecutive bad nights" \
-              --body "$BODY" \
-              --label "ci" \
-              || echo "::warning::Could not create nightly-health issue"
-          else
-            gh issue comment "$EXISTING" --repo "$REPO" --body "$BODY" \
-              || echo "::warning::Could not comment on existing nightly-health issue #$EXISTING"
-          fi
+          {
+            echo "[Last night's run]($run) on ${GITHUB_SHA:0:10} is red:"
+            echo
+            gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+              -q '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | "- [\(.name)](\(.html_url)): \(.conclusion)"'
+            echo
+            echo "The next green night closes this issue."
+          } > body.md
+          if [ -n "$issue" ]; then gh issue comment "$issue" --body-file body.md
+          else gh issue create --title "$title" --label ci --body-file body.md; fi

@@ -2,7 +2,7 @@ import { LLMS_TXT } from "./generated/llms-txt.js";
 
 /**
  * The Android toolchain part of the `## Setup` section of `llms.txt`, verbatim: the versions
- * `consumer-floor.yml` tests, the older combinations, and the usual build failures.
+ * `tools/consumer-floor` tests, the older combinations, and the usual build failures.
  */
 function between(text: string, start: string, end: string): string {
   const from = text.indexOf(start);

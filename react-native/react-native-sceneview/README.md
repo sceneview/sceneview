@@ -304,9 +304,7 @@ npm run typescript  # tsc --noEmit
 npm test            # jest
 ```
 
-All four run on every PR that touches this package's TypeScript, via
-[`.github/workflows/rn-ts-check.yml`](https://github.com/sceneview/sceneview/blob/main/.github/workflows/rn-ts-check.yml).
-They do not all cover the same files:
+The package is at its end of life and no workflow runs them. They do not all cover the same files:
 
 | check | covers |
 |---|---|

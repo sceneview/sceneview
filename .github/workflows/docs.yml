@@ -1,528 +1,118 @@
-name: Deploy website + docs
+name: Site
 
-# This is the SINGLE workflow that publishes the user-facing site at
-# https://sceneview.github.io. It assembles ONE complete `site/` tree —
-# marketing landing page (root) + MkDocs technical docs (/docs/) +
-# static-site web-demo (/web-demo/) + Dokka API reference (/api/sceneview/) —
-# and pushes it to the external `sceneview/sceneview.github.io` repo.
-#
-# Why a single workflow: `deploy-website.yml` previously published ONLY
-# `website-static/` to the same external repo with `keep_files: true`,
-# while this workflow deployed the full `site/` to the *project* Pages of
-# `sceneview/sceneview` (a different host). The result was that
-# `sceneview.github.io/docs/` and `/api/` never received the MkDocs /
-# Dokka content — GitHub Pages' 404 fallback served the landing page
-# byte-for-byte for every unknown route (#925). `deploy-website.yml` is
-# now retired; this workflow is authoritative.
+# Deploys sceneview.dev: the pages, the documentation and the web demo, built by build-site.sh, pushed
+# to sceneview/sceneview.github.io. /api/ in that repository belongs to release.yml and is kept.
+# On a branch, `gh workflow run docs.yml --ref <branch>` does all of it but the push. A release passes
+# `after`: its pull request is merged by a workflow, and GitHub starts nothing for such a merge.
 
 on:
-  # Path-gated so a pure-code merge to main does NOT redeploy the
-  # website + docs (#1311, #1321). The repo runs a continuous
-  # high-merge-rate cycle — a Pages rebuild only adds value when
-  # documentation or website content actually changes.
-  #   - The list is exactly what the build job below reads: the MkDocs tree,
-  #     the static landing page, the two root files synced into the docs
-  #     (CHANGELOG.md, CONTRIBUTING.md), llms.txt, the web-demo static site
-  #     copied to /web-demo/, and the pinned Python deps.
-  #   - It used to be `**/*.md`, which matched the `changelog.d/` fragment
-  #     every PR carries — so nearly every merge redeployed an unchanged site
-  #     (107 of 125 merges over 2026-09-12..26; 50 with this list).
-  #     `samples/web-demo/site/**` was never listed and only reached the live
-  #     /web-demo/ route through that accident; it is listed now.
-  #   - the workflow file itself is listed so changes to the deploy
-  #     logic re-run it.
   push:
     branches: [main]
     paths:
       - 'docs/**'
       - 'website-static/**'
-      - 'gradle.properties'
-      - 'tools/prepare-site.py'
-      - 'tools/test-prepare-site.py'
-      - 'tools/test-home-journey.cjs'
-      - 'tools/test-site-consistency.cjs'
-      - 'tools/test-docs-changelog.py'
-      - 'tools/add-dokka-navigation.py'
-      - 'DEPRECATION.md'
+      - 'samples/web-demo/site/**'
+      - 'sceneview-web/**'
+      - 'marketing/codelabs/**'
       - 'assets/manifest.json'
-      - 'tools/fetch-assets.sh'
-      - 'tools/test-website.cjs'
-      - 'tools/test-hero-fit.cjs'
-      - 'tools/test-model-input.cjs'
-      - 'tools/test-model-tools.cjs'
-      - 'tools/test-site-viewer-api.cjs'
-      - 'tools/generate-sitemap.py'
-      - '.github/actions/fetch-assets/**'
+      - 'gradle.properties'
       - 'llms.txt'
       - 'CHANGELOG.md'
       - 'CONTRIBUTING.md'
-      - 'marketing/codelabs/**'
-      - 'samples/web-demo/site/**'
-      - 'sceneview-web/**'
-      - 'gradle/libs.versions.toml'
-      - '.github/workflows/requirements/docs*.txt'
+      - 'DEPRECATION.md'
+      - 'tools/*site*'
+      - 'tools/add-dokka-navigation.py'
+      - '.github/scripts/build-site.sh'
       - '.github/workflows/docs.yml'
-  release:
-    types: [published]
-  workflow_call:
   workflow_dispatch:
-
-# Dedup concurrent deployments per ref. The group MUST be ref-scoped: on a
-# release tag this workflow fires twice for the SAME ref (the `push: paths`
-# trigger AND `release: types:[published]`). A plain `group: pages` would put
-# both in one bucket and `cancel-in-progress: true` would cancel the first run
-# mid-deploy → partial-publish risk. Scoping by `github.ref` keeps the
-# legitimate same-ref dedup (two pushes to main still collapse) while letting a
-# tag run and a main run proceed independently.
-concurrency:
-  group: pages-${{ github.ref }}
-  cancel-in-progress: true
+    inputs:
+      after:
+        description: Deploy once the pull request of this branch is merged
+        default: ''
 
 permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build website + docs
-    # A data release (hd-pack-v1, assets-v1) must not redeploy the site from
-    # its tag's commit, which can be older than main. SDK releases are v*;
-    # data release tags must never start with "v".
-    # A maintenance release of the 2.x line (v2.3.4, cut from release/2.3.x) is
-    # a v* tag too, but its commit holds the 2.x tree: no website, no
-    # fetch-assets action. It must not build the site either.
-    if: >-
-      github.event_name != 'release' ||
-      (startsWith(github.event.release.tag_name, 'v') &&
-       !startsWith(github.event.release.tag_name, 'v2.'))
+  merged:
+    if: inputs.after
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
+    permissions:
+      pull-requests: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ inputs.after }}
+        run: |
+          for _ in $(seq 1 110); do
+            state="$(gh pr view "$BRANCH" --json state -q .state)"
+            [ "$state" = OPEN ] || break
+            sleep 30
+          done
+          echo "$BRANCH: $state"
+          [ "$state" = MERGED ]
+
+  deploy:
+    needs: merged
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The running deployment ends, then the latest one goes out.
+    concurrency:
+      group: site-${{ github.ref }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
         with:
-          # Per-page sitemap dates need history, without fetching old asset blobs.
+          # The branch as it is now, not as it was when this run started.
+          ref: ${{ github.ref_name }}
+          # The sitemap dates each page from its history.
           fetch-depth: 0
           filter: blob:none
-      - name: Fetch binary assets (web)
-        uses: ./.github/actions/fetch-assets
+      - uses: ./.github/actions/fetch-assets
         with:
           scopes: web
-
-      # The site serves CC-BY models: /credits.html is what attributes them.
-      # Never deploy a page whose generated list disagrees with
-      # assets/catalog.json or with the models actually served (same gate as
-      # ci.yml → build, "Check asset credits").
-      - name: Check asset credits
-        run: python3 .claude/scripts/generate-credits.py --check
-
-      - name: Generate static website sitemap
-        run: python3 tools/generate-sitemap.py
-
-      - name: Test build-time website data
-        run: python3 tools/test-prepare-site.py
-
-      - name: Resolve static website version
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 tools/prepare-site.py
-
-      # Rebuild `website-static/js/sceneview-web.js` from source on every site
-      # deploy so the hosted /open/ & /view.html 3MF converter and CDN/MCP
-      # consumers never silently serve a stale checked-in bundle.
       - uses: ./.github/actions/setup-gradle
-
-      - name: Build sceneview-web browser bundle
-        run: ./gradlew :sceneview-web:copyToWebsite --no-daemon --stacktrace
-
-      # ── 1. Copy static website (marketing site — root) ─────────────────
-      - name: Assemble site root from static HTML
-        run: |
-          mkdir -p site
-
-          # Static HTML/CSS/JS landing page.
-          #
-          # `cp -r website-static/.` (trailing dot) — NOT `website-static/*`.
-          # The `*` glob is expanded by the shell BEFORE `cp` runs and does
-          # NOT match dot-prefixed entries, so it silently skipped the
-          # `.well-known/` directory. The result: `assetlinks.json` and
-          # `apple-app-site-association` never reached the deployed site and
-          # both returned HTTP 404, breaking Android App Links / iOS
-          # Universal Links auto-verification (#1998). The `/.` form copies
-          # the directory contents verbatim, dotfiles included.
-          cp -r website-static/. site/
-
-          # Defensive: `site/docs/` is owned exclusively by the MkDocs
-          # build (step 2). `website-static/` must not pre-seed it — a
-          # legacy `website-static/docs/index.html` redirect stub used to
-          # do exactly that and shadow the real docs (#925). The stub has
-          # been removed from source; this guards against it returning.
-          rm -rf site/docs
-
-          # Only the sources copied in step 3 should supply the public AI docs (#1956).
-          rm -f site/llms.txt site/llms-full.txt
-
-          # `.well-known/` ships only the two verified deep-link manifests
-          # (`assetlinks.json` + `apple-app-site-association`). The
-          # `README.md` that sits alongside them in source is a repo-internal
-          # doc — drop it so it is not published under the live
-          # `/.well-known/` route (#1998). The third file this line used to
-          # drop, `.well-known/llms.txt`, was a stale copy of the root
-          # `llms.txt` that nothing ever served; it has been deleted from
-          # source, and the `rm -f` still names it so a returning copy stays
-          # unpublished.
-          rm -f site/.well-known/README.md site/.well-known/llms.txt
-
-          # `.nojekyll` disables GitHub Pages' Jekyll build on the
-          # deployed `sceneview.github.io` repo. Without it, Jekyll
-          # excludes dot-prefixed files/directories from its output, so
-          # even a correctly copied `.well-known/` would be dropped at
-          # build time and 404 (#1998).
-          touch site/.nojekyll
-
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-
-      - name: Test static website regressions
-        env:
-          SITE_ROOT: site
-        run: |
-          node --test tools/test-website.cjs tools/test-hero-fit.cjs tools/test-model-input.cjs tools/test-model-tools.cjs tools/test-site-viewer-api.cjs tools/test-home-journey.cjs tools/test-site-consistency.cjs
-          python3 tools/test-docs-changelog.py
-
-      # ── 2. Build MkDocs (technical docs — /docs/) ───────────────────────
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
-
-      - name: Install MkDocs
-        run: |
-          # Deps live in requirements files so Dependabot can track/bump them (#1286).
-          pip install -r .github/workflows/requirements/docs.txt
-          # mkdocs-material[imaging] enables social card previews (optional, needs Cairo)
-          pip install -r .github/workflows/requirements/docs-imaging.txt 2>/dev/null || true
-
-      - name: Sync content into docs
-        run: |
-          if [ -d marketing/codelabs ]; then
-            mkdir -p docs/docs/codelabs
-            cp marketing/codelabs/codelab-3d-compose.md docs/docs/codelabs/codelab-3d-compose.md 2>/dev/null || true
-            cp marketing/codelabs/codelab-ar-compose.md docs/docs/codelabs/codelab-ar-compose.md 2>/dev/null || true
-          fi
-          # NOT `cp MIGRATION.md docs/docs/migration.md`. That direction is
-          # backwards and it published an empty migration guide for as long as
-          # it was here: `docs/docs/migration.md` is the 29 kB source (tracked,
-          # NOT in .gitignore, updated by every release commit), while root
-          # `MIGRATION.md` is a 1.3 kB pointer *to* it. The copy overwrote the
-          # guide with the pointer on every docs build, so `/docs/migration/`
-          # served a stub that referred the reader to itself — and to
-          # `sceneview.github.io/migration/`, which is a 404. Compare
-          # `docs/docs/llms.txt`, a genuine generated mirror: it is
-          # `.gitignore`d (line 193), which is how a mirror is marked here.
-          # markdown_pages.py generates a changelog index and one page per minor release.
-          cp CONTRIBUTING.md docs/docs/contributing.md 2>/dev/null || true
-
-      # Mirror root `llms.txt` into `docs/docs/llms.txt` so mkdocs serves the
-      # same AI-first API reference at `/docs/llms.txt` (issue #899). The
-      # mirror is NOT committed — it is `.gitignore`d and regenerated here on
-      # every docs build, so it is fresh-by-construction and can never drift
-      # from root `llms.txt`. Committing the copy meant a PR touching root
-      # `llms.txt` repeatedly forgot the mirror and turned the quality gate
-      # red (#1822 → #1847). This step MUST run before `mkdocs build` below,
-      # which copies `docs/docs/` static files into the published site.
-      - name: Mirror root llms.txt into docs
-        run: |
-          if [ -f llms.txt ]; then
-            cp llms.txt docs/docs/llms.txt
-            echo "Mirrored root llms.txt -> docs/docs/llms.txt ($(wc -c < docs/docs/llms.txt) bytes)."
-          else
-            echo "::error::root llms.txt missing — docs/docs/llms.txt cannot be generated"
-            exit 1
-          fi
-
-      - name: Build MkDocs
-        run: |
-          cd docs
-          mkdocs build --site-dir ../site/docs
-
-      # ── 3. Copy extra files ─────────────────────────────────────────────
-      - name: Publish the AI index and full API reference
-        run: |
-          # The repository keeps its original filenames for MCP and other build tools.
-          cp docs/docs/llms-full.txt site/llms.txt
-          cp llms.txt site/llms-full.txt
-
-      # ── 3b. Publish samples/web-demo to /web-demo/ ──────────────────────
-      - name: Copy samples/web-demo static site
-        run: |
-          # samples/web-demo is a plain static site — HTML + an inline
-          # <script>, with self-hosted filament.js/.wasm, models and audio.
-          # The dead Kotlin/JS source set (which built a
-          # `web-model-viewer.js` bundle index.html never loaded) was removed
-          # in #1946, so there is nothing to compile. The deliverable is the
-          # files under `samples/web-demo/site/` plus one file that is not
-          # committed there: the viewer, website-static/js/sceneview.js,
-          # staged into js/ below (#4316). Without that second `cp` the page
-          # loads no viewer at all.
-          mkdir -p site/web-demo
-          cp -r samples/web-demo/site/. site/web-demo/
-          # kotlin-bundle/ is the Playwright fixture for the compiled Kotlin/JS
-          # bundle: its sceneview-web.js + filament.js/.wasm are staged only by
-          # .claude/scripts/web-bundle-smoke.sh in CI, never here, so published
-          # it is a blank page whose two scripts 404. It is a test harness, not
-          # a demo: keep it off the site.
-          rm -rf site/web-demo/kotlin-bundle
-          cp website-static/js/sceneview.js site/web-demo/js/sceneview.js
-          [ -f site/web-demo/index.html ] || {
-            echo "::error::site/web-demo/index.html missing — deploy would 404"; exit 1; }
-
-      # ── 4. Verify the site before adding the live API archive at deploy time ──
-      - name: Verify build
-        run: |
-          FILE_COUNT=$(find site -type f | wc -l)
-          echo "Site contains $FILE_COUNT files"
-          echo "Root files: $(ls site/)"
-          if [ "$FILE_COUNT" -lt 10 ]; then
-            echo "::error::Site build produced fewer than 10 files. Aborting."
-            exit 1
-          fi
-          # sceneview.github.io must keep answering 200 itself (no custom
-          # domain): a CNAME file here would bring back the CORS-less 301.
-          if [ -f site/CNAME ]; then
-            echo "::error::site/CNAME would set a custom domain on sceneview.github.io. Aborting."
-            exit 1
-          fi
-          # Check the final URLs against their sources, including any later overlays.
-          cmp docs/docs/llms-full.txt site/llms.txt
-          cmp llms.txt site/llms-full.txt
-          # The landing page must own the root. The MkDocs docs site and
-          # the web-demo must own their own sub-paths with their own
-          # index.html — otherwise GitHub Pages' 404 fallback serves the
-          # landing page byte-for-byte for those routes (#925).
-          fail=0
-          for path in index.html docs/index.html web-demo/index.html; do
-            if [ -f "site/$path" ]; then
-              echo "OK   site/$path"
-            else
-              echo "::error::Missing site/$path — that route would 404 / fall back to the landing page (#925)"
-              fail=1
-            fi
-          done
-          # The verified deep-link manifests MUST be present, or Android
-          # App Links / iOS Universal Links auto-verification breaks
-          # silently — the regression #1998 fixed (the `cp website-static/*`
-          # glob dropped the dot-prefixed `.well-known/` directory).
-          for path in .well-known/assetlinks.json .well-known/apple-app-site-association; do
-            if [ -f "site/$path" ]; then
-              echo "OK   site/$path"
-            else
-              echo "::error::Missing site/$path — deep-link verification would 404 (#1998)"
-              fail=1
-            fi
-          done
-          # `.nojekyll` keeps GitHub Pages from stripping `.well-known/`.
-          if [ -f site/.nojekyll ]; then
-            echo "OK   site/.nojekyll"
-          else
-            echo "::error::Missing site/.nojekyll — Jekyll would drop dotfiles incl. /.well-known/ (#1998)"
-            fail=1
-          fi
-          # The platform models are fetched, not committed: every one listed
-          # in assets/manifest.json must be present with its sha256 before the
-          # site ships, or the viewer pages would 404 on their models.
-          if bash tools/fetch-assets.sh --check --scope web; then
-            echo "OK   web assets (assets/manifest.json, sha256 verified)"
-          else
-            echo "::error::website-static/models/platforms does not match assets/manifest.json — see the fetch-assets errors above"
-            fail=1
-          fi
-          [ "$fail" -eq 0 ] || exit 1
-
-      - name: Upload assembled site artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: sceneview-site
-          path: site
-          retention-days: 1
-          # Include dot-prefixed directories (e.g. `.well-known/`) in the
-          # artifact. By default upload-artifact@v4+ uses @actions/glob which
-          # excludes hidden files/dirs, so `.well-known/assetlinks.json` and
-          # `apple-app-site-association` would be silently stripped from the
-          # archive — causing the DEPLOY job's patch step to error with
-          # "site/.well-known/assetlinks.json missing" (#2155).
-          include-hidden-files: true
-
-  deploy:
-    name: Deploy to sceneview.github.io
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    # Cross-workflow serialisation (#1417). Both this job and release.yml's
-    # `publish-api-docs` job push to the external `sceneview/sceneview.github.io`
-    # repo. On a release tag both workflows fire at once and the second push is
-    # rejected (non-fast-forward) → `failed to push some refs`. A job-level
-    # `concurrency` group is shared ACROSS workflows when the group name
-    # matches, so naming both deploy jobs identically forces them to run one at
-    # a time. `cancel-in-progress: false` — never cancel an in-flight site
-    # deploy; queue behind it.
-    concurrency:
-      group: sceneview-github-io-deploy
-      cancel-in-progress: false
-    steps:
-      - name: Download assembled site artifact
-        uses: actions/download-artifact@v7
-        with:
-          name: sceneview-site
-          path: site
-
-      # Read /api/ only after acquiring the shared deploy lock. An archive
-      # cached in the build artifact could undo a release's pruning (#5587).
-      # Fail the deploy if the live tree cannot be retrieved.
-      - name: Preserve already-published API docs
-        uses: actions/checkout@v7
+      # The pages name this version.
+      - run: bash .github/release/served.sh "$(sed -n 's/^VERSION_NAME=//p' gradle.properties)" 10 release
+      - run: GITHUB_SHA="$(git rev-parse HEAD)" bash .github/scripts/build-site.sh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@v7
         with:
           repository: sceneview/sceneview.github.io
           ref: main
-          path: published
-          sparse-checkout: api
-          persist-credentials: false
-
-      - uses: actions/checkout@v7
-        with:
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /tools/add-dokka-navigation.py
-            /docs/dokka/site-navigation.html
-          path: navigation
-          persist-credentials: false
-
-      - name: Add site links to the Dokka API archive
-        run: |
-          mv -T published/api site/api
-          python3 navigation/tools/add-dokka-navigation.py site/api/sceneview
-
-      - name: Check the assembled site against the Pages size limit
-        run: |
-          bytes=$(du -sb site | cut -f1)
-          echo "Assembled site size: $bytes bytes"
-          if [ "$bytes" -gt 1000000000 ]; then
-            echo "::error::Assembled site exceeds the GitHub Pages limit of 1 GB."
-            exit 1
-          fi
-
-      # `keep_files: false` — the assembled `site/` IS the full intended
-      # tree, so a clean replace prevents stale files (e.g. the old
-      # redirect stub at `docs/index.html`) from lingering on the
-      # published branch and shadowing the new content.
-      - name: Deploy to sceneview/sceneview.github.io
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          deploy_key: ${{ secrets.PAGES_DEPLOY_KEY }}
-          external_repository: sceneview/sceneview.github.io
-          publish_branch: main
-          publish_dir: ./site
-          keep_files: false
-          # No custom domain on purpose (no `cname:` → no CNAME file; with
-          # `keep_files: false` the deploy also removes any CNAME left there).
-          # sceneview.github.io must answer 200 itself: published SDKs
-          # (sceneview-web's default IBL, sample model URLs) fetch it
-          # cross-origin, and the 301 GitHub serves for a custom domain carries
-          # no CORS header. https://sceneview.dev is served by a Cloudflare
-          # Worker that relays sceneview.github.io; the Worker rewrites canonical URLs to
-          # sceneview.dev until the sources say so (#5427). See #5429 for the redirect setup this replaces.
-          commit_message: "deploy: ${{ github.event.head_commit.message || github.sha }}"
-          user_name: github-actions[bot]
-          user_email: github-actions[bot]@users.noreply.github.com
-
-      # `peaceiris/actions-gh-pages` internally uses `shelljs cp` with the
-      # glob pattern `${publishDir}/.*`, which (under Node.js/shelljs) does NOT
-      # expand to dot-prefixed subdirectories like `.well-known/` — only plain
-      # dotfiles (`.nojekyll`, `.gitignore`, …) survive. The result: every
-      # docs deploy was silently dropping `.well-known/assetlinks.json` and
-      # `.well-known/apple-app-site-association` from the live site, causing
-      # Android App Links and iOS Universal Links auto-verification to return
-      # HTTP 404 (#2155). Fix: after the peaceiris push, clone the deployed
-      # repo via the same SSH deploy key and add the missing directory in a
-      # follow-up commit. The peaceiris push lands first (full site replace),
-      # then this step adds what it missed.
-      - name: Patch .well-known/ into deployed repo (peaceiris cp drops dotdirs)
+          path: pages
+          ssh-key: ${{ secrets.PAGES_DEPLOY_KEY }}
+      - run: |
+          rsync -a --delete --exclude=/.git --exclude=/api site/ pages/
+          python3 tools/add-dokka-navigation.py pages/api/sceneview
+          bash .github/scripts/push-site.sh pages "deploy: $(git rev-parse --short HEAD)"
         env:
-          PAGES_DEPLOY_KEY: ${{ secrets.PAGES_DEPLOY_KEY }}
-        run: |
-          # Write the SSH deploy key and configure git to use it.
-          mkdir -p ~/.ssh
-          echo "$PAGES_DEPLOY_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          export GIT_SSH_COMMAND="ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no"
+          DRY_RUN: ${{ github.ref != 'refs/heads/main' }}
 
-          # Clone the deployed repo (shallow — we only need HEAD).
-          git clone --depth=1 --branch main \
-            git@github.com:sceneview/sceneview.github.io.git \
-            /tmp/sceneview-pages
-
-          # Verify our source .well-known/ is present and non-empty.
-          if [ ! -f "site/.well-known/assetlinks.json" ]; then
-            echo "::error::site/.well-known/assetlinks.json missing — build artifact is broken."
-            exit 1
-          fi
-
-          # Overwrite .well-known/ in the cloned repo.
-          rm -rf /tmp/sceneview-pages/.well-known
-          cp -r site/.well-known /tmp/sceneview-pages/.well-known
-
-          cd /tmp/sceneview-pages
-          git config user.name  "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
-          # Only commit if something actually changed (first deploy has no
-          # .well-known at all; subsequent deploys overwrite with fresh content).
-          if git diff --quiet && git diff --cached --quiet; then
-            # No staged changes yet — stage and re-check.
-            git add .well-known/
-          fi
-          git add .well-known/
-          if git diff --cached --quiet; then
-            echo ".well-known/ is already up-to-date in deployed repo — no patch needed."
-          else
-            git commit -m "deploy: patch .well-known/ (peaceiris cp drops dotdirs, #2155)"
-            git push origin main
-            echo ".well-known/ patched and pushed."
-          fi
-
-          # Clean up key.
-          rm -f ~/.ssh/deploy_key
-
-  # The deploy push starts a legacy Pages build by itself (#1826 once saw it
-  # skipped, hence the old blind `POST /pages/builds` here). That POST,
-  # 30-60 s after the push, superseded the build in progress, and GitHub shows
-  # a superseded build as "Page build failed": about half of all Pages builds
-  # looked failed (19 of 39, 2026-11-26 → 2026-12-02), while the genuine
-  # failures were never retried. `pages-build-ensure.sh` waits for the build of
-  # the deployed commit, requests one only when none starts or it errored or
-  # hung (3 requests at most), and goes red when the commit is still not built.
-  #
-  # Own job, own concurrency group: it can wait up to ~45 min without holding
-  # `sceneview-github-io-deploy` (release.yml's API-docs deploy queues on it),
-  # and a newer deploy's check replaces an older one's.
-  pages-build:
-    name: Pages built the deployed commit
+  # Pages sometimes drops a build. Its own job, because it can wait for a long time.
+  live:
     needs: deploy
+    if: ${{ !failure() && !cancelled() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     concurrency:
-      group: sceneview-github-io-pages-build
+      group: site-live
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@v7
-        with:
-          sparse-checkout: |
-            .github/scripts
-            website-static/tools
-      - name: Wait for the Pages build, retry it at most 3 times
+      - run: bash .github/scripts/pages-build-ensure.sh
         env:
           PAGES_TOKEN: ${{ secrets.PAGES_REBUILD_TOKEN || secrets.PERSONAL_TOKEN }}
-        run: bash .github/scripts/pages-build-ensure.sh
-      # Bing learns of a page the day it is published, and ChatGPT search and
-      # Copilot read Bing. Never fails the deploy: the site is live already.
-      - name: Tell Bing which pages exist (IndexNow)
-        continue-on-error: true
+      # Bing learns of a page the day it is published, and ChatGPT and Copilot read Bing.
+      - continue-on-error: true
         run: python3 .github/scripts/indexnow.py

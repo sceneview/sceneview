@@ -75,21 +75,12 @@ numbers and no SDK jargon. Keep the whole file within **500 UTF-16 code units**,
 including spaces and line breaks (an emoji outside the BMP uses two units).
 Do not copy the SDK changelog into this file.
 
-The two Play deployment workflows use different notes:
+`release.yml` and `nightly-ci.yml` read them through `.github/scripts/play_store_notes.py`.
+A release reads only its own `<X.Y.Z>/en-US.txt`. The nightly build of the internal track
+has a snapshot version, such as `4.69.7-abcd1234`: it reads `unreleased/en-US.txt` first,
+then `4.69.7/en-US.txt`.
 
-- `.github/workflows/main-internal-deploy.yml` runs on matching pushes to
-  `main` (and manual dispatch). It writes `main@<short SHA>: <commit subject>`
-  directly to `whatsnew/whatsnew-en-US`; it does not read curated notes or the
-  SDK changelog.
-- `.github/workflows/play-store.yml` runs on release tags and manual dispatch
-  (unless `listing_only` skips publishing). It calls
-  `.github/scripts/play_store_notes.py`: a snapshot version such as
-  `4.69.7-abcd1234`, from a branch dispatch after `v4.69.7`, reads
-  `unreleased/en-US.txt` first, then `4.69.7/en-US.txt`. A clean release
-  version reads only its own `<X.Y.Z>/en-US.txt` curated file, even on a
-  manual dispatch at that tag.
-
-The release PR's `collate-changelog.sh <X.Y.Z>` renames `unreleased/` to
+Preparing the release (`collate-changelog.sh <X.Y.Z>`) renames `unreleased/` to
 `<X.Y.Z>/`. Recreate `unreleased/en-US.txt` for the next release; collation
 warns when it is missing, including during `--dry-run`. Keep older version
 directories: they support re-publishing a release.
@@ -138,15 +129,7 @@ a fragment that carries one:
 ```
 
 `.claude/scripts/check-breaking-change-bump.sh` then refuses a patch-level tag
-for that release. It runs inside `collate-changelog.sh` (which cannot be
-skipped), early in `release-fast.yml`, in the release checklist, and — since
-#3061 — as `release.yml`'s `breaking-change-guard` job, which every publishing
-job waits on through `needs:`.
-
-That last one reads `CHANGELOG.md`, not this directory (`--from-changelog`):
-by the time the tag exists, collation has already consumed and deleted every
-fragment here, so a guard looking for fragments at that point would find none,
-declare victory and publish an unread release.
+for that release. It runs inside `collate-changelog.sh`, which every release goes through.
 
 The marker may sit on its own line or trail a bullet (`- Foo changed.
 <!-- breaking -->`) — both are read. Only a marker inside a code span is inert,
