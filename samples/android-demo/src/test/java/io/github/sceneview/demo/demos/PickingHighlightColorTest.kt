@@ -1,19 +1,26 @@
 package io.github.sceneview.demo.demos
 
 import io.github.sceneview.demo.SceneViewColors
+import io.github.sceneview.demo.demos.internal.PickingStageMath
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 /**
- * Pins #4031: in Picking & Collision the "lit" colour was [SceneViewColors.TintSoft], which is
- * also a default swatch of the shapes ([SceneViewColors.Ramp4]`[3]`). A tap that picked that
- * shape lit it in the colour it already wore, and the demo read as "tapping does nothing".
- * The highlight must never be one of the swatches a shape can start with.
+ * Pins distinct visual channels for part picking vs collision flash (#4031, #3960):
+ * neither light nor dark highlight tones overlap SceneView's default [SceneViewColors.Ramp4]
+ * or the warm amber-coral collision flash colour.
  */
 class PickingHighlightColorTest {
 
     @Test
-    fun `the highlight colour is not a default shape colour`() {
+    fun `pick highlight and collision flash colours are visually distinct`() {
         assertFalse(SceneViewColors.Highlight in SceneViewColors.Ramp4)
+        for (isDark in listOf(false, true)) {
+            assertNotEquals(
+                PickingStageMath.pickHighlightColor(isDark),
+                PickingStageMath.collisionFlashColor(isDark),
+            )
+        }
     }
 }

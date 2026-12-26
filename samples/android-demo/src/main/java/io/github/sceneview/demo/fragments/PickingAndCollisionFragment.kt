@@ -24,8 +24,9 @@ object PickingAndCollisionFragment : DemoFragment {
         icon = Icons.Filled.TouchApp,
         order = 5,
         addedIn = "4.17.0",
+        updatedIn = "4.84.0",
         recipe = "model-parts",
-        tags = setOf("picking & collision", "picking", "hit-test", "collision", "ray", "viewnode", "overlay"),
+        tags = setOf("picking & collision", "picking", "model-part", "collision", "physics", "hit-test", "touch"),
     )
 
     @Composable

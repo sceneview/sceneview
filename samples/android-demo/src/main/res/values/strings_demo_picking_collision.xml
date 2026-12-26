@@ -5,5 +5,23 @@
      through `DeepLinkRouter.DEMO_ID_ALIASES`. -->
 <resources>
     <string name="demo_picking_collision_title">Select objects</string>
-    <string name="demo_picking_collision_subtitle">Tap objects to select and inspect them</string>
+    <string name="demo_picking_collision_subtitle">Tap a part to light it, or drag two objects to collide</string>
+    <string name="demo_picking_collision_prompt">Tap any part · Drag objects to collide</string>
+    <string name="demo_picking_collision_loading">Loading studio objects…</string>
+    <string name="demo_picking_collision_part_format">%1$s · %2$s</string>
+    <string name="demo_picking_collision_collision_announcement">%1$s collided with %2$s</string>
+    <string name="demo_picking_subject_dish">Iridescent Dish</string>
+    <string name="demo_picking_subject_butterfly">Cobalt Butterfly</string>
+    <string name="demo_picking_subject_clock">Studio Clock</string>
+    <string name="demo_picking_part_glass_lid">Glass lid</string>
+    <string name="demo_picking_part_dish_bowl">Crystal bowl</string>
+    <string name="demo_picking_part_olives">Olives</string>
+    <string name="demo_picking_part_gold_leaf">Gold leaf</string>
+    <string name="demo_picking_part_left_wing">Left wing</string>
+    <string name="demo_picking_part_right_wing">Right wing</string>
+    <string name="demo_picking_part_body">Body</string>
+    <string name="demo_picking_part_clock_case">Clock case</string>
+    <string name="demo_picking_part_hour_hand">Hour hand</string>
+    <string name="demo_picking_part_minute_hand">Minute hand</string>
+    <string name="demo_picking_part_second_hand">Second hand</string>
 </resources>
