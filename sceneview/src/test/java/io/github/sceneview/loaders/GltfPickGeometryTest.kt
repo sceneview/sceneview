@@ -162,6 +162,18 @@ class GltfPickGeometryTest {
     }
 
     @Test
+    fun `a camera or a light is a root of its own, as ModelNode makes it`() {
+        val light = """"extensions": {"KHR_lights_punctual": {"light": 0}}"""
+        val geometry = roots(
+            """[{"children": [1, 2, 4]}, {"camera": 0, "children": [3]}, {"mesh": 0}, {}, {$light}]""", scene = "[0]",
+        )
+        // The entities come in the order of the glTF tree: 0, 1, 3, 2, 4.
+        val body = GltfPickGeometry.Tree(intArrayOf(0, 3), intArrayOf(1, 0, 0, 1)) { FloatArray(0) }
+        val order = geometry.nodesInEntityOrder(listOf(body, tree(1, 1, 0, 0, 0), tree(4, 0, 0)))
+        assertArrayEquals(intArrayOf(0, 1, 3, 2, 4), order)
+    }
+
+    @Test
     fun `roots of the same shape are told apart by where they stand`() {
         val geometry = roots(
             """[{"mesh": 0, "translation": [1, 0, 0]}, {"mesh": 1, "translation": [2, 0, 0]}, {"mesh": 2}]""",

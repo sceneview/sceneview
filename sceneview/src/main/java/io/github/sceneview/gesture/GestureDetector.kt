@@ -148,6 +148,9 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
     private var currentDownPart: HeldAim? = null
     private var pendingSingleTap: PendingSingleTap? = null
 
+    // A tap still held when the next one comes is dropped: two answers at once would undo each other.
+    private var lastTap = 0
+
     private fun clearPendingSingleTap() {
         pendingSingleTap?.down?.recycle()
         pendingSingleTap = null
@@ -156,9 +159,10 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
     private fun dispatchSingleTapConfirmed(e: MotionEvent, node: Node?, part: HeldAim?) {
         node?.onSingleTapConfirmed(e)
         listener?.onSingleTapConfirmed(e, node)
+        val tap = ++lastTap
         part?.whenKnown { hit ->
             val model = hit.part.node
-            if (!model.isDestroyed && !model.isModelDestroyed) model.onPartTap?.invoke(hit.part, hit.worldPosition)
+            if (tap == lastTap && !model.isDestroyed && !model.isModelDestroyed) model.onPartTap?.invoke(hit)
         }
     }
 

@@ -105,7 +105,8 @@ internal class GltfPickGeometry private constructor(
         val rootsLeft = LinkedHashSet(roots)
         var entitiesLeft = entities
         var compared = 0L
-        for (key in listOf(Tree::landmarks, Tree::boxes, Tree::position)) {
+        val keys = listOf(Tree::landmarks, Tree::boxes, Tree::position)
+        for ((step, key) in keys.withIndex()) {
             val rootsByKey = rootsLeft.groupByTo(HashMap(), key)
             entitiesLeft = entitiesLeft.filter { tree ->
                 val candidates = rootsByKey[key(tree)]
@@ -120,7 +121,7 @@ internal class GltfPickGeometry private constructor(
                 }
                 if (compared > MAX_COMPARED) return null
                 // Without the same boxes, only a root that has not moved is known.
-                if (key == Tree::position && !tree.isPlacedLike(candidates[nearest])) return@filter true
+                if (step == keys.lastIndex && !tree.isPlacedLike(candidates[nearest])) return@filter true
                 val root = candidates.removeAt(nearest)
                 rootsLeft -= root
                 pairs += tree to root
@@ -176,25 +177,34 @@ internal class GltfPickGeometry private constructor(
             )
         }
 
-        /** The roots gltfio instantiates: the nodes of every scene, and those no scene lists. */
+        /**
+         * The roots gltfio instantiates, the nodes of every scene and those no scene lists, and the cameras
+         * and lights: `ModelNode` takes these out of their tree.
+         */
         private fun roots(nodes: JSONArray, scenes: JSONArray): Set<Int> {
             val children = nodes.objects().flatMap { it.optJSONArray("children").ints() }.toSet()
             val listed = scenes.objects().flatMap { it.optJSONArray("nodes").ints() }
-            return (listed + (0 until nodes.length()).filter { it !in children })
+            return (listed + (0 until nodes.length()).filter { it !in children || isCameraOrLight(nodes, it) })
                 .filterTo(LinkedHashSet()) { it in 0 until nodes.length() }
         }
 
+        private fun isCameraOrLight(nodes: JSONArray, index: Int): Boolean = nodes.optJSONObject(index)?.let {
+            it.has("camera") || it.optJSONObject("extensions")?.optJSONObject("KHR_lights_punctual")?.has("light") == true
+        } == true
+
         private fun tree(root: Int, nodes: JSONArray, withMesh: List<Node?>): Tree {
+            fun children(index: Int) =
+                nodes.optJSONObject(index)?.optJSONArray("children").ints().filterNot { isCameraOrLight(nodes, it) }
             val order = ArrayList<Int>()
             fun add(index: Int) {
                 check(order.size <= nodes.length()) { "the glTF nodes form a cycle" }
                 order += index
-                nodes.optJSONObject(index)?.optJSONArray("children").ints().forEach(::add)
+                children(index).forEach(::add)
             }
             add(root)
             val structure = order.flatMap { index ->
                 listOf(
-                    nodes.optJSONObject(index)?.optJSONArray("children")?.length() ?: 0,
+                    children(index).size,
                     withMesh.getOrNull(index)?.shapes?.size ?: 0,
                 )
             }

@@ -88,7 +88,7 @@ class PickFileTest {
             assertTrue(message, message.endsWith("Set ModelLoader.keepPartTriangles to true before loading this model"))
             return message.substringBefore(". Set")
         }
-        assertEquals("gone.glb cannot be read again (no gone.glb)", reason(file("gone.glb", emptyMap(), byteCount = 1)))
+        assertEquals("gone.glb cannot be read again (FileNotFoundException)", reason(file("gone.glb", emptyMap(), byteCount = 1)))
         assertEquals(
             "chair.glb has changed since it was loaded",
             reason(file("chair.glb", mapOf("chair.glb" to glb), byteCount = glb.size - 1)),
@@ -97,6 +97,17 @@ class PickFileTest {
             "only the resourceResolver of the app knows where my%20chair.bin is",
             reason(file("chair.gltf", mapOf("chair.gltf" to gltf), resources = mapOf("my%20chair.bin" to null))),
         )
+    }
+
+    @Test
+    fun `the log is told the name of a file, not the key in its address`() {
+        val signed = "https://cdn.example.com/key/chair.glb?signature=key#key"
+        fun reason(open: (String) -> ByteBuffer?) = assertThrows(IOException::class.java) {
+            PickFile(signed, unit = null, byteCount = 1, mapOf("https://cdn.example.com/chair.bin?signature=key" to null), open).read()
+        }.message!!.substringBefore(". Set")
+        assertEquals("chair.glb is no longer in FileCache, and is not downloaded twice", reason { null })
+        assertEquals("chair.glb cannot be read again (IOException)", reason { throw IOException("403 for $it") })
+        assertEquals("chair.glb has changed since it was loaded", reason { ByteBuffer.allocate(2) })
     }
 
     @Test

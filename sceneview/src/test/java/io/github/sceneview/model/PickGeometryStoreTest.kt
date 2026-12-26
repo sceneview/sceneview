@@ -28,7 +28,8 @@ class PickGeometryStoreTest {
     private val background = object : CoroutineDispatcher() {
         private val tasks = ArrayDeque<Runnable>()
         override fun dispatch(context: CoroutineContext, block: Runnable) { tasks += block }
-        fun runAll() { while (tasks.isNotEmpty()) tasks.removeFirst().run() }
+        fun runNext() = tasks.removeFirst().run()
+        fun runAll() { while (tasks.isNotEmpty()) runNext() }
     }
 
     private val warnings = mutableListOf<String>()
@@ -89,20 +90,36 @@ class PickGeometryStoreTest {
         store.record("chair") { { geometry() } }
         store.record("table") { { geometry() } }
         val answers = mutableListOf<PickGeometry?>()
-        store.whenRead(listOf("chair", "table")) { answers += store["chair"] }
+        store.whenRead({ listOf("chair", "table") }) { answers += store["chair"] }
         assertEquals("nobody asked: at once", listOf(null), answers)
 
         store.request("chair")
         store.request("table")
-        store.whenRead(listOf("chair", "table")) { answers += store["chair"] }
+        store.whenRead({ listOf("chair", "table") }) { answers += store["chair"] }
         runCurrent()
         assertEquals(1, answers.size)
         background.runAll()
         runCurrent()
         assertEquals(2, answers.size)
         assertNotNull(answers[1])
-        store.whenRead(listOf("chair")) { answers += store["chair"] }
+        store.whenRead({ listOf("chair") }) { answers += store["chair"] }
         assertEquals("known: at once", 3, answers.size)
+    }
+
+    @Test
+    fun `a tap is answered as soon as the models read so far settle it`() = runTest {
+        val store = store()
+        val models = listOf("chair", "table")
+        for (model in models) {
+            store.record(model) { { geometry() } }
+            store.request(model)
+        }
+        var answers = 0
+        store.whenRead({ if (store["chair"] == null) models else emptyList() }) { answers++ }
+        background.runNext()
+        runCurrent()
+        assertEquals(1, answers)
+        assertTrue(store.isReading("table"))
     }
 
     @Test
@@ -111,7 +128,7 @@ class PickGeometryStoreTest {
         store.record("chair") { { geometry() } }
         store.request("chair")
         var answers = 0
-        store.whenRead(listOf("chair")) { answers++ }
+        store.whenRead({ listOf("chair") }) { answers++ }
         advanceTimeBy(1_999)
         assertEquals(0, answers)
         advanceTimeBy(2)
@@ -128,7 +145,7 @@ class PickGeometryStoreTest {
         store.record("chair") { { geometry() } }
         store.request("chair")
         var answers = 0
-        store.whenRead(listOf("chair", "table")) { answers++ }
+        store.whenRead({ listOf("chair", "table") }) { answers++ }
         store.forget("chair")
         assertFalse(store.isReading("chair"))
         background.runAll()

@@ -242,6 +242,45 @@ class ModelPartRenderTest {
         assertEquals(1, tapped.size)
     }
 
+    /** On a screen where a tap colors and the next one undoes, two answers at once would show nothing. */
+    @Test
+    fun onlyTheLastOfTwoHeldTapsIsAnswered() {
+        val untouched = capture()
+        val spots = robot.parts.asSequence().mapNotNull { part ->
+            harness.runOnMain { part.setColor(MARK) }
+            val changed = changes(untouched, capture())
+            harness.runOnMain { part.reset() }
+            middle(changed)?.let { part to it }
+        }.take(2).toList()
+        val release = CountDownLatch(1)
+        val answers = mutableListOf<ModelPart>()
+        try {
+            harness.runOnMain {
+                // Files are read one at a time: the robot waits for this one.
+                val slow = models.createModel("unit_cube_1m.glb")
+                PickGeometries.record(slow) { release.await(); null }
+                PickGeometries.request(slow)
+                robot.onPartTap = { answers += it.part }
+            }
+            for ((_, pixel) in spots) {
+                harness.runOnMain {
+                    val time = SystemClock.uptimeMillis()
+                    touch(pixel, time, time, MotionEvent.ACTION_DOWN)
+                    touch(pixel, time, time + 20, MotionEvent.ACTION_UP)
+                }
+                // Past the time a double tap has to come.
+                SystemClock.sleep(500)
+            }
+            harness.runOnMain { assertEquals("both are held", emptyList<ModelPart>(), answers) }
+        } finally {
+            release.countDown()
+        }
+        val read = CountDownLatch(1)
+        harness.runOnMain { PickGeometries.whenRead({ listOf(robot.model) }) { read.countDown() } }
+        assertTrue(read.await(3, TimeUnit.SECONDS))
+        harness.runOnMain { assertEquals(listOf(spots[1].first), answers) }
+    }
+
     @Test
     fun copiesGoWithTheModel() {
         lateinit var own: com.google.android.filament.MaterialInstance
@@ -268,7 +307,7 @@ class ModelPartRenderTest {
             robot.parts[2].setMaterialInstance(painted)
 
             assertFalse(PickGeometries.isReading(robot.model))
-            robot.onPartTap = { _, _ -> }
+            robot.onPartTap = { }
             assertTrue(PickGeometries.isReading(robot.model))
             models.destroyModel(robot.model)
             assertFalse(PickGeometries.isReading(robot.model))
@@ -288,10 +327,12 @@ class ModelPartRenderTest {
     private fun tap(pixel: Pixel, expected: Boolean = true, react: (ModelPart) -> Unit) {
         val called = CountDownLatch(1)
         var touched = Float2(-1f)
+        var isExact = false
         harness.runOnMain {
-            robot.onPartTap = { part, worldPosition ->
-                react(part)
-                touched = harness.view.worldToScreen(worldPosition)!!
+            robot.onPartTap = { hit ->
+                react(hit.part)
+                touched = harness.view.worldToScreen(hit.worldPosition)!!
+                isExact = hit.isExact
                 called.countDown()
             }
             val time = SystemClock.uptimeMillis()
@@ -302,6 +343,7 @@ class ModelPartRenderTest {
         val answered = called.await(if (expected) 3_000 else 700, TimeUnit.MILLISECONDS)
         assertEquals("a tap at $pixel answered", expected, answered)
         if (!expected) return
+        assertTrue("on a triangle", isExact)
         assertEquals("where $pixel was touched", pixel.x + 0.5f, touched.x, 0.5f)
         assertEquals("where $pixel was touched", pixel.y + 0.5f, touched.y, 0.5f)
     }

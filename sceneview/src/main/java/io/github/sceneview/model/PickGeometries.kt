@@ -2,17 +2,17 @@ package io.github.sceneview.model
 
 import android.util.Log
 import io.github.sceneview.loaders.GltfPickGeometry
+import io.github.sceneview.loaders.PickFile
 import io.github.sceneview.loaders.PickSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.IOException
 import java.util.WeakHashMap
 
 /**
@@ -107,12 +107,25 @@ internal class PickGeometryStore<K : Any>(
 
     fun isReading(model: K): Boolean = entries[model]?.reading?.isActive == true
 
-    /** Runs [action] once none of [models] is being read, or after [MAX_WAIT_MS] with what is known. */
-    fun whenRead(models: Collection<K>, action: () -> Unit) {
-        val readings = models.mapNotNull { entries[it]?.reading }.filter { it.isActive }
-        if (readings.isEmpty()) return action()
+    /** Whether [model] can be read and nobody asked yet. */
+    fun isUnread(model: K): Boolean = entries[model]?.open != null
+
+    /**
+     * Runs [action] once none of [models] is being read, or after [MAX_WAIT_MS] with what is known.
+     *
+     * @param models asked again each time one of them is read: what is known then can spare the others.
+     */
+    fun whenRead(models: () -> Collection<K>, action: () -> Unit) {
+        fun readings() = models().mapNotNull { entries[it]?.reading }.filter { it.isActive }
+        if (readings().isEmpty()) return action()
         main.launch {
-            withTimeoutOrNull(MAX_WAIT_MS) { readings.joinAll() }
+            withTimeoutOrNull(MAX_WAIT_MS) {
+                var readings = readings()
+                while (readings.isNotEmpty()) {
+                    select { readings.forEach { reading -> reading.onJoin { } } }
+                    readings = readings()
+                }
+            }
             action()
         }
     }
@@ -147,7 +160,9 @@ internal object PickGeometries {
 
     fun isReading(model: Model): Boolean = store.isReading(model)
 
-    fun whenRead(models: Collection<Model>, action: () -> Unit) = store.whenRead(models, action)
+    fun isUnread(model: Model): Boolean = store.isUnread(model)
+
+    fun whenRead(models: () -> Collection<Model>, action: () -> Unit) = store.whenRead(models, action)
 
     /** What is left to do in the background, once the entities of this model are listed here. */
     private fun Model.reading(source: PickSource): () -> PickGeometry? {
@@ -157,29 +172,37 @@ internal object PickGeometries {
         return {
             source.read()?.let { geometry ->
                 val order = geometry.nodesInEntityOrder(entities)
-                    ?: throw IOException("its nodes are not those of its file any more")
+                    ?: throw PickFile.unreadable("its nodes are not those of its file any more")
                 PickGeometry(order.map { geometry.nodes[it] }, geometry.inverseBinds)
             }
         }
     }
 
-    /** The entities of this instance, root by root, as [GltfPickGeometry.nodesInEntityOrder] reads them. */
+    /**
+     * The entities of this instance, tree by tree, as [GltfPickGeometry.nodesInEntityOrder] reads them.
+     * A camera or a light starts its own, as in the glTF: `ModelNode` hangs it on the root of the model.
+     */
     private fun ModelInstance.entityTrees(): List<GltfPickGeometry.Tree> {
         val transforms = engine.transformManager
         val renderables = engine.renderableManager
         val entities = entities
         fun transformOf(position: Int) = transforms.getInstance(entities[position])
         fun renderableOf(position: Int) = renderables.getInstance(entities[position])
+        val positionOf = entities.withIndex().associate { (position, entity) -> entity to position }
+        val cut = (camerasEntities + lightEntities).toSet()
+        // The entity each one hangs on, always listed before it, or -1.
+        val parents = entities.mapIndexed { position, entity ->
+            if (entity in cut) -1 else positionOf[transforms.getParent(transformOf(position))]?.takeIf { it < position } ?: -1
+        }
         // Counted from the children: the app may have hung nodes of its own under one of them.
-        val parents = entities.map { transforms.getParent(transforms.getInstance(it)) }
         val childCounts = parents.groupingBy { it }.eachCount()
-        val roots = entities.indices.filter { parents[it] == root }
-        return roots.mapIndexed { i, first ->
-            val positions = (first until roots.getOrElse(i + 1) { entities.size }).toList()
+        val rootOf = IntArray(entities.size)
+        for (position in entities.indices) rootOf[position] = if (parents[position] < 0) position else rootOf[parents[position]]
+        return entities.indices.groupBy { rootOf[it] }.values.map { positions ->
             val structure = positions.flatMap { position ->
                 val renderable = renderableOf(position)
                 listOf(
-                    childCounts[entities[position]] ?: 0,
+                    childCounts[position] ?: 0,
                     if (renderable != 0) renderables.getPrimitiveCount(renderable) else 0,
                 )
             }

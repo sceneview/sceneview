@@ -330,7 +330,8 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                         centerOrigin = Position(0f),
                         position = PickingLayout.TOASTER_POSITION,
                         rotation = Rotation(x = 14f, y = -30f),
-                        onPartTap = { part, _ ->
+                        onPartTap = { hit ->
+                            val part = hit.part
                             coloredParts = if (part in coloredParts) {
                                 part.reset()
                                 coloredParts - part

@@ -289,8 +289,8 @@ class ModelLoader(
      * (`ModelNode.onPartTap`, `CollisionSystem.nearestPart`).
      *
      * `false` by default, and right for most apps: the file of a model is read again, in the
-     * background, the first time one of its parts is asked for. A model no part of which is ever asked
-     * for costs nothing. Some models cannot be read again: one created from a [Buffer], one whose
+     * background, once it is given an `onPartTap`, or a finger or a ray that looks for a part may be on
+     * it. Without either, a model costs nothing. Some models cannot be read again: one created from a [Buffer], one whose
      * buffers a `resourceResolver` of yours reads, one from a URL no longer in `FileCache`. Their parts
      * are then told by their boxes, and the log says why. Set this to `true` before loading them:
      *
@@ -603,6 +603,8 @@ class ModelLoader(
         unit: ModelUnit?,
         onLoadBegun: (Model) -> R,
     ): R? {
+        // As it is set when the load starts, not once the file is there.
+        val keepsTriangles = keepPartTriangles
         onProgress?.invoke(ModelLoadProgress(Stage.Reading, 0f))
         val buffer = readModelFile(
             fileLocation,
@@ -616,7 +618,6 @@ class ModelLoader(
         // `loadFileBuffer`'s own `withContext` already throws on return; this states it.
         currentCoroutineContext().ensureActive()
         val byteCount = buffer.remaining()
-        val keepsTriangles = keepPartTriangles
         onProgress?.invoke(ModelLoadProgress(Stage.Creating, READING_END))
         // The extension check scans the JSON of what can be a 60 MB generated model, transcoding
         // decodes and re-encodes images, and the limits check parses the JSON: all stay off the
@@ -1794,7 +1795,7 @@ class ModelLoader(
     }
 
     // For as long as a model lives: it must hold neither the context, which can be an activity, nor this loader.
-    private val readAgain: (String) -> ByteBuffer = WeakReference(context).let { reference ->
+    private val readAgain: (String) -> ByteBuffer? = WeakReference(context).let { reference ->
         { location: String ->
             val context = reference.get() ?: throw IOException("the context of its ModelLoader is gone")
             FileLoader.readAgain(context, location)

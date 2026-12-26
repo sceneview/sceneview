@@ -15,24 +15,24 @@ internal fun interface PickSource {
  *
  * @param byteCount its size when it was loaded.
  * @param resources where each of its external resources is, by its URI: `null` when only the app knows.
- * @param open reads a location the loader was given, or throws.
+ * @param open reads a location the loader was given, or throws: `null` for a URL no longer in `FileCache`.
  */
 internal class PickFile(
     private val location: String,
     private val unit: ModelUnit?,
     private val byteCount: Int,
     private val resources: Map<String, String?>,
-    private val open: (location: String) -> ByteBuffer,
+    private val open: (location: String) -> ByteBuffer?,
 ) : PickSource {
 
     override fun read(): GltfPickGeometry? {
         val file = readAgain(location)
-        if (file.remaining() != byteCount) throw unreadable("$location has changed since it was loaded")
+        if (file.remaining() != byteCount) throw unreadable("${nameOf(location)} has changed since it was loaded")
         val buffers = HashMap<String, ByteBuffer>()
         return GltfLimits.parse(file.toModelGlb(location, unit)).pickGeometry { uri ->
             if (uri !in resources) return@pickGeometry null
             buffers.getOrPut(uri) {
-                readAgain(resources[uri] ?: throw unreadable("only the resourceResolver of the app knows where $uri is"))
+                readAgain(resources[uri] ?: throw unreadable("only the resourceResolver of the app knows where ${nameOf(uri)} is"))
             }
         }
     }
@@ -41,8 +41,12 @@ internal class PickFile(
     private fun readAgain(location: String): ByteBuffer = try {
         open(location)
     } catch (failure: Exception) {
-        throw unreadable("$location cannot be read again (${failure.message ?: failure})")
-    }
+        // Not its message, which can quote the location.
+        throw unreadable("${nameOf(location)} cannot be read again (${failure.javaClass.simpleName})")
+    } ?: throw unreadable("${nameOf(location)} is no longer in FileCache, and is not downloaded twice")
+
+    /** What the log can say of a location: the rest of a signed URL is a key. */
+    private fun nameOf(location: String) = location.substringBefore('?').substringBefore('#').substringAfterLast('/')
 
     companion object {
         /** Says why the parts of a model are not known, and what the app can do about it. */

@@ -98,7 +98,7 @@ class CollisionSystem(var view: View) {
 
     /**
      * The part of a model under [motionEvent] and the point touched, from a gesture of your own. For
-     * a tap, `ModelNode(onPartTap = { part, worldPosition -> })` is all it takes.
+     * a tap, `ModelNode(onPartTap = { hit -> })` is all it takes.
      *
      * ```kotlin
      * collisionSystem.nearestPart(motionEvent)?.let { hit ->
@@ -122,10 +122,10 @@ class CollisionSystem(var view: View) {
      * its collider. A node that is not [touchable][io.github.sceneview.node.Node.isTouchable] or
      * [visible][io.github.sceneview.node.Node.isVisible] hides nothing and is not picked.
      *
-     * The first call has the files of the models read again in the background, for their triangles, and
-     * does not wait for them: until they are read, a fraction of a second, a part is told by its box
-     * and [ModelPartHit.isExact] is `false`. [ModelNode.onPartTap] waits instead, and
-     * `ModelLoader.keepPartTriangles` has them ready from the first call.
+     * The first time a ray may meet a model, its file is read again in the background, for its triangles.
+     * This call does not wait for them: until they are there, its parts are told by their boxes and
+     * [ModelPartHit.isExact] is `false`. [ModelNode.onPartTap] waits instead, and
+     * `ModelLoader.keepPartTriangles` has them ready as soon as the model is loaded.
      */
     fun nearestPart(ray: dev.romainguy.kotlin.math.Ray): ModelPartHit? = aim(ray).hit()
 

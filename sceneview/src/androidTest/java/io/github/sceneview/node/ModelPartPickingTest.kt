@@ -23,6 +23,8 @@ import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.PickGeometries
+import io.github.sceneview.model.camerasEntities
+import io.github.sceneview.model.lightEntities
 import io.github.sceneview.model.model
 import io.github.sceneview.safeDestroy
 import kotlinx.coroutines.runBlocking
@@ -32,6 +34,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -139,6 +142,21 @@ class ModelPartPickingTest {
         }
     }
 
+    /** `ModelNode` takes them out of their tree, and `Duck.glb` has one: it still has a single root. */
+    @Test
+    fun aNestedCameraOrLightDoesNotHideTheTriangles() {
+        val file = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir.resolve("nested.glb")
+        try {
+            file.writeBytes(twoFaces(withCameraAndLight = true).array())
+            lateinit var instances: List<ModelInstance>
+            onMain { instances = loader.createInstancedModel(file, 2) }
+            onMain { assertEquals(1, instances[0].camerasEntities.size); assertEquals(1, instances[0].lightEntities.size) }
+            assertReadOnceAsked(instances[1])
+        } finally {
+            file.delete()
+        }
+    }
+
     private fun assertReadOnceAsked(instance: ModelInstance) {
         lateinit var model: ModelNode
         onMain {
@@ -153,9 +171,7 @@ class ModelPartPickingTest {
             assertFalse(first.isExact)
             assertNull(PickGeometries[instance.model])
         }
-        val read = CountDownLatch(1)
-        onMain { PickGeometries.whenRead(listOf(instance.model)) { read.countDown() } }
-        assertTrue(read.await(5, TimeUnit.SECONDS))
+        awaitRead(instance)
         onMain {
             for ((name, position) in listOf("left" to Position(-0.5f, 10.3f), "right" to Position(0.5f, -9.7f))) {
                 val hit = collisions.nearestPart(across(position.y))!!
@@ -173,17 +189,74 @@ class ModelPartPickingTest {
         lateinit var model: ModelNode
         onMain {
             model = ModelNode(loader.createModelInstance(twoFaces()), autoAnimate = false).also(nodes::addNode)
-            model.onPartTap = { _, _ -> }
+            model.onPartTap = { }
         }
-        val read = CountDownLatch(1)
-        onMain { PickGeometries.whenRead(listOf(model.model)) { read.countDown() } }
-        assertTrue(read.await(5, TimeUnit.SECONDS))
+        awaitRead(model.modelInstance)
         onMain {
             assertNull(PickGeometries[model.model])
             val hit = collisions.nearestPart(across(0.3f))!!
             assertEquals("left", hit.part.name)
             assertFalse(hit.isExact)
         }
+    }
+
+    @Test
+    fun aTapWaitsForTheModelsUnderItOnly() {
+        val file = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir.resolve("target.glb")
+        val release = CountDownLatch(1)
+        val told = mutableListOf<ModelPartHit>()
+        lateinit var target: ModelNode
+        lateinit var front: ModelNode
+        fun tap(vararg models: ModelNode) =
+            PartAim(across(0.3f), models.asList(), PickMesh.MISS).hold().whenKnown { told += it }
+        try {
+            file.writeBytes(twoFaces().array())
+            onMain {
+                target = ModelNode(loader.createModelInstance(file), autoAnimate = false)
+                target.onPartTap = { }
+            }
+            awaitRead(target.modelInstance)
+            onMain {
+                fun slow(position: Position) = ModelNode(loader.createModelInstance(twoFaces()), autoAnimate = false).also {
+                    it.position = position
+                    PickGeometries.record(it.model) { release.await(); null }
+                }
+                val aside = slow(Position(y = 20f))
+                tap(target, aside)
+                assertEquals("nothing else is under the finger", 1, told.size)
+                assertFalse("so nothing else is read", PickGeometries.isReading(aside.model))
+
+                front = slow(Position(x = -3f))
+                tap(target, front, aside)
+                assertTrue(PickGeometries.isReading(front.model))
+                assertEquals("it may hide the target", 1, told.size)
+            }
+            release.countDown()
+            awaitRead(front.modelInstance)
+            onMain {
+                assertEquals("nobody listens to it, and only its box is known", 2, told.size)
+                for (hit in told) {
+                    assertSame(target, hit.part.node)
+                    assertTrue(hit.isExact)
+                }
+                loader.keepPartTriangles = true
+                val drawn = ModelNode(loader.createModelInstance(twoFaces()), autoAnimate = false).apply { position = Position(x = -3f) }
+                tap(target, drawn)
+                assertEquals("it is drawn there", 2, told.size)
+                drawn.onPartTap = { }
+                tap(target, drawn)
+                assertSame(drawn, told.last().part.node)
+            }
+        } finally {
+            release.countDown()
+            file.delete()
+        }
+    }
+
+    private fun awaitRead(instance: ModelInstance) {
+        val read = CountDownLatch(1)
+        onMain { PickGeometries.whenRead({ listOf(instance.model) }) { read.countDown() } }
+        assertTrue(read.await(5, TimeUnit.SECONDS))
     }
 
     /** A screen closed right after a tap: nothing left to look at, and nothing to tell. */
@@ -247,7 +320,7 @@ class ModelPartPickingTest {
     }
 
     /** The left and the right side of the cube, both seen from the left: two roots alike but for their boxes. */
-    private fun twoFaces(): ByteBuffer = cube { gltf ->
+    private fun twoFaces(withCameraAndLight: Boolean = false): ByteBuffer = cube { gltf ->
         val accessors = gltf.getJSONArray("accessors")
         for ((x, offset) in listOf(-0.5 to 0, 0.5 to 48)) accessors.put(
             JSONObject(
@@ -261,6 +334,16 @@ class ModelPartPickingTest {
         gltf.put("meshes", JSONArray("[${mesh(2)}, ${mesh(3)}]"))
         gltf.put("nodes", JSONArray("""[{"name": "left", "mesh": 0}, {"name": "right", "mesh": 1}]"""))
         gltf.getJSONArray("scenes").getJSONObject(0).put("nodes", JSONArray("[0, 1]"))
+        if (withCameraAndLight) {
+            gltf.put("cameras", JSONArray("""[{"type": "perspective", "perspective": {"yfov": 0.8, "znear": 0.1}}]"""))
+            gltf.put("extensionsUsed", JSONArray("""["KHR_lights_punctual"]"""))
+            gltf.put("extensions", JSONObject("""{"KHR_lights_punctual": {"lights": [{"type": "point"}]}}"""))
+            val nodes = gltf.getJSONArray("nodes")
+            nodes.put(JSONObject("""{"camera": 0}"""))
+            nodes.put(JSONObject("""{"extensions": {"KHR_lights_punctual": {"light": 0}}}"""))
+            nodes.getJSONObject(0).put("children", JSONArray("[2]"))
+            nodes.getJSONObject(1).put("children", JSONArray("[3]"))
+        }
     }
 
     /** `unit_cube_1m.glb` with its JSON changed by [edit]. */

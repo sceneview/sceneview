@@ -3596,7 +3596,7 @@ public class io/github/sceneview/node/ModelNode : io/github/sceneview/node/Node 
 	public final fun getModelInstance ()Lcom/google/android/filament/gltfio/FilamentInstance;
 	public final fun getNodes ()Ljava/util/List;
 	public final fun getOnFrameError ()Lkotlin/jvm/functions/Function1;
-	public final fun getOnPartTap ()Lkotlin/jvm/functions/Function2;
+	public final fun getOnPartTap ()Lkotlin/jvm/functions/Function1;
 	public final fun getParts ()Ljava/util/List;
 	public final fun getPlayingAnimations ()Ljava/util/Map;
 	public final fun getRenderableNodes ()Ljava/util/List;
@@ -3629,7 +3629,7 @@ public class io/github/sceneview/node/ModelNode : io/github/sceneview/node/Node 
 	public final fun setMorphWeights ([FI)V
 	public static synthetic fun setMorphWeights$default (Lio/github/sceneview/node/ModelNode;[FIILjava/lang/Object;)V
 	public final fun setOnFrameError (Lkotlin/jvm/functions/Function1;)V
-	public final fun setOnPartTap (Lkotlin/jvm/functions/Function2;)V
+	public final fun setOnPartTap (Lkotlin/jvm/functions/Function1;)V
 	public final fun setPlayingAnimations (Ljava/util/Map;)V
 	public final fun setPriority (I)V
 	public final fun setScreenSpaceContactShadows (Z)V

@@ -1021,7 +1021,7 @@ SceneView {
     scale: Scale = Scale(1f),
     isVisible: Boolean = true,
     isEditable: Boolean = false,
-    onPartTap: ((part: ModelPart, worldPosition: Position) -> Unit)? = null,
+    onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
     apply: ModelNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
@@ -1044,7 +1044,7 @@ var selected by remember { mutableStateOf<ModelPart?>(null) }
 Column {
     SceneView(modifier = Modifier.weight(1f)) {
         rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
-            ModelNode(modelInstance = it, scaleToUnits = 1f, onPartTap = { part, _ -> selected = part })
+            ModelNode(modelInstance = it, scaleToUnits = 1f, onPartTap = { selected = it.part })
         }
     }
     Text(selected?.name ?: "Tap a part")
@@ -1054,15 +1054,17 @@ Column {
 ```
 - A `ModelPart` is one glTF mesh primitive, a piece of mesh with one material: `name` (its glTF node),
   `materialName`, `node: ModelNode`, `renderableNode`, `primitiveIndex`.
-- `onPartTap = { part, worldPosition -> }`: `worldPosition` is the point touched on the part, in world
-  space, to pin a label there.
+- `onPartTap = { hit -> }` gets a `ModelPartHit`: `hit.part`, `hit.worldPosition`, the point touched on the
+  part, in world space, to pin a label there, and `hit.isExact`, `false` when the part was told by its box.
 - Picked on the triangles of the model, where the node and its animation (skins included) have them as
   the finger lands. Called with `onSingleTapConfirmed`: not for a drag, a long press, a double tap, a
   tap beside the model or on a touchable node in front. The `node` of `onSingleTapConfirmed` is the one
   whose box is the nearest: it can be another model.
-- A model costs nothing until a part of it is asked for. Setting `onPartTap` then has its file read again
-  in the background, for its triangles: about 1.3 MB of Java heap for 100,000, until the model is
-  destroyed. A tap that comes first is answered once they are read.
+- An app that asks for no part pays nothing. Setting `onPartTap` has the file of the model read again in
+  the background, for its triangles: about 1.3 MB of Java heap for 100,000, until the model is destroyed.
+  A tap, or a `nearestPart`, does the same for the other touchable models it may be on: one can hide
+  another. A tap that comes first is answered once those under the finger are read, or 2 seconds later
+  by their boxes. If a new tap comes meanwhile, only that one is answered.
 - Picked by the box of each part instead: a Draco or meshopt model, one of more than a million
   triangles, one asked about once the others keep 24 MB of triangles, and one that cannot be read
   again: created from a `Buffer`, with buffers a `resourceResolver` of yours reads, or from a URL no
@@ -1079,9 +1081,8 @@ Column {
   of them: `node.parts.filter { it.materialName == part.materialName }.forEach { it.setColor(color) }`.
 - Without a tap: `node.parts: List<ModelPart>`, e.g. `node.parts.first { it.name == "Seat" }`. From a
   gesture or a ray of your own: `collisionSystem.nearestPart(motionEvent)`, `nearestPart(ray)`. Both
-  return a `ModelPartHit?`: `hit.part` and `hit.worldPosition`, the two of `onPartTap`, and
-  `hit.isExact`, `false` when the part was told by its box: on the first call, which does not wait for
-  the triangles, and where they cannot be read.
+  return a `ModelPartHit?`, and at once: `hit.isExact` is `false` from the first ray that meets the model
+  until its triangles are read, and for good where they cannot be.
 
 Reactive animation example (Fox, CC BY 4.0, by PixelMannen, tomkranis, AsoboStudio and scurest):
 ```kotlin
@@ -6420,7 +6421,7 @@ SceneView(
 ```
 
 `node` is the node whose collider the finger met: for a model, its box. For the part of the model under
-the finger, use `ModelNode(onPartTap = { part, worldPosition -> })`, see "ModelNode".
+the finger, use `ModelNode(onPartTap = { hit -> })`, see "ModelNode".
 
 ---
 

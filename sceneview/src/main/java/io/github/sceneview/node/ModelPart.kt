@@ -28,7 +28,7 @@ import kotlin.math.sqrt
  *
  * SceneView {
  *     rememberModelInstance(modelLoader, "models/chair.glb")?.let { chair ->
- *         ModelNode(modelInstance = chair, scaleToUnits = 1f, onPartTap = { part, _ -> selected = part })
+ *         ModelNode(modelInstance = chair, scaleToUnits = 1f, onPartTap = { selected = it.part })
  *     }
  * }
  * Text(selected?.name ?: "Tap a part")
@@ -133,19 +133,24 @@ class ModelPart internal constructor(
     override fun toString() = "ModelPart(name=$name, primitiveIndex=$primitiveIndex)"
 }
 
-/** The part of a model a ray met, and where: see [io.github.sceneview.collision.CollisionSystem.nearestPart]. */
+/**
+ * The part of a model a finger or a ray met, and where.
+ *
+ * @see ModelNode.onPartTap
+ * @see io.github.sceneview.collision.CollisionSystem.nearestPart
+ */
 class ModelPartHit internal constructor(
     /** The part that was hit. */
     val part: ModelPart,
     /**
-     * The point it was hit at, in world space, as [ModelNode.onPartTap] gives it: on the triangles of
-     * the part, or on its box when they are not known.
+     * The point it was hit at, in world space: on the triangles of the part, or on its box when they are
+     * not known.
      */
     val worldPosition: Position,
     /**
      * Whether the part was found on its triangles. `false` when it was on its box, which can hold
-     * other parts: while the file of the model is being read, after the first call that asks for one of
-     * its parts, or for good when its triangles cannot be read (see [ModelNode.onPartTap]).
+     * other parts: while the file of the model is being read, the first time a ray meets it, or for
+     * good when its triangles cannot be read (see [ModelNode.onPartTap]).
      */
     val isExact: Boolean,
 )
