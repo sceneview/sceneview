@@ -541,14 +541,14 @@ fun SceneView(
      */
     disallowParentIntercept: Boolean = false,
     /**
-     * Declare scene nodes using the [SceneScope] DSL.
-     */
-    /**
-     * What is set up for a scene that passes no background, light or camera: by default a
-     * see-through view, a soft ground shadow and a three-quarter framing — see [SceneStage].
-     * [SceneStage.None] restores the opaque black, front-on rendering of the versions before it.
+     * [SceneStage.None], the default, sets nothing up. [SceneStage.Studio] gives a scene that
+     * passes no background, light or camera a see-through view, a soft ground shadow and a
+     * three-quarter framing — see [SceneStage].
      */
     stage: SceneStage = SceneStage.None,
+    /**
+     * Declare scene nodes using the [SceneScope] DSL.
+     */
     content: (@Composable SceneScope.() -> Unit)? = null
 ) {
     if (LocalInspectionMode.current) {

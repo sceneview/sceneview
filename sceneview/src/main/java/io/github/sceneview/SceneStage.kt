@@ -49,7 +49,12 @@ import kotlin.math.sqrt
  * - the camera stands three-quarters above the content and frames all of it with air around,
  *   closer in a thumbnail than on a full screen. Orbit, pan and pinch start from there. Once the
  *   person has moved the camera it is theirs: a new size of the view or one more node does not
- *   frame the scene again. Only content that is entirely new does.
+ *   frame the scene again. Only content that is entirely new does. An activity that is created
+ *   again (a rotation without `configChanges`) starts from the framed view, as any scene does.
+ *
+ * To follow the content, the shadow reads the boxes of all of it on every frame of a moving scene:
+ * something to know for a model of several hundred meshes. It reads boxes, not poses: under a
+ * character animated by its skeleton it stays where the rest pose stands.
  *
  * [None], the default of `SceneView`, is the opaque black view with the camera where it is put.
  *
