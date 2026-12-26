@@ -406,7 +406,7 @@ internal object PlaneNodeShowcase {
      * Bitmap-pixel font size for the fixed `512 × 128` `TextNode` texture, independent of system
      * `sp` font scale so accessibility text enlargement never clips the world badge.
      */
-    fun badgeFontSizePx(text: String, basePx: Float = 40f, maxCharsAtBase: Int = 18): Float {
+    fun badgeFontSizePx(text: String, basePx: Float = 40f, maxCharsAtBase: Int = 20): Float {
         if (text.length <= maxCharsAtBase) return basePx
         return (basePx * maxCharsAtBase / text.length.toFloat()).coerceAtLeast(24f)
     }

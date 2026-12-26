@@ -298,9 +298,12 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                 onSessionUpdated = { session, frame ->
                     sessionState.latestFrame = frame
                     cameraReady = true
-                    isTracking = frame.camera.trackingState == TrackingState.TRACKING
+                    val trackingNow = frame.camera.trackingState == TrackingState.TRACKING
+                    isTracking = trackingNow
                     val nowMs = SystemClock.elapsedRealtime()
-                    if (nowMs - lastSampleMs[0] < SNAPSHOT_INTERVAL_MS) return@ARSceneView
+                    val needsInitialPlacement = trackingNow &&
+                        (snapshots.isEmpty() || (showcase.pinned == null && autoHostWorld == null))
+                    if (!needsInitialPlacement && nowMs - lastSampleMs[0] < SNAPSHOT_INTERVAL_MS) return@ARSceneView
                     lastSampleMs[0] = nowMs
                     val camPose = frame.camera.pose
                     val camTrans = camPose.translation
@@ -764,8 +767,8 @@ private fun resolveHostAttachment(
     val host = (defaultKey as? Plane)?.let { PlaneNodeShowcase.resolveSurvivingPlane(it) }
         ?.takeIf { it in planes && it.trackingState == TrackingState.TRACKING }
         ?: return null
-    val local = autoWorld?.let { host.centerPose.inverse().transformPoint(floatArrayOf(it.x, it.y, it.z)) }
-        ?: return ResolvedPlaneAttachment(host, 0f, 0f)
+    val world = autoWorld ?: return null
+    val local = host.centerPose.inverse().transformPoint(floatArrayOf(world.x, world.y, world.z))
     val snapshot = snapshotsByKey[host]
     val (lx, lz) = if (snapshot != null && !PlaneNodeShowcase.isPointInPolygonXz(snapshot.outlineXz, local[0], local[2])) {
         PlaneNodeShowcase.clampPointToPolygon(snapshot.outlineXz, local[0], local[2])

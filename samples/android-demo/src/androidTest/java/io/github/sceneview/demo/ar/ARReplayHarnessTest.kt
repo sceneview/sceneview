@@ -539,13 +539,15 @@ class ARReplayHarnessTest {
                 beforeZ = p.z
             }
         }
-        val leftX = (rect.left - 0.16f).coerceIn(0.16f, 0.42f)
-        val rightX = (rect.right + 0.16f).coerceIn(0.58f, 0.84f)
-        val baseY = rect.bottom.coerceIn(0.36f, 0.65f)
+        val centerX = ((rect.left + rect.right) * 0.5f).coerceIn(0.20f, 0.80f)
+        val leftX = (rect.left - 0.14f).coerceIn(0.16f, 0.78f)
+        val rightX = (rect.right + 0.14f).coerceIn(0.22f, 0.84f)
+        val forwardY = (rect.bottom + 0.08f).coerceIn(0.42f, 0.66f)
+        val closerY = (rect.bottom + 0.12f).coerceIn(0.46f, 0.68f)
         val candidates = if (rect.left >= 1f - rect.right) {
-            listOf(leftX to baseY, rightX to baseY)
+            listOf(leftX to forwardY, centerX to closerY, rightX to forwardY)
         } else {
-            listOf(rightX to baseY, leftX to baseY)
+            listOf(rightX to forwardY, centerX to closerY, leftX to forwardY)
         }
         var maxMoved = 0f
         for ((nx, ny) in candidates) {
