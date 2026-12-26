@@ -44,8 +44,9 @@ import kotlin.math.roundToLong
  *
  * - [swap]: the scene is already on screen, a cube turning in it, when the model is asked for.
  *   What is held then is a picture somebody is looking at.
- * - [firstScreen]: the model is asked for with the scene, as a first 3D screen does. Nothing is
- *   on screen to hold: the loader builds nothing ahead there, and the two modes should not differ.
+ * - [firstScreen]: the model is asked for with the scene, as a first 3D screen does. Nothing was
+ *   on screen when it was asked for: the loader builds nothing ahead there, and the two modes
+ *   should not differ.
  *
  * A program is only built once per process, and the driver keeps it on disk: every trial needs
  * its own process and cleared app data. `tools/first-frame/trials.sh` does it with one

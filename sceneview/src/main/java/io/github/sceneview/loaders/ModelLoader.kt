@@ -581,6 +581,8 @@ class ModelLoader(
         unit: ModelUnit?,
         onLoadBegun: (Model) -> R,
     ): R? {
+        // What is on screen now is what building the model's programs at its first draw would hold.
+        val onScreen = shaders.viewsOnScreen()
         onProgress?.invoke(ModelLoadProgress(Stage.Reading, 0f))
         val buffer = readModelFile(
             fileLocation,
@@ -726,7 +728,7 @@ class ModelLoader(
                     val loaded = onLoadBegun(model)
                     // The textures decode meanwhile. The first frame that draws the model then
                     // finds its programs built, rather than holding the picture to build them.
-                    shaders.prepare(model)
+                    shaders.prepare(model, onScreen)
                     if (model !in models) {
                         onDestroyedMeanwhile()
                         return@withContext null

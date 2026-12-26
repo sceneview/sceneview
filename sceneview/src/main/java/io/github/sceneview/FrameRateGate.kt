@@ -92,6 +92,7 @@ class FrameRateGate @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) construct
     private var presentedSinceArm: Int = 0
 
     // Filament only takes a frame once the GPU has finished the one before.
+    @Volatile
     private var presentedFrames = 0
 
     /**

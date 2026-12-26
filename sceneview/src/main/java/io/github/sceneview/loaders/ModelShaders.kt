@@ -36,11 +36,12 @@ import kotlin.coroutines.resume
  * skinned. `Material.compile` is not used: it takes families of variants, a dozen programs for the
  * one that is drawn.
  *
- * Only a picture that is already on screen is protected. While no view of the engine has a frame
- * on screen, the model is handed out at once and its programs are built by the first frame, with the
- * scene's own: nothing moves yet that building them could hold, and waiting would only show the
- * first picture later (300 ms later on the emulator trials of #3717). Filament also only knows a
- * view's lights once it has drawn.
+ * Only a picture that was on screen when the model was asked for is protected: the scene somebody
+ * is looking at when they pick another model. A model asked for with its screen, before a frame
+ * of it shows, is handed out as soon as it is loaded and its programs are built at its first
+ * draw: there the wait only showed the first model later, by 0.3 to 0.6 s on the emulator trials
+ * of #3717, the scene's own programs having held the picture just before anyway. Filament also
+ * only knows a view's lights once it has drawn.
  *
  * Nothing is waited for either when the driver cannot compile beside the frames (Filament then
  * answers at once and compiles at the first draw, as before). The wait is bounded, and a program
@@ -53,13 +54,23 @@ internal class ModelShaders(private val engine: Engine) {
 
     // A backend that never answers would cost every load the whole wait: after one unanswered
     // wait nothing more is asked, until an answer shows it was only slow.
+    @Volatile
     private var silent = false
 
-    /** Suspends until the programs [model] is drawn with are built, [BUDGET_MS] at most. */
+    /** The views of the engine that have a frame on screen. Taken when a load starts, for [prepare]. */
+    fun viewsOnScreen(): List<View> =
+        if (!enabled || silent) emptyList()
+        else EngineRenderInvalidators.views(engine).filter { it.hasPresented }.mapNotNull { it.view }
+
+    /**
+     * Suspends until the programs [model] is drawn with by the views of [onScreenAtRequest] that
+     * are still there are built, [BUDGET_MS] at most.
+     */
     @MainThread
-    suspend fun prepare(model: Model) {
-        if (!enabled || silent || !engine.isValid) return
-        val views = EngineRenderInvalidators.views(engine).filter { it.hasPresented }.mapNotNull { it.view }
+    suspend fun prepare(model: Model, onScreenAtRequest: List<View>) {
+        if (onScreenAtRequest.isEmpty() || !enabled || silent || !engine.isValid) return
+        // A view destroyed while the model loaded is no longer among the engine's.
+        val views = viewsOnScreen().filter { view -> onScreenAtRequest.any { it === view } }
         if (views.isEmpty() || !engine.isValid || model.isReleased) return
         val renderables = engine.renderableManager
         var animated = model.instance.skinCount > 0
