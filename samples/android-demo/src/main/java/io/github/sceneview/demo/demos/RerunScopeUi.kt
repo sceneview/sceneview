@@ -298,17 +298,18 @@ private fun StagePage(bottomBar: (@Composable () -> Unit)? = null, content: @Com
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                // The viewport starts under the header (#4535): what scrolls up is cut at its bottom
+                // edge instead of passing under the title and the clock.
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .padding(top = RerunHeaderClearance)
+                .verticalScroll(rememberScrollState())
                 .then(
-                    if (bottomBar == null) {
-                        Modifier.rerunPageScroll()
+                    if (bottomBar != null) {
+                        Modifier.padding(bottom = barHeight)
                     } else {
                         Modifier
-                            .windowInsetsPadding(
-                                WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-                            )
-                            .padding(top = RerunHeaderClearance)
-                            .verticalScroll(rememberScrollState())
-                            .padding(bottom = barHeight)
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                            .padding(bottom = rerunBottomClearance())
                     },
                 )
                 .padding(horizontal = Space.md),

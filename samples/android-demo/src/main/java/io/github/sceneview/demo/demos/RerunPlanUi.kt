@@ -82,11 +82,9 @@ import io.github.sceneview.demo.demos.internal.PlanMetrics
 import io.github.sceneview.demo.demos.internal.PlanOpening
 import io.github.sceneview.demo.demos.internal.PlanOpenings
 import io.github.sceneview.demo.demos.internal.RoomPlanDxf
-import io.github.sceneview.demo.demos.internal.PlanPage
 import io.github.sceneview.demo.demos.internal.PlanStroke
 import io.github.sceneview.demo.demos.internal.PlanTextRole
 import io.github.sceneview.demo.demos.internal.ReplayLens
-import io.github.sceneview.demo.demos.internal.RescanZone
 import io.github.sceneview.demo.demos.internal.ResultFloor
 import io.github.sceneview.demo.demos.internal.orPlanes
 import io.github.sceneview.demo.demos.internal.RerunCapturePack
@@ -104,6 +102,7 @@ import io.github.sceneview.demo.demos.internal.SurveyReport
 import io.github.sceneview.demo.demos.internal.SurveyRow
 import io.github.sceneview.demo.demos.internal.SurveyWording
 import io.github.sceneview.demo.demos.internal.model.TexturedSyntheticRoom
+import io.github.sceneview.demo.theme.DebugPalette
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.SceneViewTokens.Radius
@@ -162,10 +161,7 @@ internal class PlanWords(
 internal fun rememberPlanWords(
     units: MeasureUnitSystem = SurveyFormat.units(LocalLocale.current.platformLocale),
     locale: Locale = LocalLocale.current.platformLocale,
-): PlanWords = planWords(units, locale)
-
-@Composable
-private fun planWords(units: MeasureUnitSystem, locale: Locale): PlanWords = PlanWords(
+): PlanWords = PlanWords(
     survey = SurveyWording(
         heading = stringResource(R.string.demo_ar_rerun_plan_heading),
         area = stringResource(R.string.demo_ar_rerun_plan_area),
@@ -268,7 +264,6 @@ internal fun RerunPlanScreen(media: RerunReplayMedia?, title: String, date: Stri
         opaqueSheet = true,
         hasScene = false,
     ) {
-        // The parts still to scan are the capture's to show now, not the plan's (Scan redesign, PR 1).
         RerunPlanView(survey, title, date)
     }
 }
@@ -281,7 +276,6 @@ internal fun RerunPlanScreen(media: RerunReplayMedia?, title: String, date: Stri
  * The page is text, and the header's pills float over the stage without a ground of their own:
  * the page starts under them and is clipped there, so nothing scrolls behind a pill.
  *
- * @param zones the parts of the scan still to scan, in the scan's frame, laid on the plan (#4735).
  * @param openings the doors and windows marked on the plan's walls and the walls' net area (#4783):
  *   drawn on the plan, listed under their walls, and carried by the PDF, DXF and text shares. A
  *   3D Scan has none.
@@ -295,7 +289,6 @@ internal fun RerunPlanView(
     modifier: Modifier = Modifier,
     units: MeasureUnitSystem = SurveyFormat.units(LocalLocale.current.platformLocale),
     locale: Locale = LocalLocale.current.platformLocale,
-    zones: List<RescanZone> = emptyList(),
     openings: PlanOpenings = PlanOpenings.None,
 ) {
     val words = rememberPlanWords(units, locale)
@@ -360,11 +353,11 @@ internal fun RerunPlanView(
                     if (maxHeight - dock >= maxWidth / MAX_PLAN_RATIO) {
                         PlanCard(
                             survey, words, Modifier.fillMaxHeight().padding(bottom = dock),
-                            fill = true, zones = zones, openings = openings,
+                            fill = true, openings = openings,
                         )
                     } else {
                         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = dock)) {
-                            PlanCard(survey, words, hint = words.scrollHint, zones = zones, openings = openings)
+                            PlanCard(survey, words, hint = words.scrollHint, openings = openings)
                         }
                     }
                 }
@@ -385,7 +378,7 @@ internal fun RerunPlanView(
                     modifier = Modifier.widthIn(max = RerunPageMaxWidth).fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(Space.md),
                 ) {
-                    if (survey.hasPlan) PlanCard(survey, words, zones = zones, openings = openings)
+                    if (survey.hasPlan) PlanCard(survey, words, openings = openings)
                     SurveyDetails(survey, words, title, date, PlanShares(sharePdf, shareDxf, shareText), openings)
                 }
             }
@@ -395,11 +388,10 @@ internal fun RerunPlanView(
 
 /**
  * The plan on its card: the outline to scale on the grid every result view stands on, its
- * dimensions, the parts still to scan, and what a dashed wall and a dashed amber box mean.
+ * dimensions, and what a dashed wall means.
  *
  * @param fill the drawing takes the height the card is given instead of the plan's own shape.
  * @param hint a line above the drawing, for a card that does not show whole.
- * @param zones the parts still to scan, in the scan's frame: none on a plan it cannot be laid on.
  * @param openings the doors and windows drawn on their walls (#4783).
  */
 @Suppress("LongParameterList") // a plan, its words, its frame, and what is laid on it
@@ -411,27 +403,14 @@ internal fun PlanCard(
     modifier: Modifier = Modifier,
     fill: Boolean = false,
     hint: String? = null,
-    zones: List<RescanZone> = emptyList(),
     openings: PlanOpenings = PlanOpenings.None,
 ) {
     val density = LocalDensity.current
     val unit = density.density * density.fontScale.coerceAtMost(MAX_PLAN_FONT_SCALE)
-    val ink = PlanInk(
-        wall = stage.onGlass.toArgb(),
-        muted = stage.onGlassMuted.toArgb(),
-        text = stage.onGlass.toArgb(),
-        fill = stage.onGlass.copy(alpha = FLOOR_ALPHA).toArgb(),
-    )
-    val floor = PlanFloorInk(
-        gridMinor = stage.debug.gridMinor.toArgb(),
-        gridMajor = stage.debug.gridMajor.toArgb(),
-        zone = ZoneInk.frame(stage).toArgb(),
-        veil = ZoneInk.veil.toArgb(),
-    )
+    val ink = PlanInk(stage)
+    val palette = stage.debug
     val texts = remember(survey, words) { SurveyReport.planTexts(survey, words.survey) }
     val grid = remember(survey) { ResultFloor.planGrid(survey) }
-    val page = remember(survey) { PlanPage.of(survey) }
-    val quads = remember(page, zones) { page?.let { p -> zones.map { p.quad(it.box) } }.orEmpty() }
     val description = stringResource(R.string.demo_ar_rerun_plan_content_description)
     val ratio = (survey.planLength / survey.planWidth.coerceAtLeast(MIN_PLAN_SIDE_M))
         .coerceIn(MIN_PLAN_RATIO, MAX_PLAN_RATIO)
@@ -466,27 +445,18 @@ internal fun PlanCard(
                         survey, texts, size.width, size.height, metrics, openings = openings.openings,
                     )
                     val origin = ResultFloor.planOrigin(drawing, survey)
-                    val under = origin?.let { o -> { canvas: Canvas -> drawPlanFloor(canvas, drawing, o, grid, quads, floor, unit) } }
+                    val under = origin?.let { o -> { canvas: Canvas -> drawPlanFloor(canvas, drawing, o, grid, palette, unit) } }
                     onDrawBehind { drawIntoCanvas { drawRoomPlan(it.nativeCanvas, drawing, ink, unit, under) } }
                 },
         )
-        val unseen = survey.walls.any { !it.seen || it.unseen.isNotEmpty() }
-        if (unseen || quads.isNotEmpty()) {
+        if (survey.walls.any { !it.seen || it.unseen.isNotEmpty() }) {
             FlowRow(
                 modifier = Modifier.padding(horizontal = Space.sm).padding(bottom = Space.xs),
                 horizontalArrangement = Arrangement.spacedBy(Space.md),
                 verticalArrangement = Arrangement.spacedBy(Space.xs),
             ) {
-                if (unseen) {
-                    LegendMark(words.legendSeen, dashed = false, ink = ink, unit = unit)
-                    LegendMark(words.legendUnseen, dashed = true, ink = ink, unit = unit)
-                }
-                if (quads.isNotEmpty()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
-                        ZoneSwatch()
-                        Text(stringResource(R.string.scan_result_not_scanned), style = Type.caption.copy(color = stage.onGlassMuted))
-                    }
-                }
+                LegendMark(words.legendSeen, dashed = false, ink = ink, unit = unit)
+                LegendMark(words.legendUnseen, dashed = true, ink = ink, unit = unit)
             }
         }
         // The plan never shows without it: it is what a capture of this card carries.
@@ -650,16 +620,17 @@ private fun ShareButton(
 
 // ── The plan's marks, on a screen or on paper ────────────────────────────────────────────────
 
-/** The colours a plan is painted with, ARGB. */
-internal class PlanInk(val wall: Int, val muted: Int, val text: Int, val fill: Int)
-
-/** What the screen's plan lays on its floor (#4735): its grid's two inks, a part's frame and veil. */
-private class PlanFloorInk(val gridMinor: Int, val gridMajor: Int, val zone: Int, val veil: Int)
+/** The colours a plan is painted with, ARGB: the stage's [chrome] on the screen, the light one's on paper. */
+internal class PlanInk(chrome: StageChrome) {
+    val wall = chrome.onGlass.toArgb()
+    val text = wall
+    val muted = chrome.onGlassMuted.toArgb()
+    val fill = chrome.onGlass.copy(alpha = FLOOR_ALPHA).toArgb()
+}
 
 /**
  * The plan's floor (#4735): the grid every result view stands on, a line every quarter metre and
- * a bolder one every metre, from the room's corner and clipped to its floor, then each part still
- * to scan — [quads], page metres — as a dashed amber frame over its veil. [origin] is where the
+ * a bolder one every metre, from the room's corner and clipped to its floor. [origin] is where the
  * page's origin falls in [drawing].
  */
 private fun drawPlanFloor(
@@ -667,8 +638,7 @@ private fun drawPlanFloor(
     drawing: RoomPlanDrawing,
     origin: FloatArray,
     grid: ResultFloor.PlanGrid,
-    quads: List<FloatArray>,
-    ink: PlanFloorInk,
+    palette: DebugPalette,
     unit: Float,
 ) {
     if (drawing.floor.size < MIN_OUTLINE_FLOATS) return
@@ -683,8 +653,8 @@ private fun drawPlanFloor(
     paint.style = Paint.Style.STROKE
     paint.strokeCap = Paint.Cap.BUTT
     for ((lines, color, width) in listOf(
-        Triple(grid.minor, ink.gridMinor, GRID_MINOR_STROKE),
-        Triple(grid.major, ink.gridMajor, GRID_MAJOR_STROKE),
+        Triple(grid.minor, palette.gridMinor.toArgb(), GRID_MINOR_STROKE),
+        Triple(grid.major, palette.gridMajor.toArgb(), GRID_MAJOR_STROKE),
     )) {
         paint.color = color
         paint.strokeWidth = width * unit
@@ -697,22 +667,6 @@ private fun drawPlanFloor(
         }
     }
     canvas.restore()
-    val box = Path()
-    for (quad in quads) {
-        box.rewind()
-        box.moveTo(origin[0] + quad[0] * scale, origin[1] + quad[1] * scale)
-        for (i in 1 until quad.size / 2) box.lineTo(origin[0] + quad[i * 2] * scale, origin[1] + quad[i * 2 + 1] * scale)
-        box.close()
-        paint.pathEffect = null
-        paint.style = Paint.Style.FILL
-        paint.color = ink.veil
-        canvas.drawPath(box, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = ZONE_STROKE * unit
-        paint.color = ink.zone
-        paint.pathEffect = DashPathEffect(floatArrayOf(DASH_ON * unit, DASH_OFF * unit), 0f)
-        canvas.drawPath(box, paint)
-    }
 }
 
 /** Paints [drawing] on [canvas]; [unit] is one dp (one point on paper), the measure of every stroke. */
@@ -733,8 +687,7 @@ internal fun drawRoomPlan(
         paint.color = ink.fill
         canvas.drawPath(path, paint)
     }
-    // What lies on the floor, under the walls and their dimensions: the screen's grid and parts
-    // still to scan (#4735). The PDF draws none.
+    // What lies on the floor, under the walls and their dimensions: the screen's grid. The PDF draws none.
     under?.invoke(canvas)
     paint.style = Paint.Style.STROKE
     val dash = DashPathEffect(floatArrayOf(DASH_ON * unit, DASH_OFF * unit), 0f)
@@ -886,13 +839,7 @@ internal object RoomPlanPdf {
         openings: PlanOpenings = PlanOpenings.None,
         page: (number: Int, paint: (Canvas) -> Unit) -> Unit,
     ) {
-        val light = StageChrome.Light
-        val ink = PlanInk(
-            wall = light.onGlass.toArgb(),
-            muted = light.onGlassMuted.toArgb(),
-            text = light.onGlass.toArgb(),
-            fill = light.onGlass.copy(alpha = FLOOR_ALPHA).toArgb(),
-        )
+        val ink = PlanInk(StageChrome.Light)
         val heading = SurveyReport.heading(words.survey, title, date)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val notes = SurveyReport.notes(survey, words.survey).flatMap { wrap(it, CONTENT_WIDTH, SMALL_SIZE, paint) }
@@ -1063,23 +1010,15 @@ internal object RoomPlanPdf {
     }
 
     private fun legend(pen: Pen, words: PlanWords, y: Float) {
-        val canvas = pen.canvas
-        val paint = pen.paint
-        val ink = pen.ink
         var x = MARGIN + CONTENT_WIDTH
         val marks = listOf(words.legendUnseen to PlanStroke.WallUnseen, words.legendSeen to PlanStroke.Wall)
         for ((label, stroke) in marks) {
-            paint.style = Paint.Style.FILL
-            paint.textSize = SMALL_SIZE
-            paint.typeface = Typeface.DEFAULT
-            paint.textAlign = Paint.Align.RIGHT
-            paint.color = ink.muted
-            canvas.drawText(label, x, y, paint)
-            x -= paint.measureText(label) + LEGEND_GAP
+            pen.text(label, x, y, SMALL_SIZE, pen.ink.muted, right = true)
+            x -= pen.paint.measureText(label) + LEGEND_GAP
             val at = y - SMALL_SIZE / 3
             val line = PlanLine(x - LEGEND_LINE, at, x, at, stroke)
             val mark = RoomPlanDrawing(0f, 0f, 0f, FloatArray(0), listOf(line), emptyList())
-            drawRoomPlan(canvas, mark, ink, 1f)
+            drawRoomPlan(pen.canvas, mark, pen.ink, 1f)
             x -= LEGEND_LINE + LEGEND_SPACE
         }
     }
@@ -1274,7 +1213,6 @@ private const val OPENING_STROKE = 1f
 private const val HAIR_STROKE = 0.6f
 private const val GRID_MINOR_STROKE = 1f
 private const val GRID_MAJOR_STROKE = 1.5f
-private const val ZONE_STROKE = 1.5f
 private const val DASH_ON = 5f
 private const val DASH_OFF = 4f
 private const val QUARTER_TURN = -90f
