@@ -1,2 +1,0 @@
-<!-- category: Changed -->
-- **The loaders, snapshots and video capture say each thing once ([#6054](https://github.com/sceneview/sceneview/pull/6054)).** WebP textures in GLB and glTF files, HDR environments, bundled materials and file signatures each went through several copies of the same code. A hit test now reads the camera once instead of twice. Three test classes that checked a copy of `Node` instead of `Node` are gone, and the order in which a tree of nodes is destroyed is now tested. The public API and the behaviour are unchanged.
