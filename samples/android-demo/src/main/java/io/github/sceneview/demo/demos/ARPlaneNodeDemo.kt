@@ -62,6 +62,7 @@ import dev.romainguy.kotlin.math.Mat4
 import dev.romainguy.kotlin.math.Quaternion
 import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.normalize
+import io.github.sceneview.NodeScope
 import io.github.sceneview.SceneScope
 import io.github.sceneview.ar.ARCoachingOverlay
 import io.github.sceneview.ar.ARCoreAvailability
@@ -107,7 +108,6 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
-import io.github.sceneview.math.toEulerAngles
 import io.github.sceneview.math.toQuaternion
 import io.github.sceneview.model.model
 import io.github.sceneview.model.restPoseBoundingBox
@@ -510,6 +510,7 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
 
                             if (floorAnchor != null) {
                                 HorizontalSubjectOnPlane(
+                                    arScope = this@ARSceneView,
                                     plane = plane,
                                     localX = floorAnchor.localX,
                                     localZ = floorAnchor.localZ,
@@ -521,6 +522,7 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                                 )
                             } else if (tableAnchor != null) {
                                 HorizontalSubjectOnPlane(
+                                    arScope = this@ARSceneView,
                                     plane = plane,
                                     localX = tableAnchor.localX,
                                     localZ = tableAnchor.localZ,
@@ -687,7 +689,8 @@ private fun SceneScope.PlanePolygonMesh(
 }
 
 @Composable
-private fun ARSceneScope.HorizontalSubjectOnPlane(
+private fun NodeScope.HorizontalSubjectOnPlane(
+    arScope: ARSceneScope,
     plane: Plane,
     localX: Float,
     localZ: Float,
@@ -719,7 +722,7 @@ private fun ARSceneScope.HorizontalSubjectOnPlane(
         position = Position(x = localX, y = PROP_SURFACE_LIFT_METERS - 0.001f, z = localZ),
     ) {
         val decal = parentNode
-        this@HorizontalSubjectOnPlane.GroundContact(
+        arScope.GroundContact(
             center = { decal.takeIf { !it.isDestroyed && it.isVisible }?.worldPosition },
             radius = shadowContactRadius(shadowExtent, shadowExtent, 1f),
         )
@@ -748,7 +751,7 @@ private fun ARSceneScope.HorizontalSubjectOnPlane(
 }
 
 @Composable
-private fun ARSceneScope.WallClockOnPlane(
+private fun NodeScope.WallClockOnPlane(
     plane: Plane,
     normalSign: Float,
     localX: Float,
