@@ -183,10 +183,10 @@ internal fun stageFootprint(roots: List<Node>, bounds: Aabb): Aabb {
         node.childNodes.forEach { visit(it) }
     }
     roots.forEach { visit(it) }
-    return stageFootprint(parts, bounds)
+    return standingFootprint(parts, bounds)
 }
 
-internal fun stageFootprint(parts: List<Aabb>, bounds: Aabb): Aabb {
+internal fun standingFootprint(parts: List<Aabb>, bounds: Aabb): Aabb {
     if (parts.size < 2) return bounds
     val whole = parts.union()
     val tolerance = bounds.diagonal * 0.05f
