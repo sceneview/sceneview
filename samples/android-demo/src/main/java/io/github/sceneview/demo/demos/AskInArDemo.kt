@@ -185,7 +185,6 @@ import io.github.sceneview.demo.demos.internal.askCameraRotationDegrees
 import io.github.sceneview.demo.demos.internal.askLiveContextFromFrame
 import io.github.sceneview.demo.demos.internal.playAskStream
 import io.github.sceneview.demo.recording.rememberDemoSceneRecorder
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.SceneViewTokens.ArOverlay
@@ -464,8 +463,6 @@ private fun AskInArScene(
     val view = rememberARView(engine)
     val cameraNode = rememberARCameraNode(engine)
     val recorder = rememberDemoSceneRecorder()
-    // Replay QA (debug `--es ar_playback_file`): a recorded room instead of the camera.
-    val arPlaybackDataset = rememberArPlaybackDataset()
     // Unlit: the ink keeps its colour in a dim room and on a sunlit wall alike. A bright core
     // over a deeper rim reads on a white wall as well as on a dark sofa.
     val ink = remember(materialLoader) { materialLoader.createUnlitColorInstance(INK_CORE) }
@@ -990,7 +987,6 @@ private fun AskInArScene(
                 materialLoader = materialLoader,
                 view = view,
                 cameraNode = cameraNode,
-                playbackDataset = arPlaybackDataset,
                 surfaceMirrorer = recorder.surfaceMirrorer,
                 planeRenderer = false,
                 sessionConfiguration = { session: Session, config: Config ->

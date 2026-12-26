@@ -136,7 +136,6 @@ import io.github.sceneview.demo.demos.internal.SafeArea
 import io.github.sceneview.demo.demos.internal.ScreenProjection
 import io.github.sceneview.demo.demos.internal.layoutAnswerCards
 import io.github.sceneview.demo.demos.internal.rememberTexturesSettled
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.demo.telemetry.logOutboundLink
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -338,9 +337,6 @@ fun PointAndAskDemo(onBack: () -> Unit) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    // Replay a recorded ARCore dataset when the device-QA harness deep-links this demo
-    // with `--es ar_playback_file <path>`. `null` for every normal launch.
-    val arPlaybackDataset = rememberArPlaybackDataset()
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -999,7 +995,6 @@ fun PointAndAskDemo(onBack: () -> Unit) {
                 isOpaque = !qaCameraBackdropEnabled(),
                 surfaceType = qaCameraBackdropSurfaceType(),
                 cameraStream = if (qaBackdrop) null else cameraStream,
-                playbackDataset = arPlaybackDataset,
                 // Planes are shown so the user can see where a tap will pin its answer —
                 // but never during the capture window: the composited frame is what Nano
                 // is asked about, and a grid baked over the room would be part of the
@@ -1333,13 +1328,6 @@ private const val ANSWER_AUTO_DISMISS_MS = 12_000L
 
 /** Tap-ping animation duration. */
 private const val PING_MS = 500
-
-/**
- * Shorter capture window under [DemoSettings.qaMode], after which a synthetic frame
- * stands in for the capture — emulators without a working camera stream / dataset
- * playback (#1645) would otherwise never complete the flow.
- */
-private const val QA_CAPTURE_TIMEOUT_MS = 5_000L
 
 /** An anchored answer card floats this high above its hit pose (meters). */
 private const val PANEL_LIFT_METERS = 0.12f
