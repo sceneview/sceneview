@@ -7,8 +7,10 @@ import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.Node
 import org.junit.After
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -42,11 +44,13 @@ class SceneNodeManagerTest {
     }
 
     private fun assertManaged(node: Node) {
+        assertTrue("in the Filament scene", filamentScene.hasEntity(node.entity))
         assertSame(filamentScene, node.attachedScene)
         assertSame(collisionSystem, node.collisionSystem)
     }
 
     private fun assertNotManaged(node: Node) {
+        assertFalse("still in the Filament scene", filamentScene.hasEntity(node.entity))
         assertNull(node.attachedScene)
         assertNull(node.collisionSystem)
     }
