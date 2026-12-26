@@ -1,8 +1,9 @@
 package io.github.sceneview.demo.demos.internal
 
+import dev.romainguy.kotlin.math.distance
+import io.github.sceneview.math.Position
 import kotlin.math.abs
 import kotlin.math.atan2
-import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -31,7 +32,7 @@ class ButterflyFlightTest {
                     if (onWall) assertTrue(flight.z >= flight.perchZ - ButterflyFlight.WALL_DIP - 0.0001f)
                     // Over a table the picture's own plane is the floor.
                     else assertTrue(flight.y >= flight.perchY - 0.00002f)
-                    assertTrue(before.distanceTo(flight.position()) <= ButterflyFlight.MAX_SPEED * dt + 0.0001f)
+                    assertTrue(distance(before, flight.position()) <= ButterflyFlight.MAX_SPEED * dt + 0.0001f)
                     maxDepth = maxOf(maxDepth, flight.y)
                 }
                 assertTrue("The butterfly should leave the picture", maxDepth > 0.2f)
@@ -45,18 +46,18 @@ class ButterflyFlightTest {
         val nominal = flyer()
         repeat(245) { nominal.advance(dt, true, 3f, 3f, 3f) }
         val camera = nominal.position()
-        assertTrue(camera.distanceTo(flyer().position()) > ButterflyFlight.CAMERA_DISTANCE)
+        assertTrue(distance(camera, flyer().position()) > ButterflyFlight.CAMERA_DISTANCE)
         val flight = flyer()
         var closest = Float.POSITIVE_INFINITY
         var distanceFlown = 0f
         repeat(760) {
             val before = flight.position()
             flight.advance(dt, true, camera.x, camera.y, camera.z)
-            val distance = camera.distanceTo(flight.position())
+            val distance = distance(camera, flight.position())
             closest = minOf(closest, distance)
             assertTrue("Camera clearance was ${distance}m", distance >= ButterflyFlight.CAMERA_DISTANCE - 0.00001f)
             assertTrue(flight.clearOfCamera)
-            val step = before.distanceTo(flight.position())
+            val step = distance(before, flight.position())
             assertTrue(step <= ButterflyFlight.MAX_SPEED * dt + 0.0001f)
             distanceFlown += step
         }
@@ -72,7 +73,7 @@ class ButterflyFlightTest {
         val camera = flight.position()
         flight.advance(dt, true, camera.x, camera.y, camera.z)
         assertFalse(flight.clearOfCamera)
-        assertTrue(camera.distanceTo(flight.position()) <= ButterflyFlight.MAX_SPEED * dt + 0.0001f)
+        assertTrue(distance(camera, flight.position()) <= ButterflyFlight.MAX_SPEED * dt + 0.0001f)
         repeat(100) { flight.advance(dt, true, camera.x, camera.y, camera.z) }
         assertTrue(flight.clearOfCamera)
     }
@@ -95,7 +96,7 @@ class ButterflyFlightTest {
         val swarm = perches.mapIndexed { index, perch ->
             ButterflyFlight(index, perch.takeoffDelay, perch.x, perch.y, perch.z)
         }
-        val camera = Point(0f, 0.8f, 0f) // facing a poster from 80 cm
+        val camera = Position(0f, 0.8f, 0f) // facing a poster from 80 cm
         val sides = mutableSetOf<Int>()
         var mostFlying = 0
         var fewestInView = 20
@@ -132,7 +133,7 @@ class ButterflyFlightTest {
         assertTrue(first.flapSpeed > later.flapSpeed)
 
         repeat(500) { first.advance(dt, true, 3f, 3f, 3f) }
-        assertEquals(Point(first.perchX, first.perchY, first.perchZ), first.position())
+        assertEquals(Position(first.perchX, first.perchY, first.perchZ), first.position())
         assertEquals(first.restYaw, first.yaw, 0.0001f)
         assertEquals(0f, first.pitch, 0.0001f)
         assertEquals(0f, first.bank, 0.0001f)
@@ -146,7 +147,7 @@ class ButterflyFlightTest {
         repeat(120) {
             val before = flight.position()
             flight.advance(dt, false, 3f, 3f, 3f)
-            assertTrue(before.distanceTo(flight.position()) <= ButterflyFlight.MAX_SPEED * dt + 0.0001f)
+            assertTrue(distance(before, flight.position()) <= ButterflyFlight.MAX_SPEED * dt + 0.0001f)
         }
         assertTrue(flight.isPerched)
         repeat(60) { flight.advance(dt, true, 3f, 3f, 3f) }
@@ -167,7 +168,7 @@ class ButterflyFlightTest {
             differentSeed.advance(dt, true, 3f, 3f, 3f)
             repeat(2) { fasterFrames.advance(dt / 2f, true, 3f, 3f, 3f) }
             assertEquals(first.position(), replay.position())
-            assertTrue(first.position().distanceTo(fasterFrames.position()) < 0.0001f)
+            assertTrue(distance(first.position(), fasterFrames.position()) < 0.0001f)
         }
         assertNotEquals(first.position(), differentSeed.position())
     }
@@ -175,14 +176,5 @@ class ButterflyFlightTest {
     private fun flyer(seed: Int = 5761, delay: Float = 1.2f) =
         ButterflyFlight(seed, delay, perchX = 0.05f, perchY = 0.04f, perchZ = -0.02f)
 
-    private fun ButterflyFlight.position() = Point(x, y, z)
-
-    private data class Point(val x: Float, val y: Float, val z: Float) {
-        fun distanceTo(other: Point): Float {
-            val dx = x - other.x
-            val dy = y - other.y
-            val dz = z - other.z
-            return sqrt(dx * dx + dy * dy + dz * dz)
-        }
-    }
+    private fun ButterflyFlight.position() = Position(x, y, z)
 }

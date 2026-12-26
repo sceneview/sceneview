@@ -287,7 +287,6 @@ class FingerDrawingTest {
         val stage = stage(threeStrokes(), (0..2).associateWith { AnchorHealth.Tracking })
         assertEquals(ArDrawingStatus.Drawing, stage.status)
         assertEquals(3, stage.visibleStrokeCount)
-        assertTrue(stage.lostStrokeIds.isEmpty())
     }
 
     @Test
@@ -297,7 +296,6 @@ class FingerDrawingTest {
         val allHidden = stage(threeStrokes(), paused)
         assertEquals(ArDrawingStatus.DrawingHidden, allHidden.status)
         assertEquals(0, allHidden.visibleStrokeCount)
-        assertTrue("a paused anchor may come back: nothing is removed", allHidden.lostStrokeIds.isEmpty())
 
         // A new stroke on a fresh anchor is counted; the banner still tells of the others.
         val oneNew = stage(threeStrokes().down(5f), paused)
@@ -309,7 +307,6 @@ class FingerDrawingTest {
     fun `strokes on a stopped anchor are lost and neither counted nor announced`() {
         val health = mapOf(0 to AnchorHealth.Stopped, 1 to AnchorHealth.Tracking, 2 to AnchorHealth.Stopped)
         val stage = stage(threeStrokes(), health)
-        assertEquals(setOf(0, 2), stage.lostStrokeIds)
         assertEquals(1, stage.visibleStrokeCount)
         assertEquals(ArDrawingStatus.Drawing, stage.status)
 

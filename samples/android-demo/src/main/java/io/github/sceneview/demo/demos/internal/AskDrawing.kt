@@ -337,13 +337,7 @@ internal class Sketch(seed: Int) {
             clock += pause
             writing.strokes.forEachIndexed { i, stroke ->
                 starts += clock + writing.starts[i]
-                strokes += InkStroke(
-                    strokes.size,
-                    stroke.kind,
-                    stroke.points.map { InkPoint(it.x + shift.x, it.y + shift.y) },
-                    stroke.radii,
-                    stroke.times,
-                )
+                strokes += stroke.movedBy(shift.x, shift.y, id = strokes.size)
             }
             clock += writing.totalSeconds
             lines += writing.lines
@@ -352,10 +346,8 @@ internal class Sketch(seed: Int) {
         }
 
         fun build(): Handwriting {
-            val bounds = strokes.map { s ->
-                InkBox(s.points.minOf { it.x }, s.points.minOf { it.y }, s.points.maxOf { it.x }, s.points.maxOf { it.y })
-            }.reduceOrNull(InkBox::union) ?: InkBox(0f, 0f, 0f, 0f)
-            return Handwriting(lines.toList(), strokes.toList(), starts.toFloatArray(), bounds, textBounds ?: bounds, null)
+            val bounds = HandwritingLayout.boundsOf(strokes.map { it.points })
+            return Handwriting(lines.toList(), strokes.toList(), starts.toFloatArray(), bounds, textBounds ?: bounds)
         }
     }
 
@@ -852,13 +844,7 @@ internal object RadiatorBleed {
         val turn = if (sweep >= 0f) 1f else -1f
         // Which way the pen was going at the tip: along the circle, the way it turns.
         val heading = atan2(turn * cos(end), -turn * sin(end))
-        val barb = radius * 0.32f
-        val spread = 0.5f
-        fun barbEnd(sign: Float) = InkPoint(
-            tip.x - barb * cos(heading + sign * spread),
-            tip.y - barb * sin(heading + sign * spread),
-        )
-        return listOf(shaft, listOf(barbEnd(1f), tip, barbEnd(-1f)))
+        return listOf(shaft, HandwritingLayout.arrowHead(tip, heading, barb = radius * 0.32f))
     }
 
     /**
