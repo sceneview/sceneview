@@ -185,6 +185,19 @@ class ARCore(
     private var cameraPermissionRequested = false
     private var installRequested = false
 
+    /**
+     * Runs a block on the main thread after a delay. A test replaces it to run the block itself.
+     */
+    internal var postDelayed: (delayMs: Long, block: () -> Unit) -> Unit = { delayMs, block ->
+        Handler(Looper.getMainLooper()).postDelayed(block, delayMs)
+    }
+
+    /** How many times in a row ARCore answered "still checking" to this resumed host. */
+    private var availabilityRechecks = 0
+
+    /** Set while a recheck is waiting: a pause or a detach drops it, and one is enough. */
+    private var pendingAvailabilityRecheck: Any? = null
+
     /** Last context a session was created from, so a retry can create another one. */
     private var lastContext: Context? = null
 
@@ -265,6 +278,7 @@ class ARCore(
         // session, but can reacquire it if another scene took over during the overlay.
         session?.pendingHostPause?.cancelForResume()
         isHostResumed = true
+        availabilityRechecks = 0
         resumeContext = context
         if (session == null) {
             if (handler == null || checkPermissionAndInstall(handler)) {
@@ -300,6 +314,7 @@ class ARCore(
     @MainThread
     fun pause() {
         isHostResumed = false
+        pendingAvailabilityRecheck = null
         cameraRequest?.hostPausedSince = true
         // The next host resume switches the camera on: a recorder owes nothing any more.
         session?.owedCamera = null
@@ -383,6 +398,7 @@ class ARCore(
     internal fun detachHost() {
         isHostDetached = true
         isHostResumed = false
+        pendingAvailabilityRecheck = null
         resumeContext = null
         cameraRequest?.let {
             it.isAbandoned = true
@@ -649,15 +665,41 @@ class ARCore(
         if (unavailable == null) {
             publishAvailability(null)
             // Still `UNKNOWN_CHECKING`? ARCore has not answered yet: hold the session back
-            // and let the next resume ask again, rather than requesting an install for a
-            // device we have not classified.
+            // rather than requesting an install for a device we have not classified, and
+            // ask again shortly. No resume is coming to do it: the screen would stay on the
+            // camera-less view with nothing said, on the very phones that need the install
+            // prompt or the "not supported" answer.
+            if (availability.isTransient) recheckAvailabilitySoon(handler)
             return availability == Availability.SUPPORTED_INSTALLED
         }
+        availabilityRechecks = 0
         publishAvailability(unavailable)
         // Only the install / update states have a Play Store flow to launch.
         // `UNSUPPORTED_DEVICE_NOT_CAPABLE` makes `requestInstall` throw, and a failed check
         // has nothing to install — both are surfaced, not retried behind the user's back.
         return unavailable.needsInstall() && installOrCheckResult(handler)
+    }
+
+    /**
+     * Asks ARCore again [AVAILABILITY_RECHECK_MS] after a "still checking" answer, as its
+     * documentation asks callers to, while the host stays resumed. ARCore itself ends the
+     * wait with `UNKNOWN_TIMED_OUT`; [AVAILABILITY_RECHECK_LIMIT] is the bound if it never does,
+     * and the next resume starts over.
+     */
+    private fun recheckAvailabilitySoon(handler: ARPermissionHandler) {
+        // Not resumed, as when the permission dialog answers: the resume that follows asks again.
+        if (!isHostResumed || pendingAvailabilityRecheck != null || availabilityRechecks >= AVAILABILITY_RECHECK_LIMIT) return
+        availabilityRechecks++
+        val token = Any()
+        pendingAvailabilityRecheck = token
+        postDelayed(AVAILABILITY_RECHECK_MS) {
+            if (pendingAvailabilityRecheck === token) {
+                pendingAvailabilityRecheck = null
+                if (isHostResumed && !isHostDetached && session == null && permissionHandler === handler &&
+                    checkPermissionAndInstall(handler)
+                ) startSessionIfHostResumed()
+            }
+        }
     }
 
     private fun ARCoreAvailability?.needsInstall() =
@@ -857,6 +899,12 @@ fun TrackingFailureReason.getDescription(context: Context) = when (this) {
 }
 
 private const val NANOS_PER_MILLI = 1_000_000L
+
+/** ARCore's documentation: after `UNKNOWN_CHECKING`, "check again soon", its sample waits 200 ms. */
+internal const val AVAILABILITY_RECHECK_MS = 200L
+
+/** Ten seconds of rechecks; ARCore reports `UNKNOWN_TIMED_OUT` on its own well before. */
+internal const val AVAILABILITY_RECHECK_LIMIT = 50
 
 
 /**

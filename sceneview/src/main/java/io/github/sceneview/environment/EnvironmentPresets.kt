@@ -68,7 +68,7 @@ fun rememberHDREnvironment(
     ) {
         // loadHDREnvironment reads and decodes the HDR off the main thread, then runs only the
         // Filament upload + IBL prefilter on Main — a 2k equirect no longer stalls composition.
-        loadOrNull(TAG, "Failed to load HDR environment $assetFileLocation") {
+        loadOrNull(TAG, assetFileLocation, "Failed to load HDR environment") {
             environmentLoader.loadHDREnvironment(url = assetFileLocation, createSkybox = createSkybox)
         }
     }
@@ -101,7 +101,7 @@ fun rememberKTXEnvironment(
         skyboxAssetFile,
         release = environmentLoader::destroyEnvironment,
     ) {
-        loadOrNull(TAG, "Failed to load KTX environment") {
+        loadOrNull(TAG, failure = "Failed to load KTX environment") {
             environmentLoader.loadKTX1Environment(iblUrl = iblAssetFile, skyboxUrl = skyboxAssetFile)
         }
     }

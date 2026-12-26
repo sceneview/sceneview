@@ -11,7 +11,6 @@ import io.github.sceneview.core.model.ModelUnit
 import android.content.Context
 import android.content.Context.WINDOW_SERVICE
 import android.opengl.EGLContext
-import android.util.Log
 import android.view.MotionEvent
 import android.view.SurfaceView
 import android.view.TextureView
@@ -73,6 +72,7 @@ import io.github.sceneview.gesture.wakeOnMoves
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.loaders.loadOrNull
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.math.Position
@@ -85,7 +85,6 @@ import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.ViewNode
 import io.github.sceneview.utils.SurfaceMirrorer
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -1570,7 +1569,7 @@ fun SceneView(
 
 /**
  * Asynchronously loads a GLB, glTF, STL, OBJ, PLY or 3MF [ModelInstance] from [assetFileLocation].
- * Gaussian splats (`.ply`, `.spz`) load with [rememberSplatCloud].
+ * Gaussian splats (`.ply`, `.spz`, `.splat`) load with [rememberSplatCloud].
  *
  * Returns `null` while loading is in progress or after a failure (logged), then triggers
  * recomposition once the model is ready. Use [rememberModelLoadState] to distinguish loading
@@ -1712,7 +1711,9 @@ fun rememberModelInstance(
         // The `suspend` load: bytes read on IO, 3MF/STL/OBJ/PLY → GLB and WebP → PNG converted on
         // Default, only the Filament calls on Main (produceState's context). Converting in this
         // coroutine ran all of it on the main thread.
-        value = modelLoader.loadModelInstanceOrNull(fileLocation, unit, resourceResolver)
+        value = loadOrNull("rememberModelInstance", fileLocation) {
+            modelLoader.loadModelInstance(fileLocation, unit, resourceResolver)
+        }
     }.value
     // `produceState` only cancels the producer coroutine on a key change — it never destroys the
     // previously produced [ModelInstance]/[Model], which otherwise stays in `ModelLoader.models`
@@ -1728,24 +1729,6 @@ fun rememberModelInstance(
         onDispose { instance?.let { modelLoader.destroyModel(it.model) } }
     }
     return instance
-}
-
-/**
- * [ModelLoader.loadModelInstance] for the `rememberModelInstance` overloads: a failed load is
- * `null`, as before, but no longer a silent one — it is logged with its cause. Cancellation (a key
- * change, leaving the composition) is rethrown, not reported as a failure.
- */
-private suspend fun ModelLoader.loadModelInstanceOrNull(
-    fileLocation: String,
-    unit: ModelUnit?,
-    resourceResolver: (resourceFileName: String) -> String,
-): ModelInstance? = try {
-    loadModelInstance(fileLocation, unit, resourceResolver)
-} catch (cancellation: CancellationException) {
-    throw cancellation
-} catch (error: Exception) {
-    Log.w("rememberModelInstance", "Could not load $fileLocation", error)
-    null
 }
 
 // ── Engine / resource lifecycle helpers ──────────────────────────────────────────────────────────

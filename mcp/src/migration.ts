@@ -61,8 +61,10 @@ A child is declared in the trailing lambda of its parent: that replaces \`node.s
 |--------|-----|
 | \`modelLoader.loadModelAsync(path)\` in a composable | \`rememberModelInstance(modelLoader, path)\` |
 | Outside Compose | \`modelLoader.loadModelInstance(path)\` (suspend, nullable), or \`loadModelInstanceAsync(path) { instance -> }\` |
-| \`environmentLoader.loadEnvironment(path)\` | \`rememberHDREnvironment(environmentLoader, path) ?: rememberEnvironment(environmentLoader)\` |
+| \`environment = environmentLoader.createHDREnvironment(path)!!\` | \`rememberHDREnvironment(environmentLoader, path) ?: rememberEnvironment(environmentLoader)\`: read once, and a missing file no longer closes the app |
 | \`materialLoader.loadMaterial(path)\` from assets | \`materialLoader.createMaterial(path)\` |
+
+From 4.84.0, if you caught \`IOException\` to load a fallback, check \`loadModel\` and \`loadModelInstance\` for \`null\`, or \`loadInstancedModel\` for an empty list. Use \`awaitModelInstance\` for the main file's read exception.
 
 ## 5. Lights
 

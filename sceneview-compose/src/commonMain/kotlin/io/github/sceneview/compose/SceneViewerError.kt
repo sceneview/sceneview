@@ -19,9 +19,8 @@ package io.github.sceneview.compose
  * sites keep compiling.
  *
  * @property message what failed, in English, naming the source — e.g.
- *   `loading asset 'models/helmet.glb'`. Intended for logs and bug reports, not for
- *   display to end users: it is not localised and its wording is not part of the API
- *   contract.
+ *   `loading asset 'models/helmet.glb'`. Both [message] and [cause] can contain a signed
+ *   URL. Remove sensitive details before sharing them. The wording can change.
  * @property cause the underlying platform exception when there was one. `null` when the
  *   platform reported a failure without one — a loader returning "no model" rather than
  *   throwing, or an error forwarded from a non-Kotlin renderer.

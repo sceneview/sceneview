@@ -37,6 +37,7 @@ kotlin {
         namespace = "io.github.sceneview.compose"
         compileSdk = 37
         minSdk = 24
+        withHostTest {}
 
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_21)
@@ -79,6 +80,11 @@ kotlin {
 
         commonTest.dependencies {
             implementation(kotlin("test"))
+        }
+
+        getByName("androidHostTest").dependencies {
+            implementation(libs.robolectric)
+            implementation(libs.kotlin.coroutines.test)
         }
 
         // JVM family only: `HttpURLConnection` and the orbit math. iOS cannot see this set.

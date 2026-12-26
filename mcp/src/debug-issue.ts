@@ -266,7 +266,7 @@ safe to change it. Before that version:
 | Uncompressed textures | Use KTX2 with Basis Universal, max 1024x1024 |
 | Too many draw calls | Merge meshes in 3D editor (1 material = 1 draw call) |
 | A scene that never stops drawing | Keep the default \`FrameRatePolicy.OnDemand()\`, and set \`onAnimationFrame\` to \`null\` when the motion ends |
-| Post-processing enabled | Lighten or disable if not needed: \`SceneView(renderQuality = RenderQuality.Performance)\`, or \`view.isPostProcessingEnabled = false\` |
+| Shadows, SSAO and bloom at full quality | \`SceneView(renderQuality = RenderQuality.Performance)\` turns them off and adds dynamic resolution |
 | Shadow-casting lights | Each shadow light = extra depth pass. Limit to 1-2. |
 
 #### High Memory (>500MB)

@@ -5,8 +5,8 @@ import android.view.MotionEvent
 import androidx.annotation.RestrictTo
 import dev.romainguy.kotlin.math.Float2
 import io.github.sceneview.collision.CollisionSystem
+import io.github.sceneview.collision.HeldAim
 import io.github.sceneview.collision.HitResult
-import io.github.sceneview.node.ModelPartHit
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.notifyEditingPressed
 import io.github.sceneview.node.notifyEditingReleased
@@ -139,25 +139,31 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
         if (editingInertia.isCoasting) editingInertia.advance(deltaSeconds)
     }
 
-    private data class PendingSingleTap(val down: MotionEvent, val node: Node?, val part: ModelPartHit?)
+    private data class PendingSingleTap(val down: MotionEvent, val node: Node?, val part: HeldAim?)
 
     private var currentDown: MotionEvent? = null
     private var currentDownNode: Node? = null
 
     // Picked as the finger lands: a model that moves has moved on by the time the tap is confirmed.
-    private var currentDownPart: ModelPartHit? = null
+    private var currentDownPart: HeldAim? = null
     private var pendingSingleTap: PendingSingleTap? = null
+
+    // A tap still held when the next one comes is dropped: two answers at once would undo each other.
+    private var lastTap = 0
 
     private fun clearPendingSingleTap() {
         pendingSingleTap?.down?.recycle()
         pendingSingleTap = null
     }
 
-    private fun dispatchSingleTapConfirmed(e: MotionEvent, node: Node?, part: ModelPartHit?) {
+    private fun dispatchSingleTapConfirmed(e: MotionEvent, node: Node?, part: HeldAim?) {
         node?.onSingleTapConfirmed(e)
         listener?.onSingleTapConfirmed(e, node)
-        val model = part?.part?.node ?: return
-        if (!model.isDestroyed && !model.isModelDestroyed) model.onPartTap?.invoke(part.part, part.worldPosition)
+        val tap = ++lastTap
+        part?.whenKnown { hit ->
+            val model = hit.part.node
+            if (tap == lastTap && !model.isDestroyed && !model.isModelDestroyed) model.onPartTap?.invoke(hit)
+        }
     }
 
     private fun confirmPendingSingleTap() {

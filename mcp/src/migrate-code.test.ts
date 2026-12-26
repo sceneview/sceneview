@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatMigrationResult, migrateCode } from "./migrate-code.js";
+import { dispatchTool } from "./tools/index.js";
 
 describe("migrateCode", () => {
   it("does not change SceneView() (already correct 3.0 name)", () => {
@@ -126,6 +127,55 @@ view.setBackground(drawable)`;
   it("uses the suspend loader in a coroutine", () => {
     const result = migrateCode(`scope.launch { val m = modelLoader.loadModel("models/a.glb") }`);
     expect(result.migratedCode).toContain(`modelLoader.loadModelInstance("models/a.glb")`);
+    expect(result.changes[0].explanation).toMatch(
+      /loadModelInstance.*null.*awaitModelInstance.*IOException/
+    );
+  });
+
+  it.each(["loadModel(url)", "loadModelInstance(url)", "loadInstancedModel(url, 2)"])(
+    "warns about the IOException fallback around %s without rewriting it",
+    async (call) => {
+      const code = `Scene {
+    val model = try {
+        modelLoader.${call}
+    } catch (e: IOException) { fallback }
+}`;
+      const { content } = await dispatchTool("migrate_code", { code });
+      const answer = content[0].text;
+      expect(answer).toContain(code.replace("Scene {", "SceneView {"));
+      expect(answer).toContain("**1 change(s) applied**, 1 warning(s).");
+      expect(answer).toMatch(
+        /4\.84.*IOException.*loadModel.*loadModelInstance.*null.*loadInstancedModel.*empty list/
+      );
+    }
+  );
+
+  it("recognises a qualified read error after a cancellation handler", () => {
+    const code = `try { withContext(main) { modelLoader.loadModelInstance(url) } }
+      catch (e: CancellationException) { throw e }
+      catch (_: java.io.IOException) { fallback }`;
+    expect(formatMigrationResult(migrateCode(code))).toContain(
+      "**0 change(s) applied**, 1 warning(s)."
+    );
+  });
+
+  it.each(["SecurityException", "Resources.NotFoundException"])(
+    "warns about a %s fallback",
+    (type) => {
+      const code = `try { modelLoader.loadModel(url) } catch (_: ${type}) { fallback }`;
+      expect(migrateCode(code).warnings).toHaveLength(1);
+    }
+  );
+
+  it("ignores comments, strings and a catch around another operation", () => {
+    const code = `modelLoader.loadModelInstance(url)
+      try { save() } catch (e: IOException) { fallback }
+      try {
+        // modelLoader.loadModel(url)
+        print("modelLoader.loadInstancedModel(url, 2)")
+        modelLoader.awaitModelInstance(url)
+      } catch (e: IOException) { fallback }`;
+    expect(migrateCode(code).warnings).toEqual([]);
   });
 
   it("moves LightNode settings from the trailing lambda to apply", () => {
@@ -147,9 +197,11 @@ view.setBackground(drawable)`;
     expect(result.migratedCode).toBe("/* removed import: com.google.ar.sceneform.Node */");
   });
 
-  it("replaces loadEnvironment with createHDREnvironment", () => {
-    const result = migrateCode(`environmentLoader.loadEnvironment("environments/sky.hdr")`);
-    expect(result.migratedCode).toContain("createHDREnvironment");
+  it("leaves loadEnvironment, which 4.84 adds and no older version had", () => {
+    const code = `val sky = environmentLoader.loadEnvironment("environments/street.jpg")`;
+    const result = migrateCode(code);
+    expect(result.migratedCode).toBe(code);
+    expect(result.changes).toEqual([]);
   });
 
   it("marks TransformableNode as removed", () => {
@@ -227,7 +279,7 @@ SceneView(engine = engine) {
   it("adds warning for ModelRenderable.builder", () => {
     const result = migrateCode(`ModelRenderable.builder().setSource(context, uri)`);
     expect(result.warnings.length).toBeGreaterThan(0);
-    expect(result.warnings[0]).toContain("ModelRenderable.builder");
+    expect(result.warnings[0]).toContain("`ModelRenderable` belongs to an older API");
   });
 
   it("applies multiple rules in one pass", () => {
@@ -304,5 +356,47 @@ describe("formatMigrationResult", () => {
     const formatted = formatMigrationResult(result);
     expect(formatted).toContain("Migration Checklist");
     expect(formatted).toContain("rememberEngine");
+  });
+});
+
+describe("code that no rule can rewrite", () => {
+  const view = `
+class MainFragment : Fragment(R.layout.fragment_main) {
+    lateinit var sceneView: ArSceneView
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        sceneView = view.findViewById(R.id.sceneView)
+        val modelNode = ArModelNode(sceneView.engine, PlacementMode.INSTANT).apply {
+            loadModelGlbAsync(glbFileLocation = "models/spiderbot.glb")
+        }
+        sceneView.addChild(modelNode)
+    }
+}`;
+
+  it("says that a SceneView held as an Android View is to rewrite", () => {
+    const text = formatMigrationResult(migrateCode(view));
+    expect(text).not.toContain("No 2.x or 3.x patterns detected");
+    expect(text).toContain("no longer Android Views");
+    expect(text).toContain("`ArModelNode` belongs to an older API");
+    expect(text).toContain("`loadModelGlbAsync` belongs to an older API");
+  });
+
+  it("says it for findViewById too", () => {
+    const text = formatMigrationResult(
+      migrateCode(`val sceneView = findViewById<SceneView>(R.id.sceneView)`)
+    );
+    expect(text).toContain("no longer Android Views");
+  });
+
+  it("names a former API once, and not the one a rule replaced", () => {
+    const { warnings } = migrateCode(
+      `val node = TransformableNode(system)\nModelRenderable.builder().build()`
+    );
+    expect(warnings.filter((each) => each.includes("TransformableNode"))).toEqual([]);
+    expect(warnings.filter((each) => each.includes("ModelRenderable"))).toHaveLength(1);
+  });
+
+  it("leaves the composables alone", () => {
+    const code = `SceneView(modifier = Modifier.fillMaxSize()) { }\nval x: ARSceneScope? = null`;
+    expect(formatMigrationResult(migrateCode(code))).toContain("No 2.x or 3.x patterns detected");
   });
 });

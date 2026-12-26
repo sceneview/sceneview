@@ -65,6 +65,7 @@ import io.github.sceneview.node.LineNode as LineNodeImpl
 import io.github.sceneview.node.MeshNode as MeshNodeImpl
 import io.github.sceneview.node.ModelNode as ModelNodeImpl
 import io.github.sceneview.node.ModelPart
+import io.github.sceneview.node.ModelPartHit
 import io.github.sceneview.node.Node as NodeImpl
 import io.github.sceneview.node.PathNode as PathNodeImpl
 import io.github.sceneview.node.PlaneNode as PlaneNodeImpl
@@ -265,7 +266,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *                       drag also needs [NodeImpl.isPositionEditable], `false` by default.
      * @param onPartTap      Called with the part of the model that was tapped, such as the seat of a
      *                       chair, and the point touched, in world space:
-     *                       `onPartTap = { part, _ -> selected = part }`, then
+     *                       `onPartTap = { selected = it.part }`, then
      *                       `selected?.setColor(Color.Red)` and `selected?.reset()`. See [ModelPart].
      * @param apply          Additional imperative configuration applied once on creation.
      * @param content        Optional child nodes declared in a [NodeScope].
@@ -287,7 +288,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         scale: Scale = Scale(1f),
         isVisible: Boolean = true,
         isEditable: Boolean = false,
-        onPartTap: ((part: ModelPart, worldPosition: Position) -> Unit)? = null,
+        onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
         apply: ModelNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
