@@ -2,7 +2,7 @@
   <a href="https://sceneview.dev/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="website-static/assets/brand/sceneview-readme-hero-dark.webp">
-      <img src="website-static/assets/brand/sceneview-readme-hero-light.webp" alt="SceneView — Declarative 3D and AR for Jetpack Compose: per-part glTF color configurator, Compose showroom, contact shadows, and .splat scans on Android" width="100%">
+      <img src="website-static/assets/brand/sceneview-readme-hero-light.webp" alt="SceneView — 3D and AR for Jetpack Compose: animated Phoenix glTF in Filament alongside Android ARCore room surfaces and lantern placement" width="100%">
     </picture>
   </a>
 </p>
