@@ -94,7 +94,7 @@ class PickingAndCollisionStageTest {
         val sim = PickingArenaSimulation(qaMode = true)
         assertEquals(1, sim.waves.size)
         assertNotNull(sim.markerPosition)
-        assertTrue(sim.bodies.getValue(PickingSubjectId.Dish).flash > 0.8f)
+        assertTrue(sim.bodies.getValue(PickingSubjectId.Dish).flash > 0.6f)
 
         sim.reset(qaMode = false)
         assertTrue(sim.waves.isEmpty())

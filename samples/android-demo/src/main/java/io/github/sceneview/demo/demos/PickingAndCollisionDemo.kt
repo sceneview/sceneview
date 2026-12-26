@@ -321,21 +321,22 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                     )
                 }
                 TorusNode(
-                    majorRadius = 0.036f, minorRadius = 0.0045f, majorSegments = 40, minorSegments = 14, materialInstance = mats.marker,
+                    majorRadius = 0.028f, minorRadius = 0.004f, majorSegments = 40, minorSegments = 14, materialInstance = mats.marker,
                     apply = { isVisible = false; isTouchable = false; isShadowCaster = false; collisionShape = null; refs.markerRing = this },
                 )
                 ConeNode(
-                    radius = 0.015f, height = 0.044f, sideCount = 24, materialInstance = mats.marker, rotation = Rotation(x = 180f),
+                    radius = 0.012f, height = 0.036f, sideCount = 24, materialInstance = mats.marker, rotation = Rotation(x = 180f),
                     apply = { isVisible = false; isTouchable = false; isShadowCaster = false; collisionShape = null; refs.markerPin = this },
                 )
                 for (i in 0 until SHOCKWAVE_POOL_SIZE) {
                     var inner: TorusNodeObj? = null
                     TorusNode(
-                        majorRadius = 0.14f, minorRadius = 0.0075f, majorSegments = 48, minorSegments = 14, materialInstance = mats.waveInner[i],
+                        majorRadius = 0.13f, minorRadius = 0.011f, majorSegments = 48, minorSegments = 14, materialInstance = mats.waveInner[i],
+                        rotation = Rotation(x = 64f, y = -18f),
                         apply = { isVisible = false; isTouchable = false; isShadowCaster = false; collisionShape = null; inner = this },
                     )
                     TorusNode(
-                        majorRadius = 0.22f, minorRadius = 0.005f, majorSegments = 48, minorSegments = 12, materialInstance = mats.waveOuter[i],
+                        majorRadius = 0.21f, minorRadius = 0.008f, majorSegments = 48, minorSegments = 12, materialInstance = mats.waveOuter[i],
                         apply = { isVisible = false; isTouchable = false; isShadowCaster = false; collisionShape = null; inner?.let { refs.waves[i] = it to this } },
                     )
                 }
@@ -364,10 +365,10 @@ private fun rememberArenaMaterials(
 ): ArenaMaterials {
     val arenaRing = remember(materialLoader, isDark) { materialLoader.createUnlitColorInstance(if (isDark) Color(0x99A4C1FF) else Color(0x88334155)) }
     val marker = remember(materialLoader, pickColor) { materialLoader.createUnlitColorInstance(pickColor.copy(alpha = 0.94f)) }
-    val waveInner = remember(materialLoader, flashColor) { List(SHOCKWAVE_POOL_SIZE) { materialLoader.createUnlitColorInstance(flashColor.copy(alpha = 0.90f)) } }
+    val waveInner = remember(materialLoader, flashColor) { List(SHOCKWAVE_POOL_SIZE) { materialLoader.createUnlitColorInstance(flashColor.copy(alpha = 0.94f)) } }
     val waveOuter = remember(materialLoader, isDark) {
-        val gold = if (isDark) Color(0xFFFBBF24) else Color(0xFFF59E0B)
-        List(SHOCKWAVE_POOL_SIZE) { materialLoader.createUnlitColorInstance(gold.copy(alpha = 0.72f)) }
+        val rim = if (isDark) Color(0xFFFFB703) else Color(0xFFE11D48)
+        List(SHOCKWAVE_POOL_SIZE) { materialLoader.createUnlitColorInstance(rim.copy(alpha = 0.85f)) }
     }
     DisposableEffect(arenaRing, marker, waveInner, waveOuter) {
         onDispose {
@@ -422,12 +423,13 @@ private fun syncSceneNodes(
         }
         val isFlashing = body.flash > 0.04f
         if ((forceMaterialSync || isFlashing || id in refs.lastFlashedIds) && !node.isModelDestroyed) {
+            val flashStrength = if (id == PickingSubjectId.Butterfly) 0.28f else 0.42f
             for (part in node.parts) {
                 val isSelected = selectedPart?.subject == id && part === activeLitPart
                 when {
-                    isFlashing && isSelected -> applyPartGlow(part, flashColor, 0.7f * body.flash + 0.55f)
-                    isFlashing -> applyPartGlow(part, flashColor, 0.9f * body.flash)
-                    isSelected -> applyPartGlow(part, pickColor, 0.95f)
+                    isFlashing && isSelected -> applyPartGlow(part, flashColor, flashStrength * body.flash + 0.55f)
+                    isFlashing -> applyPartGlow(part, flashColor, flashStrength * body.flash)
+                    isSelected -> applyPartGlow(part, pickColor, 1.05f)
                     else -> part.reset()
                 }
             }
@@ -435,28 +437,30 @@ private fun syncSceneNodes(
         }
     }
 
-    val markerPos = simulation.markerPosition
-    val showMarker = markerPos != null && selectedPart != null
-    refs.markerRing?.isVisible = showMarker; refs.markerPin?.isVisible = showMarker
-    if (showMarker && markerPos != null) {
+    val markerPos = simulation.markerPosition.takeIf { selectedPart != null }
+    refs.markerRing?.isVisible = markerPos != null
+    refs.markerPin?.isVisible = markerPos != null
+    if (markerPos != null) {
         val pulse = 1f + 0.22f * sin((simulation.markerPulseAge / PickingStageMath.MARKER_SETTLE_SEC) * PI).toFloat()
         refs.markerRing?.position = Position(markerPos.x, markerPos.y + 0.004f, markerPos.z)
         refs.markerRing?.scale = Scale(pulse)
-        refs.markerPin?.position = Position(markerPos.x, markerPos.y + 0.042f, markerPos.z)
+        refs.markerPin?.position = Position(markerPos.x, markerPos.y + 0.036f, markerPos.z)
     }
 
     for (i in 0 until SHOCKWAVE_POOL_SIZE) {
-        val pair = refs.waves[i] ?: continue; val wave = simulation.waves.getOrNull(i)
-        val visible = wave != null && wave.isAlive
-        pair.first.isVisible = visible; pair.second.isVisible = visible
-        if (visible && wave != null) {
+        val pair = refs.waves[i] ?: continue
+        val wave = simulation.waves.getOrNull(i)?.takeIf { it.isAlive }
+        pair.first.isVisible = wave != null
+        pair.second.isVisible = wave != null
+        if (wave != null) {
             val t = wave.progress; val fade = (1f - t) * (1f - t)
-            val innerScale = 0.45f + t * 2.15f; val outerScale = 0.35f + t * 2.65f
-            pair.first.position = wave.center; pair.first.scale = Scale(innerScale, 1f, innerScale)
-            pair.second.position = Position(wave.center.x, wave.center.y - 0.015f, wave.center.z)
+            val innerScale = 0.55f + t * 2.0f; val outerScale = 0.45f + t * 2.4f
+            pair.first.position = wave.center; pair.first.scale = Scale(innerScale)
+            pair.second.position = Position(wave.center.x, 0.012f, wave.center.z)
             pair.second.scale = Scale(outerScale, 1f, outerScale)
-            mats.waveInner[i].setColor(flashColor.copy(alpha = (0.90f * fade).coerceIn(0f, 0.95f)))
-            mats.waveOuter[i].setColor(Color(0xFFFBBF24).copy(alpha = (0.75f * fade).coerceIn(0f, 0.85f)))
+            mats.waveInner[i].setColor(flashColor.copy(alpha = (0.94f * fade).coerceIn(0f, 0.96f)))
+            val outerTone = if (flashColor == Color(0xFFFF6D1F)) Color(0xFFFFB703) else Color(0xFFE11D48)
+            mats.waveOuter[i].setColor(outerTone.copy(alpha = (0.85f * fade).coerceIn(0f, 0.90f)))
         }
     }
 }

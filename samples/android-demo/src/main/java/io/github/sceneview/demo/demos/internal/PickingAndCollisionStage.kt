@@ -46,9 +46,9 @@ internal enum class PickingSubjectId(
     val restingLiftMeters: Float,
     val restingHalfHeightFallback: Float,
 ) {
-    Dish("models/khronos_iridescent_dish.glb", R.string.demo_picking_subject_dish, 0.46f, 0.21f, -0.34f, 0.08f, 0f, 20f, 0.002f, 0.14f),
-    Butterfly("procedural/cobalt-butterfly.glb", R.string.demo_picking_subject_butterfly, 0.42f, 0.19f, -0.01f, -0.17f, -56f, 10f, 0.12f, 0.15f),
-    Clock("models/polyhaven_wall_clock.glb", R.string.demo_picking_subject_clock, 0.44f, 0.20f, 0.34f, 0.08f, -16f, -28f, 0.005f, 0.21f);
+    Dish("models/khronos_iridescent_dish.glb", R.string.demo_picking_subject_dish, 0.46f, 0.19f, -0.30f, 0.06f, 0f, 20f, 0.002f, 0.14f),
+    Butterfly("procedural/cobalt-butterfly.glb", R.string.demo_picking_subject_butterfly, 0.42f, 0.17f, 0.00f, -0.16f, -56f, 10f, 0.12f, 0.15f),
+    Clock("models/polyhaven_wall_clock.glb", R.string.demo_picking_subject_clock, 0.44f, 0.18f, 0.30f, 0.06f, -16f, -26f, 0.005f, 0.21f);
 }
 
 internal data class SelectedModelPart(
@@ -106,12 +106,12 @@ internal class PickingArenaSimulation(qaMode: Boolean = false) {
     }
 
     fun seedQaShowcase() {
-        val dish = bodies.getValue(PickingSubjectId.Dish).apply { resetToHome(); x = -0.25f; z = 0.06f; flash = 0.88f; recoilRoll = 6f }
-        val butterfly = bodies.getValue(PickingSubjectId.Butterfly).apply { resetToHome(); x = -0.02f; z = 0.07f; flash = 0.88f; recoilRoll = -7f }
-        val clock = bodies.getValue(PickingSubjectId.Clock).apply { resetToHome(); x = 0.36f; z = 0.05f; hopOffset = 0.02f }
-        val mid = Position((dish.x + butterfly.x) * 0.5f, 0.13f, (dish.z + butterfly.z) * 0.5f)
-        waves.clear(); waves.add(CollisionWave(mid, ageSeconds = PickingStageMath.SHOCKWAVE_DURATION_SEC * 0.36f, strength = 1f))
-        markerPosition = Position(clock.x - 0.03f, clock.restingCenterY + 0.04f, clock.z + 0.05f)
+        val dish = bodies.getValue(PickingSubjectId.Dish).apply { resetToHome(); x = -0.31f; z = 0.03f; flash = 0.65f; recoilRoll = 6f }
+        val butterfly = bodies.getValue(PickingSubjectId.Butterfly).apply { resetToHome(); x = 0.03f; z = 0.09f; flash = 0.65f; recoilRoll = -8f }
+        val clock = bodies.getValue(PickingSubjectId.Clock).apply { resetToHome(); x = 0.37f; z = -0.04f; hopOffset = 0.025f }
+        val mid = Position((dish.x + butterfly.x) * 0.5f, 0.14f, (dish.z + butterfly.z) * 0.5f)
+        waves.clear(); waves.add(CollisionWave(mid, ageSeconds = PickingStageMath.SHOCKWAVE_DURATION_SEC * 0.28f, strength = 1f))
+        markerPosition = Position(clock.x + 0.055f, clock.restingCenterY + 0.042f, clock.z + 0.055f)
         markerPulseAge = 0.16f; attractCuePlayed = true
     }
 
@@ -360,8 +360,8 @@ internal fun applyPartGlow(part: ModelPart, color: Color, intensity: Float) {
 }
 
 internal object PickingStageMath {
-    const val ARENA_RADIUS = 0.68f; const val STAGE_VIEW_RADIUS = 0.85f; const val FLOOR_Y = 0f
-    const val CAMERA_ELEVATION_DEGREES = 26f; const val CAMERA_AZIMUTH_DEGREES = 8f
+    const val ARENA_RADIUS = 0.58f; const val STAGE_VIEW_RADIUS = 0.78f; const val FLOOR_Y = 0f
+    const val CAMERA_ELEVATION_DEGREES = 22f; const val CAMERA_AZIMUTH_DEGREES = 8f
     const val SHOCKWAVE_DURATION_SEC = 0.60f; const val FLASH_DURATION_SEC = 0.52f; const val MARKER_SETTLE_SEC = 0.45f
     const val COLLISION_COOLDOWN_SEC = 0.24f; const val ATTRACT_DELAY_SEC = 0.35f; const val ATTRACT_SPEED = 0.92f
     const val FLOOR_DRAG = 3.6f; const val OBJECT_RESTITUTION = 0.78f; const val RIM_RESTITUTION = 0.62f
@@ -370,7 +370,7 @@ internal object PickingStageMath {
     const val SETTLE_ANGLE_EPSILON = 0.1f; const val MAX_ACTIVE_WAVES = 4
 
     fun pickHighlightColor(isDark: Boolean): Color = if (isDark) Color(0xFF38BDF8) else SceneViewColors.Primary
-    fun collisionFlashColor(isDark: Boolean): Color = if (isDark) Color(0xFFFF8A2B) else Color(0xFFE85D04)
+    fun collisionFlashColor(isDark: Boolean): Color = if (isDark) Color(0xFFFF6D1F) else Color(0xFFEA580C)
 
     fun clampToArena(x: Float, z: Float, objectRadius: Float): Position {
         val maxR = max(0f, ARENA_RADIUS - objectRadius); val r = hypot(x, z)
@@ -385,8 +385,8 @@ internal object PickingStageMath {
     }
 
     fun fitArenaOrbitRadius(restingAspect: Float, compactHeight: Boolean): Float = fitOrbitRadius(
-        extentX = 1.24f, extentY = 0.44f, extentZ = 0.96f, aspect = restingAspect.coerceAtLeast(0.35f),
-        elevationDegrees = CAMERA_ELEVATION_DEGREES, fill = if (compactHeight) 0.78f else DEMO_FRAMING_FILL, azimuthInvariant = true,
+        extentX = 0.96f, extentY = 0.42f, extentZ = 0.70f, aspect = restingAspect.coerceAtLeast(0.35f),
+        elevationDegrees = CAMERA_ELEVATION_DEGREES, fill = if (compactHeight) 0.82f else 0.88f, azimuthInvariant = true,
     )
 
     fun homeCameraEye(orbitRadius: Float, target: Position): Position {
