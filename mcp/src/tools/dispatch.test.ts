@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SAMPLES } from "../samples.js";
 import { dispatchTool, getAllTools, getToolDefinition, TOOL_DEFINITIONS } from "./index.js";
 
 describe("tools library — getAllTools", () => {
@@ -205,7 +206,7 @@ describe("get_api_surface", () => {
   });
 
   it("reports invalid or absent matches without falling back to the full file", async () => {
-    for (const name of ["loadModelGlbAsync", "ModelRenderable", ".*", 0, false]) {
+    for (const name of [".*", 0, false]) {
       expect((await dispatchTool("get_api_surface", { name })).isError).toBe(true);
     }
   });
@@ -222,5 +223,72 @@ describe("get_api_surface", () => {
   it.each(["3d", "ar"])("points %s setup to the snapshot", async (type) => {
     const result = await dispatchTool("get_setup", { type });
     expect(result.content[0].text).toContain("sceneview://api-surface");
+  });
+});
+
+describe("the parameter names that assistants send", () => {
+  it("reads `name` for `nodeType`, and `mode` for `type`", async () => {
+    expect(await dispatchTool("get_node_reference", { name: "ModelNode" })).toEqual(
+      await dispatchTool("get_node_reference", { nodeType: "ModelNode" })
+    );
+    expect(await dispatchTool("get_setup", { mode: "ar" })).toEqual(
+      await dispatchTool("get_setup", { type: "ar" })
+    );
+    expect((await dispatchTool("get_setup", {})).isError).toBe(true);
+    expect((await dispatchTool("get_node_reference", {})).isError).toBe(true);
+  });
+
+  it("says once what several names have in common", async () => {
+    const { content } = await dispatchTool("get_api_surface", {
+      name: "ModelNode, CubeNode, rememberEngine, rememberModelLoader",
+    });
+    const notes = content[0].text.split("\n").filter((line) => line.startsWith("//"));
+    expect(new Set(notes).size).toBe(notes.length);
+    expect(content[0].text).toMatch(/^\/\/ SceneView v\d/);
+    for (const name of ["ModelNode", "CubeNode", "rememberEngine", "rememberModelLoader"]) {
+      expect(content[0].text).toContain(`fun ${name}(`);
+    }
+  });
+
+  it("answers several node types at once", async () => {
+    const { content } = await dispatchTool("get_node_reference", {
+      nodeType: "ModelNode, AnchorNode",
+    });
+    expect(content[0].text).toContain("fun ModelNode(");
+    expect(content[0].text).toContain("fun AnchorNode(");
+  });
+});
+
+describe("arguments that are not in the lists", () => {
+  it.each([
+    ["get_platform_setup", { platform: "android", type: "2d" }, "Types: 3d, ar"],
+    ["get_platform_setup", { platform: "symbian", type: "3d" }, "Platforms: android"],
+    ["debug_issue", { category: "memory" }, "Available categories"],
+    ["get_api_surface", { name: "(" }, "No reference found"],
+    ["get_node_reference", { nodeType: "a|b[" }, "No reference found"],
+  ])("%s %j is an error that lists the right values", async (tool, args, text) => {
+    const { content, isError } = await dispatchTool(tool, args);
+    expect(isError).toBe(true);
+    expect(content[0].text).toContain(text);
+  });
+
+  it("reads the description when the category does not exist", async () => {
+    const { content, isError } = await dispatchTool("debug_issue", {
+      category: "blank",
+      description: "the screen stays black",
+    });
+    expect(isError).toBeFalsy();
+    expect(content[0].text).toContain("Auto-detected category: **black-screen**");
+  });
+});
+
+describe("samples", () => {
+  it("name every library that their imports need", async () => {
+    for (const { id, code, language } of Object.values(SAMPLES)) {
+      if (language && language !== "kotlin") continue;
+      if (!code.includes("import androidx.compose.material3.")) continue;
+      const { content } = await dispatchTool("get_sample", { scenario: id });
+      expect(content[0].text, id).toContain("androidx.compose.material3:material3");
+    }
   });
 });

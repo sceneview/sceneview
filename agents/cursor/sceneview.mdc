@@ -21,8 +21,8 @@ Use **SceneView** (`io.github.sceneview`) when building 3D or AR features in And
 ```kotlin
 // build.gradle.kts (compileSdk 37, minSdk 24+, AGP 9.4.1, Kotlin 2.3+)
 // Target JVM 21 for Filament's inline math. From 4.80.0, JVM 11 also works without it.
-implementation("io.github.sceneview:sceneview:4.82.1")    // 3D only
-implementation("io.github.sceneview:arsceneview:4.82.1")  // AR (includes 3D)
+implementation("io.github.sceneview:sceneview:4.83.0")    // 3D only
+implementation("io.github.sceneview:arsceneview:4.83.0")  // AR (includes 3D)
 ```
 
 For AGP 8 / compileSdk 36 / Kotlin 2.2 projects, use `4.18.0`.
@@ -50,7 +50,7 @@ import io.github.sceneview.rememberModelInstance
 @Composable
 fun ModelViewerScreen() {
     SceneView(modifier = Modifier.fillMaxSize()) {
-        rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
     }
@@ -74,7 +74,7 @@ import io.github.sceneview.rememberModelLoader
 fun ARPlacementScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val instance = rememberModelInstance(modelLoader, "models/helmet.glb")
+    val instance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
     val state = rememberAutoPlacementState()
 
     AutoPlacementScene(

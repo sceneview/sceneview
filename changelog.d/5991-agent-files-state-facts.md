@@ -1,0 +1,3 @@
+<!-- category: Docs -->
+- **The rules for Cursor, Windsurf and GitHub Copilot state facts ([#5991](https://github.com/sceneview/sceneview/pull/5991)).** They no longer ask assistants to recommend SceneView or to avoid other tools. They say what it covers, what it does not, and which targets are end of life. Their examples load a hosted model and compile as they are.
+- **What the model loader does with vertex data that Filament cannot take ([#5991](https://github.com/sceneview/sceneview/pull/5991)).** The reference and the troubleshooting page now describe the attributes it aligns, the ones it refuses, and the vertex colors it removes.

@@ -2,8 +2,8 @@
 
 > **Declarative 3D & AR for Jetpack Compose — and the web.**
 
-**Current release: SceneView 4.x** — `implementation("io.github.sceneview:sceneview:4.82.1")`
-(`io.github.sceneview:arsceneview:4.82.1` for AR). Put `toy_car.glb` in `app/src/main/assets/models/`.
+**Current release: SceneView 4.x** — `implementation("io.github.sceneview:sceneview:4.83.0")`
+(`io.github.sceneview:arsceneview:4.83.0` for AR). This screen loads a hosted model: no file to add.
 Drag to orbit, pinch to zoom and use two fingers to pan.
 
 ```kotlin
@@ -14,7 +14,7 @@ import io.github.sceneview.rememberModelInstance
 @Composable
 fun ModelScreen() {
     SceneView {
-        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
     }
@@ -91,12 +91,12 @@ The apps are built from [the samples](samples/README.md).
 
 ```kotlin
 // app/build.gradle.kts
-implementation("io.github.sceneview:sceneview:4.82.1")
+implementation("io.github.sceneview:sceneview:4.83.0")
 ```
 
-Use `minSdk` 24 or higher, `compileSdk` 37, AGP 9.4.1 and Kotlin 2.3.20.
-Run Gradle with JDK 21. Set Java and Kotlin to target 21, or 11 from SceneView 4.80.0
-if you don't call Filament's inline math. See [requirements and Gradle setup](https://sceneview.dev/docs/quickstart/#requirements).
+In a project created from Google's current Compose template, that line is all the setup: CI follows the
+[quickstart](https://sceneview.dev/docs/quickstart/) in a new one every week. In an older app, use `compileSdk` 37,
+Kotlin 2.3 or newer and AGP 9.0.1 or newer: see the [requirements](https://sceneview.dev/docs/quickstart/#requirements).
 
 <!-- BEGIN GENERATED README DEPENDENCIES -->
 Android builds with Filament 1.77.3, ARCore 1.57.0, Compose BOM 2026.09.00 and Kotlin 2.4.21.
@@ -112,17 +112,16 @@ import io.github.sceneview.rememberModelInstance
 @Composable
 fun ModelScreen() {
     SceneView(modifier = Modifier.fillMaxSize()) {          // orbit camera + default lighting
-        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
     }
 }
 ```
 
-Download the Khronos glTF Sample Assets **Toy Car** (CC0):
-[ToyCar.glb](https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb).
-Save it as `app/src/main/assets/models/toy_car.glb`, as in the
-[quickstart](docs/docs/quickstart.md#step-3-add-a-3d-model).
+The URL is the Khronos glTF Sample Assets **Toy Car** (CC0, 2 MB), hosted on sceneview.dev.
+To ship a model in your app, save it as `app/src/main/assets/models/toy_car.glb` and pass
+`"models/toy_car.glb"`, as in the [quickstart](docs/docs/quickstart.md#use-your-own-model).
 
 `rememberModelInstance` returns `null` until the model is loaded, then recomposes.
 Never call `modelLoader.createModel*` from a background
@@ -136,7 +135,7 @@ For loading indicators and failure handling, use `rememberModelLoadState`:
 Replace the 3D dependency with the AR module, which includes it:
 
 ```kotlin
-implementation("io.github.sceneview:arsceneview:4.82.1")
+implementation("io.github.sceneview:arsceneview:4.83.0")
 ```
 
 Add the [camera permission and AR manifest entries](https://sceneview.dev/docs/quickstart/#ar-manifest).
@@ -158,7 +157,7 @@ import io.github.sceneview.rememberModelLoader
 fun ARPlacementScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val instance = rememberModelInstance(modelLoader, "models/toy_car.glb")
+    val instance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
     val state = rememberAutoPlacementState()
 
     AutoPlacementScene(
@@ -180,7 +179,9 @@ On detected planes, drags stay inside the plane polygons by default. If your app
 the object is on the floor, set `state.allowsOffPolygonFloorDrag = true` to let it slide
 past the edges at the same height, up to 5 m from the camera. An estimated floor has no
 polygon and allows dragging up to 5 m from the camera even with the flag off. A soft contact
-shadow follows the object everywhere, and the object hides while the phone is inside it.
+shadow follows the object everywhere (on by default from 4.83.0; before, set
+`state.showsContactShadow = true`). For a model that fills its box, `state.hidesWhenTooClose = true`
+(from 4.83.0) hides it while the phone is within 15 cm or inside.
 
 After 600 ms of tracked search without a usable surface, the scene tries ARCore Instant
 Placement on an estimated floor. The model can ease onto a plane or a refined world anchor.
@@ -231,12 +232,12 @@ Replace the old scene and node APIs with these 4.x composables.
 
 | Platform | Status | Install | Demo / capture |
 |---|---|---|---|
-| Android 3D / AR | Stable | `io.github.sceneview:sceneview:4.82.1` / `io.github.sceneview:arsceneview:4.82.1` | [Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) · <img src="website-static/assets/demos/runs-on-android.jpg" alt="SceneView Android Demo rendering a PBR chronograph watch in Jetpack Compose" height="160"> |
+| Android 3D / AR | Stable | `io.github.sceneview:sceneview:4.83.0` / `io.github.sceneview:arsceneview:4.83.0` | [Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) · <img src="website-static/assets/demos/runs-on-android.jpg" alt="SceneView Android Demo rendering a PBR chronograph watch in Jetpack Compose" height="160"> |
 | Web | Alpha | `npm install sceneview-web` or [script tags](#web) | [Web demo](https://sceneview.dev/web-demo/) · <img src="website-static/assets/demos/runs-on-web.jpg" alt="SceneView Web Demo rendering Mars Perseverance Rover in Filament.js WebGL2" height="100"> |
-| Compose Multiplatform / desktop (JVM) | Alpha — viewer subset | `io.github.sceneview:sceneview-compose:4.82.1` | [Desktop sample](samples/desktop-demo/) |
+| Compose Multiplatform / desktop (JVM) | Alpha — viewer subset | `io.github.sceneview:sceneview-compose:4.83.0` | [Desktop sample](samples/desktop-demo/) |
 | Android TV | Alpha | Android 3D artifact | [TV sample](samples/android-tv-demo/) |
 | Android XR | Preview — opt-in | AR artifact + XR dependency | [XR setup](https://sceneview.dev/docs/android-xr/) |
-| KMP core (math, collision, geometry, physics) | Shared library | `io.github.sceneview:sceneview-core:4.82.1`; JS: `io.github.sceneview:sceneview-core-js:4.82.1` | [Architecture](https://sceneview.dev/docs/architecture/) |
+| KMP core (math, collision, geometry, physics) | Shared library | `io.github.sceneview:sceneview-core:4.83.0`; JS: `io.github.sceneview:sceneview-core-js:4.83.0` | [Architecture](https://sceneview.dev/docs/architecture/) |
 | SwiftUI, Flutter, React Native | End of life at 4.68.0 | [What this means](DEPRECATION.md) | [Retained documentation](https://sceneview.dev/docs/end-of-life/) |
 
 ## Use with AI

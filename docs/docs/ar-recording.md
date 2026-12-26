@@ -50,12 +50,10 @@ fun ARRecord() {
 
     ARSceneView(
         modifier = Modifier.fillMaxSize(),
-        // Wire recordFrame() through onSessionUpdated. The recorder publishes the
-        // latest Session via an AtomicReference and polls Session.recordingStatus
-        // for IO_ERROR while recording. The same Session instance survives Activity
-        // pause/resume; swap only happens on full composable disposal (key() remount,
-        // navigation away and back), and onSessionUpdated re-fires naturally on the
-        // new Session — no need to also wire onSessionCreated.
+        // Wire recordFrame() through onSessionUpdated. The recorder keeps the latest
+        // Session and polls Session.recordingStatus for IO_ERROR while recording.
+        // onSessionUpdated fires on a new Session too (key() remount, navigation away
+        // and back): no need to also wire onSessionCreated.
         onSessionUpdated = { session, _ -> recorder.recordFrame(session) }
     )
 }
@@ -64,6 +62,9 @@ fun ARRecord() {
 (Compose imports — `androidx.compose.runtime.*`, `androidx.compose.foundation.layout.*`, `androidx.compose.material3.*`, `androidx.compose.ui.Modifier`, `androidx.compose.ui.platform.LocalContext` — are elided for brevity.)
 
 `ARRecorder.state`, `recorder.errorMessage`, and `recorder.recordingFile` are `MutableState`-backed; reading them in a `@Composable` triggers recomposition and `LaunchedEffect` re-keying when they change. The composable auto-stops on dispose, so leaving the screen mid-recording flushes the MP4 cleanly. After `stop()`, `recorder.recordingFile` keeps pointing at the last MP4 so the caller can list / share / replay it.
+
+!!! note "The app is paused while recording"
+    ARCore ends the file when its session pauses (Home, a phone call, the screen turned off), and does not go on when the session resumes. The state stays `RECORDING` until you call `stop()`, which returns the file, so a Stop button that saves what `stop()` returns needs nothing more. ARCore does not report a failure to close that file: check `file.length() > 0` before you offer it. To save the take as the user leaves instead, call `stop()` from `ARSceneView(onSessionPaused = { … })`.
 
 !!! warning "Emulator: recording does not work"
     ARCore Recording requires a real camera and IMU. The emulator surfaces a `RecordingFailedException` (routed to `recorder.errorMessage` and `state = ERROR`). Capture on a real device, then replay anywhere — replay works fine on the emulator.
@@ -118,9 +119,9 @@ The same MP4 can be replayed with the Rerun debug bridge attached, giving you a 
 - **Emulator: playback works, recording does not.** ARCore Recording requires a real camera + IMU.
 - **Same device class.** Playback works best on the device that recorded it, or a similar one. Heavily different sensor sets (e.g. phone → tablet) may degrade tracking.
 - **MP4 file size.** Tens of MB per minute depending on resolution. Store under `getExternalFilesDir("ar-recordings")` (no permission required, app-private).
-- **Recording resolution.** ARCore writes the CPU image stream into the MP4; its default config is the device's *lowest* resolution (often 640×480 on Pixels). `ARSceneView` now defaults `sessionCameraConfig` to `highestResolutionCameraConfig`, so recordings capture at the full back-camera resolution out of the box. To force a specific size, pass `recorder.start(file, recordingResolution = Size(1920, 1080))` — the recorder picks the closest supported BACK-facing 30 FPS config.
+- **Recording resolution.** ARCore writes the CPU image stream into the MP4; its default config is the device's *lowest* resolution (often 640×480 on Pixels). `ARSceneView` now defaults `sessionCameraConfig` to `highestResolutionCameraConfig`, so recordings capture at the full back-camera resolution out of the box. To force a specific size, pass `recorder.start(file, recordingResolution = Size(1920, 1080))` — the recorder picks the closest supported 30 FPS config of the camera in use, back or front. That pauses and resumes the camera at `start()` and `stop()`: close acquired camera images and detach anchors first, because ARCore warns that the change can leave tracking paused for good on some devices when anchors are in place.
 - **Switching live ↔ playback** requires a full `ARSceneView` recreation — wrap in `key(playbackDataset) { ARSceneView(...) }`.
 - **Recording while in playback mode is rejected.** `ARRecorder.start()` returns `false` and surfaces an error message if the session is currently bound to a playback dataset.
 
-!!! warning "Mid-record session swap leaks the in-flight MP4"
-    Passing a new `Session` to `recordFrame(newSession)` (or the deprecated `attach(newSession)`) while `state == RECORDING` is a pure pointer swap — the previous session never receives `stopRecording()`, so its MP4 is left dangling. The session swap happens on full ARSceneView disposal (e.g. `key()` remount, navigating away and back) — NOT on plain Activity pause/resume, where ARCore keeps the same `Session` instance. Mitigations: call `stop()` before any UI action that might dispose the view; or hook `onSessionCreated` to detect the new-session event and decide whether to stop + restart deliberately.
+!!! note "A recording does not continue in another session"
+    A full ARSceneView disposal (`key()` remount, navigating away and back) creates a new `Session`, and the file ends with the old one. The state stays `RECORDING` until `stop()`, which returns that file.

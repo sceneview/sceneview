@@ -1,6 +1,6 @@
 {
   "name": "sceneview-mcp",
-  "version": "4.11.0",
+  "version": "4.12.0",
   "mcpName": "io.github.sceneview/mcp",
   "description": "MCP server for SceneView, the 3D & AR SDK for Android and the web. Gives your AI coding assistant the full SceneView SDK so it writes correct, compilable code.",
   "keywords": [
@@ -53,6 +53,8 @@
     "!dist/generate-environment.js",
     "!dist/generate-gesture.js",
     "!dist/generate-physics.js",
+    "PRIVACY.md",
+    "TERMS.md",
     "README.md"
   ],
   "engines": {
@@ -71,7 +73,8 @@
     "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.29.0"
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "zod": "^3.25 || ^4.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
@@ -86,7 +89,7 @@
   },
   "overrides": {
     "picomatch": ">=4.0.4",
-    "hono": "^4.12.25",
+    "hono": "^4.13.26",
     "esbuild": "^0.28.1"
   },
   "funding": [

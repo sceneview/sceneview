@@ -7,8 +7,8 @@ description: "One-step setup for SceneView 4.x in Claude Code, Codex, Cursor, Ge
 
 The SceneView MCP server provides API references, setup instructions, code examples and validation tools for coding agents. Use the hosted server in Claude with nothing to install, or run `npx -y sceneview-mcp` next to your coding agent. Both follow the same [4.x API contract](https://sceneview.dev/llms-full.txt).
 
-The local `sceneview-mcp` sends anonymous usage events (MCP client name, tool names, a random install ID;
-no prompts or code). The hosted server sends none. Set `SCENEVIEW_TELEMETRY=0` in the server's environment to turn them off;
+The local `sceneview-mcp` sends anonymous usage events (MCP client name, tool names, whether a tool had an answer and its
+rounded size, a random install ID; no prompts or code). The hosted server sends none. Set `SCENEVIEW_TELEMETRY=0` in the server's environment to turn them off;
 see [Privacy](privacy.md).
 
 SceneView targets Android (Jetpack Compose), Android TV, the web and Compose Multiplatform desktop. **On iOS**, use Apple's RealityKit (or AR Quick Look to show a `.usdz` in AR) — SceneView has no maintained iOS SDK. For one codebase across platforms, use SceneView for the web (`sceneview-web`) or Compose Multiplatform (`sceneview-compose`, viewer only).
@@ -25,7 +25,7 @@ https://mcp.sceneview.dev/mcp
 
 Then ask in your own words, for example:
 
-- “Write a Jetpack Compose screen that shows `models/helmet.glb` and lets me orbit around it with SceneView.”
+- “Write a Jetpack Compose screen that shows `https://sceneview.dev/models/platforms/ToyCar.glb` and lets me orbit around it with SceneView.”
 - “Check this SceneView code and fix what is wrong,” followed by your Kotlin code.
 - “Migrate this Sceneform code to SceneView 4,” followed by the code.
 - “Show me this model in 3D: `https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/SheenChair/glTF-Binary/SheenChair.glb`.”
@@ -153,8 +153,8 @@ For tool access (API lookup, samples, `validate_code`), connect `npx -y scenevie
 
 If your assistant lacks MCP support, give it one of these links with your prompt.
 
-- [API index](https://sceneview.dev/llms.txt) (about 17 kB) for a quick overview and links to individual topics
-- [Complete API reference](https://sceneview.dev/llms-full.txt) (about 680 kB) for the signatures and the recipes in one file
+- [API index](https://sceneview.dev/llms.txt) (about 20 kB) for a quick overview and links to individual topics
+- [Complete API reference](https://sceneview.dev/llms-full.txt) (about 730 kB) for the signatures and the recipes in one file
 
 For example: “Build an Android Compose screen using the current SceneView API that
 loads my GLB, shows loading and failure states, and supports orbit and zoom.”

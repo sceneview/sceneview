@@ -43,7 +43,7 @@ function uiCapabilities(mimeTypes: string[]): ClientCapabilities {
 type ListedTool = { name: string; _meta?: { ui?: { resourceUri?: string } } };
 type CallResult = { _meta?: { ui?: { resourceUri?: string } }; content?: unknown[] };
 
-const VIEWER_ARGS = { modelUrl: "https://example.com/chair.glb" };
+const VIEWER_ARGS = { modelUrl: "https://sceneview.dev/chair.glb" };
 
 describe("model tools on the anonymous HTTP surface", () => {
   const name = "generate_3d_model";
@@ -338,7 +338,7 @@ describe("show_in_space MCP resource delivery", () => {
 });
 
 describe("published Kotlin API surface", () => {
-  it("serves the same snapshot through resources and tools", async () => {
+  it("serves the snapshot as a resource, and an index of it through the tool", async () => {
     const client = await connect({});
     const uri = "sceneview://api-surface";
     const { resources } = await client.listResources();
@@ -348,9 +348,9 @@ describe("published Kotlin API surface", () => {
     expect(contents[0].mimeType).toBe("text/x-kotlin");
     if (!("text" in contents[0])) throw new Error("Missing Kotlin text");
     expect(contents[0].text).toMatch(/^\/\/ SceneView v\d+\.\d+\.\d+/);
-    // The tool adds the names that the snapshot leaves out.
     const [{ text }] = result.content as { text: string }[];
-    expect(text.startsWith(contents[0].text)).toBe(true);
+    expect(text.split("\n")[0]).toBe(contents[0].text.split("\n")[0]);
+    expect(text.length).toBeLessThan(contents[0].text.length / 1.5);
     await client.close();
   });
 });

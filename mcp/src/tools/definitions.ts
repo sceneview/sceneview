@@ -9,6 +9,7 @@
  */
 
 import { DEBUG_CATEGORIES } from "../debug-issue.js";
+import { MODEL_FILE_TOOLS } from "../model-file.js";
 import { PLATFORM_IDS } from "../platform-setup.js";
 import { ACCEPTED_SAMPLE_IDS, SAMPLE_IDS, SAMPLES } from "../samples.js";
 import { WIDGET_3D_VIEWER_URI, WIDGET_SHOW_IN_SPACE_URI } from "../widgets.js";
@@ -62,14 +63,14 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_api_surface",
     description:
-      "Returns exact Android Kotlin signatures from the published SDK: Compose scopes, parameter names, defaults and imports. With a name, returns that declaration, or says that SceneView has none. Without filters, returns the compact reference.",
+      "Returns exact Android Kotlin signatures from the published SDK: Compose scopes, parameter names, defaults, imports and class members. With one or several names, returns those declarations, or says that SceneView has none. With a package, returns what it declares. Without filters, returns the main signatures and an index of every public name.",
     inputSchema: {
       type: "object",
       properties: {
         name: {
           type: ["string", "null"],
           description:
-            "Exact declaration name, e.g. ModelNode or rememberModelInstance. Returns all overloads.",
+            'One declaration name, or several separated by commas: "ModelNode, AnchorNode, rememberModelInstance". Accepts a member (ModelNode.playAnimation) and a full path.',
         },
         package: {
           type: ["string", "null"],
@@ -1074,4 +1075,5 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       "openai/toolInvocation/invoked": "3D model rendered",
     },
   },
+  ...MODEL_FILE_TOOLS,
 ];

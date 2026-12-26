@@ -183,7 +183,9 @@ async function runAndroidDocs(
     };
   }
 
-  return { ok: true, output: stdout.trim() };
+  // Before its answer, the CLI logs the download of its index, then what it was asked.
+  const output = stdout.replace(/^[\s\S]*?^(?:Searching docs for|Fetching docs from): .*$/m, "");
+  return { ok: true, output: output.trim() };
 }
 
 // ─── Public API: search ──────────────────────────────────────────────────────

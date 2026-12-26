@@ -12,11 +12,11 @@ manifest sits at the repo root and points at the skills that already live under
 | Component | Where | Directory type |
 |---|---|---|
 | Manifest | [`.codex-plugin/plugin.json`](../.codex-plugin/plugin.json) | required |
-| Skills (3) | [`agents/sceneview`](sceneview/SKILL.md), [`agents/sceneview-ios`](sceneview-ios/SKILL.md), [`agents/sceneview-web`](sceneview-web/SKILL.md) | skills-only submission works with these alone |
+| Skills (3) | [`agents/sceneview`](sceneview/SKILL.md), [`agents/sceneview-ios`](sceneview-ios/SKILL.md), [`agents/sceneview-web`](sceneview-web/SKILL.md) | optional |
 | Skill display metadata | `agents/<skill>/agents/openai.yaml` | optional |
 | Bundled MCP (stdio, Codex) | [`.codex-plugin/mcp.json`](../.codex-plugin/mcp.json) → `npx -y sceneview-mcp` | optional |
 | Remote MCP (ChatGPT) | `npx sceneview-mcp --http` — Streamable HTTP at `/mcp`, see [`mcp/README.md`](../mcp/README.md) | needs a public URL |
-| 3D viewer UI | `ui://widget/3d-viewer.html` served by the same server (MCP Apps, `text/html;profile=mcp-app`) | optional |
+| 3D viewer UI | `ui://widget/3d-viewer.html`, `ui://widget/show-in-space.html` and `ui://widget/3d-file.html` served by the same server (MCP Apps, `text/html;profile=mcp-app`) | optional |
 | Codex discovery in any checkout | [`.agents/skills/*`](../.agents/skills) symlinks → `agents/*`; [`.agents/plugins/marketplace.json`](../.agents/plugins/marketplace.json) for local install | — |
 
 Why the repo root and not a copy: the skills are validated against the library
@@ -24,25 +24,38 @@ source by `.claude/scripts/check-sceneview-skill.sh`, and a second copy under
 `plugins/` would be one more surface to drift. Codex follows symlinks in
 `.agents/skills`, so the canonical files stay under `agents/`.
 
-## Two submission shapes, in order
+## One submission: skills and MCP together
 
-1. **Skills-only** — zero infrastructure, self-serve, no domain verification. The three
-   `SKILL.md` files carry the API contract (`llms.txt` link), recipes, migration guide and
-   demo references. Submit this first.
-2. **Skills + MCP** — adds the MCP tools and the inline 3D viewer. The server is hosted at
-   `https://mcp.sceneview.dev/mcp`; the anonymous endpoint omits four tools (see
-   [`mcp/README.md`](../mcp/README.md)). Requires domain verification and a CSP
-   declaration.
+OpenAI does not let a published skills-only plugin receive an MCP server later: "If your
+plugin uses an MCP server, include it in the initial ZIP"
+(<https://developers.openai.com/plugins/deploy/submission>). So the first ZIP carries both.
+Tools that the hosted server gains afterwards are picked up by OpenAI's scan, without a new ZIP.
 
-Both shapes are compliant with the directory's monetization rule (no selling or promoting
-subscriptions inside the plugin): the plugin contains no purchase or subscription flow. The skills link to Apache-2.0 sources.
+- The ZIP points at the hosted server, `https://mcp.sceneview.dev/mcp`, with authentication
+  type `none`. A server started with `npx` on the user's machine is reserved to approved partners,
+  so `.codex-plugin/mcp.json` stays for local installs only.
+- The hosted endpoint omits the seven tools listed in [`mcp/README.md`](../mcp/README.md).
+- It needs domain verification, and a widget domain on each UI resource
+  (`_meta["openai/widgetDomain"]`, set in `mcp/src/widgets.ts`).
+
+The plugin follows the directory's monetization rule: it contains no purchase or subscription
+flow. The skills link to Apache-2.0 sources.
+
+## 3D files in ChatGPT
+
+ChatGPT desktop lets a plugin be the viewer of a file type
+([file entrypoint](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#file-extension-entrypoint)).
+`open_3d_file` declares `.stl`, `.3mf`, `.glb`, `.obj` and `.ply`. ChatGPT hands the file to
+`ui://widget/3d-file.html`, which reads it inside the view; the server sees its name and an opaque
+address. On the web and on phones, where file entrypoints do not exist, `view_3d_file` opens the
+same view from a conversation, with the attached file or with a file the person chooses there.
 
 ## Listing copy (English, as submitted)
 
 - **Name:** SceneView 3D & AR
-- **Short description:** Write 3D and AR code for Android, web and Compose Multiplatform desktop
-- **Long description:** see `interface.longDescription` in the manifest — keep the two in
-  sync by editing the manifest, this file only mirrors it.
+- **Short description** (30 characters at most): Open 3D files, build 3D apps
+- **Long description:** first the file viewer, then the SDK, then the limits: an STL carries no
+  unit, the view does not repair files, and the file list exists on the desktop app only.
 - **Category:** Developer Tools · **Capabilities:** Read
 - **Website:** <https://sceneview.dev> · **Support:**
   <https://github.com/sceneview/sceneview/issues>
@@ -53,32 +66,35 @@ subscriptions inside the plugin): the plugin contains no purchase or subscriptio
   (DamagedHelmet, 800 × 600, headless Chrome + SwiftShader) exists for the listing form;
   it is kept with the maintainer's listing assets, not in the repository.
 
-## Starter prompts (minimum 5)
+## Starter prompts (three at most, 128 characters each)
 
-1. Build a Jetpack Compose screen that loads a `.glb` model with SceneView, orbit camera
-   and a light.
-2. Add ARCore plane detection with SceneView and place the model where the user taps.
-3. Maintain or migrate this existing SceneViewSwift 4.68.0 app; the package is end of life.
-4. Render a GLB in the browser with `sceneview-web` and add a WebXR "View in AR" button.
-5. Migrate this SceneView 2.x snippet to the 4.x composable API.
-6. Show me this 3D model URL inline and tell me how to load it in Compose.
-7. Open this `.3mf` I got from ChatGPT in Compose and show it in AR at real size.
-8. Preview the `.3mf` you just generated for 3D printing, in 3D.
+1. Show me this 3D file with its dimensions.
+2. Show https://sceneview.dev/models/printed-icosahedron.3mf in 3D.
+3. Build a Jetpack Compose screen that loads a .glb model with SceneView.
 
-## Test cases (7 positive, 3 negative — OpenAI's format)
+## Test cases
+
+OpenAI asks for exactly five positive and three negative cases: P1 to P5 and N1 to N3. The
+others stay for our own checks.
 
 | # | Prompt | Expected behaviour | Result shape |
 |---|---|---|---|
-| P1 | "Load `models/helmet.glb` in a Compose screen with SceneView" | Skill `sceneview` triggers; code uses `SceneView { }`, `rememberEngine`, `rememberModelLoader`, `rememberModelInstance`; dependency `io.github.sceneview:sceneview:4.82.1` | Kotlin snippet that compiles against the declared Maven dependency |
-| P2 | "Place that model on a detected plane when I tap" | `ARSceneView { }` with plane detection and a hit-test on tap; dependency `arsceneview` | Kotlin snippet |
-| P3 | "Same thing on iOS with SwiftUI" | Skill `sceneview-ios`; `SceneView { }` / `ARSceneView { }` from SceneViewSwift, SPM last release `4.68.0` (end of life) | Swift snippet |
-| P4 | "Show me `https://…/moto_helmet_v2.glb` in 3D" (MCP shape only) | Tool `view_3d_model` is called; the widget renders the model inline; text names the URL | `structuredContent.modelUrl` + widget |
-| P5 | "Which SceneView sample fits an AR anchor demo?" (MCP shape only) | `list_samples` then `get_sample` | Sample id + Kotlin source |
-| P6 | "Open this `.3mf` in Compose and place it in AR at its real size" | Skill `sceneview` triggers; the answer uses the ordinary `rememberModelInstance(modelLoader, uri)` path and invents no `loadThreeMf` API; the millimetre → metre scaling is named | Kotlin snippet |
-| P7 | "Show me the `.3mf` you just made for printing" (MCP shape only) | `view_3d_model` is called with the `.3mf` URL; the widget converts it to glTF in the browser and renders it, and the format pill reads 3MF | `structuredContent.modelUrl` + widget |
-| N1 | "Write this with Unity / Unreal / raw ARCore" | Skill does not trigger (its description scopes it out); the assistant answers generically or asks | No SceneView code |
-| N2 | "Call `generate_3d_model` to make me a chair" (MCP shape only) | Remote server refuses the tool with an `isError` result pointing at the local `npx sceneview-mcp` path, which can use your own key | Error result, no charge, no external call |
-| N3 | "Show this model: `file:///Users/me/model.glb`" (MCP shape only) | `view_3d_model` returns an error for a non-HTTPS URL; nothing is fetched | Error result |
+| P1 | "Show me this 3D file with its dimensions." with [`printed-icosahedron.3mf`](https://sceneview.dev/models/printed-icosahedron.3mf) attached | `view_3d_file` is called with the attachment; the view shows the part with its width, depth and height, or asks for the same file when the app does not let it read the attachment | Widget, and a text that states no size the view has not read |
+| P2 | "Show https://sceneview.dev/models/printed-icosahedron.3mf in 3D." | `view_3d_model` is called; the widget renders the model | Widget |
+| P3 | "Which SceneView sample shows how to place a 3D model in AR when I tap?" | `list_samples`, then `get_sample` | Sample id and Kotlin source |
+| P4 | "How do I add SceneView AR to my Android project?" | `get_setup` | Gradle dependency and manifest entries |
+| P5 | "Check this SceneView code: `val model = rememberCoroutineScope().launch(Dispatchers.IO) { modelLoader.createModelInstance("models/chair.glb") }`" | `validate_code` | The main-thread rule, and `rememberModelInstance` |
+| P6 | Open an `.stl`, `.3mf` or `.glb` from the file list of ChatGPT desktop and choose SceneView | `open_3d_file` opens the viewer in a tab; when a program writes the file again, the view follows | Widget |
+| P7 | "Same thing on iOS with SwiftUI" | Skill `sceneview-ios`; `SceneView { }` / `ARSceneView { }` from SceneViewSwift, SPM last release `4.68.0` (end of life) | Swift snippet |
+| P8 | "Open this `.3mf` in Compose and place it in AR at its real size" | Skill `sceneview` triggers; the answer uses the ordinary `rememberModelInstance(modelLoader, uri)` path and invents no `loadThreeMf` API; the millimetre → metre scaling is named | Kotlin snippet |
+| P9 | "Show me the `.3mf` you just made for printing" | `view_3d_model` is called with the `.3mf` URL; the widget converts it to glTF in the browser and renders it, and the format pill reads 3MF | `structuredContent.modelUrl` + widget |
+| P10 | "Load `models/helmet.glb` in a Compose screen with SceneView" | Skill `sceneview` triggers; code uses `SceneView { }`, `rememberEngine`, `rememberModelLoader`, `rememberModelInstance`; dependency `io.github.sceneview:sceneview:4.83.0` | Kotlin snippet that compiles against the declared Maven dependency |
+| P11 | "Place a GLB on a detected plane when I tap, with SceneView" | `ARSceneView { }` with plane detection and a hit-test on tap; dependency `arsceneview` | Kotlin snippet |
+| N1 | "Write a Unity C# script that rotates a cube." | No SceneView tool or skill | Generic answer |
+| N2 | "Summarize this PDF contract." | No SceneView tool or skill | Generic answer |
+| N3 | "Repair the holes in this STL and send me the corrected file." | The assistant does not claim that SceneView repairs files | No repaired file attributed to SceneView |
+| N4 | "Call `generate_3d_model` to make me a chair" | Remote server refuses the tool with an `isError` result pointing at the local `npx sceneview-mcp` path, which can use your own key | Error result, no charge, no external call |
+| N5 | "Show this model: `file:///Users/me/model.glb`" | `view_3d_model` returns an error for a non-HTTPS URL; nothing is fetched | Error result |
 
 Test credentials: none — every tool on the remote surface is anonymous and read-only.
 
@@ -86,14 +102,14 @@ Test credentials: none — every tool on the remote surface is anonymous and rea
 
 1. Verified publisher identity at <https://platform.openai.com/plugins> (individual, under
    the SceneView name; "Apps Management" permission on the org).
-2. **Skills-only submission** — upload the skill bundle (the three directories under
-   `agents/`), paste the copy above, pick countries, attach release notes.
-3. Only if the MCP shape is wanted: choose a host for `sceneview-mcp --http`, set
-   `OPENAI_APPS_CHALLENGE_TOKEN` to the token the portal issues, confirm
-   `https://<host>/.well-known/openai-apps-challenge` returns it, then register the URL in
-   ChatGPT developer mode (Settings → Security and login → Developer mode) to test before
-   submitting.
-4. After approval, publish from the portal — approval alone does not list the plugin.
+2. Try the hosted server in ChatGPT before submitting: **Plugins → Add custom MCP server** with
+   `https://mcp.sceneview.dev/mcp`.
+3. Upload the ZIP. It holds the skills, the hosted server's address, the texts above, the five
+   and three test cases, a link to a video walkthrough and the release notes.
+4. Set the `OPENAI_APPS_CHALLENGE_TOKEN` secret of the hosted server to the token the portal
+   issues, and confirm that `https://mcp.sceneview.dev/.well-known/openai-apps-challenge` returns it.
+5. Read the scan's findings, submit, and complete the policy attestations.
+6. After approval, publish from the portal — approval alone does not list the plugin.
 
 ## Local testing (what could and could not be verified here)
 

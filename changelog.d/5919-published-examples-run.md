@@ -1,5 +1,0 @@
-<!-- category: Fixed -->
-- **Published examples no longer need a file that the reader does not have.** About 35 of them opened an HDR with `createHDREnvironment`, which throws when the file is missing: the app closed. They now use the built-in light or `rememberHDREnvironment`, and `validate_code` warns about the old form.
-- **Published examples no longer overexpose a light-colored model.** They lit it with 100,000 lux, ten times the default key light. They now use the default, or 20,000 to 30,000 lux.
-- **The web pages of `create_3d_artifact` move again, and `render_3d_preview` opens a page that does what it says.** The pages showed one still frame, and the preview promised a code panel that does not exist. It now links to `sceneview.dev/view`, and takes a `.usdz` for AR on iPhone.
-- **Agents know the free 16 KB upgrade of 2.x apps.** `llms.txt`, the quickstart, the migration guide and `validate_code` sent every app to 4.x. An existing app on 2.0.1 to 2.2.1 can change the version to 2.3.4 and keep its code.
