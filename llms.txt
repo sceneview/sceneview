@@ -1409,7 +1409,7 @@ Key behaviors:
 - `animationName = "Walk"`: plays only that named animation (stops previous). Follows Compose state: a new name starts with the `animationLoop` and `animationSpeed` of that moment. Before 4.83.1, going from `null` to a name did not wake a scene that sleeps: call `node.requestRender()` too.
 - **One `ModelInstance` per `ModelNode`.** Two nodes on one instance move the same entities and draw a ghost; SceneView logs a warning when it sees it. For several copies, call `rememberModelInstance` once per node, or `modelLoader.createInstancedModel(assetFileLocation, count)` and give each node its own element of the list.
 
-**Tap a part, change it, undo.** From 4.84.0. A configurator is `onPartTap` and a `ModelPart`:
+**Tap a part, change it, undo.** From 4.84. A configurator is `onPartTap` and a `ModelPart`:
 ```kotlin
 import io.github.sceneview.node.ModelPart
 
@@ -9466,7 +9466,7 @@ val fromRay = collisionSystem.hitTest(                            // explicit ko
 // reset — prefer `nodeOrNull`, which returns null instead of throwing.
 val hitNode: Node? = fromPixels.firstOrNull()?.nodeOrNull
 
-// `hitTest` meets the box of a model. From 4.84.0, `nearestPart` meets its triangles: the part drawn
+// `hitTest` meets the box of a model. From 4.84, `nearestPart` meets its triangles: the part drawn
 // there, or null for none or behind another node. It takes a Ray or a MotionEvent.
 val hit: ModelPartHit? = collisionSystem.nearestPart(Ray(origin = Position(0f), direction = Direction(z = -1f)))
 val part: ModelPart? = hit?.part

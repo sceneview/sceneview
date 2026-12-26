@@ -99,6 +99,9 @@ outside.
   installer, and at each resume after that, until it returns `false`
   ([#6116](https://github.com/sceneview/sceneview/issues/6116)). Return `false` once ARCore is ready:
   the session starts then. In 4.83 it was asked once.
+- When the user declines the ARCore install, `onSessionFailed` gets an
+  `UnavailableUserDeclinedInstallationException` at each resume, until they tap **Install** on the card
+  ([#6116](https://github.com/sceneview/sceneview/issues/6116)). Do not show a message every time.
 - An `ARSceneView` in a `Dialog` now finds the host activity: it asks for the camera permission and
   checks ARCore there ([#6116](https://github.com/sceneview/sceneview/issues/6116)). In 4.83 it had no
   handler and did neither. Pass `permissionHandler = null` if your app does both itself.
