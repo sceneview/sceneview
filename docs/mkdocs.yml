@@ -99,6 +99,7 @@ nav:
         - "Physics Simulation": recipes/physics.md
         - "Point & Ask": recipes/point-and-ask.md
         - "Procedural Geometry": recipes/procedural-geometry.md
+        - "3D Product Configurator": recipes/product-configurator.md
         - "Product Page": recipes/product-page.md
         - "3D Text Labels": recipes/text-labels.md
         # recipe-pages:end

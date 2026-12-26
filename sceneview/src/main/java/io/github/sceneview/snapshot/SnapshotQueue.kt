@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.util.Log
 import android.util.LruCache
 import com.google.android.filament.Fence.FenceStatus
+import io.github.sceneview.utils.withoutQueryOrFragment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -213,7 +214,7 @@ internal class SnapshotQueue(
                     currentCoroutineContext().ensureActive()
                     SnapshotResult.Failed(SNAPSHOT_DESTROYED)
                 } catch (e: Exception) {
-                    SnapshotResult.Failed("render failed: $e")
+                    SnapshotResult.Failed("render failed", e)
                 } finally {
                     // The next request starts once this model is released, never alongside it.
                     withContext(NonCancellable) { job.cancelAndJoin() }
@@ -221,8 +222,10 @@ internal class SnapshotQueue(
                 when (result) {
                     is SnapshotResult.Rendered ->
                         if (shouldCache(result, isAlive())) cache?.put(key, result.bitmap)
-                    is SnapshotResult.Failed ->
-                        Log.w(SNAPSHOT_TAG, "No thumbnail for ${key.fileLocation}: ${result.reason}")
+                    is SnapshotResult.Failed -> {
+                        val path = key.fileLocation.withoutQueryOrFragment()
+                        Log.w(SNAPSHOT_TAG, "No thumbnail for $path: ${result.logReason}")
+                    }
                 }
                 result
             }

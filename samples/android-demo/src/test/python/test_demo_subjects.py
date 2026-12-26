@@ -106,7 +106,7 @@ class DemoSubjectsTest(unittest.TestCase):
             "lighting": ("khronos_chronograph_watch", .05),
             "cameraPath": ("dji_mavic_3_v2", .35),
             "cameraGestures": ("canon_at1", .15),
-            "contactShadows": ("khronos_lantern", .5),
+            "contactShadows": ("polyhaven_antique_ceramic_vase", 0.44),
             "secondaryCamera": ("moto_helmet_v2", .35),
             "pointAndAsk": ("canon_at1", .15),
             "arPlacement": ("air_jordan_1", .3),
@@ -169,10 +169,19 @@ class DemoSubjectsTest(unittest.TestCase):
 
     def test_grounding_and_labels_use_loaded_bounds(self):
         source = (SOURCES / "demos/ContactShadowPreviewDemo.kt").read_text()
+        grounding_source = (SOURCES / "demos/ContactShadowGrounding.kt").read_text()
         self.assertIn("groundedSubject?.model?.restPoseBoundingBox?.toAabb()", source)
-        self.assertIn("subjectHeight = subjectGrounding.height", source)
+        self.assertIn("clockGrounded?.model?.restPoseBoundingBox?.toAabb()", source)
+        self.assertIn("contactShadowGrounding(", source)
+        self.assertIn("contactWallGrounding(", source)
         self.assertNotIn("CONTACT_CAR_BOUNDS", source)
-        self.assertIn("subjectHeight + hopHeight + CONTACT_LABEL_GAP_METERS", source)
+        self.assertNotIn("TextNode(", source)
+        # Secondary wall-mode prop stays tied to the Android manifest and bundled credits.
+        match = re.search(r'CONTACT_CLOCK_ASSET\s*:\s*String\s*=\s*"([^"]+)"', grounding_source)
+        self.assertIsNotNone(match, "CONTACT_CLOCK_ASSET constant missing")
+        clock_path = match.group(1)
+        self.assertIn(Path(clock_path).name, ENTRIES)
+        self.assertIn(f"`{clock_path}`", (APP / "src/main/assets/CREDITS.md").read_text())
 
     def test_ar_sizes_reach_the_renderers(self):
         for screen, filename in [("arSurfaces", "ARSurfacesDemo.kt"),

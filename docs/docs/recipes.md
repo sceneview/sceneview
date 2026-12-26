@@ -47,6 +47,7 @@ One Kotlin file each, imports included, compiled against the current SDK. Shorte
 | [Physics Simulation](recipes/physics.md) | Add gravity and bounce physics to objects in a scene. |
 | [Point & Ask — explain what the camera sees (on-device AI)](recipes/point-and-ask.md) | Build an AR app where the user taps and AI explains what the camera sees. |
 | [Procedural Geometry](recipes/procedural-geometry.md) | Create 3D shapes without any model files. |
+| [3D Product Configurator](recipes/product-configurator.md) | Build a 3D product configurator in Jetpack Compose where tapping a part changes its color or material finish and switching glTF variants changes the base edition. |
 | [Product Page (3D Hero + View in Your Space AR)](recipes/product-page.md) | Build a product page with a 3D hero that rotates as the page scrolls and a View in your space AR button. |
 | [3D Text Labels](recipes/text-labels.md) | Add floating text labels in a 3D scene. |
 
@@ -61,7 +62,7 @@ One Kotlin file each, imports included, compiled against the current SDK. Shorte
 Use the HTTPS link to a downloadable model file from your asset provider.
 
 `rememberModelInstance` accepts both **asset paths** and **https URLs**.
-It returns `null` while the file downloads, so always handle the null case.
+It returns `null` while the file downloads and if the load fails.
 
 ```kotlin
 @Composable
@@ -125,8 +126,9 @@ fun MultiModelScreen() {
 
 ### Show a loading indicator while model loads
 
-`rememberModelInstance` returns `null` while loading. Use that to drive a Compose
-overlay.
+`rememberModelInstance` returns `null` while loading and after a failure. The spinner below
+stays visible if the file is missing. To show an error or offer a retry, use
+[`rememberModelLoadState`](#show-load-progress-and-errors-for-large-models).
 
 ```kotlin
 @Composable
@@ -190,8 +192,12 @@ fun GeneratedModel(url: String) {
 }
 ```
 
-Outside Compose, `modelLoader.awaitModelInstance(location) { progress -> }` does the same: it
-returns with the textures final (or after such a stall) and throws on failure.
+Outside Compose, `modelLoader.awaitModelInstance(location) { progress -> }` waits for textures
+(or a stall) and rethrows the original exception if reading the main file fails.
+A missing external `.bin` gives an `IllegalArgumentException`. A missing texture is skipped.
+
+To load a fallback on a read error, check `loadModel` or `loadModelInstance` for `null`, or
+`loadInstancedModel` for an empty list. The same checks cover a model Filament cannot parse.
 
 ### Switch between models dynamically
 

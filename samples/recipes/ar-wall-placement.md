@@ -68,7 +68,7 @@ fun ARPictureOnWall(picture: Bitmap, width: Float = 0.5f) { // meters
                 materialInstance = wood,
                 apply = { moveAsOne() },
             )
-            // ImageNode takes its size at creation, even when the bitmap stays the same.
+            // Up to 4.83, ImageNode keeps its first size: key builds a new one.
             key(width) {
                 ImageNode(
                     bitmap = picture,

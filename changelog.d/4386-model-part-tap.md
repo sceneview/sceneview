@@ -11,7 +11,8 @@
 - **An app that asks for no part pays nothing for it.** The file of a model is read again in the
   background when its `onPartTap` is set, or when a tap or a `nearestPart` that looks for a part may be on
   it. Its triangles are then kept until it is destroyed: about 1.3 MB of Java heap for 100,000, at most
-  24 MB for all those of the app. A tap that comes first is answered once the models under the finger are
+  24 MB for all those of the app. While it is read, the whole file is in the Java heap once more, one model
+  at a time. A tap that comes first is answered once the models under the finger are
   read, at most 2 seconds later. Past that limit, past a million triangles in one model, or when it is
   compressed with Draco or meshopt, the parts of a model are told by their boxes, and
   `ModelPartHit.isExact` is `false`.

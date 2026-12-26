@@ -1,6 +1,7 @@
 package io.github.sceneview.loaders
 
 import android.util.Base64
+import io.github.sceneview.utils.withoutQueryOrFragment
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -191,7 +192,7 @@ internal object GltfLimits {
                 if (maxTextureSize > 0) gltf.checkTextures(maxTextureSize, violations)
                 violations
             } catch (e: RuntimeException) {
-                listOf("malformed glTF: ${e.message ?: e.javaClass.simpleName}")
+                listOf("malformed glTF: ${e.javaClass.simpleName}")
             }
         }
 
@@ -366,17 +367,19 @@ internal object GltfLimits {
                         violations += "buffer $index has an empty uri, which names no resource"
                     }
                     GltfBufferUris.isUnfeedable(uri) -> if (index in viewed && declared > 0) {
-                        violations += "buffer $index ($uri) decodes to a name no resource can be fed under: " +
-                            "cgltf leaves it without data"
+                        violations += "buffer $index (${uri.withoutQueryOrFragment()}) decodes to a name " +
+                            "no resource can be fed under: cgltf leaves it without data"
                     }
                     uri in ambiguouslyDecoded -> if (index in viewed && declared > 0) {
-                        violations += "buffer $index ($uri) decodes to ${GltfBufferUris.cgltfKey(uri)}, as another " +
-                            "buffer uri does: cgltf leaves it without data"
+                        val key = GltfBufferUris.cgltfKey(uri)?.withoutQueryOrFragment()
+                        violations += "buffer $index (${uri.withoutQueryOrFragment()}) decodes to $key, " +
+                            "as another buffer uri does: cgltf leaves it without data"
                     }
                     else -> {
                         val length = bufferResource(uri)?.remaining()?.toLong() ?: return@forEachObject
                         if (length < declared) {
-                            violations += "buffer $index ($uri) is $length bytes, shorter than the $declared it declares"
+                            violations += "buffer $index (${uri.withoutQueryOrFragment()}) is $length bytes, " +
+                                "shorter than the $declared it declares"
                         }
                     }
                 }
@@ -635,7 +638,8 @@ internal object GltfLimits {
                 if (width > maxTextureSize || height > maxTextureSize) {
                     val name = image.optString("uri").takeIf { it.isNotEmpty() && !it.startsWith("data:") }
                         ?: image.optString("name").takeIf { it.isNotEmpty() }
-                    violations += "image $index${name?.let { " ($it)" }.orEmpty()} is ${width}x$height, " +
+                    val label = name?.let { " (${it.withoutQueryOrFragment()})" }.orEmpty()
+                    violations += "image $index$label is ${width}x$height, " +
                         "larger than the ${maxTextureSize}x$maxTextureSize textures this GPU supports"
                 }
             }
