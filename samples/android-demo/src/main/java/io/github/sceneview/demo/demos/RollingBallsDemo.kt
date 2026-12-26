@@ -324,7 +324,11 @@ fun RollingBallsDemo(onBack: () -> Unit) {
             MotionEvent.ACTION_DOWN -> grip.beginTap(event.x, event.y, event.eventTime)
             MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> grip.tapAlive = false
             MotionEvent.ACTION_MOVE -> if (grip.tapAlive) {
-                if (hypot(event.x - grip.downX, event.y - grip.downY) > touchSlop) grip.tapAlive = false
+                if (hypot(event.x - grip.downX, event.y - grip.downY) > touchSlop) {
+                    // A drag, whoever gets it — the board, a ball or the orbit: the hint is taken.
+                    grip.tapAlive = false
+                    hintDismissed = true
+                }
             }
             MotionEvent.ACTION_UP -> if (
                 grip.tapAlive && grip.owner != TrayGrip.Owner.Ball &&
@@ -424,7 +428,6 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                                 ),
                                 TrayMotion.FOLLOW_SECONDS,
                             )
-                            hintDismissed = true
                         }
                         grip.lastX = x
                         grip.lastY = y
