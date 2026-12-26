@@ -730,7 +730,7 @@ fun SceneView(
     // both on (a) key change and (b) composition disposal. See #1143 — same leak shape as
     // #1122 lights for the documented "share scene between views" use case.
 
-    DisposableEffect(cameraNode) {
+    DisposableEffect(nodeManager, cameraNode) {
         nodeManager.addNode(cameraNode)
         frameRateGate.requestRender()
         onDispose {
@@ -746,7 +746,7 @@ fun SceneView(
     // only swapped on key change — a SceneView leaving composition cleanly would leak the
     // 2 lights into a shared `rememberScene(engine)`. See #1122.
 
-    DisposableEffect(mainLightNode) {
+    DisposableEffect(nodeManager, mainLightNode) {
         mainLightNode?.let { nodeManager.addNode(it) }
         // Adding or removing the sun relights every surface in the scene, and neither the node nor
         // Filament reports it — `addNode` moves no transform, so `onTransformChanged` never fires.
@@ -759,7 +759,7 @@ fun SceneView(
 
     // ── Fill light node ───────────────────────────────────────────────────────────────────────────
 
-    DisposableEffect(fillLightNode) {
+    DisposableEffect(nodeManager, fillLightNode) {
         fillLightNode?.let { nodeManager.addNode(it) }
         frameRateGate.requestRender()
         onDispose {
@@ -794,7 +794,7 @@ fun SceneView(
     // unions every registered child node instead.
     val autoFitState = remember { SceneAutoFitState() }
 
-    DisposableEffect(autoCenterContent, contentRoot) {
+    DisposableEffect(nodeManager, autoCenterContent, contentRoot) {
         if (autoCenterContent) {
             nodeManager.addNode(contentRoot)
         }
