@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **`loadModel(url)`, `loadModelInstance(url)` and `loadInstancedModel(url)` return `null` or an empty list when the file cannot be read ([#6114](https://github.com/sceneview/sceneview/pull/6114)).** That is what they document; with no network, an HTTP error or a missing asset they threw the `IOException` instead, which ended an app that called them from a `LaunchedEffect`. An app that caught that exception to load a fallback must now test for `null`. `awaitModelInstance` still throws.
