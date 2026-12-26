@@ -725,6 +725,9 @@ class ARRecorderTest {
 
         /** Images the app has not closed: ARCore does not resume after a camera config change. */
         var openImages = 0
+
+        /** ARCore can wait for the image to close, on the caller's thread, before it refuses. */
+        var onRefusedResume: () -> Unit = {}
         var resumeCalls = 0
             private set
 
@@ -782,6 +785,7 @@ class ARRecorderTest {
         protected fun resume() {
             checkOpen()
             resumeCalls++
+            if (openImages > 0) onRefusedResume()
             check(openImages == 0) { "acquired camera images are still open" }
             running = true
         }
