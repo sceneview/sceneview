@@ -687,7 +687,8 @@ class ARCore(
      * and the next resume starts over.
      */
     private fun recheckAvailabilitySoon(handler: ARPermissionHandler) {
-        if (pendingAvailabilityRecheck != null || availabilityRechecks >= AVAILABILITY_RECHECK_LIMIT) return
+        // Not resumed, as when the permission dialog answers: the resume that follows asks again.
+        if (!isHostResumed || pendingAvailabilityRecheck != null || availabilityRechecks >= AVAILABILITY_RECHECK_LIMIT) return
         availabilityRechecks++
         val token = Any()
         pendingAvailabilityRecheck = token
