@@ -1,14 +1,16 @@
 package io.github.sceneview.demo.demos.internal.model
 
+import io.github.sceneview.demo.demos.internal.DebugPose
 import io.github.sceneview.demo.demos.internal.DenseCloud
 import io.github.sceneview.demo.demos.internal.DenseFusion
 import io.github.sceneview.demo.demos.internal.DepthBackProjection
 import io.github.sceneview.demo.ui.viewer.ViewerBackdrop
+import io.github.sceneview.math.colorOf
+import io.github.sceneview.math.toLinearSpace
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.abs
 import kotlin.math.sqrt
 
 /** The scan's surfels as flat splats ([SurfelSplats]): their axes, sizes, opacity, colour and cap. */
@@ -24,9 +26,8 @@ class SurfelSplatsTest {
         for (n in normals) {
             SurfelSplats.rotationToNormal(n[0], n[1], n[2], q, 0)
             assertEquals("unit quaternion for ${n.toList()}", 1f, sqrt(q.sumOf { (it * it).toDouble() }).toFloat(), 1e-5f)
-            val z = rotate(q, 0f, 0f, 1f)
             val len = sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2])
-            assertArrayEquals("+Z onto ${n.toList()}", floatArrayOf(n[0] / len, n[1] / len, n[2] / len), z, 1e-5f)
+            assertArrayEquals("+Z onto ${n.toList()}", floatArrayOf(n[0] / len, n[1] / len, n[2] / len), thinAxis(q, 0), 1e-5f)
         }
         SurfelSplats.rotationToNormal(0f, 0f, 0f, q, 0)
         assertArrayEquals("a zero normal leaves the splat as it is", floatArrayOf(0f, 0f, 0f, 1f), q, 0f)
@@ -54,9 +55,7 @@ class SurfelSplatsTest {
             assertEquals("normal axis of $i", thin, splats.scales[i * 3 + 2], 1e-7f)
             assertTrue("thin along the normal", splats.scales[i * 3 + 2] < sigma / 5)
             // The splat's flat disc spans the surfel's plane: its thin axis is the normal.
-            val q = splats.rotations.copyOfRange(i * 4, i * 4 + 4)
-            val n = cloud.normals!!.copyOfRange(i * 3, i * 3 + 3)
-            assertArrayEquals(n, rotate(q, 0f, 0f, 1f), 1e-5f)
+            assertArrayEquals(cloud.normals!!.copyOfRange(i * 3, i * 3 + 3), thinAxis(splats.rotations, i * 4), 1e-5f)
         }
     }
 
@@ -153,23 +152,18 @@ class SurfelSplatsTest {
     @Test
     fun `under a linear tone mapper, the splat's colour is the surfel's once the material undoes PBR Neutral`() {
         val out = FloatArray(3)
-        SurfelSplats.colour(0xFF8040C0.toInt(), linearView = false, out)
-        assertArrayEquals(floatArrayOf(0x80 / 255f, 0x40 / 255f, 0xC0 / 255f), out, 1e-6f)
-
         for (argb in intArrayOf(0xFF000000.toInt(), 0xFF8040C0.toInt(), 0xFFC8B496.toInt(), 0xFF2A5F3B.toInt())) {
-            SurfelSplats.colour(argb, linearView = true, out)
+            SurfelSplats.colour(argb, out, 0)
             // What the screen shows: the material decodes sRGB, the default view would apply PBR
             // Neutral (which the material inverts), the result view leaves it linear. So the screen
             // shows PBRNeutral(decoded) after the material's inverse, i.e. decoded(out) here must
             // equal PBRNeutral(decoded(surfel)).
-            val surfel = floatArrayOf((argb shr 16 and 0xFF) / 255f, (argb shr 8 and 0xFF) / 255f, (argb and 0xFF) / 255f)
-            val expected = ViewerBackdrop.pbrNeutral(FloatArray(3) { SurfelSplats.srgbToLinear(surfel[it]) })
+            val surfel = colorOf((argb shr 16 and 0xFF) / 255f, (argb shr 8 and 0xFF) / 255f, (argb and 0xFF) / 255f).toLinearSpace()
+            val expected = ViewerBackdrop.pbrNeutral(floatArrayOf(surfel.r, surfel.g, surfel.b))
+            val decoded = colorOf(out[0], out[1], out[2]).toLinearSpace()
             for (c in 0 until 3) {
-                assertEquals("channel $c of ${Integer.toHexString(argb)}", expected[c], SurfelSplats.srgbToLinear(out[c]), 2e-4f)
+                assertEquals("channel $c of ${Integer.toHexString(argb)}", expected[c], decoded[c], 2e-4f)
             }
-        }
-        for (v in listOf(0f, 0.002f, 0.04f, 0.2f, 0.5f, 1f)) {
-            assertEquals(v, SurfelSplats.srgbToLinear(SurfelSplats.linearToSrgb(v)), 1e-5f)
         }
     }
 
@@ -195,17 +189,7 @@ class SurfelSplatsTest {
         }
     }
 
-    /** [q] (x, y, z, w) applied to (x, y, z). */
-    private fun rotate(q: FloatArray, x: Float, y: Float, z: Float): FloatArray {
-        val (qx, qy, qz, qw) = q
-        // t = 2 q × v; v' = v + w t + q × t
-        val tx = 2 * (qy * z - qz * y)
-        val ty = 2 * (qz * x - qx * z)
-        val tz = 2 * (qx * y - qy * x)
-        return floatArrayOf(
-            x + qw * tx + (qy * tz - qz * ty),
-            y + qw * ty + (qz * tx - qx * tz),
-            z + qw * tz + (qx * ty - qy * tx),
-        ).also { v -> for (i in v.indices) if (abs(v[i]) < 1e-7f) v[i] = 0f }
-    }
+    /** Where the quaternion (x, y, z, w) at [at] of [q] turns a splat's thin axis, its +Z. */
+    private fun thinAxis(q: FloatArray, at: Int): FloatArray =
+        DebugPose(0f, 0f, 0f, q[at], q[at + 1], q[at + 2], q[at + 3]).rotate(0f, 0f, 1f).let { floatArrayOf(it.x, it.y, it.z) }
 }
