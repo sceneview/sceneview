@@ -12,6 +12,8 @@ import dev.romainguy.kotlin.math.Ray
 import dev.romainguy.kotlin.math.length
 import io.github.sceneview.SceneNodeManager
 import io.github.sceneview.collision.CollisionSystem
+import io.github.sceneview.collision.PartAim
+import io.github.sceneview.collision.PickMesh
 import io.github.sceneview.createEglContext
 import io.github.sceneview.createEngine
 import io.github.sceneview.loaders.ModelLoader
@@ -182,6 +184,26 @@ class ModelPartPickingTest {
             assertEquals("left", hit.part.name)
             assertFalse(hit.isExact)
         }
+    }
+
+    /** A screen closed right after a tap: nothing left to look at, and nothing to tell. */
+    @Test
+    fun aHeldTapEndsWithItsEngine() {
+        var told = false
+        val read = CountDownLatch(1)
+        onMain {
+            val engine = createEngine(createEglContext())
+            val loader = ModelLoader(engine, InstrumentationRegistry.getInstrumentation().context)
+            val model = ModelNode(loader.createModelInstance(twoFaces()), autoAnimate = false)
+            val held = PartAim(across(0.3f), listOf(model), PickMesh.MISS).hold()
+            assertTrue(PickGeometries.isReading(model.model))
+            engine.safeDestroy()
+            held.whenKnown { told = true }
+            PickGeometries.whenRead(listOf(model.model)) { read.countDown() }
+            loader.destroy()
+        }
+        assertTrue(read.await(5, TimeUnit.SECONDS))
+        onMain { assertFalse(told) }
     }
 
     private fun across(y: Float) = Ray(origin = Position(-5f, y, 0f), direction = Direction(x = 1f))
