@@ -1,6 +1,9 @@
 package io.github.sceneview.demo.demos
 
+import android.content.Context
 import android.view.MotionEvent
+import android.view.ViewConfiguration
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -36,10 +39,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import com.google.android.filament.LightManager
+import com.google.android.filament.MaterialInstance
 import com.google.android.filament.View
 import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.SceneView
@@ -52,7 +57,6 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import io.github.sceneview.demo.fitOrbitRadius
-import io.github.sceneview.demo.pendulumCeiling
 import io.github.sceneview.demo.pendulumSubject
 import io.github.sceneview.demo.pendulumSwingExtent
 import io.github.sceneview.demo.recenterDockItem
@@ -64,6 +68,10 @@ import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.GlassPill
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.gesture.CameraGestureDetector
+import io.github.sceneview.loaders.MaterialLoader
+import io.github.sceneview.material.setColor
+import io.github.sceneview.material.setMetallic
+import io.github.sceneview.material.setRoughness
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
@@ -85,7 +93,6 @@ import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberView
 import io.github.sceneview.sample.LifecyclePausingLaunchedEffect
-import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.ui.LabeledSlider
 import io.github.sceneview.utils.screenToRay
 import kotlin.math.PI
@@ -93,9 +100,11 @@ import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 
 /**
@@ -125,15 +134,34 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
     var length2 by remember { mutableFloatStateOf(PENDULUM_DEFAULT_LENGTH_2) }
     var gravity by remember { mutableFloatStateOf(PENDULUM_DEFAULT_GRAVITY) }
 
-    // Generation key — bumping it re-seeds the simulation (Release button).
+    // Generation key — bumping it re-seeds the simulation (Restart button).
     var generation by remember { mutableStateOf(0) }
 
     // Leave a fading trace of the tip's path: the chaos is the path, not the instant.
     var showTrail by remember { mutableStateOf(true) }
 
-    // One short opening hint that disappears permanently on the first touch, drawn over the scene
-    // (never inside a band that resizes it).
+    // One short opening hint for this session that disappears on the first touch, drawn over the
+    // scene (never inside a band that resizes it) and hidden when TalkBack touch exploration is on.
     var grabHintDismissed by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+    val touchSlopPx = remember(context) {
+        ViewConfiguration.get(context).scaledTouchSlop.toFloat().coerceAtLeast(1f)
+    }
+    val accessibilityManager = remember(context) {
+        context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+    }
+    var touchExplorationEnabled by remember(accessibilityManager) {
+        mutableStateOf(accessibilityManager?.isTouchExplorationEnabled == true)
+    }
+    DisposableEffect(accessibilityManager) {
+        val manager = accessibilityManager ?: return@DisposableEffect onDispose {}
+        val listener = AccessibilityManager.TouchExplorationStateChangeListener { enabled ->
+            touchExplorationEnabled = enabled
+        }
+        manager.addTouchExplorationStateChangeListener(listener)
+        onDispose { manager.removeTouchExplorationStateChangeListener(listener) }
+    }
 
     // The scene nodes are built in this pose, before the first frame: built at the world origin and
     // moved by the loop, the tip bob showed as a stray ball on launch (#4650).
@@ -155,9 +183,6 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
     // Mutable simulation bridge shared between the physics loop and direct bob-drag gestures
     // without triggering 90 Hz Compose recompositions.
     val sim = remember { PendulumInteractionState(releaseState) }
-    LaunchedEffect(releaseState) {
-        sim.reset(releaseState)
-    }
 
     // Warm studio HDR IBL over the light/dark Atelier radial backdrop with soft DPCF ShadowGround.
     val hdrEnvironment = rememberHDREnvironment(
@@ -303,6 +328,15 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 renderInvalidator.requestRender()
             }
 
+            // Keyed on BOTH `releaseState` AND `generation`: Restart creates an equal
+            // `DoublePendulumState`, so keying only on `releaseState` skipped `sim.reset` outside
+            // QA mode. Calling `applyScenePose` here also snaps the scene back on the same frame.
+            LaunchedEffect(releaseState, generation) {
+                if (sim.syncRelease(generation, releaseState)) {
+                    applyScenePose(sim.state)
+                }
+            }
+
             SceneView(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = frame.contentPadding,
@@ -330,61 +364,72 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                             val hitNodes = collisionSystem.hitTest(event)
                             val hitTip = hitNodes.any { it.node === tipBobRef }
                             val hitJoint = hitNodes.any { it.node === jointBobRef }
-                            val grabbed = if (planeHit != null) {
+                            val candidate = if (planeHit != null) {
                                 pickPendulumBob(planeHit, sim.state, hitJointNode = hitJoint, hitTipNode = hitTip)
                             } else {
                                 null
                             }
-                            if (grabbed != null && planeHit != null) {
-                                sim.grabbed = grabbed
-                                sim.lastDragTimeMillis = event.eventTime
-                                sim.state = solvePendulumDrag(sim.state, planeHit, grabbed, dtSeconds = 0f)
-                                sim.seedTrail(sim.state.tip)
-                                applyScenePose(sim.state)
+                            if (candidate != null) {
+                                // Defer committing the grab past touch slop so a quick tap near a
+                                // bob never interrupts the swing or drains its momentum.
+                                sim.beginTouchCandidate(candidate, event.x, event.y)
                                 true
                             } else {
+                                sim.clearPendingGrab()
                                 false
                             }
                         }
 
                         MotionEvent.ACTION_MOVE -> {
-                            val grabbed = sim.grabbed ?: return@SceneView false
                             if (event.pointerCount > 1) {
                                 // Second finger landed: let go cleanly and hand off to camera pinch.
-                                sim.release(zeroVelocity = true)
+                                sim.release(event.eventTime, zeroVelocity = true)
                                 return@SceneView false
+                            }
+                            val grabbed = sim.grabbed ?: run {
+                                val pending = sim.pendingGrab ?: return@SceneView false
+                                if (!sim.exceedsTouchSlop(event.x, event.y, touchSlopPx)) {
+                                    return@SceneView true
+                                }
+                                val ray = view.screenToRay(event.x, event.y)
+                                val planeHit = ray?.let { rayToSwingPlane(it.origin, it.direction) }
+                                    ?: return@SceneView true
+                                sim.commitPendingGrab(pending, planeHit, event.eventTime)
+                                applyScenePose(sim.state)
+                                return@SceneView true
                             }
                             val ray = view.screenToRay(event.x, event.y)
                             val planeHit = ray?.let { rayToSwingPlane(it.origin, it.direction) }
                             if (planeHit != null) {
-                                val dtSec = ((event.eventTime - sim.lastDragTimeMillis).coerceAtLeast(1L)) / 1000f
-                                sim.lastDragTimeMillis = event.eventTime
-                                sim.state = solvePendulumDrag(sim.state, planeHit, grabbed, dtSeconds = dtSec)
-                                sim.pushTrailPoint(sim.state.tip)
+                                sim.dragTo(planeHit, grabbed, event.eventTime)
                                 applyScenePose(sim.state)
                             }
                             true
                         }
 
                         MotionEvent.ACTION_POINTER_DOWN -> {
-                            if (sim.grabbed != null) {
-                                sim.release(zeroVelocity = true)
+                            if (sim.grabbed != null || sim.pendingGrab != null) {
+                                sim.release(event.eventTime, zeroVelocity = true)
                             }
                             false
                         }
 
                         MotionEvent.ACTION_UP -> {
                             if (sim.grabbed != null) {
-                                sim.release(zeroVelocity = false)
+                                sim.release(event.eventTime, zeroVelocity = false)
                                 true
+                            } else if (sim.pendingGrab != null) {
+                                // Quick tap without drag: leave the running swing untouched.
+                                sim.clearPendingGrab()
+                                false
                             } else {
                                 false
                             }
                         }
 
                         MotionEvent.ACTION_CANCEL -> {
-                            if (sim.grabbed != null) {
-                                sim.release(zeroVelocity = true)
+                            if (sim.grabbed != null || sim.pendingGrab != null) {
+                                sim.release(event.eventTime, zeroVelocity = true)
                             }
                             false
                         }
@@ -416,45 +461,53 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 // --- Theme-calibrated kinetic sculpture palette -------------
                 // Light mode uses rich brand cobalt & violet; dark mode raises albedo and softens
                 // metalness so the slender arms and bobs gleam clearly against dark Atelier slate.
+                // Materials stay allocated across theme changes and update uniforms in place so
+                // Filament never sees a material destroyed while a node still references it.
                 val armMetallic = if (isDark) 0.32f else 0.55f
                 val armRoughness = if (isDark) 0.28f else 0.35f
                 val bobMetallic = if (isDark) 0.42f else 0.70f
                 val bobRoughness = if (isDark) 0.16f else 0.18f
-                val leadArmMaterial = rememberMaterialInstance(
+                val leadArmMaterial = rememberDynamicColorMaterial(
                     materialLoader,
                     if (isDark) LEAD_ARM_DARK else LEAD_ARM_LIGHT,
                     metallic = armMetallic,
                     roughness = armRoughness,
+                    onUpdated = renderInvalidator::requestRender,
                 )
-                val leadBobMaterial = rememberMaterialInstance(
+                val leadBobMaterial = rememberDynamicColorMaterial(
                     materialLoader,
                     if (isDark) LEAD_BOB_DARK else LEAD_BOB_LIGHT,
                     metallic = bobMetallic,
                     roughness = bobRoughness,
+                    onUpdated = renderInvalidator::requestRender,
                 )
-                val trailArmMaterial = rememberMaterialInstance(
+                val trailArmMaterial = rememberDynamicColorMaterial(
                     materialLoader,
                     if (isDark) TRAIL_ARM_DARK else TRAIL_ARM_LIGHT,
                     metallic = armMetallic,
                     roughness = armRoughness,
+                    onUpdated = renderInvalidator::requestRender,
                 )
-                val trailBobMaterial = rememberMaterialInstance(
+                val trailBobMaterial = rememberDynamicColorMaterial(
                     materialLoader,
                     if (isDark) TRAIL_BOB_DARK else TRAIL_BOB_LIGHT,
                     metallic = bobMetallic,
                     roughness = bobRoughness,
+                    onUpdated = renderInvalidator::requestRender,
                 )
-                val trailLineMaterial = rememberMaterialInstance(
+                val trailLineMaterial = rememberDynamicColorMaterial(
                     materialLoader,
                     if (isDark) TRAIL_LINE_DARK else TRAIL_LINE_LIGHT,
                     metallic = if (isDark) 0.25f else 0.45f,
                     roughness = 0.22f,
+                    onUpdated = renderInvalidator::requestRender,
                 )
-                val hingeMaterial = rememberMaterialInstance(
+                val hingeMaterial = rememberDynamicColorMaterial(
                     materialLoader,
                     if (isDark) HINGE_DARK else HINGE_LIGHT,
                     metallic = if (isDark) 0.65f else 0.90f,
                     roughness = if (isDark) 0.25f else 0.30f,
+                    onUpdated = renderInvalidator::requestRender,
                 )
 
                 // Each arm is a thin unit-tall box; the frame loop below rewrites
@@ -563,9 +616,10 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 }
 
                 // Per-frame physics loop using LifecyclePausingLaunchedEffect so simulation stops
-                // cleanly with zero CPU/GPU drain when the screen is backgrounded or unfocused,
-                // while running in energy-conserving chaos (`PENDULUM_DAMPING = 0f`) whenever the
-                // user is actively watching. In QA mode, advances to a deterministic mid-swing arc
+                // cleanly when the screen is backgrounded (`Lifecycle.State.STARTED`), while
+                // running live under Settings. Steps `DoublePendulum` (`PENDULUM_DAMPING = 0.035f`)
+                // with energy preservation toward `sim.targetEnergy` (decaying hard-fling excess
+                // back to pendulum chaos). In QA mode, advances to a deterministic mid-swing arc
                 // and freezes cleanly for reproducible stills.
                 LifecyclePausingLaunchedEffect(
                     leadArmRef, trailArmRef, jointBobRef, tipBobRef,
@@ -576,6 +630,10 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                     trailArmRef ?: return@LifecyclePausingLaunchedEffect
                     jointBobRef ?: return@LifecyclePausingLaunchedEffect
                     tipBobRef ?: return@LifecyclePausingLaunchedEffect
+
+                    if (sim.syncRelease(generation, releaseState)) {
+                        applyScenePose(sim.state)
+                    }
 
                     if (qaMode) {
                         sim.reset(releaseState)
@@ -598,17 +656,30 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                     var lastNanos = withFrameNanos { it }
                     while (true) {
                         gate.awaitResumed()
+                        // Suspend completely when motionless at bottom equilibrium (zero
+                        // Choreographer wakeups or GPU redraws) until touched, slid, or restarted.
+                        if (sim.grabbed == null && isPendulumAtRest(sim.state)) {
+                            accumulator = 0f
+                            val parkedWake = sim.wakeVersion.value
+                            sim.wakeVersion.first { it != parkedWake }
+                            lastNanos = withFrameNanos { it }
+                            continue
+                        }
                         val now = withFrameNanos { it }
                         val dt = ((now - lastNanos) / 1_000_000_000.0).toFloat()
                         lastNanos = now
 
-                        // Pause physics only while the user is holding a bob; background pausing
-                        // is handled by LifecyclePausingLaunchedEffect (`Lifecycle.State.STARTED`),
-                        // so opening Settings keeps the pendulum swinging live as sliders move.
                         if (sim.grabbed != null) {
                             accumulator = 0f
                             continue
                         }
+
+                        val maxSustained = pendulumMaxSustainedEnergy(sim.state)
+                        sim.targetEnergy = decayExcessEnergy(
+                            targetEnergy = sim.targetEnergy,
+                            maxSustainedEnergy = maxSustained,
+                            dtSeconds = dt.coerceIn(0f, TRAIL_MAX_FRAME_DT),
+                        )
 
                         val stepResult = advancePendulumWithTrail(
                             initialState = sim.state,
@@ -626,9 +697,10 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 }
             }
             // Opening hint drawn over the scene (never in a band that resizes it), dismissed on
-            // the very first touch just like Rolling Balls' tilt coaching pill.
+            // the first touch and hidden under TalkBack (where dragging a moving bob is not
+            // available and Restart in the dock is the accessible action).
             AnimatedVisibility(
-                visible = !grabHintDismissed && !frame.compactHeight,
+                visible = !grabHintDismissed && !frame.compactHeight && !touchExplorationEnabled,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(horizontal = SceneViewTokens.Space.md)
@@ -649,21 +721,50 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
     }
 }
 
+/**
+ * Allocates one PBR color [MaterialInstance] per [materialLoader] and updates its uniforms in
+ * place when theme colors or surface parameters change, avoiding destroying a material while a
+ * scene node still references it.
+ */
+@Composable
+private fun rememberDynamicColorMaterial(
+    materialLoader: MaterialLoader,
+    color: Color,
+    metallic: Float,
+    roughness: Float,
+    onUpdated: () -> Unit,
+): MaterialInstance {
+    val instance = remember(materialLoader) {
+        materialLoader.createColorInstance(color, metallic, roughness)
+    }
+    DisposableEffect(instance, color, metallic, roughness) {
+        instance.setColor(color)
+        instance.setMetallic(metallic)
+        instance.setRoughness(roughness)
+        onUpdated()
+        onDispose { }
+    }
+    DisposableEffect(instance) {
+        onDispose { materialLoader.destroyMaterialInstance(instance) }
+    }
+    return instance
+}
+
 /** Where the home shot stands and what it looks at. */
 internal class PendulumHomeShot(val eye: Position, val target: Position)
 
 /**
  * The home shot for arms of [length1] and [length2] in a free area of [freeAspect] (width over
- * height), a slight look-down that puts the floor grid under the stand in the lower frame.
+ * height), a slight look-down that keeps the cast floor shadow under the stand in the lower frame.
  *
  * Upright the width limits. The tip's centre can reach anywhere within `length1 + length2` of the
  * hinge and the bob drawn around it a radius further: the camera looks at the hinge from straight
  * in front and backs off until that disc fills the free area, so the hinge sits dead centre of it
  * and no swing leaves it.
  *
- * In a [strip] — a phone held sideways, where the free area is a band above the Release pill —
- * the height limits, and it is spent on what is drawn: from the floor, or the stand's foot ends
- * behind the pill, up to the highest a pendulum let go at rest can climb ([pendulumCeiling]).
+ * In a [strip] — a phone held sideways, where the free area is a band above the dock — the height
+ * limits, and it is fitted from the floor up to the full reachable disc (`swingExtent / 2`) so a
+ * bob lifted or flung straight above the hinge never crops out the top.
  */
 internal fun pendulumHomeShot(
     length1: Float,
@@ -672,17 +773,7 @@ internal fun pendulumHomeShot(
     strip: Boolean,
 ): PendulumHomeShot {
     val swingExtent = pendulumSwingExtent(length1, length2, TIP_BOB_RADIUS)
-    val ceiling = pendulumCeiling(
-        length1 = length1,
-        length2 = length2,
-        mass1 = PENDULUM_JOINT_MASS,
-        mass2 = PENDULUM_TIP_MASS,
-        releaseAngle1 = PENDULUM_RELEASE_ANGLE_1,
-        releaseAngle2 = PENDULUM_RELEASE_ANGLE_2,
-        jointBobRadius = JOINT_BOB_RADIUS,
-        tipBobRadius = TIP_BOB_RADIUS,
-    )
-    val subject = pendulumSubject(PIVOT_HEIGHT, swingExtent, ceiling, strip)
+    val subject = pendulumSubject(PIVOT_HEIGHT, swingExtent, ceiling = swingExtent / 2f, strip = strip)
     val distance = fitOrbitRadius(
         extentX = swingExtent,
         extentY = subject.extentY,
@@ -706,8 +797,8 @@ internal fun pendulumHomeShot(
 
 /**
  * The release: both arms cocked to one side, past the horizontal, at rest. Angles from the
- * downward vertical. The first frame already shows asymmetric motion, and the height the bobs
- * start from is all the energy the swing will ever have — the home shot is fitted for it.
+ * downward vertical. The first frame already shows asymmetric motion, giving the opening chaos its
+ * energy before any user drag or fling.
  */
 internal const val PENDULUM_RELEASE_ANGLE_1 = HALF_PI * 1.15f
 internal const val PENDULUM_RELEASE_ANGLE_2 = HALF_PI * 1.7f
@@ -778,7 +869,7 @@ private const val PENDULUM_FRAME_FILL = 0.96f
  */
 internal const val PENDULUM_STRIP_FRAME_FILL = 0.88f
 
-/** Look-down of the home shot: enough to put the floor grid under the stand in frame. */
+/** Look-down of the home shot: enough to keep the cast floor shadow under the stand in frame. */
 internal const val PENDULUM_ELEVATION_DEGREES = 10f
 
 /**
@@ -798,18 +889,81 @@ internal const val STAND_BASE_HEIGHT = 0.03f
 /** Which pendulum mass the user is currently holding with their finger. */
 internal enum class GrabbedBob { Joint, Tip }
 
-private class PendulumInteractionState(initial: DoublePendulumState) {
+private data class DragSample(val timeMillis: Long, val angle1: Float, val angle2: Float)
+
+internal class PendulumInteractionState(initial: DoublePendulumState) {
     var state: DoublePendulumState = initial
     var targetEnergy: Float = initial.totalEnergy
     var grabbed: GrabbedBob? = null
-    var lastDragTimeMillis: Long = 0L
+        private set
+    var pendingGrab: GrabbedBob? = null
+        private set
+    val wakeVersion: MutableStateFlow<Int> = MutableStateFlow(0)
     val trailPoints: ArrayDeque<Position> = ArrayDeque(trailSeed(initial.tip))
+
+    private var lastSyncedGeneration: Int = 0
+    private var lastSyncedReleaseState: DoublePendulumState = initial
+    private var downX: Float = 0f
+    private var downY: Float = 0f
+    private var lastMoveTimeMillis: Long = 0L
+    private val dragHistory: ArrayDeque<DragSample> = ArrayDeque(DRAG_HISTORY_CAPACITY)
 
     fun reset(newState: DoublePendulumState) {
         state = newState
         targetEnergy = newState.totalEnergy
         grabbed = null
+        pendingGrab = null
+        dragHistory.clear()
+        lastMoveTimeMillis = 0L
         seedTrail(newState.tip)
+        wakeVersion.value += 1
+    }
+
+    /**
+     * Resets the live simulation whenever either [generation] (Restart button) or [newState]
+     * (slider change) has advanced since the last sync. Returns `true` if a reset occurred.
+     */
+    fun syncRelease(generation: Int, newState: DoublePendulumState): Boolean {
+        if (generation == lastSyncedGeneration && newState == lastSyncedReleaseState) return false
+        lastSyncedGeneration = generation
+        lastSyncedReleaseState = newState
+        reset(newState)
+        return true
+    }
+
+    fun beginTouchCandidate(candidate: GrabbedBob, x: Float, y: Float) {
+        pendingGrab = candidate
+        downX = x
+        downY = y
+    }
+
+    fun clearPendingGrab() {
+        pendingGrab = null
+    }
+
+    fun exceedsTouchSlop(x: Float, y: Float, touchSlopPx: Float): Boolean =
+        hypot2d(x - downX, y - downY) >= touchSlopPx
+
+    fun commitPendingGrab(candidate: GrabbedBob, planeHit: Position, eventTimeMillis: Long) {
+        pendingGrab = null
+        grabbed = candidate
+        dragHistory.clear()
+        state = solvePendulumDrag(state, planeHit, candidate, dtSeconds = 0f)
+        recordDragSample(eventTimeMillis, state)
+        seedTrail(state.tip)
+    }
+
+    fun dragTo(planeHit: Position, candidate: GrabbedBob, eventTimeMillis: Long) {
+        val dtSec = ((eventTimeMillis - lastMoveTimeMillis).coerceAtLeast(1L)) / 1000f
+        state = solvePendulumDrag(state, planeHit, candidate, dtSeconds = dtSec)
+        recordDragSample(eventTimeMillis, state)
+        pushTrailPoint(state.tip)
+    }
+
+    private fun recordDragSample(timeMillis: Long, current: DoublePendulumState) {
+        lastMoveTimeMillis = timeMillis
+        if (dragHistory.size >= DRAG_HISTORY_CAPACITY) dragHistory.removeFirst()
+        dragHistory.addLast(DragSample(timeMillis, current.link1.angle, current.link2.angle))
     }
 
     fun seedTrail(at: Position) {
@@ -822,19 +976,89 @@ private class PendulumInteractionState(initial: DoublePendulumState) {
         trailPoints.addLast(at)
     }
 
-    fun release(zeroVelocity: Boolean) {
+    fun release(eventTimeMillis: Long, zeroVelocity: Boolean) {
+        val wasGrabbed = grabbed != null
         grabbed = null
-        if (zeroVelocity) {
-            state = state.copy(
-                link1 = state.link1.copy(angularVelocity = 0f),
-                link2 = state.link2.copy(angularVelocity = 0f),
-            )
+        pendingGrab = null
+        if (!wasGrabbed) {
+            dragHistory.clear()
+            return
         }
-        // Adopt the energy of the pose/flick where the user let go so a high drop unleashes wild
-        // chaos while a gentle low drop stays calm.
+        val (w1, w2) = if (zeroVelocity) {
+            0f to 0f
+        } else {
+            computeSmoothedReleaseVelocity(dragHistory, eventTimeMillis)
+        }
+        dragHistory.clear()
+        state = state.copy(
+            link1 = state.link1.copy(angularVelocity = w1),
+            link2 = state.link2.copy(angularVelocity = w2),
+        )
+        // Adopt the pose + flick energy so a hard throw is rewarded for a few seconds; the live
+        // loop then decays any excess above `pendulumMaxSustainedEnergy` back into pendulum chaos.
         targetEnergy = state.totalEnergy
+        wakeVersion.value += 1
     }
 }
+
+private fun computeSmoothedReleaseVelocity(
+    samples: List<DragSample>,
+    releaseTimeMillis: Long,
+): Pair<Float, Float> {
+    if (samples.size < 2) return 0f to 0f
+    val latest = samples.last()
+    // Holding the bob still for > 80 ms before lifting the finger drops cleanly from rest.
+    if (releaseTimeMillis - latest.timeMillis > RELEASE_IDLE_STALE_MS) return 0f to 0f
+    val windowStart = latest.timeMillis - RELEASE_VELOCITY_WINDOW_MS
+    val oldest = samples.firstOrNull { it.timeMillis >= windowStart } ?: samples.first()
+    val dtSeconds = (latest.timeMillis - oldest.timeMillis) / 1000f
+    if (dtSeconds <= 0.004f) return 0f to 0f
+    val w1 = (shortestAngleDelta(oldest.angle1, latest.angle1) / dtSeconds)
+        .coerceIn(-MAX_RELEASE_OMEGA, MAX_RELEASE_OMEGA)
+    val w2 = (shortestAngleDelta(oldest.angle2, latest.angle2) / dtSeconds)
+        .coerceIn(-MAX_RELEASE_OMEGA, MAX_RELEASE_OMEGA)
+    return w1 to w2
+}
+
+/**
+ * Sustained mechanical-energy ceiling: just below both links balanced straight upright at rest.
+ * Hard flings temporarily spin above this energy and decay smoothly back down to it over a few
+ * seconds so the pendulum never turns into an eternal propeller.
+ */
+internal fun pendulumMaxSustainedEnergy(state: DoublePendulumState): Float {
+    val bottom = state.copy(
+        link1 = state.link1.copy(angle = 0f, angularVelocity = 0f),
+        link2 = state.link2.copy(angle = 0f, angularVelocity = 0f),
+    ).totalEnergy
+    val upright = state.copy(
+        link1 = state.link1.copy(angle = PI.toFloat(), angularVelocity = 0f),
+        link2 = state.link2.copy(angle = PI.toFloat(), angularVelocity = 0f),
+    ).totalEnergy
+    return bottom + (upright - bottom) * SUSTAINED_ENERGY_UPRIGHT_FRACTION
+}
+
+/**
+ * Exponentially decays any fling energy above [maxSustainedEnergy] while leaving normal release
+ * energies (`<= maxSustainedEnergy`) untouched.
+ */
+internal fun decayExcessEnergy(
+    targetEnergy: Float,
+    maxSustainedEnergy: Float,
+    dtSeconds: Float,
+): Float {
+    if (targetEnergy <= maxSustainedEnergy || dtSeconds <= 0f) return targetEnergy
+    val factor = exp((-dtSeconds / FLING_EXCESS_DECAY_TAU_SECONDS).toDouble()).toFloat()
+    return maxSustainedEnergy + (targetEnergy - maxSustainedEnergy) * factor
+}
+
+/** True when both arms hang nearly motionless at bottom equilibrium (no need to redraw at 60 Hz). */
+internal fun isPendulumAtRest(state: DoublePendulumState): Boolean =
+    abs(state.link1.angularVelocity) < REST_OMEGA_THRESHOLD &&
+        abs(state.link2.angularVelocity) < REST_OMEGA_THRESHOLD &&
+        abs(sin(state.link1.angle)) < REST_SIN_ANGLE_THRESHOLD &&
+        abs(sin(state.link2.angle)) < REST_SIN_ANGLE_THRESHOLD &&
+        cos(state.link1.angle) > 0f &&
+        cos(state.link2.angle) > 0f
 
 /** Intersects a touch ray with the pendulum's XY swing plane (`z = planeZ`). */
 internal fun rayToSwingPlane(
@@ -853,7 +1077,7 @@ internal fun rayToSwingPlane(
 }
 
 /**
- * Picks which bob a finger down grabs, preferring the violet tip bob (the natural handle) with a
+ * Picks which bob a finger down grabs, preferring the purple bob (the natural handle) with a
  * generous touch halo so fast-moving chaos is effortless to catch without stealing background orbits.
  */
 internal fun pickPendulumBob(
@@ -873,8 +1097,9 @@ internal fun pickPendulumBob(
 
 /**
  * Pure two-link analytical inverse kinematics for pulling either bob with a finger on the XY swing
- * plane. Preserves the elbow branch closest to [current] so the upper arm bends continuously without
- * snapping, and derives bounded release angular velocities when [dtSeconds] > 0.
+ * plane. Freezes both angles inside the inner dead zone around the hinge (guaranteeing finger
+ * tremor near the pivot can never whip the arms), preserves the elbow branch closest to [current]
+ * outside it, and derives bounded release angular velocities when [dtSeconds] > 0.
  */
 internal fun solvePendulumDrag(
     current: DoublePendulumState,
@@ -886,34 +1111,45 @@ internal fun solvePendulumDrag(
     val l2 = current.link2.length
     val dx = target.x - current.pivot.x
     val dy = target.y - current.pivot.y
+    val rawDist = hypot2d(dx, dy)
     val (nextAngle1, nextAngle2) = when (grabbed) {
         GrabbedBob.Joint -> {
-            val a1 = atan2(dx.toDouble(), (-dy).toDouble()).toFloat()
-            a1 to current.link2.angle
+            if (rawDist <= HINGE_DEAD_ZONE) {
+                current.link1.angle to current.link2.angle
+            } else {
+                val a1 = atan2(dx.toDouble(), (-dy).toDouble()).toFloat()
+                a1 to current.link2.angle
+            }
         }
         GrabbedBob.Tip -> {
-            val minReach = abs(l1 - l2) + 0.02f
+            val minReach = maxOf(abs(l1 - l2) + 0.02f, HINGE_DEAD_ZONE)
             val maxReach = (l1 + l2) - 0.002f
-            val rawDist = hypot2d(dx, dy).coerceAtLeast(1e-4f)
-            val dist = rawDist.coerceIn(minReach, maxReach)
-            val phi = atan2(dx.toDouble(), (-dy).toDouble()).toFloat()
-            val cosAlpha = ((l1 * l1 + dist * dist - l2 * l2) / (2f * l1 * dist)).coerceIn(-1f, 1f)
-            val alpha = acos(cosAlpha.toDouble()).toFloat()
-            val candidateA = phi - alpha
-            val candidateB = phi + alpha
-            val a1 = if (abs(shortestAngleDelta(current.link1.angle, candidateA)) <=
-                abs(shortestAngleDelta(current.link1.angle, candidateB))
-            ) {
-                candidateA
+            if (rawDist <= minReach) {
+                // Inside the unreachable disc around the hinge, `atan2(dx, -dy)` is ill-conditioned
+                // under small finger tremors: freeze the pose by construction until the finger
+                // moves back into the reachable annulus.
+                current.link1.angle to current.link2.angle
             } else {
-                candidateB
+                val dist = rawDist.coerceAtMost(maxReach)
+                val phi = atan2(dx.toDouble(), (-dy).toDouble()).toFloat()
+                val cosAlpha = ((l1 * l1 + dist * dist - l2 * l2) / (2f * l1 * dist)).coerceIn(-1f, 1f)
+                val alpha = acos(cosAlpha.toDouble()).toFloat()
+                val candidateA = phi - alpha
+                val candidateB = phi + alpha
+                val a1 = if (abs(shortestAngleDelta(current.link1.angle, candidateA)) <=
+                    abs(shortestAngleDelta(current.link1.angle, candidateB))
+                ) {
+                    candidateA
+                } else {
+                    candidateB
+                }
+                val jx = current.pivot.x + l1 * sin(a1)
+                val jy = current.pivot.y - l1 * cos(a1)
+                val clampedX = current.pivot.x + dx * (dist / rawDist)
+                val clampedY = current.pivot.y + dy * (dist / rawDist)
+                val a2 = atan2((clampedX - jx).toDouble(), (-(clampedY - jy)).toDouble()).toFloat()
+                a1 to a2
             }
-            val jx = current.pivot.x + l1 * sin(a1)
-            val jy = current.pivot.y - l1 * cos(a1)
-            val clampedX = current.pivot.x + dx * (dist / rawDist)
-            val clampedY = current.pivot.y + dy * (dist / rawDist)
-            val a2 = atan2((clampedX - jx).toDouble(), (-(clampedY - jy)).toDouble()).toFloat()
-            a1 to a2
         }
     }
     val w1 = if (dtSeconds > 0.002f) {
@@ -945,7 +1181,15 @@ private fun hypot2d(x: Float, y: Float): Float = sqrt(x * x + y * y)
 
 private const val TIP_GRAB_RADIUS = 0.24f
 private const val JOINT_GRAB_RADIUS = 0.18f
+private const val HINGE_DEAD_ZONE = 0.08f
 private const val MAX_RELEASE_OMEGA = 10f
+private const val DRAG_HISTORY_CAPACITY = 6
+private const val RELEASE_IDLE_STALE_MS = 80L
+private const val RELEASE_VELOCITY_WINDOW_MS = 80L
+private const val FLING_EXCESS_DECAY_TAU_SECONDS = 3.0f
+private const val SUSTAINED_ENERGY_UPRIGHT_FRACTION = 0.92f
+private const val REST_OMEGA_THRESHOLD = 1e-3f
+private const val REST_SIN_ANGLE_THRESHOLD = 5e-3f
 
 /** Result of advancing the pendulum by one display frame at fixed physics sub-steps. */
 internal data class PendulumTrailStepResult(
