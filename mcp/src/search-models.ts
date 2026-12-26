@@ -52,11 +52,7 @@ export interface SearchModelsSuccess {
 }
 
 export type SearchErrorCode =
-  | "unauthorized"
-  | "rate_limited"
-  | "network"
-  | "bad_response"
-  | "invalid_input";
+  "unauthorized" | "rate_limited" | "network" | "bad_response" | "invalid_input";
 
 export interface SearchModelsError {
   ok: false;
