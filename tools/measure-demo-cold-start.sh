@@ -2,10 +2,11 @@
 # measure-demo-cold-start.sh — cold-start timings of the Android demo app.
 #
 # For each run: force-stop the app, `am start -W` it, record LaunchState and
-# TotalTime/WaitTime (launch request -> first frame drawn), then read the
-# `SVStartup` logcat markers the home hero logs (`StartupMarker`, ms since process
-# start): `first_model_frame` (first presented frame with the helmet in the scene)
-# and `model_textured_frame` (first frame after its textures finished uploading).
+# TotalTime/WaitTime (launch request -> first frame drawn), then read two
+# `SVStartup` logcat markers (`StartupMarker`, ms since process start):
+# `first_model_frame` (first presented frame with the model in the scene) and
+# `model_textured_frame` (first frame after its textures finished uploading).
+# Only the retired home hero logged them: both columns read "-" until Home does.
 # Prints one TSV row per run, then median / p90 / min / max per column.
 #
 # Usage: bash tools/measure-demo-cold-start.sh [runs=10] [serial=emulator-5554]

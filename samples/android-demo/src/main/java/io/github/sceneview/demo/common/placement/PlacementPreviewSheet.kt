@@ -65,28 +65,19 @@ internal fun ModelInstance.extentScaledTo(units: Float): Size =
     scaledToUnitsExtent(model.restPoseBoundingBox.halfExtent, units)
 
 /**
- * "View in 3D": the object a placement demo places, shown without AR in a studio room and
- * framed to fill a square stage you orbit by dragging (#3864, #3884).
+ * "View in 3D": the object a placement demo places, without AR, in a studio room, framed to fill a
+ * square stage you orbit by dragging (#3864, #3884).
  *
- * - **Lit, with a backdrop.** The bundled studio HDRI, skybox drawn: the room is the backdrop a
- *   dark subject reads against and the light a glossy one reflects. SceneView's default black
- *   stage made the near-black TV invisible and left the helmet and the lantern dim. The room is
- *   media, not a themed surface, so it looks the same in light and dark; only the sheet around
- *   it follows the theme.
- * - **Framed.** The camera starts at [placementPreviewOrbitRadius] for [subjectExtent], not at
- *   the stock 2.78 m where a 0.3 m object covers a tenth of the square.
- * - **Fully open, and the stage owns its drags.** The sheet skips its half-height detent, which
- *   hid the bottom of the stage and the close button. Its own drag is off: SceneView's surface is
- *   an Android view, and Compose hands every touch to the sheet before the view, so the sheet
- *   took any vertical drag that started on the stage. The handle goes with the drag; the scrim,
- *   Back and "Close preview" dismiss the sheet.
+ * - The studio HDRI is drawn as the backdrop, so a dark subject reads against it and a glossy one has
+ *   something to reflect. The room is media, not a themed surface: the same in light and dark.
+ * - The camera starts at [placementPreviewOrbitRadius] for [subjectExtent]. Until that and the room
+ *   are known, a spinner holds the stage.
+ * - The sheet opens fully and its own drag is off: Compose hands a touch to the sheet before the
+ *   Android view the scene draws in, so the sheet would take every vertical drag on the stage. The
+ *   scrim, Back and "Close preview" dismiss it.
  *
- * A spinner holds the stage until both the room and [subjectExtent] are known, rather than the
- * default black stage this replaces.
- *
- * The subject must not be editable (`isEditable`): SceneView gives a touch that lands on an
- * editable node to that node and never to the camera, so an editable subject filling the stage
- * cannot be orbited.
+ * The subject must not be editable (`isEditable`): SceneView gives a touch on an editable node to that
+ * node and never to the camera, so the stage could not be orbited.
  */
 @Composable
 internal fun PlacementPreviewSheet(

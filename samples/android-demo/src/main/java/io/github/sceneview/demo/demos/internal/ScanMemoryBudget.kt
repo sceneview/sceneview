@@ -8,16 +8,17 @@ import kotlin.math.sqrt
  * At 384 MiB and above, the pre-budget TSDF cap and preset voxels stay unchanged, and the
  * dense cap reaches [DenseFusion.MAX_BUDGET]. Full model detail is kept; replay history is still thinned.
  * Journal and observation allowances grow with the heap (4 MiB each at 256 MiB, 8 MiB at
- * 512 MiB); 4.69.7 had no journal byte bound.
+ * 512 MiB).
  * At 256 MiB, intentionally allow 158,080 dense points, below the standalone fusion
- * minimum of 250k: preserve main's 27,822,216-byte TSDF share within the 35% total.
+ * minimum of 250k: the TSDF keeps its 27,822,216 bytes within the 35% total.
  * Replay-critical journal metadata is never discarded, even if it alone exceeds its allowance.
  */
 internal class ScanMemoryBudget(val maxHeapBytes: Long) {
     val journalBytes: Long = scaledTimelineBytes(ArDebugJournal.MAX_BYTES)
     val observationBytes: Long = scaledTimelineBytes(ArDebugTrace.MAX_OBSERVATION_BYTES)
     private val standardDensePoints = DenseFusion.budgetFor(maxHeapBytes)
-    // Preserve main's TSDF scale. Only dense points pay for the larger preview allowance.
+    // The TSDF's share is worked out at 192 bytes a dense point: only the dense points pay for
+    // the larger preview allowance.
     private val mainStandardBytes = RerunTsdf.MAX_BYTES + standardDensePoints * MAIN_DENSE_BYTES_PER_POINT
     private val standardBytes = RerunTsdf.MAX_BYTES + standardDensePoints * DENSE_BYTES_PER_POINT
     private val reserve = journalBytes + observationBytes + TSDF_INDEX_BYTES

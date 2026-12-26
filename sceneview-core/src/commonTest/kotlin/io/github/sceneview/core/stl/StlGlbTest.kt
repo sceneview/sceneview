@@ -1,5 +1,6 @@
 package io.github.sceneview.core.stl
 
+import io.github.sceneview.core.splat.readLe32
 import io.github.sceneview.core.threemf.ThreeMfUnit
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -106,6 +107,6 @@ class StlGlbTest {
 
     private fun json(glb: ByteArray): String = glb.decodeToString(20, 20 + int(glb, 12))
     private fun binStart(glb: ByteArray): Int = 28 + int(glb, 12)
-    private fun int(bytes: ByteArray, at: Int): Int = stlUInt32(bytes, at).toInt()
+    private fun int(bytes: ByteArray, at: Int): Int = readLe32(bytes, at)
     private fun float(bytes: ByteArray, at: Int): Float = Float.fromBits(int(bytes, at))
 }

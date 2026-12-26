@@ -3,6 +3,7 @@ package io.github.sceneview.animation
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
+import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Quaternion
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
@@ -36,17 +37,8 @@ object NodeAnimator {
      * Builds an [ObjectAnimator] that interpolates [node]'s [Node.position] through the given
      * [positions] keyframes.
      */
-    fun ofPosition(node: Node, vararg positions: Position): ObjectAnimator {
-        val target = Position(node.position)
-        return ObjectAnimator.ofPropertyValuesHolder(
-            target,
-            PropertyValuesHolder.ofFloat("x", *positions.map { it.x }.toFloatArray()),
-            PropertyValuesHolder.ofFloat("y", *positions.map { it.y }.toFloatArray()),
-            PropertyValuesHolder.ofFloat("z", *positions.map { it.z }.toFloatArray())
-        ).apply {
-            addUpdateListener { node.position = target }
-        }
-    }
+    fun ofPosition(node: Node, vararg positions: Position): ObjectAnimator =
+        ofFloat3(node.position, positions) { node.position = it }
 
     /**
      * Builds an [ObjectAnimator] that interpolates [node]'s [Node.quaternion] through the
@@ -71,31 +63,27 @@ object NodeAnimator {
      * degrees) through the given [rotations] keyframes. For continuous spins use [ofQuaternion]
      * instead.
      */
-    fun ofRotation(node: Node, vararg rotations: Rotation): ObjectAnimator {
-        val target = Rotation(node.rotation)
-        return ObjectAnimator.ofPropertyValuesHolder(
-            target,
-            PropertyValuesHolder.ofFloat("x", *rotations.map { it.x }.toFloatArray()),
-            PropertyValuesHolder.ofFloat("y", *rotations.map { it.y }.toFloatArray()),
-            PropertyValuesHolder.ofFloat("z", *rotations.map { it.z }.toFloatArray())
-        ).apply {
-            addUpdateListener { node.rotation = target }
-        }
-    }
+    fun ofRotation(node: Node, vararg rotations: Rotation): ObjectAnimator =
+        ofFloat3(node.rotation, rotations) { node.rotation = it }
 
     /**
      * Builds an [ObjectAnimator] that interpolates [node]'s [Node.scale] through the given
      * [scales] keyframes.
      */
-    fun ofScale(node: Node, vararg scales: Scale): ObjectAnimator {
-        val target = Scale(node.scale)
+    fun ofScale(node: Node, vararg scales: Scale): ObjectAnimator =
+        ofFloat3(node.scale, scales) { node.scale = it }
+
+    /** Moves a copy of [start] through [keyframes] and hands it to [onUpdate] at every frame. */
+    private fun ofFloat3(start: Float3, keyframes: Array<out Float3>, onUpdate: (Float3) -> Unit): ObjectAnimator {
+        val target = Float3(start)
         return ObjectAnimator.ofPropertyValuesHolder(
             target,
-            PropertyValuesHolder.ofFloat("x", *scales.map { it.x }.toFloatArray()),
-            PropertyValuesHolder.ofFloat("y", *scales.map { it.y }.toFloatArray()),
-            PropertyValuesHolder.ofFloat("z", *scales.map { it.z }.toFloatArray())
+            PropertyValuesHolder.ofFloat("x", *keyframes.map { it.x }.toFloatArray()),
+            PropertyValuesHolder.ofFloat("y", *keyframes.map { it.y }.toFloatArray()),
+            PropertyValuesHolder.ofFloat("z", *keyframes.map { it.z }.toFloatArray())
         ).apply {
-            addUpdateListener { node.scale = target }
+            // The animator only holds its target weakly: this listener keeps it alive.
+            addUpdateListener { onUpdate(target) }
         }
     }
 }

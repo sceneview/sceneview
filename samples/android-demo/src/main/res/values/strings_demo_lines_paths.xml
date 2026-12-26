@@ -7,8 +7,6 @@
 <resources>
     <string name="demo_lines_paths_title">Lines &amp; curves</string>
     <string name="demo_lines_paths_subtitle">Follow animated curves and paths</string>
-    <!-- Live status pill: curve family, sample count, stroke width.
-         e.g. "Spline · 192 samples · 12 mm". -->
     <!-- Loading cover label, shown until the first Filament frame lands. -->
     <string name="demo_lines_paths_loading">Building the route…</string>
 </resources>

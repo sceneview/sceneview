@@ -220,7 +220,7 @@ class ARCore(
     private fun reopenOwedCamera() {
         val session = session?.takeUnless { it.isClosed } ?: return
         val owed = session.owedCamera ?: return
-        if (!isHostResumed || isCameraInUseByAnotherSession || owed.tryAgain(nanoTime())) return
+        if (!isHostResumed || isCameraInUseByAnotherSession || owed.tryAgain(nanoTime)) return
         session.owedCamera = null
         // From here it is a failed resume like any other: the host hears of it, and the built-in
         // card offers to try again.

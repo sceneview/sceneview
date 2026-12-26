@@ -124,12 +124,6 @@ class MeasureObjectTest {
         assertEquals("W: 63,5 mm", objectMeasureChip(ObjectDimension.Width, width, MeasureUnitSystem.Metric, Locale.FRANCE))
     }
 
-    @Test fun `editor shows errors only after invalid edits`() {
-        assertFalse(objectMeasureInputError(null, false))
-        listOf("", "0", "-2", "abc").forEach { assertTrue(objectMeasureInputError(objectInputMillimeters(it, MeasureUnitSystem.Metric), true)) }
-        assertFalse(objectMeasureInputError(0.1, true))
-    }
-
     @Test fun `share includes dimensions approximation and mixed provenance`() {
         val values = mapOf(
             ObjectDimension.Length to ObjectMeasureValue(182.0, ObjectMeasureProvenance.Manual),

@@ -195,7 +195,7 @@ class SystemHapticEngineRobolectricTest {
     fun androidSceneViewHaptic_legacyPresets_onApi24_doNotCrash() {
         val (vibrator, shadow) = vibrator()
         val haptic = AndroidSceneViewHaptic(
-            vibratorOrNull = vibrator,
+            engine = SystemHapticEngine(vibrator),
             hasVibratePermission = true,
         )
         // Every legacy-fallback preset must complete on API 24 without a
@@ -249,7 +249,7 @@ class SystemHapticEngineRobolectricTest {
         ShadowLog.clear()
         val (vibrator, shadow) = vibrator()
         val haptic = AndroidSceneViewHaptic(
-            vibratorOrNull = vibrator,
+            engine = SystemHapticEngine(vibrator),
             hasVibratePermission = false,
         )
         haptic.light()

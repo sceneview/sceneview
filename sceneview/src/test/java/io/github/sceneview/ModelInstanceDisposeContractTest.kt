@@ -34,9 +34,8 @@ import java.lang.reflect.Method
  * buffers are freed, respecting #2424's render-loop ordering and avoiding a use-after-free.
  * `onDispose` runs on the composition (main) thread, satisfying the Filament JNI contract.
  *
- * Exercising the live path needs a real Filament `Engine` + GPU and a Compose runtime, so —
- * matching the sibling `EnvironmentPresetDisposeContractTest` (#2458) convention — this pins the
- * **compiled shape** of the fix instead: each overload must emit the synthetic `DisposableEffect`
+ * Exercising the live path needs a real Filament `Engine` + GPU and a Compose runtime, so this pins
+ * the **compiled shape** of the fix instead: each overload must emit the synthetic `DisposableEffect`
  * disposal lambda that closes over the [FilamentInstance] and the [ModelLoader], and the loader
  * must expose the `destroyModel` call that lambda targets. A revert to a bare `produceState` (no
  * per-key dispose) deletes the synthetic lambda and fails.

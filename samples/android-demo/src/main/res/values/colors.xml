@@ -15,9 +15,4 @@
     <color name="md_theme_onSurface">#1A1A2E</color>
     <color name="md_theme_error">#BA1A1A</color>
     <color name="md_theme_onError">#FFFFFF</color>
-
-    <!-- Status colors -->
-    <color name="status_stable">#16A34A</color>
-    <color name="status_beta">#2563EB</color>
-    <color name="status_alpha">#7C3AED</color>
 </resources>

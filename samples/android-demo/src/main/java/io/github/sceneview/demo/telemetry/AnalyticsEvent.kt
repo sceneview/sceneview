@@ -275,10 +275,4 @@ enum class CrashKey(val key: String) {
 
     /** The ABIs the device supports, preferred first, for example `x86_64,arm64-v8a`. */
     Abi("abi"),
-
-    /** `live` | `still` — whether the home hero renders or shows its picture. */
-    HeroSurface("hero_surface"),
-
-    /** The home hero's rung, lowercase (`cinematic` … `light`), updated on every step down. */
-    HeroTier("hero_tier"),
 }

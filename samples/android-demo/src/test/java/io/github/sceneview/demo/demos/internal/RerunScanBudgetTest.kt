@@ -39,7 +39,7 @@ class RerunScanBudgetTest {
             assertTrue(journal.bytes <= budget.journalBytes)
         }
         assertTrue("dense map coarsened, rather than stopping at full detail", dense.fusion.compactions > 1)
-        assertTrue("TSDF reached its cap", tsdf.budgetReached)
+        assertTrue("TSDF reached its cap", tsdf.droppedBlocks > 0)
         assertTrue("journal reached its cap", journal.capped)
         assertEquals(420_000_000_000L, journal.last().nanos)
         assertEquals(journal.sumOf { ArDebugJournal.bytesOf(it) }, journal.bytes)
@@ -64,15 +64,11 @@ class RerunScanBudgetTest {
     }
 
     @Test
-    fun `256 MiB keeps mains TSDF allowance and reduces only dense capacity`() {
+    fun `a 256 MiB heap shares its envelope between the TSDF and the dense map`() {
         val heap = 256 * MIB
         val budget = ScanMemoryBudget(heap)
-        val reserve = budget.journalBytes + budget.observationBytes + ScanMemoryBudget.TSDF_INDEX_BYTES
-        val mainScale = (heap * 35 / 100 - reserve).toDouble() /
-            (RerunTsdf.MAX_BYTES + DenseFusion.budgetFor(heap) * 192L)
-        assertEquals((RerunTsdf.MAX_BYTES * mainScale).toLong(), budget.tsdfBytes)
         assertEquals(27_822_216L, budget.tsdfBytes)
-        // Dense gets the remaining 35% envelope, paying 352 bytes instead of main's 192.
+        // The dense map gets what is left of the 35 % envelope, at 352 bytes a point.
         assertEquals(158_080, budget.densePoints)
         assertTrue("The shared scan envelope intentionally overrides the standalone minimum",
             budget.densePoints < DenseFusion.MIN_BUDGET)

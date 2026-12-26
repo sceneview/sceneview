@@ -71,7 +71,6 @@ import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.common.ForceTrackingFailureMenu
 import io.github.sceneview.demo.common.ForcedTrackingFailure
 import io.github.sceneview.demo.common.trackingFailureMessage
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
@@ -114,10 +113,6 @@ fun ARImageDemo(onBack: () -> Unit) {
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val scope = rememberCoroutineScope()
-    // Replay a recorded ARCore dataset when the device-QA harness deep-links this demo
-    // with `--es ar_playback_file <path>` (#1576). `null` for every normal launch - see
-    // `rememberArPlaybackDataset` - so live AR is completely unchanged for real users.
-    val arPlaybackDataset = rememberArPlaybackDataset()
 
     // Runtime, growable augmented-image database. Holds the pre-bundled reference image AND any
     // image the user captures on-device via the "Capture this view" button (#1553).
@@ -380,7 +375,6 @@ fun ARImageDemo(onBack: () -> Unit) {
                 surfaceType = qaCameraBackdropSurfaceType(),
                 cameraNode = cameraNode,
                 cameraStream = if (qaBackdrop) null else cameraStream,
-                playbackDataset = arPlaybackDataset,
                 planeRenderer = false,
                 sessionConfiguration = { session: Session, config: Config ->
                     config.planeFindingMode = Config.PlaneFindingMode.DISABLED

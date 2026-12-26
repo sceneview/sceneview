@@ -60,10 +60,8 @@ import kotlin.math.min
  * (see [SplatBuffers] for the exact texel layout contract). Splat centres are therefore
  * stored as **half-floats**: positional precision degrades with distance from the model
  * origin (~1 cm at 16 m) — fine for object/room-scale captures; very large outdoor scans
- * may show sub-splat wobble (a 32-bit position texture is a P2/#2646 option if P1c device
- * validation shows it matters). Filament's Android Java API exposes no compute
- * shaders (verified through 1.72.1), so correct alpha compositing relies on a
- * **CPU painter's sort**:
+ * may show sub-splat wobble. Filament's Android Java API exposes no compute shaders, so correct
+ * alpha compositing relies on a **CPU painter's sort**:
  *
  * - **Oriented ellipses** — each splat covers exactly its projected gaussian (out to 3σ, less
  *   for faint splats), so thin and flat gaussians stay thin and flat instead of rendering as
@@ -188,7 +186,6 @@ open class SplatNode(
     /** The sort's two arrays, reused: at most one sort is in flight ([sortJob]). */
     private val sortKeys = LongArray(splatCloud.count)
     private val sortOrder = IntArray(splatCloud.count)
-    private var isSplatDestroyed = false
 
     /** How many splats the GPU sustains, found by measuring it — see [adaptiveDetail]. */
     private val detail = SplatDetailGovernor(splatCloud.count)
@@ -296,7 +293,7 @@ open class SplatNode(
         upload = { value, onReleased -> uploadOrder(value, onReleased) },
         onDeferredUpload = { requestRender() },
         // A release can arrive after the engine went (imperative use): never upload on a dead one.
-        targetAlive = { !isSplatDestroyed && engine.isValid },
+        targetAlive = { engine.isValid },
     )
     private val orderReleaseHandler by lazy { Handler(Looper.getMainLooper()) }
 
@@ -338,11 +335,7 @@ open class SplatNode(
     /** Whether a background sort has uploaded its order yet. */
     private var hasSortLanded = false
 
-    /**
-     * Draws the first [count] slots of the current order. Batches that become empty are hidden;
-     * partially filled batches are rebuilt in place with the reduced instance count (the entity —
-     * and therefore the scene registration — never changes).
-     */
+    /** Draws the first [count] slots of the current order, batch by batch as [splatCount] says. */
     @MainThread
     private fun showDrawSlots(count: Int) {
         batches.forEachIndexed { index, range ->
@@ -350,22 +343,19 @@ open class SplatNode(
             if (visible == batchVisibleCounts[index]) return@forEachIndexed
             val entity = batchEntities[index]
             val renderableManager = engine.renderableManager
-            if (visible == 0) {
-                // Instanced draws need >= 1 instance — hide the whole batch instead.
-                renderableManager.setLayerMask(renderableManager.getInstance(entity), 0xff, 0x00)
-            } else {
-                if (visible != batchBuiltCounts[index]) {
-                    // Instance count is baked at build time (still no runtime setter in
-                    // Filament 1.72.1 — RenderableManager only exposes getInstanceCount) —
-                    // rebuild the renderable in place on the same entity. The
-                    // rebuild resets the layer mask, so re-assert visibility below.
-                    // Invalidate other nodes' cached slots before replacing this batch (#5805).
-                    engine.destroyRenderable(entity)
-                    buildBatchRenderable(entity, index, visible)
-                    batchBuiltCounts[index] = visible
-                }
-                renderableManager.setLayerMask(renderableManager.getInstance(entity), 0xff, 0xff)
+            // Instanced draws need >= 1 instance: an empty batch keeps its renderable, hidden.
+            if (visible != 0 && visible != batchBuiltCounts[index]) {
+                // The instance count is baked at build time, with no runtime setter: rebuild the
+                // renderable in place on the same entity. destroyRenderable first, so that other
+                // nodes drop the slots they cached (#5805).
+                engine.destroyRenderable(entity)
+                buildBatchRenderable(entity, index, visible)
+                batchBuiltCounts[index] = visible
             }
+            // After the rebuild, which resets the layer mask.
+            renderableManager.setLayerMask(
+                renderableManager.getInstance(entity), 0xff, if (visible == 0) 0x00 else 0xff
+            )
             batchVisibleCounts[index] = visible
         }
     }
@@ -515,7 +505,7 @@ open class SplatNode(
     }
 
     private val isJudgingDetail: Boolean
-        get() = !isSplatDestroyed && adaptiveDetail && detail.canAdapt && hasSortCamera && detail.isJudging
+        get() = !isDestroyed && adaptiveDetail && detail.canAdapt && hasSortCamera && detail.isJudging
 
     /**
      * Asks the backend how late it is and lets [detail] decide whether the next sort draws more
@@ -523,7 +513,7 @@ open class SplatNode(
      * being judged; nothing at all for a cloud small enough to be drawn whole from the start.
      */
     private fun adaptDetail() {
-        if (isSplatDestroyed || !adaptiveDetail || !detail.canAdapt) return
+        if (isDestroyed || !adaptiveDetail || !detail.canAdapt) return
         val now = System.nanoTime()
         if (!detail.wantsSample(now)) return
         val latency = backendLatency.poll(now)
@@ -547,7 +537,7 @@ open class SplatNode(
         val retryDelay = detail.takeRetryDelayNanos()
         if (retryDelay >= 0) {
             orderReleaseHandler.postDelayed(
-                { if (!isSplatDestroyed) requestRender() },
+                { if (!isDestroyed) requestRender() },
                 retryDelay / NANOS_PER_MS,
             )
         }
@@ -601,7 +591,6 @@ open class SplatNode(
      * when the node moves between an AR and a non-AR view.
      */
     private fun syncToneMapInverse() {
-        if (isSplatDestroyed) return
         val view = collisionSystem?.view ?: return
         val filmic = view in io.github.sceneview.filmicViews
         if (filmic == invertsFilmic) return
@@ -615,7 +604,7 @@ open class SplatNode(
      * retries on the next one.
      */
     private fun maybeResort() {
-        if (isSplatDestroyed || sortJob?.isActive == true) return
+        if (sortJob?.isActive == true) return
         // Map the camera world position into this node's model space so parented/transformed
         // nodes sort correctly (the splat positions are model-space).
         val cameraWorld = sortCameraWorldPosition()
@@ -650,7 +639,6 @@ open class SplatNode(
             // GPU copy completes, so re-using one would race. 4 bytes per splat.
             val packedOrder = SplatBuffers.packOrder(sortOrder, sorted, textureSize)
             withContext(Dispatchers.Main) {
-                if (isSplatDestroyed) return@withContext
                 orderUploads.submit(SplatOrderUpload(packedOrder, sorted, detailBudget = budget))
             }
         }
@@ -723,10 +711,9 @@ open class SplatNode(
      * the [EngineDestroyQueue] contract, see ImageNode / #874).
      */
     override fun destroy() {
-        // Re-entry guard: a second destroy() would re-enqueue the data textures
-        // on the EngineDestroyQueue (benign today, but future-proof it).
-        if (isSplatDestroyed) return
-        isSplatDestroyed = true
+        // Once only (#4259): a second call would free handles, material instances and
+        // entity ids that may already belong to another node.
+        if (isDestroyed) return
         orderUploads.destroy()
         backendLatency.restart()
         hasOwnFrameWork = false

@@ -98,8 +98,8 @@ internal class PictureAxes(val right: Float3, val up: Float3) {
 }
 
 /**
- * The scan result's one camera (`camera.md`, 2026-11-13): the scanned place stands still at the
- * middle of the free zone, and only the finger moves the camera.
+ * The scan result's one camera: the scanned place stands still at the middle of the free zone, and
+ * only the finger moves the camera.
  *
  * - The centre is the middle of the box the result opens on, worked out once ([frameDrawn]) and
  *   never moved again: not when the model arrives, not by a double tap, not by a pinch.

@@ -186,7 +186,3 @@ fun MaterialInstance.setClearCoatNormalUvMatrix(value: Mat3) =
 /** Sets the `clearCoatNormalScale` parameter — the strength multiplier for the clear-coat normal map. */
 fun MaterialInstance.setClearCoatNormalScale(value: Float) =
     write("clearCoatNormalScale", value)
-
-// Reflectance
-
-//fun MaterialInstance.setReflectance(value: Float) = setParameter("reflectance", value)

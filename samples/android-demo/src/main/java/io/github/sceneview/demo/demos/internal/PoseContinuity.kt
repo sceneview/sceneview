@@ -41,38 +41,32 @@ enum class PoseStep(val integrates: Boolean) {
  * A one-frame jump is read as an offset of the whole world (ARCore's map slipped under the phone).
  * Small ones are drift corrections ([PoseStep.Corrected]) and pass. Large ones stop the scan
  * ([PoseStep.Slipped]) until a later jump undoes them: the offsets composed since the slip come
- * back to identity within [recoverMetres] and [recoverDegrees], as the walk of 2026-11-10 did at
- * 61.1 s (84° back, 4 cm off where it left). Still off after [stuckAfterNanos], [isStuck] says so,
- * and the screen offers to finish or restart.
+ * back to identity within [RECOVER_METRES] and [RECOVER_DEGREES], as the walk of 2026-11-10 did at
+ * 61.1 s (84° back, 4 cm off where it left). Still off after [STUCK_AFTER_NANOS], [isStuck] says
+ * so, and the screen offers to finish or restart.
  *
- * Speeds are measured on the frames' own timestamps. Defaults tuned on that walk: the fastest
+ * Speeds are measured on the frames' own timestamps. Limits tuned on that walk: the fastest
  * genuine step was 1.46 m/s and 110°/s; the slips were 14.8 to 17 m/s and 970 to 2,580°/s.
  *
  * Pure Kotlin: replayed on recorded sessions by the unit tests.
  */
-class PoseContinuity(
-    private val maxMetresPerSecond: Float = MAX_METRES_PER_SECOND,
-    private val maxDegreesPerSecond: Float = MAX_DEGREES_PER_SECOND,
-    private val slipMetres: Float = SLIP_METRES,
-    private val slipDegrees: Float = SLIP_DEGREES,
-    private val recoverMetres: Float = RECOVER_METRES,
-    private val recoverDegrees: Float = RECOVER_DEGREES,
-    private val stuckAfterNanos: Long = STUCK_AFTER_NANOS,
-) {
+class PoseContinuity {
     private var last: DebugPose? = null
     private var lastNanos = 0L
-    private var lastNow = 0L
 
-    /** The last pose integrated before the slip, and the world's offset since then. */
-    private var anchor: DebugPose? = null
-    private var offset = Offset.IDENTITY
-    private var slipNanos = 0L
+    /**
+     * A slip under way: the last pose integrated before it ([anchor]), when it began, and the
+     * world's [offset] since then.
+     */
+    private class Slip(val anchor: DebugPose, val sinceNanos: Long, var offset: DebugPose)
+
+    private var slip: Slip? = null
 
     /** Whether the scan is held off a slipped pose. */
-    val isSlipped: Boolean get() = anchor != null
+    val isSlipped: Boolean get() = slip != null
 
-    /** Whether the scan has been held for [stuckAfterNanos] or more, as of the last frame. */
-    val isStuck: Boolean get() = anchor != null && lastNow - slipNanos >= stuckAfterNanos
+    /** Whether the scan has been held for [STUCK_AFTER_NANOS] or more, as of the last frame. */
+    val isStuck: Boolean get() = slip?.let { lastNanos - it.sinceNanos >= STUCK_AFTER_NANOS } ?: false
 
     /** How many frames were let through as drift corrections, and how many slips stopped the scan. */
     var corrections = 0
@@ -84,10 +78,7 @@ class PoseContinuity(
     fun reset() {
         last = null
         lastNanos = 0L
-        lastNow = 0L
-        anchor = null
-        offset = Offset.IDENTITY
-        slipNanos = 0L
+        slip = null
         corrections = 0
         slips = 0
     }
@@ -96,14 +87,12 @@ class PoseContinuity(
      * Holds the capture off every pose that follows, as a slip would (#5132): a session that a
      * fatal failure closed leaves its world behind, and the next session's poses share nothing
      * with it. A first pose that happens to land on the old trajectory recovers; otherwise the
-     * scan offers to finish or restart after [stuckAfterNanos]. Nothing to hold before any pose.
+     * scan offers to finish or restart after [STUCK_AFTER_NANOS]. Nothing to hold before any pose.
      */
     fun holdForNewWorld() {
         val previous = last ?: return
-        if (anchor != null) return
-        anchor = previous
-        offset = Offset.IDENTITY
-        slipNanos = lastNow
+        if (slip != null) return
+        slip = Slip(previous, lastNanos, IDENTITY)
         slips++
     }
 
@@ -113,32 +102,28 @@ class PoseContinuity(
         if (previous == null) {
             last = pose
             lastNanos = nanos
-            lastNow = nanos
             return PoseStep.Continuous
         }
         // The same frame handed twice: what was said of it still holds.
         if (nanos <= lastNanos) return if (isSlipped) PoseStep.Held else PoseStep.Continuous
         val dt = max(nanos - lastNanos, MIN_DT_NANOS) / NANOS_PER_SECOND
-        val metres = distance(previous, pose)
+        val metres = (previous.position - pose.position).length()
         val degrees = angleDegrees(previous, pose)
-        val jump = metres / dt > maxMetresPerSecond || degrees / dt > maxDegreesPerSecond
+        val jump = metres / dt > MAX_METRES_PER_SECOND || degrees / dt > MAX_DEGREES_PER_SECOND
         val gap = nanos - lastNanos > GAP_NANOS
         last = pose
         lastNanos = nanos
-        lastNow = nanos
 
-        val held = anchor
+        val held = slip
         if (held == null) {
             return when {
                 !jump -> PoseStep.Continuous
-                metres < slipMetres && degrees < slipDegrees -> {
+                metres < SLIP_METRES && degrees < SLIP_DEGREES -> {
                     corrections++
                     PoseStep.Corrected
                 }
                 else -> {
-                    anchor = previous
-                    offset = Offset.between(previous, pose)
-                    slipNanos = nanos
+                    slip = Slip(previous, nanos, offsetBetween(previous, pose))
                     slips++
                     PoseStep.Slipped
                 }
@@ -146,52 +131,16 @@ class PoseContinuity(
         }
         // Held: a jump, or a frame after a gap in tracking (ARCore relocalising), may undo the slip.
         if (!jump && !gap) return PoseStep.Held
-        val composed = Offset.between(previous, pose).then(offset)
-        if (composed.degrees() < recoverDegrees && composed.displacementAt(held) < recoverMetres) {
-            anchor = null
-            offset = Offset.IDENTITY
+        val composed = compose(offsetBetween(previous, pose), held.offset)
+        val anchor = held.anchor
+        val metresOff = (composed.transform(anchor.x, anchor.y, anchor.z) - anchor.position).length()
+        if (angleOf(composed.qw) < RECOVER_DEGREES && metresOff < RECOVER_METRES) {
+            slip = null
             return PoseStep.Recovered
         }
         if (!jump) return PoseStep.Held
-        offset = composed
+        held.offset = composed
         return PoseStep.Slipped
-    }
-
-    /** A rigid transform of the world: rotation (qx, qy, qz, qw), then translation (tx, ty, tz). */
-    private data class Offset(
-        val qx: Float, val qy: Float, val qz: Float, val qw: Float,
-        val tx: Float, val ty: Float, val tz: Float,
-    ) {
-        /** This offset applied after [first]. */
-        fun then(first: Offset): Offset {
-            val q = mul(qx, qy, qz, qw, first.qx, first.qy, first.qz, first.qw)
-            val r = rotation().rotate(first.tx, first.ty, first.tz)
-            return Offset(q[0], q[1], q[2], q[3], r.x + tx, r.y + ty, r.z + tz)
-        }
-
-        fun degrees(): Float = angleOf(qw)
-
-        /** How far this offset moves [pose]'s position. */
-        fun displacementAt(pose: DebugPose): Float {
-            val r = rotation().rotate(pose.x, pose.y, pose.z)
-            val dx = r.x + tx - pose.x
-            val dy = r.y + ty - pose.y
-            val dz = r.z + tz - pose.z
-            return sqrt(dx * dx + dy * dy + dz * dz)
-        }
-
-        private fun rotation() = DebugPose(0f, 0f, 0f, qx, qy, qz, qw)
-
-        companion object {
-            val IDENTITY = Offset(0f, 0f, 0f, 1f, 0f, 0f, 0f)
-
-            /** The offset taking pose [from] onto pose [to]: `to = O · from`. */
-            fun between(from: DebugPose, to: DebugPose): Offset {
-                val q = mul(to.qx, to.qy, to.qz, to.qw, -from.qx, -from.qy, -from.qz, from.qw)
-                val r = DebugPose(0f, 0f, 0f, q[0], q[1], q[2], q[3]).rotate(from.x, from.y, from.z)
-                return Offset(q[0], q[1], q[2], q[3], to.x - r.x, to.y - r.y, to.z - r.z)
-            }
-        }
     }
 
     companion object {
@@ -220,12 +169,8 @@ class PoseContinuity(
 
         private const val NANOS_PER_SECOND = 1e9f
 
-        fun distance(a: DebugPose, b: DebugPose): Float {
-            val dx = a.x - b.x
-            val dy = a.y - b.y
-            val dz = a.z - b.z
-            return sqrt(dx * dx + dy * dy + dz * dz)
-        }
+        /** A world that has not moved. */
+        private val IDENTITY = DebugPose(0f, 0f, 0f)
 
         /** The angle between the two poses' orientations, in degrees. */
         fun angleDegrees(a: DebugPose, b: DebugPose): Float {
@@ -241,14 +186,26 @@ class PoseContinuity(
         private fun angleOf(cosHalf: Float): Float =
             Math.toDegrees(2.0 * acos(min(1f, abs(cosHalf)).toDouble())).toFloat()
 
-        private fun mul(
-            ax: Float, ay: Float, az: Float, aw: Float,
-            bx: Float, by: Float, bz: Float, bw: Float,
-        ): FloatArray = floatArrayOf(
-            aw * bx + ax * bw + ay * bz - az * by,
-            aw * by - ax * bz + ay * bw + az * bx,
-            aw * bz + ax * by - ay * bx + az * bw,
-            aw * bw - ax * bx - ay * by - az * bz,
+        /** The world's offset, a rigid transform, taking pose [from] onto pose [to]: `to = O · from`. */
+        private fun offsetBetween(from: DebugPose, to: DebugPose): DebugPose {
+            val turn = turned(to, from.copy(qx = -from.qx, qy = -from.qy, qz = -from.qz))
+            val r = turn.rotate(from.x, from.y, from.z)
+            return turn.copy(x = to.x - r.x, y = to.y - r.y, z = to.z - r.z)
+        }
+
+        /** The offset [second] applied after the offset [first]. */
+        private fun compose(second: DebugPose, first: DebugPose): DebugPose {
+            val at = second.transform(first.x, first.y, first.z)
+            return turned(second, first).copy(x = at.x, y = at.y, z = at.z)
+        }
+
+        /** The rotation of [b], then that of [a], as a pose at the origin. */
+        private fun turned(a: DebugPose, b: DebugPose) = DebugPose(
+            0f, 0f, 0f,
+            a.qw * b.qx + a.qx * b.qw + a.qy * b.qz - a.qz * b.qy,
+            a.qw * b.qy - a.qx * b.qz + a.qy * b.qw + a.qz * b.qx,
+            a.qw * b.qz + a.qx * b.qy - a.qy * b.qx + a.qz * b.qw,
+            a.qw * b.qw - a.qx * b.qx - a.qy * b.qy - a.qz * b.qz,
         )
     }
 }

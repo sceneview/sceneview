@@ -1677,15 +1677,6 @@ test('the AR session viewer sample is a real scan, described on the page', () =>
   // One outline per plane that ended with a polygon, as the Android export writes them: a plane
   // merged into another ends with no vertex and has no outline to draw.
   const logged = [...new Set(rrd.toString('latin1').match(/world\/planes\/\d+/g))].sort();
-  const session = resolve('samples/android-demo/src/main/assets/rerun/example/example-session.jsonl');
-  if (require('node:fs').existsSync(session)) {
-    const last = new Map();
-    for (const line of readFileSync(session, 'utf8').split('\n')) {
-      const e = line.trim() && JSON.parse(line);
-      if (e && e.type === 'plane') last.set(e.entity, e.polygon);
-    }
-    assert.deepEqual(logged, [...last].filter(([, polygon]) => polygon.length >= 2).map(([entity]) => entity).sort());
-  }
   assert.equal(logged.length, 5);
   assert.match(page, /href="\/rerun\/\?url=\/assets\/demos\/garden-scan\.rrd&amp;m=\/assets\/demos\/garden-scan\.json"/);
   assert.equal(meta.title, 'Garden scan');

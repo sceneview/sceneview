@@ -13,11 +13,10 @@ import io.github.sceneview.loaders.MaterialLoader
 import kotlin.math.sqrt
 
 /**
- * The walls recognised live (#4540, #4732), drawn the one way every AR screen draws them: each wall
- * a translucent quad in Measure's wall colour ([WallMesh.FILL_ALPHA] of `accentProgress`) rising
- * from its floor line as [LiveWallMotion] eases it, outlined in the same colour. 3D Scan's live
- * view and Measure both hang [nodes] in their scene and call [sync] once a frame; nothing here
- * knows which screen it is on.
+ * The walls recognised live (#4540, #4732): each a translucent quad in Measure's wall colour
+ * ([WallMesh.FILL_ALPHA] of `accentProgress`) rising from its floor line as [LiveWallMotion] eases
+ * it, outlined in the same colour. The screen hangs [nodes] in its scene and calls [sync] once a
+ * frame.
  */
 internal class LiveWallLayer(engine: Engine, private val materialLoader: MaterialLoader) {
     private val fillMaterial = layerMaterial(ArOverlay.accentProgress.copy(alpha = WallMesh.FILL_ALPHA))
@@ -63,7 +62,7 @@ internal class LiveWallLayer(engine: Engine, private val materialLoader: Materia
     private fun layerMaterial(color: Color): MaterialInstance =
         materialLoader.createUnlitColorInstance(color).apply { setCullingMode(Material.CullingMode.NONE) }
 
-    companion object {
+    private companion object {
         /** Under the points (the debug layers' default 4): the cloud reads through the walls. */
         const val FILL_PRIORITY = 2
         const val LINE_PRIORITY = 3

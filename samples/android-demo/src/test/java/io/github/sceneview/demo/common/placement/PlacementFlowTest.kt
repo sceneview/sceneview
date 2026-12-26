@@ -4,13 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * The one AR placement flow's decisions, tested where they can actually be tested.
- *
- * `emulator-5554` has no camera HAL, so it can never run an ARCore session
- * ([#2754](https://github.com/sceneview/sceneview/issues/2754)) — a placement rule that
- * only exists inside a composable is a rule nothing verifies until it reaches a Pixel. Every
- * decision the flow makes is therefore a pure function in `PlacementFlow.kt`, and this is
- * where it is pinned. The placement itself is [AutoPlacementControllerTest].
+ * The placement flow's decisions, as pure functions: the emulator has no camera, so it never runs
+ * an ARCore session ([#2754](https://github.com/sceneview/sceneview/issues/2754)). The placement
+ * itself is the SDK's, tested by `AutoPlacementStateTest` in `arsceneview`.
  */
 class PlacementFlowTest {
 
@@ -78,13 +74,5 @@ class PlacementFlowTest {
             PlacementCtaState.READY,
             placementCtaState(arSupported = true, hasArmedModel = true),
         )
-    }
-
-    @Test
-    fun `every non-ready CTA state has something to say`() {
-        // The silent-refusal class: a disabled control that explains nothing is the app
-        // saying no without saying why. READY is the only state allowed to be quiet.
-        val speaks = PlacementCtaState.entries.filter { it != PlacementCtaState.READY }
-        assertEquals(3, speaks.size)
     }
 }

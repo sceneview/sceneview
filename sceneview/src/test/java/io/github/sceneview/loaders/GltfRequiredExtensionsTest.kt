@@ -7,7 +7,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
 /**
  * SceneView checks `extensionsRequired` against Android loader support before any Filament call.
@@ -149,18 +148,5 @@ class GltfRequiredExtensionsTest {
 
         assertEquals(listOf("KHR_materials_volume"), GltfRequiredExtensions.unsupported(required))
         assertEquals(emptyList<String>(), GltfRequiredExtensions.unsupported(used))
-    }
-
-    private fun glb(json: String): ByteBuffer {
-        val padded = json.toByteArray().let { it + ByteArray((4 - it.size % 4) % 4) { ' '.code.toByte() } }
-        return ByteBuffer.allocate(12 + 8 + padded.size).order(ByteOrder.LITTLE_ENDIAN).apply {
-            putInt(0x46546C67)
-            putInt(2)
-            putInt(capacity())
-            putInt(padded.size)
-            putInt(0x4E4F534A)
-            put(padded)
-            flip()
-        }
     }
 }

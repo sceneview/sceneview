@@ -306,7 +306,6 @@ internal fun ScanModelPreview(
                 // The model frames between the figures above and the window and Done below.
                 modifier = Modifier.fillMaxSize().padding(top = statusTop + MODEL_TOP, bottom = navBottom + MODEL_BOTTOM)
                     .onGloballyPositioned { onViewBounds(it.boundsInWindow()) },
-                compact = false,
                 transparent = true,
                 maxFps = 30,
                 onShown = { rendered = true },

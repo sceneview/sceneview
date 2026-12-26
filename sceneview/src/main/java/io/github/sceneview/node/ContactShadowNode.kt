@@ -1,7 +1,5 @@
 package io.github.sceneview.node
 
-import android.os.Handler
-import android.os.Looper
 import androidx.annotation.MainThread
 import androidx.annotation.RestrictTo
 import androidx.compose.runtime.snapshotFlow
@@ -27,8 +25,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
 import java.nio.ByteBuffer
 
 /**
@@ -420,15 +416,10 @@ open class ContactShadowNode private constructor(
         pixels.clear()
         pixels.put(mask.pixels)
         pixels.flip()
-        suspendCancellableCoroutine { continuation ->
+        ContactShadowCapture.awaitCallback(engine) { handler, callback ->
             texture.setImage(engine, 0, Texture.PixelBufferDescriptor(
-                pixels, Texture.Format.R, Texture.Type.UBYTE, 1, 0, 0, 0,
-                Handler(Looper.getMainLooper()), Runnable {
-                    if (continuation.isActive) continuation.resume(Unit)
-                }
-            ))
+                pixels, Texture.Format.R, Texture.Type.UBYTE, handler, callback))
             requestRender()
-            engine.flush()
         }
         if (generation != footprintGeneration || isDestroyed || !engine.isValid) return
         val material = mapMaterial ?: materialLoader.createMaterial(ContactShadowCapture.MATERIAL).also { mapMaterial = it }

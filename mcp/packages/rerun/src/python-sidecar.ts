@@ -7,7 +7,7 @@
 //   - LIVE (default)   — rr.init(spawn=True), opens the viewer process.
 //   - SAVE (--save)    — writes a shareable .rrd file, optionally on demand
 //                        when the app sends a {"type":"control","cmd":"save_now"}
-//                        message (triggered by the in-app "Save & Share" button).
+//                        message (`RerunBridge.requestSaveAndShare`).
 //
 // Keep this in lockstep with samples/android-demo/tools/rerun-bridge.py.
 
@@ -81,8 +81,8 @@ and re-logs each event into the Rerun viewer as the matching archetype.
 
 Two modes:
   - LIVE  (default)  spawns the Rerun viewer for real-time inspection.
-  - SAVE  (--save)   writes a sharable .rrd recording instead, optionally
-                     on demand via the in-app "Save & Share" button.
+  - SAVE  (--save)   writes a sharable .rrd recording instead, when the app
+                     disconnects or calls RerunBridge.requestSaveAndShare.
 
 Setup:
     pip install rerun-sdk numpy

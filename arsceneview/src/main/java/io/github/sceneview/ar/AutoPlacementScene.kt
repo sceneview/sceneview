@@ -740,6 +740,13 @@ fun AutoPlacementScene(
         state.recenterAction = { placement?.isWall == false && recenter.request(SystemClock.uptimeMillis()) }
         onDispose { state.recenterAction = null }
     }
+    // Leaving dismisses the state (below). A state the app keeps above this scene comes back
+    // dismissed: without this it refused the request just under, and the camera stayed on
+    // "Getting ready" with nothing ever placed.
+    DisposableEffect(state) {
+        state.reopen()
+        onDispose { }
+    }
     LaunchedEffect(state, assetReady) {
         if (assetReady) state.requestPlacement() else state.withdrawRequest()
     }

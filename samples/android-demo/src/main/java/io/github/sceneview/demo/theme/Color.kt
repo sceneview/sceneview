@@ -154,16 +154,3 @@ val md_theme_dark_outline = Color(0xFF8B95A6)
 val md_theme_dark_outlineVariant = Color(0xFF46516A)
 val md_theme_dark_inverseSurface = Color(0xFFE2E2E9)
 val md_theme_dark_inverseOnSurface = Color(0xFF2F3036)
-
-// ===== Brand Colors =====
-/** SceneView primary blue — light mode */
-val SceneViewBlue = md_theme_light_primary
-
-/** SceneView primary blue — dark mode */
-val SceneViewBlueDark = md_theme_dark_primary
-
-// ===== Status Colors =====
-val StatusStable = Color(0xFF16A34A)
-val StatusBeta = Color(0xFF2563EB)
-val StatusAlpha = Color(0xFF7C3AED)
-val StatusSoon = Color(0xFF6B7280)

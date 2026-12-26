@@ -956,10 +956,9 @@ internal fun RerunModelScreen(
             value = withContext(Dispatchers.Default) { groundOf(surfels) }
         }
     }
-    // The room's dimensions, read off its walls (#4735) with the parts it missed (#4736): worked
-    // out, never drawn but for More › Measure. The coverage is the capture's to show now.
-    val rescan by produceState<RescanBuild?>(null, source, ground, surfels) {
-        value = ground?.let { g -> withContext(Dispatchers.Default) { rescanOf(source, g.ground, surfels) } }
+    // The room's dimensions, read off its walls (#4735): drawn on More › Measure only.
+    val reading by produceState<RoomReading?>(null, source, ground, surfels) {
+        value = ground?.let { g -> withContext(Dispatchers.Default) { readRoom(source, g.ground, surfels) } }
     }
     // Its frame: square to the walls it saw, on its own box (ScanResultFraming), read once off the
     // model it is framed by ([resultFramedBy]). A new frame — a stale model built again — is read
@@ -1085,7 +1084,7 @@ internal fun RerunModelScreen(
     var askingFill by remember(stageKey) { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     val rename = onRename?.let { { renaming = true } }
-    val measure = capturedMeasure ?: rescan?.measure
+    val measure = capturedMeasure ?: reading?.measure
     // A space's inside (SpaceResultUi): what its result is for, on a card under the model.
     val space = rememberSpaceMeasure(scope, surfels, captureView, surfelsVoxelM)
     LaunchedEffect(space) { onSpace((space as? SpaceMeasure.Found)?.fit) }
@@ -1123,8 +1122,8 @@ internal fun RerunModelScreen(
             outdoor?.let { AreaResultCard(it, measure) }
             // A room's figures, said to be the scan's until its walls say they are the room's.
             val figures = measure?.takeIf { scope.hasFloorPlan && measuring }
-            val walls = rescan
-            if (figures != null && walls != null && RoomFigures.of(figures, walls.walls) == RoomFigures.Scanned) RoomFiguresCard()
+            val read = reading
+            if (figures != null && read != null && RoomFigures.of(figures, read.walls) == RoomFigures.Scanned) RoomFiguresCard()
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
                 slot?.let { ModelStatusLine(it, scope = scope) }
                 ModelHint(

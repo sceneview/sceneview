@@ -3,6 +3,7 @@ package io.github.sceneview.core.model
 import io.github.sceneview.core.obj.ObjLoader
 import io.github.sceneview.core.ply.PlyLoader
 import io.github.sceneview.core.stl.StlLoader
+import io.github.sceneview.core.threemf.ThreeMfGlb
 import io.github.sceneview.core.threemf.ThreeMfLoader
 
 /** Shared mesh conversion for Android, web and KMP consumers, with output in metres. */
@@ -26,7 +27,7 @@ object ModelConverter {
         val meshUnit = (unit ?: ModelUnit.Millimeters).toThreeMfUnit()
         return when (format) {
             ModelFormat.GLB -> bytes
-            ModelFormat.GLTF -> wrapGltf(bytes)
+            ModelFormat.GLTF -> ThreeMfGlb.packGlb(bytes)
             ModelFormat.THREE_MF -> ThreeMfLoader.toGlb(bytes)
             ModelFormat.STL -> StlLoader.toGlb(bytes, meshUnit)
             ModelFormat.OBJ -> ObjLoader.toGlb(bytes, meshUnit)
@@ -34,22 +35,5 @@ object ModelConverter {
             ModelFormat.PLY_SPLAT -> throw UnsupportedModelFormat("ply")
             ModelFormat.SPZ -> throw UnsupportedModelFormat("spz")
         }
-    }
-
-    private fun wrapGltf(json: ByteArray): ByteArray {
-        val paddedSize = (json.size + 3) and -4
-        return ByteArray(20 + paddedSize).apply {
-            putInt(0, 0x46546c67)
-            putInt(4, 2)
-            putInt(8, size)
-            putInt(12, paddedSize)
-            putInt(16, 0x4e4f534a)
-            json.copyInto(this, 20)
-            fill(32, 20 + json.size)
-        }
-    }
-
-    private fun ByteArray.putInt(at: Int, value: Int) {
-        repeat(4) { this[at + it] = (value ushr (it * 8)).toByte() }
     }
 }

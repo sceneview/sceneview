@@ -32,10 +32,7 @@ kotlin {
     // is the real desktop floor until kotlin-math ships a lower JVM target.
     jvmToolchain(21)
 
-    // AGP 9's KMP Android target. It replaces `androidTarget()` + the separate
-    // `android { }` block: namespace / compileSdk / minSdk are declared here, and
-    // the target publishes a single release AAR (so the old
-    // `publishLibraryVariants("release")` is both unnecessary and unavailable).
+    // Replaces `androidTarget()` and the separate `android { }` block; publishes one release AAR.
     androidLibrary {
         namespace = "io.github.sceneview.compose"
         compileSdk = 37
@@ -46,20 +43,14 @@ kotlin {
         }
     }
 
-    // Desktop/JVM. Filament via filament-kmp's JNI binding — JDK 21+ at compile and run
-    // (see the toolchain note above for why 21 and not 17).
     jvm("desktop") {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_21)
         }
     }
 
-    // Device + Apple-silicon simulator only. `iosX64` (the Intel simulator) is
-    // deliberately absent: Compose Multiplatform publishes no iosX64 variant, so
-    // declaring it fails dependency resolution for every Compose artifact. Still
-    // true at 1.12.0 — `org.jetbrains.compose.ui:ui:1.12.0`'s Gradle module
-    // metadata lists iosArm64 and iosSimulatorArm64 only. `sceneview-core` still
-    // targets iosX64 because it has no Compose dependency — not inconsistent.
+    // No `iosX64` (Intel simulator): Compose Multiplatform publishes no such variant, so declaring
+    // it fails dependency resolution. `sceneview-core` has no Compose dependency and keeps it.
     iosArm64()
     iosSimulatorArm64()
 
@@ -77,8 +68,7 @@ kotlin {
             api(compose.runtime)
             api(compose.ui)
 
-            // Stays `implementation`: used only by the internal placeholder composable,
-            // never in a public signature.
+            // Gestures and the iOS notice; never in a public signature.
             implementation(compose.foundation)
 
             // Portable math (Position / Rotation / Direction) shared with the
@@ -91,10 +81,7 @@ kotlin {
             implementation(kotlin("test"))
         }
 
-        // JVM family only — HttpURLConnection + the shared orbit math. iOS cannot
-        // see this set. Both androidMain and desktopMain compile it into their target.
-        // `create` / `getByName` rather than the `by creating` / `by getting`
-        // delegates: Gradle 9.6 deprecated those Kotlin-DSL property delegates.
+        // JVM family only: `HttpURLConnection` and the orbit math. iOS cannot see this set.
         val androidAndDesktopMain = create("androidAndDesktopMain") {
             dependsOn(commonMain.get())
         }
@@ -111,20 +98,19 @@ kotlin {
 
         getByName("androidMain") {
             dependsOn(androidAndDesktopMain)
-        }
-
-        androidMain.dependencies {
-            // The Android actual delegates to the existing Filament renderer.
-            // Nothing in `sceneview` changes: this module only consumes it.
-            //
-            // `implementation`, NEVER `api`: an `api` dependency puts the whole
-            // io.github.sceneview.* + com.google.android.filament.* surface on every
-            // Android consumer's compile classpath at `compile` scope in the POM. That
-            // is exactly the renderer leak this module's guardrail forbids, through a
-            // channel binary-compatibility-validator cannot see — it dumps declarations,
-            // not dependency scopes. It is also a one-way door: narrowing `api` to
-            // `implementation` after publishing is a source-breaking change.
-            implementation(project(":sceneview"))
+            dependencies {
+                // The Android actual delegates to the existing Filament renderer.
+                // Nothing in `sceneview` changes: this module only consumes it.
+                //
+                // `implementation`, NEVER `api`: an `api` dependency puts the whole
+                // io.github.sceneview.* + com.google.android.filament.* surface on every
+                // Android consumer's compile classpath at `compile` scope in the POM. That
+                // is exactly the renderer leak this module's guardrail forbids, through a
+                // channel binary-compatibility-validator cannot see — it dumps declarations,
+                // not dependency scopes. It is also a one-way door: narrowing `api` to
+                // `implementation` after publishing is a source-breaking change.
+                implementation(project(":sceneview"))
+            }
         }
     }
 }

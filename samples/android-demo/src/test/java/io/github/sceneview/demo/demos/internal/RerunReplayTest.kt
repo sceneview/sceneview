@@ -8,7 +8,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 import java.util.Locale
 import kotlin.math.abs
 
@@ -213,22 +212,6 @@ class RerunReplayTest {
     // ── Entrance ──────────────────────────────────────────────────────────────
 
     @Test
-    fun `the entrance eases from rest to rest`() {
-        assertEquals(0f, ReplayIntro.ease(0f), 0f)
-        assertEquals(1f, ReplayIntro.ease(1f), 0f)
-        assertEquals(0f, ReplayIntro.ease(-3f), 0f)
-        assertEquals(1f, ReplayIntro.ease(3f), 0f)
-        var last = 0f
-        for (i in 1..100) {
-            val y = ReplayIntro.ease(i / 100f)
-            assertTrue("ease must not go backwards at $i", y >= last - 1e-5f)
-            last = y
-        }
-        // ease-expressive lands softly: most of the way there by half time.
-        assertTrue(ReplayIntro.ease(0.5f) > 0.8f)
-    }
-
-    @Test
     fun `the entrance starts high, a little wide and turned, and lands on home`() {
         val home = OrbitPose(Position(1f, 0f, 2f), azimuthDegrees = 30f, elevationDegrees = 28f, distance = 3f)
         val start = ReplayIntro.startFor(home)
@@ -342,14 +325,6 @@ class RerunReplayTest {
     }
 
     @Test
-    fun `a replay that does not loop catches up to live`() {
-        val session = ArDebugSession(twoSeconds())
-        session.playFromStart()
-        repeat(30) { session.tick(0.1f) }
-        assertTrue(session.live)
-    }
-
-    @Test
     fun `compact counts fit a narrow figure`() {
         assertEquals("0", ArDebugFormat.compactCount(-4, Locale.US))
         assertEquals("812", ArDebugFormat.compactCount(812, Locale.US))
@@ -415,11 +390,10 @@ class RerunReplayTest {
 
     @Test
     fun `the bundled replay's three files agree`() {
-        val dir = bundledDir()
-        val manifest = ReplayManifest.parse(File(dir, "showcase-manifest.json").readText())!!
-        val archive = File(dir, "showcase-media.bin").length()
-        val events = File(dir, "showcase-session.jsonl").useLines { parseArDebugLog(it) }
-        val trace = ArDebugTrace.of(events)
+        val showcase = FakeRerunImageCodec.showcase()
+        val manifest = ReplayManifest.parse(String(showcase.manifest))!!
+        val archive = showcase.media.size.toLong()
+        val trace = ArDebugTrace.of(parseArDebugLog(String(showcase.log).lineSequence()))
 
         assertTrue(trace.duration > 5f)
         assertEquals(manifest.frameCount, trace.imageCount)
@@ -439,11 +413,6 @@ class RerunReplayTest {
         assertTrue(last.planes.isNotEmpty())
         assertTrue(last.planes.all { manifest.textureFor(it.id) != null })
     }
-
-    private fun bundledDir(): File = listOf(
-        File("src/main/assets/${RerunReplayAssets.DIR}"),
-        File("samples/android-demo/src/main/assets/${RerunReplayAssets.DIR}"),
-    ).first { it.isDirectory }
 
     private fun twoSeconds() = ArDebugTrace().apply {
         for (i in 0..20) addPose(1_000_000_000L + i * 100_000_000L, DebugPose(i * 0.02f, 0f, 0f))

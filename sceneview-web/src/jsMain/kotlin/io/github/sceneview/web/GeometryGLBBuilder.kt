@@ -10,11 +10,9 @@ import io.github.sceneview.geometries.generateSphere
 import io.github.sceneview.web.nodes.GeometryConfig
 import io.github.sceneview.web.nodes.GeometryType
 import org.khronos.webgl.ArrayBuffer
-import org.khronos.webgl.DataView
 import org.khronos.webgl.Float32Array
 import org.khronos.webgl.Uint16Array
 import org.khronos.webgl.Uint8Array
-import org.khronos.webgl.get
 import org.khronos.webgl.set
 
 /**
@@ -158,14 +156,12 @@ internal object GeometryGLBBuilder {
 
         // Set translation if non-zero
         if (config.positionX != 0.0 || config.positionY != 0.0 || config.positionZ != 0.0) {
-            node.translation = js("[]")
-            node.translation.push(config.positionX, config.positionY, config.positionZ)
+            node.translation = arrayOf(config.positionX, config.positionY, config.positionZ)
         }
 
         // Set scale if non-uniform
         if (config.scaleX != 1.0 || config.scaleY != 1.0 || config.scaleZ != 1.0) {
-            node.scale = js("[]")
-            node.scale.push(config.scaleX, config.scaleY, config.scaleZ)
+            node.scale = arrayOf(config.scaleX, config.scaleY, config.scaleZ)
         }
 
         // Set rotation (Euler degrees → quaternion for glTF)
@@ -181,8 +177,7 @@ internal object GeometryGLBBuilder {
             val qy = cx * sy * cz + sx * cy * sz
             val qz = cx * cy * sz - sx * sy * cz
             val qw = cx * cy * cz + sx * sy * sz
-            node.rotation = js("[]")
-            node.rotation.push(qx, qy, qz, qw)
+            node.rotation = arrayOf(qx, qy, qz, qw)
         }
 
         // Build glTF JSON
@@ -191,8 +186,7 @@ internal object GeometryGLBBuilder {
         gltf.scene = 0
         gltf.scenes = js("([{nodes: [0]}])")
 
-        gltf.nodes = js("[]")
-        gltf.nodes.push(node)
+        gltf.nodes = arrayOf(node)
 
         // Mesh with position + normal attributes
         gltf.meshes = js("([{primitives: [{attributes: {POSITION: 0, NORMAL: 1}, indices: 2, material: 0, mode: 4}]}])")
@@ -206,8 +200,7 @@ internal object GeometryGLBBuilder {
         val material = js("{}")
         material.name = "${typeName}_mat"
         material.pbrMetallicRoughness = js("{}")
-        material.pbrMetallicRoughness.baseColorFactor = js("[]")
-        material.pbrMetallicRoughness.baseColorFactor.push(config.colorR, config.colorG, config.colorB, config.colorA)
+        material.pbrMetallicRoughness.baseColorFactor = arrayOf(config.colorR, config.colorG, config.colorB, config.colorA)
         material.pbrMetallicRoughness.metallicFactor = 0.1
         material.pbrMetallicRoughness.roughnessFactor = 0.6
         // Transparent unlit benefits from being doubleSided (overlay use case),
@@ -218,15 +211,13 @@ internal object GeometryGLBBuilder {
             material.extensions["KHR_materials_unlit"] = js("{}")
         }
 
-        gltf.materials = js("[]")
-        gltf.materials.push(material)
+        gltf.materials = arrayOf(material)
 
         // Declare the unlit extension at the glTF root when used (per spec — unused
         // extensions in extensionsUsed are tolerated but using one without declaring
         // breaks loaders that strictly validate.)
         if (config.unlit) {
-            gltf.extensionsUsed = js("[]")
-            gltf.extensionsUsed.push("KHR_materials_unlit")
+            gltf.extensionsUsed = arrayOf("KHR_materials_unlit")
         }
 
         // Accessors: position (VEC3), normal (VEC3), indices (SCALAR)
@@ -235,10 +226,8 @@ internal object GeometryGLBBuilder {
         posAccessor.componentType = 5126 // FLOAT
         posAccessor.count = vertexCount
         posAccessor.type = "VEC3"
-        posAccessor.min = js("[]")
-        posAccessor.min.push(bboxMin[0], bboxMin[1], bboxMin[2])
-        posAccessor.max = js("[]")
-        posAccessor.max.push(bboxMax[0], bboxMax[1], bboxMax[2])
+        posAccessor.min = arrayOf(bboxMin[0], bboxMin[1], bboxMin[2])
+        posAccessor.max = arrayOf(bboxMax[0], bboxMax[1], bboxMax[2])
 
         val normAccessor = js("{}")
         normAccessor.bufferView = 1
@@ -252,8 +241,7 @@ internal object GeometryGLBBuilder {
         idxAccessor.count = indexCount
         idxAccessor.type = "SCALAR"
 
-        gltf.accessors = js("[]")
-        gltf.accessors.push(posAccessor, normAccessor, idxAccessor)
+        gltf.accessors = arrayOf(posAccessor, normAccessor, idxAccessor)
 
         // Buffer views
         val bv0 = js("{}")
@@ -265,74 +253,16 @@ internal object GeometryGLBBuilder {
         val bv2 = js("{}")
         bv2.buffer = 0; bv2.byteOffset = posBytes + normBytes; bv2.byteLength = idxBytes; bv2.target = 34963
 
-        gltf.bufferViews = js("[]")
-        gltf.bufferViews.push(bv0, bv1, bv2)
+        gltf.bufferViews = arrayOf(bv0, bv1, bv2)
 
-        // Binary data length (padded to 4-byte alignment)
-        val binLength = posBytes + normBytes + idxBytes
-        val binPad = (4 - (binLength % 4)) % 4
-        val binLengthAligned = binLength + binPad
+        val bin = ByteSink()
+        bin.write(Uint8Array(positions.buffer))
+        bin.write(Uint8Array(normals.buffer))
+        bin.write(Uint8Array(indices.buffer))
+        val buffer = js("{}")
+        buffer.byteLength = bin.size // glTF spec: logical buffer size, not padded chunk size
+        gltf.buffers = arrayOf(buffer)
 
-        gltf.buffers = js("[]")
-        val buf = js("{}")
-        buf.byteLength = binLength // glTF spec: logical buffer size, not padded chunk size
-        gltf.buffers.push(buf)
-
-        // Serialize JSON chunk (padded to 4-byte alignment with spaces)
-        var jsonStr: String = JSON.stringify(gltf)
-        while (jsonStr.length % 4 != 0) jsonStr += " "
-        val jsonLength = jsonStr.length
-
-        // Total GLB size: header(12) + JSON chunk header(8) + JSON + BIN chunk header(8) + BIN
-        val totalLength = 12 + 8 + jsonLength + 8 + binLengthAligned
-
-        val glb = ArrayBuffer(totalLength)
-        val view = DataView(glb)
-        var offset = 0
-
-        // GLB header: magic + version + length
-        view.setUint32(offset, 0x46546C67, true); offset += 4 // "glTF"
-        view.setUint32(offset, 2, true); offset += 4           // version 2
-        view.setUint32(offset, totalLength, true); offset += 4
-
-        // JSON chunk: length + type + data
-        view.setUint32(offset, jsonLength, true); offset += 4
-        view.setUint32(offset, 0x4E4F534A, true); offset += 4 // "JSON"
-        for (i in jsonStr.indices) {
-            view.setUint8(offset++, jsonStr[i].code.toByte())
-        }
-
-        // BIN chunk: length + type + data
-        view.setUint32(offset, binLengthAligned, true); offset += 4
-        view.setUint32(offset, 0x004E4942, true); offset += 4 // "BIN\0"
-
-        // Copy position data
-        val glbBytes = Uint8Array(glb)
-        val posBytes8 = Uint8Array(positions.buffer)
-        for (i in 0 until posBytes) {
-            glbBytes[offset + i] = posBytes8[i]
-        }
-        offset += posBytes
-
-        // Copy normal data
-        val normBytes8 = Uint8Array(normals.buffer)
-        for (i in 0 until normBytes) {
-            glbBytes[offset + i] = normBytes8[i]
-        }
-        offset += normBytes
-
-        // Copy index data
-        val idxBytes8 = Uint8Array(indices.buffer)
-        for (i in 0 until idxBytes) {
-            glbBytes[offset + i] = idxBytes8[i]
-        }
-        offset += idxBytes
-
-        // Pad remaining bytes with zeros
-        for (p in 0 until binPad) {
-            view.setUint8(offset++, 0.toByte())
-        }
-
-        return glb
+        return buildGlb(gltf, bin)
     }
 }

@@ -6,7 +6,6 @@ import dev.romainguy.kotlin.math.Float3
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
-import kotlin.test.assertTrue
 
 /**
  * `CameraState` is pure `commonMain` Kotlin with no renderer behind it, so its clamping
@@ -58,9 +57,8 @@ class CameraStateTest {
     fun distance_stays_strictly_positive() {
         // Zero or negative distance puts the eye on (or behind) the target, which is a
         // degenerate view matrix rather than a very close-up one.
-        assertTrue(state(distance = 0f).distance > 0f)
-        assertTrue(state(distance = -5f).distance > 0f)
         assertEquals(0.01f, state(distance = 0f).distance)
+        assertEquals(0.01f, state(distance = -5f).distance)
     }
 
     @Test
@@ -103,6 +101,7 @@ class CameraStateTest {
         assertEquals(original.distance, restored.distance)
         assertEquals(original.azimuth, restored.azimuth)
         assertEquals(original.elevation, restored.elevation)
+        assertEquals(true, restored.gesturesEnabled)
     }
 
     @Test
@@ -113,13 +112,6 @@ class CameraStateTest {
         val original = state().apply { gesturesEnabled = false }
 
         assertEquals(false, roundTrip(original).gesturesEnabled)
-    }
-
-    @Test
-    fun saver_round_trip_preserves_gesturesEnabled_when_enabled() {
-        val original = state().apply { gesturesEnabled = true }
-
-        assertEquals(true, roundTrip(original).gesturesEnabled)
     }
 
     @Test

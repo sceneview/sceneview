@@ -17,17 +17,9 @@ import io.github.sceneview.material.setRoughness
  * [DisposableEffect] `onDispose` when the composition leaves or any of the
  * keys change.
  *
- * Why this exists
- * ===============
- * Filament's `MaterialLoader.createColorInstance(...)` allocates a JNI
- * `MaterialInstance` handle (plus a small uniform buffer). Each handle
- * leaks GPU + JNI memory if it's never destroyed. Across the 11 demos that
- * pre-#937 allocated colored instances with no disposal, a single
- * navigation cycle (home → demo list → demo → home) leaked ~26 handles.
- *
- * Mirroring the `rememberModelInstance` / `rememberEngine` /
- * `rememberMaterialLoader` pattern, this helper inverts the contract: the
- * composable owns the resource lifecycle, not the demo.
+ * Each `MaterialInstance` is a JNI handle plus a small uniform buffer that leaks if it is never
+ * destroyed. As with `rememberModelInstance` and `rememberEngine`, the composable owns the
+ * resource's lifecycle, not the demo.
  *
  * Usage
  * =====
@@ -56,15 +48,8 @@ fun rememberMaterialInstance(
     roughness: Float = 0.4f,
     reflectance: Float = 0.5f,
 ): MaterialInstance {
-    // CRITICAL: do NOT include `metallic / roughness / reflectance` in the
-    // `remember(...)` key. Slider-driven demos (Geometry, Lighting,
-    // CustomMesh, …) tweak these at 60 Hz; if they were keys, every
-    // slider tick would destroy + recreate the MaterialInstance, hammering
-    // Filament's main-thread JNI surface. Allocate once on `color` change
-    // (color rarely toggles) and push parameter updates via setMetallic /
-    // setRoughness / setReflectance in a LaunchedEffect at the call site.
-    // The defaults below seed the initial allocation; subsequent updates
-    // are the caller's responsibility. Caught by an independent #937 review.
+    // Do NOT put `metallic / roughness / reflectance` in the key: sliders move them at 60 Hz, and
+    // every tick would destroy and re-allocate the instance. The effect below applies them.
     val instance = remember(materialLoader, color) {
         materialLoader.createColorInstance(color, metallic, roughness, reflectance)
     }
@@ -97,36 +82,6 @@ fun rememberUnlitMaterialInstance(
 ): MaterialInstance {
     val instance = remember(materialLoader, color) {
         materialLoader.createUnlitColorInstance(color)
-    }
-    DisposableEffect(instance) {
-        onDispose { materialLoader.destroyMaterialInstance(instance) }
-    }
-    return instance
-}
-
-/**
- * Occlusion variant of [rememberMaterialInstance] — invisible, depth-writing.
- *
- * Same disposal contract as [rememberMaterialInstance] (#1776). Wears
- * `MaterialLoader.createOcclusionInstance()` on any node that should
- * **occlude** virtual content behind it without painting any colour itself —
- * the SceneView equivalent of RealityKit's `OcclusionMaterial` and Sceneform
- * legacy's `MaterialFactory.makeOcclusionMaterial(...)`.
- *
- * No `color` key — the material has nothing to tint, and skipping the
- * remember key means the instance is allocated exactly once per composition.
- *
- * For AR scenes that need to occlude virtual content against the **live
- * depth camera** rather than a static mesh, use
- * [`ARCameraStream.isDepthOcclusionEnabled`][io.github.sceneview.ar.camera.ARCameraStream]
- * — that path samples ARCore's per-pixel depth image.
- */
-@Composable
-fun rememberOcclusionMaterialInstance(
-    materialLoader: MaterialLoader,
-): MaterialInstance {
-    val instance = remember(materialLoader) {
-        materialLoader.createOcclusionInstance()
     }
     DisposableEffect(instance) {
         onDispose { materialLoader.destroyMaterialInstance(instance) }

@@ -14,8 +14,14 @@ package io.github.sceneview.demo.demos.internal
 class IntervalGate(private val intervalNanos: Long) {
     private var last: Long? = null
 
-    /** Whether a sample at [nanos] is due. Does not consume it: [mark] does. */
-    fun isDue(nanos: Long): Boolean = isDue(nanos, last, intervalNanos)
+    /**
+     * Whether a sample at [nanos] is due: the first one, then once [intervalNanos] has elapsed
+     * since the last. Does not consume it: [mark] does.
+     */
+    fun isDue(nanos: Long): Boolean {
+        val previous = last ?: return true
+        return nanos < previous || nanos - previous >= intervalNanos
+    }
 
     /** Records that a sample was taken at [nanos]. */
     fun mark(nanos: Long) {
@@ -25,11 +31,5 @@ class IntervalGate(private val intervalNanos: Long) {
     /** Forgets the last sample: the next one is due whatever its time. */
     fun reset() {
         last = null
-    }
-
-    companion object {
-        /** `true` for the first sample ([last] `null`), then once [interval] has elapsed since [last]. */
-        fun isDue(now: Long, last: Long?, interval: Long): Boolean =
-            last == null || now < last || now - last >= interval
     }
 }

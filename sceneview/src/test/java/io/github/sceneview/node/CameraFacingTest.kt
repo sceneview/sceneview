@@ -119,6 +119,7 @@ class CameraFacingTest {
     @Test
     fun `a camera sitting on the node has no direction to face`() {
         assertNull(cameraFacingQuaternion(Position(1f, 2f, 3f), Position(1f, 2f, 3f)))
+        assertNull("nor closer than 1 µm", cameraFacingQuaternion(Position(), Position(x = 1e-7f)))
     }
 
     @Test

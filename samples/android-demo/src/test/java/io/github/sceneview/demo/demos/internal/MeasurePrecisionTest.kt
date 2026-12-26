@@ -153,7 +153,6 @@ class MeasurePrecisionTest(private val name: String, private val case: Precision
          * area, perimeter, wall area and volume, then how far the plan's area and perimeter are
          * from the readout's (relative). `null` when the outline did not close on its first point.
          */
-        @Suppress("LongMethod") // one trace, start to finish, reads best in one place
         private fun trace(corners: List<Pair<Float, Float>>, walls: Boolean, random: Random): FloatArray? {
             val n = corners.size
             val yaw = random.nextFloat() * TWO_PI

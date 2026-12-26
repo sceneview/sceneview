@@ -96,8 +96,8 @@ internal object PhotoTexturing {
     fun texture(
         mesh: WorkMesh,
         photos: ModelPhotos,
-        budget: TextureBudget = TextureBudget.BASE,
-        progress: (Float) -> Unit = {},
+        budget: TextureBudget,
+        progress: (Float) -> Unit,
     ): PhotoTexture? {
         val faces = FaceGeometry(mesh.positions, mesh.indices)
         if (faces.count == 0 || photos.photos.isEmpty()) return null
@@ -124,28 +124,9 @@ internal object PhotoTexturing {
         val topology = MeshTopology(mesh.vertexCount, mesh.indices)
         val label = labels(topology, candidates, faces.count)
         if (label.none { it >= 0 }) return null
-        val built = TextureAtlas(mesh, faces, topology, views, gains, label, budget.atlasSize) { progress(PROGRESS_SEEN) }.build()
-        progress(1f)
-        val (gainMin, gainMax) = gains.fold(Float.MAX_VALUE to 0f) { (lo, hi), g -> min(lo, g) to max(hi, g) }
-        return PhotoTexture(
-            chart = built.chart,
-            uv = built.uv,
-            atlas = built.pixels,
-            width = built.width,
-            height = built.height,
-            stats = PhotoTextureStats(
-                photosIn = photos.photos.size,
-                photosUsed = label.filter { it >= 0 }.distinct().size,
-                charts = built.charts,
-                texturedShare = built.texturedArea / faces.areas.sum().coerceAtLeast(MIN_AREA),
-                gainMin = gainMin,
-                gainMax = gainMax,
-                seamRaw = built.seamRaw,
-                seamExposed = built.seamExposed,
-                seamFinal = built.seamFinal,
-                texelsPerMetre = built.texelsPerMetre,
-            ),
-        )
+        return TextureAtlas(mesh, faces, topology, views, gains, label, budget.atlasSize) { progress(PROGRESS_SEEN) }
+            .build(photosIn = photos.photos.size)
+            .also { progress(1f) }
     }
 
     /**
@@ -403,55 +384,41 @@ internal object PhotoTexturing {
      * Returned as three gains a photo (r, g, b).
      */
     private fun exposure(faces: FaceGeometry, candidates: Candidates, views: Int): FloatArray {
-        val gains = FloatArray(views * 3) { 1f }
-        val from = ArrayList<Int>()
-        val to = ArrayList<Int>()
-        val weight = ArrayList<Float>()
-        val ratio = ArrayList<Float>()
+        // Least squares on x = ln(gain): Σ w (x[i] − x[j] − ratio)² + prior Σ own x², per
+        // channel a dense system of one unknown per view (MAX_PHOTOS at most), solved exactly.
+        val a = Array(3) { Array(views) { DoubleArray(views) } }
+        val b = Array(3) { DoubleArray(views) }
         for (f in 0 until faces.count) {
-            val k = candidates.count[f]
-            if (k < 2) continue
             val base = f * Candidates.K
-            for (j in 1 until k) {
+            for (other in base + 1 until base + candidates.count[f]) {
                 for (channel in 0 until 3) {
                     val shift = 16 - 8 * channel
                     val ca = candidates.color[base] shr shift and 0xFF
-                    val cb = candidates.color[base + j] shr shift and 0xFF
+                    val cb = candidates.color[other] shr shift and 0xFF
                     if (ca !in UNCLIPPED || cb !in UNCLIPPED) continue
-                    from += candidates.view[base] * 3 + channel
-                    to += candidates.view[base + j] * 3 + channel
-                    weight += faces.areas[f]
-                    ratio += ln(cb.toFloat() / ca)
+                    val i = candidates.view[base]
+                    val j = candidates.view[other]
+                    val w = faces.areas[f].toDouble()
+                    val ratio = ln(cb.toFloat() / ca)
+                    a[channel][i][i] += w
+                    a[channel][j][j] += w
+                    a[channel][i][j] -= w
+                    a[channel][j][i] -= w
+                    b[channel][i] += w * ratio
+                    b[channel][j] -= w * ratio
                 }
             }
         }
-        if (from.isEmpty()) return gains
-        // Least squares on x = ln(gain): Σ w (x[from] − x[to] − ratio)² + prior Σ own x², per
-        // channel a dense system of one unknown per view (MAX_PHOTOS at most), solved exactly.
-        val x = DoubleArray(views * 3)
+        val gains = FloatArray(views * 3) { 1f }
         for (channel in 0 until 3) {
-            val a = Array(views) { DoubleArray(views) }
-            val b = DoubleArray(views)
-            for (e in from.indices) {
-                if (from[e] % 3 != channel) continue
-                val i = from[e] / 3
-                val j = to[e] / 3
-                val w = weight[e].toDouble()
-                a[i][i] += w
-                a[j][j] += w
-                a[i][j] -= w
-                a[j][i] -= w
-                b[i] += w * ratio[e]
-                b[j] -= w * ratio[e]
-            }
+            val system = a[channel]
             var total = 0.0
-            for (i in 0 until views) total += a[i][i]
+            for (i in 0 until views) total += system[i][i]
             // A view no pair links keeps its gain (x = 0); the prior also fixes the overall level.
-            for (i in 0 until views) a[i][i] += EXPOSURE_PRIOR * a[i][i] + total * EXPOSURE_FLOOR / views
-            val solved = solve(a, b) ?: continue
-            for (i in 0 until views) x[i * 3 + channel] = solved[i]
+            for (i in 0 until views) system[i][i] += EXPOSURE_PRIOR * system[i][i] + total * EXPOSURE_FLOOR / views
+            val solved = solve(system, b[channel]) ?: continue
+            for (i in 0 until views) gains[i * 3 + channel] = exp(solved[i]).toFloat().coerceIn(MIN_GAIN, MAX_GAIN)
         }
-        for (i in x.indices) gains[i] = exp(x[i]).toFloat().coerceIn(MIN_GAIN, MAX_GAIN)
         return gains
     }
 

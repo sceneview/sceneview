@@ -48,8 +48,8 @@ import org.junit.runner.RunWith
  * [Node] smooth path can never silently turn a gliding reticle into a snapping one.
  *
  * Pure-math [io.github.sceneview.animation.SmoothTransformTest] already pins the slerp factor in
- * isolation, but it cannot tick a real [Node]: per `node/UNTESTABLE.md`, `Node.onFrame()`
- * reads/writes `node.transform` through the Filament `TransformManager`. This instrumented test
+ * isolation, but it cannot tick a real [Node]: `Node.onFrame()` reads/writes `node.transform`
+ * through the Filament `TransformManager`. This instrumented test
  * spins up a real Engine on the emulator (same harness as [NodeWorldTransformDriftTest]) and
  * drives the full `worldTransform(smooth) → smoothTransform → onFrame → slerp → node.transform`
  * loop end to end.

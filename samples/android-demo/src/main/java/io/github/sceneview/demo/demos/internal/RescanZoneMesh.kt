@@ -22,22 +22,15 @@ object RescanZoneMesh {
     const val GAP_M = 0.08f
 
     private const val EDGES = 12
-    private const val FACES = 6
     private const val CORNERS = 8
-
-    /** The triangles of one dash: a beam of six faces. */
-    const val TRIANGLES_PER_DASH = FACES * 2
-
-    /** The triangles of one zone's veil: its box, six faces. */
-    const val TRIANGLES_PER_VEIL = FACES * 2
 
     /** How many dashes an edge [length] metres long is cut into: at least one. */
     fun dashes(length: Float): Int = ((length + GAP_M) / (DASH_M + GAP_M)).roundToInt().coerceAtLeast(1)
 
-    /** The dashed frames of [zones], dashes [beam] metres across. */
-    fun of(zones: List<RescanZone>, beam: Float = BEAM_M): DebugMesh {
+    /** The dashed frames of [zones], dashes [BEAM_M] across. */
+    fun of(zones: List<RescanZone>): DebugMesh {
         val mesh = DebugMesh(zones.size * EDGES * CORNERS * 4)
-        val h = beam / 2f
+        val h = BEAM_M / 2f
         for (zone in zones) {
             val b = zone.box
             val x = floatArrayOf(b[0], b[3])

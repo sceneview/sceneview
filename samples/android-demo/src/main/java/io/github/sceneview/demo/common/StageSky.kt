@@ -22,10 +22,9 @@ import io.github.sceneview.safeDestroySkybox
  * an open floor, and the floor itself.
  *
  * A floor plane on an empty clear colour ends in a hard horizon with nothing above it: the black
- * half-screen the Camera & Gestures demo showed in every low view. The home hero solved the same
- * problem with a sky whose horizon colour is also its fog colour, so the far ground dissolves into
- * it. A camera you can orbit cannot use the hero's Compose gradient — the horizon moves up and
- * down the screen with the elevation — so here the sky is drawn *in* the scene, by two things:
+ * half-screen the Camera & Gestures demo showed in every low view. A gradient behind the scene
+ * cannot hide it under a camera you can orbit, because the horizon moves up and down the screen
+ * with the elevation. So the sky is drawn *in* the scene, by two things:
  *
  * - a flat [zenith] skybox;
  * - height fog in [horizon]. Filament fogs the skybox too, and a ray that leaves the camera level
