@@ -6816,7 +6816,7 @@
     Filament.LightManager.Builder(Filament.LightManager$Type.SUN)
       .color([0.98, 0.92, 0.89])
       .intensity(options.lightIntensity || 110000)
-      .direction([0.6, -1.0, -0.8])
+      .direction([-0.25, -1.0, -0.25])
       .sunAngularRadius(1.9)
       .sunHaloSize(10.0)
       .sunHaloFalloff(80.0)
