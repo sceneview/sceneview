@@ -15,7 +15,6 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
 import io.github.sceneview.math.colorOf
-import io.github.sceneview.model.renderableEntities
 import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.ShadowGroundNode
@@ -82,7 +81,6 @@ class PanoramaAgainstHdrJudgeTest {
                 chrome = SphereNode(harness.engine, radius = 0.28f,
                     materialInstance = materials.createColorInstance(colorOf(0.95f, 0.95f, 0.95f), 1f, 0.08f))
                 ground = ShadowGroundNode(harness.engine, materials, Size(20f, 0f, 20f))
-                harness.scene.addEntities(fox.modelInstance.renderableEntities.toIntArray())
                 harness.scene.addEntity(matte.entity)
                 harness.scene.addEntity(chrome.entity)
                 harness.scene.addEntity(ground.entity)
@@ -101,7 +99,14 @@ class PanoramaAgainstHdrJudgeTest {
                 val view = atan2(-towardsSun.x.toDouble(), towardsSun.z.toDouble()) + Math.toRadians(50.0)
                 val right = Position(cos(view).toFloat(), 0f, sin(view).toFloat())
                 // [iso] 100 is the default exposure (f/16, 1/125 s).
-                fun shoot(suffix: String, environment: Environment, sun: PanoramaLight?, soft: Boolean, iso: Float) {
+                fun shoot(
+                    suffix: String, environment: Environment, sun: PanoramaLight?, soft: Boolean, iso: Float,
+                    turn: Double = 0.0
+                ) {
+                    // The HDR loader and the photo loader may not face the same way: [turn] moves the
+                    // camera and the subjects together around the vertical axis.
+                    val view = view + turn
+                    val right = Position(cos(view).toFloat(), 0f, sin(view).toFloat())
                     var node: LightNode? = null
                     harness.runOnMain {
                         harness.scene.indirectLight = environment.indirectLight
@@ -133,7 +138,10 @@ class PanoramaAgainstHdrJudgeTest {
                         }
                     }
                 }
-                shoot("1-hdr", hdr, null, soft = false, iso = 128f * case.scale)
+                for (quarter in 0..3) for (gain in listOf(1, 3)) {
+                    shoot("1-hdr-turn${quarter * 90}-x$gain", hdr, null, soft = false,
+                        iso = 128f * case.scale * gain, turn = Math.toRadians(quarter * 90.0))
+                }
                 shoot("2-jpg-before", photo, case.before, soft = true, iso = 100f)
                 shoot("3-jpg-after", photo, after, soft = true, iso = 100f)
                 harness.runOnMain {
@@ -148,7 +156,6 @@ class PanoramaAgainstHdrJudgeTest {
             harness.runOnMain {
                 harness.scene.indirectLight = null
                 harness.scene.skybox = null
-                harness.scene.removeEntities(fox.modelInstance.renderableEntities.toIntArray())
                 fox.destroy()
                 listOf(matte, chrome, ground).forEach {
                     harness.scene.remove(it.entity)
