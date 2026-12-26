@@ -24,6 +24,8 @@ internal object TotemShapeOverlapQuery : TotemOverlapQuery {
         TotemPartId.IvoryFinial to 0.834f,
     )
 
+    fun restYOf(part: TotemPartId): Float = restYByPart.getValue(part)
+
     private val localShapesByPart: Map<TotemPartId, List<CollisionShape>> =
         TotemColliderLayout.volumes.groupBy({ it.part }, { it.makeShape() })
 
