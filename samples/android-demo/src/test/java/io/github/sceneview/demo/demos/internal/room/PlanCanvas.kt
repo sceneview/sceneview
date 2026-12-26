@@ -1,9 +1,6 @@
 package io.github.sceneview.demo.demos.internal.room
 
-import java.io.ByteArrayOutputStream
-import java.io.DataOutputStream
-import java.util.zip.CRC32
-import java.util.zip.Deflater
+import io.github.sceneview.demo.demos.internal.model.JvmImages
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -81,55 +78,7 @@ class PlanCanvas(val width: Int, val height: Int, background: Int = 0xFFFFFF) {
         }
     }
 
-    /** The canvas as a PNG file: 8-bit RGB, unfiltered rows. */
-    fun png(): ByteArray {
-        val raw = ByteArray(height * (1 + width * 3))
-        var p = 0
-        for (y in 0 until height) {
-            raw[p++] = 0
-            for (x in 0 until width) {
-                val c = rgb[y * width + x]
-                raw[p++] = (c shr 16).toByte()
-                raw[p++] = (c shr 8).toByte()
-                raw[p++] = c.toByte()
-            }
-        }
-        val deflater = Deflater()
-        deflater.setInput(raw)
-        deflater.finish()
-        val compressed = ByteArrayOutputStream()
-        val buffer = ByteArray(1 shl 16)
-        while (!deflater.finished()) compressed.write(buffer, 0, deflater.deflate(buffer))
-        deflater.end()
-        val out = ByteArrayOutputStream()
-        out.write(SIGNATURE)
-        val header = ByteArrayOutputStream()
-        DataOutputStream(header).apply {
-            writeInt(width)
-            writeInt(height)
-            writeByte(8) // bit depth
-            writeByte(2) // colour type: RGB
-            writeByte(0)
-            writeByte(0)
-            writeByte(0)
-        }
-        chunk(out, "IHDR", header.toByteArray())
-        chunk(out, "IDAT", compressed.toByteArray())
-        chunk(out, "IEND", ByteArray(0))
-        return out.toByteArray()
-    }
-
-    private fun chunk(out: ByteArrayOutputStream, type: String, data: ByteArray) {
-        val stream = DataOutputStream(out)
-        stream.writeInt(data.size)
-        val typeBytes = type.toByteArray(Charsets.US_ASCII)
-        stream.write(typeBytes)
-        stream.write(data)
-        val crc = CRC32()
-        crc.update(typeBytes)
-        crc.update(data)
-        stream.writeInt(crc.value.toInt())
-    }
+    fun png(): ByteArray = JvmImages.png(rgb, width, height)
 
     companion object {
         val SIGNATURE = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
