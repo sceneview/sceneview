@@ -1,10 +1,19 @@
 package io.github.sceneview.model
 
+import android.util.Log
 import io.github.sceneview.loaders.GltfPickGeometry
+import io.github.sceneview.loaders.PickSource
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
 import java.util.WeakHashMap
-import java.util.concurrent.FutureTask
 
 /**
  * What tells the tapped part of a model, for every instance of it (#4386).
@@ -29,70 +38,130 @@ internal class PickGeometry(
 }
 
 /**
- * The [PickGeometry] of each model, by identity. All their triangles together stay under [maxBytes]:
- * every model pays for them, tapped or not. The one that would go past it keeps its boxes.
+ * The [PickGeometry] of each model, by identity, read the first time one of its parts is asked for: a
+ * model nobody asks about costs what [record] is given, and no work.
+ *
+ * All their triangles together stay under [maxBytes]. The model that would go past it keeps its boxes.
+ *
+ * Main thread only.
+ *
+ * @param main runs what follows a read, on the main thread, at once when already there.
+ * @param background reads.
+ * @param warn told why a model is left to its boxes.
  */
-internal class PickGeometryStore<K : Any>(private val maxBytes: Long) {
-
-    private class Entry {
-        var byteCount = 0L
-        lateinit var reading: FutureTask<PickGeometry?>
+internal class PickGeometryStore<K : Any>(
+    private val maxBytes: Long,
+    private val main: CoroutineScope,
+    private val background: CoroutineDispatcher,
+    private val warn: (String) -> Unit,
+) {
+    /** @property open how to read the model, until it is asked for. */
+    private class Entry<K>(var open: ((K) -> () -> PickGeometry?)?) {
+        var reading: Job? = null
+        var geometry: PickGeometry? = null
     }
 
     // Weak: a model dropped without destroyModel still frees its entry.
-    private val entries = WeakHashMap<K, Entry>()
+    private val entries = WeakHashMap<K, Entry<K>>()
 
-    /** Records what [read] returns for [model]. In the background, a tap that comes first waits for it. */
-    fun record(model: K, inBackground: Boolean, read: () -> PickGeometry?) {
-        val entry = Entry()
-        entry.reading = FutureTask { runCatching(read).getOrNull()?.let { fit(entry, it) } }
-        synchronized(entries) { entries[model] = entry }
-        if (inBackground) Dispatchers.Default.asExecutor().execute(entry.reading) else entry.reading.run()
+    /**
+     * How to read [model]: [open], called at the first request on the main thread, returns what is
+     * then run in the background. It is kept as long as the model is, so it must not hold it.
+     */
+    fun record(model: K, open: (K) -> () -> PickGeometry?) {
+        entries[model] = Entry(open)
     }
 
-    private fun fit(entry: Entry, geometry: PickGeometry): PickGeometry = synchronized(entries) {
-        if (entries.values.sumOf { it.byteCount } + geometry.byteCount > maxBytes) return geometry.withoutTriangles()
-        entry.byteCount = geometry.byteCount
-        geometry
+    /** Has the triangles of [model] read, unless they are, or it cannot be. Returns at once. */
+    fun request(model: K) {
+        val entry = entries[model] ?: return
+        val open = entry.open ?: return
+        entry.open = null
+        entry.reading = main.launch {
+            val result = runCatching { open(model) }.mapCatching { read -> withContext(background) { read() } }
+            // Not when it was destroyed meanwhile.
+            if (entries[model] === entry) entry.geometry = keep(result)
+        }
+    }
+
+    /** Keeps what [read] returns for [model], read before this returns. */
+    fun read(model: K, read: () -> PickGeometry?) {
+        entries[model] = Entry<K>(open = null).apply { geometry = keep(runCatching(read)) }
+    }
+
+    private fun keep(result: Result<PickGeometry?>): PickGeometry? =
+        result.onFailure { warn("${it.message ?: it}") }.getOrNull()?.let(::fit)
+
+    private fun fit(geometry: PickGeometry): PickGeometry {
+        if (entries.values.sumOf { it.geometry?.byteCount ?: 0 } + geometry.byteCount <= maxBytes) return geometry
+        warn("the models asked about already keep ${maxBytes shr 20} MB of triangles")
+        return geometry.withoutTriangles()
     }
 
     fun forget(model: K) {
-        synchronized(entries) { entries.remove(model) }
+        entries.remove(model)?.reading?.cancel()
     }
 
-    operator fun get(model: K): PickGeometry? {
-        val reading = synchronized(entries) { entries[model] }?.reading ?: return null
-        reading.run() // Here, if the background has not begun.
-        return reading.get()
+    /** What is known of [model] now, `null` before it is read and when it cannot be. */
+    operator fun get(model: K): PickGeometry? = entries[model]?.geometry
+
+    fun isReading(model: K): Boolean = entries[model]?.reading?.isActive == true
+
+    /** Runs [action] once none of [models] is being read, or after [MAX_WAIT_MS] with what is known. */
+    fun whenRead(models: Collection<K>, action: () -> Unit) {
+        val readings = models.mapNotNull { entries[it]?.reading }.filter { it.isActive }
+        if (readings.isEmpty()) return action()
+        main.launch {
+            withTimeoutOrNull(MAX_WAIT_MS) { readings.joinAll() }
+            action()
+        }
+    }
+
+    companion object {
+        /** A tap answered later than this would surprise. */
+        const val MAX_WAIT_MS = 2_000L
     }
 }
 
-/** The [PickGeometry] of each model `ModelLoader` loaded. */
+/** The [PickGeometry] of each model `ModelLoader` loaded. Main thread only. */
 internal object PickGeometries {
-    private val store = PickGeometryStore<Model>(maxBytes = 24L * 1024 * 1024)
+    private val store = PickGeometryStore<Model>(
+        maxBytes = 24L * 1024 * 1024,
+        main = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+        // One at a time: the whole file is in memory while it is read.
+        background = Dispatchers.IO.limitedParallelism(1),
+        warn = { Log.w("ModelPart", "The parts of a model are told by their boxes, not by their triangles: $it") },
+    )
 
-    /**
-     * Records what [read] returns for [model]. To be called on the main thread as soon as the model
-     * is loaded: its nodes are told apart by where the glTF puts them, and nothing has moved them yet.
-     *
-     * @param inBackground leaves [read] to another thread: not for memory the app may free.
-     */
-    fun record(model: Model, inBackground: Boolean, read: () -> GltfPickGeometry?) {
-        val entities = model.instance.entityTrees()
-        // Read now, those that will be asked for.
-        entities.groupBy { it.structure.asList() }.values.filter { it.size > 1 }.flatten().forEach { it.places }
-        store.record(model, inBackground) {
-            read()?.let { geometry ->
-                geometry.nodesInEntityOrder(entities)?.let { order ->
-                    PickGeometry(order.map { geometry.nodes[it] }, geometry.inverseBinds)
-                }
-            }
-        }
-    }
+    /** Records where [model] can be read from. Nothing is, until [request]. */
+    fun record(model: Model, source: PickSource) = store.record(model) { it.reading(source) }
+
+    /** Reads [model] from [source] now, on this thread. */
+    fun read(model: Model, source: PickSource) = store.read(model, model.reading(source))
+
+    fun request(model: Model) = store.request(model)
 
     fun forget(model: Model) = store.forget(model)
 
     operator fun get(model: Model): PickGeometry? = store[model]
+
+    fun isReading(model: Model): Boolean = store.isReading(model)
+
+    fun whenRead(models: Collection<Model>, action: () -> Unit) = store.whenRead(models, action)
+
+    /** What is left to do in the background, once the entities of this model are listed here. */
+    private fun Model.reading(source: PickSource): () -> PickGeometry? {
+        val entities = instance.entityTrees()
+        // Read now, on the main thread, those that will be asked for.
+        entities.groupBy { it.structure.asList() }.values.filter { it.size > 1 }.flatten().forEach { it.places }
+        return {
+            source.read()?.let { geometry ->
+                val order = geometry.nodesInEntityOrder(entities)
+                    ?: throw IOException("its nodes are not those of its file any more")
+                PickGeometry(order.map { geometry.nodes[it] }, geometry.inverseBinds)
+            }
+        }
+    }
 
     /** The entities of this instance, root by root, as [GltfPickGeometry.nodesInEntityOrder] reads them. */
     private fun ModelInstance.entityTrees(): List<GltfPickGeometry.Tree> {
@@ -101,13 +170,16 @@ internal object PickGeometries {
         val entities = entities
         fun transformOf(position: Int) = transforms.getInstance(entities[position])
         fun renderableOf(position: Int) = renderables.getInstance(entities[position])
-        val roots = entities.indices.filter { transforms.getParent(transformOf(it)) == root }
+        // Counted from the children: the app may have hung nodes of its own under one of them.
+        val parents = entities.map { transforms.getParent(transforms.getInstance(it)) }
+        val childCounts = parents.groupingBy { it }.eachCount()
+        val roots = entities.indices.filter { parents[it] == root }
         return roots.mapIndexed { i, first ->
             val positions = (first until roots.getOrElse(i + 1) { entities.size }).toList()
             val structure = positions.flatMap { position ->
                 val renderable = renderableOf(position)
                 listOf(
-                    transforms.getChildCount(transformOf(position)),
+                    childCounts[entities[position]] ?: 0,
                     if (renderable != 0) renderables.getPrimitiveCount(renderable) else 0,
                 )
             }

@@ -30,7 +30,7 @@ import io.github.sceneview.utils.screenToRay
 import io.github.sceneview.utils.worldToScreen
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
@@ -119,6 +119,7 @@ class ModelPartRenderTest {
     @Test
     fun eachTappedPartIsTheOneDrawnUnderTheFinger() {
         val seen = mutableSetOf<ModelPart>()
+        harness.runOnMain { assertNull("read before it is asked about", PickGeometries[robot.model]) }
         seen += tapEveryPart("front")
         harness.runOnMain { robot.rotation = Rotation(x = 20f, y = 160f) }
         seen += tapEveryPart("turned")
@@ -160,14 +161,13 @@ class ModelPartRenderTest {
             middle(changed)?.let { middles[part] = it }
         }
         assertEquals("$pose: every part is back to its own material", 0, changes(untouched, capture()).size)
-        assertPicksWhatIsDrawn(pose, owners)
 
-        // As an app does it: the part that answers takes the color.
+        // As an app does it: the part that answers takes the color. The first tap ever comes before the
+        // triangles are read, in the same turn of the main thread as `onPartTap` is set.
         val tapped = mutableListOf<ModelPart>()
         for ((index, entry) in middles.entries.withIndex()) {
             val (part, pixel) = entry
-            harness.runOnMain { robot.onPartTap = { part, _ -> tapped += part; part.setColor(hue(index)) } }
-            tap(pixel)
+            tap(pixel) { tapped += it; it.setColor(hue(index)) }
             assertSame("$pose: tapped at $pixel", part, tapped.lastOrNull())
             assertEquals("$pose: one call for one tap", index + 1, tapped.size)
         }
@@ -181,6 +181,7 @@ class ModelPartRenderTest {
             robot.parts.forEach { it.reset() }
         }
         assertEquals("$pose: undone", 0, changes(untouched, capture()).size)
+        assertPicksWhatIsDrawn(pose, owners)
         Log.i(TAG, "$pose: ${middles.size} of ${robot.parts.size} parts tapped")
         return middles.keys
     }
@@ -213,7 +214,6 @@ class ModelPartRenderTest {
     @Test
     fun aTapBesideTheModelOrADoubleTapIsNotAPartTap() {
         val tapped = mutableListOf<ModelPart>()
-        harness.runOnMain { robot.onPartTap = { part, _ -> tapped += part } }
         val untouched = capture()
         harness.runOnMain { robot.parts.forEach { it.setColor(MARK) } }
         val drawn = changes(untouched, capture()).toSet()
@@ -223,7 +223,7 @@ class ModelPartRenderTest {
         val side = drawn.minBy { it.x }
         val corner = Pixel(side.x + 4, top.y + 4)
         assertTrue("$corner is drawn on", corner !in drawn)
-        tap(corner, expected = false)
+        tap(corner, expected = false) { tapped += it }
         assertEquals(emptyList<ModelPart>(), tapped)
 
         val middle = middle(drawn)!!
@@ -238,7 +238,7 @@ class ModelPartRenderTest {
         harness.runOnMain { }
         assertEquals("a double tap", emptyList<ModelPart>(), tapped)
 
-        tap(middle)
+        tap(middle) { tapped += it }
         assertEquals(1, tapped.size)
     }
 
@@ -267,9 +267,11 @@ class ModelPartRenderTest {
             assertEquals("Main", again.parts[2].materialName)
             robot.parts[2].setMaterialInstance(painted)
 
-            assertNotNull(PickGeometries[robot.model])
+            assertFalse(PickGeometries.isReading(robot.model))
+            robot.onPartTap = { _, _ -> }
+            assertTrue(PickGeometries.isReading(robot.model))
             models.destroyModel(robot.model)
-            assertNull(PickGeometries[robot.model])
+            assertFalse(PickGeometries.isReading(robot.model))
             // Filament aborts here on a material that outlived its textures.
             harness.renderFrames(2)
             robot.parts[0].setColor(Color.White)
@@ -283,13 +285,12 @@ class ModelPartRenderTest {
 
     // Touch
 
-    private fun tap(pixel: Pixel, expected: Boolean = true) {
+    private fun tap(pixel: Pixel, expected: Boolean = true, react: (ModelPart) -> Unit) {
         val called = CountDownLatch(1)
         var touched = Float2(-1f)
         harness.runOnMain {
-            val react = robot.onPartTap
             robot.onPartTap = { part, worldPosition ->
-                react?.invoke(part, worldPosition)
+                react(part)
                 touched = harness.view.worldToScreen(worldPosition)!!
                 called.countDown()
             }

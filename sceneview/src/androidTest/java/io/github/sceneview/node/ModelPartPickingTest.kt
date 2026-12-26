@@ -19,21 +19,29 @@ import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
+import io.github.sceneview.model.ModelInstance
+import io.github.sceneview.model.PickGeometries
+import io.github.sceneview.model.model
 import io.github.sceneview.safeDestroy
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * #4386: gltfio takes the roots of a glTF out of a hash map. Each entity still gets the triangles of
- * its own node, in every instance.
+ * its own node, in every instance, even when they are read once the app has moved them.
  */
 @RunWith(AndroidJUnit4::class)
 class ModelPartPickingTest {
@@ -69,6 +77,8 @@ class ModelPartPickingTest {
 
     @Test
     fun eachRootKeepsItsOwnTriangles() = onMain {
+        // A buffer of the app cannot be read again.
+        loader.keepPartTriangles = true
         val instances = loader.createInstancedModel(sixRoots(), 2)
         val models = instances.mapIndexed { row, instance ->
             ModelNode(instance, autoAnimate = false).apply { position = Position(y = row * -5f) }
@@ -105,9 +115,81 @@ class ModelPartPickingTest {
         assertHit("a", Position(0.6f, -4.6f, 1f))
     }
 
+    @Test
+    fun aFileIsReadAgainOnceAPartIsAskedFor() {
+        val folder = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir.resolve("model-parts").apply { mkdirs() }
+        val glb = folder.resolve("two faces.glb").apply { writeBytes(twoFaces().array()) }
+        val bytes = glb.readBytes()
+        val binary = 28 + ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).getInt(12)
+        folder.resolve("faces.bin").writeBytes(bytes.copyOfRange(binary, bytes.size))
+        val gltf = folder.resolve("two faces.gltf").apply {
+            val json = JSONObject(String(bytes, 20, binary - 28, Charsets.UTF_8))
+            json.getJSONArray("buffers").getJSONObject(0).put("uri", "faces.bin")
+            writeText(json.toString())
+        }
+        try {
+            lateinit var created: List<ModelInstance>
+            onMain { created = listOf(glb, gltf).map { loader.createModelInstance(it) } }
+            val loaded = runBlocking { listOf(glb, gltf).map { loader.loadModelInstance(it.absolutePath)!! } }
+            for (instance in created + loaded) assertReadOnceAsked(instance)
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    private fun assertReadOnceAsked(instance: ModelInstance) {
+        lateinit var model: ModelNode
+        onMain {
+            model = ModelNode(instance, autoAnimate = false).also(nodes::addNode)
+            // Only their boxes still tell which is which.
+            model.renderableNodes.single { it.name == "left" }.position = Position(y = 10f)
+            model.renderableNodes.single { it.name == "right" }.position = Position(y = -10f)
+            assertNull(PickGeometries[instance.model])
+            // Answered at once, on the box of the part.
+            val first = collisions.nearestPart(across(10.3f))!!
+            assertEquals("left", first.part.name)
+            assertFalse(first.isExact)
+            assertNull(PickGeometries[instance.model])
+        }
+        val read = CountDownLatch(1)
+        onMain { PickGeometries.whenRead(listOf(instance.model)) { read.countDown() } }
+        assertTrue(read.await(5, TimeUnit.SECONDS))
+        onMain {
+            for ((name, position) in listOf("left" to Position(-0.5f, 10.3f), "right" to Position(0.5f, -9.7f))) {
+                val hit = collisions.nearestPart(across(position.y))!!
+                assertEquals(name, hit.part.name)
+                assertTrue(name, hit.isExact)
+                assertEquals("$name at ${hit.worldPosition}", 0f, length(hit.worldPosition - position), 1e-4f)
+            }
+            nodes.removeNode(model)
+            model.destroy()
+        }
+    }
+
+    @Test
+    fun aBufferOfTheAppIsToldByItsBoxes() {
+        lateinit var model: ModelNode
+        onMain {
+            model = ModelNode(loader.createModelInstance(twoFaces()), autoAnimate = false).also(nodes::addNode)
+            model.onPartTap = { _, _ -> }
+        }
+        val read = CountDownLatch(1)
+        onMain { PickGeometries.whenRead(listOf(model.model)) { read.countDown() } }
+        assertTrue(read.await(5, TimeUnit.SECONDS))
+        onMain {
+            assertNull(PickGeometries[model.model])
+            val hit = collisions.nearestPart(across(0.3f))!!
+            assertEquals("left", hit.part.name)
+            assertFalse(hit.isExact)
+        }
+    }
+
+    private fun across(y: Float) = Ray(origin = Position(-5f, y, 0f), direction = Direction(x = 1f))
+
     private fun assertHit(name: String, worldPosition: Position) {
         val hit = collisions.nearestPart(down(worldPosition.x, worldPosition.y))!!
         assertEquals(name, hit.part.name)
+        assertTrue(name, hit.isExact)
         assertEquals("$name at ${hit.worldPosition}", 0f, length(hit.worldPosition - worldPosition), 1e-4f)
     }
 
@@ -117,11 +199,7 @@ class ModelPartPickingTest {
     private fun down(x: Float, y: Float) = Ray(origin = Position(x, y, 5f), direction = Direction(z = -2f))
 
     /** `unit_cube_1m.glb` with six roots, four of them alike: a half of the front of the cube. */
-    private fun sixRoots(): ByteBuffer {
-        val original = InstrumentationRegistry.getInstrumentation().context.assets
-            .open("unit_cube_1m.glb").use { it.readBytes() }
-        val header = ByteBuffer.wrap(original).order(ByteOrder.LITTLE_ENDIAN)
-        val gltf = JSONObject(String(original, 20, header.getInt(12), Charsets.UTF_8))
+    private fun sixRoots(): ByteBuffer = cube { gltf ->
         // Triangles 8 and 9 of the cube: the lower right and the upper left of its front.
         for (offset in listOf(48, 54)) gltf.getJSONArray("accessors").put(
             JSONObject("""{"bufferView": 1, "byteOffset": $offset, "componentType": 5123, "count": 3, "type": "SCALAR"}""")
@@ -144,11 +222,36 @@ class ModelPartPickingTest {
             {"name": "f", "mesh": 1, "translation": [8, 1, 0], "rotation": [0, 0, 1, 0]}
         ]"""))
         gltf.getJSONArray("scenes").getJSONObject(0).put("nodes", JSONArray("[6, 0, 4, 2, 5, 1]"))
+    }
+
+    /** The left and the right side of the cube, both seen from the left: two roots alike but for their boxes. */
+    private fun twoFaces(): ByteBuffer = cube { gltf ->
+        val accessors = gltf.getJSONArray("accessors")
+        for ((x, offset) in listOf(-0.5 to 0, 0.5 to 48)) accessors.put(
+            JSONObject(
+                """{"bufferView": 0, "byteOffset": $offset, "componentType": 5126, "count": 4, "type": "VEC3",
+                    "min": [$x, 0, -0.5], "max": [$x, 1, 0.5]}""",
+            )
+        )
+        // Triangles 2 and 3 of the cube: its left side, of its first four vertices.
+        accessors.put(JSONObject("""{"bufferView": 1, "byteOffset": 12, "componentType": 5123, "count": 6, "type": "SCALAR"}"""))
+        fun mesh(positions: Int) = """{"primitives": [{"attributes": {"POSITION": $positions}, "indices": 4}]}"""
+        gltf.put("meshes", JSONArray("[${mesh(2)}, ${mesh(3)}]"))
+        gltf.put("nodes", JSONArray("""[{"name": "left", "mesh": 0}, {"name": "right", "mesh": 1}]"""))
+        gltf.getJSONArray("scenes").getJSONObject(0).put("nodes", JSONArray("[0, 1]"))
+    }
+
+    /** `unit_cube_1m.glb` with its JSON changed by [edit]. */
+    private fun cube(edit: (gltf: JSONObject) -> Unit): ByteBuffer {
+        val original = InstrumentationRegistry.getInstrumentation().context.assets
+            .open("unit_cube_1m.glb").use { it.readBytes() }
+        val header = ByteBuffer.wrap(original).order(ByteOrder.LITTLE_ENDIAN)
+        val gltf = JSONObject(String(original, 20, header.getInt(12), Charsets.UTF_8)).also(edit)
         val json = gltf.toString().toByteArray()
         val padding = (4 - json.size % 4) % 4
         val binary = 20 + header.getInt(12)
         val size = 20 + json.size + padding + original.size - binary
-        return ByteBuffer.allocateDirect(size).order(ByteOrder.LITTLE_ENDIAN).apply {
+        return ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN).apply {
             putInt(0x46546C67).putInt(2).putInt(size)
             putInt(json.size + padding).putInt(0x4E4F534A).put(json)
             repeat(padding) { put(0x20) }

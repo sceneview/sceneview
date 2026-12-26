@@ -3007,6 +3007,7 @@ public final class io/github/sceneview/loaders/ModelLoader {
 	public final fun destroyModel (Lcom/google/android/filament/gltfio/FilamentAsset;)V
 	public final fun getAssetLoader ()Lcom/google/android/filament/gltfio/AssetLoader;
 	public final fun getEngine ()Lcom/google/android/filament/Engine;
+	public final fun getKeepPartTriangles ()Z
 	public final fun getMaterialProvider ()Lcom/google/android/filament/gltfio/UbershaderProvider;
 	public final fun getProgress ()F
 	public final fun getResourceLoader ()Lcom/google/android/filament/gltfio/ResourceLoader;
@@ -3036,6 +3037,7 @@ public final class io/github/sceneview/loaders/ModelLoader {
 	public final fun loadModelInstanceAsync (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lkotlinx/coroutines/Job;
 	public static synthetic fun loadModelInstanceAsync$default (Lio/github/sceneview/loaders/ModelLoader;Ljava/lang/String;Lio/github/sceneview/core/model/ModelUnit;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlinx/coroutines/Job;
 	public static synthetic fun loadModelInstanceAsync$default (Lio/github/sceneview/loaders/ModelLoader;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlinx/coroutines/Job;
+	public final fun setKeepPartTriangles (Z)V
 	public final fun setResourceLoader (Lcom/google/android/filament/gltfio/ResourceLoader;)V
 	public final fun updateLoad ()V
 }
@@ -3733,6 +3735,7 @@ public final class io/github/sceneview/node/ModelPartHit {
 	public static final field $stable I
 	public final fun getPart ()Lio/github/sceneview/node/ModelPart;
 	public final fun getWorldPosition ()Ldev/romainguy/kotlin/math/Float3;
+	public final fun isExact ()Z
 }
 
 public class io/github/sceneview/node/Node : android/view/GestureDetector$OnContextClickListener, android/view/GestureDetector$OnDoubleTapListener, android/view/GestureDetector$OnGestureListener, io/github/sceneview/collision/TransformProvider, io/github/sceneview/gesture/MoveGestureDetector$OnMoveListener, io/github/sceneview/gesture/RotateGestureDetector$OnRotateListener, io/github/sceneview/gesture/ScaleGestureDetector$OnScaleListener {

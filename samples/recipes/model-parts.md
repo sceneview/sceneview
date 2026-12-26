@@ -62,8 +62,13 @@ fun ChairConfigurator() {
   `part.setMaterialInstance(materialLoader.createColorInstance(Color.Gray, metallic = 1f))`
 - Without a tap, `modelNode.parts` lists them all. To color every part drawn with one material:
   `node.parts.filter { it.materialName == part.materialName }.forEach { it.setColor(Color.Red) }`
+- Setting `onPartTap` has the file of the model read again in the background, for its triangles: about
+  1.3 MB of Java heap for 100,000. A model no part of which is asked for costs nothing
 - A model compressed with Draco or meshopt, or of more than a million triangles, is told by the box of
   each part: exact enough for parts that stand apart, not for one part inside another. So is a model
-  loaded once those of the app keep 24 MB of triangles
+  asked about once the others keep 24 MB of triangles
+- A model created from a `Buffer` cannot be read again, and is told by its boxes too: set
+  `modelLoader.keepPartTriangles = true` before creating it. The log says when this is needed
 - From a gesture or a ray of your own, such as a crosshair: `collisionSystem.nearestPart(motionEvent)`
-  or `nearestPart(ray)`, which give `hit.part` and `hit.worldPosition`
+  or `nearestPart(ray)`, which give `hit.part` and `hit.worldPosition`. The first call does not wait for
+  the triangles: `hit.isExact` is `false` while a part is told by its box

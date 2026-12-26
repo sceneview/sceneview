@@ -165,6 +165,14 @@ object FileLoader {
         return stream?.use { ByteBuffer.wrap(it.readFully(onProgress = onProgress, checkCancelled = checkCancelled)) }
     }
 
+    /** Reads again what [loadFileBuffer] read, from the disk only: throws rather than download it twice. */
+    internal fun readAgain(context: Context, fileLocation: String): ByteBuffer =
+        when (Uri.parse(fileLocation).scheme) {
+            "http", "https" -> FileCache.get(context.fileCacheDir, fileLocation)
+                ?: throw IOException("it is not in FileCache, and is not downloaded twice")
+            else -> readFileBuffer(context, fileLocation) ?: throw IOException("nothing there")
+        }
+
     /** Prefer a literal disk path, then accept the escaped paths and URI suffixes older apps use. */
     @JvmSynthetic
     internal fun localFileStream(context: Context, uri: Uri): InputStream {

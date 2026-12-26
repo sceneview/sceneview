@@ -4,10 +4,8 @@ package io.github.sceneview.collision
 import android.view.MotionEvent
 import com.google.android.filament.View
 import dev.romainguy.kotlin.math.Float2
-import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.math.toCollisionRay
 import io.github.sceneview.node.ModelNode
-import io.github.sceneview.node.ModelPart
 import io.github.sceneview.node.ModelPartHit
 import io.github.sceneview.utils.motionEventToRay
 import io.github.sceneview.utils.screenToRay
@@ -123,41 +121,35 @@ class CollisionSystem(var view: View) {
      * character reaches it outside the box of its rest pose. Any other node hides what is behind
      * its collider. A node that is not [touchable][io.github.sceneview.node.Node.isTouchable] or
      * [visible][io.github.sceneview.node.Node.isVisible] hides nothing and is not picked.
+     *
+     * The first call has the files of the models read again in the background, for their triangles, and
+     * does not wait for them: until they are read, a fraction of a second, a part is told by its box
+     * and [ModelPartHit.isExact] is `false`. [ModelNode.onPartTap] waits instead, and
+     * `ModelLoader.keepPartTriangles` has them ready from the first call.
      */
-    fun nearestPart(ray: dev.romainguy.kotlin.math.Ray): ModelPartHit? {
-        val pickRay = ray.toPickRay()
+    fun nearestPart(ray: dev.romainguy.kotlin.math.Ray): ModelPartHit? = aim(ray).hit()
+
+    /** What a finger landing with [motionEvent] tells [ModelNode.onPartTap], or `null`. */
+    internal fun tappedPart(motionEvent: MotionEvent): HeldAim? {
+        if (colliders.none { (it.node as? ModelNode)?.onPartTap != null }) return null
+        return view.motionEventToRay(motionEvent)?.let { aim(it).hold() }
+    }
+
+    private fun aim(ray: dev.romainguy.kotlin.math.Ray): PartAim {
+        val models = mutableListOf<ModelNode>()
         val hit = RayHit()
-        var part: ModelPart? = null
         var nearest = PickMesh.MISS
         for (collider in colliders) {
             val node = collider.node
             // A sub-node of a model is part of it, collider or not.
             if (!node.isHittable || !node.isTouchable || !node.isVisible || node is ModelNode.ChildNode) continue
             if (node is ModelNode) {
-                val picked = node.pickPart(pickRay, nearest)
-                picked.part?.let { part = it; nearest = picked.distance }
-            } else if (collider.getTransformedShape()?.rayIntersection(ray.toCollisionRay(), hit) == true &&
-                hit.getDistance() < nearest
-            ) {
-                part = null
-                nearest = hit.getDistance().toDouble()
+                models += node
+            } else if (collider.getTransformedShape()?.rayIntersection(ray.toCollisionRay(), hit) == true) {
+                nearest = minOf(nearest, hit.getDistance().toDouble())
             }
         }
-        return part?.let { ModelPartHit(it, ray.origin + normalize(ray.direction) * nearest.toFloat()) }
-    }
-
-    /** What a finger landing with [motionEvent] tells [ModelNode.onPartTap], or `null`. */
-    internal fun tappedPart(motionEvent: MotionEvent): ModelPartHit? {
-        if (colliders.none { (it.node as? ModelNode)?.onPartTap != null }) return null
-        return nearestPart(motionEvent)?.takeIf { it.part.node.onPartTap != null }
-    }
-
-    /** Counts distances in metres, like the colliders, whatever the length of the direction. */
-    private fun dev.romainguy.kotlin.math.Ray.toPickRay() = normalize(direction).let {
-        PickRay(
-            origin.x.toDouble(), origin.y.toDouble(), origin.z.toDouble(),
-            it.x.toDouble(), it.y.toDouble(), it.z.toDouble(),
-        )
+        return PartAim(ray, models, nearest)
     }
 
     fun intersects(collider: Collider): Collider? {

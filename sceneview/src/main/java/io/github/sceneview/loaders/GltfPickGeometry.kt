@@ -7,7 +7,7 @@ import kotlin.math.abs
 
 /**
  * What tells the tapped part of a glTF model (#4386): the triangles of each mesh primitive and the
- * skin that moves them, read before SceneView releases the source data. Filament gives neither back.
+ * skin that moves them, read from its file. Filament gives neither back.
  *
  * A primitive whose triangles cannot be read (Draco, meshopt, sparse or `data:` buffers), and
  * every one of a model of more than [MAX_TRIANGLES], keeps the min / max box of its positions
@@ -46,10 +46,20 @@ internal class GltfPickGeometry private constructor(
         val places by lazy(LazyThreadSafetyMode.NONE, places)
 
         /** What gltfio copies as it is: where each node stands and its box, not how it is turned. */
-        val landmarks: List<Float> get() = places.indices.filter { it % PLACE_SIZE >= 12 }.map { places[it] + 0f }
+        val landmarks: List<Float> get() = valuesFrom(12)
+
+        /** What stays once the app moves the nodes. */
+        val boxes: List<Float> get() = valuesFrom(MATRIX_SIZE)
 
         // + 0: a list tells -0 from 0.
         val position: List<Float> get() = (12..14).map { places[it] + 0f }
+
+        private fun valuesFrom(first: Int) = places.indices.filter { it % PLACE_SIZE >= first }.map { places[it] + 0f }
+
+        /** Whether every node has the matrix it has in [other], to the rounding of a float. */
+        fun isPlacedLike(other: Tree): Boolean = places.indices.all {
+            it % PLACE_SIZE >= MATRIX_SIZE || abs(places[it] - other.places[it]) <= 1e-3f * maxOf(1f, abs(places[it]))
+        }
 
         fun distanceTo(other: Tree): Float {
             var sum = 0f
@@ -66,9 +76,12 @@ internal class GltfPickGeometry private constructor(
      * they are not those of this glTF.
      *
      * gltfio creates the entities root by root, but takes the roots out of a hash map: a model with
-     * several is told apart by the shape of each tree, then by where it stands. Two roots alike in
-     * all of this look the same, whichever is which. The order is the asset's: every instance
-     * has it.
+     * several is told apart by the shape of each tree, then by where it stands and its boxes. The
+     * order is the asset's: every instance has it.
+     *
+     * A part is asked for long after the load, and the app may have moved the nodes since. The
+     * triangles are in the space of their node, so two roots that draw the same mesh can take each
+     * other's place, and two with the same boxes nearly so. Anything less sure is `null`.
      */
     fun nodesInEntityOrder(entities: List<Tree>): IntArray? {
         if (entities.size != roots.size) return null
@@ -87,12 +100,12 @@ internal class GltfPickGeometry private constructor(
      */
     private fun pair(entities: List<Tree>, roots: List<Tree>): List<Pair<Tree, Tree>>? {
         if (entities.size != roots.size) return null
-        if (roots.size == 1) return listOf(entities[0] to roots[0])
+        if (areAlike(roots)) return entities.zip(roots)
         val pairs = ArrayList<Pair<Tree, Tree>>(roots.size)
         val rootsLeft = LinkedHashSet(roots)
         var entitiesLeft = entities
         var compared = 0L
-        for (key in listOf<(Tree) -> List<Float>>(Tree::landmarks, Tree::position, { emptyList() })) {
+        for (key in listOf(Tree::landmarks, Tree::boxes, Tree::position)) {
             val rootsByKey = rootsLeft.groupByTo(HashMap(), key)
             entitiesLeft = entitiesLeft.filter { tree ->
                 val candidates = rootsByKey[key(tree)]
@@ -106,14 +119,20 @@ internal class GltfPickGeometry private constructor(
                     if (other < distance) { distance = other; nearest = i }
                 }
                 if (compared > MAX_COMPARED) return null
+                // Without the same boxes, only a root that has not moved is known.
+                if (key == Tree::position && !tree.isPlacedLike(candidates[nearest])) return@filter true
                 val root = candidates.removeAt(nearest)
                 rootsLeft -= root
                 pairs += tree to root
                 false
             }
         }
-        return pairs
+        return if (areAlike(rootsLeft)) pairs + entitiesLeft.zip(rootsLeft) else null
     }
+
+    /** Whether all of [roots] draw the same meshes with the same skins, or there is none. */
+    private fun areAlike(roots: Collection<Tree>): Boolean =
+        roots.mapTo(HashSet()) { root -> root.nodes.map { index -> nodes[index]?.let { it.shapes to it.skin } } }.size <= 1
 
     companion object {
         /** Past this many, the boxes: 16 MB of heap, 23 MB with a skin, for as long as the model lives. */
@@ -121,6 +140,7 @@ internal class GltfPickGeometry private constructor(
 
         /** How many values [Tree.places] has for each node: a matrix, then a box. */
         const val PLACE_SIZE = 16 + 6
+        private const val MATRIX_SIZE = 16
 
         /** How many nodes [pair] compares before it gives up, and the model keeps its boxes. */
         private const val MAX_COMPARED = 1_000_000L

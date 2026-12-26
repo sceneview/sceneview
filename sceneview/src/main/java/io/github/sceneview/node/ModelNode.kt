@@ -25,6 +25,7 @@ import io.github.sceneview.math.Transform
 import io.github.sceneview.model.Model
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.AnimationEnvelope
+import io.github.sceneview.model.PickGeometries
 import io.github.sceneview.model.animationClipReplaces
 import io.github.sceneview.model.animationEnvelope
 import io.github.sceneview.model.camerasEntities
@@ -259,19 +260,36 @@ open class ModelNode(
      * `onSingleTapConfirmed`: a double tap, a drag or a long press is not a tap on a part. The node
      * given there is the one whose box is the nearest, which can be another one.
      *
+     * Setting it has the file of the model read again in the background, for its triangles: they are
+     * kept until the model is destroyed, about 1.3 MB of Java heap for 100,000. Those of the other
+     * touchable models of the scene follow with the first finger, since one can hide another. A tap that
+     * comes first is answered once they are read, or after 2 seconds with what is known.
+     *
      * A part is told by its box instead, and the point is on that box, in a model compressed with
-     * Draco or meshopt, or of more than a million triangles, or once the models of the app keep 24 MB
-     * of triangles. Morph targets and `EXT_mesh_gpu_instancing` are not followed.
+     * Draco or meshopt, or of more than a million triangles, or once the models asked about keep 24 MB
+     * of triangles. So it is when the file cannot be read again: a model created from a `Buffer`, for
+     * example. The log then says why, and `ModelLoader.keepPartTriangles` is the way out. Morph
+     * targets and `EXT_mesh_gpu_instancing` are not followed.
      *
      * While it is set, the part is looked for each time a finger lands, whatever gesture follows.
      *
      * @see ModelPart
      */
     var onPartTap: ((part: ModelPart, worldPosition: Position) -> Unit)? = null
+        set(value) {
+            field = value
+            if (value != null) PickGeometries.request(model)
+        }
 
-    /** What [ray] picks of this model, if anything before [maxDistance]. */
-    internal fun pickPart(ray: PickRay, maxDistance: Double = PickMesh.MISS): PartPicker<ModelPart> =
-        if (isModelDestroyed) PartPicker(maxDistance) else partPicking.pick(ray, maxDistance)
+    /** Where this model is drawn now, for a [pickPart] to come. */
+    internal fun partPose(): Map<Int, FloatArray> = if (isModelDestroyed) emptyMap() else partPicking.pose()
+
+    /** What [ray] picks of this model, if anything before [maxDistance], where it is now or was in [pose]. */
+    internal fun pickPart(
+        ray: PickRay,
+        maxDistance: Double = PickMesh.MISS,
+        pose: Map<Int, FloatArray> = emptyMap(),
+    ): PartPicker<ModelPart> = if (isModelDestroyed) PartPicker(maxDistance) else partPicking.pick(ray, maxDistance, pose)
 
     /**
      * Called when an exception occurs during the model's frame (e.g. bone matrix update, popRenderable).

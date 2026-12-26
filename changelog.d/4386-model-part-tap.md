@@ -8,8 +8,14 @@
   material of its own for anything else, `part.reset()` undoes. The parts that share its glTF material
   and the other instances of the model keep theirs. `ModelNode.parts` lists them all, and
   `CollisionSystem.nearestPart` gives the one a ray meets and the point it meets, as a `ModelPartHit`.
-- **Every loaded model now keeps its triangles in Java memory, for `onPartTap`: about 1.3 MB for
-  100,000, and at most 24 MB for all the models of the app.** Past that, past a million triangles in one
-  model, or when it is compressed with Draco or meshopt, the parts of a model are told by their boxes.
+- **Only a model whose parts are asked for pays for it.** Its file is read again in the background when
+  `onPartTap` is set, or at the first `nearestPart`, and its triangles are kept until it is destroyed:
+  about 1.3 MB of Java heap for 100,000, at most 24 MB for all those of the app. A tap that comes first
+  is answered once they are read. Past that limit, past a million triangles in one model, or when it is
+  compressed with Draco or meshopt, the parts of a model are told by their boxes, and
+  `ModelPartHit.isExact` is `false`.
+- **`ModelLoader.keepPartTriangles` is for a model that cannot be read again**: one created from a
+  `Buffer`, or whose buffers your own `resourceResolver` reads. The log names it when a part of such a
+  model is asked for.
 - **Demo app: "Select objects" has a toaster that answers part by part.** Tap its body, its lever or
   a letter of its name to color it, and again to undo.
