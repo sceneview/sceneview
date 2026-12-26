@@ -11,8 +11,9 @@ import {
   LIGHT_BUILDER_CALL,
   lineOf,
   splitArguments,
-  withoutInnerLambdas,
+  withoutCallbacks,
 } from "./kotlin-scan.js";
+import { anchorsReplaced, changesAsleep } from "./lost-changes.js";
 import { readOnceParameters } from "./read-once.js";
 import { composableOverloads, DEPRECATED_SCENES, type Parameter } from "./signatures.js";
 import {
@@ -186,11 +187,11 @@ const LIVE = new Set(
 /** What to write instead, for the parameters that a screen most often drives. */
 const READ_ONCE_FIXES: Record<string, string> = {
   apply:
-    "Pass the value as a parameter when there is one, such as `intensity` and `color` of `LightNode`. Otherwise keep the node, `apply = { node = this }`, and set it from a `LaunchedEffect`.",
+    "Pass the value as a parameter when there is one, such as `intensity` and `color` of `LightNode`. Otherwise keep the node, `apply = { nodeRef = this }`, set it from a `LaunchedEffect`, and call its `requestRender()` after a change of material or clip.",
   scaleToUnits:
     "Scale a parent: `Node(scale = Scale(factor)) { ModelNode(modelInstance = it, scaleToUnits = 1f) }`.",
   autoAnimate:
-    'For one clip, pass `autoAnimate = false, animationName = if (playing) "Walk" else null`. For all of them, see "Animated model with play and stop" in `sceneview://api`.',
+    'For one clip, pass `autoAnimate = false, animationName = if (playing) "Walk" else null`, and give `SceneView` `frameRatePolicy = if (playing) FrameRatePolicy.Continuous() else FrameRatePolicy.OnDemand()`: a paused scene sleeps, and a new name does not wake it. To keep the time where it stopped, see "Animated model with pause and resume" in `sceneview://api`.',
   animationSpeed:
     "It applies when `animationName` changes. To change it at once, keep the node with `apply = { modelNode = this }` and call its `setAnimationSpeed(index, speed)`.",
   sessionConfiguration:
@@ -549,16 +550,18 @@ const RULES: Rule[] = [
           const text = blanked.slice(start, end);
           const name = /^\s*(\w+)\s*=(?!=)/.exec(text);
           const value = text.slice(name?.[0].length ?? 0);
-          // A callback set in `apply` reads the state each time it runs.
+          // A callback set in `apply` reads the state each time it runs. An `apply` that keeps the
+          // node, `nodeRef = this`, gives it its first look: the rest of the screen changes it.
+          const isKept = /=\s*this\b(?!\s*[.@])|\(\s*this\s*\)/.test(value);
           return {
             name: name?.[1] ?? "",
-            value: name?.[1] === "apply" ? withoutInnerLambdas(value) : value,
+            value: name?.[1] !== "apply" ? value : isKept ? "" : withoutCallbacks(value),
           };
         });
         // `rememberCameraNode(engine) { … }`: for a node, the trailing block declares children.
         if (call.lambda && /^remember\w*CameraNode$/.test(call.name)) {
           const block = blanked.slice(call.lambda.open, call.lambda.close + 1);
-          args.push({ name: "apply", value: withoutInnerLambdas(block) });
+          args.push({ name: "apply", value: withoutCallbacks(block) });
         }
         const headers = headersAround(blanked, call.start);
         const valuesOf = (kept: (name: string) => boolean) =>
@@ -592,6 +595,31 @@ const RULES: Rule[] = [
     },
   },
 
+  // ─── A change that a scene at rest does not show ─────────────────────────
+  {
+    // It compiles, and works until the scene has been still for half a second.
+    id: "api/change-without-render",
+    severity: "warning",
+    check: (code, _lines, source) =>
+      changesAsleep(code, source).map((change) => ({
+        severity: "warning",
+        rule: "api/change-without-render",
+        ...change,
+      })),
+  },
+
+  // ─── An anchor replaced under its content ────────────────────────────────
+  {
+    id: "ar/anchor-replaced",
+    severity: "warning",
+    check: (code, _lines, source) =>
+      anchorsReplaced(code, source).map((change) => ({
+        severity: "warning",
+        rule: "ar/anchor-replaced",
+        ...change,
+      })),
+  },
+
   // ─── `scale` beside `scaleToUnits` ───────────────────────────────────────
   {
     id: "api/ignored-scale",
@@ -606,7 +634,7 @@ const RULES: Rule[] = [
           severity: "warning",
           rule: "api/ignored-scale",
           message:
-            "`ModelNode` ignores `scale` while `scaleToUnits` is set. Change `scaleToUnits`, or scale a parent: `Node(scale = Scale(factor)) { ModelNode(…) }`.",
+            "`ModelNode` ignores `scale` while `scaleToUnits` is set. Choose the size with `scaleToUnits` alone, which is read once. For a scale that changes, scale a parent: `Node(scale = Scale(factor)) { ModelNode(…) }`.",
           line: lineOf(code, call.start),
         });
       }

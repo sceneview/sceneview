@@ -377,6 +377,8 @@ ARSceneView(sessionConfiguration = { _, config ->
       // Moving the light does not run `apply` again.
       [size, light("position = Position(y = size), apply = { intensity(size) }")],
       [size, "CubeNode(apply = { isEditable = size > 1f })"],
+      // `forEach` runs with `apply`, unlike a callback.
+      [size, "CubeNode(apply = { parts.forEach { part -> if (part.isBig) { part.grow(size) } } })"],
       [size, "val cameraNode = rememberCameraNode(engine) { position = Position(z = size) }"],
     ]) {
       const found = validateCode(screen(state, node)).filter((i) => i.rule === RULE);
@@ -388,6 +390,12 @@ ARSceneView(sessionConfiguration = { _, config ->
       // The callback reads the state each time it runs.
       [size, "CubeNode(apply = { onSingleTapConfirmed = { size > 1f } })"],
       ["var node by remember { mutableStateOf<Node?>(null) }", "CubeNode(apply = { node = this })"],
+      // The node is kept, for the rest of the screen to change it.
+      [size, "CubeNode(apply = { nodeRef[0] = this; grow(size) })"],
+      [
+        "var node by remember { mutableStateOf<Node?>(null) }",
+        "CubeNode(apply = { if (node !== this) { node = this } })",
+      ],
     ]) {
       expect(hasRule(screen(state, node), RULE), node).toBe(false);
     }

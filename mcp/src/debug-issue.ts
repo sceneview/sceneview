@@ -45,7 +45,7 @@ const DEBUG_GUIDES: Record<DebugCategory, { title: string; guide: string }> = {
 
 1. **Is \`rememberModelInstance\` returning null?**
    - It returns \`null\` while loading AND if the file fails to load. A failure is logged.
-   - Add a log: \`Log.d("SV", "model: $modelInstance")\`
+   - To tell them apart: \`rememberModelLoadState(modelLoader, path)\` is \`Loading\`, \`Ready\` or \`Failed\`, with the \`error\`.
    - Show a loading indicator while null.
 
 2. **Is the asset path correct?**
@@ -591,6 +591,10 @@ ModelNode(
 
 \`SceneView\` draws on demand, and \`onFrame\` is only called after a frame was drawn: it cannot keep a motion going. Use Compose animation state, or \`onAnimationFrame\`, which keeps the scene drawing while it is set.
 
+### The Model Stays Frozen After a Pause
+
+The scene sleeps half a second after the last change, and a clip started from your code does not wake it. Call \`node.requestRender()\` after \`node.playAnimation(…)\`, after a pose written with \`node.animator\`, and when \`animationName\` goes from \`null\` to a name.
+
 ### Animation Looks Wrong
 
 - **Missing morph targets** — re-export from Blender with shape keys enabled.
@@ -817,6 +821,16 @@ export function autoDetectIssue(description: string): DebugCategory | null {
     lower.includes("apple")
   ) {
     return "ios";
+  }
+  // "My GLB is not loading". Last: a texture, a dependency or an iOS model that does not load
+  // belongs to its own guide.
+  if (
+    /\b(?:model|mesh|glb|gltf|3mf|stl|obj|ply|asset|file)s?\b/.test(lower) &&
+    /(?:\b(?:not|never|cannot|can't|won't|unable to)|n't|\bfail(?:s|ed|ing)? to) (?:be )?load|\bload(?:s|ing)? (?:fail|forever|error)|\bstuck\b.*\bload/.test(
+      lower
+    )
+  ) {
+    return "model-not-showing";
   }
 
   return null;

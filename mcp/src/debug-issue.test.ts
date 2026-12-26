@@ -248,6 +248,34 @@ describe("autoDetectIssue", () => {
     expect(autoDetectIssue("rememberModelInstance returns null")).toBe("model-not-showing");
   });
 
+  it("reads a model that does not load as a model that does not show", () => {
+    for (const description of [
+      "my GLB is not loading",
+      "The model isn't loading",
+      "glTF file won't load on Android",
+      "my .glb fails to load",
+      "Failed to load models/chair.glb",
+      "the model never loads",
+      "my GLB stays stuck on loading",
+      "model loading forever",
+    ]) {
+      expect(autoDetectIssue(description), description).toBe("model-not-showing");
+    }
+    // These have a guide of their own.
+    for (const [description, category] of [
+      ["the texture of my model doesn't load", "material"],
+      ["the gradle dependency does not load", "build-error"],
+      ["iOS model not loading", "ios"],
+      ["my GLB is not loading on the web", "web"],
+      ["app crashes, model not loading", "crash"],
+      ["AR plane not detected, model not loading", "ar-not-working"],
+      ["my model takes ages, loading is slow", "performance"],
+    ]) {
+      expect(autoDetectIssue(description), description).toBe(category);
+    }
+    expect(autoDetectIssue("How do I load a model?")).toBeNull();
+  });
+
   it("detects more build-error variants", () => {
     expect(autoDetectIssue("Duplicate class error in build")).toBe("build-error");
     expect(autoDetectIssue("Unresolved reference to Scene")).toBe("build-error");
