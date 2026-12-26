@@ -34,7 +34,8 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 ### The pinch follows the fingers
 
 **Breaking change in behavior.** Spreading two fingers by 1.4 now brings the orbit camera 1.4
-times closer, on every screen. Until 4.84 the zoom was computed from pixels, event by event: the
+times closer, on every screen. That holds for fingers that stop before lifting; a pinch released
+in motion glides on with the speed it had, as before (`inertia`). Until 4.84 the zoom was computed from pixels, event by event: the
 same gesture zoomed by 1.5 on one phone and hit the zoom limit on another. With the defaults you
 change nothing.
 
@@ -47,13 +48,15 @@ change nothing.
   `DefaultCameraManipulator`: `1`, the default, follows the fingers; `2` zooms twice as far in
   ratio. An old `pinchZoomSpeed` of `1f / 30f`, twice the old default, is
   `.apply { pinchZoomSensitivity = 2f }`.
-- **One call no longer compiles:** a constructor given `pinchZoomSpeed` without both
-  `eyePosition` and `targetPosition` (or `orbitRadius` without `targetPosition`). Remove
-  `pinchZoomSpeed`.
-- **A zoom button** that calls `scrollUpdate` passes a ratio, not a number of pixels:
-  `scrollUpdate(0, 0, prevSeparation = 0f, currSeparation = 100f)` no longer moves the camera, and
-  logs a warning that says so. Write
+- **Two calls no longer compile:** a constructor given `pinchZoomSpeed` without both
+  `eyePosition` and `targetPosition` (or `orbitRadius` without `targetPosition`), and a constructor
+  given `pinchZoomDamping` without `pinchZoomSpeed`, such as
+  `DefaultCameraManipulator(pinchZoomDamping = 1f)`. Remove the argument.
+- **A zoom button** that calls `scrollUpdate` passes a ratio, not a number of pixels: write
   `scrollUpdate(0, 0, prevSeparation = 100f, currSeparation = 150f)` to come 1.5 times closer.
+  A call with a separation of `0`, such as
+  `scrollUpdate(0, 0, prevSeparation = 0f, currSeparation = 100f)`, has no ratio: it keeps the
+  pixel step it had in 4.84 and logs a warning that gives the new form.
 - **Your own `CameraManipulator`**: the first `scrollUpdate` of a pinch now starts from where the
   second finger landed, the separation `scrollBegin` receives. To follow the fingers, multiply your
   distance by `prevSeparation / currSeparation`, or call `zoomedDistanceForPinch`.

@@ -753,7 +753,9 @@ open class CameraGestureDetector(
             zoomCumulative = 0f
             zoomX = x
             zoomY = y
-            zoomInertia.addSample(nowSeconds(), zoomCumulative)
+            // No inertia sample here: the speed of a pinch is measured between its moves. The first
+            // scrollUpdate catches up from where the second finger landed, in the same instant as
+            // this call — a position, which read as a speed would send the camera gliding.
             // Seed the tracked radius from the manipulator while its reported target is still the
             // orbit pivot (see [orbitPose]) — cheap, and a no-op once measured.
             currentPose()
@@ -766,16 +768,19 @@ open class CameraGestureDetector(
             // Manipulator instance needed).
             val sensitivity = pinchZoomSensitivity.takeIf { it.isFinite() && it > 0f }
                 ?: DEFAULT_PINCH_ZOOM_SENSITIVITY
-            if (!(prevSeparation > 0f) || !(currSeparation > 0f)) {
-                // A zoom button written for 4.84 passed pixels, from 0: there is no ratio in that.
+            val zoomDelta = if (prevSeparation > 0f && currSeparation > 0f) {
+                pinchZoomDelta(prevSeparation, currSeparation, sensitivity)
+            } else {
+                // No ratio in a separation of 0: a zoom button written before 4.85 passed pixels,
+                // `scrollUpdate(0, 0, 0f, 100f)`. It keeps the step it had.
                 Log.w(
                     "SceneView",
-                    "scrollUpdate($prevSeparation, $currSeparation) does not move the camera: " +
-                        "a pinch is the ratio of two separations above 0. " +
-                        "scrollUpdate(x, y, 100f, 150f) comes 1.5 times closer.",
+                    "scrollUpdate($prevSeparation, $currSeparation) is read as pixels, as before " +
+                        "4.85: a pinch is the ratio of two separations above 0. Write " +
+                        "scrollUpdate(x, y, 100f, 150f) to come 1.5 times closer.",
                 )
+                pixelPinchZoomDelta(prevSeparation, currSeparation)
             }
-            val zoomDelta = pinchZoomDelta(prevSeparation, currSeparation, sensitivity)
             zoomCumulative += zoomDelta
             zoomInertia.addSample(nowSeconds(), zoomCumulative)
             zoomX = x
@@ -1092,6 +1097,8 @@ open class CameraGestureDetector(
 
             MotionEvent.ACTION_POINTER_DOWN -> {
                 stopInertia()
+                // Moves seen so far were measured between other fingers.
+                tentativePairEvents.clear()
                 pairDownSeparation = if (event.pointerCount == 2) touch.separation else 0f
                 beginTwoFingerTap(event, touch)
             }
@@ -1145,7 +1152,11 @@ open class CameraGestureDetector(
                 }
             }
 
-            MotionEvent.ACTION_POINTER_UP -> endTwoFingerTap(event)
+            MotionEvent.ACTION_POINTER_UP -> {
+                // The two fingers left are not the two the moves so far were measured between.
+                tentativePairEvents.clear()
+                endTwoFingerTap(event)
+            }
 
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
                 twoFingerTapDown = null
@@ -1345,8 +1356,9 @@ class FovZoomCameraManipulator @JvmOverloads constructor(
     override fun scrollBegin(x: Int, y: Int, separation: Float) {
         stopInertia()
         fovCumulative = 0f
+        // No sample here, as in DefaultCameraManipulator.scrollBegin: the first scrollUpdate is a
+        // catch-up sent in the same instant, a position and not a speed.
         fovInertia.reset()
-        fovInertia.addSample(nowSeconds(), fovCumulative)
     }
 
     override fun scrollUpdate(x: Int, y: Int, prevSeparation: Float, currSeparation: Float) {

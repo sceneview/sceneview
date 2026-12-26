@@ -5849,7 +5849,8 @@ SceneView(cameraManipulator = manipulator)
 ```
 
 **Pinch (v4.85+).** The pinch follows the fingers on every screen: fingers spread by 1.4, orbit
-camera 1.4 times closer. `pinchZoomSensitivity` on `DefaultCameraManipulator` (default `1f`) zooms
+camera 1.4 times closer once they stop (a pinch released in motion adds its inertia).
+`pinchZoomSensitivity` on `DefaultCameraManipulator` (default `1f`) zooms
 further or less for the same spread: `manipulator.pinchZoomSensitivity = 2f`. The constructor
 arguments `pinchZoomSpeed` and `pinchZoomDamping` are deprecated and ignored: do not pass them.
 

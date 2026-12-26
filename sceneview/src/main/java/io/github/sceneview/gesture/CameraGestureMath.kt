@@ -1,7 +1,9 @@
 package io.github.sceneview.gesture
 
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
+import kotlin.math.sign
 
 
 /**
@@ -33,6 +35,18 @@ internal fun pinchZoomDelta(
     if (!(prevSeparation > 0f) || !(currSeparation > 0f)) return 0f
     val delta = ln(prevSeparation / currSeparation) * sensitivity
     return if (delta.isFinite()) delta else 0f
+}
+
+/**
+ * The step a pinch had until 4.84, in pixels: `|Δ|^0.7 / 60`. Kept for the calls that have no
+ * ratio to give — a separation of `0`, as in the zoom button `scrollUpdate(0, 0, 0f, 100f)`.
+ */
+internal fun pixelPinchZoomDelta(prevSeparation: Float, currSeparation: Float): Float {
+    val delta = prevSeparation - currSeparation
+    val absDelta = abs(delta)
+    val damped = if (absDelta > 1f) sign(delta) * exp(ln(absDelta) * 0.7f) else delta
+    val step = damped / 60f
+    return if (step.isFinite()) step else 0f
 }
 
 /**
