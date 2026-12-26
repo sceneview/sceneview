@@ -26,7 +26,7 @@ The demo has two steps in the bottom dock, the way a camera app separates shooti
 
 ### Record
 
-Live AR with a shutter. Tap any detected surface to place a fox. Tap the red shutter to start: a live card at the top shows the clock, the file size as it grows, and what is being captured — camera frames, the distance walked, the surfaces found and the foxes placed. If the camera loses its place for more than a few seconds, the card says so and warns that the take may not replay well. Tap the shutter again to stop; a card replaces it with the first frame of the take, its length, size and placements, and **Replay** / **Share** buttons.
+Live AR with a shutter. Tap any detected surface to place a fox. Tap the red shutter to start: a live card at the top shows the clock, the file size as it grows, and what is being captured — camera frames, the distance walked, the surfaces found and the foxes placed. If the camera loses its place for more than a few seconds, the card says so and warns that the take may not replay well. Tap the shutter again to stop; a card replaces it with the first frame of the take, its length, size and placements, and **Replay** / **Share** buttons. Leaving the app stops the take as well, because ARCore ends the file when its session pauses: the card is there when you come back.
 
 Recordings are stored under `context.getExternalFilesDir("ar-recordings")` — app-private external storage, so no runtime permission is required to write the file — with a timestamped name like `ar-session-20260506-153045.mp4`.
 

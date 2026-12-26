@@ -254,7 +254,7 @@ describe("getSample", () => {
     const s = getSample("model-viewer");
     expect(s).toBeDefined();
     expect(s!.id).toBe("model-viewer");
-    expect(s!.title).toBe("Model Viewer");
+    expect(s!.title).toBe("Display a 3D GLB model in Jetpack Compose (Model Viewer)");
     expect(s!.compiledInCi).toBe(true);
   });
 
@@ -337,7 +337,7 @@ describe("CI-compiled recipes integration", () => {
     const modelRes = await dispatchTool("get_sample", { scenario: "model-viewer" });
     expect(modelRes.isError).toBeFalsy();
     const modelText = modelRes.content[0].text;
-    expect(modelText).toContain("## Model Viewer");
+    expect(modelText).toContain("## Display a 3D GLB model in Jetpack Compose (Model Viewer)");
     expect(modelText).toContain("Compiled in CI against SceneView");
     expect(modelText).toContain("**Demo:** `model-viewer`");
     expect(modelText).toContain(

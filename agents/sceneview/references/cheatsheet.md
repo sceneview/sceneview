@@ -78,7 +78,7 @@ This scene draws no reticle. After 600 ms of tracked search without a usable hor
 the scene tries an estimated floor. Even a settled estimate may have no plane.
 Read `placement.planeOrNull`, from the `placement` its content receives. For a known floor, set `state.allowsOffPolygonFloorDrag = true`
 to drag beyond the edge. A soft contact shadow is on by default (`state.showsContactShadow`).
-For a model that fills its box, `state.hidesWhenInside = true` hides it while the phone is inside.
+For a model that fills its box, `state.hidesWhenTooClose = true` hides it while the phone is within 15 cm or inside.
 Set `state.estimatedFallbackMillis = null` to wait for a detected plane, or call
 `state.recenter()` to queue a move in front of the camera. Use
 `surface = PlacementSurface.WALL` for walls.
