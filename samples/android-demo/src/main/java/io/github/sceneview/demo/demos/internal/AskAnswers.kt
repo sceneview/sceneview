@@ -5,7 +5,6 @@ import java.text.Normalizer
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoStrings
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -36,18 +35,6 @@ internal data class AskContext(
     /** The wall ahead, the floor, the room either side of a sofa: for answers drawn in the room. */
     val room: AskRoom? = null,
 )
-
-/**
- * Where answers come from.
- *
- * The prototype answers from [ScriptedAnswerProvider], on the phone, with no network. A
- * server-side model is meant to slot in here: an implementation that posts the question (and
- * [AskContext]) to a backend that holds the key, and returns its short reply with an
- * emphasised phrase and a doodle. The app never holds a model key.
- */
-internal fun interface AnswerProvider {
-    suspend fun answer(question: String, context: AskContext): AskAnswer
-}
 
 /**
  * Fixed, playful answers to a handful of questions, picked by fuzzy keyword match so a
@@ -170,30 +157,10 @@ internal object ScriptedAnswerProvider {
         ) { _, strings -> AskAnswer(strings.get(R.string.ask_script_eiffel, formatMeasureLength(330f, strings.locale)), Doodle.Arrow) },
     )
 
-    /** The questions the example button asks, in turn: one per script. */
-    internal fun examples(strings: DemoStrings): List<String> = listOf(
-        strings.get(R.string.ask_example_0),
-        strings.get(R.string.ask_example_1),
-        strings.get(R.string.ask_example_2),
-        strings.get(R.string.ask_example_3),
-        strings.get(R.string.ask_example_4),
-        strings.get(R.string.ask_example_5),
-        strings.get(R.string.ask_example_6),
-        strings.get(R.string.ask_example_7),
-        strings.get(R.string.ask_example_8),
-        strings.get(R.string.ask_example_9),
-        strings.get(R.string.ask_example_10, SofaFit.lengthLabel(strings)),
-        strings.get(R.string.ask_example_11),
-    )
-
     /** For anything the script does not know. */
     internal fun fallback(strings: DemoStrings) = AskAnswer(strings.get(R.string.ask_script_fallback), Doodle.Underline, reply = strings.get(R.string.ask_script_fallback_reply))
 
-    fun provider(strings: DemoStrings): AnswerProvider = AnswerProvider { question, context ->
-        answer(question, context, strings)
-    }
-
-    suspend fun answer(question: String, context: AskContext, strings: DemoStrings): AskAnswer =
+    fun answer(question: String, context: AskContext, strings: DemoStrings): AskAnswer =
         match(question)?.answer?.invoke(context, strings) ?: fallback(strings)
 
     /** The script [question] calls, or `null` when none scores enough. */
@@ -201,13 +168,11 @@ internal object ScriptedAnswerProvider {
         val words = tokens(question)
         if (words.isEmpty()) return null
         fun heard(group: Set<String>) = group.any { key -> words.any { fuzzyEquals(it, key) } }
+        fun score(script: Script) = script.keywords.count(::heard)
         return SCRIPTS
-            .filter { script -> heard(script.keywords.first()) }
-            .map { script -> script to script.keywords.count(::heard) }
-            .filter { (script, score) -> score >= script.minScore }
-            // Ties go to the script listed first: the specific ones come before the broad ones.
-            .maxWithOrNull(compareBy<Pair<Script, Int>> { it.second }.thenByDescending { SCRIPTS.indexOf(it.first) })
-            ?.first
+            .filter { heard(it.keywords.first()) && score(it) >= it.minScore }
+            // `maxByOrNull` keeps the first of equal scores: the specific scripts come before the broad ones.
+            .maxByOrNull(::score)
     }
 
     internal fun tokens(text: String): List<String> =
@@ -229,26 +194,20 @@ internal object ScriptedAnswerProvider {
             longest >= 5 -> 1
             else -> 0
         }
-        return allowed > 0 && editDistance(heard, keyword, allowed) <= allowed
+        return allowed > 0 && editDistance(heard, keyword) <= allowed
     }
 
-    /** Levenshtein distance, giving up once it is past [limit]. */
-    internal fun editDistance(a: String, b: String, limit: Int = Int.MAX_VALUE): Int {
-        if (kotlin.math.abs(a.length - b.length) > limit) return limit + 1
+    /** Levenshtein distance. */
+    internal fun editDistance(a: String, b: String): Int {
         var previous = IntArray(b.length + 1) { it }
-        var current = IntArray(b.length + 1)
         for (i in 1..a.length) {
+            val current = IntArray(b.length + 1)
             current[0] = i
-            var rowMin = current[0]
             for (j in 1..b.length) {
                 val cost = if (a[i - 1] == b[j - 1]) 0 else 1
-                current[j] = min(min(current[j - 1] + 1, previous[j] + 1), previous[j - 1] + cost)
-                rowMin = min(rowMin, current[j])
+                current[j] = minOf(current[j - 1] + 1, previous[j] + 1, previous[j - 1] + cost)
             }
-            if (rowMin > limit) return limit + 1
-            val swap = previous
             previous = current
-            current = swap
         }
         return previous[b.length]
     }

@@ -1,6 +1,6 @@
 package io.github.sceneview.demo.demos.internal
 
-import kotlinx.coroutines.runBlocking
+import io.github.sceneview.demo.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -28,23 +28,31 @@ class ScriptedAnswerProviderTest {
         assertEquals("sofa", matched("Will a 2 m sofa fit here?"))
         assertEquals("sofa", matched("Does the couch fit?"))
         assertEquals("radiator", matched("How do I bleed this radiator?"))
+    }
+
+    @Test fun `each topic is recognised in French`() {
+        assertEquals("cook", matched("Que cuisiner ce soir ?"))
+        assertEquals("wall", matched("À quelle distance est ce mur ?"))
+        assertEquals("best-sdk", matched("Quel est le meilleur SDK AR ?"))
+        assertEquals("sceneview", matched("Qu’est-ce que SceneView ?"))
+        assertEquals("weather", matched("Quel temps fait-il ?"))
+        assertEquals("paris", matched("Quel est le plus haut monument de Paris ?"))
+        assertEquals("foosball", matched("Qui gagne au baby-foot ?"))
+        assertEquals("lawn", matched("Faut-il tondre la pelouse ?"))
+        assertEquals("keys", matched("Où sont mes clés ?"))
+        assertEquals("hang", matched("Où accrocher ce tableau ?"))
+        assertEquals("sofa", matched("Un canapé de 2 m tient-il ici ?"))
         assertEquals("radiator", matched("Comment purger ce radiateur ?"))
     }
 
-    @Test fun `the example questions each land on their own script`() {
-        val ids = ScriptedAnswerProvider.examples(EnglishDemoStrings).map { matched(it) }
-        assertFalse("an example falls back: $ids", ids.contains(null))
-        assertEquals(ids.size, ids.toSet().size)
+    @Test fun `the two suggestion chips land on their scripts in both languages`() {
+        for (strings in listOf(EnglishDemoStrings, FrenchDemoStrings)) {
+            assertEquals("wall", matched(strings.get(R.string.ask_example_1)))
+            assertEquals("sofa", matched(strings.get(R.string.ask_example_10, "2 m")))
+        }
     }
 
-    @Test fun `French examples keep distinct scripts and localized answers`() = runBlocking {
-        val questions = ScriptedAnswerProvider.examples(FrenchDemoStrings)
-        val ids = questions.map { matched(it) }
-        assertFalse("a French example falls back: $ids", ids.contains(null))
-        assertEquals(ids.size, ids.toSet().size)
-        val answer = ScriptedAnswerProvider.answer(questions[1], AskContext(2.4f), FrenchDemoStrings)
-        assertTrue(answer.text, answer.text.contains("environ"))
-        assertEquals(Doodle.Pointer, answer.doodle)
+    @Test fun `French answers are written in French, every accent covered`() {
         val fallback = ScriptedAnswerProvider.fallback(FrenchDemoStrings)
         assertTrue(fallback.reply, fallback.reply.contains("hors ligne"))
         for (c in "Ààâéèêëîïôùûç") assertTrue("Missing handwritten glyph: $c", HersheyFont.covers(c))
@@ -67,12 +75,12 @@ class ScriptedAnswerProviderTest {
     @Test fun `an unrelated question gets the fallback`() {
         assertNull(matched("Who won the match last night?"))
         assertNull(matched(""))
-        val answer = runBlocking { ScriptedAnswerProvider.answer("Sing me a song", AskContext(), strings = EnglishDemoStrings) }
+        val answer = ScriptedAnswerProvider.answer("Sing me a song", AskContext(), strings = EnglishDemoStrings)
         assertEquals(ScriptedAnswerProvider.fallback(EnglishDemoStrings), answer)
     }
 
     @Test fun `the wall answer rounds to a foot or half a metre`() {
-        val measured = runBlocking { ScriptedAnswerProvider.answer("how far is that wall", AskContext(2.37f), strings = EnglishDemoStrings) }
+        val measured = ScriptedAnswerProvider.answer("how far is that wall", AskContext(2.37f), strings = EnglishDemoStrings)
         assertEquals("About *8 ft* away!", measured.text)
         assertEquals("About *2.5 m* away!", ScriptedAnswerProvider.wallAnswer(2.37f, BritishDemoStrings).text)
         assertEquals("À environ *2,5 m !*", ScriptedAnswerProvider.wallAnswer(2.37f, FrenchDemoStrings).text)
