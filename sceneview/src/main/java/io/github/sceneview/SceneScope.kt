@@ -413,12 +413,18 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
             }).apply(nodeApply)
         }
         // The builder `apply` runs only at creation: later values are pushed here.
-        SideEffect {
+        DisposableEffect(node, intensity) {
             intensity?.let { node.intensity = it }
-            direction?.let { node.lightDirection = it }
-            color?.let { node.color = it }
+            onDispose {}
         }
-        OnChangeEffect(intensity, direction, color, first = true) { node.requestRender() }
+        DisposableEffect(node, direction?.x, direction?.y, direction?.z) {
+            direction?.let { node.lightDirection = it }
+            onDispose {}
+        }
+        DisposableEffect(node, color?.r, color?.g, color?.b) {
+            color?.let { node.color = it }
+            onDispose {}
+        }
         PositionEffect(node, position)
         NodeLifecycle(node, content)
     }
