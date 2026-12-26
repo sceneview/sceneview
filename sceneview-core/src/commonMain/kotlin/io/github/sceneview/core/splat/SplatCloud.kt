@@ -1,5 +1,8 @@
 package io.github.sceneview.core.splat
 
+/** Decoded arrays per point: position 3, scale 3, rotation 4, color 3, opacity 1. */
+internal const val DECODED_BYTES_PER_POINT = 14 * 4
+
 /**
  * A decoded 3D Gaussian Splatting point cloud, in a portable, renderer-agnostic form.
  *
@@ -16,11 +19,11 @@ package io.github.sceneview.core.splat
  * - [scales] — per-axis Gaussian scale `x, y, z` (stride 3), **linear** (the `exp()` of the
  *   log-scales that PLY/SPZ store has already been applied).
  * - [rotations] — orientation quaternion `x, y, z, w` (stride 4), **normalized** to unit length.
- *   Note the scalar-last `xyzw` order: INRIA PLY files store `w, x, y, z` (scalar-first) and this
+ *   Note the scalar-last `xyzw` order: INRIA PLY and .splat files store `w, x, y, z` (scalar-first) and this
  *   parser reorders them to `xyzw` here.
  * - [colors] — view-independent base color `r, g, b` (stride 3) as **linear RGB clamped to `0..1`**.
  *   The SH degree-0 DC term is converted with `0.5 + SH_C0 * dc` (`SH_C0 = 0.28209479177387814`).
- *   Higher-order spherical-harmonics bands are ignored.
+ *   Higher-order spherical-harmonics bands are ignored. SPLAT stores the resulting RGBA directly.
  * - [opacities] — per-splat alpha `a` (stride 1) in `0..1`, with the logistic `sigmoid()` already
  *   applied.
  *

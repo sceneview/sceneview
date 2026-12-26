@@ -65,6 +65,7 @@ import io.github.sceneview.demo.common.ForceTrackingFailureMenu
 import io.github.sceneview.demo.common.ForcedTrackingFailure
 import io.github.sceneview.demo.common.QaCameraBackdrop
 import io.github.sceneview.demo.common.demoStrings
+import io.github.sceneview.demo.common.onBlockingArFailure
 import io.github.sceneview.demo.common.qaCameraBackdropEnabled
 import io.github.sceneview.demo.common.qaCameraBackdropSurfaceType
 import io.github.sceneview.demo.common.qaStateOverridesAllowed
@@ -572,7 +573,7 @@ private fun TakeScene(
         if (qaBackdrop) QaCameraBackdrop(seed = QA_SEED)
         ARSceneView(
             lifecycle = rememberHostLifecycle(),
-            onSessionFailure = { take.onSessionFailure() },
+            onSessionFailure = take.onSessionFailure,
             modifier = Modifier.fillMaxSize(),
             engine = engine,
             modelLoader = modelLoader,
@@ -674,9 +675,9 @@ internal class TakeState(
     private val packet: ByteBuffer =
         ByteBuffer.allocateDirect(PlacementTrack.PACKET_BYTES).order(ByteOrder.LITTLE_ENDIAN)
 
-    fun onSessionFailure() {
+    val onSessionFailure = onBlockingArFailure {
         sessionFailed = true
-        // The scaffold removes the scene and closes the session on every failure.
+        // The scaffold removes the scene and closes the session here.
         if (sessionState.onFailure(fatal = true)) {
             // Detach first: stop then resets the recorder without touching the closed session.
             recorder.detach()

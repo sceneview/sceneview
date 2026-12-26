@@ -5,8 +5,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.sceneview.demo.fragments.GeneratedDemos
 
 /**
- * Runtime status of a demo as observed on the audited device matrix
- * (Pixel emulators + Pixel 9 hardware in `.claude/scripts/qa-android-demos.sh`).
+ * Runtime status of a demo as observed on the audited devices (Pixel emulators, a Pixel 9).
  * Drives the badge rendered on the demo card on the home grid so users
  * see honest expectations rather than a uniformly green list that lies.
  */

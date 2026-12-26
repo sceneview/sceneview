@@ -89,7 +89,7 @@ EMU_LEASE_WAIT_TIMEOUT="${EMU_LEASE_WAIT_TIMEOUT:-300}"
 # EXIT trap dropped its lease, so the next session was handed a live emulator
 # another session was interpreting. A sticky lease is keyed to this token
 # instead of a pid, so it survives the provisioning script and is honoured by
-# every later `device-qa.sh` / `qa-android-demos.sh` run that exports the same
+# every later script that exports the same
 # token. Empty means "no session identity": such a sticky lease still reserves
 # the emulator against OTHER callers, and the provisioning script prints the
 # exact `export` line to inherit it.
@@ -114,7 +114,7 @@ EMU_REQUIRE_AVD="${EMU_REQUIRE_AVD:-}"
 
 # Canonical pool AVD name — the QA emulator `setup-ar-emulator.sh` provisions.
 # Declared here so every pool script names the same device from ONE place
-# (device-qa.sh guards on it without duplicating the literal).
+# (they guard on it without duplicating the literal).
 EMU_POOL_AVD="${EMU_POOL_AVD:-Pixel_7a}"
 
 # Escape hatch: take over another session's sticky lease anyway. Deliberately
@@ -560,8 +560,8 @@ emu_lease_acquire() {
 # taking ownership away from whoever already holds it for us.
 #
 # This is the guard for the "caller pre-set ANDROID_SERIAL" path, where
-# emu_lease_acquire is the WRONG call (#2921). Measured, with device-qa.sh as
-# the parent and qa-android-demos.sh as the child:
+# emu_lease_acquire is the WRONG call (#2921). Measured, with one script that
+# starts another:
 #
 #   - shared session token → acquire ADOPTS the parent's lease and rewrites the
 #     owner to the child's pid; the child's EXIT trap then RELEASES it while the

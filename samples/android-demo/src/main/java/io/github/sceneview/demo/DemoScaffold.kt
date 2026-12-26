@@ -699,6 +699,7 @@ fun DemoScaffold(
     // `FirstFrameState.contentIssue`: a model or environment the scene is held for failed to
     // load, or is taking long. Said over the stage, so neither is just an empty one (#4459).
     contentIssue: androidx.compose.runtime.State<DemoContentIssue?>? = null,
+    contentFailureLabel: String? = null,
     // `false` for a screen that stands in for a scene without drawing one (the camera
     // permission card): its viewport is never named "Scene ready" (#4460).
     hasScene: Boolean = true,
@@ -1357,9 +1358,11 @@ fun DemoScaffold(
                             contentAlignment = Alignment.Center,
                         ) {
                             io.github.sceneview.demo.common.DemoStatusCard(
-                                text = stringResource(
-                                    if (failed) R.string.demo_content_failed else R.string.demo_content_slow,
-                                ),
+                                text = if (failed) {
+                                    contentFailureLabel ?: stringResource(R.string.demo_content_failed)
+                                } else {
+                                    stringResource(R.string.demo_content_slow)
+                                },
                                 tone = if (failed) {
                                     io.github.sceneview.demo.common.DemoStatusTone.Blocked
                                 } else {
@@ -2529,10 +2532,9 @@ internal fun BoxScope.FirstFrameCover(
     }
     val dismissed = rendered || timedOut
     // The cover's accessibility name. TalkBack announces it, and it is also the handle the
-    // device-QA flow waits on: `SceneView(onFrame = …)` fires only for a frame that reached the
+    // screenshot tests wait on: `SceneView(onFrame = …)` fires only for a frame that reached the
     // surface (#3444), so "this node is gone and the stalled card is not up" is the app's own
-    // statement that the viewport has real pixels — the thing `.maestro/android/flows/demo.yaml`
-    // asserts before it captures a demo's screenshot.
+    // statement that the viewport has real pixels.
     val loadingContentDescription = stringResource(R.string.demo_loading_scene_cd)
     val fade by animateFloatAsState(
         targetValue = if (dismissed) 0f else 1f,
