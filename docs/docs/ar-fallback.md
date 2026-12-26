@@ -32,36 +32,12 @@ Say so in your UI, as the built-in overlay does.
 
 With `NotInstalled`, `NeedsUpdate`, `CheckFailed` or `SessionFailed`, AR can still start: keep `ARSceneView` and its overlays. The complete example, with the same content in both views, is in [llms.txt](https://sceneview.dev/llms.txt) under "ARFallbackSceneView".
 
-## Signature
-
-<!-- notest signature, not a statement -->
-```kotlin
-@ExperimentalSceneViewApi
-@Composable
-fun ARFallbackSceneView(
-    modifier: Modifier = Modifier,
-    state: ARFallbackState = rememberARFallbackState(),
-    engine: Engine = rememberEngine(),
-    modelLoader: ModelLoader = rememberModelLoader(engine),
-    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
-    environment: Environment = rememberAREnvironment(engine),  // The room's light is not estimated.
-    mainLightNode: LightNode? = rememberMainLightNode(engine),
-    gestures: ARFallbackGestures = ARFallbackGestures.All,   // ARFallbackGestures(scale = false) keeps the real size; ARFallbackGestures.None for your own touches.
-    lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,  // Camera and sensors run while resumed.
-    overlay: (@Composable BoxScope.(state: ARFallbackState) -> Unit)? = { ARFallbackOverlay(it) },  // Says "preview without AR"; asks for the camera when refused.
-    content: @Composable NodeScope.() -> Unit,
-)
-
-@ExperimentalSceneViewApi
-@Composable
-fun rememberARFallbackState(phoneHeight: Float = 1.4f): ARFallbackState
-```
-
 ## State
 
 `ARFallbackState` is snapshot state. It is not saved across an activity re-creation: after one, the model is back in front of the phone.
 
-- `tracking: ARFallbackTracking` and `camera: ARFallbackCameraState` (`Starting`, `Running`, `PermissionDenied`, `Unavailable`) are read-only.
+- `tracking: ARFallbackTracking` and `camera: ARFallbackCameraState` are read-only. `tracking` reports a new mode once it has lasted 300 ms.
+- `camera` is `Starting`, `Running`, `PermissionDenied`, `Unavailable` (another app holds the camera: `retryCamera()` tries again, after one automatic retry) or `NoCamera` (no back camera, or a device policy turned it off). `NoCamera` never recovers: show a plain `SceneView` instead.
 - `phoneHeight: Float` is the assumed height of the phone above the floor, in meters, 0.3 to 3. The phone, not the eyes: 1.4 m standing, about 1 m seated. `rememberARFallbackState(phoneHeight)` applies a new value to the remembered state.
 - `position: Position?` (`y = 0`; the person stands at the origin and first looks toward `-Z`; `null` until the view has placed the model), `rotationDegrees: Float` and `scale: Float` (0.1 to 10) say where the model stands. Gestures write them, and so can you.
 - `floorPointAt(x, y): Position?` is the assumed floor under a pixel of the view, `null` above the horizon. Use it in a touch handler of your own.
@@ -70,11 +46,23 @@ fun rememberARFallbackState(phoneHeight: Float = 1.4f): ARFallbackState
 
 ## Gestures
 
-`gestures` takes an `ARFallbackGestures(move, turn, scale)`. `ARFallbackGestures(scale = false)` keeps the model at its real size; `ARFallbackGestures.None` handles no touch. While any gesture is on, the view takes the touches of its whole surface, so nodes of the content get no tap.
+`gestures` takes an `ARFallbackGestures(move, turn, scale)`. `ARFallbackGestures(scale = false)` keeps the model at its real size; `ARFallbackGestures.None` handles no touch. A touch on the floor moves the model and keeps the way it faces. While any gesture is on, the view takes the touches of its whole surface, so nodes of the content get no tap.
+
+For touches of your own, pass `ARFallbackGestures.None` and put the handler in `overlay`, before the default overlay so that it does not cover its buttons. A `pointerInput` on the view's `modifier` receives nothing: the 3D surface takes every touch.
+
+<!-- notest fragment of an ARFallbackSceneView call -->
+```kotlin
+overlay = {
+    Box(Modifier.matchParentSize().pointerInput(Unit) {
+        detectTapGestures { tap -> state.floorPointAt(tap.x, tap.y)?.let { state.position = it } }
+    })
+    ARFallbackOverlay(it)
+},
+```
 
 ## Overlay and camera permission
 
-The camera permission is asked for once when the view appears. `overlay` defaults to `ARFallbackOverlay(state, modifier)`: one line, in English or French, saying it is a preview without AR and that the size is approximate, or a card when the camera is refused or busy. Pass your own composable for another wording or language, and keep the two facts it states. Pass `null` only when your screen already says them.
+The camera permission is asked for once when the view appears. `overlay` defaults to `ARFallbackOverlay(state, modifier)`: one line, in English or French, saying it is a preview without AR and that the size is approximate, or a card when the camera is refused, busy or absent. The line appears once the camera picture is there. Pass your own composable for another wording or language, and keep the two facts it states. Pass `null` only when your screen already says them.
 
 ## Limits
 

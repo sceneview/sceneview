@@ -68,7 +68,6 @@ import io.github.sceneview.rememberNode
 import io.github.sceneview.rememberScene
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.sqrt
 
 /** Whether the camera picture is behind the model of a [ARFallbackSceneView]. */
 @ExperimentalSceneViewApi
@@ -82,8 +81,17 @@ enum class ARFallbackCameraState {
     /** The person has not allowed the camera. [ARFallbackState.requestCameraPermission] asks again. */
     PermissionDenied,
 
-    /** The phone has no back camera, or another app holds it. [ARFallbackState.retryCamera] tries again. */
+    /**
+     * The camera cannot be opened for now, most often because another app holds it.
+     * [ARFallbackState.retryCamera] tries again.
+     */
     Unavailable,
+
+    /**
+     * There is no camera to open: the phone has no back camera, or a device policy turned the
+     * camera off. Trying again changes nothing: show a plain 3D view (`SceneView`) instead.
+     */
+    NoCamera,
 }
 
 /**
@@ -135,7 +143,7 @@ class ARFallbackState internal constructor(phoneHeight: Float) {
     var scale: Float
         get() = scaleState
         set(value) {
-            if (value.isFinite()) scaleState = value.coerceIn(ROOM_MIN_SCALE, ROOM_MAX_SCALE)
+            if (value.isFinite()) scaleState = value.coerceIn(FALLBACK_MIN_SCALE, FALLBACK_MAX_SCALE)
         }
     private var scaleState by mutableFloatStateOf(1f)
 
@@ -183,8 +191,9 @@ class ARFallbackState internal constructor(phoneHeight: Float) {
 
     internal fun tap(x: Float, y: Float) {
         val point = floorPointAt(x, y) ?: return
+        // The way the model faces is the person's choice once it is placed: a touch moves it only.
+        if (position == null) rotationDegrees = facingPhoneDegrees(point)
         position = point
-        rotationDegrees = facingPhoneDegrees(point)
     }
 }
 
@@ -353,11 +362,9 @@ fun ARFallbackSceneView(
     // ── Camera picture ───────────────────────────────────────────────────────────────────────
     val currentState by rememberUpdatedState(state)
     val feed = remember(materialLoader, scene) {
-        ARFallbackCameraFeed(context, materialLoader, scene) { running ->
-            currentState.camera = if (running) ARFallbackCameraState.Running else ARFallbackCameraState.Unavailable
-        }
+        // A RememberObserver: destroyed when forgotten, and when the composition is abandoned.
+        ARFallbackCameraFeed(context, materialLoader, scene) { currentState.camera = it }
     }
-    DisposableEffect(feed) { onDispose { feed.destroy() } }
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
     val hasSize = viewSize.width > 0 && viewSize.height > 0
     DisposableEffect(feed, resumed, granted, hasSize, state.cameraAttempt) {
@@ -386,7 +393,8 @@ fun ARFallbackSceneView(
             materialLoader = materialLoader,
             view = view,
             // The camera picture changes thirty times a second whether or not the scene does.
-            frameRatePolicy = FrameRatePolicy.Continuous(),
+            // Never more than 60 frames: a 120 Hz screen would draw each picture four times.
+            frameRatePolicy = FrameRatePolicy.Continuous(maxFps = 60),
             autoCenterContent = false,
             scene = scene,
             environment = environment,
@@ -423,6 +431,7 @@ internal class ARFallbackFrame(
     private val state: ARFallbackState,
 ) {
     private val imageDelay = ARFallbackImageDelay()
+    private val trackingReport = ARFallbackTrackingReport()
     private var firstFrameNanos = 0L
     private var mappingKey = -1L
 
@@ -451,7 +460,7 @@ internal class ARFallbackFrame(
         tracker.imageDelayNanos = imageDelay.onFrame(arrival, feed.imageTimestampNanos)
         val tracking = tracker.tracking
         val rotation = tracker.cameraForImage(displayRotationDegrees, arrival, now)
-        state.tracking = if (rotation == null) ARFallbackTracking.None else tracking
+        state.tracking = trackingReport.update(if (rotation == null) ARFallbackTracking.None else tracking, now)
         val camera = rotation ?: Quaternion()
         cameraNode.worldPosition = Position(0f, state.phoneHeight, 0f)
         cameraNode.worldQuaternion = camera
@@ -532,10 +541,8 @@ internal class ARFallbackSensors(context: Context) : SensorEventListener {
         val v = event.values
         if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
             if (v.size >= 3) tracker.onAcceleration(v[0], v[1], v[2], event.timestamp)
-        } else if (v.size >= 3) {
-            // The fourth value is optional on old sensors: a unit quaternion gives it back.
-            val w = if (v.size >= 4) v[3] else sqrt((1f - v[0] * v[0] - v[1] * v[1] - v[2] * v[2]).coerceAtLeast(0f))
-            tracker.onRotationVector(v[0], v[1], v[2], w, event.timestamp)
+        } else if (v.size >= 4) {
+            tracker.onRotationVector(v[0], v[1], v[2], v[3], event.timestamp)
         }
     }
 

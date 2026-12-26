@@ -182,13 +182,6 @@ internal class ARFallbackOrientationTracker(
             else -> ARFallbackTracking.None
         }
 
-    /**
-     * The camera orientation in the scene for a screen turned by [displayRotationDegrees]
-     * (`Display.getRotation()` × 90), or `null` before the first sample.
-     *
-     * @param nowNanos now on the sensors' clock, when known: the picture's moment is counted
-     *   back from it. Without it, or with a sensor on another clock, from the last sample.
-     */
     private var heldKey = 0L
     private var held: Quaternion? = null
 
@@ -211,6 +204,13 @@ internal class ARFallbackOrientationTracker(
         return held
     }
 
+    /**
+     * The camera orientation in the scene for a screen turned by [displayRotationDegrees]
+     * (`Display.getRotation()` × 90), or `null` before the first sample.
+     *
+     * @param nowNanos now on the sensors' clock, when known: the picture's moment is counted
+     *   back from it. Without it, or with a sensor on another clock, from the last sample.
+     */
     fun camera(displayRotationDegrees: Int, nowNanos: Long = 0L): Quaternion? {
         val screen = screenToDevice(displayRotationDegrees)
         return when (tracking) {
@@ -232,7 +232,6 @@ internal class ARFallbackOrientationTracker(
         }
     }
 
-    /** Makes the direction the phone faces now the scene's forward again. */
     /**
      * Call when the sensors are listened to again after a pause. The fused orientation may
      * start over from another bearing and with a vertical that is not found yet: what was
@@ -252,6 +251,7 @@ internal class ARFallbackOrientationTracker(
         held = null
     }
 
+    /** Makes the direction the phone faces now the scene's forward again. */
     fun recenter() {
         held = null
         resumeHeading = 0f
@@ -265,5 +265,31 @@ internal class ARFallbackOrientationTracker(
 
         /** 8°: more than a moving hand adds to gravity, far less than a fusion that is lost. */
         const val SETTLED_COSINE = 0.990f
+    }
+}
+
+/**
+ * What [ARFallbackState.tracking] reports of the tracker's mode. The mode passes through
+ * `None` and `Tilt` for a frame or two at the start and on each return from a pause, and up to
+ * two seconds on a software fusion: a sentence on screen must not change for that. A new mode
+ * is reported once it has lasted [HOLD_NANOS].
+ */
+internal class ARFallbackTrackingReport {
+    var reported = ARFallbackTracking.None
+        private set
+    private var candidate = ARFallbackTracking.None
+    private var sinceNanos = 0L
+
+    fun update(mode: ARFallbackTracking, nowNanos: Long): ARFallbackTracking {
+        if (mode != candidate) {
+            candidate = mode
+            sinceNanos = nowNanos
+        }
+        if (candidate != reported && nowNanos - sinceNanos >= HOLD_NANOS) reported = candidate
+        return reported
+    }
+
+    companion object {
+        const val HOLD_NANOS = 300_000_000L
     }
 }

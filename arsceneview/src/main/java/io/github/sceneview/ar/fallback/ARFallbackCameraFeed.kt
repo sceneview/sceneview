@@ -11,6 +11,8 @@ import android.hardware.camera2.CaptureRequest
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import androidx.compose.runtime.RememberObserver
+import android.hardware.camera2.CameraAccessException
 import android.os.SystemClock
 import android.view.Surface
 import com.google.android.filament.Engine
@@ -52,9 +54,12 @@ internal class ARFallbackCameraFeed(
     context: Context,
     private val materialLoader: MaterialLoader,
     private val scene: Scene,
-    /** Main thread. `true` once images arrive, `false` when the camera stops or cannot start. */
-    private val onRunning: (Boolean) -> Unit,
-) {
+    /**
+     * Main thread. `Running` once images arrive, `Unavailable` when the camera stops or cannot
+     * start after a second try, `NoCamera` when there is none to open.
+     */
+    private val onState: (ARFallbackCameraState) -> Unit,
+) : RememberObserver {
     private val context = context.applicationContext
     private val engine: Engine = materialLoader.engine
     private val main = Handler(Looper.getMainLooper())
@@ -101,6 +106,9 @@ internal class ARFallbackCameraFeed(
     private var session: CameraCaptureSession? = null
     private var isOpening = false
     private var isWanted = false
+    private var hasRetried = false
+    private var viewWidth = 0
+    private var viewHeight = 0
 
     /** What the open camera says about its lens and the stream it sends. Written once per open. */
     @Volatile private var lens: ARFallbackLens? = null
@@ -136,10 +144,11 @@ internal class ARFallbackCameraFeed(
         setShown(false)
         scene.addEntity(entity)
         surfaceTexture.setOnFrameAvailableListener({
+            if (isDestroyed) return@setOnFrameAvailableListener
             imageArrivalNanos = SystemClock.elapsedRealtimeNanos()
-            if (!isDestroyed && !isShown) {
+            if (!isShown) {
                 setShown(true)
-                onRunning(true)
+                onState(ARFallbackCameraState.Running)
             }
         }, main)
     }
@@ -182,17 +191,36 @@ internal class ARFallbackCameraFeed(
      */
     fun open(viewWidth: Int, viewHeight: Int) = worker.post {
         isWanted = true
-        if (isDestroyed || device != null || isOpening) return@post
+        hasRetried = false
+        this.viewWidth = viewWidth
+        this.viewHeight = viewHeight
+        tryOpen()
+    }
+
+    /** Camera thread. */
+    private fun tryOpen() {
+        if (isDestroyed || !isWanted || device != null || isOpening) return
         isOpening = true
         try {
             openCamera(viewWidth, viewHeight)
-        } catch (_: Exception) {
-            // CameraAccessException, a SecurityException from a permission revoked meanwhile, or
-            // the IllegalArgumentException some camera services throw for a camera that left.
+        } catch (e: Exception) {
             isOpening = false
-            report(false)
+            // No back camera, or a device policy that turned the camera off: trying again
+            // would change nothing, and the app may want to show a plain 3D view instead.
+            if (e is NoCameraException ||
+                (e is CameraAccessException && e.reason == CameraAccessException.CAMERA_DISABLED)
+            ) {
+                report(ARFallbackCameraState.NoCamera)
+            } else {
+                // A CameraAccessException, a SecurityException from a permission revoked
+                // meanwhile, or the IllegalArgumentException some camera services throw for
+                // a camera that left.
+                fail(null)
+            }
         }
     }
+
+    private class NoCameraException : Exception()
 
     @SuppressLint("MissingPermission") // Checked by ARFallbackSceneView before it calls open().
     private fun openCamera(viewWidth: Int, viewHeight: Int) {
@@ -200,12 +228,12 @@ internal class ARFallbackCameraFeed(
         val id = manager.cameraIdList.firstOrNull {
             manager.getCameraCharacteristics(it)[CameraCharacteristics.LENS_FACING] ==
                 CameraCharacteristics.LENS_FACING_BACK
-        } ?: throw IllegalStateException("No back camera")
+        } ?: throw NoCameraException()
         val info = manager.getCameraCharacteristics(id)
         val sizes = info[CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP]
             ?.getOutputSizes(SurfaceTexture::class.java)?.map { it.width to it.height }.orEmpty()
         val (width, height) = chooseStreamSize(sizes, maxOf(viewWidth, viewHeight), minOf(viewWidth, viewHeight))
-            ?: throw IllegalStateException("No preview size")
+            ?: throw NoCameraException()
         surfaceTexture.setDefaultBufferSize(width, height)
         streamWidth = width
         streamHeight = height
@@ -265,24 +293,44 @@ internal class ARFallbackCameraFeed(
         session = null
         runCatching { camera?.close() }
         if (camera === device) device = null
-        main.post { if (!isDestroyed) setShown(false) }
+        main.post {
+            if (isDestroyed) return@post
+            setShown(false)
+            // No picture is on screen any more: the pose follows the sensors until the next one.
+            imageArrivalNanos = 0L
+        }
     }
 
-    /** Camera thread. The camera stopped on its own, or would not start. */
+    /**
+     * Camera thread. The camera stopped on its own, or would not start. It is tried once more
+     * before anything is said: the camera of a screen that is just closing, or of another app
+     * that is leaving, is free a moment later.
+     */
     private fun fail(camera: CameraDevice? = device) {
         stop(camera)
-        report(false)
+        if (isWanted && !hasRetried) {
+            hasRetried = true
+            worker.postDelayed(::tryOpen, RETRY_MILLIS)
+        } else {
+            report(ARFallbackCameraState.Unavailable)
+        }
     }
 
-    private fun report(running: Boolean) {
-        main.post { if (!isDestroyed) onRunning(running) }
+    private fun report(state: ARFallbackCameraState) {
+        main.post { if (!isDestroyed) onState(state) }
     }
 
-    /** Releases the camera, at the caller's request: [onRunning] is not called. */
+    /** Releases the camera, at the caller's request: [onState] is not called. */
     fun close() = worker.post {
         isWanted = false
         stop()
     }
+
+    // The feed owns a thread, a SurfaceTexture and Filament objects from its construction: a
+    // composition that is abandoned before it is applied must free them too.
+    override fun onRemembered() = Unit
+    override fun onForgotten() = destroy()
+    override fun onAbandoned() = destroy()
 
     /**
      * Stops the camera, then frees everything, in the order Filament needs: the renderable, the
@@ -339,5 +387,9 @@ internal class ARFallbackCameraFeed(
             activeArrayHeight = active?.height() ?: 0,
             sensorOrientation = info[CameraCharacteristics.SENSOR_ORIENTATION] ?: 90,
         )
+    }
+
+    private companion object {
+        const val RETRY_MILLIS = 500L
     }
 }

@@ -1015,7 +1015,19 @@ What breaks if forgotten:
   `arCoreAvailabilityOverlay = null`).
 - The app must be "AR Optional" in its manifest (above), or these phones cannot install it.
 - The view takes the touches of its whole surface: `gestures = ARFallbackGestures(scale = false)`
-  keeps the real size, `ARFallbackGestures.None` leaves them to you (`state.floorPointAt(x, y)`).
+  keeps the real size. For touches of your own pass `ARFallbackGestures.None` and put the
+  handler **in `overlay`**, before the default one; a `pointerInput` on `modifier` gets nothing:
+
+  ```kotlin notest fragment of the call above
+  overlay = {
+      Box(Modifier.matchParentSize().pointerInput(Unit) {
+          detectTapGestures { tap -> fallback.floorPointAt(tap.x, tap.y)?.let { fallback.position = it } }
+      })
+      ARFallbackOverlay(it)
+  },
+  ```
+- `state.camera == ARFallbackCameraState.NoCamera` (no back camera, or turned off by a device
+  policy) never recovers: show a plain `SceneView` instead.
 
 ```kotlin
 import androidx.compose.foundation.clickable
@@ -1080,7 +1092,7 @@ fun NodeScope.Chair() {
 mainLightNode, gestures, lifecycle, overlay, content)`; `rememberARFallbackState(phoneHeight)`.
 `ARFallbackState`: `tracking` (`Rotation` with a gyroscope, `Tilt` without: the model stays in
 front of the camera, `None`), `camera` (`Starting`, `Running`, `PermissionDenied`,
-`Unavailable`), `phoneHeight`, `position`, `rotationDegrees`, `scale`, `floorPointAt(x, y)`,
+`Unavailable`, `NoCamera`), `phoneHeight`, `position`, `rotationDegrees`, `scale`, `floorPointAt(x, y)`,
 `recenter()` (offer it as a button), `requestCameraPermission()`, `openAppSettings()`,
 `retryCamera()`.
 

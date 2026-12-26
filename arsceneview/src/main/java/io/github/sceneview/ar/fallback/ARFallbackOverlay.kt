@@ -66,7 +66,19 @@ fun BoxScope.ARFallbackOverlay(state: ARFallbackState, modifier: Modifier = Modi
             actionTag = "sceneview-fallback-camera-retry",
             modifier = modifier,
         )
-        ARFallbackCameraState.Starting, ARFallbackCameraState.Running -> BasicText(
+        ARFallbackCameraState.NoCamera -> AROverlayCard(
+            title = stringResource(R.string.sceneview_fallback_camera_unavailable_title),
+            body = stringResource(R.string.sceneview_fallback_no_camera_body),
+            action = null,
+            onAction = {},
+            cardTag = "sceneview-fallback-no-camera",
+            actionTag = "",
+            modifier = modifier,
+        )
+        // Nothing while the camera opens: what the sensors follow is not known for sure yet,
+        // and a sentence that changes under the eyes is read as a fault.
+        ARFallbackCameraState.Starting -> Unit
+        ARFallbackCameraState.Running -> BasicText(
             text = stringResource(fallbackNoticeRes(state.tracking)),
             modifier = modifier
                 .align(Alignment.TopCenter)

@@ -124,7 +124,7 @@ class ARFallbackQaActivity : ComponentActivity() {
                         BasicText(
                             text = readout,
                             modifier = Modifier
-                                .testTag("room-qa-readout")
+                                .testTag("fallback-qa-readout")
                                 .background(Color(0xCC101114), RoundedCornerShape(12.dp))
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                             style = TextStyle(color = Color.White, fontSize = 12.sp),
@@ -133,7 +133,7 @@ class ARFallbackQaActivity : ComponentActivity() {
                             text = "Recenter",
                             modifier = Modifier
                                 .padding(top = 8.dp)
-                                .testTag("room-qa-recenter")
+                                .testTag("fallback-qa-recenter")
                                 .background(Color.White, RoundedCornerShape(50))
                                 .clickable { room.recenter() }
                                 .padding(horizontal = 24.dp, vertical = 12.dp),

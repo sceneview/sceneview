@@ -59,7 +59,7 @@ class ARFallbackPlacementTest {
     @Test
     fun `a grazing ray is brought back to the farthest reach, on the same bearing`() {
         val point = floorPoint(normalize(Float3(0.3f, -0.01f, -1f)), 1.4f)!!
-        assertEquals(ROOM_MAX_DISTANCE, hypot(point.x, point.z), 1e-3f)
+        assertEquals(FALLBACK_MAX_DISTANCE, hypot(point.x, point.z), 1e-3f)
         assertEquals(0.3f, point.x / -point.z, 1e-4f)
         assertEquals(0f, point.y, 0f)
     }
@@ -96,11 +96,11 @@ class ARFallbackPlacementTest {
     @Test
     fun `the model starts in the picture when the phone is held up or aimed at the feet`() {
         // Held level, or at the ceiling: as far as the far limit, still below the horizon.
-        assertVector(Float3(0f, 0f, -ROOM_MAX_START_DISTANCE), startFloorPoint(level, 1.4f))
-        assertVector(Float3(0f, 0f, -ROOM_MAX_START_DISTANCE), startFloorPoint(aimedDown(-40f), 1.4f))
+        assertVector(Float3(0f, 0f, -FALLBACK_MAX_START_DISTANCE), startFloorPoint(level, 1.4f))
+        assertVector(Float3(0f, 0f, -FALLBACK_MAX_START_DISTANCE), startFloorPoint(aimedDown(-40f), 1.4f))
         // Aimed at the feet: not under the person.
-        assertVector(Float3(0f, 0f, -ROOM_MIN_START_DISTANCE), startFloorPoint(aimedDown(85f), 1.4f))
-        assertVector(Float3(0f, 0f, -ROOM_MIN_START_DISTANCE), startFloorPoint(aimedDown(90f), 1.4f))
+        assertVector(Float3(0f, 0f, -FALLBACK_MIN_START_DISTANCE), startFloorPoint(aimedDown(85f), 1.4f))
+        assertVector(Float3(0f, 0f, -FALLBACK_MIN_START_DISTANCE), startFloorPoint(aimedDown(90f), 1.4f))
     }
 
     @Test
@@ -132,7 +132,7 @@ class ARFallbackPlacementTest {
     }
 
     @Test
-    fun `a touch places the model on the floor under the finger, facing the phone`() {
+    fun `a touch places the model on the floor under the finger and keeps the way it faces`() {
         val state = state()
         assertNull(state.position)
         state.tap(540f, 1200f)
@@ -140,11 +140,13 @@ class ARFallbackPlacementTest {
         assertNotNull(position)
         assertVector(Float3(0f, 0f, -1.4f / tan(Math.toRadians(35.0)).toFloat()), position!!)
         assertEquals(0f, state.rotationDegrees, 1e-3f)
-        // Lower on the screen is nearer, to the right is to the right.
+        // Lower on the screen is nearer, to the right is to the right. The person had turned
+        // the model: moving it does not undo that.
+        state.rotationDegrees = 40f
         state.tap(900f, 2000f)
         assertTrue(state.position!!.x > 0f)
         assertTrue(-state.position!!.z < 1.9f)
-        assertTrue(state.rotationDegrees < 0f)
+        assertEquals(40f, state.rotationDegrees, 0f)
     }
 
     @Test
@@ -170,11 +172,11 @@ class ARFallbackPlacementTest {
         state.phoneHeight = Float.NaN
         assertEquals(0.3f, state.phoneHeight, 0f)
         state.scale = 1000f
-        assertEquals(ROOM_MAX_SCALE, state.scale, 0f)
+        assertEquals(FALLBACK_MAX_SCALE, state.scale, 0f)
         state.scale = 0f
-        assertEquals(ROOM_MIN_SCALE, state.scale, 0f)
+        assertEquals(FALLBACK_MIN_SCALE, state.scale, 0f)
         state.scale = Float.NaN
-        assertEquals(ROOM_MIN_SCALE, state.scale, 0f)
+        assertEquals(FALLBACK_MIN_SCALE, state.scale, 0f)
     }
 
     @Test

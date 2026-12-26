@@ -402,4 +402,24 @@ class ARFallbackOrientationTest {
         val leaning = camera(turned(uprightFacingNorth, 20f) * Quaternion.fromAxisAngle(x, -45f) * Quaternion.fromAxisAngle(z, 5f))
         assertEquals(headingDegrees(level)!!, headingDegrees(leaning)!!, 0.05f)
     }
+
+    @Test
+    fun `the reported mode does not change for a frame or two`() {
+        val report = ARFallbackTrackingReport()
+        val ms = 1_000_000L
+        // Start: nothing, the tilt for two frames, then the rotation. Only the rotation is said.
+        assertEquals(ARFallbackTracking.None, report.update(ARFallbackTracking.None, 0))
+        assertEquals(ARFallbackTracking.None, report.update(ARFallbackTracking.Tilt, 16 * ms))
+        assertEquals(ARFallbackTracking.None, report.update(ARFallbackTracking.Rotation, 48 * ms))
+        assertEquals(ARFallbackTracking.None, report.update(ARFallbackTracking.Rotation, 340 * ms))
+        assertEquals(ARFallbackTracking.Rotation, report.update(ARFallbackTracking.Rotation, 348 * ms))
+        // Back from a pause: the tilt for 100 ms is not said.
+        assertEquals(ARFallbackTracking.Rotation, report.update(ARFallbackTracking.Tilt, 1_000 * ms))
+        assertEquals(ARFallbackTracking.Rotation, report.update(ARFallbackTracking.Tilt, 1_100 * ms))
+        assertEquals(ARFallbackTracking.Rotation, report.update(ARFallbackTracking.Rotation, 1_116 * ms))
+        assertEquals(ARFallbackTracking.Rotation, report.update(ARFallbackTracking.Rotation, 2_000 * ms))
+        // A gyroscope that stays silent is said, 300 ms later.
+        assertEquals(ARFallbackTracking.Rotation, report.update(ARFallbackTracking.Tilt, 3_000 * ms))
+        assertEquals(ARFallbackTracking.Tilt, report.update(ARFallbackTracking.Tilt, 3_300 * ms))
+    }
 }

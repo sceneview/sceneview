@@ -24,14 +24,14 @@ import kotlin.math.tan
 internal const val DEFAULT_PHONE_HEIGHT = 1.4f
 
 /** Where the model first stands, as a ground distance from the person, in meters. */
-internal const val ROOM_MIN_START_DISTANCE = 1f
-internal const val ROOM_MAX_START_DISTANCE = 3.5f
+internal const val FALLBACK_MIN_START_DISTANCE = 1f
+internal const val FALLBACK_MAX_START_DISTANCE = 3.5f
 
 /** The farthest floor point a touch can reach. Beyond it the ray grazes the floor. */
-internal const val ROOM_MAX_DISTANCE = 8f
+internal const val FALLBACK_MAX_DISTANCE = 8f
 
-internal const val ROOM_MIN_SCALE = 0.1f
-internal const val ROOM_MAX_SCALE = 10f
+internal const val FALLBACK_MIN_SCALE = 0.1f
+internal const val FALLBACK_MAX_SCALE = 10f
 
 private val UP = Float3(0f, 1f, 0f)
 
@@ -182,7 +182,7 @@ internal fun pixelRay(
 internal fun floorPoint(
     direction: Float3,
     phoneHeight: Float,
-    maxDistance: Float = ROOM_MAX_DISTANCE,
+    maxDistance: Float = FALLBACK_MAX_DISTANCE,
 ): Float3? {
     if (direction.y > -1e-3f) return null
     val t = phoneHeight / -direction.y
@@ -195,14 +195,14 @@ internal fun floorPoint(
 
 /**
  * Where the model stands before any touch: on the floor straight ahead of the camera, where the
- * center of the screen meets the floor, kept between [ROOM_MIN_START_DISTANCE] and
- * [ROOM_MAX_START_DISTANCE] so it is in the picture whether the phone is held up or aimed down.
+ * center of the screen meets the floor, kept between [FALLBACK_MIN_START_DISTANCE] and
+ * [FALLBACK_MAX_START_DISTANCE] so it is in the picture whether the phone is held up or aimed down.
  */
 internal fun startFloorPoint(camera: Quaternion, phoneHeight: Float): Float3 {
     val heading = Math.toRadians((headingDegrees(camera) ?: 0f).toDouble())
     val center = floorPoint(camera * Float3(0f, 0f, -1f), phoneHeight, Float.MAX_VALUE)
-    val distance = (center?.let { hypot(it.x, it.z) } ?: ROOM_MAX_START_DISTANCE)
-        .coerceIn(ROOM_MIN_START_DISTANCE, ROOM_MAX_START_DISTANCE)
+    val distance = (center?.let { hypot(it.x, it.z) } ?: FALLBACK_MAX_START_DISTANCE)
+        .coerceIn(FALLBACK_MIN_START_DISTANCE, FALLBACK_MAX_START_DISTANCE)
     return Float3(-kotlin.math.sin(heading).toFloat() * distance, 0f, -kotlin.math.cos(heading).toFloat() * distance)
 }
 

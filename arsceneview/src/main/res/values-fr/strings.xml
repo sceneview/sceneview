@@ -77,4 +77,5 @@
     <string name="sceneview_fallback_camera_unavailable_title">Caméra indisponible</string>
     <string name="sceneview_fallback_camera_unavailable_body">Une autre application utilise peut-être la caméra. Fermez-la, puis réessayez.</string>
     <string name="sceneview_fallback_camera_retry">Réessayer</string>
+    <string name="sceneview_fallback_no_camera_body">Ce téléphone n\'a pas de caméra utilisable par l\'application : le modèle ne peut pas être montré dans votre pièce.</string>
 </resources>

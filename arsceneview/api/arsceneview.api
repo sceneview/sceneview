@@ -2210,6 +2210,7 @@ public final class io/github/sceneview/ar/depth/MonocularDepthEstimator$OutputKi
 }
 
 public final class io/github/sceneview/ar/fallback/ARFallbackCameraState : java/lang/Enum {
+	public static final field NoCamera Lio/github/sceneview/ar/fallback/ARFallbackCameraState;
 	public static final field PermissionDenied Lio/github/sceneview/ar/fallback/ARFallbackCameraState;
 	public static final field Running Lio/github/sceneview/ar/fallback/ARFallbackCameraState;
 	public static final field Starting Lio/github/sceneview/ar/fallback/ARFallbackCameraState;
