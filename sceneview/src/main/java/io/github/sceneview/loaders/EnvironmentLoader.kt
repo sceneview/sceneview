@@ -182,10 +182,12 @@ class EnvironmentLoader(
         indirectLightApply: IndirectLight.Builder.() -> Unit,
         textureOptions: HDRLoader.Options,
         createSkybox: Boolean
-    ): Environment? = loadHDREnvironmentOffMain(
-        context.loadFileBuffer(url) ?: return null,
-        indirectLightSpecularFilter, indirectLightApply, textureOptions, createSkybox
-    )
+    ): Environment? {
+        val buffer = context.loadFileBuffer(url) ?: return null
+        return loadHDREnvironmentOffMain(
+            buffer, indirectLightSpecularFilter, indirectLightApply, textureOptions, createSkybox
+        )
+    }
 
     private suspend fun loadHDREnvironmentOffMain(
         buffer: ByteBuffer,
