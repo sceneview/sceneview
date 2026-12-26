@@ -348,6 +348,9 @@ keyed on both. It costs two JNI calls per *change* and no per-frame hook: a node
 `onFrame` is a standing request to keep rendering, so it would stop an idle scene from parking.
 
 ```kotlin
+import io.github.sceneview.components.PRIORITY_DEFAULT
+import io.github.sceneview.components.PRIORITY_LAST
+
 val windowManager = rememberViewNodeManager()
 var alwaysOnTop by remember { mutableStateOf(true) }
 var card by remember { mutableStateOf<ViewNode?>(null) }
@@ -1136,13 +1139,9 @@ fun MyDemo() {
 }
 ```
 
-**Hard rules.** Never open a Sketchfab WebView / external link (Sketchfab is an invisible CDN, not a UX surface). Always show the `slug.author` byline in a Credits sheet — that's the CC-BY 4.0 contract. Never ship a build that depends on the network to render the first frame — the resolver's per-slug fallback path keeps the demo working when `SketchfabConfig.apiKey == null`.
-
-**LRU cache.** `Context.cacheDir/sketchfab/` (250 MB samples-side cap, evicted oldest-first by `lastModified`). `prefetchAll(category)` fans every slug in the category out in parallel.
-
-**Bounds sanity check.** The resolver verifies the `glTF` magic header + file size ≥ 12 B before returning a streamed file; truncated downloads / wrong-format payloads fall back to the bundled asset.
-
-Full recipe + add-a-slug checklist: `docs/docs/recipes/sketchfab-streaming.md`. Pairs with the `DemoScaffold` v2 modal bottom-sheet pattern below.
+**Hard rules.** Never open a Sketchfab WebView / external link (Sketchfab is an invisible CDN, not a UX surface), show `slug.author` in Credits (CC-BY 4.0), and keep the bundled fallback path for offline first-frame rendering.
+**LRU cache & check.** `Context.cacheDir/sketchfab/` (250 MB cap, oldest-first); `prefetchAll(category)` runs in parallel. Verifies `glTF` magic and size ≥ 12 B before returning a file.
+Full recipe: `docs/docs/recipes/sketchfab-streaming.md`. Pairs with `DemoScaffold` v2 below.
 
 ---
 
@@ -1165,34 +1164,25 @@ fun DemoScaffold(
 - `controls != null` → FAB + peek chip + sheet. Controls render inside a vertically-scrolling `Column` so v1 side-panel `controls = { ... }` blocks port unchanged.
 - `bottomOverlay != null` → a floating bottom banner / status pill / answer card, laid out **by the scaffold** so it can never be masked by the bottom-end Settings FAB.
 
-**Gestures:** tap FAB or peek chip → opens sheet; long-press peek chip → toggles `DemoSettings.qaMode` (deterministic screenshot mode); drag handle / outside tap / back → dismiss. AR sessions keep tracking underneath while the sheet is open.
+**Gestures:** tap FAB or peek chip to open sheet; long-press peek chip to toggle `DemoSettings.qaMode`. AR keeps tracking while open.
 
-**Bottom overlays go in the slot, never in `scene` at a bare `Alignment.BottomCenter` ([#2779](https://github.com/sceneview/sceneview/issues/2779)).** The FAB is scaffold chrome and its very existence depends on `controls`, so a demo placing its own bottom-center overlay cannot know whether — or by how much — it must get out of the way. Pixel 9 device QA found demos rendering status text straight under the FAB, words masked. The slot's receiver carries the one number that fixes it:
+**Bottom overlays belong in `bottomOverlay`, never at a bare `Alignment.BottomCenter` (#2779):** `settingsFabReservedSpace` gives the measured width of the Settings cluster (`0.dp` when `controls == null`, floored at `SETTINGS_FAB_RESERVED_SPACE` = 104 dp otherwise), so end-padding stays clear of the FAB regardless of font scale or locale without shrinking centered pills:
 
 ```kotlin notest the demo app's own scaffold, not a library API
 DemoScaffold(
     title = stringResource(R.string.demo_my_title),
     onBack = onBack,
-    controls = { /* … */ },              // ← decides whether a FAB exists at all
+    controls = { /* … */ },
     bottomOverlay = {
-        // Full-width card / banner: only its end edge can reach the FAB.
         Surface(modifier = Modifier.fillMaxWidth().padding(end = settingsFabReservedSpace)) { /* … */ }
-
-        // Centred content-width pill: STILL end-only, centred inside what is left.
-        // A symmetric inset spends the reserve twice to protect one corner and
-        // starves the pill (73 dp vs 242 dp on a 411 dp screen, #3229).
         Box(
             modifier = Modifier.fillMaxWidth().padding(end = settingsFabReservedSpace),
             contentAlignment = Alignment.Center,
         ) { Text(text = status) }
-
-        // Or just use the shared one, which is exactly this idiom:
         DemoStatusBanner(text = status, tone = DemoStatusTone.Progress)
     },
 ) { /* scene */ }
 ```
-
-`settingsFabReservedSpace` resolves to the **measured** width of the Settings cluster, floored at `SETTINGS_FAB_RESERVED_SPACE` (104 dp), when the demo passes `controls`, and to `0.dp` when it does not. It is measured rather than assumed because the widest thing in that corner is the peek chip, and a chip is text — its width follows the font scale, the locale and the demo's own `peekHeader` — computed once, scaffold-side, from the same condition that composes the FAB. A demo whose `controls` is itself conditional (`controls = if (DemoSettings.qaMode) { … } else null`) therefore gets the correct inset with no duplicated condition to drift.
 
 **Picker pattern.** The horizontal-scroll FilterChip row in the controls sheet picks between bundled / streamed assets. Used in `OrbitalARDemo`, `ModelViewerDemo`, `AnimationPhysicsDemo`:
 

@@ -382,9 +382,9 @@ fun SceneView(
 
 Three policies:
 
-- **`FrameRatePolicy.OnDemand()`** (default) — draw while something is happening, then park. The library tracks the change itself, so there is nothing to compute at the call site: a touch in flight, a camera manipulator still coasting or easing, a playing glTF animation, a smooth transform, a decoding video, a `ViewNode`, a sorting `SplatNode`, an async model or environment load, an active `surfaceMirrorer`, a pending auto-center/auto-fit, a non-null `onAnimationFrame` driver, a node added / moved / removed, a visibility, geometry or material change, a surface resize, a lifecycle resume. While any of those holds, the scene renders at the display's full cadence and votes for the display's maximum refresh rate; once they all stop it draws a short tail of settle frames and then **parks** — the loop suspends on the snapshot instead of polling, so an idle scene schedules no work at all, and the frame-rate vote is withdrawn so a variable-refresh-rate panel can drop to its idle mode.
-- **`FrameRatePolicy.Continuous()`** — the pre-v4.38.0 behavior verbatim: a frame every vsync, display-max vote held the whole time. Use it when the scene is driven by something the library cannot see and you do not want to invalidate by hand (an external simulation writing into Filament each frame, a custom `Renderer` hook, a texture updated off-thread).
-- **`maxFps`** — an optional ceiling on **either** mode (`OnDemand(maxFps = 30)`, `Continuous(maxFps = 30)`), never a mode of its own: the type asks two independent questions, *when* may a frame be drawn and *how fast at most*. A capped scene never presents faster than `maxFps` and votes for `maxFps` rather than the display maximum (never above what the panel can do) — for a deliberate cadence, e.g. a 30 fps product turntable on a 120 Hz panel. A cap can only be met on a whole number of vsyncs, so the requested period is rounded **up** to whole vsyncs of the real display: `maxFps = 90` on a 120 Hz panel therefore runs at 60, because 90 is not reachable there and 120 would break the promise. `maxFps` is `null` (the display's cadence, the default) or strictly positive (`require` at construction).
+- **`FrameRatePolicy.OnDemand()`** (default) — draws while active (touch, camera inertia, glTF animation, smooth transform, decoding video, `ViewNode`, sorting `SplatNode`, async load, `surfaceMirrorer`, auto-center/fit, non-null `onAnimationFrame`, scene/node/material edits, resize, resume), then settles and parks without polling or holding a refresh-rate vote.
+- **`FrameRatePolicy.Continuous()`** — draws every vsync (for external simulations, custom `Renderer` hooks, or off-thread texture updates).
+- **`maxFps`** — optional cap (`OnDemand(maxFps = 30)` / `Continuous(maxFps = 30)`) rounded up to whole display vsyncs (e.g., `90` on a `120` Hz panel runs at `60`). Must be `null` or positive.
 
 **Read this before generating any code that changes a scene at runtime — it is the one way `OnDemand` goes wrong, and it fails silently.** Nothing crashes, logs or throws: the screen keeps showing the previous frame, and the user reads it as a dead control.
 
@@ -1552,7 +1552,7 @@ responsive. A phone that keeps up draws the whole cloud a few frames later, exac
 phone that does not settles on what it sustains — a lighter picture of the whole scan — and is
 checked again about once a second while the scene renders. `splatCount` and `shownSplats` still
 apply, among the splats the GPU sustains. `SplatNode.drawnSplatCount` reads how many splats are
-on screen.
+on screen; because it ramps up across frames (starting at 0 before frame 1), read it in `SceneView(onFrame = { … })`, not inside `apply = { … }`.
 ```kotlin
 val cloud = rememberSplatCloud("splats/scan.spz")
 SceneView {
@@ -2242,7 +2242,7 @@ fun CloudPlacementScreen(resolvedAnchor: Anchor?, onFrame: (Frame) -> Unit) {
 ```
 Read once by `AutoPlacementScene`: `playbackDataset`, `sessionConfiguration`.
 
-There is no `planeRenderer`, `cameraNode`, `environment` or `onGestureListener` here: `state` drives
+There is no `planeRenderer`, `cameraNode`, `environment`, `surfaceMirrorer` or `onGestureListener` here: `state` drives
 the marks and the gestures. For a Compose background behind the AR viewport, use
 `surfaceType = SurfaceType.TextureSurface` with `isOpaque = false`.
 
@@ -2397,6 +2397,7 @@ tracked camera's world height in meters (`null` until it tracks).
 Pass either `size` or `scaleToUnits`. The fit uses the longest authored axis before
 `assetRotation`. The bottom-center stays on the contact point.
 
+- `state.hasPlacement` is `true` while an object is placed (there is no `isPlaced` property; `state.phase` gives the `PlacementPhase`).
 - `state.baseSize` gives the width, height and depth in meters of the axis-aligned box
   after `assetRotation` at 100% scale. A 1 m cube at `FitInto(1f)` turned 45° about Y
   measures about 1.41 × 1 × 1.41 m. The value is `null` until the frame after the model
@@ -6489,7 +6490,7 @@ An HDR environment draws its own image behind the model. `createSkybox = false` 
 
 ## Capture the scene — photo and MP4 (SceneRecorder, no MediaProjection)
 
-`SceneRecorder` (`io.github.sceneview.capture.SceneRecorder`) turns a `SceneView` or `ARSceneView` into a **shareable photo or video of exactly what the scene renders** — in AR, the camera feed and the virtual content composited. Never your Compose UI, no MediaProjection consent dialog, no `mediaProjection` foreground service. Built on `SurfaceMirrorer` (below), which stays available for custom encoders.
+`SceneRecorder` (`io.github.sceneview.capture.SceneRecorder`) turns a `SceneView` or `ARSceneView` into a **shareable photo or video of exactly what the scene renders** — in AR, the camera feed and the virtual content composited. Never your Compose UI, no MediaProjection consent dialog, no `mediaProjection` foreground service. Built on `SurfaceMirrorer` (below), which stays available for custom encoders. `AutoPlacementScene` has no `surfaceMirrorer` parameter: use `ARSceneView(surfaceMirrorer = recorder.surfaceMirrorer)` for AR photo or video capture.
 
 ```kotlin
 import io.github.sceneview.capture.VideoSettings

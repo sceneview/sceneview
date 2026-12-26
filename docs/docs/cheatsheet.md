@@ -224,6 +224,7 @@ is the camera's world height in meters, or `null` until tracking starts.
 Pass either `size` or `scaleToUnits`. The fit uses the longest authored axis before
 `assetRotation`. The bottom-center stays on the contact point.
 
+- `state.hasPlacement` is `true` while an object is placed (there is no `isPlaced` property).
 - `state.baseSize` gives the width, height and depth in meters of the axis-aligned box
   after `assetRotation` at 100% scale. A 1 m cube at `FitInto(1f)` turned 45° about Y
   measures about 1.41 × 1 × 1.41 m. The value is `null` until the frame after the model
@@ -388,7 +389,7 @@ fun ARReplay(recording: Uri) {
 
 **Two different "recordings" — pick by what you capture:**
 
-- **`SceneRecorder`** (`sceneview`, works on `ARSceneView` too) — a **photo or MP4 of the rendered
+- **`SceneRecorder`** (`sceneview`, works on `ARSceneView` too; `AutoPlacementScene` has no `surfaceMirrorer`) — a **photo or MP4 of the rendered
   scene**: exactly what Filament draws (in AR, camera feed + virtual content composited), no Compose
   UI. In-app, no MediaProjection consent dialog / foreground service. Share-ready.
 - **`ARRecorder`** (above, `arsceneview` only) — records an **ARCore session dataset** (raw sensor

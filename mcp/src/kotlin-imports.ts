@@ -29,15 +29,20 @@ const PACKAGES: Record<string, string> = {
   "com.google.android.filament": "LightManager View",
   "com.google.ar.core": "Anchor AugmentedImage Config Frame Future Plane Session",
   "io.github.sceneview":
-    "ExperimentalSceneViewApi SceneStage SceneView createEnvironment rememberCameraManipulator rememberCameraNode rememberCollisionSystem rememberEngine rememberEnvironment rememberEnvironmentLoader rememberMainLightNode rememberMaterialLoader rememberModelInstance rememberModelLoader rememberOnGestureListener rememberRenderInvalidator rememberScene rememberView rememberViewNodeManager",
+    "ExperimentalSceneViewApi ModelLoadState SceneStage SceneView createEnvironment rememberCameraManipulator rememberCameraNode rememberCollisionSystem rememberEngine rememberEnvironment rememberEnvironmentLoader rememberMainLightNode rememberMaterialLoader rememberModelInstance rememberModelLoadState rememberModelLoader rememberOnGestureListener rememberRenderInvalidator rememberScene rememberSplatCloud rememberView rememberViewNodeManager",
   "io.github.sceneview.ar":
-    "ARSceneView AutoPlacementModel AutoPlacementNode AutoPlacementScene rememberAutoPlacementState",
+    "ARSceneView AutoPlacementModel AutoPlacementNode AutoPlacementScene PlacementPhase PlacementSize PlacementSurface rememberAutoPlacementState",
   "io.github.sceneview.ar.arcore":
     ".addAugmentedImage( .createAnchorOrNull( .getUpdatedAugmentedImages(",
   "io.github.sceneview.ar.node": "CloudAnchorNode",
+  "io.github.sceneview.capture": "PhotoFormat SceneRecorder VideoSettings rememberSceneRecorder",
+  "io.github.sceneview.components": "PRIORITY_DEFAULT PRIORITY_FIRST PRIORITY_LAST",
+  "io.github.sceneview.core.model": "ModelUnit UnsupportedModelFormat",
   "io.github.sceneview.environment": "rememberHDREnvironment",
-  "io.github.sceneview.math": "Direction Position Rotation Scale Size",
-  "io.github.sceneview.node": "DynamicSkyNode",
+  "io.github.sceneview.loaders": "UnsupportedGltfExtensionException",
+  "io.github.sceneview.math": "Direction Position Rotation Scale Size toLinearSpace",
+  "io.github.sceneview.node": "DynamicSkyNode ModelPart",
+  "io.github.sceneview.snapshot": "ModelSnapshotOptions ModelThumbnailState rememberModelSnapshot rememberModelThumbnail",
   "kotlin.math": "PI abs cos sin",
 };
 

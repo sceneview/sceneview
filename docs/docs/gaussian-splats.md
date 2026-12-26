@@ -70,7 +70,7 @@ fun ARSplatScreen() {
 Drawing hundreds of thousands of splats on frame one can stall modest GPUs and trigger a driver reset. `SplatNode` therefore starts small and grows, on Android and on the web:
 
 - Starts at **8,192 splats**, measures backend latency (GPU fence on Android, WebGL 2 sync object on Web), and scales up while frames stay responsive.
-- Reads the active count from `SplatNode.drawnSplatCount` (Android) or `handle.drawnSplatCount` (Web).
+- Reads the active count from `SplatNode.drawnSplatCount` (Android) or `handle.drawnSplatCount` (Web). On Android it grows across frames from 0/8,192, so observe it inside `SceneView(onFrame = { … })` rather than `apply = { … }`.
 - Disable adaptive detail for deterministic screenshot tests or benchmarks:
 
 ```kotlin
