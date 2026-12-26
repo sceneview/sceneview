@@ -23,8 +23,8 @@ internal const val CONTACT_SURFACE_REST_CLEARANCE_METERS: Float = 0.0036f
 internal const val CONTACT_SHADOW_OUTER_LIFT_OFFSET_METERS: Float = -0.0036f
 internal const val CONTACT_SHADOW_CORE_LIFT_OFFSET_METERS: Float = -0.0020f
 
-internal const val CONTACT_PAIR_HALF_X_METERS: Float = 0.205f
-internal const val CONTACT_PAIR_YAW_DEGREES: Float = 22f
+internal const val CONTACT_PAIR_HALF_X_METERS: Float = 0.185f
+internal const val CONTACT_PAIR_YAW_DEGREES: Float = 20f
 internal const val CONTACT_SUBJECT_Z_METERS: Float = 0.01f
 
 internal const val CONTACT_CLOCK_ASSET: String = "models/polyhaven_wall_clock.glb"
@@ -131,21 +131,21 @@ internal fun contactShadowHomePose(
     strip: Boolean = false,
 ): OrbitPose = when (mode) {
     ContactShadowSurfaceMode.Floor -> OrbitPose(
-        target = Position(0f, 0.072f, 0f),
+        target = Position(0f, 0.068f, 0f),
         azimuthDegrees = 0f,
-        elevationDegrees = if (strip) 22f else 25f,
-        distance = if (strip) 1.04f else 1.48f,
+        elevationDegrees = if (strip) 22f else 26f,
+        distance = if (strip) 1.06f else 1.56f,
     )
     ContactShadowSurfaceMode.Table -> OrbitPose(
-        target = Position(0f, 0.062f, 0f),
+        target = Position(0f, 0.060f, 0f),
         azimuthDegrees = 0f,
-        elevationDegrees = if (strip) 24f else 28f,
-        distance = if (strip) 0.96f else 1.32f,
+        elevationDegrees = if (strip) 24f else 29f,
+        distance = if (strip) 0.98f else 1.44f,
     )
     ContactShadowSurfaceMode.Wall -> OrbitPose(
         target = Position(0f, 0.025f, 0f),
         azimuthDegrees = -14f,
         elevationDegrees = 6f,
-        distance = if (strip) 0.98f else 1.36f,
+        distance = if (strip) 1.00f else 1.42f,
     )
 }

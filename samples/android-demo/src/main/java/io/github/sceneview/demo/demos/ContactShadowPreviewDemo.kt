@@ -177,10 +177,10 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
 
     val surfaceMaterial = remember(materialLoader) {
         materialLoader.createColorInstance(
-            Color(0.91f, 0.92f, 0.93f),
+            Color(0.77f, 0.76f, 0.73f),
             metallic = 0f,
-            roughness = 0.86f,
-            reflectance = 0.28f,
+            roughness = 0.88f,
+            reflectance = 0.24f,
         )
     }
     val pedestalMaterial = remember(materialLoader) {
@@ -540,27 +540,27 @@ private fun SceneScope.StudioBackdropNodes(
 
     when (mode) {
         ContactShadowSurfaceMode.Floor -> {
-            // Two-tier studio concrete slab sits cleanly on the showroom floor with its own AO base.
+            // Low-profile architectural floor pad sits directly on the gridded showroom floor.
             CubeNode(
-                size = Size(0.94f, 0.014f, 0.50f),
-                center = Position(0f, -0.007f, 0f),
+                size = Size(0.80f, 0.008f, 0.42f),
+                center = Position(0f, -0.004f, 0f),
                 materialInstance = surfaceMaterial,
                 apply = stagePropFlags,
             )
             CubeNode(
-                size = Size(0.89f, 0.010f, 0.45f),
-                center = Position(0f, -0.019f, 0f),
+                size = Size(0.77f, 0.006f, 0.39f),
+                center = Position(0f, -0.011f, 0f),
                 materialInstance = pedestalMaterial,
                 apply = stagePropFlags,
             )
             ContactShadow(
-                size = Size(1.10f, 0f, 0.66f),
+                size = Size(0.98f, 0f, 0.60f),
                 context = ContactShadowContext.Floor,
-                intensity = 0.52f,
+                intensity = 0.50f,
                 footprint = ContactShadowFootprint(
-                    halfU = 0.46f,
-                    halfV = 0.24f,
-                    fade = 0.06f,
+                    halfU = 0.39f,
+                    halfV = 0.20f,
+                    fade = 0.065f,
                     cornerRadius = 0.014f,
                 ),
                 position = Position(0f, stageFloorY + CONTACT_SHADOW_OUTER_LIFT_OFFSET_METERS, 0f),
@@ -570,31 +570,31 @@ private fun SceneScope.StudioBackdropNodes(
         ContactShadowSurfaceMode.Table -> {
             // Elevated travertine slab over a dark architectural pedestal column reads clearly as a table.
             CubeNode(
-                size = Size(0.90f, 0.038f, 0.48f),
-                center = Position(0f, -0.019f, 0f),
+                size = Size(0.78f, 0.036f, 0.42f),
+                center = Position(0f, -0.018f, 0f),
                 materialInstance = surfaceMaterial,
                 apply = stagePropFlags,
             )
             CubeNode(
-                size = Size(0.86f, 0.012f, 0.44f),
-                center = Position(0f, -0.044f, 0f),
+                size = Size(0.74f, 0.012f, 0.38f),
+                center = Position(0f, -0.042f, 0f),
                 materialInstance = pedestalMaterial,
                 apply = stagePropFlags,
             )
             CubeNode(
-                size = Size(0.56f, 0.090f, 0.26f),
-                center = Position(0f, -0.095f, 0f),
+                size = Size(0.50f, 0.092f, 0.24f),
+                center = Position(0f, -0.094f, 0f),
                 materialInstance = pedestalMaterial,
                 apply = stagePropFlags,
             )
             ContactShadow(
-                size = Size(0.74f, 0f, 0.44f),
+                size = Size(0.70f, 0f, 0.42f),
                 context = ContactShadowContext.Floor,
-                intensity = 0.62f,
+                intensity = 0.60f,
                 footprint = ContactShadowFootprint(
-                    halfU = 0.28f,
-                    halfV = 0.13f,
-                    fade = 0.06f,
+                    halfU = 0.25f,
+                    halfV = 0.12f,
+                    fade = 0.065f,
                     cornerRadius = 0.012f,
                 ),
                 position = Position(0f, stageFloorY + CONTACT_SHADOW_OUTER_LIFT_OFFSET_METERS, 0f),
@@ -604,25 +604,25 @@ private fun SceneScope.StudioBackdropNodes(
         ContactShadowSurfaceMode.Wall -> {
             // Architectural plaster wall panel anchored to a dark skirting plinth on the showroom floor.
             CubeNode(
-                size = Size(1.12f, 0.66f, 0.044f),
+                size = Size(1.00f, 0.64f, 0.044f),
                 center = Position(0f, CONTACT_CLOCK_Y_METERS, -0.022f),
                 materialInstance = surfaceMaterial,
                 apply = stagePropFlags,
             )
             CubeNode(
-                size = Size(1.16f, 0.045f, 0.080f),
+                size = Size(1.04f, 0.045f, 0.080f),
                 center = Position(0f, -0.307f, -0.016f),
                 materialInstance = pedestalMaterial,
                 apply = stagePropFlags,
             )
             ContactShadow(
-                size = Size(1.30f, 0f, 0.26f),
+                size = Size(1.20f, 0f, 0.26f),
                 context = ContactShadowContext.Floor,
-                intensity = 0.56f,
+                intensity = 0.54f,
                 footprint = ContactShadowFootprint(
-                    halfU = 0.58f,
+                    halfU = 0.52f,
                     halfV = 0.045f,
-                    fade = 0.055f,
+                    fade = 0.060f,
                     cornerRadius = 0.010f,
                 ),
                 position = Position(0f, stageFloorY + CONTACT_SHADOW_OUTER_LIFT_OFFSET_METERS, -0.016f),
@@ -638,8 +638,8 @@ private fun SceneScope.GallerySpotlightNode(
     onNodeCreated: (LightNodeImpl) -> Unit,
 ) {
     val isWall = mode == ContactShadowSurfaceMode.Wall
-    val position = if (isWall) Position(-0.14f, 0.92f, 1.32f) else Position(-0.08f, 1.45f, 0.35f)
-    val direction = if (isWall) Direction(0.10f, -0.56f, -0.82f) else Direction(0.05f, -0.96f, -0.24f)
+    val position = if (isWall) Position(-0.14f, 0.92f, 1.32f) else Position(-0.06f, 1.38f, 0.30f)
+    val direction = if (isWall) Direction(0.10f, -0.56f, -0.82f) else Direction(0.04f, -0.97f, -0.22f)
 
     LightNode(
         type = LightManager.Type.SPOT,
@@ -683,12 +683,19 @@ private fun SceneScope.HorizontalComparisonPair(
         )
         val outerIntensity = (shadowIntensity *
             DemoMath.groundingIntensityFactor(gapMeters) *
-            if (isTable) 0.42f else 0.48f).coerceIn(0f, 1f)
+            if (isTable) 0.30f else 0.34f).coerceIn(0f, 1f)
 
+        // Matching rounded-rectangle footprint eliminates the elliptical UV ring contour.
         ContactShadow(
-            size = Size(0.46f * spread, 0f, 0.34f * spread),
+            size = Size(0.58f * spread, 0f, 0.46f * spread),
             context = mode.shadowContext,
             intensity = outerIntensity,
+            footprint = ContactShadowFootprint(
+                halfU = 0.130f * spread,
+                halfV = 0.072f * spread,
+                fade = 0.095f * spread,
+                cornerRadius = 0.036f,
+            ),
             position = Position(
                 x = -CONTACT_PAIR_HALF_X_METERS + dx,
                 y = CONTACT_SHADOW_OUTER_LIFT_OFFSET_METERS,
@@ -699,17 +706,17 @@ private fun SceneScope.HorizontalComparisonPair(
 
         val coreIntensity = (shadowIntensity *
             contactCoreFactor(gapMeters) *
-            if (isTable) 0.88f else 0.78f).coerceIn(0f, 1f)
+            if (isTable) 0.92f else 0.86f).coerceIn(0f, 1f)
         if (coreIntensity > 0.01f) {
             ContactShadow(
                 size = Size(0.42f, 0f, 0.30f),
                 context = mode.shadowContext,
                 intensity = coreIntensity,
                 footprint = ContactShadowFootprint(
-                    halfU = if (isTable) 0.146f else 0.150f,
-                    halfV = if (isTable) 0.086f else 0.090f,
-                    fade = if (isTable) 0.022f else 0.032f,
-                    cornerRadius = 0.030f,
+                    halfU = if (isTable) 0.140f else 0.144f,
+                    halfV = if (isTable) 0.082f else 0.086f,
+                    fade = if (isTable) 0.020f else 0.026f,
+                    cornerRadius = 0.028f,
                 ),
                 position = Position(
                     x = -CONTACT_PAIR_HALF_X_METERS,
@@ -826,20 +833,20 @@ private data class StageSurfaceColors(
 
 private fun stageSurfaceColors(mode: ContactShadowSurfaceMode, isDark: Boolean): StageSurfaceColors =
     if (isDark) {
-        // Illuminated light stone inside dark studio maintains 5:1+ black-shadow contrast.
+        // Spotlighted mid-tone stone reads authentically dark-studio while keeping 6:1+ black shadows.
         when (mode) {
             ContactShadowSurfaceMode.Floor -> StageSurfaceColors(
-                surfaceAlbedo = Color(0.82f, 0.84f, 0.87f),
-                surfaceRoughness = 0.88f,
+                surfaceAlbedo = Color(0.50f, 0.52f, 0.56f),
+                surfaceRoughness = 0.90f,
                 pedestalAlbedo = Color(0.08f, 0.09f, 0.11f),
             )
             ContactShadowSurfaceMode.Table -> StageSurfaceColors(
-                surfaceAlbedo = Color(0.84f, 0.81f, 0.77f),
-                surfaceRoughness = 0.82f,
+                surfaceAlbedo = Color(0.53f, 0.50f, 0.47f),
+                surfaceRoughness = 0.84f,
                 pedestalAlbedo = Color(0.08f, 0.09f, 0.11f),
             )
             ContactShadowSurfaceMode.Wall -> StageSurfaceColors(
-                surfaceAlbedo = Color(0.83f, 0.84f, 0.86f),
+                surfaceAlbedo = Color(0.52f, 0.53f, 0.55f),
                 surfaceRoughness = 0.90f,
                 pedestalAlbedo = Color(0.09f, 0.10f, 0.12f),
             )
@@ -847,17 +854,17 @@ private fun stageSurfaceColors(mode: ContactShadowSurfaceMode, isDark: Boolean):
     } else {
         when (mode) {
             ContactShadowSurfaceMode.Floor -> StageSurfaceColors(
-                surfaceAlbedo = Color(0.91f, 0.92f, 0.93f),
-                surfaceRoughness = 0.86f,
+                surfaceAlbedo = Color(0.77f, 0.76f, 0.73f),
+                surfaceRoughness = 0.88f,
                 pedestalAlbedo = Color(0.24f, 0.25f, 0.27f),
             )
             ContactShadowSurfaceMode.Table -> StageSurfaceColors(
-                surfaceAlbedo = Color(0.93f, 0.90f, 0.85f),
-                surfaceRoughness = 0.80f,
+                surfaceAlbedo = Color(0.84f, 0.80f, 0.74f),
+                surfaceRoughness = 0.82f,
                 pedestalAlbedo = Color(0.22f, 0.20f, 0.19f),
             )
             ContactShadowSurfaceMode.Wall -> StageSurfaceColors(
-                surfaceAlbedo = Color(0.94f, 0.93f, 0.90f),
+                surfaceAlbedo = Color(0.85f, 0.84f, 0.81f),
                 surfaceRoughness = 0.90f,
                 pedestalAlbedo = Color(0.24f, 0.25f, 0.27f),
             )
@@ -865,16 +872,16 @@ private fun stageSurfaceColors(mode: ContactShadowSurfaceMode, isDark: Boolean):
     }
 
 private fun stageFloorHeightFor(mode: ContactShadowSurfaceMode): Float = when (mode) {
-    ContactShadowSurfaceMode.Floor -> -0.028f
+    ContactShadowSurfaceMode.Floor -> -0.014f
     ContactShadowSurfaceMode.Table -> -0.140f
     ContactShadowSurfaceMode.Wall -> -0.330f
 }
 
 private fun gallerySpotCandela(mode: ContactShadowSurfaceMode, isDark: Boolean): Float = when {
-    isDark && mode == ContactShadowSurfaceMode.Wall -> 215_000f
-    isDark -> 240_000f
-    mode == ContactShadowSurfaceMode.Wall -> 85_000f
-    else -> 95_000f
+    isDark && mode == ContactShadowSurfaceMode.Wall -> 92_000f
+    isDark -> 98_000f
+    mode == ContactShadowSurfaceMode.Wall -> 62_000f
+    else -> 68_000f
 }
 
 internal fun contactShadowRecenter(
@@ -922,13 +929,13 @@ private val stagePropFlags: io.github.sceneview.node.CubeNode.() -> Unit = {
 }
 
 private const val STAGE_RADIUS_METERS: Float = 1.2f
-private const val HOME_FIT_DISTANCE_METERS: Float = 1.40f
+private const val HOME_FIT_DISTANCE_METERS: Float = 1.50f
 private const val CAMERA_NEAR_METERS: Float = 0.08f
 private const val CAMERA_FAR_METERS: Float = 60f
 private const val CAMERA_FLIGHT_MS: Int = 380
-private const val KEY_LIGHT_LUX_LIGHT: Float = 46_000f
-private const val KEY_LIGHT_LUX_DARK: Float = 32_000f
-private const val SPOT_INNER_CONE_RADIANS: Float = 0.36f
-private const val SPOT_OUTER_CONE_RADIANS: Float = 0.78f
+private const val KEY_LIGHT_LUX_LIGHT: Float = 38_000f
+private const val KEY_LIGHT_LUX_DARK: Float = 22_000f
+private const val SPOT_INNER_CONE_RADIANS: Float = 0.24f
+private const val SPOT_OUTER_CONE_RADIANS: Float = 0.54f
 private const val SPOT_FALLOFF_METERS: Float = 5.5f
 private const val MANUAL_GAP_EPSILON: Float = 0.0001f
