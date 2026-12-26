@@ -97,7 +97,8 @@ collector.close();
 const sent = events.map((event) => event.tool ?? event.event);
 if (sent.join() !== "init,get_sample") fail(`events sent when the session ended: [${sent}]`);
 if (bySignal && signal !== "SIGINT") fail(`stopped by ${signal}, not by the signal it got`);
-if (wait > 1_000) fail(`took ${wait} ms to stop`);
+// `npx`, and `cmd` on Windows, stop after the server: it is a second there, and not all ours.
+if (wait > 3_000) fail(`took ${wait} ms to stop`);
 if (events[1].outcome !== "found") fail(`outcome: ${events[1].outcome}`);
 console.log(
   `Node ${process.version}, ${process.platform}: ${tools.length} tools in ${seconds} s, ${sent.length} events sent in the ${wait} ms it took to stop`

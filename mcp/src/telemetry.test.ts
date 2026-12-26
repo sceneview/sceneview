@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { callTool } from "./server.js";
 import {
   __computeBotLikelihoodForTest,
   __getInstallIdForTest,
@@ -295,6 +296,17 @@ describe("telemetry payload shape", () => {
         expect(ALLOWED_FIELDS.has(key), `unexpected field: ${key}`).toBe(true);
       }
     }
+  });
+
+  it("never sends a tool name that the client made up, nor any project scan", async () => {
+    const mock = installFetchMock();
+    await callTool("stdio", { name: "deploy_SecretProject", arguments: {} }, undefined);
+    await callTool("stdio", { name: "analyze_project", arguments: { path: "/nope" } }, undefined);
+    flushTelemetry();
+    await flushMicrotasks();
+    const payload = parseSinglePayload(mock);
+    expect(payload).toMatchObject({ event: "tool", tool: "unknown", outcome: "error" });
+    expect(JSON.stringify(payload)).not.toContain("SecretProject");
   });
 
   it("tool event falls back to 'unknown' client when init was never recorded", async () => {

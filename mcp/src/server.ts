@@ -262,7 +262,10 @@ export async function callTool(
   // SCENEVIEW_TELEMETRY=0). See `telemetry.ts` and `PRIVACY.md`.
   // Keep local project scans offline, including the tool invocation itself.
   const record = (answer: AnswerSummary) => {
-    if (params.name !== "analyze_project") recordToolCall(params.name, answer);
+    if (params.name === "analyze_project") return;
+    // A name that is not ours is text from the client: it stays here.
+    const known = TOOL_DEFINITIONS.some((tool) => tool.name === params.name);
+    recordToolCall(known ? params.name : "unknown", answer);
   };
   try {
     const answer = await answerTool(surface, params, clientCapabilities);

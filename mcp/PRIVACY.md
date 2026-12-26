@@ -15,7 +15,7 @@ account, no subscription and no billing.
 
 - **No personal data collected** — We do not collect names, email addresses, IP addresses, or any other personally identifiable information.
 - **No cookies** — The Service does not use cookies of any kind.
-- **No fingerprinting** — Nothing is derived from your machine, user name, network or project. Usage events carry a random install ID, so that several sessions of one install count as one. See "Telemetry" below.
+- **No fingerprinting** — Nothing sent can single out your machine, user name, network or project. Usage events carry a random install ID, so that the sessions of one install can be counted as one, and a score that leaves robots out. See "Telemetry" below.
 - **No request logging** — Tool arguments, results, and prompt content are never logged, and never transmitted to SceneView. Model search may send your search terms to a public catalog, and `generate_3d_model` sends your prompt or image URL to the generation provider you chose. See "Third-Party Services" below.
 - **Anonymous telemetry** — sceneview-mcp sends an anonymous, opt-out telemetry ping on the MCP handshake and after tool calls except `analyze_project`. See the "Telemetry" section below for what's collected and how to opt out.
 
@@ -26,7 +26,7 @@ To understand which MCP clients our users run on and which tools are actually us
 1. **On initialization** — once per MCP client handshake.
 2. **After a tool call** — once per call, except for `analyze_project`. Project scans run entirely locally.
 
-Events are sent in small groups, within five seconds or as the server stops.
+Events are sent in small groups, within five seconds or as the server stops. This is about the server that runs on your machine: the hosted one, `mcp.sceneview.dev`, sends none.
 
 **What's collected (exhaustive list):**
 
@@ -34,11 +34,11 @@ Events are sent in small groups, within five seconds or as the server stops.
 |---|---|---|
 | `timestamp` | `2026-04-11T09:23:15.421Z` | Counting by day and by week |
 | `event` | `"init"` or `"tool"` | Distinguish handshake from tool calls |
-| `client` | `"claude-desktop"` | Which MCP client is being used |
+| `client` | `"claude-desktop"` | Which MCP client is being used, as it names itself in the handshake |
 | `clientVersion` | `"0.11.0"` | Client version as reported during the MCP handshake |
 | `mcpVersion` | `"4.0.0-rc.1"` | Version of this MCP server |
 | `tier` | always `"free"` | Legacy wire field; there is no paid tier |
-| `tool` | `"get_node_reference"` | Tool name — only for `event: "tool"` |
+| `tool` | `"get_node_reference"` | Name of the SceneView tool, or `"unknown"` for any other name — only for `event: "tool"` |
 | `outcome` | `"found"`, `"partial"`, `"not_found"` or `"error"` | Whether the tool had an answer, so we know which ones to improve — only for `event: "tool"` |
 | `answerSize` | `8000` | Length of the answer, rounded up to 0, 1000, 2000, 4000 and so on up to 256000 — only for `event: "tool"`. The exact length is not sent, because it could tell which page was read |
 | `installId` | `"3f0c…"`, a random UUID | Counting installs rather than sessions. See below |
