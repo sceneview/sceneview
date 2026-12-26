@@ -13,10 +13,19 @@
  * KV is eventually consistent by design, and for telemetry rate limiting an
  * approximate limit is acceptable. Use Durable Objects if you need strict
  * atomicity.
+ *
+ * KV can refuse an operation: it takes one write per second on a key, and has a
+ * daily quota. The limiter then lets the event through and counts the request in
+ * this isolate. It must never throw: the client does not send again after a 500,
+ * so the event would be lost.
  */
 
 const MAX_REQUESTS_PER_MINUTE = 30;
 const BUCKET_TTL_SECONDS = 120;
+
+/** Requests that KV did not count, by key. A key holds its minute, so old ones only take room. */
+const uncounted = new Map<string, number>();
+const MAX_UNCOUNTED_KEYS = 1_000;
 
 /**
  * Fixed salt prefix prepended before hashing. Not cryptographic — the goal is
@@ -46,17 +55,29 @@ export async function isRateLimited(
 ): Promise<{ limited: boolean; remaining: number; limit: number }> {
   const key = `rl:${hashIp(ip)}:${minuteBucket()}`;
 
-  const current = await kv.get(key);
-  const count = current ? parseInt(current, 10) : 0;
+  let current: string | null = null;
+  try {
+    current = await kv.get(key);
+  } catch (e) {
+    console.error("KV read failed", e);
+  }
+  const count = (current ? parseInt(current, 10) : 0) + (uncounted.get(key) ?? 0);
 
   if (count >= MAX_REQUESTS_PER_MINUTE) {
     return { limited: true, remaining: 0, limit: MAX_REQUESTS_PER_MINUTE };
   }
 
-  // Increment — fire-and-forget (waitUntil would be ideal but KV put is fast)
-  await kv.put(key, String(count + 1), {
-    expirationTtl: BUCKET_TTL_SECONDS,
-  });
+  try {
+    await kv.put(key, String(count + 1), {
+      expirationTtl: BUCKET_TTL_SECONDS,
+    });
+    // That count includes them.
+    uncounted.delete(key);
+  } catch (e) {
+    console.error("KV write failed", e);
+    if (uncounted.size >= MAX_UNCOUNTED_KEYS) uncounted.clear();
+    uncounted.set(key, (uncounted.get(key) ?? 0) + 1);
+  }
 
   return {
     limited: false,
