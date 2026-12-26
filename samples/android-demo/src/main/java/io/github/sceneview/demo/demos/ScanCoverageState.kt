@@ -122,8 +122,7 @@ internal class ScanCoverageState {
 
     /**
      * The share of the map's floor extent covered, `0..1` ([CoverageGrid.coveredShareOf]): what
-     * the map does not hatch as still to scan. A room is complete only once it is mostly covered
-     * ([io.github.sceneview.demo.demos.internal.CaptureChrome.complete]).
+     * the map does not hatch as still to scan. A room is complete only once it is mostly covered.
      */
     var floorShare by mutableFloatStateOf(0f)
         private set

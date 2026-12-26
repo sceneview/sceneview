@@ -3,6 +3,7 @@ package io.github.sceneview.demo.demos.internal
 import dev.romainguy.kotlin.math.angle
 import dev.romainguy.kotlin.math.degrees
 import dev.romainguy.kotlin.math.distance
+import dev.romainguy.kotlin.math.length
 import io.github.sceneview.math.Position
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -428,6 +429,7 @@ class LinesPathsSceneTest {
     private fun maxTurnDegrees(kind: CurveKind): Float {
         val route = LinesPathsScene.route(kind)
         val steps = route.indices.map { route[(it + 1) % route.size] - route[it] }
+        assertTrue("$kind repeats a point", steps.all { length(it) > 0f })
         return steps.indices.maxOf { degrees(angle(steps[it], steps[(it + 1) % steps.size])) }
     }
 }

@@ -28,14 +28,14 @@ import kotlinx.coroutines.withTimeoutOrNull
  * ```
  *
  * **The cover** lifts after [READY_PRESENTED_FRAMES] presented frames and one backend drain. A
- * presented frame is only *submitted*: while shaders compile the driver runs seconds behind, so
- * the fence ([BackendDrainWait], polled: waiting on it blocks the main thread into an ANR) is
+ * presented frame is only *submitted* (#3444): while shaders compile the driver runs seconds behind, so
+ * the fence ([BackendDrainWait], polled: waiting on it blocks the main thread into an ANR, #3799) is
  * what says the frames were drawn. The frame rate says nothing: an on-demand scene presents a few
- * frames and parks, and a parked scene is a ready scene.
+ * frames and parks, and a parked scene is a ready scene (#3108).
  *
  * **"Scene ready"** is what the render goldens and device QA capture on, so it also waits for the
- * content the picture needs: the HDR ([holdUntil]) and the models with their textures
- * ([holdUntilModels]). Content that lands after a first frame gets its own drain, behind the frame
+ * content the picture needs: the HDR ([holdUntil], #4174) and the models with their textures
+ * ([holdUntilModels], #4459). Content that lands after a first frame gets its own drain, behind the frame
  * that carries it. The cover does not wait for any of it. A wait longer than
  * [CONTENT_WAIT_TIMEOUT_MS] shows [DemoContentIssue.Slow] over the stage and goes on waiting; a
  * load the demo saw fail ([reportContentFailed]) shows [DemoContentIssue.Failed] and leaves the

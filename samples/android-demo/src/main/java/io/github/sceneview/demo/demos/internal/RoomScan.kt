@@ -462,8 +462,7 @@ class ScanCopy(private val strings: DemoStrings) {
     val ROOM_DONE: String get() = strings.get(R.string.ui_room_complete_tap_stop_and_review)
 
     /**
-     * Walls closed, floor still hatched on the map ([CaptureChrome.complete]): never "Room
-     * complete" over a floor the map says is still to scan.
+     * Walls closed, floor still hatched on the map: never "Room complete" over a floor the map says is still to scan.
      */
     val FLOOR_LEFT: String get() = strings.get(R.string.ui_walls_done_now_walk_over_the_hatched_floor)
 

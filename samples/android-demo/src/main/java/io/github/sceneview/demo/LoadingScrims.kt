@@ -154,9 +154,9 @@ internal enum class ArCameraInitScrimVisibility {
  * Decides what [ARCameraInitScrim] draws. Pure so it can be unit-tested JVM-side.
  *
  * An ARCore verdict comes first and uncovers everything, spinner phase included: the session will
- * never start, and the SDK's explanation card is under the scrim. After the timeout only the
+ * never start, and the SDK's explanation card is under the scrim (#3341). After the timeout only the
  * spinner leaves: the viewport of a session that never started is not black, and uncovering it
- * paints a stray band across the demo's error screen. The QA camera backdrop is the exception, it
+ * paints a stray band across the demo's error screen (#3373). The QA camera backdrop is the exception, it
  * is meant to be seen.
  */
 internal fun arCameraInitScrimVisibility(
