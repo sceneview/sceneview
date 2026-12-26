@@ -10,15 +10,11 @@ import com.google.ar.core.Point
 import com.google.ar.core.Point.OrientationMode
 import com.google.ar.core.TrackingState
 
-// Keep an omitted selection distinct from an explicitly empty plane filter (e.g. HitResultNode).
-private val unspecifiedPlaneTypes: Set<Plane.Type> = hashSetOf()
-
 /**
  * Returns a list containing only elements matching the given parameters and [predicate].
- * With a predicate alone, all types accepted by [isValid] are eligible.
  */
 fun List<HitResult>.filterTypes(
-    planeTypes: Set<Plane.Type> = unspecifiedPlaneTypes,
+    planeTypes: Set<Plane.Type> = setOf(),
     point: Boolean = false,
     depthPoint: Boolean = false,
     instantPlacementPoint: Boolean = false,
@@ -35,10 +31,10 @@ fun List<HitResult>.filterTypes(
 }
 
 /**
- * Returns the first match, using the same type selection as [filterTypes].
+ * Returns the first element matching the given [predicate], or `null` if element was not found.
  */
 fun List<HitResult>.findByType(
-    planeTypes: Set<Plane.Type> = unspecifiedPlaneTypes,
+    planeTypes: Set<Plane.Type> = setOf(),
     point: Boolean = false,
     depthPoint: Boolean = false,
     instantPlacementPoint: Boolean = false,
@@ -55,10 +51,10 @@ fun List<HitResult>.findByType(
 }
 
 /**
- * Returns the first match, using the same type selection as [filterTypes].
+ * Returns the first element matching the given [predicate], or `null` if element was not found.
  */
 fun List<HitResult>.firstByTypeOrNull(
-    planeTypes: Set<Plane.Type> = unspecifiedPlaneTypes,
+    planeTypes: Set<Plane.Type> = setOf(),
     point: Boolean = false,
     depthPoint: Boolean = false,
     instantPlacementPoint: Boolean = false,
@@ -75,7 +71,7 @@ fun List<HitResult>.firstByTypeOrNull(
 }
 
 /**
- * Checks the hit against the supplied criteria, then applies [predicate] to matching hits.
+ * Check for hit results first valid on provided criteria.
  *
  * Significant geometric leeway is given when returning hit results. For example, a plane hit may be
  * generated if the ray came close, but did not actually hit within the plane extents or plane
@@ -91,22 +87,18 @@ fun HitResult.isValid(
     planePoseInPolygon: Boolean = true,
     minCameraDistance: Pair<Camera, Float>? = null,
     predicate: ((HitResult) -> Boolean)? = null
-): Boolean {
-    val allTypes = predicate != null && planeTypes === unspecifiedPlaneTypes &&
-        !point && !depthPoint && !instantPlacementPoint
-    return when (val trackable = trackable.takeIf { it.trackingState in trackingStates }) {
-        is Plane -> (allTypes || trackable.type in planeTypes) &&
-                (!planePoseInPolygon || trackable.isPoseInPolygon(hitPose)) &&
-                minCameraDistance?.let { (camera, minDistance) ->
-                    hitPose.distanceToPlane(camera.pose) > minDistance
-                } ?: true
+) = when (val trackable = trackable.takeIf { it.trackingState in trackingStates }) {
+    is Plane -> trackable.type in planeTypes &&
+            (!planePoseInPolygon || trackable.isPoseInPolygon(hitPose)) &&
+            minCameraDistance?.let { (camera, minDistance) ->
+                hitPose.distanceToPlane(camera.pose) > minDistance
+            } ?: true
 
-        is Point -> (allTypes || point) && trackable.orientationMode in pointOrientationModes
-        is DepthPoint -> allTypes || depthPoint
-        is InstantPlacementPoint -> allTypes || instantPlacementPoint
-        else -> false
-    } && (predicate?.invoke(this) ?: true)
-}
+    is Point -> point && trackable.orientationMode in pointOrientationModes
+    is DepthPoint -> depthPoint
+    is InstantPlacementPoint -> instantPlacementPoint
+    else -> false
+}.let { predicate?.invoke(this) ?: it }
 
 /**
  * Creates a new anchor at the hit location.
