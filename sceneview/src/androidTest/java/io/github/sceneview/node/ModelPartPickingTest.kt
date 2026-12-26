@@ -18,6 +18,7 @@ import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
+import io.github.sceneview.math.Scale
 import io.github.sceneview.safeDestroy
 import org.json.JSONArray
 import org.json.JSONObject
@@ -84,8 +85,7 @@ class ModelPartPickingTest {
                 assertEquals(model, lower(x)?.node)
             }
             // The front of the cube is 0.5 in front of its center.
-            val hit = collisions.nearestPartHit(down(2.3f, 0.2f - row * 5f))!!.worldPosition
-            assertEquals(0f, length(hit - Position(2.3f, 0.2f - row * 5f, 0.5f)), 1e-4f)
+            assertHit("b", Position(2.3f, 0.2f - row * 5f, 0.5f))
             assertEquals("a child", "c.child", part(4f, 2.5f - row * 5f)?.name)
             assertEquals("two materials", listOf(0, 1), listOf(lower(6f), upper(6f)).map { it?.primitiveIndex })
             assertEquals("d", upper(6f)?.name)
@@ -97,11 +97,21 @@ class ModelPartPickingTest {
         models[0].rotation = Rotation(z = 180f)
         assertEquals("a", part(-0.3f, -0.2f)?.name)
         assertNull(part(0.3f, -0.8f))
+        assertHit("a", Position(-0.3f, -0.2f, 0.5f))
         models[0].isVisible = false
         assertNull(part(-0.3f, -0.2f))
+        // Twice as large, its front is 1 in front of its center.
+        models[1].scale = Scale(2f)
+        assertHit("a", Position(0.6f, -4.6f, 1f))
     }
 
-    private fun part(x: Float, y: Float) = collisions.nearestPart(down(x, y))
+    private fun assertHit(name: String, worldPosition: Position) {
+        val hit = collisions.nearestPart(down(worldPosition.x, worldPosition.y))!!
+        assertEquals(name, hit.part.name)
+        assertEquals("$name at ${hit.worldPosition}", 0f, length(hit.worldPosition - worldPosition), 1e-4f)
+    }
+
+    private fun part(x: Float, y: Float) = collisions.nearestPart(down(x, y))?.part
 
     // Twice as long as a unit: distances are in metres all the same.
     private fun down(x: Float, y: Float) = Ray(origin = Position(x, y, 5f), direction = Direction(z = -2f))

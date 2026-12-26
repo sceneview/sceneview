@@ -133,8 +133,16 @@ class ModelPart internal constructor(
     override fun toString() = "ModelPart(name=$name, primitiveIndex=$primitiveIndex)"
 }
 
-/** A [part] a ray met, and where. */
-internal class ModelPartHit(val part: ModelPart, val worldPosition: Position)
+/** The part of a model a ray met, and where: see [io.github.sceneview.collision.CollisionSystem.nearestPart]. */
+class ModelPartHit internal constructor(
+    /** The part that was hit. */
+    val part: ModelPart,
+    /**
+     * The point it was hit at, in world space, as [ModelNode.onPartTap] gives it: on the triangles of
+     * the part, or on its box when they are not known.
+     */
+    val worldPosition: Position,
+)
 
 /**
  * Which part of a model a ray meets, from the [PickGeometries] of the model and the transforms its
