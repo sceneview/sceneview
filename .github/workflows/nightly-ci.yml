@@ -1,7 +1,7 @@
 name: Nightly
 
 # What is too slow for a pull request, once a night on main: every check of ci.yml, the rendering
-# tests, the AR demos on recorded sessions, the release build of the demo. Red opens one issue, and
+# tests, the AR demos on recorded sessions, a drag and takes in AR, the release build of the demo. Red opens one issue, and
 # green closes it. A night with nothing new on main since the last green one does nothing.
 #
 # One part, on any branch:  gh workflow run nightly-ci.yml --ref <branch> -f part=ar -f demos=ar-pool
@@ -13,7 +13,7 @@ on:
     inputs:
       part:
         type: choice
-        options: [all, checks, render, ar, app, apple]
+        options: [all, checks, render, ar, gestures, app, apple]
         default: all
       demos:
         description: "`ar` only: demo ids, comma-separated (empty: all of them)"
@@ -98,7 +98,7 @@ jobs:
 
   ar-build:
     needs: plan
-    if: contains(fromJSON('["all", "ar"]'), needs.plan.outputs.part)
+    if: contains(fromJSON('["all", "ar", "gestures"]'), needs.plan.outputs.part)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -132,7 +132,8 @@ jobs:
 
   # Through the bench that ARMV and Will It Fit call, so that it is tried every night too.
   ar:
-    needs: ar-build
+    needs: [plan, ar-build]
+    if: contains(fromJSON('["all", "ar"]'), needs.plan.outputs.part)
     strategy:
       fail-fast: false
       matrix:
@@ -145,6 +146,20 @@ jobs:
       timeout-minutes: 65
       not-measured: fail
       command: bash .github/checks/ar.sh ${{ matrix.plan.shard }} ${{ matrix.plan.demos }}
+
+  # What a recorded session never does: drag a placed object, record a take.
+  gestures:
+    needs: [plan, ar-build]
+    if: contains(fromJSON('["all", "gestures"]'), needs.plan.outputs.part)
+    uses: ./.github/workflows/ar-emulator-bench.yml
+    with:
+      apk-artifact: ar-apks
+      artifact-name: ar-gestures
+      sceneview-ref: ${{ github.sha }}
+      timeout-minutes: 45
+      not-measured: fail
+      cores: 4
+      command: bash .github/checks/ar-gestures.sh
 
   app:
     needs: plan
@@ -233,7 +248,7 @@ jobs:
       - run: bash .github/checks/${{ matrix.check }}.sh
 
   report:
-    needs: [plan, checks, render, ar-build, ar, app, internal, apple]
+    needs: [plan, checks, render, ar-build, ar, gestures, app, internal, apple]
     if: ${{ always() && github.event_name == 'schedule' && needs.plan.outputs.part != 'nothing' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

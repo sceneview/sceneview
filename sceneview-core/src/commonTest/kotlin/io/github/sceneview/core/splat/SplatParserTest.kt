@@ -38,6 +38,14 @@ class SplatParserTest {
     }
 
     @Test
+    fun aSplatExtensionDoesNotOverridePlyOrSpzContent() {
+        for (file in listOf(onePly, oneSpz, SPZ_V4_RACCOON)) {
+            assertEquals(SplatParser.parse(file).count, SplatParser.parse(file, "wrong.splat").count)
+        }
+        assertFailsWith<SplatParseException> { SplatParser.parse(oneSpz, "wrong.splat", maxDecodedBytes = 1) }
+    }
+
+    @Test
     fun handlesPlyWithCrlfMagic() {
         // Some writers emit CRLF line endings; the "ply\r\n" magic and header must still parse.
         val props = listOf(

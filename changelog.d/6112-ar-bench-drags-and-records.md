@@ -1,0 +1,2 @@
+<!-- category: Tests -->
+- **The AR emulator bench drags a placed object and records takes ([#6112](https://github.com/sceneview/sceneview/pull/6112)).** A replayed session does neither. Every night, a finger now drags an object, drawn with `AutoPlacementNode` or with an `AnchorNode` of the app, and the bench checks that it stays where it was left. It also records takes, plays them back to the end, and checks that the camera goes on, or comes back with "Try again" when ARCore refuses it.
