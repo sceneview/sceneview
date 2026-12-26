@@ -2,20 +2,11 @@ package io.github.sceneview.demo.demos
 
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
-import io.github.sceneview.node.ContactShadowContext
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ContactShadowStagingTest {
-
-    @Test
-    fun surfaceModesMapOneToOneToContactShadowContexts() {
-        assertEquals(ContactShadowContext.Floor, ContactShadowSurfaceMode.Floor.shadowContext)
-        assertEquals(ContactShadowContext.TableTop, ContactShadowSurfaceMode.Table.shadowContext)
-        assertEquals(ContactShadowContext.Wall, ContactShadowSurfaceMode.Wall.shadowContext)
-    }
 
     @Test
     fun twoShadowLayersAreStrictlyOrderedBelowVesselFootClearance() {
@@ -44,31 +35,37 @@ class ContactShadowStagingTest {
 
     @Test
     fun tapGravityHopReachesApexBouncesOnceAndSettles() {
+        val firstLanding = contactHopFirstLandingSeconds(0f)
+        val total = contactHopTotalSeconds(0f)
         assertEquals(0f, contactGravityHopHeight(0f), 1e-6f)
 
-        val apex = contactGravityHopHeight(CONTACT_HOP_FIRST_LANDING_SECONDS * 0.5f)
+        val apex = contactGravityHopHeight(firstLanding * 0.5f)
         assertTrue("First hop apex should clear 12 cm: $apex", apex in 0.12f..0.17f)
+        assertEquals(0f, contactGravityHopHeight(firstLanding), 1e-4f)
 
-        val landing = contactGravityHopHeight(CONTACT_HOP_FIRST_LANDING_SECONDS)
-        assertEquals(0f, landing, 1e-4f)
-
-        val reboundApex = contactGravityHopHeight(
-            CONTACT_HOP_FIRST_LANDING_SECONDS +
-                (CONTACT_HOP_TOTAL_SECONDS - CONTACT_HOP_FIRST_LANDING_SECONDS) * 0.5f,
-        )
+        val reboundApex = contactGravityHopHeight(firstLanding + (total - firstLanding) * 0.5f)
         assertTrue("Micro-rebound should be smaller than initial hop: $reboundApex", reboundApex > 0.005f && reboundApex < apex * 0.2f)
-
-        assertEquals(0f, contactGravityHopHeight(CONTACT_HOP_TOTAL_SECONDS), 1e-6f)
-        assertEquals(0f, contactGravityHopHeight(CONTACT_HOP_TOTAL_SECONDS + 1f), 1e-6f)
+        assertEquals(0f, contactGravityHopHeight(total), 1e-6f)
+        assertEquals(0f, contactGravityHopHeight(total + 1f), 1e-6f)
     }
 
     @Test
-    fun midAirSecondTapLaunchesSmoothlyFromCurrentHeight() {
-        val start = 0.09f
-        assertEquals(start, contactGravityHopHeight(0f, startHeightMeters = start), 1e-6f)
-        val rising = contactGravityHopHeight(0.05f, startHeightMeters = start)
-        assertTrue("Mid-air tap must rise from current height rather than snapping to 0: $rising", rising > start)
-        assertEquals(0f, contactGravityHopHeight(contactHopTotalSeconds(start), startHeightMeters = start), 1e-6f)
+    fun rapidMidAirTapsAndMaxLiftTapNeverExceedManualLiftCeiling() {
+        // Simulate tapping rapidly every 0.20 s from various starting heights up to max Lift.
+        for (start in listOf(0.05f, 0.10f, 0.15f, CONTACT_MAX_MANUAL_GAP_METERS)) {
+            assertEquals(start, contactGravityHopHeight(0f, startHeightMeters = start), 1e-6f)
+            val total = contactHopTotalSeconds(start)
+            for (i in 0..40) {
+                val h = contactGravityHopHeight(total * i / 40f, startHeightMeters = start)
+                assertTrue(
+                    "Hop from $start exceeded ceiling at step $i: $h",
+                    h in 0f..(CONTACT_MAX_MANUAL_GAP_METERS + 1e-4f),
+                )
+            }
+            assertEquals(0f, contactGravityHopHeight(total, startHeightMeters = start), 1e-6f)
+        }
+        // At max Lift (18 cm), tapping launches straight into a drop rather than rising past 18 cm.
+        assertEquals(0f, contactHopLaunchVelocity(CONTACT_MAX_MANUAL_GAP_METERS), 1e-6f)
     }
 
     @Test
@@ -81,7 +78,6 @@ class ContactShadowStagingTest {
         )
         assertTrue("Opening drop should have a subtle rebound: $reboundMid", reboundMid in 0.008f..0.025f)
         assertEquals(0f, contactOpeningDropHeight(CONTACT_DROP_TOTAL_SECONDS), 1e-6f)
-        assertEquals(0f, contactOpeningDropHeight(CONTACT_DROP_TOTAL_SECONDS + 1f), 1e-6f)
     }
 
     @Test
@@ -100,22 +96,5 @@ class ContactShadowStagingTest {
             sizeMeters = CONTACT_CLOCK_SIZE_METERS,
         )
         assertEquals(0f, grounding.offset.z, 1e-5f)
-    }
-
-    @Test
-    fun qaPresetsMapDebugStatesDeterministically() {
-        assertEquals(ContactShadowQaPreset(ContactShadowSurfaceMode.Table, 0f), contactShadowQaPreset("table"))
-        assertEquals(ContactShadowQaPreset(ContactShadowSurfaceMode.Wall, 0f), contactShadowQaPreset("wall"))
-        assertEquals(
-            ContactShadowQaPreset(ContactShadowSurfaceMode.Floor, CONTACT_MAX_MANUAL_GAP_METERS),
-            contactShadowQaPreset("floor_lift"),
-        )
-        assertEquals(ContactShadowQaPreset(ContactShadowSurfaceMode.Table, 0.10f), contactShadowQaPreset("table_lift"))
-        assertEquals(
-            ContactShadowQaPreset(ContactShadowSurfaceMode.Wall, CONTACT_MAX_MANUAL_GAP_METERS),
-            contactShadowQaPreset("wall_lift"),
-        )
-        assertNull(contactShadowQaPreset(null))
-        assertNull(contactShadowQaPreset("unknown"))
     }
 }

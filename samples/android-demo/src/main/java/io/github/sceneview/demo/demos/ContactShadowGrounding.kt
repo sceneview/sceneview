@@ -45,7 +45,9 @@ internal const val CONTACT_CLOCK_ASSET: String = "models/polyhaven_wall_clock.gl
 internal const val CONTACT_CLOCK_SIZE_METERS: Float = 0.34f
 internal const val CONTACT_CLOCK_PAIR_HALF_X_METERS: Float = 0.225f
 internal const val CONTACT_CLOCK_Y_METERS: Float = 0.18f
-internal const val CONTACT_WALL_OUTER_QUAD_METERS: Float = 0.48f
+internal const val CONTACT_WALL_OUTER_QUAD_METERS: Float = 0.54f
+internal const val CONTACT_WALL_OUTER_RADIUS_METERS: Float = 0.115f
+internal const val CONTACT_WALL_OUTER_FADE_METERS: Float = 0.115f
 
 // Soft side-upper key sculpts the porcelain form without washing out the ShowroomStage floor.
 internal val CONTACT_KEY_LIGHT_DIRECTION: Direction = Direction(-0.62f, -0.44f, -0.65f)
@@ -55,14 +57,10 @@ internal val CONTACT_WALL_LIGHT_DIRECTION: Direction = Direction(0.14f, -0.94f, 
 // shadow subtly without sliding it off-screen or past the back edge of the tabletop.
 internal val CONTACT_SHADOW_LIGHT_DIRECTION: Direction = Direction(-0.22f, -0.95f, -0.22f)
 
-// Tap-to-hop ballistic physics: ~15 cm apex followed by a crisp damped micro-rebound on landing.
+// Tap-to-hop ballistic physics: ~15 cm apex from rest, capped at CONTACT_MAX_MANUAL_GAP_METERS.
 internal const val CONTACT_HOP_INITIAL_VELOCITY: Float = 1.15f
 internal const val CONTACT_HOP_GRAVITY: Float = 4.4f
 internal const val CONTACT_HOP_RESTITUTION: Float = 0.28f
-internal const val CONTACT_HOP_FIRST_LANDING_SECONDS: Float =
-    (2f * CONTACT_HOP_INITIAL_VELOCITY) / CONTACT_HOP_GRAVITY
-internal const val CONTACT_HOP_TOTAL_SECONDS: Float =
-    CONTACT_HOP_FIRST_LANDING_SECONDS * (1f + CONTACT_HOP_RESTITUTION)
 
 // First-open tactile entrance: drops from 12 cm onto the floor with a soft micro-rebound.
 internal const val CONTACT_DROP_INITIAL_VELOCITY: Float = 0.10f
@@ -76,18 +74,9 @@ internal enum class ContactShadowSurfaceMode(
     val shadowContext: ContactShadowContext,
     @param:StringRes val labelRes: Int,
 ) {
-    Floor(
-        shadowContext = ContactShadowContext.Floor,
-        labelRes = R.string.ar_placement_floor,
-    ),
-    Table(
-        shadowContext = ContactShadowContext.TableTop,
-        labelRes = R.string.ui_table,
-    ),
-    Wall(
-        shadowContext = ContactShadowContext.Wall,
-        labelRes = R.string.ar_placement_wall,
-    ),
+    Floor(ContactShadowContext.Floor, R.string.ar_placement_floor),
+    Table(ContactShadowContext.TableTop, R.string.ui_table),
+    Wall(ContactShadowContext.Wall, R.string.ar_placement_wall),
 }
 
 /** Named QA capture state selected via `--es qa_state <name>` in debug QA launches. */
@@ -116,49 +105,43 @@ internal fun formatShadowIntensityPercent(intensity: Float, locale: Locale = Loc
     }.format(clamped.toDouble())
 }
 
-/** A fitted subject whose bottom-centre is at the parent's origin, independent of its asset pivot. */
+/** A fitted subject aligned to its resting plane, independent of its asset pivot. */
 internal data class ContactShadowGrounding(
     val scale: Float,
     val offset: Position,
     val height: Float,
 )
 
-/** Apply this pose below the yaw/motion parent, so turning an off-centre asset keeps its base fixed. */
-internal fun contactShadowGrounding(
-    center: Position,
-    halfExtent: Size,
-    sizeMeters: Float,
-): ContactShadowGrounding {
-    val longest = 2f * maxOf(halfExtent.x, halfExtent.y, halfExtent.z)
-    val scale = if (longest.isFinite() && longest > 0f) sizeMeters / longest else 1f
-    return ContactShadowGrounding(
-        scale = scale,
-        offset = Position(-center.x * scale, -(center.y - halfExtent.y) * scale, -center.z * scale),
-        height = 2f * halfExtent.y * scale,
-    )
-}
+/** Aligns the asset's bottom face (`y = 0`) to the parent origin. */
+internal fun contactShadowGrounding(center: Position, halfExtent: Size, sizeMeters: Float): ContactShadowGrounding =
+    fitSubjectToPlane(center, halfExtent, sizeMeters, alignWallBack = false)
 
-/** Back-facing bounds alignment for a vertical wall prop so its back face sits at `z = 0`. */
-internal fun contactWallGrounding(
+/** Aligns the asset's back face (`z = 0`) to the parent origin for wall-mounted props. */
+internal fun contactWallGrounding(center: Position, halfExtent: Size, sizeMeters: Float): ContactShadowGrounding =
+    fitSubjectToPlane(center, halfExtent, sizeMeters, alignWallBack = true)
+
+private fun fitSubjectToPlane(
     center: Position,
     halfExtent: Size,
     sizeMeters: Float,
+    alignWallBack: Boolean,
 ): ContactShadowGrounding {
     val longest = 2f * maxOf(halfExtent.x, halfExtent.y, halfExtent.z)
     val scale = if (longest.isFinite() && longest > 0f) sizeMeters / longest else 1f
+    val yOffset = if (alignWallBack) -center.y * scale else -(center.y - halfExtent.y) * scale
+    val zOffset = if (alignWallBack) -(center.z - halfExtent.z) * scale else -center.z * scale
     return ContactShadowGrounding(
         scale = scale,
-        offset = Position(-center.x * scale, -center.y * scale, -(center.z - halfExtent.z) * scale),
+        offset = Position(-center.x * scale, yOffset, zOffset),
         height = 2f * halfExtent.y * scale,
     )
 }
 
 /**
- * Computed world position and uniform planar scale for the outer contact shadow layer.
+ * World position and planar GPU scale for the outer contact shadow layer.
  *
- * Keeps the shadow quad's `size` and `footprint` constant across animation frames (driving growth
- * via node `scale` instead of rebuilding the Filament node), while keeping the Table penumbra
- * strictly inside the tabletop bounds at every lift height.
+ * Keeps the quad's `size` and `footprint` constant across animation frames while keeping the
+ * Table penumbra inside the tabletop bounds and the Wall halo clear of the right clock.
  */
 internal data class ContactShadowPlacement(
     val centerX: Float,
@@ -214,28 +197,23 @@ internal fun contactShadowPlacement(
         ContactShadowSurfaceMode.Wall -> {
             val wallGap = safeGap * 0.65f
             val liftFraction = (wallGap / CONTACT_MAX_MANUAL_GAP_METERS).coerceIn(0f, 1f)
-            val spread = 1f + 0.22f * liftFraction
-            // Drift slightly left and downward with the upper-right gallery spot so the penumbra
-            // never encroaches on the unshadowed twin clock at any lift height.
-            val dx = -wallGap * 0.12f
-            val dy = -(0.012f * spread + wallGap * 0.24f)
+            val spread = 1f + 0.28f * liftFraction
+            // Round halo pushed gently below the clock (ceiling lamp cue) and drifting slightly
+            // left as the clock lifts so it fades cleanly to 0 before the right clock or quad edge.
+            val dx = -wallGap * 0.16f
+            val dy = -(0.024f + wallGap * 0.28f)
             ContactShadowPlacement(
                 centerX = -CONTACT_CLOCK_PAIR_HALF_X_METERS + dx,
                 centerY = CONTACT_CLOCK_Y_METERS + dy,
                 centerZ = CONTACT_SHADOW_OUTER_LIFT_OFFSET_METERS,
                 spread = spread,
-                worldFadeRadius = (CONTACT_WALL_OUTER_QUAD_METERS * 0.5f) * spread,
+                worldFadeRadius = (CONTACT_WALL_OUTER_RADIUS_METERS + CONTACT_WALL_OUTER_FADE_METERS) * spread,
             )
         }
     }
 }
 
-/**
- * Dwell-then-lift continuous bounce curve (`0..maxLiftMeters`).
- *
- * The subject rests solidly on the surface for the first third of every cycle so the eye locks onto
- * the crisp contact crease before watching the shadow bloom, drift, and snap shut again on landing.
- */
+/** Dwell-then-lift continuous bounce curve (`0..maxLiftMeters`). */
 internal fun contactStudioLift(
     elapsedNanos: Long,
     maxLiftMeters: Float = CONTACT_STUDIO_MAX_LIFT_METERS,
@@ -249,63 +227,69 @@ internal fun contactStudioLift(
     return sin(PI * arch.toDouble()).toFloat().coerceAtLeast(0f).pow(1.6f) * maxLiftMeters
 }
 
-/** First landing time for a ballistic hop launched from [startHeightMeters]. */
+/**
+ * Initial upward velocity for a tap-to-hop launched from [startHeightMeters], bounded so rapid
+ * taps or tapping at Lift max never push the apex past [CONTACT_MAX_MANUAL_GAP_METERS].
+ */
+internal fun contactHopLaunchVelocity(startHeightMeters: Float = 0f): Float {
+    val h0 = startHeightMeters.coerceIn(0f, CONTACT_MAX_MANUAL_GAP_METERS)
+    val headroom = (CONTACT_MAX_MANUAL_GAP_METERS - h0).coerceAtLeast(0f)
+    return sqrt(2f * CONTACT_HOP_GRAVITY * headroom).coerceAtMost(CONTACT_HOP_INITIAL_VELOCITY)
+}
+
+/** First landing time for a bounded ballistic hop launched from [startHeightMeters]. */
 internal fun contactHopFirstLandingSeconds(startHeightMeters: Float = 0f): Float {
-    val h0 = startHeightMeters.coerceAtLeast(0f)
-    val v0 = CONTACT_HOP_INITIAL_VELOCITY
+    val h0 = startHeightMeters.coerceIn(0f, CONTACT_MAX_MANUAL_GAP_METERS)
+    val v0 = contactHopLaunchVelocity(h0)
     return (v0 + sqrt(v0 * v0 + 2f * CONTACT_HOP_GRAVITY * h0)) / CONTACT_HOP_GRAVITY
 }
 
 /** Total duration (first arc + damped micro-rebound) for a hop launched from [startHeightMeters]. */
 internal fun contactHopTotalSeconds(startHeightMeters: Float = 0f): Float {
-    val t1 = contactHopFirstLandingSeconds(startHeightMeters)
-    val impactV = CONTACT_HOP_GRAVITY * t1 - CONTACT_HOP_INITIAL_VELOCITY
+    val h0 = startHeightMeters.coerceIn(0f, CONTACT_MAX_MANUAL_GAP_METERS)
+    val v0 = contactHopLaunchVelocity(h0)
+    val t1 = contactHopFirstLandingSeconds(h0)
+    val impactV = CONTACT_HOP_GRAVITY * t1 - v0
     val reboundV = impactV * CONTACT_HOP_RESTITUTION
     return t1 + (2f * reboundV) / CONTACT_HOP_GRAVITY
 }
 
 /**
- * One-shot weighted gravity hop triggered on tap. Launching from [startHeightMeters] lets a second
- * tap mid-air continue smoothly from the current height instead of snapping back to 0 first.
+ * One-shot weighted gravity hop triggered on tap. Launching from [startHeightMeters] continues
+ * smoothly from the current height while clamping the apex strictly within [CONTACT_MAX_MANUAL_GAP_METERS].
  */
 internal fun contactGravityHopHeight(
     elapsedSeconds: Float,
     startHeightMeters: Float = 0f,
 ): Float {
-    val h0 = startHeightMeters.coerceAtLeast(0f)
+    val h0 = startHeightMeters.coerceIn(0f, CONTACT_MAX_MANUAL_GAP_METERS)
     if (elapsedSeconds <= 0f) return h0
+    val v0 = contactHopLaunchVelocity(h0)
     val t1 = contactHopFirstLandingSeconds(h0)
     val total = contactHopTotalSeconds(h0)
     if (elapsedSeconds >= total) return 0f
     return if (elapsedSeconds < t1) {
-        val h = h0 + CONTACT_HOP_INITIAL_VELOCITY * elapsedSeconds -
-            0.5f * CONTACT_HOP_GRAVITY * elapsedSeconds * elapsedSeconds
-        h.coerceAtLeast(0f)
+        (h0 + v0 * elapsedSeconds - 0.5f * CONTACT_HOP_GRAVITY * elapsedSeconds * elapsedSeconds)
+            .coerceIn(0f, CONTACT_MAX_MANUAL_GAP_METERS)
     } else {
         val dt = elapsedSeconds - t1
-        val impactV = CONTACT_HOP_GRAVITY * t1 - CONTACT_HOP_INITIAL_VELOCITY
+        val impactV = CONTACT_HOP_GRAVITY * t1 - v0
         val reboundV = impactV * CONTACT_HOP_RESTITUTION
-        val h = reboundV * dt - 0.5f * CONTACT_HOP_GRAVITY * dt * dt
-        h.coerceAtLeast(0f)
+        (reboundV * dt - 0.5f * CONTACT_HOP_GRAVITY * dt * dt).coerceAtLeast(0f)
     }
 }
 
-/**
- * One-shot opening drop (`12 cm` down to `0` with a crisp `1.5 cm` micro-rebound) played once
- * when a live user opens the screen so they immediately feel the left object lock onto its shadow.
- */
+/** One-shot opening drop (`12 cm` down to `0` with a crisp micro-rebound) for live users. */
 internal fun contactOpeningDropHeight(elapsedSeconds: Float): Float {
     if (elapsedSeconds <= 0f) return CONTACT_OPENING_DROP_METERS
     if (elapsedSeconds >= CONTACT_DROP_TOTAL_SECONDS) return 0f
     return if (elapsedSeconds < CONTACT_DROP_FIRST_LANDING_SECONDS) {
-        val h = CONTACT_OPENING_DROP_METERS -
+        (CONTACT_OPENING_DROP_METERS -
             CONTACT_DROP_INITIAL_VELOCITY * elapsedSeconds -
-            0.5f * CONTACT_HOP_GRAVITY * elapsedSeconds * elapsedSeconds
-        h.coerceAtLeast(0f)
+            0.5f * CONTACT_HOP_GRAVITY * elapsedSeconds * elapsedSeconds).coerceAtLeast(0f)
     } else {
         val dt = elapsedSeconds - CONTACT_DROP_FIRST_LANDING_SECONDS
-        val h = CONTACT_DROP_REBOUND_VELOCITY * dt - 0.5f * CONTACT_HOP_GRAVITY * dt * dt
-        h.coerceAtLeast(0f)
+        (CONTACT_DROP_REBOUND_VELOCITY * dt - 0.5f * CONTACT_HOP_GRAVITY * dt * dt).coerceAtLeast(0f)
     }
 }
 
@@ -322,63 +306,49 @@ internal fun contactCoreFactor(
 /**
  * Framing derived from the live viewport aspect ratio and orientation.
  *
- * Upright portrait uses an elevated 25-degree pitch so the velvety contact shadow pool reads as
- * the hero beneath the tall ceramic vessels. Sideways landscape (`strip = true`) pulls back and
- * aims slightly lower so both vessels, their feet, and the full contact shadow remain strictly
- * inside the open band above the single-row landscape controls.
+ * Non-compact viewports (phones, unfolded foldables, and tablets) take the maximum of width fit
+ * and height fit for the 0.62 m lifted vessel height so neither narrow phones nor wide tablets
+ * clip the rims or shadows at max Lift. Sideways compact phones (`strip = true`) use a dedicated
+ * band-fitted pose above the single-row landscape controls.
  */
 internal fun contactShadowHomePose(
     mode: ContactShadowSurfaceMode,
     strip: Boolean = false,
     viewportAspect: Float = if (strip) 2.22f else 0.45f,
 ): OrbitPose {
-    val tanHalfH = viewportAspect.coerceIn(0.38f, 2.4f) * (12f / 28f)
+    val tanHalfV = 12f / 28f
+    val tanHalfH = viewportAspect.coerceIn(0.38f, 2.4f) * tanHalfV
     return when (mode) {
         ContactShadowSurfaceMode.Floor -> if (strip) {
-            OrbitPose(
-                target = Position(0f, -0.04f, 0f),
-                azimuthDegrees = 0f,
-                elevationDegrees = 20f,
-                distance = 1.88f,
-            )
+            OrbitPose(Position(0f, -0.04f, 0f), azimuthDegrees = 0f, elevationDegrees = 20f, distance = 1.88f)
         } else {
             OrbitPose(
                 target = Position(0f, 0.130f, 0f),
                 azimuthDegrees = 0f,
                 elevationDegrees = 25f,
-                distance = (0.352f / tanHalfH).coerceAtLeast(1.05f),
+                distance = maxOf(0.352f / tanHalfH, 0.69f / tanHalfV),
             )
         }
 
         ContactShadowSurfaceMode.Table -> if (strip) {
-            OrbitPose(
-                target = Position(0f, -0.04f, 0f),
-                azimuthDegrees = 0f,
-                elevationDegrees = 22f,
-                distance = 1.82f,
-            )
+            OrbitPose(Position(0f, -0.04f, 0f), azimuthDegrees = 0f, elevationDegrees = 22f, distance = 1.82f)
         } else {
             OrbitPose(
                 target = Position(0f, 0.125f, 0f),
                 azimuthDegrees = 0f,
                 elevationDegrees = 26f,
-                distance = (0.340f / tanHalfH).coerceAtLeast(1.00f),
+                distance = maxOf(0.340f / tanHalfH, 0.67f / tanHalfV),
             )
         }
 
         ContactShadowSurfaceMode.Wall -> if (strip) {
-            OrbitPose(
-                target = Position(0f, 0.02f, 0f),
-                azimuthDegrees = -6f,
-                elevationDegrees = 4f,
-                distance = 1.92f,
-            )
+            OrbitPose(Position(0f, 0.02f, 0f), azimuthDegrees = -6f, elevationDegrees = 4f, distance = 1.92f)
         } else {
             OrbitPose(
                 target = Position(0f, 0.125f, 0f),
                 azimuthDegrees = -6f,
                 elevationDegrees = 5f,
-                distance = (0.475f / tanHalfH).coerceAtLeast(1.18f),
+                distance = maxOf(0.475f / tanHalfH, 0.60f / tanHalfV),
             )
         }
     }

@@ -62,11 +62,11 @@ SUMMARY="$OUT/summary.md"
 : > "$SUMMARY"
 
 # Demo specs are passed to `am start --es demo`, optionally followed by `:qa_state`
-# (debug-only visual state pin) and/or `@landscape` or `@font200` (display/font check).
+# (debug-only visual state pin) and/or `@landscape`, `@tablet`, or `@font200`.
 # Keep the shell side strict so an input can never smuggle an extra argument.
 IDS=()
 for id in $(printf '%s' "$IDS_RAW" | tr ',' ' '); do
-  if [[ "$id" =~ ^[a-z0-9-]+(:[a-z0-9_]+)?(@(landscape|font200))?$ ]]; then
+  if [[ "$id" =~ ^[a-z0-9-]+(:[a-z0-9_]+)?(@(landscape|tablet|font200))?$ ]]; then
     IDS+=("$id")
   else
     echo "::warning::skipping invalid demo spec '$id'"
@@ -149,15 +149,15 @@ for spec in "${IDS[@]}"; do
     adbt logcat -c 2>/dev/null || true
     if [ "$modifier" = landscape ]; then
       adbt shell wm size 2400x1080 >/dev/null
+    elif [ "$modifier" = tablet ]; then
+      adbt shell wm size 1600x2000 >/dev/null
     else
       adbt shell wm size 1080x2400 >/dev/null
     fi
     if [ "$modifier" = font200 ]; then
       adbt shell settings put system font_scale 2.0 >/dev/null
-      adbt shell cmd locale set-app-locales "$PKG" --locales fr-FR >/dev/null 2>&1 || true
     else
       adbt shell settings put system font_scale 1.0 >/dev/null
-      adbt shell cmd locale set-app-locales "$PKG" --locales en-US >/dev/null 2>&1 || true
     fi
     before="$(ss_pid)"
     if [ "$base" = home ]; then
@@ -188,7 +188,6 @@ for spec in "${IDS[@]}"; do
 done
 alive && adbt shell wm size 1080x2400 >/dev/null 2>&1 || true
 alive && adbt shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
-alive && adbt shell cmd locale set-app-locales "$PKG" --locales en-US >/dev/null 2>&1 || true
 alive && adbt shell cmd uimode night no >/dev/null 2>&1 || true
 
 {

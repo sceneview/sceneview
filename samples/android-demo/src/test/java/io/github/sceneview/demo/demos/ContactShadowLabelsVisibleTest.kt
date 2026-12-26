@@ -1,16 +1,21 @@
 package io.github.sceneview.demo.demos
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
@@ -23,7 +28,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Accessibility and large-font layout tests for [LiftScrubberBar] and [ContactShadowSurfaceMode].
+ * Accessibility, touch-isolation, and large-font layout tests for [LiftScrubberBar].
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "fr-rFR-w360dp-h800dp-notnight-440dpi")
@@ -31,12 +36,6 @@ class ContactShadowLabelsVisibleTest {
 
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Test
-    fun eachSurfaceModeHasDistinctLocalizedLabel() {
-        val labels = ContactShadowSurfaceMode.entries.map { it.labelRes }.toSet()
-        assertEquals(ContactShadowSurfaceMode.entries.size, labels.size)
-    }
 
     @Test
     fun liftScrubberExposesLabelAndFormattedValueToTalkBack() {
@@ -51,10 +50,33 @@ class ContactShadowLabelsVisibleTest {
         val slider = composeRule.onNodeWithContentDescription("Hauteur").assertIsDisplayed()
         val stateDesc = slider.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
         assertEquals("7 cm", stateDesc)
-        // Visual label and value text are merged away so TalkBack lands on a single slider stop.
         val textNodes = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
             .fetchSemanticsNodes()
         assertEquals(0, textNodes.size)
+    }
+
+    @Test
+    fun tappingOutsideSliderTrackInsideLiftBarDoesNotLeakToBackground() {
+        var backgroundClicks = 0
+        composeRule.setContent {
+            SceneViewDemoTheme(darkTheme = false, dynamicColor = false) {
+                Box(
+                    modifier = Modifier
+                        .width(328.dp)
+                        .clickable { backgroundClicks++ },
+                ) {
+                    LiftScrubberBar(gapMeters = { 0.10f }, onGapChange = {})
+                }
+            }
+        }
+
+        // Tap on the leading "Hauteur" label area (x = 16 px) and trailing value area.
+        composeRule.onRoot().performTouchInput {
+            click(Offset(16f, centerY))
+            click(Offset(width - 16f, centerY))
+        }
+        composeRule.waitForIdle()
+        assertEquals("Taps on Lift bar edges must not leak to the 3D scene behind it", 0, backgroundClicks)
     }
 
     @Test

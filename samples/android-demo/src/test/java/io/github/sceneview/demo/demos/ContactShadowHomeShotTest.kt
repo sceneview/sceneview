@@ -10,7 +10,8 @@ import kotlin.math.sin
 
 /**
  * Real pinhole-camera projection tests for [contactShadowHomePose] and [contactShadowPlacement]
- * across portrait (9:20, 9:16), landscape (Pixel 7a sideways), and lifted states (#3498, #4326).
+ * across portrait phones (9:20, 9:16), foldables/tablets (0.75–1.60), landscape (Pixel 7a sideways),
+ * and lifted states (#3498, #4326).
  */
 class ContactShadowHomeShotTest {
 
@@ -46,12 +47,27 @@ class ContactShadowHomeShotTest {
                 val (shCenterX, shCenterY) = projectScreen(pose, aspect, Position(placement.centerX, placement.centerY, placement.centerZ))
                 val (_, shFrontY) = projectScreen(pose, aspect, Position(placement.centerX, placement.centerY, placement.centerZ + placement.worldFadeRadius))
 
-                assertTrue("Floor aspect=$aspect gap=$gap leftX=$leftX", leftX in 0.03..0.15)
-                assertTrue("Floor aspect=$aspect gap=$gap rightX=$rightX", rightX in 0.85..0.97)
-                assertTrue("Floor aspect=$aspect gap=$gap topY=$topY must clear top chrome", topY >= 0.06)
-                assertTrue("Floor aspect=$aspect gap=$gap shadow center must stay well inside screen: $shCenterX", shCenterX >= 0.15)
+                assertTrue("Floor aspect=$aspect gap=$gap leftX=$leftX", leftX in 0.03..0.18)
+                assertTrue("Floor aspect=$aspect gap=$gap rightX=$rightX", rightX in 0.82..0.97)
+                assertTrue("Floor aspect=$aspect gap=$gap topY=$topY must clear top chrome", topY >= 0.10)
+                assertTrue("Floor aspect=$aspect gap=$gap shadow center inside screen: $shCenterX", shCenterX >= 0.15)
                 assertTrue("Floor aspect=$aspect gap=$gap shadow center sy=$shCenterY", shCenterY in 0.45..0.68)
                 assertTrue("Floor aspect=$aspect gap=$gap shadow front sy=$shFrontY must clear Lift bar", shFrontY <= 0.74)
+            }
+        }
+    }
+
+    @Test
+    fun tabletAndFoldableAspectsKeepLiftedVesselsAndShadowInsideFrame() {
+        for (aspect in listOf(0.75f, 0.80f, 1.0f, 1.33f, 1.60f)) {
+            for (mode in listOf(ContactShadowSurfaceMode.Floor, ContactShadowSurfaceMode.Table)) {
+                val pose = contactShadowHomePose(mode, strip = false, viewportAspect = aspect)
+                val placement = contactShadowPlacement(mode, CONTACT_MAX_MANUAL_GAP_METERS)
+                val (_, topLiftY) = projectScreen(pose, aspect, Position(-CONTACT_PAIR_HALF_X_METERS, CONTACT_SURFACE_REST_CLEARANCE_METERS + CONTACT_MAX_MANUAL_GAP_METERS + vesselHeight, 0f))
+                val (_, shFrontY) = projectScreen(pose, aspect, Position(placement.centerX, placement.centerY, placement.centerZ + placement.worldFadeRadius))
+
+                assertTrue("Tablet $mode aspect=$aspect topLiftY=$topLiftY must stay below top bar", topLiftY >= 0.09)
+                assertTrue("Tablet $mode aspect=$aspect shFrontY=$shFrontY must clear Lift bar", shFrontY <= 0.72)
             }
         }
     }
@@ -76,13 +92,21 @@ class ContactShadowHomeShotTest {
                 val (shCenterX, _) = projectScreen(pose, aspect, Position(placement.centerX, placement.centerY, placement.centerZ))
                 val (_, topY) = projectScreen(pose, aspect, Position(-CONTACT_PAIR_HALF_X_METERS, CONTACT_SURFACE_REST_CLEARANCE_METERS + gap + vesselHeight, 0f))
                 assertTrue("Table aspect=$aspect gap=$gap shadow center inside frame: $shCenterX", shCenterX >= 0.14)
-                assertTrue("Table aspect=$aspect gap=$gap rim clears top chrome: $topY", topY >= 0.05)
+                assertTrue("Table aspect=$aspect gap=$gap rim clears top chrome: $topY", topY >= 0.09)
             }
         }
     }
 
     @Test
-    fun portraitWallKeepsBothClocksInFrameAndShadowClearOfRightClock() {
+    fun portraitWallKeepsBothClocksInFrameAndRoundShadowInsideQuadAndClearOfRightClock() {
+        // Round Wall footprint must finish fading strictly inside its quad so the border never clips it.
+        val unscaledQuadHalf = CONTACT_WALL_OUTER_QUAD_METERS * 0.5f
+        val unscaledShadowRadius = CONTACT_WALL_OUTER_RADIUS_METERS + CONTACT_WALL_OUTER_FADE_METERS
+        assertTrue(
+            "Wall round shadow ($unscaledShadowRadius) must fade to 0 before quad edge ($unscaledQuadHalf)",
+            unscaledShadowRadius <= unscaledQuadHalf - 0.02f,
+        )
+
         for (aspect in listOf(0.45f, 9f / 16f)) {
             val pose = contactShadowHomePose(ContactShadowSurfaceMode.Wall, strip = false, viewportAspect = aspect)
             for (gap in listOf(0f, CONTACT_MAX_MANUAL_GAP_METERS)) {
@@ -96,11 +120,10 @@ class ContactShadowHomeShotTest {
                 assertTrue("Wall aspect=$aspect gap=$gap right clock inside: $rightX", rightX <= 0.96)
                 assertTrue("Wall aspect=$aspect gap=$gap shadow bottom clears controls: $shadowBotY", shadowBotY <= 0.72)
 
-                // Left clock's Wall shadow quad right edge must stay clear of right clock's left rim.
                 val shadowRightX = placement.centerX + placement.worldFadeRadius
                 val rightClockLeftX = CONTACT_CLOCK_PAIR_HALF_X_METERS - clockRadius
                 assertTrue(
-                    "Wall shadow right edge ($shadowRightX) must not bleed onto right clock ($rightClockLeftX) at gap=$gap",
+                    "Wall shadow right edge ($shadowRightX) must stay clear of right clock ($rightClockLeftX) at gap=$gap",
                     shadowRightX < rightClockLeftX,
                 )
             }

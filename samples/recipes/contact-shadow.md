@@ -107,11 +107,10 @@ lighting — **not** this procedural, light-independent, per-context pool. So th
 
 They compose: nothing stops a floor from catching a real shadow while a wall gets a procedural
 one. The non-AR `ContactShadowPreviewDemo` (runs on any emulator, no ARCore) makes the value
-visible: two identical unbranded ceramic vessels (and wall clocks in **Wall** mode) sit side by
-side at the same height and distance across switchable **Floor**, **Table**, and **Wall** stages —
-the left anchored by a deep contact shadow (`ContactShadowFootprint` on Floor/Table, and the
-`ContactShadowContext.Wall` preset on Wall) while the right stays unshadowed. Dragging the inline
-**Lift** bar or tapping the stage lifts and drops both models together so the shadow's spread,
-drift, and touchdown lock can be felt directly.
+visible: two identical unbranded ceramic vessels (and round wall clocks in **Wall** mode) sit side
+by side at the same height and distance across switchable **Floor**, **Table**, and **Wall** stages
+— the left anchored by a deep round `ContactShadowFootprint` while the right stays unshadowed.
+Dragging the inline **Lift** bar or tapping the stage lifts and drops both models together so the
+shadow's spread, drift, and touchdown lock can be felt directly.
 
 > **Platform status.** `ContactShadow` is an Android API.

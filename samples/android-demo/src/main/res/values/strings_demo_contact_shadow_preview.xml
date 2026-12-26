@@ -2,9 +2,9 @@
 <resources>
     <string name="demo_contact_shadow_preview_title">Contact shadows</string>
     <string name="demo_contact_shadow_preview_subtitle">Ground objects with soft contact shadows</string>
-    <!-- Dock toggles: concise one-word captions (#3727). -->
+    <!-- Dock toggle: concise one-word caption (#3727). -->
     <string name="contact_shadow_dock_shadows">Shadows</string>
-    <string name="contact_shadow_dock_bounce">Bounce</string>
+    <string name="contact_shadow_motion_toggle">Continuous bounce</string>
     <string name="contact_shadow_lift_label">Lift</string>
     <string name="contact_shadow_intensity_label">Shadow intensity</string>
 </resources>
