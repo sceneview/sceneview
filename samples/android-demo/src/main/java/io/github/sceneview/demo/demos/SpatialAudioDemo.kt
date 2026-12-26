@@ -1,10 +1,9 @@
 package io.github.sceneview.demo.demos
 
-import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import android.view.MotionEvent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,493 +11,650 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.google.android.filament.LightManager
-import io.github.sceneview.demo.recenterDockItem
-import io.github.sceneview.demo.rememberCameraRecenter
-import io.github.sceneview.rememberCameraManipulator
+import androidx.lifecycle.compose.LifecycleStartEffect
+import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
+import io.github.sceneview.audio.AudioController
 import io.github.sceneview.audio.AudioFalloff
 import io.github.sceneview.audio.AudioListener
 import io.github.sceneview.audio.SpatialAudioNode
 import io.github.sceneview.audio.rememberAudioSource
 import io.github.sceneview.audio.setSpatialAudioListenerPose
+import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
+import io.github.sceneview.demo.DemoSettings
+import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
-import io.github.sceneview.demo.SceneViewColors
+import io.github.sceneview.demo.demoSceneFrame
+import io.github.sceneview.demo.demos.internal.FalloffMode
+import io.github.sceneview.demo.demos.internal.SpatialAudioDragSession
+import io.github.sceneview.demo.demos.internal.SpatialAudioStage
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.recenterDockItem
+import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
+import io.github.sceneview.demo.theme.Atelier
+import io.github.sceneview.demo.theme.LocalStageChrome
+import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.ui.GlassSurface
+import io.github.sceneview.demo.theme.demoAccent
+import io.github.sceneview.demo.ui.overMediaEdge
 import io.github.sceneview.material.setColor
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Scale
+import io.github.sceneview.math.Size
+import io.github.sceneview.node.ContactShadowContext
+import io.github.sceneview.node.Node
+import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberCameraNode
+import io.github.sceneview.rememberCollisionSystem
 import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironment
+import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
+import io.github.sceneview.rememberView
+import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.rememberUnlitMaterialInstance
-import kotlin.math.PI
-import kotlin.math.cos
+import io.github.sceneview.utils.forwardDirection
+import io.github.sceneview.utils.screenToRay
+import io.github.sceneview.utils.upDirection
+import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Demonstrates positional 3D audio with [SpatialAudioNode].
+ * Positional 3D audio with [SpatialAudioNode], [setSpatialAudioListenerPose] and [AudioFalloff].
  *
- * **What the scene shows** (#3332 — the first version showed two anonymous
- * spheres and no cue about where the sound came from):
- *  * The **big purple sphere is the sound source** — the looping bell is
- *    attached to it via [SpatialAudioNode]. Translucent shells pulse outward
- *    from it so the emitter is unmistakable even with the sound muted.
- *  * The **thin ring on the ground is its orbit path**, not a second object.
- *    The former tiny centre sphere is gone: it carried no meaning and read as
- *    "the other ball".
- *  * The **listener is the camera — the user**. It has no in-scene body by
- *    design (you are behind the screen), so the legend says so in words and a
- *    live readout reports the source-to-you distance and the resulting volume.
+ * **What the scene shows:**
+ *  * The **speaker is the sound source** — the looping bell is attached to it. Rings spread over the
+ *    floor around it, so the emitter is unmistakable even with the sound off.
+ *  * The **thin circle on the floor is its path**. The speaker travels round it, or stays where the
+ *    user drags it (`collisionSystem.hitTest` to grab it, `view.screenToRay` to follow the finger).
+ *  * The **listener is the camera — the user**. It has no body in the scene, so a live readout reports
+ *    the distance from it to the speaker and the resulting volume.
  *
- * Drag to orbit the camera — the audio bus updates every frame from the camera
- * pose, so circling the scene the sound rotates with you (because the source
- * stays anchored to the world while your ears move).
+ * The camera orbits the **center of the floor**, never the speaker: from there, going round the scene
+ * moves the bell from one ear to the other. A camera aimed at the source would keep it dead ahead at
+ * a constant distance, and nothing would be left to hear.
  *
- * Two falloff curves are pickable, and the readout's volume bar makes the
- * difference between them legible without headphones:
- *  * **Inverse** (default) — physically realistic; the bell becomes faint at
- *    long range but never quite silent.
- *  * **Linear** — drops to silence at the picked `maxDistance` (4 m here).
+ * Two falloff curves are pickable ([FalloffMode]), far enough apart where the screen opens for the
+ * switch to be heard, and seen on the level meter without headphones.
  *
  * Implementation notes:
  *  * The audio asset is `audio/bell.wav` (CC0, see `assets/audio/CREDITS.md`).
- *  * The sphere position is updated from a `LaunchedEffect` that ticks every
- *    frame via `withFrameNanos`, so the source moves in the recomposition
- *    domain (rather than via `Node.onFrame` imperative writes — the audio
- *    node reads the Compose `position` parameter through `SideEffect`).
- *  * The wave shells animate through `scale` and a per-frame alpha, never
- *    through `radius`: a radius change rebuilds the sphere geometry, a scale
- *    change is a transform push (#2653).
- *  * The camera listener pose is pushed every frame from the SceneView's
- *    `onFrame` callback so audio pan / gain track the camera in real time,
- *    even when the user orbits via touch.
+ *  * The source position is Compose state, ticked by a `withFrameNanos` loop: it moves in the
+ *    recomposition domain rather than via `Node.onFrame` imperative writes, because the audio node
+ *    reads its `position` parameter through a `SideEffect`.
+ *  * The wave rings animate through `scale` and a per-frame alpha, never through `majorRadius`: a
+ *    radius change rebuilds the torus geometry, a scale change is a transform push (#2653).
+ *  * The listener pose is pushed every frame from the `SceneView`'s `onFrame` callback, so pan and
+ *    gain track the camera in real time, even while the user orbits by touch.
+ *  * A player outlives the screen being visible: `LifecycleStartEffect` pauses it when the app goes to
+ *    the background and resumes it on the way back.
+ *
+ * The scene draws no background of its own: `isOpaque = false` on a [SurfaceType.TextureSurface] lets
+ * the Compose gradient behind it show through, and a `ContactShadow` grounds the speaker.
  */
 @Composable
 fun SpatialAudioDemo(onBack: () -> Unit) {
-    var falloffMode by remember { mutableStateOf(FalloffMode.Inverse) }
+    if (LocalInspectionMode.current) {
+        DemoPreviewPlaceholder(title = stringResource(R.string.demo_spatial_audio_title), onBack = onBack)
+        return
+    }
 
+    var falloffMode by rememberSaveable { mutableStateOf(FalloffMode.Inverse) }
+    var audioEnabled by rememberSaveable { mutableStateOf(true) }
+    var autoOrbit by rememberSaveable { mutableStateOf(true) }
+
+    val qaMode = DemoSettings.qaMode
     val engine = rememberEngine()
+    val view = rememberView(engine)
+    val collisionSystem = rememberCollisionSystem(view)
     val firstFrame = rememberFirstFrameState(engine)
     val materialLoader = rememberMaterialLoader(engine)
-
-    // Camera home. The binding constraint here is the *horizontal* field of
-    // view on a portrait phone, and it is much tighter than it looks: the
-    // default 28 mm lens gives a 46° vertical FOV, which on a 1080x2400
-    // viewport is only ~22° across — a half-angle of 11°. Measured on the
-    // emulator, that put the source off the right edge for a third of every
-    // orbit. A 16 mm lens widens the half-angle to ~19°, and at 1.9 m back the
-    // orbit plus the widest wave shell (0.55 m of half-extent) clears it with
-    // room to spare. The look-at hugs the orbit plane so the source stays in
-    // frame all the way round.
-    val cameraNode = rememberCameraNode(engine) {
-        focalLength = 16.0
-        position = SPATIAL_AUDIO_CAMERA_HOME
-        lookAt(Position(0f, 0f, 0f))
-    }
+    val environmentLoader = rememberEnvironmentLoader(engine)
     val recenter = rememberCameraRecenter()
-
     val audioSource = rememberAudioSource("audio/bell.wav")
+    var audioController by remember { mutableStateOf<AudioController?>(null) }
 
-    // Orbit angle and wave phase tick via withFrameNanos — keeps the source
-    // movement in the Compose recomposition domain so the SpatialAudioNode's
-    // SideEffect picks up the new position and pushes it through the engine
-    // each frame.
-    var orbitAngleRad by remember { mutableFloatStateOf(0f) }
-    var waveProgress by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
+    // Where the speaker stands, around the center of the floor. A drag writes both; the orbit turns
+    // the angle and brings the radius back to the circle.
+    var orbitAngleRad by remember { mutableFloatStateOf(SpatialAudioStage.QA_ORBIT_ANGLE_RAD) }
+    var orbitRadius by remember { mutableFloatStateOf(SpatialAudioStage.ORBIT_RADIUS) }
+    var waveProgress by remember { mutableFloatStateOf(QA_WAVE_PROGRESS) }
+
+    // A `MediaPlayer` knows nothing of the screen: left alone, the loop rings on after Home or the
+    // lock button. It plays only while the sound is on **and** the app is in front.
+    LifecycleStartEffect(audioController, audioEnabled) {
+        if (audioEnabled && !qaMode) audioController?.play()
+        onStopOrDispose { audioController?.pause() }
+    }
+
+    LifecycleAwareLaunchedEffect(qaMode, autoOrbit, audioEnabled) {
+        if (qaMode || (!autoOrbit && !audioEnabled)) return@LifecycleAwareLaunchedEffect
         var lastNanos = 0L
-        androidx.compose.runtime.withFrameNanos { lastNanos = it }
+        withFrameNanos { lastNanos = it }
         while (true) {
-            androidx.compose.runtime.withFrameNanos { nowNanos ->
-                val dtSec = (nowNanos - lastNanos).coerceAtLeast(0L) / 1_000_000_000f
+            withFrameNanos { nowNanos ->
+                val dtSec = (nowNanos - lastNanos).coerceAtLeast(0L) / NANOS_PER_SECOND
                 lastNanos = nowNanos
-                // ~0.5 revolution per second — slow enough to hear the pan, fast
-                // enough that the demo's "thing" is visible immediately.
-                orbitAngleRad =
-                    (orbitAngleRad + dtSec * 2f * PI.toFloat() * 0.5f) % (2f * PI.toFloat())
-                waveProgress = (waveProgress + dtSec / WAVE_PERIOD_SEC) % 1f
+                if (autoOrbit) {
+                    orbitAngleRad = (orbitAngleRad + dtSec * SpatialAudioStage.TAU * ORBIT_REV_PER_SEC) %
+                        SpatialAudioStage.TAU
+                    orbitRadius = SpatialAudioStage.easeToOrbit(orbitRadius, dtSec)
+                }
+                if (audioEnabled) {
+                    waveProgress = (waveProgress + dtSec / WAVE_PERIOD_SEC) % 1f
+                }
             }
         }
     }
 
-    val spherePosition = Position(
-        x = cos(orbitAngleRad) * ORBIT_RADIUS,
-        y = 0f,
-        z = sin(orbitAngleRad) * ORBIT_RADIUS,
+    val sourcePosition = SpatialAudioStage.orbitPosition(orbitAngleRad, orbitRadius)
+    val latestSourcePosition by rememberUpdatedState(sourcePosition)
+
+    var listenerDistanceMeters by remember { mutableFloatStateOf(INITIAL_DISTANCE_M) }
+    // The very gain the audio backend applies, so the meter cannot drift from what the ears hear.
+    val gain = AudioFalloff.gainFor(falloffMode.curve, listenerDistanceMeters)
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val accentColor = MaterialTheme.demoAccent
+    val compactHeight = isDemoCompactHeight()
+    val beaconNodes = remember { mutableSetOf<Node>() }
+    val dragSession = remember { SpatialAudioDragSession() }
+    val cameraPosScratch = remember { DoubleArray(3) }
+
+    val locale = LocalLocale.current.platformLocale
+    val readoutText = stringResource(
+        R.string.demo_spatial_audio_readout,
+        formatMeasureLength(listenerDistanceMeters, locale),
+        (gain * 100f).roundToInt(),
     )
-
-    val activeFalloff = remember(falloffMode) {
-        when (falloffMode) {
-            FalloffMode.Inverse -> AudioFalloff.Inverse(refDistance = 0.5f, maxDistance = 6f)
-            FalloffMode.Linear -> AudioFalloff.Linear(refDistance = 0.2f, maxDistance = 4f)
-        }
-    }
-
-    // Live source-to-listener distance, pushed from `onFrame` (the camera moves
-    // under touch, outside recomposition). Quantised to the centimetre the
-    // readout prints: an unfiltered float would recompose the overlay on every
-    // frame for a value that renders identically.
-    var listenerDistanceMeters by remember { mutableFloatStateOf(0f) }
-    // The very gain the audio backend applies — same helper every SceneView
-    // backend calls, so the bar cannot drift from what the ears hear.
-    val gain = AudioFalloff.gainFor(activeFalloff, listenerDistanceMeters)
 
     DemoScaffold(
         title = stringResource(R.string.demo_spatial_audio_title),
         onBack = onBack,
         firstFrameRendered = firstFrame.rendered,
-        dock = listOf(recenterDockItem(recenter)),
-        topOverlay = {
-            SpatialAudioLegend(
-                distanceMeters = listenerDistanceMeters,
+        sceneReady = firstFrame.sceneReady,
+        contentIssue = firstFrame.contentIssue,
+        themedStage = true,
+        peekHeader = if (compactHeight) null else readoutText,
+        onResetSettings = {
+            falloffMode = FalloffMode.Inverse
+            audioEnabled = true
+            autoOrbit = true
+            orbitAngleRad = SpatialAudioStage.QA_ORBIT_ANGLE_RAD
+            orbitRadius = SpatialAudioStage.ORBIT_RADIUS
+            recenter.recenter()
+        },
+        dock = listOf(
+            DockItem(
+                icon = if (audioEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
+                label = stringResource(R.string.demo_spatial_audio_play),
+                onClick = { audioEnabled = !audioEnabled },
+                selected = audioEnabled,
+            ),
+            DockItem(
+                icon = if (autoOrbit) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                label = stringResource(R.string.demo_spatial_audio_orbit),
+                onClick = { autoOrbit = !autoOrbit },
+                selected = autoOrbit,
+            ),
+            recenterDockItem(recenter),
+        ),
+        bottomOverlay = {
+            SpatialAudioHudPill(
+                // On a phone held sideways there is one row to spare, not two: the meter's own
+                // caption gives way to the distance and the volume.
+                label = if (compactHeight) readoutText else stringResource(R.string.demo_spatial_audio_hud_level),
                 gain = gain,
+                falloffMode = falloffMode,
+                onSelectFalloff = { falloffMode = it },
             )
         },
         controls = {
             HintText(stringResource(R.string.demo_spatial_audio_hint))
-            // Without this the caption's last line sits on the first section label and the two read as
-            // one paragraph. Same `Space.md` separator as CustomGeometryDemo's caption.
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
-
-            Text(
-                stringResource(R.string.demo_spatial_audio_falloff_label),
-                style = MaterialTheme.typography.labelLarge,
+            FalloffSelector(
+                falloffMode = falloffMode,
+                onSelect = { falloffMode = it },
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)
-            ) {
-                FilterChip(
-                    selected = falloffMode == FalloffMode.Inverse,
-                    onClick = { falloffMode = FalloffMode.Inverse },
-                    label = { Text(stringResource(R.string.demo_spatial_audio_inverse)) },
-                )
-                FilterChip(
-                    selected = falloffMode == FalloffMode.Linear,
-                    onClick = { falloffMode = FalloffMode.Linear },
-                    label = { Text(stringResource(R.string.demo_spatial_audio_linear)) },
-                )
-            }
-        }
+        },
     ) {
-        SceneView(
-            modifier = Modifier.fillMaxSize(),
-            engine = engine,
-            materialLoader = materialLoader,
-            cameraNode = cameraNode,
-            // The camera home, not `cameraNode.worldPosition`: that is the live eye, and keyed
-            // on it the manipulator would be rebuilt on every recomposition once the user has
-            // orbited. Recenter rebuilds it at the home; `SceneView` glides back there.
-            cameraManipulator = rememberCameraManipulator(
-                orbitHomePosition = SPATIAL_AUDIO_CAMERA_HOME,
-                targetPosition = Position(0f, 0f, 0f),
-                key = recenter.generation,
-            ),
-            onFrame = { nanos ->
-                firstFrame.onFrame(nanos)
-                // Drive the audio listener pose from the camera every frame —
-                // even when the user is mid-orbit-drag this keeps pan / gain
-                // synced to the live camera transform. The listener basis is
-                // (position, forward, up) — the same convention on every
-                // platform; the engine derives the right vector internally.
-                val cam = cameraNode
-                val pose = cam.worldTransform
-                // kotlin-math Mat4 columns are .x .y .z .w. Camera looks down
-                // -Z; up is +Y of the camera basis.
-                val forward = Position(-pose.z.x, -pose.z.y, -pose.z.z)
-                val up = Position(pose.y.x, pose.y.y, pose.y.z)
-                setSpatialAudioListenerPose(
-                    position = cam.worldPosition,
-                    forward = forward,
-                    up = up,
-                )
-                val camPosition = cam.worldPosition
-                val dx = camPosition.x - spherePosition.x
-                val dy = camPosition.y - spherePosition.y
-                val dz = camPosition.z - spherePosition.z
-                val distance = sqrt(dx * dx + dy * dy + dz * dz)
-                if (kotlin.math.abs(distance - listenerDistanceMeters) >= READOUT_EPSILON_M) {
-                    listenerDistanceMeters = distance
-                }
-            },
-        ) {
-            // Key light — warm directional that catches the orbiting sphere
-            // from the upper-front so it always shows a lit face to the camera.
-            LightNode(
-                type = LightManager.Type.DIRECTIONAL,
-                direction = io.github.sceneview.math.Direction(-0.3f, -1f, -0.5f),
-                apply = {
-                    color(1.0f, 0.97f, 0.92f)
-                    intensity(12_000f)
-                }
-            )
-            // Cool fill from the opposite side — lifts the shaded half of the
-            // sphere so it never reads as a flat dark dot against the backdrop.
-            LightNode(
-                type = LightManager.Type.DIRECTIONAL,
-                direction = io.github.sceneview.math.Direction(0.5f, -0.4f, 0.6f),
-                apply = {
-                    color(0.85f, 0.9f, 1.0f)
-                    intensity(4_000f)
-                }
-            )
+        val ground = LocalStageChrome.current.ground
+        val studioBackdrop = remember(isDark, ground) {
+            Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
+        }
+        val studioEnvironment = rememberEnvironment(environmentLoader, isOpaque = false)
+        val cameraNode = rememberCameraNode(engine) { focalLength = SpatialAudioStage.FOCAL_LENGTH_MM }
 
-            // No ground plate. The 2 m one that used to sit at y = -0.3 read on
-            // screen as a blown-out white slab filling the bottom half of the
-            // viewport — a PBR surface that dim under a 12 000 lux key light
-            // has nowhere to go but bright — and it buried the lower half of
-            // the orbit ring behind it. The ring is the ground reference now.
-
-            // The orbit path, drawn as a faint closed polyline in the orbit
-            // plane. It replaces the old centre marker sphere: the user asked
-            // what the second ball was, and the honest answer was "the circle
-            // the first one travels on" — so the circle is now what is drawn.
-            val orbitPathMaterial = rememberUnlitMaterialInstance(
-                materialLoader, SceneViewColors.TintLight.copy(alpha = ORBIT_PATH_ALPHA)
-            )
-            PathNode(
-                points = remember { circlePoints(ORBIT_RADIUS) },
-                closed = true,
-                materialInstance = orbitPathMaterial,
-            )
-
-            // Sound waves leaving the source — translucent unlit shells that
-            // expand and fade, three of them a third of a period apart so a
-            // wave is always on its way out. Animated by `scale` + alpha only.
-            val waveMaterials = WAVE_PHASES.indices.map { index ->
-                key(index) {
-                    rememberUnlitMaterialInstance(
-                        materialLoader,
-                        SceneViewColors.TintSoft.copy(alpha = WAVE_ALPHA_MAX),
-                    )
-                }
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
+            val frame = demoSceneFrame()
+            val orbitHome = remember(frame.restingAspect) {
+                SpatialAudioStage.cameraHome(SpatialAudioStage.cameraDistance(frame.restingAspect))
             }
-            SideEffect {
+            val cameraManipulator = rememberCameraManipulator(
+                orbitHomePosition = orbitHome,
+                targetPosition = SpatialAudioStage.CAMERA_TARGET,
+                key = recenter.generation,
+            )
+
+            /** The point under the finger, on the plane the speaker slides on. */
+            fun stagePointUnder(event: MotionEvent): Position? =
+                view.screenToRay(event.x, event.y)?.let {
+                    SpatialAudioStage.projectRayToStageFloor(it.origin, it.direction)
+                }
+
+            SceneView(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = frame.contentPadding,
+                engine = engine,
+                view = view,
+                collisionSystem = collisionSystem,
+                materialLoader = materialLoader,
+                environmentLoader = environmentLoader,
+                environment = studioEnvironment,
+                cameraNode = cameraNode,
+                cameraManipulator = cameraManipulator,
+                surfaceType = SurfaceType.TextureSurface,
+                isOpaque = false,
+                autoCenterContent = false,
+                onTouchEvent = { event, _ ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            val hitBeacon = collisionSystem.hitTest(event).any { it.node in beaconNodes }
+                            if (hitBeacon) {
+                                autoOrbit = false
+                                dragSession.onStartDrag(latestSourcePosition, stagePointUnder(event))
+                            } else {
+                                false
+                            }
+                        }
+                        MotionEvent.ACTION_MOVE -> {
+                            if (!dragSession.canMove(event.pointerCount)) return@SceneView false
+                            dragSession.follow(stagePointUnder(event))?.let { (angle, radius) ->
+                                orbitAngleRad = angle
+                                orbitRadius = radius
+                            }
+                            true
+                        }
+                        MotionEvent.ACTION_UP -> dragSession.onPrimaryUp()
+                        MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL ->
+                            dragSession.onSecondaryOrCancel()
+                        else -> false
+                    }
+                },
+                onFrame = { nanos ->
+                    firstFrame.onFrame(nanos)
+                    val camera = view.camera ?: return@SceneView
+                    camera.getPosition(cameraPosScratch)
+                    val camPos = Position(
+                        cameraPosScratch[0].toFloat(),
+                        cameraPosScratch[1].toFloat(),
+                        cameraPosScratch[2].toFloat(),
+                    )
+                    val forward = camera.forwardDirection
+                    val up = camera.upDirection
+                    setSpatialAudioListenerPose(
+                        position = camPos,
+                        forward = Position(forward.x, forward.y, forward.z),
+                        up = Position(up.x, up.y, up.z),
+                    )
+                    val emitter = latestSourcePosition
+                    val dx = camPos.x - emitter.x
+                    val dy = camPos.y - emitter.y
+                    val dz = camPos.z - emitter.z
+                    val distance = sqrt(dx * dx + dy * dy + dz * dz)
+                    if (abs(distance - listenerDistanceMeters) >= READOUT_EPSILON_M) {
+                        listenerDistanceMeters = distance
+                    }
+                },
+            ) {
+                val outerRingMat = rememberMaterialInstance(
+                    materialLoader = materialLoader,
+                    color = if (isDark) TRACK_RING_DARK else TRACK_RING_LIGHT,
+                    metallic = 0.25f,
+                    roughness = 0.45f,
+                )
+                val innerRingMat = rememberUnlitMaterialInstance(
+                    materialLoader = materialLoader,
+                    color = if (isDark) INNER_RING_DARK else INNER_RING_LIGHT,
+                )
+
+                // Studio acoustic orbit guide on the floor plane (never casts a shadow).
+                TorusNode(
+                    majorRadius = SpatialAudioStage.ORBIT_RADIUS,
+                    minorRadius = 0.0040f,
+                    majorSegments = 96,
+                    minorSegments = 8,
+                    materialInstance = outerRingMat,
+                    position = Position(y = SpatialAudioStage.FLOOR_Y),
+                    apply = {
+                        isTouchable = false
+                        collisionShape = null
+                        isShadowCaster = false
+                        isShadowReceiver = false
+                    },
+                )
+                TorusNode(
+                    majorRadius = 0.14f,
+                    minorRadius = 0.0024f,
+                    majorSegments = 72,
+                    minorSegments = 6,
+                    materialInstance = innerRingMat,
+                    position = Position(y = SpatialAudioStage.FLOOR_Y),
+                    apply = {
+                        isTouchable = false
+                        collisionShape = null
+                        isShadowCaster = false
+                        isShadowReceiver = false
+                    },
+                )
+
+                // Expanding acoustic wave rings radiating out around the speaker base.
+                val waveMaterials = WAVE_PHASES.indices.map { index ->
+                    key(index, isDark) {
+                        rememberUnlitMaterialInstance(
+                            materialLoader = materialLoader,
+                            color = accentColor.copy(alpha = WAVE_ALPHA_MAX),
+                        )
+                    }
+                }
+                SideEffect {
+                    val pulseFloor = if (audioEnabled) 1f else 0.3f
+                    WAVE_PHASES.forEachIndexed { index, phase ->
+                        val t = (waveProgress + phase) % 1f
+                        waveMaterials[index].setColor(
+                            accentColor.copy(alpha = (1f - t) * WAVE_ALPHA_MAX * pulseFloor)
+                        )
+                    }
+                }
                 WAVE_PHASES.forEachIndexed { index, phase ->
                     val t = (waveProgress + phase) % 1f
-                    waveMaterials[index].setColor(
-                        SceneViewColors.TintSoft.copy(alpha = (1f - t) * WAVE_ALPHA_MAX)
+                    TorusNode(
+                        majorRadius = WAVE_BASE_RADIUS,
+                        minorRadius = 0.0048f,
+                        majorSegments = 64,
+                        minorSegments = 6,
+                        materialInstance = waveMaterials[index],
+                        position = Position(
+                            x = sourcePosition.x,
+                            y = SpatialAudioStage.FLOOR_Y + 0.004f,
+                            z = sourcePosition.z,
+                        ),
+                        scale = Scale(WAVE_MIN_SCALE + (WAVE_MAX_SCALE - WAVE_MIN_SCALE) * t),
+                        apply = {
+                            isTouchable = false
+                            collisionShape = null
+                            isShadowCaster = false
+                            isShadowReceiver = false
+                        },
                     )
                 }
-            }
-            WAVE_PHASES.forEachIndexed { index, phase ->
-                val t = (waveProgress + phase) % 1f
-                SphereNode(
-                    radius = WAVE_BASE_RADIUS,
-                    materialInstance = waveMaterials[index],
-                    position = spherePosition,
-                    scale = Scale(WAVE_MIN_SCALE + (WAVE_MAX_SCALE - WAVE_MIN_SCALE) * t),
+
+                // Hero-scale Hi-Fi acoustic beacon with its own attached floor ContactShadow.
+                AcousticBeacon(
+                    position = sourcePosition,
+                    accentColor = accentColor,
+                    isDark = isDark,
+                    beaconNodes = beaconNodes,
                 )
-            }
 
-            // The emitter itself — the one solid object in the scene, and the
-            // node the SpatialAudioNode below is pinned to.
-            val emitterMaterial = rememberMaterialInstance(
-                materialLoader, SceneViewColors.TintSoft
-            )
-            SphereNode(
-                radius = EMITTER_RADIUS,
-                materialInstance = emitterMaterial,
-                position = spherePosition,
-            )
+                AudioListener()
 
-            // Listener — Camera (the default). Declared explicitly here for
-            // readability; semantically equivalent to omitting the line.
-            AudioListener()
-
-            // Positional audio attached to the emitter — loops indefinitely.
-            audioSource?.let { src ->
-                SpatialAudioNode(
-                    source = src,
-                    position = spherePosition,
-                    falloff = activeFalloff,
-                    loop = true,
-                    autoPlay = true,
-                    volume = 1f,
-                )
+                audioSource?.let { src ->
+                    SpatialAudioNode(
+                        source = src,
+                        position = sourcePosition,
+                        falloff = falloffMode.curve,
+                        loop = true,
+                        // Started by the lifecycle effect above, which also stops it.
+                        autoPlay = false,
+                        volume = 1f,
+                        apply = { audioController = this },
+                    )
+                }
             }
         }
     }
 }
 
-/**
- * The floating legend: who is who in the scene, plus the live distance and the
- * gain the falloff curve is currently applying.
- *
- * Glass chrome over media, so it is theme-independent by construction (see
- * [GlassSurface]) — white on the viewport in both light and dark.
- */
 @Composable
-private fun SpatialAudioLegend(distanceMeters: Float, gain: Float) {
-    GlassSurface(
+private fun SceneScope.AcousticBeacon(
+    position: Position,
+    accentColor: Color,
+    isDark: Boolean,
+    beaconNodes: MutableSet<Node>,
+) {
+    val materialLoader = this.materialLoader
+    val plinthMat = rememberMaterialInstance(
+        materialLoader = materialLoader,
+        color = if (isDark) BEACON_PLINTH_DARK else BEACON_PLINTH_LIGHT,
+        metallic = 0.72f,
+        roughness = 0.26f,
+    )
+    val chassisMat = rememberMaterialInstance(
+        materialLoader = materialLoader,
+        color = if (isDark) BEACON_CHASSIS_DARK else BEACON_CHASSIS_LIGHT,
+        metallic = if (isDark) 0.30f else 0.10f,
+        roughness = 0.32f,
+    )
+    val tweeterMat = rememberMaterialInstance(
+        materialLoader = materialLoader,
+        color = if (isDark) BEACON_DOME_DARK else BEACON_DOME_LIGHT,
+        metallic = 0.55f,
+        roughness = 0.18f,
+    )
+    val glowRingMat = rememberMaterialInstance(
+        materialLoader = materialLoader,
+        color = accentColor,
+        metallic = 0.15f,
+        roughness = 0.18f,
+    )
+
+    Node(position = position) {
+        // Grounding contact shadow attached directly to the speaker node so it moves with the
+        // speaker on orbit and drag — never stuck in the empty middle of the ring.
+        ContactShadow(
+            size = Size(0.60f, 0f, 0.60f),
+            context = ContactShadowContext.Floor,
+            intensity = if (isDark) 0.44f else 0.62f,
+            position = Position(y = SpatialAudioStage.FLOOR_Y - SpatialAudioStage.EMITTER_Y),
+        )
+        // Brushed aluminium base plinth resting cleanly on the studio floor.
+        CylinderNode(
+            radius = 0.152f,
+            height = 0.028f,
+            materialInstance = plinthMat,
+            position = Position(y = SpatialAudioStage.FLOOR_Y + 0.014f),
+            apply = { beaconNodes.add(this) },
+        )
+        // Main acoustic enclosure body.
+        CylinderNode(
+            radius = 0.140f,
+            height = 0.188f,
+            materialInstance = chassisMat,
+            position = Position(y = SpatialAudioStage.FLOOR_Y + 0.122f),
+            apply = { beaconNodes.add(this) },
+        )
+        // Luminous acoustic accent collar separating cabinet and tweeter dome.
+        TorusNode(
+            majorRadius = 0.146f,
+            minorRadius = 0.018f,
+            majorSegments = 56,
+            minorSegments = 12,
+            materialInstance = glowRingMat,
+            position = Position(y = SpatialAudioStage.FLOOR_Y + 0.214f),
+            apply = { beaconNodes.add(this) },
+        )
+        // Sculpted omnidirectional tweeter dome.
+        SphereNode(
+            radius = 0.132f,
+            materialInstance = tweeterMat,
+            position = Position(y = SpatialAudioStage.FLOOR_Y + 0.226f),
+            apply = { beaconNodes.add(this) },
+        )
+    }
+}
+
+@Composable
+private fun SpatialAudioHudPill(
+    label: String,
+    gain: Float,
+    falloffMode: FalloffMode,
+    onSelectFalloff: (FalloffMode) -> Unit,
+) {
+    val chrome = LocalStageChrome.current
+    val shape = RoundedCornerShape(SceneViewTokens.Radius.full)
+    Row(
         modifier = Modifier
-            .padding(horizontal = SceneViewTokens.Space.md)
-            .widthIn(max = LEGEND_MAX_WIDTH),
-        shape = RoundedCornerShape(SceneViewTokens.Radius.md),
+            .widthIn(max = HUD_MAX_WIDTH)
+            .overMediaEdge(shape, ring = chrome.edgeRing, halo = chrome.edgeHalo)
+            .clip(shape)
+            .background(chrome.glass)
+            .padding(horizontal = SceneViewTokens.Space.md, vertical = SceneViewTokens.Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
     ) {
         Column(
-            modifier = Modifier.padding(SceneViewTokens.Space.md),
-            verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
         ) {
-            LegendRow(
-                swatch = {
-                    // Filled dot in the emitter's own colour.
-                    Box(
-                        Modifier
-                            .size(LEGEND_SWATCH_SIZE)
-                            .background(SceneViewColors.TintSoft, CircleShape)
-                    )
-                },
-                label = stringResource(R.string.demo_spatial_audio_legend_source),
-            )
-            LegendRow(
-                swatch = {
-                    // Hollow ring — the listener has no body in the scene; it
-                    // is the camera, i.e. the person holding the phone.
-                    Box(
-                        Modifier
-                            .size(LEGEND_SWATCH_SIZE)
-                            .border(
-                                SceneViewTokens.Glass.borderWidth,
-                                SceneViewTokens.Glass.onGlass,
-                                CircleShape,
-                            )
-                    )
-                },
-                label = stringResource(R.string.demo_spatial_audio_legend_listener),
-            )
             Text(
-                text = stringResource(
-                    R.string.demo_spatial_audio_readout,
-                    // `LocalLocale`, not `Locale.getDefault()`: the latter is not
-                    // observable state, so the formatted distance would keep the old
-                    // decimal separator until something else happened to recompose
-                    // this row (`NonObservableLocale`, #3660).
-                    formatMeasureLength(distanceMeters, LocalLocale.current.platformLocale),
-                    (gain * 100f).roundToInt(),
-                ),
-                style = SceneViewTokens.Type.caption,
-                color = SceneViewTokens.Glass.onGlass,
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = chrome.onGlass,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             LinearProgressIndicator(
                 progress = { gain.coerceIn(0f, 1f) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(LEGEND_METER_HEIGHT)
-                    // The number above already carries the value for TalkBack.
+                    .height(METER_HEIGHT)
                     .clearAndSetSemantics { },
-                color = SceneViewTokens.Glass.onGlass,
-                trackColor = SceneViewTokens.Glass.onGlassMuted.copy(alpha = LEGEND_TRACK_ALPHA),
+                color = chrome.accent,
+                trackColor = chrome.track,
+            )
+        }
+        Spacer(modifier = Modifier.width(SceneViewTokens.Space.xs))
+        // One chip that names the curve in use and switches to the other. It is a button with a
+        // current value, not a box that is ticked for one curve and empty for the other.
+        val falloffLabel = stringResource(R.string.demo_spatial_audio_falloff_label)
+        val modeLabel = stringResource(falloffMode.label)
+        FilterChip(
+            selected = true,
+            onClick = { onSelectFalloff(falloffMode.other) },
+            label = { Text(text = modeLabel, modifier = Modifier.clearAndSetSemantics { }) },
+            modifier = Modifier.semantics {
+                role = Role.Button
+                contentDescription = falloffLabel
+                stateDescription = modeLabel
+            },
+        )
+    }
+}
+
+@Composable
+private fun FalloffSelector(falloffMode: FalloffMode, onSelect: (FalloffMode) -> Unit) {
+    Text(
+        stringResource(R.string.demo_spatial_audio_falloff_label),
+        style = MaterialTheme.typography.labelLarge,
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+    ) {
+        FalloffMode.entries.forEach { mode ->
+            FilterChip(
+                selected = falloffMode == mode,
+                onClick = { onSelect(mode) },
+                label = { Text(stringResource(mode.label)) },
             )
         }
     }
 }
 
+private const val NANOS_PER_SECOND = 1_000_000_000f
+private const val ORBIT_REV_PER_SEC = 0.22f
+private const val WAVE_PERIOD_SEC = 1.8f
+private const val WAVE_BASE_RADIUS = 0.17f
+private const val WAVE_MIN_SCALE = 1.0f
+private const val WAVE_MAX_SCALE = 2.15f
+private const val WAVE_ALPHA_MAX = 0.78f
+private const val QA_WAVE_PROGRESS = 0.28f
+private const val READOUT_EPSILON_M = 0.01f
+private const val INITIAL_DISTANCE_M = 1.8f
+private val WAVE_PHASES = listOf(0f, 1f / 3f, 2f / 3f)
+private val HUD_MAX_WIDTH = 340.dp
+private val METER_HEIGHT = 4.dp
+
+private val TRACK_RING_LIGHT = Color(0xFFB5C0D2)
+private val TRACK_RING_DARK = Color(0xFF5D6F8E)
+private val INNER_RING_LIGHT = Color(0xFFD5DCE9)
+private val INNER_RING_DARK = Color(0xFF3E4D66)
+private val BEACON_PLINTH_LIGHT = Color(0xFFC5CEDC)
+private val BEACON_PLINTH_DARK = Color(0xFF495468)
+private val BEACON_CHASSIS_LIGHT = Color(0xFFF4F7FC)
+private val BEACON_CHASSIS_DARK = Color(0xFF2E3749)
+private val BEACON_DOME_LIGHT = Color(0xFF1D2638)
+private val BEACON_DOME_DARK = Color(0xFFD6E0F2)
+
+@Preview(name = "Spatial Audio (light)", showBackground = true)
 @Composable
-private fun LegendRow(swatch: @Composable () -> Unit, label: String) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-    ) {
-        swatch()
-        Text(
-            text = label,
-            style = SceneViewTokens.Type.caption,
-            color = SceneViewTokens.Glass.onGlassMuted,
-        )
-    }
+private fun SpatialAudioDemoPreviewLight() {
+    SceneViewDemoTheme(darkTheme = false) { SpatialAudioDemo(onBack = {}) }
 }
 
-/** Points of a closed circle of [radius] in the XZ plane, centred on the origin. */
-private fun circlePoints(radius: Float, segments: Int = 64): List<Position> =
-    List(segments) { index ->
-        val angle = 2f * PI.toFloat() * index / segments
-        Position(x = cos(angle) * radius, y = 0f, z = sin(angle) * radius)
-    }
-
-private enum class FalloffMode { Inverse, Linear }
-
-/**
- * Radius (m) of the circle the sound source travels on.
- *
- * Sized against the viewport, not against a room: see the camera home for why
- * a portrait phone only affords ~19° of half-FOV. At 0.32 m the whole orbit
- * plus a full-width wave shell stays on screen from 1.9 m back, and the
- * source-to-listener distance still sweeps 1.6 m — 2.3 m, which is enough
- * travel for both falloff curves to show a visible swing on the meter.
- */
-private const val ORBIT_RADIUS = 0.32f
-
-/** Radius (m) of the solid sphere the audio node is attached to. */
-private const val EMITTER_RADIUS = 0.10f
-
-/**
- * Geometry radius (m) of a wave shell — animated through `scale`, never here.
- *
- * The scale ceiling is a framing constraint, not a taste call: measured on the
- * emulator, an oversized shell runs off both sides of the viewport, which is
- * the "one purple blob" the report was about. Capped at 0.23 m — 2.3× the
- * emitter — the shell stays a shell you watch leave, and the whole orbit still
- * fits on screen.
- */
-private const val WAVE_BASE_RADIUS = 0.12f
-private const val WAVE_MIN_SCALE = 0.9f
-private const val WAVE_MAX_SCALE = 1.9f
-
-/** One full expansion of a shell, in seconds. */
-private const val WAVE_PERIOD_SEC = 1.6f
-
-/** Alpha of a wave shell the instant it leaves the emitter; it fades to 0. */
-private const val WAVE_ALPHA_MAX = 0.30f
-
-/**
- * Alpha of the orbit-path polyline. Filament draws a `LINES` primitive one
- * pixel wide with no way to thicken it, and at 420 dpi that hairline needs the
- * colour at close to full strength to read at all — measured on the emulator,
- * 0.45 was a ghost.
- */
-private const val ORBIT_PATH_ALPHA = 0.85f
-
-/** Three shells, evenly spread over the period. */
-private val WAVE_PHASES = listOf(0f, 1f / 3f, 2f / 3f)
-
-/** Distance change (m) below which the readout is not worth a recomposition. */
-private const val READOUT_EPSILON_M = 0.01f
-
-private val LEGEND_MAX_WIDTH = 320.dp
-private val LEGEND_SWATCH_SIZE = 12.dp
-private val LEGEND_METER_HEIGHT = 4.dp
-private const val LEGEND_TRACK_ALPHA = 0.32f
-
-/** Where the camera — the listener — starts, 1.9 m out and a little above the orbit plane. */
-private val SPATIAL_AUDIO_CAMERA_HOME = Position(0f, 0.55f, 1.9f)
+@Preview(
+    name = "Spatial Audio (dark)",
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun SpatialAudioDemoPreviewDark() {
+    SceneViewDemoTheme(darkTheme = true) { SpatialAudioDemo(onBack = {}) }
+}
