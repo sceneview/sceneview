@@ -69,15 +69,24 @@ object LightingStage {
     val shadowFloorCenter: Position get() = Position(0f, FLOOR_TOP, 0f)
 
     /**
-     * Floor material — a dark, faintly polished studio sweep.
+     * Floor material — satin architectural sweep calibrated for both light and dark Atelier themes.
      *
-     * `DESIGN.md`'s `outline` (dark) rather than `surface-dim`, which reads as an unbroken black
-     * rectangle under a bright HDR. The roughness matters as much: an image-based rig casts no
-     * shadow, so the soft reflection of the hero in the floor is its only grounding cue.
+     * [FLOOR_COLOR] remains the dark default; [floorColor] adapts to the active app theme so light
+     * mode reads as a bright gallery cyclorama instead of a dark box, while dark mode keeps deep
+     * studio contrast.
      */
-    val FLOOR_COLOR: Color = Color(0xFF2A3346)
-    const val FLOOR_ROUGHNESS: Float = 0.45f
-    const val FLOOR_REFLECTANCE: Float = 0.55f
+    val FLOOR_COLOR: Color = Color(0xFF1A202C)
+    val FLOOR_COLOR_LIGHT: Color = Color(0xFFF6F5F2)
+    const val FLOOR_ROUGHNESS: Float = 0.42f
+    const val FLOOR_ROUGHNESS_LIGHT: Float = 0.34f
+    const val FLOOR_REFLECTANCE: Float = 0.58f
+
+    fun floorColor(isDark: Boolean): Color = if (isDark) FLOOR_COLOR else FLOOR_COLOR_LIGHT
+
+    fun floorRoughness(isDark: Boolean): Float = if (isDark) FLOOR_ROUGHNESS else FLOOR_ROUGHNESS_LIGHT
+
+    fun stageBackdropColor(isDark: Boolean): Color =
+        if (isDark) Color(0xFF141923) else Color(0xFFDAD8D2)
 
     /**
      * Room the framing keeps beside and in front of the hero: two balls of [PROBE_RADIUS] standing
@@ -94,11 +103,14 @@ object LightingStage {
     const val SUBJECT_EXTENT_X: Float = (PROBE_OFFSET_X + PROBE_RADIUS) * 2f
 
     /**
-     * Camera elevation above the stage centre. Higher than the library's stock 8.3°: the floor, the
-     * contact shadow and the pool of light are all on the ground plane, and at a near-horizontal
-     * eye the ground is a line.
+     * Camera elevation above the stage centre. Low enough for a heroic dial-forward silhouette
+     * with a natural horizon behind the watch, while still revealing the cast shadow and pool of
+     * light on the floor beneath it.
      */
-    const val ORBIT_ELEVATION_DEGREES: Float = 20f
+    const val ORBIT_ELEVATION_DEGREES: Float = 13f
+
+    /** Distance multiplier over a tight 1.0 fit so the Chronograph Watch fills ~74 % of width. */
+    const val HERO_DISTANCE_SCALE: Float = 0.80f
 
     /**
      * Camera height above the stage centre for a given orbit radius.
@@ -299,6 +311,18 @@ object LightingStage {
      * three skies, whose ground is dark and even, keep the sampled fade.
      */
     fun groundToneFor(file: String): Color? = environments.firstOrNull { it.file == file }?.swatchBottom
+
+    /**
+     * Theme-aware ground fade tone for [file]: softens the default studio HDR floor into warm
+     * gallery stone in light mode and deep obsidian in dark mode instead of a muddy olive seam,
+     * while preserving each outdoor/night photograph's own ground tone.
+     */
+    fun groundToneFor(file: String, isDark: Boolean): Color? =
+        if (file == DemoSubjects.lighting.environmentPath()) {
+            if (isDark) Color(0xFF222834) else Color(0xFFD6D2C9)
+        } else {
+            groundToneFor(file)
+        }
 
     /** The environment the local reflection probe overrides with — deliberately unmissable. */
     const val PROBE_ENVIRONMENT_FILE: String = "environments/sunset_2k.hdr"
