@@ -199,6 +199,11 @@ class MlDepthSession(
             // A replay can restart at the same camera pose on a new timeline.
             lastCaptureNs = 0L
             lastCapturedPose = null
+            lastResultValid = false
+            _depthFrames.value = null
+            _state.value = MlDepthState.WaitingForAnchors(0)
+            // The worker is idle. Reset its prior before the next capture can be processed.
+            worker.post(smoother::reset)
             return true
         }
         return timestamp - lastCaptureNs >= (NANOS_PER_SECOND / hz).toLong()
