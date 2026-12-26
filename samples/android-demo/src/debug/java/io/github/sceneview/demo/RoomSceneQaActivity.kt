@@ -171,14 +171,35 @@ private fun GyroscopeLog() {
             var turned = 0.0
             var total = 0.0
             var samples = 0
+            val axes = DoubleArray(3)
+            val game = FloatArray(3)
             override fun onSensorChanged(event: SensorEvent) {
                 val v = event.values
-                if (last != 0L) turned += Math.toDegrees(sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).toDouble()) * (event.timestamp - last) / 1e9
+                if (event.sensor.type != Sensor.TYPE_GYROSCOPE) {
+                    val matrix = FloatArray(9)
+                    SensorManager.getRotationMatrixFromVector(matrix, v)
+                    SensorManager.getOrientation(matrix, game)
+                    return
+                }
+                if (last != 0L) {
+                    val seconds = (event.timestamp - last) / 1e9
+                    turned += Math.toDegrees(sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).toDouble()) * seconds
+                    for (k in 0..2) axes[k] += Math.toDegrees(v[k].toDouble()) * seconds
+                }
                 last = event.timestamp
                 samples++
                 if (event.timestamp - logged > 1_000_000_000L) {
                     total += turned
-                    Log.i("RoomSceneQa", String.format(Locale.ROOT, "gyroscope %.1f° in the last second, %.1f° in all, %d samples", turned, total, samples))
+                    Log.i(
+                        "RoomSceneQa",
+                        String.format(
+                            Locale.ROOT,
+                            "gyroscope %.1f° in the last second, %.1f° in all, %d samples | axes x %+.1f y %+.1f z %+.1f | " +
+                                "game rotation azimuth %+.1f pitch %+.1f roll %+.1f",
+                            turned, total, samples, axes[0], axes[1], axes[2],
+                            Math.toDegrees(game[0].toDouble()), Math.toDegrees(game[1].toDouble()), Math.toDegrees(game[2].toDouble()),
+                        ),
+                    )
                     logged = event.timestamp
                     turned = 0.0
                     samples = 0
@@ -186,8 +207,9 @@ private fun GyroscopeLog() {
             }
             override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
         }
-        manager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)?.let { manager.registerListener(listener, it, 10_000) }
+        manager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)?.let { manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_FASTEST) }
             ?: Log.i("RoomSceneQa", "gyroscope: none")
+        manager.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)?.let { manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
         onDispose { manager.unregisterListener(listener) }
     }
 }
