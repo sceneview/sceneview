@@ -111,20 +111,25 @@ class SceneViewerAssetTest {
 
     // Let gltfio accept the asset. Its first texture upload would happen on the next frame.
     @Implements(EntityManager::class)
+    @Suppress("FunctionOnlyReturningConstant") // Robolectric calls the native method by name.
     class Entities {
         companion object {
-            @JvmStatic @Implementation fun nGet(): Long = 1L
+            @JvmStatic
+            @Implementation
+            fun nGet(): Long = 1L
         }
     }
 
     @Implements(AssetLoader::class)
-    @Suppress("UnusedParameter")
+    @Suppress("UnusedParameter", "FunctionOnlyReturningConstant") // Match gltfio's native signatures.
     class Parser {
         companion object {
-            @JvmStatic @Implementation
+            @JvmStatic
+            @Implementation
             fun nCreateAssetLoader(engine: Long, provider: Any?, entities: Long): Long = 1L
 
-            @JvmStatic @Implementation
+            @JvmStatic
+            @Implementation
             fun nCreateAsset(loader: Long, buffer: Buffer, remaining: Int): Long = 1L
         }
     }
@@ -133,18 +138,21 @@ class SceneViewerAssetTest {
     @Suppress("UnusedParameter")
     class Textures {
         companion object {
-            @JvmStatic @Implementation
+            private var progress = 0f
+
+            @JvmStatic
+            @Implementation
             fun nAsyncBeginLoad(loader: Long, asset: Long): Boolean {
                 progress = 0f
                 return true
             }
 
-            private var progress = 0f
-
-            @JvmStatic @Implementation
+            @JvmStatic
+            @Implementation
             fun nAsyncGetLoadProgress(loader: Long): Float = progress
 
-            @JvmStatic @Implementation
+            @JvmStatic
+            @Implementation
             fun nAsyncUpdateLoad(loader: Long) {
                 progress = 1f
             }
