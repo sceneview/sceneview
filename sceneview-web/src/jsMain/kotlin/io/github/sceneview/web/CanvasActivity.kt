@@ -10,13 +10,15 @@ internal class CanvasActivity(
     changed: () -> Unit,
     snapshot: () -> Unit,
 ) {
-    private var intersects = true
-    private var hasSize = true
+    private var intersects: Boolean? = null
+    private var hasSize: Boolean? = null
     private var tabVisible = document.asDynamic().visibilityState != "hidden"
     var streamRequested = false
         private set
-    val visible: Boolean get() = intersects && hasSize && tabVisible
-    val active: Boolean get() = visible || streamRequested
+    // Keep ticking while visibility is unknown, but draw before a synchronous readback.
+    val inViewport get() = intersects != false && hasSize != false
+    val active get() = streamRequested || (inViewport && tabVisible)
+    val needsSnapshot get() = intersects != true || hasSize != true || !tabVisible
 
     private val onVisibility: (Event) -> Unit = {
         tabVisible = document.asDynamic().visibilityState != "hidden"
@@ -31,8 +33,7 @@ internal class CanvasActivity(
 
     init {
         document.addEventListener("visibilitychange", onVisibility)
-        // A zero-area canvas can stay intersecting as it expands. Each observer
-        // owns one signal, assumed true until the browser says otherwise.
+        // A zero-area canvas can stay intersecting as it expands.
         val intersect: (dynamic) -> Unit = { entries ->
             val entry = entries[entries.length - 1]
             intersects = entry.isIntersecting != false && entry.intersectionRatio != 0

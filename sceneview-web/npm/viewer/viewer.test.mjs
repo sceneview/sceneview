@@ -67,7 +67,8 @@ function animatedViewer() {
   const { SceneViewInstance } = evaluate({ performance: { now: () => clock.now }, console: { warn: (m) => warnings.push(m) } });
   const viewer = Object.assign(Object.create(SceneViewInstance.prototype), {
     _animationIndex: -1, _animationPauseTime: -1,
-    _pausedAt: null, _pausedMs: 0,
+    _pausedAt: null, _pausedMs: 0, _rafId: null, _running: true, _hasSize: true,
+    _frameCallbacks: new Set(), _videoElements: new Map(), _startRenderLoop() {},
     _animator: {
       getAnimationCount: () => 3,
       getAnimationName: (i) => ["Survey", "Walk", "Run"][i],
@@ -116,32 +117,27 @@ test("an animation plays by name, pauses on its pose and goes on from there", ()
   assert.match(warnings[0], /no animation "Fly".*Survey/);
 });
 
-test("a hidden interval advances neither a playing clip nor an explicit pause", () => {
+test("scrolling freezes the clip but tab visibility keeps its wall clock", () => {
   const { viewer, poseAt } = animatedViewer();
-  Object.assign(viewer, {
-    _running: true, _onScreen: true, _hasSize: true, _tabVisible: true, _rafId: null,
-    _frameCallbacks: new Set(), _videoElements: new Map(),
-    _startRenderLoop() {},
-  });
-  function show(onScreen, tabVisible = true) {
-    Object.assign(viewer, { _onScreen: onScreen, _tabVisible: tabVisible });
+  function hideUntil(ms, tab = false) {
+    Object.assign(viewer, { _onScreen: tab, _tabVisible: !tab });
     viewer._syncActivity();
+    const pose = poseAt(ms);
+    viewer._onScreen = viewer._tabVisible = true;
+    viewer._syncActivity();
+    return pose;
   }
-  viewer.playAnimation("Walk");
+  viewer.playAnimation("Walk", false);
   assert.deepEqual(poseAt(250), [1, 0.25]);
-  show(false);
-  assert.deepEqual(poseAt(9500), [1, 0.25]);
-  show(true, false);
-  assert.deepEqual(poseAt(10600), [1, 0.25]);
-  show(true);
-  assert.deepEqual(poseAt(10850), [1, 0.5]);
+  assert.deepEqual(hideUntil(9500), [1, 0.25]);
+  assert.deepEqual(poseAt(9750), [1, 0.5]);
   viewer.pauseAnimation();
-  show(true, false);
-  poseAt(15000);
-  show(true);
+  hideUntil(15000, true);
   assert.deepEqual(poseAt(16000), [1, 0.5]);
   viewer.resumeAnimation();
   assert.deepEqual(poseAt(16250), [1, 0.75]);
+  hideUntil(23250, true);
+  assert.deepEqual(poseAt(23266), [1, 2]);
 });
 
 test("a material takes the #RRGGBB of a color picker, and a wrong name says so once", () => {
@@ -299,42 +295,34 @@ test("the packed React component runs in Vite, dev and build", async (t) => {
       assert.equal(before[3], 255, "the cube covers the middle of a transparent canvas");
       assert.equal(before[4], 160, "80 CSS pixels at 2x are 160 pixels");
 
-      // Only the second viewer leaves the viewport. A mirror subscribes to it
-      // while it is parked, copies one frame and unsubscribes inside the draw.
+      // Only the second viewer leaves the viewport. Its first callback unsubscribes inside the draw.
       const counts = await page.evaluate(async () => {
         const { first, second } = window.viewers;
-        const frames = [0, 0];
+        const frames = [0, 0], host = document.getElementById("second");
         [first, second].forEach((viewer, i) => {
           const renderer = viewer._renderer;
           const submit = renderer.endFrame.bind(renderer);
           renderer.endFrame = () => { submit(); frames[i]++; };
         });
-        async function sample() {
+        async function sample(away) {
+          host.style.transform = away ? "translateY(200vh)" : "";
           for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
           frames.fill(0);
           for (let i = 0; i < 8; i++) await new Promise(requestAnimationFrame);
           return frames.slice();
         }
-        const visible = await sample();
-        const host = document.getElementById("second");
-        host.style.transform = "translateY(200vh)";
-        const away = await sample();
+        const visible = await sample(false), away = await sample(true);
         let copies = 0;
         const off = second.onFrame(canvas => {
           if (canvas.toDataURL().startsWith("data:image/png")) copies++;
           off();
         });
-        const after = await sample();
-        host.style.transform = "";
-        const back = await sample();
-        return { visible, away, copies, after, back };
+        return { visible, away, after: await sample(true), copies, back: await sample(false) };
       });
       t.diagnostic(`Two React viewers over 8 animation frames: ${JSON.stringify(counts)}`);
       assert.ok(counts.visible.every(Boolean) && counts.back.every(Boolean));
       assert.ok(counts.away[0] && counts.after[0], "the other viewer keeps drawing");
-      assert.equal(counts.away[1], 0);
-      assert.equal(counts.copies, 1);
-      assert.equal(counts.after[1], 0);
+      assert.deepEqual([counts.away[1], counts.copies, counts.after[1]], [0, 1, 0]);
 
       // The published 4.82.1 package blacks out one viewer when another is disposed.
       await page.evaluate(() => window.set({ second: false }));

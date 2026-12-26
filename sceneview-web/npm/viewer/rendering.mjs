@@ -1,5 +1,4 @@
 // Exercise both standalone <script> viewers against their own Filament WASM.
-// Counting onFrame subscriptions here would itself keep an off-screen viewer awake.
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,9 +30,10 @@ export async function checkScriptViewer(t, bundle, filament = path.join(site, "j
     return files[file] ? route.fulfill({ path: files[file], headers: { "Access-Control-Allow-Origin": "*" } }) : route.abort();
   });
   await page.goto("http://localhost/");
-  await page.evaluate(async main => {
+  // Observe Filament directly. A subscription would itself keep the loop awake.
+  const probe = await page.evaluateHandle(async main => {
     const canvas = document.querySelector("canvas");
-    const probe = window.probe = { canvas, frames: 0, executions: 0, textures: new Set(), lights: 0, skies: 0 };
+    const p = { main, canvas, frames: 0, executions: 0, lights: 0, skies: 0, textures: new Set() };
     function observe(object, name, after) {
       const original = object[name];
       object[name] = function (...args) {
@@ -44,257 +44,239 @@ export async function checkScriptViewer(t, bundle, filament = path.join(site, "j
     }
     const gl = WebGL2RenderingContext.prototype;
     observe(gl, "createTexture", function (texture) {
-      if (this.canvas === canvas && texture) probe.textures.add(texture);
+      if (this.canvas === canvas && texture) p.textures.add(texture);
     });
-    observe(gl, "deleteTexture", (_, texture) => probe.textures.delete(texture));
-    Filament.init([], () => {
-      observe(Filament.Engine, "create", engine => {
-        if (engine.context.canvas !== canvas) return;
-        observe(engine, "execute", () => probe.executions++);
-        observe(engine, "createRenderer", renderer => {
-          probe.renderer = renderer;
-          observe(renderer, "endFrame", () => {
-            probe.frames++;
-            probe.eye = [...probe.camera.getPosition()];
-            probe.firstEye ??= probe.eye;
-          });
-        });
-        observe(engine, "createCamera", camera => { probe.camera = camera; });
-        observe(engine, "createScene", scene => {
-          probe.scene = scene;
-          observe(scene, "setIndirectLight", () => probe.lights++);
-          observe(scene, "setSkybox", () => probe.skies++);
+    observe(gl, "deleteTexture", (_, texture) => p.textures.delete(texture));
+    Filament.init([], () => observe(Filament.Engine, "create", engine => {
+      if (engine.context.canvas !== canvas) return;
+      observe(engine, "execute", () => p.executions++);
+      observe(engine, "createCamera", camera => { p.camera = camera; });
+      observe(engine, "createRenderer", renderer => {
+        p.renderer = renderer;
+        observe(renderer, "endFrame", () => {
+          p.frames++;
+          p.eye = [...p.camera.getPosition()];
+          p.firstEye ??= p.eye;
         });
       });
-    });
-    probe.viewer = main ? await sceneview.createViewer("model") : await SceneView.create("model");
-    if (main) probe.viewer.addCubeNode(1);
-    else probe.viewer.createBox([0, 0, 0], [1, 1, 1], [1, 0, 0, 1]);
-    probe.wait = async n => { while (n--) await new Promise(requestAnimationFrame); };
-    // Headless tabs stay foregrounded. Drive the document signal independently
-    // of rAF, so browser throttling alone cannot make the idle test pass.
-    probe.hideTab = hidden => {
-      if (hidden) Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
-      else delete document.visibilityState;
-      document.dispatchEvent(new Event("visibilitychange"));
-    };
-    probe.replace = async sky => {
-      const { lights, skies, viewer } = probe;
-      const url = "/neutral_ibl.ktx?" + lights;
-      if (!main) return viewer.loadEnvironment(url);
-      if (sky) viewer.setEnvironmentWithSkybox("/neutral_ibl.ktx", sky);
-      // Replacing only the light must leave the pending skybox intact.
-      viewer.setEnvironment(url);
-      for (let i = 0; i < 180; i++) {
-        if (probe.lights > lights && (!sky || probe.skies > skies)) return;
-        await probe.wait(1);
+      observe(engine, "createScene", scene => {
+        p.scene = scene;
+        observe(scene, "setIndirectLight", () => p.lights++);
+        observe(scene, "setSkybox", () => p.skies++);
+      });
+    }));
+    const wait = p.wait = async n => { while (n--) await new Promise(requestAnimationFrame); };
+    p.scroll = async away => { scrollTo(0, away ? innerHeight : 0); await wait(4); };
+    p.sample = async (active, step) => {
+      const { frames, executions } = p;
+      for (let i = 0; i < 8; i++) {
+        step?.(i);
+        await wait(1);
       }
-      throw new Error("Missing environment for " + (sky || url));
+      const drawn = p.frames - frames, executed = p.executions - executions;
+      if (active ? drawn < 2 || drawn > 8 : drawn || executed) {
+        throw Error(`Expected ${active ? "one loop" : "no work"}, got ${drawn} draws and ${executed} executions`);
+      }
+      return drawn;
     };
-    probe.count = async n => {
-      const { frames, executions } = probe;
-      await probe.wait(n);
-      return { drawn: probe.frames - frames, executions: probe.executions - executions };
-    };
+    const viewer = p.viewer = main ? await sceneview.createViewer("model") : await SceneView.create("model");
+    // Fail the replacement in the same task, before the neutral IBL can arrive.
+    const fetch = window.fetch;
+    window.fetch = async () => new Response(null, { status: 503 });
+    if (main) viewer.setEnvironment("/offline.ktx");
+    else viewer.loadEnvironment("/offline.ktx").catch(() => {});
+    window.fetch = fetch;
+    // Read a nonempty canvas below the fold before either observer has fired.
+    scrollTo(0, innerHeight);
+    canvas.style.height = "96px";
+    viewer.setBackgroundColor(0, 0, 0, 1);
+    const before = p.frames;
+    canvas.toDataURL();
+    p.early = p.frames - before;
+    canvas.style.height = "0";
+    scrollTo(0, 0);
+    if (main) viewer.addCubeNode(1);
+    else viewer.createBox([0, 0, 0], [1, 1, 1], [1, 0, 0, 1]);
+    return p;
   }, main);
-  const parked = { drawn: 0, executions: 0 };
-  await t.test("a canvas mounted at zero height follows its panel without scrolling", async t => {
-    const samples = await page.evaluate(async () => {
-      const sample = async height => {
-        probe.canvas.style.height = height + "px";
-        await probe.wait(3);
-        if (!height) probe.viewer.requestRender(); // A load can finish while collapsed.
-        return probe.count(8);
-      };
-      return [await sample(0), await sample(96), await sample(0)];
-    });
-    t.diagnostic(`CSS heights 0, 96, 0: ${JSON.stringify(samples)}`);
-    assert.deepEqual(samples[0], parked);
-    assert.ok(samples[1].drawn > 1);
-    assert.deepEqual(samples[2], parked);
+  const check = (name, sample, verify) => t.test(name, async t => {
+    const result = await probe.evaluate(sample);
+    t.diagnostic(JSON.stringify(result));
+    verify?.(result);
   });
-  await page.evaluate(() => { probe.canvas.style.height = "96px"; });
-  await page.waitForFunction(() => probe.lights && probe.scene.getRenderableCount() && probe.frames >= 12,
-    null, { timeout: 90_000 }).catch(error => assert.fail([error.message, ...errors].join("\n")));
+  await check("a snapshot before the first observer callback draws the new background",
+    p => p.early, drawn => assert.equal(drawn, 1));
+  await check("a canvas mounted at zero height follows its panel without scrolling", async p => {
+    const samples = [];
+    for (const height of [0, 96, 0]) {
+      p.canvas.style.height = height + "px";
+      await p.wait(4);
+      if (!height) p.viewer.requestRender();
+      samples.push(await p.sample(height > 0));
+    }
+    p.canvas.style.height = "96px";
+    return samples;
+  });
+  if (main) assert.match(errors.shift() || "", /Error loading IBL from \/offline.ktx/);
+  await page.waitForFunction(p => p.lights && p.scene.getRenderableCount() && p.frames >= 12, probe);
+  await check("a failed replacement keeps the initial neutral light", p => p.lights, n => assert.equal(n, 1));
 
-  await t.test("replacing lighting releases the GL textures", async t => {
-    const [before, after] = await page.evaluate(async () => {
-      const { replace, textures, wait } = probe;
-      const settled = async () => { await wait(6); return textures.size; };
-      const before = await settled();
-      for (let i = 0; i < 20; i++) await replace();
-      return [before, await settled()];
-    });
-    t.diagnostic(`Live GL textures before and after 20 environments: ${before} -> ${after}`);
+  const swap = async sky => {
+    const { lights, skies } = await probe.evaluate(async ({ viewer, lights, skies, main }, sky) => {
+      const url = "/neutral_ibl.ktx?" + lights;
+      if (sky) viewer.setEnvironmentWithSkybox(url, "/neutral_skybox.ktx");
+      if (main) viewer.setEnvironment(url);
+      else await viewer.loadEnvironment(url);
+      return { lights, skies };
+    }, sky);
+    // The light-only request must leave a pending skybox intact.
+    await page.waitForFunction(({ p, lights, skies, sky }) =>
+      p.lights > lights && (!sky || p.skies > skies), { p: probe, lights, skies, sky });
+  };
+  const checkSwaps = async (t, sky = false) => {
+    const textures = () => probe.evaluate(async p => { await p.wait(6); return p.textures.size; });
+    if (sky) await swap(true);
+    const before = await textures();
+    for (let i = 0; i < (sky ? 2 : 20); i++) await swap(sky);
+    const after = await textures();
+    t.diagnostic(`Live GL textures: ${before} -> ${after}`);
     assert.ok(before > 0);
     assert.equal(after, before);
-  });
-
-  await t.test("removing a light takes it out of the Filament scene", async t => {
-    const counts = await page.evaluate(main => {
-      const { scene, viewer } = probe;
-      const before = scene.getLightCount();
-      const light = main ? viewer.addLightNode("point") : viewer.addLight({ type: "point" });
-      const added = scene.getLightCount();
-      viewer.removeNode(light);
-      if (main) {
-        light.destroy();
-        const group = viewer.addNode();
-        group.addChild(viewer.addLightNode("spot"));
-        viewer.removeNode(group);
-      }
-      return [before, added, scene.getLightCount()];
-    }, main);
-    t.diagnostic(`Filament lights before, added, removed: ${counts.join(" -> ")}`);
-    assert.deepEqual(counts, [counts[0], counts[0] + 1, counts[0]]);
-  });
-
-  await t.test("scrolling and tab visibility suspend the loop and preserve the pose", async t => {
-    const counts = await page.evaluate(async () => {
-      const { wait, count } = probe;
-      const visible = await count(12);
-      scrollTo(0, innerHeight);
-      await wait(4);
-      const eye = probe.eye;
-      const away = await count(12);
-      probe.firstEye = null;
-      scrollTo(0, 0);
-      const back = await count(12);
-      const jump = Math.hypot(...eye.map((v, i) => v - probe.firstEye[i])) / Math.hypot(...eye);
-      probe.hideTab(true);
-      const hidden = await count(12);
-      probe.hideTab(false);
-      const shown = await count(12);
-      return { visible, away, back, jump, hidden, shown };
-    });
-    t.diagnostic(`12 animation frames per sample: ${JSON.stringify(counts)}`);
-    for (const sample of [counts.visible, counts.back, counts.shown]) {
-      assert.ok(sample.drawn > 1 && sample.drawn <= 12, "one active render loop");
+  };
+  await t.test("20 IBL swaps release their textures", t => checkSwaps(t));
+  await check("removing a light takes it out of the Filament scene", ({ main, scene, viewer }) => {
+    const before = scene.getLightCount();
+    const light = main ? viewer.addLightNode("point") : viewer.addLight({ type: "point" });
+    const added = scene.getLightCount();
+    viewer.removeNode(light);
+    if (main) {
+      light.destroy();
+      const group = viewer.addNode();
+      group.addChild(viewer.addLightNode("spot"));
+      viewer.removeNode(group);
     }
-    assert.deepEqual(counts.away, parked);
-    assert.deepEqual(counts.hidden, parked);
-    assert.ok(counts.jump < 0.02, "no catch-up rotation on the first frame back");
-  });
-  await page.evaluate(async () => { scrollTo(0, innerHeight); await probe.wait(4); });
+    return [before, added, scene.getLightCount()];
+  }, counts => assert.deepEqual(counts, [counts[0], counts[0] + 1, counts[0]]));
 
-  if (!main) await t.test("only the last unsubscribe parks an off-screen mirror", async () => {
-    const result = await page.evaluate(async () => {
-      let copies = 0;
-      const first = probe.viewer.onFrame(() => {});
-      const second = probe.viewer.onFrame(() => copies++);
-      first();
-      await probe.wait(6);
-      second();
-      return { copies, after: await probe.count(6) };
-    });
-    assert.ok(result.copies > 1);
-    assert.deepEqual(result.after, parked);
+  await check("scrolling and tab visibility suspend the loop and preserve the pose", async p => {
+    const tab = hidden => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, value: hidden ? "hidden" : "visible" });
+      document.dispatchEvent(new Event("visibilitychange"));
+      return p.sample(!hidden);
+    };
+    const visible = await p.sample(true);
+    await p.scroll(true);
+    const eye = p.eye, away = await p.sample(false);
+    p.firstEye = null;
+    await p.scroll(false);
+    const jump = Math.hypot(...eye.map((v, i) => v - p.firstEye[i])) / Math.hypot(...eye);
+    return { visible, away, jump, back: await p.sample(true), hidden: await tab(true), shown: await tab(false) };
+  }, ({ jump }) => assert.ok(jump < 0.02, "no catch-up rotation"));
+  await check("driving the camera off-screen does not draw", async ({ viewer, scroll, sample, main }) => {
+    await scroll(true);
+    return sample(false, i => main ? viewer.setCameraOrbit(i, 1, 3) : viewer.setCameraOrbit({ angle: i }));
   });
+  if (!main) await check("only the downloaded lighting primes a full-page screenshot", async p => {
+    const bands = Array(27).fill(0.25);
+    p.viewer.setEnvironmentSH(bands); // Flush the old KTX upload before counting engine.execute().
+    await p.sample(false, i => p.viewer.setEnvironmentSH(bands, 40000 + i));
+    const before = p.frames;
+    await p.viewer.loadEnvironment("/neutral_ibl.ktx");
+    await p.wait(12);
+    return p.frames - before;
+  }, drawn => assert.equal(drawn, 1));
 
-  if (!main) await t.test("snapshots and resuming copy a video that paused or ended off-screen", async () => {
-    const copies = await page.evaluate(async () => {
-      const { viewer, canvas, wait } = probe;
-      const video = { currentTime: 0, readyState: 4 }, copies = [];
-      const ctx = { drawImage: () => copies.push(video.currentTime) };
-      viewer._videoElements.set(1, { video, ctx, canvas, lastFrameTime: 0 });
-      viewer._startVideoFrameLoop(1);
-      await wait(2);
-      Object.assign(video, { paused: true, currentTime: 2 });
-      canvas.toDataURL();
-      Object.assign(video, { ended: true, currentTime: 5 });
-      scrollTo(0, 0);
-      await wait(5);
-      viewer._videoElements.delete(1);
-      scrollTo(0, innerHeight);
-      await wait(4);
-      return copies;
-    });
-    assert.deepEqual(copies, [2, 5]);
-  });
+  if (!main) await check("only the last unsubscribe parks an off-screen mirror", async ({ viewer, sample, wait }) => {
+    let copies = 0;
+    const first = viewer.onFrame(() => {});
+    const second = viewer.onFrame(() => copies++);
+    first();
+    await wait(6);
+    second();
+    return { copies, after: await sample(false) };
+  }, ({ copies }) => assert.ok(copies > 1));
+  if (!main) await check("video frames catch up and a failed upload cannot block resume", async p => {
+    const { viewer, canvas, scroll } = p;
+    const video = Object.assign(document.createElement("canvas"), { currentTime: 0, readyState: 4, pause() {} });
+    const source = document.createElement("canvas");
+    const entity = await viewer._createTexturedQuad(source, [0, 0, 0], [1, 1]);
+    const texture = Filament.Texture.prototype, upload = texture.setImage, copies = [];
+    texture.setImage = function (...args) {
+      copies.push(video.currentTime);
+      if (video.currentTime === 6) throw Error("upload failed");
+      return upload.apply(this, args);
+    };
+    viewer._videoElements.set(entity, { video, ctx: source.getContext("2d"), canvas: source, lastFrameTime: 0 });
+    viewer._startVideoFrameLoop(entity);
+    await p.wait(2);
+    Object.assign(video, { paused: true, currentTime: 2 });
+    canvas.toDataURL();
+    Object.assign(video, { ended: true, currentTime: 5 });
+    await scroll(false);
+    await scroll(true);
+    video.currentTime = 6;
+    await scroll(false);
+    const resumed = await p.sample(true);
+    texture.setImage = upload;
+    viewer.removeNode(entity);
+    await scroll(true);
+    return { copies, resumed };
+  }, ({ copies }) => assert.deepEqual(copies, [2, 5, 6, 6]));
 
-  await t.test("an off-screen snapshot draws the model even when Filament suggests skipping", async t => {
-    const snapshot = await page.evaluate(async () => {
-      const { renderer, frames } = probe;
-      const begin = renderer.beginFrame;
-      renderer.beginFrame = function (chain) { begin.call(this, chain); return false; };
-      const image = new Image();
-      image.src = probe.canvas.toDataURL();
-      renderer.beginFrame = begin;
-      const drawn = probe.frames - frames;
-      await image.decode();
-      const ctx = document.createElement("canvas").getContext("2d");
-      ctx.drawImage(image, 0, 0);
-      const pixel = n => [...ctx.getImageData(n, n, 1, 1).data];
-      return { drawn, center: pixel(48), corner: pixel(1), after: await probe.count(6) };
-    });
-    t.diagnostic(JSON.stringify(snapshot));
-    assert.equal(snapshot.drawn, 1);
-    assert.ok(snapshot.center[3]);
-    // Both the white cube and the red box have a brighter red channel than the backdrop.
-    assert.ok(snapshot.center[0] > snapshot.corner[0] + 40);
-    assert.deepEqual(snapshot.after, parked);
-  });
-
-  await t.test("captureStream keeps the viewer rendering off-screen even after stop", async () => {
-    const result = await page.evaluate(async () => {
-      const { canvas, wait, count } = probe;
-      const track = canvas.captureStream(30).getVideoTracks()[0];
-      const reader = new MediaStreamTrackProcessor({ track }).readable.getReader();
-      const times = [];
-      async function readFrames() {
-        while (times.length < 2) {
-          const { value } = await reader.read();
-          if (!value) return;
-          times.push(value.timestamp);
-          value.close();
-        }
-      }
-      const [live] = await Promise.all([count(8), Promise.race([readFrames(), wait(60)])]);
-      await reader.cancel();
-      track.stop();
-      await wait(3);
-      return { live, times, after: await count(6) };
-    });
-    assert.ok(result.live.drawn > 1, JSON.stringify(result));
-    assert.ok(result.times[1] > result.times[0], JSON.stringify(result));
-    assert.ok(result.after.drawn > 1, JSON.stringify(result));
+  await check("a snapshot draws the model even when Filament suggests skipping", async p => {
+    const { renderer, frames } = p;
+    const begin = renderer.beginFrame;
+    renderer.beginFrame = function (chain) { begin.call(this, chain); return false; };
+    const image = new Image();
+    image.src = p.canvas.toDataURL();
+    renderer.beginFrame = begin;
+    await image.decode();
+    const ctx = document.createElement("canvas").getContext("2d");
+    ctx.drawImage(image, 0, 0);
+    const pixel = n => [...ctx.getImageData(n, n, 1, 1).data];
+    return { drawn: p.frames - frames, center: pixel(48), corner: pixel(1), after: await p.sample(false) };
+  }, ({ drawn, center, corner }) => {
+    assert.equal(drawn, 1);
+    assert.ok(center[3] && center[0] > corner[0] + 40);
   });
 
-  if (main) await t.test("a skybox survives a newer light and releases its texture on replacement", async () => {
-    const sizes = await page.evaluate(async () => {
-      const sizes = [];
-      for (let i = 0; i < 3; i++) {
-        await probe.replace("/neutral_skybox.ktx");
-        await probe.wait(6);
-        sizes.push(probe.textures.size);
-      }
-      return sizes;
-    });
-    assert.equal(sizes[0], sizes.at(-1), JSON.stringify(sizes));
+  await check("captureStream keeps the viewer rendering off-screen even after stop", async p => {
+    const track = p.canvas.captureStream(30).getVideoTracks()[0];
+    const reader = new MediaStreamTrackProcessor({ track }).readable.getReader();
+    const timestamp = async () => {
+      const { value } = await reader.read();
+      const time = value?.timestamp;
+      value?.close();
+      return time;
+    };
+    const pair = Promise.all([timestamp(), timestamp()]);
+    const [live, times] = await Promise.all([p.sample(true), Promise.race([pair, p.wait(60)])]);
+    p.canvas.style.height = "0";
+    p.viewer.setPixelRatio?.(1);
+    const height = p.canvas.height;
+    p.canvas.style.height = "96px";
+    await reader.cancel();
+    track.stop();
+    await p.wait(3);
+    return { live, times, height, after: await p.sample(true) };
+  }, ({ times, height }) => {
+    assert.ok(times[1] > times[0]);
+    assert.equal(height, 96);
   });
-
-  if (main) await t.test("a manual stop survives scrolling and a second viewer", async () => {
-    const result = await page.evaluate(async () => {
-      probe.viewer.stopRendering();
-      scrollTo(0, 0);
-      const canvas = document.body.appendChild(document.createElement("canvas"));
-      canvas.id = "sibling";
-      canvas.width = canvas.height = 64;
-      const sibling = await sceneview.createViewer("sibling");
-      const stopped = await probe.count(6);
-      sibling.dispose();
-      probe.viewer.startRendering();
-      return { stopped, resumed: await probe.count(6) };
-    });
-    assert.deepEqual(result.stopped, parked);
-    assert.ok(result.resumed.drawn);
-  });
-  assert.ok(await page.evaluate(async () => {
-    const { canvas, viewer, wait } = probe;
-    viewer.dispose();
-    viewer.dispose();
+  if (main) await t.test("a skybox survives a newer light and releases its texture", t => checkSwaps(t, true));
+  if (main) await check("a manual stop survives scrolling and a second viewer", async ({ viewer, sample }) => {
+    viewer.stopRendering();
     scrollTo(0, 0);
-    await wait(3);
+    document.body.appendChild(document.createElement("canvas")).id = "sibling";
+    const sibling = await sceneview.createViewer("sibling");
+    const stopped = await sample(false);
+    sibling.dispose();
+    viewer.startRendering();
+    return { stopped, resumed: await sample(true) };
+  });
+  assert.ok(await probe.evaluate(({ canvas, viewer }) => {
+    viewer.dispose();
+    viewer.dispose();
     return ["toDataURL", "toBlob", "captureStream"].every(name => !Object.hasOwn(canvas, name));
   }), "disposing restores the native canvas methods");
   assert.deepEqual(errors, []);

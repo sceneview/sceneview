@@ -156,6 +156,7 @@ class SceneView internal constructor(
     private class Environment<T>(val handle: T, val bundle: dynamic)
     private var iblRequest = 0
     private var skyboxRequest = 0
+    private var defaultIblRequested = false
 
     /**
      * Tracks the Filament `IndirectLight` (IBL) handle currently bound to the
@@ -709,7 +710,8 @@ class SceneView internal constructor(
         if (!isRunning || !activity.active) {
             animationFrameId?.let { window.cancelAnimationFrame(it) }
             animationFrameId = null
-            lastTimestamp = 0.0
+            // A background tab alone keeps the browser's animation clock.
+            if (!isRunning || !activity.inViewport) lastTimestamp = 0.0
         } else if (animationFrameId == null) {
             requestRender()
             animationFrameId = window.requestAnimationFrame(renderLoopRef)
@@ -718,7 +720,7 @@ class SceneView internal constructor(
 
     private fun snapshot() {
         // Redraw the discarded WebGL buffer without advancing the clock or scheduling a tick.
-        if (isRunning && !activity.visible) renderFrame(lastTimestamp, force = true)
+        if (isRunning && activity.needsSnapshot) renderFrame(lastTimestamp, force = true)
     }
 
     /**
@@ -1010,6 +1012,7 @@ class SceneView internal constructor(
      * models look like they're in a photography studio.
      */
     fun loadDefaultEnvironment() {
+        defaultIblRequested = true
         loadEnvironment(DEFAULT_IBL_URL)
     }
 
@@ -1049,6 +1052,10 @@ class SceneView internal constructor(
         }.catch { error ->
             console.error("SceneView: Error loading IBL from $iblUrl", error)
             settleIbl()
+            // Only retry a displaced default. Self-hosted scenes never opt into it.
+            if (!destroyed && lightRequest == iblRequest && indirectLight.current == null &&
+                defaultIblRequested && iblUrl != DEFAULT_IBL_URL
+            ) loadDefaultEnvironment()
         }
 
         // Optionally load a skybox from a separate KTX file

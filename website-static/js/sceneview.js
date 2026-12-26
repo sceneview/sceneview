@@ -2262,14 +2262,14 @@
       this._orbitHeight = 0.8;
       this._orbitTarget = [0, 0, 0];
       this._running = true;
-      // The animation clock stops with the loop, unless a capture needs frames.
+      // Scrolling out of view freezes the pose. A background tab alone does not.
       this._pausedAt = null;
       this._pausedMs = 0;
       this._streamRequested = false;
       this._restoreCanvas = [];
       this._emitting = false;
-      this._onScreen = true;       // updated by IntersectionObserver
-      this._hasSize = true;        // updated independently by ResizeObserver
+      this._onScreen = null;       // unknown until IntersectionObserver reports
+      this._hasSize = null;        // updated independently by ResizeObserver
       this._tabVisible = (typeof document === 'undefined') ||
         document.visibilityState !== 'hidden';
       this._rafId = null;          // pending requestAnimationFrame handle, if any
@@ -3181,7 +3181,7 @@
     /**
      * Move the orbit camera. Every field is optional; omitted or invalid ones keep their
      * current value. Cancels drag inertia but leaves auto-rotate as it is (call
-     * setAutoRotate(false) to hold a pose). Redraws even when the loop is parked.
+     * setAutoRotate(false) to hold a pose). Off-screen changes appear on return.
      *
      * @param {Object} orbit
      * @param {number} [orbit.angle] - azimuth in radians around the target's Y axis
@@ -3278,8 +3278,7 @@
 
     /**
      * Ask for a redraw. In 'onDemand' mode this wakes the parked loop for at least one
-     * frame; in 'continuous' mode it is a no-op while the loop runs. Off-screen,
-     * a canvas with a nonzero size still draws one frame for when it scrolls back in.
+     * frame. A viewer parked off-screen draws the latest state when it resumes.
      * Coalesced: several calls in the same task draw once. Safe to call from an
      * onFrame() callback: the frame it asks for is the next one.
      *
@@ -3295,7 +3294,6 @@
         return this;
       }
       if (this._shouldRender()) this._startRenderLoop();
-      else this._primeFrame(true);
       return this;
     }
 
@@ -4224,6 +4222,7 @@
     /** Size the drawing buffer from the CSS size and the pixel-ratio cap. @private */
     _resizeCanvas() {
       var canvas = this._canvas;
+      if (!canvas.clientWidth || !canvas.clientHeight) return;
       var dpr = Math.min(devicePixelRatio, this._maxPixelRatio || 2);
       // The studio's quality tier caps the buffer too (see _studioApplyTier).
       var budget = this._pixelBudget;
@@ -4696,9 +4695,9 @@
       // Catch up on a snapshot or resume without starting another callback chain.
       vi.copyFrame = function() {
         var currentTime = vi.video.currentTime;
-        if (currentTime !== vi.lastFrameTime && vi.video.readyState >= 2) {
-          vi.lastFrameTime = currentTime;
-
+        if (currentTime === vi.lastFrameTime || vi.video.readyState < 2) return false;
+        vi.lastFrameTime = currentTime;
+        try {
           // Draw current video frame to canvas
           vi.ctx.drawImage(vi.video, 0, 0, vi.canvas.width, vi.canvas.height);
 
@@ -4711,6 +4710,10 @@
 
           self._updateQuadTexture(entity, vi.canvas);
           return true;
+        } catch (error) {
+          // A failed video upload must not interrupt the other videos or the render loop.
+          console.warn('SceneView: video frame skipped', error);
+          return false;
         }
       };
 
@@ -5279,6 +5282,7 @@
           if (job.loader.asyncGetLoadProgress() >= 1) {
             self._endResourceLoad(asset);
             if (onDone) onDone();
+            if (onDone && !self._shouldRender()) self._primeFrame(true); // full-page capture (#3690)
           }
         }, 30);
       }
@@ -5361,6 +5365,7 @@
       this._scene.setIndirectLight(light || null);
       this._ibl = light ? { light: light, ktx: ktx || null } : null;
       if (previous) this._destroyIndirectLight(previous);
+      if (light && (ktx || this._envLoading) && !this._shouldRender()) this._primeFrame(true);
     }
 
     /** Build an IndirectLight from KTX1 bytes and make it the scene's. @private */
@@ -5958,7 +5963,8 @@
         var own = Object.getOwnPropertyDescriptor(canvas, name);
         function wrapped() {
           // Inside onFrame the pixels are already available. Redrawing would recurse.
-          if (this === canvas && !stream && self._running && !self._emitting && !self._visible()) {
+          if (this === canvas && !stream && self._running && !self._emitting &&
+              !(self._onScreen && self._hasSize && self._tabVisible)) {
             self._videoElements.forEach(vi => vi.copyFrame());
             self._drawFrame(true);
           }
@@ -5979,12 +5985,12 @@
       });
     }
 
-    _visible() {
-      return this._onScreen && this._hasSize && this._tabVisible;
+    _inViewport() {
+      return this._onScreen !== false && this._hasSize !== false;
     }
 
     _shouldRender() {
-      return this._running && (this._visible() || this._streamRequested || this._frameCallbacks.size > 0);
+      return this._running && ((this._inViewport() && this._tabVisible) || this._streamRequested || this._frameCallbacks.size > 0);
     }
 
     /** Use the same clock for the camera, studio reveal and every glTF clip. */
@@ -5994,22 +6000,24 @@
 
     _syncActivity() {
       if (!this._running) return;
-      if (!this._shouldRender()) {
+      var active = this._shouldRender();
+      if (!active && !this._inViewport()) {
         if (this._pausedAt === null) this._pausedAt = performance.now();
+      } else if (this._pausedAt !== null) {
+        this._pausedMs += performance.now() - this._pausedAt;
+        this._pausedAt = null;
+      }
+      if (!active) {
         if (this._rafId !== null) cancelAnimationFrame(this._rafId);
         this._rafId = null;
         this._lastTickAt = null;
         return;
       }
-      if (this._pausedAt !== null) {
-        this._pausedMs += performance.now() - this._pausedAt;
-        this._pausedAt = null;
-        this._videoElements.forEach(function(vi) {
-          vi.copyFrame();
-          if (vi.resume) requestAnimationFrame(vi.resume);
-          vi.resume = null;
-        });
-      }
+      this._videoElements.forEach(function(vi) {
+        vi.copyFrame();
+        if (vi.resume) requestAnimationFrame(vi.resume);
+        vi.resume = null;
+      });
       if (this._visibleWaiters) this._flushVisibleWaiters();
       this._startRenderLoop();
     }
@@ -6213,7 +6221,7 @@
      * loop parked by 'onDemand' mode after a resize.
      *
      * @param {boolean} [deferred=false] - draw on the next animation frame instead of
-     *   now, so several requestRender() calls in one task draw once
+     *   now, so several completed loads in one task draw once
      */
     _primeFrame(deferred) {
       var self = this;
@@ -6222,7 +6230,7 @@
       function attempt() {
         self._primeRafId = null;
         // The running loop draws the next frame anyway; a disposed viewer never.
-        if (self._rafId !== null || !self._running || !self._tabVisible || !self._hasSize) return;
+        if (self._rafId !== null || !self._running || !self._tabVisible || self._hasSize === false) return;
         // beginFrame() skips a frame while the GPU is still behind, and a parked
         // loop would never ask again: retry on the next few animation frames.
         if (!self._drawFrame() && ++attempts < 10) {
