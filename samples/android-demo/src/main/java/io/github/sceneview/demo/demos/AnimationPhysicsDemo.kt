@@ -533,20 +533,8 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
         peekHeader = if (compactHeight) null else clipName,
         dock = listOf(
             DockItem(
-                icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                label = stringResource(
-                    if (isPlaying) R.string.demo_animation_physics_pause
-                    else R.string.demo_animation_physics_play,
-                ),
-                selected = isPlaying,
-                onClick = {
-                    if (!isPlaying && clipTime >= duration) clipTime = 0f
-                    isPlaying = !isPlaying
-                },
-            ),
-            DockItem(
                 icon = Icons.Rounded.SwapHoriz,
-                label = stringResource(ANIMATION_MODELS[(selectedModelIndex + 1) % ANIMATION_MODELS.size].nameRes),
+                label = stringResource(R.string.demo_animation_physics_subject),
                 onClick = {
                     roundTripCamera.modelChanged(io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.KeepAngle)
                     selectedModelIndex = (selectedModelIndex + 1) % ANIMATION_MODELS.size
