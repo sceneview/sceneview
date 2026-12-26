@@ -431,6 +431,7 @@
     <string name="ui_frames">Images</string>
     <string name="ui_moved">Déplacé</string>
     <string name="ui_surface">surface</string>
+    <string name="ui_surfaces">surfaces</string>
     <string name="ui_the_camera_held_its_position_1_s_of_the_time_this_take_replays_we">La position de la caméra a été suivie pendant %1$s%% de la prise. La relecture devrait être fidèle.</string>
     <string name="ui_the_camera_held_its_position_only_1_s_of_the_time_parts_of_this_t">La position de la caméra n’a été suivie que pendant %1$s%% de la prise. Certaines parties risquent de mal se rejouer.</string>
     <string name="ui_no_camera_frames_yet">Aucune image de la caméra pour le moment.</string>

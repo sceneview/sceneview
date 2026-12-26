@@ -17,7 +17,8 @@ class BundledModelCreditsTest {
             DemoSubjects.modelViewer, DemoSubjects.lighting, DemoSubjects.cameraPath,
             DemoSubjects.cameraGestures, DemoSubjects.contactShadows, DemoSubjects.secondaryCamera,
             DemoSubjects.productPage, DemoSubjects.pointAndAsk, DemoSubjects.arPlacement,
-            DemoSubjects.arSurfaces, DemoSubjects.arCloudAnchor, DemoSubjects.arCollaborative,
+            DemoSubjects.arPlaneNodeFloor, DemoSubjects.arPlaneNodeTable, DemoSubjects.arPlaneNodeWall,
+            DemoSubjects.arCloudAnchor, DemoSubjects.arCollaborative,
             DemoSubjects.arGeospatial, DemoSubjects.arRecordPlayback, DemoSubjects.rerun,
             DemoSubjects.arDebug, DemoSubjects.spatialAnswer,
         ) + DemoSubjects.surprise

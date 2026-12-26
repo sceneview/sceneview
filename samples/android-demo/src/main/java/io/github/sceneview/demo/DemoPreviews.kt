@@ -64,7 +64,6 @@ object DemoPreviews {
         "ar-rerun" to Preview.Image(R.drawable.preview_ar_rerun_light, R.drawable.preview_ar_rerun_dark),
         "ar-scene-semantics" to Preview.Image(R.drawable.preview_ar_scene_semantics_light, R.drawable.preview_ar_scene_semantics_dark),
         "ar-splat-room" to Preview.Image(R.drawable.preview_ar_splat_room_light, R.drawable.preview_ar_splat_room_dark),
-        "ar-surfaces" to Preview.Image(R.drawable.preview_ar_surfaces_light, R.drawable.preview_ar_surfaces_dark),
         "ar-xr" to Preview.Image(R.drawable.preview_ar_hand_tracking_light, R.drawable.preview_ar_hand_tracking_dark),
         "ask-ar" to Preview.Image(R.drawable.preview_ask_ar_light, R.drawable.preview_ask_ar_dark),
         "camera-gestures" to Preview.Image(R.drawable.preview_camera_gestures_light, R.drawable.preview_camera_gestures_dark),

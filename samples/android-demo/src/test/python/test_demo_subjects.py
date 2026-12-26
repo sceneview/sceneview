@@ -110,7 +110,9 @@ class DemoSubjectsTest(unittest.TestCase):
             "secondaryCamera": ("moto_helmet_v2", .35),
             "pointAndAsk": ("canon_at1", .15),
             "arPlacement": ("air_jordan_1", .3),
-            "arSurfaces": ("khronos_diffuse_transmission_plant", .6),
+            "arPlaneNodeFloor": ("khronos_diffuse_transmission_plant", .55),
+            "arPlaneNodeTable": ("polyhaven_antique_ceramic_vase", .32),
+            "arPlaneNodeWall": ("polyhaven_wall_clock", .34),
             "arCloudAnchor": ("khronos_lantern", .5),
             "arCollaborative": ("khronos_lantern", .5),
             "arGeospatial": ("vespa_et3", 1.8),
@@ -175,7 +177,9 @@ class DemoSubjectsTest(unittest.TestCase):
         self.assertIn("subjectHeight + hopHeight + CONTACT_LABEL_GAP_METERS", source)
 
     def test_ar_sizes_reach_the_renderers(self):
-        for screen, filename in [("arSurfaces", "ARSurfacesDemo.kt"),
+        for screen, filename in [("arPlaneNodeFloor", "ARPlaneNodeDemo.kt"),
+                                 ("arPlaneNodeTable", "ARPlaneNodeDemo.kt"),
+                                 ("arPlaneNodeWall", "ARPlaneNodeDemo.kt"),
                                  ("arGeospatial", "ARGeospatialAnchorsDemo.kt"),
                                  ("arRecordPlayback", "ARRecordPlaybackDemo.kt"),
                                  ("arDebug", "ArDebugView.kt")]:

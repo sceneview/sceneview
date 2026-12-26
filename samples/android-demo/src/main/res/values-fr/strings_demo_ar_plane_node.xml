@@ -1,13 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="demo_ar_plane_node_title">Cycle de vie des surfaces</string>
-    <string name="demo_ar_plane_node_subtitle">Les surfaces de surveillance apparaissent et se mettent à jour</string>
-    <plurals name="demo_ar_plane_node_tracked">
-        <item quantity="one">%d plan suivi</item>
-        <item quantity="other">%d plans suivis</item>
+    <string name="demo_ar_plane_node_title">Surfaces de la pièce</string>
+    <string name="demo_ar_plane_node_subtitle">Visualisez sols, tables et murs tracés en direct avec des objets ancrés dessus</string>
+    <string name="demo_ar_plane_node_scanning_title">Recherche de surfaces…</string>
+    <string name="demo_ar_plane_node_scan_prompt">Déplacez lentement le téléphone vers un sol, une table ou un mur éclairé.</string>
+    <string name="demo_ar_plane_node_tap_hint">Touchez une surface entourée pour y déplacer son objet.</string>
+    <string name="demo_ar_plane_node_reset_feedback">Objets par défaut rétablis sur les surfaces.</string>
+    <string name="demo_ar_plane_node_role_floor">Sol</string>
+    <string name="demo_ar_plane_node_role_table">Table</string>
+    <string name="demo_ar_plane_node_role_wall">Mur</string>
+    <string name="demo_ar_plane_node_role_ceiling">Plafond</string>
+    <string name="demo_ar_plane_node_area_mapped">%1$s m² cartographiés</string>
+    <string name="demo_ar_plane_node_area_mapped_inline">· %1$s m²</string>
+    <string name="demo_ar_plane_node_dock_marks_label">Afficher les repères au sol et sur les murs</string>
+    <string name="demo_ar_plane_node_dock_marks_caption">Repères</string>
+    <string name="demo_ar_plane_node_dock_outlines_label">Afficher les contours des plans</string>
+    <string name="demo_ar_plane_node_dock_outlines_caption">Contours</string>
+    <string name="demo_ar_plane_node_dock_objects_label">Afficher les objets posés sur les plans</string>
+    <string name="demo_ar_plane_node_dock_objects_caption">Objets</string>
+    <string name="demo_ar_plane_node_controls_about">PlaneNode suit chaque plan détecté par ARCore : son contour grandit en direct, sols et murs se distinguent nettement et les objets restent ancrés dessus.</string>
+    <string name="demo_ar_plane_node_switch_marks">Repères de surface</string>
+    <string name="demo_ar_plane_node_switch_marks_hint">Points sur les sols et tables, tirets verticaux sur les murs, anneaux au plafond</string>
+    <string name="demo_ar_plane_node_switch_outlines">Contours des polygones</string>
+    <string name="demo_ar_plane_node_switch_outlines_hint">Bordures colorées qui s’étendent pendant vos déplacements</string>
+    <string name="demo_ar_plane_node_switch_labels">Étiquettes type et taille</string>
+    <string name="demo_ar_plane_node_switch_objects">Objets ancrés</string>
+    <string name="demo_ar_plane_node_reset_button">Réinitialiser les objets</string>
+    <plurals name="demo_ar_plane_node_count_floor">
+        <item quantity="one">%d sol</item>
+        <item quantity="other">%d sols</item>
     </plurals>
-    <plurals name="demo_ar_plane_node_detected">
-        <item quantity="one">%d détecté depuis le démarrage</item>
-        <item quantity="other">%d détecté depuis le démarrage</item>
+    <plurals name="demo_ar_plane_node_count_table">
+        <item quantity="one">%d table</item>
+        <item quantity="other">%d tables</item>
+    </plurals>
+    <plurals name="demo_ar_plane_node_count_wall">
+        <item quantity="one">%d mur</item>
+        <item quantity="other">%d murs</item>
+    </plurals>
+    <plurals name="demo_ar_plane_node_count_ceiling">
+        <item quantity="one">%d plafond</item>
+        <item quantity="other">%d plafonds</item>
     </plurals>
 </resources>

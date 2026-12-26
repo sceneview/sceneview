@@ -914,7 +914,7 @@ class ARReplayHarnessTest {
             // The pool and dollhouse use custom geometry, not a ModelNode: model coverage may
             // not see them, so they are graded on the anchor they place.
             listOf("ar-pool", "ar-splat-room").forEach { put(it, PLANES + ARReplayCheck.ANCHOR) }
-            listOf("ar-plane-node", "ar-surfaces", "ar-measure").forEach { put(it, PLANES) }
+            listOf("ar-plane-node", "ar-measure").forEach { put(it, PLANES) }
         }
 
         fun checksFor(demoId: String): Set<ARReplayCheck> = CHECKS[demoId] ?: BASE
