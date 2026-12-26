@@ -226,6 +226,7 @@ class PlaneVisualizer(
     }
 
     fun setPlaneMaterial(materialInstance: MaterialInstance) {
+        if (isDestroyed) return
         planeSubmeshMaterial = materialInstance
         lastAppliedPlaneType = applyTypePresetIfChanged(
             instance = materialInstance,
@@ -237,12 +238,17 @@ class PlaneVisualizer(
         pushedProgress = Float.NaN
         pushedRadius = Float.NaN
         pushUniforms()
-        if (builtPrimitiveCount > 0) updateRenderable()
+        // A mesh can be ready before its first material, with no renderable built yet.
+        if (currentIndexCount > 0) {
+            setPatternBasis(materialInstance)
+            updateRenderable()
+        }
     }
 
     fun setShadowMaterial(materialInstance: MaterialInstance) {
+        if (isDestroyed) return
         shadowSubmeshMaterial = materialInstance
-        if (builtPrimitiveCount > 0) updateRenderable()
+        if (currentIndexCount > 0) updateRenderable()
     }
 
     override fun getTransformationMatrix(): Matrix = planeMatrix
@@ -356,9 +362,7 @@ class PlaneVisualizer(
         currentIndexCount = indexCount
         mesh.pose.toMatrix(planeMatrix.data, 0)
         planeSubmeshMaterial?.let { instance ->
-            val basis = PlanePattern.basis(Float3(planeMatrix.data[4], planeMatrix.data[5], planeMatrix.data[6]))
-            instance.setParameter("patternU", basis.u.x, basis.u.y, basis.u.z)
-            instance.setParameter("patternV", basis.v.x, basis.v.y, basis.v.z)
+            setPatternBasis(instance)
             lastAppliedPlaneType = applyTypePresetIfChanged(
                 instance = instance,
                 type = mesh.type,
@@ -367,6 +371,12 @@ class PlaneVisualizer(
         }
         animation.targetRadius = mesh.revealRadius
         refreshRenderable()
+    }
+
+    private fun setPatternBasis(instance: MaterialInstance) {
+        val basis = PlanePattern.basis(Float3(planeMatrix.data[4], planeMatrix.data[5], planeMatrix.data[6]))
+        instance.setParameter("patternU", basis.u.x, basis.u.y, basis.u.z)
+        instance.setParameter("patternV", basis.v.x, basis.v.y, basis.v.z)
     }
 
     private fun refreshRenderable() {
