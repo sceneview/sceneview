@@ -12,6 +12,7 @@ import androidx.annotation.RestrictTo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.NonRestartableComposable
+import androidx.compose.runtime.NonSkippableComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -483,6 +484,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun CubeNode(
         size: Size = Cube.DEFAULT_SIZE,
         center: Position = Cube.DEFAULT_CENTER,
@@ -524,6 +526,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun SphereNode(
         radius: Float = Sphere.DEFAULT_RADIUS,
         center: Position = Sphere.DEFAULT_CENTER,
@@ -571,6 +574,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun CylinderNode(
         radius: Float = Cylinder.DEFAULT_RADIUS,
         height: Float = Cylinder.DEFAULT_HEIGHT,
@@ -620,6 +624,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun ConeNode(
         radius: Float = Cone.DEFAULT_RADIUS,
         height: Float = Cone.DEFAULT_HEIGHT,
@@ -668,6 +673,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun TorusNode(
         majorRadius: Float = Torus.DEFAULT_MAJOR_RADIUS,
         minorRadius: Float = Torus.DEFAULT_MINOR_RADIUS,
@@ -721,6 +727,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun CapsuleNode(
         radius: Float = Capsule.DEFAULT_RADIUS,
         height: Float = Capsule.DEFAULT_HEIGHT,
@@ -774,6 +781,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun PlaneNode(
         size: Size = Plane.DEFAULT_SIZE,
         center: Position = Plane.DEFAULT_CENTER,

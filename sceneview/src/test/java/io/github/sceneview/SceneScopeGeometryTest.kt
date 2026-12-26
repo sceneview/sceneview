@@ -56,18 +56,22 @@ class SceneScopeGeometryTest {
     fun `a recomposition sees edits to the same size and center`() = runTest {
         val size = Size(2f)
         val center = Position()
-        var position by mutableStateOf(Position())
+        var revision by mutableStateOf(0)
+        var observed = -1
         val composition = HeadlessComposition(this) {
-            scope.CubeNode(size, center, material, position)
+            observed = revision
+            scope.CubeNode(size, center, material)
         }
         val geometry = (scope._nodes.single() as CubeNode).geometry
         size.x = 6f
-        position = Position(y = 1f)
+        revision++
         composition.frame()
+        assertEquals(1, observed)
         assertEquals(3f, geometry.boundingBox.halfExtent[0], 0f)
         center.z = -4f
-        position = Position(y = 2f)
+        revision++
         composition.frame()
+        assertEquals(2, observed)
         assertEquals(-4f, geometry.boundingBox.center[2], 0f)
         composition.dispose()
     }
