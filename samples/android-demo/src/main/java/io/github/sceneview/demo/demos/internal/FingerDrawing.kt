@@ -2,9 +2,13 @@ package io.github.sceneview.demo.demos.internal
 
 import dev.romainguy.kotlin.math.length
 import io.github.sceneview.math.Position
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
@@ -49,6 +53,24 @@ internal data class Stroke(
         for (i in 1 until points.size) sum += length(points[i].position - points[i - 1].position)
         sum
     }
+}
+
+/**
+ * The brush of each mode. Same tubes and same palette; the width and the gloss belong to the place.
+ *
+ * @property thicknessDp What the slider offers, in dp of screen for a slow finger.
+ */
+internal enum class FingerPaint(
+    val thicknessDp: ClosedFloatingPointRange<Float>,
+    val defaultThicknessDp: Float,
+    val roughness: Float,
+    val reflectance: Float,
+) {
+    /** On the studio stage: ribbons broad enough to carry a highlight and to cast a shadow. */
+    Studio(thicknessDp = 8f..44f, defaultThicknessDp = 24f, roughness = 0.22f, reflectance = 0.68f),
+
+    /** In the room, at arm's length: a line fine enough to write with, which does not hide the room. */
+    Room(thicknessDp = 4f..28f, defaultThicknessDp = 12f, roughness = 0.28f, reflectance = 0.6f),
 }
 
 /**
@@ -152,6 +174,12 @@ internal data class Drawing(
     fun clear(): Drawing = copy(strokes = emptyList(), active = null)
 
     /**
+     * Discards the stroke currently under the finger without committing it to [strokes] — used
+     * when a second finger lands at pinch onset so pinching never leaves a stray dot.
+     */
+    fun cancelActive(): Drawing = if (active == null) this else copy(active = null)
+
+    /**
      * The stage without the strokes whose id is in [ids] — the AR mode drops the strokes
      * whose anchor ARCore gave up on. Ids keep counting, like after [clear].
      */
@@ -224,10 +252,6 @@ internal object FingerDrawing {
 
     /** Distance between two generated rings, in dp on screen at pen-down. */
     const val RING_SPACING_DP: Float = 2.5f
-
-    const val MIN_THICKNESS_DP: Float = 4f
-    const val MAX_THICKNESS_DP: Float = 28f
-    const val DEFAULT_THICKNESS_DP: Float = 12f
 
     private const val EPSILON = 1e-6f
 
@@ -360,4 +384,158 @@ internal object FingerDrawing {
     fun line(stroke: Stroke): List<StrokePoint> =
         centerline(stroke.points, stroke.spacing, stroke.leadIn, stroke.leadOut)
 
+    /**
+     * Gentle organic 3D depth relief along the camera's view axis as a stroke sweeps across the
+     * painting plane, so even a simple finger swipe sculpts a genuinely volumetric 3D ribbon with
+     * parallax and an undulating shadow instead of a flat 2D stick. Starts at `0` when
+     * [arcLength] is `0` so pen-down lands right under the finger with zero jump.
+     */
+    fun sculptedDepthOffset(
+        arcLength: Float,
+        amplitude: Float = 0.085f,
+        wavelength: Float = 0.78f,
+    ): Float {
+        if (arcLength <= 0f || wavelength <= 0f) return 0f
+        return sin(arcLength * (2f * PI.toFloat() / wavelength)) * amplitude
+    }
+
+    /**
+     * A pre-sculpted 3D calligraphy composition loaded when the 3D canvas opens:
+     * three interwoven enamel ribbons occupying X, Y and Z so first-time visitors see true
+     * 3D parallax, specular curvature and grounded shadow immediately rather than a blank screen.
+     */
+    fun starterDrawing(): Drawing {
+        val spacing = 0.012f
+        val pi = PI.toFloat()
+
+        // Stroke 0 (Coral): sweeping 3D calligraphy ribbon across X, Y and Z.
+        val coralPoints = List(26) { index ->
+            val u = -0.84f * pi + (1.68f * pi) * (index / 25f)
+            val position = Position(
+                x = 0.46f * sin(u),
+                y = 0.04f + 0.24f * sin(2f * u) + 0.04f * cos(u),
+                z = 0.28f * sin(u) * cos(u) + 0.05f * cos(u),
+            )
+            val radius = 0.025f + 0.019f * abs(sin(u))
+            StrokePoint(position, radius)
+        }
+
+        // Stroke 1 (Azure): sculptural counter-sweep weaving through depth.
+        val azurePoints = List(22) { index ->
+            val v = -0.78f * pi + (1.56f * pi) * (index / 21f)
+            val position = Position(
+                x = -0.05f + 0.32f * sin(v * 0.72f),
+                y = 0.06f + 0.22f * cos(v),
+                z = 0.36f * sin(v),
+            )
+            val radius = 0.021f + 0.016f * (0.5f + 0.5f * cos(v))
+            StrokePoint(position, radius)
+        }
+
+        // Stroke 2 (Amber): luminous diagonal highlight flourish.
+        val amberPoints = List(18) { index ->
+            val t = index / 17f
+            val a = -0.55f * pi + (1.10f * pi) * t
+            val position = Position(
+                x = -0.18f + 0.58f * t,
+                y = 0.16f + 0.22f * sin(t * pi) - 0.05f * t,
+                z = -0.18f + 0.36f * sin(a * 0.65f + 0.4f),
+            )
+            val radius = 0.018f + 0.015f * sin(t * pi)
+            StrokePoint(position, radius)
+        }
+
+        return Drawing(
+            strokes = listOf(
+                Stroke(id = 0, colorIndex = 0, points = coralPoints, spacing = spacing),
+                Stroke(id = 1, colorIndex = 1, points = azurePoints, spacing = spacing),
+                Stroke(id = 2, colorIndex = 2, points = amberPoints, spacing = spacing),
+            ),
+            active = null,
+            nextId = 3,
+        )
+    }
+}
+
+/**
+ * Pure multi-touch gesture gate for [io.github.sceneview.demo.demos.FingerDrawingDemo]:
+ * - Defers committing a stroke on `ACTION_DOWN` until the single finger drags past touch slop or
+ *   lifts cleanly on `ACTION_UP`, so a two-finger pinch (`ACTION_DOWN` followed ~20 ms later by
+ *   `ACTION_POINTER_DOWN`) **never** leaves a stray dot or increments the stroke counter.
+ * - As soon as a second finger lands (`ACTION_POINTER_DOWN`), hands the remainder of the touch
+ *   stream over to `SceneView`'s camera manipulator ([handedOffToCamera] = `true`) until all
+ *   pointers lift (`ACTION_UP` / `ACTION_CANCEL`), so **one finger draws, two fingers zoom and
+ *   orbit directly without switching modes**.
+ * - If a second finger lands after a tiny accidental nudge during pinch onset, signals the caller
+ *   to discard the tiny active stroke rather than keeping a stub.
+ * - If a second finger lands mid-way through a deliberate stroke, closes that stroke cleanly and
+ *   suppresses phantom segments until every pointer has lifted.
+ */
+internal class FingerTouchSession {
+    var drawingDown: Boolean = false
+        private set
+    var committed: Boolean = false
+        private set
+    var handedOffToCamera: Boolean = false
+        private set
+
+    /** Begins tracking a primary finger down; stroke creation is deferred until move or clean up. */
+    fun onPrimaryDown(): Boolean {
+        handedOffToCamera = false
+        drawingDown = true
+        committed = false
+        return true
+    }
+
+    /** Marks the deferred single-finger gesture as a committed live stroke. */
+    fun onCommitStroke() {
+        if (drawingDown && !handedOffToCamera) committed = true
+    }
+
+    /** Returns `true` if a single-finger `ACTION_MOVE` may extend (or start) the stroke. */
+    fun canMove(pointerCount: Int): Boolean =
+        drawingDown && !handedOffToCamera && pointerCount == 1
+
+    /**
+     * Hands the active gesture to the camera when a second finger touches down.
+     * Returns `true` only if a stroke had already been committed to [Drawing].
+     */
+    fun onSecondaryDown(): Boolean {
+        val wasCommitted = drawingDown && committed
+        drawingDown = false
+        committed = false
+        handedOffToCamera = true
+        return wasCommitted
+    }
+
+    /**
+     * Ends a gesture on `ACTION_CANCEL` or mode toggle (no camera handoff).
+     * Returns `true` only if a stroke had already been committed to [Drawing].
+     */
+    fun onCancel(): Boolean {
+        val wasCommitted = drawingDown && committed
+        drawingDown = false
+        committed = false
+        handedOffToCamera = false
+        return wasCommitted
+    }
+
+    /** Resets camera handoff once the last finger lifts (`ACTION_UP`). */
+    fun onAllPointersUp() {
+        drawingDown = false
+        committed = false
+        handedOffToCamera = false
+    }
+
+    /**
+     * Ends a clean single-finger gesture on `ACTION_UP`.
+     * Returns `true` if the gesture stayed single-finger all the way through (never saw a 2nd finger).
+     */
+    fun onPrimaryUp(): Boolean {
+        val wasCleanSingleFinger = drawingDown && !handedOffToCamera
+        drawingDown = false
+        committed = false
+        handedOffToCamera = false
+        return wasCleanSingleFinger
+    }
 }
