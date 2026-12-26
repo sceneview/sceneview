@@ -33,3 +33,7 @@ internal fun readLeFloat(data: ByteArray, at: Int): Float = Float.fromBits(readL
 
 /** Read an IEEE-754 64-bit double, little-endian, at [at]. */
 internal fun readLeDouble(data: ByteArray, at: Int): Double = Double.fromBits(readLe64(data, at))
+
+/** `true` when the bytes at [at] are the characters of [text], one byte each. */
+internal fun ByteArray.hasPrefix(text: String, at: Int = 0): Boolean =
+    size - at >= text.length && text.indices.all { this[at + it] == text[it].code.toByte() }

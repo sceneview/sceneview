@@ -26,12 +26,14 @@ fun generateSphere(
     val vertices = buildList {
         for (stack in 0..stacks) {
             val phi = PI * stack.toFloat() / stacks.toFloat()
+            val sinPhi = sin(phi)
+            val cosPhi = cos(phi)
             for (slice in 0..slices) {
                 val theta = TWO_PI * (if (slice == slices) 0 else slice).toFloat() / slices
                 var position = Float3(
-                    x = sin(phi) * cos(theta),
-                    y = cos(phi),
-                    z = sin(phi) * sin(theta)
+                    x = sinPhi * cos(theta),
+                    y = cosPhi,
+                    z = sinPhi * sin(theta)
                 ) * radius
                 val normal = normalize(position)
                 position += center

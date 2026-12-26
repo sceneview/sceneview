@@ -3,14 +3,7 @@ package io.github.sceneview.demo.demos
 
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import androidx.compose.ui.platform.LocalLocale
-import android.content.Context
 import android.graphics.Bitmap
-import android.os.Build
-import android.view.Surface
-import android.view.WindowManager
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
@@ -40,15 +33,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,7 +45,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -65,6 +53,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.google.ar.core.Config
 import com.google.ar.core.Frame
 import com.google.ar.core.Session
@@ -73,12 +62,8 @@ import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.R
-import io.github.sceneview.demo.common.DemoStatusBanner
-import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.common.ForceTrackingFailureMenu
-import io.github.sceneview.demo.common.ForcedTrackingFailure
 import io.github.sceneview.demo.demos.internal.DepthVisualization
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
@@ -125,39 +110,21 @@ import io.github.sceneview.rememberModelLoader
 fun ARDepthVisualizationDemo(onBack: () -> Unit) {
     val locale = LocalLocale.current.platformLocale
     val context = LocalContext.current
-    // Resolved once: the Display *object* is stable for the lifetime of this context, while
-    // `rotation` on it is live — so the per-frame read below stays cheap and never has to
-    // touch a `Context` that may not be a visual one. `Context.display` was added in API 30;
-    // fall back to the deprecated accessor on API 28–29, same as ARMLObjectLabelDemo.
-    val display = remember(context) {
-        runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                context.display
-            } else {
-                @Suppress("DEPRECATION")
-                (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay
-            }
-        }.getOrNull()
-    }
+    // Resolved once: the Display is stable, and the `rotation` read on every frame is live.
+    val display = remember(context) { ContextCompat.getDisplayOrDefault(context) }
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    val arPlaybackDataset = rememberArPlaybackDataset()
 
     // Blend factor [0..1]. 0 = camera feed only; 1 = depth false-color only.
     var blend by remember { mutableStateOf(0.6f) }
     var depthSupported by remember { mutableStateOf<Boolean?>(null) }
-    var depthEverReceived by remember { mutableStateOf(false) }
     var isTracking by remember { mutableStateOf(false) }
     var trackingFailureReason by remember { mutableStateOf<TrackingFailureReason?>(null) }
 
-    // Mutable bitmap; reallocated when the depth resolution changes. Keeping a
-    // single bitmap across frames avoids per-frame GC pressure during the demo.
+    // One bitmap recycled across frames, null until the first depth map of the current source.
     var depthBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var bitmapWidth by remember { mutableStateOf(0) }
-    var bitmapHeight by remember { mutableStateOf(0) }
-    // Version counter incremented after every successful upload so Compose
-    // recomposes the Image even though the Bitmap reference is unchanged.
+    // Counts the uploads: the pixels change while the Bitmap reference stays the same.
     var depthFrameVersion by remember { mutableStateOf(0) }
 
     // Which depth feeds the overlay. ML is built only once picked: it downloads a model.
@@ -183,29 +150,23 @@ fun ARDepthVisualizationDemo(onBack: () -> Unit) {
 
     /** Uploads one colourised map into the recycled overlay bitmap. */
     fun upload(pixels: IntArray, outW: Int, outH: Int) {
-        if (depthBitmap == null || outW != bitmapWidth || outH != bitmapHeight) {
+        if (depthBitmap?.width != outW || depthBitmap?.height != outH) {
             depthBitmap = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
-            bitmapWidth = outW
-            bitmapHeight = outH
         }
         depthBitmap?.setPixels(pixels, 0, outW, 0, 0, outW, outH)
         depthFrameVersion++
-        depthEverReceived = true
     }
 
     // Switching source clears the overlay: an ARCore map must never pass for an ML one.
     LaunchedEffect(source) {
         depthBitmap = null
-        depthEverReceived = false
         downloadProgress = 0f
     }
 
     // ML maps arrive at up to 5 Hz from the estimator thread; colourise off the main thread.
     LaunchedEffect(mlDepth) {
         mlDepth?.depthFrames?.filterNotNull()?.collect { frame: ArDepthFrame ->
-            val rotation = DepthVisualization.displayRotationToDegrees(
-                display?.rotation ?: Surface.ROTATION_0
-            )
+            val rotation = DepthVisualization.displayRotationToDegrees(display.rotation)
             val pixels = withContext(Dispatchers.Default) {
                 DepthVisualization.millimetresToArgb(
                     millimetres = frame.millimetres,
@@ -227,68 +188,19 @@ fun ARDepthVisualizationDemo(onBack: () -> Unit) {
         title = stringResource(R.string.demo_ar_depth_visualization_title),
         onBack = onBack,
         controls = {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
-                        text = stringResource(R.string.ui_how_to_read),
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(
-                            R.string.depth_color_legend, formatMeasureLength(0.3f, locale), formatMeasureLength(5f, locale),
-                        ),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-
-            if (depthSupported == false && source == DepthSource.ARCore) {
-                Spacer(Modifier.height(8.dp))
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    shape = MaterialTheme.shapes.small
-                ) {
-                    Text(
-                        text = stringResource(R.string.ui_your_device_doesn_t_support_the_arcore_depth_api_try_a_pixel_4_de),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = stringResource(R.string.demo_mode_camera),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    text = stringResource(R.string.ui_depth),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-            Slider(
+            CameraOverlayControls(
+                helpTitle = stringResource(R.string.ui_how_to_read),
+                helpBody = stringResource(
+                    R.string.depth_color_legend, formatMeasureLength(0.3f, locale), formatMeasureLength(5f, locale),
+                ),
+                unsupported = stringResource(R.string.ui_your_device_doesn_t_support_the_arcore_depth_api_try_a_pixel_4_de)
+                    .takeIf { depthSupported == false && source == DepthSource.ARCore },
+                startLabel = stringResource(R.string.demo_mode_camera),
+                endLabel = stringResource(R.string.ui_depth),
                 value = blend,
                 onValueChange = { blend = DepthVisualization.clampUnit(it) },
                 enabled = depthSupported != false || source == DepthSource.Ml,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Text(
-                text = stringResource(R.string.ui_blend_1_s , (blend * 100).toInt()),
-                style = MaterialTheme.typography.labelMedium
+                caption = stringResource(R.string.ui_blend_1_s, (blend * 100).toInt()),
             )
             // Developer-only debug toggle — visible when QA mode is on. Lets QA
             // force-emit each TrackingFailureReason so the actionable-message
@@ -300,23 +212,10 @@ fun ARDepthVisualizationDemo(onBack: () -> Unit) {
         // lands. Crucial: never leave the user staring at a black screen
         // (see #1617) if depth takes a moment to warm up.
         topOverlay = {
-            AnimatedVisibility(
-                visible = source == DepthSource.ARCore && depthSupported == true && !depthEverReceived,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                Surface(
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = MaterialTheme.shapes.large
-                ) {
-                    Text(
-                        text = stringResource(R.string.ui_warming_up_depth_move_the_camera_slowly_across_a_textured_scene),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                    )
-                }
-            }
+            CameraNotice(
+                visible = source == DepthSource.ARCore && depthSupported == true && depthBitmap == null,
+                text = stringResource(R.string.ui_warming_up_depth_move_the_camera_slowly_across_a_textured_scene),
+            )
         },
         // Legend pill + tracking-failure banner are hosted by the scaffold's
         // `bottomOverlay` slot, a bottom-aligned Column: they stack instead of sharing
@@ -327,7 +226,7 @@ fun ARDepthVisualizationDemo(onBack: () -> Unit) {
                 MlDepthCard(state = mlState, downloadProgress = downloadProgress)
             }
             // Bottom legend pill — only relevant once we're actually showing depth.
-            if (source == DepthSource.ARCore && depthEverReceived && blend > 0.05f) {
+            if (source == DepthSource.ARCore && depthBitmap != null && blend > 0.05f) {
                 Surface(
                     color = Color.Black.copy(alpha = 0.6f),
                     contentColor = Color.White,
@@ -360,37 +259,7 @@ fun ARDepthVisualizationDemo(onBack: () -> Unit) {
                 }
             }
 
-            // Tracking-failure overlay — same vocabulary as ARPlacementDemo.
-            // ForcedTrackingFailure.override shadows the real ARCore-reported reason
-            // when a developer has picked one in the debug menu (#1881). Read it here
-            // so flipping the override re-renders the overlay immediately.
-            val effectiveReason = ForcedTrackingFailure.override ?: trackingFailureReason
-            AnimatedVisibility(
-                visible = (!isTracking && trackingFailureReason != null) ||
-                    ForcedTrackingFailure.override != null,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                // Tone follows the same branches as the text: a dead camera or session is
-                // Blocked, the reasons the user can act on physically are Guidance, and the
-                // plain "scanning" fallback is a normal transient state.
-                val (statusText, statusTone) = when (effectiveReason) {
-                    TrackingFailureReason.INSUFFICIENT_LIGHT ->
-                        stringResource(R.string.ui_not_enough_light) to DemoStatusTone.Guidance
-                    TrackingFailureReason.EXCESSIVE_MOTION ->
-                        stringResource(R.string.ui_moving_too_fast) to DemoStatusTone.Guidance
-                    TrackingFailureReason.INSUFFICIENT_FEATURES ->
-                        stringResource(R.string.ui_not_enough_detail_point_at_a_textured_surface) to
-                            DemoStatusTone.Guidance
-                    TrackingFailureReason.CAMERA_UNAVAILABLE ->
-                        stringResource(R.string.ui_camera_unavailable) to DemoStatusTone.Blocked
-                    TrackingFailureReason.BAD_STATE ->
-                        stringResource(R.string.ui_ar_session_error) to DemoStatusTone.Blocked
-                    else -> stringResource(R.string.ar_status_scanning) to
-                        DemoStatusTone.Progress
-                }
-                DemoStatusBanner(statusText, tone = statusTone)
-            }
+            TrackingFailureBanner(isTracking, trackingFailureReason)
         },
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -400,7 +269,6 @@ fun ARDepthVisualizationDemo(onBack: () -> Unit) {
                 engine = engine,
                 modelLoader = modelLoader,
                 materialLoader = materialLoader,
-                playbackDataset = arPlaybackDataset,
                 // ARCore's Depth API costs camera and CPU time on every frame: it runs only while
                 // it feeds the overlay, and is switched off live when ML depth is picked (the ML
                 // session scales its maps against planes and feature points, never ARCore depth).
@@ -432,9 +300,7 @@ fun ARDepthVisualizationDemo(onBack: () -> Unit) {
                                 // Read the rotation per frame, not once at composition: the
                                 // display can turn between two depth frames and the overlay
                                 // has to follow it in the same frame the camera feed does.
-                                val rotation = DepthVisualization.displayRotationToDegrees(
-                                    display?.rotation ?: Surface.ROTATION_0
-                                )
+                                val rotation = DepthVisualization.displayRotationToDegrees(display.rotation)
                                 val pixels = DepthVisualization.depthBufferToArgb(
                                     depthBytes = plane.buffer,
                                     width = w,
@@ -460,12 +326,10 @@ fun ARDepthVisualizationDemo(onBack: () -> Unit) {
                 },
             )
 
-            // Read the version so Compose recomposes when a new depth frame arrives.
-            val versionRead = depthFrameVersion
-            val bitmap = depthBitmap
-            if (bitmap != null && versionRead >= 0) {
+            depthBitmap?.let { bitmap ->
                 Image(
-                    bitmap = bitmap.asImageBitmap(),
+                    // A new wrapper per upload makes the Image draw the rewritten pixels.
+                    bitmap = remember(bitmap, depthFrameVersion) { bitmap.asImageBitmap() },
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     alpha = blend,

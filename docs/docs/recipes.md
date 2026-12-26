@@ -35,11 +35,13 @@ One Kotlin file each, imports included, compiled against the current SDK. Shorte
 | [Animated Model with Controls](recipes/animated-model.md) | Load an animated model and control its animation playback. |
 | [AR Face Filter](recipes/ar-face.md) | Apply a 3D AR face filter overlay using the front camera. |
 | [AR Placement (automatic)](recipes/ar-tap-to-place.md) | Place a 3D model on a real surface at its real size, without a tap. |
+| [AR Wall Placement](recipes/ar-wall-placement.md) | Hang a framed picture, TV, clock or shelf on a real wall and drag it along the wall. |
 | [AR Camera Exposure](recipes/camera-exposure.md) | Fix a washed-out or too-dark AR camera preview. |
 | [Contact Shadow (procedural, works on walls)](recipes/contact-shadow.md) | Ground an object against a surface — including a wall — with a soft contact shadow, without a shadow-casting light aimed at that surface. |
 | [Editable Model (Drag, Rotate, Scale)](recipes/editable-model.md) | Let the user drag, rotate, and scale a 3D model with gestures. |
 | [Environment Lighting (HDR/IBL)](recipes/environment-lighting.md) | Set up realistic lighting with an HDR environment. |
 | [Ground Shadow Catcher (3D scene)](recipes/ground-shadow-catcher.md) | Show a soft contact shadow under a model in a non-AR `SceneView`, without a visible floor. |
+| [Tap a Part of a Model (Color Configurator)](recipes/model-parts.md) | Tell which part of a 3D model was tapped, change its color or material, and undo. |
 | [Display a 3D GLB model in Jetpack Compose (Model Viewer)](recipes/model-viewer.md) | Show a 3D GLB or glTF model in Jetpack Compose that the user can orbit, zoom and pan, rendered by Google Filament. |
 | [Multi-Model Scene](recipes/multi-model.md) | Display multiple 3D models in a single scene with different positions. |
 | [Physics Simulation](recipes/physics.md) | Add gravity and bounce physics to objects in a scene. |
@@ -878,7 +880,7 @@ fun TapToPlaceScreen() {
         )
     ) {
         anchor?.let { a ->
-            key(a) { // without it, the model disappears when a new anchor replaces the old one
+            key(a) { // before 4.83.1, the model disappears without it
                 AnchorNode(anchor = a) {
                     instance?.let {
                         ModelNode(

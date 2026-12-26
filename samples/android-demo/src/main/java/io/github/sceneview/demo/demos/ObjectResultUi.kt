@@ -123,7 +123,7 @@ internal fun SceneScope.ScanSubjectLayer(box: ScanBox, style: ArDebugStyle, engi
             // Over the model and through it, never cut by the object it boxes.
             it.setDepthCulling(false)
             // Its depth written: the stage's backdrop is drawn last, wherever nothing was, and
-            // took back every stretch of an edge with no model behind it (Pixel 4a, 2026-11-15).
+            // would take back every stretch of an edge with no model behind it.
             it.setDepthWrite(true)
         }
     }

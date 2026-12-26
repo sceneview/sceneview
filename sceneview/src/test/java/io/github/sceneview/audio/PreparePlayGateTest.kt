@@ -4,15 +4,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Pure-JVM tests for [PreparePlayGate] — the deferred-play decision [SpatialAudioPlayer]
- * uses to avoid calling `MediaPlayer.start()` before `prepareAsync()`'s `onPrepared`
- * callback fires (#3427). `SpatialAudioPlayer` itself is JNI-bound and deliberately not unit
- * tested (see [SpatialAudioNodeTest]'s KDoc) — this class is the one bit of its lifecycle
- * that has no `MediaPlayer` dependency, so it is tested directly instead.
- *
- * @see SpatialAudioNodeTest
- */
+/** [PreparePlayGate]: a `play()` before `onPrepared` waits. [SpatialAudioPlayerTest] covers the player. */
 class PreparePlayGateTest {
 
     @Test

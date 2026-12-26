@@ -69,7 +69,7 @@ Copy the returned `id` into `wrangler.toml` (replace `TODO_REPLACE_AFTER_KV_CREA
 ## Step 3 — Run D1 migration
 
 ```bash
-wrangler d1 migrations apply sceneview-telemetry
+wrangler d1 migrations apply sceneview-telemetry --remote
 ```
 
 This creates the `events` table + indexes.
@@ -119,10 +119,46 @@ curl -H "Authorization: Bearer $STATS_TOKEN" \
   https://sceneview-telemetry.mcp-tools-lab.workers.dev/v1/stats
 ```
 
+## Updating a live worker
+
+Always in this order. The worker writes the new columns as soon as it is deployed: without
+the migration every insert fails, the client still gets `202`, and the events are lost.
+
+```bash
+cd telemetry-worker && npm ci
+
+# 1. What is pending. For the first weekly report: 0004_answers.sql, alone.
+npx wrangler d1 migrations list sceneview-telemetry --remote
+
+# 2. Migrate. The worker in production keeps working: it names the columns it writes.
+npx wrangler d1 migrations apply sceneview-telemetry --remote
+
+# 3. Your own machines, once (see "Optional secret" below)
+
+# 4. Deploy
+npx wrangler deploy
+
+# 5. Check that events are stored: the reply must be {"ok":true}, without "stored":false
+curl -X POST https://sceneview-telemetry.mcp-tools-lab.workers.dev/v1/events \
+  -H "Content-Type: application/json" \
+  -d '{"timestamp":"2026-12-26T10:00:00Z","event":"tool","client":"claude-desktop","clientVersion":"0.11.0","mcpVersion":"check","tier":"free","tool":"get_setup","outcome":"found","answerSize":8000}'
+
+# 6. Read the last complete week
+curl -H "Authorization: Bearer $STATS_TOKEN" \
+  https://sceneview-telemetry.mcp-tools-lab.workers.dev/v1/weekly
+```
+
+The event of step 5 introduces itself as our own test suite, so it stays out of the counts.
+
+Deploy the worker before publishing the `sceneview-mcp` version that sends new fields. The
+other way round loses nothing but the new fields: an older worker ignores them.
+
+To go back, run `npx wrangler rollback`. The migration can stay: the columns are nullable.
+
 ## Required secret — STATS_TOKEN
 
-Every read route — `/v1/stats`, `/v1/timeseries`, `/v1/top-clients`, `/v1/funnel` and
-`/v1/export` — requires a bearer token:
+Every read route — `/v1/stats`, `/v1/timeseries`, `/v1/top-clients`, `/v1/funnel`,
+`/v1/weekly` and `/v1/export` — requires a bearer token:
 
 ```bash
 wrangler secret put STATS_TOKEN
@@ -146,6 +182,24 @@ The read routes send no CORS headers, so a web page on another origin cannot rea
 from a visitor's browser. Only the ingestion routes (`/v1/events`, `/v1/batch`) and
 `/health` answer with `Access-Control-Allow-Origin: *`. Ingestion never needs the token.
 
+## Optional secret — OWN_INSTALL_IDS
+
+The maintainers use the server every day, which hides what everyone else does. List the
+install IDs of their machines, separated by commas:
+
+```bash
+# On each machine; copies the ID without printing it
+node -p 'JSON.parse(require("fs").readFileSync(require("os").homedir() + "/.config/sceneview-mcp/install.json")).installId' | pbcopy
+
+npx wrangler secret put OWN_INSTALL_IDS
+```
+
+Their events are still stored. The read routes and the daily rollups leave them out, as
+they do for the events of our own test suite: until `sceneview-mcp` 4.12 it sent four at each
+run, as `claude-desktop` `0.11.0` with a new install ID. Pass `?include_own=1` to a read
+route to count both. Rollups written before this secret still hold them, because a rollup has
+no install ID to filter on.
+
 ## Endpoints
 
 | Method | Path | Description |
@@ -157,7 +211,23 @@ from a visitor's browser. Only the ingestion routes (`/v1/events`, `/v1/batch`) 
 | GET | `/v1/timeseries` | Daily series (bearer token) |
 | GET | `/v1/top-clients` | Most active clients (bearer token) |
 | GET | `/v1/funnel` | Usage funnel (bearer token) |
+| GET | `/v1/weekly` | One week in one answer (bearer token) — see below |
 | GET | `/v1/export` | Event CSV without `install_id` (bearer token) — see below |
+
+### `/v1/weekly`
+
+`GET /v1/weekly` gives the last complete week, Monday to Monday in UTC. `?week=2026-12-16`
+gives the week of that day, as far back as raw events go (90 days). It holds:
+
+- `totals` and `week_before`: installs seen, installs that called a tool, sessions, calls;
+- `answers`: how many calls were `found`, `partial` (some of the names asked for),
+  `not_found` or `error`, and the size of the answers: half are at most `typical`, none is
+  above `largest`. `not_reported` counts servers released before these fields;
+- `tools`: the same for each tool, most called first. Start with those where `not_found` is
+  high, then those whose `largest` is 32000 or more;
+- `clients`: the same totals for each MCP client.
+
+Sizes are steps, never the exact length of an answer.
 
 ### `/v1/export`
 

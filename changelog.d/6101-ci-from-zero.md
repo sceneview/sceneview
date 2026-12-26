@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **The CI and the release process of the repository are rewritten ([#6101](https://github.com/sceneview/sceneview/pull/6101)).** A pull request runs only the checks that its files need and has one required check, `verdict`; drafts run nothing. A release leaves from its own branch, builds each file once, tries it, then publishes it. No change for apps that use SceneView.

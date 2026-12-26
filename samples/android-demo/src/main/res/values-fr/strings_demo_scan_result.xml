@@ -30,7 +30,6 @@
     <string name="scan_result_photo_preparing">Préparation de l\'aperçu de la photo…</string>
     <string name="scan_coverage_area">%1$s couvert</string>
     <string name="scan_coverage_label">Scanner la carte : %1$s du sol couvert. La partie hachurée est encore à scanner.</string>
-    <string name="scan_map_legend_redo">Rouge : sol à scanner à nouveau, plus lentement</string>
     <string name="scan_coverage_title">Carte à compléter</string>
     <string name="scan_coverage_covered">Couvert · %1$s</string>
     <string name="scan_coverage_missing">Reste à scanner</string>
@@ -38,9 +37,6 @@
     <string name="scan_coverage_hint">Marchez jusqu\'aux zones hachurées pour les remplir.</string>
     <string name="scan_coverage_expand">Ouvrir la carte</string>
     <string name="scan_coverage_collapse">Fermer la carte</string>
-    <string name="scan_live_map_area">%1$s couvert · hachuré : reste à scanner</string>
-    <string name="scan_live_map_swap_camera">Agrandir la caméra</string>
-    <string name="scan_live_map_swap_map">Agrandir la carte</string>
     <string name="scan_space_inside">Intérieur %1$s × %2$s × %3$s %4$s</string>
     <string name="scan_space_unit_cm">cm</string>
     <string name="scan_space_unit_in">po</string>
@@ -85,23 +81,9 @@
     <string name="scan_export_retry">Réessayez</string>
     <string name="scan_export_saved">Fichier enregistré</string>
     <string name="scan_export_privacy">Tout reste sur votre téléphone jusqu\'à ce que vous l\'enregistriez ou le partagiez.</string>
-    <plurals name="scan_rescan_count">
-        <item quantity="one">%d zone à scanner à nouveau</item>
-        <item quantity="other">%d zones à scanner à nouveau</item>
-    </plurals>
-    <string name="scan_rescan_title">Zones à scanner à nouveau</string>
     <string name="scan_rescan_missing_wall">Mur manquant</string>
     <string name="scan_rescan_floor_hole">Trou dans le sol</string>
     <string name="scan_rescan_low_density">Zone clairsemée</string>
-    <string name="scan_rescan_action">Scanner à nouveau cette zone</string>
-    <string name="scan_rescan_unavailable">Chaque zone est encadrée en ambre sur le modèle et le plan. Le scan d\'une seule zone n\'est pas encore disponible : scannez à nouveau la pièce pour compléter ces zones.</string>
-    <string name="scan_rescan_close">Fermer</string>
-    <string name="scan_rescan_how">Chaque zone est encadrée en ambre sur le modèle. Scannez-en une à nouveau : elle est ajoutée à une copie de ce scan, qui reste tel quel.</string>
-    <string name="scan_rescan_lining_up">Visez une zone déjà scannée pour aligner le scan.</string>
-    <string name="scan_rescan_fill">Remplissez le cadre orange : %1$d%%</string>
-    <string name="scan_rescan_covered">Cette zone est couverte. Enregistrez pour l\'ajouter à votre scan.</string>
-    <string name="scan_rescan_refused">Impossible d\'aligner cette zone avec votre scan.</string>
-    <string name="scan_fix_covered">Couvert. Je vérifie à nouveau votre scan…</string>
     <string name="scan_rescan_inferred">Le scan a manqué %1$s de mur. Sa position est déduite des murs voisins.</string>
     <string name="scan_rescan_unseen">Le scan a manqué %1$s de ce mur.</string>
     <string name="scan_rescan_hole">Le scan a manqué environ %1$s de sol dégagé.</string>

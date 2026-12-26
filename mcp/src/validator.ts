@@ -1933,24 +1933,25 @@ const SWIFT_RULES: Rule[] = [
   },
 ];
 
-function detectLanguage(source: string): "kotlin" | "swift" | "kotlin-js" {
+type Language = "kotlin" | "swift" | "web";
+
+function detectLanguage(source: string): Language {
   const code = blankComments(source);
   if (code.includes("io.github.sceneview.web") || code.includes("kotlinx.browser")) {
-    return "kotlin-js";
+    return "web";
   }
   // An Android import settles it: `document.id` and `construct` are ordinary words there.
   if (/^\s*import\s+(?:androidx?|com\.google\.ar|io\.github\.sceneview)\./m.test(code)) {
     return "kotlin";
   }
-  // Heuristic: detect web/Kotlin-JS code
   if (
     code.includes("HTMLCanvasElement") ||
     code.includes("SceneView.create(") ||
-    /["']sceneview-web["']|<script\b|\bdocument\.\w+|\bSceneView\.\w+Viewer\(|\bconst\s+\w+\s*=/.test(
+    /["']sceneview-web(?:\/\w+)?["']|<script\b|<model-viewer\b|\bdocument\.\w+|\bSceneView\.\w+Viewer\(|\bsceneview\.create\w+\(|\bconst\s+\w+\s*=/.test(
       code
     )
   ) {
-    return "kotlin-js";
+    return "web";
   }
   // Heuristic: if the code has Swift markers, validate as Swift
   if (
@@ -1963,89 +1964,61 @@ function detectLanguage(source: string): "kotlin" | "swift" | "kotlin-js" {
   ) {
     return "swift";
   }
+  // Calls on the web viewer with nothing else around them. Kotlin declares with `val` or `fun`.
+  if (/^\s*(?:await\s+)?viewer\.\w+\(/m.test(code) && !/\b(?:val|var|fun)\s/.test(code)) {
+    return "web";
+  }
   return "kotlin";
 }
 
-// ─── Web (Kotlin/JS) validation rules ────────────────────────────────────────
+// ─── Web rules, for the published JavaScript package ─────────────────────────
 
 const WEB_RULES: Rule[] = [
   {
-    id: "web/missing-canvas-null-check",
-    severity: "warning",
+    id: "web/kotlin-not-published",
+    severity: "error",
     check(code, lines) {
-      const issues: ValidationIssue[] = [];
-      if (
-        code.includes("getElementById") &&
-        !code.includes("as?") &&
-        !code.includes("?: ") &&
-        !code.includes("== null")
-      ) {
-        findLines(lines, /getElementById/).forEach((line) => {
-          issues.push({
-            severity: "warning",
-            rule: "web/missing-canvas-null-check",
-            message:
-              "Canvas element lookup should include a null check. Use `as? HTMLCanvasElement` with a null guard.",
-            line,
-          });
-        });
-      }
-      return issues;
-    },
-  },
-  {
-    id: "web/missing-canvas-resize",
-    severity: "info",
-    check(code, lines) {
-      const issues: ValidationIssue[] = [];
-      if (
-        code.includes("SceneView.create(") &&
-        !code.includes("clientWidth") &&
-        !code.includes("resize")
-      ) {
-        issues.push({
-          severity: "info",
-          rule: "web/missing-canvas-resize",
+      const line = lines.findIndex((text) =>
+        /io\.github\.sceneview\.web|kotlinx\.browser/.test(text)
+      );
+      if (line < 0) return [];
+      return [
+        {
+          severity: "error",
+          rule: "web/kotlin-not-published",
           message:
-            "Canvas should be sized before creating SceneView. Set `canvas.width = canvas.clientWidth` and `canvas.height = canvas.clientHeight` before `SceneView.create()`. Or enable `autoResize` (on by default).",
-        });
-      }
-      return issues;
+            'The Kotlin/JS classes of SceneView are on no registry: an app cannot depend on them. Write JavaScript or TypeScript with the npm package `sceneview-web`: `import { modelViewer } from "sceneview-web/viewer"`, or `ModelViewer` from `sceneview-web/react`. See `get_web_setup`.',
+          line: line + 1,
+        },
+      ];
     },
   },
   {
     id: "web/ar-not-supported",
     severity: "error",
     check(code, lines) {
-      const issues: ValidationIssue[] = [];
-      if (code.includes("ARScene") || code.includes("ARSceneView")) {
-        findLines(lines, /ARScene|ARSceneView/).forEach((line) => {
-          issues.push({
-            severity: "error",
-            rule: "web/ar-not-supported",
-            message:
-              "The published `sceneview-web` package has no AR. Its WebXR classes exist only in the repository sources. Use `SceneView.create()` for 3D rendering.",
-            line,
-          });
-        });
-      }
-      return issues;
+      return findLines(lines, /\bARScene/).map((line) => ({
+        severity: "error" as const,
+        rule: "web/ar-not-supported",
+        message:
+          'The published `sceneview-web` package has no AR. For "view in your space" from a page, use `<model-viewer>` with `ar ar-modes="webxr quick-look"`.',
+        line,
+      }));
     },
   },
   {
-    id: "web/missing-start-rendering",
-    severity: "warning",
+    id: "web/no-start-rendering",
+    severity: "error",
     check(code, lines) {
-      const issues: ValidationIssue[] = [];
-      if (code.includes("SceneView.create(") && !code.includes("startRendering")) {
-        issues.push({
-          severity: "warning",
-          rule: "web/missing-start-rendering",
-          message:
-            "Don't forget to call `sceneView.startRendering()` in the `onReady` callback to start the render loop.",
-        });
-      }
-      return issues;
+      // Only the main entry of the package has it, and its factories already start the loop.
+      if (!/\bSceneView\.\w+\(|["']sceneview-web\/\w+["']/.test(code)) return [];
+      return findLines(lines, /\.startRendering\(/).map((line) => ({
+        severity: "error" as const,
+        rule: "web/no-start-rendering",
+        message:
+          "This viewer has no `startRendering()`: it draws by itself as soon as it is created. Remove the call.",
+        line,
+      }));
     },
   },
 ];
@@ -2053,8 +2026,9 @@ const WEB_RULES: Rule[] = [
 export function validateCode(source: string): ValidationIssue[] {
   const lang = detectLanguage(source);
   if (lang !== "kotlin") {
+    const text = lang === "web" ? blankComments(source) : source;
     const rules = lang === "swift" ? SWIFT_RULES : WEB_RULES;
-    return rules.flatMap((rule) => rule.check(source, source.split("\n"), source));
+    return rules.flatMap((rule) => rule.check(text, text.split("\n"), source));
   }
   // An old name in a comment is not used.
   const code = blankComments(source);
@@ -2062,12 +2036,11 @@ export function validateCode(source: string): ValidationIssue[] {
 }
 
 /** What a clean report does and does not prove: a pattern check is easily read as a compiler. */
-const CHECKED_SCOPE: Record<ReturnType<typeof detectLanguage>, string> = {
+const CHECKED_SCOPE: Record<Language, string> = {
   kotlin: `This is a pattern check, not a compiler: SceneView ${LATEST_SCENEVIEW_RELEASE} names, imports, and which arguments its composables take and require are checked, types are not. The proof is a build of your project: \`./gradlew :app:compileDebugKotlin\`, with the name of your module.`,
   swift:
     "This is a pattern check, not a compiler: SceneViewSwift names and signatures are not checked.",
-  "kotlin-js":
-    "This is a pattern check, not a compiler: JavaScript and `sceneview-web` names are not checked.",
+  web: "This is a pattern check, not a compiler: JavaScript and `sceneview-web` names are not checked.",
 };
 
 export function formatValidationReport(issues: ValidationIssue[], code = ""): string {

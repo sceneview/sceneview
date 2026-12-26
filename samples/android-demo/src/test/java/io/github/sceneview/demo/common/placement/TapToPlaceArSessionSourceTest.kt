@@ -13,14 +13,8 @@ class TapToPlaceArSessionSourceTest {
     ).readText()
 
     @Test
-    fun `placement-independent scene content uses the unconditional SDK slot`() {
-        assertTrue(source.contains("sceneContent = extraSceneContent,"))
-        assertFalse(source.contains("extraSceneContent?.invoke(this)"))
-    }
-
-    @Test
     fun `QA backdrop stays behind a translucent texture viewport and SDK cards`() {
-        val backdrop = source.indexOf("        if (qaBackdrop) QaCameraBackdrop(seed = backdropSeed)")
+        val backdrop = source.indexOf("        if (qaBackdrop) QaCameraBackdrop(")
         val scene = source.indexOf("        AutoPlacementScene(")
         assertTrue("QA backdrop must be composed before AutoPlacementScene", backdrop in 0 until scene)
         assertTrue(source.contains("surfaceType = qaCameraBackdropSurfaceType(),"))
@@ -29,7 +23,7 @@ class TapToPlaceArSessionSourceTest {
 
     @Test
     fun `forced gyroscope card keeps the scene mounted for ARCore recovery on resume`() {
-        val session = source.substringAfter("if (qaBackdrop) QaCameraBackdrop").substringBefore("overlays(state)")
+        val session = source.substringAfter("if (qaBackdrop) QaCameraBackdrop").substringBefore("overlays()")
         val beforeScene = session.substringBefore("AutoPlacementScene(")
         assertFalse(beforeScene.contains("return@Box"))
         assertTrue(beforeScene.contains(

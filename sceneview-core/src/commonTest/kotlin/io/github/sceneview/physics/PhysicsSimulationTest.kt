@@ -9,6 +9,44 @@ import kotlin.test.assertTrue
 
 class PhysicsSimulationTest {
 
+    @Test
+    fun physicsNodeExampleRollsToRestOnTheStaticFloorAtDifferentFrameRates() {
+        for (hz in listOf(30, 60, 90, 120)) {
+            val dt = 1f / hz
+            var state = PhysicsState(velocity = Position(0.5f, 2f, 0f), restitution = 0.7f)
+            var steps = 0
+            while (!state.isAsleep && steps < 3 * hz) {
+                val next = simulateStep(state, dt)
+                assertEquals(next, simulateStep(state, dt) { _, _, _, _ -> null })
+                if (next.position.y > 0f) assertEquals(0.5f, next.velocity.x)
+                state = next
+                steps++
+            }
+            assertTrue(state.isAsleep, "Still moving at $hz Hz")
+            assertTrue(steps * dt in 1.7f..2.2f, "Stopped after ${steps * dt} s at $hz Hz")
+            assertTrue(state.position.x in 0.68f..0.85f, "Stopped at ${state.position.x} m at $hz Hz")
+            assertEquals(Position(), state.velocity)
+        }
+    }
+
+    @Test
+    fun restingContactSlowsBothAxesWithoutChangingDirection() {
+        val state = PhysicsState(velocity = Position(0.3f, 0f, -0.4f))
+        val next = simulateStep(state, 0.02f)
+        assertEquals(0.294f, next.velocity.x, epsilon)
+        assertEquals(-0.392f, next.velocity.z, epsilon)
+        assertEquals(0f, next.velocity.y, epsilon)
+        assertFalse(next.isAsleep)
+    }
+
+    @Test
+    fun sleepClearsResidualSidewaysVelocity() {
+        val state = PhysicsState(velocity = Position(0.01f, 0f, 0f), restitution = 0f)
+        val next = simulateStep(state, 0.016f)
+        assertTrue(next.isAsleep)
+        assertEquals(Position(), next.velocity)
+    }
+
     private val epsilon = 0.001f
 
     // --- simulateStep ---

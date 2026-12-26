@@ -2,6 +2,7 @@ package io.github.sceneview.loaders
 
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.abs
 
 /**
  * The rest-pose bounds of a skinned glTF, skinning included (#4949).
@@ -25,7 +26,7 @@ internal object GltfRestPose {
 
     /**
      * `[minX, minY, minZ, maxX, maxY, maxZ]` in the asset's space, or `null` when the glTF has no
-     * skinned mesh (gltfio's box is then exact) or some primitive's extent cannot be told.
+     * skinned mesh (see [rigidBounds]) or some primitive's extent cannot be told.
      *
      * @param read accessor `index`'s components as floats, normalised when it says so; `null` when
      * its data is not at hand.
@@ -64,6 +65,83 @@ internal object GltfRestPose {
         }
         return if (skinned) bounds.result() else null
     }
+
+    /**
+     * The bounds of a glTF without skins, as `[minX, minY, minZ, maxX, maxY, maxZ]`, where they
+     * are tighter than gltfio's: `null` when gltfio's box is already exact, or cannot be bettered
+     * for certain, and so stands.
+     *
+     * gltfio moves the 8 corners of each mesh's min / max box by its node's world transform. That
+     * is exact while the transform keeps the axes (translation, scale, quarter turns), and too
+     * large once it turns the mesh any other way: a part leaning by 45° fills up to √2 times its
+     * width. Only the meshes under such a transform have their vertices read here, each moved by
+     * the same transform, so the result always lies within gltfio's box. Anything that is not
+     * plainly that keeps gltfio's box for the whole model: a morph target (gltfio widens the box
+     * by its displacements), vertices not at hand (Draco, meshopt, sparse or `data:` buffers), or
+     * more than [maxVertices] of them to read: the caller's budget, as they are read where it runs.
+     */
+    fun rigidBounds(json: JSONObject, read: (index: Int) -> FloatArray?, maxVertices: Long): FloatArray? {
+        val nodes = json.optJSONArray("nodes") ?: return null
+        val meshes = json.optJSONArray("meshes") ?: return null
+        val accessors = json.optJSONArray("accessors") ?: return null
+        val world = WorldTransforms(nodes)
+        val bounds = Bounds()
+        // Told from the JSON alone, before a vertex is read: giving up costs nothing.
+        val turned = ArrayList<Pair<DoubleArray, Int>>()
+        var vertexCount = 0L
+        for (node in world.instantiated(json.optJSONArray("scenes"))) {
+            val mesh = meshes.optJSONObject(nodes.optJSONObject(node)?.optInt("mesh", -1) ?: -1) ?: continue
+            val primitives = mesh.optJSONArray("primitives") ?: continue
+            val matrix = world[node]
+            val keepsAxes = keepsAxes(matrix)
+            for (p in 0 until primitives.length()) {
+                val primitive = primitives.optJSONObject(p) ?: continue
+                if (primitive.has("targets")) return null
+                val position = primitive.optJSONObject("attributes")?.optInt("POSITION", -1)?.takeIf { it >= 0 }
+                    ?: continue
+                val accessor = accessors.optJSONObject(position)
+                if (keepsAxes) {
+                    bounds.addBox(matrix, extent(accessor, position, read) ?: return null)
+                } else {
+                    turned += matrix to position
+                    vertexCount += accessor?.optLong("count", 0) ?: 0
+                }
+            }
+        }
+        if (turned.isEmpty() || vertexCount > maxVertices) return null
+        for ((matrix, position) in turned) {
+            val vertices = read(position) ?: return null
+            for (v in 0 until vertices.size / 3) {
+                bounds.add(
+                    transform(matrix, vertices, v * 3, 0),
+                    transform(matrix, vertices, v * 3, 1),
+                    transform(matrix, vertices, v * 3, 2),
+                )
+            }
+        }
+        return bounds.result()
+    }
+
+    /**
+     * Whether [inner] lies within the box of [center] and [halfExtent], give or take a thousandth
+     * of its size: what a box read from the vertices owes the corners it replaces.
+     */
+    fun within(inner: FloatArray, center: FloatArray, halfExtent: FloatArray): Boolean {
+        val slack = 1e-3f * maxOf(halfExtent[0], halfExtent[1], halfExtent[2])
+        return (0 until 3).all { axis ->
+            inner[axis] >= center[axis] - halfExtent[axis] - slack &&
+                inner[axis + 3] <= center[axis] + halfExtent[axis] + slack
+        }
+    }
+
+    /** Whether [matrix] sends each axis onto an axis: a box's moved corners are then its exact bounds. */
+    private fun keepsAxes(matrix: DoubleArray): Boolean = (0 until 3).all { row ->
+        val along = DoubleArray(3) { abs(matrix[it * 4 + row]) }
+        along.count { it > AXIS_EPSILON * along.max() } <= 1
+    }
+
+    // A turn this small widens the corner box by a millionth of the mesh: not worth its vertices.
+    private const val AXIS_EPSILON = 1e-6
 
     /**
      * A rotating wing can carry a feather far beyond the last joint. During the existing
@@ -262,7 +340,7 @@ internal object GltfRestPose {
     private val IDENTITY = DoubleArray(16) { if (it % 5 == 0) 1.0 else 0.0 }
 
     /** [node]'s local matrix, column-major: its `matrix`, else `T · R · S`. */
-    private fun local(node: JSONObject?): DoubleArray {
+    fun local(node: JSONObject?): DoubleArray {
         node ?: return IDENTITY
         node.optJSONArray("matrix")?.takeIf { it.length() == 16 }?.let { m -> return DoubleArray(16) { m.optDouble(it, 0.0) } }
         val t = node.optJSONArray("translation")

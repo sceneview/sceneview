@@ -18,6 +18,9 @@
     Default: the cropped 233808-splat Niantic raccoon scan, identical to Android.
     ?asset=rainbow keeps the local 8000-splat smoke fixture; ?theme=light|dark
     fixes the background for captures. ?assetUrl=... overrides the local asset URL.
+    The page draws every splat at once, so a capture does not depend on the GPU of the
+    machine that takes it; ?adaptive=on keeps the node's default, which starts with a
+    few thousand splats and adds more while the frames stay responsive.
     The raccoon is neither in git nor deployed: `bash tools/fetch-assets.sh --scope web-test`
     puts it next to this page (assets/manifest.json). `.claude/scripts/web-bundle-smoke.sh`
     stages the bundle and its version-matched filament.js/.wasm here too.
@@ -86,6 +89,7 @@
         })
         .then(function (handle) {
           if (handle) {
+            if (params.get('adaptive') !== 'on') handle.setAdaptiveDetail(false);
             window.__smoke.splatLoaded = true;
             window.__splat = handle;
             if (asset !== 'rainbow') {

@@ -50,15 +50,18 @@ class DemoSubjectFramingTest {
 
     @Test
     fun `a phone held sideways keeps only the status bar clear at the top`() {
-        // The title is a chip in a corner; its row is not a band over a centred subject.
-        val padding = demoContentPadding(
-            cover = PaddingValues(top = chromeTop, bottom = 190.dp),
-            sceneHeight = height,
-            statusBar = 24.dp,
-            compactHeight = true,
-        )
-        assertEquals(24.dp, padding.calculateTopPadding())
-        assertEquals(190.dp, padding.calculateBottomPadding())
+        // The title is a chip in a corner; its row is not a band over a centred subject. That holds
+        // under a tall sheet too, where the title's row would no longer fit (#4313).
+        for (sheet in listOf(190.dp, 320.dp)) {
+            val padding = demoContentPadding(
+                cover = PaddingValues(top = chromeTop, bottom = sheet),
+                sceneHeight = height,
+                statusBar = 24.dp,
+                compactHeight = true,
+            )
+            assertEquals(24.dp, padding.calculateTopPadding())
+            assertEquals(sheet, padding.calculateBottomPadding())
+        }
     }
 
     @Test

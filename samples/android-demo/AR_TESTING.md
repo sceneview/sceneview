@@ -285,7 +285,7 @@ emulator-sideload section below has since moved to 1.56.0 without a re-baseline.
 
 ---
 
-## AR on a CI emulator, no phone (`ar-emulator.yml`)
+## AR on a CI emulator, no phone (`nightly-ci.yml`)
 
 ARCore runs on a GitHub-hosted Linux runner: an x86_64 emulator on KVM, the
 `Google_Play_Services_for_AR_*_x86_for_emulator.apk`, and the recorded session
@@ -317,52 +317,36 @@ API". On this image the shell cannot write `Android/data/<pkg>` (`adb push` and 
 both get "Permission denied"), so `ar-emulator-ci.sh` opens `ar-rerun` on its session-mp4
 tab first: the debug build extracts its bundled clip into `files/ar-recordings/` itself.
 
-`ar-emulator.yml` replays **every AR demo** (`.claude/scripts/ar-demo-ids.py` reads them
+The `ar` part of `nightly-ci.yml` replays **every AR demo** (`.claude/scripts/ar-demo-ids.py` reads them
 from `DemoRegistry.kt`, so a new AR demo joins without a CI edit), in five parallel shards.
 Each demo is graded on its own checks (`ARReplayHarnessTest.CHECKS`), then keeps replaying
 25 s (`AR_FINAL_HOLD_MS`) and its last image goes into the shard's `contact-sheet.png`,
 labelled with the verdict. Look at the board, not only the table: counters can report an
 anchored model over an empty room (ARMV#447).
 
-- **On PRs**: `ci.yml` calls it, `-gpu guest` only (the mode that draws pixels), when a PR
-  touches `arsceneview/`, an AR demo or fragment, the debug replay wiring, the harness or
-  its scripts, or the version catalog. The required check is **AR replay on the emulator**;
-  it passes on its own for a PR that touches none of those paths.
-- **Every Monday**: both GPU modes, plus control captures and a video (`controls/`).
-- **By hand**: `gh workflow run ar-emulator.yml -f demos=ar-pool,ar-measure`.
+It runs every night on `main`. On a branch, run it by hand before you merge a change of an AR
+demo, of `arsceneview/` or of the replay harness:
+
+```bash
+gh workflow run nightly-ci.yml --ref <branch> -f part=ar -f demos=ar-pool,ar-measure   # empty: all of them
+```
 
 ### Drag and record
 
-A replay never touches an object and never records. The **Drag and record** job of
-`ar-emulator.yml` does both, with `ARGesturesAndRecordingTest` and
-`.claude/scripts/ar-emulator-gestures.sh`:
+The `gestures` part does what a replay never does (`ARGesturesAndRecordingTest`, run by
+`.github/checks/ar-gestures.sh`). Same command, with `-f part=gestures`.
 
-- **Drag**, over the bundled recording: a finger takes the placed object, holds it five
-  seconds and lets go. The object must follow and stay where it was left, with a tracking
-  anchor. Played with `AutoPlacementNode`, and with an `AnchorNode` of the app, whose drag
-  detaches the anchor (#6041). A third drag goes past the floor.
-- **Record**, on the live virtual scene, because ARCore refuses to record during a replay:
-  a take, a take at another image size (#5970, #6042), a take cut by the Home button, and a
-  take after which ARCore refuses the camera. The camera must go on, or come back with "Try
-  again" once refused, and ARCore must play each file back to its end.
+- **Drag**, over the bundled recording: the object follows the finger and stays where it was
+  left, with `AutoPlacementNode` and with an `AnchorNode` of the app (#6041). Dragged past the
+  floor, it does not fly away.
+- **Record**, on the live virtual scene: a take, a take at another image size (#5970, #6042), one
+  cut by the Home button, and one after which ARCore refuses the camera (#6109). The camera goes
+  on, or comes back with "Try again", and ARCore plays each file back to its end.
 
-The verdicts are in `results.md`, the measures in logcat under `ARGestures`, and the
-captures in `captures/`, with a white ring where the finger is.
-
-What this job does **not** prove:
-
-- **The camera coming back by itself once the app closes the image it held**
-  (`acquireCameraImage()`): the camera of the emulator stops for good as soon as an app has
-  held one image, without any recorder or pause. The test checks that first, and is then
-  "not measured". Run it on a phone, in a place you may film.
-- **Tracking during a take**: ARCore does not track on the virtual scene.
-- **1080p takes**: the emulator encodes them too slowly, and ARCore gives up after five
-  seconds (`IO_ERROR`). The takes are 640x480 and 1280x720.
-- **Smoothness**: the emulator draws about one image a second, and the screen can lag
-  seconds behind the measure logged at the same moment. A capture without the object is
-  not a failure: the verdict comes from the measures.
-
-The `ar` leg of `device-qa.yml` uses the same camera flag.
+The verdicts are in `results.md`, the measures in each log under `ARGestures`. Still to check on a
+phone: tracking during a take, 1080p takes (the emulator encodes them too slowly), and the camera
+coming back by itself once the app closes an image it held (the emulator's camera stops for good
+as soon as an app holds one).
 
 **Other apps (ARMV, Will It Fit)** call the reusable `ar-emulator-bench.yml` with their
 debug APK. The emulator, the camera check, ARCore and the vetted clip (`$AR_CLIP`) are

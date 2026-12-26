@@ -36,6 +36,7 @@
     <string name="ar_scale_actual_size_percent">Taille réelle · %1$d%%</string>
     <string name="ar_scale_actual_size_height">Taille réelle · %1$d%% · %2$s de hauteur</string>
     <string name="ar_scale_reset_action">Réinitialiser à la taille réelle</string>
+    <string name="ar_scale_reset_preview_action">Réinitialiser à la taille d\'aperçu</string>
     <string name="ar_place_loading_model">Chargement du modèle…</string>
     <string name="ar_place_model_failed">Impossible de charger le modèle.</string>
     <string name="ar_place_preview_size">Taille d\'aperçu</string>

@@ -127,6 +127,23 @@
 
   <div id="drop-overlay">Drop a .stl, .3mf, .obj, .ply, .glb, .gltf, or .zip file to view it</div>
 
+  <script>
+    // Pre-select the non-Android panel before first paint so the module script does not cause a layout shift.
+    (function () {
+      var p = new URLSearchParams(location.search);
+      var demo = (p.get('demo') || '').trim().toLowerCase();
+      if (!demo || p.get('url') || p.get('model') || p.get('answer') !== null || /Android/i.test(navigator.userAgent || '')) return;
+      var loading = document.getElementById('content-loading');
+      var desktop = document.getElementById('content-desktop');
+      var known = { 'ar-image':1,'ar-face':1,'ar-placement':1,'ar-rerun':1,'ar-depth-visualization':1,'ar-scene-semantics':1,'ar-body-tracker':1,'ar-xr':1,'ar-ml-object-label':1,'point-and-ask':1,'ar-depth-occlusion':1,'ar-people-occlusion':1,'ar-geospatial-anchors':1,'ar-cloud-anchor':1,'ar-image-stabilization':1,'ar-depth-of-field':1,'ar-plane-node':1,'ar-point-cloud':1,'ar-raw-depth-point-cloud':1,'ask-ar':1,'camera-path':1,'custom-geometry':1,'matter':1,'rolling-balls':1,'lines-paths':1,'spatial-answer':1,'spatial-audio':1,'picking-collision':1,'debug-overlay':1 };
+      if (!known[demo]) return;
+      if (loading && desktop) { loading.hidden = true; desktop.classList.add('show'); }
+      var fig = document.getElementById('demo-figure');
+      var pic = document.getElementById('demo-illustration');
+      if (fig && pic) { pic.src = '/assets/demos/app/' + demo + '.webp'; fig.hidden = false; }
+    })();
+  </script>
+
   <script type="module">
     let viewerCreatePromise = null;
     let activeBlobUrl = null;
@@ -406,7 +423,7 @@
     // Reading, measuring and converting are not reimplemented here: `SVModelTools.openModel()`
     // (assets/model-tools.js) is the reader of /view, /stl-viewer/ and /convert/ too, and what
     // it hands back is a GLB for the site's own renderer.
-    const VIEWER_SCRIPTS = ['/js/filament/filament.js', '/js/sceneview.js?v=4.83.0'];
+    const VIEWER_SCRIPTS = ['/js/filament/filament.js', '/js/sceneview.js?v=4.83.1'];
 
     let viewerScriptsPromise = null;
 

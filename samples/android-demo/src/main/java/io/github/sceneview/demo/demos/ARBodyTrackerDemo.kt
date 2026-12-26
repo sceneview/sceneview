@@ -1,16 +1,13 @@
 package io.github.sceneview.demo.demos
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -60,7 +57,6 @@ import io.github.sceneview.demo.demos.squat.SquatFrame
 import io.github.sceneview.demo.demos.squat.SquatPhase
 import io.github.sceneview.demo.demos.squat.SquatPosePipeline
 import io.github.sceneview.demo.demos.squat.SquatVoice
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
 import io.github.sceneview.rememberEngine
@@ -112,9 +108,6 @@ fun ARBodyTrackerDemo(onBack: () -> Unit) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-
-    // Replay a recorded ARCore dataset when the device-QA harness deep-links this demo.
-    val arPlaybackDataset = rememberArPlaybackDataset()
 
     var frontCamera by rememberSaveable { mutableStateOf(true) }
     // Set when a front-camera session could not start (no FRONT config on this phone's ARCore
@@ -224,7 +217,6 @@ fun ARBodyTrackerDemo(onBack: () -> Unit) {
                     engine = engine,
                     modelLoader = modelLoader,
                     materialLoader = materialLoader,
-                    playbackDataset = arPlaybackDataset,
                     planeRenderer = false,
                     // Front by default: the user faces the screen. Feature *and* config — the
                     // feature alone leaves the session on the back camera (#1436).
@@ -301,34 +293,14 @@ internal fun SquatCoachControls(
             )
         }
 
-        // Toggleable on the whole row so the label is part of the target — the same
-        // contract every other demo switch uses.
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .toggleable(value = voiceOn, onValueChange = onVoiceOnChange),
-            horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.demo_squat_voice),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                Text(
-                    stringResource(R.string.demo_squat_voice_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(checked = voiceOn, onCheckedChange = null)
-        }
-
-        Text(
-            stringResource(R.string.demo_ar_body_tracker_explainer),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        SwitchRow(
+            label = stringResource(R.string.demo_squat_voice),
+            checked = voiceOn,
+            hint = stringResource(R.string.demo_squat_voice_hint),
+            onCheckedChange = onVoiceOnChange,
         )
+
+        HintText(stringResource(R.string.demo_ar_body_tracker_explainer))
     }
 }
 

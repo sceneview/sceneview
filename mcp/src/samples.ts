@@ -1,5 +1,6 @@
 import { GENERATED_RECIPES, type GeneratedRecipe } from "./generated/recipes.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
+import { kotlinImports } from "./kotlin-imports.js";
 import {
   WEB_CONFIGURATOR_PAGE,
   WEB_ENVIRONMENT_PAGE,
@@ -7,176 +8,74 @@ import {
   WEB_REACT_VIEWER,
 } from "./web-setup.js";
 
-export type SampleId = string;
-
-export type SampleTag =
-  | "3d"
-  | "ar"
-  | "model"
-  | "geometry"
-  | "animation"
-  | "camera"
-  | "environment"
-  | "anchor"
-  | "plane-detection"
-  | "image-tracking"
-  | "cloud-anchor"
-  | "point-cloud"
-  | "placement"
-  | "gestures"
-  | "physics"
-  | "sky"
-  | "fog"
-  | "lines"
-  | "text"
-  | "reflection"
-  | "post-processing"
-  | "ios"
-  | "swift"
-  | "video"
-  | "lighting"
-  | "web"
-  | "filament-js"
-  | "face-tracking"
-  | "multi-model"
-  | "hierarchy"
-  | "compose-ui"
-  | "image"
-  | "billboard"
-  | "spring"
-  | "cursor"
-  | "recipe"
-  | "shadow"
-  | "ai"
-  | "exposure"
-  | "pipeline";
-
 export interface Sample {
-  id: SampleId;
+  id: string;
   title: string;
   description: string;
-  tags: SampleTag[];
+  tags: string[];
   dependency: string;
-  /** Extra Gradle dependencies required beyond the SceneView artifact */
-  extraDependencies?: string[];
-  /** Setup the code needs beyond its dependencies, e.g. a minimum SDK or Material 3 */
-  requirements?: string[];
-  /** Optional SPM dependency URL for iOS samples */
-  spmDependency?: string;
   prompt: string;
   code: string;
-  /** Programming language of the sample code */
-  language?: "kotlin" | "swift" | "html" | "tsx";
-  /** True when backed by samples/recipes/*.md and compiled in CI by :snippets-check */
+  /** Kotlin if absent. */
+  language?: "swift" | "html" | "tsx";
+  spmDependency?: string;
+  /** Gradle dependencies besides `dependency`. */
+  extraDependencies?: readonly string[];
+  /** What the code needs besides its dependencies, such as a minimum SDK. */
+  requirements?: readonly string[];
+  /** The code is a page of samples/recipes, which CI compiles. The next three fields describe it. */
   compiledInCi?: boolean;
-  /** Recipe filename slug under samples/recipes/<recipeId>.md */
   recipeId?: string;
-  /** Android demo app screen id from the recipe's **Demo:** header, if any */
+  /** The demo of the Android app that shows it. */
   demoId?: string;
-  /** GitHub link to the canonical recipe Markdown file */
   sourceUrl?: string;
 }
 
-export interface RecipeSampleOverride {
-  /** Preserve an existing sample id when it differs from the recipe filename slug. */
-  readonly sampleId?: string;
-  /** Curated tags for `list_samples` filtering. */
-  readonly tags: SampleTag[];
-}
-
-/**
- * Per-recipe sample metadata: maps recipes that replace existing hand-written
- * samples back to their stable sample IDs (so callers and docs keep working)
- * and supplies curated tags. Any new recipe added under `samples/recipes/*.md`
- * works automatically without an entry here.
- */
-export const RECIPE_SAMPLE_OVERRIDES: Record<string, RecipeSampleOverride> = {
-  "animated-model": {
-    tags: ["3d", "model", "animation", "recipe"],
-  },
-  "ar-face": {
-    sampleId: "ar-face-mesh",
-    tags: ["ar", "face-tracking", "model", "recipe"],
-  },
-  "ar-tap-to-place": {
-    sampleId: "ar-model-viewer",
-    tags: ["ar", "model", "anchor", "plane-detection", "placement", "gestures", "recipe"],
-  },
-  "blender-to-sceneview": {
-    tags: ["3d", "model", "pipeline", "recipe"],
-  },
-  "camera-exposure": {
-    tags: ["ar", "camera", "exposure", "recipe"],
-  },
-  "contact-shadow": {
-    tags: ["3d", "model", "shadow", "recipe"],
-  },
-  "editable-model": {
-    tags: ["3d", "model", "gestures", "environment", "recipe"],
-  },
-  "environment-lighting": {
-    tags: ["3d", "environment", "lighting", "model", "recipe"],
-  },
-  "ground-shadow-catcher": {
-    tags: ["3d", "model", "shadow", "recipe"],
-  },
-  "model-viewer": {
-    tags: ["3d", "model", "environment", "camera", "animation", "recipe"],
-  },
-  "multi-model": {
-    sampleId: "multi-model-scene",
-    tags: ["3d", "model", "multi-model", "environment", "recipe"],
-  },
-  physics: {
-    sampleId: "physics-demo",
-    tags: ["3d", "physics", "geometry", "animation", "recipe"],
-  },
-  "point-and-ask": {
-    tags: ["ar", "camera", "ai", "recipe"],
-  },
-  "procedural-geometry": {
-    tags: ["3d", "geometry", "model", "recipe"],
-  },
-  "product-page": {
-    tags: ["ar", "model", "placement", "camera", "recipe"],
-  },
-  "text-labels": {
-    tags: ["3d", "text", "geometry", "recipe"],
-  },
+/** The recipes whose sample is not named after their file. `get_sample` accepts both names. */
+export const RECIPE_ID_ALIASES: Record<string, string> = {
+  "ar-face": "ar-face-mesh",
+  "ar-tap-to-place": "ar-model-viewer",
+  "multi-model": "multi-model-scene",
+  physics: "physics-demo",
 };
 
-/**
- * Hand-written samples that do not have a CI-compiled counterpart in
- * `samples/recipes/*.md` yet (21 Android + 8 iOS + 4 Web).
- */
-export const HANDWRITTEN_SAMPLES: Record<SampleId, Sample> = {
+/** The tags of a recipe besides "3d" or "ar" and "recipe". A new recipe works without any. */
+const RECIPE_TAGS: Record<string, string[]> = {
+  "animated-model": ["model", "animation"],
+  "ar-face": ["face-tracking", "model"],
+  "ar-tap-to-place": ["model", "anchor", "plane-detection", "placement", "gestures"],
+  "ar-wall-placement": ["placement", "plane-detection", "gestures", "image"],
+  "blender-to-sceneview": ["model", "pipeline"],
+  "camera-exposure": ["camera", "exposure"],
+  "contact-shadow": ["model", "shadow"],
+  "editable-model": ["model", "gestures", "environment"],
+  "environment-lighting": ["environment", "lighting", "model"],
+  "ground-shadow-catcher": ["model", "shadow"],
+  "model-parts": ["model", "gestures"],
+  "model-viewer": ["model", "environment", "camera", "animation"],
+  "multi-model": ["model", "multi-model", "environment"],
+  physics: ["physics", "geometry", "animation"],
+  "point-and-ask": ["camera", "ai"],
+  "procedural-geometry": ["geometry", "model"],
+  "product-page": ["model", "placement", "camera"],
+  "text-labels": ["text", "geometry"],
+};
+
+type HandwrittenSample = Pick<
+  Sample,
+  "title" | "description" | "tags" | "language" | "prompt" | "code"
+>;
+
+/** The samples without a page in samples/recipes. `fromHandwritten` completes them. */
+const HANDWRITTEN_SAMPLES: Record<string, HandwrittenSample> = {
   "ar-augmented-image": {
-    id: "ar-augmented-image",
     title: "AR Augmented Image",
     description:
       "Detects a printed reference image in the camera feed and stands a 3D model on it.",
     tags: ["ar", "model", "image-tracking"],
-    dependency: "io.github.sceneview:arsceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create an AR screen that detects a printed reference image and stands a 3D model on it. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import android.graphics.BitmapFactory
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import com.google.ar.core.AugmentedImage
-import io.github.sceneview.ar.ARSceneView
-import io.github.sceneview.ar.arcore.addAugmentedImage
-import io.github.sceneview.ar.arcore.getUpdatedAugmentedImages
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
-
-@Composable
+    prompt:
+      "Create an AR screen that detects a printed reference image and stands a 3D model on it.",
+    code: `@Composable
 fun AugmentedImageScreen() {
     val context = LocalContext.current
     val engine = rememberEngine()
@@ -216,43 +115,12 @@ fun AugmentedImageScreen() {
   },
 
   "ar-cloud-anchor": {
-    id: "ar-cloud-anchor",
     title: "AR Cloud Anchor",
     description: "Host and resolve persistent cross-device anchors using ARCore Cloud Anchors.",
     tags: ["ar", "anchor", "cloud-anchor"],
-    dependency: "io.github.sceneview:arsceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create an AR screen that can host a cloud anchor (saving its ID) and resolve it later on another device. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import com.google.ar.core.Anchor
-import com.google.ar.core.Config
-import com.google.ar.core.Frame
-import com.google.ar.core.Future
-import com.google.ar.core.Plane
-import com.google.ar.core.Session
-import io.github.sceneview.ar.ARSceneView
-import io.github.sceneview.ar.arcore.createAnchorOrNull
-import io.github.sceneview.ar.node.CloudAnchorNode
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
-import io.github.sceneview.rememberOnGestureListener
-
-// ⚠️ Cloud Anchors require an ARCore Cloud API key in AndroidManifest.xml:
+    prompt:
+      "Create an AR screen that can host a cloud anchor (saving its ID) and resolve it later on another device.",
+    code: `// ⚠️ Cloud Anchors require an ARCore Cloud API key in AndroidManifest.xml:
 //   <meta-data android:name="com.google.android.ar.API_KEY"
 //              android:value="\${arcoreApiKey}" />
 // …with manifestPlaceholders["arcoreApiKey"] = System.getenv("ARCORE_API_KEY")
@@ -363,32 +231,13 @@ fun CloudAnchorScreen() {
   },
 
   "ar-point-cloud": {
-    id: "ar-point-cloud",
     title: "AR Point Cloud",
     description:
       "Draws ARCore's feature points in the scene, with a confidence filter and a live count.",
     tags: ["ar", "point-cloud"],
-    dependency: "io.github.sceneview:arsceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create an AR screen that draws ARCore feature points in 3D, with a slider that filters them by confidence and the number of points on screen. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import io.github.sceneview.ar.ARSceneView
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
-
-@Composable
+    prompt:
+      "Create an AR screen that draws ARCore feature points in 3D, with a slider that filters them by confidence and the number of points on screen.",
+    code: `@Composable
 fun PointCloudScreen() {
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
@@ -419,23 +268,13 @@ fun PointCloudScreen() {
   },
 
   "gltf-camera": {
-    id: "gltf-camera",
     title: "glTF Camera",
     description:
       "Extracts and uses camera definitions embedded in a glTF file for cinematic viewpoints.",
     tags: ["3d", "model", "camera"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene that loads a GLB file containing embedded camera definitions, then uses those cameras for cinematic viewpoints. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import io.github.sceneview.SceneView
-import io.github.sceneview.rememberCameraNode
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
-
-@Composable
+    prompt:
+      "Create a 3D scene that loads a GLB file containing embedded camera definitions, then uses those cameras for cinematic viewpoints.",
+    code: `@Composable
 fun GltfCameraScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
@@ -456,24 +295,12 @@ fun GltfCameraScreen() {
   },
 
   "camera-manipulator": {
-    id: "camera-manipulator",
     title: "Camera Manipulator",
     description: "Orbit, pan, and zoom camera with customizable sensitivity and bounds.",
     tags: ["3d", "camera", "gestures"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with a fully configurable orbit camera — drag to rotate, two-finger pan, pinch to zoom. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import io.github.sceneview.SceneView
-import io.github.sceneview.math.Position
-import io.github.sceneview.rememberCameraManipulator
-import io.github.sceneview.rememberCameraNode
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
-
-@Composable
+    prompt:
+      "Create a 3D scene with a fully configurable orbit camera — drag to rotate, two-finger pan, pinch to zoom.",
+    code: `@Composable
 fun CameraManipulatorScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
@@ -501,39 +328,13 @@ fun CameraManipulatorScreen() {
   },
 
   "camera-animation": {
-    id: "camera-animation",
     title: "Camera Animation",
     description:
       "Animated camera flythrough around a 3D model — smooth orbit using LaunchedEffect and trigonometric interpolation.",
     tags: ["3d", "camera", "animation", "model"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with a camera that automatically orbits around a model in a smooth circle. Include a play/pause button. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import io.github.sceneview.SceneView
-import io.github.sceneview.math.Position
-import io.github.sceneview.rememberCameraNode
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
-import kotlin.math.cos
-import kotlin.math.sin
-
-@Composable
+    prompt:
+      "Create a 3D scene with a camera that automatically orbits around a model in a smooth circle. Include a play/pause button.",
+    code: `@Composable
 fun CameraAnimationScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
@@ -583,44 +384,13 @@ fun CameraAnimationScreen() {
   },
 
   "autopilot-demo": {
-    id: "autopilot-demo",
     title: "Autopilot Demo",
     description:
       "Autonomous driving HUD with animated car, road geometry, and real-time telemetry overlay.",
     tags: ["3d", "model", "animation", "geometry"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create an autopilot-style visualization with a 3D car on a road and a HUD overlay showing speed, distance, and status. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import io.github.sceneview.SceneView
-import io.github.sceneview.math.Position
-import io.github.sceneview.math.Size
-import io.github.sceneview.rememberCameraNode
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMainLightNode
-import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
-
-@Composable
+    prompt:
+      "Create an autopilot-style visualization with a 3D car on a road and a HUD overlay showing speed, distance, and status.",
+    code: `@Composable
 fun AutopilotScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
@@ -684,37 +454,13 @@ fun AutopilotScreen() {
   },
 
   "dynamic-sky": {
-    id: "dynamic-sky",
     title: "Time of Day",
     description:
       "A slider moves the sun from dawn to dusk with DynamicSkyNode: direction, color, intensity and shadows follow.",
     tags: ["3d", "sky", "environment", "animation", "lighting"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with a time-of-day sun that moves from sunrise through noon to sunset, driven by a slider. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import io.github.sceneview.SceneView
-import io.github.sceneview.math.Position
-import io.github.sceneview.math.Size
-import io.github.sceneview.node.DynamicSkyNode
-import io.github.sceneview.rememberCameraManipulator
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
-
-@Composable
+    prompt:
+      "Create a 3D scene with a time-of-day sun that moves from sunrise through noon to sunset, driven by a slider.",
+    code: `@Composable
 fun TimeOfDayScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
@@ -763,35 +509,13 @@ fun TimeOfDayScreen() {
   },
 
   "line-path": {
-    id: "line-path",
     title: "Lines and Curves",
     description:
       "A sine wave and a Lissajous curve drawn with TubeNode, the polyline with a width, and sliders that reshape them.",
     tags: ["3d", "lines", "geometry", "animation"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene that draws parametric curves (sine wave, Lissajous) using TubeNode with amplitude and frequency sliders. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import io.github.sceneview.SceneView
-import io.github.sceneview.math.Position
-import io.github.sceneview.rememberCameraManipulator
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
-import kotlin.math.cos
-import kotlin.math.sin
-
-@Composable
+    prompt:
+      "Create a 3D scene that draws parametric curves (sine wave, Lissajous) using TubeNode with amplitude and frequency sliders.",
+    code: `@Composable
 fun LinePathScreen() {
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
@@ -865,33 +589,13 @@ fun LinePathScreen() {
   },
 
   "reflection-probe": {
-    id: "reflection-probe",
     title: "Reflection Probe",
     description:
       "Zone-based IBL overrides with material picker (Chrome, Gold, Copper, Rough) and probe toggle.",
     tags: ["3d", "reflection", "environment", "model"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with a metallic sphere and a ReflectionProbeNode that overrides the IBL. Add a material picker to switch between Chrome, Gold, Copper, and Rough. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import io.github.sceneview.ExperimentalSceneViewApi
-import io.github.sceneview.SceneView
-import io.github.sceneview.environment.rememberHDREnvironment
-import io.github.sceneview.math.Position
-import io.github.sceneview.rememberCameraNode
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironment
-import io.github.sceneview.rememberEnvironmentLoader
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
-import io.github.sceneview.rememberScene
-
-@OptIn(ExperimentalSceneViewApi::class)
+    prompt:
+      "Create a 3D scene with a metallic sphere and a ReflectionProbeNode that overrides the IBL. Add a material picker to switch between Chrome, Gold, Copper, and Rough.",
+    code: `@OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun ReflectionProbeScreen() {
     val engine = rememberEngine()
@@ -927,39 +631,13 @@ fun ReflectionProbeScreen() {
   },
 
   "post-processing": {
-    id: "post-processing",
     title: "Post-Processing",
     description:
       "Real-time post-processing controls: a bloom slider, and switches for SSAO, vignette and FXAA.",
     tags: ["3d", "post-processing", "environment"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with interactive post-processing controls for bloom, SSAO, vignette and FXAA. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import com.google.android.filament.View
-import io.github.sceneview.SceneView
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
-import io.github.sceneview.rememberRenderInvalidator
-import io.github.sceneview.rememberView
-
-@Composable
+    prompt:
+      "Create a 3D scene with interactive post-processing controls for bloom, SSAO, vignette and FXAA.",
+    code: `@Composable
 fun PostProcessingScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
@@ -1009,33 +687,13 @@ fun PostProcessingScreen() {
   },
 
   "video-texture": {
-    id: "video-texture",
     title: "Video Texture",
     description:
       "Video playback on a 3D plane using VideoNode — prepared off the main thread, with play/pause, looping, chroma-key, auto-sizing and an error callback.",
     tags: ["3d", "video", "model"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with a video playing on a floating 3D plane. Include play/pause controls and chroma-key support. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import io.github.sceneview.ExperimentalSceneViewApi
-import io.github.sceneview.SceneView
-import io.github.sceneview.math.Position
-
-@OptIn(ExperimentalSceneViewApi::class)
+    prompt:
+      "Create a 3D scene with a video playing on a floating 3D plane. Include play/pause controls and chroma-key support.",
+    code: `@OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun VideoTextureScreen() {
     var isPlaying by remember { mutableStateOf(true) }
@@ -1072,37 +730,13 @@ fun VideoTextureScreen() {
   },
 
   "gesture-interaction": {
-    id: "gesture-interaction",
     title: "Gesture Interaction",
     description:
       "Full gesture handling — tap to select, double-tap to scale, long-press for info, pinch-to-scale, drag-to-move on editable nodes.",
     tags: ["3d", "gestures", "model"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with a model that responds to tap (select), double-tap (scale up), long-press (show info), and supports pinch-to-scale and drag-to-move. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import io.github.sceneview.SceneView
-import io.github.sceneview.math.Scale
-import io.github.sceneview.rememberCameraManipulator
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
-import io.github.sceneview.rememberOnGestureListener
-
-@Composable
+    prompt:
+      "Create a 3D scene with a model that responds to tap (select), double-tap (scale up), long-press (show info), and supports pinch-to-scale and drag-to-move.",
+    code: `@Composable
 fun GestureInteractionScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
@@ -1158,40 +792,13 @@ fun GestureInteractionScreen() {
   },
 
   "compose-ui-3d": {
-    id: "compose-ui-3d",
     title: "Compose UI in 3D",
     description:
       "Embed interactive Jetpack Compose UI (Cards, Buttons, Text) inside 3D space using ViewNode.",
     tags: ["3d", "compose-ui", "text"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with interactive Compose UI elements (Card with text and a button) floating in 3D space using ViewNode. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import io.github.sceneview.SceneView
-import io.github.sceneview.math.Position
-import io.github.sceneview.rememberCameraManipulator
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
-import io.github.sceneview.rememberViewNodeManager
-
-@Composable
+    prompt:
+      "Create a 3D scene with interactive Compose UI elements (Card with text and a button) floating in 3D space using ViewNode.",
+    code: `@Composable
 fun ComposeUI3DScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
@@ -1236,32 +843,13 @@ fun ComposeUI3DScreen() {
   },
 
   "node-hierarchy": {
-    id: "node-hierarchy",
     title: "Node Hierarchy",
     description:
       "Parent-child node relationships — a spinning solar system with planet groups orbiting a central sun.",
     tags: ["3d", "hierarchy", "geometry", "animation"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D solar system where planets orbit a sun using parent-child node hierarchies. Each planet group rotates independently. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import com.google.android.filament.LightManager
-import io.github.sceneview.SceneView
-import io.github.sceneview.math.Position
-import io.github.sceneview.math.Rotation
-import io.github.sceneview.rememberCameraManipulator
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
-
-@Composable
+    prompt:
+      "Create a 3D solar system where planets orbit a sun using parent-child node hierarchies. Each planet group rotates independently.",
+    code: `@Composable
 fun NodeHierarchyScreen() {
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
@@ -1330,18 +918,15 @@ fun NodeHierarchyScreen() {
 }`,
   },
 
-  // ─── iOS Samples ────────────────────────────────────────────────────────────
+  // ─── iOS ────────────────────────────────────────────────────────────────────
 
   "ios-model-viewer": {
-    id: "ios-model-viewer",
     title: "iOS 3D Model Viewer",
     description:
       "SwiftUI 3D scene with a USDZ model, IBL environment, orbit camera, and animation playback.",
     tags: ["3d", "model", "environment", "camera", "animation", "ios", "swift"],
-    dependency: `https://github.com/sceneview/sceneview — exact: "4.68.0"`,
-    spmDependency: "https://github.com/sceneview/sceneview",
     prompt:
-      "Create a SwiftUI screen that loads a USDZ model and displays it with IBL lighting, orbit camera, and animation playback. Use SceneViewSwift.",
+      "Create a SwiftUI screen that loads a USDZ model and displays it with IBL lighting, orbit camera, and animation playback.",
     language: "swift",
     code: `import SwiftUI
 import SceneViewSwift
@@ -1376,15 +961,12 @@ struct ModelViewerScreen: View {
   },
 
   "ios-ar-model-viewer": {
-    id: "ios-ar-model-viewer",
     title: "iOS AR Tap-to-Place Model Viewer",
     description:
       "AR scene with plane detection. Tap a surface to place a 3D model using ARKit + RealityKit.",
     tags: ["ar", "model", "anchor", "plane-detection", "placement", "ios", "swift"],
-    dependency: `https://github.com/sceneview/sceneview — exact: "4.68.0"`,
-    spmDependency: "https://github.com/sceneview/sceneview",
     prompt:
-      "Create an iOS AR screen that detects surfaces and lets the user tap to place a USDZ model. Use SceneViewSwift.",
+      "Create an iOS AR screen that detects surfaces and lets the user tap to place a USDZ model.",
     language: "swift",
     code: `import SwiftUI
 import SceneViewSwift
@@ -1419,15 +1001,12 @@ struct ARModelViewerScreen: View {
   },
 
   "ios-ar-augmented-image": {
-    id: "ios-ar-augmented-image",
     title: "iOS AR Augmented Image",
     description:
       "Detects reference images in the camera feed and overlays 3D content above them using ARKit.",
     tags: ["ar", "model", "image-tracking", "ios", "swift"],
-    dependency: `https://github.com/sceneview/sceneview — exact: "4.68.0"`,
-    spmDependency: "https://github.com/sceneview/sceneview",
     prompt:
-      "Create an iOS AR screen that detects a printed reference image and places a 3D model above it. Use SceneViewSwift.",
+      "Create an iOS AR screen that detects a printed reference image and places a 3D model above it.",
     language: "swift",
     code: `import SwiftUI
 import SceneViewSwift
@@ -1460,15 +1039,12 @@ struct AugmentedImageScreen: View {
   },
 
   "ios-geometry-shapes": {
-    id: "ios-geometry-shapes",
     title: "iOS Procedural Geometry",
     description:
       "Procedural geometry shapes — cube, sphere, cylinder, cone, and plane — with PBR materials.",
     tags: ["3d", "geometry", "ios", "swift"],
-    dependency: `https://github.com/sceneview/sceneview — exact: "4.68.0"`,
-    spmDependency: "https://github.com/sceneview/sceneview",
     prompt:
-      "Create a SwiftUI scene showing procedural geometry shapes (cube, sphere, cylinder, cone, plane) with different materials. Use SceneViewSwift.",
+      "Create a SwiftUI scene showing procedural geometry shapes (cube, sphere, cylinder, cone, plane) with different materials.",
     language: "swift",
     code: `import SwiftUI
 import SceneViewSwift
@@ -1517,15 +1093,12 @@ struct GeometryShapesScreen: View {
   },
 
   "ios-lighting": {
-    id: "ios-lighting",
     title: "iOS Lighting",
     description:
       "Directional, point, and spot lights with configurable intensity, color, and shadows.",
     tags: ["3d", "lighting", "environment", "ios", "swift"],
-    dependency: `https://github.com/sceneview/sceneview — exact: "4.68.0"`,
-    spmDependency: "https://github.com/sceneview/sceneview",
     prompt:
-      "Create a SwiftUI 3D scene with directional, point, and spot lights illuminating geometry. Use SceneViewSwift.",
+      "Create a SwiftUI 3D scene with directional, point, and spot lights illuminating geometry.",
     language: "swift",
     code: `import SwiftUI
 import SceneViewSwift
@@ -1584,15 +1157,12 @@ struct LightingScreen: View {
   },
 
   "ios-physics": {
-    id: "ios-physics",
     title: "iOS Physics Demo",
     description:
       "Interactive physics simulation with bouncing spheres, gravity, and configurable restitution.",
     tags: ["3d", "physics", "geometry", "ios", "swift"],
-    dependency: `https://github.com/sceneview/sceneview — exact: "4.68.0"`,
-    spmDependency: "https://github.com/sceneview/sceneview",
     prompt:
-      "Create a SwiftUI 3D scene where tapping spawns coloured spheres that fall under gravity and bounce off a floor. Use SceneViewSwift.",
+      "Create a SwiftUI 3D scene where tapping spawns coloured spheres that fall under gravity and bounce off a floor.",
     language: "swift",
     code: `import SwiftUI
 import SceneViewSwift
@@ -1651,15 +1221,12 @@ struct PhysicsDemoScreen: View {
   },
 
   "ios-text-labels": {
-    id: "ios-text-labels",
     title: "iOS 3D Text Labels",
     description:
       "Camera-facing 3D text labels using TextNode and BillboardNode for always-facing-camera behavior.",
     tags: ["3d", "text", "geometry", "ios", "swift"],
-    dependency: `https://github.com/sceneview/sceneview — exact: "4.68.0"`,
-    spmDependency: "https://github.com/sceneview/sceneview",
     prompt:
-      "Create a SwiftUI 3D scene with floating text labels that always face the camera, showing planet names. Use SceneViewSwift.",
+      "Create a SwiftUI 3D scene with floating text labels that always face the camera, showing planet names.",
     language: "swift",
     code: `import SwiftUI
 import SceneViewSwift
@@ -1702,14 +1269,11 @@ struct TextLabelsScreen: View {
   },
 
   "ios-video-player": {
-    id: "ios-video-player",
     title: "iOS Video on 3D Surface",
     description: "Video playback on a 3D plane using VideoNode with play/pause controls.",
     tags: ["3d", "video", "ios", "swift"],
-    dependency: `https://github.com/sceneview/sceneview — exact: "4.68.0"`,
-    spmDependency: "https://github.com/sceneview/sceneview",
     prompt:
-      "Create a SwiftUI 3D scene with a video playing on a floating 3D plane. Include play/pause controls. Use SceneViewSwift.",
+      "Create a SwiftUI 3D scene with a video playing on a floating 3D plane. Include play/pause controls.",
     language: "swift",
     code: `import SwiftUI
 import SceneViewSwift
@@ -1774,29 +1338,16 @@ struct VideoPlayerScreen: View {
 }`,
   },
 
-  // ─── New Android Samples ──────────────────────────────────────────────
+  // ─── Android ────────────────────────────────────────────────────────────────
 
   "image-node": {
-    id: "image-node",
     title: "Image Node",
     description:
       "Display images on 3D planes using ImageNode — from assets, resources, or Bitmaps.",
     tags: ["3d", "image", "geometry"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with images displayed on floating planes using ImageNode. Show examples from file, resource, and Bitmap. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import android.graphics.Bitmap
-import android.graphics.Paint
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import io.github.sceneview.SceneView
-import io.github.sceneview.math.Position
-import io.github.sceneview.math.Size
-import io.github.sceneview.rememberCameraManipulator
-import io.github.sceneview.rememberEngine
-
-@Composable
+    prompt:
+      "Create a 3D scene with images displayed on floating planes using ImageNode. Show examples from file, resource, and Bitmap.",
+    code: `@Composable
 fun ImageNodeScreen() {
     val engine = rememberEngine()
 
@@ -1844,29 +1395,13 @@ fun ImageNodeScreen() {
   },
 
   "billboard-sprite": {
-    id: "billboard-sprite",
     title: "Billboard Sprite",
     description:
       "Images that always turn to the camera, with BillboardNode — for markers, icons, and info overlays in 3D space.",
     tags: ["3d", "billboard", "image"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with billboard sprites that always face the camera, useful for markers and info overlays. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import android.graphics.Bitmap
-import android.graphics.Paint
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import io.github.sceneview.SceneView
-import io.github.sceneview.math.Position
-import io.github.sceneview.rememberCameraManipulator
-import io.github.sceneview.rememberCameraNode
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
-
-@Composable
+    prompt:
+      "Create a 3D scene with billboard sprites that always face the camera, useful for markers and info overlays.",
+    code: `@Composable
 fun BillboardSpriteScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
@@ -1924,37 +1459,13 @@ fun BillboardSpriteScreen() {
   },
 
   "animation-state": {
-    id: "animation-state",
     title: "Animation State Machine",
     description:
       "Reactive animation driven by Compose state — switch between Survey, Walk, and Run animations on a character model.",
     tags: ["3d", "model", "animation"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with a character model that switches between Survey, Walk, and Run animations based on button clicks. Use animationName for state-driven animation. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import io.github.sceneview.SceneView
-import io.github.sceneview.math.Position
-import io.github.sceneview.rememberCameraManipulator
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
-
-@Composable
+    prompt:
+      "Create a 3D scene with a character model that switches between Survey, Walk, and Run animations based on button clicks. Use animationName for state-driven animation.",
+    code: `@Composable
 fun AnimationStateScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
@@ -2008,37 +1519,13 @@ fun AnimationStateScreen() {
   },
 
   "spring-animation": {
-    id: "spring-animation",
     title: "Spring Animation",
     description:
       "Smooth spring-based node animations using Compose animateFloatAsState with spring spec for natural motion.",
     tags: ["3d", "animation", "spring", "geometry"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with geometry nodes that animate position using spring physics via Compose's animateFloatAsState. Tap to toggle positions with springy motion. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import io.github.sceneview.SceneView
-import io.github.sceneview.math.Position
-import io.github.sceneview.math.Size
-import io.github.sceneview.rememberCameraManipulator
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
-
-@Composable
+    prompt:
+      "Create a 3D scene with geometry nodes that animate position using spring physics via Compose's animateFloatAsState. Tap to toggle positions with springy motion.",
+    code: `@Composable
 fun SpringAnimationScreen() {
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
@@ -2120,36 +1607,13 @@ fun SpringAnimationScreen() {
   },
 
   "ar-surface-cursor": {
-    id: "ar-surface-cursor",
     title: "AR Tap-to-Place, several objects",
     description:
       "One more object per tap, where a center-screen reticle (HitResultNode) meets the surface. A drag moves the object it starts on.",
     tags: ["ar", "cursor", "anchor", "plane-detection", "placement", "gestures"],
-    dependency: "io.github.sceneview:arsceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create an AR screen with a surface cursor (reticle) in the center of the screen that follows detected surfaces, using HitResultNode. Tap to place a model at the cursor position. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalView
-import com.google.ar.core.Anchor
-import com.google.ar.core.Config
-import com.google.ar.core.Frame
-import com.google.ar.core.Plane
-import io.github.sceneview.ar.ARSceneView
-import io.github.sceneview.ar.arcore.createAnchorOrNull
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
-import io.github.sceneview.rememberOnGestureListener
-
-@Composable
+    prompt:
+      "Create an AR screen with a surface cursor (reticle) in the center of the screen that follows detected surfaces, using HitResultNode. Tap to place a model at the cursor position.",
+    code: `@Composable
 fun ARSurfaceCursorScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
@@ -2216,92 +1680,13 @@ fun ARSurfaceCursorScreen() {
 }`,
   },
 
-  "ar-wall-placement": {
-    id: "ar-wall-placement",
-    title: "AR Wall Placement",
-    description:
-      "Hangs a framed picture, or a TV, a clock or a shelf, on a real wall. A drag slides it along the wall.",
-    tags: ["ar", "placement", "plane-detection", "gestures", "image"],
-    dependency: "io.github.sceneview:arsceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create an AR screen that hangs a framed picture on a real wall and lets the user drag it along the wall. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import android.graphics.Bitmap
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import io.github.sceneview.ar.AutoPlacementNode
-import io.github.sceneview.ar.AutoPlacementScene
-import io.github.sceneview.ar.PlacementSurface
-import io.github.sceneview.ar.rememberAutoPlacementState
-import io.github.sceneview.math.Direction
-import io.github.sceneview.math.Position
-import io.github.sceneview.math.Size
-import io.github.sceneview.node.Node
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
-
-@Composable
-fun ARPictureOnWall(picture: Bitmap, width: Float = 0.5f) { // meters
-    val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
-    val state = rememberAutoPlacementState()
-    val wood = remember(materialLoader) {
-        materialLoader.createColorInstance(Color(0xFF3B2A1E), roughness = 0.7f)
-    }
-    val frame = Size(width, width * picture.height / picture.width, 0.02f)
-    val border = 0.02f
-
-    // Finds a wall, coaches the user meanwhile, and hangs the content there without a tap.
-    // A drag slides it along the wall, or onto another one.
-    AutoPlacementScene(
-        assetReady = true,
-        modifier = Modifier.fillMaxSize(),
-        state = state,
-        surface = PlacementSurface.WALL,
-        engine = engine,
-        materialLoader = materialLoader,
-        groundShadows = false,
-    ) { placement ->
-        // Origin: the bottom center of the back, on the wall. +Y is up, +Z faces the room.
-        AutoPlacementNode(placement, state) {
-            CubeNode(
-                size = frame,
-                position = Position(y = frame.y / 2f, z = frame.z / 2f),
-                materialInstance = wood,
-                apply = { moveAsOne() },
-            )
-            ImageNode(
-                bitmap = picture,
-                size = Size(frame.x - 2 * border, frame.y - 2 * border),
-                normal = Direction(z = 1f),
-                position = Position(y = frame.y / 2f, z = frame.z + 0.001f),
-                apply = { moveAsOne() },
-            )
-        }
-        // A GLB instead (a TV, a clock, a shelf), authored with +Y up and +Z to the front:
-        // AutoPlacementModel(placement, state, modelInstance, size = PlacementSize.RealWorld)
-    }
-}
-
-// A touch on any part moves the whole placement, never the part alone.
-private fun Node.moveAsOne() {
-    isEditable = true
-    isPositionEditable = false
-    isRotationEditable = false
-    isScaleEditable = false
-}`,
-  },
-
-  // ── Web Samples ─────────────────────────────────────────────────────────
+  // ─── Web ────────────────────────────────────────────────────────────────────
 
   "web-model-viewer": {
-    id: "web-model-viewer",
     title: "Web 3D Model Viewer",
     description:
       "Browser-based 3D model viewer using Filament.js (WebGL2/WASM) — same engine as SceneView Android",
     tags: ["3d", "model", "web", "filament-js"],
-    dependency: "sceneview-web",
     language: "html",
     prompt:
       "Create a web page that shows a GLB model in 3D, with orbit controls and studio lighting.",
@@ -2309,125 +1694,95 @@ private fun Node.moveAsOne() {
   },
 
   "web-environment": {
-    id: "web-environment",
     title: "Web Environment Lighting",
     description: "Browser 3D scene lit by an environment of your own, from a KTX file",
     tags: ["3d", "environment", "web", "filament-js", "lighting"],
-    dependency: "sceneview-web",
     language: "html",
     prompt: "Create a web page that shows a GLB model lit by my own environment map.",
     code: WEB_ENVIRONMENT_PAGE,
   },
 
   "web-configurator": {
-    id: "web-configurator",
     title: "Web Product Configurator",
     description: "Web page that recolors one part of a GLB model from a color picker",
     tags: ["3d", "model", "web", "filament-js"],
-    dependency: "sceneview-web",
     language: "html",
     prompt: "Create a web page with a 3D product whose color the visitor can change.",
     code: WEB_CONFIGURATOR_PAGE,
   },
 
   "web-react": {
-    id: "web-react",
     title: "React Model Viewer",
     description:
       "React component that shows a GLB model, with loading and error states and a color picker",
     tags: ["3d", "model", "web", "filament-js"],
-    dependency: "sceneview-web",
     language: "tsx",
     prompt: "Create a React component that shows a GLB model in 3D, recolored from a color picker.",
     code: WEB_REACT_VIEWER,
   },
 };
 
-export function buildSamples(
-  handwritten: Record<SampleId, Sample>,
-  recipes: readonly GeneratedRecipe[],
-  overrides: Record<string, RecipeSampleOverride> = RECIPE_SAMPLE_OVERRIDES
-): { samples: Record<SampleId, Sample>; aliases: Record<string, SampleId> } {
-  const samples: Record<SampleId, Sample> = {};
-  const aliases: Record<string, SampleId> = {};
-  const seenRecipeIds = new Set<string>();
+const gradle = (isAr: boolean) =>
+  `io.github.sceneview:${isAr ? "arsceneview" : "sceneview"}:${LATEST_SCENEVIEW_RELEASE}`;
 
-  for (const recipe of recipes) {
-    const normalizedRecipeId = recipe.id.toLowerCase();
-    if (seenRecipeIds.has(normalizedRecipeId)) {
-      throw new Error(`Duplicate recipe id "${recipe.id}"`);
-    }
-    seenRecipeIds.add(normalizedRecipeId);
+const fromRecipe = (recipe: GeneratedRecipe): Sample => ({
+  id: RECIPE_ID_ALIASES[recipe.id] ?? recipe.id,
+  title: recipe.title,
+  description: recipe.intent ?? recipe.prompt ?? recipe.title,
+  tags: [recipe.isAr ? "ar" : "3d", ...(RECIPE_TAGS[recipe.id] ?? []), "recipe"],
+  dependency: gradle(recipe.isAr),
+  prompt: recipe.prompt ?? recipe.intent ?? "",
+  code: recipe.code,
+  extraDependencies: recipe.extraDependencies,
+  requirements: recipe.requirements,
+  compiledInCi: true,
+  recipeId: recipe.id,
+  demoId: recipe.demo ?? undefined,
+  sourceUrl: recipe.sourceUrl,
+});
 
-    const override = overrides[recipe.id];
-    const sampleId = override?.sampleId ?? recipe.id;
-
-    if (sampleId in samples) {
-      throw new Error(
-        `Sample id collision: recipe "${recipe.id}" maps to "${sampleId}", which is already registered.`
-      );
-    }
-    if (sampleId in handwritten) {
-      throw new Error(
-        `Sample id collision: recipe "${recipe.id}" resolves to "${sampleId}", which collides with a hand-written sample. Remove "${sampleId}" from HANDWRITTEN_SAMPLES or map it via RECIPE_SAMPLE_OVERRIDES.`
-      );
-    }
-
-    const dependency = recipe.isAr
-      ? `io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}`
-      : `io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}`;
-
-    const sample: Sample = {
-      id: sampleId,
-      title: recipe.title,
-      description: recipe.intent ?? recipe.prompt ?? recipe.title,
-      tags: override ? [...override.tags] : [recipe.isAr ? "ar" : "3d", "recipe"],
-      dependency,
-      ...(recipe.extraDependencies.length > 0
-        ? { extraDependencies: [...recipe.extraDependencies] }
-        : {}),
-      ...(recipe.requirements?.length ? { requirements: [...recipe.requirements] } : {}),
-      prompt: recipe.prompt ?? recipe.intent ?? "",
-      code: recipe.code,
-      compiledInCi: true,
-      recipeId: recipe.id,
-      ...(recipe.demo ? { demoId: recipe.demo } : {}),
-      sourceUrl: recipe.sourceUrl,
+/** Adds what the language and the tags decide: the dependency, the last words of the prompt, the imports. */
+function fromHandwritten(id: string, sample: HandwrittenSample): Sample {
+  if (sample.language === "swift") {
+    return {
+      ...sample,
+      id,
+      dependency: `https://github.com/sceneview/sceneview — exact: "4.68.0"`,
+      spmDependency: "https://github.com/sceneview/sceneview",
+      prompt: `${sample.prompt} Use SceneViewSwift.`,
     };
-
-    samples[sampleId] = sample;
-    if (recipe.id !== sampleId) {
-      aliases[recipe.id] = sampleId;
-    }
   }
-
-  for (const [id, sample] of Object.entries(handwritten)) {
-    if (id in samples) {
-      throw new Error(`Sample id collision: hand-written sample "${id}" collides with a recipe.`);
-    }
-    samples[id] = sample;
-  }
-
-  for (const [alias, target] of Object.entries(aliases)) {
-    if (alias in samples && alias !== target) {
-      throw new Error(
-        `Recipe alias collision: "${alias}" (for "${target}") collides with an existing sample id.`
-      );
-    }
-  }
-
-  return { samples, aliases };
+  if (sample.language) return { ...sample, id, dependency: "sceneview-web" };
+  const dependency = gradle(sample.tags.includes("ar"));
+  // `Node` is a class in one sample and a composable of the scene in the others.
+  const imports = sample.code.startsWith("import ") ? [] : kotlinImports(sample.code);
+  return {
+    ...sample,
+    id,
+    dependency,
+    prompt: `${sample.prompt} Use SceneView \`${dependency}\`.`,
+    code: [...imports, sample.code].join("\n"),
+  };
 }
 
-const built = buildSamples(HANDWRITTEN_SAMPLES, GENERATED_RECIPES, RECIPE_SAMPLE_OVERRIDES);
+/** One name for two samples would hide one of them. */
+export function byId(samples: Sample[]): Record<string, Sample> {
+  const names = [...samples.map((sample) => sample.id), ...Object.keys(RECIPE_ID_ALIASES)];
+  const seen = new Set<string>();
+  for (const name of names.map((each) => each.toLowerCase())) {
+    if (seen.has(name)) throw new Error(`Sample id collision: "${name}" names two samples.`);
+    seen.add(name);
+  }
+  return Object.fromEntries(samples.map((sample) => [sample.id, sample]));
+}
 
-export const SAMPLES: Record<SampleId, Sample> = built.samples;
-export const RECIPE_ID_ALIASES: Record<string, SampleId> = built.aliases;
-export const SAMPLE_IDS: SampleId[] = Object.keys(SAMPLES);
-/** Canonical ids plus recipe-file aliases: what `get_sample` accepts. */
-export const ACCEPTED_SAMPLE_IDS: string[] = [...SAMPLE_IDS, ...Object.keys(RECIPE_ID_ALIASES)];
+export const SAMPLES = byId([
+  ...GENERATED_RECIPES.map(fromRecipe),
+  ...Object.entries(HANDWRITTEN_SAMPLES).map(([id, sample]) => fromHandwritten(id, sample)),
+]);
+export const SAMPLE_IDS = Object.keys(SAMPLES);
+export const ACCEPTED_SAMPLE_IDS = [...SAMPLE_IDS, ...Object.keys(RECIPE_ID_ALIASES)];
 
 export function getSample(id: string): Sample | undefined {
-  const canonicalId = RECIPE_ID_ALIASES[id] ?? id;
-  return SAMPLES[canonicalId];
+  return SAMPLES[RECIPE_ID_ALIASES[id] ?? id];
 }

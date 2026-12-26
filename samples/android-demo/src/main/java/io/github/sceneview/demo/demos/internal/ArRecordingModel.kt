@@ -55,17 +55,8 @@ data class RigidPose(
         return RigidPose(x, y, z, -qx, -qy, -qz, qw)
     }
 
-    private fun rotate(vx: Float, vy: Float, vz: Float): Triple<Float, Float, Float> {
-        // v' = v + w·t + q×t, with t = 2·(q×v)
-        val cx = 2f * (qy * vz - qz * vy)
-        val cy = 2f * (qz * vx - qx * vz)
-        val cz = 2f * (qx * vy - qy * vx)
-        return Triple(
-            vx + qw * cx + (qy * cz - qz * cy),
-            vy + qw * cy + (qz * cx - qx * cz),
-            vz + qw * cz + (qx * cy - qy * cx),
-        )
-    }
+    private fun rotate(vx: Float, vy: Float, vz: Float): Vec3 =
+        DebugPose(0f, 0f, 0f, qx, qy, qz, qw).rotate(vx, vy, vz)
 
     val isFinite: Boolean
         get() = tx.isFinite() && ty.isFinite() && tz.isFinite() &&
@@ -165,28 +156,15 @@ object PlacementTrack {
  */
 class PlacementReplayQueue {
     private val restored = HashSet<Int>()
-    private val seen = HashSet<Int>()
-
-    /** Placements already turned back into anchors. */
-    val restoredCount: Int get() = restored.size
-
-    /** Distinct placements read from the track so far, restored or not. */
-    val seenCount: Int get() = seen.size
 
     /**
      * `true` when [placement] should become an anchor now: not restored yet, and the replayed
      * camera is [tracking]. Marks it restored when it returns `true`.
      */
-    fun shouldRestore(placement: RecordedPlacement, tracking: Boolean): Boolean {
-        seen += placement.index
-        if (!tracking || !placement.cameraRelative.isFinite) return false
-        return restored.add(placement.index)
-    }
+    fun shouldRestore(placement: RecordedPlacement, tracking: Boolean): Boolean =
+        tracking && placement.cameraRelative.isFinite && restored.add(placement.index)
 
-    fun reset() {
-        restored.clear()
-        seen.clear()
-    }
+    fun reset() = restored.clear()
 }
 
 /** How often a placement is written again while recording. */
@@ -242,10 +220,8 @@ class NewFrameGate {
  * computes — not the display rotation alone, which is 0 in portrait and left every
  * portrait recording sideways in its thumbnail and in any video player.
  */
-fun recordingRotationDegrees(sensorOrientationDegrees: Int, displayRotationDegrees: Int): Int {
-    val raw = Math.floorMod(sensorOrientationDegrees - displayRotationDegrees, 360)
-    return Math.floorMod((raw + 45) / 90, 4) * 90
-}
+fun recordingRotationDegrees(sensorOrientationDegrees: Int, displayRotationDegrees: Int): Int =
+    degreesOfSurfaceRotation(surfaceRotationOf(sensorOrientationDegrees - displayRotationDegrees))
 
 /** `Surface.ROTATION_*` constant (0…3) for a rotation in degrees, snapped to 90°. */
 fun surfaceRotationOf(degrees: Int): Int = Math.floorMod((Math.floorMod(degrees, 360) + 45) / 90, 4)
@@ -343,18 +319,14 @@ fun formatFileSize(bytes: Long, locale: Locale = Locale.getDefault()): String {
 data class RecordingContents(
     val hasVideo: Boolean,
     val motionSensorTracks: Int,
-    val hasCameraData: Boolean,
     val hasPlacements: Boolean,
-    val otherDataTracks: Int,
 )
 
 /** Classifies the MIME types an `MediaExtractor` lists for a recording. */
 fun recordingContentsOf(mimeTypes: List<String>): RecordingContents {
     var video = false
     var motion = 0
-    var camera = false
     var placements = false
-    var other = 0
     for (raw in mimeTypes) {
         val mime = raw.lowercase(Locale.US)
         when {
@@ -362,11 +334,9 @@ fun recordingContentsOf(mimeTypes: List<String>): RecordingContents {
             mime == PlacementTrack.MIME_TYPE -> placements = true
             mime.startsWith("application/arcore-accel") ||
                 mime.startsWith("application/arcore-gyro") -> motion++
-            mime.startsWith("application/arcore-video") -> camera = true
-            mime.startsWith("application/") -> other++
         }
     }
-    return RecordingContents(video, motion, camera, placements, other)
+    return RecordingContents(video, motion, placements)
 }
 
 /**
@@ -511,15 +481,6 @@ fun recorderErrorLine(strings: DemoStrings, storageFailed: Boolean): String =
     }
 
 // ── Replay ───────────────────────────────────────────────────────────────────────────────
-
-enum class ReplayPhase { Choosing, Loading, Playing, Finished }
-
-fun replayPhaseOf(hasSelection: Boolean, firstFrameSeen: Boolean, finished: Boolean): ReplayPhase = when {
-    !hasSelection -> ReplayPhase.Choosing
-    finished -> ReplayPhase.Finished
-    !firstFrameSeen -> ReplayPhase.Loading
-    else -> ReplayPhase.Playing
-}
 
 /** Replay position in `0f..1f`; `0f` while the length is unknown. */
 fun replayProgress(elapsedMillis: Long, durationMillis: Long): Float =

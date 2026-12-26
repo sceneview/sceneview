@@ -118,12 +118,16 @@ class SplatOrderUploadsTest {
         assertEquals(2, Regex("""orderUploads\.submit\(""").findAll(source).count())
         assertEquals(1, Regex("""(?<!fun )uploadOrder\(""").findAll(source).count())
         val sort = source.substringAfter("private fun maybeResort()").substringBefore("private fun sortCameraWorldPosition()")
-        assertTrue(sort.contains("orderUploads.submit(SplatOrderUpload(packedOrder, sorted))"))
+        // The order travels with its count and with the detail budget it was sorted for (#6058).
+        assertTrue(sort.contains("orderUploads.submit(SplatOrderUpload(packedOrder, sorted, detailBudget = budget))"))
         assertFalse("A pending count must not change the still-displayed order", sort.contains("showDrawSlots("))
         val issue = source.substringAfter("private fun uploadOrder(").substringBefore("private fun floatBufferOf(")
         assertTrue(issue.contains("setCallback(orderReleaseHandler, Runnable { onReleased() })"))
         assertTrue(issue.contains("sortedCount = value.sortedCount"))
         assertTrue(issue.contains("showDrawSlots(min(splatCount, sortedCount))"))
+        // Only an issued order tells the governor which budget the frames now draw.
+        assertEquals(1, Regex("""detail\.onDrawn\(""").findAll(source).count())
+        assertTrue(issue.contains("if (detail.onDrawn(min(value.detailBudget, splatCloud.count))) backendLatency.restart()"))
         assertTrue(source.contains("onDeferredUpload = { requestRender() }"))
         assertTrue(source.contains("Handler(Looper.getMainLooper())"))
         assertTrue(source.substringAfter("override fun destroy()").contains("orderUploads.destroy()"))

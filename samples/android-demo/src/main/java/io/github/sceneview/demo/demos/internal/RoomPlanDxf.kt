@@ -86,7 +86,7 @@ object RoomPlanDxf {
         if (survey.hasPlan) {
             drawing.outline(survey)
             drawing.dimensions(survey, labels)
-            for (opening in openings) drawing.opening(survey, opening, label(opening, words, wording.units))
+            for (opening in openings) drawing.opening(survey, opening, label(opening, words, wording))
             drawing.room(survey, wording)
         }
         drawing.legend(words.legend)
@@ -98,10 +98,10 @@ object RoomPlanDxf {
      * to the centimetre, as the plan page's card, walls list, PDF and text write a door or a window
      * (#4783), not in the 5 cm steps of a wall's dimension; to the inch in feet and inches.
      */
-    private fun label(opening: Opening, words: Words, units: MeasureUnitSystem): String {
-        fun length(metres: Float) = when (units) {
+    private fun label(opening: Opening, words: Words, wording: SurveyWording): String {
+        fun length(metres: Float) = when (wording.units) {
             MeasureUnitSystem.Metric ->
-                "%.2f".format(Locale.US, (metres.coerceAtLeast(0f) * CENTIMETRES_PER_METRE).roundToInt() / CENTIMETRES_PER_METRE)
+                "%.2f".format(wording.locale, (metres.coerceAtLeast(0f) * CENTIMETRES_PER_METRE).roundToInt() / CENTIMETRES_PER_METRE)
             MeasureUnitSystem.Imperial -> SurveyFormat.feetAndInchesMark(metres)
         }
         val size = length(opening.width) + (opening.height?.let { " × " + length(it) } ?: "")
@@ -320,7 +320,7 @@ object RoomPlanDxf {
         fun room(survey: RoomSurvey, wording: SurveyWording) {
             val room = SurveyReport.areas(survey, wording).rooms.firstOrNull() ?: return
             val centre = widest(survey)
-            val area = room.area?.let { SurveyReport.area(it, wording.units) }
+            val area = room.area?.let { SurveyReport.area(it, wording.units, wording.locale) }
             if (area == null) {
                 text(TEXT, centre, ROOM_TEXT, room.name)
             } else {

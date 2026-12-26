@@ -1,14 +1,7 @@
 package io.github.sceneview.demo.demos
 
 
-import android.content.Context
 import android.graphics.Bitmap
-import android.os.Build
-import android.view.Surface
-import android.view.WindowManager
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,8 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -54,6 +46,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.google.ar.core.Config
 import com.google.ar.core.Frame
 import com.google.ar.core.SemanticLabel
@@ -66,7 +59,6 @@ import io.github.sceneview.ar.arcore.semanticLabelFraction
 import io.github.sceneview.ar.rememberHostLifecycle
 import io.github.sceneview.demo.DemoBottomOverlayScope
 import io.github.sceneview.demo.DemoScaffold
-import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DemoTopOverlayScope
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.ForceTrackingFailureMenu
@@ -74,7 +66,6 @@ import io.github.sceneview.demo.common.ForcedTrackingFailure
 import io.github.sceneview.demo.demos.internal.SemanticsOverlay
 import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.isDemoCompactWidth
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
@@ -121,25 +112,12 @@ import io.github.sceneview.rememberModelLoader
 @Composable
 fun ARSceneSemanticsDemo(onBack: () -> Unit) {
     val context = LocalContext.current
-    // Resolved once: the Display *object* is stable for the lifetime of this context, while
-    // `rotation` on it is live — so the per-frame read below stays cheap. Same pattern as
-    // `ARDepthVisualizationDemo`. `Context.display` was added in API 30; fall back to the
-    // deprecated accessor on API 28–29.
-    val display = remember(context) {
-        runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                context.display
-            } else {
-                @Suppress("DEPRECATION")
-                (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay
-            }
-        }.getOrNull()
-    }
+    // Resolved once: the Display is stable, and the `rotation` read on every frame is live.
+    val display = remember(context) { ContextCompat.getDisplayOrDefault(context) }
 
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    val arPlaybackDataset = rememberArPlaybackDataset()
 
     // Capability gate: null while we wait for the first session.configure callback;
     // true if the device shipped the Scene Semantics ML model; false otherwise.
@@ -163,14 +141,6 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
     // overlay so the user knows the model is initialising rather than broken.
     var semanticsEverReceived by remember { mutableStateOf(false) }
 
-    // #3274: the Scene Semantics model has no indoor training data — pointed at a
-    // living-room wall it classifies almost every pixel UNLABELED, which the overlay
-    // shader paints fully transparent. Without this flag the demo then shows exactly the
-    // plain camera feed with zero on-screen explanation, which read to a user as "nothing
-    // ...rendered" even though the pipeline was working end to end. Derived from `topLabels`
-    // below via the pure [SemanticsOverlay.isOutdoorSceneUnclassified] gate.
-    var sceneUnclassified by remember { mutableStateOf(false) }
-
     var isTracking by remember { mutableStateOf(false) }
     var trackingFailureReason by remember { mutableStateOf<TrackingFailureReason?>(null) }
 
@@ -182,10 +152,7 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
     // changes. Composited as a Compose Image on top of the ARSceneView — see the class KDoc
     // for why a Filament 3D quad could never actually appear over the live camera feed.
     var semanticsBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var bitmapWidth by remember { mutableStateOf(0) }
-    var bitmapHeight by remember { mutableStateOf(0) }
-    // Version counter incremented after every successful upload so Compose recomposes the
-    // Image even though the Bitmap reference is unchanged.
+    // Counts the uploads: the pixels change while the Bitmap reference stays the same.
     var semanticsFrameVersion by remember { mutableStateOf(0) }
 
     val legendShown = semanticsEverReceived && overlayBlend > LEGEND_MIN_BLEND
@@ -197,52 +164,22 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
         title = stringResource(R.string.demo_ar_scene_semantics_title),
         onBack = onBack,
         controls = {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
-                        text = stringResource(R.string.ui_semantic_overlay),
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.ui_each_pixel_of_the_camera_feed_is_color_coded_by_arcore_s_12_class),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(text = stringResource(R.string.demo_mode_camera), style = MaterialTheme.typography.bodyMedium)
-                Text(text = stringResource(R.string.ui_semantic), style = MaterialTheme.typography.bodyMedium)
-            }
-            Slider(
+            CameraOverlayControls(
+                helpTitle = stringResource(R.string.ui_semantic_overlay),
+                helpBody = stringResource(R.string.ui_each_pixel_of_the_camera_feed_is_color_coded_by_arcore_s_12_class),
+                unsupported = null, // said over the camera instead (#1620)
+                startLabel = stringResource(R.string.demo_mode_camera),
+                endLabel = stringResource(R.string.ui_semantic),
                 value = overlayBlend,
                 onValueChange = { overlayBlend = SemanticsOverlay.clampUnit(it) },
                 enabled = semanticsSupported != false,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Text(
-                text = stringResource(R.string.ui_blend_1_s , (overlayBlend * 100).toInt()),
-                style = MaterialTheme.typography.labelMedium
+                caption = stringResource(R.string.ui_blend_1_s, (overlayBlend * 100).toInt()),
             )
 
             // Developer-only debug toggle — visible when QA mode is on. Lets QA force-emit each
             // TrackingFailureReason so the actionable-message overlay can be validated without
             // staging a real failure. See io.github.sceneview.demo.common.ForcedTrackingFailure.
-            if (DemoSettings.qaMode) {
-                ForceTrackingFailureMenu()
-            }
+            ForceTrackingFailureMenu()
         },
         // Top band: the label HUD, the semantic notice and any tracking failure. They are
         // siblings in the scaffold's top Column, so they stack instead of overlapping —
@@ -263,23 +200,11 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
                 // Settings sheet) so a user on a device without the Scene Semantics
                 // ML model immediately understands why the HUD never appears (#1620
                 // thread 1).
-                AnimatedVisibility(
+                CameraNotice(
                     visible = semanticsSupported == false,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        shape = MaterialTheme.shapes.large
-                    ) {
-                        Text(
-                            text = stringResource(R.string.ui_your_device_doesn_t_have_the_arcore_scene_semantics_model_see_arc),
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                        )
-                    }
-                }
+                    text = stringResource(R.string.ui_your_device_doesn_t_have_the_arcore_scene_semantics_model_see_arc),
+                    error = true,
+                )
 
                 // One banner owns the persistent outdoor warning and the current semantic state,
                 // including UNLABELED frames whose transparent overlay can look broken (#3274).
@@ -287,7 +212,10 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
                     arSessionBlocked = arSessionFailed || arSessionUnavailable,
                     semanticsSupported = semanticsSupported,
                     semanticsEverReceived = semanticsEverReceived,
-                    sceneUnclassified = sceneUnclassified,
+                    // UNLABELED on top: nothing was recognised this frame, typically indoors.
+                    sceneUnclassified = topLabels.firstOrNull()?.let {
+                        SemanticsOverlay.isOutdoorSceneUnclassified(it.label.ordinal, it.fraction)
+                    } ?: false,
                 )
 
                 // Tracking-failure overlay — same vocabulary as the other AR demos.
@@ -295,32 +223,21 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
                 // when a developer has picked one in the debug menu (#1881). Read it here
                 // so flipping the override re-renders the overlay immediately.
                 val effectiveReason = ForcedTrackingFailure.override ?: trackingFailureReason
-                AnimatedVisibility(
+                CameraNotice(
                     visible = (!isTracking && trackingFailureReason != null) ||
                         ForcedTrackingFailure.override != null,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        shape = MaterialTheme.shapes.large
-                    ) {
-                        Text(
-                            text = when (effectiveReason) {
-                                TrackingFailureReason.INSUFFICIENT_LIGHT -> stringResource(R.string.ui_not_enough_light)
-                                TrackingFailureReason.EXCESSIVE_MOTION -> stringResource(R.string.ui_moving_too_fast)
-                                TrackingFailureReason.INSUFFICIENT_FEATURES ->
-                                    stringResource(R.string.ui_not_enough_detail_point_at_a_textured_outdoor_scene)
-                                TrackingFailureReason.CAMERA_UNAVAILABLE -> stringResource(R.string.ui_camera_unavailable)
-                                TrackingFailureReason.BAD_STATE -> stringResource(R.string.ui_ar_session_error)
-                                else -> stringResource(R.string.ar_status_scanning)
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
-                        )
-                    }
-                }
+                    text = when (effectiveReason) {
+                        TrackingFailureReason.INSUFFICIENT_LIGHT -> stringResource(R.string.ui_not_enough_light)
+                        TrackingFailureReason.EXCESSIVE_MOTION -> stringResource(R.string.ui_moving_too_fast)
+                        TrackingFailureReason.INSUFFICIENT_FEATURES ->
+                            stringResource(R.string.ui_not_enough_detail_point_at_a_textured_outdoor_scene)
+                        TrackingFailureReason.CAMERA_UNAVAILABLE -> stringResource(R.string.ui_camera_unavailable)
+                        TrackingFailureReason.BAD_STATE -> stringResource(R.string.ui_ar_session_error)
+                        else -> stringResource(R.string.ar_status_scanning)
+                    },
+                    error = true,
+                    padding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                )
             }
         },
         // Color legend — maps the 12 overlay colors to their class names so the segmentation
@@ -341,7 +258,6 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
                 engine = engine,
                 modelLoader = modelLoader,
                 materialLoader = materialLoader,
-                playbackDataset = arPlaybackDataset,
                 sessionConfiguration = { session: Session, config: Config ->
                     // Capability probe — uses ARCore's `isSemanticModeSupported` so we set the
                     // mode only when the on-device ML model is present. `ARSession.configure`
@@ -359,23 +275,12 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
                     if (semanticsSupported == true && isTracking) {
                         // Cheap per-label fractions — semanticLabelFraction is a GPU-backed
                         // query, no Image acquire/close lifecycle. Drives the HUD.
-                        val snapshot = SemanticLabel.values()
+                        topLabels = SemanticLabel.values()
                             .map { LabelFraction(it, frame.semanticLabelFraction(it)) }
                             .filter { (it.fraction * 100).toInt() > 0 }
                             .sortedByDescending { it.fraction }
                             .take(3)
-                        topLabels = snapshot
-                        if (snapshot.any { it.fraction > 0f }) {
-                            semanticsEverReceived = true
-                        }
-                        // #3274 — a dominant UNLABELED top label means the model has
-                        // classified essentially nothing this frame (typically: indoors).
-                        sceneUnclassified = snapshot.firstOrNull()?.let {
-                            SemanticsOverlay.isOutdoorSceneUnclassified(
-                                topOrdinal = it.label.ordinal,
-                                topFraction = it.fraction,
-                            )
-                        } ?: false
+                        if (topLabels.isNotEmpty()) semanticsEverReceived = true
 
                         // Per-pixel raster overlay (#3396, #3527) — acquire the R8 semantic
                         // image, colour it into an ARGB bitmap rotated to the display, and
@@ -387,9 +292,7 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
                                 val plane = image.planes[0]
                                 val w = image.width
                                 val h = image.height
-                                val rotation = SemanticsOverlay.displayRotationToDegrees(
-                                    display?.rotation ?: Surface.ROTATION_0
-                                )
+                                val rotation = SemanticsOverlay.displayRotationToDegrees(display.rotation)
                                 val pixels = SemanticsOverlay.labelBufferToArgb(
                                     labelBytes = plane.buffer,
                                     width = w,
@@ -400,14 +303,9 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
                                 // Post-rotation dimensions — swapped on a quarter turn.
                                 val outW = SemanticsOverlay.rotatedWidth(w, h, rotation)
                                 val outH = SemanticsOverlay.rotatedHeight(w, h, rotation)
-                                if (semanticsBitmap == null ||
-                                    outW != bitmapWidth ||
-                                    outH != bitmapHeight
-                                ) {
+                                if (semanticsBitmap?.width != outW || semanticsBitmap?.height != outH) {
                                     semanticsBitmap =
                                         Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
-                                    bitmapWidth = outW
-                                    bitmapHeight = outH
                                 }
                                 semanticsBitmap?.setPixels(pixels, 0, outW, 0, 0, outW, outH)
                                 semanticsFrameVersion++
@@ -422,12 +320,10 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
                 },
             )
 
-            // Read the version so Compose recomposes when a new semantic frame arrives.
-            val versionRead = semanticsFrameVersion
-            val bitmap = semanticsBitmap
-            if (bitmap != null && versionRead >= 0) {
+            semanticsBitmap?.let { bitmap ->
                 Image(
-                    bitmap = bitmap.asImageBitmap(),
+                    // A new wrapper per upload makes the Image draw the rewritten pixels.
+                    bitmap = remember(bitmap, semanticsFrameVersion) { bitmap.asImageBitmap() },
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     alpha = overlayBlend,

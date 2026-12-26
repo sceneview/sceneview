@@ -8,7 +8,6 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
-import android.graphics.Typeface
 import androidx.annotation.ColorInt
 import com.google.android.filament.ColorGrading
 import com.google.android.filament.Engine
@@ -40,10 +39,8 @@ import io.github.sceneview.demo.demos.internal.PointColorAtlas
 import io.github.sceneview.demo.demos.internal.ReplayGeometry
 import io.github.sceneview.demo.demos.internal.ReplayManifest
 import io.github.sceneview.demo.demos.internal.RerunCapturePack
-import io.github.sceneview.demo.demos.internal.RerunExampleAssets
 import io.github.sceneview.demo.demos.internal.RerunReplayAssets
 import io.github.sceneview.demo.demos.internal.RoomMeasure
-import io.github.sceneview.demo.demos.internal.ScanOpenTop
 import io.github.sceneview.demo.demos.internal.ScanPhotoPolicy
 import io.github.sceneview.demo.demos.internal.scanLabels
 import io.github.sceneview.demo.demos.internal.SteadyRoomMeasure
@@ -96,27 +93,18 @@ internal class RerunReplayMedia(
      * new snapshot to upload.
      */
     val liveDense: (() -> ReplayDenseLayer?)? = null,
-    /**
-     * Whether a recording's view is drawn over the camera, from the phone's eye; its save flight
-     * leaves the phone and is not. Read on the main thread each frame.
-     */
-    val overCamera: () -> Boolean = { true },
+    /** Whether a recording is drawn over the camera, from the phone's eye, not on a stage of its own. */
+    val overCamera: Boolean = true,
 ) {
-    /** The same scan, its live dense cloud read from [liveDense] instead, over the camera while [overCamera]. */
-    fun withLiveDense(overCamera: () -> Boolean = { true }, liveDense: () -> ReplayDenseLayer?) =
+    /** The same scan, its live dense cloud read from [liveDense] instead, over the camera or not. */
+    fun withLiveDense(overCamera: Boolean = true, liveDense: () -> ReplayDenseLayer?) =
         RerunReplayMedia(trace, manifest, planeBitmaps, thumbnails, archive, growing, dense, liveDense, overCamera)
 
     /**
-     * The largest side the dense layer draws a surfel at, now ([DenseSurfels.maxScreenSide]): the
-     * live cap only while a recording is drawn over the camera, the replay's on its save flight.
+     * The largest side the dense layer draws a surfel at ([DenseSurfels.maxScreenSide]): the live
+     * cap for a recording drawn over the camera, the replay's everywhere else.
      */
-    val denseMaxSide: Float get() = DenseSurfels.maxScreenSide(live = liveDense != null && overCamera())
-
-    /** The thumbnail of the camera image in force at [time], `null` before the first one. */
-    fun thumbnailAt(time: Float): Bitmap? {
-        val index = trace.imageIndexAt(time)
-        return if (index < 0) null else thumbnails[trace.imagePath(index)]
-    }
+    val denseMaxSide: Float get() = DenseSurfels.maxScreenSide(live = liveDense != null && overCamera)
 
     /**
      * The points drawn at [time]: the dense cloud's surfels found by then, which stand in for
@@ -167,13 +155,6 @@ internal class ReplayDenseLayer(
      */
     val weakCells: LongArray = LongArray(0),
 ) {
-    /**
-     * This layer with its lid off ([ScanOpenTop.cloud]), the floor read from [whole], which it
-     * keeps: the orbit is planned round the same points before and after the cut. Off the main
-     * thread.
-     */
-    fun openTop(): ReplayDenseLayer = of(ScanOpenTop.cloud(cloud, floorFrom = whole), voxelM, whole = whole)
-
     companion object {
         /** The dense cloud [manifest] indexes in [archive], built for drawing; `null` without one. */
         fun of(manifest: ReplayManifest, archive: ByteArray): ReplayDenseLayer? {
@@ -184,22 +165,12 @@ internal class ReplayDenseLayer(
             return of(cloud, dense.voxelM)
         }
 
-        /**
-         * [cloud] of [voxelM] surfels, meshed and coloured for drawing, with the floor cells it
-         * covers when [withCells] (a live scan's coverage) and the map's [whole]. Off the main thread.
-         */
-        fun of(
-            cloud: DenseCloud,
-            voxelM: Float,
-            withCells: Boolean = false,
-            whole: FloatArray = cloud.positions,
-        ) = ReplayDenseLayer(
+        /** [cloud] of [voxelM] surfels, meshed and coloured for drawing. Off the main thread. */
+        fun of(cloud: DenseCloud, voxelM: Float) = ReplayDenseLayer(
             cloud = cloud,
             voxelM = voxelM,
             mesh = DenseSurfels.mesh(cloud, voxelM),
             atlas = DenseSurfels.atlas(cloud, fallback = DENSE_FALLBACK_COLOR),
-            coveredCells = if (withCells) CoverageGrid.coveredKeys(cloud.positions, cloud.count) else LongArray(0),
-            whole = whole,
         )
 
         /** A surfel the camera never coloured: the sparse points' own neutral. */
@@ -208,23 +179,15 @@ internal class ReplayDenseLayer(
 }
 
 /** Loads the bundled room replay (also QA's capture feed) from the assets. Call off the main thread's back: it is IO. */
-internal suspend fun loadRerunReplay(context: Context): RerunReplayMedia =
-    loadBundledScan(context, RerunReplayAssets.MANIFEST, RerunReplayAssets.LOG, RerunReplayAssets.MEDIA)
-
-/** Loads the example scan ([RerunExampleAssets]) from the assets, as any scan is opened. */
-internal suspend fun loadRerunExample(context: Context): RerunReplayMedia =
-    loadBundledScan(context, RerunExampleAssets.MANIFEST, RerunExampleAssets.LOG, RerunExampleAssets.MEDIA)
-
-private suspend fun loadBundledScan(context: Context, manifestPath: String, logPath: String, mediaPath: String) =
-    withContext(Dispatchers.IO) {
-        val assets = context.assets
-        val manifest = assets.open(manifestPath).bufferedReader().use { it.readText() }
-            .let(ReplayManifest::parse)
-            ?: error("Unreadable replay manifest")
-        val events = assets.open(logPath).bufferedReader().useLines { parseArDebugLog(it) }
-        val archive = assets.open(mediaPath).use { it.readBytes() }
-        openReplay(manifest, events, archive)
-    }
+internal suspend fun loadRerunReplay(context: Context): RerunReplayMedia = withContext(Dispatchers.IO) {
+    val assets = context.assets
+    val manifest = assets.open(RerunReplayAssets.MANIFEST).bufferedReader().use { it.readText() }
+        .let(ReplayManifest::parse)
+        ?: error("Unreadable replay manifest")
+    val events = assets.open(RerunReplayAssets.LOG).bufferedReader().useLines { parseArDebugLog(it) }
+    val archive = assets.open(RerunReplayAssets.MEDIA).use { it.readBytes() }
+    openReplay(manifest, events, archive)
+}
 
 /**
  * Opens a scan saved on the phone ([RerunSessionStore]) — through the very code the bundled
@@ -442,17 +405,12 @@ internal class ReplayLayers(
      * over the camera, at the size of the largest fine one ([RerunReplayMedia.denseMaxSide]).
      */
     private val surfelMaterial: Material? = denseAtlas?.let { materialLoader.createMaterial(SURFEL_MATERIAL) }
-    /** [denseNode]'s material and the cap it was last given, set again as a recording's view changes ([syncDense]). */
-    private var denseMaterial: MaterialInstance? = null
-    private var denseSide = media.denseMaxSide
     private val denseNode: DebugLayerNode? = denseAtlas?.let { atlas ->
         val instance = materialLoader.createInstance(surfelMaterial!!).also {
-            denseMaterial = it
             it.setParameter("texture", atlas, nearest)
-            it.setParameter("maxSide", denseSide)
+            it.setParameter("maxSide", media.denseMaxSide)
             it.setParameter("nearFade", DenseSurfels.NEAR_FADE_M)
-            // The capture paints the surfels in the colours the camera saw, never a flat ink
-            // (2026-11-13, Thomas on the blue coat: « c'est horrible »).
+            // The capture paints the surfels in the colours the camera saw, never a flat ink.
             it.setParameter("captureTint", 0f)
             it.setDepthWrite(true)
             materials += it
@@ -530,13 +488,13 @@ internal class ReplayLayers(
         eye: Vec3? = null,
     ) {
         syncPlanes(frame, floorY, show.planes)
-        syncMeasure(frame, pointStyle, floorY, show.measure && (show.planes || show.measureAlone), eye, locale)
+        syncMeasure(frame, pointStyle, floorY, show.measure, eye, locale)
         setMeasureOnTop(show.measureOnTop)
         // A dense cloud stands in for the sparse one, under the same toggle — a scan still
         // recording shows its feature points until the first dense snapshot.
         syncDense(frame, show.points)
         val denseDrawn = denseNode != null && (media.liveDense == null || liveDenseShown != null)
-        syncPoints(frame, pointStyle, show.points && !denseDrawn && !(media.liveDense != null && media.overCamera()))
+        syncPoints(frame, pointStyle, show.points && !denseDrawn && !(media.liveDense != null && media.overCamera))
         syncShadows(frame, show.anchors)
         syncPhotos(frame, show.cameras)
     }
@@ -622,37 +580,11 @@ internal class ReplayLayers(
         measureLabels = null
     }
 
-    /**
-     * The dimensions' atlas: [labels]' width on row 0 and depth on row 1, in the ink with a halo
-     * of the ground, and the solid strip the lines sample.
-     */
+    /** The dimensions' atlas ([MeasureAtlas]) redrawn with [labels], in the ink with a halo of the ground. */
     private fun drawMeasureLabels(labels: Pair<String, String>) {
-        val width = MeasureDrawing.ATLAS_WIDTH
-        val height = MeasureDrawing.ATLAS_HEIGHT
-        val row = MeasureDrawing.ROW_HEIGHT
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = measureInk
-            textSize = MeasureDrawing.FONT_PX
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        }
-        val halo = Paint(ink).apply {
-            color = measureHalo
-            style = Paint.Style.STROKE
-            strokeWidth = MEASURE_HALO_PX
-            strokeJoin = Paint.Join.ROUND
-        }
-        listOf(labels.first, labels.second).forEachIndexed { index, text ->
-            val baseline = index * row + (row - ink.ascent() - ink.descent()) / 2f
-            canvas.drawText(text, MeasureDrawing.PAD_PX, baseline, halo)
-            canvas.drawText(text, MeasureDrawing.PAD_PX, baseline, ink)
-            val padded = ink.measureText(text) + 2 * MeasureDrawing.PAD_PX
-            measureLabelWidths[index] = padded.coerceAtMost(width.toFloat())
-        }
-        val solid = MeasureDrawing.ATLAS_HEIGHT - MeasureDrawing.SOLID_HEIGHT
-        canvas.drawRect(0f, solid.toFloat(), width.toFloat(), height.toFloat(), Paint().apply { color = measureInk })
-        val texture = texture(bitmap)
+        val drawn = MeasureAtlas.draw(labels, measureInk, measureHalo)
+        measureLabelWidths = drawn.labelWidths
+        val texture = texture(drawn.bitmap)
         measureMaterial.setTexture(texture, clamp)
         if (measureTexture !== atlas) {
             textures -= measureTexture
@@ -686,11 +618,6 @@ internal class ReplayLayers(
         val live = media.liveDense
         if (live != null) {
             // Recording: the latest snapshot, drawn whole. One upload a snapshot, about a second.
-            val side = media.denseMaxSide
-            if (side != denseSide) {
-                denseSide = side
-                denseMaterial?.setParameter("maxSide", side)
-            }
             val snapshot = live()
             if (snapshot != null && snapshot !== liveDenseShown) {
                 liveDenseShown = snapshot
@@ -822,9 +749,6 @@ internal class ReplayLayers(
         /** The dimensions are rebuilt at every 5 % of zoom. */
         const val MEASURE_ZOOM_STEP = MeasureSize.ZOOM_STEP
 
-        /** The halo round the atlas's figures ([MeasureDrawing.FONT_PX] bold in a 128 px row). */
-        const val MEASURE_HALO_PX = 14f
-
         /** Two triangles per surfel ([DenseSurfels.mesh]). */
         const val INDICES_PER_SURFEL = 6
 
@@ -866,13 +790,10 @@ internal data class ReplayVisibility(
     val planes: Boolean,
     val points: Boolean,
     val anchors: Boolean,
-    val trail: Boolean,
     /** The photos in the frusta the phone looked from ([DebugGroup.Cameras]). */
-    val cameras: Boolean = trail,
-    /** The room's floor-plan dimensions ([RoomMeasure]), drawn with the planes. */
+    val cameras: Boolean,
+    /** The room's floor-plan dimensions ([RoomMeasure]). */
     val measure: Boolean = false,
     /** The dimensions over everything else: the map, where the room is read as a plan. */
     val measureOnTop: Boolean = false,
-    /** The dimensions without the planes: 3D Scan's live model, which draws no plane. */
-    val measureAlone: Boolean = false,
 )

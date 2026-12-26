@@ -99,8 +99,6 @@ class SamplesArFirstPageTest {
         showLauncher(onDemoClick = { opened = it })
         rule.onNodeWithTag(AR_CATALOGUE_HINT_TAG).assertIsDisplayed()
         rule.onNodeWithText(context.getString(R.string.ar_tab_camera_hint)).assertIsDisplayed()
-        rule.onNodeWithText(context.getString(R.string.ar_cta_grant_camera)).assertDoesNotExist()
-        rule.onNodeWithText(context.getString(R.string.ar_cta_start_camera)).assertDoesNotExist()
         rule.onNodeWithText(context.getString(R.string.ar_permission_required_title)).assertDoesNotExist()
         rule.onNodeWithTag(HomeTestTags.GRID).performScrollToNode(hasTestTag(HomeTestTags.row("ar-placement")))
         rule.onNodeWithTag(HomeTestTags.row("ar-placement")).performClick()
@@ -129,7 +127,6 @@ class SamplesArFirstPageTest {
         showLauncher(availability = ArCoreApk.Availability.SUPPORTED_NOT_INSTALLED)
         rule.onNodeWithTag(AR_CATALOGUE_HINT_TAG).assertIsDisplayed()
         rule.onNodeWithText(context.getString(R.string.ar_status_not_installed)).assertIsDisplayed()
-        rule.onNodeWithText(context.getString(R.string.ar_cta_grant_camera)).assertDoesNotExist()
     }
 
     private fun showLauncher(

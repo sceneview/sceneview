@@ -59,6 +59,16 @@ class MeasurePlanTest {
     }
 
     @Test
+    fun `past 26 walls the names go on with AA`() {
+        val round = List(28) { i -> (4f * cos(i * 2f * Math.PI.toFloat() / 28)) to (4f * sin(i * 2f * Math.PI.toFloat() / 28)) }
+        val outline = traced(round)
+        assertEquals(listOf("Z", "AA", "AB"), measureRoomSurvey(outline, height = 2.5f)!!.walls.map { it.tag }.takeLast(3))
+        val door = MeasureOpening(from = 0.1f, to = 0.6f, bottom = 0f, top = 2f)
+        val doors = measurePlanOpenings(outline, outline.indices.map { door.copy(wall = it) })
+        assertEquals(listOf("Z", "AA", "AB"), doors.map { it.wall }.takeLast(3))
+    }
+
+    @Test
     fun `an L keeps its notch`() {
         val plan = measureRoomSurvey(traced(lShape, -1.1f), height = 2.4f)!!
         assertEquals(6, plan.walls.size)

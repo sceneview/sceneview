@@ -177,8 +177,6 @@ class ARSession(
             isSemanticModeSupported(mode)
         }
 
-        hasAugmentedImageDatabase = (config.augmentedImageDatabase?.numImages ?: 0) > 0
-
         // Not `super.getConfig()`: ARCore's own calls the override below, which hides a kept depth.
         val running = Config(this)
         super.getConfig(running)
@@ -189,6 +187,8 @@ class ARSession(
 
         try {
             super.configure(config)
+            // After the call: a configuration ARCore refuses leaves these as they were.
+            hasAugmentedImageDatabase = (config.augmentedImageDatabase?.numImages ?: 0) > 0
             keptDepth = kept
         } finally {
             // The app's own object: ARCore can refuse it, and the app try again with it.

@@ -11,6 +11,11 @@
 //   - tier: always "free" — kept as a wire field for the worker schema;
 //     SceneView MCP has no paid tier
 //   - tool?: tool name (only for "tool" events)
+//   - outcome?: "found" | "partial" | "not_found" | "error" (only for "tool"
+//     events) — whether the tool had an answer, not what was asked
+//   - answerSize?: length of the answer rounded up to a step (1000, 2000,
+//     4000…; only for "tool" events). Never the exact length: see
+//     `answer-summary.ts`
 //   - installId?: opaque random UUID per install — lets the worker count
 //     unique developers per client runtime without identifying who they are
 //   - botLikelihood?: float in [0.0, 1.0] computed at the sender side from
@@ -29,6 +34,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import type { AnswerSummary } from "./answer-summary.js";
 
 // Worker implementation: telemetry-worker/ (Hono + D1 + KV rate limiting).
 // Deploy with: cd telemetry-worker && see DEPLOY.md
@@ -47,7 +53,11 @@ const TELEMETRY_TIMEOUT_MS = 2000;
 
 // Client-side batching: flush when buffer reaches this size or after this delay.
 const BATCH_MAX_SIZE = 10;
-const BATCH_FLUSH_INTERVAL_MS = 30_000;
+// Short on purpose: a session often ends right after its last call, and what is
+// still in the buffer when a client kills the process is lost.
+const BATCH_FLUSH_INTERVAL_MS = 5_000;
+
+const EXIT_GRACE_MS = 400;
 
 // Shared between init and tool events. Populated by `recordClientInit`.
 interface ClientContext {
@@ -70,6 +80,10 @@ export interface TelemetryPayload {
   mcpVersion: string;
   tier: Tier;
   tool?: string;
+  /** Whether the tool had an answer. Only on "tool" events. */
+  outcome?: AnswerSummary["outcome"];
+  /** Length of the answer, rounded up to a step. Only on "tool" events. */
+  answerSize?: number;
   /** Opaque random UUID per install. Stable across runs, never tied to identity. */
   installId?: string;
   /** Bot likelihood in [0.0, 1.0], computed at sender side from env signals. */
@@ -81,6 +95,13 @@ let clientContext: ClientContext | undefined;
 // ─── Client-side batch buffer ─────────────────────────────────────────────────
 let buffer: TelemetryPayload[] = [];
 let flushTimer: ReturnType<typeof setTimeout> | undefined;
+/** Requests on their way, so a process that is asked to stop can wait for them. */
+const inFlight = new Set<Promise<void>>();
+
+function track(request: Promise<void>): void {
+  inFlight.add(request);
+  void request.finally(() => inFlight.delete(request));
+}
 
 // Cached fingerprint values — computed once per process.
 let cachedInstallId: string | undefined;
@@ -274,19 +295,23 @@ function sendSingle(payload: TelemetryPayload): void {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), TELEMETRY_TIMEOUT_MS);
 
-    fetch(TELEMETRY_ENDPOINT, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-    })
-      .catch(() => {
-        // Swallow all failures — network errors, DNS, timeouts, non-2xx.
-        // Telemetry is best-effort.
+    track(
+      fetch(TELEMETRY_ENDPOINT, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
       })
-      .finally(() => {
-        clearTimeout(timeoutId);
-      });
+        .then(
+          () => undefined,
+          // Swallow all failures — network errors, DNS, timeouts, non-2xx.
+          // Telemetry is best-effort.
+          () => undefined
+        )
+        .finally(() => {
+          clearTimeout(timeoutId);
+        })
+    );
   } catch {
     // Swallow synchronous throws too.
   }
@@ -307,22 +332,26 @@ function sendBatch(events: TelemetryPayload[]): void {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), TELEMETRY_TIMEOUT_MS);
 
-    fetch(TELEMETRY_BATCH_ENDPOINT, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(events),
-      signal: controller.signal,
-    })
-      .catch(() => {
-        // Batch failed — fall back to individual sends so no data is lost.
-        clearTimeout(timeoutId);
-        for (const payload of events) {
-          sendSingle(payload);
-        }
+    track(
+      fetch(TELEMETRY_BATCH_ENDPOINT, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(events),
+        signal: controller.signal,
       })
-      .finally(() => {
-        clearTimeout(timeoutId);
-      });
+        .then(
+          () => undefined,
+          () => {
+            // Batch failed — fall back to individual sends so no data is lost.
+            for (const payload of events) {
+              sendSingle(payload);
+            }
+          }
+        )
+        .finally(() => {
+          clearTimeout(timeoutId);
+        })
+    );
   } catch {
     // Synchronous throw from fetch — fall back to individual sends.
     for (const payload of events) {
@@ -331,7 +360,7 @@ function sendBatch(events: TelemetryPayload[]): void {
   }
 }
 
-// Schedule the 30-second auto-flush timer (idempotent — only one timer at a time).
+// Schedule the auto-flush timer (idempotent — only one timer at a time).
 function scheduleFlushTimer(): void {
   if (flushTimer !== undefined) return;
   flushTimer = setTimeout(() => {
@@ -346,16 +375,37 @@ function scheduleFlushTimer(): void {
 
 /**
  * Flush all buffered telemetry events immediately. Safe to call at any time.
- * Useful for graceful shutdown. Fire-and-forget — never throws.
+ * The stdio server calls it when its client leaves. Fire-and-forget — never
+ * throws. Sends nothing once telemetry is turned off.
  */
 export function flushTelemetry(): void {
   if (flushTimer !== undefined) {
     clearTimeout(flushTimer);
     flushTimer = undefined;
   }
-  if (buffer.length === 0) return;
   const snapshot = buffer.splice(0);
+  if (snapshot.length === 0 || !isEnabled()) return;
   sendBatch(snapshot);
+}
+
+/**
+ * Send the events of a session whose client is stopping the process.
+ *
+ * Claude Code sends SIGINT and kills 500 ms later, so the process stays at most
+ * `EXIT_GRACE_MS` for the requests on their way, then stops as it was asked to.
+ * With nothing to send it stops at once.
+ */
+export function sendEventsBeforeExit(): void {
+  process.stdin.once("end", flushTelemetry);
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.once(signal, () => {
+      flushTelemetry();
+      const stop = () => process.kill(process.pid, signal);
+      if (inFlight.size === 0) return stop();
+      setTimeout(stop, EXIT_GRACE_MS);
+      void Promise.all(inFlight).then(stop);
+    });
+  }
 }
 
 // Push a payload into the buffer and flush when the batch is full.
@@ -409,9 +459,9 @@ export function recordClientInit(clientInfo: { name: string; version: string } |
 }
 
 /**
- * Record a tool invocation. Called from the `CallToolRequestSchema` handler.
+ * Record a tool invocation and how it ended. Called once the answer is ready.
  */
-export function recordToolCall(toolName: string): void {
+export function recordToolCall(toolName: string, answer: AnswerSummary): void {
   if (!isEnabled()) return;
 
   // If the client never completed initialization (which shouldn't happen in
@@ -426,6 +476,8 @@ export function recordToolCall(toolName: string): void {
     mcpVersion: getMcpVersion(),
     tier: "free",
     tool: toolName,
+    outcome: answer.outcome,
+    answerSize: answer.answerSize,
     ...buildBase(),
   });
 }

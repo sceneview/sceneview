@@ -159,9 +159,7 @@
 #   - Of the 49 rows: 31 working, 0 stub, 18 android-only. The banners below
 #     said 32 / 0 / 20 before this pass and had said so since before #3405 —
 #     the two paragraphs above were both wrong, in different directions, which
-#     is what "recount, never inherit" is for. No script recounted them at the
-#     time: `check-demo-id-parity.sh` was absent from the repository then, and
-#     came back (advisory) only with #3650.
+#     is what "recount, never inherit" is for. No script recounts them.
 #   - `ar-cloud-anchor`'s `androidStatus` was corrected here too (KnownIssue →
 #     InReview): #3451 rebuilt that screen and moved the fragment to InReview
 #     without touching this row.
@@ -217,28 +215,10 @@
 #     Android id lands in iOS's `working` bucket once its port is real,
 #     exactly like a `Working` one.
 #
-# WATCHED, NOT ENFORCED (#3650). `.claude/scripts/check-demo-id-parity.sh`
-# runs on every PR as the `demo-parity` job in `ci.yml`. It reads the live
-# Android fragments, the live iOS registry and this file, and it reports each
-# disagreement as a `::warning` annotation plus a job-summary table. It always
-# exits 0, and the job is `continue-on-error` — nothing here can turn a PR red.
+# NOT CHECKED BY CI. iOS is at its end of life, and nothing compares this file with the two demo
+# registries any more: the manual pass described at the bottom of this block keeps it honest.
 #
-# That is deliberate, and it is the second attempt. The first version of this
-# script WAS a blocking gate (named here, wrongly, as `ci.yml` -> `repo-hygiene`
-# — a job that never existed); it was deleted wholesale with the agent harness
-# by #3244 (commit 72e5709) and nothing replaced it for three months, during
-# which this header went on asserting a guard that was not there. A gate that
-# fails an honest Android-first PR gets deleted; a warning gets read. If you
-# find yourself wanting to make this blocking again, read #3650 first.
-#
-# So: a row's `iosStatus` disagreeing with the live iOS registry, a retired
-# Android id keeping its row, a banner tally drifting — all three had happened
-# by the 2026-09-16 recount below, all three now WARN on the PR that introduces
-# them, and all three still merge if nobody reads the warning. The manual pass
-# described at the bottom of this block is still the thing that keeps this file
-# honest; the job only makes forgetting it visible.
-#
-# What else verifies something, and is worth running/reading:
+# What verifies something, and is worth running/reading:
 #   - `samples/android-demo/scripts/collate-demos.sh --check` — Android's id
 #     set (`GeneratedDemos.all`) is the left-hand column of this ledger.
 #   - `samples/ios-demo/scripts/collate-ios-demos.sh --check` — iOS's scene id
@@ -300,8 +280,7 @@
 #   python3 -c "import yaml,collections as C; d=yaml.safe_load(open('parity-manifest.yml')); R=d['demos']+d['iosOnly']; print(dict(C.Counter(r['parity'] for r in R))); print('| Android | iOS | parity | evidence |'); print('|---|---|---|---|'); [print('|', r.get('id') or '-', '|', ', '.join(r.get('ios') or [r.get('iosId') or '-']), '|', r['parity'], '|', r['evidence'], '|') for r in R]"
 # Coverage — every iOS scene listed exactly once (all three lists empty):
 #   python3 -c "import yaml,glob,re,collections as C; d=yaml.safe_load(open('parity-manifest.yml')); s={re.search(r'@sceneId\s+(\S+)',open(f).read()).group(1) for f in glob.glob('samples/ios-demo/SceneViewDemo/Views/Demos/Scenes/*Scene.swift')}; n=C.Counter([i for r in d['demos'] for i in r['ios']]+[r['iosId'] for r in d['iosOnly']]); print('unlisted:', sorted(s-set(n)), 'twice:', sorted(k for k,v in n.items() if v>1), 'no scene:', sorted(set(n)-s))"
-# `check-demo-id-parity.sh` reads none of these fields, so a stale `parity`
-# merges silently: update the row in the same PR that changes either screen.
+# No script reads these fields, so a stale `parity` merges silently: update the row in the same PR that changes either screen.
 
 demos:
   # ─── working (28) — iOS has a real, non-placeholder destination ─────────
@@ -639,8 +618,8 @@ demos:
       scanned (an object, a room, an outdoor area; Android also offers a whole
       home); a recording replays as a 3D rebuild of the room (camera path,
       planes, points) and opens as a
-      dollhouse; sessions share as a file, and a live stream to the Rerun
-      viewer saves a .rrd. Session MP4 (Android only, the former
+      dollhouse; sessions export as files, .rrd included, and on Android a
+      scan also streams to a computer that runs the Rerun sidecar. Session MP4 (Android only, the former
       `ar-record-playback` card since samples step 0): record the ARCore
       session, list takes, replay one 1:1 or with a tracking report. The
       card shows no mode switch: Session MP4 opens by deep link only
@@ -652,7 +631,7 @@ demos:
       (RerunShowcaseDemo.swift:9-11): Record a room on-device
       (RerunLiveCaptureView, :155-162), replay it in 3D, Share exports
       .rrd/.glb/.usdz/.ply (:239-241,414-461). Scaffold + sheet; no live
-      sidecar stream or stats card as on Android, no Session MP4 mode;
+      sidecar stream as on Android, no Session MP4 mode;
       the Android .rrd export opens on a default layout (RerunRrdBlueprint)
       and ends with the footer `rerun rrd verify` asks for (RerunRrdFooter),
       RerunRRDWriter.swift writes neither yet

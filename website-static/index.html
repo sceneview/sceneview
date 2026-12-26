@@ -97,7 +97,7 @@
     { "@type": "Question", "name": "How is SceneView different from Unity or a game engine?",
       "acceptedAnswer": { "@type": "Answer", "text": "SceneView is a UI library, not an engine you embed. A 3D scene is a Compose component or web canvas inside your existing app, with the same state, navigation and build. A game engine fits full games and editor-driven content; SceneView fits product viewers, AR placement and 3D inside an app's own UI." } },
     { "@type": "Question", "name": "Which 3D formats does SceneView support?",
-      "acceptedAnswer": { "@type": "Answer", "text": "glTF and GLB, rendered by Filament on Android, desktop and the web. USDZ remains available through the end-of-life SceneViewSwift {{SCENEVIEW_EOL_VERSION}} package. STL, OBJ, PLY and 3MF files are converted on load." } },
+      "acceptedAnswer": { "@type": "Answer", "text": "glTF and GLB, rendered by Filament on Android, desktop and the web. STL, OBJ, PLY and 3MF files are converted on load. For 3D Gaussian splatting, SceneView reads .spz (v2 to v4) and binary little-endian .ply captures on Android and Web (Alpha). USDZ remains available through the end-of-life SceneViewSwift {{SCENEVIEW_EOL_VERSION}} package." } },
     { "@type": "Question", "name": "Can AI coding assistants use SceneView?",
       "acceptedAnswer": { "@type": "Answer", "text": "Yes. SceneView publishes an MCP server (sceneview-mcp) and an API index (llms.txt), so any assistant that supports the Model Context Protocol can read the current API instead of guessing it. The docs give the setup for each client." } },
     { "@type": "Question", "name": "What is SceneView's license?",
@@ -106,7 +106,7 @@
 }
 </script>
 <script src="/assets/theme.js"></script>
-<link rel="preload" href="/assets/home/hero-circuit-1920.webp" imagesrcset="/assets/home/hero-circuit-1280.webp 1280w, /assets/home/hero-circuit-1920.webp 1920w, /assets/home/hero-circuit-2560.webp 2560w" imagesizes="(max-width: 900px) 100vw, 640px" as="image" fetchpriority="high">
+<link rel="preload" href="/assets/home/hero-toy-car.webp" as="image" fetchpriority="high">
 <link rel="preload" href="/assets/fonts/inter/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/v2.css?v=5.14">
 
@@ -142,7 +142,7 @@
 </svg>
 
 <main id="main">
-<!-- 1 · HERO — 3D SceneView cube backdrop + Night Circuit (SceneView Web render) + 3-platform quick install -->
+<!-- 1 · HERO — 3D SceneView cube backdrop + real ToyCar Android output + 3-platform quick install -->
 <section class="hero-v5" aria-labelledby="hero-title">
 <div class="hero-cube-stage" aria-hidden="true">
 <img class="hero-cube-art" src="/assets/demos-v4/hero-cube-3d.webp" width="1920" height="1080" fetchpriority="high" alt="">
@@ -155,7 +155,6 @@
 <div class="actions hero-v5-actions">
 <a class="btn btn--primary" href="/docs/quickstart/">Get started</a>
 <a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Try Android Demo</a>
-<a class="btn btn--secondary" data-github href="https://github.com/sceneview/sceneview"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg>GitHub <span data-github-stars>{{GITHUB_STARS}}</span></a>
 </div>
 <div class="hero-install-dock" data-hero-install>
 <div class="hero-install-tabs" role="tablist" aria-label="Install target">
@@ -185,7 +184,7 @@
 <p class="hero-proof-line">Android <b>Stable</b> · Android TV, web and desktop <b>Alpha</b> · Apache 2.0 · <a href="/web.html">SceneView Web (Alpha)&nbsp;→</a></p>
 </div>
 
-<div class="hero-stage-shell" id="hero-stage-shell" data-stage-mode="circuit">
+<div class="hero-stage-shell" id="hero-stage-shell" data-stage-mode="android">
 <div class="hero-relight-code">
 <div class="hero-relight-code-bar"><span>Jetpack Compose · SceneView {{SCENEVIEW_VERSION}}</span><button class="hero-copy-btn" type="button" data-copy-text="import androidx.compose.runtime.Composable&#10;import io.github.sceneview.SceneView&#10;import io.github.sceneview.rememberModelInstance&#10;&#10;@Composable&#10;fun ModelScreen() {&#10;    SceneView {&#10;        rememberModelInstance(&#10;            modelLoader,&#10;            &quot;https://sceneview.dev/models/platforms/ToyCar.glb&quot;&#10;        )?.let { ModelNode(it, scaleToUnits = 1f) }&#10;    }&#10;}">Copy</button></div>
 <pre tabindex="0"><code><span class="k">import</span> androidx.compose.runtime.Composable
@@ -202,9 +201,9 @@
     }
 }</code></pre>
 </div>
-<div id="hero-panel-circuit" class="hero-stage-viewport">
-<img class="hero-stage-cube-img" src="/assets/home/hero-circuit-1920.webp" srcset="/assets/home/hero-circuit-1280.webp 1280w, /assets/home/hero-circuit-1920.webp 1920w, /assets/home/hero-circuit-2560.webp 2560w" sizes="(max-width: 900px) 100vw, 640px" width="1920" height="1080" alt="Night Circuit: a concept car on a wet start grid under floodlights, rendered by SceneView Web">
-<div class="hero-stage-hud"><span class="hero-mode-dot" aria-hidden="true"></span><span>Night Circuit · rendered by SceneView Web</span></div>
+<div id="hero-panel-android" class="hero-stage-viewport">
+<img class="hero-stage-cube-img" src="/assets/home/hero-toy-car.webp" width="1080" height="675" fetchpriority="high" alt="Toy Car 3D model on a red cloth over a black background, rendered on Android by the SceneView Compose snippet">
+<div class="hero-stage-hud"><span class="hero-mode-dot" aria-hidden="true"></span><span>ToyCar.glb · Real Android output</span></div>
 </div>
 </div>
 </div>
@@ -406,6 +405,17 @@ fun ModelScreen() {
 </a>
 </article>
 </div>
+<article class="card splat-spotlight">
+<a class="splat-spotlight__link" href="/gaussian-splats.html">
+<img class="splat-spotlight__img" src="/assets/demos/splat-raccoon.webp" width="800" height="640" loading="lazy" decoding="async" alt="Three raccoons on a tree stump rendered from a 233,808-point .spz Gaussian splat capture in SceneView on Android">
+<div class="splat-spotlight__body">
+<span class="bento-tag">Android · ARCore · Web (Alpha)</span>
+<h3>Gaussian splats (<code>.spz</code> &amp; <code>.ply</code>)</h3>
+<p>Render photographed 3D scenes natively on Filament with <code>SplatNode</code> — adaptive detail on modest GPUs in 4.83.1 and later.</p>
+<span class="splat-spotlight__cta">Explore Gaussian splats&nbsp;→</span>
+</div>
+</a>
+</article>
 <div class="actions"><a class="btn btn--secondary" href="/3mf-viewer/">3MF viewer</a><a class="btn btn--secondary" href="/stl-viewer/">STL viewer</a><a class="btn btn--secondary" href="/convert/">3MF, STL and GLB converter</a><a class="btn btn--secondary" href="/demos/">All interactive demos</a><a class="btn btn--secondary" href="/docs/formats/">Supported 3D formats</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Android Demo on Google Play</a></div>
 </section>
 
@@ -450,7 +460,7 @@ fun ModelScreen() {
 </article>
 <article class="card showcase-v5-card">
 <div class="showcase-v5-media showcase-v5-media--portrait">
-<img class="app-shot" src="/assets/apps/sceneview-demo.webp" width="844" height="1876" loading="lazy" alt="SceneView Demo App on Android: the Model Viewer showing a flight helmet">
+<img class="app-shot" src="/assets/apps/sceneview-demo.webp" width="720" height="900" loading="lazy" alt="SceneView Demo app on Android: animated phoenix on a reflective studio grid with SceneView { ModelNode(phoenix) }">
 <span class="showcase-badge">Android · Open Source</span>
 </div>
 <div class="showcase-v5-body">
@@ -676,7 +686,7 @@ fun ModelScreen() {
 <div class="faq-list">
 <details><summary>Is SceneView the successor of Sceneform?</summary><p>Yes. When Google archived Sceneform, the community kept it going as <code>com.gorisse.thomas.sceneform</code>, and SceneView grew out of that line with a Compose-first API on Filament. The <a href="/docs/migration/">migration guide</a> covers the move from Sceneform.</p></details>
 <details><summary>How is SceneView different from Unity or a game engine?</summary><p>SceneView is a UI library, not an engine you embed. A 3D scene is a Compose component or web canvas inside your existing app, with the same state, navigation and build. A game engine fits full games and editor-driven content; SceneView fits product viewers, AR placement and 3D inside an app’s own UI.</p></details>
-<details><summary>Which 3D formats does SceneView support?</summary><p>glTF and GLB, rendered by Filament on Android, desktop and the web. USDZ remains available through the end-of-life SceneViewSwift {{SCENEVIEW_EOL_VERSION}} package. STL, OBJ, PLY and 3MF files are converted on load.</p></details>
+<details><summary>Which 3D formats does SceneView support?</summary><p>glTF and GLB, rendered by Filament on Android, desktop and the web. STL, OBJ, PLY and 3MF files are converted on load. For 3D Gaussian splatting, SceneView reads <code>.spz</code> (v2–v4) and binary little-endian <code>.ply</code> captures on Android and Web (Alpha) — see <a href="/gaussian-splats.html">Gaussian splats</a>. USDZ remains available through the end-of-life SceneViewSwift {{SCENEVIEW_EOL_VERSION}} package.</p></details>
 <details><summary>Can AI coding assistants use SceneView?</summary><p>Yes. SceneView publishes an MCP server (<code>sceneview-mcp</code>) and an API index (<code>llms.txt</code>), so any assistant that supports the Model Context Protocol can read the current API instead of guessing it. The <a href="/docs/ai-agents/">docs</a> give the setup for each client.</p></details>
 <details><summary>What is SceneView’s license?</summary><p>Apache 2.0. The sample 3D models keep their own licenses, listed on the <a href="/credits.html">credits page</a>.</p></details>
 </div>

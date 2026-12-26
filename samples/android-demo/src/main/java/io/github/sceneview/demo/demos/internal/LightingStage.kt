@@ -12,29 +12,10 @@ import kotlin.math.sin
 import kotlin.math.tan
 
 /**
- * The one stage both lighting demos light — geometry, rig math and the environment catalogue,
- * as pure functions so they can be read, unit-tested and reused without a Filament engine.
+ * The stage of the Lighting demo — geometry, rig math and the environment catalogue, as pure
+ * functions so they can be read, unit-tested and reused without a Filament engine.
  *
- * ## Why one stage
- *
- * `lighting` and `lighting-lab` used to be seven modes across two cards, each mode building its
- * own engine around the same helmet and each answering a different question badly. #3496 made
- * them two roles over one subject — a showcase (*where does the light come from?*) and a
- * workbench (*what can I turn?*) — and #4603 folded the workbench into the showcase, because on
- * the device the two read as the same sample twice. `lighting` now has three rigs (image-based,
- * studio, sun) and, under every rig, the reflection-probe and frame switches the lab carried.
- *
- * Everything in here is expressed once — the floor, the hero, the two photographic probe balls,
- * and the three-point rig — so a rig change only changes the light.
- *
- * ## The probe balls
- *
- * A chrome ball and a matte grey ball flanking the subject are what a set photographer actually
- * puts in frame to capture lighting: the chrome one shows *what the environment looks like* (it
- * mirrors the IBL), the grey one shows *where the light comes from and how hard it is* (its
- * terminator is the light direction, the softness of that terminator is the source size). They
- * make an IBL rotation or a key-light move legible on a scene that would otherwise only show a
- * highlight sliding across a helmet visor.
+ * Everything is expressed once, so a rig change only changes the light.
  */
 object LightingStage {
 
@@ -53,14 +34,9 @@ object LightingStage {
     const val FLOOR_THICKNESS: Float = 0.04f
 
     /**
-     * Side length of the floor the viewer sees.
-     *
-     * 240 m, and never seen whole (#4072). The floor used to be a 4 m slab; its far edge sat
-     * 2 m behind the helmet, in frame on every rig, and the "infinite stage" read as a table
-     * top with the sky showing past its corner. A pinch can take the eye out to eight times its
-     * home distance — about 30 m on a portrait phone — so the floor has to run well past that,
-     * and the stage fade ([stageFadeDensity]) dissolves it into the background before any edge
-     * could be drawn.
+     * Side length of the floor the viewer sees: 240 m, and never seen whole (#4072). A pinch can
+     * take the eye out to about 30 m on a portrait phone, so the floor runs well past that, and the
+     * stage fade ([stageFadeDensity]) dissolves it into the background before any edge is drawn.
      *
      * This floor does not receive shadows: see [SHADOW_FLOOR_SIZE].
      */
@@ -70,15 +46,12 @@ object LightingStage {
      * Side length of the part of the floor that receives shadows, laid on top of the big one.
      *
      * Filament fits a directional light's shadow map to the shadow receivers in view; a 240 m
-     * receiver would spread the Sun rig's map over the whole floor and blur the helmet's contact
-     * shadow away. This inset keeps the map on the stage; 8 m holds the helmet's shadow down to a
-     * sun about 7° above the horizon.
+     * receiver would spread the map over the whole floor and blur the hero's contact shadow away.
+     * 8 m holds that shadow down to a sun about 7° above the horizon.
      *
-     * The inset is a side-less plane lying exactly on [FLOOR_TOP], in the floor's own material,
-     * and wins the depth test through a polygon offset ([SHADOW_FLOOR_DEPTH_OFFSET]) rather than
-     * by sitting higher. An earlier cut lifted an 8 m slab 2 mm above the floor: from the far end
-     * of a pinch its lit side faces drew a jagged dotted line in front of the helmet — a floor
-     * edge again, in a new place. A plane with no sides, on the same plane, has no edge to draw.
+     * A side-less plane lying exactly on [FLOOR_TOP], in the floor's own material, that wins the
+     * depth test through a polygon offset ([SHADOW_FLOOR_DEPTH_OFFSET]): raised even 2 mm, it drew
+     * a visible edge from the far end of a pinch.
      */
     const val SHADOW_FLOOR_SIZE: Float = 8f
 
@@ -98,71 +71,41 @@ object LightingStage {
     /**
      * Floor material — a dark, faintly polished studio sweep.
      *
-     * `DESIGN.md`'s `outline` (dark) rather than `surface-dim`: on-device QA on 2026-09-08 showed
-     * `#161B22` under a bright HDR as an unbroken black rectangle over half the frame, which took
-     * no light and grounded nothing. `#2A3346` is bright enough to carry the pool a key throws
-     * and the gradient an environment lays down.
-     *
-     * The roughness is the other half of that fix. A near-matte floor gives an object nothing to
-     * stand on; at 0.45 the sweep returns a soft, blurred reflection of the hero and the two
-     * probes, which is what actually reads as contact under an image-based rig — an IBL casts no
-     * shadow, so the reflection is the only grounding cue available to it.
+     * `DESIGN.md`'s `outline` (dark) rather than `surface-dim`, which reads as an unbroken black
+     * rectangle under a bright HDR. The roughness matters as much: an image-based rig casts no
+     * shadow, so the soft reflection of the hero in the floor is its only grounding cue.
      */
     val FLOOR_COLOR: Color = Color(0xFF2A3346)
     const val FLOOR_ROUGHNESS: Float = 0.45f
     const val FLOOR_REFLECTANCE: Float = 0.55f
 
-    /** Radius of each photographic probe ball. */
+    /**
+     * Room the framing keeps beside and in front of the hero: two balls of [PROBE_RADIUS] standing
+     * [PROBE_OFFSET_X] to either side and [PROBE_OFFSET_Z] forward. The balls are no longer drawn;
+     * the numbers still set how far the camera stands.
+     */
     const val PROBE_RADIUS: Float = 0.065f
-
-    /** How far to either side of the hero the probe balls stand. */
-    const val PROBE_OFFSET_X: Float = 0.34f
-
-    /** Probes are pulled forward of the hero so the camera never hides one behind it. */
+    private const val PROBE_OFFSET_X: Float = 0.34f
     const val PROBE_OFFSET_Z: Float = 0.14f
-
-    /** The chrome ball — mirrors the environment. Stage left. */
-    val chromeProbePosition: Position
-        get() = Position(-PROBE_OFFSET_X, FLOOR_TOP + PROBE_RADIUS, PROBE_OFFSET_Z)
-
-    /** The matte grey ball — reads the key light's direction and softness. Stage right. */
-    val matteProbePosition: Position
-        get() = Position(PROBE_OFFSET_X, FLOOR_TOP + PROBE_RADIUS, PROBE_OFFSET_Z)
-
-    /** Marker sphere drawn at each analytic light so the user can see where a light *is*. */
-    const val MARKER_RADIUS: Float = 0.045f
 
     // ── Framing ──────────────────────────────────────────────────────────────────────────────
 
-    /**
-     * World extents of the *subject* — hero plus both probes — for
-     * [io.github.sceneview.demo.rememberFitOrbitRadius]. Deliberately not the floor: framing on
-     * a 4 m ground would push the camera so far back the helmet became a speck.
-     */
+    /** Width framed when the hero is narrower — see [PROBE_RADIUS]. Never the floor's. */
     const val SUBJECT_EXTENT_X: Float = (PROBE_OFFSET_X + PROBE_RADIUS) * 2f
 
     /**
-     * Camera elevation above the stage centre.
-     *
-     * Higher than the library's stock 8.3°: the floor, the contact shadow and the pool the key
-     * light throws are all *on the ground plane*, and at a near-horizontal eye the ground is a
-     * line. 16° opens it enough to see the shadow without tipping into a top-down look that
-     * would flatten the helmet.
+     * Camera elevation above the stage centre. Higher than the library's stock 8.3°: the floor, the
+     * contact shadow and the pool of light are all on the ground plane, and at a near-horizontal
+     * eye the ground is a line.
      */
     const val ORBIT_ELEVATION_DEGREES: Float = 20f
 
     /**
      * Camera height above the stage centre for a given orbit radius.
      *
-     * `rememberHeroOrbitCameraManipulator` takes a **horizontal** radius and a height, so the
-     * elevation it actually flies at is `atan(height / radius)` — a fixed height therefore means
-     * a different angle on every viewport. The stage frames on its widest axis (hero plus both
-     * probes, 1 m across), which on a portrait phone puts the camera around 3.5 m out; the 0.42 m
-     * height this used to hardcode was 7° there, not the 20° declared above, and on-device QA on
-     * 2026-09-08 caught the result: a 4 m floor seen edge-on, filling the lower half of the frame
-     * as a black wall with the helmet cut in two by its far edge.
-     *
-     * Deriving the height from the radius keeps the declared elevation true on every device.
+     * `rememberHeroOrbitCameraManipulator` takes a **horizontal** radius and a height, so a fixed
+     * height would mean a different angle on every viewport; deriving it from the radius keeps
+     * [ORBIT_ELEVATION_DEGREES] true on every device.
      */
     fun orbitHeight(radius: Float): Float = radius * tan(ORBIT_ELEVATION_DEGREES.toRadians())
 
@@ -171,24 +114,18 @@ object LightingStage {
      * way down (#3794). Zero clearance would let the eye reach exactly floor height — level with
      * a floor that runs past the frame on every side — which still reads as a wall filling the
      * screen rather than as "the drag stopped on purpose"; a visible sliver of floor under the
-     * helmet is what tells the two apart.
+     * hero is what tells the two apart.
      */
     const val ORBIT_FLOOR_CLEARANCE: Float = 0.05f
 
     /**
      * Polar-angle ceiling to pass as `maxPolarDegrees` to
-     * [io.github.sceneview.demo.rememberHeroOrbitCameraManipulator]'s user-drag clamp (#3794).
-     *
-     * The clamp's own default (`179°`) only keeps the eye off the orbit pole, which does nothing
-     * here: [FLOOR_TOP] sits close below the bounds-derived orbit target, so an upward drag
-     * reached it at a polar angle barely past 90° — nowhere near the pole. Below that angle the
-     * camera looked at the floor slab from underneath: an unbroken grey-blue fill with the
-     * helmet, the floor and the sky all gone (#3794's captures).
+     * [io.github.sceneview.demo.rememberHeroOrbitCameraManipulator]'s user-drag clamp (#3794). Its
+     * own default (`179°`) only keeps the eye off the orbit pole, while [FLOOR_TOP] sits close below
+     * the orbit target: an upward drag would take the camera under the floor.
      *
      * Derived from the **sphere** distance a drag preserves — eye to target — not the horizontal
-     * [radius] the idle orbit is authored with: the two differ by `cos(`[ORBIT_ELEVATION_DEGREES]`)`
-     * because the idle orbit also lifts the eye by [orbitHeight], and a drag starting from that
-     * pose keeps its distance to the pivot, not its height.
+     * [radius] the idle orbit is authored with: the two differ by `cos(`[ORBIT_ELEVATION_DEGREES]`)`.
      */
     fun maxOrbitPolarDegrees(radius: Float, targetY: Float = 0f): Float {
         val sphereDistance = radius / cos(ORBIT_ELEVATION_DEGREES.toRadians())
@@ -394,15 +331,11 @@ object LightingStage {
     }
 
     /**
-     * Where the day's three states begin and end.
+     * Where the day's three states begin and end. The readout, the sky and the fade all read these
+     * numbers, so they cannot disagree.
      *
-     * Named rather than inlined because the readout and the sky have to agree: on-device QA on
-     * 2026-09-08 caught the pill saying "Golden hour" over a flat blue overcast, because the label
-     * turned at 17 h and the sky at a different threshold. They now read the same three numbers.
-     *
-     * The evening boundary is 16 h, not 18 h, because it is set by `DynamicSkyNode`'s own colour
-     * ramp: warmth there is quadratic in `1 − sin(elevation)`, which is already 0.38 at 16 h — the
-     * frame is visibly golden well before the sun reaches the horizon.
+     * The evening boundary is 16 h, not 18 h, because `DynamicSkyNode`'s own colour ramp is visibly
+     * golden from there, well before the sun reaches the horizon.
      */
     const val NIGHT_END_HOUR: Float = 5.5f
     const val GOLDEN_MORNING_END_HOUR: Float = 8f
@@ -442,8 +375,8 @@ object LightingStage {
     // ── Stage fade ───────────────────────────────────────────────────────────────────────────
 
     /**
-     * How far behind the orbit target the fade begins. The helmet and both probes sit within
-     * 0.4 m of the target, so they are never fogged; the floor under and just behind them is.
+     * How far behind the orbit target the fade begins: the hero is never fogged, the floor just
+     * behind it is.
      */
     const val STAGE_FADE_START_BEHIND_TARGET: Float = 0.6f
 
@@ -548,7 +481,7 @@ object LightingStage {
 
     // ── Intensities ──────────────────────────────────────────────────────────────────────────
 
-    /** Key light default, candela. Reads as a firm key on the helmet at [RIG_RADIUS]. */
+    /** Key light default, candela. Reads as a firm key on the hero at [RIG_RADIUS]. */
     const val KEY_INTENSITY_DEFAULT: Float = 90_000f
     const val KEY_INTENSITY_MIN: Float = 10_000f
     const val KEY_INTENSITY_MAX: Float = 220_000f
@@ -568,17 +501,11 @@ object LightingStage {
     // ── Camera exposure ──────────────────────────────────────────────────────────────────────
 
     /**
-     * The exposure slider is a **multiplier on the library's own camera**, not an absolute value.
-     *
-     * `CameraComponent.setExposure(Float)` — the one-argument overload — is the "match a
-     * unit-less engine" form: it pins aperture to f/1.0 and shutter to 1.2 s, which is roughly
-     * seventeen thousand times more exposure than the `DefaultCameraNode` the SDK ships
-     * (f/12, 1/200 s, ISO 200). Fed a 10 klx indirect light, on-device QA on 2026-09-08 came
-     * back a flat white rectangle: no helmet, no floor, no probes.
-     *
-     * So the demo keeps the shipped aperture and shutter and move **sensitivity** only, which
-     * is what a photographer changes when the light is fixed: 1.0 is exactly the SDK default,
-     * 0.25 is two stops down and 3.0 is a little over one and a half stops up.
+     * The exposure slider is a **multiplier on the library's own camera**, not an absolute value:
+     * it keeps the aperture and shutter `DefaultCameraNode` ships (f/12, 1/200 s, ISO 200) and moves
+     * **sensitivity** only. 1.0 is the SDK default, 0.25 two stops down, 3.0 a little over one and a
+     * half stops up. `CameraComponent.setExposure(Float)` would pin f/1.0 and 1.2 s instead, about
+     * seventeen thousand times more light.
      */
     const val CAMERA_APERTURE: Float = 12f
     const val CAMERA_SHUTTER_SPEED: Float = 1f / 200f

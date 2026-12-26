@@ -6,20 +6,13 @@ import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -31,7 +24,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
@@ -56,7 +48,6 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoStatusBanner
 import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.common.ForceTrackingFailureMenu
-import io.github.sceneview.demo.common.ForcedTrackingFailure
 import io.github.sceneview.demo.common.QaCameraBackdrop
 import io.github.sceneview.demo.common.qaCameraBackdropEnabled
 import io.github.sceneview.demo.common.qaCameraBackdropSurfaceType
@@ -64,7 +55,6 @@ import io.github.sceneview.demo.common.rememberQaCameraBackdropActive
 import io.github.sceneview.demo.demos.internal.FeaturePointAccumulator
 import io.github.sceneview.demo.demos.internal.PointCloudFeedback
 import io.github.sceneview.demo.demos.internal.PointCloudSprites
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
@@ -109,9 +99,6 @@ fun ARPointCloudDemo(onBack: () -> Unit) {
     var arSessionUnavailable by remember { mutableStateOf(false) }
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
-    // Replay a recorded ARCore dataset when the device-QA harness deep-links this demo
-    // with `--es ar_playback_file <path>` (#1576). `null` for every normal launch.
-    val arPlaybackDataset = rememberArPlaybackDataset()
 
     var confidentOnly by rememberSaveable { mutableStateOf(false) }
     val minConfidence = if (confidentOnly) CONFIDENT_ONLY_THRESHOLD else ALL_POINTS_THRESHOLD
@@ -207,55 +194,18 @@ fun ARPointCloudDemo(onBack: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.height(SceneViewTokens.Space.md))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .toggleable(value = confidentOnly, onValueChange = { confidentOnly = it }),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = SceneViewTokens.Space.md)) {
-                    Text(
-                        text = stringResource(R.string.demo_ar_point_cloud_confident_only),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Text(
-                        text = stringResource(R.string.demo_ar_point_cloud_confident_only_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(checked = confidentOnly, onCheckedChange = null)
-            }
+            SwitchRow(
+                label = stringResource(R.string.demo_ar_point_cloud_confident_only),
+                checked = confidentOnly,
+                hint = stringResource(R.string.demo_ar_point_cloud_confident_only_hint),
+                onCheckedChange = { confidentOnly = it },
+            )
             // Developer-only debug toggle — lets QA force-emit each TrackingFailureReason so
             // the banner below can be validated without staging a real failure (#1881).
             ForceTrackingFailureMenu()
         },
         bottomOverlay = {
-            val effectiveReason = ForcedTrackingFailure.override ?: trackingFailureReason
-            AnimatedVisibility(
-                visible = (!isTracking && trackingFailureReason != null) ||
-                    ForcedTrackingFailure.override != null,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                val (statusText, statusTone) = when (effectiveReason) {
-                    TrackingFailureReason.INSUFFICIENT_LIGHT ->
-                        stringResource(R.string.ui_not_enough_light) to DemoStatusTone.Guidance
-                    TrackingFailureReason.EXCESSIVE_MOTION ->
-                        stringResource(R.string.ui_moving_too_fast) to DemoStatusTone.Guidance
-                    TrackingFailureReason.INSUFFICIENT_FEATURES ->
-                        stringResource(R.string.ui_not_enough_detail_point_at_a_textured_surface) to
-                            DemoStatusTone.Guidance
-                    TrackingFailureReason.CAMERA_UNAVAILABLE ->
-                        stringResource(R.string.ui_camera_unavailable) to DemoStatusTone.Blocked
-                    TrackingFailureReason.BAD_STATE ->
-                        stringResource(R.string.ui_ar_session_error) to DemoStatusTone.Blocked
-                    else -> stringResource(R.string.ar_status_scanning) to
-                        DemoStatusTone.Progress
-                }
-                DemoStatusBanner(text = statusText, tone = statusTone)
-            }
+            TrackingFailureBanner(isTracking, trackingFailureReason)
             AnimatedVisibility(
                 visible = zeroPointsStuck && trackingFailureReason == null,
                 enter = fadeIn(),
@@ -280,7 +230,6 @@ fun ARPointCloudDemo(onBack: () -> Unit) {
                 isOpaque = !qaCameraBackdropEnabled(),
                 surfaceType = qaCameraBackdropSurfaceType(),
                 cameraStream = if (qaBackdrop) null else cameraStream,
-                playbackDataset = arPlaybackDataset,
                 onSessionUpdated = { _: Session, frame: Frame ->
                     cameraReady = true
                     isTracking = frame.camera.trackingState == TrackingState.TRACKING
@@ -416,7 +365,6 @@ private class PointCloudRenderer(private val maxPoints: Int) {
         return projection[5] * viewHeightPx / 2f
     }
 
-    @Suppress("LongParameterList")
     fun rebuild(
         engine: Engine,
         cloud: FeaturePointAccumulator,

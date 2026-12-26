@@ -73,9 +73,9 @@ import java.util.concurrent.atomic.AtomicInteger
 class SceneFrameDispatch {
     private var planRoots: List<Node>? = null
     private var planEpoch = 0
-    private var nodes = arrayOfNulls<Node>(0)
-    private var kinds = ByteArray(0)
-    private var size = 0
+
+    /** The plan: one `kind to node` pair per step. Replaced as a whole, never edited. */
+    private var steps: List<Pair<Byte, Node>> = emptyList()
 
     /** Set while [dispatch] runs, so a re-entrant call falls back to the plain walk. */
     private var dispatching = false
@@ -110,40 +110,33 @@ class SceneFrameDispatch {
     /** Lets go of every node. A node kept alive by its owner must not be kept by its old scene. */
     fun clear() {
         planRoots = null
-        nodes = arrayOfNulls(0)
-        kinds = ByteArray(0)
-        size = 0
+        steps = emptyList()
     }
 
     /** Number of steps a frame costs right now. Exposed for the cost tests. */
-    internal val stepCount: Int get() = size
+    internal val stepCount: Int get() = steps.size
 
-    /** The current plan, one `kind:node` pair per step. Exposed so tests can check the order. */
-    internal fun steps(): List<Pair<Byte, Node>> = (0 until size).map { kinds[it] to nodes[it]!! }
+    /** The current plan. Exposed so tests can check the order. */
+    internal fun steps(): List<Pair<Byte, Node>> = steps
 
     /** How many times the tree was walked. Exposed so tests can check an idle tree is not. */
     internal var buildCount = 0
         private set
 
-    /** How many nodes the plan's storage references, used or not. Exposed for the leak tests. */
-    internal val retainedNodeCount: Int get() = nodes.count { it != null }
-
     /** Builds the plan for [roots] without ticking anything. Exposed for the order test. */
     internal fun planOnly(roots: List<Node>) = build(roots, FrameDispatchEpoch.current)
 
     private fun replay(roots: List<Node>, epoch: Int, frameTimeNanos: Long) {
-        // Locals: a re-entrant `clear()` swaps the fields, not what this frame reads.
-        val nodes = nodes
-        val kinds = kinds
-        val size = size
+        // A local: a re-entrant `clear()` swaps the field, not what this frame reads.
+        val steps = steps
         var stale = false
-        for (index in 0 until size) {
-            val node = nodes[index]
+        for (index in steps.indices) {
+            val (kind, node) = steps[index]
             // Once the tree has changed under this frame, a node that left it is not ticked.
             // The walk would not have reached it either when its parent was entered after the
             // change; it did still tick a sibling removed while their parent was being iterated.
-            if (node == null || (stale && !isStillInTree(node, roots))) continue
-            when (kinds[index]) {
+            if (stale && !isStillInTree(node, roots)) continue
+            when (kind) {
                 FRAME_STEP_OVERRIDE -> node.onFrame(frameTimeNanos)
                 FRAME_STEP_SMOOTH -> node.advanceSmoothTransform(frameTimeNanos)
                 else -> node.invokeFrameCallbacks(frameTimeNanos)
@@ -161,38 +154,22 @@ class SceneFrameDispatch {
         node.parent != null || roots.any { it === node }
 
     private fun build(roots: List<Node>, epoch: Int) {
-        size = 0
-        roots.forEach { plan(it) }
-        // Drop what a larger, older plan left behind, so a removed node is not held by the tail.
-        nodes.fill(null, size, nodes.size)
+        steps = buildList { roots.forEach { plan(it) } }
         planRoots = roots
         planEpoch = epoch
         buildCount++
     }
 
-    private fun plan(node: Node) {
+    private fun MutableList<Pair<Byte, Node>>.plan(node: Node) {
         if (node.overridesOnFrame) {
-            add(FRAME_STEP_OVERRIDE, node)
+            add(FRAME_STEP_OVERRIDE to node)
             return
         }
-        if (node.hasSmoothTransform) add(FRAME_STEP_SMOOTH, node)
+        if (node.hasSmoothTransform) add(FRAME_STEP_SMOOTH to node)
         node.childNodes.forEach { plan(it) }
-        if (node.hasFrameCallbacks) add(FRAME_STEP_CALLBACKS, node)
-    }
-
-    private fun add(kind: Byte, node: Node) {
-        if (size == nodes.size) {
-            val capacity = maxOf(INITIAL_CAPACITY, size * 2)
-            nodes = nodes.copyOf(capacity)
-            kinds = kinds.copyOf(capacity)
-        }
-        nodes[size] = node
-        kinds[size] = kind
-        size++
+        if (node.hasFrameCallbacks) add(FRAME_STEP_CALLBACKS to node)
     }
 }
-
-private const val INITIAL_CAPACITY = 16
 
 /** The node's class overrides `onFrame`: call it, in full; it ticks its own subtree. */
 internal const val FRAME_STEP_OVERRIDE: Byte = 0

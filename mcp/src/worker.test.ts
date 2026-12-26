@@ -90,6 +90,7 @@ describe("npm packaging", () => {
   it("excludes the worker entrypoint from the published package", () => {
     // `cloudflare:node` does not resolve outside the Workers runtime, and a
     // Worker entrypoint is dead weight for an npx consumer.
-    expect(packageJson.files).toContain("!dist/worker.js");
+    // The package lists its files one by one: no pattern can bring it back.
+    expect(packageJson.files.filter((path: string) => /worker|\*/.test(path))).toEqual([]);
   });
 });

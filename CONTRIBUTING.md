@@ -32,7 +32,7 @@ Only install what the part you work on needs.
 | Any Android module | Android SDK platform `platforms;android-37.0` (`compileSdk 37`) | `sceneview/build.gradle`, `arsceneview/build.gradle`, `samples/android-demo/build.gradle` |
 | Android demo **release** build | NDK `28.2.13676358` (strips native symbols) | `samples/android-demo/build.gradle` (`ndkVersion`) |
 | `:sceneview-core:allTests`, `sceneview-web` tests | Chrome or Chromium (Karma runs `useChromeHeadless()`) | `sceneview-core/build.gradle.kts:33`, `sceneview-web/build.gradle.kts:33` |
-| MCP server, web demo (`npx http-server`) | Node.js 18 or newer; CI runs Node 20 | `mcp/package.json` (`engines`), `.github/workflows/ci.yml` (`web-desktop` job) |
+| MCP server, web demo (`npx http-server`) | Node.js 18 or newer; CI runs Node 22 | `mcp/package.json` (`engines`), `.github/checks/plan.py` |
 
 The demo app's Firebase setup is optional: the Google Services plugin is only applied
 when a `google-services.json` is present, so a fork builds without one
@@ -55,7 +55,7 @@ The Flutter plugin and demo and the React Native module are separate Gradle buil
 
 | Historical task | Toolchain | Source |
 |---|---|---|
-| Flutter plugin and demo | Flutter 3.10.0 or newer; historical CI tested 3.41.6 | `flutter/sceneview_flutter/pubspec.yaml` (`environment`), `.github/workflows/ci.yml` (`flutter-demo` job) |
+| Flutter plugin and demo | Flutter 3.10.0 or newer; historical CI tested 3.41.6 | `flutter/sceneview_flutter/pubspec.yaml` (`environment`) |
 
 ### Clone and open
 
@@ -174,10 +174,8 @@ xcodebuild archive ... SV_ALLOW_MISSING_SECRETS=1
 tears down node trees 40 times per test and asserts engine state returns to
 baseline. It runs headless — no SwapChain, no `readPixels` — so unlike the
 `render` package it really executes on the CI emulator instead of skipping.
-It lands in `render-tests.yml`'s `android-library-render` job. On a pull request
-that job reports its own verdict (a red job on the PR), but it is not a required
-check; on `main` and nightly it is `continue-on-error`, so a red run there is an
-advisory signal in the Actions tab, not a merge block.
+It runs every night on `main` (the `render` job of `nightly-ci.yml`), and on a branch
+with `gh workflow run nightly-ci.yml --ref <branch> -f part=render`.
 
 ```bash
 ANDROID_SERIAL=<your-emulator> ./gradlew :sceneview:connectedDebugAndroidTest \
@@ -338,27 +336,12 @@ parallel PRs adding two different demos never conflict on a shared file
 You should **never** edit `DemoRegistry.kt`, `MainActivity.kt`, or
 `GeneratedDemos.kt` by hand — the fragments are the single source of truth.
 
-### Device-QA flows when adding a demo
+### Tests when adding a demo
 
-The demo apps are exercised on real emulators/simulators by the **autonomous
-device-QA harness** (`bash .claude/scripts/device-qa.sh`). When you **add or
-change a demo**, update its device-QA coverage in the same PR — an untested
-demo is invisible to the release-checkpoint gate:
-
-- **Android** — add the demo to its category flow under `.maestro/android/`
-  (`3d-basics.yaml`, `lighting.yaml`, `content.yaml`, `interaction.yaml`,
-  `advanced.yaml`, or `ar.yaml`) and to the master `catalog.yaml`. Each entry
-  reuses `flows/demo.yaml` with the demo's `DEMO_ID` / `DEMO_NAME`.
-- **iOS** (end of life, kept for forks) — add the matching entry under `.maestro/ios/` (same category files
-  + `catalog.yaml`). A deep-linkable demo must also be registered in
-  `DemoDeepLinkRegistry.allowedIds` so the `sceneview://demo/<id>` ingress can
-  reach it; otherwise add a `placeholders.yaml` entry.
-- **Web** — extend the Playwright `catalog.spec.ts` coverage in
-  `samples/web-demo/tests/` so the new demo/tab is walked and asserted.
-
-See [`.maestro/README.md`](.maestro/README.md) for the flow layout and the
-known no-pinch / deep-link-zoom limitation. Run `device-qa.sh` for the affected
-platform before requesting review.
+- **Android**: nothing to register. Every night, the release build of the app opens each 3D
+  demo, and each AR demo replays a recorded session; see [`AR_TESTING.md`](samples/android-demo/AR_TESTING.md).
+- **Web**: extend `catalog.spec.ts` in `samples/web-demo/tests/` so that the new demo or
+  tab is opened.
 
 ### Changelog entries
 
@@ -381,7 +364,7 @@ the full convention.
 **Fragments are copied verbatim, not reformatted.** Write the bullet(s) exactly
 as they should read in the release notes — every non-blank line must be a
 top-level `- ` bullet or an indented continuation of one, never a bare
-paragraph. `ci.yml`'s `changelog-lint` job runs
+paragraph. The `repo` check of `ci.yml` runs
 `.claude/scripts/check-changelog-fragments.sh` on the fragments a PR adds or
 modifies (diffed against the merge base) and fails on a malformed one; a paragraph fragment that
 slips past this check would collate cleanly but produce zero highlights in the
@@ -410,7 +393,7 @@ signature from changing silently, the published library modules — `sceneview`,
 [`binary-compatibility-validator`](https://github.com/Kotlin/binary-compatibility-validator).
 Each module's public surface is dumped to a committed text file under
 `<module>/api/<module>.api`, and CI runs a **blocking** `apiCheck` (the
-`API compatibility` job in `ci.yml`, same tier as the unit tests).
+`api` check in `ci.yml`, same tier as the unit tests).
 
 **If your change touches a public signature** (adds/removes/renames a public
 class, function, property, or changes a public type), `apiCheck` will fail with
@@ -459,114 +442,62 @@ they are not decoded hit or miss records. Probes are capped at 8 modules,
 16 URLs and 45 seconds. These checks only run after failure and do not change
 dependency resolution or caching.
 
-### CI on docs-only PRs
+### CI
 
-**Docs-only PRs** — changes confined to `*.md`, `docs/**`, `website-static/**`,
-`marketing/**`, `branding/**`, `llms*.txt`, or `LICENSE` — skip the Android +
-MCP build and verification jobs by design. The diff cannot affect runtime
-behavior, so spending 10-20 min of emulator time to re-build and re-render
-is pure noise. You will see fewer green checks than on a code PR; this is
-correct. Specifically:
+A pull request runs one workflow, [`ci.yml`](.github/workflows/ci.yml), and nothing while it
+is a draft. It reads the files you changed, picks the rows of
+[`.github/checks/plan.py`](.github/checks/plan.py) that they touch, and runs one script per
+row. One check is required: **`verdict`**. Aim for ten minutes. GitHub sometimes starts
+nothing when a push and "Ready for review" come together: the first command below then gives
+the verdict too.
 
-- **`ci.yml`** — the single consolidated PR workflow (`build`, `lint`,
-  `unit-test`, `api-check`, `web-desktop`, `flutter-demo`, `compile-kmp`,
-  `kmp-native-test`, `changelog-lint`). Its `paths-ignore` filter sits under the `push:`
-  trigger only — on a pull request the skipping is done by the `changes`
-  job, which detects the touched paths and gates every other job, so a
-  docs-only PR runs none of them. (Before #1370 this was three separate
-  workflows — `ci.yml`, `pr-check.yml`, `quality-gate.yml` — each with its
-  own `changes` job; they are now one workflow with one path-detection job.)
-- **`render-tests.yml`** has its own `pull_request` path filter, and its own
-  `changes` job that gates each leg on its half of that filter. A PR touching
-  `sceneview/**`, `sceneview-core/**`, `arsceneview/**` or the Gradle build
-  files runs the `android-library-render` job
-  (`:sceneview:connectedDebugAndroidTest` on the emulator, #3216); a PR
-  touching `samples/web-demo/**` or `sceneview-web/**` runs the
-  `web-render` Playwright job. The iOS leg is push-to-main + nightly +
-  `workflow_dispatch` only, and on a push each leg runs only when its
-  platform's paths changed. A docs-only PR matches none of
-  the paths, so the workflow does not run at all.
-- The **`Path filter completed`** job (`changes-verdict` in `ci.yml`) runs
-  on every PR whatever it touches, and it is the required check: it resolves
-  green once path detection has run. That is how a docs-only PR stays
-  mergeable without any job being "skipped → green for life".
+Each row is a script that you can read and run: `.github/checks/<name>.sh`. To run some of
+them on a branch without a pull request:
 
-If your docs PR needs to force a full CI run (for example, you suspect a
-markdown change has accidentally invalidated an example referenced from
-runtime code), trigger the gates manually from the Actions tab —
-`Run workflow` on `ci.yml` / `render-tests.yml` accepts your PR's branch as
-input.
+```bash
+gh workflow run ci.yml --ref <branch>                          # what the branch changes
+gh workflow run ci.yml --ref <branch> -f checks="api demo"     # these rows
+```
 
-### Heavy suites on `main`: every merge reaches a verdict
+A check must prove something: one that ran no test is red, and one that nobody reads is
+deleted. To add a check, write its script and its row.
 
-`render-tests.yml` and `device-qa.yml` run on every (path-matched) push to
-`main`, and since #2917 / #3216 a later merge no longer cancels the run of
-the one before it: each run has its own concurrency group, so runs queue
-instead of being killed. Before that change roughly half of the runs on a
-busy `main` ended `cancelled` — neither pass nor fail — and the commit they
-were testing was never covered. The one place cancellation is still allowed
-is a pull request on `render-tests.yml`, where a new push to the same PR
-supersedes the previous SHA. The cost is GitHub-hosted minutes proportional
-to the merge rate; if the queue becomes a problem, the lever is the `paths:`
-filter on each workflow (and the per-job `changes` gate that both
-`render-tests.yml` and `device-qa.yml` carry), not `cancel-in-progress`. The
-web Playwright suite runs on `main` through `device-qa.yml`'s blocking web leg
-only, and only when the push touched `samples/web-demo/**` (or the harness);
-the Android legs likewise need `samples/android-demo/**`, `.maestro/**` or
-their scripts. `render-tests.yml`'s `web-render` job reports test failures and no
-longer repeats the web suite on push or at night. On `workflow_dispatch` and
-in the nightly every leg of both workflows still runs.
+[`nightly-ci.yml`](.github/workflows/nightly-ci.yml) runs what is too slow for a pull
+request, once a night on `main`: every row above and the night rows (lint, the release
+variant of the demo, the web browsers), the rendering tests, the AR demos on recorded
+sessions, a drag and takes in AR, and the signed release build of the demo, installed and
+started. When it is red it opens the issue "Nightly is red", and a green night closes it.
 
-### Other workflow triggers worth knowing
+### Releases
 
-- **Superseded PR runs are canceled.** `ci.yml`, `snippets-check.yml`,
-  `mcp-ts-check.yml` and `rn-ts-check.yml` key their PR concurrency group on
-  the PR number, so pushing a new commit cancels the previous run of the same
-  PR. Pushes to `main` in `ci.yml` are never canceled.
-- **Historical Apple CI (end of life):** `ios.yml` ran for `SceneViewSwift/**`, `samples/ios-demo/**` and its
-  own file — not for `sceneview-core/**`, which no Swift target links. The
-  core's iOS Kotlin/Native compile is `ci.yml`'s `compile-kmp`.
-- **`build-apks.yml`** runs on a release tag or by hand only; `ci.yml`'s
-  `build` job already assembles the same demo APKs on every push to `main`.
-- **`docs.yml`** deploys on a push to `main` that touches the site's actual
-  inputs (`docs/**`, `website-static/**`, `llms.txt`, `CHANGELOG.md`,
-  `CONTRIBUTING.md`, `marketing/codelabs/**`, `samples/web-demo/site/**`, its
-  requirements files), not on every `*.md` — a `changelog.d/` fragment alone no
-  longer redeploys the site; the generated `CHANGELOG.md` does.
+[`release.yml`](.github/workflows/release.yml) releases one commit from its own branch, so
+`main` never waits. The top of the file explains the steps.
+
+```bash
+gh workflow run release.yml -f version=4.84.0 -f commit=<sha>                    # everything but publishing
+gh workflow run release.yml -f version=4.84.0 -f commit=<sha> -f publish=true    # Maven, npm, tag, Google Play, site
+gh workflow run release.yml -f mcp_only=true -f publish=true                     # sceneview-mcp alone
+gh run rerun <run-id> --failed                                                   # goes on after a red step
+```
 
 ### Build and screenshot on CI instead of locally
 
-`preview.yml` builds the demos and captures them, light and dark, on free
-GitHub-hosted runners: an emulator on `ubuntu-latest` with KVM for Android, a
-Simulator on `macos-15` for iOS. Use it before compiling the demo or booting an
-emulator on your own machine, agents included. It is opt-in and never a
-required check.
+[`preview.yml`](.github/workflows/preview.yml) builds the demo of a branch and captures it,
+light and dark, on free GitHub-hosted runners. Use it before you compile the demo or boot an
+emulator on your own machine, agents included.
 
 ```bash
-# Any branch pushed to sceneview/sceneview (the file must be on main):
-gh workflow run preview.yml -R sceneview/sceneview --ref <branch> \
-  -f platforms=android -f demos=home,model-viewer    # platforms: android | ios | both
-# Or on a pull request: add the `preview` label (Android) and/or `preview-ios`.
-gh pr edit <pr> -R sceneview/sceneview --add-label preview
-
-gh run list -R sceneview/sceneview -w preview.yml -b <branch> -L 1   # get the run id
-gh run watch <run-id> -R sceneview/sceneview --exit-status
-gh run download <run-id> -R sceneview/sceneview -n preview-android-screenshots -D /tmp/preview
+gh workflow run preview.yml --ref <branch> -f demos=home,model-viewer
+gh workflow run preview.yml --ref <branch> -f suffix=.floordrag    # an APK that installs next to the store one
+gh workflow run preview.yml --ref <branch> -f platform=ios
+gh run list -w preview.yml -b <branch> -L 1                        # the run id
+gh run download <run-id> -D /tmp/preview                           # artifacts `apk` and `captures`
 ```
 
-| Artifact | Contents |
-|---|---|
-| `android-demo-debug-apk` | Debug APK, install with `adb install -r` |
-| `preview-android-screenshots` | `light/<id>.png`, `dark/<id>.png` at 1080x2400, 420 dpi, plus `summary.md` (an app that was gone at capture time, crash lines) and `logcat/<theme>-<id>.txt` |
-| `preview-ios` | `SceneView-simulator.app.zip` (`xcrun simctl install booted`), `screenshots/<theme>/<id>.png`, `summary.md`, `crashes/` if the app crashed |
-
-`demos` takes ids from `DemoRegistry` / `DemoDeepLinkRegistry`, plus `home` for
-the launch screen. The builds are keyless: artifacts of a public repository can
-be downloaded by any signed-in user, so no store key is baked in, and the
-Sketchfab- and Geospatial-backed screens show their keyless fallback. The
-captures come from SwiftShader and the Simulator, not a phone GPU, so use them to
-check layout, theming and "does it launch", and never copy one into a render
-golden. Artifacts are kept 7 days.
+`demos` takes ids from `DemoRegistry`, plus `home` for the first screen. Anyone can download
+the artifacts of a public repository, so the plain build has no key, and the screens that
+need one show their fallback. The captures come from a software GPU: use them to check
+layout, theming and "does it launch", and never copy one into a render golden.
 
 ### Code style
 

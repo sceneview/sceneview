@@ -7,6 +7,7 @@ import io.github.sceneview.demo.telemetry.ArFunnelLog
 import io.github.sceneview.demo.telemetry.LocalSampleId
 import io.github.sceneview.demo.telemetry.arCoreVersionName
 import android.os.SystemClock
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -75,13 +77,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.filament.Engine
-import com.google.ar.core.Config
 import com.google.ar.core.Frame
-import com.google.ar.core.Session
 import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.ARHapticFeedback
-import io.github.sceneview.ar.ARSceneScope
 import io.github.sceneview.ar.AutoPlacementScene
 import io.github.sceneview.ar.PlacementSurface
 import io.github.sceneview.ar.rememberARCameraStream
@@ -113,11 +112,7 @@ import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.overMediaEdge
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberModelLoader
 import kotlinx.coroutines.delay
-import java.io.File
 
 /** Space for the title and dock around the SDK's availability and permission cards. */
 @Composable
@@ -127,53 +122,20 @@ internal fun placementCoachingPadding() = PaddingValues(
 )
 
 /**
- * The single canonical placement AR session
- * ([#2482](https://github.com/sceneview/sceneview/issues/2482) Option A), now **automatic**:
- * the selected asset is placed on the first usable surface the camera finds — no cursor,
- * no tap, no on-screen instruction compensating for either (Quick Look parity, plan §2.1).
+ * The placement demo's AR session: the SDK's [AutoPlacementScene], which owns the placement, its
+ * anchor and every gesture, with this app's chrome around it: the coaching stack and its cards
+ * ([TapToPlaceStatusOverlays]), the AR funnel analytics and the QA hooks. [TapToPlaceState] mirrors
+ * what the overlays need.
  *
- * It is the SDK's [AutoPlacementScene] — the one component every app gets — with this app's
- * chrome around it: the coaching stack and its cards ([TapToPlaceStatusOverlays]), the AR
- * funnel analytics and the QA hooks. Placement, the surface search, the anchor and every
- * gesture (surface-constrained drag anywhere on screen, twist, pinch, double tap) are the SDK's;
- * [TapToPlaceState] mirrors its phase for the overlays.
- *
- * Hosts: the AR View tab (consumer entry) and the `ar-placement` feature demo.
- *
- * @param playbackDataset ARCore MP4 replay for the device-QA harness (#1576). Defaults to
- *   the pending deep-link dataset (`null` on every real-user launch).
- * @param sessionConfiguration Extra session config, applied after [AutoPlacementScene]'s own.
- *   On surfaces, a non-null callback disables implicit depth for plane marks. Set
- *   `config.depthMode` in the callback if the marks need depth.
- * @param onModelPlaced Fired after a placement is committed (analytics, snackbars).
- * @param onViewIn3D The no-surface card's primary action. `null` hides the button.
- * @param onRestartSession The camera-error card's *Try again*. `null` hides the button.
- * @param overlays Coaching overlays drawn inside the session's Box, above the viewport.
- *   The default renders [TapToPlaceStatusOverlays].
- * @param extraSceneContent Extra AR-scope scene content rendered inside the same scene.
+ * @param overlays drawn above the viewport.
  */
 @Composable
 fun TapToPlaceArSession(
-    modifier: Modifier = Modifier,
-    state: TapToPlaceState = rememberTapToPlaceState(),
-    engine: Engine = rememberEngine(),
-    modelLoader: ModelLoader = rememberModelLoader(engine),
-    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
-    playbackDataset: File? = rememberArPlaybackDataset(),
-    sessionConfiguration: ((Session, Config) -> Unit)? = null,
-    onModelPlaced: ((PlacementSpec) -> Unit)? = null,
-    onViewIn3D: (() -> Unit)? = null,
-    onRestartSession: (() -> Unit)? = null,
-    overlays: @Composable BoxScope.(TapToPlaceState) -> Unit = { s ->
-        TapToPlaceStatusOverlays(
-            state = s,
-            onViewIn3D = onViewIn3D,
-            onRestartSession = onRestartSession,
-        )
-    },
-    extraSceneContent: (@Composable ARSceneScope.() -> Unit)? = null,
-    /** Picks the QA camera backdrop deterministically per demo (#3308). */
-    backdropSeed: String = "ar-placement",
+    state: TapToPlaceState,
+    engine: Engine,
+    modelLoader: ModelLoader,
+    materialLoader: MaterialLoader,
+    overlays: @Composable BoxScope.() -> Unit,
 ) {
     // §2.8: the SDK's semantic AR haptics — placement, selection, the 100 % detent,
     // scale limits, an off-surface drag, tracking loss and recovery. Opt-in, one line.
@@ -185,8 +147,7 @@ fun TapToPlaceArSession(
     val cameraStream = rememberARCameraStream(materialLoader)
     val qaBackdrop = rememberQaCameraBackdropActive(state.cameraReady)
 
-    // AR funnel (docs/docs/recipes/measure-ar-funnel.md), demo-app analytics only. The AR View
-    // tab hosts this session outside any sample, hence its own id.
+    // AR funnel (docs/docs/recipes/measure-ar-funnel.md), demo-app analytics only.
     val appContext = LocalContext.current.applicationContext
     val funnel = remember { ArFunnelLog(arCoreVersion = { arCoreVersionName(appContext) }) }
     funnel.sampleId = LocalSampleId.current ?: AR_VIEW_SAMPLE_ID
@@ -215,13 +176,8 @@ fun TapToPlaceArSession(
             }
         }
     }
-    // The overlays read the SDK state through this holder: its phase, and whether a gesture is
-    // under way (the gesture hint leaves, the resize read-out waits for the pinch to end).
-    SideEffect {
-        if (state.phase != controller.phase) state.phase = controller.phase
-        val adjusting = if (controller.phase == PlacementPhase.ADJUSTING) PlacementGesture.MOVING else null
-        if (state.activeGesture != adjusting) state.activeGesture = adjusting
-    }
+    // The overlays read the SDK's phase through this holder.
+    SideEffect { state.phase = controller.phase }
     LaunchedEffect(controller.phase) {
         if (controller.phase == PlacementPhase.TRACKING_LOST) {
             state.scalePercent = null
@@ -229,10 +185,10 @@ fun TapToPlaceArSession(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize()) {
         // The synthetic feed belongs behind the translucent viewport. Keeping it here also leaves
         // AutoPlacementScene's camera-permission and ARCore-availability cards above it.
-        if (qaBackdrop) QaCameraBackdrop(seed = backdropSeed)
+        if (qaBackdrop) QaCameraBackdrop(seed = "ar-placement")
 
         // Hide the SDK card during forced QA, keeping the scene's resume observer alive for updates.
         val hideAvailabilityCard = motionSensorSilentForced() && state.arCoreAvailability != null
@@ -261,12 +217,10 @@ fun TapToPlaceArSession(
             // room (#5367).
             groundShadows = false,
             coachingContentPadding = placementCoachingPadding(),
-            playbackDataset = playbackDataset,
+            playbackDataset = rememberArPlaybackDataset(),
             cameraStream = if (qaBackdrop) null else cameraStream,
             surfaceType = qaCameraBackdropSurfaceType(),
             isOpaque = !qaCameraBackdropEnabled(),
-            sessionConfiguration = sessionConfiguration,
-            sceneContent = extraSceneContent,
             onSessionCreated = { funnel.sessionCreated() },
             onSessionResumed = { funnel.sessionResumed() },
             onSessionPaused = { funnel.sessionPaused() },
@@ -290,12 +244,11 @@ fun TapToPlaceArSession(
                 funnel.trackingFailureChanged(reason)
             },
             onPlaced = {
-                val spec = state.spec ?: return@AutoPlacementScene
+                if (state.spec == null) return@AutoPlacementScene
                 // Opens the one-shot "drag / pinch / twist" window. The placement haptic comes
                 // from ARHapticFeedback.
                 state.lastPlacedAtMillis = SystemClock.uptimeMillis()
                 funnel.placed()
-                onModelPlaced?.invoke(spec)
             },
         ) { placement ->
             val spec = state.spec
@@ -324,21 +277,18 @@ fun TapToPlaceArSession(
             arCoreAvailability = state.arCoreAvailability,
         )
 
-        overlays(state)
+        overlays()
     }
 }
 
 /**
- * The placement screen's coaching layer — **one** sentence at a time in the readable AR
- * scrim (#3295), one action card when the flow needs a decision, plus the live resize
- * read-out ([#3326](https://github.com/sceneview/sceneview/issues/3326)).
+ * Everything the placement screen says over the camera: one sentence or one card at a time, and the
+ * live resize read-out ([#3326](https://github.com/sceneview/sceneview/issues/3326)).
+ * [placementCoaching] and [placementCard] decide what; this only draws it, as a bottom stack: the
+ * read-out, the card, the sentence, then the model's name next to the dock.
  *
- * What is said is [placementCoaching] / [placementCard], pure functions with unit tests;
- * this composable only renders them, from the bottom edge up: the read-out, then the
- * card and the coaching banner, with the model identity nearest the dock.
- *
- * [ForcedTrackingFailure.override] supplies a reason for guidance and low-light copy only.
- * The controller still decides when tracking is lost.
+ * [ForcedTrackingFailure.override] replaces the reason the guidance shows, never the phase: the
+ * controller alone decides when tracking is lost.
  */
 @Composable
 fun BoxScope.TapToPlaceStatusOverlays(
@@ -364,27 +314,22 @@ fun BoxScope.TapToPlaceStatusOverlays(
     }
     // The first drag, pinch or twist proves the hint was read: it leaves right away, as in
     // the 3D AR Model Viewer app, instead of talking over the gesture it described.
-    LaunchedEffect(state.activeGesture) {
-        if (state.activeGesture != null) gestureHintVisible = false
+    val adjusting = state.phase == PlacementPhase.ADJUSTING
+    LaunchedEffect(adjusting) {
+        if (adjusting) gestureHintVisible = false
     }
 
-    // The resize read-out's own lifetime past the end of the live pinch (#3830): a window
-    // to tap it back to 100 % when the model isn't there, a brief confirmation blip when it
-    // already is. Restarts whenever `scalePercent` changes (a fresh pinch keeps nudging it,
-    // a reset tap re-fires it with `isRealWorldSize = true`) and never fires while a pinch
-    // is actually live, so it can never race the gesture that is still updating the number.
-    LaunchedEffect(state.scalePercent, state.activeGesture, state.isRealWorldSize) {
-        if (state.scalePercent == null || state.activeGesture != null) {
-            return@LaunchedEffect
-        }
+    // How long the read-out outlives the pinch (#3830): time to tap it back to 100 %, or a brief
+    // confirmation when the model is already there. Never runs while the pinch is live.
+    LaunchedEffect(state.scalePercent, adjusting, state.isRealWorldSize) {
+        if (state.scalePercent == null || adjusting) return@LaunchedEffect
         delay(if (state.isRealWorldSize) PLACEMENT_SCALE_CONFIRM_MS else PLACEMENT_SCALE_RESET_WINDOW_MS)
         state.scalePercent = null
     }
 
-    // Did AR simply never start? `ARCameraInitScrim` covers the wait, then dismisses
-    // itself on a timeout whether or not a frame arrived — so past that point INITIALIZING
-    // has no affordance at all unless this one speaks. Leaving INITIALIZING cancels the
-    // timer; an ARCore-unsupported device keeps the SDK's own explanation instead.
+    // `ARCameraInitScrim` covers the wait for AR to start and leaves after a timeout, frame or not:
+    // past that point only this speaks. Leaving INITIALIZING cancels the timer, and an unsupported
+    // device keeps the SDK's own explanation.
     val initializing = state.phase == PlacementPhase.INITIALIZING
     val replaying = rememberArPlaybackDataset() != null
     LaunchedEffect(initializing, state.arCoreAvailability, replaying) {
@@ -407,10 +352,9 @@ fun BoxScope.TapToPlaceStatusOverlays(
 
     val trackingFailure = ForcedTrackingFailure.override ?: state.trackingFailureReason
     val lowLight = trackingFailure == TrackingFailureReason.INSUFFICIENT_LIGHT
-    // The SDK's coaching card (phone sweep, "Surface found", the reason and its fix when
-    // tracking struggles). While it is up the pill steps aside, the cards never do (the
-    // overlay is silent on them). Silent while the SDK's "Couldn't start AR" card is up:
-    // both are centred, and the coaching used to sit on that card's Try again button (#3986).
+    // The SDK's coaching card (phone sweep, "Surface found", the reason and its fix). While it is up
+    // the pill steps aside. Silent while the SDK's "Couldn't start AR" card is up: both are centred
+    // (#3986).
     val guidance = rememberArGuidanceState(state.controller, trackingFailureReason = trackingFailure)
     // Silent too once the phone's gyroscope is known to deliver nothing (#4522): "Getting
     // ready" would never leave, and the card below says what to do.
@@ -436,18 +380,11 @@ fun BoxScope.TapToPlaceStatusOverlays(
         coachingActive = !handoffSearching && coachingCue != ArGuidanceCue.NONE,
     )
 
-    // ── The one bottom anchor ─────────────────────────────────────────────────────────
-    //
-    // Everything this screen says lives in one stack, measured from one edge: the bottom
-    // of the safe area, plus the chrome the scaffold parks there — the dock, and the mode
-    // pill above it — plus one 16 dp gutter. Each child carries its own gutter as a TOP
-    // padding inside its visibility wrapper, so a hidden child contributes exactly nothing
-    // and the bottom-most visible thing sits 16 dp off the chrome (#3237, measured on the
-    // goldens).
-    //
-    // The stack is also bounded from above, by the identity row: at a large font size or in a
-    // short window the card gives up height (its text scrolls, its buttons stay) rather than
-    // running under the title or back down over the chrome (#4509).
+    // The one bottom stack, measured from the safe area's bottom plus the scaffold's chrome plus a
+    // gutter. Each child carries its gutter as a TOP padding inside its visibility wrapper, so a
+    // hidden child takes no room (#3237). The identity row bounds it from above: in a short window the
+    // card gives up height (its text scrolls, its buttons stay) instead of running under the title or
+    // back down over the chrome (#4509).
     val chromeBottom = LocalDemoChromeBottomInset.current
     val chromeWidth = LocalDemoChromeBottomWidth.current
     val compactHeight = isDemoCompactHeight()
@@ -520,7 +457,7 @@ private fun ColumnScope.CoachStackContent(
     PlacementScaleReadout(
         percent = state.scalePercent,
         isRealWorldSize = state.isRealWorldSize,
-        label = state.scaleLabel,
+        sizeIsMeasured = state.sizeIsMeasured,
         heightMeters = state.controller.placedSize?.y,
         onReset = onResetScale,
     )
@@ -616,19 +553,49 @@ private fun coachingIcon(message: PlacementCoachingMessage?): ImageVector? = whe
     PlacementCoachingMessage.FINDING_PLACEMENT, null -> null
 }
 
+/** One button of a [PlacementActionCard]. */
+private class CardAction(val label: String, val onClick: () -> Unit)
+
+/** What a [PlacementActionCard] says and offers. */
+private class CardContent(
+    val title: String,
+    val detail: String? = null,
+    val primary: CardAction? = null,
+    val secondary: CardAction? = null,
+)
+
+/** `null` when the host gives no callback: the card then has no such button. */
+@Composable
+private fun cardAction(@StringRes label: Int, onClick: (() -> Unit)?): CardAction? =
+    onClick?.let { CardAction(stringResource(label), it) }
+
+@Composable
+private fun CardButton(action: CardAction, testTag: String, filled: Boolean) {
+    val modifier = Modifier.heightIn(min = SceneViewTokens.Layout.touchTarget).testTag(testTag)
+    val shape = RoundedCornerShape(SceneViewTokens.Radius.md)
+    val label: @Composable RowScope.() -> Unit = {
+        Text(action.label, style = MaterialTheme.typography.labelLarge)
+    }
+    if (filled) {
+        // The card is black in both themes: so is `primary` in the light one.
+        val colors = ButtonDefaults.buttonColors(
+            containerColor = SceneViewTokens.ArOverlay.onScrim,
+            contentColor = Atelier.Ink,
+        )
+        Button(action.onClick, modifier, shape = shape, colors = colors, content = label)
+    } else {
+        val colors = ButtonDefaults.textButtonColors(contentColor = SceneViewTokens.ArOverlay.onScrim)
+        TextButton(action.onClick, modifier, shape = shape, colors = colors, content = label)
+    }
+}
+
 /**
- * The §2.2 decision card: a title, an optional detail line, a filled primary action and an
- * optional secondary one, on the AR scrim like every other line the screen shows. Built
- * from the same `DESIGN.md` tokens as the coaching pill (`ar-scrim`, `radius-lg`,
- * `over-media-edge`, `dock-item` touch targets), with the primary action filled in the
- * theme's `primary` role.
+ * The decision card: a title, an optional detail line, a filled primary action and an optional
+ * secondary one, on the AR scrim.
  *
- * The card keeps its own side margin ([edgeMargin], `space-md`), like every AR Overlay Card
- * (`CardShell`): most callers put it in the scaffold's `bottomOverlay` band, which spans the
- * whole scene, and a card without a margin of its own went edge to edge there — Wall mode,
- * the room dollhouse, the pool, the Cloud Anchors and comparison screens (#4531). The Place
- * coach stack already pads its children by the same `space-md` and passes `0.dp`, so the
- * card sits at one distance from the screen edge wherever it is shown.
+ * It keeps its own side margin ([edgeMargin]), because the scaffold's `bottomOverlay` band, where most
+ * callers put it, spans the whole scene (#4531). A host that already pads its children, as the
+ * placement coach stack does, passes `0.dp`.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -649,7 +616,6 @@ internal fun PlacementActionCard(
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val scrim = if (dark) SceneViewTokens.ArOverlay.scrimDark else SceneViewTokens.ArOverlay.scrimLight
     val shape = RoundedCornerShape(SceneViewTokens.Radius.lg)
-    val buttonShape = RoundedCornerShape(SceneViewTokens.Radius.md)
 
     AnimatedVisibility(
         visible = card != null,
@@ -667,65 +633,40 @@ internal fun PlacementActionCard(
             targetOffsetY = { it / 3 },
         ),
     ) {
-        val title: String
-        val detail: String?
-        val primary: String?
-        val onPrimary: (() -> Unit)?
-        val secondary: String?
-        val onSecondary: (() -> Unit)?
-        when (lastCard) {
-            PlacementCard.NO_SURFACE -> {
-                title = stringResource(R.string.ar_place_no_surface_title)
-                detail = if (surface == PlacementSurface.WALL) {
-                    stringResource(R.string.ar_place_no_surface_detail_wall)
-                } else {
-                    stringResource(R.string.ar_place_no_surface_detail)
-                }
-                primary = stringResource(R.string.ar_place_view_in_3d)
-                onPrimary = onViewIn3D
-                secondary = stringResource(R.string.ar_place_keep_scanning)
-                onSecondary = onKeepScanning
-            }
+        val content = when (lastCard) {
+            PlacementCard.NO_SURFACE -> CardContent(
+                title = stringResource(R.string.ar_place_no_surface_title),
+                detail = stringResource(
+                    if (surface == PlacementSurface.WALL) R.string.ar_place_no_surface_detail_wall
+                    else R.string.ar_place_no_surface_detail,
+                ),
+                primary = cardAction(R.string.ar_place_view_in_3d, onViewIn3D),
+                secondary = cardAction(R.string.ar_place_keep_scanning, onKeepScanning),
+            )
 
-            PlacementCard.STILL_LOOKING_FOR_FLOOR -> {
-                title = stringResource(R.string.ar_place_handoff_no_floor_title)
-                detail = stringResource(R.string.ar_place_handoff_no_floor_detail)
-                primary = stringResource(R.string.ar_place_handoff_keep_scanning)
-                onPrimary = onKeepScanning
-                secondary = stringResource(R.string.ar_place_handoff_view_in_3d)
-                onSecondary = onViewIn3D
-            }
+            PlacementCard.STILL_LOOKING_FOR_FLOOR -> CardContent(
+                title = stringResource(R.string.ar_place_handoff_no_floor_title),
+                detail = stringResource(R.string.ar_place_handoff_no_floor_detail),
+                primary = cardAction(R.string.ar_place_handoff_keep_scanning, onKeepScanning),
+                secondary = cardAction(R.string.ar_place_handoff_view_in_3d, onViewIn3D),
+            )
 
-            PlacementCard.RECOVERY_FAILED -> {
-                title = stringResource(R.string.ar_place_recovery_failed_title)
-                detail = null
-                primary = stringResource(R.string.ar_place_scan_again)
-                onPrimary = onScanAgain
-                secondary = null
-                onSecondary = null
-            }
+            PlacementCard.RECOVERY_FAILED -> CardContent(
+                title = stringResource(R.string.ar_place_recovery_failed_title),
+                primary = cardAction(R.string.ar_place_scan_again, onScanAgain),
+            )
 
-            PlacementCard.CAMERA_ERROR -> {
-                title = stringResource(R.string.ar_place_camera_error_title)
-                detail = null
-                primary = stringResource(R.string.ar_place_try_again)
-                onPrimary = onRestartSession
-                secondary = null
-                onSecondary = null
-            }
+            PlacementCard.CAMERA_ERROR -> CardContent(
+                title = stringResource(R.string.ar_place_camera_error_title),
+                primary = cardAction(R.string.ar_place_try_again, onRestartSession),
+            )
 
             // No action: restarting the session, or the app, does not bring a gyroscope back.
-            PlacementCard.MOTION_SENSOR_SILENT -> {
-                title = stringResource(R.string.ar_place_motion_sensor_title)
-                detail = stringResource(R.string.ar_place_motion_sensor_detail)
-                primary = null
-                onPrimary = null
-                secondary = null
-                onSecondary = null
-            }
+            PlacementCard.MOTION_SENSOR_SILENT -> CardContent(
+                title = stringResource(R.string.ar_place_motion_sensor_title),
+                detail = stringResource(R.string.ar_place_motion_sensor_detail),
+            )
         }
-        val hasSecondary = secondary != null && onSecondary != null
-        val hasPrimary = primary != null && onPrimary != null
 
         Column(
             modifier = Modifier
@@ -751,13 +692,13 @@ internal fun PlacementActionCard(
                 verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
             ) {
                 Text(
-                    text = title,
+                    text = content.title,
                     style = MaterialTheme.typography.titleMedium,
                     color = SceneViewTokens.ArOverlay.onScrim,
                 )
-                if (detail != null) {
+                if (content.detail != null) {
                     Text(
-                        text = detail,
+                        text = content.detail,
                         style = MaterialTheme.typography.bodyMedium,
                         color = SceneViewTokens.ArOverlay.onScrimMuted,
                     )
@@ -765,7 +706,7 @@ internal fun PlacementActionCard(
             }
             // A FlowRow: at a large font size, or in the corner of a sideways phone, the two
             // buttons no longer fit one line, and a Row would squeeze the second one's label.
-            if (hasPrimary || hasSecondary) {
+            if (content.primary != null || content.secondary != null) {
                 FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -773,51 +714,12 @@ internal fun PlacementActionCard(
                     horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm, Alignment.End),
                     verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
                 ) {
-                    if (secondary != null && onSecondary != null && !hasPrimary) {
-                        // With no 3D fallback, give the only available action a filled button.
-                        Button(
-                            onClick = onSecondary,
-                            shape = buttonShape,
-                            colors = ButtonDefaults.buttonColors(
-                                // The card is black in both themes: so is `primary` in the light one.
-                                containerColor = SceneViewTokens.ArOverlay.onScrim,
-                                contentColor = Atelier.Ink,
-                            ),
-                            modifier = Modifier
-                                .heightIn(min = SceneViewTokens.Layout.touchTarget)
-                                .testTag(PlacementTestTags.PLACEMENT_CARD_SECONDARY),
-                        ) {
-                            Text(secondary, style = MaterialTheme.typography.labelLarge)
-                        }
-                    } else if (secondary != null && onSecondary != null) {
-                        TextButton(
-                            onClick = onSecondary,
-                            shape = buttonShape,
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = SceneViewTokens.ArOverlay.onScrim,
-                            ),
-                            modifier = Modifier
-                                .heightIn(min = SceneViewTokens.Layout.touchTarget)
-                                .testTag(PlacementTestTags.PLACEMENT_CARD_SECONDARY),
-                        ) {
-                            Text(secondary, style = MaterialTheme.typography.labelLarge)
-                        }
+                    content.secondary?.let {
+                        // With no 3D fallback, the only available action gets the filled button.
+                        CardButton(it, PlacementTestTags.PLACEMENT_CARD_SECONDARY, filled = content.primary == null)
                     }
-                    if (primary != null && onPrimary != null) {
-                        Button(
-                            onClick = onPrimary,
-                            shape = buttonShape,
-                            colors = ButtonDefaults.buttonColors(
-                                // The card is black in both themes: so is `primary` in the light one.
-                                containerColor = SceneViewTokens.ArOverlay.onScrim,
-                                contentColor = Atelier.Ink,
-                            ),
-                            modifier = Modifier
-                                .heightIn(min = SceneViewTokens.Layout.touchTarget)
-                                .testTag(PlacementTestTags.PLACEMENT_CARD_PRIMARY),
-                        ) {
-                            Text(primary, style = MaterialTheme.typography.labelLarge)
-                        }
+                    content.primary?.let {
+                        CardButton(it, PlacementTestTags.PLACEMENT_CARD_PRIMARY, filled = true)
                     }
                 }
             }
@@ -858,20 +760,15 @@ private fun Modifier.scrollEdgeFade(scroll: ScrollState): Modifier = this
     }
 
 /**
- * The live pinch read-out: the placed model's size as a percentage of its real-world
- * size — "Actual size" when that size was measured, "Preview size" when it is an estimate
- * (§2.3), so the number never claims more than the asset knows.
- *
- * Hidden whenever [percent] is `null` — a live pinch, or the short post-pinch window
- * [TapToPlaceStatusOverlays] keeps it up for. Tappable to reset to 100 % ([onReset]) for as
- * long as it is showing and not already there (#3830) — mirrors AR Quick Look's persistent
- * "100 %" affordance rather than only ever reading the number back.
+ * The live pinch read-out: the model's size as a percentage of its real-world size, "Actual size" when
+ * that size was measured and "Preview size" when it was not. Hidden while [percent] is `null`. A tap
+ * resets to 100 % ([onReset]) unless the model is already there (#3830).
  */
 @Composable
 private fun PlacementScaleReadout(
     percent: Int?,
     isRealWorldSize: Boolean,
-    label: ScaleLabelMode,
+    sizeIsMeasured: Boolean,
     heightMeters: Float?,
     onReset: () -> Unit,
 ) {
@@ -900,7 +797,9 @@ private fun PlacementScaleReadout(
                 .then(
                     if (!lastWasRealWorldSize) {
                         Modifier.clickable(
-                            onClickLabel = stringResource(R.string.ar_scale_reset_action),
+                            onClickLabel = stringResource(
+                                if (sizeIsMeasured) R.string.ar_scale_reset_action else R.string.ar_scale_reset_preview_action,
+                            ),
                             onClick = onReset,
                         )
                     } else {
@@ -912,15 +811,14 @@ private fun PlacementScaleReadout(
             shape = RoundedCornerShape(50),
         ) {
             Text(
-                text = when (label) {
-                    // Only a real-size model's metres mean anything physical; a preview's
-                    // would just be the preview's own size.
-                    ScaleLabelMode.ACTUAL -> lastHeightMeters?.let { height ->
+                // Only a measured model's metres mean anything physical; a preview's would just be
+                // the preview's own size.
+                text = if (sizeIsMeasured) {
+                    lastHeightMeters?.let { height ->
                         stringResource(R.string.ar_scale_actual_size_height, lastPercent, formatMeasureLength(height, LocalLocale.current.platformLocale))
                     } ?: stringResource(R.string.ar_scale_actual_size_percent, lastPercent)
-
-                    ScaleLabelMode.PREVIEW ->
-                        stringResource(R.string.ar_scale_preview_size, lastPercent)
+                } else {
+                    stringResource(R.string.ar_scale_preview_size, lastPercent)
                 },
                 modifier = Modifier.padding(
                     horizontal = SceneViewTokens.Space.md,

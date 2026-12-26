@@ -2680,6 +2680,7 @@ object DemoScaffoldTestTags {
     const val CODE_DEPENDENCY = "demo-code-dependency"
     const val CODE_COPY_DEPENDENCY = "demo-code-copy-dependency"
     const val CODE_COPY = "demo-code-copy"
+    const val CODE_IMPORTS = "demo-code-imports"
     const val CODE_SNIPPET = "demo-code-snippet"
     const val CODE_COPY_PROMPT = "demo-code-copy-prompt"
     const val CODE_OPEN_DOCS = "demo-code-open-docs"

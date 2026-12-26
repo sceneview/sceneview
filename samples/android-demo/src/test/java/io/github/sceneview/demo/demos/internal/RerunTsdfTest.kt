@@ -81,7 +81,7 @@ class RerunTsdfTest {
                 "(${extraction.rawTriangles} raw, ${extraction.droppedComponents} pieces dropped)",
         )
         assertFinite(mesh)
-        assertFalse(tsdf.budgetReached)
+        assertEquals(0, tsdf.droppedBlocks)
         assertFalse(extraction.capped)
         assertTrue("${mesh.triangleCount} triangles", mesh.triangleCount in 50_000..RerunMarchingCubes.MAX_TRIANGLES)
         val b = mesh.bounds()
@@ -103,7 +103,6 @@ class RerunTsdfTest {
         val tsdf = RerunTsdf(maxBytes = RerunTsdf.BYTES_PER_BLOCK * 40)
         RerunSyntheticRoom.frames().take(20).forEach { tsdf.integrate(it) }
         assertEquals(40, tsdf.blockCount)
-        assertTrue(tsdf.budgetReached)
         assertTrue(tsdf.droppedBlocks > 0)
         assertFinite(RerunMarchingCubes.extract(tsdf, minComponentTriangles = 0).mesh)
     }

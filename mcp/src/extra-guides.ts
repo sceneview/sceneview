@@ -1,8 +1,4 @@
-/**
- * extra-guides.ts
- *
- * Material, collision, model optimization, and web rendering guides.
- */
+/** The material, collision, model optimization and web rendering guides. */
 
 import { withKotlinImports } from "./kotlin-imports.js";
 import { WEB_MODEL_VIEWER_PAGE } from "./web-setup.js";

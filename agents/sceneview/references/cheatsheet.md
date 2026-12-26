@@ -1,15 +1,15 @@
 # SceneView cheat sheet
 
-Verified against `llms.txt` at the repo root and the demos in
-`samples/android-demo/src/main/java/io/github/sceneview/demo/demos/`. When in
-doubt **read the demo, do not improvise**.
+Verified against `llms.txt` and the demos of the repository. When in doubt **read the closest
+sample of `references/recipes.md`, do not improvise**. The package of each name is in
+the "Packages" table of `SKILL.md`; the nodes need no import.
 
 ## Top-level entrypoints
 
 | Composable | Artifact | Demo |
 | --- | --- | --- |
-| `SceneView { … }` | `io.github.sceneview:sceneview:4.83.0` | `ModelViewerDemo.kt` |
-| `ARSceneView { … }` | `io.github.sceneview:arsceneview:4.83.0` | `ARPlacementDemo.kt` |
+| `SceneView { … }` | `io.github.sceneview:sceneview:4.83.1` | `ModelViewerDemo.kt` |
+| `ARSceneView { … }` | `io.github.sceneview:arsceneview:4.83.1` | `ARPlacementDemo.kt` |
 
 ## `SceneView` parameters (most common)
 
@@ -86,63 +86,84 @@ See "Place a model in AR" in `references/recipes.md`.
 
 **Manual placement.** `PlacementScene` and `WallPlacementScene` are deprecated with a
 warning. For one object per tap, keep a list of anchors in an `ARSceneView`, and ignore the taps
-whose `node` is not null: they hit a model ([complete screen](https://sceneview.dev/docs/recipes/tap-to-place-ar-compose/)).
+whose `node` is not null: they hit a model (complete screen: `references/recipes.md` § One object per tap).
 The manual `PlacementScene` reticle hides within 15 cm of a visible anchor after placement.
 See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene).
 
 **Custom AR.** Use these building blocks for a manual cursor, shadows and onboarding.
 
 ```kotlin
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import com.google.ar.core.Anchor
+import com.google.ar.core.HitResult
+import com.google.ar.core.Session
+import com.google.ar.core.TrackingFailureReason
+import com.google.ar.core.TrackingState
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.PlaneDiscoveryGuide
 import io.github.sceneview.ar.arcore.createAnchorOrNull
 import io.github.sceneview.ar.arcore.rememberDetectedPlanes
+import io.github.sceneview.math.Size
+import io.github.sceneview.rememberOnGestureListener
 
-var arSession by remember { mutableStateOf<Session?>(null) }
-var cameraReady by remember { mutableStateOf(false) }
-var isTracking by remember { mutableStateOf(false) }
-var failure by remember { mutableStateOf<TrackingFailureReason?>(null) }
-var reticleHit by remember { mutableStateOf<HitResult?>(null) }
-var anchor by remember { mutableStateOf<Anchor?>(null) }
-val planes by rememberDetectedPlanes(arSession)
+@Composable
+fun ReticlePlacement() {
+    var arSession by remember { mutableStateOf<Session?>(null) }
+    var cameraReady by remember { mutableStateOf(false) }
+    var isTracking by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<TrackingFailureReason?>(null) }
+    var reticleHit by remember { mutableStateOf<HitResult?>(null) }
+    var anchor by remember { mutableStateOf<Anchor?>(null) }
+    val planes by rememberDetectedPlanes(arSession)
 
-BoxWithConstraints(Modifier.fillMaxSize()) {
-    val centerX = constraints.maxWidth / 2f // in pixels, like xPx and yPx
-    val centerY = constraints.maxHeight / 2f
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val centerX = constraints.maxWidth / 2f // in pixels, like xPx and yPx
+        val centerY = constraints.maxHeight / 2f
 
-    ARSceneView(
-        modifier = Modifier.fillMaxSize(),
-        onSessionCreated = { arSession = it },
-        onSessionUpdated = { _, frame ->
-            cameraReady = true
-            isTracking = frame.camera.trackingState == TrackingState.TRACKING
-        },
-        onTrackingFailureChanged = { failure = it },
-        onGestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { _, _ ->
-                if (anchor == null) anchor = reticleHit?.createAnchorOrNull()
+        ARSceneView(
+            modifier = Modifier.fillMaxSize(),
+            onSessionCreated = { arSession = it },
+            onSessionUpdated = { _, frame ->
+                cameraReady = true
+                isTracking = frame.camera.trackingState == TrackingState.TRACKING
+            },
+            onTrackingFailureChanged = { failure = it },
+            onGestureListener = rememberOnGestureListener(
+                onSingleTapConfirmed = { _, _ ->
+                    if (anchor == null) anchor = reticleHit?.createAnchorOrNull()
+                }
+            ),
+        ) {
+            // A smoothed cursor, then a soft shadow on each plane.
+            if (anchor == null) {
+                PlacementReticle(xPx = centerX, yPx = centerY, onHitResultChanged = { reticleHit = it })
             }
-        ),
-    ) {
-        // A smoothed cursor, then a soft shadow on each plane.
-        if (anchor == null) {
-            PlacementReticle(xPx = centerX, yPx = centerY, onHitResultChanged = { reticleHit = it })
+            planes.forEach { plane -> key(plane) { ShadowReceiverPlane(plane = plane) } }
+            anchor?.let { AnchorNode(anchor = it) { CubeNode(size = Size(0.1f)) } }
         }
-        planes.forEach { plane -> key(plane) { ShadowReceiverPlane(plane = plane) } }
-        anchor?.let { AnchorNode(anchor = it) { CubeNode(size = Size(0.1f)) } }
-    }
 
-    // The onboarding overlay: "move your phone", then help after 8 s.
-    PlaneDiscoveryGuide(
-        cameraReady = cameraReady,
-        isTracking = isTracking,
-        anyPlaneTracked = planes.isNotEmpty(),
-        trackingFailureReason = failure,
-    )
+        // The onboarding overlay: "move your phone", then help after 8 s.
+        PlaneDiscoveryGuide(
+            cameraReady = cameraReady,
+            isTracking = isTracking,
+            anyPlaneTracked = planes.isNotEmpty(),
+            trackingFailureReason = failure,
+        )
+    }
 }
 ```
 
 Plain `ARSceneView` marks receive no shadows. Add one `ShadowReceiverPlane` per tracked plane
 with or without visible marks. `PlacementScene` supplies receivers by default, `AutoPlacementScene`
-with `groundShadows = true`, including during drags. Duplicate receivers can double-darken shadows (#2657).
+with `groundShadows = true`, including during drags. Overlapping receivers darken a pixel once (#6001).
 To occlude models, explicitly request `depthMode = Config.DepthMode.AUTOMATIC` and set
 `sceneUnderstanding = SceneUnderstanding(occlusion = true)`. Implicit depth affects marks
 and ARCore hit tests, so filter for `Plane` when placing on planes.
@@ -179,7 +200,7 @@ iOS: coaching overlay = `ARSceneView(showCoachingOverlay: true)` (native); retic
 | `LightNode(type, intensity, direction, position, color, apply = { … })` | `LightingDemo.kt` | `type` is `LightManager.Type.POINT / SPOT / DIRECTIONAL / FOCUSED_SPOT / SUN`. `intensity`: lux for DIRECTIONAL and SUN, lumens for the others, which reach 1 m unless `apply = { falloff(meters) }`. Only the strongest DIRECTIONAL or SUN light counts, and `mainLightNode` is one (10,000 lux) |
 | `DynamicSkyNode(timeOfDay, turbidity, sunIntensity)` | `LightingDemo.kt` | A sun that follows the hour (0–24). Pass `mainLightNode = null, fillLightNode = null` to the scene. It draws no sky. `import io.github.sceneview.node.DynamicSkyNode` |
 | `FogNode(view, density, height, color)` | `LightingDemo.kt` | `view` is the scene's own: `val view = rememberView(engine)`, also passed as `SceneView(view = view)`. `import io.github.sceneview.node.FogNode` |
-| `CubeNode / SphereNode / CylinderNode / PlaneNode / CapsuleNode / TorusNode / ConeNode` | `GeometryDemo.kt`, `LightingDemo.kt` (Sphere) | Each takes `materialInstance` (gray when left out) and shape-specific dimensions (e.g. `SphereNode(radius, ...)`) |
+| `CubeNode / SphereNode / CylinderNode / PlaneNode / CapsuleNode / TorusNode / ConeNode` | `GeometryDemo.kt`, `LightingDemo.kt` (Sphere) | Each takes its dimensions (`CubeNode(size = Size(0.5f))`, `SphereNode(radius = 0.3f)`), `position`, `rotation`, `scale`, and `materialInstance` (gray when left out): `remember(materialLoader) { materialLoader.createColorInstance(Color.Red, metallic = 0f, roughness = 0.4f) }`. A floor is `PlaneNode(size = Size(x = 4f, z = 4f))`: with `x` and `y` it stands upright |
 | `BillboardNode` | `PointAndAskDemo.kt` | Always faces the camera — but ONLY when handed a `cameraPositionProvider`. Without one it never turns. Full look-at (yaw + pitch, no roll); the provider follows recomposition |
 | `ImageNode` | `ARImageDemo.kt`, `TwoDInThreeDDemo.kt` | 2D image quad. `size = null` normalises the bitmap's longest edge to 1 unit |
 | `TextNode` | `ARMeasureDemo.kt` | 3D text. Uses `widthMeters` / `heightMeters`, NOT `scaleToUnits`. Billboards only with a `cameraPositionProvider`, same as `BillboardNode` |
@@ -199,7 +220,7 @@ plumbed by default in `SceneView`'s param list above) — not a node type. See
 | --- | --- | --- |
 | `AnchorNode(anchor: Anchor) { … }` | `ARPlacementDemo.kt` | Wraps a `com.google.ar.core.Anchor` and detaches it when the node leaves: to remove an object, drop its anchor from your state. Never `detach()` in `onDispose`, the session is already closed. To hide it, keep the node and pass `isVisible = false` to its content |
 | `AugmentedImageNode(augmentedImage = …) { … }` | `ARImageDemo.kt` | Tracked image marker — takes the detected `AugmentedImage` trackable. +Y points out of the image: a video or a picture laid on it takes `rotation = Rotation(x = -90f)` |
-| `AugmentedFaceNode(augmentedFace, meshMaterialInstance)` | `ARFaceDemo.kt` | Face mesh overlay — takes the detected `AugmentedFace` trackable. Its `content` stays at the scene's origin: for glasses or a hat, place a `Node` at the pose of the face, `face.centerPose` |
+| `AugmentedFaceNode(augmentedFace, meshMaterialInstance)` | `ARFaceDemo.kt` | Face mesh overlay — takes the detected `AugmentedFace` trackable. Its `content` stays at the scene's origin: for glasses or a hat, place a `Node` at the pose of the face (`references/recipes.md` § Glasses on a face) |
 | `HitResultNode(xPx, yPx) { … }` | `llms.txt § HitResultNode` | Continuous screen-coordinate surface cursor; for one-shot taps prefer `frame.hitTest(event)` + `AnchorNode` |
 
 There are NO `AnchorNode.image() / .face() / .plane() / .body()` factory

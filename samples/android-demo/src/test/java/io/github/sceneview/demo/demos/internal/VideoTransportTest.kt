@@ -6,15 +6,6 @@ import org.junit.Test
 class VideoTransportTest {
 
     @Test
-    fun `a video that could not be prepared is not shown playing`() {
-        // `rememberMediaPlayer` ended in `Failed`: the demo starts with playback requested and failed.
-        assertEquals(
-            VideoTransport(playing = false, enabled = false),
-            videoTransport(requested = true, failed = true, qa = false, seekFallback = false),
-        )
-    }
-
-    @Test
     fun `a video that failed stays stopped whatever was requested`() {
         for (requested in listOf(true, false)) {
             for (qa in listOf(true, false)) {

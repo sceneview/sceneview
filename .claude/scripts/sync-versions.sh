@@ -181,9 +181,8 @@ for module in sceneview arsceneview sceneview-core sceneview-compose; do
     fi
 done
 
-# consumer-floor.yml reads the current release from gradle.properties at run time
-# (`sv: current`), so no workflow file carries VERSION_NAME: release-fast pushes the
-# bump with GITHUB_TOKEN, which may not change a workflow. Historical rows stay pinned.
+# No workflow file carries VERSION_NAME: release.yml pushes the bump with GITHUB_TOKEN, which may not
+# change a workflow.
 FLOOR_PROPS="$REPO_ROOT/tools/consumer-floor/gradle.properties"
 if [ -f "$FLOOR_PROPS" ]; then
     add_check "tools/consumer-floor/gradle.properties (sv)" "$(sed -n 's/^sv=//p' "$FLOOR_PROPS")"
@@ -1230,7 +1229,7 @@ fi
 
 # agents/sceneview-web/* — Web skill: jsdelivr CDN @version pin + "currently
 # `X.Y.Z`" prose line.
-for webskill in agents/sceneview-web/SKILL.md agents/sceneview-web/references/cheatsheet.md agents/sceneview-web/references/recipes.md samples/recipes/multi-model.md; do
+for webskill in agents/sceneview-web/SKILL.md agents/sceneview-web/references/cheatsheet.md agents/sceneview-web/references/recipes.md agents/sceneview-web/references/splats-and-picking.md samples/recipes/multi-model.md; do
     F="$REPO_ROOT/$webskill"
     if [ -f "$F" ]; then
         V=$(grep -m1 'sceneview-web@' "$F" | grep -oE 'sceneview-web@[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | head -1 || echo "NOT FOUND")
@@ -1467,7 +1466,7 @@ if changed:
     # Fix the root SceneViewSwift podspec.
     #
     # This handler is not optional garnish: the matching check above is
-    # `critical`, and `release-fast.yml` runs `--fix` then asserts
+    # `critical`, and `.github/release/prepare.sh` runs `--fix` then asserts
     # "Errors (MISMATCH): 0" on the verify pass. A critical check whose version
     # `--fix` cannot move turns the next bump into a dead one-click release —
     # the check would report the mismatch it was asked to fix. Registering a
@@ -1940,7 +1939,7 @@ if changed:
     fi
 
     # agents/sceneview-web/* — CDN @version + "currently `X.Y.Z`" prose.
-    for webskill in agents/sceneview-web/SKILL.md agents/sceneview-web/references/cheatsheet.md agents/sceneview-web/references/recipes.md samples/recipes/multi-model.md; do
+    for webskill in agents/sceneview-web/SKILL.md agents/sceneview-web/references/cheatsheet.md agents/sceneview-web/references/recipes.md agents/sceneview-web/references/splats-and-picking.md samples/recipes/multi-model.md; do
         F="$REPO_ROOT/$webskill"
         [ -f "$F" ] || continue
         CURRENT=$(grep -m1 'sceneview-web@' "$F" | grep -oE 'sceneview-web@[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | head -1 || echo "")

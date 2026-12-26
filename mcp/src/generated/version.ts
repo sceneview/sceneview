@@ -5,8 +5,8 @@
 // generators all report the actually-published versions instead of
 // stale hardcoded constants. See #941.
 
-export const PACKAGE_VERSION = "4.12.0" as const;
-export const LATEST_SCENEVIEW_RELEASE = "4.83.0" as const;
+export const PACKAGE_VERSION = "4.12.2" as const;
+export const LATEST_SCENEVIEW_RELEASE = "4.83.1" as const;
 // The pub.dev coordinate for `flutter_sceneview`, read from the plugin's
 // README. Deliberately NOT LATEST_SCENEVIEW_RELEASE: pub.dev lags the SDK,
 // and a caret range against an unpublished version cannot be resolved.

@@ -20,12 +20,12 @@ import io.github.sceneview.demo.theme.SceneViewTokens
  * Requests are never refused. Until the incoming solid shows, a new request replaces it; once
  * it is rising, the latest request waits for it to land.
  */
-internal class MatterSwitch(initial: FeelMaterial = FeelMaterial.MemoryFoam) {
+internal class MatterSwitch {
     /** The chip, the title and the readout. Changes on every request. */
-    var selected by mutableStateOf(initial)
+    var selected by mutableStateOf(FeelMaterial.MemoryFoam)
         private set
     /** The solid that owns touch and the readout; the INCOMING one during a slide. */
-    var displayed by mutableStateOf(initial)
+    var displayed by mutableStateOf(FeelMaterial.MemoryFoam)
         private set
     var outgoing by mutableStateOf<FeelMaterial?>(null)
         private set
@@ -34,9 +34,6 @@ internal class MatterSwitch(initial: FeelMaterial = FeelMaterial.MemoryFoam) {
         private set
     /** +1 when the outgoing solid leaves towards the next material, -1 towards the previous. */
     var direction = 1f
-        private set
-    /** Uptime when the current or last slide began, null before any switch. */
-    var startedAt: Long? = null
         private set
     /** Uptime when the incoming solid reached its rest height ([ARRIVE]). */
     var landedAt: Long? = null
@@ -68,7 +65,6 @@ internal class MatterSwitch(initial: FeelMaterial = FeelMaterial.MemoryFoam) {
             displayed = selected
             progress = 0f
             primeLeft = PRIME_FRAMES
-            startedAt = now
             landedAt = null
             lastFrame = now
             return true

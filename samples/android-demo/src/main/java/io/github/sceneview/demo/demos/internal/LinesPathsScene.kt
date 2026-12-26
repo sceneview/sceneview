@@ -58,11 +58,9 @@ internal enum class CurveKind(@androidx.annotation.StringRes val label: Int) {
  *
  * ### Framing
  *
- * Same frustum model as [GeometryLayout] (which owns it): visible half-height at distance `d`
- * is `d · 12 / focalLength`. The route sweeps a circle about +Y, so its horizontal half-extent
- * is rotation-invariant and equals [LOOP_RADIUS] plus the stroke radius — the widest the scene
- * can ever be. [CAMERA_DISTANCE] is derived from that, and `LinesPathsSceneTest` pins the
- * margin it delivers.
+ * The route sweeps a circle about +Y, so its horizontal half-extent is rotation-invariant and
+ * equals [LOOP_RADIUS] plus the stroke radius — the widest the scene can ever be.
+ * [CAMERA_DISTANCE] is derived from that, and `LinesPathsSceneTest` pins the margin it delivers.
  *
  * **Precondition:** the demo passes `autoCenterContent = false` and lifts the scene by
  * [SCENE_LIFT] itself. The dashes move every frame, so letting the library re-centre on a
@@ -359,9 +357,7 @@ internal object LinesPathsScene {
      * Thinnest stroke the slider offers, in millimetres of **diameter**.
      *
      * The floor is a product decision, not a range: at [CAMERA_DISTANCE] on a 1080-wide portrait
-     * phone this projects to ~5 px, so even the thinnest setting is unambiguously a line. A
-     * slider that bottoms out at "invisible" would reintroduce, as a user choice, exactly the
-     * defect this screen was rebuilt for (#3397).
+     * phone this projects to ~5 px, so even the thinnest setting is unambiguously a line (#3397).
      */
     const val MIN_STROKE_MM = 8f
 
@@ -372,8 +368,7 @@ internal object LinesPathsScene {
      * Default stroke, in millimetres of diameter.
      *
      * 16 mm at [CAMERA_DISTANCE] projects to ~10 px on a 1080-wide portrait phone — a stroke you
-     * cannot miss, which is the entire point of the rebuild: the previous demo drew its route
-     * with `PrimitiveType.LINES`, 1 px wide at any distance and at any camera (#3397).
+     * cannot miss, unlike `PrimitiveType.LINES`, 1 px wide at any distance (#3397).
      */
     const val DEFAULT_STROKE_MM = 16f
 
@@ -394,10 +389,9 @@ internal object LinesPathsScene {
     /**
      * Camera-to-scene distance, in metres.
      *
-     * Chosen so the loop fills ~72 % of the frame width at
-     * [GeometryLayout.PHONE_PORTRAIT_ASPECT] at the default stroke — big enough to read at Play
-     * Store thumbnail size, with margin on every side — and still clears the frame at
-     * [GeometryLayout.NARROWEST_EXPECTED_ASPECT] with the stroke slider at maximum.
+     * Chosen so the loop fills ~72 % of a portrait phone's width at the default stroke — big enough
+     * to read at Play Store thumbnail size, with margin on every side — and still clears the frame
+     * of the narrowest phone expected with the stroke slider at maximum (`LinesPathsSceneTest`).
      */
     const val CAMERA_DISTANCE = 3.9f
 
@@ -427,19 +421,6 @@ internal object LinesPathsScene {
         require(distance > 0f) { "distance must be > 0, was $distance" }
         return distance * ELEVATION_RATIO
     }
-
-    /**
-     * Widest half-extent of the scene about the orbit axis, in metres, for a given stroke
-     * radius. The route sweeps a circle about +Y, so this is rotation-invariant.
-     */
-    fun halfWidth(strokeRadius: Float): Float = LOOP_RADIUS + strokeRadius
-
-    /**
-     * Fraction of the frame **width** the scene occupies at [distance] on an [aspect] viewport —
-     * `1.0` exactly touches both edges, above `1.0` is clipped.
-     */
-    fun horizontalFillRatio(distance: Float, aspect: Float, strokeRadius: Float): Float =
-        halfWidth(strokeRadius) / GeometryLayout.frameHalfWidth(distance, aspect)
 
     // ── Internals ─────────────────────────────────────────────────────────────────────────────
 

@@ -56,20 +56,12 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * [TapToPlaceStatusOverlays] must clear the dock even when [DemoScaffold] draws a
- * three-way mode pill above it. The fixture uses a card that still has three modes.
+ * The placement cards, and everything padded by `LocalDemoChromeBottomInset`, must clear the dock and
+ * the mode pill the scaffold draws above it, or the pill covers the card's buttons (#4509, #4503).
  *
- * ## The regression this pins (#4509, #4503)
- *
- * The scaffold told the scene how tall its **dock** was, and the stack anchored one gutter
- * above that. When AR Placement became one mode of three, the scaffold started drawing a mode
- * pill above the dock — after the scene, so on top of it — and nothing told the stack. On a
- * phone the "No surface found" card came up with its "Keep scanning" / "View in 3D" row under
- * the pill: the card read as drawn behind the selector, and the action that leads out of a
- * room with no usable surface could not be reached.
- *
- * [PlacementBottomAnchorTest] could not see it: it hands the stack a bottom inset by hand, and
- * the defect was the value the scaffold hands it. So every case here goes through the scaffold.
+ * Every case goes through the real [DemoScaffold], because the inset it publishes is what is tested;
+ * [PlacementBottomAnchorTest] hands the stack an inset by hand. The fixture uses a card that still
+ * has three modes.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")

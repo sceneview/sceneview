@@ -36,11 +36,6 @@
     <string name="ui_1_s_2">"  ·  %1$s"</string>
     <string name="ui_the_camera_frame_recorded_at_this_moment">The camera frame recorded at this moment</string>
     <string name="ui_1_s_3">%1$s.</string>
-    <string name="ui_1_s_events_recorded">%1$s events recorded.</string>
-    <string name="ui_saved_on_your_computer">Saved on your computer:</string>
-    <string name="ui_copy_path">Copy path</string>
-    <string name="ui_hosted_recording">Hosted recording:</string>
-    <string name="ui_copy_viewer_url">Copy viewer URL</string>
     <string name="ui_1_s_2_s_3_s">#%1$s · %2$s · %3$s</string>
     <string name="ui_curve">Curve</string>
     <string name="ui_control_points">Control Points</string>
@@ -74,12 +69,6 @@
     <string name="ui_map_view">Map view</string>
     <string name="ui_camera_frames">Camera frames</string>
     <string name="ui_this_file_carries_no_unit_so_it_opened_in_millimeters_1_s_across">This file carries no unit, so it opened in millimeters — %1$s across. A mesh this size is usually authored in meters.</string>
-    <string name="ui_path_copied">Path copied</string>
-    <string name="ui_viewer_url_copied">Viewer URL copied</string>
-    <string name="ui_ar_session_sceneview">AR session — SceneView</string>
-    <string name="ui_share_ar_session">Share AR session</string>
-    <string name="ui_viewer_url">Viewer URL</string>
-    <string name="ui_path">Path</string>
     <string name="ui_model_1_s">Model %1$s</string>
     <string name="ui_single_model">Single Model</string>
     <string name="ui_multi_model">Multi-Model</string>
@@ -101,8 +90,7 @@
     <string name="ui_fill_the_screen_with_a_poster_a_book_cover_or_a_photo_and_tap_sna">Fill the screen with a poster, a book cover or a photo and tap Snap. Butterflies burst out of it and swirl around you, now and every time you look at it again. No picture at hand? Show this code on another screen.</string>
     <string name="raw_depth_distance_hint">Raw depth samples are colored by distance (red = %1$s, blue = %2$s). Drag the slider right to drop low-confidence samples — the noise should fall away at object edges first.</string>
     <string name="ui_your_device_doesn_t_support_arcore_raw_depth_try_a_pixel_4_depth">Your device doesn\'t support ARCore raw depth. Try a Pixel 4+ / depth-capable phone.</string>
-    <string name="ui_to_view_drop_the_rrd_file_onto_sceneview_dev_rerun_n_nto_share_ho">To view: drop the .rrd file onto sceneview.dev/rerun/.\n\nTo share: host the file at a public HTTPS address ending in .rrd, with cross-origin requests (CORS) allowed. Then send https://sceneview.dev/rerun/?url=&lt;encoded-public-url&gt; using that address.</string>
-    <string name="ui_tap_a_shape_to_light_it_up_the_tap_is_a_ray_cast_through_the_libr">Tap a shape to light it up: the tap is a ray cast through the library\'s CollisionSystem. Tap the floating card — either face — and the touch is forwarded into the real Compose tree rendered on it.</string>
+    <string name="ui_tap_a_shape_to_light_it_up_the_tap_is_a_ray_cast_through_the_libr">Tap a shape to light it up: the tap is a ray cast through the library\'s CollisionSystem. Tap a part of the toaster to color it, and again to undo. Tap the floating card — either face — and the touch is forwarded into the real Compose tree rendered on it.</string>
     <string name="ui_couldn_t_load_model">Couldn\'t load model</string>
     <string name="ui_not_enough_light">Not enough light</string>
     <string name="ui_moving_too_fast">Moving too fast</string>
@@ -118,14 +106,10 @@
     <string name="ui_stop_test">Stop test</string>
     <string name="ui_start_stress_test">Start stress test</string>
     <string name="ui_reset_colors">Reset Colors</string>
-    <string name="ui_couldn_t_save">Couldn\'t save</string>
     <string name="ui_map">Map</string>
     <string name="ui_room_from_walls">Room from walls</string>
     <string name="ui_loading_the_recorded_session">Loading the recorded session…</string>
     <string name="ui_layers">Layers</string>
-    <string name="ui_planes">Planes</string>
-    <string name="ui_shown">Shown</string>
-    <string name="ui_hidden">Hidden</string>
     <string name="ui_drag_to_orbit_pinch_to_zoom_double_tap_to_recenter">Drag to orbit · pinch to zoom · double-tap to recenter</string>
     <string name="ui_nothing_mapped_yet_move_the_phone_slowly_around_the_room">Nothing mapped yet — move the phone slowly around the room.</string>
     <string name="ui_host">Host</string>
@@ -135,7 +119,6 @@
     <string name="ui_anchor_code">Anchor code</string>
     <string name="ui_copied_to_clipboard">Copied to clipboard</string>
     <string name="ui_asset_source_1_s">Asset source: %1$s</string>
-    <string name="ui_open_the_3d_view">Open the 3D view</string>
     <string name="ui_session_timeline">Session timeline</string>
     <string name="object_dimension_value">%1$s: %2$s</string>
     <string name="ui_manual">" · manual"</string>
@@ -204,7 +187,6 @@
     <string name="ui_geospatial_stopped_on_an_internal_error_leave_the_demo_and_open_i">Geospatial stopped on an internal error. Leave the demo and open it again.</string>
     <string name="ui_saved_on_your_phone_nothing_leaves_it_unless_you_share_it">Saved on your phone. Nothing leaves it unless you share it.</string>
     <string name="ui_move_the_phone_slowly_around_a_space_1_s">Move the phone slowly around a space. %1$s</string>
-    <string name="ui_move_slowly_to_get_started">Move slowly to get started.</string>
     <string name="ui_move_around_a_space_and_watch_it_take_shape">Move around a space and watch it take shape.</string>
     <string name="ui_start_scanning">Start scanning</string>
     <string name="ui_see_an_example">See an example</string>
@@ -260,10 +242,7 @@
     <string name="ui_adjusting_detail_for_a_larger_space">Adjusting detail for a larger space</string>
     <string name="ui_this_scan_is_full_save_it_to_keep_what_you_have">This scan is full. Save it to keep what you have.</string>
     <string name="ui_scan_paused_point_at_an_area_you_already_scanned">Scan paused. Point at an area you already scanned.</string>
-    <string name="ui_review_your_scan">Review your scan</string>
-    <string name="ui_keep_scanning_to_add_more_or_save_it_on_this_phone">Keep scanning to add more, or save it on this phone.</string>
     <string name="ui_nothing_captured_yet">Nothing captured yet</string>
-    <string name="ui_move_the_phone_slowly_around_the_space_then_tap_stop_and_review_a">Move the phone slowly around the space, then tap Stop and review again.</string>
     <string name="ui_save_scan">Save scan</string>
     <string name="ui_saving_scan">Saving scan…</string>
     <string name="ui_discard">Discard</string>
@@ -316,11 +295,6 @@
     <string name="ui_floor_walls_and_the_details_inside">Floor, walls and the details inside.</string>
     <string name="ui_add_rooms_one_at_a_time">Add rooms one at a time.</string>
     <string name="ui_a_garden_a_yard_or_a_terrace">A garden, a yard or a terrace.</string>
-    <string name="scan_object_range_hint">Walk around it at arm\'s length. Anything further than %1$s is left out.</string>
-    <string name="ui_stand_in_front_of_its_opening_and_film_the_inside_you_get_its_ins">Stand in front of its opening and film the inside. You get its inside measurements and the biggest box that fits. A niche, a gap or a car boot works too.</string>
-    <string name="ui_walk_along_the_walls_you_get_a_3d_model_and_a_floor_plan_with_mea">Walk along the walls. You get a 3D model and a floor plan with measurements.</string>
-    <string name="ui_finish_a_room_then_start_the_next_you_get_a_plan_of_each_room_and">Finish a room, then start the next. You get a plan of each room and the total.</string>
-    <string name="ui_walk_slowly_across_it_you_get_a_3d_model_and_a_map_of_the_ground">Walk slowly across it. You get a 3D model and a map of the ground.</string>
     <string name="ui_scan_an_object">Scan an object</string>
     <string name="ui_scan_a_cupboard_or_shelf">Scan a cupboard or shelf</string>
     <string name="ui_scan_a_room">Scan a room</string>
@@ -336,15 +310,11 @@
     <string name="scan_object_distance_hint">Point at the object, %1$s to %2$s away</string>
     <string name="scan_space_distance_hint">Point inside it, %1$s to %2$s away</string>
     <string name="scan_area_distance_hint">Point at the ground or what stands on it, %1$s to %2$s away</string>
-    <string name="ui_save_and_finish">Save and finish</string>
     <string name="ui_start">Start</string>
     <string name="ui_your_home">Your home</string>
     <string name="ui_scan_another_room">Scan another room</string>
     <string name="ui_open_plan">Open plan</string>
     <string name="ui_measuring">Measuring…</string>
-    <string name="ui_review_room_1_s">Review Room %1$s</string>
-    <string name="ui_save_this_room_and_go_on_to_the_next_one_or_save_and_finish_to_se">Save this room and go on to the next one, or save and finish to see the plan of every room.</string>
-    <string name="ui_scan_this_room_or_finish_with_the_rooms_already_saved">Scan this room, or finish with the rooms already saved.</string>
     <string name="ui_room_1_s_saved_walk_to_room_2_s_then_tap_start_nothing_is_capture">Room %1$s saved. Walk to Room %2$s, then tap Start. Nothing is captured on the way.</string>
     <string name="ui_opening_your_room">Opening your room…</string>
     <string name="ui_this_room_could_not_be_opened_scan_it_again_or_pick_another_scan">This room could not be opened. Scan it again, or pick another scan.</string>
@@ -372,15 +342,6 @@
     <string name="ui_d_points">%,d points</string>
     <string name="ui_1_s_the_room_at_its_own_size">%1$s · the room at its own size</string>
     <string name="dollhouse_footprint">%1$s · %2$s × %3$s</string>
-    <string name="ui_checking_for_parts_you_missed">Checking for parts you missed…</string>
-    <string name="ui_nothing_left_to_fix">Nothing left to fix</string>
-    <string name="ui_walls_and_floor_are_covered_tap_1_s_or_keep_scanning_to_add_more">Walls and floor are covered. Tap %1$s, or keep scanning to add more.</string>
-    <string name="ui_next_part">Next part</string>
-    <string name="ui_1_part_you_fixed_still_looks_thin_this_is_as_far_as_it_goes">1 part you fixed still looks thin: this is as far as it goes.</string>
-    <string name="ui_1_s_parts_you_fixed_still_look_thin_this_is_as_far_as_they_go">%1$s parts you fixed still look thin: this is as far as they go.</string>
-    <string name="ui_fix_part_1_s_of_2_s_3_s">Fix part %1$s of %2$s, %3$s</string>
-    <string name="ui_fix_now">Fix now</string>
-    <string name="ui_build_anyway">Build anyway</string>
     <string name="ui_1_part_to_fix_before_you_leave">1 part to fix before you leave</string>
     <string name="ui_1_s_parts_to_fix_before_you_leave">%1$s parts to fix before you leave</string>
     <string name="scan_review_part_size">%1$s · %2$s</string>
@@ -528,7 +489,6 @@
     <string name="geo_camera_fix">Camera: %1$s · altitude %2$s · ±%3$s · ±%4$.0f°</string>
     <string name="geo_camera_waiting">Camera: no location yet</string>
     <string name="geo_no_location">no location</string>
-    <string name="demo_code_sheet_title">Compose recipe</string>
     <string name="demo_code_badge_3d">Jetpack Compose</string>
     <string name="demo_code_badge_ar">AR + Compose</string>
     <string name="demo_code_dependency_label">Gradle dependency</string>
@@ -536,6 +496,10 @@
     <string name="demo_code_copied">Copied</string>
     <string name="demo_code_copy_dependency_cd">Copy Gradle dependency</string>
     <string name="demo_code_lines_count">%1$d lines</string>
+    <plurals name="demo_code_imports">
+        <item quantity="one">%1$d import</item>
+        <item quantity="other">%1$d imports</item>
+    </plurals>
     <string name="demo_code_prompt_label">AI coding prompt</string>
     <string name="demo_code_copy_prompt">Copy prompt</string>
     <string name="demo_code_open_docs">Recipe docs</string>

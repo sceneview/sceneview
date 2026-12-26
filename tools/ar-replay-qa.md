@@ -12,6 +12,8 @@ There are two independent wall-clock races in the original bench:
    `ReplayCameraStartupTest` reproduces this with 105 tracked, usable-surface frames and
    zero anchor commits. Replay now leaves startup grading to the harness; real camera
    launches retain their existing timeout and real session failure callbacks still run.
+   Since #6074 a late frame also releases `CAMERA_ERROR` on a live camera, and the test pins
+   one anchor commit instead of zero.
 2. `ARReplayHarnessTest` graded at 25 seconds even when placement had not happened. It then
    waited another 25 seconds for a *post-verdict* image. At about one frame per second this
    could reject a demo after only 22 frames while claiming to allow a plane by frame 300.
@@ -106,7 +108,7 @@ before changing placement code.
 ```sh
 ./gradlew :samples:android-demo:testDebugUnitTest --tests 'io.github.sceneview.demo.ar.*'
 python3 -m unittest discover -s tools -p 'test_ar_replay_reporting.py' -v
-gh workflow run ar-emulator.yml --ref <branch>
+gh workflow run nightly-ci.yml --ref <branch> -f part=ar
 ```
 
 Three consecutive full guest-GPU sweeps (all five shards) were green on 2026-12-09. A green

@@ -40,8 +40,9 @@ Then on your Android device (connected via USB with adb):
     # launch the SceneView demo app
     # open the Samples tab -> AR Debug (Rerun)
 
-Inside the app, tap the "Save & Share" button to ask this sidecar to flush
-the current recording and print its path and viewing instructions. The sidecar prints:
+With --save, the sidecar writes the recording when the app disconnects (3D Scan
+does when you leave its camera), or on demand when an app calls
+RerunBridge.requestSaveAndShare. It prints:
 
     [rerun-bridge] saved 1234 events -> /home/you/.sceneview/recordings/2026-05-06_23-30-12.rrd
     [rerun-bridge] view locally -> drop the .rrd file on https://sceneview.dev/rerun/
@@ -354,7 +355,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         metavar="PATH",
         help="Write the recording to PATH (a file or directory) instead of spawning the viewer. "
              "Defaults to ~/.sceneview/recordings/<timestamp>.rrd. Triggered when the client "
-             "disconnects, or on demand via the in-app 'Save & Share' button (control message).",
+             "disconnects, or on demand when the app calls RerunBridge.requestSaveAndShare (control message).",
     )
     g.add_argument(
         "--spawn",

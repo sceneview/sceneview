@@ -1,6 +1,7 @@
 package io.github.sceneview.loaders
 
 import android.content.Context
+import android.net.Uri
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
@@ -32,10 +33,12 @@ import io.github.sceneview.isValid
 import io.github.sceneview.model.Model
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.AnimationEnvelopes
+import io.github.sceneview.model.PickGeometries
 import io.github.sceneview.model.RestPoseBounds
 import io.github.sceneview.model.model
 import io.github.sceneview.loaders.ModelLoadProgress.Stage
 import io.github.sceneview.material.EmissiveScale
+import io.github.sceneview.material.PartMaterials
 import io.github.sceneview.safeDestroyModel
 import io.github.sceneview.utils.FileLoader
 import io.github.sceneview.utils.loadFileBuffer
@@ -65,8 +68,8 @@ import java.nio.Buffer
 import java.nio.ByteBuffer
 
 /**
- * Consumes a blob of glTF 2.0 content (either JSON or GLB) and produces a [Model] object, which is
- * a bundle of Filament textures, vertex buffers, index buffers, etc.
+ * Loads a GLB, glTF, STL, OBJ, PLY or 3MF file and produces a [Model] object, which is a bundle of
+ * Filament textures, vertex buffers, index buffers, etc.
  *
  * A [Model] is composed of 1 or more [ModelInstance] objects which contain entities and components.
  *
@@ -330,7 +333,7 @@ class ModelLoader(
         resourceResolver: (resourceFileName: String) -> Buffer? = { null }
     ): Model = createModel(buffer, null, unit, releaseSourceData, resourceResolver)
 
-    /** The body of every `createModel`: [fileName]'s extension helps identify [buffer]. */
+    /** The body of every `createModel`: [fileName], for a file read here, helps identify [buffer]. */
     @MainThread
     private fun createModel(
         buffer: Buffer,
@@ -347,7 +350,7 @@ class ModelLoader(
             .also { recordingProvider.ownership.claim(it) }
             ?: throw IllegalArgumentException("Failed to parse glTF model from buffer")
         models += model
-        loadResources(model, source, gltf, resourceResolver)
+        loadResources(model, source, gltf, isOwnFile = fileName != null, resourceResolver)
         if (releaseSourceData) {
             model.releaseSourceDataIfAlive()
         }
@@ -675,8 +678,10 @@ class ModelLoader(
                 // Every vertex of a skinned mesh is moved by its joints: off the main thread.
                 val (restPose, animationData) = withContext(Dispatchers.Default) {
                     val loaded = resources.toMap()
-                    gltf.framingData(loaded::get)
+                    gltf.framingData(loaded::get, GltfLimits.RIGID_VERTICES_OFF_MAIN)
                 }
+                val pickGeometry = withContext(Dispatchers.Default) { gltf.pickGeometry(resources.toMap()::get) }
+                val hasSkins = gltf.hasSkins
                 // Read now, detached: the Main block below then holds neither `gltf` nor `source`,
                 // which both keep the whole GLB (its BIN chunk included) reachable (#5271).
                 val emissiveStrengths = gltf.emissiveStrengths()
@@ -718,8 +723,8 @@ class ModelLoader(
                     }
                     // The authored glow AR scales from (#4950): Filament cannot read it back.
                     EmissiveScale.record(model, emissiveStrengths)
-                    RestPoseBounds.record(model, restPose)
-                    AnimationEnvelopes.record(model, animationData)
+                    recordFraming(model, restPose, hasSkins, animationData)
+                    PickGeometries.record(model, inBackground = true) { pickGeometry }
                     onLoadBegun(model)
                 }
             }
@@ -1164,7 +1169,7 @@ class ModelLoader(
         resourceResolver: (resourceFileName: String) -> Buffer? = { null }
     ): List<ModelInstance> = createInstancedModel(buffer, null, unit, count, resourceResolver)
 
-    /** The body of every `createInstancedModel`: [fileName]'s extension helps identify [buffer]. */
+    /** The body of every `createInstancedModel`: [fileName], for a file read here, helps identify [buffer]. */
     @MainThread
     private fun createInstancedModel(
         buffer: Buffer,
@@ -1181,7 +1186,7 @@ class ModelLoader(
                 .also { recordingProvider.ownership.claim(it) }
                 ?: throw IllegalArgumentException("Failed to parse glTF model from buffer")).also { model ->
                 models += model
-                loadResources(model, source, gltf, resourceResolver)
+                loadResources(model, source, gltf, isOwnFile = fileName != null, resourceResolver)
                 model.releaseSourceDataIfAlive()
             }
         }.filterNotNull()
@@ -1426,6 +1431,8 @@ class ModelLoader(
             claimAndDestroy(models, model) {
                 recordingProvider.ownership.release(it)
                 AnimationEnvelopes.forget(it)
+                PickGeometries.forget(it)
+                PartMaterials.forget(it)
             }
             return
         }
@@ -1446,6 +1453,8 @@ class ModelLoader(
                         else {
                             recordingProvider.ownership.release(model)
                             AnimationEnvelopes.forget(model)
+                            PickGeometries.forget(model)
+                            PartMaterials.forget(model)
                         }
                     },
                 )
@@ -1456,7 +1465,13 @@ class ModelLoader(
             EmissiveScale.forget(it)
             RestPoseBounds.forget(it)
             AnimationEnvelopes.forget(it)
-            if (!lifecycle.canTouchNatives) return@destroyAfterCancellingLoad
+            PickGeometries.forget(it)
+            if (!lifecycle.canTouchNatives) {
+                PartMaterials.forget(it)
+                return@destroyAfterCancellingLoad
+            }
+            // Before the textures they sample, which go with the asset.
+            PartMaterials.destroy(it)
             assetLoader.safeDestroyModel(it)
         }
     }
@@ -1601,6 +1616,8 @@ class ModelLoader(
      * resources all resolve never pays for it. [loadModelThen] does that parse off the main thread.
      * The resolved resources (converted, for a WebP image) are checked against [gltf], the parse
      * `createModel` already made.
+     *
+     * @param isOwnFile the loader read [source] itself, so nothing else can change or free it.
      */
     @MainThread
     @Suppress("TooGenericExceptionCaught") // Destroy on any failure, then rethrow it unchanged.
@@ -1608,6 +1625,7 @@ class ModelLoader(
         model: Model,
         source: FilamentModelSource,
         gltf: GltfLimits.Parsed,
+        isOwnFile: Boolean,
         resourceResolver: (String) -> Buffer?,
     ) {
         // `data:` URIs are decoded by gltfio itself; only the others are resolved here.
@@ -1725,7 +1743,25 @@ class ModelLoader(
         EmissiveScale.record(model, gltf.emissiveStrengths())
         // Read before `releaseSourceData`, while the external buffers are at hand.
         val (restPose, animationData) = gltf.framingData(resolved::get)
-        RestPoseBounds.record(model, restPose)
+        recordFraming(model, restPose, gltf.hasSkins, animationData)
+        // Later when the loader read all of it: the app may free its own buffers once this returns.
+        PickGeometries.record(model, inBackground = isOwnFile && resolved.isEmpty()) { gltf.pickGeometry(resolved::get) }
+    }
+
+    /**
+     * Records what [model] is framed from. Without skins, [restPose] is its vertices measured in
+     * place of gltfio's corners, which can but tighten the box: outside gltfio's, it is dropped.
+     */
+    private fun recordFraming(
+        model: Model,
+        restPose: FloatArray?,
+        hasSkins: Boolean,
+        animationData: GltfAnimationData?,
+    ) {
+        val trusted = restPose?.takeIf {
+            hasSkins || model.boundingBox.let { gltfio -> GltfRestPose.within(it, gltfio.center, gltfio.halfExtent) }
+        }
+        RestPoseBounds.record(model, trusted)
         AnimationEnvelopes.record(model, animationData)
     }
 
@@ -1756,10 +1792,16 @@ class ModelLoader(
          * The location of [resourceFileName], a resource a glTF names relative to itself, next to
          * [baseFileName]. A file at the root of `assets/` (no folder) gets the bare name.
          */
-        fun getFolderPath(baseFileName: String, resourceFileName: String) =
-            baseFileName.substringBeforeLast('/', missingDelimiterValue = "").let { folder ->
-                if (folder.isEmpty()) resourceFileName else "$folder/$resourceFileName"
+        fun getFolderPath(baseFileName: String, resourceFileName: String): String {
+            val folder = baseFileName.substringBeforeLast('/', missingDelimiterValue = "")
+            // FileLoader tries the literal path first. Strip URI suffixes before decoding
+            // the glTF reference so escaped '?' and '#' remain part of the file name.
+            if (baseFileName.startsWith('/') && !baseFileName.startsWith("/android_asset/")) {
+                val path = resourceFileName.substringBefore('?').substringBefore('#')
+                return "$folder/${Uri.decode(path)}"
             }
+            return if (folder.isEmpty()) resourceFileName else "$folder/$resourceFileName"
+        }
     }
 }
 

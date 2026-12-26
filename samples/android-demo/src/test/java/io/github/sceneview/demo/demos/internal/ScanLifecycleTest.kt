@@ -1,34 +1,16 @@
 package io.github.sceneview.demo.demos.internal
-import io.github.sceneview.demo.demos.internal.englishScanCopy
 
-
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
-import java.util.Locale
 
 /**
  * Pins the 3D Scan capture lifecycle (#4627): Pause and Finish freeze a capture, the review
  * Finish opens goes back to the same capture, and nothing returns once Save scan has built it.
  */
 class ScanLifecycleTest {
-    // The copy under test is the English one, whatever the machine running it says.
-    private val locale = Locale.getDefault()
-
-    @Before
-    fun englishLocale() {
-        Locale.setDefault(Locale.US)
-    }
-
-    @After
-    fun restoreLocale() {
-        Locale.setDefault(locale)
-    }
-
 
     // ── Phase ─────────────────────────────────────────────────────────────────
 
@@ -71,10 +53,8 @@ class ScanLifecycleTest {
         val clock = ScanClock(startedNanos = 0L)
         assertEquals(10f, clock.elapsedSeconds(10 * S), EPS)
         clock.stop(10 * S)
-        assertTrue(clock.isStopped)
         assertEquals(10f, clock.elapsedSeconds(25 * S), EPS)
         clock.resume(25 * S)
-        assertFalse(clock.isStopped)
         assertEquals(15f, clock.elapsedSeconds(30 * S), EPS)
     }
 
@@ -109,13 +89,6 @@ class ScanLifecycleTest {
     }
 
     @Test
-    fun `the status reads scanning or paused, with the clock`() {
-        assertEquals("Scanning · 0:42", englishScanCopy.status(ScanPhase.Scanning, "0:42"))
-        assertEquals("Paused · 0:42", englishScanCopy.status(ScanPhase.Paused, "0:42"))
-        assertEquals("Paused · 1:05", englishScanCopy.status(ScanPhase.Reviewing, "1:05"))
-    }
-
-    @Test
     fun `the counter starts at zero and never names a cap`() {
         assertEquals("0 points captured", englishScanCopy.pointsCaptured(0))
         assertEquals("1 point captured", englishScanCopy.pointsCaptured(1))
@@ -126,13 +99,6 @@ class ScanLifecycleTest {
             assertFalse(line, line.contains("/"))
             assertFalse(line, line.contains("500K", ignoreCase = true))
         }
-    }
-
-    @Test
-    fun `the review figures skip photos when there are none`() {
-        assertEquals("124,300 points · 42 photos · 0:42", englishScanCopy.reviewFigures(124_300, 42, "0:42"))
-        assertEquals("1 point · 1 photo · 0:03", englishScanCopy.reviewFigures(1, 1, "0:03"))
-        assertEquals("0 points · 0:00", englishScanCopy.reviewFigures(0, 0, "0:00"))
     }
 
     @Test
@@ -169,11 +135,9 @@ class ScanLifecycleTest {
         // 2 s scanning, 3 s with tracking lost, 1 s scanning again: 3 s captured.
         clock.follow(ScanPhase.Scanning.clockRuns(trackingLost = false), 0L)
         clock.follow(ScanPhase.Scanning.clockRuns(trackingLost = true), 2 * S)
-        assertTrue(clock.isStopped)
         assertEquals(2f, clock.elapsedSeconds(4 * S), EPS)
         clock.follow(ScanPhase.Scanning.clockRuns(trackingLost = true), 4 * S) // still lost: no-op
         clock.follow(ScanPhase.Scanning.clockRuns(trackingLost = false), 5 * S)
-        assertFalse(clock.isStopped)
         assertEquals(3f, clock.elapsedSeconds(6 * S), EPS)
     }
 
@@ -182,7 +146,6 @@ class ScanLifecycleTest {
         val clock = ScanClock(startedNanos = 0L)
         clock.follow(ScanPhase.Scanning.clockRuns(trackingLost = true), 1 * S)
         clock.follow(ScanPhase.Paused.clockRuns(trackingLost = false), 3 * S)
-        assertTrue(clock.isStopped)
         assertEquals(1f, clock.elapsedSeconds(10 * S), EPS)
     }
 

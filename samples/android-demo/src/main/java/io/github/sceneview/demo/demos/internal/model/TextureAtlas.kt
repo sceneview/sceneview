@@ -21,25 +21,11 @@ internal class TextureAtlas(
     private val views: List<PhotoTexturing.View>,
     private val gains: FloatArray,
     private val label: IntArray,
-    /** The atlas's longest side at most: [MAX_SIZE], or a [TextureBudget]'s. */
-    private val maxSize: Int = MAX_SIZE,
+    /** The atlas's longest side at most, a [TextureBudget]'s. */
+    private val maxSize: Int,
     /** Called between the levelling's sweeps: where a cancelled build stops. */
-    private val tick: () -> Unit = {},
+    private val tick: () -> Unit,
 ) {
-    class Built(
-        val chart: IntArray,
-        val uv: FloatArray,
-        val pixels: IntArray,
-        val width: Int,
-        val height: Int,
-        val charts: Int,
-        val texturedArea: Float,
-        val seamRaw: Float,
-        val seamExposed: Float,
-        val seamFinal: Float,
-        val texelsPerMetre: Float,
-    )
-
     private val faceCount = faces.count
     private val chart = IntArray(faceCount) { -1 }
     private var charts = 0
@@ -52,6 +38,8 @@ internal class TextureAtlas(
     // Per chart: its footprint in the photo, and its rectangle in the atlas (padding included).
     private lateinit var boxX0: FloatArray
     private lateinit var boxY0: FloatArray
+    private lateinit var boxX1: FloatArray
+    private lateinit var boxY1: FloatArray
     private lateinit var rectX: IntArray
     private lateinit var rectY: IntArray
     private lateinit var rectW: IntArray
@@ -61,7 +49,8 @@ internal class TextureAtlas(
     private var height = 0
     private lateinit var pixels: IntArray
 
-    fun build(): Built {
+    /** The texture; [photosIn], how many photos the finish was given, goes in its stats. */
+    fun build(photosIn: Int): PhotoTexture {
         findCharts()
         place()
         pack()
@@ -94,18 +83,24 @@ internal class TextureAtlas(
             val texels = abs(ux * vy - uy * vx) / 2f
             if (area > MIN_AREA) texelWeighted += area * sqrt(texels / area)
         }
-        return Built(
+        return PhotoTexture(
             chart = chart,
             uv = uv,
-            pixels = pixels,
+            atlas = pixels,
             width = width,
             height = height,
-            charts = charts,
-            texturedArea = textured.toFloat(),
-            seamRaw = seamRaw,
-            seamExposed = seamExposed,
-            seamFinal = seamFinal,
-            texelsPerMetre = if (textured > 0.0) (texelWeighted / textured).toFloat() else 0f,
+            stats = PhotoTextureStats(
+                photosIn = photosIn,
+                photosUsed = chartView.distinct().size,
+                charts = charts,
+                texturedShare = textured.toFloat() / faces.areas.sum().coerceAtLeast(MIN_AREA),
+                gainMin = gains.min(),
+                gainMax = gains.max(),
+                seamRaw = seamRaw,
+                seamExposed = seamExposed,
+                seamFinal = seamFinal,
+                texelsPerMetre = if (textured > 0.0) (texelWeighted / textured).toFloat() else 0f,
+            ),
         )
     }
 
@@ -137,8 +132,8 @@ internal class TextureAtlas(
     private fun place() {
         boxX0 = FloatArray(charts) { Float.MAX_VALUE }
         boxY0 = FloatArray(charts) { Float.MAX_VALUE }
-        val boxX1 = FloatArray(charts) { -Float.MAX_VALUE }
-        val boxY1 = FloatArray(charts) { -Float.MAX_VALUE }
+        boxX1 = FloatArray(charts) { -Float.MAX_VALUE }
+        boxY1 = FloatArray(charts) { -Float.MAX_VALUE }
         val p = mesh.positions
         for (f in 0 until faceCount) {
             val c = chart[f]
@@ -162,18 +157,14 @@ internal class TextureAtlas(
         for (c in 0 until charts) {
             boxX0[c] = floor(boxX0[c])
             boxY0[c] = floor(boxY0[c])
-            footprint += (ceil(boxX1[c]) - boxX0[c] + 2 * PAD) * (ceil(boxY1[c]) - boxY0[c] + 2 * PAD).toDouble()
+            boxX1[c] = ceil(boxX1[c])
+            boxY1[c] = ceil(boxY1[c])
+            footprint += (boxX1[c] - boxX0[c] + 2 * PAD) * (boxY1[c] - boxY0[c] + 2 * PAD).toDouble()
         }
         scale = min(1.0, sqrt(FILL * maxSize * maxSize / footprint.coerceAtLeast(1.0))).toFloat()
         rectW = IntArray(charts)
         rectH = IntArray(charts)
-        spans = FloatArray(charts * 2) { i ->
-            val c = i / 2
-            if (i % 2 == 0) ceil(boxX1[c]) - boxX0[c] else ceil(boxY1[c]) - boxY0[c]
-        }
     }
-
-    private lateinit var spans: FloatArray
 
     /** Shelf packing, tallest charts first, into the smallest atlas that holds them; smaller texels if none does. */
     private fun pack() {
@@ -181,8 +172,8 @@ internal class TextureAtlas(
         rectY = IntArray(charts)
         while (true) {
             for (c in 0 until charts) {
-                rectW[c] = max(1, ceil(spans[c * 2] * scale).toInt()) + 2 * PAD
-                rectH[c] = max(1, ceil(spans[c * 2 + 1] * scale).toInt()) + 2 * PAD
+                rectW[c] = max(1, ceil((boxX1[c] - boxX0[c]) * scale).toInt()) + 2 * PAD
+                rectH[c] = max(1, ceil((boxY1[c] - boxY0[c]) * scale).toInt()) + 2 * PAD
             }
             val order = (0 until charts).sortedByDescending { rectH[it] }
             var bestArea = Long.MAX_VALUE
@@ -304,13 +295,11 @@ internal class TextureAtlas(
             byVertex.values.filter { it.size > 1 }.map { it.toIntArray() }
         }
 
-        /** The atlas's colour around chart-vertex [cv]: what a viewer shows there. */
-        fun atlasColor(cv: Int): FloatArray {
-            val c = chartOf[cv]
-            return box(atlasPhoto, atlasX(c, atX[cv]) - HALF, atlasY(c, atY[cv]) - HALF, 1f)
-        }
+        private val atlasPhoto = BakePhoto(ORIGIN, width, height, pixels)
 
-        private val atlasPhoto get() = BakePhoto(ORIGIN, width, height, pixels)
+        /** The atlas's colour where chart [c] has its photo's ([x], [y]): what a viewer shows there. */
+        private fun atlasColor(c: Int, x: Float, y: Float): FloatArray =
+            box(atlasPhoto, atlasX(c, x) - HALF, atlasY(c, y) - HALF)
 
         /** Seam edges, as face × 3 + edge: the face's chart differs from the one across, counted once. */
         private val edges: IntArray = run {
@@ -358,11 +347,7 @@ internal class TextureAtlas(
         private fun colorAlong(c: Int, from: Int, to: Int, t: Float, inAtlas: Boolean): FloatArray {
             val x = photoX[from] + (photoX[to] - photoX[from]) * t
             val y = photoY[from] + (photoY[to] - photoY[from]) * t
-            return if (inAtlas) {
-                box(atlasPhoto, atlasX(c, x) - HALF, atlasY(c, y) - HALF, 1f)
-            } else {
-                box(views[chartView[c]].photo, x - HALF, y - HALF, 1f)
-            }
+            return if (inAtlas) atlasColor(c, x, y) else box(views[chartView[c]].photo, x - HALF, y - HALF)
         }
 
         fun level() {
@@ -370,7 +355,7 @@ internal class TextureAtlas(
             val offset = FloatArray(count * 3)
             val fixed = BooleanArray(count)
             for (group in shared) {
-                val colors = group.map { atlasColor(it) }
+                val colors = group.map { atlasColor(chartOf[it], atX[it], atY[it]) }
                 for (channel in 0 until 3) {
                     val mean = colors.sumOf { it[channel].toDouble() }.toFloat() / colors.size
                     group.forEachIndexed { i, cv -> offset[cv * 3 + channel] = mean - colors[i][channel] }
@@ -522,12 +507,12 @@ internal class TextureAtlas(
         }
     }
 
-    /** The mean of 3 × 3 bilinear samples [step] pixels apart around ([fx], [fy]), pixel-centre coordinates. */
-    private fun box(photo: BakePhoto, fx: Float, fy: Float, step: Float): FloatArray {
+    /** The mean of 3 × 3 bilinear samples a pixel apart around ([fx], [fy]), pixel-centre coordinates. */
+    private fun box(photo: BakePhoto, fx: Float, fy: Float): FloatArray {
         val out = FloatArray(3)
         for (dy in -1..1) {
             for (dx in -1..1) {
-                val c = PhotoTexturing.sample(photo, fx + dx * step, fy + dy * step)
+                val c = PhotoTexturing.sample(photo, fx + dx, fy + dy)
                 out[0] += (c shr 16 and 0xFF).toFloat()
                 out[1] += (c shr 8 and 0xFF).toFloat()
                 out[2] += (c and 0xFF).toFloat()

@@ -9,10 +9,21 @@
  */
 
 import { DEBUG_CATEGORIES } from "../debug-issue.js";
+import { MODEL_FILE_TOOLS } from "../model-file.js";
 import { PLATFORM_IDS } from "../platform-setup.js";
 import { ACCEPTED_SAMPLE_IDS, SAMPLE_IDS, SAMPLES } from "../samples.js";
 import { WIDGET_3D_VIEWER_URI, WIDGET_SHOW_IN_SPACE_URI } from "../widgets.js";
-import type { ToolDefinition } from "./types.js";
+import type { ToolAnnotations, ToolDefinition } from "./types.js";
+
+/** `openWorldHint` marks the tools that reach beyond this server: the network, the CLI, the disk. */
+const readOnly = (title: string, openWorldHint = false): ToolAnnotations => ({
+  readOnlyHint: true,
+  openWorldHint,
+  destructiveHint: false,
+  title,
+});
+
+const NO_INPUT = { type: "object" as const, properties: {}, required: [] };
 
 export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
@@ -30,12 +41,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       },
       required: ["scenario"],
     },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Get code sample",
-    },
+    annotations: readOnly("Get code sample"),
   },
   {
     name: "list_samples",
@@ -52,12 +58,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       },
       required: [],
     },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "List code samples",
-    },
+    annotations: readOnly("List code samples"),
   },
   {
     name: "get_api_surface",
@@ -78,17 +79,12 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       },
       required: [],
     },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Get Kotlin API signatures",
-    },
+    annotations: readOnly("Get Kotlin API signatures"),
   },
   {
     name: "get_setup",
     description:
-      "Returns a complete Android Compose project with Gradle settings, plugins, toolchain, dependencies, launcher and manifest, plus 3D or AR setup.",
+      "Returns a complete new Android Compose project with Gradle settings, plugins, toolchain, dependencies, launcher and manifest, for 3D or AR. For a new app; the answer for adding AR to an existing one is a separate, shorter guide.",
     inputSchema: {
       type: "object",
       properties: {
@@ -100,12 +96,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       },
       required: ["type"],
     },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Get Android setup",
-    },
+    annotations: readOnly("Get Android setup"),
   },
   {
     name: "validate_code",
@@ -122,28 +113,14 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       },
       required: ["code"],
     },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Validate SceneView code",
-    },
+    annotations: readOnly("Validate SceneView code"),
   },
   {
     name: "get_migration_guide",
     description:
       "Returns the guide for moving from Sceneform, SceneView 2.x or 3.x to 4.x: Gradle, renames, declared nodes, loading, lights, gestures, AR. For code written for an older version that no longer compiles.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      required: [],
-    },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Get migration guide",
-    },
+    inputSchema: NO_INPUT,
+    annotations: readOnly("Get migration guide"),
   },
   {
     name: "get_node_reference",
@@ -160,28 +137,14 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       },
       required: ["nodeType"],
     },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Get node reference",
-    },
+    annotations: readOnly("Get node reference"),
   },
   {
     name: "get_platform_roadmap",
     description:
       "Returns the status of every SceneView platform and what comes next. Android and the KMP core are stable, web and desktop are alpha; the Apple, Flutter and React Native packages are end of life at 4.68.0. Covers cross-platform support, iOS, Kotlin Multiplatform and future plans.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      required: [],
-    },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Get platform roadmap",
-    },
+    inputSchema: NO_INPUT,
+    annotations: readOnly("Get platform roadmap"),
   },
   {
     name: "get_best_practices",
@@ -199,44 +162,21 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       },
       required: [],
     },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Get best practices",
-    },
+    annotations: readOnly("Get best practices"),
   },
   {
     name: "get_ar_setup",
     description:
-      "Returns detailed AR setup instructions — AndroidManifest permissions and features, Gradle dependencies, ARCore session configuration options (depth, light estimation, instant placement, plane detection, image tracking, cloud anchors), and a complete working AR starter template.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      required: [],
-    },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Get AR setup",
-    },
+      "Returns what to add to an existing Android app for AR: the dependency and toolchain versions, the manifest, camera permission and ARCore availability, a complete screen that places a 3D model, and the ARCore session options (depth, light estimation, instant placement, plane detection, image tracking, cloud anchors).",
+    inputSchema: NO_INPUT,
+    annotations: readOnly("Get AR setup"),
   },
   {
     name: "get_troubleshooting",
     description:
       "Returns the SceneView troubleshooting guide — common crashes (SIGABRT, model not showing), build failures, AR issues (drift, overexposure, image detection), and performance problems.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      required: [],
-    },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Get troubleshooting guide",
-    },
+    inputSchema: NO_INPUT,
+    annotations: readOnly("Get troubleshooting guide"),
   },
   {
     name: "get_ios_setup",
@@ -254,12 +194,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       },
       required: ["type"],
     },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Get iOS setup",
-    },
+    annotations: readOnly("Get iOS setup"),
   },
   {
     name: "get_web_setup",
@@ -269,12 +204,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       type: "object",
       properties: {},
     },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Get web setup",
-    },
+    annotations: readOnly("Get web setup"),
   },
   {
     name: "render_3d_preview",
@@ -310,12 +240,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       required: ["previewUrl", "modelUrl", "title"],
       additionalProperties: false,
     },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Render 3D preview",
-    },
+    annotations: readOnly("Render 3D preview"),
   },
   {
     name: "create_3d_artifact",
@@ -449,12 +374,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       required: ["html", "title", "type"],
       additionalProperties: false,
     },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Create 3D artifact",
-    },
+    annotations: readOnly("Create 3D artifact"),
   },
   {
     name: "get_platform_setup",
@@ -477,12 +397,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       },
       required: ["platform", "type"],
     },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Get platform setup",
-    },
+    annotations: readOnly("Get platform setup"),
   },
   {
     name: "migrate_code",
@@ -498,12 +413,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       },
       required: ["code"],
     },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Migrate code",
-    },
+    annotations: readOnly("Migrate code"),
   },
   {
     name: "debug_issue",
@@ -525,12 +435,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       },
       required: [],
     },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Debug a SceneView issue",
-    },
+    annotations: readOnly("Debug a SceneView issue"),
   },
   {
     name: "generate_scene",
@@ -547,22 +452,13 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       },
       required: ["description"],
     },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Generate a scene",
-    },
+    annotations: readOnly("Generate a scene"),
   },
   {
     name: "list_platforms",
     description:
       "Returns all platforms supported by SceneView with their renderer, framework, status, and version.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      required: [],
-    },
+    inputSchema: NO_INPUT,
     outputSchema: {
       type: "object",
       properties: {
@@ -595,124 +491,56 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       required: ["platforms"],
       additionalProperties: false,
     },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "List supported platforms",
-    },
+    annotations: readOnly("List supported platforms"),
   },
   {
     name: "get_animation_guide",
     description:
       "Returns a guide for animating 3D models in SceneView — playing the animations stored in a glTF model, animating a node with Compose (spring, animateFloatAsState, InfiniteTransition), following a moving target, and AR animated models. Includes Kotlin code compiled against the current release.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      required: [],
-    },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Get animation guide",
-    },
+    inputSchema: NO_INPUT,
+    annotations: readOnly("Get animation guide"),
   },
   {
     name: "get_gesture_guide",
     description:
       "Returns a guide for gestures on 3D objects in SceneView — `isEditable` for pinch to scale and two-finger twist to rotate, with optional one-finger drag, taps and selection, automatic placement in AR, raw `onTouchEvent`, and the HitResultNode surface cursor. Includes Kotlin code compiled against the current release.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      required: [],
-    },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Get gesture guide",
-    },
+    inputSchema: NO_INPUT,
+    annotations: readOnly("Get gesture guide"),
   },
   {
     name: "get_performance_tips",
     description:
       "Returns a performance guide for SceneView — polygon budgets per device tier, LOD, texture compression (KTX2/Basis Universal), mesh compression (Draco/Meshopt), drawing on demand, limiting concurrent model loads, frustum culling, several copies of one model, lights, post-processing costs, and profiling with Perfetto and Android GPU Inspector. Includes code samples and CLI commands. Covers FPS, memory and slow rendering.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      required: [],
-    },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Get performance tips",
-    },
+    inputSchema: NO_INPUT,
+    annotations: readOnly("Get performance tips"),
   },
   {
     name: "get_material_guide",
     description:
       "Returns a guide for PBR materials in SceneView for Android, in Kotlin — color, metallic, roughness and reflectance of a shape, recipes (chrome, gold, rubber, tinted glass), recoloring a model loaded from glTF, whose parameters have other names, and the environment lighting that metals need. Covers textures, colors, and models that look flat, dark or too shiny.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      required: [],
-    },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Get material guide",
-    },
+    inputSchema: NO_INPUT,
+    annotations: readOnly("Get material guide"),
   },
   {
     name: "get_collision_guide",
     description:
       "Returns a guide for hit testing and physics in SceneView — node tapping (onSingleTapConfirmed), AR tap-to-place (frame.hitTest on a confirmed tap), hit testing nodes from your own code (CollisionSystem), PhysicsNode (gravity and a bouncing floor), and bounding boxes. Covers collision detection and ray casting.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      required: [],
-    },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Get collision guide",
-    },
+    inputSchema: NO_INPUT,
+    annotations: readOnly("Get collision guide"),
   },
   {
     name: "get_model_optimization_guide",
     description:
       "Returns a complete guide for optimizing 3D models for SceneView — polygon budgets per device tier, file size targets, Draco/Meshopt mesh compression, KTX2 texture compression, the recommended optimization pipeline (gltf-transform CLI), texture sizing rules, LOD strategies, and quick wins. Covers load times and preparing models for mobile.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      required: [],
-    },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Get model optimization guide",
-    },
+    inputSchema: NO_INPUT,
+    annotations: readOnly("Get model optimization guide"),
   },
   {
     name: "get_web_rendering_guide",
     description:
       "Returns a comprehensive guide for SceneView Web (Filament.js WASM) — quick start (the `sceneview-web` npm package, in JavaScript), the viewer and its nodes, picking, IBL environment lighting (critical for PBR quality), what is fixed (SSAO, bloom, TAA, exposure), a comparison with model-viewer, and web performance tips. Covers WebGL and 3D models in a web page.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      required: [],
-    },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Get web rendering guide",
-    },
+    inputSchema: NO_INPUT,
+    annotations: readOnly("Get web rendering guide"),
   },
   {
     name: "search_models",
@@ -743,12 +571,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       },
       required: ["query"],
     },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: true,
-      destructiveHint: false,
-      title: "Search 3D models",
-    },
+    annotations: readOnly("Search 3D models", true),
   },
   {
     name: "generate_3d_model",
@@ -881,12 +704,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       },
       required: [],
     },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: true,
-      destructiveHint: false,
-      title: "Analyze a project",
-    },
+    annotations: readOnly("Analyze a project", true),
   },
   {
     name: "search_android_docs",
@@ -903,12 +721,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       },
       required: ["query"],
     },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: true,
-      destructiveHint: false,
-      title: "Search Android docs",
-    },
+    annotations: readOnly("Search Android docs", true),
   },
   {
     name: "fetch_android_doc",
@@ -925,12 +738,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       },
       required: ["uri"],
     },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: true,
-      destructiveHint: false,
-      title: "Fetch an Android doc",
-    },
+    annotations: readOnly("Fetch an Android doc", true),
   },
   {
     name: "show_in_space",
@@ -999,12 +807,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       "openai/toolInvocation/invoking": "Drawing size preview",
       "openai/toolInvocation/invoked": "Size preview ready",
     },
-    annotations: {
-      readOnlyHint: true,
-      openWorldHint: false,
-      destructiveHint: false,
-      title: "Show in space",
-    },
+    annotations: readOnly("Show in space"),
   },
   {
     name: "view_3d_model",
@@ -1074,4 +877,5 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       "openai/toolInvocation/invoked": "3D model rendered",
     },
   },
+  ...MODEL_FILE_TOOLS,
 ];

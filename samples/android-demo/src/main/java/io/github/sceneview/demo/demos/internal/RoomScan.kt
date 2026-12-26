@@ -69,7 +69,6 @@ object ScanColor {
      * Full-range BT.601 YUV → `0xFFRRGGBB`: what the camera HAL's `YUV_420_888` carries, the
      * conversion `YuvImage` → JPEG applies too. Fixed point, 16 fractional bits.
      */
-    @Suppress("MagicNumber") // the BT.601 coefficients
     fun yuvToArgb(y: Int, u: Int, v: Int): Int {
         val d = u - 128
         val e = v - 128
@@ -180,7 +179,6 @@ object ScanProjection {
      * the sensor-space ray is `origin + x·stepX + y·stepY`, three vectors rotated once, and each
      * sample costs one division.
      */
-    @Suppress("LongParameterList") // the image, its camera, the two poses and the output size
     fun uprightImage(
         image: YuvFrame,
         intrinsics: ScanIntrinsics,
@@ -323,7 +321,6 @@ class ScanCopy(private val strings: DemoStrings) {
 
     val IDLE_TITLE: String get() = strings.get(R.string.demo_ar_rerun_title)
     val IDLE_DETAIL: String get() = strings.get(R.string.ui_move_the_phone_slowly_around_a_space_1_s , PRIVACY)
-    val WAITING: String get() = strings.get(R.string.ui_move_slowly_to_get_started)
 
     // The landing (#4627): one name for the feature, "3D Scan", on every surface.
     val LANDING_TITLE: String get() = strings.get(R.string.demo_ar_rerun_title)
@@ -349,14 +346,9 @@ class ScanCopy(private val strings: DemoStrings) {
 
     /**
      * What the "Couldn't save" card says under its title: why the save failed and what to do,
-     * [scanBytes] being what the scan needs on the phone, [refusal] why a part scanned again did
-     * not line up (#4815). `null` — a failure not yet read — says what it always said.
+     * [scanBytes] being what the scan needs on the phone. `null`: a failure not yet read.
      */
-    fun saveFailedDetail(
-        failure: ScanSaveFailure?,
-        scanBytes: Long = 0L,
-        refusal: RescanRefusal? = null,
-    ): String = when (failure) {
+    fun saveFailedDetail(failure: ScanSaveFailure?, scanBytes: Long = 0L): String = when (failure) {
         ScanSaveFailure.Memory ->
             strings.get(R.string.ui_your_phone_ran_out_of_memory_saving_this_long_scan_it_is_still_he)
         ScanSaveFailure.Storage ->
@@ -367,41 +359,8 @@ class ScanCopy(private val strings: DemoStrings) {
             strings.get(R.string.ui_this_scan_caught_no_camera_path_points_or_surfaces_so_there_is_no)
         ScanSaveFailure.Other ->
             strings.get(R.string.ui_something_went_wrong_saving_this_scan_it_is_still_here_try_again)
-        ScanSaveFailure.Refused -> rescanRefusedDetail(refusal)
         null -> SAVE_FAILED_DETAIL
     }
-
-    /** The card's title: a part that did not line up was never a failed write. */
-    fun saveFailedTitle(failure: ScanSaveFailure?): String =
-        if (failure == ScanSaveFailure.Refused) RESCAN_REFUSED_TITLE else SAVE_FAILED
-
-    /**
-     * The card's main action: Try again, or — for a part that did not line up, which lines up
-     * no better a second time — Save as a separate scan.
-     */
-    fun saveFailedAction(failure: ScanSaveFailure?): String =
-        if (failure == ScanSaveFailure.Refused) SAVE_SEPARATE else TRY_AGAIN
-
-    /**
-     * Why a part scanned again (#4736) did not line up on its scan, [why] being what lining it up
-     * came to (`null`: the re-scan held no depth points), and what keeps it (#4815).
-     */
-    fun rescanRefusedDetail(why: RescanRefusal?): String {
-        val reason = when (why) {
-            RescanRefusal.TooLittleOverlap -> strings.get(R.string.ui_too_little_of_what_you_scanned_before_is_in_it)
-            RescanRefusal.NoFloor -> strings.get(R.string.ui_it_shows_no_floor_to_line_it_up_on)
-            RescanRefusal.NoWalls -> strings.get(R.string.ui_it_shows_no_wall_to_line_it_up_on)
-            RescanRefusal.Unconstrained -> strings.get(R.string.ui_it_shows_too_little_of_the_walls_around_it_to_hold_it_in_place)
-            RescanRefusal.Ambiguous -> strings.get(R.string.ui_two_places_in_your_scan_fit_it_equally_well)
-            RescanRefusal.Contradicts -> strings.get(R.string.ui_lined_up_it_would_put_surfaces_where_your_scan_saw_open_space)
-            RescanRefusal.NoNormals -> strings.get(R.string.ui_your_scan_holds_no_surface_directions_to_line_it_up_on)
-            null -> strings.get(R.string.ui_it_holds_no_depth_points_to_line_up)
-        }
-        return strings.get(R.string.ui_this_part_didn_t_line_up_with_your_scan_1_s_save_it_as_a_separate , reason)
-    }
-
-    val RESCAN_REFUSED_TITLE: String get() = strings.get(R.string.ui_couldn_t_line_up_this_part)
-    val SAVE_SEPARATE: String get() = strings.get(R.string.ui_save_as_a_separate_scan)
 
     /** A save that failed after its capture screen was left (#4500): said on the landing. */
     val SAVE_FAILED_AWAY: String get() = strings.get(R.string.ui_couldn_t_save_your_last_scan)
@@ -448,22 +407,16 @@ class ScanCopy(private val strings: DemoStrings) {
     val REPLAY_TITLE: String get() = strings.get(R.string.ui_your_scan)
     val SAMPLE_TITLE: String get() = strings.get(R.string.ui_example_scan)
     /**
-     * Said once, briefly, when the photos run out (#4717), and not again: past the limit the
-     * scan's points, their colours and its path still record, so nothing is left to warn about.
-     * Worded as news, not as a limit hit (#4807): "Photo limit reached" read as a fault.
+     * Said once, briefly, when the photos run out, and not again: past the limit the scan's
+     * points, their colours and its path still record. Worded as news, never as a limit hit.
      */
     val FULL: String get() = strings.get(R.string.ui_all_photos_taken_still_scanning)
 
-    // The capture lifecycle (#4627): Scanning ⇄ Paused, Finish opens a review that Keep scanning
-    // leaves for the same capture; only Save scan ends it.
+    // What the capture is doing, said in one word: working, paused, or stuck.
     val SCANNING: String get() = strings.get(R.string.ui_scanning)
     val PAUSED: String get() = strings.get(R.string.demo_animation_physics_paused)
-    val PAUSE: String get() = strings.get(R.string.scan_capture_pause)
-    val RESUME: String get() = strings.get(R.string.scan_capture_resume)
-    val FINISH: String get() = strings.get(R.string.scan_capture_finish_short)
+    val STUCK: String get() = strings.get(R.string.ui_stuck)
 
-    /** The stop shutter's spoken name (#4807): it ends the capture and opens the review. */
-    val FINISH_SCAN: String get() = strings.get(R.string.scan_capture_finish)
     val COACH_SCANNING: String get() = strings.get(R.string.ui_move_slowly_sideways)
     val COACH_PAUSED: String get() = strings.get(R.string.ui_nothing_is_captured_while_paused)
 
@@ -483,10 +436,7 @@ class ScanCopy(private val strings: DemoStrings) {
     val ADJUSTING_DETAIL: String get() = strings.get(R.string.ui_adjusting_detail_for_a_larger_space)
     val SCAN_FULL: String get() = strings.get(R.string.ui_this_scan_is_full_save_it_to_keep_what_you_have)
     val TRACKING_LOST: String get() = strings.get(R.string.ui_scan_paused_point_at_an_area_you_already_scanned)
-    val REVIEW_TITLE: String get() = strings.get(R.string.ui_review_your_scan)
-    val REVIEW_DETAIL: String get() = strings.get(R.string.ui_keep_scanning_to_add_more_or_save_it_on_this_phone)
     val EMPTY_TITLE: String get() = strings.get(R.string.ui_nothing_captured_yet)
-    val EMPTY_DETAIL: String get() = strings.get(R.string.ui_move_the_phone_slowly_around_the_space_then_tap_stop_and_review_a)
     val KEEP_SCANNING: String get() = strings.get(R.string.scan_keep_scanning)
     val SAVE_SCAN: String get() = strings.get(R.string.ui_save_scan)
     val SAVING: String get() = strings.get(R.string.ui_saving_scan)
@@ -498,23 +448,6 @@ class ScanCopy(private val strings: DemoStrings) {
     val LEAVE_EMPTY_DETAIL: String get() = strings.get(R.string.ui_nothing_captured_yet_keep_scanning_or_discard_it_and_leave)
     val DISCARD_TITLE: String get() = strings.get(R.string.ui_discard_this_scan)
     val DISCARD_DETAIL: String get() = strings.get(R.string.ui_it_was_never_saved_so_it_can_t_be_recovered)
-
-    /** The top line of the capture: `Scanning · 0:42`, `Paused · 0:42`. */
-    fun status(phase: ScanPhase, clock: String): String =
-        strings.get(R.string.demo_ar_rerun_plan_heading , if (phase == ScanPhase.Scanning) SCANNING else PAUSED, clock)
-
-    // What the capture is doing, said in one word (#4540 live walls): working, paused, or stuck.
-    val STUCK: String get() = strings.get(R.string.ui_stuck)
-
-    /** The top line of the capture from what it is doing: `Scanning · 0:42`, `Stuck · 0:42`. */
-    fun status(activity: ScanActivity, clock: String): String {
-        val word = when (activity) {
-            ScanActivity.Working -> SCANNING
-            ScanActivity.Paused -> PAUSED
-            ScanActivity.Stuck -> STUCK
-        }
-        return strings.get(R.string.demo_ar_rerun_plan_heading , word, clock)
-    }
 
     /** The walls recognised so far, beside the points: `No walls yet`, `1 wall`, `3 walls`. */
     fun wallsFound(walls: Int): String =
@@ -529,8 +462,7 @@ class ScanCopy(private val strings: DemoStrings) {
     val ROOM_DONE: String get() = strings.get(R.string.ui_room_complete_tap_stop_and_review)
 
     /**
-     * Walls closed, floor still hatched on the map ([CaptureChrome.complete]): never "Room
-     * complete" over a floor the map says is still to scan.
+     * Walls closed, floor still hatched on the map: never "Room complete" over a floor the map says is still to scan.
      */
     val FLOOR_LEFT: String get() = strings.get(R.string.ui_walls_done_now_walk_over_the_hatched_floor)
 
@@ -549,12 +481,10 @@ class ScanCopy(private val strings: DemoStrings) {
     /** Nothing new while a wall is missing, the phone looking at the floor or the ceiling. */
     val COACH_FACE_WALLS: String get() = strings.get(R.string.ui_raise_the_phone_to_the_walls)
 
-    /** Before the first frame tracks: the scan starts by itself, as soon as AR is ready. */
-
     /**
      * The turn to the part of the room no wall was seen on yet ([ScanGuide.cue]). It names the
-     * dashed line the live view draws on the floor there, which nothing else explained (QA
-     * 2026-10-22, remark 4); behind the phone, that line is out of view.
+     * dashed line the live view draws on the floor there, which nothing else explains; behind the
+     * phone, that line is out of view.
      */
     fun turnHint(turn: ScanTurn): String = when (turn) {
         ScanTurn.Left -> strings.get(R.string.ui_turn_left_no_wall_yet_at_the_dashed_line)
@@ -592,10 +522,7 @@ class ScanCopy(private val strings: DemoStrings) {
     /** At the part to fix, facing it: its amber frame says the rest. */
     val FIX_AHEAD: String get() = strings.get(R.string.ui_the_part_to_fix_is_ahead_fill_the_amber_frame)
 
-    /**
-     * The phone faces a wall drawn only where the scan saw it ([io.github.sceneview.demo.demos.internal.WallExtent]):
-     * walking along it is what finishes it (QA 2026-10-22, remark 3).
-     */
+    /** The phone faces a wall drawn only where the scan saw it ([WallExtent]): walking along it finishes it. */
     val WALL_TO_FINISH: String get() = strings.get(R.string.ui_walk_along_this_wall_to_finish_it)
 
     /**
@@ -636,22 +563,6 @@ class ScanCopy(private val strings: DemoStrings) {
     fun fusing(points: Int): String =
         if (points <= 0) SAVING else strings.get(R.string.ui_fusing_1_s_2_s , figure(points), label(points, strings.get(R.string.ui_point), strings.get(R.string.ui_points_2)))
 
-    /** What the review says about the capture so far: `124,300 points · 42 photos · 0:42`. */
-    fun reviewFigures(points: Int, photos: Int, clock: String): String {
-        val parts = mutableListOf(
-            strings.get(
-                R.string.ui_1_s_2_s_2, ArDebugFormat.count(points.coerceAtLeast(0), strings.locale),
-                label(points, strings.get(R.string.ui_point), strings.get(R.string.ui_points_2)),
-            ),
-        )
-        if (photos > 0) parts += strings.get(
-            R.string.ui_1_s_2_s_2, ArDebugFormat.count(photos, strings.locale),
-            label(photos, strings.get(R.string.ui_photo), strings.get(R.string.ui_photos)),
-        )
-        parts += clock
-        return parts.joinToString(" · ")
-    }
-
     /**
      * The one coaching line under the capture, or `null` when a card speaks instead. Tracking loss
      * first, then a full map, then the photo limit while its one notice lasts ([photoLimitReached]
@@ -663,7 +574,6 @@ class ScanCopy(private val strings: DemoStrings) {
      * ([pointsRising]): the scan adds to the room, and the top line says it is working. A scan
      * that already [hasPoints] says its depth was lost, not that none came yet.
      */
-    @Suppress("LongParameterList") // one flag per cause the line can speak of
     fun coaching(
         phase: ScanPhase,
         trackingLost: Boolean,

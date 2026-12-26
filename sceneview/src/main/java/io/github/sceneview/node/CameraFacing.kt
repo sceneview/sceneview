@@ -25,17 +25,15 @@ import kotlin.math.sqrt
  * ## Render-on-demand
  *
  * Under [io.github.sceneview.FrameRatePolicy.OnDemand] a billboard has to get two things right at
- * once, and the naive version gets both wrong in opposite directions (#3718).
+ * once (#3718).
  *
- * *It must not pin the loop.* Re-orienting from the public [Node.onFrame] slot reads as a standing
- * request for frames, so any scene holding a billboard ran at full cadence forever. The owner calls
- * [onFrame] from [Node.internalOnFrame] instead, which carries no such meaning, and ORs [isPending]
- * into its own `isFrameActive`.
+ * *It must not pin the loop.* The public [Node.onFrame] slot reads as a standing request for
+ * frames. The owner calls [onFrame] from [Node.internalOnFrame] instead, which carries no such
+ * meaning, and registers [isPending] as a frame-activity provider.
  *
  * *It must not lag a frame either.* The camera position usually comes from
  * `SceneView(onFrame = …)`, which fires *after* its frame was presented — on the frame a camera move
- * causes, the provider still reports the previous position. Writing the transform unconditionally
- * papered over that by re-pushing a frame every tick. Instead the write is skipped while nothing it
+ * causes, the provider still reports the previous position. The write is skipped while nothing it
  * depends on moved ([cameraFacingIsStale]), and [isPending] keeps the loop running for as long as
  * the applied inputs and the current ones disagree. It converges by construction: applying sets one
  * to the other.
@@ -205,9 +203,6 @@ internal fun cameraFacingIsStale(
 /**
  * Whether [camPos] is somewhere a billboard oriented for [applied] is not yet facing: further than
  * 1 mm from it. The position half of [cameraFacingIsStale], applied to the camera and to the node.
- *
- * A `null` camera means no provider was given: the node never re-orients, so it never needs a frame.
- * A `null` [applied] means it has never been oriented, which always needs one.
  */
 internal fun cameraMovedSinceApplied(camPos: Position?, applied: Position?): Boolean {
     if (camPos == null) return false

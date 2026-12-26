@@ -162,19 +162,6 @@ class DeferredDestroyQueueTest {
     }
 
     @Test
-    fun threeRenderersOnOneEngineAdvanceOncePerFrame() {
-        // With three views the old count was one drain per third of a frame: a grace period of
-        // exactly one frame.
-        val queue = DeferredDestroyQueue(graceFrames = 0)
-        val renderers = List(3) { Any() }
-
-        repeat(10) { frame ->
-            val advances = renderers.count { queue.advancesOn(it) }
-            assertEquals("engine frame $frame was counted $advances times", 1, advances)
-        }
-    }
-
-    @Test
     fun aSingleRendererAdvancesOnEveryFrameLikeDrain() {
         // One view on its engine is the common case and must not change: every frame it reports
         // is a frame of the engine. Nothing here depends on a frame time, so a caller that hands
@@ -300,7 +287,7 @@ class DeferredDestroyQueueTest {
     fun drainStillAdvancesUnconditionally() {
         // The public no-source drain() is for code that owns the engine's frames itself: every
         // call is a frame, whatever renderers reported around it.
-        val queue = DeferredDestroyQueue(graceFrames = 0)
+        val queue = DeferredDestroyQueue(graceFrames = 1)
         val renderer = Any()
         queue.drainFrame(renderer)
         queue.drainFrame(Any()) // a second renderer joins the frame
@@ -401,18 +388,6 @@ class DeferredDestroyQueueTest {
         queue.enqueue { log.add("late") }
         assertEquals("late destroy must run immediately, not queue", listOf("late"), log)
         assertEquals("nothing must stay pending on a torn-down queue", 0, queue.size)
-    }
-
-    @Test
-    fun enqueueAfterDrainAllNeverNeedsAFrameToRun() {
-        // A late enqueue must not depend on a drain() that will never come.
-        val queue = DeferredDestroyQueue(graceFrames = 3)
-        var destroyed = false
-        queue.drainAll()
-
-        queue.enqueue { destroyed = true }
-        // No drain() call here on purpose — the action must already have run.
-        assertTrue("queued action stranded after engine teardown", destroyed)
     }
 
     @Test

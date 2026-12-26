@@ -162,22 +162,22 @@ object FileLoader {
 
             else -> context.assets.open(fileLocation)
         }
-        return stream?.use { it.readFully(onProgress = onProgress, checkCancelled = checkCancelled) }?.let { byteArray ->
-            ByteBuffer.wrap(byteArray)
-        }
+        return stream?.use { ByteBuffer.wrap(it.readFully(onProgress = onProgress, checkCancelled = checkCancelled)) }
     }
 
-    /** A `file://` URI or a bare absolute path: a file on disk, or an APK asset under `/android_asset/`. */
-    private fun localFileStream(context: Context, uri: Uri): InputStream =
-        if (uri.firstPathSegment == ASSET_FILE_PATH_ROOT) {
-            context.assets.open(uri.pathSegments.drop(1).joinToString("/"))
-        } else {
-            File(uri.path ?: throw IllegalArgumentException("Invalid file URI: $uri")).inputStream()
+    /** Prefer a literal disk path, then accept the escaped paths and URI suffixes older apps use. */
+    @JvmSynthetic
+    internal fun localFileStream(context: Context, uri: Uri): InputStream {
+        if (uri.pathSegments.firstOrNull() == ASSET_FILE_PATH_ROOT) {
+            return context.assets.open(uri.pathSegments.drop(1).joinToString("/"))
         }
-
-    @JvmStatic
-    private val Uri.firstPathSegment: String?
-        get() = pathSegments.firstOrNull()
+        val path = uri.path ?: throw IllegalArgumentException("Invalid file URI: $uri")
+        if (uri.scheme == null && uri.toString() != path) {
+            val literal = File(uri.toString())
+            if (literal.exists()) return literal.inputStream()
+        }
+        return File(path).inputStream()
+    }
 }
 
 
@@ -189,11 +189,9 @@ suspend fun Context.loadFileBuffer(fileLocation: String): ByteBuffer? =
 
 fun AssetManager.readBuffer(fileLocation: String): ByteBuffer = open(fileLocation).readBuffer()
 fun Resources.readBuffer(@RawRes rawResId: Int): ByteBuffer = openRawResource(rawResId).readBuffer()
-fun File.readBuffer(): ByteBuffer = inputStream().use { it.readBuffer() }
+fun File.readBuffer(): ByteBuffer = inputStream().readBuffer()
 
-fun InputStream.readBuffer(): ByteBuffer = toByteArray().let {
-    ByteBuffer.wrap(it)
-}
+fun InputStream.readBuffer(): ByteBuffer = ByteBuffer.wrap(toByteArray())
 
 /**
  * Retrieve a android resource uri from a res id.

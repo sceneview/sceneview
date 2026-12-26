@@ -167,36 +167,25 @@ fun DebugOverlay(
             .background(Color(0xAA000000.toInt()))
             .padding(8.dp)
     ) {
-        val monoFamily = FontFamily.Monospace
-
-        BasicText(
+        DebugLine(
             text = if (isIdle) "FPS: idle" else "FPS: %.1f".format(stats.fps),
-            style = TextStyle(
-                color = when {
-                    isIdle -> Color.Cyan
-                    stats.fps >= 55f -> Color.Green
-                    stats.fps >= 30f -> Color.Yellow
-                    else -> Color.Red
-                },
-                fontSize = 12.sp,
-                fontFamily = monoFamily
-            )
+            color = when {
+                isIdle -> Color.Cyan
+                stats.fps >= 55f -> Color.Green
+                stats.fps >= 30f -> Color.Yellow
+                else -> Color.Red
+            }
         )
-        BasicText(
+        DebugLine(
             text = if (isIdle) "rendering on demand" else "Frame: %.1f ms".format(stats.frameTimeMs),
-            style = TextStyle(
-                color = if (isIdle) Color.Cyan else Color.White,
-                fontSize = 12.sp,
-                fontFamily = monoFamily
-            )
+            color = if (isIdle) Color.Cyan else Color.White
         )
-        BasicText(
-            text = "Nodes: %d".format(stats.nodeCount),
-            style = TextStyle(
-                color = Color.White,
-                fontSize = 12.sp,
-                fontFamily = monoFamily
-            )
-        )
+        DebugLine(text = "Nodes: %d".format(stats.nodeCount), color = Color.White)
     }
 }
+
+@Composable
+private fun DebugLine(text: String, color: Color) = BasicText(
+    text = text,
+    style = TextStyle(color = color, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+)

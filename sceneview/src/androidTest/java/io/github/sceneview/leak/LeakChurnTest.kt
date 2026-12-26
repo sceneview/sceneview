@@ -5,11 +5,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
-import com.google.android.filament.Filament
 import com.google.android.filament.LightManager
 import com.google.android.filament.Texture
-import com.google.android.filament.gltfio.Gltfio
-import com.google.android.filament.utils.Utils
 import io.github.sceneview.EngineDestroyQueue
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.createEglContext
@@ -27,6 +24,7 @@ import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.RenderableNode
 import io.github.sceneview.node.SplatNode
+import io.github.sceneview.onMain
 import io.github.sceneview.renderableGeneration
 import io.github.sceneview.safeDestroy
 import io.github.sceneview.safeDestroyModel
@@ -46,7 +44,7 @@ import org.junit.runner.RunWith
  * repeated create/destroy cycles, so the repo's single most recurrent bug class (leaks:
  * #1122/#1123, #2036, #2037, #2039, #2458/#2459, #933) cannot quietly come back.
  *
- * The existing lifecycle suites (`NodeLifecycleTest`, `CameraNodeLifecycleTest`,
+ * The existing lifecycle suites (`NodeLifecycleTest`, `SceneNodeManagerTest`,
  * `MaterialInstanceLeakTest`) each verify **one** teardown path once. A leak that only
  * appears on the 30th cycle — a map entry never evicted, an entity never released, a
  * deferred destroy never drained — passes all of them. This suite churns instead.
@@ -118,8 +116,7 @@ class LeakChurnTest {
 
     @Before
     fun setup() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            Gltfio.init(); Filament.init(); Utils.init()
+        onMain {
             eglContext = createEglContext()
             engine = createEngine(eglContext)
         }
@@ -131,15 +128,11 @@ class LeakChurnTest {
         // would leave `engine` uninitialized; dereferencing it here would bury the real
         // setup failure under a second, meaningless one.
         if (!::engine.isInitialized) return
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        onMain {
             engine.safeDestroy()
             eglContext.destroy()
         }
     }
-
-    /** Runs [block] on the main thread — every Filament JNI call must. */
-    private fun onMain(block: () -> Unit) =
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
 
     /**
      * Asserts every **component** attached to [entity] was released, **and** that its id went

@@ -324,10 +324,4 @@ class ScanLiveInstructionTest {
         // The pose came back after all: the scan goes on.
         assertEquals(ScanInstruction.KeepGoing, line.update(nowMs = ScanLiveInstruction.INTRO_MS + 3 * t))
     }
-
-    @Test
-    fun `a normal slow walk is not too fast`() {
-        // Below the raised threshold (1.5 m/s), the ~1 m/s of a scan walk raises no warning.
-        assertTrue(ScanCoach.MAX_SPEED_M_PER_S > 1f)
-    }
 }

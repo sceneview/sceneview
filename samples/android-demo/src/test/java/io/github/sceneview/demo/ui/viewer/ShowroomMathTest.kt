@@ -224,9 +224,9 @@ class ShowroomMathTest {
     }
 
     @Test
-    fun `the reflection is fainter on the white studio and fades up the lower 40 percent`() {
+    fun `the reflection shows on both floors and fades up the lower 40 percent`() {
         assertEquals(0.26f, ShowroomMath.reflectionStrength(isDark = true), 0f)
-        assertEquals(0.14f, ShowroomMath.reflectionStrength(isDark = false), 0f)
+        assertEquals(0.28f, ShowroomMath.reflectionStrength(isDark = false), 0f)
         assertEquals(0.6f, ShowroomMath.reflectionFadeHeight(1.5f), 1e-6f)
         assertTrue(ShowroomMath.reflectionFadeHeight(0f) > 0f)
         assertTrue(ShowroomMath.reflectionFadeHeight(Float.NaN) > 0f)

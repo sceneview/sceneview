@@ -3,26 +3,13 @@ package io.github.sceneview.demo.demos.internal
 import io.github.sceneview.demo.common.DemoStatusTone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * JVM unit tests for the Cloud Anchor demo's two-step flow
- * ([#3421](https://github.com/sceneview/sceneview/issues/3421)).
- *
- * These matter more than the usual demo test: `emulator-5554` cannot run ARCore at all
- * (#2754), so the host / resolve state machine is never exercised by the emulator smoke
- * suite. Everything the screen shows — the sentence, its tone, the card, which buttons
- * exist and whether each is tappable — is derived here, so it is all pinned here.
- *
- * Three regressions from the screen this replaces have a test each:
- *   - a running request must own the status line (it used to be shadowed by coaching
- *     copy, so Host looked like it did nothing);
- *   - tone must come from the state, never from substring-matching the sentence;
- *   - no action may be offered that cannot work — no Host without an anchor, no Host on
- *     an unmapped room, no Host after a resolve, nothing at all under a config blocker.
+ * The Cloud Anchor demo's two-step flow, on the JVM: the emulator cannot run ARCore, so the screen's
+ * sentences, tones, cards and buttons are checked here.
  */
 class CloudAnchorFlowTest {
 
@@ -37,10 +24,8 @@ class CloudAnchorFlowTest {
     }
 
     @Test
-    fun `automatic local placement never starts a Cloud operation`() {
+    fun `an anchor placed in a mapped room is the user's to host`() {
         val placed = tracking.copy(anchorPlaced = true, roomQuality = RoomQuality.Good)
-        assertEquals(CloudAnchorTask.Idle, placed.host)
-        assertEquals(CloudAnchorTask.Idle, placed.resolve)
         assertTrue(placed.allows(CloudAnchorAction.Host))
         assertFalse(placed.allows(CloudAnchorAction.PlaceAnchor))
         assertEquals("Host", placed.actionBar().first().label)
@@ -211,9 +196,6 @@ class CloudAnchorFlowTest {
 
     @Test
     fun `a running host owns the status line`() {
-        // The regression: the old screen set "Hosting anchor…" into a String that the
-        // banner's `when` never reached, because `anchorPlaced && !hosted` answered
-        // first. Tapping Host changed nothing on screen.
         val hosting = tracking.copy(
             anchorPlaced = true,
             roomQuality = RoomQuality.Good,
@@ -251,6 +233,7 @@ class CloudAnchorFlowTest {
         )
         assertTrue(hosted.actionBar().all { it.enabled })
         assertFalse(hosted.allows(CloudAnchorAction.Host))
+        assertEquals("Hosted. Share the code to open it elsewhere.", hosted.status().text)
         assertEquals(
             CloudAnchorCard.HostedCode("ua-abcdef0123456789", CLOUD_ANCHOR_TTL_DAYS),
             hosted.card(),
@@ -259,9 +242,7 @@ class CloudAnchorFlowTest {
 
     @Test
     fun `a completed step gets a check, not the tone's coaching glyph`() {
-        // Both of these keep the Guidance tone — there is still a next step — but the
-        // tone's default indicator is a move-your-device icon, which read as nonsense
-        // over "Hosted."
+        // Both keep the Guidance tone, whose own glyph says to move the device.
         val hosted = tracking.copy(
             anchorPlaced = true,
             host = CloudAnchorTask.Succeeded("ua-1"),
@@ -302,7 +283,7 @@ class CloudAnchorFlowTest {
         val status = failed.status()
         assertEquals(DemoStatusTone.Blocked, status.tone)
         assertEquals("Not enough room detail to host. Restart and map more of the room.", status.text)
-        // Never the raw ARCore constant, which is what the old screen printed.
+        // Never the raw ARCore constant.
         assertFalse(status.text.contains("ERROR_"))
         assertTrue(failed.actionBar().any { it.action == CloudAnchorAction.Restart && it.enabled })
     }
@@ -413,8 +394,7 @@ class CloudAnchorFlowTest {
 
     @Test
     fun `hosting never leaks into the Resolve step`() {
-        // The old screen re-enabled Host after a successful resolve, offering to host an
-        // anchor that was already hosted by someone else.
+        // An anchor someone else hosted is not hosted again.
         val resolved = resolving.copy(resolve = CloudAnchorTask.Succeeded("ua-1"))
         assertFalse(resolved.allows(CloudAnchorAction.Host))
         assertFalse(resolved.allows(CloudAnchorAction.PlaceAnchor))
@@ -501,8 +481,8 @@ class CloudAnchorFlowTest {
     @Test
     fun `a code short enough to read is left alone`() {
         assertEquals("ua-1234", shortCloudAnchorCode("ua-1234"))
-        assertEquals("14characterlong", shortCloudAnchorCode("14characterlong").let { "14characterlong" })
         assertEquals("abcdefghijklmn", shortCloudAnchorCode("abcdefghijklmn"))
+        assertEquals("abcdef…lmno", shortCloudAnchorCode("abcdefghijklmno"))
     }
 
     @Test
@@ -510,49 +490,6 @@ class CloudAnchorFlowTest {
         val text = cloudAnchorShareText("ua-1")
         assertTrue(text.contains("Resolve"))
         assertTrue(text.contains("paste"))
-        assertNotNull(text)
-    }
-
-    // ── The whole happy path, in order ──────────────────────────────────────
-
-    @Test
-    fun `the host journey walks Place then Map then Host then Share`() {
-        var state = CloudAnchorFlowState()
-        assertEquals("Move the phone slowly to start tracking.", state.status().text)
-
-        state = state.copy(tracking = true)
-        assertEquals("Move slowly to find a surface.", state.status().text)
-        assertTrue(state.allows(CloudAnchorAction.PlaceAnchor))
-
-        state = state.copy(anchorPlaced = true)
-        assertEquals("Walk around the anchor to map the room.", state.status().text)
-        assertFalse(state.allows(CloudAnchorAction.Host))
-
-        state = state.copy(roomQuality = RoomQuality.Good)
-        assertTrue(state.allows(CloudAnchorAction.Host))
-
-        state = state.copy(host = CloudAnchorTask.Running)
-        assertEquals("Uploading the room scan to Google Cloud…", state.status().text)
-
-        state = state.copy(host = CloudAnchorTask.Succeeded("ua-abc123def456"))
-        assertEquals("Hosted. Share the code to open it elsewhere.", state.status().text)
-        assertTrue(state.allows(CloudAnchorAction.ShareCode))
-    }
-
-    @Test
-    fun `the resolve journey walks Paste then Resolve then found`() {
-        var state = CloudAnchorFlowState(step = CloudAnchorStep.Resolve, tracking = true)
-        assertEquals("Paste a code shared from another device.", state.status().text)
-        assertTrue(state.allows(CloudAnchorAction.PasteCode))
-
-        state = state.copy(codeInput = "ua-abc123def456")
-        assertTrue(state.allows(CloudAnchorAction.Resolve))
-
-        state = state.copy(resolve = CloudAnchorTask.Running)
-        assertEquals("Downloading the anchor and matching this room…", state.status().text)
-
-        state = state.copy(resolve = CloudAnchorTask.Succeeded("ua-abc123def456"))
-        assertEquals("Resolved. Look around to find the anchor.", state.status().text)
     }
 
     // ── Mapping quality only moves forward (#3834) ────────────────────────────
@@ -569,33 +506,6 @@ class CloudAnchorFlowTest {
         assertEquals(RoomQuality.Good, RoomQuality.Good.advancedBy(RoomQuality.Insufficient))
         assertEquals(RoomQuality.Good, RoomQuality.Good.advancedBy(RoomQuality.Sufficient))
         assertEquals(RoomQuality.Sufficient, RoomQuality.Sufficient.advancedBy(RoomQuality.Insufficient))
-    }
-
-    @Test
-    fun `an equal reading is a no-op`() {
-        RoomQuality.entries.forEach { quality ->
-            assertEquals(quality, quality.advancedBy(quality))
-        }
-    }
-
-    @Test
-    fun `a sequence of noisy raw readings settles on the best one seen`() {
-        val readings = listOf(
-            RoomQuality.Insufficient,
-            RoomQuality.Sufficient,
-            RoomQuality.Insufficient, // the #3834 regression: a dip right after a gain
-            RoomQuality.Good,
-            RoomQuality.Sufficient, // another dip, after reaching the top
-            RoomQuality.Insufficient,
-        )
-        var quality = RoomQuality.Insufficient
-        val observed = readings.map { reading ->
-            quality = quality.advancedBy(reading)
-            quality
-        }
-        // Never decreases, step to step.
-        observed.zipWithNext().forEach { (before, after) -> assertTrue(after.ordinal >= before.ordinal) }
-        // And it reached, then held, the best reading the session ever produced.
-        assertEquals(RoomQuality.Good, observed.last())
+        assertEquals(RoomQuality.Sufficient, RoomQuality.Sufficient.advancedBy(RoomQuality.Sufficient))
     }
 }

@@ -117,9 +117,7 @@ private class FrameDecoder(private val src: ByteArray, private val end: Int, pri
 
     private val frameStart = out.size
     private var huffman: HuffmanTable? = null
-    private var llTable: FseTable? = null
-    private var ofTable: FseTable? = null
-    private var mlTable: FseTable? = null
+    private val sequenceTables = arrayOfNulls<FseTable>(3) // by SequenceKind.ordinal
     private val repeatOffsets = intArrayOf(1, 4, 8)
     private var literals = ByteArray(0)
     private var literalsSize = 0
@@ -128,7 +126,6 @@ private class FrameDecoder(private val src: ByteArray, private val end: Int, pri
      * Decode the frame whose header starts at [start] (just past the magic); returns the end.
      * One linear pass over the RFC 8878 §3.1.1 header fields, kept whole so it reads like the spec.
      */
-    @Suppress("CyclomaticComplexMethod")
     fun decode(start: Int): Int {
         var pos = start
         if (pos >= end) splatError("zstd: truncated frame header")
@@ -203,7 +200,6 @@ private class FrameDecoder(private val src: ByteArray, private val end: Int, pri
         val b0 = byteAt(pos)
         val sequenceCount: Int
         when {
-            b0 == 0 -> { sequenceCount = 0; pos += 1 }
             b0 < 128 -> { sequenceCount = b0; pos += 1 }
             b0 < 255 -> { sequenceCount = ((b0 - 128) shl 8) + byteAt(pos + 1); pos += 2 }
             else -> { sequenceCount = byteAt(pos + 1) + (byteAt(pos + 2) shl 8) + 0x7F00; pos += 3 }
@@ -224,7 +220,6 @@ private class FrameDecoder(private val src: ByteArray, private val end: Int, pri
      * Decodes the literals section into [literals]; returns the position after it. Follows
      * RFC 8878 §3.1.1.3.1 case by case (raw / RLE / compressed / treeless, 1 or 4 streams).
      */
-    @Suppress("LongMethod")
     private fun decodeLiterals(start: Int, blockEnd: Int): Int {
         val b0 = byteAt(start)
         val type = b0 and 0x3
@@ -311,12 +306,11 @@ private class FrameDecoder(private val src: ByteArray, private val end: Int, pri
                 outPos += count
             }
         }
-        literalsSize = regenerated
         return literalsEnd
     }
 
     private fun ensureLiterals(size: Int) {
-        if (literals.size < size) literals = ByteArray(maxOf(size, MAX_BLOCK_SIZE))
+        if (literals.size < size) literals = ByteArray(MAX_BLOCK_SIZE)
         literalsSize = size
     }
 
@@ -365,7 +359,6 @@ private class FrameDecoder(private val src: ByteArray, private val end: Int, pri
     }
 
     /** Two interleaved FSE states share one table; decoding stops when the stream is exhausted. */
-    @Suppress("LoopWithTooManyJumpStatements") // Mirrors the reference two-state termination rule.
     private fun decodeInterleavedWeights(table: FseTable, from: Int, to: Int, weights: IntArray): Int {
         if (to <= from) splatError("zstd: empty FSE weight stream")
         val bits = BackwardBitReader(src, from, to)
@@ -386,46 +379,30 @@ private class FrameDecoder(private val src: ByteArray, private val end: Int, pri
 
     // ── sequences ───────────────────────────────────────────────────────────────────────────
 
-    private enum class SequenceKind { LITERAL_LENGTH, OFFSET, MATCH_LENGTH }
+    private enum class SequenceKind(val predefined: FseTable, val maxLog: Int, val maxSymbol: Int) {
+        LITERAL_LENGTH(FseTable.PREDEFINED_LL, 9, 35),
+        OFFSET(FseTable.PREDEFINED_OF, 8, 31),
+        MATCH_LENGTH(FseTable.PREDEFINED_ML, 9, 52),
+    }
 
     private fun readSequenceTable(start: Int, blockEnd: Int, mode: Int, kind: SequenceKind): Int {
         var pos = start
-        val table: FseTable = when (mode) {
-            0 -> when (kind) {
-                SequenceKind.LITERAL_LENGTH -> FseTable.PREDEFINED_LL
-                SequenceKind.OFFSET -> FseTable.PREDEFINED_OF
-                SequenceKind.MATCH_LENGTH -> FseTable.PREDEFINED_ML
-            }
-            1 -> FseTable.rle(byteAt(pos++))
+        when (mode) {
+            0 -> sequenceTables[kind.ordinal] = kind.predefined
+            1 -> sequenceTables[kind.ordinal] = FseTable.rle(byteAt(pos++))
             2 -> {
-                val (maxLog, maxSymbol) = when (kind) {
-                    SequenceKind.LITERAL_LENGTH -> 9 to 35
-                    SequenceKind.OFFSET -> 8 to 31
-                    SequenceKind.MATCH_LENGTH -> 9 to 52
-                }
                 val reader = ForwardBitReader(src, pos, blockEnd)
-                val t = FseTable.readDescription(reader, maxLog, maxSymbol)
+                sequenceTables[kind.ordinal] = FseTable.readDescription(reader, kind.maxLog, kind.maxSymbol)
                 pos = reader.alignedPosition()
-                t
             }
-            else -> when (kind) {
-                SequenceKind.LITERAL_LENGTH -> llTable
-                SequenceKind.OFFSET -> ofTable
-                SequenceKind.MATCH_LENGTH -> mlTable
-            } ?: splatError("zstd: repeat table mode without a previous table")
-        }
-        when (kind) {
-            SequenceKind.LITERAL_LENGTH -> llTable = table
-            SequenceKind.OFFSET -> ofTable = table
-            SequenceKind.MATCH_LENGTH -> mlTable = table
+            else -> sequenceTables[kind.ordinal]
+                ?: splatError("zstd: repeat table mode without a previous table")
         }
         return pos
     }
 
     private fun executeSequences(start: Int, blockEnd: Int, count: Int) {
-        val ll = llTable!!
-        val of = ofTable!!
-        val ml = mlTable!!
+        val (ll, of, ml) = sequenceTables.requireNoNulls()
         val bits = BackwardBitReader(src, start, blockEnd)
         var llState = bits.read(ll.accuracyLog)
         var ofState = bits.read(of.accuracyLog)
@@ -438,11 +415,8 @@ private class FrameDecoder(private val src: ByteArray, private val end: Int, pri
             val mlCode = ml.symbols[mlState].toInt()
             if (llCode > 35 || mlCode > 52 || ofCode > 31) splatError("zstd: invalid sequence code")
 
-            val offsetValue = if (ofCode < 31) {
-                (1 shl ofCode) + bits.readLong(ofCode)
-            } else {
-                splatError("zstd: offset code too large")
-            }
+            if (ofCode == 31) splatError("zstd: offset code too large")
+            val offsetValue = (1 shl ofCode) + bits.readLong(ofCode)
             val matchLength = ML_BASE[mlCode] + bits.read(ML_BITS[mlCode])
             val literalLength = LL_BASE[llCode] + bits.read(LL_BITS[llCode])
 
@@ -560,7 +534,6 @@ private class FseTable(val accuracyLog: Int, val symbols: ByteArray, val numBits
         fun rle(symbol: Int) = FseTable(0, byteArrayOf(symbol.toByte()), byteArrayOf(0), intArrayOf(0))
 
         /** Reads a normalized-count table description (RFC 8878 §4.1.1) and builds the table. */
-        @Suppress("NestedBlockDepth") // The §4.1.1 zero-run repeat flags nest inside the symbol loop.
         fun readDescription(reader: ForwardBitReader, maxLog: Int, maxSymbol: Int): FseTable {
             val accuracyLog = reader.read(4) + 5
             if (accuracyLog > maxLog) splatError("zstd: FSE accuracy log $accuracyLog > $maxLog")
@@ -593,7 +566,6 @@ private class FseTable(val accuracyLog: Int, val symbols: ByteArray, val numBits
                     }
                 }
             }
-            if (remaining != 0) splatError("zstd: FSE probabilities do not sum to the table size")
             return build(counts, symbol, accuracyLog)
         }
 
