@@ -1,31 +1,13 @@
-# Detekt configuration for SceneView
-# Builds upon the default config — only overrides are listed here.
+# Detekt 2.x overrides, on top of the default config.
 #
-# This file targets detekt 2.x property names. Several property names changed
-# from 1.23.x (e.g. functionThreshold -> allowedFunctionParameters,
-# threshold -> allowedComplexity / allowedLines, UnusedPrivateMember split into
-# UnusedPrivateClass / UnusedPrivateFunction / UnusedPrivateProperty).
-# See #1740.
-#
-# WHAT DETEKT IS FOR HERE
-# -----------------------
-# Detekt runs to catch likely bugs — the `potential-bugs`, `coroutines`,
-# `exceptions`, `empty-blocks` and `performance` rule sets, plus the dead-code
-# rules in `style` (unused private members, unused imports). The 30-day audit
-# that ended on 2026-10-19 counted ~40 red branches and zero real catches, all
-# on formatting, naming and size/complexity thresholds (MaxLineLength alone 19
-# times). Those rules are off: they cost a CI round-trip and caught nothing.
-# Do not re-enable one without a bug it would have caught.
+# Detekt is here for likely bugs and dead code, not style: formatting, naming and size rules failed
+# builds and never caught a bug. Do not re-enable one without a bug it would have caught.
 
 complexity:
-  # Size and complexity thresholds (LongMethod, CyclomaticComplexMethod,
-  # LongParameterList, TooManyFunctions, LargeClass, ComplexCondition,
-  # NestedBlockDepth, ...) — none of them is a bug signal.
+  # Size and complexity thresholds.
   active: false
 
 naming:
-  # Naming conventions (MatchingDeclarationName, TopLevelPropertyNaming,
-  # VariableNaming, FunctionNaming, ...) — pure style.
   active: false
 
 style:
@@ -63,8 +45,7 @@ style:
     active: false
   ForbiddenComment:
     active: false
-  # detekt 2.0.0-alpha.7 turned this on by default: 93 hits, all escaped
-  # strings (JSON, regex) that read fine as they are.
+  # On by default since 2.0.0-alpha.7; every hit is an escaped JSON or regex string.
   StringShouldBeRawString:
     active: false
 

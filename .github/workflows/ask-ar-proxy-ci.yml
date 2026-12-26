@@ -5,10 +5,7 @@ name: Ask in AR Proxy CI
 
 on:
   push:
-    # `branches: [main]` is required — `paths:` alone does NOT scope the push
-    # trigger to a branch, so without it this workflow runs on every push to
-    # every branch (each `claude/*` worktree branch). PR coverage is already
-    # provided by the `pull_request` trigger below.
+    # Without `branches`, every push to every branch would run this; PRs have their own trigger.
     branches: [main]
     paths:
       - 'tools/ask-ar-proxy/**'

@@ -3,7 +3,6 @@
 
 Usage:
   gen.py prompts.json out_dir [--refs DIR] [--only id,id] [--variants light,dark] [--model M] [--format webp|jpg]
-  gen.py tiles.json out_dir --kind thumb --refs DIR         # square 320x320 tiles
   gen.py heroes.json out_dir --kind hero --refs DIR          # the wide home hero banner
   gen.py store.json out_dir --kind store --refs DIR          # the store-listing AR visuals
 
@@ -12,12 +11,6 @@ Output (--kind preview, the default):
   out_dir/raw/<id>_<variant>.png and out_dir/webp/preview_<id_>_<variant>.webp (800x640, q80).
   `--format jpg` writes out_dir/jpg/...jpg instead (q85) — the encoding the iOS demo's asset
   catalog imagesets use (see README "iOS imagesets"); the raw and the crop are the same.
-Output (--kind thumb):
-  out_dir/raw/<id>_dark.png and out_dir/webp/model_thumb_<id>.webp (320x320, q80). Not for
-  the bundled models' own thumbnails any more: those are renders of the exact GLB (#3828,
-  README "Model thumbnails"), an image model draws a different object. Thumbs are dark-only:
-  the sheets that show them sit on a scrim in both app themes, so a light variant would
-  never be read (`--variants` is ignored for this kind).
 Output (--kind hero):
   out_dir/raw/<id>_dark.png and out_dir/webp/preview_hero_<id_>.webp (1600x1000, 16:10, q80) —
   the `HomeHero` banner. Dark-only, and the item's prompt is used verbatim: the hero carries a
@@ -80,20 +73,18 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("prompts"); ap.add_argument("out")
     ap.add_argument("--model", default="gemini-3.1-flash-image"); ap.add_argument("--refs")
     ap.add_argument("--only"); ap.add_argument("--variants", default="light,dark")
-    ap.add_argument("--kind", default="preview", choices=("preview", "thumb", "hero", "store"))
+    ap.add_argument("--kind", default="preview", choices=("preview", "hero", "store"))
     ap.add_argument("--format", default="webp", choices=("webp", "jpg"))
     a = ap.parse_args(); spec = json.load(open(a.prompts)); style = spec.get("style", "")
     ext = a.format; enc = os.path.join(a.out, ext)  # out/webp or out/jpg
     os.makedirs(os.path.join(a.out, "raw"), exist_ok=True); os.makedirs(enc, exist_ok=True)
     only = set(a.only.split(",")) if a.only else None; failed = []
-    thumb = a.kind == "thumb"
     hero = a.kind == "hero"
     store = a.kind == "store"
     if store: os.makedirs(os.path.join(a.out, "store"), exist_ok=True)
-    # Thumbs, heroes and store visuals are dark-only: the model sheets sit on a scrim in both
-    # app themes, `HomeHero` draws its caption over a fixed dark scrim, and the store art has no
-    # theme at all (it is one image per listing slot), so a light variant is never read.
-    variants = ["dark"] if (thumb or hero or store) else a.variants.split(",")
+    # Heroes and store visuals are dark-only: `HomeHero` draws its caption over a fixed dark
+    # scrim, and the store art has one image per listing slot.
+    variants = ["dark"] if (hero or store) else a.variants.split(",")
     for did, item in spec["items"].items():
         if only and did not in only: continue
         for variant in variants:
@@ -101,25 +92,13 @@ def main():
             if not os.path.exists(png):
                 field = (AR_FIELD if item.get("ar") else FIELD)[variant]
                 refs = [os.path.join(a.refs, item["ref"])] if a.refs and item.get("ref") and os.path.exists(os.path.join(a.refs, item["ref"])) else []
-                # `refUrl` fetches the reference instead of committing it. Model thumbs are
-                # image-to-image from each asset's OWN upstream render (the Khronos
-                # `screenshot/screenshot.jpg`), and those are themselves CC-BY works: caching
-                # them under `refs/` would put third-party binaries in the repo that need
-                # their own attribution line for no gain. Fetched to `out/raw`, never tracked.
-                if not refs and item.get("refUrl"):
-                    cached = os.path.join(a.out, "raw", f"ref_{did}{os.path.splitext(item['refUrl'])[1]}")
-                    if not os.path.exists(cached):
-                        urllib.request.urlretrieve(item["refUrl"], cached)
-                    refs = [cached]
                 print(f"[{did}/{variant}] ref={'yes' if refs else 'no'}")
-                # The hero carries its own framing and lighting directions (it has a caption
-                # overlaid on one side), so it takes neither the field sentence nor the shared
-                # thumbnail style suffix. 16:10 is not an aspect the API offers — generate 16:9
-                # and let crop_save take the ~5% a side.
+                # The hero has its own framing (a caption sits on one side), so it takes neither the
+                # field sentence nor the shared style. The API has no 16:10: generate 16:9, crop later.
                 prompt = item["prompt"] if (hero or store) else (
                     item["prompt"].rstrip(". ") + ". " + field + " " + style)
                 if not generate(a.model, png, prompt, refs,
-                                item["aspect"] if store else "1:1" if thumb else "16:9" if hero else "4:3",
+                                item["aspect"] if store else "16:9" if hero else "4:3",
                                 item.get("size") if store else None):
                     failed.append(f"{did}_{variant}"); continue
             if store:
@@ -131,8 +110,6 @@ def main():
                     w, h = o["size"]; dest = os.path.join(a.out, "store", o["dest"])
                     os.makedirs(os.path.dirname(dest), exist_ok=True)
                     crop_save(png, dest, w, h, w)
-            elif thumb:
-                crop_save(png, os.path.join(enc, f"model_thumb_{did}.{ext}"), 1, 1, 320)
             elif hero:
                 crop_save(png, os.path.join(enc, f"preview_hero_{did.replace('-', '_')}.{ext}"), 16, 10, 1600)
             else:

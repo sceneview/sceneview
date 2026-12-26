@@ -1,108 +1,30 @@
 #!/usr/bin/env bash
 #
-# convert-usdz.sh — Convert glTF/GLB models to USDZ for iOS/RealityKit bundling.
-#
-# SceneView's Apple targets (SceneViewSwift / RealityKit) can only load
-# `.usdz` / `.reality` (see `ModelSource.swift`'s own comment: RealityKit's
-# `Entity(contentsOf:)` loads only those two formats — it does not transcode
-# glTF). Every other platform bundles the source `.glb` directly, so any GLB
-# model that should also ship on iOS needs a one-time USDZ conversion. This
-# script is that conversion pipeline (issue #2806).
-#
-# ── Why Blender, not usdzconvert/USDPython ──────────────────────────────────
-#
-# Apple's own `usdzconvert` (part of the USDPython / Reality Converter
-# tooling) is NOT installed on this host and pulling it in means a multi-
-# hundred-MB Apple download (Reality Converter.app or the USD Python tools)
-# for a single conversion script. Blender is already installed
-# (`/Applications/Blender.app`) and ships, out of the box:
-#   - a glTF 2.0 importer (`bpy.ops.import_scene.gltf`, handles Draco)
-#   - a native USD/USDZ exporter (`bpy.ops.wm.usd_export`) that zips straight
-#     to `.usdz` when the output path ends in that extension
-#   - full headless scripting (`blender --background --python <script>`)
-# So Blender is the zero-extra-install path and the one this script uses.
-# If a future contributor prefers `usdzconvert`, this script's CLI surface
-# (glb in, usdz out) is a drop-in replacement target — nothing else in the
-# pipeline depends on Blender specifically.
-#
-# ── What this script does NOT do ────────────────────────────────────────────
-#
-# It only converts. It never touches the repo working tree — every output
-# lands under `--out-dir` (default: a fresh `mktemp -d` under `${TMPDIR:-/tmp}`,
-# printed at the end). Copying a verified `.usdz` into
-# `samples/ios-demo/SceneViewDemo/Models/`, registering it in
-# `SceneViewDemo.xcodeproj/project.pbxproj`, and declaring it in
-# `assets/catalog.json` are separate, deliberate steps performed by hand
-# (or by a caller script) AFTER visually verifying the output — never
-# automatically. That split is what makes a failed run leave the working
-# tree clean: there is nothing in the repo for a failure to dirty.
-#
-# ── Usage ────────────────────────────────────────────────────────────────
+# convert-usdz.sh — convert glTF/GLB models to USDZ for the Apple targets, which load only
+# `.usdz` and `.reality`. Runs Blender's glTF importer and USD exporter, headless (#2806).
 #
 #   bash tools/convert-usdz.sh <input.glb> [<input2.glb> ...] [options]
 #
 # Options:
-#   --out-dir <dir>   Where to write the .usdz files (default: a fresh
-#                      mktemp -d under ${TMPDIR:-/tmp}; printed on exit)
-#   --force            Reconvert even if a same-named, newer output already
-#                      exists in --out-dir (default: skip — idempotent reruns)
-#   --blender <path>   Explicit Blender executable (default: $BLENDER_BIN,
-#                      then /Applications/Blender.app/…, then `blender` in PATH)
+#   --out-dir <dir>    Where to write the .usdz files (default: a fresh mktemp -d, printed at
+#                      the end)
+#   --force            Reconvert even if a newer output is already in --out-dir
+#   --blender <path>   Blender executable (default: $BLENDER_BIN, then
+#                      /Applications/Blender.app, then `blender` in PATH)
 #   --transmission-as-alpha
-#                      Map glTF KHR_materials_transmission to alpha-blended
-#                      opacity (UsdPreviewSurface has no transmission). Off by
-#                      default so existing conversions are byte-for-byte
-#                      unchanged; used for the HD pack's Flight Helmet lenses.
+#                      Map KHR_materials_transmission to alpha (UsdPreviewSurface has no
+#                      transmission). Off by default, so existing conversions stay identical.
 #   -h, --help         Show this help
 #
-# Example — the 4 Khronos sample models this script was written for:
+# Look at every result: a black, textureless or badly scaled model still exits 0. Open it with
+# `qlmanage -p` (it can hang without a window session) or on an iOS Simulator, or import it back
+# into Blender and check that every image is there and none is 0x0.
 #
-#   bash tools/convert-usdz.sh \
-#     samples/android-demo/src/main/assets/models/khronos_lantern.glb \
-#     samples/android-demo/src/main/assets/models/khronos_toy_car.glb \
-#     samples/android-demo/src/main/assets/models/khronos_fox.glb \
-#     samples/android-demo/src/main/assets/models/khronos_damaged_helmet.glb \
-#     --out-dir /tmp/usdz-out
+# It never writes to the repo: copy a good file into samples/ios-demo/SceneViewDemo/Models/, add
+# it to the Xcode project and declare it in assets/catalog.json by hand.
 #
-# ── Verifying the output ────────────────────────────────────────────────────
-#
-# A conversion that "succeeds" but produces a black / textureless / absurdly
-# -scaled model is a failure — always look at the result, never trust the
-# exit code alone. Two options, in order of preference:
-#
-#   1. `qlmanage -p /tmp/usdz-out/foo.usdz` (or `qlmanage -t -s 1200 -o dir
-#      file.usdz` for a headless thumbnail) opens the real macOS Quick Look
-#      renderer. NOTE: in a sandboxed / non-interactive exec context (no
-#      WindowServer session attached to the calling process) this has been
-#      observed to hang indefinitely for `.usdz` specifically — even though
-#      it works fine for ordinary files in the same shell. If it hangs,
-#      don't fight it; use option 2 or drag the file onto a booted iOS
-#      Simulator window (or serve it over local HTTP and open the URL in
-#      the Simulator's Safari — the correct MIME type, `model/vnd.usdz+zip`,
-#      is required for Safari to offer the "View 3D Object" AR Quick Look
-#      prompt instead of just downloading the bytes).
-#   2. Headless structural sanity check with no GUI dependency at all —
-#      re-import the produced file and print mesh/material/texture/bounds:
-#
-#      blender --background --factory-startup --python-expr "
-#      import bpy
-#      bpy.ops.wm.usd_import(filepath='/tmp/usdz-out/foo.usdz')
-#      for o in bpy.data.objects:
-#          print(o.name, o.type)
-#      for m in bpy.data.materials:
-#          print('material', m.name)
-#      for i in bpy.data.images:
-#          print('image', i.name, i.size[:])
-#      "
-#
-#      An empty image list, or an image with size (0, 0), means textures did
-#      not come through — that is the "black / textureless" failure mode.
-#
-# Exit codes:
-#   0  every input converted (or already up to date) — see per-file PASS/SKIP
-#   1  at least one input failed to convert, was missing, or Blender itself
-#      could not be found
-#   2  invalid arguments
+# Exit codes: 0 all converted or up to date, 1 an input failed or Blender was not found,
+# 2 invalid arguments.
 #
 set -euo pipefail
 
@@ -113,7 +35,7 @@ BLUE='\033[0;34m'
 NC='\033[0m'
 
 usage() {
-    sed -n '2,72p' "$0" | sed 's/^# \{0,1\}//'
+    awk 'NR > 1 { if (!/^#/) exit; sub(/^# ?/, ""); print }' "$0"
 }
 
 # ---- Args ----
@@ -197,13 +119,9 @@ if import_result != {'FINISHED'}:
     sys.exit(1)
 
 # glTF `KHR_materials_transmission` (clear glass) has no UsdPreviewSurface
-# equivalent: exported as-is, a transmissive material lands in the USDZ with
-# `opacity = 1` and RealityKit draws the glass as an opaque slab (the Flight
-# Helmet's goggle lenses, HD pack v1). Fall back to alpha blending, which
-# UsdPreviewSurface does carry: the base-colour texture's own alpha when it has
-# one (the Flight Helmet authored its lens opacity there before the asset moved
-# to transmission), otherwise a constant derived from the transmission factor.
-# Opt-in (--transmission-as-alpha) so other conversions stay exactly as before.
+# equivalent: exported as is, glass becomes opaque in RealityKit. Use the base colour's own alpha
+# when it has one, else a constant from the transmission factor. Opt-in, so other conversions stay
+# exactly as before.
 for mat in (bpy.data.materials if transmission_as_alpha else []):
     if not mat.use_nodes:
         continue

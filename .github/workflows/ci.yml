@@ -225,6 +225,7 @@ jobs:
               - '.github/workflows/ci.yml'
               - '.github/actions/setup-gradle/**'
               - 'gradle/**'
+              - 'buildSrc/**'
               - 'build.gradle*'
               - 'settings.gradle*'
               - 'gradle.properties'

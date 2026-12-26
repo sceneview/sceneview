@@ -1,64 +1,18 @@
 #!/usr/bin/env bash
 #
-# strip-usdz-prims.sh — Reproducibly remove name-prefixed prims from a USDZ (#2948).
-#
-# ── Why this exists ──────────────────────────────────────────────────────────
-#
-# `samples/ios-demo/SceneViewDemo/Models/tree_scene.usdz` was re-authored by hand
-# to drop 2 665 sub-pixel `Grass_*` prims: RealityKit's USD import cost scales
-# with prim count, not file size or triangle count, so the untouched asset took
-# 91.7 s to parse on the iOS Simulator (#2928) — past any settle window a demo
-# or a screenshot waits for. The stripped file was committed, but the strip
-# itself existed nowhere in the repo, so it could not be redone or checked.
-# This script is that missing step.
-#
-# It is a purely subtractive text edit on the USD scene graph: every top-level
-# prim whose name starts with the given prefix is deleted, brace-block and
-# all; nothing else in the layer is touched (materials, bindings, other
-# meshes, metadata — byte-identical). Textures are never edited here — an
-# orphaned texture (bound by nothing after the strip) is a separate, visually
-# verified decision, not something this script decides on its own.
-#
-# ── How ──────────────────────────────────────────────────────────────────────
-#
-#   1. Unzip the input .usdz (a flat `scene.usdc` + a `0/` texture directory
-#      is the shape every asset in `assets/catalog.json` uses).
-#   2. Decompile `scene.usdc` to text with `usdcat` (ships with Xcode Command
-#      Line Tools / RealityKit on macOS — already on a machine that can build
-#      the iOS demo, no extra install).
-#   3. Delete every `def Xform "<prefix>..."` / `def Mesh "<prefix>..."` block
-#      at any depth, matched by counting brace depth from the `def` line to
-#      its closing `}` — indentation-agnostic, so it does not care how deep
-#      the asset's scene graph happens to be. Collapse the blank-line gaps
-#      the deletions leave behind (purely cosmetic — a fresh decompile of the
-#      result should read exactly as if the prims had never been declared).
-#   4. Recompile the edited text back to `scene.usdc` with `usdcat`.
-#   5. Repack a `.usdz`: every entry Stored (uncompressed — required by the
-#      USDZ spec, `usdzip`'s own default), every entry's *data* start
-#      64-byte-aligned via zero-padded zip extra fields (also required —
-#      mobile USD readers memory-map the archive and reject misaligned
-#      payloads). Entries are written in alphabetical path order (`scene.usdc`
-#      first) with unmodified bytes — deterministic and self-contained,
-#      independent of any other tool's internal traversal order.
-#
-# `usdzip -a`/`--arkitAsset` were tried first and rejected: both re-derive the
-# texture set from resolved material bindings, in an order that is an
-# implementation detail of the installed USD version (verified to differ
-# between two flag choices on the same host). This script never re-derives
-# anything — it edits the one layer that changed and copies every other byte
-# through untouched, which is what makes its output reproducible across USD
-# toolchain versions in the first place (the caveat #2948 itself raises).
-#
-# ── Usage ────────────────────────────────────────────────────────────────────
+# strip-usdz-prims.sh — remove name-prefixed prims from a USDZ, reproducibly (#2948).
+# RealityKit's USD import time grows with the number of prims, not with the file size.
 #
 #   bash tools/strip-usdz-prims.sh <input.usdz> <output.usdz> \
 #     [--prefix <name>] [--drop <archive-path> ...]
 #
-# Example — reproducing the tree_scene.usdz strip from the shared original,
-# in the same pass also dropping the two Grass_C textures that end up bound
-# by nothing once the Grass_* prims are gone (#2948 — dropping a texture is
-# never automatic: do this only after visually confirming, on a real render,
-# that nothing still uses it):
+# Options (at least one of --prefix / --drop):
+#   --prefix <name>   Remove every prim whose local name starts with <name>, at any depth
+#   --drop <path>     Leave this archive entry (e.g. `0/foo.png`) out of the output. Repeatable.
+#                     Only once a real render shows that nothing uses it any more.
+#   -h, --help        Show this help
+#
+# How samples/ios-demo/SceneViewDemo/Models/tree_scene.usdz was made:
 #
 #   bash tools/strip-usdz-prims.sh \
 #     assets/models/usdz/tree_scene.usdz /tmp/tree_scene.stripped.usdz \
@@ -66,37 +20,15 @@
 #     --drop 0/Grass_C_baseColor_cutoff128.png \
 #     --drop 0/Grass_C_normal.jpg
 #
-# Options:
-#   --prefix <name>   Prims whose local name starts with this string are
-#                      removed, wherever in the scene graph they occur.
-#   --drop <path>      Archive-relative path (e.g. `0/foo.png`) to omit from
-#                      the repacked USDZ, verbatim — no USD text is touched,
-#                      so this only belongs in the same pass as a --prefix
-#                      strip that actually orphans the file (or after you
-#                      have independently confirmed nothing binds it any
-#                      more). Repeatable.
-#   -h, --help         Show this help
+# The layer is edited as text (`usdcat`, part of the Xcode tools) and every other byte is copied
+# as is. Not `usdzip`: it rebuilds the texture list in an order that depends on the USD version.
+# Entries must stay uncompressed and 64-byte aligned, or mobile readers reject the file.
 #
-# At least one of --prefix / --drop is required.
+# Exit 0 does not prove the result: check the mesh count (`usdcat <output> | grep -c 'def Mesh'`)
+# and load it on an iOS Simulator (BundledAssetPrimBudgetTests covers tree_scene).
 #
-# ── Verifying the output ────────────────────────────────────────────────────
-#
-# This script only edits the scene graph — it never judges whether the result
-# looks right. Always check, in order of cost:
-#   1. `usdcat <output> | grep -c 'def Mesh'` — the mesh-prim count moved the
-#      way you expect (see `BundledAssetPrimBudgetTests.swift` for tree_scene's
-#      own budget: <=100).
-#   2. `unzip -v <output>` — every entry `Stored`, 0% compression.
-#   3. Load it for real: drag onto a booted iOS Simulator, or
-#      `xcodebuild test -only-testing:SceneViewDemoTests/BundledAssetPrimBudgetTests`
-#      if it is wired into the iOS demo.
-# A strip that "succeeds" but silently drops geometry it shouldn't have is a
-# failure — never trust the exit code alone.
-#
-# Exit codes:
-#   0  strip succeeded
-#   1  `usdcat` missing, input malformed, nothing matched --prefix, or a --drop path was not found
-#   2  invalid arguments
+# Exit codes: 0 done, 1 `usdcat` missing, bad input, no prim matches --prefix or no entry matches
+# --drop, 2 invalid arguments.
 #
 set -euo pipefail
 
@@ -105,7 +37,7 @@ GREEN='\033[0;32m'
 NC='\033[0m'
 
 usage() {
-    sed -n '2,60p' "$0" | sed 's/^# \{0,1\}//'
+    awk 'NR > 1 { if (!/^#/) exit; sub(/^# ?/, ""); print }' "$0"
 }
 
 # ---- Args ----

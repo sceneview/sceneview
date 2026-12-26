@@ -10,22 +10,14 @@
 #    - Android device connected via USB/Wi-Fi with USB debugging ON
 #    - Java 21+ (for local build)
 #    - `adb` on PATH (comes with Android SDK platform-tools) — required.
-#    - Google's `android` CLI is OPTIONAL, and used only for JSON layouts and
-#      LF/CRLF-safe screenshots. NOT for installing: its `android run` has a
-#      measured install no-op — it prints success and leaves the previous build
-#      on the device (#2796, #2854, #2990).
-#      Install: https://developer.android.com/tools/agents/android-cli
 #
-#  Installing always goes through `android_cli_install_and_launch`, which proves
-#  the install landed against the device's `lastUpdateTime` and falls back to
-#  `adb install -r` + `am start`. The device-count check requires `adb`.
+#  Never install with Google's `android run`: it can print success and leave the
+#  previous build on the device. `android_cli_install_and_launch` proves the
+#  install against the device's `lastUpdateTime` (#2990).
 # ─────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
-# Source the shared helper if available — it provides
-# `android_cli_install_and_launch`, which proves the install landed instead of
-# trusting an exit code (#2990). We DON'T auto-install the android CLI from this script
-# (that would surprise an end-user running `./try-demo` for the first time).
+# Optional: this script can be copied out of the repo, where the helper does not exist.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ANDROID_CLI_LIB="$SCRIPT_DIR/../.claude/scripts/lib/android-cli.sh"
 if [[ -f "$ANDROID_CLI_LIB" ]]; then
@@ -41,13 +33,8 @@ RESET='\033[0m'
 
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 DEMO_MODULE=":samples:android-demo"
-# Two ids, one per mode. `--download` installs the GitHub Release APK, which
-# build-apks.yml builds as a release APK: the plain public demo,
-# DEMO_PKG. A local build is a debug build without that flag, which installs as
-# its own app next to the Play Store one (`applicationIdSuffix ".qa"`):
-# DEMO_DEBUG_PKG. Either way the activity class keeps the demo namespace, so it
-# is spelled in full: `<pkg>/.MainActivity` would resolve to
-# `io.github.sceneview.demo.qa.MainActivity`, which does not exist.
+# A local debug build installs next to the store app (`applicationIdSuffix ".qa"`), but the
+# activity keeps the demo namespace: `<pkg>/.MainActivity` would not exist there.
 DEMO_PKG="io.github.sceneview.demo"
 DEMO_DEBUG_PKG="${DEMO_PKG}.qa"
 DEMO_ACTIVITY="io.github.sceneview.demo.MainActivity"
@@ -63,11 +50,6 @@ banner() {
 }
 
 check_device() {
-  # `adb` is REQUIRED. This used to claim "either `android` or `adb` is fine,
-  # the CLI being preferred", then demand adb ten lines below — so the friendly
-  # first error could never fire and the advice it gave (install the CLI) did
-  # not unblock anyone. The CLI is optional here and is not used for installing
-  # at all (#2990); the device count needs adb regardless.
   if ! command -v adb &>/dev/null; then
     echo -e "${RED}Error: adb not found — it is required.${RESET}"
     echo "  Install Android SDK platform-tools:"
@@ -113,33 +95,21 @@ download_and_install() {
   echo -e "${GREEN}✓${RESET} Downloaded"
 
   echo -e "${CYAN}Installing on device...${RESET}"
-  # The helper installs and launches, and PROVES the install landed rather than
-  # trusting an exit code (#2990 — `android run` printed success and installed
-  # nothing three times in this repo). It returns non-zero when it cannot prove
-  # it, and the explicit `exit "$rc"` below is what stops the "✓ Installed" line
-  # from printing in that case. Do not turn `|| rc=$?` into `|| true`.
-  # NOT gated on the android CLI being present: the helper checks that itself
-  # and its adb fallback carries the lastUpdateTime proof. Gating here sent a
-  # developer with only `adb` down an UNPROVEN install path, contradicting this
-  # file's own header. Only the lib's availability is checked — try-demo.sh can
-  # be copied out of the repo, and then there is no helper to call.
-  # The install output is also kept in a log, so a signer clash can be named.
+  # The helper returns non-zero when it cannot prove the install: keep that code, and never
+  # turn `|| rc=$?` into `|| true`. The log is there to name a signer clash.
   local install_log rc=0
   install_log="$(mktemp "${TMPDIR:-/tmp}/sceneview-install.XXXXXX")"
   if type android_cli_install_and_launch >/dev/null 2>&1; then
     android_cli_install_and_launch "$tmp_apk" "${DEMO_PKG}/${DEMO_ACTIVITY}" 2>&1 \
       | tee "$install_log" || rc=$?
   elif adb install -r "$tmp_apk" 2>&1 | tee "$install_log"; then
-    launch_app "$DEMO_PKG" "$DEMO_ACTIVITY"
+    launch_app "$DEMO_PKG"
   else
     rc=$?
   fi
 
   if [[ "$rc" -ne 0 ]]; then
-    # The package is already on the device under another signing key: the Play
-    # Store version, or an APK from a GitHub Release older than #4255. Android
-    # never updates an app across signers. Print the command, never run it:
-    # uninstalling deletes the user's app data.
+    # Print the uninstall command, never run it: it deletes the user's app data.
     if grep -q 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' "$install_log"; then
       local adb_cmd="adb"
       if [[ -n "${ANDROID_SERIAL:-}" ]]; then
@@ -162,11 +132,7 @@ download_and_install() {
 }
 
 build_and_install() {
-  local module="${1:-$DEMO_MODULE}"
-  local pkg="${2:-$DEMO_DEBUG_PKG}"
-  local activity="${3:-$DEMO_ACTIVITY}"
-
-  echo -e "${CYAN}Building ${BOLD}${module}${RESET}${CYAN}...${RESET}"
+  echo -e "${CYAN}Building ${BOLD}${DEMO_MODULE}${RESET}${CYAN}...${RESET}"
   cd "$REPO_ROOT"
 
   if [[ ! -f gradlew ]]; then
@@ -175,16 +141,10 @@ build_and_install() {
   fi
 
   chmod +x gradlew
-  ./gradlew "${module}:assembleDebug" --console=plain -q
+  ./gradlew "${DEMO_MODULE}:assembleDebug" --console=plain -q
 
   local apk
-  apk=$(find "$REPO_ROOT" -path "*${module##*:}*/build/outputs/apk/debug/*.apk" | head -1)
-  if [[ -z "$apk" ]]; then
-    # Fallback: search by module name converted to path
-    local module_path="${module//:///}"
-    apk=$(find "$REPO_ROOT${module_path}/build/outputs/apk/debug" -name "*.apk" 2>/dev/null | head -1)
-  fi
-
+  apk=$(find "$REPO_ROOT/samples/android-demo/build/outputs/apk/debug" -name "*.apk" 2>/dev/null | head -1)
   if [[ -z "$apk" ]]; then
     echo -e "${RED}Error: APK not found after build.${RESET}"
     exit 1
@@ -192,25 +152,20 @@ build_and_install() {
 
   echo -e "${GREEN}✓${RESET} Built: $(basename "$apk")"
   echo -e "${CYAN}Installing on device...${RESET}"
-  # Same contract as install_prebuilt above: the helper proves the install and
-  # returns non-zero when it cannot. `set -e` turns that into an abort before
-  # the success line (#2990).
-  # Same as install_prebuilt: the helper's own adb fallback is the proven path,
-  # so gating on the CLI's presence would skip the proof (#2990).
+  # `set -e` aborts here, before the success line, when the install is not proven.
   if type android_cli_install_and_launch >/dev/null 2>&1; then
-    android_cli_install_and_launch "$apk" "${pkg}/${activity}"
+    android_cli_install_and_launch "$apk" "${DEMO_DEBUG_PKG}/${DEMO_ACTIVITY}"
   else
     adb install -r "$apk"
-    launch_app "$pkg" "$activity"
+    launch_app "$DEMO_DEBUG_PKG"
   fi
   echo -e "${GREEN}✓${RESET} Installed"
 }
 
 launch_app() {
-  local pkg="${1:-$DEMO_PKG}"
-  local activity="${2:-$DEMO_ACTIVITY}"
+  local pkg="$1"
   echo -e "${CYAN}Launching...${RESET}"
-  adb shell am start -n "${pkg}/${activity}" 2>/dev/null \
+  adb shell am start -n "${pkg}/${DEMO_ACTIVITY}" 2>/dev/null \
     || adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 2>/dev/null \
     || true
   echo ""

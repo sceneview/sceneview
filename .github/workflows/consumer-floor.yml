@@ -1,14 +1,9 @@
 name: Consumer toolchain floor
 
-# Builds tools/consumer-floor — a stand-alone app on the PUBLISHED artifacts, like a user's
-# project — once per row of the compatibility matrix in README.md and llms.txt. A row that
-# claims "this SceneView builds with this AGP / compileSdk / Kotlin / JVM target" is checked
-# here, and the `expect: fail` row pins down the wall we have not removed yet: when it starts
-# passing, the matrix and this file move together.
-#
-# The `branch` job publishes this checkout's Android, core JVM and Compose desktop publications and builds
-# the same app at the floor the README announces for the current release, so a dependency
-# bump that raises the floor (a new compileSdk, AGP or Kotlin requirement) fails on its PR.
+# Builds tools/consumer-floor, a stand-alone app like a user's project: on the PUBLISHED artifacts,
+# once per row of the compatibility matrix in README.md and llms.txt (`published`), and on this
+# checkout's own publications (`branch`), so a dependency bump that raises the floor fails on its
+# PR. When the `expect: fail` row starts passing, the matrix and this file move together.
 
 on:
   pull_request:
@@ -50,11 +45,8 @@ concurrency:
 
 jobs:
   published:
-    # Rows with `sv: current` build VERSION_NAME from this checkout's gradle.properties.
-    # On a release PR that version is not on Maven Central yet, so those rows are
-    # checked with workflow_dispatch after publication. The version is read at run
-    # time, not written here: release-fast pushes with GITHUB_TOKEN, which may not
-    # change a workflow file, and the 4.80.0 bump was refused for that reason.
+    # `sv: current` is VERSION_NAME, read at run time: release-fast's token may not edit a workflow
+    # file. A release PR's version is not on Maven Central yet: dispatch this after publication.
     if: ${{ !startsWith(github.head_ref, 'release/') }}
     name: ${{ matrix.sv }} · ${{ matrix.name }}
     runs-on: ubuntu-latest
@@ -126,8 +118,7 @@ jobs:
         with:
           gradle-version: ${{ matrix.gradle }}
           cache-read-only: true
-      # Same Maven Central mirror as every other Gradle job (#5723): this row
-      # met 606 Central 429s on plugin resolution on 2026-12-12.
+      # Same Maven Central mirror as every other Gradle job (#5723).
       - name: Install the CI Maven mirror
         run: |
           mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"

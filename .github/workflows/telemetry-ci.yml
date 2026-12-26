@@ -5,10 +5,7 @@ name: Telemetry Worker CI
 
 on:
   push:
-    # `branches: [main]` is required — `paths:` alone does NOT scope the push
-    # trigger to a branch, so without it this workflow runs on every push to
-    # every branch (each `claude/*` worktree branch). PR coverage is already
-    # provided by the `pull_request` trigger below.
+    # Without `branches`, every push to every branch would run this; PRs have their own trigger.
     branches: [main]
     paths:
       - 'telemetry-worker/**'
@@ -36,8 +33,6 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          # Pinned to 20 to match every other Node-using workflow
-          # (ci.yml, release.yml, device-qa.yml, render-tests.yml) — #1602.
           node-version: 20
           cache: npm
           cache-dependency-path: telemetry-worker/package-lock.json
