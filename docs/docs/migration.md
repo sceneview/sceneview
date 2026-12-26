@@ -36,23 +36,11 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 **Source break**, in two cases:
 
 - The `ModelNode` composable has a new `onPartTap` parameter, between `isEditable` and `apply`. A call
-  that passes `apply` by position no longer compiles: name it, `apply = { … }`. A trailing lambda is
-  still `content`, and a library compiled against 4.83 still finds the previous function.
+  that passes `apply` by position no longer compiles, or, if its lambda uses nothing of the node, runs
+  at each tap: name it, `apply = { … }`. A trailing lambda is still `content`, and a library compiled
+  against 4.83 still finds the previous function.
 - The `ModelNode` class has new `parts` and `onPartTap` members, and neither can be overridden. Rename
   yours if your subclass declares one with the same name.
-
-### Loaded models keep their triangles in Java memory ([#4386](https://github.com/sceneview/sceneview/issues/4386))
-
-**Breaking change in behavior.** Your code still compiles. To tell which part of a model was tapped,
-`ModelLoader` now keeps the triangles of each model it loads, whether you use `onPartTap` or not:
-about 1.3 MB of Java heap for 100,000 triangles, and at most 24 MB for all the models of the app.
-Models compressed with Draco or meshopt, and those over a million triangles, keep none.
-
-`rememberModelInstance`, `loadModel`, `loadModelInstance` and `awaitModelInstance` read them off the
-main thread. `createModel`, `createModelInstance` and `createInstancedModel` read them on the main
-thread, before they return, when you pass a `Buffer` or when the model has separate files (a `.gltf`
-and its `.bin`). If that call now holds your interface for too long, load the model by its location with
-one of the first four.
 
 ### Rolling bodies slow down, then stop ([#6102](https://github.com/sceneview/sceneview/issues/6102))
 
@@ -86,9 +74,48 @@ outside.
 - The `LightNode` composable writes `intensity`, `direction` and `color` when they change, no longer at
   each recomposition. A value you set on the node itself now stays.
 - `rememberAudioSource` stays `null` when the file is missing. It returned a silent source.
+- A custom `ARPermissionHandler` is asked `requestARCoreInstall(false)` on each return from the ARCore
+  installer, and at each resume after that, until it returns `false`
+  ([#6116](https://github.com/sceneview/sceneview/issues/6116)). Return `false` once ARCore is ready:
+  the session starts then. In 4.83 it was asked once.
+- An `ARSceneView` in a `Dialog` now finds the host activity: it asks for the camera permission and
+  checks ARCore there ([#6116](https://github.com/sceneview/sceneview/issues/6116)). In 4.83 it had no
+  handler and did neither. Pass `permissionHandler = null` if your app does both itself.
 - On the web, a `sceneview-web` viewer that is scrolled out of view or has no size stops drawing, and
   its animations wait for it ([#6111](https://github.com/sceneview/sceneview/pull/6111)). An
   `onFrame` subscriber, or a `canvas.captureStream()`, keeps it drawing.
+
+### A dragged `AnchorNode` stays on real surfaces ([#6156](https://github.com/sceneview/sceneview/pull/6156))
+
+**Change in behavior.** Your code still compiles. The drag of an editable `AnchorNode` or `PoseNode`
+took the first thing ARCore met under the finger, be it a feature point or the level of a table
+continued past its edges, and could leave the object in mid-air. It now takes the nearest detected
+plane, within its edges, unless the depth shows something in front of it: a bed ARCore has no plane for
+still holds the object. Without depth, in a session that has detected the floor under that bed, the
+object goes to the floor. Past the edges, a node on the floor or on a wall stays on it. One on a table
+follows what ARCore sees at that height, up to 1 m further, and waits next to the table. A node that is
+on no detected plane still follows feature points and depth. To get the 4.83 drag back, set it on the
+node:
+
+```kotlin
+AnchorNode(
+    anchor = anchor,
+    apply = {
+        isEditable = true
+        moveHitTest = { frame, event ->
+            frame.hitTest(event).firstOrNull()?.takeIf { it.trackable.trackingState == TrackingState.TRACKING }
+        }
+    },
+) { /* your model */ }
+```
+
+In an `AutoPlacementScene`, the drag of your own `AnchorNode` now takes `phase` through `ADJUSTING` and
+back to `PLACED`, as with `AutoPlacementNode`, and shows the detected surfaces meanwhile. In 4.83 it
+ended in `RECOVERING`, then `RECOVERY_FAILED`: remove any code that reset the placement for that.
+
+As in 4.83, `AutoPlacementResult.anchor` stays the anchor from before that drag, now detached. To host a
+Cloud Anchor, or to save or share the place, read `anchor` on your `AnchorNode`, or keep the one
+`onAnchorChanged` gives you.
 
 ### A photo panorama lies the way its HDR does ([#4921](https://github.com/sceneview/sceneview/issues/4921))
 
