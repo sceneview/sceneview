@@ -40,9 +40,12 @@ import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.qaStateOverridesAllowed
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
 import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.internal.PickingArenaSimulation
+import io.github.sceneview.demo.demos.internal.PickingConcept
+import io.github.sceneview.demo.demos.internal.PickingConceptComparisonStage
 import io.github.sceneview.demo.demos.internal.PickingDragState
 import io.github.sceneview.demo.demos.internal.PickingStageMath
 import io.github.sceneview.demo.demos.internal.PickingSubjectId
@@ -107,6 +110,17 @@ private const val DEFAULT_FOV_FOCAL_MM = 28f
 fun PickingAndCollisionDemo(onBack: () -> Unit) {
     if (LocalInspectionMode.current) {
         DemoPreviewPlaceholder(title = stringResource(R.string.demo_picking_collision_title), onBack = onBack)
+        return
+    }
+    val qaConcept = remember(DemoSettings.qaDemoState) {
+        if (qaStateOverridesAllowed()) PickingConcept.fromQaState(DemoSettings.qaDemoState) else null
+    }
+    if (qaConcept != null) {
+        PickingConceptComparisonStage(
+            concept = qaConcept,
+            onBack = onBack,
+            statusPill = { text, spoken -> PickingSingleLineStatusPill(text, spoken) },
+        )
         return
     }
     val context = LocalContext.current
