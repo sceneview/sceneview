@@ -18,6 +18,9 @@
 - [Web quickstart](https://sceneview.dev/docs/quickstart-web/) — a model on a web page: script tags, React, any bundler
 - [Nodes](https://sceneview.dev/docs/nodes/) — composables and common mistakes
 - [Recipes](https://sceneview.dev/docs/recipes/) — examples for specific tasks
+- [Filament in Jetpack Compose](https://sceneview.dev/docs/filament-jetpack-compose/) — SceneView, or Filament's `ModelViewer` in an `AndroidView`
+- [Phone AR: SceneView or ARCore for Jetpack XR](https://sceneview.dev/docs/ar-android-phone-sceneview-or-jetpack-xr/) — what each library draws on a phone
+- [Kotlin and Compose Multiplatform](https://sceneview.dev/docs/compose-multiplatform/) — `SceneViewer` in `commonMain`, what iOS gets, other engines
 - [AI coding agents](https://sceneview.dev/docs/ai-agents/) — configure the SceneView MCP server
 
 ## Current Android release (4.x)
@@ -25,9 +28,9 @@
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("io.github.sceneview:sceneview:4.82.1") // 3D
+    implementation("io.github.sceneview:sceneview:4.83.0") // 3D
     // For AR, use this instead. It includes 3D.
-    // implementation("io.github.sceneview:arsceneview:4.82.1")
+    // implementation("io.github.sceneview:arsceneview:4.83.0")
 }
 ```
 
@@ -89,7 +92,7 @@ For a full game, consider Unity or Unreal. For AR from a web page, use `<model-v
 For direct control of the rendering pipeline, use Filament.
 
 For a Compose Multiplatform viewer shared by Android and desktop, use
-`io.github.sceneview:sceneview-compose:4.82.1` in `commonMain`. Its viewer API uses
+`io.github.sceneview:sceneview-compose:4.83.0` in `commonMain`. Its viewer API uses
 `SceneViewer(model = ModelSource.Asset("models/file.glb"))`. The Android examples
 above use the Android artifacts directly.
 
@@ -99,7 +102,7 @@ above use the Android artifacts directly.
 
 ## Version & Dependencies
 
-- **SceneView:** 4.82.1
+- **SceneView:** 4.83.0
 - **License:** Apache 2.0 (free for commercial use)
 - **Min SDK:** Android 7.0 (API 24)
 - **Target SDK:** Android 16 (API 36)
@@ -448,4 +451,4 @@ Client-side utilities on sceneview.dev run strictly inside browser memory (dropp
 - Website: https://sceneview.dev
 - GitHub: https://github.com/sceneview/sceneview
 - Discord: https://discord.gg/UbNDDBTNqb
-- Maven: io.github.sceneview:sceneview:4.82.1
+- Maven: io.github.sceneview:sceneview:4.83.0
