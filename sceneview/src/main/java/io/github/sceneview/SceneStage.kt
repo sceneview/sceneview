@@ -39,8 +39,9 @@ import kotlin.math.sqrt
  *
  * [Studio] places the model in the app instead of on a black rectangle:
  * - the view is see-through, so the colour, gradient or card behind it shows;
- * - a soft shadow lies under the content and stays under it when it turns, moves, is scaled or is
- *   joined by another node; on a dark screen it is fainter and a faint light comes with it. A
+ * - a soft shadow lies under each object, shaped like it: four patches under a chair's legs, a
+ *   line under a wire, nothing between two objects set apart. It stays under its object when it
+ *   turns, moves or is scaled; on a dark screen it is fainter and a faint light comes with it. A
  *   [io.github.sceneview.node.ViewNode] casts none;
  * - the camera stands three-quarters above the content and frames all of it with air around,
  *   closer in a thumbnail than on a full screen. Orbit, pan and pinch start from there. Once the
@@ -48,9 +49,14 @@ import kotlin.math.sqrt
  *   frame the scene again. Only content that is entirely new does. An activity that is created
  *   again (a rotation without `configChanges`) starts from the framed view, as any scene does.
  *
- * To follow the content, the shadow reads the boxes of all of it on every frame of a moving scene:
- * something to know for a model of several hundred meshes. It reads boxes, not poses: under a
- * character animated by its skeleton it stays where the rest pose stands.
+ * The shape is the object's silhouette seen from below, taken once when the object has stood
+ * still for a quarter of a second, and then carried along for nothing while the object is dragged,
+ * turned about the vertical or scaled as a whole. Until then, while an object changes shape or
+ * leans, and for a model that plays an animation or has a skeleton, the shadow is a soft ellipse
+ * under the object's box: under a character animated by its skeleton it stays where the rest pose
+ * stands. Up to six objects each have their own shadow; more share one. To follow the content,
+ * the shadow reads the boxes of all of it on every frame of a moving scene: something to know for
+ * a model of several hundred meshes.
  *
  * [None], the default of `SceneView`, is the opaque black view with the camera where it is put.
  *

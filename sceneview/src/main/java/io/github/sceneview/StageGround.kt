@@ -55,15 +55,15 @@ internal object StageShadowLook {
 
     /** The wide, soft part: everything above the ground, however high. */
     const val bodyShare = 0.62f
-    const val bodyBlur = 0.045f
+    const val bodyBlur = 0.07f
 
     /** A surface this high and more casts [bodyHigh] of what one on the ground does. */
     const val bodyFadeHeight = 0.9f
     const val bodyHigh = 0.35f
 
     /** The narrow, dark part: what stands within [contactHeight] of the ground. */
-    const val contactShare = 0.55f
-    const val contactBlur = 0.012f
+    const val contactShare = 0.6f
+    const val contactBlur = 0.02f
     const val contactHeight = 0.10f
 
     /** Past this many separate objects, they share one picture. */

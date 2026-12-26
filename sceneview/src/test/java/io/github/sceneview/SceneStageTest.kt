@@ -180,8 +180,8 @@ class SceneStageTest {
         val solid = silhouette { _, _ -> true }
         val middle = side / 2
         assertTrue(wire.alpha(middle, middle) in 8..(solid.alpha(middle, middle) * 2 / 3))
-        // A tenth of the footprint to its side there is nothing left of it.
-        assertEquals(0, wire.alpha(middle + side / 8, middle))
+        // A fifth of the footprint to its side there is nothing left of it.
+        assertEquals(0, wire.alpha(middle + side / 5, middle))
     }
 
     @Test
