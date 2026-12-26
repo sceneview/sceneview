@@ -1,6 +1,6 @@
 <!--
   GENERATED FILE — DO NOT EDIT.
-  Source of truth: /llms.txt  (SceneView 4.82.1)
+  Source of truth: /llms.txt  (SceneView 4.83.0)
   Regenerate:      node tools/generate-gpt-knowledge.js
   Drift is caught in CI (ci.yml -> repo-hygiene). Edit llms.txt instead.
   See issue #2724.
@@ -9,7 +9,7 @@
 # SceneView — API Reference
 
 > Composables, node types, resource loading, camera, math, and per-platform APIs.
-> Auto-generated from `llms.txt` (SceneView 4.82.1). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
+> Auto-generated from `llms.txt` (SceneView 4.83.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
 
 ## Docs
 
@@ -39,7 +39,7 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
   - [Editable Model (Drag, Rotate, Scale)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/editable-model.md): Show a 3D model in Jetpack Compose that the user can drag, rotate with two fingers, and pinch to scale, with visual editing feedback. (demo: `camera-gestures`)
   - [Environment Lighting (HDR/IBL)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/environment-lighting.md): Render a 3D GLB model in Jetpack Compose lit by an HDR environment map for reflections and a shadow-casting directional light. (demo: `lighting`)
   - [Ground Shadow Catcher (3D scene)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ground-shadow-catcher.md): Display a 3D GLB model in Jetpack Compose on a transparent background with a soft real cast shadow underneath it and no visible floor.
-  - [Model Viewer](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-viewer.md): Build a Jetpack Compose screen that loads and displays a 3D GLB model the user can orbit, zoom, and pan with touch gestures. (demo: `model-viewer`)
+  - [Display a 3D GLB model in Jetpack Compose (Model Viewer)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-viewer.md): Build a Jetpack Compose screen that loads and displays a 3D GLB model the user can orbit, zoom, and pan with touch gestures. (demo: `model-viewer`)
   - [Multi-Model Scene](https://github.com/sceneview/sceneview/blob/main/samples/recipes/multi-model.md): Create a Jetpack Compose 3D scene that loads three GLB models and arranges them at different positions and scales under studio lighting. (demo: `model-viewer`)
   - [Physics Simulation](https://github.com/sceneview/sceneview/blob/main/samples/recipes/physics.md): Build a Jetpack Compose 3D scene where tapping drops spheres that fall under gravity and bounce off a floor. (demo: `rolling-balls`)
   - [Point & Ask — explain what the camera sees (on-device AI)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/point-and-ask.md): Build an offline Android AR screen in Jetpack Compose where tapping captures the camera frame and asks on-device Gemini Nano to describe what the camera sees. (demo: `point-and-ask`)
@@ -48,7 +48,9 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
   - [3D Text Labels](https://github.com/sceneview/sceneview/blob/main/samples/recipes/text-labels.md): Place floating 3D text labels in a Jetpack Compose 3D scene that always turn to face the camera as the user orbits. (demo: `two-d-in-three-d`)
   <!-- recipes-index:end -->
 - [“View in your space” does not open AR on Android](https://sceneview.dev/docs/web-ar-android/): Google's Scene Viewer closes on open since late October 2026 (model-viewer issue 5210), including Shopify's built-in AR button; WebXR in Chrome still works; `ar-modes="webxr quick-look"` and in-app placement as fixes
-- [3D in Compose Multiplatform](https://sceneview.dev/docs/compose-multiplatform/): `SceneViewer` in `commonMain`, Filament on Android and desktop (Alpha), what iOS gets, and Kool, KorGE, Korender or Filament compared
+- [3D in Kotlin and Compose Multiplatform](https://sceneview.dev/docs/compose-multiplatform/): `SceneViewer` in `commonMain`, Filament on Android and desktop (Alpha), what iOS gets, and filament-kmp, Kool, KorGE, Korender or Filament compared
+- [Filament in Jetpack Compose](https://sceneview.dev/docs/filament-jetpack-compose/): SceneView over Filament, changing materials and post-processing yourself, and when Filament's `ModelViewer` in an `AndroidView` fits better
+- [Phone AR: SceneView or ARCore for Jetpack XR?](https://sceneview.dev/docs/ar-android-phone-sceneview-or-jetpack-xr/): what ARCore for Jetpack XR (tracking only), Compose for XR, SceneCore and SceneView each draw on a phone
 - [Display a 3D model in an Android XR spatial app with Compose](https://sceneview.dev/docs/android-xr/): use Jetpack XR’s experimental `SpatialGltfModel` in a `Subspace` on the headset and SceneView `ModelNode` for the same GLB on a phone. SceneView has no native `Subspace` renderer. Hosting its viewport in a `SpatialPanel` remains unvalidated.
 - [Which 3D & AR library](https://sceneview.dev/docs/3d-ar-library/): the dependency and a minimal working example per platform — Compose, Views, Compose Multiplatform, SwiftUI, web
 - [Sceneform replacement](https://sceneview.dev/docs/sceneform-replacement/): moving from Sceneform, class by class, and from SceneView 2.x code
@@ -99,7 +101,7 @@ The home page carries live 3D, but every word on it is static HTML: an agent rea
 
 ## Start here — complete Android screens
 
-These examples compile as they are against `io.github.sceneview:arsceneview:4.82.1` (CI builds every
+These examples compile as they are against `io.github.sceneview:arsceneview:4.83.0` (CI builds every
 Kotlin block of this file). For a blank app, use the hosted Toy Car (Guido Odendahl
 and Eric Chadwick, CC0 1.0) over HTTPS. For your own file, put the `.glb` under
 `src/main/assets/models/` and use the relative asset path. MCP `search_models` returns
@@ -6719,7 +6721,7 @@ cube.updateCollisionShape()              // opt back in: re-derive, and resume t
 ## Compose Multiplatform (sceneview-compose)
 
 One composable from `commonMain`, several renderers underneath. Artifact:
-`io.github.sceneview:sceneview-compose:4.82.1` — on Maven Central since 4.27.0, released
+`io.github.sceneview:sceneview-compose:4.83.0` — on Maven Central since 4.27.0, released
 in lock-step with `sceneview`. 4.26.0 and earlier do NOT contain this module — never
 emit a version below 4.27.0 for it.
 
@@ -6926,7 +6928,7 @@ Full rationale: `docs/docs/compose-multiplatform.md`.
 
 ## SceneView Web (JavaScript + Filament.js)
 
-Package: `sceneview-web` v4.82.1 — npm `sceneview-web`
+Package: `sceneview-web` v4.83.0 — npm `sceneview-web`
 Renderer: **Filament.js (WebGL2/WASM)** — same Filament engine as SceneView Android, compiled to WebAssembly.
 Requires: Chrome 79+, Edge 79+, Firefox 78+ (WebGL2). Safari 15+ (WebGL2).
 
@@ -6997,7 +6999,7 @@ A page without a bundler. Filament comes first, at the version the package was b
 ```html
 <canvas id="viewer" style="display:block;width:100%;height:100vh"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.82.1/sceneview-web.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.83.0/sceneview-web.js"></script>
 <script>
   sceneview
     .modelViewer("viewer", "https://sceneview.dev/models/platforms/Duck.glb")
