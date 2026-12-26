@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * "Reset demo" in the Contact Shadow Preview (#3728): the user orbits, turns Bounce motion off,
+ * "Reset demo" in the Contact Shadow Preview (#3728): the user orbits, switches Bounce motion,
  * changes the scene, then resets.
  *
  * Before the fix the reset left the camera wherever it had been dragged — the orbit manipulator
@@ -28,7 +28,7 @@ class ContactShadowDemoResetTest {
     private fun afterUserSession() = ContactShadowDemoState().apply {
         // The user orbited — the camera is somewhere other than home. Nothing in the state
         // tracks the orbit itself: a drag moves the manipulator, and only a new one goes home.
-        motionEnabled = false
+        motionEnabled = true
         shadowsEnabled = false
         intensityFactor = 0.25f
         wallContext = ContactShadowContext.TableTop
@@ -36,33 +36,26 @@ class ContactShadowDemoResetTest {
     }
 
     @Test
-    fun reset_sends_the_camera_home() {
+    fun every_reset_sends_the_camera_home_again() {
         val state = afterUserSession()
         val before = state.cameraHomeGeneration
 
         state.reset()
-
         assertEquals(before + 1, state.cameraHomeGeneration)
-    }
-
-    @Test
-    fun every_reset_sends_the_camera_home_again() {
-        val state = afterUserSession()
-        state.reset()
-        val afterFirst = state.cameraHomeGeneration
 
         state.reset()
-
-        assertEquals(afterFirst + 1, state.cameraHomeGeneration)
+        assertEquals(before + 2, state.cameraHomeGeneration)
     }
 
     @Test
     fun reset_leaves_bounce_motion_as_the_user_set_it() {
-        val state = afterUserSession()
+        for (chosen in listOf(true, false)) {
+            val state = afterUserSession().apply { motionEnabled = chosen }
 
-        state.reset()
+            state.reset()
 
-        assertFalse(state.motionEnabled)
+            assertEquals(chosen, state.motionEnabled)
+        }
     }
 
     @Test

@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -50,10 +49,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -91,7 +88,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.Engine
-import com.google.ar.core.Anchor
 import com.google.ar.core.Config
 import com.google.ar.core.Frame
 import com.google.ar.core.Session
@@ -176,7 +172,6 @@ import io.github.sceneview.demo.demos.internal.SpaceFitter
 import io.github.sceneview.demo.demos.internal.SpaceStay
 import io.github.sceneview.demo.demos.internal.model.SplatFaces
 import io.github.sceneview.demo.demos.internal.model.SurfelSplats
-import io.github.sceneview.demo.demos.internal.of
 import io.github.sceneview.demo.demos.internal.parseArDebugLog
 import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -218,11 +213,10 @@ import kotlinx.coroutines.withContext
  * needs no ARCore, so it works on every device and on the emulator (#2754).
  *
  * **Start scanning** captures a space live with ARCore — the path, the coloured points, the
- * planes and a photo every few steps, growing in a 3D card while you walk. Pause freezes it;
- * Finish opens a review that Keep scanning leaves for the same capture; Save scan writes it on
- * the phone, as the same three files the sample ships in the iOS demo's session layout, and
- * opens it in the same replay; it stays under "Your scans" until deleted, and shares as a
- * `.svscan` scan file the iOS demo opens too. Nothing leaves the phone unless you share it.
+ * planes and a photo every few steps — while its model grows on screen. Pause freezes it; Finish
+ * writes it on the phone, in the iOS demo's session layout, and opens its result. It stays under
+ * "Your scans" until deleted, and shares as a `.svscan` file the iOS demo opens too. Nothing
+ * leaves the phone unless you share it.
  *
  * **Place** (#4075), at the end of a replay of your own room or from a session's menu, stands
  * that room on a table as a miniature — a dollhouse — through [RoomDollhouseScreen]. With
@@ -298,7 +292,7 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
     var scanMeasure by remember { mutableStateOf<RoomMeasure?>(null) }
     // The live model as the capture last drew it: its result opens on it, never on an empty stage.
     var scanStill by remember { mutableStateOf<ScanStill?>(null) }
-    // The replay is titled after the session it shows, as the card that opened it is.
+    // The scan's title, as the card that opened it has it: for its result, plan, files and table.
     var scanTitle by remember { mutableStateOf(scanCopy.REPLAY_TITLE) }
     // The scan's own files, for the export sheet; the sample's are read from the assets there.
     var scanPack by remember { mutableStateOf<RerunCapturePack?>(null) }
@@ -813,7 +807,6 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
             isScan = showingScan,
             measuresRoom = !showingScan || scanKind.hasFloorPlan,
             mapsGround = !showingScan || scanKind.mapsGround,
-            scanTitle = scanTitle,
             session = replaySession,
             orbit = replayOrbit,
             stageBand = stageBand,
@@ -879,7 +872,7 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
             materialLoader = materialLoader,
             hintStays = qaState != null && qaState != QA_STATE_MODEL_FILL,
             opened = resultModel,
-            // Framed as what it is (Scan redesign, PR 1): an object on its own box, a room square to its walls.
+            // Framed as what it is: an object on its own box, a room square to its walls.
             scope = when {
                 showingScan -> scanKind
                 qaSpace != null -> ScanScope.Space
@@ -1086,12 +1079,9 @@ internal fun RerunLandingScreen(onBack: () -> Unit, state: RerunLandingState, ac
  * live camera screen keeps the media chrome. A tap on the stage hides the header, the bar and
  * the dock; another brings them back.
  *
- * What is read once lives in the settings sheet: the layers and their figures, and — for a scan
- * that can be meshed — Points | Surface (#4306), the surface being drawn by this same 3D view,
- * under the same camera, instead of a second screen.
+ * What is read once lives in the settings sheet: the layers and their figures.
  */
 @Composable
-@Suppress("LongParameterList") // the demo's shared engine and replay state, handed down once
 private fun RerunReplayScreen(
     onBack: () -> Unit,
     mode: RerunMode,
@@ -1102,7 +1092,6 @@ private fun RerunReplayScreen(
     measuresRoom: Boolean,
     /** Whether the scan maps the ground it covered: a room's and an outdoor area's do, an object's not (#4720). */
     mapsGround: Boolean,
-    scanTitle: String,
     revealed: Boolean,
     onRevealed: () -> Unit,
     session: ArDebugSession,
@@ -1118,7 +1107,6 @@ private fun RerunReplayScreen(
     val thumbnails = remember(media) { media?.thumbnails?.mapValues { it.value.asImageBitmap() }.orEmpty() }
     // The object tapped in the 3D view or the map is still the one picked back from the Camera view.
     val selection = remember(media) { ScanSelection() }
-    val title = if (isScan) scanTitle else scanCopy.SAMPLE_TITLE
     // The stage the chrome really leaves, measured on screen: the room is fitted between the
     // header above and the timeline bar below, whatever the phone or the font scale. A phone on
     // its side has no height to give a row under the room: the bar stands in the top corner,
@@ -1414,9 +1402,8 @@ private fun sideBand(stage: Rect, timeline: Rect?, statusBottom: Float, pillTop:
 }
 
 /**
- * The settings sheet: [head], what the screen it is opened from keeps off its stage (#4379) — the
- * replay's layers and figures, a scan's counts — then what the demo is and, advanced, how to
- * stream a live session to a computer, with [stream], that stream's status, once it is connected.
+ * The settings sheet: [head], what the replay keeps off its stage (#4379), then what the demo is
+ * and, in debug builds, the developer tools.
  */
 @Composable
 private fun RerunSheet(head: (@Composable () -> Unit)? = null) {
@@ -1477,7 +1464,6 @@ private fun RerunDeveloperSection() {
  * and nothing on this screen speaks of it.
  */
 @Composable
-@Suppress("LongParameterList", "LongMethod") // the live AR screen, moved as-is behind the replay
 private fun RerunLiveScreen(
     onBack: () -> Unit,
     liveModels: RerunLiveModels.Owner,
@@ -1525,13 +1511,11 @@ private fun RerunLiveScreen(
     }
     // Done freezes capture and starts saving; Back can pause it behind the leave dialog.
     var phase by remember { mutableStateOf(ScanPhase.Scanning) }
-    // The built scan, held across a failed write so Try again writes the same one.
+    // The built scan, held across a failed write: Try again and Save as file write this one.
     var builtPack by remember { mutableStateOf<RerunCapturePack?>(null) }
     var builtTitle by remember { mutableStateOf("") }
-    // Why the last save failed, said on the "Couldn't save" card (#4815), and the scan it could
-    // not keep, which Save as file still writes out.
+    // Why the last save failed, said on the "Couldn't save" card (#4815).
     var saveFailure by remember { mutableStateOf<ScanSaveFailure?>(null) }
-    var unsaved by remember { mutableStateOf<Pair<RerunCapturePack, String>?>(null) }
     // Save as file: writing the copy for the share sheet, and whether that failed too.
     var fileSaving by remember { mutableStateOf(false) }
     var fileSaveFailed by remember { mutableStateOf(false) }
@@ -1615,7 +1599,6 @@ private fun RerunLiveScreen(
     val scanCoverage = remember(scanMedia) { ScanCoverageState() }
     // Debug builds log the scan's cadence for the replay bench (.claude/scripts/scan_replay_bench.py).
     val scanBench = remember { if (BuildConfig.DEBUG) ScanBench() else null }
-    val scanOrbit = remember(scanMedia) { ArDebugOrbitCamera(drift = false) }
 
     // #4716 on the emulator, which has no AR: the `record` take's own photos stand in for the
     // camera, each with the pose and the lens it was taken with, drawn full screen under the live
@@ -1629,11 +1612,6 @@ private fun RerunLiveScreen(
         var shown = -1
         while (true) {
             val index = withFrameNanos { media.trace.imageIndexAt(media.trace.duration) }
-            if (!ScanLens.seesThroughPhone(tracking = true)) {
-                scanLens.invalidate()
-                shown = -1
-                continue
-            }
             if (index < 0 || index == shown) continue
             val path = media.trace.imagePath(index)
             val photo = media.thumbnails[path] ?: continue
@@ -1658,7 +1636,6 @@ private fun RerunLiveScreen(
     // The frame a capture starts on. A fatal failure closes its session (#5132): forgotten then.
     val sessionState = remember { ScanSessionState<Frame>() }
     var latestFrame by sessionState::latestFrame
-    val anchors = remember { mutableStateListOf<Anchor>() }
 
     // Bridge auto-connects on first composition, auto-disconnects on
     // dispose — no Connect/Disconnect UI to confuse first-time users who
@@ -1682,7 +1659,6 @@ private fun RerunLiveScreen(
             delay(AUTO_START_POLL_MS)
         }
     }
-    val moveTo = { next: ScanPhase -> phase = next }
     // Drops the capture, built or not: the camera goes back to waiting for the next one.
     fun dropCapture(keepModel: Boolean = false) {
         if (scan != null) {
@@ -1694,7 +1670,6 @@ private fun RerunLiveScreen(
         qaScan = null
         builtPack = null
         saveFailure = null
-        unsaved = null
         fileSaveFailed = false
         leaveAsked = false
         discardAsked = false
@@ -1718,7 +1693,7 @@ private fun RerunLiveScreen(
         }
     }
     // Save scan builds the capture — no more photos, the last ones encoded, its planes painted
-    // from its photos — writes it on the phone and opens it, read back from what was saved. A
+    // from its photos — opens it and writes it on the phone. A
     // failed write keeps the built scan on screen for Try again; nothing claims it was saved.
     // What follows a save: the result screen, or — for a room of a home — the next room or the summary.
     var saveNext by remember { mutableStateOf(SaveNext.Open) }
@@ -1729,7 +1704,7 @@ private fun RerunLiveScreen(
         val nothingToSave = builtPack == null && qaTrace == null && capture == null
         if (phase == ScanPhase.Saving || nothingToSave) return@save
         leaveAsked = false
-        moveTo(if (phase.canKeepScanning) phase.finish() else ScanPhase.Saving)
+        phase = ScanPhase.Saving
         // The home this room belongs to, when it is one: read now, for a save that ends away.
         val homeOf = homeSession.takeIf { next != SaveNext.Open }
         RerunScanBuilds.started()
@@ -1784,12 +1759,11 @@ private fun RerunLiveScreen(
                 builtPack = it
             }
             if (pack == null) {
-                // Nothing to build after all: the next capture starts from the shutter.
+                // Nothing to build after all: the next capture starts by itself.
                 dropCapture()
                 return@launch
             }
             val title = builtTitle
-            unsaved = pack to title
             // Opened once, before it is written: the result screen shows it, and the save counts
             // its figures off it instead of parsing a long scan's log a second time (#4815).
             val openedResult = runCatching { loadRerunSession(pack) }
@@ -1889,7 +1863,7 @@ private fun RerunLiveScreen(
             }
             ScanBack.LeaveWhileSaving -> onBack()
             ScanBack.AskFirst -> {
-                moveTo(phase.leaveAsked())
+                phase = phase.leaveAsked()
                 leaveAsked = true
             }
         }
@@ -2045,13 +2019,14 @@ private fun RerunLiveScreen(
                                 onDiscard = { discardAsked = true },
                                 onRetry = { saveScan(saveNext) },
                                 failure = saveFailure,
-                                scanBytes = unsaved?.first?.let { it.manifest.size.toLong() + it.log.size + it.media.size } ?: 0L,
+                                scanBytes = builtPack?.let { it.manifest.size.toLong() + it.log.size + it.media.size } ?: 0L,
                                 fileSaving = fileSaving,
                                 fileSaveFailed = fileSaveFailed,
                                 // Save as file: the scan written as a .svscan for the share sheet — Files,
                                 // Drive — when saving on the phone keeps failing the same way (#4815).
-                                onSaveAsFile = if (unsaved != null && saveFailure?.offersFile == true) rememberRerunClick {
-                                        val (pack, title) = unsaved ?: return@rememberRerunClick
+                                onSaveAsFile = if (builtPack != null && saveFailure?.offersFile == true) rememberRerunClick {
+                                        val pack = builtPack ?: return@rememberRerunClick
+                                        val title = builtTitle
                                         if (!fileSaving) {
                                             fileSaving = true
                                             fileSaveFailed = false
@@ -2086,11 +2061,11 @@ private fun RerunLiveScreen(
                         scanComplete,
                     ),
                     onFinish = if (betweenRooms) ({ dropCapture(); onFinishHome() }) else onSaveScan,
-                    onResumeRoom = if (betweenRooms) ({ betweenRooms = false; moveTo(ScanPhase.Scanning) }) else null,
+                    onResumeRoom = if (betweenRooms) ({ betweenRooms = false; phase = ScanPhase.Scanning }) else null,
                     scope = scanScope,
                     limitedDepth = scan?.rawDepth == false || qaState == QA_STATE_RECORD_NO_DEPTH,
                     paused = phase == ScanPhase.Paused,
-                    onTogglePause = { moveTo(phase.togglePause()) }.takeIf { recording && phase.canKeepScanning },
+                    onTogglePause = { phase = phase.togglePause() }.takeIf { recording && phase.canKeepScanning },
                     onCameraWindow = { cameraWindow = it },
                     cameraWindowShown = modelShown,
                     onNextRoom = if (scanScope.roomByRoom) {
@@ -2180,13 +2155,11 @@ private fun RerunLiveScreen(
                         // Bridge gates on its own enabled + connection state, so this
                         // is safe whether or not the recorder is reachable.
                         bridge.logFrame(session, frame)
-                        // A scan rides on the same pass while it is scanning.
-                        // Paused, in review or saving, a capture takes nothing: no path, no points.
-                        val capturing = scan == null || phase.integrates
-                        if (!qaRecord && capturing) {
-                            debugRecorder.record(debugSession.trace, session, frame, anchors, scan)
-                        }
                         if (!qaRecord) {
+                            // A scan rides on the same pass; paused or saving, it takes nothing.
+                            if (scan == null || phase.integrates) {
+                                debugRecorder.record(debugSession.trace, session, frame, scan)
+                            }
                             if (ScanLens.seesThroughPhone(isTracking && !debugRecorder.slipped)) {
                                 scanLens.update { cameraToWorld, projection ->
                                     frame.camera.displayOrientedPose.toMatrix(cameraToWorld, 0)
@@ -2211,10 +2184,9 @@ private fun RerunLiveScreen(
                 )
 
                 // Keep this exact view mounted while saving: no review, orbit or camera veil.
-                if (recording && scanMedia != null) {
+                if (scanMedia != null) {
                     ScanLiveView(
                         session = debugSession,
-                        orbit = scanOrbit,
                         lens = scanLens,
                         coverage = scanCoverage,
                         media = scanMedia,
@@ -2225,7 +2197,7 @@ private fun RerunLiveScreen(
                 }
             }
 
-            if (recording && scanMedia != null) {
+            if (scanMedia != null) {
                 ScanModelPreview(
                     session = debugSession,
                     media = scanMedia,
@@ -2252,9 +2224,8 @@ private fun RerunLiveScreen(
                     empty = captureEmpty && builtPack == null,
                     onKeepScanning = {
                         leaveAsked = false
-                        // Back paused the capture, or it was paused or in review already: Keep
-                        // scanning means scanning again, from any of them.
-                        moveTo(phase.keepScanning())
+                        // Back paused the capture, or it was paused already: either way it scans again.
+                        phase = phase.keepScanning()
                     },
                     onSave = onSaveScan,
                     onDiscard = onDiscardScan,
@@ -2362,7 +2333,7 @@ private const val QA_STATE_HOME_SUMMARY = "home-summary"
 private const val QA_STATE_RECORD_WALLS = "record-walls"
 
 /**
- * QA only (QA 2026-10-22): the same turn whose depth stalled - its fused cloud a floor and no
+ * QA only: the same turn whose depth stalled - its fused cloud a floor and no
  * wall, the walls on ARCore's planes only - for the plan the export offers from the counted walls.
  */
 private const val QA_STATE_RECORD_WALLS_STALLED = "record-walls-stalled"
@@ -2498,7 +2469,7 @@ private enum class RerunReplayQaState(val key: String, val mode: RerunMode, val 
 /** 62 % in: both models placed, all three planes found, the camera mid-turn. */
 private const val QA_REPLAY_FRACTION = 0.62f
 
-/** QA only: the cloud's floor alone, what a stalled depth leaves (QA 2026-10-22). */
+/** QA only: the cloud's floor alone, what a stalled depth leaves. */
 private fun DenseCloud.floorOnly(): DenseCloud {
     val n = normals ?: return this
     val minY = (0 until count).minOfOrNull { positions[it * 3 + 1] } ?: return this

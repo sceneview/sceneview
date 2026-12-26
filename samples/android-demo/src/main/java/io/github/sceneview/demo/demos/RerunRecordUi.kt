@@ -34,7 +34,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Surface
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.stringResource
@@ -178,7 +177,7 @@ internal fun ScanHud(seconds: Float, floorSquareMetres: Float?, label: String? =
 }
 
 /**
- * The recorder (2026-11-13, Thomas: « il y avait un recorder, un vrai recorder »), laid out as a
+ * The recorder, laid out as a
  * camera app's: the window on what the camera sees where a camera keeps its last shot, the red
  * stop shutter in the middle, Pause and Resume across from it — and, for a whole home, Next room
  * above them. One instruction line at most sits over the row. While saving, only the line stays.
@@ -188,7 +187,6 @@ internal fun ScanHud(seconds: Float, floorSquareMetres: Float?, label: String? =
  * model's ground to leave it open; `null` once it is gone.
  */
 @Composable
-@Suppress("LongParameterList", "LongMethod") // the recorder's three controls and their states
 internal fun ScanControls(
     instruction: ScanInstruction?,
     doneEnabled: Boolean,
@@ -473,7 +471,6 @@ internal fun ScanDiscardDialog(onCancel: () -> Unit, onDiscard: () -> Unit) {
 @Composable
 internal fun ScanLiveView(
     session: ArDebugSession,
-    orbit: ArDebugOrbitCamera,
     lens: ScanLens,
     coverage: ScanCoverageState,
     media: RerunReplayMedia,
@@ -481,9 +478,7 @@ internal fun ScanLiveView(
     modelLoader: ModelLoader,
     materialLoader: MaterialLoader,
 ) {
-    val drawn = remember(media) {
-        media.liveDense?.let { live -> media.withLiveDense(overCamera = { true }, liveDense = live) } ?: media
-    }
+    val orbit = remember(media) { ArDebugOrbitCamera(drift = false) }
     val observed = remember(coverage) { ScanObserveGate() }
     ArDebugSceneView(
         session = session,
@@ -493,7 +488,7 @@ internal fun ScanLiveView(
         modelLoader = modelLoader,
         materialLoader = materialLoader,
         modifier = Modifier.fillMaxSize().graphicsLayer { alpha = CAPTURE_POINTS_ALPHA }.testTag(SCAN_STAGE_TAG),
-        replay = drawn,
+        replay = media,
         transparent = true,
         measuresRoom = false,
         visible = {

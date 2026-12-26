@@ -104,14 +104,7 @@ internal object ScanScopeStore {
 internal fun ScanScopePage(selected: ScanScope, onSelect: (ScanScope) -> Unit, onStart: () -> Unit) {
     val scanScopeCopy = ScanScopeCopy(demoStrings())
     StagePage(bottomBar = { StartCard(scanScopeCopy.start(selected), onClick = onStart) }) {
-        Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-            Text(
-                text = scanScopeCopy.CHOOSER_TITLE,
-                style = Type.display.copy(color = stage.onGlass),
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(text = scanScopeCopy.CHOOSER_BODY, style = Type.body.copy(color = stage.onGlassMuted))
-        }
+        StageHeading(scanScopeCopy.CHOOSER_TITLE, scanScopeCopy.CHOOSER_BODY)
         Column(
             modifier = Modifier.selectableGroup(),
             verticalArrangement = Arrangement.spacedBy(Space.sm),
@@ -206,14 +199,7 @@ internal fun HomeSummaryPage(home: HomeScan, onOpenPlan: (HomeRoom) -> Unit, onS
     val scanScopeCopy = ScanScopeCopy(demoStrings())
     val words = rememberPlanWords()
     StagePage {
-        Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-            Text(
-                text = scanScopeCopy.HOME_TITLE,
-                style = Type.display.copy(color = stage.onGlass),
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(scanScopeCopy.roomCount(home.rooms.size), style = Type.body.copy(color = stage.onGlassMuted))
-        }
+        StageHeading(scanScopeCopy.HOME_TITLE, scanScopeCopy.roomCount(home.rooms.size))
         if (home.rooms.isNotEmpty()) {
             PlanSection(words.survey.rooms, testTag = HOME_ROOMS_TAG) {
                 val areas = home.areas { words.survey.room.format(it) }
@@ -298,17 +284,18 @@ private fun StagePage(bottomBar: (@Composable () -> Unit)? = null, content: @Com
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                // The viewport starts under the header (#4535): what scrolls up is cut at its bottom
+                // edge instead of passing under the title and the clock.
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .padding(top = RerunHeaderClearance)
+                .verticalScroll(rememberScrollState())
                 .then(
-                    if (bottomBar == null) {
-                        Modifier.rerunPageScroll()
+                    if (bottomBar != null) {
+                        Modifier.padding(bottom = barHeight)
                     } else {
                         Modifier
-                            .windowInsetsPadding(
-                                WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-                            )
-                            .padding(top = RerunHeaderClearance)
-                            .verticalScroll(rememberScrollState())
-                            .padding(bottom = barHeight)
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                            .padding(bottom = rerunBottomClearance())
                     },
                 )
                 .padding(horizontal = Space.md),

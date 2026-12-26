@@ -121,7 +121,7 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
             scan = loaded
         } catch (cancellation: CancellationException) {
             throw cancellation
-        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+        } catch (error: Exception) {
             // A capture that cannot be read or decoded is said on the stage, not left as an
             // empty one — and no longer takes the app down with it (#4459).
             Log.w(TAG, "Failed to open $SPLAT_ASSET", error)

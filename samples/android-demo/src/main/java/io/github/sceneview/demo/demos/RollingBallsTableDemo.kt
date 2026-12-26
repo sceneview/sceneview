@@ -37,67 +37,36 @@ import io.github.sceneview.sample.rememberMaterialInstance
 
 /**
  * The **On your table** mode of the `rolling-balls` card: the rubber balls of the tray, dropped
- * into the room around the user. This was the `ar-depth-collider` card until the AR catalogue
- * clean-up, wave 1; its link opens this mode through [io.github.sceneview.demo.DeepLinkRouter].
+ * into the room around the user. The retired `ar-depth-collider` link opens this mode through
+ * [io.github.sceneview.demo.DeepLinkRouter].
  *
- * Visual acceptance for [#1713](https://github.com/sceneview/sceneview/issues/1713) — a
- * depth-driven physics collider. Drops bouncy balls into the AR scene; each ball uses
- * [io.github.sceneview.ar.physics.DepthCollider] as its [PhysicsNode] `floorProvider` so it
- * bounces off the **real** floor / table / wall instead of a static plane at scene origin.
+ * A [PhysicsNode] drives each ball, with a [DepthCollider] as its `floorProvider`, so it bounces off
+ * the **real** floor or table. It starts in front of the live camera and is thrown along the view
+ * (see [depthColliderSpawn]); gravity does the rest. Where the collider has no surface under a ball
+ * (no depth on the device, a gap in the mesh), it lands on a static floor one metre below the start of
+ * the session.
  *
- * The demo is the SceneView port of Google's
- * [arcore-depth-lab](https://github.com/googlesamples/arcore-depth-lab) "Collider" scene. Each
- * ball is a small coloured sphere (radius 5 cm) released ~75 cm in front of the **live** camera
- * pose (never closer than 50 cm horizontally, even when aiming at the floor) and thrown along
- * the view direction, so it always travels away from the user and into view; gravity does the
- * rest (see [depthColliderSpawn], #3217). When the
- * device's depth subsystem is unavailable (no ARCore,
- * no `DepthMode.AUTOMATIC` support, or running on the SwiftShader emulator without depth
- * hardware) the ball falls through to a static `floorY = -1f` so the demo still shows a fallback
- * bounce rather than a black void.
- *
- * Acceptance bullets from #1713:
- * - ☑ A virtual rigid body visibly bounces off a real floor / table.
- * - ☑ Edge-discontinuity culling prevents "curtain" triangles across depth jumps (inherited
- *   from the underlying `DepthMeshNode`, #1739).
- * - ☑ Refresh interval (200 ms by default) keeps the frame budget green.
- *
- * Requires a depth-capable Android device. Tested at PR open: visual QA on real hardware is the
- * gate before merging.
+ * A port of the "Collider" scene of Google's
+ * [arcore-depth-lab](https://github.com/googlesamples/arcore-depth-lab).
  */
 @Composable
 fun RollingBallsTableDemo(onBack: () -> Unit) {
     var ballCount by remember { mutableIntStateOf(0) }
     var generation by remember { mutableIntStateOf(0) }
-    // Settings toggle (#1875): the depth mesh is hidden by default so the demo's focus stays on the
-    // bouncing balls — the dotted grid of depth samples on every real surface was distracting and
-    // visually ambiguous (a user couldn't tell if it was a debug overlay, the collider's spheres,
-    // or part of the AR scene). Toggling this on re-renders the underlying DepthMeshNode for
-    // debugging the collider geometry.
+    // Debug builds can show the surface the balls bounce on. Hidden, the balls are the subject.
     var showDepthMesh by remember { mutableStateOf(false) }
-    // Captured per-frame in onSessionUpdated (#1874). The original demo spawned every ball at
-    // the AR-session origin (the device pose when the demo opened); if the user re-aimed the
-    // device before tapping Drop the balls fell outside the camera view and looked "invisible".
-    // We now spawn relative to the **current** camera pose: straight ahead of the camera (so it
-    // is in view) and at a drop height in WORLD space (so it falls down into view) — see the
-    // per-ball startPosition below. PR #1880 fixed the origin-anchoring but still bundled the
-    // drop height into the camera transform, so aiming at the floor put the balls in a corner;
-    // this decouples the two so the balls are visible regardless of phone tilt (#2466).
+    // The camera pose of the latest frame: a drop starts from it, not from where the session began,
+    // so the balls are in view wherever the phone is aimed.
     val latestCameraPoseRef = remember { mutableStateOf<Pose?>(null) }
-    // Memoise the spawn pose at the moment ballCount last changed so re-running the for-loop
-    // for an unrelated recomposition (slider, theme, settings toggle) keeps the same world
-    // anchor — only the "Drop" / "Drop 5" buttons re-anchor the spawn.
+    // That pose, as it was when Drop or Drop 5 was last tapped.
     val spawnAnchorRef = remember { mutableStateOf<Pose?>(null) }
 
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
 
-    // Cover the jet-black ARSceneView surface until ARCore delivers its first camera
-    // frame, so the ~1–3 s warm-up on entry doesn't read as a frozen screen (#2484).
+    // The init scrim covers the black surface until the first camera frame. A device ARCore has
+    // ruled out never gets one: the scrim then has to make way for the SDK's explanation card.
     var cameraReady by remember { mutableStateOf(false) }
-    // #3341: non-null once ARCore has ruled this device out. `cameraReady` never flips
-    // then, so the init scrim below has to read the verdict or it covers the SDK's own
-    // explanation card forever.
     var arCoreAvailability by remember { mutableStateOf<ARCoreAvailability?>(null) }
 
     DemoScaffold(
@@ -109,9 +78,6 @@ fun RollingBallsTableDemo(onBack: () -> Unit) {
         } else {
             null
         },
-        // The Drop / Drop 5 / Reset actions are the demo's core interaction, so
-        // they live on-screen via SceneActionBar (#1964). Debug builds also keep
-        // the secondary "Show the depth surface" control in the sheet (#4626).
         controls = {
             Text(
                 text = stringResource(R.string.demo_rolling_balls_table_explainer),
@@ -126,10 +92,6 @@ fun RollingBallsTableDemo(onBack: () -> Unit) {
                 )
             }
         },
-        // Primary actions on-screen (#1964) — Drop / Drop 5 / Reset are the demo's core
-        // interaction. Hosted by the scaffold's `bottomOverlay` slot so the bar is laid
-        // out against the Settings FAB instead of blindly sharing its band (#2779).
-        // Reset is disabled until at least one ball is dropped.
         bottomOverlay = {
             SceneActionBar(
                 SceneAction(stringResource(R.string.demo_rolling_balls_drop), onClick = {
@@ -155,18 +117,11 @@ fun RollingBallsTableDemo(onBack: () -> Unit) {
       Box(modifier = Modifier.fillMaxSize()) {
         // key(generation) forces full recomposition on reset so previous bodies are torn down.
         key(generation) {
-            // Per-slot SphereNode refs, indexed by ball position in the for-loop. The array is
-            // re-allocated every time `ballCount` changes so abandoned slots can't accumulate
-            // stale refs the way the previous `mutableListOf + activeBallNodes += this`
-            // approach did — recompositions that don't change `ballCount` (slider, theme,
-            // parent state) used to leak references → growing AABB → triangle-test count
-            // re-bloat (#1842). Each ball writes its own slot via `nodeRefs[i] = this`.
+            // One slot per ball, for the collider's region cull (#1842). The array is new at each Drop, and
+            // only a ball created since then fills its slot, in its `apply` below.
             val nodeRefs = remember(ballCount, generation) { arrayOfNulls<SphereNode>(ballCount) }
 
-            // The depth collider is created OUTSIDE the for-loop so its lifetime tracks the
-            // outer composition, not any individual ball. We capture it in a mutable holder so
-            // the `onSessionUpdated` Scene-level callback (which is set up by ARSceneView at
-            // its construction site) can read the latest collider ref on each frame.
+            // The collider is created in the scene content; `onSessionUpdated` reaches it here.
             val depthColliderRef = remember { mutableStateOf<DepthCollider?>(null) }
 
             ARSceneView(
@@ -175,44 +130,28 @@ fun RollingBallsTableDemo(onBack: () -> Unit) {
                 engine = engine,
                 materialLoader = materialLoader,
                 sessionConfiguration = { _, config ->
-                    // Enable ARCore's depth subsystem. AUTOMATIC silently falls back to no-depth
-                    // on incapable devices; in that case the collider stays empty and the body
-                    // falls through to the static floor at floorY = -1.
+                    // The SDK turns depth off again on a device without it: the collider then stays
+                    // empty and the balls use the static floor.
                     if (config.depthMode != Config.DepthMode.AUTOMATIC) {
                         config.depthMode = Config.DepthMode.AUTOMATIC
                     }
                 },
-                // Scene-level per-frame hook — runs ONCE per AR frame, vs. the previous
-                // per-ball `apply.onFrame` fan-out which ran `publishCollisionRegion` N× per
-                // frame at 5 balls × 60 fps = 300 redundant FloatArrays/sec (#1842). The
-                // ARSceneView's `onSessionUpdated` is the canonical "once per frame" hook with
-                // access to the live session + frame; we use them to (a) keep the latest
-                // camera pose so a future Drop tap spawns balls in front of the user (#1874),
-                // and (b) feed the per-frame collider region cull.
                 onARCoreAvailability = { arCoreAvailability = it },
                 onSessionUpdated = { _, frame ->
                     cameraReady = true
                     latestCameraPoseRef.value = frame.camera.pose
+                    // Once per frame for all the balls, not once per ball (#1842).
                     val collider = depthColliderRef.value ?: return@ARSceneView
                     publishCollisionRegion(nodeRefs, collider)
                 },
             ) {
-                // The depth collider. We construct it manually rather than via
-                // `rememberDepthCollider(...)` so we can flip the underlying mesh's `isVisible`
-                // reactively from the Settings toggle (#1875). `rememberDepthCollider` applies
-                // its layer-mask trick once in `apply` and the meshNode is keyed only on the
-                // engine, so changing `renderMesh` at runtime would not take effect there.
-                //
-                // Default 5 Hz rebuild rate — the cost of touching the depth image + transforming
-                // vertices per rebuild stays under the 16 ms budget on a Pixel 7a (160×90 image,
-                // stride 4 → ~900 quads after edge-cull). Tune refreshIntervalMs lower for a
-                // "live" surface, higher for cheaper.
+                // Built by hand: `rememberDepthCollider(...)` reads its `renderMesh` once, and the switch
+                // shows and hides the mesh live. Rebuilt at 5 Hz: a lower interval follows the room more
+                // closely and costs more.
                 val depthMeshNode = rememberDepthMesh(refreshIntervalMs = 200L)
-                // Keep the collider active and show its grey surface only for debugging (#1875).
-                // TODO(#1875): switch to a fully transparent occlusion material instance once
-                // MaterialLoader.createOcclusionInstance() lands (#1776 / #1832) so the depth
-                // mesh can still depth-write (occluding virtual balls behind real geometry)
-                // without contributing visible pixels.
+                // Hidden, the mesh is still rebuilt, for the collider.
+                // TODO(#1875): draw it with MaterialLoader.createOcclusionInstance() instead, so that
+                // real objects hide the balls behind them.
                 SideEffect {
                     depthMeshNode.isVisible = showDepthMesh
                 }
@@ -221,7 +160,6 @@ fun RollingBallsTableDemo(onBack: () -> Unit) {
                 val depthCollider: DepthCollider = remember(depthMeshNode) {
                     DepthCollider(depthMeshNode)
                 }
-                // Lifecycle: free the collider's internal snapshot/listener wiring on dispose.
                 DisposableEffect(depthCollider) {
                     depthColliderRef.value = depthCollider
                     onDispose {
@@ -230,8 +168,6 @@ fun RollingBallsTableDemo(onBack: () -> Unit) {
                     }
                 }
 
-                // Rolling Balls owns this five-colour studio palette; Finger Drawing keeps the
-                // shared coral / azure / amber / mint / orchid paint palette.
                 val ballMaterials = TrayStage.ROLLING_RUBBER_COLORS.map { colour ->
                     rememberMaterialInstance(
                         materialLoader,
@@ -241,17 +177,9 @@ fun RollingBallsTableDemo(onBack: () -> Unit) {
                     )
                 }
 
-                // Anchor the spawn at the camera's pose **at the moment Drop was tapped**
-                // (#1874). `spawnAnchorRef` is updated by the button handlers; if the device
-                // doesn't have a valid camera pose yet (first frames, lost tracking), we fall
-                // back to the session origin to keep the demo functional rather than dropping
-                // nothing — visible at the origin is better than silently failing.
                 val spawnAnchor = spawnAnchorRef.value
 
                 for (i in 0 until ballCount) {
-                    // Where the ball starts and how it is thrown, both derived from the camera
-                    // pose captured when Drop was tapped (#3217). The pure math lives in
-                    // [depthColliderSpawn] so a JVM test can pin the geometry without ARCore.
                     val spawn = remember(i, spawnAnchor) {
                         if (spawnAnchor != null) {
                             // ARCore camera pose: -Z is the view direction, +Y is the top of
@@ -283,11 +211,7 @@ fun RollingBallsTableDemo(onBack: () -> Unit) {
                         position = spawn.position,
                         apply = {
                             nodeRef = this
-                            // Write into our per-slot ref array. The slot is keyed by `i` so
-                            // re-running this `apply` on recomposition simply overwrites the
-                            // SAME slot rather than appending → no stale-ref leak (#1842). The
-                            // array itself is `remember(ballCount, generation)` so abandoned
-                            // slots disappear when the ball count changes.
+                            // Runs once, when the node is created.
                             if (i < nodeRefs.size) nodeRefs[i] = this
                         },
                     )
@@ -296,12 +220,8 @@ fun RollingBallsTableDemo(onBack: () -> Unit) {
                             node = node,
                             restitution = 0.7f,
                             radius = 0.05f,
-                            // Thrown along the camera's view direction rather than released at
-                            // rest, so the ball travels AWAY from the user (#3217). Gravity then
-                            // pulls it onto whatever the camera is aimed at.
                             linearVelocity = spawn.velocity,
-                            // Fallback if depth is unavailable — still bounces off something so
-                            // the demo never shows a body falling forever into the void.
+                            // Without depth the ball still lands on something.
                             floorY = -1f,
                             floorProvider = depthCollider,
                         )
@@ -339,20 +259,14 @@ internal const val SPAWN_LIFT_M = 0.15f
 internal const val THROW_SPEED_M_S = 1.5f
 
 /**
- * Computes the spawn position and throw velocity of ball [index] relative to the live camera
- * pose captured when Drop was tapped (#3217).
- *
- * Geometry, all in world space (world +Y is up):
- *  1. The ball starts [SPAWN_AHEAD_M] along the camera's view ray ([cameraForward]), plus a
- *     small per-row stagger so consecutive "Drop 5" rows don't pile up at the same depth.
- *  2. If that point is less than [SPAWN_MIN_HORIZONTAL_M] in front of the user *horizontally*
- *     (the camera is aimed steeply at the floor, as the on-screen hint instructs), it is pushed
- *     out along the camera's horizontal heading. Before this fix the balls ended up directly
- *     above the user's own feet and simply fell past them.
- *  3. A lateral scatter of ±10 cm along the camera's right vector spreads a "Drop 5" row, and
- *     [SPAWN_LIFT_M] of world-up lift makes the drop visible.
- *  4. The ball is thrown at [THROW_SPEED_M_S] along [cameraForward], so it travels away from
- *     the user towards whatever the camera is aimed at; gravity does the rest.
+ * Where ball [index] starts and how it is thrown, for the camera pose captured when Drop was tapped
+ * (#3217). In world space, +Y up:
+ *  1. The ball starts [SPAWN_AHEAD_M] along the view ray ([cameraForward]), each row of five a
+ *     little further out than the one before.
+ *  2. Aimed steeply at the floor, that point is above the user's own feet: it is pushed out along
+ *     the camera's horizontal heading to at least [SPAWN_MIN_HORIZONTAL_M].
+ *  3. A row is spread ±10 cm to the sides, and lifted by [SPAWN_LIFT_M] so the drop is seen.
+ *  4. It is thrown at [THROW_SPEED_M_S] along [cameraForward], away from the user.
  *
  * Pure function (no ARCore types) so `DepthColliderSpawnTest` can pin the geometry on the JVM.
  *
@@ -415,13 +329,8 @@ private fun normalised(x: Float, y: Float, z: Float): FloatArray? {
 }
 
 /**
- * Publishes the current ball centres to the [DepthCollider] for per-frame region culling
- * (#1810). Allocates one short [FloatArray] per call — small (3 × ballCount floats), all on
- * the render thread, and unavoidable given [DepthCollider.setBodiesRegion]'s flat-packed
- * interface. A future optimisation would expose an overload taking a reusable scratch array.
- *
- * `nodeRefs` slots may legitimately be `null` mid-composition before a `SphereNode`'s `apply`
- * block has run for that index; those slots are skipped (#1842).
+ * Tells the [DepthCollider] where the balls are, so that it only keeps the triangles around them
+ * (#1810). Empty slots of [nodeRefs] are skipped.
  */
 internal fun publishCollisionRegion(
     nodeRefs: Array<SphereNode?>,
@@ -436,44 +345,17 @@ internal fun publishCollisionRegion(
             }
         },
     )
-    // padding 0.15 m ≈ 3 × the ball radius + frame-to-frame travel headroom; matches the
-    // DepthCollider KDoc's example value for a 5 cm radius body.
+    // Three ball radii: the ball itself, and some of what it travels before the next mesh rebuild, which
+    // is when the region is read.
     collider.setBodiesRegion(centres, padding = 0.15f)
 }
 
 /**
- * Walks [slotCount] slots, calls [slotAt] for each, and packs the non-null `(x, y, z)` triples
- * into a flat [FloatArray]. Returns `null` when every slot is empty so [DepthCollider.setBodiesRegion]
- * sees the "no bodies" sentinel rather than an empty array (matches the collider's null-vs-empty
- * contract).
- *
- * Exposed `internal` so JVM tests can pin the slot-skipping logic without standing up a Filament
- * Engine to hydrate a real [SphereNode] (#1842).
+ * The non-null `(x, y, z)` triples of the [slotCount] slots, packed flat. `null` when every slot is
+ * empty: that is how [DepthCollider.setBodiesRegion] is told there is no body.
  */
-internal fun packCentres(
-    slotCount: Int,
-    slotAt: (Int) -> FloatArray?,
-): FloatArray? {
-    // Count populated slots so the centres array is sized exactly — skipping the array
-    // length avoids surfacing null-slot sentinels to setBodiesRegion's distance test.
-    val resolved = arrayOfNulls<FloatArray>(slotCount)
-    var populated = 0
-    for (i in 0 until slotCount) {
-        val triple = slotAt(i)
-        if (triple != null) {
-            resolved[i] = triple
-            populated++
-        }
-    }
-    if (populated == 0) return null
-    val centres = FloatArray(populated * 3)
-    var j = 0
-    for (i in 0 until slotCount) {
-        val triple = resolved[i] ?: continue
-        centres[j] = triple[0]
-        centres[j + 1] = triple[1]
-        centres[j + 2] = triple[2]
-        j += 3
-    }
-    return centres
+internal fun packCentres(slotCount: Int, slotAt: (Int) -> FloatArray?): FloatArray? {
+    val centres = (0 until slotCount).mapNotNull(slotAt)
+    if (centres.isEmpty()) return null
+    return FloatArray(centres.size * 3) { centres[it / 3][it % 3] }
 }
