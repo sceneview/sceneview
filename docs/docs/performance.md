@@ -284,6 +284,36 @@ Measure the real cost on your target devices with Android GPU Inspector.
     low-end devices it can take a large share of the 16.6ms frame budget on its own.
     Disable it on devices below your mid-tier threshold.
 
+!!! tip "Experimental adaptive quality on Android (4.84)"
+    `SceneView(renderQuality = RenderQuality.Adaptive)` starts at `Default`. Repeated slow frames
+    can lower resolution, simplify shadows and disable SSAO. The scene uses timings from short
+    gestures to choose detail before each drag and raise it again when the load drops.
+    On-demand scenes restore full detail at rest. Continuous rendering counts as motion.
+    On battery, pair this preset with a frame cap such as `FrameRatePolicy.OnDemand(maxFps = 30)`.
+
+    To share the preset, provide it above the scenes that should use it.
+
+    ```kotlin
+    import androidx.compose.runtime.Composable
+    import androidx.compose.runtime.CompositionLocalProvider
+    import io.github.sceneview.ExperimentalSceneViewApi
+    import io.github.sceneview.FrameRatePolicy
+    import io.github.sceneview.LocalRenderQuality
+    import io.github.sceneview.RenderQuality
+    import io.github.sceneview.SceneView
+
+    @OptIn(ExperimentalSceneViewApi::class)
+    @Composable
+    fun ProductViewer() {
+        CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) {
+            SceneView(frameRatePolicy = FrameRatePolicy.OnDemand(maxFps = 30)) { /* Your nodes */ }
+        }
+    }
+    ```
+
+    In debug builds, use `adb logcat -s SceneView` to see which changes took effect and compare
+    frame costs. Use `Default` for captures.
+
 Enable effects selectively based on device tier (see [Device Tiers](#device-tiers)
 below).
 

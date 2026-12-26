@@ -167,12 +167,13 @@ fun LightingDemo(onBack: () -> Unit) {
         probeEnabled = enabled
         if (enabled) probeEnvironmentRequested = true
     }
-    // Defaults are what `RenderQuality.Cinematic` renders with: every option on. A switch flipped
-    // off shows what that option buys on this frame.
+    val preset = DemoSettings.qaQuality?.renderQuality ?: RenderQuality.Cinematic
     var ssaoEnabled by remember { mutableStateOf(true) }
-    var msaaEnabled by remember { mutableStateOf(true) }
+    var msaaEnabled by remember(preset) { mutableStateOf(preset == RenderQuality.Cinematic) }
     var fxaaEnabled by remember { mutableStateOf(true) }
     var ditheringEnabled by remember { mutableStateOf(true) }
+    // Stop adapting as soon as the user takes control of these settings.
+    var frameTuned by remember(preset) { mutableStateOf(false) }
     var fogEnabled by remember { mutableStateOf(false) }
     var fogDensity by remember { mutableFloatStateOf(DEFAULT_FOG_DENSITY) }
     var fogColor by remember { mutableStateOf(LightingStage.fogColors.first()) }
@@ -331,14 +332,6 @@ fun LightingDemo(onBack: () -> Unit) {
             // `FogNode` takes the view's fog over; without this its fog keeps the sky's colour.
             StageFade.release(view)
         }
-        // Only `enabled` is written, so the qualities `RenderQuality.Cinematic` set (4× MSAA,
-        // high-quality SSAO) survive a switch turned off and on again. Going through the setters
-        // keeps that independent of Filament's getters returning the live struct.
-        view.ambientOcclusionOptions = view.ambientOcclusionOptions.apply { enabled = ssaoEnabled }
-        view.multiSampleAntiAliasingOptions = view.multiSampleAntiAliasingOptions.apply {
-            enabled = msaaEnabled
-        }
-        view.antiAliasing = if (fxaaEnabled) AntiAliasing.FXAA else AntiAliasing.NONE
         view.dithering = if (ditheringEnabled) Dithering.TEMPORAL else Dithering.NONE
         loadedEnvironment?.indirectLight?.let { light ->
             light.setRotation(LightingStage.iblRotation(effectiveRotation))
@@ -410,8 +403,9 @@ fun LightingDemo(onBack: () -> Unit) {
             imageIblIntensity = LightingStage.IBL_INTENSITY_DEFAULT
             probeEnabled = false
             probeZone = LightingStage.PROBE_ZONE_DEFAULT
+            frameTuned = false
             ssaoEnabled = true
-            msaaEnabled = true
+            msaaEnabled = preset == RenderQuality.Cinematic
             fxaaEnabled = true
             ditheringEnabled = true
             fogEnabled = false
@@ -586,7 +580,7 @@ fun LightingDemo(onBack: () -> Unit) {
             SwitchRow(
                 label = stringResource(R.string.demo_lighting_ssao),
                 checked = ssaoEnabled,
-                onCheckedChange = { ssaoEnabled = it },
+                onCheckedChange = { ssaoEnabled = it; frameTuned = true },
             )
             SwitchRow(
                 label = stringResource(R.string.demo_lighting_fog),
@@ -616,12 +610,12 @@ fun LightingDemo(onBack: () -> Unit) {
             SwitchRow(
                 label = stringResource(R.string.demo_lighting_msaa),
                 checked = msaaEnabled,
-                onCheckedChange = { msaaEnabled = it },
+                onCheckedChange = { msaaEnabled = it; frameTuned = true },
             )
             SwitchRow(
                 label = stringResource(R.string.demo_lighting_fxaa),
                 checked = fxaaEnabled,
-                onCheckedChange = { fxaaEnabled = it },
+                onCheckedChange = { fxaaEnabled = it; frameTuned = true },
             )
             SwitchRow(
                 label = stringResource(R.string.demo_lighting_dithering),
@@ -655,8 +649,7 @@ fun LightingDemo(onBack: () -> Unit) {
                 environmentLoader = environmentLoader,
                 environment = environment,
                 cameraNode = cameraNode,
-                // Bloom, 4× MSAA and high-quality SSAO: one subject on a stage leaves room for them.
-                renderQuality = RenderQuality.Cinematic,
+                renderQuality = if (frameTuned && preset == RenderQuality.Adaptive) RenderQuality.Default else preset,
                 // Every rig brings its own light; the library's two would flatten the difference.
                 mainLightNode = null,
                 fillLightNode = null,
@@ -765,6 +758,14 @@ fun LightingDemo(onBack: () -> Unit) {
                         sunIntensity = LightingStage.SUN_INTENSITY,
                     )
                 }
+            }
+            // Apply the switches after SceneView applies its preset.
+            LaunchedEffect(view, preset, frameTuned, ssaoEnabled, msaaEnabled, fxaaEnabled) {
+                view.ambientOcclusionOptions = view.ambientOcclusionOptions.apply { enabled = ssaoEnabled }
+                view.multiSampleAntiAliasingOptions =
+                    view.multiSampleAntiAliasingOptions.apply { enabled = msaaEnabled }
+                view.antiAliasing = if (fxaaEnabled) AntiAliasing.FXAA else AntiAliasing.NONE
+                renderInvalidator.requestRender()
             }
             LoadingScrim(
                 loading = heroInstance == null,

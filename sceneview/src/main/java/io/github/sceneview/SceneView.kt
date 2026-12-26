@@ -149,7 +149,8 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              Filament material or texture written directly. Use
  *                              [rememberRenderInvalidator] and call `requestRender()` after.
  * @param renderQuality         One-line preset applied to `view` ([RenderQuality.Default],
- *                              [RenderQuality.Cinematic], or [RenderQuality.Performance]).
+ *                              [RenderQuality.Adaptive], [RenderQuality.Cinematic], or
+ *                              [RenderQuality.Performance]). [LocalRenderQuality] unless given.
  * @param autoCenterContent     When `true` (default), the library translates all DSL [content]
  *                              nodes once — on the first frame their union bounding box is
  *                              non-empty — so the content centroid lands on the **world origin**
@@ -262,6 +263,7 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              parent.
  * @param content               Declare 3D scene content using the [SceneScope] composable DSL.
  */
+@OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun SceneView(
     modifier: Modifier = Modifier,
@@ -356,13 +358,10 @@ fun SceneView(
      */
     renderInvalidator: RenderInvalidator? = null,
     /**
-     * One-line rendering quality preset applied to [view]. Default [RenderQuality.Default] matches
-     * the out-of-the-box `SceneView` settings. Use [RenderQuality.Cinematic] for hero shots on
-     * capable devices, or [RenderQuality.Performance] on low-end Android or AR backgrounds where
-     * the GPU budget is constrained. Individual [view] settings can still be tweaked after the
-     * preset is applied.
+     * Uses [LocalRenderQuality] unless specified. The default is [RenderQuality.Default].
+     * Choose [RenderQuality.Adaptive] to trade detail for speed during motion.
      */
-    renderQuality: RenderQuality = RenderQuality.Default,
+    renderQuality: RenderQuality = LocalRenderQuality.current,
     /**
      * When `true` (default), all DSL [content] nodes are parented to an intermediate content-root
      * node which is translated once — on the first frame the content's union bounding box is
@@ -681,6 +680,9 @@ fun SceneView(
         view.blendMode = if (isOpaque) BlendMode.OPAQUE else BlendMode.TRANSLUCENT
         frameRateGate.requestRender()
     }
+
+    val adaptive = rememberAdaptiveQuality(renderQuality, scene, view, renderer, frameRatePolicy, frameRateGate)
+
     // Keyed `LaunchedEffect` so the preset is reapplied ONLY when `renderQuality`
     // actually changes (#1078). The previous unkeyed `SideEffect` ran on every
     // recomposition and silently overwrote any post-Scene `view.colorGrading`,
@@ -1202,7 +1204,7 @@ fun SceneView(
         }
     }
 
-    LaunchedEffect(engine, renderer, view, scene) {
+    LaunchedEffect(engine, renderer, view, scene, adaptive) {
         while (true) {
             when {
                 // Not resumed — withdraw the cadence vote, then park until the lifecycle observer
@@ -1249,19 +1251,24 @@ fun SceneView(
                         // it always runs, so loads, node ticks and the manipulator keep advancing
                         // whether or not the frame reaches the screen.
                         shouldPresent = {
+                            val gesture = gestureInFlightRef.get()
+                            val loading = modelLoader.isLoading
+                            val coasting = gestureDetector.isCoasting
+                            val activeNode = frameActivity.hasActiveNode
+                            val animation = currentOnAnimationFrame.value != null
                             val active = isSceneFrameActive(
-                                gestureInFlight = gestureInFlightRef.get(),
+                                gestureInFlight = gesture,
                                 cameraMoved = cameraMoved,
                                 // A node edit coasting after release moves the scene with no
                                 // finger down and, in a scene with no manipulator, no camera.
-                                cameraPending = cameraPending || gestureDetector.isCoasting,
-                                hasActiveNode = frameActivity.hasActiveNode,
+                                cameraPending = cameraPending || coasting,
+                                hasActiveNode = activeNode,
                                 // Not `progress < 1f`: Filament reports 0 for a loader that was
                                 // never asked for an async load, which read as "loading" for the
                                 // lifetime of every procedural scene. See [isAsyncLoadPending].
-                                isLoading = modelLoader.isLoading,
+                                isLoading = loading,
                                 isMirroring = surfaceMirrorer?.mirroredSurfaces?.isNotEmpty() == true,
-                                hasAnimationFrame = currentOnAnimationFrame.value != null,
+                                hasAnimationFrame = animation,
                                 // Exactly the condition of the work this guard waits for — the
                                 // same `if`s the update block above runs the passes under. See
                                 // [isFramingPending] for the two ways a looser guard held every
@@ -1284,7 +1291,10 @@ fun SceneView(
                             )
                             // Both questions of [FrameRatePolicy] — the mode and the optional cap —
                             // in the order that keeps them independent. See [shouldPresentFrame].
-                            shouldPresentFrame(
+                            // A stationary camera can keep the gate awake for a countdown. Capture
+                            // actual invalidations before the gate consumes them and counts activity.
+                            val requested = adaptive != null && frameRateGate.isDirty
+                            val present = shouldPresentFrame(
                                 policy = policy,
                                 frameTimeNanos = frameTimeNanos,
                                 lastPresentNanos = lastPresentNanosRef.get(),
@@ -1293,6 +1303,12 @@ fun SceneView(
                                 // VRR panel which vsyncs those are changes under us.
                                 vsyncPeriodNanos = vsyncPeriodNanos(sceneRenderer.refreshRate)
                             ) { frameRateGate.shouldRender(active, frameTimeNanos) }
+                            if (present) adaptive?.beforeFrame(
+                                frameTimeNanos,
+                                activeNode || animation || cameraMoved || coasting || policy is FrameRatePolicy.Continuous,
+                                requested, loading, interacting = gesture
+                            )
+                            present
                         }
                     ) {
                         currentOnAnimationFrame.value?.invoke(frameTimeNanos)
@@ -1433,6 +1449,7 @@ fun SceneView(
                     if (presented) {
                         frameRateGate.didRender(frameTimeNanos)
                         lastPresentNanosRef.set(frameTimeNanos)
+                        adaptive?.afterFrame()
                     }
 
                     lastFrameTimeNanosRef.set(frameTimeNanos)

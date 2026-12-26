@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import com.google.android.filament.Colors
 import com.google.android.filament.LightManager
 import com.google.android.filament.MaterialInstance
-import com.google.android.filament.View
 import io.github.sceneview.Aabb
 import io.github.sceneview.CameraFit
 import io.github.sceneview.FrameRatePolicy
@@ -279,12 +278,6 @@ fun RollingBallsDemo(onBack: () -> Unit) {
     // well past the board.
     val view = rememberView(engine)
     StageSkyFog(view, sky, renderInvalidator::requestRender)
-    // Soft shadows: the board hangs above the stage floor, and a hard-edged shadow there reads as
-    // a cut-out. DPCF widens the penumbra with the distance to the caster, like a real softbox.
-    LaunchedEffect(view) {
-        view.setShadowType(View.ShadowType.DPCF)
-        renderInvalidator.requestRender()
-    }
     val physicsEnvironment = remember(studioLight, stageSkybox) {
         studioLight.copy(skybox = stageSkybox)
     }

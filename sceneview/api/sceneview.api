@@ -25,6 +25,28 @@ public final class io/github/sceneview/Aabb$Companion {
 	public final fun fromMinMax (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;)Lio/github/sceneview/Aabb;
 }
 
+public final class io/github/sceneview/AdaptiveQualityKt {
+	public static final fun getLocalAdaptiveSavings ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+}
+
+public final class io/github/sceneview/AdaptiveSavings {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (FZZ)V
+	public synthetic fun <init> (FZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()F
+	public final fun component2 ()Z
+	public final fun component3 ()Z
+	public final fun copy (FZZ)Lio/github/sceneview/AdaptiveSavings;
+	public static synthetic fun copy$default (Lio/github/sceneview/AdaptiveSavings;FZZILjava/lang/Object;)Lio/github/sceneview/AdaptiveSavings;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHardShadows ()Z
+	public final fun getNoAmbientOcclusion ()Z
+	public final fun getResolutionScale ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class io/github/sceneview/BuildConfig {
 	public static final field BUILD_TYPE Ljava/lang/String;
 	public static final field DEBUG Z
@@ -439,6 +461,7 @@ public final class io/github/sceneview/RenderInvalidator {
 }
 
 public final class io/github/sceneview/RenderQuality : java/lang/Enum {
+	public static final field Adaptive Lio/github/sceneview/RenderQuality;
 	public static final field Cinematic Lio/github/sceneview/RenderQuality;
 	public static final field Default Lio/github/sceneview/RenderQuality;
 	public static final field Performance Lio/github/sceneview/RenderQuality;
@@ -450,6 +473,7 @@ public final class io/github/sceneview/RenderQuality : java/lang/Enum {
 public final class io/github/sceneview/RenderQualityKt {
 	public static final fun applyRenderQuality (Lcom/google/android/filament/View;Lio/github/sceneview/RenderQuality;)V
 	public static final fun applyRenderQuality (Lcom/google/android/filament/View;Lio/github/sceneview/RenderQuality;Z)V
+	public static final fun getLocalRenderQuality ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }
 
 public final class io/github/sceneview/SceneAutoCenterKt {
