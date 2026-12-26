@@ -146,7 +146,7 @@ internal object StageLook {
      * On a dark app, a soft studio floor pool out to [glowReach] footprint radii: without it a
      * black object and its shadow melt into the screen.
      */
-    val glowOnDark = 0.07f
+    val glowOnDark = 0.095f
     val glowReach = 1.9f
 
     /** How far above the middle of the content the camera looks, as a share of its height. */
@@ -212,7 +212,7 @@ internal fun stageEllipsePixel(radiusFraction: Float, dark: Boolean): Int {
     val intensity = if (dark) StageLook.shadowIntensityOnDark else StageLook.shadowIntensityOnLight
     val bell = (0.42f * exp(-3.5f * r * r) + 0.58f * (1f - smoothstep(0.10f, 0.84f, r))) *
         (1f - smoothstep(0.60f, 0.85f, r))
-    return stageGroundPixel(intensity * bell)
+    return stageGroundPixel(intensity * bell, r, dark)
 }
 
 /**

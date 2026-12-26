@@ -37,24 +37,15 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** One picture of the stage's ground. Never content: it casts no shadow of its own. */
-internal class StageGroundNode(
-    materialLoader: MaterialLoader, bitmap: Bitmap, drawOrder: Int = SHADOW_ORDER,
-) : ImageNode(
+internal class StageGroundNode(materialLoader: MaterialLoader, bitmap: Bitmap) : ImageNode(
     materialLoader = materialLoader,
     bitmap = bitmap,
     size = Size(1f, 0f, 1f),
     builderApply = {
         castShadows(false)
         receiveShadows(false)
-        priority(drawOrder)
     },
-) {
-    companion object {
-        /** The light of a dark floor is drawn first and the shadows over it, whatever the view. */
-        const val LIGHT_ORDER = 3
-        const val SHADOW_ORDER = 4
-    }
-}
+)
 
 /**
  * How the silhouette of the content, seen from below, becomes its shadow. Lengths are in
@@ -130,9 +121,11 @@ internal fun stageSilhouettePixels(
     val contact = FloatArray(side * side)
     val mid = FloatArray(side * side)
     val veil = FloatArray(side * side)
+    var minHeight = Float.POSITIVE_INFINITY
 
     fun accumulate(index: Int, raw: Float) {
         val height = max(raw + lift, 0f)
+        if (height < minHeight) minHeight = height
         val cVal = 1f - smooth(height / look.contactHeight)
         val mVal = 1f - (1f - look.midHigh) * smooth(height / (look.midFadeHeight * massScale))
         val vVal = 1f - (1f - look.veilHigh) * smooth(height / (look.veilFadeHeight * massScale))
@@ -183,6 +176,7 @@ internal fun stageSilhouettePixels(
     soften(veil, look.veilBlur * massScale)
 
     val peak = if (dark) look.peakOnDark else look.peakOnLight
+    val glowScale = if (dark && minHeight.isFinite()) 1f - 0.88f * smooth(minHeight / 0.7f) else 1f
     val pixels = IntArray(side * side)
     val centre = (side - 1) / 2f
     for (row in 0 until side) {
@@ -196,31 +190,29 @@ internal fun stageSilhouettePixels(
             val dy = (row - centre) / centre
             // The picture's border stays clear whatever the map holds next to it.
             val border = 1f - smooth((max(abs(dx), abs(dy)) - 0.85f) / 0.15f)
-            pixels[index] = stageGroundPixel(peak * combined * border)
+            pixels[index] = stageGroundPixel(
+                peak * combined * border, sqrt(dx * dx + dy * dy), dark, glowScale
+            )
         }
     }
     return pixels
 }
 
-/**
- * One pixel of shadow: black, [shadow] strong. A picture of the ground holds one colour only, so
- * no filtering between two of its pixels, and no colour pipeline, can turn it into another.
- */
-internal fun stageGroundPixel(shadow: Float): Int =
-    (shadow * 255f + 0.5f).toInt().coerceIn(0, 255) shl 24
-
-/**
- * The light a dark app gets on its floor, as straight ARGB: white, faint, and gone before the
- * picture's edge. It is its own picture, drawn under the shadows.
- */
-internal fun stageLightPixels(side: Int): IntArray {
-    val centre = (side - 1) / 2f
-    return IntArray(side * side) { index ->
-        val dx = (index % side - centre) / centre
-        val dy = (index / side - centre) / centre
-        val alpha = StageLook.glowOnDark * stageDarkGlow(sqrt(dx * dx + dy * dy))
-        ((alpha * 255f + 0.5f).toInt().coerceIn(0, 255) shl 24) or 0xFFFFFF
-    }
+/** One pixel of ground: [shadow] over the light a dark app gets, [radius] 0 at the centre, 1 at the edge. */
+internal fun stageGroundPixel(shadow: Float, radius: Float, dark: Boolean, glowScale: Float = 1f): Int {
+    val glow = if (dark) StageLook.glowOnDark * glowScale else 0f
+    val light = glow * stageDarkGlow(radius)
+    // Squaring (1 - shadow) attenuates overhead studio pool light beneath shadowed interiors so
+    // an open table casts genuine dark shadow instead of staying brighter than a dark screen.
+    val fade = 1f - shadow
+    val lightLeft = light * fade * fade
+    val alpha = shadow + lightLeft
+    // The light is written as it is, with no curve to undo a tone mapper: whatever colour pipeline
+    // the app sets, it can only come out fainter than meant, never as a bright ring.
+    val grey = if (alpha > 0f) lightLeft / alpha else 0f
+    val a = (alpha * 255f + 0.5f).toInt().coerceIn(0, 255)
+    val g = (grey * 255f + 0.5f).toInt().coerceIn(0, 255)
+    return (a shl 24) or (g shl 16) or (g shl 8) or g
 }
 
 private fun dilate1px(input: FloatArray, side: Int): FloatArray {
@@ -289,16 +281,10 @@ internal class StageGround(
     private val requestRender: () -> Unit,
 ) {
     private val pool = stageBitmap(stageGroundPixels(STAGE_GROUND_PIXELS, dark), STAGE_GROUND_PIXELS)
-    private val light =
-        if (dark) stageBitmap(stageLightPixels(STAGE_GROUND_PIXELS), STAGE_GROUND_PIXELS) else null
     private val patches = LinkedHashMap<Any, Patch>()
     private var decoder: Material? = null
     private var destroyed = false
     private var floorY = 0f
-    private var lightNode: StageGroundNode? = null
-    private var lightPose: Float3? = null
-    private var lightSide = 0f
-    private var lightShown = false
     private val supported = engine.activeFeatureLevel != Engine.FeatureLevel.FEATURE_LEVEL_0 &&
         Texture.isTextureFormatSupported(engine, Texture.InternalFormat.DEPTH16)
 
@@ -368,12 +354,10 @@ internal class StageGround(
         val floor = all.bounds.takeUnless { it.isEmpty }
         floor?.let { floorY = it.min.y }
         for (patch in patches.values) place(patch, floor)
-        placeLight(floor)
     }
 
     fun hide() {
         for (patch in patches.values) show(patch, false)
-        placeLight(null)
     }
 
     private fun measure(patch: Patch, now: Long) {
@@ -515,42 +499,6 @@ internal class StageGround(
         if (patch.visible == visible) return
         patch.visible = visible
         patch.node.isVisible = visible
-    }
-
-    /**
-     * On a dark app, one faint light on the floor under the whole scene, round so that an object
-     * turning on itself does not stretch it. One for all: a light under each object would be a
-     * bright dot under each leg of a table built of five boxes.
-     */
-    private fun placeLight(floor: Aabb?) {
-        val bitmap = light ?: return
-        if (floor == null) {
-            if (lightShown) lightNode?.isVisible = false
-            lightShown = false
-            return
-        }
-        val node = lightNode ?: StageGroundNode(materialLoader, bitmap, StageGroundNode.LIGHT_ORDER).also {
-            it.isTouchable = false
-            it.isVisible = false
-            addNode(it)
-            lightNode = it
-        }
-        val half = floor.halfExtent
-        val side = 2f * StageLook.glowReach * 0.85f * sqrt(half.x * half.x + half.z * half.z)
-        // A hair under the shadows: the picture writes depth, and two pictures at one height
-        // would hide each other pixel by pixel.
-        val pose = Float3(floor.center.x, floor.min.y - floor.diagonal * 0.002f, floor.center.z)
-        val tolerance = side * 1e-4f
-        val last = lightPose
-        if (last == null || abs(last.x - pose.x) > tolerance || abs(last.y - pose.y) > tolerance ||
-            abs(last.z - pose.z) > tolerance || abs(lightSide - side) > tolerance) {
-            lightPose = pose
-            lightSide = side
-            node.position = pose
-            node.scale = Scale(side, 1f, side)
-        }
-        if (!lightShown) node.isVisible = true
-        lightShown = true
     }
 
     /**
@@ -740,11 +688,19 @@ internal class StageGround(
         return pixels
     }
 
-    /** Between two pictures of shadow: black both, so only the strength moves. */
     private fun lerpStraightArgb(p0: Int, p1: Int, t: Float): Int {
-        val a0 = p0 ushr 24
-        val a1 = p1 ushr 24
-        return (a0 + (a1 - a0) * t + 0.5f).toInt().coerceIn(0, 255) shl 24
+        val a0 = (p0 ushr 24) / 255f
+        val g0 = (p0 and 0xFF) / 255f
+        val a1 = (p1 ushr 24) / 255f
+        val g1 = (p1 and 0xFF) / 255f
+        val premul0 = a0 * g0
+        val premul1 = a1 * g1
+        val a = a0 + (a1 - a0) * t
+        val premul = premul0 + (premul1 - premul0) * t
+        val g = if (a > 1e-4f) (premul / a).coerceIn(0f, 1f) else 0f
+        val ai = (a * 255f + 0.5f).toInt().coerceIn(0, 255)
+        val gi = (g * 255f + 0.5f).toInt().coerceIn(0, 255)
+        return (ai shl 24) or (gi shl 16) or (gi shl 8) or gi
     }
 
     /** Keeps an on-demand render loop drawing during [block], whose answer needs frames to arrive. */
@@ -774,11 +730,6 @@ internal class StageGround(
         destroyed = true
         patches.values.forEach(::release)
         patches.clear()
-        lightNode?.let {
-            removeNode(it)
-            it.destroy()
-        }
-        lightNode = null
         decoder?.let(materialLoader::destroyMaterial)
         decoder = null
     }
