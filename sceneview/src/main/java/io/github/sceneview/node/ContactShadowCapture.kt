@@ -116,7 +116,7 @@ internal object ContactShadowCapture {
         val minZ = corners.minOf { it.z }
         val maxZ = corners.maxOf { it.z }
         return captureRegion(
-            engine, model.modelInstance.renderableEntities.asList(), frame, scale, minX, maxX, minZ, maxZ,
+            engine, model.modelInstance.renderableEntities, frame, scale, minX, maxX, minZ, maxZ,
             corners.minOf { it.y }, corners.maxOf { it.y }, loader, decoder, requireContact = true,
         )
     }
