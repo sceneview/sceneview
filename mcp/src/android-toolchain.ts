@@ -16,6 +16,13 @@ function between(text: string, start: string, end: string): string {
   return text.slice(from, to).trim();
 }
 
+/** What an app must have, and what its build says when it does not. For the AR setup. */
+export const ANDROID_TOOLCHAIN_SHORT = `${between(LLMS_TXT, "Use `minSdk` 24 or higher", "AGP 9 enables built-in Kotlin")}
+
+${between(LLMS_TXT, "**If the build fails**", "Do not fall back to 2.x")}
+
+For an older Android Gradle plugin, Kotlin or \`compileSdk\`, call \`debug_issue\` with \`category: "build-error"\`: it lists the versions that work together.`;
+
 export const ANDROID_TOOLCHAIN = between(
   LLMS_TXT,
   "Use `minSdk` 24 or higher",
