@@ -24,6 +24,11 @@ import org.junit.Test
 class PointCloudNodeThrottleTest {
 
     @Test
+    fun `a long interval does not delay the first rebuild after boot`() {
+        assertFalse(pointCloudRebuildThrottled(now = 100L, lastRebuildTimestampMs = 0L, refreshIntervalMs = 200L))
+    }
+
+    @Test
     fun `default zero interval never throttles — rebuilds every frame`() {
         // Default DEFAULT_REFRESH_INTERVAL_MS is the per-frame sentinel.
         assertFalse(
