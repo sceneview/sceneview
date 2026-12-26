@@ -178,6 +178,17 @@ class WebLifecycleTest {
     }
 
     @Test
+    fun aRelativeModelUrlGivesItsResourcesAnAbsoluteFolder() {
+        // `new URL("chair.bin", "models/")` throws: the folder has to be absolute.
+        val folder = absoluteUrl("models/chair.gltf").substringBeforeLast('/') + "/"
+        assertTrue(folder.startsWith("http"), folder)
+        assertTrue(folder.endsWith("/models/"), folder)
+        val resolved: String = js("new URL('chair.bin', folder).href").unsafeCast<String>()
+        assertTrue(resolved.endsWith("/models/chair.bin"), resolved)
+        assertEquals("https://example.test/a/b.gltf", absoluteUrl("https://example.test/a/b.gltf"))
+    }
+
+    @Test
     fun requestRenderRepaintsDirectFilamentChangesAndSettlesAgain() {
         val f = fixture()
         var exposure = 0.0

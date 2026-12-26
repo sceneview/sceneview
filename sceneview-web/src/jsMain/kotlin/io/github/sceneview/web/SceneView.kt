@@ -702,8 +702,10 @@ class SceneView internal constructor(
         modelLoadCancellations[assetKey]?.invoke(CancellationException("Model load replaced: $url"))
         val loader = assetLoader ?: engine.createAssetLoader().also { assetLoader = it }
 
-        // Derive the base path for resolving relative resource URIs
-        val basePath = url.substringBeforeLast('/') + "/"
+        // The folder of the model, to resolve the files a `.gltf` names. Absolute: the loader
+        // resolves each of them with `new URL(name, basePath)`, which throws on a relative base,
+        // so `loadModel("models/chair.gltf")` was rejected while the same `.glb` loaded.
+        val basePath = absoluteUrl(url).substringBeforeLast('/') + "/"
 
         // #2332: keep the render gate "active" for the whole async load so the
         // model streams in smoothly, then settles. Decrement exactly once on the
@@ -1906,3 +1908,12 @@ class SceneViewBuilder(private val sceneView: SceneView) {
     }
 }
 
+/**
+ * [url] resolved against the page, as `fetch` resolves it. A string the browser cannot resolve is
+ * returned as it is, and fails where it is fetched.
+ */
+internal fun absoluteUrl(url: String): String = try {
+    js("new URL(url, document.baseURI).href").unsafeCast<String>()
+} catch (_: Throwable) {
+    url
+}
