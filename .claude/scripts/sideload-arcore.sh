@@ -7,7 +7,7 @@
 # needs the `com.google.ar.core` package. On a developer box `setup-ar-emulator.sh`
 # handles this, but that script is AVD-lifecycle-heavy: it creates / patches /
 # boots its own AVD and hard-exits when the emulator + avdmanager binaries are
-# absent. In CI the `ar` job of device-qa.yml uses the ReactiveCircus
+# absent. In CI `ar-emulator-bench.yml` uses the ReactiveCircus
 # android-emulator-runner action, which supplies its OWN already-booted AVD
 # (a `google_apis` image — no Play Store, so ARCore is not preinstalled).
 #
@@ -28,9 +28,7 @@
 #   1  could not resolve / download / install the ARCore APK
 #   2  no emulator on adb
 #
-# A non-zero exit is intentionally NON-fatal for the caller: device-qa.yml runs
-# `sideload-arcore.sh || echo "…"` so the AR harness still runs and reports its
-# own honest assumeTrue-skip when ARCore is genuinely unavailable.
+# The caller decides what a non-zero exit means: `ar-emulator-prepare.sh` stops there.
 
 set -euo pipefail
 

@@ -2,6 +2,8 @@ package io.github.sceneview.web
 
 import io.github.sceneview.collision.Ray
 import io.github.sceneview.collision.TransformProvider
+import io.github.sceneview.core.model.ModelFormat
+import io.github.sceneview.core.splat.SplatParser
 import io.github.sceneview.math.toMatrix
 import io.github.sceneview.math.toTransform
 import io.github.sceneview.rendering.SceneNode
@@ -17,6 +19,7 @@ import io.github.sceneview.web.nodes.ModelConfig
 import io.github.sceneview.web.nodes.ModelNode
 import io.github.sceneview.web.nodes.Node
 import io.github.sceneview.web.nodes.defaultMainLightConfig
+import io.github.sceneview.web.splat.SplatWebBuffers
 import kotlinx.browser.window
 import org.khronos.webgl.ArrayBuffer
 import org.khronos.webgl.Uint8Array
@@ -94,7 +97,7 @@ class SceneView internal constructor(
     private val flatModels = mutableListOf<LoadedModel>()
     private var assetLoader: AssetLoader? = null
     // Includes initial fetch/transcode work, before an asset or resource job exists.
-    private val modelLoadCancellations = mutableMapOf<Any, (Throwable) -> Unit>()
+    private val loadCancellations = mutableMapOf<Any, (Throwable) -> Unit>()
     private val lightEntities = mutableListOf<Entity>()
 
     /**
@@ -569,7 +572,7 @@ class SceneView internal constructor(
             return
         }
         val assetKey: Any = modelNode ?: url
-        modelLoadCancellations[assetKey]?.invoke(CancellationException("Model load replaced: $url"))
+        loadCancellations[assetKey]?.invoke(CancellationException("Model load replaced: $url"))
         val loader = assetLoader ?: engine.createAssetLoader().also { assetLoader = it }
 
         // The folder of the model, to resolve the files a `.gltf` names. Absolute: the loader
@@ -583,13 +586,13 @@ class SceneView internal constructor(
         fun settleLoad(error: Throwable? = null): Boolean {
             if (loadSettled) return false
             loadSettled = true
-            modelLoadCancellations.remove(assetKey)
+            loadCancellations.remove(assetKey)
             pendingLoads--
             requestRender()
             if (error != null) onError?.invoke(error)
             return true
         }
-        modelLoadCancellations[assetKey] = { error ->
+        loadCancellations[assetKey] = { error ->
             if (loadedAssets.current(assetKey) == createdAsset) loadedAssets.release(assetKey)
             settleLoad(error)
         }
@@ -690,13 +693,13 @@ class SceneView internal constructor(
 
     /** Release node-owned model/geometry content; native destruction waits for its loader. */
     internal fun releaseModelAsset(node: Node) {
-        modelLoadCancellations[node]?.invoke(CancellationException("Model node destroyed"))
+        loadCancellations[node]?.invoke(CancellationException("Model node destroyed"))
         loadedAssets.release(node)
         requestRender()
     }
 
     /**
-     * Fetches and parses a Gaussian Splatting file (`.ply` INRIA / `.spz` Niantic) with the shared
+     * Fetches and parses a Gaussian Splatting file (INRIA `.ply`, Niantic `.spz`, or `.splat`) with the shared
      * parsers. [onError] gets a failed fetch or parse, already logged.
      */
     internal fun loadSplatCloud(
@@ -705,6 +708,7 @@ class SceneView internal constructor(
         onLoaded: (io.github.sceneview.core.splat.SplatCloud) -> Unit,
     ) = fetchBytes(
         "splat", url,
+        onCancel = onError,
         onError = { error ->
             console.error("SceneView: Error fetching splat file from $url", error)
             onError?.invoke(Throwable("fetch failed for $url: $error"))
@@ -713,7 +717,17 @@ class SceneView internal constructor(
         // A Kotlin/JS ByteArray is an Int8Array: no copy.
         val bytes = org.khronos.webgl.Int8Array(buffer).unsafeCast<ByteArray>()
         val cloud = try {
-            io.github.sceneview.core.splat.SplatParser.parse(bytes)
+            // A relative URL can also carry a query or fragment. Only its path names the format.
+            val path = url.substringBefore('?').substringBefore('#')
+            val count = buffer.byteLength / 32
+            if (count > SplatWebBuffers.MAX_SPLATS && path.endsWith(".splat", ignoreCase = true)) {
+                // A PLY or SPZ signature still wins over a misleading extension.
+                val head = bytes.copyOf(minOf(bytes.size, 4097))
+                if (ModelFormat.sniff(path, head) == ModelFormat.SPLAT) {
+                    SplatWebBuffers.requireSupportedCount(count)
+                }
+            }
+            SplatParser.parse(bytes, path)
         } catch (e: Throwable) {
             console.error("SceneView: failed to parse splat file from $url", e)
             onError?.invoke(e)
@@ -731,24 +745,39 @@ class SceneView internal constructor(
         kind: String,
         url: String,
         onError: (Throwable) -> Unit,
+        onCancel: ((Throwable) -> Unit)? = null,
         use: (ArrayBuffer) -> Unit,
     ) {
+        if (destroyed) {
+            onCancel?.invoke(CancellationException("SceneView has been destroyed"))
+            return
+        }
+        // Each request owns a slot, even when two nodes load the same URL. Settle it
+        // before calling user code, which may itself dispose the viewer.
+        val key = Any()
         pendingLoads++
-        window.fetch(url).then {
-            if (!it.ok) error("Failed to fetch $kind (HTTP ${it.status})")
-            it.arrayBuffer()
-        }.then { buffer ->
-            if (destroyed) {
-                console.log(
-                    "SceneView: dropped stale $kind load for $url " +
-                        "(SceneView destroyed before fetch resolved)",
-                )
-            } else {
-                use(buffer.unsafeCast<ArrayBuffer>())
-            }
-        }.catch(onError).finally {
+        fun finish() {
+            if (loadCancellations.remove(key) == null) return
             pendingLoads--
             requestRender()
+        }
+        loadCancellations[key] = { error ->
+            finish()
+            onCancel?.invoke(error)
+        }
+        window.fetch(url).then {
+            if (!it.ok) error("Failed to fetch $kind (HTTP ${it.status})")
+            if (destroyed) null else it.arrayBuffer()
+        }.then { buffer ->
+            if (!destroyed) {
+                finish()
+                use(buffer.unsafeCast<ArrayBuffer>())
+            }
+        }.catch { error ->
+            if (!destroyed) {
+                finish()
+                onError(error)
+            }
         }
     }
 
@@ -1178,7 +1207,7 @@ class SceneView internal constructor(
     fun destroy() {
         if (destroyed) return
         destroyed = true
-        modelLoadCancellations.values.toList().forEach {
+        loadCancellations.values.toList().forEach {
             it(CancellationException("SceneView destroyed"))
         }
         stopRendering()

@@ -7,8 +7,8 @@
 # (that action runs each script line in its own `sh -c`, so the logic lives
 # here instead).
 #
-# Why a separate script from device-qa.sh's `ar` leg: that leg booted an AVD
-# with no back camera. ARCore 1.57 refuses to create a session without camera
+# Why it checks the cameras first: an earlier AR check booted an AVD with no
+# back camera. ARCore 1.57 refuses to create a session without camera
 # id 0 ("supportsCameraApi: Unknown camera ID 0"), even for dataset playback,
 # so every demo replayed 0 frames and was graded `skipped` while the job stayed
 # green. This script proves the camera topology first, then demands a real
