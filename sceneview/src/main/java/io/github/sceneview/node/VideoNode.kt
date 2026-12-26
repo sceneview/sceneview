@@ -38,8 +38,8 @@ import io.github.sceneview.whenBackendIdle
  * }
  * ```
  *
- * The plane is auto-sized from the video's aspect ratio (longer edge = 1.0 world unit) unless
- * you provide an explicit [size]. When the video dimensions become known via
+ * Unless you specify [size], the plane keeps the video's aspect ratio with a diagonal of one
+ * world unit. When the video dimensions become known via
  * [MediaPlayer.OnVideoSizeChangedListener] the geometry is updated automatically.
  *
  * @param materialLoader   [MaterialLoader] used to create the video plane material.
@@ -60,7 +60,7 @@ open class VideoNode(
     chromaKeyColor: Int? = null,
     /**
      * Fixed plane size in world units.
-     * `null` (default) = auto-size from video dimensions (longer edge = 1.0 unit).
+     * `null` (default) = use a diagonal of one world unit once the video dimensions are known.
      */
     val size: Size? = null,
     center: Position = Plane.DEFAULT_CENTER,

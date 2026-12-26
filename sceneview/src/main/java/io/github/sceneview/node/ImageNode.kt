@@ -22,8 +22,8 @@ import io.github.sceneview.texture.setBitmap
 /**
  * A node that renders a [Bitmap] image on a flat textured plane in 3D space.
  *
- * The plane is auto-sized from the image's aspect ratio (longest edge normalised to 1.0 world
- * unit) unless an explicit [size] is given. Assigning a new [bitmap] re-uploads the texture to the
+ * Unless you specify [size], the plane keeps the image's aspect ratio with a diagonal of one
+ * world unit. Assigning a new [bitmap] re-uploads the texture to the
  * GPU, rebuilds its mip levels from it, and optionally re-sizes the geometry.
  *
  * Multiple constructors are provided for loading from a [Bitmap], an asset file path, or a

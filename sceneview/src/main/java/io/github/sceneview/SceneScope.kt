@@ -947,7 +947,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     /**
      * A flat plane node that renders a [Bitmap] image.
      *
-     * The plane size is automatically derived from the image's aspect ratio unless [size] is set.
+     * Unless you specify [size], the plane keeps the image's aspect ratio with a diagonal of one world unit.
      *
      * @param bitmap           The image to display.
      * @param size             Override size. `null` derives size from the bitmap's aspect ratio.
@@ -1200,8 +1200,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * A node that renders video from an Android [android.media.MediaPlayer] onto a flat plane in
      * 3D space.
      *
-     * The plane is auto-sized to the video's aspect ratio (longer edge = 1.0 world unit) unless
-     * you provide an explicit [size]. When the video dimensions become known via
+     * Unless you specify [size], the plane keeps the video's aspect ratio with a diagonal of one
+     * world unit. When the video dimensions become known via
      * [android.media.MediaPlayer.OnVideoSizeChangedListener] the geometry is updated automatically.
      *
      * ```kotlin
