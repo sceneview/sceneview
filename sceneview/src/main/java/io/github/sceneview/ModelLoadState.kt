@@ -34,7 +34,7 @@ sealed interface ModelLoadState {
     /**
      * The load failed: [error] is an [UnsupportedGltfExtensionException] for a model that requires
      * a glTF extension SceneView's Android loader cannot honour (the other loads log it and load
-     * the model anyway), an `IOException` if reading the file throws one, an
+     * the model anyway), the original read exception (such as `IOException` or `SecurityException`), an
      * `IllegalArgumentException` if the loader cannot parse the model,
      * or an [OutOfMemoryError] for a model too large for the Java heap.
      */

@@ -87,7 +87,8 @@ import java.nio.ByteBuffer
  * **A failed `load*Async` reports `null` (an empty list for [loadInstancedModelAsync]) and is
  * logged**: a missing file, an unreachable URL or an unparsable payload never reaches the app's
  * uncaught-exception handler (nor a `CoroutineExceptionHandler` in [coroutineScope]), and the
- * loader keeps loading. The `suspend` loads let the same exceptions through to their caller. A
+ * loader keeps loading. The suspend [loadModel], [loadModelInstance] and [loadInstancedModel]
+ * report read failures the same way. [awaitModelInstance] rethrows the read exception. A
  * `.gltf` whose external `.bin` buffer cannot be read fails to load (`null`, logged, its model
  * destroyed): gltfio would otherwise return a model with no geometry. A texture that cannot be
  * read is logged and skipped: the model loads without it.
@@ -520,6 +521,14 @@ class ModelLoader(
         resourceResolver: (resourceFileName: String) -> String = { getFolderPath(fileLocation, it) }
     ): Model? = loadModelThen(fileLocation, resourceResolver, ::createAsset, unit = unit) { it }
 
+    /** Let the snapshot queue report the read error. The renderer handles texture uploads itself. */
+    internal suspend fun loadModelForSnapshot(fileLocation: String): Model? = loadModelThen(
+        fileLocation,
+        resourceResolver = { getFolderPath(fileLocation, it) },
+        create = ::createAsset,
+        onReadFailed = { throw it },
+    ) { it }
+
     /**
      * Shared body of every suspend load: reads and converts the file off the main thread, creates
      * the asset with [create] on the main thread, fetches its external resources, then begins its
@@ -547,9 +556,8 @@ class ModelLoader(
      * converter cannot parse (`StlParseException` and its siblings), is logged and handed to
      * [onUnreadable] the same way: `null` by default, thrown by [awaitModelInstance].
      *
-     * A file that cannot be read at all (no network, an HTTP error, a missing file) is logged and
-     * handed to [onReadFailed]: `null` by default, as the loads document, while
-     * [awaitModelInstance] throws the `IOException` there.
+     * A failed read is logged and handed to [onReadFailed]. The default returns `null`.
+     * [awaitModelInstance] and [loadModelForSnapshot] rethrow the original exception.
      *
      * [onProgress] gets the [Stage.Reading] and [Stage.Creating] steps, from whichever thread
      * reached them (see [awaitModelInstance], which hands them to the main thread).
@@ -563,7 +571,7 @@ class ModelLoader(
         onUnsupported: (UnsupportedGltfExtensionException) -> Unit = ::logUnsupported,
         onRefused: (GltfLimitException) -> Unit = {},
         onUnreadable: (RuntimeException) -> Unit = {},
-        onReadFailed: (IOException) -> Unit = {},
+        onReadFailed: (Exception) -> Unit = {},
         unit: ModelUnit? = null,
         onLoadBegun: (Model) -> R,
     ): R? = ModelLoadsInFlight.track {
@@ -583,7 +591,7 @@ class ModelLoader(
         onUnsupported: (UnsupportedGltfExtensionException) -> Unit,
         onRefused: (GltfLimitException) -> Unit,
         onUnreadable: (RuntimeException) -> Unit,
-        onReadFailed: (IOException) -> Unit,
+        onReadFailed: (Exception) -> Unit,
         unit: ModelUnit?,
         onLoadBegun: (Model) -> R,
     ): R? {
@@ -593,9 +601,10 @@ class ModelLoader(
                 fileLocation,
                 onProgress?.let { report -> { read: Float -> report(ModelLoadProgress(Stage.Reading, READING_END * read)) } },
             )
-        } catch (failed: IOException) {
-            // No network, an HTTP error, a missing file. An abandoned load whose socket was closed
-            // under it is a cancellation, not a failed read.
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failed: Exception) {
+            // Closing a cancelled request's socket can surface as an IO error.
             currentCoroutineContext().ensureActive()
             Log.w(TAG, "Could not read $fileLocation: $failed")
             onReadFailed(failed)
@@ -1001,9 +1010,11 @@ class ModelLoader(
      * a Gaussian-splat PLY or SPZ, or bytes and an extension both unrecognised), before anything
      * is created; the other loads log it and return `null`. A file its mesh converter cannot
      * parse throws that converter's exception (`StlParseException` and its siblings).
-     * @throws IllegalArgumentException when the file cannot be read or parsed (the reason is
-     * logged), or one of its external buffers is missing; or when the glTF is one Filament's
-     * release build would crash on (see [createModel]): the message then names each reason.
+     * @throws IOException if reading the model file fails, including a missing asset or HTTP error.
+     * @throws SecurityException if Android denies access to the model.
+     * @throws android.content.res.Resources.NotFoundException if the Android resource no longer exists.
+     * @throws IllegalArgumentException if the loader gets no data, cannot parse the model, cannot
+     * resolve an external buffer or detects a glTF that would crash Filament (see [createModel]).
      * @throws IllegalStateException if the model was destroyed meanwhile ([clear], [destroy]).
      *
      * Cancelling the call destroys the model, unless it had already returned.
@@ -1059,7 +1070,6 @@ class ModelLoader(
                         onRefused = { throw it },
                         // And for a file in no supported format, or one its converter cannot parse.
                         onUnreadable = { throw it },
-                        // And for a file that cannot be read: the caller gets the `IOException`.
                         onReadFailed = { throw it },
                         unit = unit,
                         onLoadBegun = { model -> releasedInstance(model).also { loaded = it } },
@@ -1309,7 +1319,6 @@ class ModelLoader(
             resourceResolver,
             create = { source ->
                 assetLoader.createInstancedAsset(source, instances)
-                    ?: throw IllegalArgumentException("Failed to parse glTF model from buffer")
             },
             unit = unit,
             onLoadBegun = { instances.filterNotNull() },

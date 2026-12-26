@@ -5251,18 +5251,19 @@ class ModelLoader(engine: Engine, context: Context, ...) {   // from rememberMod
     fun createModel(@RawRes rawResId: Int, releaseSourceData: Boolean = true, ...): Model
     fun createModel(file: File, releaseSourceData: Boolean = true, ...): Model
 
-    // Safe from any thread. If reading the model file throws IOException, the loader logs it.
+    // Safe from any thread. Failed reads (including denied permissions) are logged.
     // loadModel and loadModelInstance return null. loadInstancedModel returns an empty list.
     suspend fun loadModel(fileLocation: String, ...): Model?
     fun loadModelAsync(fileLocation: String, ..., onResult: (Model?) -> Unit): Job      // never throws: onResult(null)
     suspend fun loadModelInstance(fileLocation: String, ...): ModelInstance?
     fun loadModelInstanceAsync(fileLocation: String, ..., onResult: (ModelInstance?) -> Unit): Job
-    // loadInstancedModel can still throw IllegalArgumentException if Filament rejects the bytes.
+    // An empty list also means Filament could not parse the model.
     suspend fun loadInstancedModel(fileLocation: String, count: Int, ...): List<ModelInstance>
     fun loadInstancedModelAsync(fileLocation: String, count: Int, ..., onResult: (List<ModelInstance>) -> Unit): Job
 
     // Waits for textures (or 10 s without progress). Throws on failure, including the original
-    // IOException when the file cannot be read. In Compose, see ModelLoadState.Failed.error.
+    // read exception (IOException, SecurityException, Resources.NotFoundException).
+    // In Compose, see ModelLoadState.Failed.error.
     suspend fun awaitModelInstance(
         fileLocation: String,
         resourceResolver: (String) -> String = { getFolderPath(fileLocation, it) },
@@ -6997,10 +6998,10 @@ Gotchas:
 - **A failed load is invisible without `onError`.** The viewport keeps showing the
   environment, which is pixel-identical to a load still in progress. `onError` is opt-in;
   without it the only trace is the platform log under the `SceneViewer` tag.
-  Android loads `ModelSource.Asset` with `awaitModelInstance`, which waits for textures
-  and rejects unsupported required glTF extensions. `SceneViewerError.cause` holds
-  the original `IOException` on a failed read or the loader's exception on a rejected
-  model. It is `null` if the platform reports a failure without an exception.
+  Android loads `ModelSource.Asset` with `loadModelInstance`. Only a `null` result
+  triggers a second attempt with `awaitModelInstance`. If that fails, check
+  `SceneViewerError.cause` for its read or parse exception. A platform that reports
+  a failure without an exception leaves `cause` null.
   Android and desktop call `onError` on the **main thread**, even for a failed download,
   so the handler can update the UI directly. `onFrame` runs on the render thread.
   On iOS, Kotlin forwards only the errors reported by the host's Swift factory.

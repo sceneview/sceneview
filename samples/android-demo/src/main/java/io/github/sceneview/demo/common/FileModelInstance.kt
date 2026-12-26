@@ -70,7 +70,8 @@ fun rememberFileModelInstance(
         key2 = file?.absolutePath,
     ) {
         value = file?.let {
-            runCatching { modelLoader.loadModelInstance("file://${it.absolutePath}") }.getOrNull()
+            runCatching { modelLoader.loadModelInstance("file://${it.absolutePath}") }
+                .getOrElse { e -> if (e is kotlinx.coroutines.CancellationException) throw e else null }
         }
     }.value
     DisposableEffect(instance) {

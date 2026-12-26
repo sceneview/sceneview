@@ -179,12 +179,12 @@ private fun rememberModelInstance(
     return instance
 }
 
-/** Keep the read exception for [SceneViewerError.cause]. A nullable load loses it. */
+/** Keep the usual first frame. Retry only a failed load to get [SceneViewerError.cause]. */
 internal suspend fun ModelLoader.loadViewerAsset(
     model: ModelSource.Asset,
     onError: (SceneViewerError) -> Unit,
 ): ModelInstance? = runCatching {
-    awaitModelInstance(model.path)
+    loadModelInstance(model.path) ?: awaitModelInstance(model.path)
 }.orReport(model.loadDescription(), onError)
 
 /** Report exceptions and null results to the app. Propagate cancellation without reporting it. */

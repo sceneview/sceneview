@@ -26,8 +26,7 @@ sealed interface ModelThumbnailState {
      * No thumbnail: the file could not be loaded, it drew nothing (an empty model, a bounding box
      * that cannot be framed, positions quantized with `KHR_mesh_quantization`), the render timed
      * out, or the snapshot was destroyed. [reason] says which, in English, for logs; it is also
-     * logged under the `ModelSnapshot` tag. If the file read fails, [reason] says
-     * `could not load the model`. The `ModelLoader` tag in Logcat has the read error.
+     * logged under the `ModelSnapshot` tag. If reading the file throws, [reason] includes the exception.
      */
     data class Failed(val reason: String) : ModelThumbnailState
 

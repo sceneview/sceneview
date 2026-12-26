@@ -33,21 +33,20 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ### Handle a failed model read
 
-If you caught `IOException` to load a fallback, check the result instead. A missing asset, an
-HTTP error or an offline device now gives `null` from `loadModel` and `loadModelInstance`, or
-an empty list from `loadInstancedModel`. For example, use
+**Breaking change in behavior.** If you caught `IOException`, `SecurityException` or
+`Resources.NotFoundException` to load a fallback, check the result instead. A missing asset,
+an HTTP error, a revoked permission or a missing Android resource now gives `null` from
+`loadModel` and `loadModelInstance`, or an empty list from `loadInstancedModel`. For example, use
 `modelLoader.loadModelInstance(url) ?: modelLoader.loadModelInstance("models/fallback.glb")`.
 
-After a successful read, `loadInstancedModel` can still throw `IllegalArgumentException` if
-Filament rejects the model.
+`loadInstancedModel` also returns an empty list if Filament rejects the bytes after a successful
+read. It previously threw `IllegalArgumentException` in that case. Cancellation still propagates.
 
-To get the original `IOException`, use `awaitModelInstance` or read `ModelLoadState.Failed.error`
-from `rememberModelLoadState`. Android `SceneViewer` now uses `awaitModelInstance`
-for `ModelSource.Asset`. It waits for textures and rejects unsupported required glTF extensions.
-`SceneViewerError.cause` carries the read or parse exception.
-
-For thumbnails, `ModelThumbnailState.Failed.reason` now says `could not load the model` when
-the read fails. Look for the original error under the `ModelLoader` tag in Logcat.
+To get the original read exception, use `awaitModelInstance` or read `ModelLoadState.Failed.error`
+from `rememberModelLoadState`. Android `SceneViewer` retries a bundled asset with
+`awaitModelInstance` only if `loadModelInstance` returns `null`. If that attempt fails,
+`SceneViewerError.cause` carries its exception. A thumbnail still includes the read error in
+`ModelThumbnailState.Failed.reason`.
 
 ### `ModelNode` takes `onPartTap` before `apply` ([#4386](https://github.com/sceneview/sceneview/issues/4386))
 

@@ -416,7 +416,7 @@ class ModelSnapshot @MainThread constructor(
         }
         // A shared loader destroyed before this request: loading on it calls into freed objects.
         if (!modelLoader.isLoadable) return SnapshotResult.Failed(LOADER_DESTROYED)
-        val model = modelLoader.loadModel(key.fileLocation)
+        val model = modelLoader.loadModelForSnapshot(key.fileLocation)
             ?: return SnapshotResult.Failed("could not load the model")
         // Asked after every suspension, before the next call on the model: meanwhile this
         // snapshotter may have been destroyed, or a shared loader's clear() or destroy() may have

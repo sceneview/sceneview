@@ -192,11 +192,10 @@ fun GeneratedModel(url: String) {
 ```
 
 Outside Compose, `modelLoader.awaitModelInstance(location) { progress -> }` waits for textures
-(or a stall) and throws on failure, including the original `IOException` if the read fails.
+(or a stall) and throws on failure, including the original exception if the read fails.
 
 To load a fallback on a read error, check `loadModel` or `loadModelInstance` for `null`, or
-`loadInstancedModel` for an empty list. If Filament rejects the model after a successful read,
-`loadInstancedModel` can throw `IllegalArgumentException`.
+`loadInstancedModel` for an empty list. The same checks cover a model Filament cannot parse.
 
 ### Switch between models dynamically
 

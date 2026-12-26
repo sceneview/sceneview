@@ -1,12 +1,22 @@
 package io.github.sceneview.loaders
 
+import android.content.res.Resources
 import android.os.Looper
 import com.google.android.filament.Engine
 import com.google.android.filament.gltfio.AssetLoader
+import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.node.FilamentWithoutJni
+import io.github.sceneview.snapshot.ModelSnapshotOptions
+import io.github.sceneview.snapshot.ModelThumbnailState
+import io.github.sceneview.snapshot.SnapshotKey
+import io.github.sceneview.snapshot.SnapshotQueue
+import io.github.sceneview.snapshot.SnapshotResult
+import io.github.sceneview.snapshot.toThumbnailState
+import io.github.sceneview.utils.FileLoader
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -27,6 +37,7 @@ import org.junit.Assert.assertThrows
 import io.github.sceneview.core.stl.StlParseException
 import java.io.File
 import java.io.IOException
+import java.net.UnknownHostException
 import java.util.Collections
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +78,7 @@ class ModelLoaderAsyncFailureTest {
     private lateinit var loader: ModelLoader
     private val uncaught = Collections.synchronizedList(mutableListOf<Throwable>())
     private var previousHandler: Thread.UncaughtExceptionHandler? = null
+    private val originalFetcher = FileLoader.httpFetcher
     private val unreadable = listOf("http://127.0.0.1:1/model.glb", "models/does-not-exist.glb")
 
     @Before
@@ -79,6 +91,7 @@ class ModelLoaderAsyncFailureTest {
 
     @After
     fun tearDown() {
+        FileLoader.httpFetcher = originalFetcher
         Thread.setDefaultUncaughtExceptionHandler(previousHandler)
     }
 
@@ -127,11 +140,91 @@ class ModelLoaderAsyncFailureTest {
     }
 
     @Test
+    fun `loadInstancedModel returns an empty list when gltfio refuses the bytes`() {
+        val uri = fileUri(".gltf", """{"asset":{"version":"2.0"}}""".encodeToByteArray())
+        assertEquals(emptyList<Any>(), awaitSuspend { loader.loadInstancedModel(uri, 2) }.getOrThrow())
+    }
+
+    @Test
     fun `awaitModelInstance still throws the read failure`() {
         for (location in unreadable) {
             val failure = awaitSuspend { loader.awaitModelInstance(location) }.exceptionOrNull()
             assertTrue("$location returned $failure", failure is IOException)
         }
+    }
+
+    @Test
+    fun `a denied read is nullable but awaitModelInstance keeps the exception`() {
+        val url = "https://example.invalid/denied.glb"
+        val denied = SecurityException("Missing INTERNET permission")
+        FileLoader.httpFetcher = FileLoader.HttpFetcher { _, _ -> throw denied }
+
+        assertUnreadable(url)
+        assertSame(denied, awaitSuspend { loader.awaitModelInstance(url) }.exceptionOrNull())
+    }
+
+    @Test
+    fun `a stale resource is nullable but awaitModelInstance keeps the exception`() {
+        val uri = "android.resource://io.github.sceneview/2147483647"
+
+        assertUnreadable(uri)
+        val failure = awaitSuspend { loader.awaitModelInstance(uri) }.exceptionOrNull()
+        assertTrue("$failure", failure is Resources.NotFoundException)
+    }
+
+    private fun assertUnreadable(location: String) {
+        assertNull(awaitSuspend { loader.loadModel(location) }.getOrThrow())
+        assertNull(awaitSuspend { loader.loadModelInstance(location) }.getOrThrow())
+        assertEquals(emptyList<Any>(), awaitSuspend { loader.loadInstancedModel(location, 2) }.getOrThrow())
+        assertTrue(warnings().any { it.startsWith("Could not read $location") })
+    }
+
+    @Test
+    fun `a fetcher cancelling a read does not report a failed model`() {
+        val url = "https://example.invalid/cancelled.glb"
+        val cancelled = CancellationException("Read cancelled")
+        FileLoader.httpFetcher = FileLoader.HttpFetcher { _, _ -> throw cancelled }
+
+        assertSame(cancelled, awaitSuspend { loader.loadModelInstance(url) }.exceptionOrNull())
+        assertFalse(warnings().any { it.startsWith("Could not read $url") })
+    }
+
+    @Test
+    fun `a cancelled read whose socket throws is still a cancellation`() {
+        val job = Job()
+        val url = "https://example.invalid/closed.glb"
+        FileLoader.httpFetcher = FileLoader.HttpFetcher { _, _ ->
+            job.cancel()
+            throw IOException("Socket closed")
+        }
+        var failure: Throwable? = null
+        awaitSuspend {
+            withContext(job) { failure = runCatching { loader.loadModel(url) }.exceptionOrNull() }
+        }
+
+        assertTrue("$failure", failure is CancellationException)
+        assertFalse(warnings().any { it.startsWith("Could not read $url") })
+    }
+
+    @Test
+    @OptIn(ExperimentalSceneViewApi::class)
+    fun `a thumbnail keeps the original read error without retrying the download`() {
+        val offline = UnknownHostException("offline")
+        var reads = 0
+        FileLoader.httpFetcher = FileLoader.HttpFetcher { _, _ ->
+            reads++
+            throw offline
+        }
+        val queue = SnapshotQueue(null, { true }, Dispatchers.Main) { key ->
+            loader.loadModelForSnapshot(key.fileLocation)
+                ?: return@SnapshotQueue SnapshotResult.Failed("could not load the model")
+            error("Unexpected successful load")
+        }
+        val key = SnapshotKey("https://example.invalid/thumbnail.glb", 64, 64, ModelSnapshotOptions())
+        val result = awaitSuspend { queue.request(key) }.getOrThrow().toThumbnailState()
+
+        assertEquals("render failed: $offline", (result as ModelThumbnailState.Failed).reason)
+        assertEquals(1, reads)
     }
 
     @Test
