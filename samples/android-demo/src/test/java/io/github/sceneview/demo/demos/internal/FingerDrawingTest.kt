@@ -679,15 +679,33 @@ class FingerDrawingTest {
     }
 
     @Test
-    fun `multi-touch session closes stroke cleanly on second finger and recovers on next gesture`() {
+    fun `multi-touch pinch cancels cleanly without adding a stroke and recovers on next gesture`() {
         val session = FingerTouchSession()
+        // Pinch onset: primary down followed immediately by second finger before commit -> ZERO stroke!
         assertTrue(session.onPrimaryDown())
         assertTrue(session.canMove(pointerCount = 1))
-        // Second finger down ends the active stroke and locks moves until all fingers lift.
-        assertTrue(session.onSecondaryOrCancel())
+        assertEquals(false, session.onSecondaryOrCancel())
         assertEquals(false, session.canMove(pointerCount = 2))
         assertEquals(false, session.canMove(pointerCount = 1))
         assertEquals(false, session.onPrimaryUp())
+
+        // Committed single-finger stroke interrupted by second finger reports wasCommitted = true.
+        assertTrue(session.onPrimaryDown())
+        session.onCommitStroke()
+        assertEquals(true, session.onSecondaryOrCancel())
+        assertEquals(false, session.onPrimaryUp())
+
+        // cancelActive drops a stub stroke without changing committed strokes.
+        val afterCancel = FingerDrawing.starterDrawing()
+            .penDown(Position(), radius = 0.03f, colorIndex = 0, spacing = 0.01f)
+            .cancelActive()
+        assertEquals(3, afterCancel.strokeCount)
+        assertNull(afterCancel.active)
+
+        // Sculpted 3D depth relief starts at 0 on pen-down and waves smoothly in 3D.
+        assertEquals(0f, FingerDrawing.sculptedDepthOffset(0f), 1e-6f)
+        assertTrue(kotlin.math.abs(FingerDrawing.sculptedDepthOffset(0.20f)) > 0.04f)
+
         // Next consecutive single-finger gesture recovers cleanly.
         assertTrue(session.onPrimaryDown())
         assertTrue(session.canMove(pointerCount = 1))

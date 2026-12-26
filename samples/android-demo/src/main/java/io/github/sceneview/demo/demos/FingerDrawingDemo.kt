@@ -88,6 +88,7 @@ import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.overMediaEdge
 import io.github.sceneview.geometries.Tube
 import io.github.sceneview.loaders.MaterialLoader
+import dev.romainguy.kotlin.math.length
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
@@ -104,6 +105,7 @@ import io.github.sceneview.sample.ui.LabeledSlider
 import io.github.sceneview.utils.forwardDirection
 import io.github.sceneview.utils.screenToRay
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -160,10 +162,11 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
         return FingerDrawingPlacement.planeHit(ray.origin, ray.direction, pen.planePoint, pen.planeNormal)
     }
 
-    // One touch sample: the finger's speed sets the thickness, and the paint follows the
-    // finger through SteadyPen rather than sitting under it.
+    // One touch sample: the finger's speed sets the thickness, SteadyPen smooths jitter, and
+    // sculptedDepthOffset weaves the stroke gently forward and back in 3D space so every user
+    // stroke has real sculptural depth and casts an undulating 3D shadow.
     fun extend(from: Drawing, x: Float, y: Float, timeMillis: Long): Drawing {
-        val point = planePoint(x, y) ?: return from
+        val planarPoint = planePoint(x, y) ?: return from
         val steady = pen.steady ?: return from
         val dtMillis = timeMillis - pen.lastTimeMillis
         val dtSeconds = dtMillis / MILLIS_PER_SECOND
@@ -175,11 +178,35 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
         pen.lastX = x
         pen.lastY = y
         pen.lastTimeMillis = timeMillis
-        val followed = steady.follow(point, dtSeconds)
+        val stepLen = length(planarPoint - pen.lastPlanarPoint)
+        pen.arcLength += stepLen
+        pen.lastPlanarPoint = planarPoint
+        val depthShift = FingerDrawing.sculptedDepthOffset(pen.arcLength)
+        val sculptedPoint = Position(
+            x = planarPoint.x - pen.planeNormal.x * depthShift,
+            y = planarPoint.y - pen.planeNormal.y * depthShift,
+            z = planarPoint.z - pen.planeNormal.z * depthShift,
+        )
+        val followed = steady.follow(sculptedPoint, dtSeconds)
         pen.steady = followed
         return from.penMove(
             point = followed.paint,
             targetRadius = FingerDrawing.radiusFor(brush.thicknessDp, pen.unitsPerDp, pen.speed),
+        )
+    }
+
+    fun commitPendingStroke(base: Drawing): Drawing {
+        val start = pen.pendingPoint ?: return base
+        pen.pendingPoint = null
+        pen.session.onCommitStroke()
+        pen.steady = SteadyPen.at(start)
+        pen.lastPlanarPoint = start
+        pen.arcLength = 0f
+        return base.penDown(
+            point = start,
+            radius = FingerDrawing.radiusFor(brush.thicknessDp, pen.unitsPerDp, 0f),
+            colorIndex = brush.colorIndex,
+            spacing = FingerDrawing.RING_SPACING_DP * pen.unitsPerDp,
         )
     }
 
@@ -207,24 +234,30 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
                 if (point != null && aside != null) {
                     pen.session.onPrimaryDown()
                     pen.unitsPerDp = FingerDrawingPlacement.unitsPerDp(point, aside, SCALE_PROBE_DP)
+                    pen.downX = event.x
+                    pen.downY = event.y
+                    pen.downTimeMillis = event.eventTime
                     pen.lastX = event.x
                     pen.lastY = event.y
                     pen.lastTimeMillis = event.eventTime
                     pen.speed = 0f
-                    pen.steady = SteadyPen.at(point)
-                    drawing = drawing.penDown(
-                        point = point,
-                        radius = FingerDrawing.radiusFor(brush.thicknessDp, pen.unitsPerDp, 0f),
-                        colorIndex = brush.colorIndex,
-                        spacing = FingerDrawing.RING_SPACING_DP * pen.unitsPerDp,
-                    )
+                    // Defer creating the stroke until the finger moves past slop or lifts cleanly,
+                    // so a two-finger pinch never adds a stray dot.
+                    pen.pendingPoint = point
+                    pen.steady = null
                 } else {
+                    pen.pendingPoint = null
                     pen.session.onSecondaryOrCancel()
                 }
             }
 
             MotionEvent.ACTION_MOVE -> if (pen.session.canMove(event.pointerCount)) {
                 var next = drawing
+                if (!pen.session.committed) {
+                    val movedDp = hypot(event.x - pen.downX, event.y - pen.downY) / density
+                    if (movedDp < DRAW_START_SLOP_DP) return true
+                    next = commitPendingStroke(next)
+                }
                 for (i in 0 until event.historySize) {
                     next = extend(
                         from = next,
@@ -237,16 +270,28 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
             }
 
             MotionEvent.ACTION_UP -> {
+                val wasCommitted = pen.session.committed
                 if (pen.session.onPrimaryUp()) {
-                    drawing = extend(drawing, event.x, event.y, event.eventTime).penUp()
+                    drawing = if (wasCommitted) {
+                        extend(drawing, event.x, event.y, event.eventTime).penUp()
+                    } else {
+                        // Clean single-finger tap: paint a glossy enamel dot.
+                        commitPendingStroke(drawing).penUp()
+                    }
                 }
+                pen.pendingPoint = null
                 pen.steady = null
             }
 
             MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> {
-                if (pen.session.onSecondaryOrCancel()) {
-                    drawing = drawing.penUp()
+                val wasCommitted = pen.session.onSecondaryOrCancel()
+                if (wasCommitted) {
+                    val active = drawing.active
+                    val isPinchOnsetStub = active != null &&
+                        (active.points.size <= 3 || (event.eventTime - pen.downTimeMillis) < PINCH_CANCEL_WINDOW_MS)
+                    drawing = if (isPinchOnsetStub) drawing.cancelActive() else drawing.penUp()
                 }
+                pen.pendingPoint = null
                 pen.steady = null
             }
         }
@@ -429,10 +474,16 @@ private class Pen {
     var planePoint = Position()
     var planeNormal = Direction(z = -1f)
     var unitsPerDp = 0f
+    var downX = 0f
+    var downY = 0f
+    var downTimeMillis = 0L
     var lastX = 0f
     var lastY = 0f
     var lastTimeMillis = 0L
     var speed = 0f
+    var pendingPoint: Position? = null
+    var lastPlanarPoint = Position()
+    var arcLength = 0f
     var steady: SteadyPen? = null
 }
 
@@ -684,6 +735,8 @@ private const val MIN_PAINT_DEPTH = 0.5f
 internal const val SCALE_PROBE_DP = 100f
 
 private const val MILLIS_PER_SECOND = 1_000f
+private const val DRAW_START_SLOP_DP = 5f
+private const val PINCH_CANCEL_WINDOW_MS = 220L
 
 // 48 dp touch target, 40 dp ring, 28 dp dot — all from the spacing scale.
 private val SWATCH_TOUCH_TARGET = SceneViewTokens.Space.xl + SceneViewTokens.Space.md
