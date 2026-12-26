@@ -54,7 +54,7 @@ class NodeMaterialTest {
         }
     }
 
-    @Suppress("UnusedParameter")
+    @Suppress("UnusedParameter", "FunctionOnlyReturningConstant") // Robolectric mirrors the native signature.
     @Implements(Stream::class)
     class Streams {
         companion object {

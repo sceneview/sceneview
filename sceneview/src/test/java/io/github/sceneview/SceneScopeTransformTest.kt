@@ -95,7 +95,7 @@ class SceneScopeTransformTest {
         }
     }
 
-    @Suppress("UnusedParameter")
+    @Suppress("UnusedParameter", "FunctionOnlyReturningConstant") // Robolectric mirrors the native signature.
     @Implements(LightManager::class)
     class LightBuilder {
         companion object {
