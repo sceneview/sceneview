@@ -54,7 +54,7 @@ internal fun readGltfJson(stream: InputStream): String? {
 
 /**
  * The `extensionsUsed` of the model at [fileLocation], read as
- * [io.github.sceneview.loaders.ModelLoader.loadModel] finds it: an asset path, a `file://` or
+ * [io.github.sceneview.loaders.ModelLoader.loadModel] finds it: an asset or absolute path, a `file://` or
  * `content://` URI, an `android.resource://` URI by resource id, or an `http(s)` URL already in the
  * [FileCache]. `null` when it could not be checked: the file cannot be read this way (an `http(s)`
  * URL missing from the [FileCache] — the cache is disabled or its write failed —, an
@@ -67,6 +67,7 @@ internal fun readGltfExtensionsUsed(context: Context, fileLocation: String): Lis
     }.getOrNull()
 
 private fun openModelStream(context: Context, fileLocation: String): InputStream? {
+    if (fileLocation.startsWith("/")) return File(fileLocation).inputStream()
     val uri = Uri.parse(fileLocation)
     return when (uri.scheme) {
         "http", "https" -> FileCache.fileOf(context.fileCacheDir, fileLocation)

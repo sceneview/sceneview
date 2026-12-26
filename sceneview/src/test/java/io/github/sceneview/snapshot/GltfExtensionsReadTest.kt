@@ -28,6 +28,7 @@ class GltfExtensionsReadTest {
         file.writeText("""{"asset":{"version":"2.0"},"extensionsUsed":["KHR_mesh_quantization"]}""")
 
         assertEquals(listOf(KHR_MESH_QUANTIZATION), readGltfExtensionsUsed(context, "file://${file.path}"))
+        assertEquals(listOf(KHR_MESH_QUANTIZATION), readGltfExtensionsUsed(context, file.absolutePath))
     }
 
     @Test
